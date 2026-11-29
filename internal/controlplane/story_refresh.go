@@ -116,9 +116,6 @@ const (
 	// defaultStoryRefreshTimeout bounds one Story refresh operation in the
 	// control plane, sized for a cold module download and compilation.
 	defaultStoryRefreshTimeout = 5 * time.Minute
-	// completeSourcesDiagnosticTrailer is the generate_code-only guidance line
-	// appended by designeval.GenerationDiagnostic on build failures.
-	completeSourcesDiagnosticTrailer = "\nIf the compiler reports that generator.CompleteSources is undefined,"
 )
 
 // RefreshStory reads the guide draft and provenance together, then starts
@@ -599,9 +596,6 @@ func storyRefreshResultFromOp(op *storyRefreshOp, folder string) *genhighbay.Sto
 // filesystem paths replaced and operator proxy credentials withheld.
 func storyRefreshDiagnostic(err error, timeout time.Duration, timedOut bool) string {
 	diag := designeval.GenerationDiagnostic(err)
-	if idx := strings.Index(diag, completeSourcesDiagnosticTrailer); idx >= 0 {
-		diag = diag[:idx]
-	}
 	if timedOut {
 		if rest, ok := strings.CutPrefix(diag, "Code generation failed while "); ok {
 			return fmt.Sprintf("Story refresh timed out after %s while %s", timeout, rest)

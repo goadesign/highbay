@@ -281,10 +281,10 @@ func extractBinary(in io.Reader, member string, out io.Writer) error {
 }
 
 // authorizeInstall keeps dependency writes behind explicit CLI consent.
-func authorizeInstall(opts Options, missing []string) error {
+func authorizeInstall(opts Options, missing []string, retry string) error {
 	needs := strings.Join(missing, ", ")
 	if !opts.Yes && !opts.Interactive {
-		return fmt.Errorf("Highbay needs %s. Run highbay up --yes", needs)
+		return fmt.Errorf("Highbay needs %s. Run %s", needs, retry)
 	}
 	if opts.Yes {
 		return nil
@@ -297,13 +297,13 @@ func authorizeInstall(opts Options, missing []string) error {
 		return err
 	}
 	if strings.TrimSpace(response) == "" && err == io.EOF {
-		return errors.New("installation was not confirmed")
+		return fmt.Errorf("installation was not confirmed. Run %s when ready", retry)
 	}
 	switch strings.ToLower(strings.TrimSpace(response)) {
 	case "", "y", "yes":
 		return nil
 	default:
-		return errors.New("installation declined. Run highbay up --yes when ready")
+		return fmt.Errorf("installation declined. Run %s when ready", retry)
 	}
 }
 
@@ -324,7 +324,7 @@ func (i installer) ensure(ctx context.Context, opts Options) (Tools, error) {
 	if len(missing) == 0 {
 		return Tools{HC: hc, Chorus: chorus}, nil
 	}
-	if err := authorizeInstall(opts, missing); err != nil {
+	if err := authorizeInstall(opts, missing, "highbay up --yes"); err != nil {
 		return Tools{}, err
 	}
 

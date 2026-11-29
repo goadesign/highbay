@@ -63,6 +63,7 @@ func (runtime projectRuntime) init(args []string, stdout io.Writer) error {
 	dir := fs.String("dir", "", "directory to create; it must not exist (required)")
 	modulePath := fs.String("module", "", "Go module path of the new service, such as example.com/shop; its last element names the service (required)")
 	version := fs.String("highbay-version", "", "exact github.com/goadesign/highbay version the evaluator suite requires (default: the version of this highbay binary)")
+	yes := fs.Bool("yes", false, "Install missing pinned build tools if the starter requires them")
 	example := fs.Bool("example", false, "create Highbay's worked example, a price-answering service with a helper agent, instead of a blank project")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -93,6 +94,7 @@ func (runtime projectRuntime) init(args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
+	ev.SetProtobufResolver(runtime.protobufResolver(*yes, stdout, filepath.Dir(target)))
 	name, err := scaffold.Init(ctx, scaffold.Options{
 		Dir: target, Module: *modulePath, HighbayVersion: *version, WorkDir: workDir, Example: *example,
 	}, scaffold.RunCommand, ev)

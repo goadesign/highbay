@@ -72,6 +72,63 @@ func TestExecRefusesAModifiedBinary(t *testing.T) {
 	require.ErrorIs(t, err, ErrDigestMismatch)
 }
 
+// TestExecPassesOnlyTheRequestedExtraFiles exercises the descriptor handoff
+// used by a harness to pass a bound listener to a pinned candidate.
+func TestExecPassesOnlyTheRequestedExtraFiles(t *testing.T) {
+	artifact := buildProbe(t)
+	for _, mode := range []string{"exec", "run", "output"} {
+		t.Run(mode, func(t *testing.T) {
+			state := t.TempDir()
+			first, err := os.Create(filepath.Join(state, "handshake"))
+			require.NoError(t, err)
+			second, err := os.Create(filepath.Join(state, "status"))
+			require.NoError(t, err)
+			unpassed, err := os.Create(filepath.Join(state, "parent-only"))
+			require.NoError(t, err)
+			t.Cleanup(func() { assert.NoError(t, unpassed.Close()) })
+			var info syscall.Stat_t
+			require.NoError(t, syscall.Fstat(int(unpassed.Fd()), &info))
+			spec := Spec{
+				Args: []string{
+					"writefd:3:ready", "writefd:4:health",
+					fmt.Sprintf("notopen:%d:%d:%d", info.Dev, info.Ino, unpassed.Fd()),
+				},
+				ExtraFiles: []*os.File{first, second},
+				StateDir:   state,
+				LogFile:    filepath.Join(state, "candidate.log"),
+			}
+			var output []byte
+			switch mode {
+			case "exec":
+				process, err := Exec(t.Context(), artifact, spec)
+				require.NoError(t, errors.Join(first.Close(), second.Close()))
+				require.NoError(t, err)
+				require.NoError(t, process.Wait())
+			case "run":
+				err := Run(t.Context(), artifact, spec, (*exec.Cmd).Run)
+				require.NoError(t, errors.Join(err, first.Close(), second.Close()))
+			case "output":
+				out, err := Output(t.Context(), artifact, spec, 4096, (*exec.Cmd).Run)
+				require.NoError(t, errors.Join(err, first.Close(), second.Close()))
+				output = out
+			}
+			if mode != "output" {
+				output, err = os.ReadFile(spec.LogFile)
+				require.NoError(t, err)
+			}
+			facts := probeResults(t, string(output))
+			for _, action := range spec.Args {
+				assert.True(t, facts[action].Allowed, "%s: %s", action, facts[action].Detail)
+			}
+			for _, step := range []struct{ path, want string }{{"handshake", "ready"}, {"status", "health"}} {
+				got, err := os.ReadFile(filepath.Join(state, step.path))
+				require.NoError(t, err)
+				assert.Equal(t, step.want, string(got))
+			}
+		})
+	}
+}
+
 func TestPinIsolatesTheArtifactFromItsSource(t *testing.T) {
 	src := filepath.Join(t.TempDir(), "bin")
 	require.NoError(t, os.WriteFile(src, []byte("original"), 0o700))

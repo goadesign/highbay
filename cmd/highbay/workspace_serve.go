@@ -37,6 +37,8 @@ type (
 		evalWorkDir string
 		// buildCacheDir holds compiled packages retained across project operations.
 		buildCacheDir string
+		// toolsDir holds verified compiler and verification tools shared by projects.
+		toolsDir string
 		// checkModuleCacheDir retains trusted dependency inputs for Docker checks.
 		checkModuleCacheDir string
 		// runsDir is the protected verification runs directory.
@@ -98,6 +100,10 @@ func configureProjectWorkspaceWithTimeout(
 	if err := validateWorkspaceDirSeparation("build cache directory", buildCacheDir, protected...); err != nil {
 		return workspaceServeConfig{}, err
 	}
+	toolsDir := filepath.Join(filepath.Dir(state.Dir), "tools")
+	if err := validateWorkspaceDirSeparation("build tools directory", toolsDir, protected...); err != nil {
+		return workspaceServeConfig{}, err
+	}
 	if err := markOperatorPrivateDir(buildCacheDir); err != nil {
 		return workspaceServeConfig{}, err
 	}
@@ -111,6 +117,7 @@ func configureProjectWorkspaceWithTimeout(
 		cardsDir:            state.CardsDir(),
 		runsDir:             filepath.Join(state.Dir, "runs"),
 		buildCacheDir:       buildCacheDir,
+		toolsDir:            toolsDir,
 		checkModuleCacheDir: filepath.Join(state.Dir, "check-modcache"),
 		initStageDir:        filepath.Join(state.Dir, "init-stage"),
 		evalWorkDir:         filepath.Join(state.Dir, "designeval-work"),

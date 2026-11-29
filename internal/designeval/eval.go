@@ -32,6 +32,13 @@ import (
 )
 
 type (
+	// programExecution supplies a harness's arguments and execution requirements.
+	programExecution struct {
+		args            func(stateDir string) []string
+		isGeneration    bool
+		resolveProtobuf func(context.Context) (string, error)
+	}
+
 	// Result holds the canonical declarations, C4 topology, agent policies,
 	// tool contracts, and domain Stories extracted from an evaluated design.
 	Result struct {
@@ -176,6 +183,8 @@ type (
 		// the evaluator owns a private cache inside workDir. Close never removes
 		// an explicitly supplied cache.
 		buildCacheDir string
+		// protobufResolver is supplied by the host and used only for a gRPC generator.
+		protobufResolver func(context.Context) (string, error)
 		// tempParentDir is the owner's temporary storage parent; empty uses
 		// the host default for embedded callers without a workspace.
 		tempParentDir string
@@ -227,9 +236,9 @@ type (
 // exit after it is killed, and how long its process group may take to empty.
 const groupStopGrace = 10 * time.Second
 
-// completeSourcesGoa is the first goa.design/goa/v3 version that provides
-// generator.CompleteSources, which Generate needs.
-const completeSourcesGoa = "v3.35.1-0.20261103205041-35e789e8f9b1"
+// protobufRequiredExit asks the parent to resolve the pinned compiler and
+// plugins. Only the generation program uses this exit to request a retry.
+const protobufRequiredExit = 78
 
 // errEvaluatorClosed is the cause of an evaluation canceled by Close, and
 // the error Evaluate returns after Close.
@@ -298,29 +307,24 @@ func (e *Evaluator) Evaluate(ctx context.Context, files map[string]string) (Resu
 	return res, err
 }
 
-// Generate returns every path and its bytes that `goa gen` writes for the
-// design in a module snapshot, including gen/goa.json, with each generated
-// file's header naming "$ highbay gen". It compiles and runs a generation
-// program as Evaluate does, with the target module's own
-// dependency versions, and calls Goa's generator.CompleteSources, which fails
-// when a generated file would be changed after it is written, such as a gRPC
-// design's protobuf output. A test module's Story table (StoryTestsPath) is a
-// source file of its design, so every caller generates the scenarios it
-// declares; no other input adds a scenario.
-//
-// The target must select a goa.design/goa/v3 that provides CompleteSources.
-// When the generation program does not compile, the error keeps the
-// compiler's diagnostics and names the Goa module the build selected, so the
-// caller can tell whether the module needs a newer Goa. Like Evaluate, it
-// shares the evaluator's workspace and fails at once after Close.
+// Generate returns the files Goa writes for a staged module snapshot,
+// including files produced by finalizers. The design runs with the dependency
+// versions selected by the target module. A gRPC design asks the host-provided
+// ProtobufResolver for the pinned compiler before Goa runs its finalizers.
 func (e *Evaluator) Generate(ctx context.Context, files map[string]string) (map[string][]byte, error) {
 	var out map[string][]byte
 	err := e.admitted(ctx, func(ctx context.Context, workDir string) error {
 		var err error
-		out, err = generate(ctx, files, workDir, e.buildCacheDir)
+		out, err = generate(ctx, files, workDir, e.buildCacheDir, e.protobufResolver)
 		return err
 	})
 	return out, err
+}
+
+// SetProtobufResolver installs the host's pinned-tool resolver. The owner
+// calls it during construction, before sharing the evaluator with callers.
+func (e *Evaluator) SetProtobufResolver(resolve func(context.Context) (string, error)) {
+	e.protobufResolver = resolve
 }
 
 // Close cancels the evaluations in progress, waits until each has released
@@ -370,32 +374,25 @@ func (e *stuckGroupError) Unwrap() error {
 // the module has an acceptance package.
 func generate(
 	ctx context.Context, files map[string]string, workDir, buildCacheDir string,
+	resolveProtobuf func(context.Context) (string, error),
 ) (map[string][]byte, error) {
 	var out map[string][]byte
-	goa, err := runProgram(ctx, files, workDir, buildCacheDir,
+	_, err := runProgram(ctx, files, workDir, buildCacheDir,
 		func(map[string]bool) map[string]string {
 			return generateProgram(HasAcceptancePackage(files))
 		},
-		func(stateDir string) []string {
-			// One literal argument, which Goa copies into generated headers.
-			return []string{"-sources", filepath.Join(stateDir, "sources.json"), "--cmd=$ highbay gen"}
+		programExecution{
+			args: func(stateDir string) []string {
+				return []string{"-sources", filepath.Join(stateDir, "sources.json"), "--cmd=$ highbay gen"}
+			},
+			isGeneration:    true,
+			resolveProtobuf: resolveProtobuf,
 		},
 		func(stateDir string) error {
 			var err error
 			out, err = readSources(stateDir)
 			return err
 		})
-	// A build failure leads with the compiler's own error, whatever caused
-	// it: a design that doesn't compile, a cancelled build, or a Goa without
-	// generator.CompleteSources. The recovery for that last case follows,
-	// conditional on the compiler output, because a versioned replacement
-	// can lack the function whatever its version string.
-	if build := (*buildError)(nil); errors.As(err, &build) {
-		return nil, fmt.Errorf("%w\nIf that output shows that generator.CompleteSources is undefined, the "+
-			"goa.design/goa/v3 this module builds with (%s) lacks it; highbay gen needs %s or later. Update the "+
-			"module's goa.design/goa/v3 requirement, or its replace directive, and go.sum, then run highbay gen again",
-			err, describe(goa), completeSourcesGoa)
-	}
 	return out, err
 }
 
@@ -510,9 +507,9 @@ func evaluate(
 ) (Result, error) {
 	var res Result
 	_, err := runProgram(ctx, files, workDir, buildCacheDir, evaluateProgram,
-		func(stateDir string) []string {
+		programExecution{args: func(stateDir string) []string {
 			return []string{"-out", filepath.Join(stateDir, "evaluated.json")}
-		},
+		}},
 		func(stateDir string) error {
 			rawJSON, err := os.ReadFile(filepath.Join(stateDir, "evaluated.json"))
 			if err != nil {
@@ -530,7 +527,7 @@ func evaluate(
 // package's files by name for the target's loaded module set, whose
 // {{DESIGN_IMPORT}} and {{GEN_IMPORT}} name the target's packages) with
 // candidate.Build against the target's own dependency versions, and runs it
-// with candidate.Run and args(stateDir), each in its own process group
+// with candidate.Run, each in its own process group
 // (runInGroup). collect then reads the program's output from stateDir.
 // Everything happens in a temporary directory of its own, with workDir as the
 // build's TMPDIR and buildCacheDir as its package cache. releaseTemp removes
@@ -539,7 +536,7 @@ func evaluate(
 func runProgram(
 	ctx context.Context, files map[string]string, workDir, buildCacheDir string,
 	program harnessProgram,
-	args func(stateDir string) []string, collect func(stateDir string) error,
+	execution programExecution, collect func(stateDir string) error,
 ) (goa listedModule, err error) {
 	if buildCacheDir == "" {
 		buildCacheDir = filepath.Join(workDir, "gocache")
@@ -652,11 +649,29 @@ func runProgram(
 		phase = phaseEvaluateDSL
 		return runInGroup(cmd)
 	}
-	if err := candidate.Run(ctx, art, candidate.Spec{
-		Args:     args(stateDir),
-		StateDir: stateDir,
-		LogFile:  logPath,
-	}, evaluate); err != nil {
+	spec := candidate.Spec{Args: execution.args(stateDir), StateDir: stateDir, LogFile: logPath}
+	if execution.isGeneration {
+		spec.Args = append(spec.Args, "-module", filepath.Join(buildDir, "target"))
+		spec.Env = generatorEnv(tc, buildCacheDir, "")
+	}
+	runErr := candidate.Run(ctx, art, spec, evaluate)
+	var exit *exec.ExitError
+	var stuck *stuckGroupError
+	if execution.isGeneration && ctx.Err() == nil && !errors.As(runErr, &stuck) &&
+		errors.As(runErr, &exit) && exit.ExitCode() == protobufRequiredExit {
+		phase = phaseBuildTools
+		if execution.resolveProtobuf == nil {
+			return goa, errors.New("gRPC generation requires Highbay's pinned protobuf tools; run highbay up -protobuf -yes, then retry")
+		}
+		protobufDir, err := execution.resolveProtobuf(ctx)
+		if err != nil {
+			return goa, err
+		}
+		spec.Args = append(spec.Args, "-protobuf")
+		spec.Env = generatorEnv(tc, buildCacheDir, protobufDir)
+		runErr = candidate.Run(ctx, art, spec, evaluate)
+	}
+	if err := runErr; err != nil {
 		// A stuck program's processes may still be writing its log.
 		if stuck := (*stuckGroupError)(nil); errors.As(err, &stuck) {
 			return goa, fmt.Errorf("evaluate Goa design: %w", err)
@@ -671,6 +686,20 @@ func runProgram(
 	}
 	phase = "reading the generated output"
 	return goa, collect(stateDir)
+}
+
+// generatorEnv lets Goa locate the Go tool and the selected protobuf
+// executables while excluding ambient tool, workspace and proxy settings.
+func generatorEnv(tc toolchainEnv, buildCacheDir, protobufDir string) []string {
+	path := filepath.Join(tc.goroot, "bin")
+	if protobufDir != "" {
+		path = protobufDir + string(os.PathListSeparator) + path
+	}
+	return []string{
+		"PATH=" + path, "GOROOT=" + tc.goroot, "GOMODCACHE=" + tc.modCache,
+		"GOCACHE=" + buildCacheDir, "GOWORK=off", "GOTOOLCHAIN=local", "GOENV=off",
+		"GOPROXY=off", "GONOSUMDB=*", "GOFLAGS=-mod=readonly", "CGO_ENABLED=0",
+	}
 }
 
 // resolveToolchainEnv reads the selected Go settings and resolves the toolchain

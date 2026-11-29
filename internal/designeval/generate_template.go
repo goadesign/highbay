@@ -1,8 +1,6 @@
 // This file holds the standalone generation program that Evaluator.Generate
 // compiles and runs with verify/candidate.Run. It is a separate
-// program from the evaluation harness, so evaluation never refers to
-// generator.CompleteSources and keeps working with every Goa version it
-// supports today.
+// program from the evaluation harness, so preview never needs protobuf tools.
 package designeval
 
 import (
@@ -13,25 +11,20 @@ import (
 	"strings"
 )
 
-// generateMainTemplate is the generation program. It evaluates the design,
-// asks Goa for the complete gen output with generator.CompleteSources, adds
-// the gen/goa.json version file the gen command writes, and saves every path
-// and its bytes as JSON to the -sources file. It is run with a literal
-// --cmd=<text> argument, which Goa's codegen.CommandLine copies into each
-// generated file's header; the flag is registered only so parsing accepts it.
-// {{DESIGN_IMPORT}} and {{GEN_IMPORT}} are replaced with the target module's
-// design package and generated package import paths, and
-// {{ACCEPTANCE_PACKAGE}} with whether the module has an acceptance package
-// (HasAcceptancePackage). Before generating, it registers highbayQuickstart and
-// then highbaySuiteCommand, which generateProgram compiles alongside it.
+// generateMainTemplate evaluates the staged design and runs the target's Goa
+// generator inside its module. Goa returns the planned outputs. Protobuf
+// finalizers also write files beside the planned .proto output, so the
+// program collects those files from the fresh gen directory.
 const generateMainTemplate = `package main
 
 import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 
 	_ {{DESIGN_IMPORT}}
@@ -40,6 +33,7 @@ import (
 	"goa.design/goa/v3/codegen"
 	"goa.design/goa/v3/codegen/generator"
 	"goa.design/goa/v3/eval"
+	"goa.design/goa/v3/expr"
 )
 
 type generatedFile struct {
@@ -49,6 +43,8 @@ type generatedFile struct {
 
 func main() {
 	sourcesPath := flag.String("sources", "", "Output JSON path")
+	module := flag.String("module", "", "Staged target module")
+	protobuf := flag.Bool("protobuf", false, "Pinned protobuf tools are available")
 	flag.String("cmd", "", "Command line recorded in generated file headers")
 	flag.Parse()
 
@@ -61,19 +57,51 @@ func main() {
 	if err != nil {
 		fail(err)
 	}
-	sources, err := generator.CompleteSources({{GEN_IMPORT}}, roots)
+	for _, root := range roots {
+		design, ok := root.(*expr.RootExpr)
+		if !ok || design.API == nil || design.API.GRPC == nil ||
+			len(design.API.GRPC.Services) == 0 {
+			continue
+		}
+		if _, ok := design.API.Meta["protoc:cmd"]; ok {
+			fail(fmt.Errorf("Highbay runs pinned protobuf tools. Remove protoc:cmd from API %q", design.API.Name))
+		}
+		for _, svc := range design.API.GRPC.Services {
+			if _, ok := svc.ServiceExpr.Meta["protoc:cmd"]; ok {
+				fail(fmt.Errorf("Highbay runs pinned protobuf tools. Remove protoc:cmd from service %q", svc.ServiceExpr.Name))
+			}
+		}
+		if !*protobuf {
+			os.Exit({{PROTOBUF_REQUIRED_EXIT}})
+		}
+	}
+	if err := os.Chdir(*module); err != nil {
+		fail(err)
+	}
+	// The compiled design may import prior generated Go packages, so they
+	// were part of its build input. They cannot count as this run's output.
+	if err := os.RemoveAll("gen"); err != nil {
+		fail(err)
+	}
+	paths, err := generator.Generate(".", "gen", false)
 	if err != nil {
 		fail(err)
 	}
-	version := codegen.VersionFile()
-	if _, ok := sources[version.Path]; ok {
-		fail(fmt.Errorf("a generator already writes %s, which the gen command writes its version to", version.Path))
+
+	sources := make(map[string][]byte)
+	for _, name := range paths {
+		if err := collectSource(sources, name); err != nil {
+			fail(err)
+		}
 	}
-	content, err := version.Source()
-	if err != nil {
+	if err := fs.WalkDir(os.DirFS("."), "gen", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		return collectSource(sources, name)
+	}); err != nil {
 		fail(err)
 	}
-	sources[version.Path] = content
 
 	files := make([]generatedFile, 0, len(sources))
 	for _, path := range slices.Sorted(maps.Keys(sources)) {
@@ -86,6 +114,28 @@ func main() {
 	if err := os.WriteFile(*sourcesPath, data, 0o600); err != nil {
 		fail(err)
 	}
+}
+
+func collectSource(sources map[string][]byte, name string) error {
+	name = filepath.ToSlash(name)
+	if !fs.ValidPath(name) || name == "." {
+		return fmt.Errorf("generator returned an output outside the staged module: %q", name)
+	}
+	if _, ok := sources[name]; ok {
+		return nil
+	}
+	info, err := os.Lstat(name)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("generated output %q is not a regular file", name)
+	}
+	content, err := os.ReadFile(name)
+	if err == nil {
+		sources[name] = content
+	}
+	return err
 }
 
 func fail(err error) {
@@ -117,7 +167,10 @@ func generateProgram(acceptance bool) map[string]string {
 	sections.WriteString("}\n\n")
 	fmt.Fprintf(&sections, "var testProgramSection = %s\n", strconv.Quote(testProgramSection))
 	return map[string]string{
-		"main.go":                strings.Replace(generateMainTemplate, "{{ACCEPTANCE_PACKAGE}}", strconv.FormatBool(acceptance), 1),
+		"main.go": strings.NewReplacer(
+			"{{ACCEPTANCE_PACKAGE}}", strconv.FormatBool(acceptance),
+			"{{PROTOBUF_REQUIRED_EXIT}}", strconv.Itoa(protobufRequiredExit),
+		).Replace(generateMainTemplate),
 		"quickstart.go":          asMain("quickstart.go", quickstartSource),
 		"suite_command.go":       asMain("suite_command.go", suiteCommandSourceFile),
 		"test_layout.go":         asMain("test_layout.go", testLayoutSource),

@@ -23,6 +23,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
@@ -734,12 +735,13 @@ func TestVerifyChangeTestModuleGuardAcrossRegenerationMergeAndNextChange(t *test
 	t1 := strings.TrimSpace(gitForLayoutTest(t, testsWorktree, "rev-parse", "HEAD"))
 	acceptTests(t, cp, "chg-1", t1)
 
-	// 1. Regenerated files under eval/gen/ and eval/AGENTS_QUICKSTART.md are
-	// allowed, whereas a sibling path eval/genx/notgen.go is refused.
+	// 1. Generated files and their publication records are allowed. A sibling
+	// path eval/genx/notgen.go is refused.
 	regenCommit := commitInBuilder(map[string]string{
-		"cmd/shop/refund.go":              "package main\n\n// Refund v1.\n",
-		"eval/AGENTS_QUICKSTART.md":       "# Quickstart\n",
-		"eval/gen/cmd/shop-evals/main.go": "package main\n\n// Regenerated.\nfunc main() {}\n",
+		"cmd/shop/refund.go":                     "package main\n\n// Refund v1.\n",
+		"eval/AGENTS_QUICKSTART.md":              "# Quickstart\n",
+		"eval/" + genpublish.PendingManifestPath: "[\"AGENTS_QUICKSTART.md\"]\n",
+		"eval/gen/cmd/shop-evals/main.go":        "package main\n\n// Regenerated.\nfunc main() {}\n",
 	})
 	run, err := cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{
 		ChangeID: "chg-1", RequestRevision: card1.RequestRevision, CandidateCommit: regenCommit,

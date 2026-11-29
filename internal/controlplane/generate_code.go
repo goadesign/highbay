@@ -27,9 +27,9 @@ import (
 // compiles an isolated design snapshot, and publishes the generated files.
 // It holds the workspace lock, builder turn and root handles through publication
 // and cleanup, so a new assignment cannot move the copy while it still writes.
-// An error means gen/ was not replaced; after replacement, auxiliary failures
-// are warnings in the successful result. It never builds application code or
-// runs the module's tests.
+// The publisher exchanges gen atomically. A failure publishing files outside
+// gen after that exchange needs a retry. This operation compiles only the
+// design and leaves application build and tests to check_project.
 func (c *ControlPlane) GenerateCode(
 	ctx context.Context, p *genhighbay.GenerateCodePayload,
 ) (res *genhighbay.GenerateCodeResult, retErr error) {
@@ -149,7 +149,7 @@ func (c *ControlPlane) GenerateCode(
 	}
 	published, err := genpublish.Publish(genCtx, module, generated)
 	if err != nil {
-		return nil, failGenerateFault(span, "generated files could not be published; inspect the server trace for details", err)
+		return nil, failGenerateFault(span, "generated publication did not finish; inspect the server trace, then call generate_code again", err)
 	}
 	res = &genhighbay.GenerateCodeResult{
 		Target: target, FilesWritten: published.WrittenFiles, Warnings: published.Warnings,
