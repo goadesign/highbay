@@ -9,6 +9,11 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/extension"
+	"github.com/yuin/goldmark/text"
 )
 
 type (
@@ -94,6 +99,10 @@ const (
 var (
 	// validSymbolKinds lists the supported @<kind>:<target> prefixes.
 	validSymbolKinds = []string{"service", "method", "event", "client", "flow"}
+
+	// markdownParser parses CommonMark + GFM tables/autolinks so @symbol extraction
+	// walks only visible AST text and inline code spans.
+	markdownParser = goldmark.New(goldmark.WithExtensions(extension.GFM)).Parser()
 )
 
 // Parse inspects a map of repository-relative file contents, normalizing paths
@@ -236,257 +245,131 @@ func isDesignDocPath(cleanPath string) bool {
 	return strings.HasPrefix(cleanPath, "docs/design/") && strings.HasSuffix(cleanPath, ".md")
 }
 
-// extractRefs strips HTML comments (preserving line numbers) and scans
-// CommonMark lines, skipping fenced code blocks (including inside blockquotes
-// and list items) and 4-space indented code blocks while extracting @kind:target
-// references from visible text, emphasis (**@service:x**), links, tables, and inline code spans.
+// extractRefs parses content as CommonMark + GFM and walks the AST, extracting
+// @kind:target references only from visible ast.Text nodes (including inline
+// ast.CodeSpan children, emphasis, headings, lists, blockquotes, GFM tables,
+// and visible link labels) while skipping fenced/indented code blocks, HTML
+// blocks/inline HTML comments, autolinks, and link/image URL destinations.
 func extractRefs(file, content string) []SymbolRef {
-	stripped := maskHTMLComments(content)
-	lines := strings.Split(stripped, "\n")
-	var (
-		refs            []SymbolRef
-		inFence         bool
-		fenceChar       byte
-		fenceLen        int
-		fenceQuoteDepth int
-		prevBlank       = true
-		inIndentedCode  bool
-	)
-	for idx, rawLine := range lines {
-		unquoted, quoteDepth := stripBlockquoteMarkers(rawLine)
-		// CommonMark §5.1: leaving the blockquote depth that opened a fenced
-		// code block closes that block automatically before evaluating the new line.
-		if inFence && quoteDepth < fenceQuoteDepth {
-			inFence = false
-		}
-
-		bodyAfterContainers := stripListMarker(unquoted)
-		trimmedLeft := strings.TrimLeft(bodyAfterContainers, " ")
-		leadingSpaces := expandedIndentWidth(unquoted)
-
-		if !inFence {
-			if inIndentedCode {
-				if strings.TrimSpace(unquoted) == "" {
-					continue
-				}
-				if leadingSpaces >= 4 {
-					continue
-				}
-				inIndentedCode = false
-			} else if prevBlank && leadingSpaces >= 4 && strings.TrimSpace(unquoted) != "" {
-				inIndentedCode = true
-				prevBlank = false
-				continue
-			}
-		}
-
-		if leadingSpaces-expandedIndentWidth(bodyAfterContainers) < 4 || inFence {
-			if ch, n, ok := leadingFence(trimmedLeft); ok {
-				if !inFence {
-					inFence = true
-					fenceChar = ch
-					fenceLen = n
-					fenceQuoteDepth = quoteDepth
-					prevBlank = false
-					continue
-				}
-				if ch == fenceChar && n >= fenceLen && strings.TrimSpace(trimmedLeft[n:]) == "" {
-					inFence = false
-					prevBlank = false
-					continue
-				}
-			}
-		}
-		if inFence {
-			continue
-		}
-
-		prevBlank = strings.TrimSpace(unquoted) == ""
-		refs = append(refs, scanInlineSymbols(file, idx+1, unquoted)...)
+	source := []byte(content)
+	if len(source) == 0 {
+		return nil
 	}
+	newlines := indexNewlines(source)
+	doc := markdownParser.Parse(text.NewReader(source))
+
+	var refs []SymbolRef
+	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if !entering {
+			return ast.WalkContinue, nil
+		}
+		switch node := n.(type) {
+		case *ast.FencedCodeBlock, *ast.CodeBlock, *ast.HTMLBlock, *ast.RawHTML, *ast.AutoLink:
+			return ast.WalkSkipChildren, nil
+		case *ast.Text:
+			if isContinuationOfPrevText(node) {
+				return ast.WalkContinue, nil
+			}
+			inCodeSpan := node.Parent() != nil && node.Parent().Kind() == ast.KindCodeSpan
+			refs = append(refs, scanTextSegment(file, source, newlines, coalesceAdjacentText(node), inCodeSpan)...)
+		}
+		return ast.WalkContinue, nil
+	})
 	return refs
 }
 
-// maskHTMLComments replaces <!-- ... --> regions with spaces while preserving
-// newline characters so line numbers remain exact.
-func maskHTMLComments(s string) string {
-	if !strings.Contains(s, "<!--") {
-		return s
+// isContinuationOfPrevText reports whether node is immediately contiguous in
+// source with its preceding sibling *ast.Text (goldmark splits text segments
+// at candidate '_'/'*' delimiters during inline scanning).
+func isContinuationOfPrevText(node *ast.Text) bool {
+	prev, ok := node.PreviousSibling().(*ast.Text)
+	if !ok {
+		return false
 	}
-	buf := []byte(s)
-	i := 0
-	for i < len(buf) {
-		start := strings.Index(string(buf[i:]), "<!--")
-		if start < 0 {
-			break
-		}
-		start += i
-		endRel := strings.Index(string(buf[start+4:]), "-->")
-		end := len(buf)
-		if endRel >= 0 {
-			end = start + 4 + endRel + 3
-		}
-		for k := start; k < end; k++ {
-			if buf[k] != '\n' {
-				buf[k] = ' '
-			}
-		}
-		i = end
-	}
-	return string(buf)
+	return prev.Segment.Stop == node.Segment.Start &&
+		!prev.SoftLineBreak() &&
+		!prev.HardLineBreak() &&
+		prev.IsRaw() == node.IsRaw()
 }
 
-// stripBlockquoteMarkers strips leading CommonMark `>` markers (with up to 3
-// leading spaces each) and returns the remaining text plus blockquote depth.
-func stripBlockquoteMarkers(line string) (string, int) {
-	rest := line
-	depth := 0
+// coalesceAdjacentText merges contiguous sibling *ast.Text segments into a
+// single source byte range so snake_case identifiers like orders.unknown_rpc
+// are scanned whole while outer emphasis delimiters remain stripped.
+func coalesceAdjacentText(first *ast.Text) text.Segment {
+	seg := first.Segment
+	cur := first
 	for {
-		trimmed := strings.TrimLeft(rest, " ")
-		if len(rest)-len(trimmed) > 3 || !strings.HasPrefix(trimmed, ">") {
-			return rest, depth
+		next, ok := cur.NextSibling().(*ast.Text)
+		if !ok || cur.Segment.Stop != next.Segment.Start || cur.SoftLineBreak() || cur.HardLineBreak() || cur.IsRaw() != next.IsRaw() {
+			return seg
 		}
-		depth++
-		rest = trimmed[1:]
-		if strings.HasPrefix(rest, " ") {
-			rest = rest[1:]
-		} else if strings.HasPrefix(rest, "\t") {
-			rest = rest[1:]
-		}
+		seg.Stop = next.Segment.Stop
+		cur = next
 	}
 }
 
-// stripListMarker removes a single leading bullet (-, *, +) or ordered (1., 1))
-// list marker when followed by whitespace so fenced blocks inside list items are recognized.
-func stripListMarker(line string) string {
-	trimmed := strings.TrimLeft(line, " ")
-	if len(line)-len(trimmed) > 3 || len(trimmed) < 2 {
-		return line
-	}
-	if (trimmed[0] == '-' || trimmed[0] == '*' || trimmed[0] == '+') && (trimmed[1] == ' ' || trimmed[1] == '\t') {
-		return trimmed[2:]
-	}
-	n := 0
-	for n < len(trimmed) && n < 9 && trimmed[n] >= '0' && trimmed[n] <= '9' {
-		n++
-	}
-	if n > 0 && n+1 < len(trimmed) && (trimmed[n] == '.' || trimmed[n] == ')') && (trimmed[n+1] == ' ' || trimmed[n+1] == '\t') {
-		return trimmed[n+2:]
-	}
-	return line
-}
-
-// expandedIndentWidth computes leading indentation in spaces (tabs count as 4).
-func expandedIndentWidth(s string) int {
-	w := 0
-	for i := 0; i < len(s); i++ {
-		switch s[i] {
-		case ' ':
-			w++
-		case '\t':
-			w += 4
-		default:
-			return w
+// indexNewlines returns the byte offsets of every '\n' in source so AST byte
+// offsets map to exact 1-based line numbers via binary search.
+func indexNewlines(source []byte) []int {
+	var offsets []int
+	for i, b := range source {
+		if b == '\n' {
+			offsets = append(offsets, i)
 		}
 	}
-	return w
+	return offsets
 }
 
-// leadingFence detects a CommonMark fenced code block delimiter of >= 3 backticks or tildes.
-func leadingFence(trimmed string) (byte, int, bool) {
-	if len(trimmed) < 3 {
-		return 0, 0, false
-	}
-	ch := trimmed[0]
-	if ch != '`' && ch != '~' {
-		return 0, 0, false
-	}
-	n := 0
-	for n < len(trimmed) && trimmed[n] == ch {
-		n++
-	}
-	if n < 3 {
-		return 0, 0, false
-	}
-	if ch == '`' && strings.ContainsRune(trimmed[n:], '`') {
-		return 0, 0, false
-	}
-	return ch, n, true
+// lineForOffset returns the 1-based line number containing byte offset pos.
+func lineForOffset(newlines []int, pos int) int {
+	idx, _ := slices.BinarySearch(newlines, pos)
+	return idx + 1
 }
 
-// scanInlineSymbols scans a visible Markdown line for @<kind>:<target> anchors,
-// supporting inline code spans (`@service:orders`), emphasis (**@service:orders**),
-// links, and tables while rejecting escaped \@ and email/URL substrings (a@service:x).
-func scanInlineSymbols(file string, lineNum int, line string) []SymbolRef {
-	var (
-		refs       []SymbolRef
-		inCodeSpan bool
-		codeTicks  int
-	)
-	for i := 0; i < len(line); {
-		if line[i] == '`' {
-			ticks := 0
-			for i+ticks < len(line) && line[i+ticks] == '`' {
-				ticks++
-			}
-			if !inCodeSpan {
-				// Only enter code span if a matching closing run of `ticks` backticks exists on this line.
-				if hasClosingBackticks(line[i+ticks:], ticks) {
-					inCodeSpan = true
-					codeTicks = ticks
-				}
-			} else if ticks == codeTicks {
-				inCodeSpan = false
-				codeTicks = 0
-			}
-			i += ticks
-			continue
-		}
-		if !inCodeSpan && line[i] == '\\' && i+1 < len(line) {
-			i += 2
-			continue
-		}
-		if line[i] != '@' {
+// isEscapedAt reports whether source[absPos] is preceded by an odd number of
+// backslash escape bytes outside a code span.
+func isEscapedAt(source []byte, absPos int) bool {
+	slashes := 0
+	for i := absPos - 1; i >= 0 && source[i] == '\\'; i-- {
+		slashes++
+	}
+	return slashes%2 == 1
+}
+
+// scanTextSegment extracts @<kind>:<target> references from one ast.Text byte
+// segment while rejecting backslash-escaped \@ (outside code spans) and
+// email/path substrings such as support@service:example.com.
+func scanTextSegment(file string, source []byte, newlines []int, seg text.Segment, inCodeSpan bool) []SymbolRef {
+	segmentBytes := seg.Value(source)
+	var refs []SymbolRef
+	for i := 0; i < len(segmentBytes); {
+		if segmentBytes[i] != '@' {
 			i++
 			continue
 		}
-		if i > 0 && isEmailOrPathPrefixByte(line[i-1]) {
+		absPos := seg.Start + i
+		if !inCodeSpan && isEscapedAt(source, absPos) {
 			i++
 			continue
 		}
-		kind, target, consumed, ok := parseSymbolAt(line[i+1:])
+		if i > 0 && isEmailOrPathPrefixByte(segmentBytes[i-1]) {
+			i++
+			continue
+		}
+		kind, target, consumed, ok := parseSymbolAt(string(segmentBytes[i+1:]))
 		if !ok {
 			i++
 			continue
 		}
 		refs = append(refs, SymbolRef{
 			File:   file,
-			Line:   lineNum,
+			Line:   lineForOffset(newlines, absPos),
 			Kind:   SymbolKind(kind),
 			Target: target,
 		})
 		i += 1 + consumed
 	}
 	return refs
-}
-
-// hasClosingBackticks reports whether rest contains an exact run of want backticks.
-func hasClosingBackticks(rest string, want int) bool {
-	for i := 0; i < len(rest); {
-		if rest[i] != '`' {
-			i++
-			continue
-		}
-		n := 0
-		for i+n < len(rest) && rest[i+n] == '`' {
-			n++
-		}
-		if n == want {
-			return true
-		}
-		i += n
-	}
-	return false
 }
 
 // isEmailOrPathPrefixByte reports whether b precedes @ in an email address,
@@ -517,7 +400,7 @@ func parseSymbolAt(rest string) (string, string, int, bool) {
 		end++
 	}
 	rawTarget := after[:end]
-	target := strings.TrimRight(rawTarget, ".-/_")
+	target := strings.TrimRight(rawTarget, ".-/")
 	if target == "" {
 		return "", "", 0, false
 	}

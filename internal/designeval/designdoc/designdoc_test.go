@@ -45,6 +45,49 @@ Escaped \@service:literal_escaped is ignored.
 	assert.Empty(t, diags, "bold **@service:orders**, ./docs/... normalization, and quoted fences must validate cleanly")
 }
 
+func TestParseSkipsFencedHTMLCommentsAndLinkDestinations(t *testing.T) {
+	files := map[string]string{
+		"docs/design/index.md": `# Incident Platform Design
+
+See [this URL](https://example.com/path?q=@service:fictional_url "title @service:fictional_title") and [ref link][ext].
+Angle autolink <https://example.com/?q=@service:fictional_autolink> and bare URL https://example.com/?q=@service:fictional_gfm_url are ignored.
+Inline HTML comment <!-- @service:fictional_inline_comment --> is ignored.
+
+[ext]: https://example.com/?q=@service:fictional_ref_dest
+
+| Service | Operation |
+| --- | --- |
+| @service:intake | ` + "`@method:intake.ingest_alert`" + ` |
+
+Underscore emphasis around snake_case _@event:incident_events.alert_opened_ resolves cleanly.
+`,
+		"docs/design/intake.md": "# Intake\n\n" +
+			"```html\n<!-- example snippet with unclosed HTML comment\n<div>@service:fictional_in_html_fence</div>\n```\n\n" +
+			"Binds @service:intake after the fenced HTML snippet.\n",
+	}
+
+	parsed := designdoc.Parse(files)
+	inv := designdoc.SymbolInventory{
+		Services: setOf("intake"),
+		Methods:  setOf("intake.ingest_alert"),
+		Events:   setOf("incident_events.alert_opened"),
+	}
+
+	diags := designdoc.Validate(parsed, inv, false)
+	assert.Empty(t, diags, "unclosed <!-- inside fenced HTML and @service:... inside link/autolink URLs must not corrupt or false-match anchors")
+
+	// Verify exact 1-based line tracking when a real prose anchor is unresolved.
+	broken := map[string]string{
+		"docs/design/index.md":  "# Index\n\nOverview.\n",
+		"docs/design/intake.md": "# Intake\n\n```html\n<!-- unclosed\n```\n\nBinds @service:intake and calls @method:intake.missing_op.\n",
+	}
+	brokenDiags := designdoc.Validate(designdoc.Parse(broken), inv, false)
+	require.Len(t, brokenDiags, 1)
+	assert.Equal(t, "docs/design/intake.md", brokenDiags[0].File)
+	assert.Equal(t, 7, brokenDiags[0].Line)
+	assert.Equal(t, "@method:intake.missing_op", brokenDiags[0].TargetKey)
+}
+
 func TestValidateReportsMissingServiceDocsAndBrokenAnchors(t *testing.T) {
 	files := map[string]string{
 		"docs/design/orders.md": "# Orders\n\nMentions @method:orders.unknown_rpc without binding service anchor.\n",
