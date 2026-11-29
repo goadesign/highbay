@@ -808,6 +808,28 @@ func TestDownSweepErrorDoesNotReportSuccess(t *testing.T) {
 	assert.NotContains(t, out.String(), "Highbay is down.")
 }
 
+// TestWaitChorusEndpointAbsentPreservesHTTPStatusWhenDeadlineClipsFinalProbe
+// verifies that when earlier probes observed an HTTP error response and the
+// shutdown verification deadline clips a later in-flight probe, the returned
+// error keeps the last completed HTTP status instead of replacing it with
+// context.DeadlineExceeded.
+func TestWaitChorusEndpointAbsentPreservesHTTPStatusWhenDeadlineClipsFinalProbe(t *testing.T) {
+	t.Parallel()
+	started := time.Now()
+	err := waitChorusEndpointAbsent(t.Context(), "127.0.0.1:9440", func(epCtx context.Context, _ string) (int, bool, error) {
+		// Return 503 until waitCtx has less than chorusHealthProbeTimeout left,
+		// so the next probe's deadline is clipped by waitCtx rather than timing
+		// out on its own per-probe budget.
+		if time.Since(started) < chorusShutdownVerifyTimeout-chorusHealthProbeTimeout+100*time.Millisecond {
+			return http.StatusServiceUnavailable, false, nil
+		}
+		<-epCtx.Done()
+		return 0, false, epCtx.Err()
+	})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "still answered HTTP 503 after chorus down")
+}
+
 // expiredProjectStateFixture makes a deleted workspace's initialized state
 // eligible for removal inside the test runtime's isolated operator root.
 func expiredProjectStateFixture(t *testing.T, rt projectRuntime) *project.State {

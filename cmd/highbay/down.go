@@ -290,6 +290,10 @@ func waitChorusEndpointAbsent(
 ) error {
 	waitCtx, cancel := context.WithTimeout(ctx, chorusShutdownVerifyTimeout)
 	defer cancel()
+	var (
+		lastCode int
+		lastErr  error
+	)
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -300,14 +304,23 @@ func waitChorusEndpointAbsent(
 		if err == nil && absent {
 			return nil
 		}
+		// Keep the last completed probe outcome when waitCtx expires mid-probe
+		// on the final iteration so the returned error reports the real HTTP
+		// status or transport failure instead of a clipped deadline error.
+		if !errors.Is(err, context.DeadlineExceeded) || waitCtx.Err() == nil || (lastCode == 0 && lastErr == nil) {
+			lastCode, lastErr = code, err
+		}
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-waitCtx.Done():
-			if err != nil {
-				return fmt.Errorf("Chorus at http://%s is still reachable after chorus down: %w", host, err)
+			if err := ctx.Err(); err != nil {
+				return err
 			}
-			return fmt.Errorf("Chorus at http://%s still answered HTTP %d after chorus down", host, code)
+			if lastErr != nil {
+				return fmt.Errorf("Chorus at http://%s is still reachable after chorus down: %w", host, lastErr)
+			}
+			return fmt.Errorf("Chorus at http://%s still answered HTTP %d after chorus down", host, lastCode)
 		case <-time.After(50 * time.Millisecond):
 		}
 	}

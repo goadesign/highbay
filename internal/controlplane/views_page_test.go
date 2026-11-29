@@ -811,6 +811,7 @@ await until(
   () => page.$("#highbay-approve-and-merge") && !page.$("#highbay-approve-and-merge").disabled,
   "Approve & Merge did not enable"
 );
+const initialVersion = JSON.parse(page.sent("GET", "/changes")[0].answer).version;
 await control(origin, "act", { key: "dirty-repo" });
 page.$("#highbay-approve-and-merge").click();
 await until(
@@ -828,31 +829,52 @@ expect(
 
 // F17b (recorded approval): holding or failing a re-read of review_verification
 // must not leave Merge into <branch> enabled on cached recorded approval.
-// Let the background wait_for_changes refresh from approve_and_merge settle first
-// so the reopen below owns the single held review_verification read.
+// Let the post-approval wait_for_changes + list/build/review refreshes settle
+// completely before arming the hold + 503 reply so the reopen owns the single
+// review_verification read.
 const recordedReviewPath = "/verifications/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/review";
-await until(
-  () =>
+await until(() => {
+  const changesReqs = page.sent("GET", "/changes");
+  const latestChanges = changesReqs[changesReqs.length - 1];
+  const latestVersion =
+    latestChanges && latestChanges.answer ? JSON.parse(latestChanges.answer).version : "";
+  const parkedOnLatest = page
+    .sent("GET", "/change-updates")
+    .some(
+      (r) =>
+        r.status === undefined &&
+        new URLSearchParams(r.search).get("since") === latestVersion
+    );
+  return (
     page.$("#highbay-nav-changes") &&
-    page.sent("GET", "/change-updates").filter((r) => r.status !== undefined).length >= 1 &&
-    page.sent("GET", "/change-updates").some((r) => r.status === undefined) &&
-    page.sent("GET", "/changes").length >= 2 &&
-    page.sent("GET", "/changes").every((r) => r.status !== undefined) &&
-    page.sent("GET", recordedReviewPath).length >= 2 &&
-    page.sent("GET", recordedReviewPath).every((r) => r.status !== undefined),
-  "post-approval background review refresh did not settle"
-);
+    page.$("#highbay-merge-change") &&
+    !page.$("#highbay-merge-change").disabled &&
+    latestVersion !== "" &&
+    latestVersion !== initialVersion &&
+    parkedOnLatest &&
+    changesReqs.every((r) => r.status !== undefined) &&
+    page.sent("GET", "/changes/chg-merge-retry").every((r) => r.status !== undefined) &&
+    page.sent("GET", "/changes/chg-merge-retry/build").every((r) => r.status !== undefined) &&
+    page.sent("GET", "/changes/chg-merge-retry/verifications").every((r) => r.status !== undefined) &&
+    page.sent("GET", recordedReviewPath).every((r) => r.status !== undefined)
+  );
+}, "post-approval background review refresh did not settle");
+page.$("#highbay-nav-changes").click();
+await until(() => page.$("#highbay-open-change-chg-merge-retry"), "Board did not show card");
+const reviewCountBeforeOpen = page.sent("GET", recordedReviewPath).length;
 await control(origin, "hold", { key: "GET " + recordedReviewPath });
 await control(origin, "reply", {
   key: "GET " + recordedReviewPath,
   status: 503,
   body: { name: "unavailable", id: "rev-503", message: "Promotion target temporarily unreachable.", temporary: true, timeout: false, fault: false },
 });
-page.$("#highbay-nav-changes").click();
-await until(() => page.$("#highbay-open-change-chg-merge-retry"), "Board did not show card");
 page.$("#highbay-open-change-chg-merge-retry").click();
 await until(
-  () => !page.$("#highbay-merge-change") && (!page.$("#highbay-approve-and-merge") || page.$("#highbay-approve-and-merge").disabled),
+  () =>
+    page.sent("GET", recordedReviewPath).length > reviewCountBeforeOpen &&
+    page.sent("GET", recordedReviewPath).some((r) => r.status === undefined) &&
+    !page.$("#highbay-merge-change") &&
+    (!page.$("#highbay-approve-and-merge") || page.$("#highbay-approve-and-merge").disabled),
   "in-flight review_verification refresh left Merge enabled on cached recorded review"
 );
 await control(origin, "release", { key: "GET " + recordedReviewPath });
