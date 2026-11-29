@@ -238,21 +238,34 @@ func (f *FlowExpr) EvalName() string {
 	return fmt.Sprintf("flow %q in %s", f.Key, f.Story.EvalName())
 }
 
-// Complete reports whether the flow has a start/trigger, at least one outcome,
-// every declared branch has at least one outcome, and no open questions or
-// decisions remain on the flow or any of its steps. Call it after successful
-// Goa evaluation; it does not replace mechanical validation.
+// Complete reports whether the flow is structurally complete: it has a trunk
+// start/trigger, at least one trunk outcome, every declared branch is non-empty
+// with at least one outcome, all causal v2 steps and branch roots are reachable
+// from the trunk start/trigger via After/When links, and no legacy v1 Questions
+// remain open. Declared v2 Decisions do not hide a structurally complete flow
+// from the finished set: Change Card Agreement joins DeclaredDecisions() with
+// server-owned answers, Option transition verdicts, and Skeptic finding links.
 func (f *FlowExpr) Complete() bool {
-	if len(f.Questions) > 0 || len(f.Decisions) > 0 {
+	if len(f.Questions) > 0 {
 		return false
 	}
-	var start, outcome bool
+	var (
+		startKey string
+		starts   int
+		outcome  bool
+	)
 	for _, step := range f.Steps {
-		if len(step.Questions) > 0 || len(step.Decisions) > 0 {
+		if len(step.Questions) > 0 {
 			return false
 		}
-		start = start || step.InitiatesFlow()
-		outcome = outcome || step.ResolvesOutcome()
+		if step.InitiatesFlow() {
+			starts++
+			startKey = step.Key
+		}
+		outcome = outcome || (step.ResolvesOutcome() && !step.InitiatesFlow())
+	}
+	if starts != 1 || !outcome {
+		return false
 	}
 	for _, branch := range f.Branches {
 		if len(branch.Steps) == 0 {
@@ -260,7 +273,7 @@ func (f *FlowExpr) Complete() bool {
 		}
 		branchOutcome := false
 		for _, step := range branch.Steps {
-			if len(step.Questions) > 0 || len(step.Decisions) > 0 {
+			if len(step.Questions) > 0 {
 				return false
 			}
 			branchOutcome = branchOutcome || step.ResolvesOutcome()
@@ -269,7 +282,37 @@ func (f *FlowExpr) Complete() bool {
 			return false
 		}
 	}
-	return start && outcome
+	if f.isCausalFlow() {
+		if !allStepsReachableFrom(startKey, f.Steps, f.Steps) {
+			return false
+		}
+		for _, branch := range f.Branches {
+			combined := make([]*StepExpr, 0, len(f.Steps)+len(branch.Steps))
+			combined = append(combined, f.Steps...)
+			combined = append(combined, branch.Steps...)
+			if !allStepsReachableFrom(startKey, combined, branch.Steps) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// DeclaredDecisions returns all flow-level and step-level Decision declarations
+// across trunk and branches in deterministic declaration order so the Change
+// Card Agreement gate can verify every Decision has a recorded answer.
+func (f *FlowExpr) DeclaredDecisions() []*DecisionExpr {
+	var out []*DecisionExpr
+	out = append(out, f.Decisions...)
+	for _, step := range f.Steps {
+		out = append(out, step.Decisions...)
+	}
+	for _, branch := range f.Branches {
+		for _, step := range branch.Steps {
+			out = append(out, step.Decisions...)
+		}
+	}
+	return out
 }
 
 // Validate checks step, branch, example, question, and decision keys, actor/area
@@ -425,4 +468,46 @@ func (f *FlowExpr) declaredStepSet() map[string]struct{} {
 // can be drafted before system boundaries exist.
 func (s *StepExpr) requiresActor() bool {
 	return s.Kind == Start || s.Kind == Action || s.Kind == Outcome || s.Kind == TriggerKind
+}
+
+// isCausalFlow reports whether f uses v2 causal steps, explicit After/When edges, or Branches.
+func (f *FlowExpr) isCausalFlow() bool {
+	if len(f.Branches) > 0 {
+		return true
+	}
+	for _, step := range f.Steps {
+		if step.Kind == TriggerKind || step.Kind == HappensKind || step.Kind == ReactionKind || len(step.AfterKeys) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// allStepsReachableFrom reports whether every step in required is reachable
+// from startKey along directed AfterKeys edges within graphSteps.
+func allStepsReachableFrom(startKey string, graphSteps, required []*StepExpr) bool {
+	adj := make(map[string][]string, len(graphSteps))
+	for _, s := range graphSteps {
+		for _, pred := range s.AfterKeys {
+			adj[pred] = append(adj[pred], s.Key)
+		}
+	}
+	reachable := map[string]bool{startKey: true}
+	queue := []string{startKey}
+	for len(queue) > 0 {
+		curr := queue[0]
+		queue = queue[1:]
+		for _, next := range adj[curr] {
+			if !reachable[next] {
+				reachable[next] = true
+				queue = append(queue, next)
+			}
+		}
+	}
+	for _, req := range required {
+		if !reachable[req.Key] {
+			return false
+		}
+	}
+	return true
 }

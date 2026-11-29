@@ -13,12 +13,16 @@ func TestParseAndValidateModularDesignDocs(t *testing.T) {
 	files := map[string]string{
 		"docs/design/index.md": `# Orders Platform Design
 
-Overview covering @flow:place-order and @flow:refund-order across @service:gateway, @service:orders, and @service:refunds.
+Overview covering @flow:place-order and *@flow:refund-order* across **@service:gateway**, _@service:orders_, and [@service:refunds](#refunds).
 Contact support@service:ignore.example.com (email must not match).
+Escaped \@service:literal_escaped is ignored.
+<!-- @service:commented_out -->
 
-` + "```go\n// @service:nonexistent_inside_fenced_code_block\n```\n",
-		"docs/design/gateway.md":                       "# Gateway\n\nBinds `@service:gateway` (`@method:gateway.place_order`) calling `@client:gateway.orders`.\n",
-		"docs/design/orders.md":                        "# Orders\n\nBinds @service:orders (`@method:orders.create_order`), publishing `@event:order_events.order.placed` and dispatching `@event:refund_jobs.issue_refund`.\n",
+` + "```go\n// @service:nonexistent_inside_fenced_code_block\n```\n\n" +
+			"> Quoted example:\n> ```go\n> // @service:fictional_inside_quoted_fence\n> ```\n\n" +
+			"- List item fence:\n  ~~~go\n  // @method:fictional.list_fence\n  ~~~\n",
+		"./docs/design/gateway.md":                     "# Gateway\n\nBinds **@service:gateway** (`@method:gateway.place_order`) calling `@client:gateway.orders`.\n",
+		"./docs/design/orders.md":                      "# Orders\n\nBinds **@service:orders** (`@method:orders.create_order`), publishing `@event:order_events.order.placed` and dispatching `@event:refund_jobs.issue_refund`.\n",
 		"docs/design/refunds.md":                       "# Refunds\n\nBinds @service:refunds (`@method:refunds.issue_refund`).\n",
 		"docs/design/decisions/settlement-boundary.md": "# Settlement Boundary\n\nSettled for @service:refunds.\n",
 	}
@@ -38,7 +42,7 @@ Contact support@service:ignore.example.com (email must not match).
 	}
 
 	diags := designdoc.Validate(parsed, inv, false)
-	assert.Empty(t, diags)
+	assert.Empty(t, diags, "bold **@service:orders**, ./docs/... normalization, and quoted fences must validate cleanly")
 }
 
 func TestValidateReportsMissingServiceDocsAndBrokenAnchors(t *testing.T) {
@@ -54,8 +58,6 @@ func TestValidateReportsMissingServiceDocsAndBrokenAnchors(t *testing.T) {
 	diags := designdoc.Validate(parsed, inv, false)
 	require.Len(t, diags, 4)
 
-	codes := []string{diags[0].Code, diags[1].Code, diags[2].Code, diags[3].Code}
-	assert.Contains(t, codes, designdoc.CodeMissingDocAnchor)
 	assert.Equal(t, "docs/design/index.md", diags[0].File)
 	assert.Equal(t, designdoc.CodeMissingServiceDoc, diags[0].Code)
 	assert.Equal(t, "docs/design/orders.md", diags[1].File)
@@ -64,7 +66,7 @@ func TestValidateReportsMissingServiceDocsAndBrokenAnchors(t *testing.T) {
 	assert.Equal(t, "docs/design/refunds.md", diags[3].File)
 }
 
-func TestValidatePreservesV1SingleDocFallback(t *testing.T) {
+func TestValidateTemporaryLegacySingleDocBridge(t *testing.T) {
 	files := map[string]string{
 		"docs/design.md": "# Legacy Orders Service\n\nCovers @flow:place-order.\n",
 	}
@@ -76,7 +78,6 @@ func TestValidatePreservesV1SingleDocFallback(t *testing.T) {
 
 	assert.Empty(t, designdoc.Validate(parsed, inv, true))
 
-	// Broken anchors inside v1 docs/design.md are still caught.
 	invBroken := designdoc.SymbolInventory{
 		Services: setOf("orders"),
 		Flows:    setOf(),

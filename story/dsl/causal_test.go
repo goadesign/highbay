@@ -143,7 +143,8 @@ func TestAreasBranchesExamplesAndDecisions(t *testing.T) {
 	assert.Empty(t, story.Areas[1].ContainerKey)
 
 	flow := story.Flows[0]
-	assert.False(t, flow.Complete(), "open Decision keeps flow incomplete until resolved and removed")
+	assert.True(t, flow.Complete(), "structurally complete causal flow stays in finished set while Change Card owns Decision answer state")
+	require.Len(t, flow.DeclaredDecisions(), 1)
 
 	require.Len(t, flow.Branches, 1)
 	assert.Equal(t, "ineligible-window", flow.Branches[0].Label)
@@ -164,10 +165,38 @@ func TestAreasBranchesExamplesAndDecisions(t *testing.T) {
 	assert.False(t, dec.Options[0].Draft)
 	assert.True(t, dec.Options[2].NoChange)
 	assert.True(t, dec.Options[3].Draft)
+}
 
-	// Once open Decisions are resolved and removed, flow.Complete() becomes true.
-	flow.Decisions = nil
-	assert.True(t, flow.Complete())
+func TestDisconnectedCausalStepsRemainUnfinishedDrafts(t *testing.T) {
+	root := runDSL(t, func() {
+		Story("Orders", func() {
+			Actor("buyer", "Buyer")
+			Flow("disconnected-outcome", "Outcome lacks After link", func() {
+				Trigger("submit", "buyer", "Submits cart")
+				Happens("stored", "Order stored", func() {
+					// Missing After("submit"): valid draft, not structurally complete.
+					AsOutcome()
+				})
+			})
+			Flow("disconnected-branch", "Branch root lacks After link", func() {
+				Trigger("submit", "buyer", "Submits cart")
+				Happens("stored", "Order stored", func() {
+					After("submit")
+					AsOutcome()
+				})
+				Branch("declined", func() {
+					Happens("rejected", "Card declined", func() {
+						// Missing After("submit"): branch is not reachable from Trigger.
+						AsOutcome()
+					})
+				})
+			})
+		})
+	})
+
+	require.Len(t, root.Stories[0].Flows, 2)
+	assert.False(t, root.Stories[0].Flows[0].Complete(), "disconnected causal outcome must not be marked complete")
+	assert.False(t, root.Stories[0].Flows[1].Complete(), "disconnected causal branch must not be marked complete")
 }
 
 func TestCausalValidationFailures(t *testing.T) {
@@ -237,6 +266,16 @@ func TestCausalValidationFailures(t *testing.T) {
 				})
 			},
 			want: "not allowed inside a branch",
+		},
+		{
+			name: "AsOutcome on Trigger step",
+			dsl: func() {
+				Actor("buyer", "Buyer")
+				Flow("f", "F", func() {
+					Trigger("start", "buyer", "Starts", func() { AsOutcome() })
+				})
+			},
+			want: "AsOutcome() is not valid on trigger",
 		},
 		{
 			name: "Sees on non-trigger step",

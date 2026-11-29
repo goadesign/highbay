@@ -46,7 +46,7 @@ func TestPulseStreamsAndPoolsCoexistWithGoaDSL(t *testing.T) {
 				goadsl.Description("Executes payment refund.")
 			})
 			MaxQueuedJobs(1000)
-			AckGracePeriod("30s")
+			RecoveryGrace("30s")
 		})
 	})
 
@@ -72,7 +72,7 @@ func TestPulseStreamsAndPoolsCoexistWithGoaDSL(t *testing.T) {
 	pool := root.Pools[0]
 	assert.Equal(t, "refund_jobs", pool.Key)
 	assert.Equal(t, 1000, pool.MaxQueuedJobs)
-	assert.Equal(t, "30s", pool.AckGracePeriod)
+	assert.Equal(t, "30s", pool.RecoveryGrace)
 	require.Len(t, pool.Jobs, 1)
 	assert.Equal(t, "issue_refund", pool.Jobs[0].Key)
 	assert.Equal(t, "RefundJobPayload", pool.Jobs[0].PayloadTypeName)
@@ -134,24 +134,24 @@ func TestPulseDefaultRetentionAndValidationErrors(t *testing.T) {
 			want: "must be >= 1",
 		},
 		{
-			name: "invalid AckGracePeriod",
+			name: "invalid RecoveryGrace",
 			dsl: func() {
 				Pool("jobs", func() {
 					Job("work", "Payload")
-					AckGracePeriod("not-a-duration")
+					RecoveryGrace("not-a-duration")
 				})
 			},
-			want: "invalid AckGracePeriod",
+			want: "invalid RecoveryGrace",
 		},
 		{
-			name: "non-positive AckGracePeriod",
+			name: "non-positive RecoveryGrace",
 			dsl: func() {
 				Pool("jobs", func() {
 					Job("work", "Payload")
-					AckGracePeriod("0s")
+					RecoveryGrace("0s")
 				})
 			},
-			want: "invalid AckGracePeriod",
+			want: "invalid RecoveryGrace",
 		},
 		{
 			name: "invalid payload type kind",

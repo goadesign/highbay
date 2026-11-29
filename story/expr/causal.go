@@ -373,6 +373,9 @@ func validateStepCausalBindings(
 	if step.AgentKey != "" && !keyPattern.MatchString(step.AgentKey) {
 		verr.Add(step, "invalid agent key %q: must match %s", step.AgentKey, keyPattern.String())
 	}
+	if step.InitiatesFlow() && step.IsOutcome {
+		verr.Add(step, "AsOutcome() is not valid on %s %q; declare a separate outcome step", step.Kind, step.Key)
+	}
 	if step.SeesText != "" && !step.InitiatesFlow() {
 		verr.Add(step, "Sees(...) is only valid on a Trigger or StartsWith step")
 	}

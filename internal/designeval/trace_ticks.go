@@ -29,10 +29,12 @@ type (
 		Steps []TraceStepSpec
 	}
 
-	// TraceStepSpec describes one causal or legacy v1 step for tick compilation.
+	// TraceStepSpec describes one causal or legacy step for tick compilation.
 	TraceStepSpec struct {
 		// Key is the Flow-scoped step key.
 		Key string
+		// ActorKey is the optional Story Actor key on Start/Trigger steps.
+		ActorKey string
 		// Kind is "start", "step", "outcome", "trigger", "happens", or "reaction".
 		Kind string
 		// IsOutcome marks a Happens or Reaction step as an observable Flow outcome.
@@ -53,7 +55,7 @@ type (
 
 	// TraceCallRef names a Goa service method or MCP tool invoked by a step.
 	TraceCallRef struct {
-		// ServiceKey names the target Goa Service / C4 Container key.
+		// ServiceKey names the target Goa Service or C4 Container key.
 		ServiceKey string
 		// OperationKey names the invoked method or MCP tool.
 		OperationKey string
@@ -87,11 +89,15 @@ type (
 		Expect string
 	}
 
-	// CrossLayerBindings supplies resolved C4 containers, edges, and operations
-	// when architecture layers coexist with Story declarations.
+	// CrossLayerBindings supplies resolved C4 containers, service-to-container
+	// mappings, edges, and operations when architecture layers coexist with Story.
 	CrossLayerBindings struct {
 		// AreaContainers maps Story Area keys to C4 Container keys.
 		AreaContainers map[string]string
+		// ServiceContainers maps Goa Service names to their owning C4 Container keys
+		// when a Container overrides Key(...) independently of ServiceName; falls back
+		// to ServiceName when ServiceName itself is a declared key in Containers.
+		ServiceContainers map[string]string
 		// Containers holds the set of declared C4 Container keys.
 		Containers map[string]bool
 		// EdgeKeys maps canonical binding keys (see CallEdgeLookupKey, StreamEdgeLookupKey,
@@ -120,13 +126,13 @@ type (
 		AreaKey string `json:"area_key,omitempty"`
 		// ContainerKey is the resolved C4 Container key when bound.
 		ContainerKey string `json:"container_key,omitempty"`
-		// C4EdgeKey is the resolved C4 relationship key/ID traversed by this step when bound.
-		C4EdgeKey string `json:"c4_edge_key,omitempty"`
-		// ContractRef summarizes the primary method, tool, stream topic, or pool job exercised.
+		// C4EdgeKeys lists all resolved C4 relationship keys/IDs traversed by this step in order.
+		C4EdgeKeys []string `json:"c4_edge_keys,omitempty"`
+		// ContractRef summarizes the methods, tools, stream topics, or pool jobs exercised.
 		ContractRef string `json:"contract_ref,omitempty"`
 		// ValueSummary carries the concrete Example Input, StepValue, or Expect string at this step.
 		ValueSummary string `json:"value_summary,omitempty"`
-		// Unbound is true when the step has no resolved C4 Container or references an undeclared contract.
+		// Unbound is true when the step has no resolved C4 Container or any declared contract/edge is missing.
 		Unbound bool `json:"unbound,omitempty"`
 	}
 
@@ -135,8 +141,8 @@ type (
 	StructuralSnapshot struct {
 		// Containers maps C4 Container key to its kind and canonical summary/content digest.
 		Containers map[string]ContainerSnap
-		// Calls maps CallSnapKey(caller, target, operation) to its transport ("grpc", "http", "mcp").
-		Calls map[string]string
+		// Calls maps CallSnapKey(callerContainer, targetContainer, operation) to its transport and signature fingerprint.
+		Calls map[string]CallSnap
 		// Streams holds "streamKey|topic" entries present in the evaluated design.
 		Streams map[string]bool
 		// Confirmations holds step keys gated by RequiresConfirmation.
@@ -150,6 +156,14 @@ type (
 		// Kind is "service", "agent", "mcp", "store", or "external".
 		Kind string
 		// Fingerprint is a deterministic digest over the container's declared state/contracts.
+		Fingerprint string
+	}
+
+	// CallSnap records a cross-container call's transport and operation schema fingerprint.
+	CallSnap struct {
+		// Transport is "grpc", "http", or "mcp".
+		Transport string
+		// Fingerprint is a deterministic digest over the invoked method/tool payload, result, and error schemas.
 		Fingerprint string
 	}
 
@@ -198,7 +212,7 @@ type (
 
 	// VerifiedDecisionTransition records an answered Decision whose Option deltas
 	// passed verification on a specific revision transition, enabling supersession
-	// tracking if a subsequent Decision answer or gesture modifies those keys.
+	// tracking if a subsequent Decision answer or manual edit modifies those keys.
 	VerifiedDecisionTransition struct {
 		// DecisionKey is the answered Decision's stable key.
 		DecisionKey string
@@ -217,9 +231,10 @@ const (
 	CodeOptionMismatch = "option_mismatch"
 )
 
-// CallEdgeLookupKey formats the canonical CrossLayerBindings.EdgeKeys key for a service/MCP call.
-func CallEdgeLookupKey(callerContainer, targetService, operation string) string {
-	return fmt.Sprintf("call:%s->%s:%s", callerContainer, targetService, operation)
+// CallEdgeLookupKey formats the canonical CrossLayerBindings.EdgeKeys key for a
+// cross-container call between callerContainer and targetContainer.
+func CallEdgeLookupKey(callerContainer, targetContainer, operation string) string {
+	return fmt.Sprintf("call:%s->%s:%s", callerContainer, targetContainer, operation)
 }
 
 // StreamEdgeLookupKey formats the canonical CrossLayerBindings.EdgeKeys key for a Pulse stream publication.
@@ -242,7 +257,7 @@ func StreamSnapKey(streamKey, topic string) string {
 	return streamKey + "|" + topic
 }
 
-// CompileTraceTicks compiles a causal or legacy v1 Flow into deterministic
+// CompileTraceTicks compiles a causal or legacy Flow into deterministic
 // topological TraceTicks for the trunk path (BranchID == "") and every declared
 // alternate Branch, overlaying optional Example values onto step cues.
 func CompileTraceTicks(
@@ -279,7 +294,9 @@ func CompileTraceTicks(
 }
 
 // VerifyOptionTransition checks whether the structural transition from before
-// to after satisfies every assertion in expectation for decisionKey.
+// to after performs every actual state transition promised in expectation for
+// decisionKey, rejecting pre-existing no-ops when an addition, change, removal,
+// or move was promised.
 func VerifyOptionTransition(
 	decisionKey string,
 	expectation OptionExpectation,
@@ -307,7 +324,7 @@ func VerifyOptionTransition(
 
 	var diags []OptionDiagnostic
 	for _, d := range expectation.Deltas {
-		if msg := checkSingleOptionDelta(d, before, after); msg != "" {
+		if msg := checkTransitionDelta(d, before, after); msg != "" {
 			diags = append(diags, OptionDiagnostic{
 				Code:        CodeOptionMismatch,
 				DecisionKey: decisionKey,
@@ -320,10 +337,10 @@ func VerifyOptionTransition(
 }
 
 // FindSupersededDecisions inspects chronologically ordered verified Decision
-// transitions against current. When a later Decision transition (or subsequent
-// manual edit) modifies an element established by an earlier verified Decision,
-// FindSupersededDecisions maps earlierDecisionKey -> supersedingKey so Studio
-// displays "Superseded by <key>" instead of deadlocking Agreement (Plan §1.3).
+// transitions against current. When an earlier Decision's verified post-state
+// no longer holds in current, FindSupersededDecisions attributes supersession
+// to the first subsequent Decision whose Before still satisfied the post-state
+// and whose After broke it, or to "intervening_edit" when broken between decisions.
 func FindSupersededDecisions(
 	history []VerifiedDecisionTransition,
 	current StructuralSnapshot,
@@ -333,12 +350,16 @@ func FindSupersededDecisions(
 		if item.Expectation.Draft || item.Expectation.NoStructuralChange {
 			continue
 		}
-		if stillHoldsInSnapshot(item.Expectation.Deltas, item.Before, current) {
+		if allPostStatesHold(item, current) {
 			continue
 		}
-		superseder := "subsequent_edit"
+		superseder := "intervening_edit"
 		for j := i + 1; j < len(history); j++ {
-			if !stillHoldsInSnapshot(item.Expectation.Deltas, item.Before, history[j].After) {
+			if !allPostStatesHold(item, history[j].Before) {
+				// Already broken before history[j] was applied -> intervening manual edit.
+				break
+			}
+			if !allPostStatesHold(item, history[j].After) {
 				superseder = history[j].DecisionKey
 				break
 			}
@@ -348,8 +369,8 @@ func FindSupersededDecisions(
 	return superseded
 }
 
-// normalizeLegacySequentialDeps chains v1 StartsWith -> Step -> Outcome flows
-// sequentially when zero explicit AfterKeys exist anywhere in the flow.
+// normalizeLegacySequentialDeps chains temporary pre-cutover StartsWith -> Step -> Outcome
+// flows sequentially when zero explicit AfterKeys exist anywhere in the flow.
 func normalizeLegacySequentialDeps(trunk []TraceStepSpec, branches []TraceBranchSpec) []TraceStepSpec {
 	if len(branches) > 0 {
 		return trunk
@@ -484,8 +505,9 @@ func compilePathTicks(
 	return ticks, nil
 }
 
-// buildStepCue resolves container, C4 edge, contract reference, unbound status,
-// and Example payload summary for a single step.
+// buildStepCue resolves container, all traversed C4 edges, contract references,
+// unbound status, and Example payload summary for a single step—checking every
+// declared Calls, Publications, Dispatches, and Processes binding independently.
 func buildStepCue(
 	step TraceStepSpec,
 	bindings CrossLayerBindings,
@@ -495,67 +517,80 @@ func buildStepCue(
 	unbound := containerKey == "" || !bindings.Containers[containerKey]
 
 	var (
-		edgeKey      string
+		edgeKeys     []string
 		contractRefs []string
 	)
+	appendEdge := func(k string) {
+		if k != "" && !slices.Contains(edgeKeys, k) {
+			edgeKeys = append(edgeKeys, k)
+		}
+	}
+
 	for _, call := range step.Calls {
 		ref := call.ServiceKey + "." + call.OperationKey
 		contractRefs = append(contractRefs, ref)
 		if !bindings.Operations[ref] {
 			unbound = true
 		}
-		if edgeKey == "" && containerKey != "" {
-			if callerContainer := containerKey; callerContainer != call.ServiceKey {
-				if k, ok := bindings.EdgeKeys[CallEdgeLookupKey(callerContainer, call.ServiceKey, call.OperationKey)]; ok {
-					edgeKey = k
+		targetContainer := bindings.resolveServiceContainer(call.ServiceKey)
+		if targetContainer == "" {
+			unbound = true
+			continue
+		}
+		if containerKey != "" {
+			if containerKey != targetContainer {
+				if k, ok := bindings.EdgeKeys[CallEdgeLookupKey(containerKey, targetContainer, call.OperationKey)]; ok {
+					appendEdge(k)
 				} else {
 					unbound = true
 				}
 			}
-		} else if edgeKey == "" && step.InitiatesFlow() {
-			// External actor Trigger calling an ingress service directly.
-			if k, ok := bindings.EdgeKeys[CallEdgeLookupKey(step.AreaKey, call.ServiceKey, call.OperationKey)]; ok {
-				edgeKey = k
+		} else if step.InitiatesFlow() && step.ActorKey != "" {
+			if k, ok := bindings.EdgeKeys[CallEdgeLookupKey(step.ActorKey, targetContainer, call.OperationKey)]; ok {
+				appendEdge(k)
 			}
 		}
 	}
+
 	for _, pub := range step.Publications {
 		ref := pub.StreamKey + "." + pub.Topic
 		contractRefs = append(contractRefs, ref)
 		if !bindings.Operations[ref] {
 			unbound = true
 		}
-		if edgeKey == "" && containerKey != "" {
+		if containerKey != "" {
 			if k, ok := bindings.EdgeKeys[StreamEdgeLookupKey(containerKey, pub.StreamKey, pub.Topic)]; ok {
-				edgeKey = k
+				appendEdge(k)
 			} else {
 				unbound = true
 			}
 		}
 	}
+
 	for _, disp := range step.Dispatches {
 		ref := disp.PoolKey + "." + disp.JobKey
 		contractRefs = append(contractRefs, ref)
 		if !bindings.Operations[ref] {
 			unbound = true
 		}
-		if edgeKey == "" && containerKey != "" {
+		if containerKey != "" {
 			if k, ok := bindings.EdgeKeys[PoolEdgeLookupKey("disp", containerKey, disp.PoolKey, disp.JobKey)]; ok {
-				edgeKey = k
+				appendEdge(k)
 			} else {
 				unbound = true
 			}
 		}
 	}
+
 	if step.Processes != nil {
 		ref := step.Processes.PoolKey + "." + step.Processes.JobKey
 		contractRefs = append(contractRefs, ref)
 		if !bindings.Operations[ref] {
 			unbound = true
 		}
-		if edgeKey == "" && containerKey != "" {
+		if containerKey != "" {
 			if k, ok := bindings.EdgeKeys[PoolEdgeLookupKey("proc", containerKey, step.Processes.PoolKey, step.Processes.JobKey)]; ok {
-				edgeKey = k
+				appendEdge(k)
 			} else {
 				unbound = true
 			}
@@ -577,11 +612,23 @@ func buildStepCue(
 		StepKey:      step.Key,
 		AreaKey:      step.AreaKey,
 		ContainerKey: containerKey,
-		C4EdgeKey:    edgeKey,
+		C4EdgeKeys:   edgeKeys,
 		ContractRef:  strings.Join(contractRefs, ", "),
 		ValueSummary: valueSummary,
 		Unbound:      unbound,
 	}
+}
+
+// resolveServiceContainer maps a Goa Service key to its owning C4 Container key,
+// honoring explicit ServiceContainers mappings before direct Container key match.
+func (b CrossLayerBindings) resolveServiceContainer(serviceKey string) string {
+	if c, ok := b.ServiceContainers[serviceKey]; ok && b.Containers[c] {
+		return c
+	}
+	if b.Containers[serviceKey] {
+		return serviceKey
+	}
+	return ""
 }
 
 // InitiatesFlow reports whether step is a Start or Trigger step.
@@ -615,9 +662,10 @@ func firstUnexpectedStructuralDiff(before, after StructuralSnapshot) string {
 	return ""
 }
 
-// checkSingleOptionDelta checks one OptionDeltaSpec across before -> after,
-// returning "" on match or a concrete mismatch description.
-func checkSingleOptionDelta(d OptionDeltaSpec, before, after StructuralSnapshot) string {
+// checkTransitionDelta verifies that before -> after genuinely performed the
+// transition promised by d, rejecting no-op transitions where the requested end
+// state already existed in before.
+func checkTransitionDelta(d OptionDeltaSpec, before, after StructuralSnapshot) string {
 	switch d.Kind {
 	case "adds_container":
 		if _, existed := before.Containers[d.TargetKey]; existed {
@@ -636,7 +684,7 @@ func checkSingleOptionDelta(d OptionDeltaSpec, before, after StructuralSnapshot)
 		if !existed || !ok {
 			return fmt.Sprintf("ChangesContainer(%q) requires container %q to exist before and after", d.TargetKey, d.TargetKey)
 		}
-		if prev.Fingerprint == curr.Fingerprint {
+		if prev == curr {
 			return fmt.Sprintf("ChangesContainer(%q) declared a change, but container %q was unchanged", d.TargetKey, d.TargetKey)
 		}
 	case "removes_container":
@@ -648,41 +696,61 @@ func checkSingleOptionDelta(d OptionDeltaSpec, before, after StructuralSnapshot)
 		}
 	case "adds_call":
 		ck := CallSnapKey(d.TargetKey, d.SecondaryKey, d.Operation)
-		gotTransport, ok := after.Calls[ck]
+		if _, existed := before.Calls[ck]; existed {
+			return fmt.Sprintf("AddsCall(%q -> %q, %q) expected a new call, but call already existed", d.TargetKey, d.SecondaryKey, d.Operation)
+		}
+		got, ok := after.Calls[ck]
 		if !ok {
 			return fmt.Sprintf("AddsCall(%q -> %q, %q, %q) was not applied", d.TargetKey, d.SecondaryKey, d.Transport, d.Operation)
 		}
-		if d.Transport != "" && gotTransport != d.Transport {
-			return fmt.Sprintf("AddsCall(%q -> %q, %q) expected transport %q, got %q", d.TargetKey, d.SecondaryKey, d.Operation, d.Transport, gotTransport)
+		if d.Transport != "" && got.Transport != d.Transport {
+			return fmt.Sprintf("AddsCall(%q -> %q, %q) expected transport %q, got %q", d.TargetKey, d.SecondaryKey, d.Operation, d.Transport, got.Transport)
 		}
 	case "changes_call":
 		ck := CallSnapKey(d.TargetKey, d.SecondaryKey, d.Operation)
-		if _, existed := before.Calls[ck]; !existed {
+		prev, existed := before.Calls[ck]
+		if !existed {
 			return fmt.Sprintf("ChangesCall(%q -> %q, %q) requires call to exist prior to transition", d.TargetKey, d.SecondaryKey, d.Operation)
 		}
-		gotTransport, ok := after.Calls[ck]
+		curr, ok := after.Calls[ck]
 		if !ok {
 			return fmt.Sprintf("ChangesCall(%q -> %q, %q) removed the call instead of updating it", d.TargetKey, d.SecondaryKey, d.Operation)
 		}
-		if d.Transport != "" && gotTransport != d.Transport {
-			return fmt.Sprintf("ChangesCall(%q -> %q, %q) expected transport %q, got %q", d.TargetKey, d.SecondaryKey, d.Operation, d.Transport, gotTransport)
+		if d.Transport != "" && curr.Transport != d.Transport {
+			return fmt.Sprintf("ChangesCall(%q -> %q, %q) expected transport %q, got %q", d.TargetKey, d.SecondaryKey, d.Operation, d.Transport, curr.Transport)
+		}
+		if prev == curr {
+			return fmt.Sprintf("ChangesCall(%q -> %q, %q) declared a change, but transport and schema were unchanged", d.TargetKey, d.SecondaryKey, d.Operation)
 		}
 	case "removes_call":
 		ck := CallSnapKey(d.TargetKey, d.SecondaryKey, d.Operation)
+		if _, existed := before.Calls[ck]; !existed {
+			return fmt.Sprintf("RemovesCall(%q -> %q, %q) expected call to exist prior to transition", d.TargetKey, d.SecondaryKey, d.Operation)
+		}
 		if _, stillPresent := after.Calls[ck]; stillPresent {
 			return fmt.Sprintf("RemovesCall(%q -> %q, %q) was not applied: call still exists", d.TargetKey, d.SecondaryKey, d.Operation)
 		}
 	case "adds_stream":
 		sk := StreamSnapKey(d.TargetKey, d.SecondaryKey)
+		if before.Streams[sk] {
+			return fmt.Sprintf("AddsStream(%q, %q) expected a new stream topic, but it already existed", d.TargetKey, d.SecondaryKey)
+		}
 		if !after.Streams[sk] {
 			return fmt.Sprintf("AddsStream(%q, %q) was not applied", d.TargetKey, d.SecondaryKey)
 		}
 	case "adds_confirmation":
+		if before.Confirmations[d.TargetKey] {
+			return fmt.Sprintf("AddsConfirmation(%q) expected step %q to gain confirmation, but it was already confirmed", d.TargetKey, d.TargetKey)
+		}
 		if !after.Confirmations[d.TargetKey] {
 			return fmt.Sprintf("AddsConfirmation(%q) was not applied: step %q lacks RequiresConfirmation()", d.TargetKey, d.TargetKey)
 		}
 	case "moves_area":
+		prevContainer := before.AreaContainers[d.TargetKey]
 		gotContainer := after.AreaContainers[d.TargetKey]
+		if prevContainer == d.SecondaryKey {
+			return fmt.Sprintf("MovesArea(%q, %q) expected area %q to move, but it was already in %q", d.TargetKey, d.SecondaryKey, d.TargetKey, prevContainer)
+		}
 		if gotContainer != d.SecondaryKey {
 			return fmt.Sprintf("MovesArea(%q, %q) was not applied: area %q is in %q", d.TargetKey, d.SecondaryKey, d.TargetKey, gotContainer)
 		}
@@ -692,13 +760,49 @@ func checkSingleOptionDelta(d OptionDeltaSpec, before, after StructuralSnapshot)
 	return ""
 }
 
-// stillHoldsInSnapshot reports whether the post-transition end states asserted
-// by deltas remain present in snap.
-func stillHoldsInSnapshot(deltas []OptionDeltaSpec, before, snap StructuralSnapshot) bool {
-	for _, d := range deltas {
-		if checkSingleOptionDelta(d, before, snap) != "" {
+// allPostStatesHold reports whether every end-state established in item.After
+// still holds in snap (independent of pre-transition preconditions in item.Before).
+func allPostStatesHold(item VerifiedDecisionTransition, snap StructuralSnapshot) bool {
+	for _, d := range item.Expectation.Deltas {
+		if !postStateHolds(d, item.After, snap) {
 			return false
 		}
 	}
 	return true
+}
+
+// postStateHolds checks only whether the post-transition state established in
+// verifiedAfter remains intact in snap.
+func postStateHolds(d OptionDeltaSpec, verifiedAfter, snap StructuralSnapshot) bool {
+	switch d.Kind {
+	case "adds_container":
+		got, ok := snap.Containers[d.TargetKey]
+		return ok && (d.ContainerKind == "" || got.Kind == d.ContainerKind)
+	case "changes_container":
+		got, ok := snap.Containers[d.TargetKey]
+		return ok && got == verifiedAfter.Containers[d.TargetKey]
+	case "removes_container":
+		_, ok := snap.Containers[d.TargetKey]
+		return !ok
+	case "adds_call":
+		ck := CallSnapKey(d.TargetKey, d.SecondaryKey, d.Operation)
+		got, ok := snap.Calls[ck]
+		return ok && (d.Transport == "" || got.Transport == d.Transport)
+	case "changes_call":
+		ck := CallSnapKey(d.TargetKey, d.SecondaryKey, d.Operation)
+		got, ok := snap.Calls[ck]
+		return ok && got == verifiedAfter.Calls[ck]
+	case "removes_call":
+		ck := CallSnapKey(d.TargetKey, d.SecondaryKey, d.Operation)
+		_, ok := snap.Calls[ck]
+		return !ok
+	case "adds_stream":
+		return snap.Streams[StreamSnapKey(d.TargetKey, d.SecondaryKey)]
+	case "adds_confirmation":
+		return snap.Confirmations[d.TargetKey]
+	case "moves_area":
+		return snap.AreaContainers[d.TargetKey] == d.SecondaryKey
+	default:
+		return false
+	}
 }

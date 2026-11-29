@@ -69,8 +69,9 @@ type (
 		Jobs []*JobExpr
 		// MaxQueuedJobs caps the pending queue depth when positive.
 		MaxQueuedJobs int
-		// AckGracePeriod is the positive Go duration string allowed for worker job acknowledgment.
-		AckGracePeriod string
+		// RecoveryGrace is the positive Go duration string passed to pool.WithRecoveryGrace
+		// for sink idle recovery and orphan job convergence when a worker disappears.
+		RecoveryGrace string
 	}
 
 	// JobExpr binds a job kind key to its payload schema on a PoolExpr.
@@ -212,16 +213,16 @@ func (p *PoolExpr) SetDescription(d string) {
 	p.Description = d
 }
 
-// Validate enforces unique job keys, valid queue bounds, and positive AckGracePeriod duration syntax.
+// Validate enforces unique job keys, valid queue bounds, and positive RecoveryGrace duration syntax.
 func (p *PoolExpr) Validate() error {
 	var verr eval.ValidationErrors
 	if p.MaxQueuedJobs < 0 {
 		verr.Add(p, "MaxQueuedJobs must be >= 1, got %d", p.MaxQueuedJobs)
 	}
-	if p.AckGracePeriod != "" {
-		dur, err := time.ParseDuration(p.AckGracePeriod)
+	if p.RecoveryGrace != "" {
+		dur, err := time.ParseDuration(p.RecoveryGrace)
 		if err != nil || dur <= 0 {
-			verr.Add(p, "invalid AckGracePeriod %q: must be a positive Go duration such as \"30s\"", p.AckGracePeriod)
+			verr.Add(p, "invalid RecoveryGrace %q: must be a positive Go duration such as \"30s\"", p.RecoveryGrace)
 		}
 	}
 	jobs := make(map[string]struct{}, len(p.Jobs))

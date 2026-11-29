@@ -94,7 +94,7 @@ func MaxLen(n int) {
 }
 
 // Pool declares a named Pulse distributed worker pool at the top level of a
-// design. Inside fn, call Job, MaxQueuedJobs, AckGracePeriod, and Goa's Description.
+// design. Inside fn, call Job, MaxQueuedJobs, RecoveryGrace, and Goa's Description.
 func Pool(key string, fn func()) *PoolExpr {
 	if eval.Current() != eval.Top {
 		eval.ReportError("invalid use of Pool: must appear at the top level")
@@ -153,15 +153,16 @@ func MaxQueuedJobs(n int) {
 	pool.MaxQueuedJobs = n
 }
 
-// AckGracePeriod sets the positive Go duration string allowed for worker
-// acknowledgment on the enclosing Pool (for example "30s").
-func AckGracePeriod(duration string) {
+// RecoveryGrace sets the positive Go duration string passed to
+// goa.design/pulse/pool.WithRecoveryGrace on the enclosing Pool, controlling
+// sink idle recovery and orphan job convergence when a worker node disappears.
+func RecoveryGrace(duration string) {
 	pool, ok := eval.Current().(*PoolExpr)
 	if !ok {
-		eval.ReportError("invalid use of AckGracePeriod: must appear in Pool")
+		eval.ReportError("invalid use of RecoveryGrace: must appear in Pool")
 		return
 	}
-	pool.AckGracePeriod = duration
+	pool.RecoveryGrace = duration
 }
 
 // resolvePayloadRef extracts a canonical payload type name from either a Goa

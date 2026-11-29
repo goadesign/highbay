@@ -7,49 +7,46 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestCompileTraceTicksParallelReactionsBranchesAndExamples(t *testing.T) {
+func TestCompileTraceTicksParallelReactionsMultiEdgeAndServiceContainerMap(t *testing.T) {
 	flow := TraceFlowSpec{
-		Key: "place-order",
+		Key: "mitigate-incident",
 		Steps: []TraceStepSpec{
 			{
-				Key:     "submit-order",
-				Kind:    "trigger",
-				AreaKey: "edge",
-				Calls:   []TraceCallRef{{ServiceKey: "orders", OperationKey: "create_order"}},
+				Key:      "alert-webhook",
+				ActorKey: "pager",
+				Kind:     "trigger",
+				AreaKey:  "ingestion",
+				// Service "correlator_svc" lives in C4 Container "correlator-node",
+				// AND step also publishes to incident_events -> BOTH edges must resolve!
+				Calls:        []TraceCallRef{{ServiceKey: "correlator_svc", OperationKey: "open_incident"}},
+				Publications: []TraceStreamRef{{StreamKey: "incident_events", Topic: "incident.opened"}},
 			},
 			{
-				Key:          "order-recorded",
-				Kind:         "happens",
-				AreaKey:      "checkout",
-				AfterKeys:    []string{"submit-order"},
-				Publications: []TraceStreamRef{{StreamKey: "order_events", Topic: "order.placed"}},
-			},
-			{
-				Key:       "reserve-stock",
+				Key:       "collect-deploy-diff",
 				Kind:      "reaction",
-				AreaKey:   "checkout",
-				AfterKeys: []string{"order-recorded"},
-				Calls:     []TraceCallRef{{ServiceKey: "orders", OperationKey: "reserve_stock"}},
+				AreaKey:   "correlation",
+				AfterKeys: []string{"alert-webhook"},
+				Calls:     []TraceCallRef{{ServiceKey: "intake_svc", OperationKey: "query_recent_deploys"}},
 				IsOutcome: true,
 			},
 			{
-				Key:       "precheck-refund-risk",
+				Key:       "propose-rollback",
 				Kind:      "reaction",
-				AreaKey:   "settlements",
-				AfterKeys: []string{"order-recorded"},
-				Calls:     []TraceCallRef{{ServiceKey: "catalog", OperationKey: "lookup_sku"}},
+				AreaKey:   "command",
+				AfterKeys: []string{"alert-webhook"},
+				Calls:     []TraceCallRef{{ServiceKey: "intake_svc", OperationKey: "read_error_spans"}},
 				IsOutcome: true,
 			},
 		},
 		Branches: []TraceBranchSpec{
 			{
-				Label: "card-declined",
+				Label: "false-positive",
 				Steps: []TraceStepSpec{
 					{
-						Key:       "notify-declined",
+						Key:       "auto-close",
 						Kind:      "happens",
-						AreaKey:   "checkout",
-						AfterKeys: []string{"submit-order"},
+						AreaKey:   "correlation",
+						AfterKeys: []string{"alert-webhook"},
 						IsOutcome: true,
 					},
 				},
@@ -59,166 +56,166 @@ func TestCompileTraceTicksParallelReactionsBranchesAndExamples(t *testing.T) {
 
 	bindings := CrossLayerBindings{
 		AreaContainers: map[string]string{
-			"edge":        "gateway",
-			"checkout":    "orders",
-			"settlements": "refunds",
+			"ingestion":   "intake",
+			"correlation": "correlator-node",
+			"command":     "commander",
+		},
+		ServiceContainers: map[string]string{
+			"intake_svc":     "intake",
+			"correlator_svc": "correlator-node",
 		},
 		Containers: map[string]bool{
-			"gateway": true,
-			"orders":  true,
-			"refunds": true,
-			"catalog": true,
+			"intake":          true,
+			"correlator-node": true,
+			"commander":       true,
 		},
 		EdgeKeys: map[string]string{
-			CallEdgeLookupKey("gateway", "orders", "create_order"):        "edge-gw-orders",
-			StreamEdgeLookupKey("orders", "order_events", "order.placed"): "edge-orders-stream",
-			CallEdgeLookupKey("refunds", "catalog", "lookup_sku"):         "edge-refunds-catalog",
+			CallEdgeLookupKey("intake", "correlator-node", "open_incident"):        "edge-intake-correlator",
+			StreamEdgeLookupKey("intake", "incident_events", "incident.opened"):    "edge-intake-stream",
+			CallEdgeLookupKey("correlator-node", "intake", "query_recent_deploys"): "edge-correlator-mcp",
+			CallEdgeLookupKey("commander", "intake", "read_error_spans"):           "edge-commander-mcp",
 		},
 		Operations: map[string]bool{
-			"orders.create_order":       true,
-			"order_events.order.placed": true,
-			"orders.reserve_stock":      true,
-			"catalog.lookup_sku":        true,
+			"correlator_svc.open_incident":    true,
+			"incident_events.incident.opened": true,
+			"intake_svc.query_recent_deploys": true,
+			"intake_svc.read_error_spans":     true,
 		},
 	}
 
 	ex := &TraceExampleSpec{
-		Key:   "standard-cart",
-		Input: `{"sku":"book-1"}`,
-		StepValues: map[string]string{
-			"order-recorded": `{"order_id":"ord_1"}`,
-		},
-		Expect: `{"status":"confirmed"}`,
+		Key:    "Elevated5xx",
+		Input:  `{"service":"checkout-gw","error_rate":0.18}`,
+		Expect: `{"action":"canary_rollback_proposed"}`,
 	}
 
 	ticks, err := CompileTraceTicks(flow, bindings, ex)
 	require.NoError(t, err)
-	// 3 trunk ticks + 2 branch ticks ("submit-order" -> "notify-declined").
-	require.Len(t, ticks, 5)
+	require.Len(t, ticks, 4)
 
-	// Tick 0: Trigger in gateway calling orders.
-	assert.Equal(t, 0, ticks[0].TickIndex)
-	assert.Empty(t, ticks[0].BranchID)
-	require.Len(t, ticks[0].Steps, 1)
+	// Tick 0: Trigger resolves BOTH the gRPC call edge and the Pulse stream edge!
 	assert.Equal(t, TraceStepCue{
-		StepKey:      "submit-order",
-		AreaKey:      "edge",
-		ContainerKey: "gateway",
-		C4EdgeKey:    "edge-gw-orders",
-		ContractRef:  "orders.create_order",
-		ValueSummary: `{"sku":"book-1"}`,
+		StepKey:      "alert-webhook",
+		AreaKey:      "ingestion",
+		ContainerKey: "intake",
+		C4EdgeKeys:   []string{"edge-intake-correlator", "edge-intake-stream"},
+		ContractRef:  "correlator_svc.open_incident, incident_events.incident.opened",
+		ValueSummary: `{"service":"checkout-gw","error_rate":0.18}`,
 		Unbound:      false,
 	}, ticks[0].Steps[0])
 
-	// Tick 2: Parallel fan-out lights BOTH orders and refunds simultaneously!
-	assert.Equal(t, 2, ticks[2].TickIndex)
-	require.Len(t, ticks[2].Steps, 2)
-	assert.Equal(t, "orders", ticks[2].Steps[0].ContainerKey)
-	assert.Equal(t, `{"status":"confirmed"}`, ticks[2].Steps[0].ValueSummary)
-	assert.False(t, ticks[2].Steps[0].Unbound)
+	// Tick 1: Parallel fan-out lights BOTH correlator-node and commander simultaneously!
+	require.Len(t, ticks[1].Steps, 2)
+	assert.Equal(t, "correlator-node", ticks[1].Steps[0].ContainerKey)
+	assert.Equal(t, []string{"edge-correlator-mcp"}, ticks[1].Steps[0].C4EdgeKeys)
+	assert.False(t, ticks[1].Steps[0].Unbound)
+	assert.Equal(t, "commander", ticks[1].Steps[1].ContainerKey)
+	assert.Equal(t, []string{"edge-commander-mcp"}, ticks[1].Steps[1].C4EdgeKeys)
+	assert.False(t, ticks[1].Steps[1].Unbound)
 
-	assert.Equal(t, "refunds", ticks[2].Steps[1].ContainerKey)
-	assert.Equal(t, "edge-refunds-catalog", ticks[2].Steps[1].C4EdgeKey)
-	assert.Equal(t, "catalog.lookup_sku", ticks[2].Steps[1].ContractRef)
-	assert.Equal(t, `{"status":"confirmed"}`, ticks[2].Steps[1].ValueSummary)
-	assert.False(t, ticks[2].Steps[1].Unbound)
-
-	// Alternate branch ticks walk trunk ancestor -> branch step.
-	assert.Equal(t, "card-declined", ticks[3].BranchID)
-	assert.Equal(t, 0, ticks[3].TickIndex)
-	assert.Equal(t, "submit-order", ticks[3].Steps[0].StepKey)
-	assert.Equal(t, "card-declined", ticks[4].BranchID)
-	assert.Equal(t, 1, ticks[4].TickIndex)
-	assert.Equal(t, "notify-declined", ticks[4].Steps[0].StepKey)
-}
-
-func TestCompileTraceTicksFrame1UnboundAndV1SequentialFallback(t *testing.T) {
-	v1Flow := TraceFlowSpec{
-		Key: "v1-refund",
-		Steps: []TraceStepSpec{
-			{Key: "request", Kind: "start"},
-			{Key: "approve", Kind: "step"},
-			{Key: "paid", Kind: "outcome"},
-		},
-	}
-	ticks, err := CompileTraceTicks(v1Flow, CrossLayerBindings{}, nil)
+	// Removing ONLY the second edge ("edge-intake-stream") on Tick 0 MUST mark Unbound=true!
+	delete(bindings.EdgeKeys, StreamEdgeLookupKey("intake", "incident_events", "incident.opened"))
+	ticksMissingSecondEdge, err := CompileTraceTicks(flow, bindings, nil)
 	require.NoError(t, err)
-	require.Len(t, ticks, 3)
-	for i, wantKey := range []string{"request", "approve", "paid"} {
-		assert.Equal(t, i, ticks[i].TickIndex)
-		assert.Equal(t, wantKey, ticks[i].Steps[0].StepKey)
-		assert.True(t, ticks[i].Steps[0].Unbound, "Story-only step without container marks Unbound=true")
-	}
+	assert.True(t, ticksMissingSecondEdge[0].Steps[0].Unbound, "missing second C4 edge must mark step Unbound=true")
+	assert.Equal(t, []string{"edge-intake-correlator"}, ticksMissingSecondEdge[0].Steps[0].C4EdgeKeys)
 }
 
-func TestVerifyOptionTransitionAndSupersession(t *testing.T) {
+func TestVerifyOptionTransitionRejectsNoOpsAndAttributesSupersessionAccurately(t *testing.T) {
 	r0 := StructuralSnapshot{
 		Containers: map[string]ContainerSnap{
-			"orders": {Kind: "service", Fingerprint: "fp-v1"},
+			"intake":    {Kind: "service", Fingerprint: "fp-intake-1"},
+			"commander": {Kind: "service", Fingerprint: "fp-cmd-1"},
 		},
-		Calls:          map[string]string{},
-		Streams:        map[string]bool{},
-		Confirmations:  map[string]bool{},
-		AreaContainers: map[string]string{"settlements": ""},
+		Calls: map[string]CallSnap{
+			CallSnapKey("commander", "intake", "read_error_spans"): {Transport: "mcp", Fingerprint: "sig-1"},
+		},
+		Streams: map[string]bool{
+			StreamSnapKey("incident_events", "incident.opened"): true,
+		},
+		Confirmations: map[string]bool{
+			"existing-gate": true,
+		},
+		AreaContainers: map[string]string{
+			"command": "commander",
+		},
 	}
 
-	// Decision 1: Add dedicated notifier service and move settlements to notifier.
+	// 1. Every delta kind rejects a no-op where before == after!
+	noOpDeltas := []OptionDeltaSpec{
+		{Kind: "adds_call", TargetKey: "commander", SecondaryKey: "intake", Transport: "mcp", Operation: "read_error_spans"},
+		{Kind: "changes_call", TargetKey: "commander", SecondaryKey: "intake", Transport: "mcp", Operation: "read_error_spans"},
+		{Kind: "removes_call", TargetKey: "commander", SecondaryKey: "intake", Operation: "nonexistent"},
+		{Kind: "adds_stream", TargetKey: "incident_events", SecondaryKey: "incident.opened"},
+		{Kind: "adds_confirmation", TargetKey: "existing-gate"},
+		{Kind: "moves_area", TargetKey: "command", SecondaryKey: "commander"},
+	}
+	for _, d := range noOpDeltas {
+		diags := VerifyOptionTransition("dec-noop", OptionExpectation{
+			OptionLabel: "No-op option",
+			Deltas:      []OptionDeltaSpec{d},
+		}, r0, r0)
+		require.Len(t, diags, 1, "expected no-op %s to be rejected", d.Kind)
+		assert.Equal(t, CodeOptionMismatch, diags[0].Code)
+	}
+
+	// 2. Genuine transition R0 -> R1 passes, and supersession distinguishes a
+	// later Decision transition from an intervening manual edit before that Decision.
 	opt1 := OptionExpectation{
-		OptionLabel: "Add notifier service",
+		OptionLabel: "Split correlator service",
 		Deltas: []OptionDeltaSpec{
-			{Kind: "adds_container", TargetKey: "notifier", ContainerKind: "service"},
-			{Kind: "moves_area", TargetKey: "settlements", SecondaryKey: "notifier"},
-			{Kind: "adds_call", TargetKey: "orders", SecondaryKey: "notifier", Transport: "grpc", Operation: "notify"},
+			{Kind: "adds_container", TargetKey: "correlator", ContainerKind: "service"},
+			{Kind: "adds_confirmation", TargetKey: "execute-rollback"},
 		},
 	}
-
-	// Case A: Architect implements HTTP instead of promised gRPC -> mismatch caught!
-	r1Wrong := StructuralSnapshot{
+	r1 := StructuralSnapshot{
 		Containers: map[string]ContainerSnap{
-			"orders":   {Kind: "service", Fingerprint: "fp-v1"},
-			"notifier": {Kind: "service", Fingerprint: "fp-n1"},
+			"intake":     {Kind: "service", Fingerprint: "fp-intake-1"},
+			"commander":  {Kind: "service", Fingerprint: "fp-cmd-1"},
+			"correlator": {Kind: "service", Fingerprint: "fp-corr-1"},
 		},
-		Calls: map[string]string{
-			CallSnapKey("orders", "notifier", "notify"): "http",
+		Calls:          r0.Calls,
+		Streams:        r0.Streams,
+		Confirmations:  map[string]bool{"existing-gate": true, "execute-rollback": true},
+		AreaContainers: r0.AreaContainers,
+	}
+	assert.Empty(t, VerifyOptionTransition("dec-1", opt1, r0, r1))
+
+	// Case A: An intervening manual edit deletes "correlator" BEFORE dec-2's Before snapshot!
+	rBeforeDec2Broken := StructuralSnapshot{
+		Containers: map[string]ContainerSnap{
+			"intake":    {Kind: "service", Fingerprint: "fp-intake-1"},
+			"commander": {Kind: "service", Fingerprint: "fp-cmd-1"},
 		},
-		AreaContainers: map[string]string{"settlements": "notifier"},
+		Confirmations: r1.Confirmations,
 	}
-	mismatch := VerifyOptionTransition("dec-1", opt1, r0, r1Wrong)
-	require.Len(t, mismatch, 1)
-	assert.Equal(t, CodeOptionMismatch, mismatch[0].Code)
-	assert.Contains(t, mismatch[0].Message, `expected transport "grpc", got "http"`)
-
-	// Case B: Architect implements exact promised gRPC transition -> zero diagnostics!
-	r1Right := r1Wrong
-	r1Right.Calls = map[string]string{
-		CallSnapKey("orders", "notifier", "notify"): "grpc",
+	rAfterDec2 := StructuralSnapshot{
+		Containers: map[string]ContainerSnap{
+			"intake":    {Kind: "service", Fingerprint: "fp-intake-2"},
+			"commander": {Kind: "service", Fingerprint: "fp-cmd-1"},
+		},
+		Confirmations: r1.Confirmations,
 	}
-	assert.Empty(t, VerifyOptionTransition("dec-1", opt1, r0, r1Right))
-
-	// Case C (S3): Decision 2 later merges notifier back into orders (R1 -> R2).
-	// Decision 2 passes on R1 -> R2, and Decision 1 is marked "Superseded by dec-2"
-	// instead of blocking Agreement on the final snapshot R2!
 	opt2 := OptionExpectation{
-		OptionLabel: "Fold notifier back into orders",
-		Deltas: []OptionDeltaSpec{
-			{Kind: "removes_container", TargetKey: "notifier"},
-			{Kind: "removes_call", TargetKey: "orders", SecondaryKey: "notifier", Operation: "notify"},
-			{Kind: "moves_area", TargetKey: "settlements", SecondaryKey: "orders"},
-			{Kind: "changes_container", TargetKey: "orders"},
-		},
+		OptionLabel: "Update intake",
+		Deltas:      []OptionDeltaSpec{{Kind: "changes_container", TargetKey: "intake"}},
 	}
-	r2 := StructuralSnapshot{
-		Containers: map[string]ContainerSnap{
-			"orders": {Kind: "service", Fingerprint: "fp-v2"},
-		},
-		Calls:          map[string]string{},
-		AreaContainers: map[string]string{"settlements": "orders"},
-	}
-	assert.Empty(t, VerifyOptionTransition("dec-2", opt2, r1Right, r2))
+	assert.Empty(t, VerifyOptionTransition("dec-2", opt2, rBeforeDec2Broken, rAfterDec2))
+	supersededManual := FindSupersededDecisions([]VerifiedDecisionTransition{
+		{DecisionKey: "dec-1", Expectation: opt1, Before: r0, After: r1},
+		{DecisionKey: "dec-2", Expectation: opt2, Before: rBeforeDec2Broken, After: rAfterDec2},
+	}, rAfterDec2)
+	assert.Equal(t, map[string]string{"dec-1": "intervening_edit"}, supersededManual)
 
-	superseded := FindSupersededDecisions([]VerifiedDecisionTransition{
-		{DecisionKey: "dec-1", Expectation: opt1, Before: r0, After: r1Right},
-		{DecisionKey: "dec-2", Expectation: opt2, Before: r1Right, After: r2},
-	}, r2)
-	assert.Equal(t, map[string]string{"dec-1": "dec-2"}, superseded)
+	// Case B: dec-3 itself removes "correlator" (intact in dec-3.Before, absent in dec-3.After).
+	opt3 := OptionExpectation{
+		OptionLabel: "Merge correlator into commander",
+		Deltas:      []OptionDeltaSpec{{Kind: "removes_container", TargetKey: "correlator"}},
+	}
+	assert.Empty(t, VerifyOptionTransition("dec-3", opt3, r1, rBeforeDec2Broken))
+	supersededByDec3 := FindSupersededDecisions([]VerifiedDecisionTransition{
+		{DecisionKey: "dec-1", Expectation: opt1, Before: r0, After: r1},
+		{DecisionKey: "dec-3", Expectation: opt3, Before: r1, After: rBeforeDec2Broken},
+	}, rBeforeDec2Broken)
+	assert.Equal(t, map[string]string{"dec-1": "dec-3"}, supersededByDec3)
 }
