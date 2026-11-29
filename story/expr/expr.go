@@ -17,53 +17,104 @@ type (
 		Stories []*StoryExpr
 	}
 
-	// StoryExpr describes a business capability and its participating roles.
+	// StoryExpr describes a business capability, its participating roles,
+	// optional domain Areas, and causal Flows.
 	StoryExpr struct {
 		eval.DSLFunc
-		Name        string
+		// Name is the human-facing Story title.
+		Name string
+		// Description explains the Story's business purpose.
 		Description string
-		// Actors and Flows preserve declaration order within their own scopes.
+		// Actors preserves actor declaration order within its scope.
 		Actors []*ActorExpr
-		Flows  []*FlowExpr
+		// Areas preserves domain-area declaration order within its scope.
+		Areas []*AreaExpr
+		// Flows preserves flow declaration order within its scope.
+		Flows []*FlowExpr
 	}
 
 	// ActorExpr names a domain role, without prescribing its implementation.
 	ActorExpr struct {
 		eval.DSLFunc
-		Key         string
-		Title       string
+		// Key is the Story-scoped actor identifier.
+		Key string
+		// Title is the human-facing actor label.
+		Title string
+		// Description explains the actor's role.
 		Description string
 	}
 
-	// FlowExpr describes an ordered path through a Story. Incomplete paths are
-	// valid drafts; Complete derives whether the path is ready for testing.
+	// FlowExpr describes a directed causal path (plus optional alternate Branches)
+	// through a Story. Incomplete paths are valid drafts; Complete derives whether
+	// the path is ready for Agreement and scenario testing.
 	FlowExpr struct {
 		eval.DSLFunc
-		Key         string
-		Title       string
+		// Key is the Story-scoped flow identifier.
+		Key string
+		// Title is the human-facing flow title.
+		Title string
+		// Description explains the flow's scenario.
 		Description string
-		// Story owns the actor and flow key scopes.
+		// Story owns the actor, area, and flow key scopes.
 		Story *StoryExpr
-		// Steps preserves the declared order of starts, actions, and outcomes.
+		// Steps preserves the declared order of trunk steps.
 		Steps []*StepExpr
-		// Questions are flow-level decisions, in declaration order.
+		// Branches preserves named alternate branches in declaration order.
+		Branches []*BranchExpr
+		// Examples preserves concrete step-through and test cases in declaration order.
+		Examples []*ExampleExpr
+		// Questions are legacy flow-level open questions in declaration order.
 		Questions []*QuestionExpr
+		// Decisions are flow-level architectural/domain decisions in declaration order.
+		Decisions []*DecisionExpr
 	}
 
-	// StepKind identifies a step's role in its flow, not a runtime operation.
+	// StepKind identifies a step's causal role in its flow.
 	StepKind string
 
-	// StepExpr describes one actor's action or observed business outcome.
+	// StepExpr describes one trigger, domain fact, automated/agent reaction,
+	// intermediate action, or observable business outcome.
 	// Key remains unchanged when Summary or declaration order changes.
 	StepExpr struct {
 		eval.DSLFunc
-		Key         string
-		ActorKey    string
-		Summary     string
+		// Key is the Flow-scoped stable step identifier.
+		Key string
+		// ActorKey names a Story Actor when required (StartsWith, Step, Outcome, Trigger).
+		ActorKey string
+		// Summary is the plain-English timeline sentence.
+		Summary string
+		// Description provides optional longer context.
 		Description string
-		Kind        StepKind
-		// Questions share the owning flow's question key scope.
+		// Kind identifies whether this step is a start/trigger, action/happens/reaction, or outcome.
+		Kind StepKind
+		// IsOutcome marks a Happens or Reaction step as an observable Flow outcome.
+		IsOutcome bool
+		// AreaKey optionally assigns this step to a Story Area key.
+		AreaKey string
+		// AfterKeys lists explicit causal predecessor step keys in declaration order.
+		AfterKeys []string
+		// WhenKey records the triggering event step key for a Reaction step.
+		WhenKey string
+		// SeesText describes the UI or view state observed by the actor on a Trigger step.
+		SeesText string
+		// ChapterTitle groups adjacent timeline steps under a human-readable phase heading.
+		ChapterTitle string
+		// AgentKey names the Goa-AI Agent executing a Reaction step when agent-driven.
+		AgentKey string
+		// RequiresConfirmation marks a Reaction or action step as gated by human confirmation.
+		RequiresConfirmation bool
+		// Calls lists cross-layer service method or MCP tool invocations in declaration order.
+		Calls []*CallRefExpr
+		// Publications lists Pulse stream topic publications in declaration order.
+		Publications []*StreamTopicRefExpr
+		// Dispatches lists Pulse worker-pool job dispatches in declaration order.
+		Dispatches []*PoolJobRefExpr
+		// Processes records the Pulse worker-pool job handled by a Reaction step when applicable.
+		Processes *PoolJobRefExpr
+		// Questions share the owning flow's question/decision key scope.
 		Questions []*QuestionExpr
+		// Decisions share the owning flow's question/decision key scope.
+		Decisions []*DecisionExpr
 	}
 
 	// QuestionExpr records an unresolved decision attached to a flow or step.
@@ -71,20 +122,30 @@ type (
 	// its declaration is removed when the Story is refined.
 	QuestionExpr struct {
 		eval.DSLFunc
-		Key         string
-		Prompt      string
+		// Key is the Flow-scoped question identifier.
+		Key string
+		// Prompt is the human-facing question text.
+		Prompt string
+		// Description provides additional context for the question.
 		Description string
-		Options     []string
+		// Options lists suggested answer labels in declaration order.
+		Options []string
 	}
 )
 
 const (
-	// Start marks the step that initiates a flow.
+	// Start marks a legacy v1 step that initiates a flow.
 	Start StepKind = "start"
-	// Action marks an intermediate business action.
+	// Action marks a legacy v1 intermediate business action.
 	Action StepKind = "step"
-	// Outcome marks an observable result of the flow.
+	// Outcome marks a legacy v1 observable result of the flow.
 	Outcome StepKind = "outcome"
+	// TriggerKind marks a causal v2 initiating actor action.
+	TriggerKind StepKind = "trigger"
+	// HappensKind marks a causal v2 domain fact or state transition.
+	HappensKind StepKind = "happens"
+	// ReactionKind marks a causal v2 automated policy or Goa-AI agent reaction.
+	ReactionKind StepKind = "reaction"
 )
 
 var (
@@ -102,10 +163,14 @@ func init() {
 }
 
 // EvalName identifies the portable Story root in Goa diagnostics.
-func (*RootExpr) EvalName() string { return "Stories" }
+func (*RootExpr) EvalName() string {
+	return "Stories"
+}
 
 // DependsOn returns no roots: a Story requires no architecture declarations.
-func (*RootExpr) DependsOn() []eval.Root { return nil }
+func (*RootExpr) DependsOn() []eval.Root {
+	return nil
+}
 
 // Packages identifies the syntax and expression packages for diagnostics.
 func (*RootExpr) Packages() []string {
@@ -117,126 +182,247 @@ func (r *RootExpr) WalkSets(walk eval.SetWalker) {
 	walk(eval.ToExpressionSet(r.Stories))
 	for _, story := range r.Stories {
 		walk(eval.ToExpressionSet(story.Actors))
+		walk(eval.ToExpressionSet(story.Areas))
 		walk(eval.ToExpressionSet(story.Flows))
 		for _, flow := range story.Flows {
 			walk(eval.ToExpressionSet(flow.Steps))
+			walk(eval.ToExpressionSet(flow.Branches))
+			for _, branch := range flow.Branches {
+				walk(eval.ToExpressionSet(branch.Steps))
+			}
+			walk(eval.ToExpressionSet(flow.Examples))
 			walk(eval.ToExpressionSet(flow.Questions))
-			for _, step := range flow.Steps {
-				walk(eval.ToExpressionSet(step.Questions))
+			walk(eval.ToExpressionSet(flow.Decisions))
+			walkStepChildren(walk, flow.Steps)
+			for _, branch := range flow.Branches {
+				walkStepChildren(walk, branch.Steps)
+			}
+			for _, d := range flow.Decisions {
+				walk(eval.ToExpressionSet(d.Options))
 			}
 		}
 	}
 }
 
 // EvalName identifies a Story in Goa diagnostics.
-func (s *StoryExpr) EvalName() string { return fmt.Sprintf("Story %q", s.Name) }
+func (s *StoryExpr) EvalName() string {
+	return fmt.Sprintf("Story %q", s.Name)
+}
 
 // Validate checks the raw keys owned by the Story, independently of future
 // evaluator names or generated Go symbols.
 func (s *StoryExpr) Validate() error {
-	var errors eval.ValidationErrors
+	var verr eval.ValidationErrors
 	actors := make(map[string]struct{}, len(s.Actors))
 	for _, actor := range s.Actors {
-		validateKey(&errors, actor, actor.Key, actors)
+		validateKey(&verr, actor, actor.Key, actors)
+	}
+	areas := make(map[string]struct{}, len(s.Areas))
+	for _, area := range s.Areas {
+		validateKey(&verr, area, area.Key, areas)
 	}
 	flows := make(map[string]struct{}, len(s.Flows))
 	for _, flow := range s.Flows {
-		validateKey(&errors, flow, flow.Key, flows)
+		validateKey(&verr, flow, flow.Key, flows)
 	}
-	return &errors
+	return &verr
 }
 
 // EvalName identifies an actor without interpreting its domain meaning.
-func (a *ActorExpr) EvalName() string { return fmt.Sprintf("actor %q", a.Key) }
+func (a *ActorExpr) EvalName() string {
+	return fmt.Sprintf("actor %q", a.Key)
+}
 
 // EvalName identifies a flow and its owning Story.
 func (f *FlowExpr) EvalName() string {
 	return fmt.Sprintf("flow %q in %s", f.Key, f.Story.EvalName())
 }
 
-// Complete reports whether the flow has a start, at least one outcome, and
-// no open questions, including questions attached to steps. Call it after
-// successful Goa evaluation; it does not replace mechanical validation.
+// Complete reports whether the flow has a start/trigger, at least one outcome,
+// every declared branch has at least one outcome, and no open questions or
+// decisions remain on the flow or any of its steps. Call it after successful
+// Goa evaluation; it does not replace mechanical validation.
 func (f *FlowExpr) Complete() bool {
-	if len(f.Questions) > 0 {
+	if len(f.Questions) > 0 || len(f.Decisions) > 0 {
 		return false
 	}
 	var start, outcome bool
 	for _, step := range f.Steps {
-		if len(step.Questions) > 0 {
+		if len(step.Questions) > 0 || len(step.Decisions) > 0 {
 			return false
 		}
-		start = start || step.Kind == Start
-		outcome = outcome || step.Kind == Outcome
+		start = start || step.InitiatesFlow()
+		outcome = outcome || step.ResolvesOutcome()
+	}
+	for _, branch := range f.Branches {
+		if len(branch.Steps) == 0 {
+			return false
+		}
+		branchOutcome := false
+		for _, step := range branch.Steps {
+			if len(step.Questions) > 0 || len(step.Decisions) > 0 {
+				return false
+			}
+			branchOutcome = branchOutcome || step.ResolvesOutcome()
+		}
+		if !branchOutcome {
+			return false
+		}
 	}
 	return start && outcome
 }
 
-// Validate checks step and question keys, actor references, and the single
-// start invariant. Missing starts, missing outcomes, and open questions are
-// unfinished content, not validation errors.
+// Validate checks step, branch, example, question, and decision keys, actor/area
+// references, the single start/trigger invariant, and causal DAG acyclicity.
+// Missing starts, missing outcomes, and open questions/decisions are unfinished
+// content, not validation errors.
 func (f *FlowExpr) Validate() error {
-	var errors eval.ValidationErrors
+	var verr eval.ValidationErrors
 	actors := make(map[string]struct{}, len(f.Story.Actors))
 	for _, actor := range f.Story.Actors {
 		actors[actor.Key] = struct{}{}
 	}
+	areas := make(map[string]struct{}, len(f.Story.Areas))
+	for _, area := range f.Story.Areas {
+		areas[area.Key] = struct{}{}
+	}
 	steps := make(map[string]struct{}, len(f.Steps))
-	questions := make(map[string]struct{})
+	trunkSet := make(map[string]*StepExpr, len(f.Steps))
+	openItems := make(map[string]struct{})
 	starts := 0
-	for _, step := range f.Steps {
-		validateKey(&errors, step, step.Key, steps)
-		if _, ok := actors[step.ActorKey]; !ok {
-			errors.Add(step, "actor %q is not declared in %s", step.ActorKey, f.Story.EvalName())
-		}
-		if step.Kind == Start {
-			starts++
-			if starts > 1 {
-				errors.Add(step, "flow %q has more than one starting step", f.Key)
+
+	validateStep := func(step *StepExpr, inBranch bool) {
+		validateKey(&verr, step, step.Key, steps)
+		if step.requiresActor() {
+			if _, ok := actors[step.ActorKey]; !ok {
+				verr.Add(step, "actor %q is not declared in %s", step.ActorKey, f.Story.EvalName())
 			}
 		}
+		if step.InitiatesFlow() {
+			if inBranch {
+				verr.Add(step, "%s %q is not allowed inside a branch; reference the trunk divergence step with After(...) or When(...)", step.Kind, step.Key)
+			} else {
+				starts++
+				if starts > 1 {
+					verr.Add(step, "flow %q has more than one starting step", f.Key)
+				}
+			}
+		}
+		validateStepCausalBindings(&verr, step, f.Story, areas)
 		for _, question := range step.Questions {
-			validateKey(&errors, question, question.Key, questions)
+			validateKey(&verr, question, question.Key, openItems)
+		}
+		for _, decision := range step.Decisions {
+			validateKey(&verr, decision, decision.Key, openItems)
 		}
 	}
-	for _, question := range f.Questions {
-		validateKey(&errors, question, question.Key, questions)
+
+	for _, step := range f.Steps {
+		trunkSet[step.Key] = step
+		validateStep(step, false)
 	}
-	return &errors
+	branches := make(map[string]struct{}, len(f.Branches))
+	for _, branch := range f.Branches {
+		validateKey(&verr, branch, branch.Label, branches)
+		for _, step := range branch.Steps {
+			validateStep(step, true)
+		}
+	}
+	examples := make(map[string]struct{}, len(f.Examples))
+	for _, ex := range f.Examples {
+		validateKey(&verr, ex, ex.Key, examples)
+	}
+	for _, question := range f.Questions {
+		validateKey(&verr, question, question.Key, openItems)
+	}
+	for _, decision := range f.Decisions {
+		validateKey(&verr, decision, decision.Key, openItems)
+	}
+	validateCausalDAG(&verr, f, trunkSet)
+	return &verr
 }
 
 // EvalName identifies a step by its preserved domain key.
-func (s *StepExpr) EvalName() string { return fmt.Sprintf("%s %q", s.Kind, s.Key) }
+func (s *StepExpr) EvalName() string {
+	return fmt.Sprintf("%s %q", s.Kind, s.Key)
+}
+
+// InitiatesFlow reports whether this step starts a Flow (StartsWith or Trigger).
+func (s *StepExpr) InitiatesFlow() bool {
+	return s.Kind == Start || s.Kind == TriggerKind
+}
+
+// ResolvesOutcome reports whether this step produces an observable Flow outcome.
+func (s *StepExpr) ResolvesOutcome() bool {
+	return s.Kind == Outcome || s.IsOutcome
+}
 
 // EvalName identifies an unresolved question by its preserved key.
-func (q *QuestionExpr) EvalName() string { return fmt.Sprintf("question %q", q.Key) }
+func (q *QuestionExpr) EvalName() string {
+	return fmt.Sprintf("question %q", q.Key)
+}
 
 // Validate rejects empty and repeated option labels. A question may have no
 // suggested options while its author is still exploring the decision.
 func (q *QuestionExpr) Validate() error {
-	var errors eval.ValidationErrors
+	var verr eval.ValidationErrors
 	options := make(map[string]struct{}, len(q.Options))
 	for _, option := range q.Options {
 		if strings.TrimSpace(option) == "" {
-			errors.Add(q, "question option must not be empty")
+			verr.Add(q, "question option must not be empty")
 		}
 		if _, ok := options[option]; ok {
-			errors.Add(q, "duplicate question option %q", option)
+			verr.Add(q, "duplicate question option %q", option)
 		}
 		options[option] = struct{}{}
 	}
-	return &errors
+	return &verr
+}
+
+// walkStepChildren walks questions, decisions, and decision options attached to steps.
+func walkStepChildren(walk eval.SetWalker, steps []*StepExpr) {
+	for _, step := range steps {
+		walk(eval.ToExpressionSet(step.Questions))
+		walk(eval.ToExpressionSet(step.Decisions))
+		for _, d := range step.Decisions {
+			walk(eval.ToExpressionSet(d.Options))
+		}
+	}
 }
 
 // validateKey enforces spelling and uniqueness in one domain-owned scope.
-func validateKey(errors *eval.ValidationErrors, expression eval.Expression,
-	key string, seen map[string]struct{},
+func validateKey(
+	verr *eval.ValidationErrors,
+	expression eval.Expression,
+	key string,
+	seen map[string]struct{},
 ) {
 	if !keyPattern.MatchString(key) {
-		errors.Add(expression, "invalid key %q: must match %s", key, keyPattern.String())
+		verr.Add(expression, "invalid key %q: must match %s", key, keyPattern.String())
 	}
 	if _, ok := seen[key]; ok {
-		errors.Add(expression, "duplicate key %q", key)
+		verr.Add(expression, "duplicate key %q", key)
 	}
 	seen[key] = struct{}{}
+}
+
+// declaredStepSet returns the set of all step keys declared in the trunk and branches of f.
+func (f *FlowExpr) declaredStepSet() map[string]struct{} {
+	set := make(map[string]struct{}, len(f.Steps))
+	for _, s := range f.Steps {
+		set[s.Key] = struct{}{}
+	}
+	for _, b := range f.Branches {
+		for _, s := range b.Steps {
+			set[s.Key] = struct{}{}
+		}
+	}
+	return set
+}
+
+// requiresActor reports whether this StepKind requires a declared Story ActorKey.
+// Happens and Reaction omit ActorKey so domain events and automated policies
+// can be drafted before system boundaries exist.
+func (s *StepExpr) requiresActor() bool {
+	return s.Kind == Start || s.Kind == Action || s.Kind == Outcome || s.Kind == TriggerKind
 }
