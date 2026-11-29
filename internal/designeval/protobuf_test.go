@@ -84,6 +84,27 @@ func TestGenerateFinalizesGRPC(t *testing.T) {
 	compile.Env = append(goEnv(), "GOWORK=off", "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
 	output, err := compile.CombinedOutput()
 	require.NoError(t, err, "%s", output)
+
+	t.Run("staged suite generation reuses the generated contract", func(t *testing.T) {
+		authored := map[string]string{"design/design.go": snapshot["design/design.go"]}
+		manifests := map[string]string{"go.mod": snapshot["go.mod"], "go.sum": snapshot["go.sum"]}
+		system, err := testEvaluator.EvaluateSystem(t.Context(), authored, manifests)
+		require.NoError(t, err)
+		base := ContractFilesClosure{Files: maps.Clone(authored), Manifests: manifests, DesignDeps: system.DesignDeps}
+		for name, contents := range out {
+			if IsContractClosurePath(name) {
+				base.Files[name] = string(contents)
+			}
+		}
+		base.Files["diagram/design.json"] = `{"model":{},"views":{}}`
+		// testEvaluator has no protobuf resolver, and PATH holds only Go.
+		suite, err := testEvaluator.GenerateSuite(t.Context(), base, suiteTestSnapshot(t))
+		require.NoError(t, err)
+		assert.Contains(t, suite, "gen/evals/incident_checks/suite.go")
+		for name := range suite {
+			assert.True(t, strings.HasPrefix(name, "gen/evals/"), "unexpected suite output %s", name)
+		}
+	})
 }
 
 // TestGenerateNeedsPinnedProtobufTools checks the structured demand signal.

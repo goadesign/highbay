@@ -3,12 +3,62 @@
 package designeval
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"maps"
 	"path/filepath"
 	"slices"
+	"strings"
 )
+
+// suiteDependencyChecksums supplements the suite's checksums with entries
+// only the parent may need. An authored entry stays authoritative for its
+// module and version so a bad suite checksum is still refused by Go.
+func suiteDependencyChecksums(suiteSum, agreedSum []byte) []byte {
+	present := make(map[[2]string]bool)
+	for line := range bytes.SplitSeq(suiteSum, []byte("\n")) {
+		fields := bytes.Fields(line)
+		if len(fields) == 3 {
+			present[[2]string{string(fields[0]), string(fields[1])}] = true
+		}
+	}
+	for line := range bytes.SplitSeq(agreedSum, []byte("\n")) {
+		fields := bytes.Fields(line)
+		if len(fields) == 0 || (len(fields) == 3 && present[[2]string{string(fields[0]), string(fields[1])}]) {
+			continue
+		}
+		if len(suiteSum) > 0 && suiteSum[len(suiteSum)-1] != '\n' {
+			suiteSum = append(suiteSum, '\n')
+		}
+		suiteSum = append(suiteSum, line...)
+		suiteSum = append(suiteSum, '\n')
+	}
+	return suiteSum
+}
+
+// authoredDesignPatterns selects buildable Go packages in the staged contract.
+// The same roots are used from the system and the suite, where prefix is the
+// parent module import path. Package patterns let Go apply its build constraints.
+func authoredDesignPatterns(files map[string]string, prefix string) []string {
+	roots := make(map[string]bool)
+	for name := range files {
+		if !strings.HasSuffix(name, ".go") || !IsAuthoredDesignPath(name) {
+			continue
+		}
+		parts := strings.SplitN(name, "/", 4)
+		if parts[0] == "services" {
+			roots[strings.Join(parts[:3], "/")] = true
+		} else {
+			roots[parts[0]] = true
+		}
+	}
+	patterns := slices.Sorted(maps.Keys(roots))
+	for i, root := range patterns {
+		patterns[i] = prefix + "/" + root + "/..."
+	}
+	return patterns
+}
 
 // verifySuiteDependencies evaluates the system design's imports under the
 // suite's Go module settings. Dependencies loaded only by the suite do not
@@ -18,7 +68,7 @@ func verifySuiteDependencies(
 	resolved map[string]listedModule,
 ) (map[string]string, error) {
 	loaded, err := gocmd.designModules(
-		ctx, targetDir, filepath.Join(logDir, "suite-design-deps.log"), input.suiteParent+"/design/...",
+		ctx, targetDir, filepath.Join(logDir, "suite-design-deps.log"), input.contractPatterns...,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("load the agreed system design from eval: %w", err)

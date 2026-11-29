@@ -148,7 +148,7 @@ const (
 // diagram/design.json), diagram/layout.json, SVGs, and Go module manifests stay
 // outside DesignSource.
 func IsAuthoredDesignPath(cleanPath string) bool {
-	if cleanPath == "" || !fs.ValidPath(cleanPath) || hasHiddenOrTestdataSegment(cleanPath) {
+	if !fs.ValidPath(cleanPath) || strings.ContainsRune(cleanPath, '\\') || hasHiddenOrTestdataSegment(cleanPath) {
 		return false
 	}
 	parts := strings.Split(cleanPath, "/")
@@ -175,7 +175,11 @@ func IsAuthoredDesignPath(cleanPath string) bool {
 // staged beside eval/ and checked byte-for-byte across base_generation updates
 // and candidate verification.
 func IsContractClosurePath(cleanPath string) bool {
-	if cleanPath == "" || !fs.ValidPath(cleanPath) || hasHiddenSegment(cleanPath) {
+	if !fs.ValidPath(cleanPath) || strings.ContainsRune(cleanPath, '\\') || hasHiddenSegment(cleanPath) {
+		return false
+	}
+	switch path.Base(cleanPath) {
+	case "go.mod", "go.sum", "go.work", "go.work.sum":
 		return false
 	}
 	if cleanPath == "diagram/design.json" || strings.HasPrefix(cleanPath, "gen/") {
@@ -292,7 +296,7 @@ func (e *Evaluator) EvaluateSystem(
 	combined := make(map[string]string, len(authored)+len(manifests))
 	maps.Copy(combined, manifests)
 	for _, file := range slices.Sorted(maps.Keys(authored)) {
-		if !IsAuthoredDesignPath(file) || strings.ContainsRune(file, '\\') {
+		if !IsAuthoredDesignPath(file) {
 			return nil, fmt.Errorf("file %q is outside the authored system design", file)
 		}
 		if strings.HasSuffix(file, ".go") {

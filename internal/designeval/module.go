@@ -31,10 +31,16 @@ type (
 	// harnessTarget identifies the validated module inside compiler-owned
 	// scratch. Suites compile from eval beside the staged system contract.
 	harnessTarget struct {
-		module      *modfile.File     // parsed manifest of the compiled module
-		moduleDir   string            // module directory relative to buildDir
-		suiteParent string            // root system module path for a suite, otherwise empty
-		agreedDeps  map[string]string // resolved dependencies of the saved system contract
+		// module is the parsed manifest of the compiled module.
+		module *modfile.File
+		// moduleDir is the module directory relative to the compiler build directory.
+		moduleDir string
+		// suiteParent is the staged system module a suite compiles beside.
+		suiteParent string
+		// contractPatterns select the authored Go packages for the system dependency graph.
+		contractPatterns []string
+		// agreedDeps records the design dependencies bound to the saved system contract.
+		agreedDeps map[string]string
 	}
 
 	// listedModule is one module of `go list -m -json all`.
@@ -106,9 +112,32 @@ func prepareHarnessModule(
 ) (listedModule, map[string]string, error) {
 	target := input.module
 	targetDir := filepath.Join(buildDir, input.moduleDir)
-	loaded, err := gocmd.designModules(ctx, targetDir, filepath.Join(logDir, "target-load.log"), "./design/...")
+	patterns := []string{"./design/..."}
+	if input.suiteParent == "" && len(input.contractPatterns) > 0 {
+		patterns = input.contractPatterns
+	}
+	loaded, err := gocmd.designModules(ctx, targetDir, filepath.Join(logDir, "target-load.log"), patterns...)
 	if err != nil {
 		return listedModule{}, nil, fmt.Errorf("target module is incomplete or unresolvable: %w", err)
+	}
+	targetSumPath := filepath.Join(targetDir, "go.sum")
+	targetSum, err := os.ReadFile(targetSumPath)
+	if err != nil {
+		return listedModule{}, nil, fmt.Errorf("read staged go.sum: %w", err)
+	}
+	if input.suiteParent != "" {
+		// The suite's own imports have loaded with its original go.sum. The
+		// remaining parent packages may use archives go mod tidy omits from
+		// eval/go.sum because eval does not import them. Fill those entries
+		// from the agreed parent in compiler-owned scratch before the check.
+		agreedSum, err := os.ReadFile(filepath.Join(buildDir, "target", "go.sum"))
+		if err != nil {
+			return listedModule{}, nil, fmt.Errorf("read agreed go.sum: %w", err)
+		}
+		targetSum = suiteDependencyChecksums(targetSum, agreedSum)
+		if err := os.WriteFile(targetSumPath, targetSum, 0o600); err != nil {
+			return listedModule{}, nil, fmt.Errorf("stage agreed checksums for eval: %w", err)
+		}
 	}
 	for name, src := range program(loaded) {
 		src = strings.ReplaceAll(src, "{{DESIGN_IMPORT}}", strconv.Quote(target.Module.Mod.Path+"/design"))
@@ -204,10 +233,6 @@ func prepareHarnessModule(
 	if err := os.WriteFile(filepath.Join(buildDir, "go.mod"), formatted, 0o600); err != nil {
 		return listedModule{}, nil, fmt.Errorf("write harness go.mod: %w", err)
 	}
-	targetSum, err := os.ReadFile(filepath.Join(targetDir, "go.sum"))
-	if err != nil {
-		return listedModule{}, nil, fmt.Errorf("read staged go.sum: %w", err)
-	}
 	if err := os.WriteFile(filepath.Join(buildDir, "go.sum"), targetSum, 0o600); err != nil {
 		return listedModule{}, nil, fmt.Errorf("write harness go.sum: %w", err)
 	}
@@ -234,11 +259,11 @@ func prepareHarnessModule(
 // so a go.mod or go.sum missing a dependency or a checksum is an error. It
 // parses source and resolves imports but compiles and runs nothing.
 func (g goCommand) designModules(
-	ctx context.Context, targetDir, logPath, pattern string,
+	ctx context.Context, targetDir, logPath string, patterns ...string,
 ) (map[string]bool, error) {
 	out := logPath + ".txt"
-	if err := g.runTo(ctx, targetDir, logPath, out, "list", "-mod=readonly", "-deps",
-		"-f", "{{with .Module}}{{.Path}}{{end}}", pattern); err != nil {
+	args := []string{"list", "-mod=readonly", "-deps", "-f", "{{with .Module}}{{.Path}}{{end}}"}
+	if err := g.runTo(ctx, targetDir, logPath, out, append(args, patterns...)...); err != nil {
 		return nil, err
 	}
 	raw, err := os.ReadFile(out)

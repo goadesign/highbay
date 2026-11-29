@@ -7,13 +7,17 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
-	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
 )
+
+// maxSuiteResultBytes bounds what the server allocates when reading one
+// compiler's suite report. It applies only to the JSON metadata file, which
+// contains scenario names and holdout markers, and is read into memory whole.
+const maxSuiteResultBytes = 16 << 20
 
 // suiteEvaluationSource reads only the evaluated suite declarations. The
 // parent verifies the dependency graph before it starts this program.
@@ -149,11 +153,7 @@ func (e *Evaluator) EvaluateSuite(
 				},
 			},
 			func(stateDir string) error {
-				data, err := os.ReadFile(filepath.Join(stateDir, "suite.json"))
-				if err != nil {
-					return fmt.Errorf("read evaluated suite: %w", err)
-				}
-				return json.Unmarshal(data, &result)
+				return readSuiteResult(stateDir, &result)
 			})
 		result.DesignDeps = deps
 		return err
@@ -190,7 +190,7 @@ func (e *Evaluator) GenerateSuite(
 					return err
 				}
 				for name := range files {
-					if !fs.ValidPath(name) || !strings.HasPrefix(name, "gen/evals/") {
+					if !IsContractClosurePath(name) || !strings.HasPrefix(name, "gen/evals/") {
 						return fmt.Errorf("suite generator returned unexpected output %q", name)
 					}
 				}
@@ -202,6 +202,23 @@ func (e *Evaluator) GenerateSuite(
 	return result, err
 }
 
+// readSuiteResult admits only a bounded regular result from the suite program.
+func readSuiteResult(stateDir string, result *SuiteEvaluation) (err error) {
+	_, root, err := OpenModuleRoot(stateDir)
+	if err != nil {
+		return fmt.Errorf("open suite output directory: %w", err)
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	data, err := ReadRegularFile(root, "suite.json", maxSuiteResultBytes)
+	if err != nil {
+		return fmt.Errorf("read evaluated suite: %w", err)
+	}
+	if err := json.Unmarshal(data, result); err != nil {
+		return fmt.Errorf("decode evaluated suite: %w", err)
+	}
+	return nil
+}
+
 // validateSuiteClosure admits only the saved contract and its manifests. It
 // returns the system module name for the one local replacement eval may use.
 func validateSuiteClosure(base ContractFilesClosure) (string, error) {
@@ -211,10 +228,17 @@ func validateSuiteClosure(base ContractFilesClosure) (string, error) {
 	if err := validateModuleManifests(base.Manifests); err != nil {
 		return "", err
 	}
+	hasDesignPackage := false
 	for _, name := range slices.Sorted(maps.Keys(base.Files)) {
-		if !IsContractClosurePath(name) || strings.ContainsRune(name, '\\') {
+		if !IsContractClosurePath(name) {
 			return "", fmt.Errorf("file %q is outside the agreed contract closure", name)
 		}
+		if path.Dir(name) == "design" {
+			hasDesignPackage = true
+		}
+	}
+	if !hasDesignPackage {
+		return "", errors.New("the agreed contract closure has no design/*.go file")
 	}
 	mod, err := parseSnapshotModule(base.Manifests, "")
 	if err != nil {

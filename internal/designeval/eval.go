@@ -38,7 +38,8 @@ type (
 		isGeneration        bool
 		requireSystemMatrix bool
 		resolveProtobuf     func(context.Context) (string, error)
-		suiteBase           *ContractFilesClosure // present when compiling a separate eval module
+		// suiteBase is the frozen contract staged beside a separate eval module.
+		suiteBase *ContractFilesClosure
 	}
 
 	// Result holds the canonical declarations, C4 topology, agent policies,
@@ -569,7 +570,10 @@ func runProgram(
 		}
 		input.suiteParent = parent
 		input.agreedDeps = execution.suiteBase.DesignDeps
-		input.moduleDir = filepath.Join("target", "eval")
+		input.contractPatterns = authoredDesignPatterns(execution.suiteBase.Files, parent)
+		input.moduleDir = filepath.Join("target", TestModuleDir)
+	} else if execution.requireSystemMatrix {
+		input.contractPatterns = authoredDesignPatterns(files, ".")
 	}
 	target, err := validateModuleSnapshot(files, input.suiteParent)
 	if err != nil {

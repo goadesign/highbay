@@ -4,6 +4,7 @@ package designeval
 
 import (
 	"maps"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -43,21 +44,50 @@ func TestEvaluateSuiteUsesAgreedContract(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads and compiles the staged Go modules")
 	}
-	root := testmodule.Snapshot(t, "", grpcTestDesign())
+	root := testmodule.Module(t, "example.com/design", "", map[string]string{
+		"design/design.go": grpcTestDesign(),
+		"diagram/view.go": `package diagram
+import _ "github.com/kr/text"
+`,
+		"services/extra/design/design.go": `package design
+import _ "github.com/davecgh/go-spew/spew"
+`,
+	})
+	const diagramDependency = "github.com/kr/text"
+	const serviceDependency = "github.com/davecgh/go-spew"
 	base := ContractFilesClosure{
-		Files:     map[string]string{"design/design.go": root["design/design.go"]},
+		Files: map[string]string{
+			"design/design.go":                root["design/design.go"],
+			"diagram/view.go":                 root["diagram/view.go"],
+			"services/extra/design/design.go": root["services/extra/design/design.go"],
+		},
 		Manifests: map[string]string{"go.mod": root["go.mod"], "go.sum": root["go.sum"]},
 	}
 	system, err := testEvaluator.EvaluateSystem(t.Context(), base.Files, base.Manifests)
 	require.NoError(t, err)
 	base.DesignDeps = system.DesignDeps
 	require.Contains(t, base.DesignDeps, harnessGoaModule)
+	require.Contains(t, base.DesignDeps, diagramDependency)
+	require.Contains(t, base.DesignDeps, serviceDependency)
 	assert.NotContains(t, base.DesignDeps, harnessGoaAIModule,
 		"the suite and compiler may load Goa-AI even when the authored design does not")
 
-	files := testmodule.Snapshot(t, "", suiteTestDesign)
-	files["go.mod"] = strings.Replace(files["go.mod"], "module example.com/design\n", "module example.com/design/eval\n", 1) +
-		"\nrequire example.com/design v0.0.0\nreplace example.com/design => ..\n"
+	files := suiteTestSnapshot(t)
+	staged := t.TempDir()
+	suiteDir := filepath.Join(staged, "eval")
+	require.NoError(t, stageSnapshot(staged, base.Files))
+	require.NoError(t, stageSnapshot(staged, base.Manifests))
+	require.NoError(t, stageSnapshot(suiteDir, files))
+	tidy := exec.CommandContext(t.Context(), "go", "mod", "tidy")
+	tidy.Dir = suiteDir
+	tidy.Env = append(goEnv(), "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
+	output, err := tidy.CombinedOutput()
+	require.NoError(t, err, "tidy the suite against its actual parent:\n%s", output)
+	for _, name := range []string{"go.mod", "go.sum"} {
+		data, err := os.ReadFile(filepath.Join(suiteDir, name))
+		require.NoError(t, err)
+		files[name] = string(data)
+	}
 	result, err := testEvaluator.EvaluateSuite(t.Context(), base, files)
 	require.NoError(t, err)
 	assert.Equal(t, "incident_checks", result.SuiteID)
@@ -76,16 +106,11 @@ func TestEvaluateSuiteUsesAgreedContract(t *testing.T) {
 		assert.True(t, strings.HasPrefix(name, "gen/evals/"), "unexpected suite output %s", name)
 		generatedText[name] = string(generated[name])
 	}
-	staged := t.TempDir()
-	suiteDir := filepath.Join(staged, "eval")
-	require.NoError(t, stageSnapshot(staged, base.Files))
-	require.NoError(t, stageSnapshot(staged, base.Manifests))
-	require.NoError(t, stageSnapshot(suiteDir, files))
 	require.NoError(t, stageSnapshot(suiteDir, generatedText))
 	build := exec.CommandContext(t.Context(), "go", "build", "-mod=readonly", "./gen/evals/...")
 	build.Dir = suiteDir
 	build.Env = append(goEnv(), "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
-	output, err := build.CombinedOutput()
+	output, err = build.CombinedOutput()
 	require.NoError(t, err, "compile the staged suite's generated package:\n%s", output)
 
 	t.Run("arbitrary local replacement", func(t *testing.T) {
@@ -126,4 +151,86 @@ func init() { panic("suite design must not have run") }
 		require.ErrorContains(t, err, "suite resolves different design dependency "+harnessGoaModule)
 		assert.NotContains(t, err.Error(), "suite design must not have run")
 	})
+
+	t.Run("additional design dependency", func(t *testing.T) {
+		stale := base
+		stale.DesignDeps = maps.Clone(base.DesignDeps)
+		delete(stale.DesignDeps, serviceDependency)
+		_, err := testEvaluator.EvaluateSuite(t.Context(), stale, files)
+		require.ErrorContains(t, err, "suite loads additional design dependency "+serviceDependency)
+	})
+}
+
+// suiteTestSnapshot returns the eval module that imports the example system's
+// design, using the same sibling replacement as a tester's working tree.
+func suiteTestSnapshot(t *testing.T) map[string]string {
+	t.Helper()
+	files := testmodule.Snapshot(t, "", suiteTestDesign)
+	files["go.mod"] = strings.Replace(files["go.mod"], "module example.com/design\n", "module example.com/design/eval\n", 1) +
+		"\nrequire example.com/design v0.0.0\nreplace example.com/design => ..\n"
+	return files
+}
+
+// TestValidateSuiteGoModule checks the suite's module identity and file scope
+// before the compiler stages any content.
+func TestValidateSuiteGoModule(t *testing.T) {
+	t.Parallel()
+
+	const parent = "example.com/system"
+	const replacement = "replace " + parent + " => ..\n"
+	for _, tc := range []struct {
+		name        string
+		module      string
+		replace     string
+		invalidFile string
+		message     string
+	}{
+		{"same module", parent, replacement, "", "suite go.mod must declare module " + parent + "/eval"},
+		{"design prefix", parent + "/design", replacement, "", "suite go.mod must declare module " + parent + "/eval"},
+		{"no parent replacement", parent + "/eval", "", "", "must declare replace " + parent + " => .."},
+		{"parent escapes module", parent + "/eval", replacement, "../escape.go", "leaves the module"},
+		{"nested module", parent + "/eval", replacement, "sub/go.mod", "is a nested module file"},
+		{"go workspace", parent + "/eval", replacement, "go.work", "is not a .go, go.mod or go.sum file"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			files := map[string]string{
+				"go.mod":           "module " + tc.module + "\n\ngo 1.24\n\n" + tc.replace,
+				"go.sum":           "",
+				"design/design.go": "package design\n",
+			}
+			if tc.invalidFile != "" {
+				files[tc.invalidFile] = "unused"
+			}
+			_, err := validateModuleSnapshot(files, parent)
+			require.ErrorContains(t, err, tc.message)
+		})
+	}
+}
+
+// TestValidateSuiteClosureRequiresAgreedInputs checks that a suite cannot
+// start from an unbound dependency graph or a closure with no entry package.
+func TestValidateSuiteClosureRequiresAgreedInputs(t *testing.T) {
+	t.Parallel()
+
+	base := ContractFilesClosure{
+		Manifests: map[string]string{"go.mod": "module example.com/system\n\ngo 1.24\n", "go.sum": ""},
+		Files:     map[string]string{"diagram/model.go": "package diagram\n"},
+	}
+	_, err := validateSuiteClosure(base)
+	require.ErrorContains(t, err, "no resolved design dependency inventory")
+	base.DesignDeps = map[string]string{}
+	_, err = validateSuiteClosure(base)
+	require.ErrorContains(t, err, "no design/*.go file")
+}
+
+// TestReadSuiteResultRefusesSymlink checks that a complete suite reply
+// still has to be a regular file owned by the compiler output directory.
+func TestReadSuiteResultRefusesSymlink(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "other.json"), []byte(`{"suite_id":"incidents"}`), 0o600))
+	require.NoError(t, os.Symlink("other.json", filepath.Join(dir, "suite.json")))
+	var result SuiteEvaluation
+	assert.ErrorIs(t, readSuiteResult(dir, &result), ErrNotRegularFile)
 }
