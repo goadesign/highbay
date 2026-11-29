@@ -35,5 +35,5 @@ var InstalledAgentOption = Type("InstalledAgentOption", func() {
 
 // roleAgentChoices constrains map keys at the transport boundary.
 func roleAgentChoices() {
-	Key(func() { Enum("guide", "builder", "test_writer") })
+	Key(func() { Enum("guide", "skeptic", "builder", "test_writer") })
 }
