@@ -75,19 +75,7 @@ func TestExecRefusesAModifiedBinary(t *testing.T) {
 // TestExecPassesOnlyTheRequestedExtraFiles exercises the descriptor handoff
 // used by a harness to pass a bound listener to a pinned candidate.
 func TestExecPassesOnlyTheRequestedExtraFiles(t *testing.T) {
-	state := t.TempDir()
-	script := filepath.Join(state, "write-descriptor")
-	require.NoError(t, os.WriteFile(script, []byte(`#!/bin/sh
-set -e
-test ! -e "/dev/fd/$1"
-printf ready >&3
-printf health >&4
-printf done
-`), 0o700))
-	store := t.TempDir()
-	t.Cleanup(func() { require.NoError(t, RemoveStore(store)) })
-	artifact, err := Pin(store, script)
-	require.NoError(t, err)
+	artifact := buildProbe(t)
 	for _, mode := range []string{"exec", "run", "output"} {
 		t.Run(mode, func(t *testing.T) {
 			state := t.TempDir()
@@ -98,12 +86,18 @@ printf done
 			unpassed, err := os.Create(filepath.Join(state, "parent-only"))
 			require.NoError(t, err)
 			t.Cleanup(func() { assert.NoError(t, unpassed.Close()) })
+			var info syscall.Stat_t
+			require.NoError(t, syscall.Fstat(int(unpassed.Fd()), &info))
 			spec := Spec{
-				Args:       []string{strconv.FormatUint(uint64(unpassed.Fd()), 10)},
+				Args: []string{
+					"writefd:3:ready", "writefd:4:health",
+					fmt.Sprintf("notopen:%d:%d:%d", info.Dev, info.Ino, unpassed.Fd()),
+				},
 				ExtraFiles: []*os.File{first, second},
 				StateDir:   state,
 				LogFile:    filepath.Join(state, "candidate.log"),
 			}
+			var output []byte
 			switch mode {
 			case "exec":
 				process, err := Exec(t.Context(), artifact, spec)
@@ -114,9 +108,17 @@ printf done
 				err := Run(t.Context(), artifact, spec, (*exec.Cmd).Run)
 				require.NoError(t, errors.Join(err, first.Close(), second.Close()))
 			case "output":
-				out, err := Output(t.Context(), artifact, spec, 64, (*exec.Cmd).Run)
+				out, err := Output(t.Context(), artifact, spec, 4096, (*exec.Cmd).Run)
 				require.NoError(t, errors.Join(err, first.Close(), second.Close()))
-				assert.Equal(t, "done", string(out))
+				output = out
+			}
+			if mode != "output" {
+				output, err = os.ReadFile(spec.LogFile)
+				require.NoError(t, err)
+			}
+			facts := probeResults(t, string(output))
+			for _, action := range spec.Args {
+				assert.True(t, facts[action].Allowed, "%s: %s", action, facts[action].Detail)
 			}
 			for _, step := range []struct{ path, want string }{{"handshake", "ready"}, {"status", "health"}} {
 				got, err := os.ReadFile(filepath.Join(state, step.path))

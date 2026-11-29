@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -109,4 +110,29 @@ func TestProjectToolDirFollowsState(t *testing.T) {
 	config, err := configureProjectWorkspace(state)
 	require.NoError(t, err)
 	assert.Equal(t, tools, config.toolsDir)
+}
+
+// TestLocalBuildToolDirRejectsEnclosingGitWorkspace calls both installation
+// entry points with the configured tool root inside the project's Git tree.
+func TestLocalBuildToolDirRejectsEnclosingGitWorkspace(t *testing.T) {
+	root := t.TempDir()
+	git := exec.CommandContext(t.Context(), "git", "init", "-q", root)
+	output, err := git.CombinedOutput()
+	require.NoError(t, err, "%s", output)
+	target := filepath.Join(root, "services", "intake")
+	require.NoError(t, os.MkdirAll(target, 0o700))
+	config := filepath.Join(root, "untrusted-config")
+	runtime := testProjectRuntimeAt(config)
+	t.Run("up from nested workspace", func(t *testing.T) {
+		t.Chdir(target)
+		err := runtime.runUp([]string{"-protobuf"}, io.Discard)
+		require.ErrorContains(t, err, "must be outside the workspace")
+		assert.NoDirExists(t, config)
+	})
+	t.Run("generate against nested target", func(t *testing.T) {
+		t.Chdir(t.TempDir())
+		_, err := runtime.protobufResolver(false, io.Discard, target)(t.Context())
+		require.ErrorContains(t, err, "must be outside the workspace")
+		assert.NoDirExists(t, config)
+	})
 }

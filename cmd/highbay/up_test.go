@@ -111,11 +111,13 @@ func TestUpSkipsSetupAndServicesWhenExplicitlyDisabled(t *testing.T) {
 func TestUpBuildToolOptionsGiveToolSpecificSetupCommand(t *testing.T) {
 	for _, tool := range []string{"protobuf", "temporal"} {
 		t.Run(tool, func(t *testing.T) {
+			toolPath := os.Getenv("PATH")
 			dir := upTestEnvironment(t)
+			t.Setenv("PATH", toolPath)
 			rt := testProjectRuntimeAt(dir)
 			err := rt.runUp([]string{"-" + tool}, io.Discard)
 			require.ErrorContains(t, err, "highbay up -"+tool+" -yes")
-			assert.NoDirExists(t, filepath.Join(dir, "highbay", "operator", "tools"))
+			assert.NoDirExists(t, filepath.Join(dir, "highbay", "operator"))
 		})
 	}
 }

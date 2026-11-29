@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"syscall"
 
 	"golang.org/x/sys/unix"
@@ -39,15 +40,7 @@ func (runtime projectRuntime) protobufResolver(
 	yes bool, output io.Writer, workspace string,
 ) func(context.Context) (string, error) {
 	return func(ctx context.Context) (string, error) {
-		startup, err := abspath.Eval(".")
-		if err != nil {
-			return "", err
-		}
-		protected, err := workspaceProtectedDirs(startup, context.WithTimeout)
-		if err != nil {
-			return "", err
-		}
-		tools, err := runtime.localBuildToolsDir(append(protected, workspace)...)
+		tools, err := runtime.localBuildToolsDir(workspace)
 		if err != nil {
 			return "", err
 		}
@@ -59,11 +52,37 @@ func (runtime projectRuntime) protobufResolver(
 }
 
 // localBuildToolsDir uses the same account-wide operator root as the project
-// launcher. The workspace must never be able to supply its compiler binaries.
-func (runtime projectRuntime) localBuildToolsDir(protected ...string) (string, error) {
-	root, err := runtime.operatorRoot("", protected...)
+// launcher. It checks both the startup and target Git workspaces before
+// resolving an install path. This is read-only until installation is authorized.
+func (runtime projectRuntime) localBuildToolsDir(workspaces ...string) (string, error) {
+	startup, err := abspath.Eval(".")
 	if err != nil {
 		return "", err
+	}
+	protected, err := workspaceProtectedDirs(startup, context.WithTimeout)
+	if err != nil {
+		return "", err
+	}
+	for _, workspace := range workspaces {
+		physical, err := abspath.Eval(workspace)
+		if err != nil {
+			return "", err
+		}
+		if slices.Contains(protected, physical) {
+			continue
+		}
+		roots, err := workspaceProtectedDirs(physical, context.WithTimeout)
+		if err != nil {
+			return "", err
+		}
+		protected = append(protected, roots...)
+	}
+	root, err := runtime.operatorRootCandidate(protected[0], protected[1:]...)
+	if err != nil {
+		return "", err
+	}
+	if err := validateOperatorPrivateDir(root); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return "", operatorRootError(root, err)
 	}
 	dir := filepath.Join(root, "tools")
 	return dir, validateWorkspaceDirSeparation("build tools directory", dir, protected...)
