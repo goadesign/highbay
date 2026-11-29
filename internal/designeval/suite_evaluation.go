@@ -1,0 +1,224 @@
+// This file compiles a tester's eval module with the agreed system contract
+// and reads its declared scenarios. The compiler never stages service handlers.
+package designeval
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+// suiteEvaluationSource reads only the evaluated suite declarations. The
+// parent verifies the dependency graph before it starts this program.
+const suiteEvaluationSource = `package main
+
+import (
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+	"slices"
+
+	_ {{DESIGN_IMPORT}}
+	evalexpr "goa.design/goa-ai/eval/expr"
+	"goa.design/goa/v3/eval"
+)
+
+type scenario struct {
+	ID string ` + "`json:\"id\"`" + `
+	Holdout bool ` + "`json:\"holdout\"`" + `
+}
+
+func main() {
+	output := flag.String("out", "", "Path for the evaluated suite result")
+	flag.Parse()
+	if err := eval.RunDSL(); err != nil {
+		fail(err)
+	}
+	if count := len(evalexpr.Root.Suites); count != 1 {
+		fail(fmt.Errorf("eval/design must declare exactly one Suite, found %d", count))
+	}
+	suite := evalexpr.Root.Suites[0]
+	if suite.Agent != nil {
+		fail(fmt.Errorf("eval/design must declare its Suite at the top level"))
+	}
+	result := struct {
+		SuiteID string ` + "`json:\"suite_id\"`" + `
+		Scenarios []scenario ` + "`json:\"scenarios\"`" + `
+	}{SuiteID: suite.Name, Scenarios: make([]scenario, len(suite.Scenarios))}
+	for i, sc := range suite.Scenarios {
+		result.Scenarios[i] = scenario{ID: sc.Name, Holdout: slices.Contains(sc.Tags, "holdout")}
+	}
+	data, err := json.Marshal(result)
+	if err != nil {
+		fail(err)
+	}
+	if err := os.WriteFile(*output, data, 0600); err != nil {
+		fail(err)
+	}
+}
+
+func fail(err error) {
+	fmt.Fprintln(os.Stderr, err)
+	os.Exit(1)
+}
+`
+
+// suiteGenerationSource asks the registered Goa-AI plugins to plan with the
+// real system roots, then renders only the independent suite's files.
+const suiteGenerationSource = `package main
+
+import (
+	"encoding/json"
+	"flag"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	_ {{DESIGN_IMPORT}}
+	_ "goa.design/goa-ai/eval/codegen"
+	evalexpr "goa.design/goa-ai/eval/expr"
+	"goa.design/goa/v3/codegen"
+	"goa.design/goa/v3/codegen/generator"
+	"goa.design/goa/v3/eval"
+)
+
+func main() {
+	output := flag.String("sources", "", "Path for the generated suite files")
+	flag.String("cmd", "", "Command line recorded in generated file headers")
+	flag.Parse()
+	if err := eval.RunDSL(); err != nil {
+		fail(err)
+	}
+	if count := len(evalexpr.Root.Suites); count != 1 {
+		fail(fmt.Errorf("eval/design must declare exactly one Suite, found %d", count))
+	}
+	if evalexpr.Root.Suites[0].Agent != nil {
+		fail(fmt.Errorf("eval/design must declare its Suite at the top level"))
+	}
+	roots, err := eval.Context.Roots()
+	if err != nil {
+		fail(err)
+	}
+	generator.RegisterPluginLast("highbay-suite-output", "gen", func() generator.Plugin {
+		return generator.Plugin{Generate: retainSuiteOutputs}
+	})
+	// CompleteSources checks for finalizers on the retained files before
+	// rendering. A suite does not compile the parent system's protobufs.
+	sources, err := generator.CompleteSources({{GEN_IMPORT}}, roots)
+	if err != nil {
+		fail(err)
+	}
+	writeGeneratedSources(*output, sources)
+}
+
+func retainSuiteOutputs(_ *generator.Plan, files []*codegen.File) ([]*codegen.File, error) {
+	return slices.DeleteFunc(files, func(file *codegen.File) bool {
+		return !strings.HasPrefix(filepath.ToSlash(file.Path), "gen/evals/")
+	}), nil
+}
+` + generatedOutputSource
+
+// EvaluateSuite checks the saved system contract and evaluates the suite's DSL
+// in a separate module. It returns the observed scenario declarations and the
+// design dependency identities selected by the suite.
+func (e *Evaluator) EvaluateSuite(
+	ctx context.Context, base ContractFilesClosure, files map[string]string,
+) (*SuiteEvaluation, error) {
+	var result SuiteEvaluation
+	err := e.admitted(ctx, func(ctx context.Context, workDir string) error {
+		deps, err := runProgram(ctx, files, workDir, e.buildCacheDir,
+			func(map[string]bool) map[string]string {
+				return map[string]string{"main.go": suiteEvaluationSource}
+			},
+			programExecution{
+				requireSystemMatrix: true,
+				suiteBase:           &base,
+				args: func(stateDir string) []string {
+					return []string{"-out", filepath.Join(stateDir, "suite.json")}
+				},
+			},
+			func(stateDir string) error {
+				data, err := os.ReadFile(filepath.Join(stateDir, "suite.json"))
+				if err != nil {
+					return fmt.Errorf("read evaluated suite: %w", err)
+				}
+				return json.Unmarshal(data, &result)
+			})
+		result.DesignDeps = deps
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	result.Environment = suiteCommandEnvironment
+	return &result, nil
+}
+
+// GenerateSuite verifies the suite's dependency graph against the agreed
+// system and generates the suite's own Goa-AI packages. The caller publishes
+// the returned, eval-relative paths.
+func (e *Evaluator) GenerateSuite(
+	ctx context.Context, base ContractFilesClosure, files map[string]string,
+) (map[string][]byte, error) {
+	var result map[string][]byte
+	err := e.admitted(ctx, func(ctx context.Context, workDir string) error {
+		_, err := runProgram(ctx, files, workDir, e.buildCacheDir,
+			func(map[string]bool) map[string]string {
+				return map[string]string{"main.go": suiteGenerationSource}
+			},
+			programExecution{
+				requireSystemMatrix: true,
+				suiteBase:           &base,
+				args: func(stateDir string) []string {
+					return []string{"-sources", filepath.Join(stateDir, "sources.json"), "--cmd=$ highbay gen"}
+				},
+			},
+			func(stateDir string) error {
+				files, err := readSources(stateDir)
+				if err != nil {
+					return err
+				}
+				for name := range files {
+					if !fs.ValidPath(name) || !strings.HasPrefix(name, "gen/evals/") {
+						return fmt.Errorf("suite generator returned unexpected output %q", name)
+					}
+				}
+				result = files
+				return nil
+			})
+		return err
+	})
+	return result, err
+}
+
+// validateSuiteClosure admits only the saved contract and its manifests. It
+// returns the system module name for the one local replacement eval may use.
+func validateSuiteClosure(base ContractFilesClosure) (string, error) {
+	if base.DesignDeps == nil {
+		return "", errors.New("the agreed system has no resolved design dependency inventory")
+	}
+	if err := validateModuleManifests(base.Manifests); err != nil {
+		return "", err
+	}
+	for _, name := range slices.Sorted(maps.Keys(base.Files)) {
+		if !IsContractClosurePath(name) || strings.ContainsRune(name, '\\') {
+			return "", fmt.Errorf("file %q is outside the agreed contract closure", name)
+		}
+	}
+	mod, err := parseSnapshotModule(base.Manifests, "")
+	if err != nil {
+		return "", err
+	}
+	return mod.Module.Mod.Path, nil
+}

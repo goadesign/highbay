@@ -90,6 +90,19 @@ func TestReadSystemDesignFromRootRejectsFileAndDirectorySymlinks(t *testing.T) {
 	require.ErrorContains(t, err, "cannot be a symlink")
 }
 
+// TestEvaluateSystemDoesNotStageImplementation keeps a caller from using
+// the authored or manifest input to bring business code into the compiler.
+func TestEvaluateSystemDoesNotStageImplementation(t *testing.T) {
+	_, err := testEvaluator.EvaluateSystem(t.Context(), map[string]string{
+		"services/intake/service.go": "package intake\n",
+	}, nil)
+	require.ErrorContains(t, err, "outside the authored system design")
+	_, err = testEvaluator.EvaluateSystem(t.Context(), nil, map[string]string{
+		"services/intake/service.go": "package intake\n",
+	})
+	require.ErrorContains(t, err, "module manifests cannot supply")
+}
+
 func TestAffectedServicesHandlesUnboundContainersDocsAndExamples(t *testing.T) {
 	t.Parallel()
 

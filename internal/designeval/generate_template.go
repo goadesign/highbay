@@ -36,11 +36,6 @@ import (
 	"goa.design/goa/v3/expr"
 )
 
-type generatedFile struct {
-	Path  string ` + "`json:\"path\"`" + `
-	Bytes []byte ` + "`json:\"bytes\"`" + `
-}
-
 func main() {
 	sourcesPath := flag.String("sources", "", "Output JSON path")
 	module := flag.String("module", "", "Staged target module")
@@ -103,17 +98,7 @@ func main() {
 		fail(err)
 	}
 
-	files := make([]generatedFile, 0, len(sources))
-	for _, path := range slices.Sorted(maps.Keys(sources)) {
-		files = append(files, generatedFile{Path: path, Bytes: sources[path]})
-	}
-	data, err := json.Marshal(files)
-	if err != nil {
-		fail(err)
-	}
-	if err := os.WriteFile(*sourcesPath, data, 0o600); err != nil {
-		fail(err)
-	}
+	writeGeneratedSources(*sourcesPath, sources)
 }
 
 func collectSource(sources map[string][]byte, name string) error {
@@ -136,6 +121,30 @@ func collectSource(sources map[string][]byte, name string) error {
 		sources[name] = content
 	}
 	return err
+}
+
+` + generatedOutputSource
+
+// generatedOutputSource is shared by the staged system and suite generators.
+// It preserves the filenames and exact bytes the compiler host reads.
+const generatedOutputSource = `
+type generatedFile struct {
+	Path  string ` + "`json:\"path\"`" + `
+	Bytes []byte ` + "`json:\"bytes\"`" + `
+}
+
+func writeGeneratedSources(output string, sources map[string][]byte) {
+	files := make([]generatedFile, 0, len(sources))
+	for _, path := range slices.Sorted(maps.Keys(sources)) {
+		files = append(files, generatedFile{Path: path, Bytes: sources[path]})
+	}
+	data, err := json.Marshal(files)
+	if err != nil {
+		fail(err)
+	}
+	if err := os.WriteFile(output, data, 0o600); err != nil {
+		fail(err)
+	}
 }
 
 func fail(err error) {

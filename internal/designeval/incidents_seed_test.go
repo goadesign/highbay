@@ -57,6 +57,12 @@ func TestIncidentsV2SeedEvaluatesEndToEnd(t *testing.T) {
 	sysEval, err := testEvaluator.EvaluateSystem(t.Context(), authored, manifests)
 	require.NoError(t, err)
 	assert.Equal(t, OutcomeSucceeded, sysEval.Outcome)
+	for _, modulePath := range []string{
+		"goa.design/goa/v3", "goa.design/goa-ai", "goa.design/model", "github.com/goadesign/highbay/story",
+	} {
+		assert.Regexp(t, `^v.+#h1:[A-Za-z0-9+/]+={0,2}$`, sysEval.DesignDeps[modulePath], modulePath)
+	}
+	assert.NotContains(t, sysEval.DesignDeps, "example.com/incidents", "authored files already bind the main module")
 	assert.Contains(t, sysEval.Declarations, "Service:intake/Method:ingest_alert")
 	assert.Contains(t, sysEval.Declarations, "Service:intake/Method:stream_timeline")
 	assert.Contains(t, sysEval.Declarations, "Service:intake/Method:read_error_spans")

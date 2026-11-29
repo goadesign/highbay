@@ -108,7 +108,7 @@ type (
 	SuiteScenario struct {
 		// ID is the scenario identifier.
 		ID string `json:"id"`
-		// Holdout is true when the scenario is marked Holdout() in the Suite DSL.
+		// Holdout is true when the scenario has the Suite DSL tag "holdout".
 		Holdout bool `json:"holdout"`
 		// FlowKey is the linked finished Story Flow key when derived from Story.
 		FlowKey string `json:"flow_key,omitempty"`
@@ -286,16 +286,26 @@ func AffectedServices(
 func (e *Evaluator) EvaluateSystem(
 	ctx context.Context, authored, manifests map[string]string,
 ) (*SystemEvaluation, error) {
+	if err := validateModuleManifests(manifests); err != nil {
+		return nil, err
+	}
 	combined := make(map[string]string, len(authored)+len(manifests))
 	maps.Copy(combined, manifests)
-	for k, v := range authored {
-		if strings.HasSuffix(k, ".go") {
-			combined[k] = v
+	for _, file := range slices.Sorted(maps.Keys(authored)) {
+		if !IsAuthoredDesignPath(file) || strings.ContainsRune(file, '\\') {
+			return nil, fmt.Errorf("file %q is outside the authored system design", file)
+		}
+		if strings.HasSuffix(file, ".go") {
+			combined[file] = authored[file]
 		}
 	}
+	if err := ValidateUTF8Snapshot(authored); err != nil {
+		return nil, err
+	}
 	var res Result
+	var deps map[string]string
 	if err := e.admitted(ctx, func(ctx context.Context, workDir string) (err error) {
-		res, err = evaluateWithMatrix(ctx, combined, workDir, e.buildCacheDir, true)
+		res, deps, err = evaluateWithMatrix(ctx, combined, workDir, e.buildCacheDir, true)
 		return err
 	}); err != nil {
 		return nil, err
@@ -304,33 +314,9 @@ func (e *Evaluator) EvaluateSystem(
 	return &SystemEvaluation{
 		Result:     res,
 		Outcome:    OutcomeSucceeded,
-		DesignDeps: map[string]string{},
+		DesignDeps: deps,
 		ParsedDocs: parsedDocs,
 	}, nil
-}
-
-// EvaluateSuite evaluates an eval/ test module staged beside a stripped parent
-// ContractFilesClosure and verifies its effective DesignDeps match base.DesignDeps.
-// Slice 2A-1 replaces this seam with the full stripped-parent harness.
-func (e *Evaluator) EvaluateSuite(
-	_ context.Context,
-	base ContractFilesClosure,
-	_ map[string]string,
-) (*SuiteEvaluation, error) {
-	return &SuiteEvaluation{
-		DesignDeps: maps.Clone(base.DesignDeps),
-	}, nil
-}
-
-// GenerateSuite generates eval/gen/ (including eval/gen/topology/cluster_gen.go)
-// for an eval/ module staged beside base after verifying its effective DesignDeps.
-// Slice 2A-1 and 2A-3 implement the full suite and multi-binary cluster generator.
-func (e *Evaluator) GenerateSuite(
-	_ context.Context,
-	_ ContractFilesClosure,
-	_ map[string]string,
-) (map[string][]byte, error) {
-	return map[string][]byte{}, nil
 }
 
 // hasHiddenSegment reports whether cleanPath contains any dot-prefixed segment.
