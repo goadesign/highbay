@@ -1,95 +1,113 @@
-# Story language
+# Story and Pulse Design Languages
 
-Describe business roles and flows as ordinary Go source, before choosing an
-architecture. Goa evaluates the declarations into `expr.Root.Stories`.
-This nested module depends on Goa and the standard library. It loads none of
-Highbay's server and nothing of Goa-AI.
+Describe domain roles, causal flows, architectural decisions, and typed Pulse
+event streams/worker pools as ordinary Go source before writing service code.
+Goa evaluates Story declarations into `story/expr.Root` and Pulse declarations
+into `story/pulse.Root`. This nested module depends only on `goa.design/goa/v3`
+and the Go standard library—it loads none of Highbay's server and nothing of
+Goa-AI or `goa.design/model`.
+
+## Causal Story Discovery (`story/dsl`)
 
 ```go
-package design
+package stories
 
 import . "github.com/goadesign/highbay/story/dsl"
 
-var _ = Story("Incidents", func() {
-	Actor("remediation", "Remediation agent")
-	Actor("oncall", "On-call engineer")
+var _ = Story("Incident Response", func() {
+	Actor("pager", "Alert Webhook")
+	Actor("oncall", "On-Call Engineer")
 
-	Flow("production-rollback-requires-approval", "Production rollback requires on-call approval", func() {
-		StartsWith("detect-unhealthy-deploy", "remediation", "Detects an unhealthy production deploy")
-		Step("approve-rollback", "oncall", "Approves the production rollback")
-		Outcome("service-rolled-back", "remediation", "Rolls back the production service")
+	Area("ingestion", "Alert Ingestion", func() {
+		InContainer("intake")
+		OwnsState("incidents_table")
+	})
+	Area("command", "Autonomous Mitigation", func() {
+		InContainer("commander")
+		OwnsState("mitigation_runs")
 	})
 
-	Flow("staging-rollback-policy", "Staging rollback policy", func() {
-		StartsWith("detect-staging-regression", "remediation", "Detects an unhealthy staging deploy", func() {
-			Question("staging-autonomy", "Should staging rollbacks run autonomously or pause for approval?", func() {
-				Option("Autonomous staging rollbacks")
-				Option("Approval required everywhere")
-			})
+	Flow("mitigate-error-spike", "Triage 5xx spike and propose canary rollback", func() {
+		Trigger("alert-fired", "pager", "Delivers elevated 5xx alert webhook", func() {
+			Sees("Service SLO breach payload with deployment SHA")
+			InArea("ingestion")
+			Calls("intake", "ingest_alert")
+		})
+		Happens("incident-opened", "Records active incident and publishes timeline event", func() {
+			After("alert-fired")
+			InArea("ingestion")
+			Chapter("Triage")
+			Publishes("incident_events", "incident.opened")
+		})
+		Reaction("propose-rollback", "Commander agent inspects error spans and proposes canary rollback", func() {
+			When("incident-opened")
+			InArea("command")
+			ByAgent("incident_commander")
+			Calls("intake", "read_error_spans")
+			RequiresConfirmation()
+			AsOutcome()
+		})
+
+		Example("canary-regression", "Canary deploy causes 18% 5xx rate", func() {
+			Input(`{"service":"api-edge","canary_sha":"9f1c2a","error_rate":0.18}`)
+			Expect(`{"proposed_action":"rollback_canary","requires_confirmation":true}`)
+			Kind("deterministic")
 		})
 	})
 })
 ```
 
-Keys preserve identity when titles, summaries, or declaration order change.
-They must match `^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$` and are kept verbatim.
-Actor keys and flow keys each have their own scope within a Story. Step keys
-and question keys each have their own scope within a flow; question keys are
-unique across both flow questions and attached step questions. Step actor
-references must name an actor in the same Story. Business roles such as
-`warehouse-worker` and `insurance-agent` are valid.
+### Progressive Refinement & Structural Completion
 
-`Story(name, fn)` appears at the top level. Its function accepts
-`Actor(key, title, fn...)`, `Flow(key, title, fn)`, and `Description(text)`.
-A flow accepts `StartsWith(key, actorKey, summary, fn...)`,
-`Step(key, actorKey, summary, fn...)`, `Outcome(key, actorKey, summary, fn...)`,
-`Question(key, prompt, fn...)`, and `Description(text)`. A step accepts
-questions and descriptions. An actor accepts a description. A question accepts
-`Option(label)` and a description. Each optional function permits at most one
-function. Option labels must be nonempty and distinct within the question.
+- **Start from what happens:** `Area(...)` on a `Story`, `InArea(...)` on a
+  step, and `InContainer(...)` on an `Area` are optional while exploring a
+  domain. Cross-layer references (`Calls`, `Publishes`, `Dispatches`,
+  `Processes`, `ByAgent`, `InContainer`) use stable string keys so a Story-only
+  draft compiles and evaluates standalone before Goa services or C4 containers
+  exist.
+- **Structural completion vs. Decision answers:** `flow.Complete()` reports
+  whether a flow has one trunk `Trigger`, at least one reachable trunk outcome,
+  at least one reachable outcome in every declared `Branch`, and every step
+  connected to the trunk `Trigger` via `After`/`When`. Disconnected draft steps
+  remain valid evaluable drafts (`Complete() == false`). `Decision(key, prompt,
+  func() { ... })` declarations stay on finished flows (`flow.DeclaredDecisions()`)
+  with their `Option` deltas and `AddressesFinding(id)` links intact while
+  Highbay's Change Card Agreement gate checks that every declared `Decision` has
+  a verified answer. *(Legacy `StartsWith`/`Step`/`Outcome`/`Question` helpers
+  are retained temporarily while in-repo fixtures migrate and will be removed at
+  cutover.)*
 
-After successful `eval.RunDSL()`, `flow.Complete()` reports whether a flow
-has one start, at least one outcome, and no open questions, including questions
-attached to steps. A flow may have multiple outcomes but at most one start.
-Missing starts, missing outcomes, and open questions leave valid unfinished
-drafts; they do not invalidate other finished flows. Suggested options do not
-answer a question. Refine the Story with the decision and remove its question
-declaration when resolved. Duplicate keys, invalid keys, invalid actor
-references, and misplaced DSL calls remain evaluation errors.
+## Typed Pulse Streams & Worker Pools (`story/pulse`)
 
-Actors, flows, steps, and each question list retain declaration order.
-Completion is derived from that tree without generated names or cached status. Like Goa's
-other DSLs, evaluation uses a process-wide context and must run serially.
-The language can coexist with ordinary Goa API declarations and can also be
-evaluated on its own, without any API, service, or model declaration.
+```go
+package design
 
-This module supplies the language and its expressions only. Highbay, in the
-module above this one, does the rest with them:
+import (
+	. "github.com/goadesign/highbay/story/pulse"
+	. "goa.design/goa/v3/dsl"
+)
 
-- The guide (the coding agent the user talks to) writes the Story in its
-  draft: a copy of the project's design that Highbay keeps in the project
-  folder for the guide, so the guide never edits the project's own design
-  files. When the guide calls `refresh_story`, Highbay's server evaluates the
-  Story in that draft. It keeps the evaluated Story with a change when the
-  guide proposes or revises that change with the evaluation's `op_id`.
-- When the user builds the change, the build requires one test per finished
-  flow. A separate coding agent, the test writer, writes those tests in its
-  own working copy of the project, and Highbay checks what it reports before
-  the tests count.
-- Highbay verifies the commit of the builder, the coding agent that writes the
-  application code in its own working copy, with the accepted tests.
+var IncidentOpened = Type("IncidentOpened", func() {
+	Description("Published when alert ingestion opens or escalates an incident.")
+	Attribute("incident_id", String, "Incident identifier")
+	Required("incident_id")
+})
 
-[Story flows and the tests a build requires](../docs/STORY_TEST_DESIGN.md)
-describes each step. Highbay's page shows a Story's flows; to change a Story,
-the guide edits its source in its draft.
+var _ = Stream("incident_events", func() {
+	Description("Live incident timeline events.")
+	Event("incident.opened", IncidentOpened)
+	Unbounded()
+})
 
-A project's design imports this module, so the project's `go.mod` must
-require it. A starter project made by `highbay init` does, at the version
-Highbay itself requires. In another project, a Story refresh that fails for
-that reason names the command to run:
-`go get github.com/goadesign/highbay/story@<version>`.
+var _ = Pool("diagnostic_jobs", func() {
+	Description("Distributed worker pool for parallel deploy-diff and span correlation.")
+	Job("correlate_spans", "SpanCorrelationJob")
+	MaxQueuedJobs(1000)
+	RecoveryGrace("30s")
+})
+```
 
-Run this module's checks from `story/`:
+Run all checks from `story/`:
 
 ```sh
 CI=true go test -race -vet=all ./... </dev/null

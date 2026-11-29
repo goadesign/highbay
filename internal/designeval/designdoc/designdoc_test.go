@@ -1,0 +1,162 @@
+package designdoc_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/goadesign/highbay/internal/designeval/designdoc"
+)
+
+func TestParseAndValidateModularDesignDocs(t *testing.T) {
+	files := map[string]string{
+		"docs/design/index.md": `# Orders Platform Design
+
+Overview covering @flow:place-order and *@flow:refund-order* across **@service:gateway**, _@service:orders_, and [@service:refunds](#refunds).
+Contact support@service:ignore.example.com (email must not match).
+Escaped \@service:literal_escaped is ignored.
+<!-- @service:commented_out -->
+
+` + "```go\n// @service:nonexistent_inside_fenced_code_block\n```\n\n" +
+			"> Quoted example:\n> ```go\n> // @service:fictional_inside_quoted_fence\n> ```\n\n" +
+			"- List item fence:\n  ~~~go\n  // @method:fictional.list_fence\n  ~~~\n",
+		"./docs/design/gateway.md":                     "# Gateway\n\nBinds **@service:gateway** (`@method:gateway.place_order`) calling `@client:gateway.orders`.\n",
+		"./docs/design/orders.md":                      "# Orders\n\nBinds **@service:orders** (`@method:orders.create_order`), publishing `@event:order_events.order.placed` and dispatching `@event:refund_jobs.issue_refund`.\n",
+		"docs/design/refunds.md":                       "# Refunds\n\nBinds @service:refunds (`@method:refunds.issue_refund`).\n",
+		"docs/design/decisions/settlement-boundary.md": "# Settlement Boundary\n\nSettled for @service:refunds.\n",
+	}
+
+	parsed := designdoc.Parse(files)
+	assert.True(t, parsed.HasModularIndex)
+	assert.False(t, parsed.HasLegacyDoc)
+	assert.Len(t, parsed.ServiceDocs, 3)
+	assert.Contains(t, parsed.DecisionDocs, "settlement-boundary")
+
+	inv := designdoc.SymbolInventory{
+		Services: setOf("gateway", "orders", "refunds"),
+		Methods:  setOf("gateway.place_order", "orders.create_order", "refunds.issue_refund"),
+		Events:   setOf("order_events.order.placed", "refund_jobs.issue_refund"),
+		Clients:  setOf("gateway.orders"),
+		Flows:    setOf("place-order", "refund-order"),
+	}
+
+	diags := designdoc.Validate(parsed, inv, false)
+	assert.Empty(t, diags, "bold **@service:orders**, ./docs/... normalization, and quoted fences must validate cleanly")
+}
+
+func TestParseSkipsFencedHTMLCommentsAndLinkDestinations(t *testing.T) {
+	files := map[string]string{
+		"docs/design/index.md": `# Incident Platform Design
+
+See [this URL](https://example.com/path?q=@service:fictional_url "title @service:fictional_title") and [ref link][ext].
+Angle autolink <https://example.com/?q=@service:fictional_autolink> and bare URL https://example.com/?q=@service:fictional_gfm_url are ignored.
+Inline HTML comment <!-- @service:fictional_inline_comment --> is ignored.
+
+[ext]: https://example.com/?q=@service:fictional_ref_dest
+
+| Service | Operation |
+| --- | --- |
+| @service:intake | ` + "`@method:intake.ingest_alert`" + ` |
+
+Underscore emphasis around snake_case _@event:incident_events.alert_opened_ resolves cleanly.
+`,
+		"docs/design/intake.md": "# Intake\n\n" +
+			"```html\n<!-- example snippet with unclosed HTML comment\n<div>@service:fictional_in_html_fence</div>\n```\n\n" +
+			"Binds @service:intake after the fenced HTML snippet.\n",
+	}
+
+	parsed := designdoc.Parse(files)
+	inv := designdoc.SymbolInventory{
+		Services: setOf("intake"),
+		Methods:  setOf("intake.ingest_alert"),
+		Events:   setOf("incident_events.alert_opened"),
+	}
+
+	diags := designdoc.Validate(parsed, inv, false)
+	assert.Empty(t, diags, "unclosed <!-- inside fenced HTML and @service:... inside link/autolink URLs must not corrupt or false-match anchors")
+
+	// Verify exact 1-based line tracking when a real prose anchor is unresolved.
+	broken := map[string]string{
+		"docs/design/index.md":  "# Index\n\nOverview.\n",
+		"docs/design/intake.md": "# Intake\n\n```html\n<!-- unclosed\n```\n\nBinds @service:intake and calls @method:intake.missing_op.\n",
+	}
+	brokenDiags := designdoc.Validate(designdoc.Parse(broken), inv, false)
+	require.Len(t, brokenDiags, 1)
+	assert.Equal(t, "docs/design/intake.md", brokenDiags[0].File)
+	assert.Equal(t, 7, brokenDiags[0].Line)
+	assert.Equal(t, "@method:intake.missing_op", brokenDiags[0].TargetKey)
+}
+
+func TestParseDenseUnmatchedAtSigns(t *testing.T) {
+	dense := "# Notes\n\n" + strings.Repeat("@ ", 16*1024) + "@service:intake\n"
+	parsed := designdoc.Parse(map[string]string{"docs/design/intake.md": dense})
+	require.Len(t, parsed.Refs, 1)
+	assert.Equal(t, designdoc.SymbolService, parsed.Refs[0].Kind)
+	assert.Equal(t, "intake", parsed.Refs[0].Target)
+}
+
+func BenchmarkParseDenseUnmatchedAtSigns(b *testing.B) {
+	dense := map[string]string{
+		"docs/design/intake.md": "# Notes\n\n" + strings.Repeat("@ ", 16*1024) + "@service:intake\n",
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		parsed := designdoc.Parse(dense)
+		if len(parsed.Refs) != 1 {
+			b.Fatalf("unexpected refs: %+v", parsed.Refs)
+		}
+	}
+}
+
+func TestValidateReportsMissingServiceDocsAndBrokenAnchors(t *testing.T) {
+	files := map[string]string{
+		"docs/design/orders.md": "# Orders\n\nMentions @method:orders.unknown_rpc without binding service anchor.\n",
+	}
+	parsed := designdoc.Parse(files)
+	inv := designdoc.SymbolInventory{
+		Services: setOf("orders", "refunds"),
+		Methods:  setOf("orders.place_order"),
+	}
+
+	diags := designdoc.Validate(parsed, inv, false)
+	require.Len(t, diags, 4)
+
+	assert.Equal(t, "docs/design/index.md", diags[0].File)
+	assert.Equal(t, designdoc.CodeMissingServiceDoc, diags[0].Code)
+	assert.Equal(t, "docs/design/orders.md", diags[1].File)
+	assert.Equal(t, designdoc.CodeMissingServiceDoc, diags[1].Code, "orders.md lacked @service:orders")
+	assert.Equal(t, "@method:orders.unknown_rpc", diags[2].TargetKey)
+	assert.Equal(t, "docs/design/refunds.md", diags[3].File)
+}
+
+func TestValidateTemporaryLegacySingleDocBridge(t *testing.T) {
+	files := map[string]string{
+		"docs/design.md": "# Legacy Orders Service\n\nCovers @flow:place-order.\n",
+	}
+	parsed := designdoc.Parse(files)
+	inv := designdoc.SymbolInventory{
+		Services: setOf("orders"),
+		Flows:    setOf("place-order"),
+	}
+
+	assert.Empty(t, designdoc.Validate(parsed, inv, true))
+
+	invBroken := designdoc.SymbolInventory{
+		Services: setOf("orders"),
+		Flows:    setOf(),
+	}
+	diags := designdoc.Validate(parsed, invBroken, true)
+	require.Len(t, diags, 1)
+	assert.Equal(t, designdoc.CodeMissingDocAnchor, diags[0].Code)
+	assert.Equal(t, "@flow:place-order", diags[0].TargetKey)
+}
+
+func setOf(items ...string) map[string]struct{} {
+	m := make(map[string]struct{}, len(items))
+	for _, it := range items {
+		m[it] = struct{}{}
+	}
+	return m
+}
