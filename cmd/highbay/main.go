@@ -271,11 +271,10 @@ func (runtime projectRuntime) preview(args []string, w, stderr io.Writer) (err e
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	evalWorkDir, err := runtime.localEvalWorkDir(*dir)
+	ev, err := runtime.newLocalEvaluator(*dir)
 	if err != nil {
 		return err
 	}
-	ev := designeval.NewEvaluatorInDir(evalWorkDir)
 	defer func() { err = errors.Join(err, ev.Close()) }()
 	res, err := ev.Evaluate(ctx, files)
 	if err != nil {
@@ -327,11 +326,10 @@ func (runtime projectRuntime) diff(args []string) (err error) {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	evalWorkDir, err := runtime.localEvalWorkDir(*oldDir, *newDir)
+	ev, err := runtime.newLocalEvaluator(*oldDir, *newDir)
 	if err != nil {
 		return err
 	}
-	ev := designeval.NewEvaluatorInDir(evalWorkDir)
 	defer func() { err = errors.Join(err, ev.Close()) }()
 	rep, err := diff.Compare(ctx, ev, oldFiles, newFiles)
 	if err != nil {

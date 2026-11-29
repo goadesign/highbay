@@ -59,6 +59,7 @@ func TestCheckpointUIBuildIsCurrentAndInjectsNoHTML(t *testing.T) {
 //     questions and examples remain usable, and undeclared wire fields are
 //     rejected at the response boundary.
 func TestCheckpointUIOpenUIDecisionStudio(t *testing.T) {
+	t.Parallel()
 	team := &teamServiceFixture{snapshot: pageTeamSnapshot("ready")}
 	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: team}})
 	ps := startPageServer(t, cp)

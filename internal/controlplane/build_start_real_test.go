@@ -426,7 +426,7 @@ func productionBuildProject(
 // interpretation. It starts no authored program and receives no standard input.
 func productionBuildGit(t *testing.T, repo string, args ...string) string {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "git", append([]string{"-C", repo}, args...)...)
+	cmd := exec.CommandContext(t.Context(), "git", append([]string{"-C", repo, "-c", "maintenance.auto=false", "-c", "gc.auto=0"}, args...)...)
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, string(out))
 	return strings.TrimSpace(string(out))

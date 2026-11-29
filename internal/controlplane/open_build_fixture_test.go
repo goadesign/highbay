@@ -260,7 +260,7 @@ func ensureBuildFixtureRepository(t *testing.T, workspace string) {
 		return
 	}
 	initGitWorktreeForBoundaryTest(t, workspace)
-	for _, setting := range []string{"user.name=Build Tester", "user.email=build@example.com", "commit.gpgsign=false", "core.hooksPath=/dev/null", "core.fsmonitor=false"} {
+	for _, setting := range []string{"user.name=Build Tester", "user.email=build@example.com", "commit.gpgsign=false", "core.hooksPath=/dev/null", "core.fsmonitor=false", "maintenance.auto=false", "gc.auto=0"} {
 		key, value, _ := strings.Cut(setting, "=")
 		runGitForTest(t, workspace, "config", key, value)
 	}
@@ -370,6 +370,8 @@ func initCommittedFixtureGit(dir string) error {
 		{"commit.gpgsign", "false"},
 		{"core.hooksPath", "/dev/null"},
 		{"core.fsmonitor", "false"},
+		{"maintenance.auto", "false"},
+		{"gc.auto", "0"},
 	} {
 		if err := run("config", kv[0], kv[1]); err != nil {
 			return err

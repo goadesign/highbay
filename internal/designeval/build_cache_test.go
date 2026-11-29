@@ -15,6 +15,7 @@ import (
 // TestOwnerCacheSurvivesEvaluatorCleanup exercises actual compilation through
 // two evaluator lifetimes while keeping each owner's scratch independent.
 func TestOwnerCacheSurvivesEvaluatorCleanup(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("compiles real design programs")
 	}
@@ -44,6 +45,7 @@ var _ = Service("orders", func() { Method("get", func() { Result(String) }) })
 // TestOwnerCacheIsRequiredBeforeEvaluatorAllocation rejects incomplete
 // explicit-cache construction without creating compiler scratch.
 func TestOwnerCacheIsRequiredBeforeEvaluatorAllocation(t *testing.T) {
+	t.Parallel()
 	parent := filepath.Join(t.TempDir(), "scratch")
 	for _, cache := range []string{"", "relative/cache"} {
 		ev, err := NewEvaluatorWithCache(parent, cache)

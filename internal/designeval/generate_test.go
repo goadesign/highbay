@@ -42,6 +42,7 @@ var (
 )
 
 func TestGenerateReturnsWhatGoaGenWrites(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("runs the Go toolchain; the full suite (go test without -short) covers it")
 	}
@@ -61,6 +62,7 @@ func TestGenerateReturnsWhatGoaGenWrites(t *testing.T) {
 }
 
 func TestGenerateNeedsAGoaWithCompleteSources(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("runs the Go toolchain; the full suite (go test without -short) covers it")
 	}
@@ -212,6 +214,7 @@ var _ = Service("helpdesk", func() {
 // removed or renamed flow's hook leaves while its hand-written method still
 // compiles. The same module without its table declares none of them.
 func TestGenerateWithAStoryTableStarterEvaluatorLifecycle(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("runs the Go toolchain; the full suite (go test without -short) covers it")
 	}
@@ -882,7 +885,7 @@ func stageStarterEvalTree(t *testing.T, baseFiles map[string]string, generatedFi
 func buildEvalCommand(t *testing.T, dir string) (string, string, error) {
 	t.Helper()
 	bin := filepath.Join(dir, "shop-evals")
-	cmd := exec.CommandContext(t.Context(), "go", "build", "-mod=readonly", "-o", bin, "./gen/cmd/shop-evals")
+	cmd := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-buildvcs=false", "-mod=readonly", "-o", bin, "./gen/cmd/shop-evals")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "CGO_ENABLED=0", "GOWORK=off", "GOTOOLCHAIN=local")
 	out, err := cmd.CombinedOutput()

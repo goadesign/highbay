@@ -721,7 +721,7 @@ func TestPublishManifestRefusesALinkedGoModInTheCopy(t *testing.T) {
 // runGitForTest runs a trusted git command in dir for a test fixture.
 func runGitForTest(t *testing.T, dir string, args ...string) {
 	t.Helper()
-	cmd := exec.Command("git", args...)
+	cmd := exec.Command("git", append([]string{"-c", "maintenance.auto=false", "-c", "gc.auto=0"}, args...)...)
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, string(out))

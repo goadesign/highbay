@@ -45,7 +45,10 @@ func TestProjectCompilerCacheOutlivesEvaluators(t *testing.T) {
 	cp := newControlPlane(t, Options{
 		CardsDir: t.TempDir(), WorkspaceDir: t.TempDir(), BuildCacheDir: cache,
 	})
-	files := testmodule.Snapshot(t, "", architectureTestDesign)
+	files := testmodule.Snapshot(t, "", `package design
+import . "goa.design/goa/v3/dsl"
+var _ = Service("orders", func() { Method("get", func() { Result(String) }) })
+`)
 	result, err := cp.evaluator.Evaluate(t.Context(), files)
 	require.NoError(t, err)
 	assert.NotEmpty(t, result.SystemName)

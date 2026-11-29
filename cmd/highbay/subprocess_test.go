@@ -55,6 +55,7 @@ func testProjectRuntimeAt(directory string) projectRuntime {
 		openViews: func(context.Context, string) error {
 			return errors.New("default tests cannot open real project views")
 		},
+		evalBuildCacheDir: os.Getenv("HIGHBAY_TEST_BUILD_CACHE"),
 	}
 }
 

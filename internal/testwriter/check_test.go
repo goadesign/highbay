@@ -84,6 +84,7 @@ var _ = Suite("shop_acceptance", func() {
 // suite requires one hook method per finished flow, the result names them by
 // the generator's rule, and the project folder is byte-identical.
 func TestPrepareWritesOneRequiredMethodPerFinishedFlow(t *testing.T) {
+	t.Parallel()
 	skipInShortMode(t)
 	repo, markers := newProject(t, fixtureProject(t))
 	before := projectFiles(t, repo)
@@ -111,6 +112,7 @@ func TestPrepareWritesOneRequiredMethodPerFinishedFlow(t *testing.T) {
 // compiler, with no absolute path, and writes neither the Story table nor the
 // generated folder, so the copy holds only the author's change.
 func TestPrepareGivesTheAuthorItsGenerationFailure(t *testing.T) {
+	t.Parallel()
 	skipInShortMode(t)
 	repo, _ := newProject(t, fixtureProject(t))
 	wc, err := MakeCopy(t.Context(), repo, TestsRole, TestsRole.Branch(1), "HEAD")
@@ -292,6 +294,7 @@ func TestCheckJudgesTheWorkingCopy(t *testing.T) {
 // filter never runs, and Record commits the generated suite written from the
 // Story.
 func TestCheckIgnoresTheCopysOwnRepository(t *testing.T) {
+	t.Parallel()
 	skipInShortMode(t)
 	repo, markers := newProject(t, fixtureProject(t))
 	start := runGit(t, repo, "rev-parse", "HEAD")
@@ -328,6 +331,7 @@ func TestCheckIgnoresTheCopysOwnRepository(t *testing.T) {
 // is outside Highbay's test layout, get no generated program, and Check says
 // what makes a module a Highbay test module.
 func TestCheckWantsExactlyOneEvaluationSuite(t *testing.T) {
+	t.Parallel()
 	skipInShortMode(t)
 	repo, _ := newProject(t, fixtureProject(t))
 	start := runGit(t, repo, "rev-parse", "HEAD")
@@ -401,6 +405,7 @@ var _ = Suite("second", func() {
 // A stand-in listing that leaves out a required scenario gives that scenario's
 // finding.
 func TestCheckLimitsTheBuildAndTheListing(t *testing.T) {
+	t.Parallel()
 	skipInShortMode(t)
 	repo, _ := newProject(t, fixtureProject(t))
 	start := runGit(t, repo, "rev-parse", "HEAD")
@@ -727,6 +732,7 @@ func projectFiles(t *testing.T, dir string) map[string]string {
 // background sleep and exits through runInGroup: the sleep no longer exists
 // afterwards, and the group is not reported stuck.
 func TestRunInGroupStopsTheChildrenOfACommand(t *testing.T) {
+	t.Parallel()
 	pidFile := filepath.Join(t.TempDir(), "child.pid")
 	var stuck bool
 	cmd := exec.CommandContext(t.Context(), "/bin/sh", "-c", `/bin/sleep 300 & echo $! > "$1"`, "sh", pidFile)
@@ -742,6 +748,7 @@ func TestRunInGroupStopsTheChildrenOfACommand(t *testing.T) {
 // exits, the child keeps the output open, and the verdict is the author's
 // listing finding; the child no longer runs afterwards.
 func TestCheckFindsAListingThatLeavesAProcessHoldingItsOutput(t *testing.T) {
+	t.Parallel()
 	skipInShortMode(t)
 	repo, _ := newProject(t, fixtureProject(t))
 	base := runGit(t, repo, "rev-parse", "HEAD")

@@ -344,7 +344,7 @@ func newDraftUpdateFixtureWith(t *testing.T, opts Options, base, initial, draft 
 			}
 		}
 		runGit := func(args ...string) (string, error) {
-			cmd := exec.Command("git", append([]string{"-c", "user.name=Test", "-c", "user.email=test@example.com"}, args...)...)
+			cmd := exec.Command("git", append([]string{"-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "maintenance.auto=false", "-c", "gc.auto=0"}, args...)...)
 			cmd.Dir = tmp
 			cmd.Env = append(cleanGitEnv(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null")
 			out, err := cmd.CombinedOutput()
@@ -355,6 +355,11 @@ func newDraftUpdateFixtureWith(t *testing.T, opts Options, base, initial, draft 
 		}
 		if _, cached.err = runGit("init", "-q"); cached.err != nil {
 			return
+		}
+		for _, kv := range [][2]string{{"maintenance.auto", "false"}, {"gc.auto", "0"}} {
+			if _, cached.err = runGit("config", kv[0], kv[1]); cached.err != nil {
+				return
+			}
 		}
 		if _, cached.err = runGit("add", "go.mod", "go.sum", updateDesignFile); cached.err != nil {
 			return

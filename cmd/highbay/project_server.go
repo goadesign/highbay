@@ -61,6 +61,10 @@ type projectRuntime struct {
 	// replaceProcess replaces this process with the program at its first
 	// argument, as syscall.Exec does. It returns only when that failed.
 	replaceProcess func(program string, argv, env []string) error
+	// evalBuildCacheDir optionally supplies an explicit absolute Go build cache
+	// for local evaluator commands in test runtimes; empty uses the evaluator's
+	// workspace-owned default.
+	evalBuildCacheDir string
 }
 
 // ownedProjectListener ends management authority before every underlying listener close,

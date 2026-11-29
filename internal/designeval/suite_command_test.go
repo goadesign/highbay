@@ -257,7 +257,7 @@ func TestAModuleOnlyAtTheLayoutsPathGetsNoProgram(t *testing.T) {
 		module[p] = string(b)
 	}
 	dir := stageStarterEvalTree(t, testmodule.Tidy(t, module), nil)
-	build := exec.CommandContext(t.Context(), "go", "build", "-mod=readonly", "./...")
+	build := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-buildvcs=false", "-mod=readonly", "./...")
 	build.Dir = dir
 	build.Env = append(os.Environ(), "CGO_ENABLED=0", "GOWORK=off", "GOTOOLCHAIN=local")
 	out, err := build.CombinedOutput()

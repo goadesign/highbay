@@ -24,6 +24,7 @@ import (
 // TestServerTeamDependenciesResolveOnOperation keeps management available without machine programs.
 func TestServerTeamDependenciesResolveOnOperation(t *testing.T) {
 	isolateServeWorkspace(t)
+	t.Setenv("HOME", t.TempDir())
 	t.Setenv("PATH", t.TempDir())
 	state, err := fixtureProjectState(t.TempDir())
 	require.NoError(t, err)

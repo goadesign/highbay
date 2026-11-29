@@ -416,6 +416,7 @@ page.close();
 // change and then refuse the list read that follows: the page shows the error,
 // backs off rather than polling in a tight loop, and recovers cleanly.
 func TestViewsPageWaitsBeforeReadingAFailedListAgain(t *testing.T) {
+	t.Parallel()
 	cp := pageControlPlane(t, Options{})
 	ps := startPageServer(t, cp)
 	runPageScript(t, ps, nil, viewsPageScriptHelpers+`
@@ -866,6 +867,10 @@ await until(
 );
 
 await control(origin, "act", { key: "clean-repo" });
+await until(
+  () => page.$("#highbay-merge-change") && !page.$("#highbay-merge-change").disabled,
+  "Merge into <branch> did not settle after cleaning repo"
+);
 page.$("#highbay-merge-change").click();
 await until(
   () => page.sent("POST", "/changes/chg-merge-retry/merge").some((r) => r.status === 200),
@@ -1058,6 +1063,7 @@ page.close();
 //     run while Approve & Merge stays bound to passedBuild.run_id.
 //  3. Build again… opens a blocking confirmation modal before restarting a build.
 func TestViewsPageHonorsApprovalOwnerAndRunBinaries(t *testing.T) {
+	t.Parallel()
 	spec := reportSpec{
 		SuiteID:     "orders_acceptance",
 		SuiteCommit: strings.Repeat("2", 40),
@@ -2416,6 +2422,7 @@ page.close();
 //  4. Compact Saved from your earlier draft bar with one-click Use my edit
 //     recovery on genuine concurrent example collisions.
 func TestViewsPageQuestionsChecklistCustomAnswerExplanationAndReadiness(t *testing.T) {
+	t.Parallel()
 	team := &teamServiceFixture{snapshot: pageTeamSnapshot("ready")}
 	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: team}})
 	ps := startPageServer(t, cp)
@@ -2584,6 +2591,7 @@ await until(
   () =>
     page.sent("POST", "/team/messages").length === ansSentBefore238a + 1 &&
     page.sent("POST", "/team/messages")[ansSentBefore238a].status === 201 &&
+    Boolean(page.$("#highbay-resend-question-" + q1)) &&
     page.$("#highbay-question-" + q1)?.dataset.updating === "true" &&
     page.$("#highbay-confirm-intent")?.disabled &&
     page.text("#highbay-confirm-intent").includes("Updating plan"),
@@ -3410,7 +3418,13 @@ expect(
 );
 
 // 5. Stop build… opens intuitive confirmation dialog, stops the build, hides worker recipient selector,
-//    and surfaces Ask Architect to refresh plan instead of stranding the user.
+//    falls back a previously selected Builder draft to guide on send, and surfaces Ask Architect to refresh plan.
+page.$("#highbay-recipient-builder").click();
+await until(
+  () => page.$("#highbay-recipient-builder")?.getAttribute("aria-checked") === "true",
+  "Builder recipient did not select before stopping build"
+);
+page.type(page.$("#highbay-composer-input"), "Post-stop fallback check");
 page.$("#highbay-change-drop-build").click();
 await until(
   () =>
@@ -3426,6 +3440,20 @@ await until(
     !page.$("#highbay-composer-recipients") &&
     Boolean(page.$("#highbay-ask-refresh-after-drop")),
   "confirming Stop build did not drop the build, hide worker recipient routing, and surface Ask Architect to refresh plan"
+);
+const beforePostStopSend = page.sent("POST", "/team/messages").length;
+page.$("#highbay-composer-send").click();
+await until(
+  () =>
+    page.sent("POST", "/team/messages").length === beforePostStopSend + 1 &&
+    page.sent("POST", "/team/messages")[beforePostStopSend].status === 201,
+  "sending post-stop message did not succeed"
+);
+expect(
+  page.sent("POST", "/team/messages")[beforePostStopSend].body.to === "guide" &&
+    page.sent("POST", "/team/messages")[beforePostStopSend].body.text === "Post-stop fallback check",
+  "post-stop message with prior Builder selection did not fall back to guide: " +
+    JSON.stringify(page.sent("POST", "/team/messages")[beforePostStopSend].body)
 );
 page.close();
 `)

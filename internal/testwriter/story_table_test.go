@@ -22,6 +22,7 @@ import (
 // copy has no change left. A later Story without a flow drops that flow's
 // requirement while its method stays and still builds.
 func TestTheStoryTableIsHighbays(t *testing.T) {
+	t.Parallel()
 	skipInShortMode(t)
 	repo, markers := newProject(t, fixtureProject(t))
 	base := runGit(t, repo, "rev-parse", "HEAD")

@@ -1099,7 +1099,7 @@ func buildLayoutStoryRepoInDir(dir, storySrc string) (layoutRepo, error) {
 		return layoutRepo{}, err
 	}
 	runGit := func(args ...string) (string, error) {
-		cmd := exec.Command("git", append([]string{"-c", "user.name=Fixture", "-c", "user.email=fixture@example.com"}, args...)...)
+		cmd := exec.Command("git", append([]string{"-c", "user.name=Fixture", "-c", "user.email=fixture@example.com", "-c", "maintenance.auto=false", "-c", "gc.auto=0"}, args...)...)
 		cmd.Dir = dir
 		var env []string
 		for _, kv := range os.Environ() {
@@ -1141,6 +1141,11 @@ func buildLayoutStoryRepoInDir(dir, storySrc string) (layoutRepo, error) {
 	}
 	if _, err := runGit("init", "-q"); err != nil {
 		return layoutRepo{}, err
+	}
+	for _, kv := range [][2]string{{"maintenance.auto", "false"}, {"gc.auto", "0"}} {
+		if _, err := runGit("config", kv[0], kv[1]); err != nil {
+			return layoutRepo{}, err
+		}
 	}
 	var repo layoutRepo
 	var err error
@@ -1213,7 +1218,7 @@ func buildLayoutStoryRepoInDir(dir, storySrc string) (layoutRepo, error) {
 // its output.
 func gitForLayoutTest(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	cmd := exec.Command("git", append([]string{"-c", "user.name=Fixture", "-c", "user.email=fixture@example.com"}, args...)...)
+	cmd := exec.Command("git", append([]string{"-c", "user.name=Fixture", "-c", "user.email=fixture@example.com", "-c", "maintenance.auto=false", "-c", "gc.auto=0"}, args...)...)
 	cmd.Dir = dir
 	var env []string
 	for _, kv := range os.Environ() {
