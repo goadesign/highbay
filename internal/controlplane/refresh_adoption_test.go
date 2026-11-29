@@ -22,6 +22,7 @@ import (
 // TestAdoptionKeepsOnlyItsOwnSnapshotHistory fixes the A/op-B/intervening-C
 // counterexample: the card holds A/B, while the live list retains A/C/B.
 func TestAdoptionKeepsOnlyItsOwnSnapshotHistory(t *testing.T) {
+	t.Parallel()
 	project := t.TempDir()
 	const file = "design/design.go"
 	a := "package design\n\nconst Version = \"A\"\n"
@@ -76,6 +77,7 @@ func TestAdoptionKeepsOnlyItsOwnSnapshotHistory(t *testing.T) {
 // TestSnapshotStorageFailureLeavesTheCardAbsent exercises the actual list
 // writer failure and records truthful failure telemetry on the owning operation.
 func TestSnapshotStorageFailureLeavesTheCardAbsent(t *testing.T) {
+	t.Parallel()
 	project := t.TempDir()
 	writeWorkspaceFiles(t, project, validWorkspaceStub("package design\n"))
 	exporter := tracetest.NewInMemoryExporter()
@@ -107,6 +109,7 @@ func TestSnapshotStorageFailureLeavesTheCardAbsent(t *testing.T) {
 // TestADropBetweenSelectionAndSaveRejectsTheSnapshot uses the existing tracing
 // seam after op selection, before the owner locks and writes either file.
 func TestADropBetweenSelectionAndSaveRejectsTheSnapshot(t *testing.T) {
+	t.Parallel()
 	for _, operation := range []string{"propose_change", "revise_change"} {
 		t.Run(operation, func(t *testing.T) {
 			project := t.TempDir()
@@ -166,6 +169,7 @@ func TestADropBetweenSelectionAndSaveRejectsTheSnapshot(t *testing.T) {
 // TestNoOpRevisionAfterDropPreservesItsEntireSavedSnapshot includes zero
 // Stories and proves no dropped design re-enters the new live generation.
 func TestNoOpRevisionAfterDropPreservesItsEntireSavedSnapshot(t *testing.T) {
+	t.Parallel()
 	for _, withStories := range []bool{false, true} {
 		t.Run(map[bool]string{false: "zero Stories", true: "Stories"}[withStories], func(t *testing.T) {
 			project := t.TempDir()
@@ -203,6 +207,7 @@ func TestNoOpRevisionAfterDropPreservesItsEntireSavedSnapshot(t *testing.T) {
 // TestNoOpRevisionKeepsAConcurrentMetadataOnlyRefresh covers the same-hash
 // window: module/architecture/history are deliberately outside request_revision.
 func TestNoOpRevisionKeepsAConcurrentMetadataOnlyRefresh(t *testing.T) {
+	t.Parallel()
 	project := t.TempDir()
 	writeWorkspaceFiles(t, project, validWorkspaceStub("package design\n"))
 	hold := &spanHold{name: "highbay.controlplane.revise_change", started: make(chan struct{}), release: make(chan struct{})}
@@ -315,6 +320,7 @@ func publishDroppedDraftStartForTest(t *testing.T, cp *ControlPlane) {
 // TestMissingRefreshOpCannotReadAProjectDesign keeps the module gate cheap and
 // permits legacy/no-Story saved designs to survive ordinary text revisions.
 func TestMissingRefreshOpCannotReadAProjectDesign(t *testing.T) {
+	t.Parallel()
 	project := t.TempDir()
 	writeWorkspaceFiles(t, project, map[string]string{"go.mod": "broken module", "design/design.go": "not Go"})
 	cp := newControlPlane(t, Options{WorkspaceDir: project})

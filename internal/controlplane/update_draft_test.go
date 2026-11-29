@@ -9,6 +9,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -33,9 +35,19 @@ type draftUpdateFixture struct {
 	saves            int
 }
 
+type cachedDraftRepo struct {
+	once    sync.Once
+	branch  string
+	entries []cachedFixtureTreeEntry
+	err     error
+}
+
+var draftUpdateRepoTrees sync.Map
+
 // TestUpdateDraftRule5Recovery replays all fourteen corrected-rule cases with
 // canonical Go files, real Git history, actual pending writes and UpdateDraft.
 func TestUpdateDraftRule5Recovery(t *testing.T) {
+	t.Parallel()
 	base, guide, user := updateGoTexts(t)
 	q := func(s string) string { return strings.Replace(s, `Error("invalid")`, `Error("rejected")`, 1) }
 	w := func(s string) string {
@@ -56,7 +68,7 @@ func TestUpdateDraftRule5Recovery(t *testing.T) {
 			f.stop(true)
 			before := f.draft()
 			f.update()
-			assert.Equal(t, before, f.draft())
+			assert.Equal(f.t, before, f.draft())
 		}, 1},
 		{"second uncommitted outside edit", false, false, func(f *draftUpdateFixture) { f.update(); f.project(q(f.projectText())); f.update() }, 1},
 		{"before file write", false, false, func(f *draftUpdateFixture) { f.stop(false); f.update() }, 1},
@@ -64,7 +76,7 @@ func TestUpdateDraftRule5Recovery(t *testing.T) {
 			f.stop(true)
 			f.guide(w(f.draft()))
 			r := f.update()
-			assert.Len(t, r.ToCorrect, 1)
+			assert.Len(f.t, r.ToCorrect, 1)
 		}, 1},
 		{"guide between outside edits", false, false, func(f *draftUpdateFixture) {
 			f.update()
@@ -80,7 +92,7 @@ func TestUpdateDraftRule5Recovery(t *testing.T) {
 			f.project(user)
 			f.update()
 			f.remake()
-			assert.NotContains(t, f.draft(), `Method("m92"`)
+			assert.NotContains(f.t, f.draft(), `Method("m92"`)
 			f.update()
 			f.commit()
 		}, 1},
@@ -108,7 +120,7 @@ func TestUpdateDraftRule5Recovery(t *testing.T) {
 			f.save()
 			prior := f.head()
 			f.merge()
-			text := gitForLayoutTest(t, f.dir, "show", prior+":"+updateDesignFile)
+			text := gitForLayoutTest(f.t, f.dir, "show", prior+":"+updateDesignFile)
 			f.project(text)
 			f.commit()
 			f.update()
@@ -118,7 +130,7 @@ func TestUpdateDraftRule5Recovery(t *testing.T) {
 			f.project(q(base))
 			f.update()
 			f.project(user)
-			publishDroppedDraftStartForTest(t, f.cp)
+			publishDroppedDraftStartForTest(f.t, f.cp)
 			f.remake()
 			f.guide(w(f.draft()))
 			f.project(q2(f.projectText()))
@@ -127,6 +139,7 @@ func TestUpdateDraftRule5Recovery(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			b, d, p := base, guide, user
 			marker := `Method("m92"`
 			if tc.guideAdds {
@@ -150,6 +163,7 @@ func TestUpdateDraftRule5Recovery(t *testing.T) {
 // TestUpdateDraftMainJourneyPairs preserves one added method across all 24
 // guide/user pairs; only genuine same-line conflicts are reported.
 func TestUpdateDraftMainJourneyPairs(t *testing.T) {
+	t.Parallel()
 	base, guide, user := updateGoTexts(t)
 	edit := func(from, to string) func(string) string {
 		return func(s string) string {
@@ -169,35 +183,61 @@ func TestUpdateDraftMainJourneyPairs(t *testing.T) {
 		{"m76", edit("Method(\"m76\", func() {\n\t\tResult(Order)\n", "Method(\"m76\", func() {\n\t\tDescription(\"Update an order.\")\n\t\tResult(Order)\n")},
 	}
 	users := updateUserEdits(t)
-	conflicts := 0
+	seed := newDraftUpdateFixture(t, base, base, user)
+	seed.project(guide)
+	seed.update()
+	seed.save()
+	seed.merge()
+	seedCardsDir := seed.cp.cards.dir
+	require.NoError(t, seed.cp.Close())
+	seedRepoTree, err := snapshotFixtureTree(seed.dir)
+	require.NoError(t, err)
+	seedCardsTree, err := snapshotFixtureTree(seedCardsDir)
+	require.NoError(t, err)
+	var conflicts atomic.Int32
 	for _, g := range guides {
 		for _, u := range users {
 			t.Run(g.name+"/"+u.name, func(t *testing.T) {
-				f := newDraftUpdateFixture(t, base, base, user)
-				f.project(guide)
-				f.update()
-				f.save()
-				f.merge()
+				dir := t.TempDir()
+				cardsDir := filepath.Join(t.TempDir(), "cards")
+				require.NoError(t, materializeFixtureTree(dir, seedRepoTree))
+				require.NoError(t, materializeFixtureTree(cardsDir, seedCardsTree))
+				if err := os.Remove(filepath.Join(cardsDir, "lock")); err != nil && !errors.Is(err, os.ErrNotExist) {
+					require.NoError(t, err)
+				}
+				cp := newControlPlane(t, Options{WorkspaceDir: dir, CardsDir: cardsDir})
+				f := &draftUpdateFixture{
+					t:                t,
+					cp:               cp,
+					dir:              dir,
+					branch:           seed.branch,
+					candidate:        seed.candidate,
+					candidateOutside: seed.candidateOutside,
+					saves:            seed.saves,
+				}
 				f.guide(g.edit(f.draft()))
 				f.project(u.edit(f.projectText()))
 				r := f.update()
 				assert.Equal(t, 1, strings.Count(f.draft(), `Method("m92"`))
 				if len(r.ToCorrect) > 0 {
-					conflicts++
+					conflicts.Add(1)
 					assert.Contains(t, f.draft(), "<<<<<<<")
 				}
 			})
 		}
 	}
-	assert.Equal(t, 2, conflicts)
+	assert.Equal(t, int32(2), conflicts.Load())
 }
 
 // TestUpdateDraftCrissCross uses a real side-branch candidate and a user merge,
 // so C5 is decided by ancestry rather than by a model's merged-in flag.
 func TestUpdateDraftCrissCross(t *testing.T) {
+	t.Parallel()
 	base, guide, user := updateGoTexts(t)
-	for _, u := range updateUserEdits(t)[1:] {
+	for idx, u := range updateUserEdits(t)[1:] {
 		t.Run(u.name, func(t *testing.T) {
+			t.Parallel()
+			subEdit := updateUserEdits(t)[idx+1]
 			f := newDraftUpdateFixture(t, base, base, user)
 			f.project(guide)
 			f.commit()
@@ -208,7 +248,7 @@ func TestUpdateDraftCrissCross(t *testing.T) {
 			f.update()
 			f.merge()
 			f.guide(strings.Replace(f.draft(), "Method(\"m76\", func() {\n\t\tResult(Order)\n", "Method(\"m76\", func() {\n\t\tDescription(\"Guide edit.\")\n\t\tResult(Order)\n", 1))
-			f.project(u.edit(f.projectText()))
+			f.project(subEdit.edit(f.projectText()))
 			r := f.update()
 			require.Len(t, r.ToCorrect, 1)
 			assert.Equal(t, canonicalUpdateText(t, f.projectText()), f.draft())
@@ -227,6 +267,7 @@ func TestUpdateDraftCrissCross(t *testing.T) {
 // TestUpdateDraftKeepsOriginalFolderIdentity proves that identical later
 // Entries/Taken cannot reconstruct the original folder after version re-entry.
 func TestUpdateDraftKeepsOriginalFolderIdentity(t *testing.T) {
+	t.Parallel()
 	v0 := "package design\nvar A=0\nvar B=0\n"
 	v1 := "package design\nvar A=1\nvar B=0\n"
 	v2 := "package design\nvar A=2\nvar B=0\n"
@@ -256,6 +297,7 @@ func TestUpdateDraftKeepsOriginalFolderIdentity(t *testing.T) {
 // TestPendingDraftRecoveryKeepsTheOriginalProjectCommit advances HEAD after
 // the pending write; completion retains the commit observed before the stop.
 func TestPendingDraftRecoveryKeepsTheOriginalProjectCommit(t *testing.T) {
+	t.Parallel()
 	base, guide, user := updateGoTexts(t)
 	for _, after := range []bool{false, true} {
 		t.Run(fmt.Sprint(after), func(t *testing.T) {
@@ -283,16 +325,63 @@ func newDraftUpdateFixture(t *testing.T, base, initial, draft string) *draftUpda
 // with opts, whose WorkspaceDir it sets to the fixture's project folder.
 func newDraftUpdateFixtureWith(t *testing.T, opts Options, base, initial, draft string) *draftUpdateFixture {
 	t.Helper()
+	raw, _ := draftUpdateRepoTrees.LoadOrStore(base, &cachedDraftRepo{})
+	cached := raw.(*cachedDraftRepo)
+	cached.once.Do(func() {
+		var tmp string
+		tmp, cached.err = os.MkdirTemp("", "highbay-draft-repo-*")
+		if cached.err != nil {
+			return
+		}
+		defer os.RemoveAll(tmp)
+		for rel, content := range validWorkspaceStub(base) {
+			p := filepath.Join(tmp, filepath.FromSlash(rel))
+			if cached.err = os.MkdirAll(filepath.Dir(p), 0o755); cached.err != nil {
+				return
+			}
+			if cached.err = os.WriteFile(p, []byte(content), 0o600); cached.err != nil {
+				return
+			}
+		}
+		runGit := func(args ...string) (string, error) {
+			cmd := exec.Command("git", append([]string{"-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "maintenance.auto=false", "-c", "gc.auto=0"}, args...)...)
+			cmd.Dir = tmp
+			cmd.Env = append(cleanGitEnv(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null")
+			out, err := cmd.CombinedOutput()
+			if err != nil {
+				return "", fmt.Errorf("git %v: %w: %s", args, err, string(out))
+			}
+			return string(out), nil
+		}
+		if _, cached.err = runGit("init", "-q"); cached.err != nil {
+			return
+		}
+		for _, kv := range [][2]string{{"maintenance.auto", "false"}, {"gc.auto", "0"}} {
+			if _, cached.err = runGit("config", kv[0], kv[1]); cached.err != nil {
+				return
+			}
+		}
+		if _, cached.err = runGit("add", "go.mod", "go.sum", updateDesignFile); cached.err != nil {
+			return
+		}
+		if _, cached.err = runGit("commit", "-qm", "Initial design"); cached.err != nil {
+			return
+		}
+		var br string
+		if br, cached.err = runGit("symbolic-ref", "--short", "HEAD"); cached.err != nil {
+			return
+		}
+		cached.branch = strings.TrimSpace(br)
+		cached.entries, cached.err = snapshotFixtureTree(tmp)
+	})
+	require.NoError(t, cached.err)
 	dir := t.TempDir()
-	writeWorkspaceFiles(t, dir, validWorkspaceStub(base))
-	gitForLayoutTest(t, dir, "init", "-q")
-	gitForLayoutTest(t, dir, "add", "go.mod", "go.sum", updateDesignFile)
-	gitForLayoutTest(t, dir, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "Initial design")
+	require.NoError(t, materializeFixtureTree(dir, cached.entries))
 	writeWorkspaceFiles(t, dir, map[string]string{updateDesignFile: initial})
 	opts.WorkspaceDir = dir
 	cp := newControlPlane(t, opts)
 	readDraftForTest(t, cp)
-	f := &draftUpdateFixture{t: t, cp: cp, dir: dir, branch: strings.TrimSpace(gitForLayoutTest(t, dir, "symbolic-ref", "--short", "HEAD"))}
+	f := &draftUpdateFixture{t: t, cp: cp, dir: dir, branch: cached.branch}
 	f.guide(draft)
 	return f
 }

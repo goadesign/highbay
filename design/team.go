@@ -10,6 +10,7 @@ var TeamRoleState = Type("TeamRoleState", func() {
 	Attribute("role", String, "Registered role.", func() { Enum("guide", "builder", "test_writer") })
 	Attribute("handle", String, "Registered Chorus handle.")
 	Attribute("has_terminal", Boolean, "True when this role has a managed or attached herdr-core terminal that can be opened in the browser workspace.")
+	Attribute("terminal_managed", Boolean, "True when has_terminal is a terminal Highbay started and manages interactively; false when has_terminal is a session the user started outside Highbay (observed passively) or when has_terminal is false.")
 	Attribute("state", String, "Current role state; unknown means herdr-core and Chorus cannot establish it.", func() {
 		Enum("not_started", "ended", "starting", "needs_you", "working", "waiting", "error", "unknown")
 	})
@@ -20,7 +21,9 @@ var TeamRoleState = Type("TeamRoleState", func() {
 		Enum("unread", "nothing_owed", "no_work", "unknown")
 	})
 	Attribute("choice", RoleAgentChoice, "Configured coding-agent CLI selection for this role when saved.")
-	Required("role", "handle", "has_terminal", "state", "attention", "assignment")
+	Attribute("active_change_id", String, "Saved change the role is currently working on, when Highbay knows it.")
+	Attribute("activity", String, "Latest observed work step for an active role, when Highbay knows it.")
+	Required("role", "handle", "has_terminal", "terminal_managed", "state", "attention", "assignment")
 })
 
 // TeamSnapshot is rebuilt in memory from the project registry, herdr-core, and Chorus.
@@ -84,12 +87,14 @@ var RefineChangeContext = Type("RefineChangeContext", func() {
 	Required("change_id", "request_revision")
 })
 
-// ReviseAnswersContext carries selected ambiguity answers when asking the guide to revise a Change Card.
+// ReviseAnswersContext carries the user's chosen ambiguity answers when asking the guide to make the draft implement them.
 var ReviseAnswersContext = Type("ReviseAnswersContext", func() {
-	Description("Selected Checkpoint 1 ambiguity answers that differ from the current draft_option and require a revised Change Card.")
+	Description("The answers the user currently chooses for the latest revision of a Change Card, sent when at least one of them needs the guide (the user's own text, or an option other than the question's draft_option) or takes such a request back. Highbay records them on the change, reports them back as draft_answers and pending_answers, and refuses a revise_change that does not implement the pending ones or that keeps a question without accepting its recorded answer.")
 	Attribute("change_id", String, "Change Card identifier being revised.", func() { MinLength(1) })
-	Attribute("request_revision", String, "Current request_revision shown on the Agree view.", func() { MinLength(1) })
-	Attribute("answers", MapOf(String, String), "Map of question ID to the user's chosen option.")
+	Attribute("request_revision", String, "request_revision of the change's latest revision, which the answers are for: the proposed revision's when one waits, otherwise the card's own.", func() { MinLength(1) })
+	Attribute("answers", MapOf(String, String, func() {
+		Elem(func() { Pattern(nonBlank) })
+	}), "Map of ambiguity question ID to the user's answer: one of the question's options, or the user's own text; at least one. Each value replaces the answer recorded earlier for that question on this revision.")
 	Required("change_id", "request_revision", "answers")
 })
 
@@ -111,6 +116,26 @@ var StoryFlowContext = Type("StoryFlowContext", func() {
 	Required("story")
 })
 
+// TeamMessageAttachment carries one user-attached file or screenshot uploaded from the browser composer.
+var TeamMessageAttachment = Type("TeamMessageAttachment", func() {
+	Description("User-attached file or screenshot uploaded with a browser conversation message and saved to the project's isolated attachment folder so coding agents can read it directly.")
+	Attribute("name", String, "Original file name shown in the conversation and used to derive the saved file name.", func() {
+		MinLength(1)
+		MaxLength(120)
+		Pattern(nonBlank)
+	})
+	Attribute("media_type", String, "MIME media type reported by the browser (for example image/png, text/markdown, or application/pdf).", func() {
+		MinLength(1)
+		MaxLength(120)
+		Pattern(nonBlank)
+	})
+	Attribute("data", Bytes, "Raw file bytes (up to 5 MiB per attachment).", func() {
+		MinLength(1)
+		MaxLength(5242880)
+	})
+	Required("name", "media_type", "data")
+})
+
 // SendTeamMessagePayload is the user's browser request to message the team or a specific role.
 var SendTeamMessagePayload = Type("SendTeamMessagePayload", func() {
 	Description("User-authored message posted from the browser workspace to the project's Chorus channel or a specific role, starting the guide automatically when needed.")
@@ -118,12 +143,14 @@ var SendTeamMessagePayload = Type("SendTeamMessagePayload", func() {
 		Enum("team", "guide", "builder", "test_writer")
 		Default("guide")
 	})
-	Attribute("text", String, "Plain-English or Markdown message text.", func() {
-		MinLength(1)
+	Attribute("text", String, "Plain-English or Markdown message text; may be empty when at least one attachment is supplied.", func() {
 		MaxLength(3500)
 	})
 	Attribute("reply_to", Int, "Optional sequence number in the primary #channel being replied to.", func() { Minimum(1) })
 	Attribute("guide_choice", RoleAgentChoice, "Optional coding-agent CLI selection used if Highbay starts a missing guide for this message.")
+	Attribute("attachments", ArrayOf(TeamMessageAttachment), "Optional files or screenshots attached by the user from the browser composer.", func() {
+		MaxLength(5)
+	})
 	OneOf("context", "Optional structured workspace context formatted into the Chorus message by the server.", func() {
 		Attribute("new_change", NewChangeContext)
 		Attribute("refine_change", RefineChangeContext)
@@ -233,15 +260,19 @@ func teamMethods() {
 		})
 	})
 	Method("send_team_message", func() {
-		Description("Post a message from the user in the browser workspace to the project's Chorus channel (mentioning the target role when directed). If the message targets guide or team and no guide is currently active, Highbay starts a managed guide terminal in herdr-core first so the user never leaves the browser.")
+		Description("Post a message from the user in the browser workspace to the project's Chorus channel (mentioning the target role when directed), saving any attached files or screenshots into the project's isolated attachment folder so coding agents can read them directly. If the message targets guide or team and no guide is currently active, Highbay starts a managed guide terminal in herdr-core first so the user never leaves the browser. A revise_answers context has its answers checked against the change's latest revision, and once the message is posted Highbay records them on that revision, each replacing the answer recorded earlier for its question, so get_change reports them as draft_answers and pending_answers and revise_change is held to them; on an agreed revision an answer equal to the confirmed one is recorded only when it replaces a recorded answer. A message that cannot be posted records nothing. Such messages are handled one at a time.")
 		Payload(SendTeamMessagePayload)
 		Result(TeamMessage)
 		Error("team_unavailable", ErrorResult, "Chorus or herdr-core could not accept the message or start the guide.")
-		Error("unprocessable", ErrorResult, "The selected guide client is not installed, does not support the requested options, the target worker role is not registered yet, the message with its context exceeds Chorus's 4,000-character limit, or a Change Card authoring context (new_change, refine_change, or revise_answers) targets a recipient other than guide.")
+		Error("not_found", ErrorResult, "A revise_answers context names a change_id with no Change Card.")
+		Error("conflict", ErrorResult, "A revise_answers context names a request_revision that is not the change's latest revision (the waiting proposal's, when one waits), or another revision became the latest while the message was being posted, in which case the message was sent and no answer was recorded; read the change with get_change and choose again.")
+		Error("unprocessable", ErrorResult, "Neither non-blank text nor an attachment was supplied, the selected guide client is not installed, does not support the requested options, the target worker role is not registered yet, the message with its context and attachment manifest exceeds Chorus's 4,000-character limit, a Change Card authoring context (new_change, refine_change, or revise_answers) targets a recipient other than guide, or a revise_answers context carries no answer or answers a question the revision does not ask.")
 		HTTP(func() {
 			POST("/team/messages")
 			Response(StatusCreated)
 			Response("team_unavailable", StatusServiceUnavailable)
+			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
 		})
 	})
@@ -258,36 +289,6 @@ func teamMethods() {
 			Response(StatusOK)
 			Response("team_unavailable", StatusServiceUnavailable)
 			Response("unprocessable", StatusUnprocessableEntity)
-		})
-	})
-	Method("interrupt_team_role", func() {
-		Description("Send an interrupt signal (SIGINT / Ctrl-C) to a running role's herdr-core terminal at the user's request.")
-		Payload(func() {
-			Attribute("role", String, "Registered role to interrupt.", func() { Enum("guide", "builder", "test_writer") })
-			Required("role")
-		})
-		Error("role_not_running", ErrorResult, "The requested role has no running herdr-core terminal to interrupt.")
-		Error("team_unavailable", ErrorResult, "herdr-core could not interrupt the terminal.")
-		HTTP(func() {
-			POST("/team/roles/{role}/interrupt")
-			Response(StatusNoContent)
-			Response("role_not_running", StatusConflict)
-			Response("team_unavailable", StatusServiceUnavailable)
-		})
-	})
-	Method("stop_team_role", func() {
-		Description("Terminate and remove a role's managed herdr-core terminal at the user's request so it can be restarted cleanly.")
-		Payload(func() {
-			Attribute("role", String, "Registered role to stop.", func() { Enum("guide", "builder", "test_writer") })
-			Required("role")
-		})
-		Error("role_not_running", ErrorResult, "The requested role has no managed herdr-core terminal.")
-		Error("team_unavailable", ErrorResult, "herdr-core could not stop the terminal.")
-		HTTP(func() {
-			POST("/team/roles/{role}/stop")
-			Response(StatusNoContent)
-			Response("role_not_running", StatusConflict)
-			Response("team_unavailable", StatusServiceUnavailable)
 		})
 	})
 	Method("restart_team_role", func() {

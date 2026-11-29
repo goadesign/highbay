@@ -321,7 +321,7 @@ func buildMethods() {
 		Payload(func() {
 			Attribute("change_id", String, "Confirmed Change Card identifier.", func() { MinLength(1) })
 			Attribute("request_revision", String, "The Change Card's agreed revision, the one in force (not a waiting proposal's).", func() { MinLength(1) })
-			Attribute("replaces", ReplacedBuild, "The open build of this same change the page showed, sent when the user agreed to build it again before any verification of it passed. Omit it otherwise.")
+			Attribute("replaces", ReplacedBuild, "The open build of this same change the page showed when the user confirmed building it again. Required while no verification of the open build has passed, and validated against the current open build whenever supplied.")
 			Attribute("choices", MapOf(String, RoleAgentChoice, func() { Key(func() { Enum("builder", "test_writer") }) }), "Choices for missing workers. Omitted and empty both use saved choices then installed cross-family defaults. Never launches or changes the guide.")
 			Required("change_id", "request_revision")
 		})
@@ -329,7 +329,7 @@ func buildMethods() {
 		buildStartRefusals()
 		Error("unavailable", ErrorResult, "The server is stopping or the start's time limit ended before saving; call again on a running server. Nothing was saved.")
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
-		Error("conflict", ErrorResult, "The Change Card is not confirmed or request_revision is not its agreed revision (a waiting proposal's revision cannot be built), or the agreed revision records no design to build from; nothing changed.")
+		Error("conflict", ErrorResult, "The Change Card is not confirmed, request_revision is not its agreed revision (a waiting proposal's revision cannot be built), the agreed revision records no design to build from, or replaces names a build that is no longer the current open build; nothing changed.")
 		Error("unprocessable", ErrorResult, "The agreed Story has a finished flow whose key gives its required test an empty name, or two finished flows whose required tests would have the same name; revise the Story. Nothing changed.")
 		HTTP(func() {
 			POST("/changes/{change_id}/build")

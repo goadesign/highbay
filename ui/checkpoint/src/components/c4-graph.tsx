@@ -1,14 +1,32 @@
-// Package components renders C4 Architecture Previews and Incoming Change Card
-// notifications inside the Highbay Architecture Workspace.
+// c4-graph.tsx renders the deterministic 3-column C4 architecture topology SVG
+// inside Highbay Studio's Change Workspace ("How it will be built").
 
 import React from "react";
 import {
-  ArchitecturePreviewResult,
   C4ContainerItem,
   C4EdgeItem,
-  ChangeCardResult,
 } from "../types";
-import { Alert, Badge, Button, Card } from "./shadcn";
+
+const KIND_TITLES: Readonly<Record<C4ContainerItem["kind"], string>> = {
+  person: "Person",
+  service: "Service",
+  agent: "AI agent",
+  toolset: "Toolset",
+  system: "External system",
+  container: "Service",
+  component: "Component",
+};
+
+function describeContainerSubtitle(c: C4ContainerItem): string {
+  const kindLabel = KIND_TITLES[c.kind];
+  const desc = c.description.replace(/\s+/g, " ").trim();
+  if (desc === "" || desc.toLowerCase() === c.name.trim().toLowerCase()) {
+    return kindLabel;
+  }
+  const maxDesc = 24;
+  const shortDesc = desc.length <= maxDesc ? desc : desc.slice(0, maxDesc - 1).trimEnd() + "…";
+  return kindLabel + " · " + shortDesc;
+}
 
 function columnForKind(kind: string): number {
   if (kind === "person") {
@@ -71,18 +89,18 @@ export function C4GraphSVG({
     <div
       className="highbay-graph-wrap"
       role="region"
-      aria-label="C4 architecture diagram"
+      aria-label="Service diagram"
       tabIndex={0}
     >
       <svg
         id="highbay-c4-svg"
         role={onSelectContainer !== undefined ? "group" : "img"}
         aria-label={
-          "C4 Architecture Directed Graph (" +
+          "Service diagram (" +
           containers.length +
-          " containers, " +
+          " components, " +
           edges.length +
-          " edges)"
+          " connections)"
         }
         viewBox={"0 0 " + svgWidth + " " + svgHeight}
         width={String(svgWidth)}
@@ -205,7 +223,7 @@ export function C4GraphSVG({
               tabIndex={onSelectContainer !== undefined ? 0 : undefined}
               aria-label={
                 onSelectContainer !== undefined
-                  ? "Ask Guide about " + c.name + " (" + c.id + ")"
+                  ? "Ask Architect about " + c.name
                   : undefined
               }
               transform={"translate(" + pos.x + "," + pos.y + ")"}
@@ -225,8 +243,8 @@ export function C4GraphSVG({
             >
               <title>
                 {onSelectContainer !== undefined
-                  ? c.name + " (" + c.id + ") — click to ask Guide"
-                  : c.name + " (" + c.id + ")"}
+                  ? c.name + " — click to ask Architect"
+                  : c.name}
               </title>
               <rect
                 width={String(boxW)}
@@ -241,235 +259,12 @@ export function C4GraphSVG({
                 {c.name}
               </text>
               <text x="10" y="40" fill="currentColor" fontSize="11">
-                {"[" + c.kind + "] " + c.id}
+                {describeContainerSubtitle(c)}
               </text>
             </g>
           );
         })}
       </svg>
     </div>
-  );
-}
-
-// ArchitecturePreviewView renders a C4 Architecture Preview inside the workspace.
-export function ArchitecturePreviewView({
-  preview,
-  loadedCard,
-  loadingCard,
-  cardLoadError,
-  onOpenChangeCard,
-  onAskAboutElement,
-}: {
-  preview: ArchitecturePreviewResult;
-  loadedCard: ChangeCardResult | null;
-  loadingCard: boolean;
-  cardLoadError: string | null;
-  onOpenChangeCard: () => void;
-  onAskAboutElement?: (elementId: string, elementName: string) => void;
-}) {
-  const sameCardLoaded = loadedCard !== null && loadedCard.change_id === preview.change_id;
-  const differentRevision =
-    sameCardLoaded && loadedCard.request_revision !== preview.request_revision;
-  const differentChange = loadedCard !== null && loadedCard.change_id !== preview.change_id;
-
-  return (
-    <>
-      <Card className="highbay-meta">
-        <div className="highbay-region-header">
-          <div className="highbay-region-title-group">
-            <h2>{"Architecture Preview: " + preview.system_name}</h2>
-            <p>{preview.banner}</p>
-          </div>
-          {!sameCardLoaded ? (
-            <div className="highbay-toolbar-actions">
-              <Button
-                id="highbay-open-change-card"
-                disabled={loadingCard}
-                onClick={onOpenChangeCard}
-              >
-                {loadingCard ? "Loading Change Card..." : "Load Change Card"}
-              </Button>
-            </div>
-          ) : null}
-        </div>
-        <p id="highbay-cp2-session-note">
-          Architecture of the agreed revision’s saved design. Draft edits appear here only after
-          your coding agent proposes a revision and you adopt it.
-        </p>
-        <p id="highbay-cp2-scope-note">
-          This preview shows what the design declares. It does not
-          compare the design with the Change Card&apos;s requirements.
-        </p>
-        {differentRevision ? (
-          <Alert variant="warning" role="status" id="highbay-cp2-different-revision">
-            This architecture preview was evaluated for a different saved Change Card revision than
-            the one currently loaded.
-          </Alert>
-        ) : null}
-        {differentChange ? (
-          <Alert variant="warning" role="status" id="highbay-cp2-different-change">
-            {"This architecture preview belongs to Change Card " +
-              preview.change_id +
-              " (currently loaded: " +
-              loadedCard!.change_id +
-              ")."}
-          </Alert>
-        ) : null}
-        {cardLoadError !== null && !sameCardLoaded ? (
-          <Alert id="highbay-cp2-card-error" variant="destructive" role="alert">
-            {cardLoadError}
-          </Alert>
-        ) : null}
-        <details className="highbay-details">
-          <summary>Details</summary>
-          <p>
-            change_id: <code>{preview.change_id}</code> · request_revision:{" "}
-            <code>{preview.request_revision}</code> · design_digest:{" "}
-            <code>{preview.design_digest}</code>
-          </p>
-        </details>
-      </Card>
-      <Card className="highbay-card">
-        <h3>
-          {"C4 Directed Graph (" +
-            preview.containers.length +
-            " nodes, " +
-            preview.edges.length +
-            " edges)"}
-        </h3>
-        <C4GraphSVG
-          containers={preview.containers}
-          edges={preview.edges}
-          onSelectContainer={onAskAboutElement}
-        />
-        <div className="highbay-arch-grid">
-          <div className="highbay-panel-section">
-            <h3>{"C4 Containers (" + preview.containers.length + ")"}</h3>
-            <ul className="highbay-compact-list">
-              {preview.containers.map((c) => (
-                <li key={c.id}>
-                  <Badge>{c.kind}</Badge>
-                  <code>{c.id}</code>
-                  {" (" + c.name + "): " + c.description}
-                  {onAskAboutElement !== undefined ? (
-                    <>
-                      {" "}
-                      <Button
-                        id={"highbay-cp2-ask-" + c.id}
-                        variant="ghost"
-                        aria-label={"Ask Guide about " + c.name + " (" + c.id + ")"}
-                        onClick={() => onAskAboutElement(c.id, c.name)}
-                      >
-                        Ask Guide
-                      </Button>
-                    </>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-            <h3>{"Directed Contract Edges (" + preview.edges.length + ")"}</h3>
-            <ul className="highbay-compact-list">
-              {preview.edges.map((e, idx) => (
-                <li key={String(idx)}>
-                  <code>{e.from_id}</code>
-                  {" -> "}
-                  <code>{e.to_id}</code>
-                  {" [" + e.protocol + "]"}
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="highbay-panel-section">
-            <h3>{"Evaluated Agent Policies (" + preview.agent_policies.length + ")"}</h3>
-            <ul className="highbay-compact-list">
-              {preview.agent_policies.map((p) => (
-                <li key={p.agent_id}>
-                  <code>{p.agent_id}</code>
-                  {": time_budget=" +
-                    p.max_execution_seconds +
-                    "s, max_tool_calls=" +
-                    p.max_tool_calls +
-                    ", max_recovery_turns=" +
-                    p.max_recovery_turns +
-                    ", history=" +
-                    p.compress_at_turns +
-                    "/" +
-                    p.keep_recent_turns +
-                    ", cache_after_system=" +
-                    p.cache_after_system +
-                    ", cache_after_tools=" +
-                    p.cache_after_tools}
-                </li>
-              ))}
-            </ul>
-            <h3>{"Evaluated Tool Guardrails (" + preview.tools.length + ")"}</h3>
-            <p id="highbay-cp2-confirmation-note">
-              A Confirmation badge means the design requires approval before that tool runs. It does
-              not show that the service asks the right person and continues after their answer:
-              implement that flow and verify it. The <code translate="no">examples/orders</code> project in the Highbay
-              repository shows one, a manager approving refunds.
-            </p>
-            <ul className="highbay-compact-list">
-              {preview.tools.map((t) => (
-                <li key={t.id}>
-                  <code>{t.id}</code>
-                  {" (" + t.toolset + "): " + t.description + " "}
-                  {t.injected_fields.length > 0 ? (
-                    <Badge>{"Inject: " + t.injected_fields.join(", ")}</Badge>
-                  ) : null}
-                  {t.requires_confirmation ? <Badge variant="warning">Confirmation</Badge> : null}
-                  {t.bounded_result ? <Badge>BoundedResult</Badge> : null}
-                  {t.requires_ui ? <Badge variant="accent">UI required</Badge> : null}
-                  <details className="highbay-details">
-                    <summary>Tool schemas</summary>
-                    <p>
-                      args_schema: <code>{t.args_schema}</code> · return_schema:{" "}
-                      <code>{t.return_schema}</code>
-                    </p>
-                  </details>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </Card>
-
-    </>
-  );
-}
-
-// IncomingChangeCardView renders a notification banner when a new Change Card
-// arrives while the operator has unsaved draft edits or an in-flight RPC.
-export function IncomingChangeCardView({
-  incomingCard,
-  onSwitch,
-}: {
-  incomingCard: ChangeCardResult;
-  onSwitch: () => void;
-}) {
-  return (
-    <Card
-      id="highbay-incoming-change-card"
-      className="highbay-card"
-      role="region"
-      aria-label="Incoming Change Card"
-      data-change-id={incomingCard.change_id}
-      data-request-revision={incomingCard.request_revision}
-    >
-      <h3>Updated Change Card Available</h3>
-      <p>{incomingCard.summary}</p>
-      <div className="highbay-field-row">
-        <Button id="highbay-replace-incoming-card" onClick={onSwitch}>
-          Switch to Incoming Card (Keep Unsaved Edits)
-        </Button>
-      </div>
-      <details className="highbay-details">
-        <summary>Details</summary>
-        <p>
-          change_id: <code>{incomingCard.change_id}</code> ({incomingCard.status}) · incoming
-          request_revision: <code>{incomingCard.request_revision}</code>
-        </p>
-      </details>
-    </Card>
   );
 }

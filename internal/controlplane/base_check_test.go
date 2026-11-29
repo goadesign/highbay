@@ -16,6 +16,7 @@ import (
 // TestDesignBaseUsesOnlySavedHistory rejects both an outside fix and a revert
 // while admitting committed/uncommitted versions captured together at the start.
 func TestDesignBaseUsesOnlySavedHistory(t *testing.T) {
+	t.Parallel()
 	a := "package design\nvar A=0\n"
 	b := "package design\nvar A=1\n"
 	c := "package design\nvar A=2\n"
@@ -67,6 +68,7 @@ func TestDesignBaseUsesOnlySavedHistory(t *testing.T) {
 // TestDesignBaseWhenRepositoryAppearsLater never invents an initial committed
 // version when the first draft predated Git and only captured an uncommitted one.
 func TestDesignBaseWhenRepositoryAppearsLater(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	a := "package design\nvar A=0\n"
 	b := "package design\nvar A=1\n"
@@ -86,6 +88,7 @@ func TestDesignBaseWhenRepositoryAppearsLater(t *testing.T) {
 // TestRemakeRestoresExactRevisionHistory removes an intervening unrelated
 // entry even though it entered before the selected revision's own write.
 func TestRemakeRestoresExactRevisionHistory(t *testing.T) {
+	t.Parallel()
 	f := newDraftUpdateFixture(t, "package design\nvar A=0\n", "package design\nvar A=0\n", "package design\nvar A=1\n")
 	files, provenance := readDraftForTest(t, f.cp)
 	source, err := designSourceFromModuleSnapshot(files)
@@ -122,6 +125,7 @@ func TestRemakeRestoresExactRevisionHistory(t *testing.T) {
 // TestMetadataLessCardsCannotSupplyARemake keeps legacy intent from inventing
 // provenance for an unrelated old design when the project draft is missing.
 func TestMetadataLessCardsCannotSupplyARemake(t *testing.T) {
+	t.Parallel()
 	f := newDraftUpdateFixture(t, "package design\nvar A=0\n", "package design\nvar A=0\n", "package design\nvar A=0\n")
 	saveDraftSourceCardFixture(t, f.cp, "legacy", map[string]string{updateDesignFile: "package design\n\nvar A = 0\n"})
 	f.project("package design\nvar A=2\n")
@@ -133,6 +137,7 @@ func TestMetadataLessCardsCannotSupplyARemake(t *testing.T) {
 // TestUpdateDraftReportsProblemsAndKeepsOtherFilesMoving verifies partial
 // progress, safe additions/deletions, exact module differences and marker recovery.
 func TestUpdateDraftReportsProblemsAndKeepsOtherFilesMoving(t *testing.T) {
+	t.Parallel()
 	f := newDraftUpdateFixture(t, "package design\nvar A=0\n", "package design\nvar A=0\n", "package design\nvar A=0\n")
 	writeWorkspaceFiles(t, filepath.Join(f.dir, draftFolderName), map[string]string{updateDesignFile: "package design\n<<<<<<< broken\n"})
 	writeWorkspaceFiles(t, f.dir, map[string]string{"design/new.go": "package design\nvar Added=1\n"})
@@ -170,6 +175,7 @@ func TestUpdateDraftReportsProblemsAndKeepsOtherFilesMoving(t *testing.T) {
 // TestUpdateDraftDeletionAgainstGuideEdit leaves the guide's file intact and
 // lists the incompatible removal rather than silently accepting it.
 func TestUpdateDraftDeletionAgainstGuideEdit(t *testing.T) {
+	t.Parallel()
 	f := newDraftUpdateFixture(t, "package design\nvar A=0\n", "package design\nvar A=0\n", "package design\nvar A=1\n")
 	require.NoError(t, os.Remove(filepath.Join(f.dir, updateDesignFile)))
 	before := f.draft()
@@ -182,6 +188,7 @@ func TestUpdateDraftDeletionAgainstGuideEdit(t *testing.T) {
 // TestPendingConflictCompletesWithoutNestedMarkers recovers a real conflicted
 // file write, then refuses to merge its unparsable result a second time.
 func TestPendingConflictCompletesWithoutNestedMarkers(t *testing.T) {
+	t.Parallel()
 	f := newDraftUpdateFixture(t, "package design\nvar A=0\n", "package design\nvar A=0\n", "package design\nvar A=1\n")
 	f.project("package design\nvar A=2\n")
 	f.stop(true)

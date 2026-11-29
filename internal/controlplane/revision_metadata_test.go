@@ -19,6 +19,7 @@ import (
 // TestRevisionMetadataSurvivesReload keeps older cards valid and verifies that
 // complete snapshots survive an actual store close and reopen outside the hash.
 func TestRevisionMetadataSurvivesReload(t *testing.T) {
+	t.Parallel()
 	for _, withMetadata := range []bool{false, true} {
 		t.Run(map[bool]string{false: "older card", true: "snapshot card"}[withMetadata], func(t *testing.T) {
 			opts := Options{CardsDir: t.TempDir()}
@@ -59,6 +60,7 @@ func TestRevisionMetadataSurvivesReload(t *testing.T) {
 // TestRevisionMetadataStrictDecode rejects partial or malformed metadata while
 // retaining Story-only empty topology as a valid saved evaluation.
 func TestRevisionMetadataStrictDecode(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	mustPropose(t, cp, asCaller("alice@example.com", CallerGuide),
 		"chg", "Keep refunds bounded", refundAnalysis("Keep refunds bounded"))
@@ -116,6 +118,7 @@ func TestRevisionMetadataStrictDecode(t *testing.T) {
 // TestInvalidRevisionMetadataLeavesPreviousCard saves no partial group and
 // leaves the previously persisted revision and provenance byte-for-byte intact.
 func TestInvalidRevisionMetadataLeavesPreviousCard(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	mustPropose(t, cp, asCaller("alice@example.com", CallerGuide),
 		"chg", "Keep refunds bounded", refundAnalysis("Keep refunds bounded"))
@@ -137,6 +140,7 @@ func TestInvalidRevisionMetadataLeavesPreviousCard(t *testing.T) {
 // TestProposedRevisionMetadataIsCheckedOnLoad validates a proposal's metadata
 // as its own group rather than borrowing the agreed revision's complete group.
 func TestProposedRevisionMetadataIsCheckedOnLoad(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	confirmedChange(t, cp, "chg")
 	record := loadMetadataRecord(t, cp, "chg")
@@ -162,6 +166,7 @@ func TestProposedRevisionMetadataIsCheckedOnLoad(t *testing.T) {
 // TestSavedProvenanceDoesNotFollowTheLiveDraft keeps a revision readable when
 // a later dropped build starts a new guide list. Only the live list changes.
 func TestSavedProvenanceDoesNotFollowTheLiveDraft(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	confirmedChange(t, cp, "chg")
 	record := loadMetadataRecord(t, cp, "chg")
@@ -190,6 +195,7 @@ func TestSavedProvenanceDoesNotFollowTheLiveDraft(t *testing.T) {
 // TestRevisionMetadataSurvivesMechanicalTransitions covers the reconstruction
 // paths of latest, saveRevision, confirmation/adoption and proposal decline.
 func TestRevisionMetadataSurvivesMechanicalTransitions(t *testing.T) {
+	t.Parallel()
 	for _, confirmed := range []bool{false, true} {
 		t.Run(map[bool]string{false: "replace unconfirmed", true: "propose decline and adopt"}[confirmed], func(t *testing.T) {
 			cp := newControlPlane(t, Options{})
@@ -269,6 +275,7 @@ func TestRevisionMetadataSurvivesMechanicalTransitions(t *testing.T) {
 // preserve the saved design and every snapshot field, even with zero Stories,
 // and must not reread a workspace design that is no longer safe to read.
 func TestReviseWithoutRefreshKeepsTheCompleteSavedSnapshot(t *testing.T) {
+	t.Parallel()
 	for _, hasStories := range []bool{false, true} {
 		t.Run(map[bool]string{false: "zero Stories", true: "with Stories"}[hasStories], func(t *testing.T) {
 			for _, unreadable := range []bool{false, true} {

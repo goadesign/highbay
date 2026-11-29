@@ -33,6 +33,7 @@ import (
 // text verbatim, binds the card to the authenticated owner, and locks
 // confirmation to the current request_revision.
 func TestCP1AmbiguityResolutionStrictValidationOwnershipAndRevisionLock(t *testing.T) {
+	t.Parallel()
 	aliceCtx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	bobCtx := WithPrincipal(context.Background(), Principal{ID: "bob@example.com", CallerID: "bob@example.com", Kind: CallerUser})
 
@@ -155,6 +156,7 @@ func TestCP1AmbiguityResolutionStrictValidationOwnershipAndRevisionLock(t *testi
 // analysis with no open questions still waits for confirmation. Before a
 // module is initialized, a proposal keeps intent without reading design files.
 func TestProposeChangeWaitsForUserWithoutQuestions(t *testing.T) {
+	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	ws := t.TempDir()
 	require.NoError(t, os.MkdirAll(filepath.Join(ws, "design"), 0o755))
@@ -182,6 +184,7 @@ func TestProposeChangeWaitsForUserWithoutQuestions(t *testing.T) {
 // source is absent before initialization, including when uninitialized
 // design files exist. Only an explicit refresh can supply evaluated source.
 func TestProposeChangeRecordsTheDesignSourceItWasMadeAgainst(t *testing.T) {
+	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	emptyWorkspace := t.TempDir()
 	designWorkspace := t.TempDir()
@@ -225,6 +228,7 @@ func TestProposeChangeRecordsTheDesignSourceItWasMadeAgainst(t *testing.T) {
 // before the service runs, and that the service rejects the rules that span
 // fields (repeated options) as unprocessable. No rejected case saves a card.
 func TestChangeAnalysisIsRejectedAtTheBoundary(t *testing.T) {
+	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	cp := newControlPlane(t, Options{})
 	adapter := genmcpadapter.NewMCPAdapter(genhighbay.NewEndpoints(cp), nil)
@@ -330,6 +334,7 @@ func TestChangeAnalysisIsRejectedAtTheBoundary(t *testing.T) {
 // refused with 400 decode_payload before the service runs, while the same
 // body without it reaches the service, which accepts it.
 func TestHTTPRoutesRefuseUndeclaredJSONFields(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	srv := httptest.NewServer(NewHTTPHandler(cp, workflowAuthenticator(map[string]Principal{"alice-token": {ID: "alice@example.com"}})))
 	t.Cleanup(srv.Close)
@@ -354,6 +359,7 @@ func TestHTTPRoutesRefuseUndeclaredJSONFields(t *testing.T) {
 // unknown verification_kind, a missing analysis or a change_id that is not
 // valid UTF-8 is refused as unprocessable and saves nothing.
 func TestGoCallersGetTheDesignRules(t *testing.T) {
+	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	cp := newControlPlane(t, Options{})
 	saved := mustPropose(t, cp, alice, "chg", "Refunds up to $50 are instant.", refundAnalysis("Refunds up to $50 are instant."))
@@ -674,6 +680,7 @@ func goaGoaAIDSLFixture(t *testing.T, design string) map[string]string {
 // it is, and that stale revisions, other principals and previews bound to an
 // earlier revision are refused.
 func TestConfirmIntentRefinesNeedsConfirmationAndConfirmedCards(t *testing.T) {
+	t.Parallel()
 	aliceCtx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	bobCtx := WithPrincipal(context.Background(), Principal{ID: "bob@example.com", CallerID: "bob@example.com", Kind: CallerUser})
 	ambiguous := refundAnalysis("Refunds up to $50 are instant.", &genhighbay.CP1AnalysisAmbiguity{
@@ -740,8 +747,8 @@ func TestConfirmIntentRefinesNeedsConfirmationAndConfirmedCards(t *testing.T) {
 		_, err = cp.PreviewArchitecture(aliceCtx, &genhighbay.PreviewArchitecturePayload{
 			ChangeID: "chg", RequestRevision: first.RequestRevision,
 		})
-		if err == nil || !strings.Contains(err.Error(), "request_revision mismatch") {
-			t.Fatalf("preview bound to the earlier revision err = %v, want request_revision mismatch", err)
+		if err == nil || !strings.Contains(err.Error(), "neither the revision in force nor the proposed revision") {
+			t.Fatalf("preview bound to the earlier revision err = %v, want refusal of a replaced revision", err)
 		}
 	})
 
@@ -779,6 +786,7 @@ func TestConfirmIntentRefinesNeedsConfirmationAndConfirmedCards(t *testing.T) {
 // that get_change is owner-only, fails for an unknown change_id, never changes
 // the card, and is served at GET /changes/{change_id}.
 func TestGetChangeLetsAStaleEditorRecover(t *testing.T) {
+	t.Parallel()
 	aliceCtx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	bobCtx := WithPrincipal(context.Background(), Principal{ID: "bob@example.com", CallerID: "bob@example.com", Kind: CallerUser})
 	cp := newControlPlane(t, Options{})
@@ -869,6 +877,17 @@ func newControlPlane(t *testing.T, opts Options) *ControlPlane {
 	cp, err := New(opts)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, cp.Close()) })
+	// Tests start builds themselves, so the queue runner must not race them
+	// after a confirmation: the project starts with building paused, as a
+	// user can leave it. Build queue tests resume it.
+	cp.mu.Lock()
+	queue, err := cp.cards.loadBuildQueue()
+	if err == nil {
+		queue.Paused = true
+		err = cp.cards.saveBuildQueue(queue)
+	}
+	cp.mu.Unlock()
+	require.NoError(t, err)
 	return cp
 }
 
@@ -940,6 +959,7 @@ func reviseArgs(t *testing.T, p *genhighbay.ReviseChangePayload) json.RawMessage
 
 // TestUnchangedConfirmationFromAnotherSessionKeepsRevision preserves approval bindings across memory-only browser sessions.
 func TestUnchangedConfirmationFromAnotherSessionKeepsRevision(t *testing.T) {
+	t.Parallel()
 	exporter := tracetest.NewInMemoryExporter()
 	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
 	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })

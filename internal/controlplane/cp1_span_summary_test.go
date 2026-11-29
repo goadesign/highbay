@@ -55,6 +55,7 @@ type (
 // bearer token or host paths. Exported exception events of storage faults are
 // the operator's full error evidence and may name the cards directory.
 func TestCP1SpanSummariesAreCodeAuthoredAndExcludeRequestContent(t *testing.T) {
+	t.Parallel()
 	exp := tracetest.NewInMemoryExporter()
 	tp := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exp))
 	t.Cleanup(func() { assert.NoError(t, tp.Shutdown(context.Background())) })
@@ -214,6 +215,7 @@ func TestCP1SpanSummariesAreCodeAuthoredAndExcludeRequestContent(t *testing.T) {
 // change_id, a concurrent revision or confirmation, a card removed, a card
 // now owned by someone else, and a card file that can no longer be read.
 func TestCP1ConcurrentChangesKeepTheWinningCard(t *testing.T) {
+	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "test-user", Kind: CallerUser})
 	check01 := "check_01"
 	revision := func(summary string, priorID *string) *genhighbay.CP1RevisionAnalysis {

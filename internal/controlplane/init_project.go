@@ -208,6 +208,15 @@ func (c *ControlPlane) InitProject(
 		}
 		return nil, failInitFault(span, "check workspace uninitialized failed", err)
 	}
+	var preserveReadme bool
+	if inPlace {
+		var readme unix.Stat_t
+		err := unix.Fstatat(workspaceFD, "README.md", &readme, unix.AT_SYMLINK_NOFOLLOW)
+		if err != nil && !errors.Is(err, unix.ENOENT) {
+			return nil, failInitFault(span, "check existing README failed", err)
+		}
+		preserveReadme = err == nil
+	}
 	if hasRuns, err := hasVerificationRuns(c.runsDir); err != nil {
 		return nil, failInitFault(span, "check verification runs failed", err)
 	} else if hasRuns {
@@ -262,8 +271,8 @@ func (c *ControlPlane) InitProject(
 	if run == nil {
 		run = scaffold.RunCommand
 	}
-	// Prepare needs a nonexistent destination. For in-place initialization
-	// the service child determines only the staging filesystem boundary.
+	// For in-place initialization the child path determines only the staging
+	// filesystem boundary. Publication moves the staged entries into its parent.
 	prepareDir := targetPath
 	if inPlace {
 		prepareDir = filepath.Join(c.initialWorkspaceRoot, serviceName)
@@ -276,6 +285,7 @@ func (c *ControlPlane) InitProject(
 			Module:         modulePath,
 			HighbayVersion: c.highbayVersion,
 			Example:        p.WorkedExample,
+			OmitReadme:     preserveReadme,
 			OnPhase:        reportPhase,
 		},
 		run,

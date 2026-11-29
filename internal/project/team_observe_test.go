@@ -13,6 +13,85 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+// TestRoleActivity follows the active terminal and exact observed build.
+func TestRoleActivity(t *testing.T) {
+	t.Parallel()
+	now := time.Unix(1_700_000_000, 0)
+	var observed teamObservation
+	builder := teamRole{Role: "builder", Handle: "builder-1"}
+	terminal := hc.Terminal{
+		Address: "t1", State: hc.StateLive, Labels: map[string]string{labelRole: builder.Role},
+		Reported: true, Status: &hc.Status{State: "working"},
+		Foreground: &hc.Foreground{Argv: []string{"/bin/claude"}},
+	}
+	observed.replaceTerminals([]hc.Terminal{terminal})
+	initial := controlplane.BuildIdentity{ChangeID: "chg-a", StartedAt: now}
+	observed.assignmentsRead(controlplane.TeamAssignments{BuildIdentity: &initial, BuilderHasWork: true}, true)
+	discardOld := observed.recordRoleActivity(builder.Role, "chg-a", "Implementing the change", &initial)
+	replacement := controlplane.BuildIdentity{ChangeID: "chg-b", StartedAt: now.Add(time.Second)}
+	discard := observed.recordRoleActivity(builder.Role, "chg-b", "Checking the code", &replacement)
+	discardOld(false, "")
+
+	state := observed.roleState(now, builder, "/bin/zsh")
+	assert.Equal(t, new("chg-b"), state.ActiveChangeID, "a stale assignment read cannot hide the current build")
+	assert.Equal(t, new("Checking the code"), state.Activity)
+
+	discard(false, "")
+	state = observed.roleState(now, builder, "/bin/zsh")
+	assert.Nil(t, state.ActiveChangeID)
+	assert.Nil(t, state.Activity)
+
+	observed.recordRoleActivity(builder.Role, "chg-a", "Implementing the old build", &initial)(true, "")
+	observed.assignmentsRead(controlplane.TeamAssignments{BuildIdentity: &replacement, BuilderHasWork: true}, true)
+	state = observed.roleState(now, builder, "/bin/zsh")
+	assert.Nil(t, state.ActiveChangeID, "an older build does not become current again")
+
+	observed.recordRoleActivity(builder.Role, "chg-b", "Implementing the new build", &replacement)(true, "")
+	first := observed.recordRoleActivity(builder.Role, "chg-b", "Checking the code", &replacement)
+	second := observed.recordRoleActivity(builder.Role, "chg-b", "Verifying the change", &replacement)
+	first(false, "")
+	second(false, "")
+	assert.Equal(t, new("Implementing the new build"), observed.roleState(now, builder, "").Activity,
+		"a later refusal restores the last accepted step, not a refused overlapping request")
+	terminal.State = hc.StateFinished
+	observed.replaceTerminals([]hc.Terminal{terminal})
+	state = observed.roleState(now, builder, "/bin/zsh")
+	assert.Nil(t, state.ActiveChangeID)
+	assert.Nil(t, state.Activity)
+}
+
+// TestGuideActivityEndsWithItsTurn verifies that work from an earlier
+// conversation cannot appear again when the same terminal starts a turn.
+func TestGuideActivityEndsWithItsTurn(t *testing.T) {
+	t.Parallel()
+	now := time.Unix(1_700_000_000, 0)
+	var observed teamObservation
+	guide := teamRole{Role: "guide", Handle: "guide-1"}
+	terminal := hc.Terminal{
+		Address: "t1", State: hc.StateLive, Labels: map[string]string{labelRole: guide.Role},
+		Reported: true, Status: &hc.Status{State: "working"},
+		Foreground: &hc.Foreground{Argv: []string{"/bin/claude"}},
+	}
+	observed.replaceTerminals([]hc.Terminal{terminal})
+	finish := observed.recordRoleActivity(guide.Role, "", "Preparing the proposal", nil)
+	pending := observed.roleState(now, guide, "")
+	assert.Nil(t, pending.ActiveChangeID)
+	finish(true, "previous")
+	assert.Equal(t, new("previous"), observed.roleState(now, guide, "").ActiveChangeID)
+	assert.Nil(t, pending.ActiveChangeID, "publishing the saved ID leaves earlier snapshots intact")
+
+	late := observed.recordRoleActivity(guide.Role, "", "Preparing another proposal", nil)
+	observed.applyTerminals(hc.Event{Terminal: terminal.Address, Change: hc.StatusChanged{
+		Reported: true, Status: &hc.Status{State: "idle"},
+	}}, "")
+	assert.Nil(t, observed.roleState(now, guide, "").Activity)
+	late(true, "late")
+	observed.applyTerminals(hc.Event{Terminal: terminal.Address, Change: hc.StatusChanged{
+		Reported: true, Status: &hc.Status{State: "working"},
+	}}, "")
+	assert.Nil(t, observed.roleState(now, guide, "").ActiveChangeID)
+}
+
 // TestRoleState checks the state, attention and terminal flag derived for a
 // role from each kind of observation.
 func TestRoleState(t *testing.T) {
@@ -31,6 +110,7 @@ func TestRoleState(t *testing.T) {
 	type want struct {
 		state, attention string
 		terminal         bool
+		managed          bool
 	}
 	for _, test := range []struct {
 		name      string
@@ -41,39 +121,44 @@ func TestRoleState(t *testing.T) {
 		{name: "never started", want: want{state: "not_started", attention: "none"}},
 		{name: "herdr-core unreachable", unknown: true, want: want{state: "unknown", attention: "none"}},
 		{name: "only a finished terminal", terminals: []hc.Terminal{finished}, want: want{state: "ended", attention: "none"}},
-		{name: "working", terminals: []hc.Terminal{live(func(*hc.Terminal) {})}, want: want{"working", "none", true}},
-		{name: "idle", terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Status.State = "idle" })}, want: want{"waiting", "none", true}},
-		{name: "done", terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Status.State = "done" })}, want: want{"waiting", "none", true}},
-		{name: "error", terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Status.State = "error" })}, want: want{"error", "none", true}},
+		{name: "working", terminals: []hc.Terminal{live(func(*hc.Terminal) {})}, want: want{state: "working", attention: "none", terminal: true}},
+		{
+			name:      "managed working terminal",
+			terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Labels[labelManaged] = "true" })},
+			want:      want{state: "working", attention: "none", terminal: true, managed: true},
+		},
+		{name: "idle", terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Status.State = "idle" })}, want: want{state: "waiting", attention: "none", terminal: true}},
+		{name: "done", terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Status.State = "done" })}, want: want{state: "waiting", attention: "none", terminal: true}},
+		{name: "error", terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Status.State = "error" })}, want: want{state: "error", attention: "none", terminal: true}},
 		{
 			name:      "blocked on a permission",
 			terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Status = &hc.Status{State: "blocked", Kind: "permission"} })},
-			want:      want{"needs_you", "permission", true},
+			want:      want{state: "needs_you", attention: "permission", terminal: true},
 		},
 		{
 			name:      "blocked on a question",
 			terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Status = &hc.Status{State: "blocked", Kind: "question"} })},
-			want:      want{"needs_you", "question", true},
+			want:      want{state: "needs_you", attention: "question", terminal: true},
 		},
 		{
 			name:      "blocked on sign-in",
 			terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Status = &hc.Status{State: "blocked", Kind: "auth"} })},
-			want:      want{"needs_you", "auth", true},
+			want:      want{state: "needs_you", attention: "auth", terminal: true},
 		},
 		{
 			name:      "blocked without a reason",
 			terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Status = &hc.Status{State: "blocked"} })},
-			want:      want{"needs_you", "unknown", true},
+			want:      want{state: "needs_you", attention: "unknown", terminal: true},
 		},
 		{
 			name:      "a status word this version does not know",
 			terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Status.State = "dreaming" })},
-			want:      want{"unknown", "none", true},
+			want:      want{state: "unknown", attention: "none", terminal: true},
 		},
 		{
 			name:      "program not spawned yet",
 			terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Reason = "spawn_pending" })},
-			want:      want{"starting", "none", true},
+			want:      want{state: "starting", attention: "none", terminal: true},
 		},
 		{
 			name: "no status reported just under the bound",
@@ -81,7 +166,7 @@ func TestRoleState(t *testing.T) {
 				t.Reported, t.Status = false, nil
 				t.CreatedMS = uint64(now.Add(-teamSilentBound + time.Millisecond).UnixMilli())
 			})},
-			want: want{"starting", "none", true},
+			want: want{state: "starting", attention: "none", terminal: true},
 		},
 		{
 			name: "no status reported at the bound",
@@ -89,27 +174,27 @@ func TestRoleState(t *testing.T) {
 				t.Reported, t.Status = false, nil
 				t.CreatedMS = uint64(now.Add(-teamSilentBound).UnixMilli())
 			})},
-			want: want{"needs_you", "silent", true},
+			want: want{state: "needs_you", attention: "silent", terminal: true},
 		},
 		{
 			name:      "agent exited to its shell",
 			terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Foreground = &hc.Foreground{Argv: []string{"-zsh"}} })},
-			want:      want{"ended", "none", true},
+			want:      want{state: "ended", attention: "none", terminal: true},
 		},
 		{
 			name:      "no foreground reported counts as running",
 			terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Foreground = nil })},
-			want:      want{"working", "none", true},
+			want:      want{state: "working", attention: "none", terminal: true},
 		},
 		{
 			name:      "a finished terminal beside the live one",
 			terminals: []hc.Terminal{finished, live(func(*hc.Terminal) {})},
-			want:      want{"working", "none", true},
+			want:      want{state: "working", attention: "none", terminal: true},
 		},
 		{
 			name:      "two live terminals claim the role",
-			terminals: []hc.Terminal{live(func(*hc.Terminal) {}), live(func(t *hc.Terminal) { t.Address = "t2" })},
-			want:      want{"unknown", "none", true},
+			terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Labels[labelManaged] = "true" }), live(func(t *hc.Terminal) { t.Address = "t2"; t.Labels[labelManaged] = "true" })},
+			want:      want{state: "unknown", attention: "none", terminal: true, managed: false},
 		},
 		{
 			name:      "a terminal of another role",
@@ -124,7 +209,7 @@ func TestRoleState(t *testing.T) {
 			}
 			got := observed.roleState(now, teamRole{Role: "builder", Handle: "builder-1"}, "/bin/zsh")
 			assert.Equal(t, &genhighbay.TeamRoleState{
-				Role: "builder", Handle: "builder-1", HasTerminal: test.want.terminal,
+				Role: "builder", Handle: "builder-1", HasTerminal: test.want.terminal, TerminalManaged: test.want.managed,
 				State: test.want.state, Attention: test.want.attention, Assignment: "unknown",
 			}, got)
 		})
@@ -164,7 +249,7 @@ func TestRoleStateOfAGuideWithoutATerminal(t *testing.T) {
 			if test.agent != nil {
 				view.Agents = []*genchorus.Agent{test.agent}
 			}
-			observed.chorusRead(view, test.connected)
+			observed.chorusRead(view, test.connected, guide.Handle)
 			got := observed.roleState(now, guide, "/bin/zsh")
 			assert.Equal(t, test.want, got.State)
 			assert.False(t, got.HasTerminal)

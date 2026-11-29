@@ -33,6 +33,7 @@ import (
 // TestListChangesOrdersOwnersCardsBySavedTime lists only the owner's cards,
 // most recently saved first, with each card's state and latest run.
 func TestListChangesOrdersOwnersCardsBySavedTime(t *testing.T) {
+	t.Parallel()
 	runsDir := t.TempDir()
 	cp := newControlPlane(t, Options{RunsDir: runsDir})
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "guide", Kind: CallerGuide})
@@ -83,6 +84,7 @@ func TestListChangesOrdersOwnersCardsBySavedTime(t *testing.T) {
 // checks that the list fails with a message naming only the kind of record
 // that could not be read, while the span keeps the cause.
 func TestListChangesRecordsWhyARunCouldNotBeRead(t *testing.T) {
+	t.Parallel()
 	exporter := tracetest.NewInMemoryExporter()
 	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
 	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
@@ -122,6 +124,7 @@ func TestListChangesRecordsWhyARunCouldNotBeRead(t *testing.T) {
 // approve_merge refuses then, the fact is part of the version, and a failing
 // resolver keeps the list working while its span records why.
 func TestListChangesSaysWhetherApprovalIsAvailable(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	bound := &pageTarget{artifacts: map[string]string{"orders": strings.Repeat("a", 64)}}
 	unreadable := errors.New("read /private/operator/promotion.json: permission denied")
@@ -219,6 +222,7 @@ func TestListChangesSaysWhetherApprovalIsAvailable(t *testing.T) {
 // the same state, stays put while nothing changes, ignores another owner's
 // evaluation, and ends a waiting read.
 func TestWaitForChangesReturnsWhenTheStoryEvaluationChanges(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	writeWorkspaceFiles(t, ws, validWorkspaceStub("package design\n"))
 	gitForLayoutTest(t, ws, "init", "-q")
@@ -308,6 +312,7 @@ func TestWaitForChangesReturnsWhenTheStoryEvaluationChanges(t *testing.T) {
 // descriptions and result schemas of the Story evaluation: they describe it
 // as the project owner's, never as the calling agent's own.
 func TestStoryEvaluationIsDescribedAsTheOwners(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	tools, err := genmcpadapter.NewMCPAdapter(genhighbay.NewEndpoints(cp), nil).ToolsList(t.Context(), &genmcpadapter.ToolsListPayload{})
 	require.NoError(t, err)
@@ -334,6 +339,7 @@ func TestStoryEvaluationIsDescribedAsTheOwners(t *testing.T) {
 // that the revision stays while the saved time moves, and that a card file
 // without a saved time is refused.
 func TestSavedTimeIsOutsideTheRevision(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	card := saveCard(t, cp, nil)
 	first, ok, err := cp.cards.load("chg")
@@ -364,6 +370,7 @@ func TestSavedTimeIsOutsideTheRevision(t *testing.T) {
 // three endings: at once when the caller's version is old, when a card is
 // saved during the wait, and with the same version after the bound.
 func TestWaitForChangesReturnsOnChangeOrAfterItsBound(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	cp.changesWait = 300 * time.Millisecond
 	cp.changesPoll = 10 * time.Millisecond
@@ -409,6 +416,7 @@ func TestWaitForChangesReturnsOnChangeOrAfterItsBound(t *testing.T) {
 // before its own bound, so the views page's open call never holds a stop or
 // an update.
 func TestWaitForChangesEndsWhenTheServerStops(t *testing.T) {
+	t.Parallel()
 	stopping, stop := context.WithCancel(context.Background())
 	defer stop()
 	cp := newControlPlane(t, Options{Stopping: stopping})
@@ -445,6 +453,7 @@ func TestWaitForChangesEndsWhenTheServerStops(t *testing.T) {
 // TestWaitForChangesIsTracedButNotSaved checks that the waiting read's span
 // is exported while the diagnostics history keeps only other operations.
 func TestWaitForChangesIsTracedButNotSaved(t *testing.T) {
+	t.Parallel()
 	exporter := tracetest.NewInMemoryExporter()
 	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
 	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
@@ -474,6 +483,7 @@ func TestWaitForChangesIsTracedButNotSaved(t *testing.T) {
 // available, with no promotion setting or path in the answer, and only the
 // user's browser session may wait for them.
 func TestChangeListOperationsFollowTheRoleTable(t *testing.T) {
+	t.Parallel()
 	spec := reportSpec{
 		SuiteID: "orders_acceptance", SuiteCommit: strings.Repeat("2", 40),
 		Environment: "sim", Artifacts: map[string]string{"orders": strings.Repeat("a", 64)},
@@ -545,7 +555,7 @@ func TestChangeListOperationsFollowTheRoleTable(t *testing.T) {
 				var fields map[string]any
 				require.NoError(t, json.Unmarshal(body, &fields))
 				assert.Equal(t, true, fields["approval_available"], "every caller allowed to list sees whether approval is available")
-				assert.ElementsMatch(t, []string{"changes", "version", "approval_available"}, slices.Collect(maps.Keys(fields)))
+				assert.ElementsMatch(t, []string{"changes", "version", "approval_available", "build_queue", "build_paused"}, slices.Collect(maps.Keys(fields)))
 				for _, private := range []string{spec.SuiteID, spec.SuiteCommit, spec.Environment, spec.Artifacts["orders"], cp.cards.dir} {
 					assert.NotContains(t, string(body), private, "the list reveals no promotion setting or path")
 				}

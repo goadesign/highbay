@@ -22,6 +22,7 @@ import (
 // TestVerificationBinariesVisibility preserves agent reads without resolving
 // promotion settings, even when the agent shares the user's owner identity.
 func TestVerificationBinariesVisibility(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name       string
 		kind       CallerKind
@@ -78,6 +79,7 @@ func TestVerificationBinariesVisibility(t *testing.T) {
 // TestVerificationBinariesUseRecordedWorkDirectory proves that report identity
 // and conventional run folders cannot substitute for a run's saved WorkDir.
 func TestVerificationBinariesUseRecordedWorkDirectory(t *testing.T) {
+	t.Parallel()
 	cp, card, runsDir, older := binariesReadFixture(t)
 	newer := strings.Repeat("2", 32)
 	writeListedRun(t, runsDir, "alice@example.com", card, newer,
@@ -131,6 +133,7 @@ func TestVerificationBinariesUseRecordedWorkDirectory(t *testing.T) {
 // TestVerificationBinariesAbsentBeforeCompletion keeps promotion configuration
 // and malformed output locations irrelevant while no completed report exists.
 func TestVerificationBinariesAbsentBeforeCompletion(t *testing.T) {
+	t.Parallel()
 	for _, state := range []string{"running", "interrupted", "build failed"} {
 		t.Run(state, func(t *testing.T) {
 			cp, card, runsDir, runID := binariesReadFixture(t)
@@ -173,6 +176,7 @@ func TestVerificationBinariesAbsentBeforeCompletion(t *testing.T) {
 // TestVerificationBinariesSafeFailures checks that only an eligible user read
 // validates the path and that public errors never disclose private settings.
 func TestVerificationBinariesSafeFailures(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name        string
 		kind        CallerKind
@@ -221,6 +225,7 @@ func TestVerificationBinariesSafeFailures(t *testing.T) {
 // TestVerificationBinariesAuthorizeBeforeResolution keeps foreign-owner reads
 // from consulting or revealing even a failing promotion resolver.
 func TestVerificationBinariesAuthorizeBeforeResolution(t *testing.T) {
+	t.Parallel()
 	cp, card, _, runID := binariesReadFixture(t)
 	calls := 0
 	cp.resolvePromotionTarget = func(context.Context, string) (PromotionTarget, error) {
@@ -239,6 +244,7 @@ func TestVerificationBinariesAuthorizeBeforeResolution(t *testing.T) {
 // TestVerificationBinariesResolveOutsideControlPlaneLock lets the embedding
 // host acquire the control-plane write lock during each read's resolution.
 func TestVerificationBinariesResolveOutsideControlPlaneLock(t *testing.T) {
+	t.Parallel()
 	for _, list := range []bool{false, true} {
 		name := "get"
 		if list {

@@ -1,48 +1,57 @@
-// terminal-drawer.tsx attaches @xterm/xterm over Goa's typed WebSocket stream
-// (GET /team/roles/{role}/terminal) to passively watch (observe=true, preserving
-// the agent's PTY grid) or interactively unblock (observe=false) a live
-// herdr-core (hc) role terminal directly in the stage column, with 256 KiB
-// byte-credit flow control and Ctrl+Shift+Escape keyboard focus escape.
+// terminal-drawer.tsx renders Surface 3's docked Live Agent Terminal with
+// Architect / Builder / Tester tabs scoped to relevant roles, smooth top-edge
+// drag + keyboard resizing, optional side-by-side Split view on wide viewports,
+// interactive FitAddon + ResizeObserver sizing, live bottom tailing with wheel
+// scrollback + "Jump to live output", and Ctrl+Shift+Esc keyboard focus escape—
+// without exposing confusing process-management controls in the toolbar.
 
 import React, { useEffect, useRef, useState } from "react";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import {
-  TerminalClientFrame,
+  ChangeListItem,
   TeamRoleState,
+  TeamSnapshot,
+  TerminalClientFrame,
   WEBSOCKET_ROUTES,
 } from "../types";
-import { Alert, Badge, Button, Card } from "./shadcn";
+import {
+  ROLE_ORDER,
+  ROLE_TITLES,
+  StudioRole,
+  describeRoleChip,
+  isStudioRoleRelevant,
+} from "./role-labels";
+import { Alert, Button } from "./shadcn";
 
 // TerminalTicketOutcome returns a single-use WebSocket ticket or refusal message.
 export type TerminalTicketOutcome =
   | { ok: true; ticket: string }
   | { ok: false; message: string };
 
-// TerminalDrawerSize controls the docked height inside the stage column.
-export type TerminalDrawerSize = "default" | "expanded" | "minimized";
+// TerminalDrawerSize controls preset docked height inside the stage column.
+export type TerminalDrawerSize = "default" | "expanded";
 
-// TerminalDrawerProps supplies the active role, observe vs. interactive mode,
-// docked size, and server lifecycle callbacks.
+// TerminalDrawerProps supplies team state, active role selection, and view sizing.
 export interface TerminalDrawerProps {
-  role: TeamRoleState["role"] | null;
-  roleState: TeamRoleState | null;
-  observeMode: boolean;
+  open: boolean;
+  activeRole: StudioRole;
+  autoFocus: boolean;
   size: TerminalDrawerSize;
-  primaryInteractive: boolean;
-  primaryRestart: boolean;
+  customHeight: number | null;
+  hasOpenBuild: boolean;
+  teamSnapshot: TeamSnapshot | null;
+  changes: readonly ChangeListItem[];
   disabled: boolean;
-  interrupting: boolean;
-  stopping: boolean;
-  restarting: boolean;
-  restartSeq: number;
+  restartingRole: StudioRole | null;
+  restartSeqByRole: Readonly<Record<StudioRole, number>>;
   actionError: string | null;
-  onCreateTicket: (role: TeamRoleState["role"], signal: AbortSignal) => Promise<TerminalTicketOutcome>;
-  onSwitchInteractive: () => void;
+  onSelectRole: (role: StudioRole) => void;
+  onConsumeAutoFocus: () => void;
+  onCreateTicket: (role: StudioRole, signal: AbortSignal) => Promise<TerminalTicketOutcome>;
   onChangeSize: (next: TerminalDrawerSize) => void;
-  onInterrupt: (role: TeamRoleState["role"]) => void;
-  onStop: (role: TeamRoleState["role"]) => void;
-  onRestart: (role: TeamRoleState["role"]) => void;
+  onChangeCustomHeight: (next: number | null) => void;
+  onRestart: (role: StudioRole) => void;
   onClose: () => void;
 }
 
@@ -51,35 +60,62 @@ type ConnectionStatus = "connecting" | "connected" | "closed" | "error";
 interface ClosedDetails {
   reason: string;
   exitCode?: number;
-  signal?: number;
 }
 
-const roleTitles: Record<TeamRoleState["role"], string> = {
-  guide: "Guide terminal",
-  builder: "Builder terminal",
-  test_writer: "Test writer terminal",
-};
+interface DragOrigin {
+  startY: number;
+  startHeight: number;
+}
 
-// clampCols restricts terminal width to the Goa contract bounds [20, 500].
+const MIN_TERMINAL_HEIGHT_PX = 160;
+const RESIZE_KEY_STEP_PX = 32;
+
 function clampCols(cols: number): number {
   return Math.max(20, Math.min(500, Math.trunc(cols)));
 }
 
-// clampRows restricts terminal height to the Goa contract bounds [5, 250].
 function clampRows(rows: number): number {
   return Math.max(5, Math.min(250, Math.trunc(rows)));
 }
 
-// currentTerminalTheme picks the dark/light xterm palette from the document or media query.
+function readViewportHeight(): number {
+  if (typeof window === "undefined" || !Number.isFinite(window.innerHeight) || window.innerHeight <= 0) {
+    return 820;
+  }
+  return window.innerHeight;
+}
+
+function readBelowSplitWidth(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  return window.matchMedia("(max-width: 1279px)").matches;
+}
+
+function maxTerminalHeightPx(viewportHeight: number): number {
+  return Math.max(260, Math.min(720, Math.round(viewportHeight * 0.72), viewportHeight - 180));
+}
+
+function clampTerminalHeightPx(height: number, viewportHeight: number): number {
+  return Math.max(
+    MIN_TERMINAL_HEIGHT_PX,
+    Math.min(maxTerminalHeightPx(viewportHeight), Math.round(height))
+  );
+}
+
+function defaultPresetHeightPx(size: TerminalDrawerSize, viewportHeight: number): number {
+  return size === "expanded"
+    ? Math.max(360, Math.min(520, Math.round(viewportHeight * 0.56)))
+    : Math.max(220, Math.min(310, Math.round(viewportHeight * 0.34)));
+}
+
 function currentTerminalTheme() {
-  const dark =
-    document.documentElement.dataset.theme === "dark" ||
-    (document.documentElement.dataset.theme !== "light" &&
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-color-scheme: dark)").matches);
-  return dark
-    ? { background: "#09090b", foreground: "#fafafa", cursor: "#60a5fa" }
-    : { background: "#0f172a", foreground: "#f8fafc", cursor: "#38bdf8" };
+  return {
+    background: "#0b1120",
+    foreground: "#f1f5f9",
+    cursor: "#38bdf8",
+    selectionBackground: "rgba(56, 189, 248, 0.28)",
+  };
 }
 
 // bytesToBase64 encodes raw PTY input bytes for TerminalClientFrame JSON transport.
@@ -105,7 +141,6 @@ export function base64ToBytes(encoded: string): Uint8Array {
   return bytes;
 }
 
-// binaryStringToBytes converts xterm's onBinary string (code points 0..255) to bytes.
 function binaryStringToBytes(raw: string): Uint8Array {
   const bytes = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) {
@@ -114,51 +149,97 @@ function binaryStringToBytes(raw: string): Uint8Array {
   return bytes;
 }
 
-// TerminalDrawer mounts a non-modal docked terminal panel inside the stage
-// column with passive observe=true watching or interactive PTY I/O.
-export function TerminalDrawer({
+function describeClosedReason(reason: string): string {
+  switch (reason) {
+    case "detached":
+      return "Terminal stream disconnected";
+    case "exited":
+      return "Agent session finished";
+    case "killed":
+      return "Agent session stopped";
+    default:
+      return reason;
+  }
+}
+
+function describeChoiceBadge(roleState: TeamRoleState | undefined): string | null {
+  const choice = roleState?.choice;
+  if (choice === undefined) {
+    return null;
+  }
+  if (choice.model !== undefined && choice.model.trim() !== "") {
+    return choice.model.trim();
+  }
+  if (choice.client.trim() !== "") {
+    return choice.client.trim();
+  }
+  return null;
+}
+
+interface TerminalPaneProps {
+  role: StudioRole;
+  roleState: TeamRoleState | undefined;
+  changes: readonly ChangeListItem[];
+  autoFocus: boolean;
+  restartSeq: number;
+  disabled: boolean;
+  restarting: boolean;
+  showPaneLabel: boolean;
+  labelledByTab: boolean;
+  onConsumeAutoFocus: () => void;
+  onCreateTicket: (role: StudioRole, signal: AbortSignal) => Promise<TerminalTicketOutcome>;
+  onRestart: (role: StudioRole) => void;
+  onFocusEscape: () => void;
+}
+
+// TerminalPane attaches one interactive xterm.js session with FitAddon, bottom
+// tailing, scrollback detection, and a "Jump to live output" overlay pill.
+function TerminalPane({
   role,
   roleState,
-  observeMode,
-  size,
-  primaryInteractive,
-  primaryRestart,
-  disabled,
-  interrupting,
-  stopping,
-  restarting,
+  changes,
+  autoFocus,
   restartSeq,
-  actionError,
+  disabled,
+  restarting,
+  showPaneLabel,
+  labelledByTab,
+  onConsumeAutoFocus,
   onCreateTicket,
-  onSwitchInteractive,
-  onChangeSize,
-  onInterrupt,
-  onStop,
   onRestart,
-  onClose,
-}: TerminalDrawerProps) {
+  onFocusEscape,
+}: TerminalPaneProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
-  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const termRef = useRef<Terminal | null>(null);
+  const followLiveRef = useRef(true);
+  const autoFocusRef = useRef(autoFocus);
+  const onConsumeAutoFocusRef = useRef(onConsumeAutoFocus);
   const onCreateTicketRef = useRef(onCreateTicket);
+  const onFocusEscapeRef = useRef(onFocusEscape);
+  autoFocusRef.current = autoFocus;
+  onConsumeAutoFocusRef.current = onConsumeAutoFocus;
   onCreateTicketRef.current = onCreateTicket;
+  onFocusEscapeRef.current = onFocusEscape;
 
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
   const [connectError, setConnectError] = useState<string | null>(null);
   const [closedDetails, setClosedDetails] = useState<ClosedDetails | null>(null);
-  const [dimensions, setDimensions] = useState<{ cols: number; rows: number }>({ cols: 100, rows: 28 });
+  const [scrolledUp, setScrolledUp] = useState(false);
   const [reconnectNonce, setReconnectNonce] = useState(0);
 
   const hasTerminal = roleState?.has_terminal ?? false;
+  const isManaged = roleState?.terminal_managed ?? false;
+  const isReadOnly = hasTerminal && !isManaged;
+  const needsInput = hasTerminal && isManaged && roleState?.state === "needs_you";
+  const chip = describeRoleChip(roleState, role, changes);
 
   useEffect(() => {
-    if (role === null) {
-      return;
-    }
     if (!hasTerminal) {
-      closeBtnRef.current?.focus();
+      if (autoFocusRef.current) {
+        onConsumeAutoFocusRef.current();
+      }
       return;
     }
-
     const host = hostRef.current;
     if (host === null) {
       return;
@@ -167,6 +248,8 @@ export function TerminalDrawer({
     setStatus("connecting");
     setConnectError(null);
     setClosedDetails(null);
+    setScrolledUp(false);
+    followLiveRef.current = true;
 
     const abortController = new AbortController();
     let disposed = false;
@@ -178,61 +261,57 @@ export function TerminalDrawer({
     const encoder = new TextEncoder();
 
     const sendFrame = (frame: TerminalClientFrame) => {
-      if (observeMode && frame.client_frame.kind !== "credit") {
-        return;
-      }
       if (socket !== null && socket.readyState === WebSocket.OPEN) {
         socket.send(JSON.stringify(frame));
       }
     };
 
-    const mql =
-      typeof window.matchMedia === "function"
-        ? window.matchMedia("(prefers-color-scheme: dark)")
-        : null;
-    const updateTheme = () => {
-      if (term !== null) {
-        term.options.theme = currentTerminalTheme();
+    const syncScrollPosition = () => {
+      if (term === null) {
+        return;
       }
+      const buf = term.buffer.active;
+      const atBottom = buf.viewportY >= buf.baseY - 1;
+      followLiveRef.current = atBottom;
+      setScrolledUp(!atBottom);
     };
-    mql?.addEventListener("change", updateTheme);
 
     try {
       term = new Terminal({
-        disableStdin: observeMode,
-        cursorBlink: !observeMode,
+        disableStdin: isReadOnly,
+        cursorBlink: !isReadOnly,
+        scrollback: 5000,
         fontSize: 13,
+        lineHeight: 1.24,
         fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
         theme: currentTerminalTheme(),
       });
+      termRef.current = term;
       fitAddon = new FitAddon();
       term.loadAddon(fitAddon);
       term.open(host);
 
-      if (!observeMode) {
-        try {
-          fitAddon.fit();
-        } catch {
-          // Layout-free DOM test environments keep default dimensions.
-        }
+      try {
+        fitAddon.fit();
+      } catch {
+        // Headless test shims keep default cols/rows.
       }
-      const initialCols = clampCols(term.cols || 100);
-      const initialRows = clampRows(term.rows || 28);
-      setDimensions({ cols: initialCols, rows: initialRows });
 
-      // WCAG 2.1.2 No Keyboard Trap: Ctrl+Shift+Escape leaves terminal capture
-      // and moves focus directly to the Close terminal button.
+      term.onScroll(() => {
+        syncScrollPosition();
+      });
+
       term.attachCustomKeyEventHandler((event) => {
         if (event.type === "keydown" && event.ctrlKey && event.shiftKey && event.key === "Escape") {
           event.preventDefault();
           event.stopPropagation();
-          closeBtnRef.current?.focus();
+          onFocusEscapeRef.current();
           return false;
         }
         return true;
       });
 
-      if (!observeMode) {
+      if (!isReadOnly) {
         term.onData((data) => {
           const bytes = encoder.encode(data);
           if (bytes.byteLength > 0) {
@@ -246,46 +325,67 @@ export function TerminalDrawer({
             sendFrame({ client_frame: { kind: "input", data: bytesToBase64(bytes) } });
           }
         });
+      }
 
-        term.onResize(({ cols, rows }) => {
-          const nextCols = clampCols(cols);
-          const nextRows = clampRows(rows);
-          setDimensions({ cols: nextCols, rows: nextRows });
-          if (!applyingServerResize) {
-            sendFrame({ client_frame: { kind: "resize", cols: nextCols, rows: nextRows } });
+      term.onResize(({ cols, rows }) => {
+        if (!isReadOnly && !applyingServerResize) {
+          sendFrame({
+            client_frame: {
+              kind: "resize",
+              cols: clampCols(cols),
+              rows: clampRows(rows),
+            },
+          });
+        }
+        if (followLiveRef.current && term !== null) {
+          term.scrollToBottom();
+        }
+      });
+
+      if (typeof ResizeObserver !== "undefined") {
+        resizeObserver = new ResizeObserver(() => {
+          if (!disposed && fitAddon !== null) {
+            try {
+              fitAddon.fit();
+              if (followLiveRef.current && term !== null) {
+                term.scrollToBottom();
+              }
+            } catch {
+              // Ignore transient zero-size layout passes.
+            }
           }
         });
+        resizeObserver.observe(host);
+      }
 
-        if (typeof ResizeObserver !== "undefined") {
-          resizeObserver = new ResizeObserver(() => {
-            if (!disposed && fitAddon !== null) {
-              try {
-                fitAddon.fit();
-              } catch {
-                // Ignore transient zero-size layout passes.
-              }
-            }
-          });
-          resizeObserver.observe(host);
+      if (autoFocusRef.current) {
+        onConsumeAutoFocusRef.current();
+        const activeEl = document.activeElement;
+        const userTypingOutside =
+          activeEl instanceof HTMLElement &&
+          activeEl.closest("#highbay-terminal-drawer") === null &&
+          (activeEl instanceof HTMLInputElement ||
+            activeEl instanceof HTMLTextAreaElement ||
+            activeEl instanceof HTMLSelectElement ||
+            activeEl.isContentEditable);
+        if (!isReadOnly && !userTypingOutside) {
+          term.focus();
         }
-
-        term.focus();
       }
     } catch {
-      // If a headless test DOM cannot initialize xterm's renderer, continue
-      // establishing the ticket/WebSocket contract and focus Close when interactive.
-      if (!observeMode) {
-        closeBtnRef.current?.focus();
+      if (autoFocusRef.current) {
+        onConsumeAutoFocusRef.current();
+        onFocusEscapeRef.current();
       }
     }
 
     const handleFocusIn = () => {
-      if (!observeMode) {
+      if (!isReadOnly) {
         sendFrame({ client_frame: { kind: "focus", focused: true } });
       }
     };
     const handleFocusOut = () => {
-      if (!observeMode) {
+      if (!isReadOnly) {
         sendFrame({ client_frame: { kind: "focus", focused: false } });
       }
     };
@@ -309,22 +409,14 @@ export function TerminalDrawer({
       }
 
       const cols = clampCols(term?.cols ?? 100);
-      const rows = clampRows(term?.rows ?? 28);
-      const encoded = WEBSOCKET_ROUTES.attach_role_terminal.encode(
-        observeMode
-          ? {
-              role,
-              ticket: ticketOutcome.ticket,
-              observe: true,
-            }
-          : {
-              role,
-              ticket: ticketOutcome.ticket,
-              cols,
-              rows,
-              observe: false,
-            }
-      );
+      const rows = clampRows(term?.rows ?? 32);
+      const encoded = WEBSOCKET_ROUTES.attach_role_terminal.encode({
+        role,
+        ticket: ticketOutcome.ticket,
+        cols,
+        rows,
+        observe: isReadOnly,
+      });
       const wsProtocol = window.location.protocol === "https:" ? "wss://" : "ws://";
       const ws = new WebSocket(wsProtocol + window.location.host + encoded.path);
       socket = ws;
@@ -334,7 +426,15 @@ export function TerminalDrawer({
           return;
         }
         setStatus("connected");
-        if (!observeMode && host.contains(document.activeElement)) {
+        // Re-fit once connected so the PTY matches the live rendered box.
+        if (fitAddon !== null) {
+          try {
+            fitAddon.fit();
+          } catch {
+            // Keep initial dimensions.
+          }
+        }
+        if (!isReadOnly && host.contains(document.activeElement)) {
           sendFrame({ client_frame: { kind: "focus", focused: true } });
         }
       });
@@ -355,10 +455,20 @@ export function TerminalDrawer({
         const frame = parsed.server_frame;
         if (frame.kind === "output") {
           const bytes = base64ToBytes(frame.data);
+          const shouldTail = followLiveRef.current;
           if (term !== null) {
             term.write(bytes, () => {
-              if (!disposed && bytes.byteLength > 0) {
-                sendFrame({ client_frame: { kind: "credit", bytes: bytes.byteLength } });
+              if (!disposed) {
+                if (shouldTail && term !== null) {
+                  term.scrollToBottom();
+                  followLiveRef.current = true;
+                  setScrolledUp(false);
+                } else {
+                  syncScrollPosition();
+                }
+                if (bytes.byteLength > 0) {
+                  sendFrame({ client_frame: { kind: "credit", bytes: bytes.byteLength } });
+                }
               }
             });
           } else if (bytes.byteLength > 0) {
@@ -367,7 +477,6 @@ export function TerminalDrawer({
         } else if (frame.kind === "resize") {
           const nextCols = clampCols(frame.cols);
           const nextRows = clampRows(frame.rows);
-          setDimensions({ cols: nextCols, rows: nextRows });
           if (term !== null && (term.cols !== nextCols || term.rows !== nextRows)) {
             applyingServerResize = true;
             try {
@@ -381,7 +490,6 @@ export function TerminalDrawer({
           setClosedDetails({
             reason: frame.reason,
             exitCode: frame.exit_code,
-            signal: frame.signal,
           });
         }
       });
@@ -404,176 +512,477 @@ export function TerminalDrawer({
 
     return () => {
       disposed = true;
+      termRef.current = null;
       abortController.abort();
-      mql?.removeEventListener("change", updateTheme);
       host.removeEventListener("focusin", handleFocusIn);
       host.removeEventListener("focusout", handleFocusOut);
       resizeObserver?.disconnect();
-      if (socket !== null && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+      if (
+        socket !== null &&
+        (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)
+      ) {
         socket.close();
       }
       term?.dispose();
     };
-  }, [role, hasTerminal, observeMode, reconnectNonce, restartSeq]);
+  }, [role, hasTerminal, isReadOnly, reconnectNonce, restartSeq]);
 
-  if (role === null) {
+  const panelSemantics = labelledByTab
+    ? {
+        id: "highbay-terminal-panel-" + role,
+        role: "tabpanel" as const,
+        "aria-labelledby": "highbay-terminal-tab-" + role,
+      }
+    : {
+        id: "highbay-terminal-split-panel-" + role,
+        role: "region" as const,
+        "aria-label": ROLE_TITLES[role] + " terminal",
+      };
+
+  if (!hasTerminal) {
+    const isUnknown = roleState?.state === "unknown";
+    const canStart =
+      roleState === undefined ||
+      roleState.state === "not_started" ||
+      roleState.state === "ended" ||
+      roleState.state === "error";
+    const shouldOfferManualStart =
+      canStart &&
+      (role === "guide" ||
+        roleState?.state === "error" ||
+        roleState?.assignment === "unread" ||
+        roleState?.assignment === "nothing_owed");
+    return (
+      <div
+        {...panelSemantics}
+        className="highbay-terminal-empty"
+        data-role={role}
+        data-status="unavailable"
+      >
+        {showPaneLabel ? (
+          <div className="highbay-terminal-pane-title">
+            <span className={"highbay-role-dot highbay-role-dot-" + chip.tone} aria-hidden="true" />
+            <strong>{ROLE_TITLES[role]}</strong>
+          </div>
+        ) : null}
+        <p className="highbay-muted">
+          {isUnknown
+            ? `Status is currently unavailable for ${ROLE_TITLES[role]}.`
+            : !canStart
+            ? `${ROLE_TITLES[role]} is connected from your editor session.`
+            : role === "guide"
+            ? "Send a message in the Architect chat to start planning, or open an interactive session below."
+            : shouldOfferManualStart
+            ? `${ROLE_TITLES[role]} stopped before finishing its current assignment.`
+            : `${ROLE_TITLES[role]} starts automatically when a build needs it.`}
+        </p>
+        {shouldOfferManualStart ? (
+          <Button
+            variant="secondary"
+            disabled={disabled || restarting}
+            onClick={() => onRestart(role)}
+          >
+            {restarting ? "Starting…" : "Start " + ROLE_TITLES[role]}
+          </Button>
+        ) : null}
+      </div>
+    );
+  }
+
+  const disconnectedMessage =
+    connectError !== null
+      ? connectError
+      : status === "closed"
+      ? closedDetails !== null
+        ? `${describeClosedReason(closedDetails.reason)}${
+            closedDetails.exitCode !== undefined ? ` (exit ${closedDetails.exitCode})` : ""
+          }.`
+        : "Terminal stream disconnected."
+      : null;
+
+  return (
+    <div
+      {...panelSemantics}
+      className="highbay-terminal-pane"
+      data-role={role}
+      data-status={status}
+    >
+      {showPaneLabel ? (
+        <div className="highbay-terminal-pane-label">
+          <span className="highbay-terminal-pane-title">
+            <span className={"highbay-role-dot highbay-role-dot-" + chip.tone} aria-hidden="true" />
+            <strong>{ROLE_TITLES[role]}</strong>
+            {chip.isActive || chip.needsAttention ? (
+              <span className="highbay-terminal-pane-status">{chip.statusLabel}</span>
+            ) : null}
+          </span>
+          {status === "connecting" ? (
+            <span className="highbay-muted">Connecting…</span>
+          ) : null}
+        </div>
+      ) : null}
+
+      {needsInput ? (
+        <div
+          id={"highbay-terminal-needs-input-" + role}
+          className="highbay-terminal-notice highbay-terminal-notice-attention"
+          role="status"
+        >
+          <span className="highbay-role-dot highbay-role-dot-attention" aria-hidden="true" />
+          <span>
+            <strong>Waiting for your input</strong> — click inside the terminal below to respond.
+          </span>
+        </div>
+      ) : isReadOnly ? (
+        <div
+          id={"highbay-terminal-readonly-" + role}
+          className="highbay-terminal-notice"
+          role="status"
+        >
+          <span>
+            <strong>View only</strong> — running in your editor terminal; reply in that window.
+          </span>
+        </div>
+      ) : null}
+
+      {disconnectedMessage !== null ? (
+        <div
+          className={
+            "highbay-terminal-notice " +
+            (connectError !== null
+              ? "highbay-terminal-notice-error"
+              : "highbay-terminal-notice-warning")
+          }
+          role={connectError !== null ? "alert" : "status"}
+        >
+          <span>{disconnectedMessage}</span>
+          <Button
+            id={"highbay-terminal-reconnect-" + role}
+            variant="secondary"
+            disabled={disabled || restarting}
+            onClick={() => setReconnectNonce((n) => n + 1)}
+          >
+            Reconnect
+          </Button>
+        </div>
+      ) : null}
+
+      <div className="highbay-terminal-viewport-wrap">
+        <div
+          ref={hostRef}
+          id={"highbay-terminal-host-" + role}
+          className="highbay-terminal-host"
+        />
+        {scrolledUp ? (
+          <Button
+            variant="secondary"
+            className="highbay-terminal-jump-btn"
+            onClick={() => {
+              termRef.current?.scrollToBottom();
+              followLiveRef.current = true;
+              setScrolledUp(false);
+            }}
+          >
+            ↓ Jump to live output
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+// TerminalDrawer renders the docked multi-agent terminal bar, drag sash, and panes.
+export function TerminalDrawer(props: TerminalDrawerProps) {
+  const {
+    open,
+    activeRole,
+    autoFocus,
+    size,
+    customHeight,
+    hasOpenBuild,
+    teamSnapshot,
+    changes,
+    disabled,
+    restartingRole,
+    restartSeqByRole,
+    actionError,
+    onSelectRole,
+    onConsumeAutoFocus,
+    onCreateTicket,
+    onChangeSize,
+    onChangeCustomHeight,
+    onRestart,
+    onClose,
+  } = props;
+
+  const drawerRef = useRef<HTMLDivElement | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const onChangeCustomHeightRef = useRef(onChangeCustomHeight);
+  onChangeCustomHeightRef.current = onChangeCustomHeight;
+
+  const [splitView, setSplitView] = useState(false);
+  const [dragOrigin, setDragOrigin] = useState<DragOrigin | null>(null);
+  const [viewportHeight, setViewportHeight] = useState<number>(() => readViewportHeight());
+  const [belowSplitWidth, setBelowSplitWidth] = useState<boolean>(() => readBelowSplitWidth());
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    const handleWindowResize = () => {
+      setViewportHeight(readViewportHeight());
+      setBelowSplitWidth(readBelowSplitWidth());
+    };
+    window.addEventListener("resize", handleWindowResize);
+    let mql: MediaQueryList | null = null;
+    const handleMediaChange = (event: MediaQueryListEvent) => {
+      setBelowSplitWidth(event.matches);
+    };
+    if (typeof window.matchMedia === "function") {
+      mql = window.matchMedia("(max-width: 1279px)");
+      mql.addEventListener("change", handleMediaChange);
+    }
+    return () => {
+      window.removeEventListener("resize", handleWindowResize);
+      mql?.removeEventListener("change", handleMediaChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (dragOrigin === null) {
+      return;
+    }
+    const handleMove = (event: PointerEvent) => {
+      const nextHeight = clampTerminalHeightPx(
+        dragOrigin.startHeight + (dragOrigin.startY - event.clientY),
+        readViewportHeight()
+      );
+      onChangeCustomHeightRef.current(nextHeight);
+    };
+    const handleEnd = () => {
+      setDragOrigin(null);
+    };
+    window.addEventListener("pointermove", handleMove);
+    window.addEventListener("pointerup", handleEnd);
+    window.addEventListener("pointercancel", handleEnd);
+    return () => {
+      window.removeEventListener("pointermove", handleMove);
+      window.removeEventListener("pointerup", handleEnd);
+      window.removeEventListener("pointercancel", handleEnd);
+    };
+  }, [dragOrigin]);
+
+  if (!open) {
     return null;
   }
 
+  const rolesByKey = new Map((teamSnapshot?.roles ?? []).map((r) => [r.role, r]));
+  const visibleRoles = ROLE_ORDER.filter((role) =>
+    isStudioRoleRelevant(describeRoleChip(rolesByKey.get(role), role, changes), hasOpenBuild)
+  );
+  const terminalRoles = visibleRoles.filter((r) => rolesByKey.get(r)?.has_terminal);
+  const canSplit = !belowSplitWidth && terminalRoles.length >= 2;
+  const secondaryRole: StudioRole | null =
+    splitView && canSplit
+      ? terminalRoles.find((r) => {
+          if (r === activeRole) {
+            return false;
+          }
+          const st = rolesByKey.get(r)?.state;
+          return st === "working" || st === "starting" || st === "needs_you";
+        }) ??
+        terminalRoles.find((r) => r !== activeRole) ??
+        null
+      : null;
+
+  const activeState = rolesByKey.get(activeRole);
+  const maxHeight = maxTerminalHeightPx(viewportHeight);
+  const expandedPreset = Math.min(maxHeight, defaultPresetHeightPx("expanded", viewportHeight));
+  const defaultPreset = Math.min(maxHeight, defaultPresetHeightPx("default", viewportHeight));
+  const effectiveHeight =
+    customHeight !== null
+      ? clampTerminalHeightPx(customHeight, viewportHeight)
+      : size === "expanded"
+      ? expandedPreset
+      : defaultPreset;
+  const isExpanded = effectiveHeight >= expandedPreset;
+
+  const togglePresetSize = () => {
+    onChangeCustomHeight(null);
+    onChangeSize(isExpanded ? "default" : "expanded");
+  };
+
   return (
-    <Card
+    <div
+      ref={drawerRef}
       id="highbay-terminal-drawer"
-      className="highbay-card highbay-terminal-drawer"
+      className={
+        "highbay-terminal-drawer" + (dragOrigin !== null ? " highbay-terminal-drawer-dragging" : "")
+      }
       role="region"
       tabIndex={-1}
-      aria-labelledby="highbay-terminal-title"
+      aria-label="Live agent terminal"
       aria-describedby="highbay-terminal-escape-hint"
-      data-role={role}
-      data-observe={String(observeMode)}
-      data-size={size}
-      data-status={hasTerminal ? status : "unavailable"}
+      data-role={activeRole}
+      data-size={customHeight !== null ? "custom" : size}
+      style={customHeight !== null ? { blockSize: `${effectiveHeight}px` } : undefined}
       onKeyDown={(event) => {
-        // Pressing Escape outside the xterm input surface dismisses the drawer;
-        // inside interactive xterm, Escape goes to the terminal program and
-        // Ctrl+Shift+Esc moves focus to Close terminal.
         if (
           event.key === "Escape" &&
           !event.defaultPrevented &&
-          (observeMode ||
-            !(event.target instanceof Node && hostRef.current !== null && hostRef.current.contains(event.target)))
+          !(event.target instanceof HTMLElement && event.target.closest(".highbay-terminal-host") !== null)
         ) {
           event.preventDefault();
           onClose();
         }
       }}
     >
-      <div className="highbay-region-header">
-        <div className="highbay-region-title-group">
-          <h2 id="highbay-terminal-title" tabIndex={-1}>
-            {roleTitles[role]}
-          </h2>
-          {roleState !== null ? <code>@{roleState.handle}</code> : null}
-          <Badge
-            variant={
-              !hasTerminal
-                ? "outline"
-                : status === "connected"
-                ? "success"
-                : status === "error"
-                ? "destructive"
-                : "default"
+      <div
+        id="highbay-terminal-resize"
+        className="highbay-terminal-resize highbay-hide-narrow"
+        role="separator"
+        aria-controls="highbay-terminal-drawer"
+        aria-orientation="horizontal"
+        aria-label="Resize terminal height"
+        aria-valuemin={MIN_TERMINAL_HEIGHT_PX}
+        aria-valuemax={maxHeight}
+        aria-valuenow={effectiveHeight}
+        tabIndex={0}
+        onPointerDown={(event) => {
+          if (event.button !== 0) {
+            return;
+          }
+          event.preventDefault();
+          const measured = drawerRef.current?.getBoundingClientRect().height ?? effectiveHeight;
+          setDragOrigin({
+            startY: event.clientY,
+            startHeight: measured > 0 ? measured : effectiveHeight,
+          });
+        }}
+        onDoubleClick={() => {
+          togglePresetSize();
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowUp") {
+            event.preventDefault();
+            onChangeCustomHeight(clampTerminalHeightPx(effectiveHeight + RESIZE_KEY_STEP_PX, viewportHeight));
+          } else if (event.key === "ArrowDown") {
+            event.preventDefault();
+            onChangeCustomHeight(clampTerminalHeightPx(effectiveHeight - RESIZE_KEY_STEP_PX, viewportHeight));
+          } else if (event.key === "Home") {
+            event.preventDefault();
+            onChangeCustomHeight(maxHeight);
+          } else if (event.key === "End") {
+            event.preventDefault();
+            onChangeCustomHeight(MIN_TERMINAL_HEIGHT_PX);
+          }
+        }}
+      />
+
+      <div className="highbay-terminal-toolbar">
+        <div
+          className="highbay-terminal-tabs"
+          role="tablist"
+          aria-label="Agent terminals"
+          onKeyDown={(event) => {
+            const idx = visibleRoles.indexOf(activeRole);
+            if (idx < 0 || visibleRoles.length <= 1) {
+              return;
             }
-          >
-            {!hasTerminal
-              ? "No attached terminal"
-              : status === "connecting"
-              ? "Connecting…"
-              : status === "connected"
-              ? dimensions.cols + "×" + dimensions.rows
-              : status === "error"
-              ? "Disconnected"
-              : "Ended"}
-          </Badge>
-          {hasTerminal ? (
-            <Badge variant={observeMode ? "outline" : "accent"}>
-              {observeMode ? "Watching (read-only)" : "Interactive"}
-            </Badge>
-          ) : null}
-        </div>
-        <div className="highbay-toolbar-actions">
-          {hasTerminal ? (
-            <>
-              {observeMode ? (
-                <Button
-                  id="highbay-terminal-interactive"
-                  variant={primaryInteractive ? "primary" : "secondary"}
-                  disabled={disabled || restarting || stopping}
-                  onClick={() => {
-                    if (size === "minimized") {
-                      onChangeSize("default");
+            let nextIdx = -1;
+            if (event.key === "ArrowRight") {
+              nextIdx = (idx + 1) % visibleRoles.length;
+            } else if (event.key === "ArrowLeft") {
+              nextIdx = (idx - 1 + visibleRoles.length) % visibleRoles.length;
+            } else if (event.key === "Home") {
+              nextIdx = 0;
+            } else if (event.key === "End") {
+              nextIdx = visibleRoles.length - 1;
+            }
+            if (nextIdx < 0) {
+              return;
+            }
+            event.preventDefault();
+            const next = visibleRoles[nextIdx];
+            onSelectRole(next);
+            document.getElementById("highbay-terminal-tab-" + next)?.focus();
+          }}
+        >
+          {visibleRoles.map((role) => {
+            const roleState = rolesByKey.get(role);
+            const chip = describeRoleChip(roleState, role, changes);
+            const selected = activeRole === role;
+            const splitPaired = secondaryRole === role;
+            const choiceBadge = selected ? describeChoiceBadge(roleState) : null;
+            return (
+              <button
+                key={role}
+                id={"highbay-terminal-tab-" + role}
+                type="button"
+                role="tab"
+                className="highbay-terminal-tab"
+                aria-selected={selected}
+                aria-controls={selected ? "highbay-terminal-panel-" + role : undefined}
+                data-split-visible={splitPaired ? "true" : undefined}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => onSelectRole(role)}
+              >
+                <span className={"highbay-role-dot highbay-role-dot-" + chip.tone} aria-hidden="true" />
+                <span>{chip.title}</span>
+                {chip.isActive || chip.needsAttention ? (
+                  <span
+                    className={
+                      "highbay-terminal-tab-step" +
+                      (chip.needsAttention ? " highbay-terminal-tab-step-attention" : "")
                     }
-                    onSwitchInteractive();
-                  }}
-                >
-                  Type in terminal
-                </Button>
-              ) : null}
-              <Button
-                id="highbay-terminal-expand"
-                variant="ghost"
-                aria-pressed={size === "expanded"}
-                onClick={() => onChangeSize(size === "expanded" ? "default" : "expanded")}
-              >
-                {size === "expanded" ? "Normal height" : "Expand"}
-              </Button>
-              <Button
-                id="highbay-terminal-minimize"
-                variant="ghost"
-                aria-pressed={size === "minimized"}
-                onClick={() => onChangeSize(size === "minimized" ? "default" : "minimized")}
-              >
-                {size === "minimized" ? "Restore" : "Minimize"}
-              </Button>
-              <Button
-                id="highbay-terminal-interrupt"
-                disabled={disabled || interrupting || stopping || restarting || status !== "connected"}
-                onClick={() => onInterrupt(role)}
-              >
-                {interrupting ? "Interrupting…" : "Interrupt (Ctrl-C)"}
-              </Button>
-              <Button
-                id="highbay-terminal-restart"
-                disabled={disabled || restarting || stopping}
-                onClick={() => onRestart(role)}
-              >
-                {restarting ? "Restarting…" : "Restart"}
-              </Button>
-              <Button
-                id="highbay-terminal-stop"
-                disabled={disabled || stopping || restarting}
-                onClick={() => onStop(role)}
-              >
-                {stopping ? "Stopping…" : "Stop"}
-              </Button>
-              {status === "error" || status === "closed" ? (
-                <Button
-                  id="highbay-terminal-reconnect"
-                  disabled={disabled || restarting}
-                  onClick={() => setReconnectNonce((n) => n + 1)}
-                >
-                  Reconnect
-                </Button>
-              ) : null}
-            </>
-          ) : roleState?.state === "not_started" || roleState?.state === "ended" || roleState?.state === "error" ? (
+                  >
+                    {chip.statusLabel}
+                  </span>
+                ) : choiceBadge !== null ? (
+                  <span className="highbay-terminal-tab-meta">{choiceBadge}</span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="highbay-terminal-actions">
+          {canSplit ? (
             <Button
-              id="highbay-terminal-restart"
-              variant={primaryRestart ? "primary" : "secondary"}
-              disabled={disabled || restarting}
-              onClick={() => onRestart(role)}
+              id="highbay-terminal-split"
+              variant="ghost"
+              className="highbay-hide-below-split"
+              aria-pressed={splitView}
+              onClick={() => setSplitView((prev) => !prev)}
             >
-              {restarting ? "Starting…" : "Restart"}
+              {splitView ? "Single" : "Split"}
             </Button>
           ) : null}
-          <Button ref={closeBtnRef} id="highbay-terminal-close" onClick={onClose}>
-            Close terminal
+
+          <Button
+            id="highbay-terminal-expand"
+            variant="ghost"
+            className="highbay-hide-narrow"
+            aria-pressed={isExpanded}
+            onClick={togglePresetSize}
+          >
+            {isExpanded ? "Compact" : "Expand"}
+          </Button>
+
+          <Button
+            ref={closeBtnRef}
+            id="highbay-terminal-close"
+            variant="ghost"
+            onClick={onClose}
+          >
+            Close
           </Button>
         </div>
       </div>
 
-      <p id="highbay-terminal-escape-hint" className="highbay-muted highbay-terminal-hint">
-        {observeMode ? (
-          <>
-            Watching live terminal output without resizing the agent’s session. Choose{" "}
-            <strong>Type in terminal</strong> to send keystrokes.
-          </>
-        ) : (
-          <>
-            Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Esc</kbd> to leave terminal keyboard capture
-            and focus <strong>Close terminal</strong>.
-          </>
-        )}
-      </p>
+      <span id="highbay-terminal-escape-hint" className="highbay-visually-hidden">
+        Type directly in the terminal. Press Ctrl+Shift+Escape to leave terminal keyboard capture.
+      </span>
 
       {actionError !== null ? (
         <Alert id="highbay-terminal-action-error" variant="destructive" role="alert">
@@ -581,33 +990,46 @@ export function TerminalDrawer({
         </Alert>
       ) : null}
 
-      {!hasTerminal ? (
-        <p id="highbay-terminal-unavailable">
-          {roleState?.state === "not_started" || roleState?.state === "ended"
-            ? "This role does not have a running terminal right now. Send a message to Guide or start workers to launch a terminal in herdr-core."
-            : "This session was attached from an external editor without a herdr-core terminal. Communicate with it in Team conversation."}
-        </p>
-      ) : (
-        <>
-          {connectError !== null ? (
-            <Alert id="highbay-terminal-error" variant="destructive" role="alert">
-              {connectError}
-            </Alert>
-          ) : null}
-          {closedDetails !== null ? (
-            <Alert id="highbay-terminal-closed" variant="warning" role="status">
-              Terminal stream closed ({closedDetails.reason}
-              {closedDetails.exitCode !== undefined ? ", exit code " + closedDetails.exitCode : ""}
-              {closedDetails.signal !== undefined ? ", signal " + closedDetails.signal : ""}).
-            </Alert>
-          ) : null}
-          <div
-            id="highbay-terminal-viewport"
-            ref={hostRef}
-            className="highbay-terminal-viewport"
+      <div
+        className={
+          "highbay-terminal-panes" + (secondaryRole !== null ? " highbay-terminal-panes-split" : "")
+        }
+      >
+        <TerminalPane
+          key={activeRole}
+          role={activeRole}
+          roleState={activeState}
+          changes={changes}
+          autoFocus={autoFocus}
+          restartSeq={restartSeqByRole[activeRole]}
+          disabled={disabled}
+          restarting={restartingRole === activeRole}
+          showPaneLabel={secondaryRole !== null}
+          labelledByTab={true}
+          onConsumeAutoFocus={onConsumeAutoFocus}
+          onCreateTicket={onCreateTicket}
+          onRestart={onRestart}
+          onFocusEscape={() => closeBtnRef.current?.focus()}
+        />
+        {secondaryRole !== null ? (
+          <TerminalPane
+            key={secondaryRole}
+            role={secondaryRole}
+            roleState={rolesByKey.get(secondaryRole)}
+            changes={changes}
+            autoFocus={false}
+            restartSeq={restartSeqByRole[secondaryRole]}
+            disabled={disabled}
+            restarting={restartingRole === secondaryRole}
+            showPaneLabel={true}
+            labelledByTab={false}
+            onConsumeAutoFocus={onConsumeAutoFocus}
+            onCreateTicket={onCreateTicket}
+            onRestart={onRestart}
+            onFocusEscape={() => closeBtnRef.current?.focus()}
           />
-        </>
-      )}
-    </Card>
+        ) : null}
+      </div>
+    </div>
   );
 }

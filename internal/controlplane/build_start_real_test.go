@@ -3,11 +3,16 @@ package controlplane
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -39,6 +44,7 @@ var reviewEval = map[string]string{
 // one copy across starts, correct project subfolder, clean original repository,
 // and an actionable generation finding. Only the external team is replaced.
 func TestStartBuildUsesTheProductionCopy(t *testing.T) {
+	t.Parallel()
 	for _, subdir := range []string{".", "services/shop"} {
 		t.Run(subdir, func(t *testing.T) {
 			eval := map[string]string{
@@ -99,6 +105,7 @@ func TestStartBuildUsesTheProductionCopy(t *testing.T) {
 // folder-in-use and branch-in-use for both .highbay-build and .highbay-tests
 // before saving the build or registering any team roles.
 func TestStartBuildPreSaveInspectRefusals(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name           string
 		startFirst     bool
@@ -233,6 +240,7 @@ func init() { time.Sleep(30 * time.Second) }`, 1)
 // makes .highbay-build on highbay/build-1 through the production path, creates no
 // .highbay-tests copy, and registers BuilderOnly.
 func TestStoredEvaluatorMakesTheBuilderCopy(t *testing.T) {
+	t.Parallel()
 	repo, project, cp, registered := reviewProject(t, Options{BuildCacheDir: t.TempDir(), Verification: &VerificationConfig{RunsDir: t.TempDir()}})
 	card := buildableChange(t, cp, "chg")
 	result, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{
@@ -251,6 +259,7 @@ func TestStoredEvaluatorMakesTheBuilderCopy(t *testing.T) {
 // that left no copies and a new project commit, Build again remakes both copies
 // at the saved base rather than the project's new HEAD.
 func TestBuildAgainMakesMissingCopiesAtTheSavedBase(t *testing.T) {
+	t.Parallel()
 	repo, project, cp, _ := reviewProject(t, Options{})
 	card := buildableChange(t, cp, "chg")
 	_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{
@@ -278,6 +287,7 @@ func TestBuildAgainMakesMissingCopiesAtTheSavedBase(t *testing.T) {
 // branches with uncommitted work, Build again leaves them and prepares nothing
 // in the tests copy.
 func TestBuildNeverMovesAnExistingCopy(t *testing.T) {
+	t.Parallel()
 	_, project, cp, registered := reviewProject(t, Options{})
 	card := buildableChange(t, cp, "chg")
 	_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{
@@ -307,6 +317,7 @@ func TestBuildNeverMovesAnExistingCopy(t *testing.T) {
 // registers only the role whose copy exists and returns the saved build with
 // team.unavailable ("Build this change again on the views page.").
 func TestMakeCopyFailsAfterTheSave(t *testing.T) {
+	t.Parallel()
 	t.Run("builder MakeCopy fails", func(t *testing.T) {
 		repo, project, cp, registered := reviewProject(t, Options{})
 		card := buildableChange(t, cp, "chg")
@@ -352,34 +363,70 @@ func TestMakeCopyFailsAfterTheSave(t *testing.T) {
 	})
 }
 
+// cachedProductionBuildProjects memoizes initialized Git repositories by subdir and eval files.
+var cachedProductionBuildProjects sync.Map
+
 // productionBuildProject creates and commits only trusted fixture files, with
 // explicit local identity and no hooks/signing, for the real production owners.
 func productionBuildProject(
 	t *testing.T, subdir string, eval map[string]string,
 ) (string, string) {
 	t.Helper()
+	h := sha256.New()
+	h.Write([]byte(subdir))
+	h.Write([]byte{0})
+	for _, k := range slices.Sorted(maps.Keys(eval)) {
+		h.Write([]byte(k))
+		h.Write([]byte{0})
+		h.Write([]byte(eval[k]))
+		h.Write([]byte{0})
+	}
+	key := hex.EncodeToString(h.Sum(nil))
+	actual, _ := cachedProductionBuildProjects.LoadOrStore(key, &cachedFixtureTree{})
+	entry := actual.(*cachedFixtureTree)
+	entry.once.Do(func() {
+		entry.owner = t.Name()
+		seedRepo, err := os.MkdirTemp("", "highbay-prod-build-fixture-*")
+		if err != nil {
+			entry.err = err
+			return
+		}
+		defer os.RemoveAll(seedRepo)
+		seedProject := filepath.Join(seedRepo, subdir)
+		files := map[string]string{"go.mod": "module example.com/shop\n\ngo 1.27.3\n"}
+		for name, content := range eval {
+			files["eval/"+name] = content
+		}
+		for rel, content := range files {
+			target := filepath.Join(seedProject, rel)
+			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+				entry.err = err
+				return
+			}
+			if err := os.WriteFile(target, []byte(content), 0o600); err != nil {
+				entry.err = err
+				return
+			}
+		}
+		if err := initCommittedFixtureGit(seedRepo); err != nil {
+			entry.err = err
+			return
+		}
+		entry.entries, entry.err = snapshotFixtureTree(seedRepo)
+		entry.ready = entry.err == nil
+	})
+	require.NoError(t, entry.err)
+	require.Truef(t, entry.ready, "production build fixture setup failed in %s", entry.owner)
 	repo := realTempDir(t)
-	project := filepath.Join(repo, subdir)
-	files := map[string]string{"go.mod": "module example.com/shop\n\ngo 1.27.3\n"}
-	for name, content := range eval {
-		files["eval/"+name] = content
-	}
-	writeWorkspaceFiles(t, project, files)
-	initGitWorktreeForBoundaryTest(t, repo)
-	for _, setting := range []string{"user.name=Build Tester", "user.email=build@example.com", "commit.gpgsign=false", "core.hooksPath=/dev/null", "core.fsmonitor=false"} {
-		key, value, _ := strings.Cut(setting, "=")
-		runGitForTest(t, repo, "config", key, value)
-	}
-	runGitForTest(t, repo, "add", "--all")
-	runGitForTest(t, repo, "commit", "--quiet", "-m", "Create the build fixture")
-	return repo, project
+	require.NoError(t, materializeFixtureTree(repo, entry.entries))
+	return repo, filepath.Join(repo, subdir)
 }
 
 // productionBuildGit reads the real owner's Git postconditions without shell
 // interpretation. It starts no authored program and receives no standard input.
 func productionBuildGit(t *testing.T, repo string, args ...string) string {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "git", append([]string{"-C", repo}, args...)...)
+	cmd := exec.CommandContext(t.Context(), "git", append([]string{"-C", repo, "-c", "maintenance.auto=false", "-c", "gc.auto=0"}, args...)...)
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, string(out))
 	return strings.TrimSpace(string(out))

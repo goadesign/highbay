@@ -293,6 +293,7 @@ func TestConfigureModelValidationTelemetryAndLiveEnv(t *testing.T) {
 // from a base that inherited provider families and stale model variables:
 // both are dropped, and only the choice's variables are added.
 func TestLiveTargetEnvKeepsOnlyTheChoice(t *testing.T) {
+	t.Parallel()
 	base := []string{"PATH=/bin", "ANTHROPIC_API_KEY=k", "OPENAI_BASE_URL=u", "ANTHROPIC_ADMIN_KEY=a", "HIGHBAY_LIVE_MODEL_GATEWAY=stale:1", "HIGHBAY_LIVE_MODEL_NAME=stale"}
 	for _, tc := range []struct {
 		name   string
@@ -315,6 +316,7 @@ func TestLiveTargetEnvKeepsOnlyTheChoice(t *testing.T) {
 // and holds no handed-over value, and that no span the read records holds
 // one.
 func TestModelConnectionReportsTheChoiceNeverTheSettings(t *testing.T) {
+	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	exporter := tracetest.NewInMemoryExporter()
 	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))

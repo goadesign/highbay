@@ -14,6 +14,7 @@ import (
 // TestTeamChoicesUseTheGeneratedContract proves choices reach their owner and
 // invalid keys or required fields fail before a team effect.
 func TestTeamChoicesUseTheGeneratedContract(t *testing.T) {
+	t.Parallel()
 	f := &teamServiceFixture{}
 	cp := newControlPlane(t, Options{Team: &TeamBinding{Owner: "owner", Service: f}})
 	handler := NewHTTPHandler(cp, func(*http.Request) (Principal, error) { return Principal{ID: "owner", Kind: CallerUser}, nil })

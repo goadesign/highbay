@@ -46,6 +46,7 @@ var _ = Suite("orders_acceptance", func() {
 // generate_code and target eval: the generated suite still requires the
 // flow's hook.
 func TestGenerateCodeKeepsTheStoryTablesTests(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("runs the Go toolchain; the full suite (go test without -short) covers it")
 	}
@@ -63,9 +64,12 @@ func TestGenerateCodeKeepsTheStoryTablesTests(t *testing.T) {
 	}))
 	projectEval := generationFiles(t, workspace, "eval")
 	commitGenerationProject(t, workspace)
+	evalCache := testmodule.CompilerCache(t)
+	evaluator, err := designeval.NewEvaluatorWithCache(t.TempDir(), evalCache)
+	require.NoError(t, err)
 	cp := newControlPlane(t, Options{
-		WorkspaceDir: workspace, CardsDir: t.TempDir(),
-		Evaluator: designeval.NewEvaluatorInDir(t.TempDir()),
+		WorkspaceDir: workspace, CardsDir: t.TempDir(), BuildCacheDir: evalCache,
+		Evaluator: evaluator,
 		Team:      &TeamBinding{Owner: "developer@example.com", Service: &teamServiceFixture{}},
 	})
 	_, assignment := generationNativeBuild(t, cp)

@@ -31,17 +31,16 @@ type (
 		terminals map[string]hc.Terminal
 		// next numbers the next terminal Run creates.
 		next int
-		// runs, labels, interrupts, kills and removes record the calls.
-		runs       []hc.RunRequest
-		labels     []string
-		interrupts []string
-		kills      []string
-		removes    []string
+		// runs, labels, kills and removes record the calls.
+		runs    []hc.RunRequest
+		labels  []string
+		kills   []string
+		removes []string
 		// dials counts connections opened.
 		dials int
 		// dialErr, when set, fails every dial; callErr fails every call on
-		// an open connection.
-		dialErr, callErr error
+		// an open connection; runErr fails only Run.
+		dialErr, callErr, runErr error
 		// updates carries changes to the current subscriber.
 		updates chan hc.StreamUpdate
 		// done is closed to end the current connection.
@@ -262,6 +261,9 @@ func (f *fakeCore) Run(_ context.Context, req hc.RunRequest) (hc.Terminal, error
 	if f.callErr != nil {
 		return hc.Terminal{}, f.callErr
 	}
+	if f.runErr != nil {
+		return hc.Terminal{}, f.runErr
+	}
 	f.next++
 	terminal := hc.Terminal{
 		Address: "t" + strconv.Itoa(f.next), Labels: maps.Clone(req.Labels), Argv: req.Argv, Cwd: req.Cwd,
@@ -317,16 +319,6 @@ func (f *fakeCore) Label(_ context.Context, address string, labels map[string]st
 	f.terminals[address] = terminal
 	f.updates <- hc.Event{Terminal: address, Change: hc.LabelsChanged{Labels: terminal.Labels, Record: &terminal}}
 	return terminal, nil
-}
-
-func (f *fakeCore) Interrupt(_ context.Context, address string) (hc.InterruptResult, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.callErr != nil {
-		return hc.InterruptResult{}, f.callErr
-	}
-	f.interrupts = append(f.interrupts, address)
-	return hc.InterruptResult{Outcome: "stopped", Key: "esc"}, nil
 }
 
 func (f *fakeCore) Kill(_ context.Context, address string) (hc.Terminal, error) {

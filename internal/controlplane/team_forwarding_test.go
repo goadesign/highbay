@@ -18,6 +18,7 @@ import (
 // sees a call. The terminal stream's forwarded case needs an upgraded
 // connection, so TestRoleTerminalStream owns it.
 func TestTeamOperationsForwardToTheOwner(t *testing.T) {
+	t.Parallel()
 	message := &genhighbay.SendTeamMessagePayload{To: "builder", Text: "Please rerun the checks."}
 	conversation := genhighbay.TeamConversation{
 		Team: "forward-team", Channel: "#forward-team-8f3a", ChorusStatus: "unavailable",
@@ -48,20 +49,6 @@ func TestTeamOperationsForwardToTheOwner(t *testing.T) {
 				return cp.SendTeamMessage(ctx, message)
 			},
 			calls: []string{"send:builder"}, result: fixtureTeamMessage(message.Text),
-		},
-		{
-			name: "interrupt_team_role",
-			call: func(ctx context.Context, cp *ControlPlane) (any, error) {
-				return nil, cp.InterruptTeamRole(ctx, &genhighbay.InterruptTeamRolePayload{Role: "builder"})
-			},
-			calls: []string{"interrupt:builder"},
-		},
-		{
-			name: "stop_team_role",
-			call: func(ctx context.Context, cp *ControlPlane) (any, error) {
-				return nil, cp.StopTeamRole(ctx, &genhighbay.StopTeamRolePayload{Role: "test_writer"})
-			},
-			calls: []string{"stop:test_writer"},
 		},
 		{
 			name: "restart_team_role with the saved coding agent",

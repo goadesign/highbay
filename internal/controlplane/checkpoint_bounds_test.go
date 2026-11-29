@@ -42,13 +42,13 @@ const build = { state: "started", request_revision: input.revision, started_at: 
 if (input.field === "finding_count") build.test_writer.tests = { state: "needs_changes", finding_count: 0, checked_at: "2026-11-13T00:00:00Z" };
 else if (input.field === "report") build.test_writer.report = -1;
 else build.required_test_count = -1;
-await control(origin, "reply", { key: "GET " + path, status: 200, body: { change_id: "chg", build } });
+await control(origin, "reply", { key: "GET " + path, status: 200, body: { change_id: "chg", drafted_before_drop: false, build } });
 const page = await openPage(origin, { link: input.link });
 await until(() => page.$("#highbay-build-error"), "a negative declared bound was accepted");
 expect(page.text("#highbay-build-error").includes("did not match its declared result"), "numeric violation bypassed the normal result decoder");
-expect(!page.$("#highbay-build-start") && !page.$("#highbay-build-again"), "an invalid result enabled a build effect");
+expect(!page.$("#highbay-start-build-now") && !page.$("#highbay-queue-this-change"), "an invalid result enabled a build effect");
 page.$("#highbay-build-refresh").click();
-await until(() => page.$("#highbay-build-start") && !page.$("#highbay-build-start").disabled, "a valid result did not recover the page");
+await until(() => page.$("#highbay-start-build-now") || page.$("#highbay-queue-this-change") || page.$("#highbay-queue-status-card"), "a valid result did not recover the page");
 expect(page.sent("POST", path).length === 0, "validation or recovery sent a start");
 page.close();
 `)

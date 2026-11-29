@@ -144,14 +144,6 @@ type Client struct {
 	// start_team_agents endpoint.
 	StartTeamAgentsDoer goahttp.Doer
 
-	// InterruptTeamRole Doer is the HTTP client used to make requests to the
-	// interrupt_team_role endpoint.
-	InterruptTeamRoleDoer goahttp.Doer
-
-	// StopTeamRole Doer is the HTTP client used to make requests to the
-	// stop_team_role endpoint.
-	StopTeamRoleDoer goahttp.Doer
-
 	// RestartTeamRole Doer is the HTTP client used to make requests to the
 	// restart_team_role endpoint.
 	RestartTeamRoleDoer goahttp.Doer
@@ -179,6 +171,10 @@ type Client struct {
 	// MergeChange Doer is the HTTP client used to make requests to the
 	// merge_change endpoint.
 	MergeChangeDoer goahttp.Doer
+
+	// ApproveAndMerge Doer is the HTTP client used to make requests to the
+	// approve_and_merge endpoint.
+	ApproveAndMergeDoer goahttp.Doer
 
 	// ListChanges Doer is the HTTP client used to make requests to the
 	// list_changes endpoint.
@@ -231,6 +227,14 @@ type Client struct {
 	// ReportTestsFinished Doer is the HTTP client used to make requests to the
 	// report_tests_finished endpoint.
 	ReportTestsFinishedDoer goahttp.Doer
+
+	// SetBuildQueue Doer is the HTTP client used to make requests to the
+	// set_build_queue endpoint.
+	SetBuildQueueDoer goahttp.Doer
+
+	// SetBuildPaused Doer is the HTTP client used to make requests to the
+	// set_build_paused endpoint.
+	SetBuildPausedDoer goahttp.Doer
 
 	// ReviewVerification Doer is the HTTP client used to make requests to the
 	// review_verification endpoint.
@@ -295,8 +299,6 @@ func NewClient(
 		GetTeamConversationDoer:         doer,
 		SendTeamMessageDoer:             doer,
 		StartTeamAgentsDoer:             doer,
-		InterruptTeamRoleDoer:           doer,
-		StopTeamRoleDoer:                doer,
 		RestartTeamRoleDoer:             doer,
 		CreateTerminalTicketDoer:        doer,
 		AttachRoleTerminalDoer:          doer,
@@ -304,6 +306,7 @@ func NewClient(
 		DismissTeamNoticeDoer:           doer,
 		OpenViewsDoer:                   doer,
 		MergeChangeDoer:                 doer,
+		ApproveAndMergeDoer:             doer,
 		ListChangesDoer:                 doer,
 		WaitForChangesDoer:              doer,
 		StartBuildDoer:                  doer,
@@ -317,6 +320,8 @@ func NewClient(
 		WaitForTestWriterAssignmentDoer: doer,
 		GetTestWriterAssignmentDoer:     doer,
 		ReportTestsFinishedDoer:         doer,
+		SetBuildQueueDoer:               doer,
+		SetBuildPausedDoer:              doer,
 		ReviewVerificationDoer:          doer,
 		RestoreResponseBody:             restoreBody,
 		scheme:                          scheme,
@@ -1026,44 +1031,6 @@ func (c *Client) StartTeamAgents() goa.Endpoint {
 	}
 }
 
-// InterruptTeamRole returns an endpoint that makes HTTP requests to the
-// highbay service interrupt_team_role server.
-func (c *Client) InterruptTeamRole() goa.Endpoint {
-	var (
-		decodeResponse = DecodeInterruptTeamRoleResponse(c.decoder, c.RestoreResponseBody)
-	)
-	return func(ctx context.Context, v any) (any, error) {
-		req, err := c.BuildInterruptTeamRoleRequest(ctx, v)
-		if err != nil {
-			return nil, err
-		}
-		resp, err := c.InterruptTeamRoleDoer.Do(req)
-		if err != nil {
-			return nil, goahttp.ErrRequestError("highbay", "interrupt_team_role", err)
-		}
-		return decodeResponse(resp)
-	}
-}
-
-// StopTeamRole returns an endpoint that makes HTTP requests to the highbay
-// service stop_team_role server.
-func (c *Client) StopTeamRole() goa.Endpoint {
-	var (
-		decodeResponse = DecodeStopTeamRoleResponse(c.decoder, c.RestoreResponseBody)
-	)
-	return func(ctx context.Context, v any) (any, error) {
-		req, err := c.BuildStopTeamRoleRequest(ctx, v)
-		if err != nil {
-			return nil, err
-		}
-		resp, err := c.StopTeamRoleDoer.Do(req)
-		if err != nil {
-			return nil, goahttp.ErrRequestError("highbay", "stop_team_role", err)
-		}
-		return decodeResponse(resp)
-	}
-}
-
 // RestartTeamRole returns an endpoint that makes HTTP requests to the highbay
 // service restart_team_role server.
 func (c *Client) RestartTeamRole() goa.Endpoint {
@@ -1219,6 +1186,30 @@ func (c *Client) MergeChange() goa.Endpoint {
 		resp, err := c.MergeChangeDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "merge_change", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ApproveAndMerge returns an endpoint that makes HTTP requests to the highbay
+// service approve_and_merge server.
+func (c *Client) ApproveAndMerge() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeApproveAndMergeRequest(c.encoder)
+		decodeResponse = DecodeApproveAndMergeResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildApproveAndMergeRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ApproveAndMergeDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "approve_and_merge", err)
 		}
 		return decodeResponse(resp)
 	}
@@ -1496,6 +1487,54 @@ func (c *Client) ReportTestsFinished() goa.Endpoint {
 		resp, err := c.ReportTestsFinishedDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "report_tests_finished", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// SetBuildQueue returns an endpoint that makes HTTP requests to the highbay
+// service set_build_queue server.
+func (c *Client) SetBuildQueue() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeSetBuildQueueRequest(c.encoder)
+		decodeResponse = DecodeSetBuildQueueResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildSetBuildQueueRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.SetBuildQueueDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "set_build_queue", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// SetBuildPaused returns an endpoint that makes HTTP requests to the highbay
+// service set_build_paused server.
+func (c *Client) SetBuildPaused() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeSetBuildPausedRequest(c.encoder)
+		decodeResponse = DecodeSetBuildPausedResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildSetBuildPausedRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.SetBuildPausedDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "set_build_paused", err)
 		}
 		return decodeResponse(resp)
 	}

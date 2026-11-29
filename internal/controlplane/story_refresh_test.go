@@ -26,6 +26,7 @@ import (
 // absence ("none") before any refresh and after a server restart, and
 // replaced-workspace rejection.
 func TestStoryRefreshPreconditionsAndExpectedAbsence(t *testing.T) {
+	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 
 	t.Run("unauthenticated callers are rejected", func(t *testing.T) {
@@ -596,6 +597,7 @@ func TestStoryRefreshOwnerIsolation(t *testing.T) {
 // TestStoryRefreshAdoptsStoryOnlyAndNonStorySnapshotsWhilePreviewRejectsStoryOnly
 // preserves MCP refresh reuse and adoption from verified saved evaluation facts.
 func TestStoryRefreshAdoptsStoryOnlyAndNonStorySnapshotsWhilePreviewRejectsStoryOnly(t *testing.T) {
+	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	wsDir := t.TempDir()
 
@@ -606,7 +608,7 @@ func TestStoryRefreshAdoptsStoryOnlyAndNonStorySnapshotsWhilePreviewRejectsStory
 
 	cp := newControlPlane(t, Options{WorkspaceDir: wsDir})
 	endpoints := genhighbay.NewEndpoints(cp)
-	applyOperationPolicy(endpoints, cp.tracer("test/requests"))
+	applyOperationPolicy(endpoints, cp.tracer("test/requests"), cp.beginOperationActivity)
 	adapter := genmcpadapter.NewMCPAdapter(endpoints, nil)
 	guide := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "guide", Kind: CallerGuide})
 

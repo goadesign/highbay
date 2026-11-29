@@ -242,6 +242,9 @@ type (
 		// waiting for the user to adopt or decline it; nil otherwise. card
 		// stays the revision in force until then.
 		proposed *storedRevision
+		// answers holds the answers the user chose on the latest revision and
+		// has not confirmed; nil when there are none. See answerDraft.
+		answers *answerDraft
 	}
 
 	// storedRevision is a proposed revision saved beside a confirmed card, with
@@ -313,6 +316,12 @@ type (
 		mu sync.RWMutex
 		// cards saves pending and confirmed CP1 Change Cards by change_id.
 		cards *cardStore
+		// answerSends admits one revise_answers message at a time, from the
+		// check of its answers through the posting of the message to the
+		// recording of the answers. Answers are therefore recorded in the
+		// order their messages reach the guide, and only for a message that
+		// was posted.
+		answerSends sync.Mutex
 		// modelMu guards liveModel and heldSettings, which a hand-over can
 		// change together; a launch or an accepted verification snapshots
 		// them under it.
@@ -487,6 +496,10 @@ type (
 		// team is the single injected owner; teamWorker drains before stores close.
 		team       TeamBinding
 		teamWorker sync.WaitGroup
+		// buildQueueWake asks the build queue runner for a pass; it holds at most
+		// one pending request. buildQueueWorker drains the runner before stores close.
+		buildQueueWake   chan struct{}
+		buildQueueWorker sync.WaitGroup
 	}
 )
 
@@ -656,6 +669,7 @@ func newWithWorkspaceGitTimeout(
 		builderCopyTurn:        make(chan struct{}, 1),
 		workingCopyTurn:        make(chan struct{}, 1),
 		reportWake:             make(chan struct{}, 1),
+		buildQueueWake:         make(chan struct{}, 1),
 		team:                   *opts.Team,
 		openViews:              opts.OpenViews,
 	}
@@ -678,7 +692,7 @@ func newWithWorkspaceGitTimeout(
 		if opts.CheckHelper == nil {
 			return nil, errors.Join(errors.New("check operations need Options.CheckHelper when Options.Checker is set: they run in a helper process the composition root binds"), cp.Close())
 		}
-		cp.checkWorkDir = filepath.Join(cards.dir, "check-work")
+		cp.checkWorkDir = filepath.Join(cards.dir, checkWorkFolder)
 		if err := os.MkdirAll(cp.checkWorkDir, 0o700); err != nil {
 			return nil, errors.Join(fmt.Errorf("create check work directory: %w", err), cp.Close())
 		}
@@ -690,6 +704,7 @@ func newWithWorkspaceGitTimeout(
 	}
 	cp.startTeamSupervisor()
 	cp.startReportChecker()
+	cp.buildQueueWorker.Go(cp.runBuildQueue)
 	return cp, nil
 }
 
@@ -709,10 +724,12 @@ func NewHTTPHandler(svc genhighbay.Service, auth RequestAuthenticator) http.Hand
 	mux := goahttp.NewMuxer()
 	endpoints := genhighbay.NewEndpoints(svc)
 	recorder := otel.Tracer("highbay/requests")
+	var begin operationActivity
 	if owner, ok := svc.(*ControlPlane); ok {
 		recorder = owner.tracer("highbay/requests")
+		begin = owner.beginOperationActivity
 	}
-	applyOperationPolicy(endpoints, recorder)
+	applyOperationPolicy(endpoints, recorder, begin)
 	httpServer := genhighbayhttp.New(
 		endpoints,
 		mux,
@@ -939,6 +956,7 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 func (c *ControlPlane) Close() error {
 	c.cancelServer()
 	c.teamWorker.Wait()
+	c.buildQueueWorker.Wait()
 	teamErr := c.team.Service.Close()
 	c.reportWorker.Wait()
 	// Wait out any check admission in progress: an operation admitted under
@@ -994,10 +1012,15 @@ func (c *ControlPlane) GetChange(ctx context.Context, p *genhighbay.GetChangePay
 	return c.changeResult(ctx, record)
 }
 
-// PreviewArchitecture returns the evaluated architecture saved with the user's
-// confirmed revision. It reads no workspace and runs no evaluation, so a later
-// draft, project edit or waiting proposal cannot change that agreed preview.
-// Older cards without architecture must adopt a succeeded refresh first.
+// PreviewArchitecture returns the evaluated architecture saved with the
+// revision the caller names: the revision in force, confirmed or awaiting
+// confirmation, or the revision proposed beside a confirmed card. The user
+// reads it before agreeing, because agreeing queues the change to build. It
+// reads no workspace and runs no evaluation, so a later draft or project edit
+// cannot change a saved revision's preview, and a digest that names neither
+// saved revision, such as a proposal another proposal replaced, is refused
+// with conflict. Older cards without architecture must adopt a succeeded
+// refresh first.
 func (c *ControlPlane) PreviewArchitecture(ctx context.Context, p *genhighbay.PreviewArchitecturePayload) (*genhighbay.ArchitecturePreviewResult, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
@@ -1019,20 +1042,29 @@ func (c *ControlPlane) PreviewArchitecture(ctx context.Context, p *genhighbay.Pr
 	if record.owner != principal.ID {
 		return nil, genhighbay.MakeForbidden(fmt.Errorf("principal %q is not the owner of change_id %q", principal.ID, p.ChangeID))
 	}
-	if record.card.Status != StatusConfirmed {
-		return nil, genhighbay.MakeConflict(fmt.Errorf("change_id %q must be confirmed before architecture preview (status %q)", p.ChangeID, record.card.Status))
-	}
-	if record.card.RequestRevision != p.RequestRevision {
-		return nil, genhighbay.MakeConflict(fmt.Errorf("request_revision mismatch for %q: got %q, want %q", p.ChangeID, p.RequestRevision, record.card.RequestRevision))
+	var architecture *savedArchitecture
+	switch {
+	case record.card.RequestRevision == p.RequestRevision:
+		architecture = record.architecture
+	case record.proposed != nil && record.proposed.card.RequestRevision == p.RequestRevision:
+		architecture = record.proposed.architecture
+	default:
+		return nil, genhighbay.MakeConflict(fmt.Errorf(
+			"request_revision %q of %q is neither the revision in force nor the proposed revision; read the change again with get_change",
+			p.RequestRevision, p.ChangeID,
+		))
 	}
 
-	if record.architecture == nil {
+	if architecture == nil {
+		if principal.Kind == CallerUser {
+			return nil, genhighbay.MakeUnprocessable(errors.New("no architecture to show yet; ask the Architect to refresh the Story and update this plan"))
+		}
 		return nil, genhighbay.MakeUnprocessable(errors.New("no architecture to show; call refresh_story, then revise_change with its op_id"))
 	}
 	evaluated := designeval.Result{
-		SystemName: record.architecture.SystemName, Containers: record.architecture.Containers,
-		Edges: record.architecture.Edges, AgentPolicies: record.architecture.AgentPolicies,
-		Tools: record.architecture.Tools,
+		SystemName: architecture.SystemName, Containers: architecture.Containers,
+		Edges: architecture.Edges, AgentPolicies: architecture.AgentPolicies,
+		Tools: architecture.Tools,
 	}
 	if evaluated.SystemName == "" || len(evaluated.Containers) == 0 {
 		return nil, genhighbay.MakeUnprocessable(errors.New("design must declare at least one Goa API or Service container"))
@@ -1043,7 +1075,7 @@ func (c *ControlPlane) PreviewArchitecture(ctx context.Context, p *genhighbay.Pr
 		}
 	}
 
-	designDigest := record.architecture.DesignDigest
+	designDigest := architecture.DesignDigest
 	banner := evaluated.Summary()
 
 	return &genhighbay.ArchitecturePreviewResult{

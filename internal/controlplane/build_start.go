@@ -33,6 +33,20 @@ const defaultBuildStartTimeout = 5 * time.Minute
 func (c *ControlPlane) StartBuild(
 	ctx context.Context, p *genhighbay.StartBuildPayload,
 ) (*genhighbay.StartBuildResult, error) {
+	return c.startBuild(ctx, p, nil)
+}
+
+// startBuild is StartBuild for the user or, when turn is not nil, for the
+// build queue's turn: the queued entry it is starting. A queue start saves
+// only while turn is still the first entry the queue may start and the queue
+// is not paused, checked under the same lock as the save, so pausing,
+// removing or reordering after the queue chose turn always wins; it then
+// returns errQueueTurnChanged and saves nothing. A queue start also returns
+// errQueueHeld, saving nothing, when its own read finds an open build that
+// is neither merged nor dropped.
+func (c *ControlPlane) startBuild(
+	ctx context.Context, p *genhighbay.StartBuildPayload, turn *queuedBuild,
+) (*genhighbay.StartBuildResult, error) {
 	team, err := c.ownedTeam(ctx)
 	if err != nil {
 		return nil, err
@@ -101,6 +115,9 @@ func (c *ControlPlane) StartBuild(
 	if err != nil {
 		return nil, recordBuildError(span, err, "read the open build")
 	}
+	if !openFound && p.Replaces != nil {
+		return nil, genhighbay.MakeConflict(errors.New("This build is no longer open. Review the current build and try again."))
+	}
 	source, layout, workspace, err := c.projectTestLayout(work)
 	if err != nil {
 		return nil, recordBuildError(span, buildStartError(work, "", err), "read test source")
@@ -118,6 +135,9 @@ func (c *ControlPlane) StartBuild(
 		return nil, recordBuildError(span, buildStartError(work, workspace, err), "read the build base")
 	}
 	base := strings.TrimSpace(string(head))
+	// preflightTip is the project commit every Git read below judged the open
+	// build against, such as whether its result is merged.
+	preflightTip := base
 	var openProgress *genhighbay.StartedBuild
 	if openFound {
 		openProgress, err = c.startedBuildAt(work, principal.ID, heldBuild{
@@ -125,6 +145,13 @@ func (c *ControlPlane) StartBuild(
 		}, base)
 		if err != nil {
 			return nil, recordBuildError(span, err, "read the open build's passed runs")
+		}
+		// The queue never replaces an open build, not even one of the same
+		// change, whose passed result the user may still merge.
+		if kind := openProgress.Taking.Kind(); turn != nil &&
+			kind != genhighbay.BuildTakingKindMerged && kind != genhighbay.BuildTakingKindDropped {
+			span.AddEvent("queue_held_by_open_build")
+			return nil, errQueueHeld
 		}
 		if err := checkBuildReplacement(p, open, openProgress); err != nil {
 			if refusal, ok := err.(*genhighbay.OpenBuildRefusal); ok && refusal.Name == "previous_change_open" {
@@ -208,6 +235,20 @@ func (c *ControlPlane) StartBuild(
 	// Save only after the second agreed-revision check. Clone this snapshot,
 	// never the proposal or the earlier read used by the preflight.
 	c.mu.Lock()
+	if turn != nil {
+		// A queue start saves only on the project commit its preflight read:
+		// after a branch switch, the open build it judged merged may hold the
+		// queue again, so the queue takes a fresh turn instead.
+		err := c.checkQueueTurn(*turn)
+		if err == nil {
+			err = checkProjectTip(work, repo, preflightTip)
+		}
+		if err != nil {
+			c.mu.Unlock()
+			span.AddEvent("queue_turn_changed")
+			return nil, err
+		}
+	}
 	record, err = c.buildableCard(principal, p.ChangeID, p.RequestRevision)
 	if err == nil {
 		err = work.Err()
@@ -272,6 +313,13 @@ func (c *ControlPlane) StartBuild(
 		return nil, err
 	}
 	err = c.cards.saveOpenBuild(saved)
+	if err == nil {
+		// The build is saved; a failed queue update only leaves an entry the
+		// runner removes because the open build already started it.
+		if queueErr := c.dequeueStarted(p.ChangeID); queueErr != nil {
+			span.RecordError(queueErr)
+		}
+	}
 	c.mu.Unlock()
 	if err != nil {
 		return nil, recordBuildError(span, err, "save build")
@@ -539,7 +587,7 @@ func buildTeamStep(cause string) string {
 		return "The project server is stopping. Run highbay in the project folder, or ask your coding agent to open Highbay views; " +
 			"either starts the server again and opens a fresh page, " + retry
 	case "chorus":
-		return "Chorus is not running or its settings are invalid. Run chorus up (or chorus status to see the error), " + retry
+		return "Chorus is not running or its settings are invalid. Run chorus status to see the error (highbay up installs and starts it), " + retry
 	case "hc":
 		return "herdr-core (hc), which runs each agent's terminal, did not complete a terminal command. " +
 			"Run hc server status to see the error (highbay up installs and starts it), " + retry
@@ -554,25 +602,41 @@ func buildTeamStep(cause string) string {
 	return "The project team could not be prepared. Use Team → Start workers on the views page to start the team agents for this saved build."
 }
 
+// checkProjectTip returns errQueueTurnChanged when the project's HEAD is no
+// longer tip, the commit a queue start's preflight read.
+func checkProjectTip(ctx context.Context, repo, tip string) error {
+	out, err := runGitRead(ctx, repo, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(string(out)) != tip {
+		return errQueueTurnChanged
+	}
+	return nil
+}
+
 // checkBuildReplacement refuses another change while the open build remains,
-// and an unfinished restart without consent naming exactly the observed start.
+// refuses an unfinished restart without consent naming the observed start, and
+// refuses any supplied replaces that no longer matches the open build.
 func checkBuildReplacement(p *genhighbay.StartBuildPayload, saved buildFile, progress *genhighbay.StartedBuild) error {
-	name, message := "", ""
-	if progress.Taking.Kind() == genhighbay.BuildTakingKindMerged || progress.Taking.Kind() == genhighbay.BuildTakingKindDropped {
-		return nil
+	replacesMatches := p.Replaces != nil &&
+		p.Replaces.ChangeID == saved.ChangeID &&
+		p.Replaces.StartedAt == saved.StartedAt.UTC().Format(time.RFC3339Nano)
+	if progress.Taking.Kind() != genhighbay.BuildTakingKindMerged &&
+		progress.Taking.Kind() != genhighbay.BuildTakingKindDropped {
+		if saved.ChangeID != p.ChangeID {
+			message := fmt.Sprintf("Change %s still has an open build. Merge a passed run or drop that build before building %s.", saved.ChangeID, p.ChangeID)
+			return &genhighbay.OpenBuildRefusal{Name: "previous_change_open", Message: message, ChangeID: saved.ChangeID, Build: progress}
+		}
+		if progress.Taking.Kind() == genhighbay.BuildTakingKindBuilding && !replacesMatches {
+			message := fmt.Sprintf("No verification of change %s's open build has passed. Decide whether to build it again, then send replaces naming the build shown.", saved.ChangeID)
+			return &genhighbay.OpenBuildRefusal{Name: "unfinished_build_open", Message: message, ChangeID: saved.ChangeID, Build: progress}
+		}
 	}
-	if saved.ChangeID != p.ChangeID {
-		name = "previous_change_open"
-		message = fmt.Sprintf("Change %s still has an open build. Merge a passed run or drop that build before building %s.", saved.ChangeID, p.ChangeID)
-	} else if progress.Taking.Kind() == genhighbay.BuildTakingKindBuilding &&
-		(p.Replaces == nil || p.Replaces.ChangeID != saved.ChangeID || p.Replaces.StartedAt != saved.StartedAt.UTC().Format(time.RFC3339Nano)) {
-		name = "unfinished_build_open"
-		message = fmt.Sprintf("No verification of change %s's open build has passed. Decide whether to build it again, then send replaces naming the build shown.", saved.ChangeID)
+	if p.Replaces != nil && !replacesMatches {
+		return genhighbay.MakeConflict(errors.New("This build changed since you chose to build again. Review the current build and try again."))
 	}
-	if name == "" {
-		return nil
-	}
-	return &genhighbay.OpenBuildRefusal{Name: name, Message: message, ChangeID: saved.ChangeID, Build: progress}
+	return nil
 }
 
 // checkDraftAfterDrop refuses only revisions older than an actual drop.

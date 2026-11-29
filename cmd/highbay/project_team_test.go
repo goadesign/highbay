@@ -130,10 +130,6 @@ func (f *fixtureTerminals) Label(ctx context.Context, address string, _ map[stri
 	return f.Get(ctx, address)
 }
 
-func (f *fixtureTerminals) Interrupt(context.Context, string) (hc.InterruptResult, error) {
-	return hc.InterruptResult{Outcome: "stopped", Key: "esc"}, nil
-}
-
 func (f *fixtureTerminals) Kill(ctx context.Context, address string) (hc.Terminal, error) {
 	terminal, err := f.Get(ctx, address)
 	if err != nil {

@@ -71,11 +71,10 @@ func (runtime projectRuntime) gen(args []string, stdout, stderr io.Writer) (err 
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	evalWorkDir, err := runtime.localEvalWorkDir(cleanDir)
+	ev, err := runtime.newLocalEvaluator(cleanDir)
 	if err != nil {
 		return err
 	}
-	ev := designeval.NewEvaluatorInDir(evalWorkDir)
 	evClosed := false
 	defer func() {
 		if !evClosed {

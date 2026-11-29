@@ -23,6 +23,7 @@ import (
 // Neither candidate code nor a model runs; saveListedTestState supplies the
 // checker's durable result, rather than testing how that result is obtained.
 func TestListChangesCurrentInputsFollowAcceptedWrittenTests(t *testing.T) {
+	t.Parallel()
 	runsDir := t.TempDir()
 	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(),
 		RunsDir:         runsDir,
@@ -129,6 +130,7 @@ func TestListChangesCurrentInputsFollowAcceptedWrittenTests(t *testing.T) {
 // TestListChangesKeepsEarlierRevisionRuns checks both the card-wide newest
 // selection and history after a newly agreed revision replaces the run's inputs.
 func TestListChangesKeepsEarlierRevisionRuns(t *testing.T) {
+	t.Parallel()
 	runsDir := t.TempDir()
 	plan := verify.Plan{SuiteCommit: strings.Repeat("2", 40)}
 	cp := newControlPlane(t, buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(), Verification: &VerificationConfig{RunsDir: runsDir, Plan: plan}}))
@@ -181,6 +183,7 @@ func TestListChangesKeepsEarlierRevisionRuns(t *testing.T) {
 // each immutable server configuration. No build is needed for stored tests;
 // changing only the selected suite changes the fact and the list version.
 func TestListChangesCurrentInputsFollowStoredSuite(t *testing.T) {
+	t.Parallel()
 	cardsDir, runsDir := t.TempDir(), t.TempDir()
 	plan := verify.Plan{SuiteCommit: strings.Repeat("2", 40)}
 	options := func(selected verify.Plan) Options {
@@ -257,6 +260,7 @@ func TestListChangesCurrentInputsFollowStoredSuite(t *testing.T) {
 // TestListChangesUnconfirmedInputsAreNotCurrent checks that matching a
 // proposed revision cannot establish a match before the user agrees it.
 func TestListChangesUnconfirmedInputsAreNotCurrent(t *testing.T) {
+	t.Parallel()
 	runsDir := t.TempDir()
 	cp := newControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: &VerificationConfig{
 		RunsDir: runsDir, Plan: verify.Plan{SuiteCommit: strings.Repeat("2", 40)},

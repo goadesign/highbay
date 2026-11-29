@@ -61,6 +61,10 @@ type projectRuntime struct {
 	// replaceProcess replaces this process with the program at its first
 	// argument, as syscall.Exec does. It returns only when that failed.
 	replaceProcess func(program string, argv, env []string) error
+	// evalBuildCacheDir optionally supplies an explicit absolute Go build cache
+	// for local evaluator commands in test runtimes; empty uses the evaluator's
+	// workspace-owned default.
+	evalBuildCacheDir string
 }
 
 // ownedProjectListener ends management authority before every underlying listener close,
@@ -458,7 +462,7 @@ func skipEscapeSequence(text string, i int) int {
 }
 
 // stop authenticates the current project and waits until ordered cleanup releases the store.
-func (runtime projectRuntime) stop(args []string, stdout io.Writer) (err error) {
+func (runtime projectRuntime) stop(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("stop", flag.ContinueOnError)
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -475,38 +479,51 @@ func (runtime projectRuntime) stop(args []string, stdout io.Writer) (err error) 
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	lock, err := state.StartLock(ctx)
+	stopped, err := runtime.stopState(ctx, state)
 	if err != nil {
 		return err
+	}
+	if !stopped {
+		_, err = fmt.Fprintln(stdout, "Highbay is stopped.")
+		return err
+	}
+	_, err = fmt.Fprintln(stdout, "Highbay stopped.")
+	return err
+}
+
+// stopState stops state's running project server in order under its start lock,
+// returning true when a running server was stopped and false when none was running.
+func (runtime projectRuntime) stopState(ctx context.Context, state *project.State) (stopped bool, err error) {
+	lock, err := state.StartLock(ctx)
+	if err != nil {
+		return false, err
 	}
 	defer func() { err = errors.Join(err, lock.Close()) }()
 	inUse, err := controlplane.CardStoreInUse(state.CardsDir())
 	if err != nil {
-		return err
+		return false, err
 	}
 	if !inUse {
-		_, err := fmt.Fprintln(stdout, "Highbay is stopped.")
-		return err
+		return false, nil
 	}
 	client := projectClient(state)
 	if _, err := confirmProject(ctx, state, client); err != nil {
-		return fmt.Errorf("%s: %w", projectHolder(state), err)
+		return false, fmt.Errorf("%s: %w", projectHolder(state), err)
 	}
 	if err := client.Stop(ctx); err != nil {
-		return err
+		return false, err
 	}
 	for {
 		held, err := controlplane.CardStoreInUse(state.CardsDir())
 		if err != nil {
-			return err
+			return false, err
 		}
 		if !held {
-			_, err := fmt.Fprintln(stdout, "Highbay stopped.")
-			return err
+			return true, nil
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("server has not finished stopping: %w", ctx.Err())
+			return false, fmt.Errorf("server has not finished stopping: %w", ctx.Err())
 		case <-time.After(25 * time.Millisecond):
 		}
 	}
@@ -843,7 +860,7 @@ func teamUnavailableStep(state *project.State, cause string) string {
 	case "stopping":
 		return "the project server is stopping; call the Highbay tool again to start it"
 	case "chorus":
-		return "Chorus is not running or its settings are invalid. Run chorus up (or chorus status to see the error), " + retry
+		return "Chorus is not running or its settings are invalid. Run chorus status to see the error (highbay up installs and starts it), " + retry
 	case "hc":
 		return "herdr-core (hc), which runs each agent's terminal, did not complete a terminal command; run hc server status to see the error (highbay up installs and starts it), " + retry
 	case "project_state":

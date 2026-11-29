@@ -51,9 +51,9 @@ func TestServeOptionsDerivesLiveTargetsFromVerification(t *testing.T) {
 
 // TestServeOptionsBindsTheCheckHelperOnEveryServePath checks that both ways
 // the project server finds its verification, stored verification settings and
-// the workspace's starter, bind the check runner together with the launcher
-// of its check helper, `<this executable> check-run`, which each start of
-// the project server already resolves before this change.
+// the workspace's starter, bind the check runner and its helper launcher.
+// Projects of the same operator share compiled Go packages and keep separate
+// Docker dependency inputs.
 func TestServeOptionsBindsTheCheckHelperOnEveryServePath(t *testing.T) {
 	self, err := selfCommand()
 	require.NoError(t, err)
@@ -66,10 +66,11 @@ func TestServeOptionsBindsTheCheckHelperOnEveryServePath(t *testing.T) {
 		{name: "verification config"},
 		{name: "workspace starter"},
 	}
-	var previousCache string
+	isolateServeWorkspace(t)
+	var previousCache, sharedBuildCache string
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			isolateServeWorkspace(t)
+			t.Chdir(t.TempDir())
 			if tc.name == "verification config" {
 				require.NoError(t, runProjectSettings("verification", []string{"set", verificationPath}, io.Discard))
 			}
@@ -77,6 +78,13 @@ func TestServeOptionsBindsTheCheckHelperOnEveryServePath(t *testing.T) {
 			require.NoError(t, err)
 			require.NotNil(t, opts.Checker)
 			require.NotNil(t, opts.CheckHelper)
+			operatorRoot := filepath.Dir(filepath.Dir(opts.CardsDir))
+			assert.Equal(t, filepath.Join(operatorRoot, "build-cache"), opts.BuildCacheDir)
+			assert.NoError(t, validateOperatorPrivateDir(opts.BuildCacheDir))
+			if sharedBuildCache == "" {
+				sharedBuildCache = opts.BuildCacheDir
+			}
+			assert.Equal(t, sharedBuildCache, opts.BuildCacheDir, "projects share compiled Go packages")
 			cache := opts.CheckModuleCacheDir
 			assert.Equal(t, filepath.Join(filepath.Dir(opts.CardsDir), "check-modcache"), cache)
 			assert.NoError(t, validateOperatorPrivateDir(cache))

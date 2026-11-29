@@ -61,6 +61,7 @@ var managementCaller = WithPrincipal(context.Background(), Principal{ID: "alice@
 // held for it as a whole, an absent one keeps it, and the next launch's
 // environment carries exactly what is held then.
 func TestHandOverModelSettingsReplacesOrKeepsByProvider(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	for _, step := range []struct {
 		name     string
@@ -113,6 +114,7 @@ func TestHandOverModelSettingsReplacesOrKeepsByProvider(t *testing.T) {
 // anthropic first, and an explicit choice stays. The result's connection
 // matches get_model_connection each time.
 func TestHandOverModelSettingsChoosesTheDefaultOnArrival(t *testing.T) {
+	t.Parallel()
 	user := asCaller("alice@example.com", CallerUser)
 	anthropic := map[string]string{"ANTHROPIC_API_KEY": sentinelKey}
 	openai := map[string]string{"OPENAI_API_KEY": sentinelOpenAIKey}
@@ -168,6 +170,7 @@ func TestHandOverModelSettingsChoosesTheDefaultOnArrival(t *testing.T) {
 // The documents are hard-wrapped, so each is read with its whitespace
 // collapsed (documentText).
 func TestModelChoiceTextsSayTheDefaultFollowsOnlyWithoutAChoice(t *testing.T) {
+	t.Parallel()
 	openAPI := documentText(t, "../../gen/http/openapi3.json")
 	reference := documentText(t, "../../docs/REFERENCE.md")
 	readme := documentText(t, "../../README.md")
@@ -191,6 +194,7 @@ func TestModelChoiceTextsSayTheDefaultFollowsOnlyWithoutAChoice(t *testing.T) {
 // written tests use a live gateway and the check helper receives none. It also
 // preserves the documented exact-value, partial-value and UTF-8 log guarantees.
 func TestSettingsTextsPromiseOnlyWhatTheCodeDoes(t *testing.T) {
+	t.Parallel()
 	openAPI := documentText(t, "../../gen/http/openapi3.json")
 	reference := documentText(t, "../../docs/REFERENCE.md")
 	for _, doc := range []struct {
@@ -237,6 +241,7 @@ func TestSettingsTextsPromiseOnlyWhatTheCodeDoes(t *testing.T) {
 // bodies, the spans and the diagnostics history hold no value, a 422 names
 // the provider and the variable, and nothing held changes.
 func TestHandOverModelSettingsRefusesWithNamesOnly(t *testing.T) {
+	t.Parallel()
 	recorder := tracetest.NewSpanRecorder()
 	provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
 	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
@@ -300,6 +305,7 @@ func TestHandOverModelSettingsRefusesWithNamesOnly(t *testing.T) {
 // the other provider's names: the generated validation accepts exactly the
 // table's crossing list for each provider.
 func TestHandOverModelSettingsValidationMatchesTheTable(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	srv := httptest.NewServer(NewHTTPHandler(cp, kindAuthenticator()))
 	t.Cleanup(srv.Close)
@@ -333,6 +339,7 @@ func TestHandOverModelSettingsValidationMatchesTheTable(t *testing.T) {
 // management with 403 over HTTP, and keeps the operation out of every MCP
 // catalog and tool call.
 func TestHandOverModelSettingsIsManagementOnly(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	srv := httptest.NewServer(NewHTTPHandler(cp, kindAuthenticator()))
 	t.Cleanup(srv.Close)
@@ -364,6 +371,7 @@ func TestHandOverModelSettingsIsManagementOnly(t *testing.T) {
 // a provider whose settings are not held, and a hand-over never overwrites
 // an explicit choice.
 func TestConfigureModelAndHandOverInEitherOrder(t *testing.T) {
+	t.Parallel()
 	user := asCaller("alice@example.com", CallerUser)
 	provider, custom := "anthropic", "claude-custom"
 	choose := func(cp *ControlPlane) error {
@@ -426,6 +434,7 @@ func TestConfigureModelAndHandOverInEitherOrder(t *testing.T) {
 // hand-over itself, configure_model accepted and refused, get_model_connection
 // and get_live_target.
 func TestModelResultsHoldNoHandedOverValue(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	srv := httptest.NewServer(NewHTTPHandler(cp, kindAuthenticator()))
 	t.Cleanup(srv.Close)
@@ -449,6 +458,7 @@ func TestModelResultsHoldNoHandedOverValue(t *testing.T) {
 // TestHeldSettingsRevealNothingWhenFormatted prints and serializes the held
 // settings and the model state with every verb, slog handler and json.
 func TestHeldSettingsRevealNothingWhenFormatted(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	handOverSettings(t, cp, &genhighbay.HandOverModelSettingsPayload{
 		Anthropic: map[string]string{"ANTHROPIC_API_KEY": sentinelKey, "ANTHROPIC_AUTH_TOKEN": sentinelToken, "ANTHROPIC_BASE_URL": sentinelURL},
@@ -568,6 +578,7 @@ func TestWrittenTestRunsReceiveNoProviderSettings(t *testing.T) {
 // history hold no value, and the exported executor_log_tail event shows the
 // redaction and the base URL's scheme and host only.
 func TestLiveStartFailureExportsProtectedDetail(t *testing.T) {
+	t.Parallel()
 	self, err := os.Executable()
 	require.NoError(t, err)
 	recorder := tracetest.NewSpanRecorder()
@@ -661,6 +672,7 @@ func TestLiveStartFailureExportsNoKeyPieceAtTheCut(t *testing.T) {
 // target with a quiet suite: no file in the state the control plane keeps
 // holds a value, and stopping the target removes its folder.
 func TestSavedFilesHoldNoHandedOverValue(t *testing.T) {
+	t.Parallel()
 	self, err := os.Executable()
 	require.NoError(t, err)
 	cardsDir := t.TempDir()
@@ -924,6 +936,7 @@ func documentText(t *testing.T, path string) string {
 // model and settings without a new hand-over. A control plane started with
 // nothing holds nothing, and a state ModelState never returns is refused.
 func TestModelStatePassesToTheNextControlPlane(t *testing.T) {
+	t.Parallel()
 	user := asCaller("alice@example.com", CallerUser)
 	held := func(t *testing.T, provider string, values map[string]string) modelsettings.Settings {
 		t.Helper()

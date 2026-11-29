@@ -100,7 +100,7 @@ store. Team operations and build operations therefore always have their
 project owner. A project may start with an empty folder and no registered
 agents.
 
-A project is one physical folder. `highbay` looks for the nearest folder that has a project record and otherwise creates a new, empty project, so moving or renaming the folder starts a new project. Each project has one private state folder under the user's configuration folder, outside the project. It holds the project record (its ID, folder, owning operating-system account, port, team name, and each registered agent's role and working folder), one credential file per agent, the Change Card folder, verification runs and reports, one retained Go build cache, and the stored verification and promotion settings. A new project saves a free loopback port that no other project of the account saved, and keeps it, so its agents can reuse their connection settings. When `highbay` cannot use a project's record, it names the project folder, the record's path and the repair; when it cannot use a state folder, it names that folder and the repair.
+A project is one physical folder. `highbay` looks for the nearest folder that has a project record and otherwise creates a new, empty project, so moving or renaming the folder starts a new project. Each project has one private state folder under the user's configuration folder, outside the project. It holds the project record (its ID, folder, owning operating-system account, port, team name, and each registered agent's role and working folder), one credential file per agent, the Change Card folder, verification runs and reports, Docker dependency inputs, and the stored verification and promotion settings. Project servers share the account's compiled Go package cache. A new project saves a free loopback port that no other project of the account saved, and keeps it, so its agents can reuse their connection settings. When `highbay` cannot use a project's record, it names the project folder, the record's path and the repair; when it cannot use a state folder, it names that folder and the repair.
 
 When a guide first calls through `highbay stdio`, or an operator runs `highbay`:
 
@@ -196,8 +196,10 @@ To open a role's Terminal, the browser requests a role-bound one-use
 ticket, then upgrades to a WebSocket to the project server. Herdr Core
 owns the PTY. The project server forwards its output and the browser's
 keyboard input, focus, and resize events. The browser returns credit after
-rendering output to bound data in flight. Interrupt sends SIGINT to the
-running role. Stop removes a managed role's terminal at the user's request.
+rendering output to bound data in flight. A separate HTTP role-control endpoint
+(`restart_team_role`) stops and replaces a Highbay-managed role terminal when
+invoked by the browser session while refusing to replace external user-started
+sessions.
 
 ### Change Cards and builds
 
@@ -306,24 +308,24 @@ The control plane runs at most one live target for an owned, confirmed change. `
 Highbay sends prompt drafts to a running target with a key minted for it. An unexpected executor ending unbinds drafts and stops the entire group. Only after confirmed cleanup does the control plane retain one in-memory `ended` value containing the commit, ready time, observed-end time and fixed recovery message, without the process, key, provider settings or draft map. Failed cleanup keeps the target owned and `not_confirmed_stopped`. Explicit successful Stop or an accepted replacement clears the observation, and restarting the server loses it. Closing the control plane stops the target and gateway; an open model stream never delays that cleanup.
 
 The project composition root supplies one required `BuildCacheDir` in
-`controlplane.Options` whenever either test source is configured. It lives
-beside runs and reports, outside the workspace, and travels as an explicit
-argument through the internal supervisor, executor and live roles. Saved
+`controlplane.Options` whenever either test source is configured. The
+operator-level `build-cache/` sits alongside the project state folders, outside
+the workspaces. The path travels as an explicit argument through the internal
+supervisor, executor and live roles. Saved
 requests, live records and verification plans contain no cache path.
 `verify.Prepare` passes it as `candidate.BuildSpec.BuildCacheDir` for candidate
 and test-program compilation; `WorkDir` keeps only operation-owned scratch and
 staging. The standalone `highbay verify` composition root instead supplies a cache
 under its own work directory. The control-plane composition also supplies the
-project cache to its design evaluator, each fresh initialization generator and
-the test-report checker. Their scratch and outputs remain independently owned;
-closing an evaluator or removing check scratch never removes the project cache.
-Direct evaluator and checker constructors retain their private cache defaults.
+operator cache to its design evaluator, each fresh initialization generator and
+the test-report checker. Each operation owns its scratch and outputs. Direct
+evaluator and checker constructors retain their private cache defaults.
 
-The project cache survives Stop, Close, restart and run pruning. Go maintains
-entries; canceled compiler scratch stays with the operation's cleanup owner.
-Concurrent processes may share the cache on one machine using a local
-filesystem. The user may delete it while no operation is running; the next
-build recreates it. No cache entry skips checkout, output publication, digest
+The operator cache survives Stop, Close, restart and run pruning. Go maintains
+its entries. Concurrent projects use the cache on one machine's local
+filesystem, with canceled compiler scratch left to the operation's cleanup
+owner. The user can delete the cache while all projects' operations are idle.
+The next build recreates it. No cache entry skips checkout, output publication, digest
 measurement or test execution.
 A cache hit is never a passed check: refreshes still evaluate the design,
 initialization still generates and checks the starter, and report checking still
@@ -352,6 +354,18 @@ option keep an operation-local module cache and need no `BuildCacheDir`.
 Go's recorded download checks do not rehash extracted cached source. The
 read-only test mount preserves the dependency write boundary; it does not
 confine other same-user host processes.
+
+### Project state cleanup
+
+The project state owner records the first observed absence in a private
+`missing_since` file beside the project record. This keeps existing records
+readable during upgrade or rollback. The `up` and `down` commands sweep the
+operator's state. After seven days, the project owner rechecks the workspace
+while holding the start lock and checking the card store, verification
+supervisors and check operations. An unavailable volume or a check or live
+target with unconfirmed cleanup defers removal. The owner moves eligible state out of the
+discoverable project path before deleting it, so a concurrent launch
+checks the new path and obtains its own start lock.
 
 ### Operation diagnostics
 

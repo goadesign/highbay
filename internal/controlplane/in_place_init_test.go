@@ -28,12 +28,15 @@ import (
 func TestInPlaceInitPublishesGitLastAndPreservesFiles(t *testing.T) {
 	t.Parallel()
 	opts := inPlaceInitOptions(t)
-	for _, name := range []string{".claude", ".codex", ".cursor", ".gemini", ".agents", ".vscode"} {
+	for _, name := range []string{".codex", ".cursor", ".gemini", ".agents", ".vscode", "shop"} {
 		dir := filepath.Join(opts.WorkspaceDir, name)
 		require.NoError(t, os.Mkdir(dir, 0o700))
 		require.NoError(t, os.WriteFile(filepath.Join(dir, "settings"), []byte(name), 0o600))
 	}
-	for _, name := range []string{".mcp.json", ".DS_Store"} {
+	claudeSettings := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(claudeSettings, "settings"), []byte(".claude"), 0o600))
+	require.NoError(t, os.Symlink(claudeSettings, filepath.Join(opts.WorkspaceDir, ".claude")))
+	for _, name := range []string{".mcp.json", ".DS_Store", "prompt.txt", "SPEC.md", "README.md", ".env"} {
 		require.NoError(t, os.WriteFile(filepath.Join(opts.WorkspaceDir, name), []byte(name), 0o600))
 	}
 	opts.InitRunner = func(ctx context.Context, dir, logPath string, args ...string) error {
@@ -67,7 +70,6 @@ func TestInPlaceInitPublishesGitLastAndPreservesFiles(t *testing.T) {
 	assert.Equal(t, len(pending.Entries), moves)
 	require.NotEmpty(t, pending.Entries)
 	assert.Equal(t, ".git", pending.Entries[len(pending.Entries)-1].Name)
-	assert.NoDirExists(t, filepath.Join(opts.WorkspaceDir, "shop"))
 	assert.NoDirExists(t, filepath.Join(pending.StageDir, pending.Staging))
 	require.NoError(t, cp.Close())
 
@@ -83,12 +85,15 @@ func TestInPlaceInitPublishesGitLastAndPreservesFiles(t *testing.T) {
 	head, err := inPlaceTestGit(t.Context(), root, "rev-parse", "HEAD").Output()
 	require.NoError(t, err)
 	assert.Equal(t, result.Commit, strings.TrimSpace(string(head)))
+	link, err := os.Readlink(filepath.Join(root, ".claude"))
+	require.NoError(t, err)
+	assert.Equal(t, claudeSettings, link)
 	tracked, err := inPlaceTestGit(t.Context(), root, "ls-files").Output()
 	require.NoError(t, err)
 	assert.Contains(t, string(tracked), "go.mod\n")
 	for _, name := range []string{
 		".claude/settings", ".codex/settings", ".cursor/settings", ".gemini/settings", ".agents/settings",
-		".vscode/settings", ".mcp.json", ".DS_Store",
+		".vscode/settings", "shop/settings", ".mcp.json", ".DS_Store", "prompt.txt", "SPEC.md", "README.md", ".env",
 	} {
 		content, err := os.ReadFile(filepath.Join(root, name))
 		require.NoError(t, err)
@@ -114,7 +119,8 @@ func TestInPlaceInitPublishesGitLastAndPreservesFiles(t *testing.T) {
 func TestInPlaceInitConflictsBeforeWAL(t *testing.T) {
 	t.Parallel()
 	for _, name := range []string{
-		".git", ".gitignore", "README.md", "AGENTS_QUICKSTART.md", ".highbay-work", "go.mod", "notes.txt", ".env",
+		".git", ".gitignore", "AGENTS_QUICKSTART.md", ".highbay-work", ".Highbay-draft", "go.mod",
+		"go.sum", "go.work", "go.work.sum", "helper.go", "Helper.GO", "cmd", "design", "eval", "gen", "internal",
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -125,27 +131,58 @@ func TestInPlaceInitConflictsBeforeWAL(t *testing.T) {
 			}
 			cp := newControlPlane(t, opts)
 			existing := filepath.Join(opts.WorkspaceDir, name)
-			// A dangling Git metadata link also counts as a collision.
-			require.NoError(t, os.Symlink("untouched", existing))
+			require.NoError(t, os.WriteFile(existing, []byte("untouched"), 0o600))
 			_, err := initInPlaceForTest(cp)
 			assert.True(t, isConflictError(err), "%v", err)
 			require.ErrorContains(t, err, name)
-			target, err := os.Readlink(existing)
+			content, err := os.ReadFile(existing)
 			require.NoError(t, err)
-			assert.Equal(t, "untouched", target)
+			assert.Equal(t, "untouched", string(content))
 			assert.NoFileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
 		})
 	}
-	for _, name := range []string{"notes.txt", ".mcp.json"} {
+	t.Run("case_aliased_go_workspace", func(t *testing.T) {
+		t.Parallel()
+		opts := inPlaceInitOptions(t)
+		if !caseInsensitive(t, opts.WorkspaceDir) {
+			t.Skip("needs a case-insensitive workspace")
+		}
+		opts.InitRunner = func(context.Context, string, string, ...string) error {
+			t.Fatal("the preflight should refuse before staging")
+			return nil
+		}
+		require.NoError(t, os.WriteFile(filepath.Join(opts.WorkspaceDir, "GO.WORK"), []byte("untouched"), 0o600))
+		_, err := initInPlaceForTest(newControlPlane(t, opts))
+		assert.True(t, isConflictError(err), "%v", err)
+		require.ErrorContains(t, err, "go.work")
+	})
+	t.Run("marker_symlink", func(t *testing.T) {
+		t.Parallel()
+		opts := inPlaceInitOptions(t)
+		existing := filepath.Join(opts.WorkspaceDir, "go.work")
+		require.NoError(t, os.Symlink("untouched", existing))
+		_, err := initInPlaceForTest(newControlPlane(t, opts))
+		assert.True(t, isConflictError(err), "%v", err)
+		require.ErrorContains(t, err, "\"go.work\"")
+		target, err := os.Readlink(existing)
+		require.NoError(t, err)
+		assert.Equal(t, "untouched", target)
+		assert.NoFileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
+	})
+	for _, name := range []string{"go.work", ".mcp.json"} {
 		t.Run("during_generation_"+name, func(t *testing.T) {
 			t.Parallel()
 			opts := inPlaceInitOptions(t)
 			run := opts.InitRunner
 			opts.InitRunner = func(ctx context.Context, dir, logPath string, args ...string) error {
 				if args[0] == "git" && slices.Contains(args, "rev-parse") {
-					require.NoError(t, os.WriteFile(filepath.Join(opts.WorkspaceDir, name), []byte("user data"), 0o600))
 					if name == ".mcp.json" {
+						userFile := filepath.Join(t.TempDir(), "settings")
+						require.NoError(t, os.WriteFile(userFile, []byte("user data"), 0o600))
+						require.NoError(t, os.Symlink(userFile, filepath.Join(opts.WorkspaceDir, name)))
 						require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte("generated"), 0o600))
+					} else {
+						require.NoError(t, os.WriteFile(filepath.Join(opts.WorkspaceDir, name), []byte("user data"), 0o600))
 					}
 				}
 				return run(ctx, dir, logPath, args...)
@@ -157,6 +194,10 @@ func TestInPlaceInitConflictsBeforeWAL(t *testing.T) {
 			got, err := os.ReadFile(filepath.Join(opts.WorkspaceDir, name))
 			require.NoError(t, err)
 			assert.Equal(t, "user data", string(got))
+			if name == ".mcp.json" {
+				_, err := os.Readlink(filepath.Join(opts.WorkspaceDir, name))
+				assert.NoError(t, err, "the conflicting symlink remains in place")
+			}
 			assert.NoFileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
 			staging, err := os.ReadDir(opts.InitStageDir)
 			require.NoError(t, err)
@@ -408,6 +449,7 @@ func TestInitProjectDerivesDefaultModulePath(t *testing.T) {
 // so the step must stop the server and restart the coding agent before the
 // retry; the guide cannot pass highbay init's -highbay-version flag.
 func TestInitProjectWithoutAVersionNamesTheRestart(t *testing.T) {
+	t.Parallel()
 	opts := inPlaceInitOptions(t)
 	opts.HighbayVersion = ""
 	cp, err := New(opts)

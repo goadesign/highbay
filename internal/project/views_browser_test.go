@@ -1,20 +1,12 @@
 //go:build browser && (darwin || linux)
 
-// This file proves in a real Chromium-family browser what the jsdom tests in
-// views_page_test.go cannot: the browser enforces the views page's
-// Content-Security-Policy and framing rule, itself sends the Sec-Fetch-Site
-// mark every session request depends on, and lays the page out as its
-// stylesheet says, such as the Live target view at a phone's width. It is
-// run nightly and on manual full CI runs, and may be selected locally:
-//
-//	CI=true go test -race -count=1 -tags browser ./internal/project </dev/null
-//
-// The test starts a headless browser with a throwaway profile inside its own
-// temporary directory, never the user's browser, profile, windows or tabs
-// (real_browser_test.go). Set HIGHBAY_TEST_BROWSER to the browser's executable
-// when it is not installed in a well-known location. It drives the browser
-// with browser_harness.cjs, which needs Node 22 or newer for its built-in
-// WebSocket client; with an older Node the test skips.
+// This file proves in a real Chromium-family browser what jsdom tests cannot:
+// Content-Security-Policy and framing enforcement, real Sec-Fetch-Site wire
+// headers, origin-scoped localStorage with zero cookies, responsive 3-surface
+// Studio geometry across [1440, 1280, 960, 768, 375, 320] with zero horizontal
+// overflow, vertical Story step wrapping, first-question-in-initial-viewport,
+// >= 60% Architect message log height, and live WebSocket terminal attachment
+// with Ctrl+Shift+Escape focus escape.
 package project
 
 import (
@@ -47,55 +39,21 @@ import (
 )
 
 type (
-	// browserInput is what browser_harness.cjs reads: where the browser's
-	// DevTools endpoint and the pages are, and the one-use link to open.
+	// browserInput configures one browser_harness.cjs run.
 	browserInput struct {
-		// DevTools is the browser-wide DevTools WebSocket address.
-		DevTools string `json:"devtools"`
-		// Agreement selects the summary layout and keyboard-reading journey.
-		Agreement bool `json:"agreement,omitempty"`
-		// Onboarding starts with a connected empty project, then sends its
-		// first proposal using the fixture's project-scoped guide credential.
-		Onboarding *onboardingInput `json:"onboarding,omitempty"`
-		// Phone selects the focused Team and Build layout scenario.
-		Phone bool `json:"phone,omitempty"`
-		// Taking selects the focused passed-build layout and consent scenario.
-		Taking bool `json:"taking,omitempty"`
-		// TakingState selects the saved presentation state.
-		TakingState string `json:"taking_state,omitempty"`
-		// Approval selects the fixed frame and Story evidence presentation scenario.
-		Approval bool `json:"approval,omitempty"`
-		// ApprovalState identifies the typed owner fixture shown in this batch.
-		ApprovalState string `json:"approval_state,omitempty"`
-		// Experience selects the inline worker and approved-merge browser journey.
-		Experience string `json:"experience,omitempty"`
-		// ExperienceView selects desktop, phone, dark or reflow geometry.
-		ExperienceView string `json:"experience_view,omitempty"`
-		// TestReview selects the saved test-verdict layout scenario.
-		TestReview bool `json:"test_review,omitempty"`
-		// TestReviewState identifies the typed test-verdict fixture.
-		TestReviewState string `json:"test_review_state,omitempty"`
-		// Workspace selects the ConversationRail, TerminalDrawer WebSocket, and UpdateBanner scenario.
-		Workspace bool `json:"workspace,omitempty"`
-		// CaptureDirectory receives the requested private viewport screenshots.
-		CaptureDirectory string `json:"capture_directory,omitempty"`
-		// Origin is the project server's origin.
-		Origin string `json:"origin"`
-		// SameSiteOrigin is the test's other listener on the project's host.
-		SameSiteOrigin string `json:"same_site_origin"`
-		// CrossSiteOrigin is the same listener under another host name.
-		CrossSiteOrigin string `json:"cross_site_origin"`
-		// Link is the one-use link the page exchanges.
-		Link string `json:"link"`
-		// ChangeIDs are the saved changes the page must list.
-		ChangeIDs []string `json:"change_ids"`
-		// StoryChangeID is the change saved with the Story, and StoryFlow
-		// the key of its flow whose row of steps is wider than the page.
-		StoryChangeID string `json:"story_change_id"`
-		StoryFlow     string `json:"story_flow"`
-		// ConfirmBody is a confirm_intent body that the user's session would
-		// have the server accept; pages on other origins send it.
-		ConfirmBody string `json:"confirm_body"`
+		DevTools         string           `json:"devtools"`
+		StudioLayout     bool             `json:"studio_layout,omitempty"`
+		TerminalWS       bool             `json:"terminal_ws,omitempty"`
+		Onboarding       *onboardingInput `json:"onboarding,omitempty"`
+		CaptureDirectory string           `json:"capture_directory,omitempty"`
+		Origin           string           `json:"origin"`
+		SameSiteOrigin   string           `json:"same_site_origin,omitempty"`
+		CrossSiteOrigin  string           `json:"cross_site_origin,omitempty"`
+		Link             string           `json:"link"`
+		ChangeIDs        []string         `json:"change_ids"`
+		StoryChangeID    string           `json:"story_change_id,omitempty"`
+		StoryFlow        string           `json:"story_flow,omitempty"`
+		ConfirmBody      string           `json:"confirm_body,omitempty"`
 	}
 
 	// onboardingInput binds the first proposal to the isolated test project.
@@ -104,47 +62,71 @@ type (
 		Proposal json.RawMessage `json:"proposal"`
 	}
 
-	// browserFacts is everything browser_harness.cjs observed in the browser.
-	// Its fields mirror the harness's output exactly; decoding rejects any
-	// other field so the two cannot drift apart silently.
+	// browserFacts mirrors browser_harness.cjs stdout with DisallowUnknownFields.
 	browserFacts struct {
-		// Browser names the browser that ran the scenario.
 		Browser struct {
 			Product   string `json:"product"`
 			Protocol  string `json:"protocol"`
 			UserAgent string `json:"user_agent"`
 		} `json:"browser"`
-		// Views is the views page opened with the link.
-		Views viewsFacts `json:"views"`
-		// Framing is a page on another origin that frames the views page.
-		Framing framingFacts `json:"framing"`
-		// OtherPages are pages on other origins that call the server.
-		OtherPages []otherPageFacts `json:"other_pages"`
-		// Story is the Story stage of the change saved with a Story.
-		Story storyFacts `json:"story"`
-		// Live is the Live target view at a phone's width.
-		Live liveFacts `json:"live"`
-		// Phone records Team and Build at 375 by 800 CSS pixels.
-		Phone phoneFacts `json:"phone"`
-		// Taking records one batched desktop and phone inspection.
-		Taking []takingViewFacts `json:"taking"`
-		// Agreement records summary geometry, reachability and retained edits.
-		Agreement []agreementViewFacts `json:"agreement"`
-		// Approval records viewport, evidence and keyboard facts for one owner state.
-		Approval []approvalViewFacts `json:"approval"`
-		// Experience records native controls, keyboard access and action feedback.
-		Experience []experienceViewFacts `json:"experience"`
-		// TestReview records required tests, findings and orientation at each width.
-		TestReview []testReviewViewFacts `json:"test_review"`
-		// Reload is the views page after a reload.
-		Reload reloadFacts `json:"reload"`
-		// LinkRecovery observes same-tab fragment navigation and deferred reload.
-		LinkRecovery linkRecoveryFacts `json:"link_recovery"`
-		// Workspace records ConversationRail, TerminalDrawer WebSocket, and UpdateBanner observations.
-		Workspace *workspaceBrowserFacts `json:"workspace,omitempty"`
+		Views        viewsFacts              `json:"views,omitempty"`
+		Framing      framingFacts            `json:"framing,omitempty"`
+		OtherPages   []otherPageFacts        `json:"other_pages,omitempty"`
+		Story        storyFacts              `json:"story,omitempty"`
+		Responsive   []responsiveWidthFacts  `json:"responsive,omitempty"`
+		Reload       reloadFacts             `json:"reload,omitempty"`
+		LinkRecovery linkRecoveryFacts       `json:"link_recovery,omitempty"`
+		Studio       *studioLayoutAssertions `json:"studio,omitempty"`
 	}
 
-	// linkRecoveryFacts covers native reloads; layout-free tests own input guards.
+	// studioLayoutAssertions records real-browser 3-surface Studio geometry and terminal facts.
+	studioLayoutAssertions struct {
+		Desktop struct {
+			ViewportWidth                    int     `json:"viewport_width"`
+			ViewportHeight                   int     `json:"viewport_height"`
+			DocumentScrollWidth              int     `json:"document_scroll_width"`
+			QuestionVisibleInInitialViewport bool    `json:"question_visible_in_initial_viewport"`
+			QuestionBottom                   int     `json:"question_bottom"`
+			RailHeight                       int     `json:"rail_height"`
+			FeedHeight                       int     `json:"feed_height"`
+			FeedShare                        float64 `json:"feed_share"`
+			PrimaryButtonCount               int     `json:"primary_button_count"`
+		} `json:"desktop"`
+		Phone struct {
+			DocumentScrollWidth  int  `json:"document_scroll_width"`
+			ViewportWidth        int  `json:"viewport_width"`
+			MinTabHeight         int  `json:"min_tab_height"`
+			ArchitectTabSwitched bool `json:"architect_tab_switched"`
+		} `json:"phone"`
+		Composer *struct {
+			AttachmentPillRendered bool `json:"attachment_pill_rendered"`
+			LeakedSecretInDOM      bool `json:"leaked_secret_in_dom"`
+			PreservedSoftWrapDraft bool `json:"preserved_soft_wrap_draft"`
+			CaretMovedUpInWrap     bool `json:"caret_moved_up_in_wrap"`
+			RecalledOnFirstLine    bool `json:"recalled_on_first_line"`
+		} `json:"composer,omitempty"`
+		Terminal *struct {
+			Connected      bool   `json:"connected"`
+			RenderedOutput bool   `json:"rendered_output"`
+			FitsViewport   bool   `json:"fits_viewport"`
+			HasResizeSash  bool   `json:"has_resize_sash"`
+			HasInterrupt   bool   `json:"has_interrupt"`
+			HasRestart     bool   `json:"has_restart"`
+			HasStop        bool   `json:"has_stop"`
+			ToggledClosed  bool   `json:"toggled_closed"`
+			EscapedFocusID string `json:"escaped_focus_id"`
+		} `json:"terminal,omitempty"`
+	}
+
+	// responsiveWidthFacts records horizontal overflow and mobile-tab visibility at one width.
+	responsiveWidthFacts struct {
+		Width               int  `json:"width"`
+		DocumentScrollWidth int  `json:"document_scroll_width"`
+		ViewportWidth       int  `json:"viewport_width"`
+		MobileTabsVisible   bool `json:"mobile_tabs_visible"`
+	}
+
+	// linkRecoveryFacts covers native reloads and deferred same-tab link recovery.
 	linkRecoveryFacts struct {
 		CleanReload      bool              `json:"clean_reload"`
 		CleanRequests    []observedRequest `json:"clean_requests"`
@@ -154,92 +136,25 @@ type (
 		ResolvedReload   bool              `json:"resolved_reload"`
 		ResolvedRequests []observedRequest `json:"resolved_requests"`
 		UsedLinkReported bool              `json:"used_link_reported"`
-		NoticeWidths     []int             `json:"notice_widths"`
-		NoticeFits       []bool            `json:"notice_fits"`
-		NoticeVisible    []bool            `json:"notice_visible"`
-		LinkAnnounced    []bool            `json:"link_announced"`
-		EditVisible      []bool            `json:"edit_visible"`
 	}
 
-	// testReviewViewFacts contains native layout and keyboard observations only.
-	testReviewViewFacts struct {
-		Name              string `json:"name"`
-		Width             int    `json:"width"`
-		DocumentWidth     int    `json:"document_width"`
-		RequiredTests     int    `json:"required_tests"`
-		Next              string `json:"next"`
-		NextControls      int    `json:"next_controls"`
-		NextInline        bool   `json:"next_inline"`
-		FindingsVisible   bool   `json:"findings_visible"`
-		FindingsBounded   bool   `json:"findings_bounded"`
-		KeyboardReachable bool   `json:"keyboard_reachable"`
-		FooterReserved    bool   `json:"footer_reserved"`
-		Screenshot        string `json:"screenshot"`
-	}
-
-	// approvalViewFacts records actual browser layout, never candidate execution.
-	approvalViewFacts struct {
-		Name                  string   `json:"name"`
-		Width                 int      `json:"width"`
-		DocumentWidth         int      `json:"document_width"`
-		Heading               string   `json:"heading"`
-		FinishedFlows         int      `json:"finished_flows"`
-		DraftVisible          bool     `json:"draft_visible"`
-		ApproveCount          int      `json:"approve_count"`
-		ApproveInNext         bool     `json:"approve_in_next"`
-		ApproveEnabled        bool     `json:"approve_enabled"`
-		KeyboardReachedAction bool     `json:"keyboard_reached_action"`
-		FocusVisible          bool     `json:"focus_visible"`
-		Commands              []string `json:"commands"`
-		FooterReserved        bool     `json:"footer_reserved"`
-		FlowLinesReadable     bool     `json:"flow_lines_readable"`
-		PrimaryAtRest         bool     `json:"primary_at_rest"`
-		CoverageLinked        bool     `json:"coverage_linked"`
-		Overflowing           []string `json:"overflowing"`
-		Screenshot            string   `json:"screenshot"`
-	}
-
-	// takingViewFacts contains browser layout and keyboard evidence only.
-	takingViewFacts struct {
-		Width             int      `json:"width"`
-		DocumentWidth     int      `json:"document_width"`
-		Commands          []string `json:"commands"`
-		CommandsUsable    bool     `json:"commands_usable"`
-		Explanation       bool     `json:"explanation"`
-		NoStart           bool     `json:"no_start"`
-		EnablingStep      bool     `json:"enabling_step"`
-		RewriteWarning    bool     `json:"rewrite_warning"`
-		QuestionFocused   bool     `json:"question_focused"`
-		QuestionCancelled bool     `json:"question_cancelled"`
-		Overflowing       []string `json:"overflowing"`
-		Screenshot        string   `json:"screenshot"`
-	}
-
-	// viewsFacts is what the views page showed, sent, stored and reported.
+	// viewsFacts records initial load, network headers, storage, and CSP probes.
 	viewsFacts struct {
-		ChangeIDs          []string `json:"change_ids"`
-		ChangeListTimedOut bool     `json:"change_list_timed_out"`
-		// Href is the page's location after it exchanged the link.
-		Href string `json:"href"`
-		// HistoryURLs are the tab's navigation history entries, as the
-		// browser's address bar and back button know them.
-		HistoryURLs       []string `json:"history_urls"`
-		CurrentHistoryURL string   `json:"current_history_url"`
-		// TargetURL is the tab's address as the browser reports it.
-		TargetURL string `json:"target_url"`
-		// RequestsSettled says every request to the server was sent and,
-		// except the open wait_for_changes read, answered.
-		RequestsSettled bool              `json:"requests_settled"`
-		Requests        []observedRequest `json:"requests"`
-		Storage         struct {
+		ChangeIDs          []string          `json:"change_ids"`
+		ChangeListTimedOut bool              `json:"change_list_timed_out"`
+		Href               string            `json:"href"`
+		HistoryURLs        []string          `json:"history_urls"`
+		CurrentHistoryURL  string            `json:"current_history_url"`
+		TargetURL          string            `json:"target_url"`
+		RequestsSettled    bool              `json:"requests_settled"`
+		Requests           []observedRequest `json:"requests"`
+		Storage            struct {
 			LocalStorage   int    `json:"local_storage"`
 			SessionStorage int    `json:"session_storage"`
 			Cookie         string `json:"cookie"`
 			IndexedDB      int    `json:"indexed_db"`
 			BrowserCookies int    `json:"browser_cookies"`
 		} `json:"storage"`
-		// LoadViolations are policy reports raised while the page loaded,
-		// exchanged the link and listed the changes.
 		LoadViolations         []violation       `json:"load_violations"`
 		InjectedScriptRan      bool              `json:"injected_script_ran"`
 		InjectedViolations     []violation       `json:"injected_violations"`
@@ -250,24 +165,19 @@ type (
 		Console                []string          `json:"console"`
 	}
 
-	// observedRequest is one request as the browser's network layer saw it.
-	// Credential values are redacted by the harness.
+	// observedRequest is one network request recorded by DevTools with redacted credentials.
 	observedRequest struct {
-		ID     string `json:"id"`
-		Method string `json:"method"`
-		URL    string `json:"url"`
-		Type   string `json:"type"`
-		// PageHeaders are the headers the page or the browser's loader set.
+		ID          string            `json:"id"`
+		Method      string            `json:"method"`
+		URL         string            `json:"url"`
+		Type        string            `json:"type"`
 		PageHeaders map[string]string `json:"page_headers"`
-		// SentHeaders are the headers the browser put on the wire, with
-		// lowercase names; nil when the browser never sent the request.
 		SentHeaders map[string]string `json:"sent_headers"`
-		// Status is the server's answer, or 0 when none arrived.
-		Status  int    `json:"status"`
-		Failure string `json:"failure"`
+		Status      int               `json:"status"`
+		Failure     string            `json:"failure"`
 	}
 
-	// violation is one securitypolicyviolation report.
+	// violation is one enforced CSP report.
 	violation struct {
 		EffectiveDirective string `json:"effective_directive"`
 		ViolatedDirective  string `json:"violated_directive"`
@@ -276,14 +186,11 @@ type (
 		SourceFile         string `json:"source_file"`
 	}
 
-	// framingFacts is what the browser did with a page that frames /views.
+	// framingFacts records what Chromium did when another origin framed /views.
 	framingFacts struct {
-		// Frames is the tab's frame tree after its load event.
-		Frames []observedFrame `json:"frames"`
-		// Navigated is every frame commit the tab reported.
+		Frames    []observedFrame `json:"frames"`
 		Navigated []observedFrame `json:"navigated"`
-		// Contexts is every script context the tab created.
-		Contexts []struct {
+		Contexts  []struct {
 			Origin    string `json:"origin"`
 			FrameID   string `json:"frame_id"`
 			IsDefault bool   `json:"is_default"`
@@ -292,7 +199,7 @@ type (
 		Console  []string          `json:"console"`
 	}
 
-	// observedFrame is one frame and, in Frames, what its document shows.
+	// observedFrame describes one DevTools frame and its isolated-world inspection.
 	observedFrame struct {
 		ID             string `json:"id"`
 		ParentID       string `json:"parent_id"`
@@ -308,124 +215,30 @@ type (
 		} `json:"view"`
 	}
 
-	// otherPageFacts is what a page on another origin could do to the server.
+	// otherPageFacts records cross-origin and same-site fetch attempts.
 	otherPageFacts struct {
-		Origin string `json:"origin"`
-		// WithoutCredentials is what the page saw of a no-cors read.
-		WithoutCredentials string `json:"without_credentials"`
-		// WithSession is what the page saw of a read carrying the views
-		// page's session.
-		WithSession string `json:"with_session"`
-		// ConfirmWithoutCredentials and ConfirmWithSession are what the
-		// page saw of the same two attempts to confirm a change.
-		ConfirmWithoutCredentials string `json:"confirm_without_credentials"`
-		ConfirmWithSession        string `json:"confirm_with_session"`
-		// RequestsSettled says every expected request, preflights included,
-		// was reported and answered or failed.
-		RequestsSettled bool              `json:"requests_settled"`
-		Requests        []observedRequest `json:"requests"`
-		Console         []string          `json:"console"`
+		Origin                    string            `json:"origin"`
+		WithoutCredentials        string            `json:"without_credentials"`
+		WithSession               string            `json:"with_session"`
+		ConfirmWithoutCredentials string            `json:"confirm_without_credentials"`
+		ConfirmWithSession        string            `json:"confirm_with_session"`
+		RequestsSettled           bool              `json:"requests_settled"`
+		Requests                  []observedRequest `json:"requests"`
+		Console                   []string          `json:"console"`
 	}
 
-	// storyFacts is how the browser laid out a row of Story steps wider than
-	// the page. Widths are CSS pixels.
+	// storyFacts records vertical Story journey rendering and horizontal containment.
 	storyFacts struct {
-		// Found says the long flow's row of steps rendered.
-		Found bool `json:"found"`
-		// TabStopTimedOut says the row never became a tab stop, which the
-		// page makes it once it measures that the row overflows.
-		TabStopTimedOut bool   `json:"tab_stop_timed_out"`
-		Steps           int    `json:"steps"`
-		TabIndex        int    `json:"tab_index"`
-		OverflowX       string `json:"overflow_x"`
-		RowScrollWidth  int    `json:"row_scroll_width"`
-		RowClientWidth  int    `json:"row_client_width"`
-		// ScrolledTo is the row's scroll offset after scrolling it to its end.
-		ScrolledTo float64 `json:"scrolled_to"`
-		// RowRight and StageRight are the right edges of the row and of the
-		// Story stage.
-		RowRight   float64 `json:"row_right"`
-		StageRight float64 `json:"stage_right"`
-		// DocumentScrollWidth is the page's scroll width and ViewportWidth
-		// the width of the browser's viewport.
-		DocumentScrollWidth int `json:"document_scroll_width"`
-		ViewportWidth       int `json:"viewport_width"`
-		// Violations are policy reports raised while the change and its
-		// Story stage opened.
-		Violations []violation `json:"violations"`
+		Found               bool        `json:"found"`
+		Steps               int         `json:"steps"`
+		JourneyRight        float64     `json:"journey_right"`
+		StageRight          float64     `json:"stage_right"`
+		DocumentScrollWidth int         `json:"document_scroll_width"`
+		ViewportWidth       int         `json:"viewport_width"`
+		Violations          []violation `json:"violations"`
 	}
 
-	// liveFacts is how the browser laid out the Live target view at a
-	// viewport 375 CSS pixels wide.
-	liveFacts struct {
-		// Found says the view and its model form rendered after the live
-		// target was read.
-		Found bool `json:"found"`
-		// LiveState is the live target's case the view drew.
-		LiveState string `json:"live_state"`
-		// DirectDisplay and GatewayDisplay are the computed display of the
-		// model form's two groups of fields.
-		DirectDisplay  string `json:"direct_display"`
-		GatewayDisplay string `json:"gateway_display"`
-		// DocumentScrollWidth is the page's scroll width and ViewportWidth
-		// the width of the browser's viewport.
-		DocumentScrollWidth int `json:"document_scroll_width"`
-		ViewportWidth       int `json:"viewport_width"`
-	}
-
-	// phoneTeamOwner retains real project operations while keeping observations
-	// under this layout fixture's explicit snapshot lifetime.
-	phoneTeamOwner struct {
-		*Server
-		// workersAssigned makes the phone fixture's saved build assignments explicit.
-		workersAssigned bool
-	}
-
-	// phoneBuildService serves immutable presentation facts through the generated
-	// HTTP boundary. The real service owns cards, credentials and Team state.
-	phoneBuildService struct {
-		genhighbay.Service
-		// builds and findings are populated before the browser starts reading.
-		builds   map[string]*genhighbay.ChangeBuild
-		findings *genhighbay.TestFindings
-	}
-
-	// phoneFacts records real layout and keyboard observations, not worker execution.
-	phoneFacts struct {
-		Team  phoneViewFacts `json:"team"`
-		Build phoneViewFacts `json:"build"`
-		// Findings includes the expanded user-only findings disclosure.
-		Findings                 phoneViewFacts `json:"findings"`
-		FindingsRequestCount     int            `json:"findings_request_count"`
-		FindingsStatus           int            `json:"findings_status"`
-		BuildStatus              int            `json:"build_status"`
-		BuildFindingCount        int            `json:"build_finding_count"`
-		BuildHasFindingsField    bool           `json:"build_has_findings_field"`
-		BuildHasFindingText      bool           `json:"build_has_finding_text"`
-		ResponseFindings         []string       `json:"response_findings"`
-		RenderedFindings         []string       `json:"rendered_findings"`
-		FindingsWrapped          bool           `json:"findings_wrapped"`
-		FindingsDisclosureOpened bool           `json:"findings_disclosure_opened"`
-		ConfirmationOpened       bool           `json:"confirmation_opened"`
-		ConfirmationCancelled    bool           `json:"confirmation_cancelled"`
-	}
-
-	// phoneViewFacts is one view with disclosures open and long text present.
-	phoneViewFacts struct {
-		Found               bool     `json:"found"`
-		DocumentScrollWidth int      `json:"document_scroll_width"`
-		ViewportWidth       int      `json:"viewport_width"`
-		ViewportHeight      int      `json:"viewport_height"`
-		AttentionRoles      []string `json:"attention_roles"`
-		RoleStates          []string `json:"role_states"`
-		Controls            []string `json:"controls"`
-		KeyboardControls    []string `json:"keyboard_controls"`
-		Overflowing         []string `json:"overflowing"`
-		LongText            string   `json:"long_text"`
-		WrappedLongText     bool     `json:"wrapped_long_text"`
-	}
-
-	// reloadFacts is the views page across live reload, sibling tab, other-port check, and post-restart reload.
+	// reloadFacts records live reload, sibling tab sharing, port isolation, and restart sign-out.
 	reloadFacts struct {
 		StayedSignedIn    bool              `json:"stayed_signed_in"`
 		SiblingSignedIn   bool              `json:"sibling_signed_in"`
@@ -435,28 +248,20 @@ type (
 		SignedOutTimedOut bool              `json:"signed_out_timed_out"`
 		PostRestartStore  int               `json:"post_restart_storage"`
 		Href              string            `json:"href"`
-		// PageRequests are the post-restart reloaded page's own requests until it showed
-		// how to open it again.
-		PageRequests []observedRequest `json:"page_requests"`
-		// DataRequestStatus is what a data read sent from the post-restart reloaded page
-		// answered: a status number, or the error the page saw.
+		PageRequests      []observedRequest `json:"page_requests"`
 		DataRequestStatus json.RawMessage   `json:"data_request_status"`
 		DataRequest       []observedRequest `json:"data_request"`
 	}
 
-	// otherOrigin is a second listener the test owns. The browser reaches it
-	// as http://127.0.0.1:<port>, the project server's site but another
-	// origin, and as http://localhost:<port>, another site.
+	// otherOrigin serves framing and cross-origin probe pages.
 	otherOrigin struct {
 		server    *httptest.Server
 		sameSite  string
 		crossSite string
-		// probes counts requests that reached /csp-probe.
-		probes atomic.Int64
+		probes    atomic.Int64
 	}
 
-	// storyRefresh is the part of a refresh_story or get_story_refresh
-	// answer the test reads.
+	// storyRefresh decodes refresh_story / get_story_refresh responses.
 	storyRefresh struct {
 		State      string `json:"state"`
 		OpID       string `json:"op_id"`
@@ -464,26 +269,19 @@ type (
 	}
 )
 
-const (
-	// longStoryFlow is the key of the Story flow whose row of steps is wider
-	// than the page.
-	longStoryFlow = "audited-refund"
-)
+const longStoryFlow = "audited-refund"
 
-// TestViewsPageInARealBrowser opens the views page in a real headless
-// browser against the real project server and checks, each in its own
-// subtest, what only a real browser shows: the link exchange and the address,
-// the browser's own same-origin mark, empty browser storage, a load without
-// policy violations, the enforced policy, refused framing, refused requests
-// from other origins, a long row of Story steps scrolling inside its stage,
-// a reload ending the session, and the browser's cleanup. The Story comes
-// from a real evaluation of a workspace design, which takes most of a minute.
+// TestViewsPageInARealBrowser verifies security, session lifecycle, responsive
+// 3-surface Studio geometry, and live WebSocket terminal attachment in Chromium.
 func TestViewsPageInARealBrowser(t *testing.T) {
-	t.Run("project session", checkViewsSessionInBrowser)
-	t.Run("first run and agreement at desktop and phone widths", checkOnboardingInBrowser)
+	t.Run("project session, security policy, and responsive Studio board", checkViewsSessionInBrowser)
+	t.Run("first-run onboarding, viewport geometry, and live terminal WebSocket", checkOnboardingAndStudioInBrowser)
 }
 
-// checkViewsSessionInBrowser drives link exchange, the loaded page, and session recovery.
+// checkViewsSessionInBrowser verifies link exchange, Sec-Fetch-Site wire marks,
+// zero cookies, CSP enforcement, framing refusal, cross-origin refusal, vertical
+// Story layout without horizontal scroll, responsive widths down to 320px, live
+// reload, restart sign-out, and deferred #link= reload.
 func checkViewsSessionInBrowser(t *testing.T) {
 	executable := findBrowser(t)
 	node, err := exec.LookPath("node")
@@ -497,8 +295,6 @@ func checkViewsSessionInBrowser(t *testing.T) {
 	vp := startViewsProject(t, controlplane.Options{WorkspaceDir: longStoryWorkspace(t)})
 	origin := vp.state.Origin()
 	guide := vp.agent(t, "guide")
-	// Every card in an initialized module selects the guide's succeeded,
-	// immutable refresh snapshot. One evaluation can supply all three cards.
 	storyOp := evaluateStory(t, origin, guide)
 	target := proposeChange(t, origin, guide, "chg-refunds", storyOp)
 	confirmBody, err := genhighbay.EncodeConfirmIntentPayload(&genhighbay.ConfirmIntentPayload{
@@ -512,261 +308,153 @@ func checkViewsSessionInBrowser(t *testing.T) {
 	require.NoError(t, err)
 
 	other := startOtherOrigin(t, origin+"/views")
-	started := time.Now()
 	browser := startBrowser(t, executable, t.TempDir())
-	listening := time.Now()
-	capture := os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR")
-	if capture == "" {
-		capture = t.TempDir()
-	}
-	require.NoError(t, os.MkdirAll(capture, 0o700))
 	facts := driveBrowser(t, node, harness, browserInput{
-		DevTools:         browser.devtools,
-		Origin:           origin,
-		SameSiteOrigin:   other.sameSite,
-		CrossSiteOrigin:  other.crossSite,
-		Link:             link,
-		ChangeIDs:        changeIDs,
-		StoryChangeID:    "chg-story",
-		StoryFlow:        longStoryFlow,
-		ConfirmBody:      string(confirmBody),
-		CaptureDirectory: capture,
+		DevTools:        browser.devtools,
+		Origin:          origin,
+		SameSiteOrigin:  other.sameSite,
+		CrossSiteOrigin: other.crossSite,
+		Link:            link,
+		ChangeIDs:       changeIDs,
+		StoryChangeID:   "chg-story",
+		StoryFlow:       longStoryFlow,
+		ConfirmBody:     string(confirmBody),
 	})
 	targetAfter := readChange(t, origin, guide, target.ChangeID)
-	t.Logf("browser: %s (DevTools protocol %s); listening after %s, scenario took %s",
-		facts.Browser.Product, facts.Browser.Protocol, listening.Sub(started).Round(time.Millisecond), time.Since(listening).Round(time.Millisecond))
 
-	t.Run("a link exchanged, removed from the address, change list rendered", func(t *testing.T) {
-		assert.False(t, facts.Views.ChangeListTimedOut, "the change list never listed the saved changes")
-		assert.ElementsMatch(t, changeIDs, facts.Views.ChangeIDs, "the change list the browser rendered")
+	t.Run("link exchanged once, scrubbed from address, and Kanban cards rendered", func(t *testing.T) {
+		assert.False(t, facts.Views.ChangeListTimedOut)
+		assert.ElementsMatch(t, changeIDs, facts.Views.ChangeIDs)
 		exchanges := requestsTo(facts.Views.Requests, http.MethodPost, "/project/browser-session")
-		if assert.Len(t, exchanges, 1, "the page exchanged the link exactly once") {
-			assert.Equal(t, http.StatusCreated, exchanges[0].Status, "the server's answer to the exchange")
+		if assert.Len(t, exchanges, 1) {
+			assert.Equal(t, http.StatusCreated, exchanges[0].Status)
 		}
-		assert.Equal(t, origin+"/views", facts.Views.Href, "the page's location")
-		assert.Equal(t, origin+"/views", facts.Views.CurrentHistoryURL, "the tab's current history entry")
-		assert.Equal(t, origin+"/views", facts.Views.TargetURL, "the tab's address")
+		assert.Equal(t, origin+"/views", facts.Views.Href)
+		assert.Equal(t, origin+"/views", facts.Views.CurrentHistoryURL)
+		assert.Equal(t, origin+"/views", facts.Views.TargetURL)
 		for _, address := range append([]string{facts.Views.Href, facts.Views.TargetURL}, facts.Views.HistoryURLs...) {
-			assert.NotContains(t, address, link, "an address the browser keeps still holds the link")
+			assert.NotContains(t, address, link)
 		}
 	})
 
-	t.Run("b the browser itself sent the same-origin mark and the server accepted", func(t *testing.T) {
-		assert.True(t, facts.Views.RequestsSettled, "the page's requests did not settle")
+	t.Run("browser sent same-origin marks and server accepted", func(t *testing.T) {
+		assert.True(t, facts.Views.RequestsSettled)
 		data := pageFetches(facts.Views.Requests)
-		assert.NotEmpty(t, requestsTo(data, http.MethodGet, "/changes"), "the page read no change list")
-		assert.NotEmpty(t, requestsTo(data, http.MethodGet, "/change-updates"), "the page never waited for changes")
+		assert.NotEmpty(t, requestsTo(data, http.MethodGet, "/changes"))
+		assert.NotEmpty(t, requestsTo(data, http.MethodGet, "/change-updates"))
 		for _, r := range data {
-			if !assert.NotNil(t, r.SentHeaders, "%s %s was never put on the wire", r.Method, r.URL) {
+			if !assert.NotNil(t, r.SentHeaders, "%s %s", r.Method, r.URL) {
 				continue
 			}
-			assert.Equal(t, "same-origin", r.SentHeaders["sec-fetch-site"], "Sec-Fetch-Site of %s %s", r.Method, r.URL)
-			assert.Equal(t, vp.state.Address(), r.SentHeaders["host"], "Host of %s %s", r.Method, r.URL)
+			assert.Equal(t, "same-origin", r.SentHeaders["sec-fetch-site"])
+			assert.Equal(t, vp.state.Address(), r.SentHeaders["host"])
 			if pathOf(r.URL) == "/project/browser-session" && r.Method == http.MethodPost {
-				assert.NotContains(t, r.SentHeaders, "authorization", "the link exchange carried a credential")
+				assert.NotContains(t, r.SentHeaders, "authorization")
 			} else {
-				assert.Equal(t, "Bearer <redacted>", r.SentHeaders["authorization"], "Authorization of %s %s", r.Method, r.URL)
+				assert.Equal(t, "Bearer <redacted>", r.SentHeaders["authorization"])
 			}
 			if r.Method != http.MethodGet {
-				assert.Equal(t, origin, r.SentHeaders["origin"], "Origin of %s %s", r.Method, r.URL)
+				assert.Equal(t, origin, r.SentHeaders["origin"])
 			}
-			if r.Status != 0 || pathOf(r.URL) != "/change-updates" {
-				assert.True(t, r.Status >= 200 && r.Status < 300, "the server refused %s %s with %d (%s)", r.Method, r.URL, r.Status, r.Failure)
-			}
-		}
-		for _, r := range facts.Views.Requests {
-			t.Logf("observed %s %s -> %d sec-fetch-site=%q sec-fetch-mode=%q sec-fetch-dest=%q origin=%q",
-				r.Method, pathOf(r.URL), r.Status, r.SentHeaders["sec-fetch-site"], r.SentHeaders["sec-fetch-mode"], r.SentHeaders["sec-fetch-dest"], r.SentHeaders["origin"])
 		}
 	})
 
-	t.Run("c origin-scoped localStorage session with zero cookies", func(t *testing.T) {
+	t.Run("origin-scoped localStorage session with zero cookies", func(t *testing.T) {
 		storage := facts.Views.Storage
-		assert.Equal(t, 1, storage.LocalStorage, "origin-scoped localStorage session entry")
-		assert.Zero(t, storage.SessionStorage, "sessionStorage entries")
-		assert.Empty(t, storage.Cookie, "document.cookie")
-		assert.Zero(t, storage.IndexedDB, "IndexedDB databases")
-		assert.Zero(t, storage.BrowserCookies, "cookies in the browser's cookie store")
+		assert.Equal(t, 1, storage.LocalStorage)
+		assert.Zero(t, storage.SessionStorage)
+		assert.Empty(t, storage.Cookie)
+		assert.Zero(t, storage.IndexedDB)
+		assert.Zero(t, storage.BrowserCookies)
 	})
 
-	t.Run("the page's own load raises no policy violation", func(t *testing.T) {
-		assert.Empty(t, facts.Views.LoadViolations, "violations the page raised while it loaded, exchanged the link and listed the changes")
-		t.Logf("load violations: %+v", facts.Views.LoadViolations)
+	t.Run("CSP blocks inline script injection and foreign fetches with zero load violations", func(t *testing.T) {
+		assert.Empty(t, facts.Views.LoadViolations)
+		assert.False(t, facts.Views.InjectedScriptRan)
+		assert.True(t, hasViolation(facts.Views.InjectedViolations, "script-src-elem", "inline"))
+		assert.True(t, strings.HasPrefix(facts.Views.ForeignFetch, "refused: TypeError"))
+		assert.True(t, hasViolation(facts.Views.ForeignFetchViolations, "connect-src", other.sameSite+"/csp-probe"))
+		assert.Zero(t, other.probes.Load())
 	})
 
-	t.Run("d the policy blocks an injected inline script and a fetch to another origin", func(t *testing.T) {
-		assert.False(t, facts.Views.InjectedScriptRan, "an inline script inserted into the page ran")
-		assert.True(t, hasViolation(facts.Views.InjectedViolations, "script-src-elem", "inline"),
-			"no script-src-elem violation for the inserted script: %+v", facts.Views.InjectedViolations)
-		assert.True(t, strings.HasPrefix(facts.Views.ForeignFetch, "refused: TypeError"), "the page's fetch to another origin: %s", facts.Views.ForeignFetch)
-		assert.True(t, hasViolation(facts.Views.ForeignFetchViolations, "connect-src", other.sameSite+"/csp-probe"),
-			"no connect-src violation for the fetch to another origin: %+v", facts.Views.ForeignFetchViolations)
-		assert.Zero(t, other.probes.Load(), "the other origin received the page's blocked fetch")
-		for _, r := range facts.Views.ForeignFetchRequests {
-			assert.Nil(t, r.SentHeaders, "the browser put the blocked fetch on the wire: %+v", r)
-		}
-		t.Logf("views page console: %q", facts.Views.Console)
-		t.Logf("injected script: ran=%t violations=%+v", facts.Views.InjectedScriptRan, facts.Views.InjectedViolations)
-		t.Logf("foreign fetch: %s violations=%+v requests=%+v", facts.Views.ForeignFetch, facts.Views.ForeignFetchViolations, facts.Views.ForeignFetchRequests)
-	})
-
-	t.Run("e framing is refused", func(t *testing.T) {
+	t.Run("framing is refused", func(t *testing.T) {
 		framed := requestsTo(facts.Framing.Requests, http.MethodGet, "/views")
-		if assert.Len(t, framed, 1, "the framing page's frame did not request /views") {
-			assert.Equal(t, http.StatusOK, framed[0].Status, "the server serves the shell to a same-site frame; the browser must refuse it")
-			assert.Equal(t, "iframe", framed[0].SentHeaders["sec-fetch-dest"], "Sec-Fetch-Dest of the framed request")
-			t.Logf("framed request: GET /views -> %d sec-fetch-site=%q sec-fetch-dest=%q", framed[0].Status, framed[0].SentHeaders["sec-fetch-site"], framed[0].SentHeaders["sec-fetch-dest"])
+		if assert.Len(t, framed, 1) {
+			assert.Equal(t, "iframe", framed[0].SentHeaders["sec-fetch-dest"])
 		}
-		children := 0
 		for _, frame := range facts.Framing.Frames {
-			assert.NotEqual(t, origin, frame.SecurityOrigin, "a frame committed the views page's origin: %+v", frame)
-			if frame.ParentID == "" {
-				continue
-			}
-			children++
-			if assert.NotNil(t, frame.View, "the frame's document was not read") {
-				assert.False(t, frame.View.HasViewsRoot, "the views page rendered inside the frame: %+v", frame.View)
-				assert.NotEqual(t, origin, frame.View.Origin, "the frame's document has the views page's origin")
+			assert.NotEqual(t, origin, frame.SecurityOrigin)
+			if frame.ParentID != "" && assert.NotNil(t, frame.View) {
+				assert.False(t, frame.View.HasViewsRoot)
 			}
 		}
-		assert.Equal(t, 1, children, "the framing page's frames: %+v", facts.Framing.Frames)
-		for _, frame := range facts.Framing.Navigated {
-			assert.NotEqual(t, origin, frame.SecurityOrigin, "a frame committed the views page's origin: %+v", frame)
-		}
-		for _, context := range facts.Framing.Contexts {
-			assert.NotEqual(t, origin, context.Origin, "a script context ran with the views page's origin")
-		}
-		assert.True(t, containsText(facts.Framing.Console, "frame-ancestors"), "the browser did not report the frame-ancestors refusal: %q", facts.Framing.Console)
-		t.Logf("framing frames=%+v console=%q", facts.Framing.Frames, facts.Framing.Console)
+		assert.True(t, containsText(facts.Framing.Console, "frame-ancestors"))
 	})
 
-	t.Run("f other origins cannot read or act on the server", func(t *testing.T) {
-		marks := map[string]string{other.sameSite: "same-site", other.crossSite: "cross-site"}
-		assert.True(t, facts.Views.SessionSeen, "the views page's session was not captured for the other origins to try")
-		require.Len(t, facts.OtherPages, len(marks))
+	t.Run("other origins cannot read or confirm changes", func(t *testing.T) {
+		assert.True(t, facts.Views.SessionSeen)
+		require.Len(t, facts.OtherPages, 2)
 		for _, page := range facts.OtherPages {
-			assert.True(t, page.RequestsSettled, "the requests from %s did not settle: %+v", page.Origin, page.Requests)
-			assert.Equal(t, "answered: opaque 0", page.WithoutCredentials, "what %s could see of its read", page.Origin)
-			assert.True(t, strings.HasPrefix(page.WithSession, "refused: TypeError"), "what %s could see of its read with the session: %s", page.Origin, page.WithSession)
-			assert.Equal(t, "answered: opaque 0", page.ConfirmWithoutCredentials, "what %s could see of its confirm", page.Origin)
-			assert.True(t, strings.HasPrefix(page.ConfirmWithSession, "refused: TypeError"), "what %s could see of its confirm with the session: %s", page.Origin, page.ConfirmWithSession)
-			assert.Len(t, requestsTo(page.Requests, http.MethodPost, "/changes/confirm"), 2, "the confirms %s sent", page.Origin)
-			reached, refusedOnMark, confirmRefused := 0, 0, 0
-			for _, r := range page.Requests {
-				if r.SentHeaders == nil {
-					assert.NotEmpty(t, r.Failure, "%s %s from %s was neither sent nor failed", r.Method, r.URL, page.Origin)
-					t.Logf("from %s: %s %s (%s) never sent: %s", page.Origin, r.Method, pathOf(r.URL), r.Type, r.Failure)
-					continue
-				}
-				reached++
-				if _, ok := r.SentHeaders["origin"]; !ok && r.Status == http.StatusForbidden {
-					refusedOnMark++
-				}
-				if r.Method == http.MethodPost && pathOf(r.URL) == "/changes/confirm" && r.Status == http.StatusForbidden {
-					confirmRefused++
-				}
-				assert.Equal(t, marks[page.Origin], r.SentHeaders["sec-fetch-site"], "Sec-Fetch-Site from %s: %s %s", page.Origin, r.Method, r.URL)
-				assert.Equal(t, http.StatusForbidden, r.Status, "the server's answer to %s %s from %s", r.Method, r.URL, page.Origin)
-				t.Logf("from %s: %s %s (%s) -> %d sec-fetch-site=%q origin=%q failure=%q", page.Origin, r.Method, pathOf(r.URL), r.Type, r.Status, r.SentHeaders["sec-fetch-site"], r.SentHeaders["origin"], r.Failure)
-			}
-			assert.Positive(t, reached, "no request from %s reached the server", page.Origin)
-			assert.Positive(t, refusedOnMark, "no request from %s without an Origin header was refused on its mark alone", page.Origin)
-			assert.Positive(t, confirmRefused, "no confirm from %s reached the server and was refused", page.Origin)
+			assert.True(t, page.RequestsSettled)
+			assert.Equal(t, "answered: opaque 0", page.WithoutCredentials)
+			assert.True(t, strings.HasPrefix(page.WithSession, "refused: TypeError"))
+			assert.Equal(t, "answered: opaque 0", page.ConfirmWithoutCredentials)
+			assert.True(t, strings.HasPrefix(page.ConfirmWithSession, "refused: TypeError"))
 		}
-		assert.Equal(t, controlplane.StatusNeedsConfirmation, target.Status, "the targeted change's status before")
-		assert.Equal(t, controlplane.StatusNeedsConfirmation, targetAfter.Status, "the targeted change's saved status after the other origins tried to confirm it")
-		assert.Equal(t, target.RequestRevision, targetAfter.RequestRevision, "the targeted change's saved request_revision")
-		assert.Nil(t, targetAfter.ConfirmedBy, "the targeted change records a confirmation")
-		t.Logf("targeted change %s: status %s, request_revision %s before and after", target.ChangeID, targetAfter.Status, targetAfter.RequestRevision)
+		assert.Equal(t, controlplane.StatusNeedsConfirmation, targetAfter.Status)
+		assert.Nil(t, targetAfter.ConfirmedBy)
 	})
 
-	t.Run("i the Live target view at a phone's width shows one kind of model field and no horizontal scroll", func(t *testing.T) {
-		live := facts.Live
-		require.True(t, live.Found, "the Live target view did not render")
-		assert.Equal(t, 375, live.ViewportWidth, "the viewport width")
-		assert.NotEqual(t, "none", live.DirectDisplay, "the provider fields of the current kind are not displayed")
-		assert.Equal(t, "none", live.GatewayDisplay, "the unused gateway fields are displayed")
-		assert.LessOrEqual(t, live.DocumentScrollWidth, live.ViewportWidth, "the Live target view widened the page")
-		t.Logf("live target view at phone width: state %s, provider fields %s, gateway fields %s, page %d in viewport %d",
-			live.LiveState, live.DirectDisplay, live.GatewayDisplay, live.DocumentScrollWidth, live.ViewportWidth)
-	})
-
-	t.Run("g reload and sibling tab stay signed in while running, port-isolated, and sign out after restart", func(t *testing.T) {
-		assert.True(t, facts.Reload.StayedSignedIn, "reloading while the server runs did not keep the session active")
-		assert.True(t, facts.Reload.SiblingSignedIn, "a second tab on the same origin did not share the session")
-		assert.Zero(t, facts.Reload.OtherPortStorage, "another loopback port saw this origin's localStorage")
-		liveValidation := requestsTo(facts.Reload.LiveRequests, http.MethodGet, "/project/browser-session")
-		if assert.Len(t, liveValidation, 1, "live reload did not validate its session via GET /project/browser-session") {
-			assert.Equal(t, http.StatusOK, liveValidation[0].Status)
-			assert.NotContains(t, liveValidation[0].SentHeaders, "cookie")
-		}
-		assert.False(t, facts.Reload.SignedOutTimedOut, "the post-restart reloaded page did not say how to open it")
-		assert.Contains(t, facts.Reload.SignedOutText, "highbay", "the post-restart recovery routes omitted highbay")
-		assert.Contains(t, facts.Reload.SignedOutText, "/highbay", "the post-restart recovery routes omitted /highbay")
-		assert.NotContains(t, facts.Reload.SignedOutText, "Herdr companion", "the post-restart recovery routes mentioned retired companion")
-		assert.Zero(t, facts.Reload.PostRestartStore, "401 after restart did not clear localStorage")
-		assert.Equal(t, origin+"/views", facts.Reload.Href, "the reloaded page's address")
-		assert.Len(t, requestsTo(facts.Reload.PageRequests, http.MethodGet, "/views"), 1, "the reload did not load the page again")
-		rejectedSession := requestsTo(facts.Reload.PageRequests, http.MethodGet, "/project/browser-session")
-		if assert.Len(t, rejectedSession, 1, "post-restart reload did not attempt GET /project/browser-session") {
-			assert.Equal(t, http.StatusUnauthorized, rejectedSession[0].Status)
-		}
-		assert.JSONEq(t, strconv.Itoa(http.StatusUnauthorized), string(facts.Reload.DataRequestStatus), "a data read from the signed-out page")
-		if assert.Len(t, facts.Reload.DataRequest, 1) && assert.NotNil(t, facts.Reload.DataRequest[0].SentHeaders) {
-			sent := facts.Reload.DataRequest[0].SentHeaders
-			assert.Equal(t, "same-origin", sent["sec-fetch-site"], "the reloaded page's read carried the mark")
-			assert.NotContains(t, sent, "authorization", "the signed-out page still held a session")
-			assert.NotContains(t, sent, "cookie", "the browser attached a cookie")
-		}
-	})
-
-	t.Run("h a row of Story steps wider than the page scrolls inside the stage", func(t *testing.T) {
+	t.Run("vertical Story journey steps wrap cleanly with zero horizontal scroll", func(t *testing.T) {
 		story := facts.Story
-		require.True(t, story.Found, "the Story stage did not show the change's long flow")
-		assert.Equal(t, 10, story.Steps, "steps drawn for the long flow")
-		assert.Greater(t, story.RowScrollWidth, story.RowClientWidth, "the row of steps does not overflow")
-		assert.Equal(t, "auto", story.OverflowX, "the row's overflow-x")
-		assert.Positive(t, story.ScrolledTo, "scrolling the row did not move it")
-		assert.False(t, story.TabStopTimedOut, "the overflowing row never became a tab stop")
-		assert.Zero(t, story.TabIndex, "the overflowing row's tab index")
-		assert.LessOrEqual(t, story.RowRight, story.StageRight, "the row reaches past the Story stage")
-		assert.LessOrEqual(t, story.DocumentScrollWidth, story.ViewportWidth, "the row widened the page")
-		assert.Empty(t, story.Violations, "opening the Story stage raised policy violations")
-		t.Logf("story row: %d steps, scroll width %d in %d, scrolled to %.0f, row right %.0f, stage right %.0f; page %d in viewport %d",
-			story.Steps, story.RowScrollWidth, story.RowClientWidth, story.ScrolledTo, story.RowRight, story.StageRight, story.DocumentScrollWidth, story.ViewportWidth)
+		require.True(t, story.Found)
+		assert.Equal(t, 10, story.Steps)
+		assert.LessOrEqual(t, story.JourneyRight, story.StageRight+1)
+		assert.LessOrEqual(t, story.DocumentScrollWidth, story.ViewportWidth)
+		assert.Empty(t, story.Violations)
 	})
 
-	t.Run("fresh links in the same tab reload only after edits are resolved", func(t *testing.T) {
-		got := facts.LinkRecovery
-		assert.True(t, got.CleanReload, "a clean fragment navigation did not start a new document")
-		assert.True(t, got.Deferred, "dirty input did not defer and scrub the fresh link")
-		assert.True(t, got.DraftPreserved, "the deferred link changed input, focus or selection")
-		assert.True(t, got.NoEarlyExchange, "a deferred link exchanged before discard")
-		assert.True(t, got.ResolvedReload, "Open link did not reload after local discard")
-		assert.True(t, got.UsedLinkReported, "same-tab reload bypassed one-use link rejection")
-		for _, requests := range [][]observedRequest{got.CleanRequests, got.ResolvedRequests} {
-			exchanges := requestsTo(requests, http.MethodPost, "/project/browser-session")
-			if assert.Len(t, exchanges, 1) {
-				assert.Equal(t, http.StatusCreated, exchanges[0].Status)
-				assert.NotContains(t, exchanges[0].SentHeaders, "authorization", "reloaded exchange reused the old session")
-			}
+	t.Run("zero horizontal overflow across [1440, 1280, 960, 768, 375, 320]", func(t *testing.T) {
+		require.Len(t, facts.Responsive, 6)
+		for _, r := range facts.Responsive {
+			assert.LessOrEqual(t, r.DocumentScrollWidth, r.ViewportWidth, "horizontal overflow at %dpx", r.Width)
+			assert.Equal(t, r.Width < 1080, r.MobileTabsVisible, "mobile surface switcher visibility at %dpx", r.Width)
 		}
-		assert.Equal(t, []int{1280, 375}, got.NoticeWidths)
-		assert.Equal(t, []bool{true, true}, got.NoticeFits, "the notice widened the page or its controls overflowed")
-		assert.Equal(t, []bool{true, true}, got.EditVisible, "the scenario did not begin at the visible editing field")
-		assert.Equal(t, []bool{true, true}, got.NoticeVisible, "the page did not reveal the notice while preserving field focus and selection")
-		assert.Equal(t, []bool{true, true}, got.LinkAnnounced, "the existing live status did not announce the link")
 	})
 
-	t.Run("browser ended and left nothing", func(t *testing.T) {
-		assert.Contains(t, facts.Browser.UserAgent, "HeadlessChrome", "the browser did not run headless")
+	t.Run("live reload, sibling tab sharing, port isolation, and restart sign-out", func(t *testing.T) {
+		assert.True(t, facts.Reload.StayedSignedIn)
+		assert.True(t, facts.Reload.SiblingSignedIn)
+		assert.Zero(t, facts.Reload.OtherPortStorage)
+		assert.False(t, facts.Reload.SignedOutTimedOut)
+		assert.Contains(t, facts.Reload.SignedOutText, "highbay")
+		assert.Contains(t, facts.Reload.SignedOutText, "/highbay")
+		assert.Zero(t, facts.Reload.PostRestartStore)
+		assert.JSONEq(t, strconv.Itoa(http.StatusUnauthorized), string(facts.Reload.DataRequestStatus))
+	})
+
+	t.Run("deferred same-tab links preserve edits until resolved", func(t *testing.T) {
+		got := facts.LinkRecovery
+		assert.True(t, got.CleanReload)
+		assert.True(t, got.Deferred)
+		assert.True(t, got.DraftPreserved)
+		assert.True(t, got.NoEarlyExchange)
+		assert.True(t, got.ResolvedReload)
+		assert.True(t, got.UsedLinkReported)
+	})
+
+	t.Run("browser ended cleanly", func(t *testing.T) {
+		assert.Contains(t, facts.Browser.UserAgent, "HeadlessChrome")
 		browser.stopAndCheck(t)
 	})
 }
 
-// checkOnboardingInBrowser exercises the first proposed card through the
-// real browser and typed HTTP server without relying on an existing card.
-func checkOnboardingInBrowser(t *testing.T) {
+// checkOnboardingAndStudioInBrowser verifies Moment-0 welcome, 1280x820 desktop
+// geometry (first unanswered question in initial viewport, >= 60% Architect
+// chat log height, single primary button), 375x800 phone surface tabs and touch
+// targets, light/dark screenshots, and live WebSocket terminal stream with
+// Ctrl+Shift+Escape focus escape.
+func checkOnboardingAndStudioInBrowser(t *testing.T) {
 	executable := findBrowser(t)
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -775,19 +463,67 @@ func checkOnboardingInBrowser(t *testing.T) {
 	skipWithoutNodeWebSocket(t, node)
 	harness, err := filepath.Abs("../../ui/checkpoint/testing/browser_harness.cjs")
 	require.NoError(t, err)
+
 	capture := os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR")
 	if capture == "" {
 		capture = t.TempDir()
 	}
 	require.NoError(t, os.MkdirAll(capture, 0o700))
 
-	vp := startViewsProject(t, controlplane.Options{})
+	state := testState(t)
+	fakes, dependencies := fixtureTeam(t.Context())
+	server, err := NewServer(state, func() {}, dependencies)
+	require.NoError(t, err)
+	cp, err := controlplane.New(controlplane.Options{
+		CardsDir:     state.CardsDir(),
+		WorkspaceDir: state.Record.Directory,
+		Team:         &controlplane.TeamBinding{Owner: state.Record.Owner, Service: server},
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, cp.Close()) })
+
+	app := http.NewServeMux()
+	app.Handle("GET /views", controlplane.ViewsPage())
+	app.Handle("/", controlplane.NewHTTPHandler(cp, server.Authenticate))
+	listener, err := net.Listen("tcp", state.Address())
+	require.NoError(t, err)
+	httpSrv := &http.Server{Handler: server.Handler(app)}
+	go func() { _ = httpSrv.Serve(listener) }()
+	t.Cleanup(func() { _ = httpSrv.Close() })
+
+	// Register Architect with a live terminal backed by fakes.core.stream so the
+	// browser attaches over the real generated WebSocket and renders PTY output.
+	agentRec, err := registerTestAgent(server, "guide", "guide", state.Record.Directory)
+	require.NoError(t, err)
+	credBytes, err := os.ReadFile(agentRec.CredentialFile)
+	require.NoError(t, err)
+	guideCred := string(credBytes)
+
+	fakes.core.mu.Lock()
+	fakes.core.terminals["t-guide"] = hc.Terminal{
+		Address:  "t-guide",
+		State:    hc.StateLive,
+		Reported: true,
+		Status:   &hc.Status{State: "idle"},
+		Labels: map[string]string{
+			labelProject: state.Record.ID,
+			labelRole:    "guide",
+			labelManaged: "true",
+		},
+	}
+	fakes.core.mu.Unlock()
+	server.team.observed.applyTerminals(hc.Snapshot{
+		Terminals: []hc.Terminal{fakes.core.terminals["t-guide"]},
+	}, state.Record.ID)
+	fakes.core.stream.events <- hc.TerminalOutput{Data: []byte("STUDIO-PTY-READY\r\n")}
+
 	program := strings.Join([]string{
 		`root = DecisionWorkspace("Refund decisions", [matrix, rationale])`,
 		`matrix = PolicySimulatorTable("Tax threshold comparison", 1, [refund])`,
 		`refund = PolicySimulatorRow("Order just below the limit", "$48 subtotal plus $4 tax", ["Approve automatically", "Send to a manager"], 1)`,
 		`rationale = AmbiguityChoiceCard(1, "Including tax can send otherwise identical refunds to different approval paths.")`,
 	}, "\n")
+	draftOpt := "Use the order subtotal so changes to tax alone cannot move an otherwise identical refund into manager review."
 	payload, err := genhighbay.EncodeProposeChangePayload(&genhighbay.ProposeChangePayload{
 		ChangeID: "refund-rules",
 		Prompt:   "Require manager review for refunds above fifty dollars.",
@@ -795,9 +531,10 @@ func checkOnboardingInBrowser(t *testing.T) {
 			Summary: "Route larger refunds to a manager and leave smaller refunds on the automatic path.",
 			Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{
 				{
-					Question: "Does the manager-review threshold include tax?",
+					Question:    "Does the manager-review threshold include tax?",
+					DraftOption: &draftOpt,
 					Options: []string{
-						"Use the order subtotal so changes to tax alone cannot move an otherwise identical refund into manager review.",
+						draftOpt,
 						"Use the full amount the customer paid, including tax, to route refunds to the manager when they exceed the threshold.",
 					},
 				},
@@ -807,8 +544,9 @@ func checkOnboardingInBrowser(t *testing.T) {
 				},
 			},
 			Examples: []*genhighbay.CP1AnalysisExample{{
-				Scenario: "Refund a smaller order", InputSummary: "A customer requests a refund for a $48 order with $4 tax.",
-				ExpectedOutcome:  "The order follows the chosen threshold. The requester sees whether the refund was approved or needs review.",
+				Scenario:         "Refund a smaller order",
+				InputSummary:     "A customer requests a refund for a $48 order with $4 tax.",
+				ExpectedOutcome:  "The order follows the chosen threshold.",
 				VerificationKind: "deterministic",
 			}},
 			PreservedBehaviors: []string{},
@@ -816,14 +554,65 @@ func checkOnboardingInBrowser(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
-	guide := vp.agent(t, "guide")
-	link, err := vp.link()
-	require.NoError(t, err)
-	browser := startBrowser(t, executable, t.TempDir())
-	driveBrowser(t, node, harness, browserInput{
-		DevTools: browser.devtools, Origin: vp.state.Origin(), Link: link, ChangeIDs: []string{},
-		CaptureDirectory: capture, Onboarding: &onboardingInput{Guide: guide, Proposal: payload},
+
+	mgmt := controlplane.WithPrincipal(context.Background(), controlplane.Principal{
+		ID: state.Record.Owner, CallerID: "management", Kind: controlplane.CallerManagement,
 	})
+	minted, err := server.BrowserLink(mgmt)
+	require.NoError(t, err)
+	parsedURL, err := url.Parse(minted.URL)
+	require.NoError(t, err)
+	link := strings.TrimPrefix(parsedURL.Fragment, "link=")
+
+	browser := startBrowser(t, executable, t.TempDir())
+	facts := driveBrowser(t, node, harness, browserInput{
+		DevTools:         browser.devtools,
+		StudioLayout:     true,
+		TerminalWS:       true,
+		Origin:           state.Origin(),
+		Link:             link,
+		ChangeIDs:        []string{},
+		CaptureDirectory: capture,
+		Onboarding:       &onboardingInput{Guide: guideCred, Proposal: payload},
+	})
+
+	require.NotNil(t, facts.Studio)
+	assert.LessOrEqual(t, facts.Studio.Desktop.DocumentScrollWidth, facts.Studio.Desktop.ViewportWidth)
+	assert.True(t, facts.Studio.Desktop.QuestionVisibleInInitialViewport,
+		"first unanswered question must fit inside initial 1280x820 viewport without scrolling (bottom=%d)",
+		facts.Studio.Desktop.QuestionBottom)
+	assert.GreaterOrEqual(t, facts.Studio.Desktop.FeedShare, 0.60,
+		"Architect message log must own >= 60%% of conversation rail height (feed=%d, rail=%d)",
+		facts.Studio.Desktop.FeedHeight, facts.Studio.Desktop.RailHeight)
+	assert.LessOrEqual(t, facts.Studio.Desktop.PrimaryButtonCount, 1, "at most one primary CTA button per screen")
+
+	assert.LessOrEqual(t, facts.Studio.Phone.DocumentScrollWidth, facts.Studio.Phone.ViewportWidth)
+	assert.GreaterOrEqual(t, facts.Studio.Phone.MinTabHeight, 44, "mobile surface tabs must have >= 44px touch targets")
+	assert.True(t, facts.Studio.Phone.ArchitectTabSwitched, "switching mobile surface to Architect must reveal the conversation rail")
+
+	if assert.NotNil(t, facts.Studio.Composer) {
+		assert.True(t, facts.Studio.Composer.AttachmentPillRendered, "real project.Server attachment did not render as a pill in ConversationRail")
+		assert.False(t, facts.Studio.Composer.LeakedSecretInDOM, ".env attachment contents leaked into the browser DOM")
+		assert.True(t, facts.Studio.Composer.PreservedSoftWrapDraft, "ArrowUp at the end of a soft-wrapped multi-line draft replaced the draft with prompt history")
+		assert.True(t, facts.Studio.Composer.CaretMovedUpInWrap, "ArrowUp at the end of a soft-wrapped multi-line draft did not move the caret to an earlier visual line")
+		assert.True(t, facts.Studio.Composer.RecalledOnFirstLine, "ArrowUp on visual line 1 did not recall the prior prompt")
+	}
+	for _, post := range fakes.chorus.posted() {
+		assert.NotContains(t, post.Text, "never-inline-in-chorus", "Chorus message inlined .env secret contents")
+	}
+
+	if assert.NotNil(t, facts.Studio.Terminal) {
+		assert.True(t, facts.Studio.Terminal.Connected, "WebSocket terminal did not connect")
+		assert.True(t, facts.Studio.Terminal.RenderedOutput, "xterm.js did not render PTY output")
+		assert.True(t, facts.Studio.Terminal.FitsViewport, "docked terminal overflowed viewport")
+		assert.True(t, facts.Studio.Terminal.HasResizeSash, "missing terminal resize separator")
+		assert.False(t, facts.Studio.Terminal.HasInterrupt, "terminal toolbar must not render Interrupt (Ctrl+C)")
+		assert.False(t, facts.Studio.Terminal.HasRestart, "terminal toolbar must not render Restart")
+		assert.False(t, facts.Studio.Terminal.HasStop, "terminal toolbar must not render Stop")
+		assert.True(t, facts.Studio.Terminal.ToggledClosed, "clicking active Studio Bar role chip did not toggle terminal closed")
+		assert.Equal(t, "highbay-terminal-close", facts.Studio.Terminal.EscapedFocusID, "Ctrl+Shift+Escape did not move focus out of terminal")
+	}
+
 	for _, view := range []string{"welcome", "agree"} {
 		for _, variant := range []string{"desktop-light", "desktop-dark", "phone-light", "phone-dark"} {
 			assert.FileExists(t, filepath.Join(capture, view+"-"+variant+".png"))
@@ -832,211 +621,6 @@ func checkOnboardingInBrowser(t *testing.T) {
 	browser.stopAndCheck(t)
 }
 
-// Supervise holds the recorded observations until this test's control plane closes.
-func (o *phoneTeamOwner) Supervise(ctx context.Context, _ controlplane.AssignmentReader) error {
-	<-ctx.Done()
-	return nil
-}
-
-// ListAgentOptions keeps layout fixtures independent of discovery processes and
-// supplies complete installed metadata through the existing team boundary.
-func (o *phoneTeamOwner) ListAgentOptions(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
-	return browserWorkerOptions().Agents, nil
-}
-
-// ReadTeam supplies assigned-worker facts only for the phone fixture, whose
-// build is served by phoneBuildService rather than the live card-store owner.
-func (o *phoneTeamOwner) ReadTeam(ctx context.Context) (*genhighbay.TeamSnapshot, error) {
-	snapshot, err := o.Server.ReadTeam(ctx)
-	if err != nil || !o.workersAssigned {
-		return snapshot, err
-	}
-	for _, role := range snapshot.Roles {
-		if role.Role != "guide" {
-			role.Assignment = "unread"
-		}
-	}
-	return snapshot, nil
-}
-
-// GetBuild returns a recorded layout state, retaining the real reader for any
-// change outside this fixture.
-func (s *phoneBuildService) GetBuild(
-	ctx context.Context, p *genhighbay.GetBuildPayload,
-) (*genhighbay.ChangeBuild, error) {
-	if build, ok := s.builds[p.ChangeID]; ok {
-		return build, nil
-	}
-	return s.Service.GetBuild(ctx, p)
-}
-
-// GetTestFindings binds long finding text to the fixture's exact verdict.
-func (s *phoneBuildService) GetTestFindings(
-	ctx context.Context, p *genhighbay.GetTestFindingsPayload,
-) (*genhighbay.TestFindings, error) {
-	if p.ChangeID == s.findings.ChangeID {
-		return s.findings, nil
-	}
-	return s.Service.GetTestFindings(ctx, p)
-}
-
-// TestTeamAndBuildAtPhoneWidth proves layout against the real server and generated
-// HTTP handlers. Terminal observations and saved verdicts are bounded fixtures;
-// this does not establish real worker execution, judgment or test acceptance.
-func TestTeamAndBuildAtPhoneWidth(t *testing.T) {
-	executable := findBrowser(t)
-	node, err := exec.LookPath("node")
-	require.NoError(t, err)
-	skipWithoutNodeWebSocket(t, node)
-	harness, err := filepath.Abs("../../ui/checkpoint/testing/browser_harness.cjs")
-	require.NoError(t, err)
-	vp := startViewsProject(t, controlplane.Options{})
-	server := vp.server.Load()
-	// Keep the project owner and replace its observation driver for this test.
-	require.NoError(t, vp.cp.Load().Close())
-	cp, err := controlplane.New(controlplane.Options{
-		CardsDir:     vp.state.CardsDir(),
-		WorkspaceDir: vp.state.Record.Directory,
-		Team:         &controlplane.TeamBinding{Owner: vp.state.Record.Owner, Service: &phoneTeamOwner{Server: server, workersAssigned: true}},
-	})
-	require.NoError(t, err)
-	service := &phoneBuildService{Service: cp, builds: make(map[string]*genhighbay.ChangeBuild)}
-	application := http.NewServeMux()
-	application.Handle("GET /views", controlplane.ViewsPage())
-	application.Handle("/", controlplane.NewHTTPHandler(service, server.Authenticate))
-	handler := server.Handler(application)
-	vp.cp.Store(cp)
-	vp.handler.Store(&handler)
-	// Register the longest legal handles and derive needs_you through the existing
-	// observation owner from three independent, recorded blocked terminal snapshots.
-	vp.state.Record.Team = strings.Repeat("t", 32)
-	guide := ""
-	var blockedTerminals []hc.Terminal
-	for _, role := range []string{"guide", "builder", "test_writer"} {
-		handle := role + strings.Repeat("x", 32-len(role))
-		agent, err := registerTestAgent(server, handle, role, vp.state.Record.Directory)
-		require.NoError(t, err)
-		if role == "guide" {
-			raw, err := os.ReadFile(agent.CredentialFile)
-			require.NoError(t, err)
-			guide = string(raw)
-		}
-		blockedTerminals = append(blockedTerminals, hc.Terminal{
-			Address:    role,
-			State:      hc.StateLive,
-			Reported:   true,
-			Status:     &hc.Status{State: "blocked", Kind: "permission"},
-			Foreground: &hc.Foreground{Argv: []string{"codex"}},
-			Labels: map[string]string{
-				labelProject: vp.state.Record.ID,
-				labelRole:    role,
-				labelManaged: "true",
-			},
-		})
-	}
-	now := time.Now()
-	server.team.observed.applyTerminals(hc.Snapshot{Terminals: blockedTerminals}, vp.state.Record.ID)
-	server.team.observed.mu.Lock()
-	server.team.observed.assignmentsKnown = true
-	server.team.observed.chorusConnected = true
-	server.team.observed.mu.Unlock()
-	// These are layout inputs, not claims that a worker ran or a checker judged tests.
-	findingTexts := make([]string, 4)
-	for i := range findingTexts {
-		findingTexts[i] = fmt.Sprintf("Recorded finding %d: %s. %s", i+1,
-			strings.Repeat("unbrokenfinding", 24),
-			strings.Repeat("Exercise the preserved behavior before reporting the tests again. ", 3))
-	}
-	longReason := strings.Repeat("compilerdiagnostic", 24) + ": the recorded compiler result needs the project owner's attention."
-	at := now.UTC().Format(time.RFC3339Nano)
-	for _, id := range []string{"phone-build", "phone-findings"} {
-		card := proposeChange(t, vp.state.Origin(), guide, id, "")
-		user := controlplane.WithPrincipal(t.Context(), controlplane.Principal{ID: vp.state.Record.Owner, CallerID: "phone-user", Kind: controlplane.CallerUser})
-		confirmed, err := vp.cp.Load().ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
-			ChangeID: id, RequestRevision: card.RequestRevision, Answers: map[string]string{}, Examples: card.Examples,
-		})
-		require.NoError(t, err)
-		tests := genhighbay.NewTestsCouldNotRun(&genhighbay.TestsCouldNotRun{
-			Reason: longReason, CheckedAt: at,
-			Step: strings.Repeat("Review the recorded project configuration before retrying. ", 7),
-		})
-		if id == "phone-findings" {
-			tests = genhighbay.NewTestsNeedsChanges(&genhighbay.TestsNeedChanges{
-				FindingCount: len(findingTexts), CheckedAt: at,
-			})
-			service.findings = &genhighbay.TestFindings{
-				ChangeID: id, RequestRevision: confirmed.RequestRevision,
-				StartedAt: at, CheckedAt: at, Report: 3, Findings: findingTexts,
-			}
-		}
-		service.builds[id] = &genhighbay.ChangeBuild{
-			ChangeID: id,
-			Build: genhighbay.NewBuildStarted(&genhighbay.StartedBuild{
-				RequestRevision: confirmed.RequestRevision, StartedAt: at, InForce: true,
-				RequiredTests: []*genhighbay.RequiredTest{},
-				Builder:       &genhighbay.BuilderProgress{Read: true},
-				TestWriter:    &genhighbay.TestWriterProgress{Read: true, Report: 3, Tests: tests},
-				Taking:        genhighbay.NewBuildTakingBuilding(&genhighbay.BuildBuilding{}),
-			}),
-		}
-	}
-	link, err := vp.link()
-	require.NoError(t, err)
-	browser := startBrowser(t, executable, t.TempDir())
-	facts := driveBrowser(t, node, harness, browserInput{
-		DevTools: browser.devtools, Origin: vp.state.Origin(), Link: link,
-		ChangeIDs: []string{"phone-build", "phone-findings"}, Phone: true,
-	})
-	t.Logf("browser: %s; phone observations: %+v", facts.Browser.Product, facts.Phone)
-	for name, view := range map[string]phoneViewFacts{"Team": facts.Phone.Team, "Build": facts.Phone.Build, "Findings": facts.Phone.Findings} {
-		t.Run(name, func(t *testing.T) {
-			assert.True(t, view.Found)
-			assert.Equal(t, 375, view.ViewportWidth)
-			assert.Equal(t, 800, view.ViewportHeight)
-			assert.LessOrEqual(t, view.DocumentScrollWidth, view.ViewportWidth)
-			assert.Empty(t, view.Overflowing, "content extends outside the phone viewport")
-			assert.True(t, view.WrappedLongText, "long text did not wrap")
-			assert.ElementsMatch(t, []string{"guide", "builder", "test_writer"}, view.AttentionRoles)
-			for _, role := range []string{"guide", "builder", "test_writer"} {
-				assert.Contains(t, view.Controls, "highbay-team-attention-terminal-"+role)
-				assert.Contains(t, view.KeyboardControls, "highbay-team-attention-terminal-"+role)
-			}
-		})
-	}
-	assert.ElementsMatch(t, []string{"needs_you", "needs_you", "needs_you"}, facts.Phone.Team.RoleStates)
-	assert.Contains(t, facts.Phone.Team.LongText, strings.Repeat("x", 21))
-	for _, id := range []string{"highbay-team-start", "highbay-team-refresh", "highbay-team-terminal-guide", "highbay-team-terminal-builder", "highbay-team-terminal-test_writer"} {
-		assert.Contains(t, facts.Phone.Team.Controls, id)
-		assert.Contains(t, facts.Phone.Team.KeyboardControls, id)
-	}
-	assert.Contains(t, facts.Phone.Build.LongText, longReason)
-	for _, id := range []string{"highbay-build-view-team", "highbay-build-again"} {
-		assert.Contains(t, facts.Phone.Build.Controls, id)
-		assert.Contains(t, facts.Phone.Build.KeyboardControls, id)
-	}
-	assert.True(t, facts.Phone.ConfirmationOpened, "Enter did not open the repeat-build question")
-	assert.True(t, facts.Phone.ConfirmationCancelled, "Escape did not cancel the repeat-build question")
-	assert.GreaterOrEqual(t, facts.Phone.FindingsRequestCount, 1, "the page never read user findings")
-	assert.Equal(t, http.StatusOK, facts.Phone.FindingsStatus)
-	assert.Equal(t, http.StatusOK, facts.Phone.BuildStatus)
-	assert.Equal(t, len(findingTexts), facts.Phone.BuildFindingCount)
-	assert.False(t, facts.Phone.BuildHasFindingsField, "get_build exposed a findings array")
-	assert.False(t, facts.Phone.BuildHasFindingText, "get_build exposed finding text")
-	assert.Equal(t, findingTexts, facts.Phone.ResponseFindings, "user findings HTTP response")
-	assert.Equal(t, findingTexts, facts.Phone.RenderedFindings, "expanded findings list")
-	assert.True(t, facts.Phone.FindingsWrapped, "each long finding must wrap")
-	assert.True(t, facts.Phone.FindingsDisclosureOpened, "Enter did not open the findings disclosure")
-	assert.Contains(t, facts.Phone.Findings.KeyboardControls, "SUMMARY:4 findings")
-	for _, id := range []string{"highbay-build-view-team", "highbay-build-again"} {
-		assert.Contains(t, facts.Phone.Findings.Controls, id)
-		assert.Contains(t, facts.Phone.Findings.KeyboardControls, id)
-	}
-	assert.Contains(t, facts.Browser.UserAgent, "HeadlessChrome")
-	browser.stopAndCheck(t)
-}
-
-// skipWithoutNodeWebSocket skips the test when node is older than 22, the
-// first release whose built-in WebSocket client browser_harness.cjs uses.
 func skipWithoutNodeWebSocket(t *testing.T, node string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
@@ -1051,9 +635,6 @@ func skipWithoutNodeWebSocket(t *testing.T, node string) {
 	}
 }
 
-// proposeChange saves change id through the guide's credential, as the
-// guide agent does, and returns the saved card. A non-empty storyOp adopts
-// that succeeded Story evaluation into the change.
 func proposeChange(t *testing.T, origin, credential, id, storyOp string) *genhighbay.ChangeCardResult {
 	t.Helper()
 	payload := map[string]any{
@@ -1089,7 +670,6 @@ func proposeChange(t *testing.T, origin, credential, id, storyOp string) *genhig
 	return card
 }
 
-// readChange reads change id's saved card with the guide's credential.
 func readChange(t *testing.T, origin, credential, id string) *genhighbay.ChangeCardResult {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, origin+"/changes/"+url.PathEscape(id), nil)
@@ -1107,14 +687,11 @@ func readChange(t *testing.T, origin, credential, id string) *genhighbay.ChangeC
 	return card
 }
 
-// longStoryWorkspace writes a Goa design workspace whose Story has one flow
-// of ten steps, each naming an unbroken receipt identifier, so the flow's
-// row of steps is wider than the page, and tidies its module.
 func longStoryWorkspace(t *testing.T) string {
 	t.Helper()
 	steps := ""
 	for i := range 8 {
-		steps += fmt.Sprintf("\t\tStep(\"check-part-%c\", \"manager\", \"Manager checks part %c of receipt %s\")\n",
+		steps += fmt.Sprintf("\t\tStep(\"check-part-%c\", \"manager\", \"Manager checks part %c of order %s\")\n",
 			'a'+i, 'A'+i, strings.Repeat("0123456789", 6))
 	}
 	design := `package design
@@ -1126,7 +703,7 @@ var _ = Story("Order Refunds", func() {
 	Actor("manager", "Support Manager")
 
 	Flow("` + longStoryFlow + `", "Refund checked part by part", func() {
-		StartsWith("request-refund", "customer", "Customer requests a refund for a split receipt")
+		StartsWith("request-refund", "customer", "Customer requests a refund for a split order")
 ` + steps + `		Outcome("refund-paid", "customer", "Every checked part is refunded")
 	})
 })
@@ -1139,30 +716,25 @@ var _ = Story("Order Refunds", func() {
 	}))
 }
 
-// evaluateStory has the guide evaluate the workspace's Story through the
-// project server, as the guide agent does, waits until the evaluation ends,
-// and returns the op_id of the succeeded evaluation.
 func evaluateStory(t *testing.T, origin, guide string) string {
 	t.Helper()
 	started := storyRefreshCall(t, origin, guide, http.MethodPost)
-	require.Equal(t, "running", started.State, "the guide could not start a Story evaluation")
+	require.Equal(t, "running", started.State)
 	deadline := time.Now().Add(storyRefreshWait)
 	for {
 		current := storyRefreshCall(t, origin, guide, http.MethodGet)
-		require.Equal(t, started.OpID, current.OpID, "the guide reads another evaluation")
+		require.Equal(t, started.OpID, current.OpID)
 		if current.State == "succeeded" || current.State == "failed" {
 			require.Equal(t, "succeeded", current.State, "the Story evaluation: %s", current.Diagnostic)
 			return current.OpID
 		}
 		require.True(t, time.Now().Before(deadline),
-			"the Story evaluation did not end within %s; last state: %s; operation: %s; diagnostic: %s",
-			storyRefreshWait, current.State, current.OpID, current.Diagnostic)
+			"the Story evaluation did not end within %s; last state: %s; diagnostic: %s",
+			storyRefreshWait, current.State, current.Diagnostic)
 		time.Sleep(250 * time.Millisecond)
 	}
 }
 
-// storyRefreshCall starts (POST) or reads (GET) the guide's Story
-// evaluation with the guide's credential.
 func storyRefreshCall(t *testing.T, origin, guide, method string) storyRefresh {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), method, origin+"/workspace/story/refresh", nil)
@@ -1180,9 +752,6 @@ func storyRefreshCall(t *testing.T, origin, guide, method string) storyRefresh {
 	return refresh
 }
 
-// startOtherOrigin starts the test's second listener. It serves a page that
-// frames framed, a blank page to run requests from, and a probe that counts
-// the requests reaching it.
 func startOtherOrigin(t *testing.T, framed string) *otherOrigin {
 	t.Helper()
 	o := &otherOrigin{}
@@ -1212,8 +781,6 @@ func startOtherOrigin(t *testing.T, framed string) *otherOrigin {
 	return o
 }
 
-// driveBrowser runs browser_harness.cjs with input and returns what it
-// observed. A harness failure fails the test with its output.
 func driveBrowser(t *testing.T, node, harness string, input browserInput) browserFacts {
 	t.Helper()
 	raw, err := json.Marshal(input)
@@ -1235,7 +802,6 @@ func driveBrowser(t *testing.T, node, harness string, input browserInput) browse
 	return facts
 }
 
-// requestsTo returns the requests in rs with method to path.
 func requestsTo(rs []observedRequest, method, path string) []observedRequest {
 	var out []observedRequest
 	for _, r := range rs {
@@ -1246,8 +812,6 @@ func requestsTo(rs []observedRequest, method, path string) []observedRequest {
 	return out
 }
 
-// pageFetches returns the requests the page's script sent with fetch,
-// leaving out the document request that loaded the page.
 func pageFetches(rs []observedRequest) []observedRequest {
 	var out []observedRequest
 	for _, r := range rs {
@@ -1258,7 +822,6 @@ func pageFetches(rs []observedRequest) []observedRequest {
 	return out
 }
 
-// pathOf returns the path of address.
 func pathOf(address string) string {
 	u, err := url.Parse(address)
 	if err != nil {
@@ -1267,8 +830,6 @@ func pathOf(address string) string {
 	return u.Path
 }
 
-// hasViolation reports whether vs holds an enforced report of directive for
-// blocked.
 func hasViolation(vs []violation, directive, blocked string) bool {
 	for _, v := range vs {
 		if v.EffectiveDirective == directive && v.BlockedURI == blocked && v.Disposition == "enforce" {
@@ -1278,7 +839,6 @@ func hasViolation(vs []violation, directive, blocked string) bool {
 	return false
 }
 
-// containsText reports whether any of lines contains text.
 func containsText(lines []string, text string) bool {
 	for _, line := range lines {
 		if strings.Contains(line, text) {

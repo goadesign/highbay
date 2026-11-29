@@ -20,6 +20,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genmcpadapter "github.com/goadesign/highbay/gen/mcp_highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 )
 
 // agreedOwner owns every change these tests save.
@@ -44,6 +45,7 @@ var (
 // and source untouched on disk; after the user adopts the proposal, each of
 // those operations refuses the earlier revision.
 func TestARevisionOfAnAgreedChangeWaitsAndTheAgreedRevisionStaysInForce(t *testing.T) {
+	t.Parallel()
 	spec := agreedReportSpec()
 	target := &pageTarget{artifacts: spec.Artifacts}
 	cp := newControlPlane(t, buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(), Verification: verificationConfig(t), ResolvePromotionTarget: target.resolve}))
@@ -117,6 +119,7 @@ func TestARevisionOfAnAgreedChangeWaitsAndTheAgreedRevisionStaysInForce(t *testi
 // waiting proposal, which replaces it, and refuses a revision naming the
 // agreed revision or a replaced proposal without changing the file.
 func TestAProposalIsReplacedByTheNextRevisionAndAStaleOneIsRefused(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	agreed := agreeChange(t, cp, "chg")
 	first := proposeRevision(t, cp, "chg", agreed.RequestRevision, "Refunds up to $60 are instant.").ProposedRevision
@@ -141,6 +144,7 @@ func TestAProposalIsReplacedByTheNextRevisionAndAStaleOneIsRefused(t *testing.T)
 // revision in force under a new request_revision, the slot is empty, and no
 // approval carries over. A missing answer refuses the adoption.
 func TestAdoptingMakesTheProposalTheRevisionInForce(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(), Verification: verificationConfig(t)}))
 	saveStoredCardBuildFixture(t, cp, &genhighbay.ApprovalItem{
 		ApprovedBy: agreedOwner, ReportDigest: strings.Repeat("d", 64), CandidateCommit: strings.Repeat("c", 40),
@@ -180,6 +184,7 @@ func TestAdoptingMakesTheProposalTheRevisionInForce(t *testing.T) {
 // file equals the one before the revision except for its saved time, and a
 // second decline or one naming the agreed revision is refused.
 func TestDecliningRestoresTheAgreedChangeExactly(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(), Verification: verificationConfig(t)}))
 	saveStoredCardBuildFixture(t, cp, &genhighbay.ApprovalItem{
 		ApprovedBy: agreedOwner, ReportDigest: strings.Repeat("d", 64), CandidateCommit: strings.Repeat("c", 40),
@@ -214,6 +219,7 @@ func TestDecliningRestoresTheAgreedChangeExactly(t *testing.T) {
 // is refused with a message naming Adopt and Decline, and the file is
 // unchanged.
 func TestRefiningTheAgreedRevisionWhileAProposalWaitsIsRefused(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	agreed := agreeChange(t, cp, "chg")
 	proposeRevision(t, cp, "chg", agreed.RequestRevision, "Refunds up to $60 are instant.")
@@ -233,6 +239,7 @@ func TestRefiningTheAgreedRevisionWhileAProposalWaitsIsRefused(t *testing.T) {
 // guide and the builder, which are refused without changing the file, and
 // then as the user, which declines.
 func TestOnlyTheUserMayDeclineAProposal(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	agreed := agreeChange(t, cp, "chg")
 	proposal := proposeRevision(t, cp, "chg", agreed.RequestRevision, "Refunds up to $60 are instant.").ProposedRevision
@@ -269,6 +276,7 @@ func TestOnlyTheUserMayDeclineAProposal(t *testing.T) {
 // TestRevisingAChangeNeverConfirmedStillReplacesIt revises an unconfirmed
 // change: the new revision replaces it and no proposal is kept.
 func TestRevisingAChangeNeverConfirmedStillReplacesIt(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	proposed := mustPropose(t, cp, agreedGuide, "chg", "Refunds up to $50 are instant.", refundAnalysis("Refunds up to $50 are instant.", refundTaxQuestion()))
 	revised := proposeRevision(t, cp, "chg", proposed.RequestRevision, "Refunds up to $60 are instant.")
@@ -287,6 +295,7 @@ func TestRevisingAChangeNeverConfirmedStillReplacesIt(t *testing.T) {
 // after a proposal waits: the item names the proposal's revision only while
 // it waits, and the version moves at each step.
 func TestTheChangeListNamesAWaitingProposal(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	agreed := agreeChange(t, cp, "chg")
 	list := func() *genhighbay.ChangeList {
@@ -316,6 +325,7 @@ func TestTheChangeListNamesAWaitingProposal(t *testing.T) {
 // whose content no longer matches its request_revision, a proposal carrying
 // an approval, and a proposal of another change are each refused.
 func TestACardFileWithAProposalIsCheckedOnLoad(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	agreed := agreeChange(t, cp, "chg")
 	proposeRevision(t, cp, "chg", agreed.RequestRevision, "Refunds up to $60 are instant.")
@@ -383,6 +393,7 @@ func TestACardFileWithAProposalIsCheckedOnLoad(t *testing.T) {
 // altered is refused on load; and adopting it makes its Story and design
 // source the change's.
 func TestAProposalKeepsItsOwnStoryAndDesignSource(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	writeWorkspaceFiles(t, ws, validWorkspaceStub("package design\n"))
 	cp := newControlPlane(t, Options{WorkspaceDir: ws})
@@ -442,6 +453,7 @@ func TestAProposalKeepsItsOwnStoryAndDesignSource(t *testing.T) {
 // are each named once, in path order; identical sources name none, and a
 // source that does not decode is an error.
 func TestChangedDesignFilesNamesAddedRemovedAndChangedFiles(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name             string
 		agreed, proposed string
@@ -504,6 +516,7 @@ func TestChangedDesignFilesNamesAddedRemovedAndChangedFiles(t *testing.T) {
 // guide has since replaced: the request is refused and changes nothing, and
 // declining the waiting proposal works.
 func TestDecliningNamesTheProposalTheUserSaw(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	agreed := agreeChange(t, cp, "chg")
 	seen := proposeRevision(t, cp, "chg", agreed.RequestRevision, "Refunds up to $60 are instant.").ProposedRevision
@@ -522,6 +535,7 @@ func TestDecliningNamesTheProposalTheUserSaw(t *testing.T) {
 // confirmation, the confirmed status alone, or all three, and checks each is
 // refused on load.
 func TestAProposalThatIsNotAwaitingConfirmationIsRefusedOnLoad(t *testing.T) {
+	t.Parallel()
 	confirmedBy := agreedOwner
 	cases := []struct {
 		name  string
@@ -562,6 +576,7 @@ func TestAProposalThatIsNotAwaitingConfirmationIsRefusedOnLoad(t *testing.T) {
 // proposes a revision that records them: init_project's check then counts
 // the proposal's files although the revision in force has none.
 func TestAWaitingProposalsDesignFilesBlockInitialization(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	agreeChange(t, cp, "chg")
 	blocked, err := cp.cards.hasWorkspaceCardsWithFiles()
@@ -593,6 +608,7 @@ func TestAWaitingProposalsDesignFilesBlockInitialization(t *testing.T) {
 // build read and on both roles' assignments; adopting a later proposal makes
 // it no longer in force on all three.
 func TestBuildsFollowTheAgreedRevision(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	writeWorkspaceFiles(t, ws, validWorkspaceStub("package design\n"))
 	cp := newBuildControlPlane(t, Options{WorkspaceDir: ws})
@@ -655,6 +671,7 @@ func TestBuildsFollowTheAgreedRevision(t *testing.T) {
 // caller (the guide revises, the user confirms), and list_changes names a
 // waiting proposal's revision.
 func TestRevisionDescriptionsSayTheAgreedChangeStaysInForce(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	tools, err := genmcpadapter.NewMCPAdapter(genhighbay.NewEndpoints(cp), nil).ToolsList(t.Context(), &genmcpadapter.ToolsListPayload{})
 	require.NoError(t, err)
@@ -795,4 +812,40 @@ func flowKeys(stories []*genhighbay.StorySummaryItem) []string {
 		}
 	}
 	return keys
+}
+
+// proposeWithStory saves a change whose Story is the succeeded evaluation op.
+func proposeWithStory(t *testing.T, cp *ControlPlane, guide context.Context, changeID, op string) {
+	t.Helper()
+	_, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+		ChangeID:         changeID,
+		Prompt:           "Route refunds to a manager.",
+		Analysis:         refundAnalysis("Route refunds to a manager."),
+		StoryRefreshOpID: &op,
+	})
+	require.NoError(t, err)
+}
+
+// pageStories is sampleAdoptedStories with a third draft flow that has no
+// start, no outcome, a flow-level question, and enough long steps to scroll.
+func pageStories() []designeval.StorySummary {
+	stories := sampleAdoptedStories()
+	steps := make([]designeval.StoryStep, 0, 9)
+	for i := range 9 {
+		steps = append(steps, designeval.StoryStep{
+			Key:      "partial-" + string(rune('a'+i)),
+			ActorKey: "manager",
+			Summary:  "Manager checks part " + string(rune('A'+i)) + " " + strings.Repeat("of-a-very-long-unbroken-receipt-identifier-", 4),
+			Kind:     "step",
+		})
+	}
+	stories[0].Flows = append(stories[0].Flows, designeval.StoryFlow{
+		Key:   "partial-refund",
+		Title: "Partial refund",
+		Steps: steps,
+		Questions: []designeval.StoryQuestion{{
+			Key: "approver", Prompt: "Who approves a partial refund?", Options: []string{"Support Manager", "Finance"},
+		}},
+	})
+	return stories
 }

@@ -168,10 +168,9 @@ const (
 )
 
 // testsNotAcceptedBuilderStep is the one step a builder refused with
-// tests_not_accepted can take in every state. Only an acceptance makes the
-// builder's assignment unread, so the project server's Chorus reminder reaches
-// the builder exactly then.
-const testsNotAcceptedBuilderStep = "keep your Chorus watcher running; Highbay messages you there when the tests are accepted; then read get_builder_assignment and verify or call start_live_target again"
+// tests_not_accepted can take in every state. It waits for acceptance through
+// the same assignment tool used by the Builder's launch instructions.
+const testsNotAcceptedBuilderStep = "call wait_for_builder_assignment until the tests are accepted; then read get_builder_assignment and verify or call start_live_target again"
 
 // Error says what is refused, why and who acts.
 func (r *layoutRefusal) Error() string {

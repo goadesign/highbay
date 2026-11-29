@@ -18,6 +18,7 @@ import (
 // of test-writer acceptance. Both owning entries refuse before accepting a run
 // or approval, and preserve another change's open record.
 func TestBuilderCopyV1NoBuildRefusals(t *testing.T) {
+	t.Parallel()
 	for _, stored := range []bool{false, true} {
 		profile := "written"
 		if stored {

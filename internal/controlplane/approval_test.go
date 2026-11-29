@@ -30,6 +30,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genmcpadapter "github.com/goadesign/highbay/gen/mcp_highbay"
+	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
 	"goa.design/goa-ai/eval"
 )
@@ -103,6 +104,7 @@ type (
 // confirmation, and drops it when the revision changes, even when the change
 // lands while the report is being loaded.
 func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
+	t.Parallel()
 	aliceCtx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	bobCtx := WithPrincipal(context.Background(), Principal{ID: "bob@example.com", CallerID: "bob@example.com", Kind: CallerUser})
 	var commit string
@@ -120,25 +122,54 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 		Artifacts: map[string]string{"orders": "d1"},
 	}
 
-	// setup proposes a confirmed card and assembles a passing report bound to
-	// its revision and to spec.
+	seedCfg := verificationConfig(t)
+	seedCfg.Plan.SuiteCommit = spec.SuiteCommit
+	seedWorkspace := realTempDir(t)
+	seedCards := filepath.Join(realTempDir(t), "cards")
+	seedCP := newControlPlane(t, buildFixtureOptions(t, Options{
+		WorkspaceDir:  seedWorkspace,
+		CardsDir:      seedCards,
+		BuildCacheDir: t.TempDir(),
+		Verification:  seedCfg,
+	}))
+	seedCard := saveProposedCardFixture(t, seedCP, "alice@example.com", "chg", "Refunds up to $50 are instant.", analysis)
+	seedCard = attachBuildSnapshot(t, seedCP, seedCard.ChangeID)
+	seedCard = mustConfirmNoop(t, seedCP, aliceCtx, seedCard)
+	saveStoredBuildFixture(t, seedCP, seedCard)
+	require.Equal(t, StatusConfirmed, seedCard.Status)
+	commit = commitBuilderCandidateFixture(t, seedCP, seedCard)
+	require.NoError(t, seedCP.Close())
+	require.NoError(t, os.RemoveAll(filepath.Join(seedWorkspace, testwriter.BuilderRole.Folder)))
+	runGitForTest(t, seedWorkspace, "worktree", "prune")
+	seedWorkspaceTree, err := snapshotFixtureTree(seedWorkspace)
+	require.NoError(t, err)
+	seedCardsTree, err := snapshotFixtureTree(seedCards)
+	require.NoError(t, err)
+	baseReport := passingReport(t, seedCard.RequestRevision, commit, spec)
+
+	// setup materializes the pre-built confirmed card and candidate commit in
+	// fresh temporary directories and binds a passing report for spec.
 	setup := func(t *testing.T) (*ControlPlane, *promotionTargetStub, *genhighbay.ChangeCardResult) {
 		t.Helper()
+		ws := realTempDir(t)
+		cards := filepath.Join(realTempDir(t), "cards")
+		require.NoError(t, materializeFixtureTree(ws, seedWorkspaceTree))
+		require.NoError(t, materializeFixtureTree(cards, seedCardsTree))
+		if rmErr := os.Remove(filepath.Join(cards, "lock")); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
+			require.NoError(t, rmErr)
+		}
 		cfg := verificationConfig(t)
 		cfg.Plan.SuiteCommit = spec.SuiteCommit
-		target := &promotionTargetStub{artifacts: maps.Clone(spec.Artifacts)}
-		cp := newControlPlane(t, buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(),
+		target := &promotionTargetStub{artifacts: maps.Clone(spec.Artifacts), report: baseReport}
+		cp := newControlPlane(t, Options{
+			WorkspaceDir:    ws,
+			CardsDir:        cards,
+			BuildCacheDir:   t.TempDir(),
 			Verification:    cfg,
 			PromotionTarget: target,
-		}))
-		card := saveProposedCardFixture(t, cp, "alice@example.com", "chg", "Refunds up to $50 are instant.", analysis)
-		card = attachBuildSnapshot(t, cp, card.ChangeID)
-		card = mustConfirmNoop(t, cp, aliceCtx, card)
-		saveStoredBuildFixture(t, cp, card)
-		require.Equal(t, StatusConfirmed, card.Status)
-		commit = commitBuilderCandidateFixture(t, cp, card)
-		target.report = passingReport(t, card.RequestRevision, commit, spec)
-		return cp, target, card
+		})
+		cardCopy := *seedCard
+		return cp, target, &cardCopy
 	}
 	approveAt := func(ctx context.Context, cp *ControlPlane, revision, candidate, digest string) (*genhighbay.ChangeCardResult, error) {
 		return cp.ApproveMerge(ctx, &genhighbay.ApproveMergePayload{
@@ -188,21 +219,28 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 	})
 
 	t.Run("approval without promotion settings loads the report from the verifier and records empty artifacts", func(t *testing.T) {
+		ws := realTempDir(t)
+		cards := filepath.Join(realTempDir(t), "cards")
+		require.NoError(t, materializeFixtureTree(ws, seedWorkspaceTree))
+		require.NoError(t, materializeFixtureTree(cards, seedCardsTree))
+		if rmErr := os.Remove(filepath.Join(cards, "lock")); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
+			require.NoError(t, rmErr)
+		}
 		cfg := verificationConfig(t)
 		cfg.Plan.SuiteCommit = spec.SuiteCommit
-		cp := newControlPlane(t, buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(), Verification: cfg}))
-		card := saveProposedCardFixture(t, cp, "alice@example.com", "chg", "Refunds up to $50 are instant.", analysis)
-		card = attachBuildSnapshot(t, cp, card.ChangeID)
-		card = mustConfirmNoop(t, cp, aliceCtx, card)
-		saveStoredBuildFixture(t, cp, card)
-		commit = commitBuilderCandidateFixture(t, cp, card)
-		report := passingReport(t, card.RequestRevision, commit, spec)
-		writeReportFile(t, cfg.Plan.ReportDir, report)
+		cp := newControlPlane(t, Options{
+			WorkspaceDir:  ws,
+			CardsDir:      cards,
+			BuildCacheDir: t.TempDir(),
+			Verification:  cfg,
+		})
+		card := *seedCard
+		writeReportFile(t, cfg.Plan.ReportDir, baseReport)
 
-		approved, err := approve(aliceCtx, cp, card, report.Digest)
+		approved, err := approve(aliceCtx, cp, &card, baseReport.Digest)
 		require.NoError(t, err)
 		assert.Equal(t, &genhighbay.ApprovalItem{
-			ApprovedBy: "alice@example.com", ReportDigest: report.Digest, CandidateCommit: commit,
+			ApprovedBy: "alice@example.com", ReportDigest: baseReport.Digest, CandidateCommit: commit,
 			SuiteID: "orders_acceptance", SuiteCommit: "suite-1", Environment: "sim",
 			Artifacts: map[string]string{}, ScenarioCount: 2,
 			TestSource: genhighbay.NewApprovalTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}),
@@ -510,6 +548,7 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 // TestApproveMergeWithoutVerification exercises the refusal on a control
 // plane started without a verifier and confirms that it leaves the card intact.
 func TestApproveMergeWithoutVerification(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	card := saveCard(t, cp, nil)
 	alice := asCaller("alice@example.com", CallerUser)
@@ -551,6 +590,7 @@ func TestApproveMergeWithoutVerification(t *testing.T) {
 // written-tests change with no build or whose tests are not accepted is
 // refused with no_build or tests_not_accepted.
 func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
+	t.Parallel()
 	const (
 		commitT = "1111111111111111111111111111111111111111"
 		commitU = "2222222222222222222222222222222222222222"
@@ -662,6 +702,7 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 	for _, tc := range cases {
 		for _, transport := range []string{"http", "mcp"} {
 			t.Run(tc.name+"/"+transport, func(t *testing.T) {
+				t.Parallel()
 				target := &promotionTargetStub{artifacts: maps.Clone(artifacts)}
 				opts := Options{
 					WorkspaceDir:    t.TempDir(),
@@ -839,6 +880,7 @@ func TestSavedApprovalStaysValidOnlyWhileChosenTestsMatch(t *testing.T) {
 // ApproveMerge refuses with conflict ("the accepted tests changed while
 // approving: approve again") and saves nothing.
 func TestApproveMergeRejectsAcceptanceChangedDuringReportLoad(t *testing.T) {
+	t.Parallel()
 	const (
 		commitT = "1111111111111111111111111111111111111111"
 		commitU = "2222222222222222222222222222222222222222"

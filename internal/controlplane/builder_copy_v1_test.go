@@ -21,14 +21,17 @@ import (
 // TestBuilderCopyV1VerifyEntry checks that both test sources require the open
 // build and its read builder copy before accepting a commit from that build.
 func TestBuilderCopyV1VerifyEntry(t *testing.T) {
+	t.Parallel()
 	for _, stored := range []bool{false, true} {
 		profile := "written tests"
 		if stored {
 			profile = "stored evaluator"
 		}
 		t.Run(profile, func(t *testing.T) {
+			t.Parallel()
 			for _, scenario := range []string{"valid", "base", "off branch", "copy off branch", "index lock", "unknown commit", "unread", "no build", "dropped", "foreign work", "copy busy"} {
 				t.Run(scenario, func(t *testing.T) {
+					t.Parallel()
 					cp, card, build, candidate, builder := builderCopyV1Fixture(t, stored)
 					workspace := cp.currentWorkspaceDir()
 					want := ""
@@ -187,6 +190,7 @@ func TestBuilderCopyV1HoldsTurnThroughPreflight(t *testing.T) {
 // even when today's builder tip changes, and rejects replacement builds that
 // retain the same revision and suite during unlocked report reads.
 func TestBuilderCopyV1ApprovalRechecksReportCommit(t *testing.T) {
+	t.Parallel()
 	for _, stored := range []bool{false, true} {
 		for _, scenario := range []string{"valid older report", "reset branch", "deleted branch", "replacement build", "dropped build", "no build"} {
 			profile := "written/"
@@ -194,6 +198,7 @@ func TestBuilderCopyV1ApprovalRechecksReportCommit(t *testing.T) {
 				profile = "stored/"
 			}
 			t.Run(profile+scenario, func(t *testing.T) {
+				t.Parallel()
 				cp, card, build, candidate, builder := builderCopyV1Fixture(t, stored)
 				suite := build.TestWriter.Commit
 				if stored {
@@ -273,6 +278,7 @@ func TestBuilderCopyV1ApprovalRechecksReportCommit(t *testing.T) {
 // TestBuilderCopyV1ForeignWorkText preserves L1's bounded file evidence and
 // the refusal of a merge that changes no files, quoting untrusted names.
 func TestBuilderCopyV1ForeignWorkText(t *testing.T) {
+	t.Parallel()
 	for _, files := range [][]string{nil, {"a'b.go", "line\nbreak.go", "c.go", "d.go", "e.go"}} {
 		check := testwriter.CommitCheck{OnBranch: true, FromBase: true,
 			Foreign: []testwriter.ForeignWork{{MergeBase: "foreign", Branch: "highbay/build-2", Files: files, FileCount: len(files) * 2}},

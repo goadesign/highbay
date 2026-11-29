@@ -243,6 +243,10 @@ type TeamRoleState struct {
 	// True when this role has a managed or attached herdr-core terminal that can
 	// be opened in the browser workspace.
 	HasTerminal bool
+	// True when has_terminal is a terminal Highbay started and manages
+	// interactively; false when has_terminal is a session the user started outside
+	// Highbay (observed passively) or when has_terminal is false.
+	TerminalManaged bool
 	// Current role state; unknown means herdr-core and Chorus cannot establish it.
 	State string
 	// Reported block kind when the role needs the user (for example permission,
@@ -255,6 +259,10 @@ type TeamRoleState struct {
 	Assignment string
 	// Configured coding-agent CLI selection for this role when saved.
 	Choice *RoleAgentChoice
+	// Saved change the role is currently working on, when Highbay knows it.
+	ActiveChangeID *string
+	// Latest observed work step for an active role, when Highbay knows it.
+	Activity *string
 }
 
 // Structured failure cause returned when project team preparation or agent
@@ -663,6 +671,10 @@ type jsonTeamRoleStateTransport struct {
 	// True when this role has a managed or attached herdr-core terminal that can
 	// be opened in the browser workspace.
 	HasTerminal *bool `json:"has_terminal"`
+	// True when has_terminal is a terminal Highbay started and manages
+	// interactively; false when has_terminal is a session the user started outside
+	// Highbay (observed passively) or when has_terminal is false.
+	TerminalManaged *bool `json:"terminal_managed"`
 	// Current role state; unknown means herdr-core and Chorus cannot establish it.
 	State *string `json:"state"`
 	// Reported block kind when the role needs the user (for example permission,
@@ -675,6 +687,10 @@ type jsonTeamRoleStateTransport struct {
 	Assignment *string `json:"assignment"`
 	// Configured coding-agent CLI selection for this role when saved.
 	Choice *jsonRoleAgentChoiceTransport `json:"choice,omitempty"`
+	// Saved change the role is currently working on, when Highbay knows it.
+	ActiveChangeID *string `json:"active_change_id,omitempty"`
+	// Latest observed work step for an active role, when Highbay knows it.
+	Activity *string `json:"activity,omitempty"`
 }
 
 // validatejsonTeamRoleStateTransport checks decoded JSON before it becomes a service value.
@@ -690,6 +706,9 @@ func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err 
 	}
 	if value.HasTerminal == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("has_terminal", "body"))
+	}
+	if value.TerminalManaged == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("terminal_managed", "body"))
 	}
 	if value.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
@@ -1677,12 +1696,15 @@ func EncodeTeamRoleState(in *TeamRoleState) ([]byte, error) {
 	var body *jsonTeamRoleStateTransport
 	{
 		body = &jsonTeamRoleStateTransport{
-			Role:        &in.Role,
-			Handle:      &in.Handle,
-			HasTerminal: &in.HasTerminal,
-			State:       &in.State,
-			Attention:   &in.Attention,
-			Assignment:  &in.Assignment,
+			Role:            &in.Role,
+			Handle:          &in.Handle,
+			HasTerminal:     &in.HasTerminal,
+			TerminalManaged: &in.TerminalManaged,
+			State:           &in.State,
+			Attention:       &in.Attention,
+			Assignment:      &in.Assignment,
+			ActiveChangeID:  in.ActiveChangeID,
+			Activity:        in.Activity,
 		}
 		if in.Choice != nil {
 			body.Choice = encodeRoleAgentChoiceToRoleAgentChoiceTransport(in.Choice)
@@ -1716,12 +1738,15 @@ func ValidateTeamRoleStateValue(in *TeamRoleState) error {
 	var body *jsonTeamRoleStateTransport
 	{
 		body = &jsonTeamRoleStateTransport{
-			Role:        &in.Role,
-			Handle:      &in.Handle,
-			HasTerminal: &in.HasTerminal,
-			State:       &in.State,
-			Attention:   &in.Attention,
-			Assignment:  &in.Assignment,
+			Role:            &in.Role,
+			Handle:          &in.Handle,
+			HasTerminal:     &in.HasTerminal,
+			TerminalManaged: &in.TerminalManaged,
+			State:           &in.State,
+			Attention:       &in.Attention,
+			Assignment:      &in.Assignment,
+			ActiveChangeID:  in.ActiveChangeID,
+			Activity:        in.Activity,
 		}
 		if in.Choice != nil {
 			body.Choice = encodeRoleAgentChoiceToRoleAgentChoiceTransport(in.Choice)
@@ -1759,12 +1784,15 @@ func DecodeTeamRoleState(data []byte) (out *TeamRoleState, err error) {
 	}
 	{
 		out = &TeamRoleState{
-			Role:        *body.Role,
-			Handle:      *body.Handle,
-			HasTerminal: *body.HasTerminal,
-			State:       *body.State,
-			Attention:   *body.Attention,
-			Assignment:  *body.Assignment,
+			Role:            *body.Role,
+			Handle:          *body.Handle,
+			HasTerminal:     *body.HasTerminal,
+			TerminalManaged: *body.TerminalManaged,
+			State:           *body.State,
+			Attention:       *body.Attention,
+			Assignment:      *body.Assignment,
+			ActiveChangeID:  body.ActiveChangeID,
+			Activity:        body.Activity,
 		}
 		if body.Choice != nil {
 			out.Choice = decodeRoleAgentChoiceTransportToRoleAgentChoice(body.Choice)
@@ -1982,12 +2010,15 @@ func decodeRoleAgentChoiceTransportToRoleAgentChoice(v *jsonRoleAgentChoiceTrans
 
 func decodeTeamRoleStateTransportToTeamRoleState(v *jsonTeamRoleStateTransport) *TeamRoleState {
 	res := &TeamRoleState{
-		Role:        *v.Role,
-		Handle:      *v.Handle,
-		HasTerminal: *v.HasTerminal,
-		State:       *v.State,
-		Attention:   *v.Attention,
-		Assignment:  *v.Assignment,
+		Role:            *v.Role,
+		Handle:          *v.Handle,
+		HasTerminal:     *v.HasTerminal,
+		TerminalManaged: *v.TerminalManaged,
+		State:           *v.State,
+		Attention:       *v.Attention,
+		Assignment:      *v.Assignment,
+		ActiveChangeID:  v.ActiveChangeID,
+		Activity:        v.Activity,
 	}
 	if v.Choice != nil {
 		res.Choice = decodeRoleAgentChoiceTransportToRoleAgentChoice(v.Choice)
@@ -2021,12 +2052,15 @@ func encodeRoleAgentChoiceToRoleAgentChoiceTransport(v *RoleAgentChoice) *jsonRo
 
 func encodeTeamRoleStateToTeamRoleStateTransport(v *TeamRoleState) *jsonTeamRoleStateTransport {
 	res := &jsonTeamRoleStateTransport{
-		Role:        &v.Role,
-		Handle:      &v.Handle,
-		HasTerminal: &v.HasTerminal,
-		State:       &v.State,
-		Attention:   &v.Attention,
-		Assignment:  &v.Assignment,
+		Role:            &v.Role,
+		Handle:          &v.Handle,
+		HasTerminal:     &v.HasTerminal,
+		TerminalManaged: &v.TerminalManaged,
+		State:           &v.State,
+		Attention:       &v.Attention,
+		Assignment:      &v.Assignment,
+		ActiveChangeID:  v.ActiveChangeID,
+		Activity:        v.Activity,
 	}
 	if v.Choice != nil {
 		res.Choice = encodeRoleAgentChoiceToRoleAgentChoiceTransport(v.Choice)
@@ -2362,6 +2396,20 @@ func validateProjectStatusJSONValue3(path string, value any, description string)
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "active_change_id":
+			if err := validateApplyUpdateResultJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved change the role is currently working on, when Highbay knows it.",
+			); err != nil {
+				return err
+			}
+		case "activity":
+			if err := validateApplyUpdateResultJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Latest observed work step for an active role, when Highbay knows it.",
+			); err != nil {
+				return err
+			}
 		case "assignment":
 			if err := validateApplyUpdateResultJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -2411,8 +2459,17 @@ func validateProjectStatusJSONValue3(path string, value any, description string)
 			); err != nil {
 				return err
 			}
+		case "terminal_managed":
+			if err := validateProjectStatusJSONValue5(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when has_terminal is a terminal Highbay started and manages interactively; false when has_terminal is a session the user started outside Highbay (observed passively) or when has_terminal is false.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"active_change_id",
+				"activity",
 				"assignment",
 				"attention",
 				"choice",
@@ -2420,6 +2477,7 @@ func validateProjectStatusJSONValue3(path string, value any, description string)
 				"has_terminal",
 				"role",
 				"state",
+				"terminal_managed",
 			})
 		}
 	}
@@ -3127,6 +3185,16 @@ func checkProjectStatusTeamRoleStateValue(in *TeamRoleState, field string, activ
 		}
 		if err := checkProjectStatusRoleAgentChoiceValue(in.Choice, generatedJSONChildPath(field, "choice", false), active); err != nil {
 			return err
+		}
+		if in.ActiveChangeID != nil {
+			if !utf8.ValidString(string(*in.ActiveChangeID)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "active_change_id", false))
+			}
+		}
+		if in.Activity != nil {
+			if !utf8.ValidString(string(*in.Activity)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "activity", false))
+			}
 		}
 	}
 	return nil

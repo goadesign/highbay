@@ -22,6 +22,7 @@ import (
 // user adopting it. The assignment keeps returning exactly what the user
 // confirmed for the built revision.
 func TestTestWriterAssignmentHoldsTheAgreedTerms(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	agreed := confirmAgreedTerms(t, cp, "chg")
 	_, err := cp.StartBuild(agreedUser, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: agreed.RequestRevision})
@@ -83,6 +84,7 @@ func TestTestWriterAssignmentHoldsTheAgreedTerms(t *testing.T) {
 // questions and preserved behaviors: the loaded build equals the saved one,
 // and empty lists stay empty rather than absent.
 func TestBuildFileKeepsTheAgreedTerms(t *testing.T) {
+	t.Parallel()
 	example := &genhighbay.ExampleItem{
 		ID: "check_01", Scenario: "Refund at the limit", InputSummary: "Order total $50.00 before tax",
 		ExpectedOutcome: "Instant refund to the original card", VerificationKind: "deterministic",
@@ -127,12 +129,13 @@ func TestBuildFileKeepsTheAgreedTerms(t *testing.T) {
 // with confirmed terms: only the test writer reads them, and every refused
 // read leaves the saved build as it was.
 func TestOnlyTheTestWriterReadsTheAgreedTerms(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	agreed := confirmAgreedTerms(t, cp, "chg")
 	_, err := cp.StartBuild(agreedUser, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: agreed.RequestRevision})
 	require.NoError(t, err)
 	endpoints := genhighbay.NewEndpoints(cp)
-	applyOperationPolicy(endpoints, cp.tracer("test"))
+	applyOperationPolicy(endpoints, cp.tracer("test"), cp.beginOperationActivity)
 	for _, kind := range []CallerKind{CallerUser, CallerGuide, CallerBuilder, CallerManagement, CallerTestWriter} {
 		t.Run(string(kind), func(t *testing.T) {
 			before := readBuildFile(t, cp, "chg")
@@ -156,6 +159,7 @@ func TestOnlyTheTestWriterReadsTheAgreedTerms(t *testing.T) {
 // file still decodes, so the build reads and lists, but the test writer's assignment is refused with the step to
 // build again, recording no read; building again gives the terms.
 func TestBuildWithoutAgreedTermsAsksToBuildAgain(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	agreed := confirmAgreedTerms(t, cp, "chg")
 	saved := fixtureOpenBuild(t, cp, agreed, buildRolesBuilderAndTestWriter)

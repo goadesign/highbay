@@ -15,6 +15,7 @@ import (
 // TestNewRefusesMissingOrInvalidProjectInputs checks that a rejected
 // configuration creates no card store and closes its supplied evaluator.
 func TestNewRefusesMissingOrInvalidProjectInputs(t *testing.T) {
+	t.Parallel()
 	root := realTempDir(t)
 	workspace := realTempDir(t)
 	file := filepath.Join(root, "file")
@@ -67,6 +68,7 @@ func TestNewRefusesMissingOrInvalidProjectInputs(t *testing.T) {
 // TestNewKeepsItsTeamBinding proves edits to the caller's options do not
 // change the project owner or the service of a running control plane.
 func TestNewKeepsItsTeamBinding(t *testing.T) {
+	t.Parallel()
 	snapshot := genhighbay.TeamSnapshot{
 		Team: "original-team", Channel: "#original-team", ChorusStatus: "connected",
 		Roles: []*genhighbay.TeamRoleState{}, SavedChoices: map[string]*genhighbay.RoleAgentChoice{}, DismissedNotices: []string{},

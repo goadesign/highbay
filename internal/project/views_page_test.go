@@ -1,6 +1,7 @@
 // This file drives the views page against the real project server: the page
 // shell and its policy, the one-use link, the in-memory session, the browser
-// marks the page's reads need, and what happens when the server restarts.
+// marks the page's reads need, external UI digest updates, per-role terminal
+// restarts, and what happens when the server restarts.
 package project
 
 import (
@@ -93,12 +94,12 @@ func TestViewsPageSessionLifecycle(t *testing.T) {
 		"origin": vp.state.Origin(), "first": link(), "guide": string(guide),
 	}
 	runViewsPageScript(t, node, input, `
-  // Recovery names both highbay and /highbay without retired companion or hbay copy.
   const expectRecovery = (page, selector) => {
     const text = page.text(selector);
     expect(text.includes("highbay") && text.includes("/highbay") && text.includes("coding agent"), "session recovery omitted highbay or /highbay: " + text);
     expect(!/\bhbay\b/.test(text) && !text.includes("Herdr companion") && !text.includes("Open Highbay Window"), "session recovery still contains retired CLI or companion text: " + text);
   };
+
   // Without a link or stored session the page explains how to open it and asks the server nothing.
   const bare = await openPage(origin);
   await until(() => bare.$("#highbay-signed-out"), "a page without a link did not say how to open it");
@@ -116,7 +117,7 @@ func TestViewsPageSessionLifecycle(t *testing.T) {
 
   // The link becomes an origin-scoped localStorage Bearer session with zero cookies, and leaves the address.
   const page = await openPage(origin, { link: input.first });
-  await until(() => page.$("#highbay-change-list-empty"), "the page did not obtain a session and read the empty project");
+  await until(() => page.$("#highbay-draft-workspace"), "the page did not obtain a session and render the welcome workspace");
   expect(page.win.location.href === origin + "/views" && page.win.location.hash === "", "the link stayed in the address: " + page.win.location.href);
   const exchange = page.sent("POST", "/project/browser-session");
   expect(exchange.length === 1 && exchange[0].body.link === input.first && !exchange[0].headers.Authorization, "the link was not exchanged exactly once");
@@ -131,21 +132,22 @@ func TestViewsPageSessionLifecycle(t *testing.T) {
   const replayed = await api(origin, "GET", "/changes", undefined, session.replace("Bearer ", ""));
   expect(replayed.status === 401, "a replay without the page's mark answered " + replayed.status);
 
-  // A change the guide proposes appears by itself; the user types into it.
+  // A change the Architect proposes opens automatically; the user edits its example inline.
   const proposed = await api(origin, "POST", "/changes/propose", {
     change_id: "chg-session", prompt: "Route refunds to a manager.",
     analysis: { summary: "Route refunds to a manager.", ambiguities: [], examples: [{ scenario: "Refund", input_summary: "$40", expected_outcome: "Approved", verification_kind: "deterministic" }], preserved_behaviors: [] },
   }, input.guide);
   expect(proposed.status === 200, "the guide could not propose: " + JSON.stringify(proposed));
-  await until(() => page.$("#highbay-open-change-chg-session"), "the proposed change did not appear");
-  page.$("#highbay-open-change-chg-session").click();
-  await until(() => page.$('textarea[data-field="expected_outcome"]'), "the change did not open");
-  const field = page.$('textarea[data-field="expected_outcome"]');
+  const exId = proposed.body.examples[0].id;
+  await until(() => page.$("#highbay-edit-example-" + exId), "the proposed change did not open automatically");
+  page.$("#highbay-edit-example-" + exId).click();
+  await until(() => page.$('input[data-example-id="' + exId + '"][data-field="expected_outcome"]'), "the inline example editor did not open");
+  const field = page.$('input[data-example-id="' + exId + '"][data-field="expected_outcome"]');
   page.type(field, "Typed before the restart");
 
   // Reloading or opening another tab on the same origin stays signed in while the server runs.
   const reloaded = await openPage(origin, { storage: page.win.localStorage });
-  await until(() => reloaded.$("#highbay-open-change-chg-session") || reloaded.$('textarea[data-field="expected_outcome"]'), "a reloaded page did not stay signed in via GET /project/browser-session");
+  await until(() => reloaded.$(".highbay-change-workspace")?.dataset.changeId === "chg-session", "a reloaded page did not stay signed in via GET /project/browser-session");
   expect(reloaded.sent("GET", "/project/browser-session").length === 1, "reload did not validate its stored session via GET /project/browser-session");
   reloaded.close();
 
@@ -158,7 +160,7 @@ func TestViewsPageSessionLifecycle(t *testing.T) {
   expect(reused.win.localStorage.getItem("highbay.session") !== null, "a refused link erased an active stored session");
   reused.close();
 
-  // (f) A non-422 link exchange failure renders #highbay-link-failed with the server's message, never #highbay-link-used.
+  // A non-422 link exchange failure renders #highbay-link-failed with the server's message, never #highbay-link-used.
   await fetch(origin + "/__test/fail-next-exchange", { method: "POST" });
   const failedLinkTab = await openPage(origin, { link: "transient-link", storage: page.win.localStorage });
   await until(() => failedLinkTab.$("#highbay-link-failed"), "a 503 link exchange failure did not render #highbay-link-failed");
@@ -166,23 +168,21 @@ func TestViewsPageSessionLifecycle(t *testing.T) {
   expect(failedLinkTab.win.localStorage.getItem("highbay.session") !== null, "a 503 link exchange failure erased an active stored session");
   failedLinkTab.close();
 
-  // (h) A stale tab receiving 401 must not erase a newer session written to localStorage by a sibling tab.
+  // A stale tab receiving 401 must not erase a newer session written to localStorage by a sibling tab.
   const staleTab = await openPage(origin, { storage: page.win.localStorage });
-  await until(() => (staleTab.$("#highbay-open-change-chg-session") || staleTab.$('textarea[data-field="expected_outcome"]')) && staleTab.requests.every((r) => r.path === "/change-updates" || r.status !== undefined), "staleTab did not settle initial session reads");
-  // Pause both tabs' waiting loops before invalidating their session so restart cannot trigger an early 401 race.
+  await until(() => staleTab.$(".highbay-change-workspace")?.dataset.changeId === "chg-session" && staleTab.requests.every((r) => r.path === "/change-updates" || r.status !== undefined), "staleTab did not settle initial session reads");
   page.setHidden(true);
   staleTab.setHidden(true);
   await control(origin, "restart");
   const postRestartLink = await (await fetch(origin + "/__test/link", { method: "POST" })).text();
   const siblingFresh = await openPage(origin, { link: postRestartLink });
-  await until(() => siblingFresh.win.localStorage.getItem("highbay.session") !== null && (siblingFresh.$("#highbay-open-change-chg-session") || siblingFresh.$('textarea[data-field="expected_outcome"]')), "siblingFresh did not establish a newer post-restart session");
+  await until(() => siblingFresh.win.localStorage.getItem("highbay.session") !== null && siblingFresh.$(".highbay-change-workspace")?.dataset.changeId === "chg-session", "siblingFresh did not establish a newer post-restart session");
   const newerToken = siblingFresh.win.localStorage.getItem("highbay.session");
   staleTab.win.localStorage.setItem("highbay.session", newerToken);
-  const teamReadsBefore = staleTab.sent("GET", "/team").length;
-  staleTab.$("#highbay-nav-team").click();
-  await until(() => staleTab.$("#highbay-team-refresh"), "staleTab did not open Team");
-  staleTab.$("#highbay-team-refresh").click();
-  await until(() => staleTab.sent("GET", "/team").slice(teamReadsBefore).some((r) => r.status === 401) && staleTab.$("#highbay-session-ended"), "staleTab did not receive 401 and end its rejected in-memory session");
+  const tracesBefore = staleTab.sent("GET", "/traces").length;
+  staleTab.$("#highbay-more-menu").open = true;
+  staleTab.$("#highbay-open-support-info").click();
+  await until(() => staleTab.sent("GET", "/traces").slice(tracesBefore).some((r) => r.status === 401) && staleTab.$("#highbay-session-ended"), "staleTab did not receive 401 and end its rejected in-memory session");
   expect(staleTab.win.localStorage.getItem("highbay.session") === newerToken, "staleTab 401 erased the sibling tab's newer stored session");
   staleTab.close();
   siblingFresh.close();
@@ -201,20 +201,20 @@ func TestViewsPageSessionLifecycle(t *testing.T) {
   field.setSelectionRange(2, 8);
   page.win.location.hash = "link=" + fresh;
   await until(() => page.$("#highbay-pending-link") && page.win.location.hash === "", "a new same-tab link was not scrubbed and deferred");
-  expect(page.$("#highbay-open-pending-link").disabled && page.beforeUnload(), "unsaved CP1 input did not guard both link opening and unload");
-  expect(page.$('textarea[data-field="expected_outcome"]') === field && field.value === "Typed before the restart" && page.doc.activeElement === field && field.selectionStart === 2 && field.selectionEnd === 8, "deferring a link changed the draft, focus or selection");
+  expect(page.$("#highbay-open-pending-link").disabled && page.beforeUnload(), "unsaved input did not guard both link opening and unload");
+  expect(page.$('input[data-example-id="' + exId + '"][data-field="expected_outcome"]') === field && field.value === "Typed before the restart" && page.doc.activeElement === field && field.selectionStart === 2 && field.selectionEnd === 8, "deferring a link changed the draft, focus or selection");
   expect(page.sent("POST", "/project/browser-session").length === 1, "a deferred link was exchanged before edits were resolved");
   expect(page.text("#highbay-pending-link").includes("two minutes after it was printed"), "the deferred notice did not explain the link's original expiry");
   expect(page.status().includes("You opened a new Highbay link") && page.status().includes("Open link"), "the existing live status did not announce the deferred link");
-  page.$("#highbay-confirm-submit").click();
+  page.$("#highbay-confirm-intent").click();
   await until(() => page.$("#highbay-session-ended"), "the page did not say its session ended");
   expectRecovery(page, "#highbay-session-ended");
-  expect(page.$('textarea[data-field="expected_outcome"]').value === "Typed before the restart", "typed edits were lost");
+  expect(page.$('input[data-example-id="' + exId + '"][data-field="expected_outcome"]').value === "Typed before the restart", "typed edits were lost");
   expect(page.text("#highbay-session-ended-edits").includes("Typed before the restart"), "the unsaved edits are not shown for copying");
   expect(page.$("#highbay-open-pending-link").disabled && page.beforeUnload(), "a failed save released unsaved input");
   page.$("#highbay-discard-draft").click();
   await until(() => !page.$("#highbay-open-pending-link").disabled, "local discard after session end did not enable the pending link");
-  expect(!page.beforeUnload(), "discarded CP1 input still blocked leaving");
+  expect(!page.beforeUnload(), "discarded input still blocked leaving");
   expect(page.win.localStorage.length === 0 && page.win.sessionStorage.length === 0, "the ended session or pending link remained in browser storage");
   const afterRestart = await fetch(origin + "/changes", { headers: { Authorization: session, "Sec-Fetch-Site": "same-origin" } });
   expect(afterRestart.status === 401, "a session from before the restart answered " + afterRestart.status);
@@ -507,23 +507,42 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
   expect(hiddenTab.sent("GET", "/project/browser-session").length > probesBeforeShow, "resumed tab did not send GET /project/browser-session");
   hiddenTab.close();
 
-  // Reset server to v0.5.0 baseline for a second already-visible tab.
+  // Reset ticket count before opening the second visible tab.
   const visibleTab = await openPage(origin, { link: input.second });
-  await until(() => visibleTab.$("#highbay-change-list-empty") || visibleTab.$(".highbay-welcome-card"), "visible tab did not finish initial load");
+  await until(() => visibleTab.$("#highbay-draft-workspace"), "visible tab did not finish initial load");
 
-  // (2) Role-scoped restart: open builder TerminalDrawer, restart guide from
-  // Team, verify zero extra builder tickets, then restart builder from drawer.
-  await until(() => visibleTab.$("#highbay-team-attention-terminal-builder"), "builder attention terminal action did not render");
-  visibleTab.$("#highbay-team-attention-terminal-builder").click();
-  await until(() => visibleTab.sent("POST", "/team/roles/builder/terminal-ticket").length === 1, "opening builder drawer did not request one builder ticket");
-  visibleTab.$("#highbay-nav-team").click();
-  await until(() => visibleTab.$("#highbay-team-restart-guide"), "guide restart button did not render");
-  visibleTab.$("#highbay-team-restart-guide").click();
+  // (2) Role-scoped restart: Builder is needs_you so TerminalDrawer auto-opens
+  // and requests 1 builder ticket without exposing Interrupt/Restart/Stop in the
+  // terminal toolbar; restarting Architect ("guide") from Choose agent / model
+  // must NOT request a second builder ticket; restarting Builder from Choose
+  // agent / model requests replacement builder ticket #2.
+  await until(
+    () => visibleTab.$("#highbay-terminal-drawer")?.dataset.role === "builder" &&
+          visibleTab.sent("POST", "/team/roles/builder/terminal-ticket").length === 1,
+    "auto-opened builder TerminalDrawer did not request exactly one builder ticket"
+  );
+  expect(
+    !visibleTab.$("#highbay-terminal-interrupt") &&
+      !visibleTab.$("#highbay-terminal-restart") &&
+      !visibleTab.$("#highbay-terminal-stop"),
+    "TerminalDrawer rendered Interrupt, Restart, or Stop buttons in toolbar"
+  );
+  visibleTab.$("#highbay-more-menu").open = true;
+  visibleTab.$("#highbay-open-agent-settings").click();
+  await until(() => visibleTab.$("#highbay-settings-restart-guide"), "Architect restart button did not render in settings modal");
+  visibleTab.$("#highbay-settings-restart-guide").click();
   await until(() => visibleTab.sent("POST", "/team/roles/guide/restart").length === 1, "guide restart request was not sent");
   await sleep(150);
-  expect(visibleTab.sent("POST", "/team/roles/builder/terminal-ticket").length === 1, "restarting guide requested another builder terminal ticket");
-  visibleTab.$("#highbay-terminal-restart").click();
-  await until(() => visibleTab.sent("POST", "/team/roles/builder/restart").length === 1 && visibleTab.sent("POST", "/team/roles/builder/terminal-ticket").length === 2, "restarting builder did not request a replacement builder ticket");
+  expect(
+    visibleTab.sent("POST", "/team/roles/builder/terminal-ticket").length === 1,
+    "restarting Architect requested another Builder terminal ticket"
+  );
+  visibleTab.$("#highbay-settings-restart-builder").click();
+  await until(
+    () => visibleTab.sent("POST", "/team/roles/builder/restart").length === 1 &&
+          visibleTab.sent("POST", "/team/roles/builder/terminal-ticket").length === 2,
+    "restarting Builder did not request a replacement Builder ticket"
+  );
 
   // (3) Already-visible external handoff between two successful wait_for_changes reads.
   const updateVisible = await fetch(origin + "/__test/external-update", {
@@ -549,10 +568,11 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
 	}
 	fixture.mu.Unlock()
 	assert.Equal(t, []string{"guide", "builder"}, restarted)
-	assert.Equal(t, map[string]int{"builder": 2}, tickets)
+	// hiddenTab auto-opened Builder once (+1) and visibleTab opened + restarted Builder (+2) = 3 total.
+	assert.Equal(t, map[string]int{"builder": 3}, tickets)
 }
 
-// GetTeam returns a connected team with a waiting Guide and a blocked Builder terminal.
+// GetTeam returns a connected team with a waiting Architect and a blocked Builder terminal.
 func (f *viewsWorkspacePageFixture) GetTeam(context.Context) (*genhighbay.TeamSnapshot, error) {
 	return &genhighbay.TeamSnapshot{
 		Team:         "refunds-team",
@@ -560,20 +580,22 @@ func (f *viewsWorkspacePageFixture) GetTeam(context.Context) (*genhighbay.TeamSn
 		ChorusStatus: "connected",
 		Roles: []*genhighbay.TeamRoleState{
 			{
-				Role:        "guide",
-				Handle:      "guide-refunds",
-				HasTerminal: true,
-				State:       "waiting",
-				Attention:   "none",
-				Assignment:  "no_work",
+				Role:            "guide",
+				Handle:          "guide-refunds",
+				HasTerminal:     true,
+				TerminalManaged: true,
+				State:           "waiting",
+				Attention:       "none",
+				Assignment:      "no_work",
 			},
 			{
-				Role:        "builder",
-				Handle:      "builder-refunds",
-				HasTerminal: true,
-				State:       "needs_you",
-				Attention:   "permission",
-				Assignment:  "nothing_owed",
+				Role:            "builder",
+				Handle:          "builder-refunds",
+				HasTerminal:     true,
+				TerminalManaged: true,
+				State:           "needs_you",
+				Attention:       "permission",
+				Assignment:      "nothing_owed",
 			},
 		},
 		SavedChoices:     map[string]*genhighbay.RoleAgentChoice{},
@@ -668,11 +690,7 @@ func startViewsProject(t *testing.T, opts controlplane.Options) *viewsProject {
 }
 
 // restart stops the current control plane, if any, and starts a new control
-// plane and project server on the same state, as starting Highbay again does:
-// saved changes and agent credentials survive, while every session and
-// everything the old control plane held only in memory, such as the Story
-// evaluation, ends. It returns construction or cleanup failures to the caller,
-// which must stop before using a project that failed to start.
+// plane and project server on the same state, as starting Highbay again does.
 func (vp *viewsProject) restart() error {
 	if old := vp.cp.Load(); old != nil {
 		if err := old.Close(); err != nil {
@@ -683,7 +701,6 @@ func (vp *viewsProject) restart() error {
 	if err != nil {
 		return fmt.Errorf("start the project server: %w", err)
 	}
-	// Use the project's directory unless the test supplies a workspace with a Story.
 	opts := vp.opts
 	opts.CardsDir = vp.state.CardsDir()
 	if opts.WorkspaceDir == "" {
@@ -738,8 +755,7 @@ func (vp *viewsProject) management() context.Context {
 	})
 }
 
-// requireViewsPageTools returns the node binary the views page tests run,
-// which also need ui/checkpoint's installed packages.
+// requireViewsPageTools returns the node binary the views page tests run.
 func requireViewsPageTools(t *testing.T) string {
 	t.Helper()
 	node, err := exec.LookPath("node")
@@ -752,17 +768,13 @@ func requireViewsPageTools(t *testing.T) string {
 	return node
 }
 
-// runViewsPageScript runs body, an async JavaScript function body, in node
-// with the page harness (ui/checkpoint/testing/page_harness.cjs), origin and
-// input in scope, and fails the test with the script's output when it
-// throws.
+// runViewsPageScript runs body in node with page_harness.cjs.
 func runViewsPageScript(t *testing.T, node string, input map[string]any, body string) {
 	t.Helper()
 	runViewsPageScriptWithTimeout(t, node, input, body, 3*time.Minute)
 }
 
-// runViewsPageScriptWithTimeout gives a real owner operation its full allowance
-// without extending the shorter bound used by ordinary scripted page tests.
+// runViewsPageScriptWithTimeout runs body with a bounded timeout.
 func runViewsPageScriptWithTimeout(
 	t *testing.T, node string, input map[string]any, body string, timeout time.Duration,
 ) {
@@ -794,11 +806,7 @@ main().then(() => { process.stdout.write("PAGE-PASSED"); process.exit(0); }, (er
 	require.True(t, strings.HasSuffix(string(out), "PAGE-PASSED"), "views page script output:\n%s", out)
 }
 
-// missingPageTool fails the test under CI=true, because CI installs node and
-// ui/checkpoint's packages before running Go tests, and otherwise skips it
-// with reason, which names the step that provides the missing tool. Tests
-// never install the packages themselves: that writes the source tree and
-// races other test binaries reading it.
+// missingPageTool fails the test under CI=true and skips otherwise.
 func missingPageTool(t *testing.T, reason string) {
 	t.Helper()
 	if os.Getenv("CI") == "true" {

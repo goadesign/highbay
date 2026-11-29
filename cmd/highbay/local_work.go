@@ -13,7 +13,22 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/goadesign/highbay/internal/abspath"
+	"github.com/goadesign/highbay/internal/designeval"
 )
+
+// newLocalEvaluator constructs a design evaluator whose scratch directory lives
+// under localEvalWorkDir(roots...) and reuses evalBuildCacheDir when bound by
+// the composition root.
+func (runtime projectRuntime) newLocalEvaluator(roots ...string) (*designeval.Evaluator, error) {
+	evalWorkDir, err := runtime.localEvalWorkDir(roots...)
+	if err != nil {
+		return nil, err
+	}
+	if runtime.evalBuildCacheDir != "" {
+		return designeval.NewEvaluatorWithCache(evalWorkDir, runtime.evalBuildCacheDir)
+	}
+	return designeval.NewEvaluatorInDir(evalWorkDir), nil
+}
 
 // localEvalWorkDir chooses a protected parent for a command's evaluator.
 // roots are existing modules the command reads; startup is protected as well.

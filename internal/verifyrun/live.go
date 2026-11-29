@@ -164,9 +164,18 @@ func (e *LiveStartError) Unwrap() error {
 // only lists names: it does not check whether a directory belongs to a
 // running target or whether its processes have stopped.
 func LeftoverLiveDirs(root string) ([]string, error) {
-	matches, err := filepath.Glob(filepath.Join(root, liveDirPrefix+"*"))
+	entries, err := os.ReadDir(root)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("list live directories: %w", err)
+	}
+	var matches []string
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), liveDirPrefix) {
+			matches = append(matches, filepath.Join(root, entry.Name()))
+		}
 	}
 	return matches, nil
 }

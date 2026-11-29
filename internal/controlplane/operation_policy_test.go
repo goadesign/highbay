@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
@@ -16,10 +17,101 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
+
+// TestOperationActivity checks work as it starts and after a refused step.
+func TestOperationActivity(t *testing.T) {
+	t.Parallel()
+	const owner = "owner"
+	guide := &genhighbay.TeamRoleState{Role: "guide"}
+	f := &teamServiceFixture{snapshot: genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{guide}}}
+	cp := &ControlPlane{team: TeamBinding{Owner: owner, Service: f}}
+	recorder := sdktrace.NewTracerProvider().Tracer("test")
+	accepted := func(context.Context, any) (any, error) { return nil, nil }
+	propose := authorizeOperation("propose_change", func(ctx context.Context, req any) (any, error) {
+		snapshot, err := f.ReadTeam(ctx)
+		require.NoError(t, err)
+		assert.Equal(t, new("Preparing the proposal"), snapshot.Roles[0].Activity)
+		assert.Nil(t, snapshot.Roles[0].ActiveChangeID, "the proposal has not saved yet")
+		return &genhighbay.ChangeCardResult{ChangeID: req.(*genhighbay.ProposeChangePayload).ChangeID}, nil
+	}, recorder, cp.beginOperationActivity)
+	p := &genhighbay.ProposeChangePayload{ChangeID: "proposal-1"}
+	_, err := propose(asCaller(owner, CallerUser), p)
+	assert.Error(t, err)
+	assert.Nil(t, guide.Activity)
+
+	refused := authorizeOperation("init_project", func(context.Context, any) (any, error) {
+		return nil, genhighbay.MakeConflict(errors.New("project already exists"))
+	}, recorder, cp.beginOperationActivity)
+	refusedProposal := authorizeOperation("propose_change", func(ctx context.Context, _ any) (any, error) {
+		snapshot, err := f.ReadTeam(ctx)
+		require.NoError(t, err)
+		assert.Nil(t, snapshot.Roles[0].ActiveChangeID)
+		return nil, genhighbay.MakeUnprocessable(errors.New("invalid proposal"))
+	}, recorder, cp.beginOperationActivity)
+	_, err = refusedProposal(asCaller(owner, CallerGuide), &genhighbay.ProposeChangePayload{ChangeID: "refused"})
+	assert.Error(t, err)
+	team, err := f.ReadTeam(t.Context())
+	require.NoError(t, err)
+	assert.Nil(t, team.Roles[0].Activity, "a refusal without prior work clears the step")
+
+	_, err = propose(asCaller(owner, CallerGuide), p)
+	assert.NoError(t, err)
+	team, err = f.ReadTeam(t.Context())
+	assert.NoError(t, err)
+	assert.Equal(t, new("proposal-1"), team.Roles[0].ActiveChangeID)
+	assert.Equal(t, new("Preparing the proposal"), team.Roles[0].Activity)
+	assert.Nil(t, guide.Activity, "published snapshots stay immutable")
+
+	poll := authorizeOperation("get_story_refresh", accepted, recorder, cp.beginOperationActivity)
+	_, err = poll(asCaller(owner, CallerGuide), nil)
+	assert.NoError(t, err)
+	team, err = f.ReadTeam(t.Context())
+	assert.NoError(t, err)
+	assert.Equal(t, new("Preparing the proposal"), team.Roles[0].Activity)
+
+	_, err = refused(asCaller(owner, CallerGuide), &genhighbay.InitProjectPayload{})
+	assert.Error(t, err)
+	team, err = f.ReadTeam(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, new("proposal-1"), team.Roles[0].ActiveChangeID)
+	assert.Equal(t, new("Preparing the proposal"), team.Roles[0].Activity)
+}
+
+// TestWorkerActivityUsesCurrentBuild starts an unscoped work step before
+// there are any assignment observations or prior activity for the worker.
+func TestWorkerActivityUsesCurrentBuild(t *testing.T) {
+	t.Parallel()
+	const owner = "owner"
+	cards, err := openCardStore(t.TempDir())
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, cards.close()) })
+	f := &teamServiceFixture{snapshot: genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{{Role: "builder"}}}}
+	cp := &ControlPlane{cards: cards, team: TeamBinding{Owner: owner, Service: f}}
+	build := buildFile{
+		ChangeID: "chg-new", RequestRevision: strings.Repeat("a", 64), StartedAt: time.Now().UTC(),
+		Number: 1, Base: strings.Repeat("3", 40), Roles: buildRolesBuilderAndTestWriter,
+		GoMod:      "module example.com/refunds\n\ngo 1.27.3\n",
+		MadeFrom:   madeFromSnapshot{Start: madeFromStart{Write: 1}},
+		TestWriter: testWriterAssignment{State: testsAssigned},
+	}
+	require.NoError(t, cards.saveOpenBuild(build))
+	recorder := sdktrace.NewTracerProvider().Tracer("test")
+	check := authorizeOperation("check_project", func(ctx context.Context, _ any) (any, error) {
+		state, err := f.ReadTeam(ctx)
+		require.NoError(t, err)
+		assert.Equal(t, new(build.ChangeID), state.Roles[0].ActiveChangeID)
+		assert.Equal(t, new("Checking the code"), state.Roles[0].Activity)
+		return nil, nil
+	}, recorder, cp.beginOperationActivity)
+	_, err = check(asCaller(owner, CallerBuilder), nil)
+	assert.NoError(t, err)
+}
 
 // TestOperationPolicyCoversEveryTool proves every invocation permission, including denial before mutation.
 func TestOperationPolicyCoversEveryTool(t *testing.T) {
+	t.Parallel()
 	published := append(slices.Clone(genhighbay.MethodNames[:]), genproject.MethodNames[:]...)
 	// The browser exchange authenticates its one-use token at its own public
 	// boundary; it has no credential purpose and never enters this role policy.
@@ -32,7 +124,8 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"golden_path":    {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter},
 		"confirm_intent": {CallerUser}, "approve_merge": {CallerUser}, "configure_model": {CallerUser}, "hand_over_model_settings": {CallerManagement},
 		"update_draft": {CallerGuide}, "drop_build": {CallerUser},
-		"open_views": {CallerUser, CallerGuide}, "merge_change": {CallerUser},
+		"open_views": {CallerUser, CallerGuide}, "merge_change": {CallerUser}, "approve_and_merge": {CallerUser},
+		"set_build_queue": {CallerUser}, "set_build_paused": {CallerUser},
 		"list_team_agent_options": {CallerUser}, "dismiss_team_notice": {CallerUser},
 		"review_verification": {CallerUser},
 		"propose_change":      {CallerGuide}, "revise_change": {CallerGuide}, "refresh_story": {CallerGuide}, "init_project": {CallerGuide},
@@ -44,7 +137,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		// The conversation and each role's terminal belong to the user's session
 		// alone; no agent or management credential reads, posts or types there.
 		"get_team_conversation": {CallerUser}, "send_team_message": {CallerUser},
-		"interrupt_team_role": {CallerUser}, "stop_team_role": {CallerUser}, "restart_team_role": {CallerUser},
+		"restart_team_role":      {CallerUser},
 		"create_terminal_ticket": {CallerUser}, "attach_role_terminal": {CallerUser},
 		"start_build": {CallerUser}, "get_build": {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter}, "get_test_findings": {CallerUser},
 		"list_builder_assignments": {CallerBuilder}, "get_builder_assignment": {CallerBuilder},
@@ -78,7 +171,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 						})))
 					}
 				}
-				applyOperationPolicy(endpoints, recorder)
+				applyOperationPolicy(endpoints, recorder, nil)
 				endpoint := value.FieldByName(endpointField(name)).Interface().(goa.Endpoint)
 				_, err := endpoint(WithPrincipal(t.Context(), Principal{ID: "owner", CallerID: "caller", Kind: role}), nil)
 				assert.Equal(t, permitted, mutated)

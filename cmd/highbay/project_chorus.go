@@ -38,6 +38,35 @@ func chorusClient(host string) *genchorus.Client {
 	return genchorus.NewClient(client.Swarms(), client.View(), client.PostMessage())
 }
 
+// parseChorusStatusHost decodes the JSON output of `chorus status -json` and
+// validates its HTTP loopback/local origin, returning host:port.
+func parseChorusStatusHost(raw []byte) (string, error) {
+	var status struct {
+		// BaseURL is the HTTP origin returned by chorus status -json.
+		BaseURL string `json:"base_url"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&status); err != nil {
+		return "", errors.New("Chorus returned invalid managed-address JSON")
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		return "", errors.New("Chorus returned trailing managed-address data")
+	}
+	return parseChorusOriginHost(status.BaseURL)
+}
+
+// parseChorusOriginHost validates an `http://host:port` origin reported by
+// Chorus and returns `host:port`.
+func parseChorusOriginHost(rawURL string) (string, error) {
+	origin, err := url.Parse(rawURL)
+	if err != nil || origin.Scheme != "http" || origin.Hostname() == "" || rawURL != "http://"+origin.Host {
+		return "", errors.New("Chorus returned an invalid managed HTTP origin")
+	}
+	return origin.Host, nil
+}
+
 // connectChorus resolves the healthy local Chorus server and returns Chorus's
 // generated client for it. When Chorus is not running it starts it with
 // `CHORUS_NO_SETUP=1 chorus up` (without model provider settings or repeating
@@ -54,24 +83,11 @@ func (c teamCommands) connectChorus(ctx context.Context) (project.TeamChorus, er
 			return nil, errors.New("Chorus managed address is unavailable")
 		}
 	}
-	var status struct {
-		// BaseURL is the HTTP origin returned by chorus status -json.
-		BaseURL string `json:"base_url"`
+	host, err := parseChorusStatusHost(raw)
+	if err != nil {
+		return nil, err
 	}
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&status); err != nil {
-		return nil, errors.New("Chorus returned invalid managed-address JSON")
-	}
-	var trailing any
-	if err := decoder.Decode(&trailing); err != io.EOF {
-		return nil, errors.New("Chorus returned trailing managed-address data")
-	}
-	origin, err := url.Parse(status.BaseURL)
-	if err != nil || origin.Scheme != "http" || origin.Hostname() == "" || status.BaseURL != "http://"+origin.Host {
-		return nil, errors.New("Chorus returned an invalid managed HTTP origin")
-	}
-	return chorusClient(origin.Host), nil
+	return chorusClient(host), nil
 }
 
 // chorusUpEnv builds the environment for auto-starting Chorus (`CHORUS_NO_SETUP=1`)

@@ -499,14 +499,19 @@ func (r *reportChecker) recordAccepted(
 	for attempt := 0; ; attempt++ {
 		// Drop shares c.mu with publication, but never waits for a whole
 		// check or retry sequence. Each attempt uses the same L1-checked tip.
-		r.cp.mu.Lock()
-		current, confirmErr = r.answersTo(id)
+		commit, current, confirmErr, recordErr = func() (string, bool, error, error) {
+			r.cp.mu.Lock()
+			defer r.cp.mu.Unlock()
+			cur, cErr := r.answersTo(id)
+			if cErr != nil || !cur {
+				return "", cur, cErr, nil
+			}
+			recCommit, rErr := copy.Record(checkCtx, v, branch, checkedTip, message)
+			return recCommit, true, nil, rErr
+		}()
 		if confirmErr != nil || !current {
-			r.cp.mu.Unlock()
 			return "", current, confirmErr, nil
 		}
-		commit, recordErr = copy.Record(checkCtx, v, branch, checkedTip, message)
-		r.cp.mu.Unlock()
 		var lockErr *testwriter.IndexLockError
 		if commit != "" || recordErr == nil || !errors.As(recordErr, &lockErr) || attempt >= recordLockRetries || checkCtx.Err() != nil {
 			return commit, true, nil, recordErr

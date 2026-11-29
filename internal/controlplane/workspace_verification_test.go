@@ -7,11 +7,13 @@ package controlplane
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -50,6 +52,19 @@ type (
 		// noProgram lacks the service's command package.
 		noProgram string
 	}
+
+	// cachedLayoutRepo memoizes an immutable layoutRepo tree across tests.
+	cachedLayoutRepo struct {
+		once    sync.Once
+		repo    layoutRepo
+		entries []cachedFixtureTreeEntry
+		err     error
+	}
+)
+
+var (
+	// layoutStoryRepoTrees caches authored 7-commit layout repositories by Story source.
+	layoutStoryRepoTrees sync.Map
 )
 
 // shopLayout is the layout `highbay init` makes for example.com/shop, with a
@@ -68,6 +83,7 @@ var shopLayout = map[string]string{
 // tests refusals; the candidate's own test module never replaces accepted tests.
 // The test binary acts as the live target and no Go build runs.
 func TestVerificationAndLiveTargetsUseTheAcceptedTests(t *testing.T) {
+	t.Parallel()
 	self, err := os.Executable()
 	require.NoError(t, err)
 	root := realTempDir(t)
@@ -210,6 +226,7 @@ func TestVerificationAndLiveTargetsUseTheAcceptedTests(t *testing.T) {
 // entry point retains layout refusals; verification rejects unrelated
 // candidate history through rule 13 before selecting the layout.
 func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
+	t.Parallel()
 	root := realTempDir(t)
 	repo := newLayoutStoryRepo(t, filepath.Join(root, "repo"), refundStory("Refund over the limit waits"))
 	plain := filepath.Join(root, "plain", "shop")
@@ -255,7 +272,7 @@ func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
 		{
 			name: "tests not accepted", build: assigned, candidate: repo.candidate,
 			refusal: "tests_not_accepted", reason: "the tests of this build are not accepted; their state is assigned",
-			step: "the test writer writes the required tests and reports them finished; your step: keep your Chorus watcher running; Highbay messages you there when the tests are accepted; then read get_builder_assignment and verify or call start_live_target again",
+			step: "the test writer writes the required tests and reports them finished; your step: call wait_for_builder_assignment until the tests are accepted; then read get_builder_assignment and verify or call start_live_target again",
 		},
 		{
 			name: "unknown candidate commit", build: accepted, tests: repo.tests, candidate: unknown,
@@ -305,6 +322,7 @@ func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			repo := cloneLayoutRepo(t, repo)
 			gitForLayoutTest(t, repo.workspace, "checkout", "-q", "--detach", repo.tests)
 			workspace := repo.workspace
@@ -410,6 +428,7 @@ func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
 // saves a plan equal to the one before except for the tests' commit (and the
 // run's own work folder).
 func TestANewAcceptanceChangesOnlyTheTestsCommit(t *testing.T) {
+	t.Parallel()
 	root := realTempDir(t)
 	repo := newLayoutStoryRepo(t, filepath.Join(root, "repo"), refundStory("Refund over the limit waits"))
 	gitForLayoutTest(t, repo.workspace, "checkout", "-q", "--detach", repo.tests)
@@ -451,6 +470,7 @@ func TestANewAcceptanceChangesOnlyTheTestsCommit(t *testing.T) {
 // the test writer's assignment can be in, naming the state and who acts next,
 // and starts no run.
 func TestVerifyChangeSaysWhoActsUntilTheTestsAreAccepted(t *testing.T) {
+	t.Parallel()
 	root := realTempDir(t)
 	repo := newLayoutStoryRepo(t, filepath.Join(root, "repo"), refundStory("Refund over the limit waits"))
 	cases := []struct {
@@ -460,22 +480,23 @@ func TestVerifyChangeSaysWhoActsUntilTheTestsAreAccepted(t *testing.T) {
 	}{
 		{
 			name: "reported", tw: testWriterAssignment{State: testsReported, Findings: []string{}},
-			want: "reported: Highbay is checking the test writer's report; your step: keep your Chorus watcher running; Highbay messages you there when the tests are accepted; then read get_builder_assignment and verify or call start_live_target again",
+			want: "reported: Highbay is checking the test writer's report; your step: call wait_for_builder_assignment until the tests are accepted; then read get_builder_assignment and verify or call start_live_target again",
 		},
 		{
 			name: "needs changes", tw: testWriterAssignment{State: testsNeedChanges, Findings: []string{"refund_over_limit is missing"}, CheckedAt: time.Now()},
-			want: "needs changes: the test writer fixes Highbay's findings and reports again; your step: keep your Chorus watcher running; Highbay messages you there when the tests are accepted; then read get_builder_assignment and verify or call start_live_target again",
+			want: "needs changes: the test writer fixes Highbay's findings and reports again; your step: call wait_for_builder_assignment until the tests are accepted; then read get_builder_assignment and verify or call start_live_target again",
 		},
 		{
 			name: "could not run", tw: testWriterAssignment{
 				State: testsCouldNotRun, Findings: []string{}, Reason: "git could not write the tests branch",
 				Step: "Free disk space, then report again.", CheckedAt: time.Now(),
 			},
-			want: "could not run: Highbay's check could not run (git could not write the tests branch); the user's step: Free disk space, then report again; your step: keep your Chorus watcher running; Highbay messages you there when the tests are accepted; then read get_builder_assignment and verify or call start_live_target again",
+			want: "could not run: Highbay's check could not run (git could not write the tests branch); the user's step: Free disk space, then report again; your step: call wait_for_builder_assignment until the tests are accepted; then read get_builder_assignment and verify or call start_live_target again",
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			repo := cloneLayoutRepo(t, repo)
 			gitForLayoutTest(t, repo.workspace, "checkout", "-q", "--detach", repo.tests)
 			runsDir := filepath.Join(realTempDir(t), "runs")
@@ -506,6 +527,7 @@ func TestVerifyChangeSaysWhoActsUntilTheTestsAreAccepted(t *testing.T) {
 // text written for its reader: the builder's ends with the builder's own step,
 // and the user's names the builder and instructs no agent.
 func TestTestsNotAcceptedIsWordedForEachReader(t *testing.T) {
+	t.Parallel()
 	repo := newLayoutStoryRepo(t, filepath.Join(realTempDir(t), "repo"), refundStory("Refund over the limit waits"))
 	gitForLayoutTest(t, repo.workspace, "checkout", "-q", "--detach", repo.tests)
 	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(),
@@ -531,7 +553,7 @@ func TestTestsNotAcceptedIsWordedForEachReader(t *testing.T) {
 		err    error
 		want   string
 	}{
-		{"builder", verifyErr, "the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; your step: keep your Chorus watcher running; Highbay messages you there when the tests are accepted; then read get_builder_assignment and verify or call start_live_target again"},
+		{"builder", verifyErr, "the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; your step: call wait_for_builder_assignment until the tests are accepted; then read get_builder_assignment and verify or call start_live_target again"},
 		{"user", approveErr, "the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; the builder verifies again after its verdict"},
 	} {
 		t.Run(tc.reader, func(t *testing.T) {
@@ -549,6 +571,7 @@ func TestTestsNotAcceptedIsWordedForEachReader(t *testing.T) {
 // a test writer, and every run of a project that verifies with the stored
 // evaluator, which has no test writer.
 func TestTestWriterReadsOnlyTheRunsOfAnAssignedChange(t *testing.T) {
+	t.Parallel()
 	root := realTempDir(t)
 	repo := newLayoutStoryRepo(t, filepath.Join(root, "repo"), refundStory("Refund over the limit waits"))
 	cases := []struct {
@@ -565,6 +588,7 @@ func TestTestWriterReadsOnlyTheRunsOfAnAssignedChange(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			repo := cloneLayoutRepo(t, repo)
 			gitForLayoutTest(t, repo.workspace, "checkout", "-q", "--detach", repo.tests)
 			runsDir := filepath.Join(realTempDir(t), "runs")
@@ -634,6 +658,7 @@ func TestTestWriterReadsOnlyTheRunsOfAnAssignedChange(t *testing.T) {
 //   - squashing the builder branch history after tests were accepted is
 //     refused by rule 13 before selecting the verification layout.
 func TestVerifyChangeTestModuleGuardAcrossRegenerationMergeAndNextChange(t *testing.T) {
+	t.Parallel()
 	root := realTempDir(t)
 	repoDir := filepath.Join(root, "repo")
 	repo := newLayoutStoryRepo(t, repoDir, refundStory("Refund over the limit waits"))
@@ -913,8 +938,10 @@ func TestVerifyChangeTestModuleGuardAcrossRegenerationMergeAndNextChange(t *test
 // including two-round recovery when 21 hand-written files are changed in the
 // test module.
 func TestVerifyChangeTestModuleFileLimitBelowAtAndAbove(t *testing.T) {
+	t.Parallel()
 	for _, count := range []int{19, 20, 21} {
 		t.Run(strings.Join([]string{"files", string(rune('0'+count/10)) + string(rune('0'+count%10))}, "_"), func(t *testing.T) {
+			t.Parallel()
 			root := realTempDir(t)
 			repoDir := filepath.Join(root, "repo")
 			repo := newLayoutStoryRepo(t, repoDir, refundStory("Refund over the limit waits"))
@@ -1021,7 +1048,9 @@ func TestVerifyChangeTestModuleFileLimitBelowAtAndAbove(t *testing.T) {
 func cloneLayoutRepo(t *testing.T, source layoutRepo) layoutRepo {
 	t.Helper()
 	root := realTempDir(t)
-	gitForLayoutTest(t, root, "clone", "-q", filepath.Dir(filepath.Dir(source.workspace)), filepath.Join(root, "repo"))
+	entries, err := snapshotFixtureTree(filepath.Dir(filepath.Dir(source.workspace)))
+	require.NoError(t, err)
+	require.NoError(t, materializeFixtureTree(filepath.Join(root, "repo"), entries))
 	source.workspace = filepath.Join(root, "repo", "services", "shop")
 	return source
 }
@@ -1039,47 +1068,149 @@ func newLayoutStoryRepo(
 	t *testing.T, dir string, stories []designeval.StorySummary,
 ) layoutRepo {
 	t.Helper()
+	storySrc := buildStorySource(t, stories)
+	raw, _ := layoutStoryRepoTrees.LoadOrStore(storySrc, &cachedLayoutRepo{})
+	cached := raw.(*cachedLayoutRepo)
+	cached.once.Do(func() {
+		var tmp string
+		tmp, cached.err = os.MkdirTemp("", "highbay-layout-repo-*")
+		if cached.err != nil {
+			return
+		}
+		defer os.RemoveAll(tmp)
+		cached.repo, cached.err = buildLayoutStoryRepoInDir(tmp, storySrc)
+		if cached.err != nil {
+			return
+		}
+		cached.entries, cached.err = snapshotFixtureTree(tmp)
+	})
+	require.NoError(t, cached.err)
+	require.NoError(t, materializeFixtureTree(dir, cached.entries))
+	out := cached.repo
+	out.workspace = filepath.Join(dir, "services", "shop")
+	return out
+}
+
+// buildLayoutStoryRepoInDir constructs the 7-commit layout fixture repository
+// once inside dir so tests can materialize isolated copies without spawning git.
+func buildLayoutStoryRepoInDir(dir, storySrc string) (layoutRepo, error) {
 	workspace := filepath.Join(dir, "services", "shop")
-	require.NoError(t, os.MkdirAll(workspace, 0o755))
-	gitForLayoutTest(t, dir, "init", "-q")
-	commit := func(edit func()) string {
-		edit()
-		gitForLayoutTest(t, dir, "add", "-A")
-		gitForLayoutTest(t, dir, "commit", "-q", "--allow-empty", "-m", "fixture")
-		return strings.TrimSpace(gitForLayoutTest(t, dir, "rev-parse", "HEAD"))
+	if err := os.MkdirAll(workspace, 0o755); err != nil {
+		return layoutRepo{}, err
 	}
-	remove := func(rel string) func() {
-		return func() { require.NoError(t, os.RemoveAll(filepath.Join(workspace, filepath.FromSlash(rel)))) }
+	runGit := func(args ...string) (string, error) {
+		cmd := exec.Command("git", append([]string{"-c", "user.name=Fixture", "-c", "user.email=fixture@example.com", "-c", "maintenance.auto=false", "-c", "gc.auto=0"}, args...)...)
+		cmd.Dir = dir
+		var env []string
+		for _, kv := range os.Environ() {
+			if !strings.HasPrefix(kv, "GIT_") {
+				env = append(env, kv)
+			}
+		}
+		cmd.Env = append(env, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null")
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			return "", fmt.Errorf("git %v: %w: %s", args, err, string(out))
+		}
+		return string(out), nil
+	}
+	writeMap := func(files map[string]string) error {
+		for rel, content := range files {
+			p := filepath.Join(workspace, filepath.FromSlash(rel))
+			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+				return err
+			}
+			if err := os.WriteFile(p, []byte(content), 0o600); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	commit := func(edit func() error) (string, error) {
+		if err := edit(); err != nil {
+			return "", err
+		}
+		if _, err := runGit("add", "-A"); err != nil {
+			return "", err
+		}
+		if _, err := runGit("commit", "-q", "--allow-empty", "-m", "fixture"); err != nil {
+			return "", err
+		}
+		sha, err := runGit("rev-parse", "HEAD")
+		return strings.TrimSpace(sha), err
+	}
+	if _, err := runGit("init", "-q"); err != nil {
+		return layoutRepo{}, err
+	}
+	for _, kv := range [][2]string{{"maintenance.auto", "false"}, {"gc.auto", "0"}} {
+		if _, err := runGit("config", kv[0], kv[1]); err != nil {
+			return layoutRepo{}, err
+		}
 	}
 	var repo layoutRepo
+	var err error
 	repo.workspace = workspace
-	repo.noEntry = commit(func() {
-		writeTree(t, workspace, shopLayout)
-		writeTree(t, workspace, map[string]string{"design/build_fixture.go": buildStorySource(t, stories)})
-		remove("eval/gen")()
-	})
-	repo.tests = commit(func() { writeTree(t, workspace, shopLayout) })
-	repo.candidate = commit(func() {
-		writeTree(t, workspace, map[string]string{"cmd/shop/refund.go": "package main\n"})
-	})
-	repo.modifiedTestFile = commit(func() {
-		writeTree(t, workspace, map[string]string{"eval/acceptance/hooks.go": "package acceptance\n\n// Builder edit.\n"})
-	})
-	gitForLayoutTest(t, dir, "checkout", "-q", repo.candidate)
-	repo.addedTestFile = commit(func() {
-		writeTree(t, workspace, map[string]string{"eval/acceptance/helper.go": "package acceptance\n"})
-	})
-	gitForLayoutTest(t, dir, "checkout", "-q", repo.candidate)
-	repo.noProgram = commit(remove("cmd"))
-	gitForLayoutTest(t, dir, "checkout", "-q", "--orphan", "orphan-candidate")
-	gitForLayoutTest(t, dir, "rm", "-rf", "-q", ".")
-	repo.orphanCandidate = commit(func() {
-		writeTree(t, workspace, shopLayout)
-		writeTree(t, workspace, map[string]string{"design/build_fixture.go": buildStorySource(t, stories)})
-		writeTree(t, workspace, map[string]string{"cmd/shop/refund.go": "package main\n"})
-	})
-	gitForLayoutTest(t, dir, "checkout", "-q", "-B", "main", repo.candidate)
-	return repo
+	if repo.noEntry, err = commit(func() error {
+		if err := writeMap(shopLayout); err != nil {
+			return err
+		}
+		if err := writeMap(map[string]string{"design/build_fixture.go": storySrc}); err != nil {
+			return err
+		}
+		return os.RemoveAll(filepath.Join(workspace, "eval", "gen"))
+	}); err != nil {
+		return layoutRepo{}, err
+	}
+	if repo.tests, err = commit(func() error { return writeMap(shopLayout) }); err != nil {
+		return layoutRepo{}, err
+	}
+	if repo.candidate, err = commit(func() error {
+		return writeMap(map[string]string{"cmd/shop/refund.go": "package main\n"})
+	}); err != nil {
+		return layoutRepo{}, err
+	}
+	if repo.modifiedTestFile, err = commit(func() error {
+		return writeMap(map[string]string{"eval/acceptance/hooks.go": "package acceptance\n\n// Builder edit.\n"})
+	}); err != nil {
+		return layoutRepo{}, err
+	}
+	if _, err := runGit("checkout", "-q", repo.candidate); err != nil {
+		return layoutRepo{}, err
+	}
+	if repo.addedTestFile, err = commit(func() error {
+		return writeMap(map[string]string{"eval/acceptance/helper.go": "package acceptance\n"})
+	}); err != nil {
+		return layoutRepo{}, err
+	}
+	if _, err := runGit("checkout", "-q", repo.candidate); err != nil {
+		return layoutRepo{}, err
+	}
+	if repo.noProgram, err = commit(func() error {
+		return os.RemoveAll(filepath.Join(workspace, "cmd"))
+	}); err != nil {
+		return layoutRepo{}, err
+	}
+	if _, err := runGit("checkout", "-q", "--orphan", "orphan-candidate"); err != nil {
+		return layoutRepo{}, err
+	}
+	if _, err := runGit("rm", "-rf", "-q", "."); err != nil {
+		return layoutRepo{}, err
+	}
+	if repo.orphanCandidate, err = commit(func() error {
+		if err := writeMap(shopLayout); err != nil {
+			return err
+		}
+		if err := writeMap(map[string]string{"design/build_fixture.go": storySrc}); err != nil {
+			return err
+		}
+		return writeMap(map[string]string{"cmd/shop/refund.go": "package main\n"})
+	}); err != nil {
+		return layoutRepo{}, err
+	}
+	if _, err := runGit("checkout", "-q", "-B", "main", repo.candidate); err != nil {
+		return layoutRepo{}, err
+	}
+	return repo, nil
 }
 
 // gitForLayoutTest runs a trusted git command in dir for the layout fixture,
@@ -1087,7 +1218,7 @@ func newLayoutStoryRepo(
 // its output.
 func gitForLayoutTest(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	cmd := exec.Command("git", append([]string{"-c", "user.name=Fixture", "-c", "user.email=fixture@example.com"}, args...)...)
+	cmd := exec.Command("git", append([]string{"-c", "user.name=Fixture", "-c", "user.email=fixture@example.com", "-c", "maintenance.auto=false", "-c", "gc.auto=0"}, args...)...)
 	cmd.Dir = dir
 	var env []string
 	for _, kv := range os.Environ() {

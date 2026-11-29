@@ -15,6 +15,7 @@ import (
 // confirm_intent keeps an edited example's existing id and an added example's
 // caller-chosen id exactly as sent, in a new revision.
 func TestConfirmIntentKeepsCallerExampleIDs(t *testing.T) {
+	t.Parallel()
 	ctx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	analysis := &genhighbay.CP1Analysis{
 		Summary:     "Refunds up to $50 are instant.",

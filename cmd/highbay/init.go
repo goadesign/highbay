@@ -13,7 +13,6 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/shquote"
 )
@@ -90,13 +89,13 @@ func (runtime projectRuntime) init(args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	evalWorkDir, err := runtime.localEvalWorkDir(filepath.Dir(target))
+	ev, err := runtime.newLocalEvaluator(filepath.Dir(target))
 	if err != nil {
 		return err
 	}
 	name, err := scaffold.Init(ctx, scaffold.Options{
 		Dir: target, Module: *modulePath, HighbayVersion: *version, WorkDir: workDir, Example: *example,
-	}, scaffold.RunCommand, designeval.NewEvaluatorInDir(evalWorkDir))
+	}, scaffold.RunCommand, ev)
 	if err != nil {
 		return err
 	}

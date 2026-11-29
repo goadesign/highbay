@@ -34,6 +34,7 @@ import (
 // force, each without saving a build, then saves the build at the confirmed
 // revision with unread assignments.
 func TestStartBuildOnlyAtTheConfirmedRevisionInForce(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	user := asCaller("alice@example.com", CallerUser)
 	proposed := saveProposedCardFixture(t, cp, "alice@example.com", "chg", "Refunds up to $50 are instant.", refundAnalysis("Refunds up to $50 are instant."))
@@ -106,6 +107,7 @@ func TestStartBuildOnlyAtTheConfirmedRevisionInForce(t *testing.T) {
 // replaces the build with unread, newly assigned work. Building again at the
 // same revision also starts over.
 func TestBuildingAgainReplacesTheBuildAndClearsReads(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	user := asCaller("alice@example.com", CallerUser)
 	builder := asCaller("alice@example.com", CallerBuilder)
@@ -186,6 +188,7 @@ func TestBuildingAgainReplacesTheBuildAndClearsReads(t *testing.T) {
 // for the revision in force and after the user confirms another revision, and
 // checks that each reports the same in_force as the build read.
 func TestAssignmentsSayWhetherTheirBuildIsInForce(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	checked := make(chan struct{}, 2)
 	copy := &buildCopyFixture{
@@ -279,6 +282,7 @@ func TestAssignmentsSayWhetherTheirBuildIsInForce(t *testing.T) {
 // Prepare runs, as another caller could, and checks that start_build then
 // refuses with conflict and saves no build, although Prepare ran.
 func TestStartBuildChecksTheChangeAgainAfterPreparing(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name   string
 		status string
@@ -309,6 +313,7 @@ func TestStartBuildChecksTheChangeAgainAfterPreparing(t *testing.T) {
 // carries the agreed Story and one required test per finished flow, named as
 // the generator names them.
 func TestTestAssignmentKeepsTheStoryAgreedAtTheBuiltRevision(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	user := asCaller("alice@example.com", CallerUser)
 	tests := asCaller("alice@example.com", CallerTestWriter)
@@ -339,6 +344,7 @@ func TestTestAssignmentKeepsTheStoryAgreedAtTheBuiltRevision(t *testing.T) {
 // finished flows that the generator would give the same test name, and saves
 // nothing.
 func TestStartBuildRefusesAStoryWhoseTestsCannotBeNamed(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	stories := refundStory("Refund over the limit")
 	stories[0].Flows = append(stories[0].Flows, designeval.StoryFlow{Key: "refund_over_limit", Title: "Same name", Complete: true})
@@ -353,6 +359,7 @@ func TestStartBuildRefusesAStoryWhoseTestsCannotBeNamed(t *testing.T) {
 // revision and refuses one for another revision, or for a change that has no
 // build, leaving the saved build byte for byte as it was.
 func TestReportForAnotherRevisionIsRefused(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	user := asCaller("alice@example.com", CallerUser)
 	tests := asCaller("alice@example.com", CallerTestWriter)
@@ -398,6 +405,7 @@ func TestReportForAnotherRevisionIsRefused(t *testing.T) {
 // TestAssignmentsListOnlyTheCallersOwnChanges lists only the project's open
 // build and gives another owner's agents none of it.
 func TestAssignmentsListOnlyTheCallersOwnChanges(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	user := asCaller("alice@example.com", CallerUser)
 	older := buildableChange(t, cp, "older")
@@ -439,6 +447,7 @@ func TestAssignmentsListOnlyTheCallersOwnChanges(t *testing.T) {
 // their findings or commit, are read back as saved. One real start supplies
 // immutable baseline bytes; each case gets its own store and decoded copy.
 func TestBuildFileIsDecodedStrictly(t *testing.T) {
+	t.Parallel()
 	producer := newBuildControlPlane(t, Options{})
 	user := asCaller("alice@example.com", CallerUser)
 	card := buildableChange(t, producer, "chg")
@@ -592,6 +601,7 @@ func TestBuildFileIsDecodedStrictly(t *testing.T) {
 // only its own assignments, refused calls change nothing, and a tool is
 // listed exactly for the callers the table allows.
 func TestBuildOperationsFollowTheRoleTable(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	card := saveBuildStoryCard(t, cp, "chg", StatusConfirmed, refundStory("Refund over the limit"))
 	tokens := map[string]CallerKind{"user": CallerUser, "guide": CallerGuide, "builder": CallerBuilder, "tests": CallerTestWriter}

@@ -30,8 +30,9 @@ func TestResourceMarkdownServesThePlaybookThenTheDecisionCatalog(t *testing.T) {
 
 // TestPlaybookLeavesConfirmationToTheUser verifies that the playbook every
 // role reads says the user confirms a Change Card on the views page and that
-// an unlisted choice goes back to the guide's revise_change, so no agent is
-// told to confirm a card itself.
+// an answer the draft does not implement goes back to the guide's
+// revise_change, which must offer and implement that exact answer, so no
+// agent is told to confirm a card itself.
 func TestPlaybookLeavesConfirmationToTheUser(t *testing.T) {
 	t.Parallel()
 
@@ -40,6 +41,11 @@ func TestPlaybookLeavesConfirmationToTheUser(t *testing.T) {
 	assert.Contains(t, md, "confirms the card with the page's Confirm action (`confirm_intent`), which a card without questions also needs")
 	assert.Contains(t, md, "no agent confirms a card")
 	assert.Contains(t, md, "the guide calls `revise_change`")
+	assert.Contains(t, md, "is listed in `pending_answers` on `get_change`")
+	assert.Contains(t, md, "the user's exact answer among its `options`, and that answer as its `draft_option`")
+	assert.Contains(t, md, "Never invent or assume capabilities, devices, sensors, client apps, channels, data feeds, or external API features")
+	assert.Contains(t, md, "never treat unstated capabilities as product defaults")
+	assert.Contains(t, md, "without injecting unconfirmed capabilities or environment assumptions")
 	assert.NotContains(t, md, "and confirm the revised card")
 }
 

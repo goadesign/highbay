@@ -21,6 +21,7 @@ import (
 // and build starts while the card itself stays unchanged. The waiting read must
 // name exactly the version a subsequent list returns.
 func TestChangeVersionFollowsBuildReadsAndReports(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	user := asCaller("alice@example.com", CallerUser)
 	builder := asCaller("alice@example.com", CallerBuilder)
@@ -116,6 +117,7 @@ func TestChangeVersionFollowsBuildReadsAndReports(t *testing.T) {
 // unreadable build do not affect this owner, while this owner's unreadable build
 // fails both list and wait and keeps the cause on the operation's span.
 func TestChangeVersionReadsOnlyOwnersBuilds(t *testing.T) {
+	t.Parallel()
 	exporter := tracetest.NewInMemoryExporter()
 	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
 	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
@@ -155,6 +157,7 @@ func TestChangeVersionReadsOnlyOwnersBuilds(t *testing.T) {
 // the same not_started rendering and that unexposed saved fields do not affect
 // the version. No test verdict is manufactured here.
 func TestChangeVersionUsesRenderedBuild(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	user := asCaller("alice@example.com", CallerUser)
 	card := buildableChange(t, cp, "chg")

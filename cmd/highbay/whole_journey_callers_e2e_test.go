@@ -446,3 +446,48 @@ func (j *wholeJourney) readTestWriterAssignment(
 func (j *wholeJourney) pageHeader() http.Header {
 	return http.Header{"Sec-Fetch-Site": {"same-origin"}, "Origin": {j.state.Origin()}}
 }
+
+// awaitQueuedBuild waits for the build queue to start change's build and
+// returns it as the page reads it.
+func (j *wholeJourney) awaitQueuedBuild(t *testing.T, change string) *genhighbay.StartedBuild {
+	t.Helper()
+	var build *genhighbay.StartedBuild
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		ctx := stepContext(t, journeyQuickWait)
+		list, err := j.user.ListChanges(ctx)
+		if !assert.NoError(c, err) || !assert.NotNil(c, list.OpenBuild) {
+			return
+		}
+		assert.Equal(c, change, list.OpenBuild.ChangeID)
+		page, err := j.user.GetBuild(ctx, &genhighbay.GetBuildPayload{ChangeID: change})
+		if !assert.NoError(c, err) {
+			return
+		}
+		started, ok := page.Build.AsStarted()
+		if assert.True(c, ok, "the queue started the build") {
+			build = started
+		}
+	}, journeyStepWait, 50*time.Millisecond)
+	return build
+}
+
+// awaitTeamHandles waits until the team lists the guide and both workers the
+// queued start registered, and returns each role's handle.
+func (j *wholeJourney) awaitTeamHandles(t *testing.T) map[string]string {
+	t.Helper()
+	handles := map[string]string{}
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		team, err := j.user.GetTeam(stepContext(t, journeyQuickWait))
+		if !assert.NoError(c, err) {
+			return
+		}
+		clear(handles)
+		for _, role := range team.Roles {
+			handles[role.Role] = role.Handle
+		}
+		for _, role := range []string{"guide", "builder", "test_writer"} {
+			assert.NotEmpty(c, handles[role], "the team lists the %s", role)
+		}
+	}, journeyStepWait, 50*time.Millisecond)
+	return handles
+}

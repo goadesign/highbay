@@ -46,12 +46,16 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 	}
 	for _, role := range team.Roles {
 		status.Roles = append(status.Roles, &genproject.TeamRoleState{
-			Role:        role.Role,
-			Handle:      role.Handle,
-			HasTerminal: role.HasTerminal,
-			State:       role.State,
-			Attention:   role.Attention,
-			Assignment:  role.Assignment,
+			Role:            role.Role,
+			Handle:          role.Handle,
+			HasTerminal:     role.HasTerminal,
+			TerminalManaged: role.TerminalManaged,
+			State:           role.State,
+			Attention:       role.Attention,
+			Assignment:      role.Assignment,
+			Choice:          (*genproject.RoleAgentChoice)(role.Choice),
+			ActiveChangeID:  role.ActiveChangeID,
+			Activity:        role.Activity,
 		})
 		if status.Attention == "" && role.State == "needs_you" {
 			status.Attention = projectRoleAttention(role.Role)
@@ -199,11 +203,11 @@ func (c *ControlPlane) projectBuildMerged(ctx context.Context, passed []verifyru
 func projectRoleAttention(role string) string {
 	switch role {
 	case "guide":
-		return "Your coding agent needs your attention."
+		return "The Architect needs your attention."
 	case "builder":
-		return "The builder needs your attention."
+		return "The Builder needs your attention."
 	case "test_writer":
-		return "The test writer needs your attention."
+		return "The Tester needs your attention."
 	default:
 		return ""
 	}

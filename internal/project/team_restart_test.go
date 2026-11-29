@@ -24,7 +24,7 @@ func guidePresentInChorus(server *Server, seen time.Time) {
 	guide := server.guide(record, roles)
 	server.team.observed.chorusRead(&genchorus.SwarmView{
 		Agents: []*genchorus.Agent{{Handle: guide.Handle, LastSeenUnix: seen.Unix()}},
-	}, true)
+	}, true, guide.Handle)
 }
 
 // observeCore copies herdr-core's terminals of this project into what the
@@ -43,7 +43,7 @@ func observeCore(t *testing.T, server *Server, fakes *teamFakes) {
 func TestAttachGuideFromItsOwnManagedTerminal(t *testing.T) {
 	server, fakes := teamServer(t)
 	user := userContext(server.state)
-	_, err := server.SendMessage(user, &genhighbay.SendTeamMessagePayload{To: "guide", Text: "Hello"})
+	_, err := server.SendMessage(user, &genhighbay.SendTeamMessagePayload{To: "guide", Text: "Hello"}, nil)
 	require.NoError(t, err)
 	started, found := fakes.core.record("t1")
 	require.True(t, found, "sending the first message started the guide")
@@ -97,22 +97,6 @@ func TestAttachGuideFromOutsideForgetsEndedTerminals(t *testing.T) {
 	assert.Empty(t, fakes.core.kills)
 }
 
-// TestStopLeavesAnAttachedSessionAsItIs checks that stopping a role whose
-// terminal the user attached changes nothing about that terminal: not its
-// program and not its labels.
-func TestStopLeavesAnAttachedSessionAsItIs(t *testing.T) {
-	server, fakes := teamServer(t)
-	record, _ := server.currentTeam()
-	labels := map[string]string{labelProject: record.ID, labelRole: "guide", "chorus.handle": "guide-x"}
-	fakes.core.add(hc.Terminal{Address: "mine", State: hc.StateLive, Labels: labels})
-	assert.Equal(t, "role_not_running", errorName(server.StopRole(userContext(server.state), "guide")))
-	mine, found := fakes.core.record("mine")
-	require.True(t, found)
-	assert.Equal(t, labels, mine.Labels)
-	assert.Empty(t, fakes.core.kills)
-	assert.Empty(t, fakes.core.removes)
-}
-
 // TestEndedGuideIsNotAtWork follows a guide Highbay started after it is
 // gone. Chorus keeps showing an agent as recently active for minutes, which
 // must neither show the guide as working nor keep a message from starting a
@@ -130,7 +114,7 @@ func TestEndedGuideIsNotAtWork(t *testing.T) {
 			t.Run(test.name, func(t *testing.T) {
 				server, fakes := teamServer(t)
 				user := userContext(server.state)
-				_, err := server.SendMessage(user, &genhighbay.SendTeamMessagePayload{To: "guide", Text: "Hello"})
+				_, err := server.SendMessage(user, &genhighbay.SendTeamMessagePayload{To: "guide", Text: "Hello"}, nil)
 				require.NoError(t, err)
 				guide, _ := fakes.core.record("t1")
 				guide.State, guide.ExitCode = hc.StateFinished, &test.exit
@@ -142,7 +126,7 @@ func TestEndedGuideIsNotAtWork(t *testing.T) {
 				assert.Equal(t, test.want, state.State, "Chorus still shows it as just active")
 				assert.False(t, state.HasTerminal, "an ended terminal cannot be opened")
 
-				_, err = server.SendMessage(user, &genhighbay.SendTeamMessagePayload{To: "guide", Text: "Are you there?"})
+				_, err = server.SendMessage(user, &genhighbay.SendTeamMessagePayload{To: "guide", Text: "Are you there?"}, nil)
 				require.NoError(t, err)
 				_, restarted := fakes.core.record("t2")
 				assert.True(t, restarted, "the next message starts a new guide")
@@ -150,23 +134,34 @@ func TestEndedGuideIsNotAtWork(t *testing.T) {
 		}
 	})
 
-	t.Run("the user stopped it", func(t *testing.T) {
+	t.Run("restart ended the managed terminal", func(t *testing.T) {
 		server, fakes := teamServer(t)
 		user := userContext(server.state)
-		_, err := server.SendMessage(user, &genhighbay.SendTeamMessagePayload{To: "guide", Text: "Hello"})
+		_, err := server.SendMessage(user, &genhighbay.SendTeamMessagePayload{To: "guide", Text: "Hello"}, nil)
 		require.NoError(t, err)
 		guidePresentInChorus(server, server.now())
-		require.NoError(t, server.StopRole(user, "guide"))
+
+		fakes.core.runErr = hc.ErrClosed
+		assert.Equal(t, "team_unavailable", errorName(server.RestartRole(user, "guide", nil)))
+		fakes.core.runErr = nil
 		observeCore(t, server, fakes)
 
-		assert.Equal(t, "not_started", roleOf(t, server, "guide").State, "its activity before the stop does not count")
-		_, err = server.SendMessage(user, &genhighbay.SendTeamMessagePayload{To: "guide", Text: "Are you there?"})
+		assert.Equal(t, "not_started", roleOf(t, server, "guide").State, "its activity before the removed terminal does not count")
+		_, err = server.SendMessage(user, &genhighbay.SendTeamMessagePayload{To: "guide", Text: "Are you there?"}, nil)
 		require.NoError(t, err)
 		_, restarted := fakes.core.record("t2")
 		assert.True(t, restarted, "the next message starts a new guide")
 
-		// A guide that attaches from an editor afterwards counts again.
-		require.NoError(t, server.StopRole(user, "guide"))
+		// A normal restart of a Chorus-active managed guide starts t3 rather than mistaking Chorus activity for an attached session.
+		guidePresentInChorus(server, server.now())
+		require.NoError(t, server.RestartRole(user, "guide", nil))
+		_, restartedAgain := fakes.core.record("t3")
+		assert.True(t, restartedAgain, "restart launches a replacement guide terminal")
+
+		// A guide that attaches from an editor after a failed restart counts again.
+		fakes.core.runErr = hc.ErrClosed
+		assert.Equal(t, "team_unavailable", errorName(server.RestartRole(user, "guide", nil)))
+		fakes.core.runErr = nil
 		observeCore(t, server, fakes)
 		_, err = server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{})
 		require.NoError(t, err)
@@ -286,7 +281,7 @@ func TestRestartRole(t *testing.T) {
 		{
 			name: "a coding agent that is not installed", role: "guide",
 			arrange: func(t *testing.T, server *Server, _ *teamFakes) {
-				_, err := server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{To: "guide", Text: "Hello"})
+				_, err := server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{To: "guide", Text: "Hello"}, nil)
 				require.NoError(t, err)
 			},
 			choice: &genhighbay.RoleAgentChoice{Client: "gemini", Program: "/bin/gemini"},
@@ -332,8 +327,6 @@ func TestClosedServerLeavesHerdrCoreAlone(t *testing.T) {
 	require.NoError(t, server.Close())
 	dials := fakes.core.dials
 
-	assert.Equal(t, "team_unavailable", errorName(server.StopRole(user, "builder")))
-	assert.Equal(t, "team_unavailable", errorName(server.InterruptRole(user, "builder")))
 	assert.Equal(t, "team_unavailable", errorName(server.RestartRole(user, "builder", nil)))
 	_, err = server.CreateTerminalTicket(user, "builder")
 	assert.Equal(t, "terminal_unavailable", errorName(err))

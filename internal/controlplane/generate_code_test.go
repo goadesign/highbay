@@ -308,6 +308,7 @@ func TestGenerateCodeHTTPMCPAndIteration(t *testing.T) {
 // TestGenerateCodeRejectsUnavailableModules verifies trust failures before a
 // compiler workspace or generated output can be created.
 func TestGenerateCodeRejectsUnavailableModules(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{"missing module", "replaced workspace", "symlink eval", "missing eval", "eval without go.mod"} {
 		t.Run(name, func(t *testing.T) {
 			workspace, cp, _, assignment := buildGenerationFixture(t, ".")

@@ -288,18 +288,23 @@ func (op *checkOperation) publishManifest(ctx context.Context, rel string) (bool
 // directory's flock when the live bytes still equal before (or the file is
 // still absent when beforeOK is false). It reports whether the rename
 // happened; see publishManifest.
-func (op *checkOperation) replaceManifest(rel string, before []byte, beforeOK bool, after []byte) (bool, error) {
+func (op *checkOperation) replaceManifest(
+	rel string, before []byte, beforeOK bool, after []byte,
+) (replaced bool, retErr error) {
 	dirFD, err := op.liveDirAt(path.Dir(rel))
 	if err != nil {
 		return false, err
 	}
-	defer unix.Close(dirFD)
 	if err := unix.Flock(dirFD, unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		closeErr := unix.Close(dirFD)
 		if errors.Is(err, unix.EWOULDBLOCK) {
-			return false, fmt.Errorf("%w: another update_dependencies is writing the directory of %s; call again", errManifestConflict, rel)
+			return false, errors.Join(fmt.Errorf("%w: another update_dependencies is writing the directory of %s; call again", errManifestConflict, rel), closeErr)
 		}
-		return false, fmt.Errorf("lock the directory of %s: %w", rel, err)
+		return false, errors.Join(fmt.Errorf("lock the directory of %s: %w", rel, err), closeErr)
 	}
+	defer func() {
+		retErr = errors.Join(retErr, unix.Flock(dirFD, unix.LOCK_UN), unix.Close(dirFD))
+	}()
 	name := path.Base(rel)
 	live, liveOK, err := readAtNoFollow(dirFD, name)
 	if err != nil {

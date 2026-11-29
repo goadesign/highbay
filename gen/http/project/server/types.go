@@ -650,6 +650,10 @@ type TeamRoleStateResponseBody struct {
 	// True when this role has a managed or attached herdr-core terminal that can
 	// be opened in the browser workspace.
 	HasTerminal bool `form:"has_terminal" json:"has_terminal" xml:"has_terminal"`
+	// True when has_terminal is a terminal Highbay started and manages
+	// interactively; false when has_terminal is a session the user started outside
+	// Highbay (observed passively) or when has_terminal is false.
+	TerminalManaged bool `form:"terminal_managed" json:"terminal_managed" xml:"terminal_managed"`
 	// Current role state; unknown means herdr-core and Chorus cannot establish it.
 	State string `form:"state" json:"state" xml:"state"`
 	// Reported block kind when the role needs the user (for example permission,
@@ -662,6 +666,10 @@ type TeamRoleStateResponseBody struct {
 	Assignment string `form:"assignment" json:"assignment" xml:"assignment"`
 	// Configured coding-agent CLI selection for this role when saved.
 	Choice *RoleAgentChoiceResponseBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
+	// Saved change the role is currently working on, when Highbay knows it.
+	ActiveChangeID *string `form:"active_change_id,omitempty" json:"active_change_id,omitempty" xml:"active_change_id,omitempty"`
+	// Latest observed work step for an active role, when Highbay knows it.
+	Activity *string `form:"activity,omitempty" json:"activity,omitempty" xml:"activity,omitempty"`
 }
 
 // RoleAgentChoiceResponseBody is used to define fields on response body types.

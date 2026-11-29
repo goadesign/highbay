@@ -26,7 +26,8 @@ var notAcceptedStates = []testWriterAssignment{
 // builder can take: keep watching Chorus, read its assignment and retry
 // verification or the live target after acceptance.
 func TestTestsNotAcceptedEndsWithBuilderStep(t *testing.T) {
-	step := "; your step: keep your Chorus watcher running; Highbay messages you there when the tests are accepted; then read get_builder_assignment and verify or call start_live_target again"
+	t.Parallel()
+	step := "; your step: call wait_for_builder_assignment until the tests are accepted; then read get_builder_assignment and verify or call start_live_target again"
 	firstClauses := map[string]string{
 		testsAssigned:    "their state is assigned: the test writer writes the required tests and reports them finished" + step,
 		testsReported:    "their state is reported: Highbay is checking the test writer's report" + step,
@@ -38,7 +39,7 @@ func TestTestsNotAcceptedEndsWithBuilderStep(t *testing.T) {
 			var refusal *goa.ServiceError
 			require.ErrorAs(t, refuseTestsNotAccepted(saved), &refusal)
 			assert.Equal(t, "tests_not_accepted", refusal.Name)
-			assert.Contains(t, refusal.Message, "keep your Chorus watcher running")
+			assert.Contains(t, refusal.Message, "wait_for_builder_assignment")
 			assert.Contains(t, refusal.Message, "start_live_target")
 			assert.True(t, strings.HasSuffix(refusal.Message, firstClauses[saved.State]), refusal.Message)
 			assert.True(t, strings.HasPrefix(refusal.Message, "the tests of this build are not accepted; "), refusal.Message)
@@ -49,6 +50,7 @@ func TestTestsNotAcceptedEndsWithBuilderStep(t *testing.T) {
 // TestTestsNotAcceptedNeverSaysTurn keeps the refusal free of any instruction
 // about turns: each agent application waits for Chorus in its own way.
 func TestTestsNotAcceptedNeverSaysTurn(t *testing.T) {
+	t.Parallel()
 	turn := regexp.MustCompile(`(?i)\bturns?\b`)
 	for _, saved := range notAcceptedStates {
 		t.Run(saved.State, func(t *testing.T) {

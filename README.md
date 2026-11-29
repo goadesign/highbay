@@ -64,8 +64,8 @@ npm (`npx @goadesign/highbay up`), the shell installer, and `go install`.
 ## One change, start to finish
 
 After [installing Highbay](#install), run `highbay up` once. In an empty project
-folder, run `highbay` to open your browser, choose a coding agent, and send it a
-goal in **Describe**:
+folder, run `highbay` to open Highbay Studio in your browser, choose a coding
+agent if needed, and describe what you want to build:
 
 > Build a multi-tenant incident platform: a triage agent and remediation agent
 > with MCP tools to search pod logs, correlate deploys, and roll back services
@@ -91,35 +91,50 @@ its own assumptions into green unit tests. Highbay surfaces open choices to you,
 compiles architectural and runtime guardrails into Go, and checks the agreed
 behavior in a separate working copy:
 
-1. **Describe.** In an empty folder, the guide creates a blank Go starter and
-   its first commit (~2 minutes). It then writes a *Story* (the system's actors
-   and flows in Go) and proposes a *Change Card*: your request, open questions,
-   concrete examples, and behaviors to preserve.
-2. **Agree.** Answer open questions and confirm the Change Card in your browser.
-   If you pick an option that differs from the draft, one click asks your coding
-   agent to revise the card before you lock the agreement.
-3. **Review the architecture.** Inspect the live C4 topology — services, agents,
-   toolsets, tool-call budgets, server-injected fields (`Inject`), and
-   `Confirmation` gates — compiled directly from `design/` before handler code
-   exists.
-4. **Build.** Pick a coding agent and model for each worker role inline and
-   press **Build this change**. The *builder* implements handlers in
-   `.highbay-build`. When no external verification suite is stored, the *test
-   writer* implements one scenario test per finished flow in `.highbay-tests`;
-   Highbay regenerates the Story test table and `eval/gen/`, verifies that
-   nothing outside `eval/` changed, and compiles the test binary before
-   accepting those tests.
-5. **Verify.** The builder asks Highbay to verify its commit. Highbay rejects
+1. **Describe.** In a new folder (even one that already holds notes such as
+   `prompt.txt` or `README.md`), the **Architect** creates a blank Go starter
+   and its first commit (~2 minutes), writes a *Story* (the system's actors and
+   journeys in Go), and proposes a *Change Card*: summary, open questions,
+   user journeys, concrete examples, C4 architecture diagram, and behaviors to
+   keep. You can plan multiple changes in parallel on the **Board**, steer the
+   Architect in chat anytime (with file/screenshot attachments, `↑`/`↓` prompt
+   history, and **Maximize** view), and see live status as agents prepare replies.
+2. **Agree (and preview the architecture).** Use the top **Plan Bar** to jump
+   between **Questions**, **Architecture**, **Journeys**, and **Examples**, or
+   open **How it will be built** right below the questions—before or after
+   agreeing—to inspect the compiled C4 topology, toolsets, server-injected
+   fields (`Inject`), and `Confirmation` gates. Answer open questions (choosing
+   an answer outside the draft or entering your own custom answer automatically
+   sends it to the Architect and shows **Updating plan…** until the revised plan
+   is ready) and press **Agree** in the Plan Bar.
+3. **Build in priority order (and steer live).** Pressing **Agree** switches the
+   Change page straight to its dedicated **Building** view—showing a 4-step
+   progress track (`Workspace` → `Acceptance tests` → `Implementation` →
+   `Verification`), live **Tester** and **Builder** activity with one-click
+   **Message** steering (plus `To: Architect | Builder | Tester | Team` in chat
+   while the build is open), **Agreed plan** and **Diagram** tabs, and
+   **Stop build…** / **Restart build…** controls. Agreed changes enter **Up
+   next** on the 5-column **Board** (`Planning` → `Up next` → `Building` →
+   `Ready to merge` → `Merged`) and start automatically one at a time (or
+   reorder / **Pause** the queue anytime). The **Builder** implements handlers
+   in `.highbay-build`. When no external verification suite is stored, the
+   **Tester** implements one scenario test per finished journey in
+   `.highbay-tests`; Highbay regenerates the Story test table and `eval/gen/`,
+   verifies that nothing outside `eval/` changed, and compiles the test binary
+   before accepting those tests.
+4. **Verify.** The Builder asks Highbay to verify its commit. Highbay rejects
    any candidate commit whose `design/` differs from the agreed design or (when
    using `.highbay-tests` rather than a stored suite) that changes handwritten
    files in `eval/` (`eval/gen/` and `eval/AGENTS_QUICKSTART.md` excluded),
    builds the candidate, and runs the accepted test commit against it. When
-   `Confirmation` pauses `rollback_production` and the builder's
+   `Confirmation` pauses `rollback_production` and the Builder's
    `/runs/{id}/approval` endpoint forgets to enforce the `oncall` role
-   (`expected 403 Forbidden, got 200 OK`), verification fails and blocks
-   approval until fixed.
-6. **Approve and merge.** Review the scenario report, press **Approve this
-   result**, and press **Merge into current branch**.
+   (`expected 403 Forbidden, got 200 OK`), verification fails and blocks merge
+   until fixed.
+5. **Approve & Merge.** Review the inline scenario report on the same Change
+   page and press **Approve & Merge into `<branch>`** to record your approval
+   and merge the verified candidate and accepted tests into your local branch in
+   one step.
 
 Only you can confirm a change, start a build, approve a result, or merge. Each
 agent connects to the server with role-scoped permissions. You can go back at
@@ -294,10 +309,10 @@ transports (`protoc` is not bundled in `highbay gen`; standalone `goa gen` with
 | **The page** | The server's page in your browser. You agree on changes and approve results there. |
 | **Story** | A description of what the system does, written as Go in the project's design, one flow at a time. |
 | **Flow** | One path through a Story: who starts it, the steps, and the outcome. A flow with a start, an outcome and no open question is *finished*. |
-| **Change Card** | One proposed change: the request, the Story, open questions, concrete examples and the behavior to keep. |
-| **The guide** | The role of the coding agent you talk to. It writes the Story and proposes changes. |
-| **The builder** | The agent that writes the application code in `.highbay-build`. |
-| **The test writer** | The agent that writes the change's scenario tests in `.highbay-tests`. |
+| **Change Card** | One proposed change: summary, open questions, user journeys, concrete examples, C4 architecture preview, and behaviors to keep. |
+| **Architect** | The coding agent you talk to in the Studio rail (`guide` on the wire). It writes the Story and proposes or revises Change Cards. |
+| **Builder** | The coding agent that writes the application code in `.highbay-build` (`builder` on the wire). |
+| **Tester** | The coding agent that writes the change's scenario tests in `.highbay-tests` (`test_writer` on the wire). |
 | **Herdr Core** | The local runtime that starts interactive agent terminals. Open a role's terminal in Highbay. |
 | **Chorus** | The local messaging service that carries the project conversation between the browser and agents. |
 
@@ -306,7 +321,7 @@ transports (`protoc` is not bundled in `highbay gen`; standalone `goa gen` with
 - **It is not a sandbox.** All agents run as you on one machine. Highbay runs
   the code they write as ordinary programs with your access to files and the
   network. Roles limit what each agent can call in Highbay, not what its
-  programs can reach. The page says so next to **Build this change**. One
+  programs can reach. The page says so next to **Agree**. One
   check, the builder's compile and unit test run, uses a local Docker
   container; see [`check_project`](docs/REFERENCE.md#check_project).
 - **It does not judge what a test asserts.** Highbay checks that every
@@ -353,7 +368,7 @@ Run `highbay` from your project folder. If you installed through npm, use
 `highbay up` checks Go, Git, and Docker, offers to install compatible Herdr Core
 and Chorus executables when needed, and registers Highbay with the coding
 agents it detects. Herdr Core runs the agents' terminals. Chorus carries
-the messages you see in **Conversation**. Reload an already open coding
+the messages you see in the **Architect** conversation rail. Reload an already open coding
 agent to discover the `/highbay` skill, and rerun `highbay up` after installing
 another agent. See [prerequisites and install options](docs/REFERENCE.md#prerequisites).
 
@@ -373,8 +388,7 @@ target, export the provider's key, such as `ANTHROPIC_API_KEY` or
 `OPENAI_API_KEY`, in the environment that starts your coding agent. Your
 coding agent must pass that environment on to Highbay; see
 [stdio integration](docs/REFERENCE.md#highbay-stdio). While no model is chosen,
-live targets then use `claude-sonnet-4-6` or `gpt-5.4-mini`, and the page's
-**Live target** view changes the model.
+live targets then use `claude-sonnet-4-6` or `gpt-5.4-mini`, and **Live preview & AI model** on the Change page changes the model.
 
 ## Update Highbay
 
@@ -391,25 +405,27 @@ the global package with `npm install -g @goadesign/highbay@latest`. See the
 
 ## Start a project
 
-**In an empty folder,** run `highbay`, choose a coding agent, and describe your
-goal in **Describe**. The guide creates a blank Goa and Goa-AI starter with an
-architecture diagram, an empty Story, and a test module with one startup test.
+**In an empty folder,** run `highbay`, choose a coding agent if needed, and
+describe your goal on the welcome screen. The **Architect** creates a blank Goa
+and Goa-AI starter with an architecture diagram, an empty Story, and a test
+module with one startup test.
 See [`init_project`](docs/REFERENCE.md#init_project).
 
 **In a project you already have,** Highbay needs a Goa or Goa-AI project with
 at least one Git commit and tests it can run. Those tests are either a test
 module in Highbay's layout or a test program of your own that you register
 with `highbay verification set`. With your own program, Highbay uses it for
-every change and starts no test writer. See
+every change and starts no Tester. See
 [what a build adds](docs/HOW_IT_WORKS.md#what-a-build-adds).
 
 The browser stays signed in during a reload while the project server is
 running. Run `highbay` to reopen the page, or ask your connected coding agent
-to open it. Use **Conversation** to send messages and open a role's
+to open it. Use the **Architect** rail to send messages and open a role's
 **Terminal** when it needs an answer or permission.
 [Terminal operation](docs/REFERENCE.md#terminal-and-browser-automation)
-covers `highbay --print-link`, `highbay status` and `highbay stop` for operators and
-browser automation.
+covers `highbay --print-link`, `highbay status`, `highbay stop` (this project),
+and `highbay down` (all Highbay project servers and shared background services)
+for operators and browser automation.
 
 ## Use the tools without a team
 

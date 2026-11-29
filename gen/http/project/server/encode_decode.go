@@ -728,12 +728,15 @@ func marshalProjectProjectTeamRoleToProjectTeamRoleResponseBody(v *project.Proje
 // type *TeamRoleStateResponseBody from a value of type *project.TeamRoleState.
 func marshalProjectTeamRoleStateToTeamRoleStateResponseBody(v *project.TeamRoleState) *TeamRoleStateResponseBody {
 	res := &TeamRoleStateResponseBody{
-		Role:        v.Role,
-		Handle:      v.Handle,
-		HasTerminal: v.HasTerminal,
-		State:       v.State,
-		Attention:   v.Attention,
-		Assignment:  v.Assignment,
+		Role:            v.Role,
+		Handle:          v.Handle,
+		HasTerminal:     v.HasTerminal,
+		TerminalManaged: v.TerminalManaged,
+		State:           v.State,
+		Attention:       v.Attention,
+		Assignment:      v.Assignment,
+		ActiveChangeID:  v.ActiveChangeID,
+		Activity:        v.Activity,
 	}
 	if v.Choice != nil {
 		res.Choice = marshalProjectRoleAgentChoiceToRoleAgentChoiceResponseBody(v.Choice)

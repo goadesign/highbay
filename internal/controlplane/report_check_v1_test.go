@@ -25,6 +25,7 @@ import (
 // check with findings. Drop keeps the open build's identity but forbids either
 // result from committing or changing its saved report after the stop.
 func TestReportV1DropDuringCheckSavesNothing(t *testing.T) {
+	t.Parallel()
 	for _, accepts := range []bool{false, true} {
 		name := "findings"
 		if accepts {
@@ -75,8 +76,10 @@ func TestReportV1DropDuringCheckSavesNothing(t *testing.T) {
 // copy during a paused check, then reads actual saved findings over HTTP/MCP.
 // IsBase remains valid for tests, as do own-build branches and work in B.
 func TestReportV1TipGateChecksTheRealCopy(t *testing.T) {
+	t.Parallel()
 	for _, scenario := range []string{"wrong branch", "detached", "operation", "foreign", "zero-file foreign", "unrelated tip", "tests at B", "same build branch", "other branch at B"} {
 		t.Run(scenario, func(t *testing.T) {
+			t.Parallel()
 			checking := make(chan int, 1)
 			release := make(chan struct{})
 			tests := &standInCopy{check: func(ctx context.Context, call int) (testwriter.Verdict, error) {
@@ -198,6 +201,7 @@ func TestReportV1TipGateChecksTheRealCopy(t *testing.T) {
 // TestReportV1RetainsADeletedDroppedBranch uses actual Drop and draft/adoption
 // owners. Deleting its old ref cannot hide the retained work from build 2.
 func TestReportV1RetainsADeletedDroppedBranch(t *testing.T) {
+	t.Parallel()
 	tests := &standInCopy{check: accepting}
 	cp, _ := newReportFixture(t, Options{}, tests)
 	readBothAssignments(t, cp)
@@ -239,6 +243,7 @@ func TestReportV1RetainsADeletedDroppedBranch(t *testing.T) {
 // TestReportV1DropDuringRecordRetryStopsPublication proves c.mu is released
 // during the retry wait and the next attempt sees Drop before calling Record.
 func TestReportV1DropDuringRecordRetryStopsPublication(t *testing.T) {
+	t.Parallel()
 	firstAttempt := make(chan struct{})
 	tests := &standInCopy{check: accepting, record: func(_ context.Context, call int, _ string) (string, error) {
 		if call == 1 {
@@ -272,6 +277,7 @@ func TestReportV1DropDuringRecordRetryStopsPublication(t *testing.T) {
 // TestReportV1RecordRetriesKeepTheCheckedParent composes the checker with a
 // simulated publication boundary; the real Record owner has separate Git tests.
 func TestReportV1RecordRetriesKeepTheCheckedParent(t *testing.T) {
+	t.Parallel()
 	for _, duringRetry := range []bool{false, true} {
 		name := "before publication"
 		if duringRetry {
@@ -355,6 +361,7 @@ func TestReportV1OperationalTipReadFailure(t *testing.T) {
 // TestReportV1PublishedCommitFailureIsTruthful verifies the caller preserves
 // a Record result that published its ref before an operational index failure.
 func TestReportV1PublishedCommitFailureIsTruthful(t *testing.T) {
+	t.Parallel()
 	for _, expired := range []bool{false, true} {
 		name := "before deadline"
 		if expired {

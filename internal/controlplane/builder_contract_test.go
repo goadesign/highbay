@@ -56,6 +56,7 @@ func (s refusalContractService) GetBuilderAssignment(
 // TestBuilderCopyRefusalsRoundTripThroughHTTP preserves typed recovery facts,
 // including the exact build identity a stale page must show before Drop.
 func TestBuilderCopyRefusalsRoundTripThroughHTTP(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	card := buildableChange(t, cp, "chg")
 	started, err := cp.StartBuild(asCaller("alice@example.com", CallerUser),
@@ -140,6 +141,7 @@ func TestBuilderCopyRefusalsRoundTripThroughHTTP(t *testing.T) {
 // TestTypedRequestRefusalsRemainExpected keeps ordinary typed conflicts out
 // of failure telemetry while preserving real faults, including joined faults.
 func TestTypedRequestRefusalsRemainExpected(t *testing.T) {
+	t.Parallel()
 	copyRefusal := &genhighbay.CopyOffBranch{Name: "copy_off_branch", Message: "Read again."}
 	openRefusal := &genhighbay.OpenBuildRefusal{Name: "previous_change_open", Message: "Merge or drop."}
 	cases := []struct {
@@ -171,7 +173,8 @@ func TestTypedRequestRefusalsRemainExpected(t *testing.T) {
 			provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
 			defer func() { assert.NoError(t, provider.Shutdown(t.Context())) }()
 			endpoint := authorizeOperation("get_builder_assignment",
-				func(context.Context, any) (any, error) { return nil, tc.err }, provider.Tracer("test"))
+				func(context.Context, any) (any, error) { return nil, tc.err },
+				provider.Tracer("test"), nil)
 			_, err := endpoint(asCaller("alice@example.com", CallerBuilder), nil)
 			assert.ErrorIs(t, err, tc.err)
 			spans := exporter.GetSpans()
@@ -185,6 +188,7 @@ func TestTypedRequestRefusalsRemainExpected(t *testing.T) {
 // TestBuilderAssignmentNamesItsCurrentFolder derives the Go workspace advice
 // from files in the accepted source root without moving or marking a listed copy.
 func TestBuilderAssignmentNamesItsCurrentFolder(t *testing.T) {
+	t.Parallel()
 	for _, hasWorkspace := range []bool{false, true} {
 		t.Run(map[bool]string{false: "no workspace", true: "own workspace"}[hasWorkspace], func(t *testing.T) {
 			cp := newBuildControlPlane(t, Options{})
@@ -218,6 +222,7 @@ func TestBuilderAssignmentNamesItsCurrentFolder(t *testing.T) {
 // TestBuilderCopyOperationsKeepTheirRoles proves that Drop reports no open
 // build while only the guide may update the real draft through HTTP.
 func TestBuilderCopyOperationsKeepTheirRoles(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	buildableChange(t, cp, "chg")
 	server := roleServer(t, cp)
@@ -250,6 +255,7 @@ func TestBuilderCopyOperationsKeepTheirRoles(t *testing.T) {
 // outside its copy so unauthorized calls must refuse before inspecting it, and an owner's failed
 // fact read must leave the assignment unread for a later successful retry.
 func TestBuilderAssignmentChecksOwnershipBeforeFolderFacts(t *testing.T) {
+	t.Parallel()
 	_, workspace := productionBuildProject(t, "apps/shop", reviewEval)
 	cp := newBuildControlPlane(t, Options{WorkspaceDir: workspace})
 	card := buildableChange(t, cp, "chg")

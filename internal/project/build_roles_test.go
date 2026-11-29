@@ -232,7 +232,7 @@ func TestFirstMessagesNameOnlyAllowedOperations(t *testing.T) {
 		for _, operation := range names.FindAllString(files.ReplaceAllString(message, ""), -1) {
 			// Assignment/report fields name data, not calls. All remaining
 			// snake-case words must remain permitted operations for this role.
-			if role == "guide" && (operation == "draft_option" || operation == "worked_example") {
+			if role == "guide" && (operation == "draft_option" || operation == "draft_answers" || operation == "pending_answers" || operation == "worked_example") {
 				continue
 			}
 			if role == "builder" && (operation == "working_folder" || operation == "gowork_off" || operation == "since_version") {
@@ -288,11 +288,17 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 	}{
 		{"guide", []string{
 			"Set an ambiguity's draft_option to the option your draft already implements whenever another option would change the design, Story, examples or preserved behaviors",
+			"get_change lists them in pending_answers: revise the change so the draft implements each one, repeating that question's text exactly, including their exact answer in its options and setting its draft_option to it",
+			"keep accepting each answer get_change lists in draft_answers on the question you keep",
+			"put what the decision controls and its tradeoffs in its explanation",
 			"ask one short, plain question and wait; never ask for a Go module path, folder name or requirements checklist",
 			"call init_project with dir \".\" and no module path unless the user gave one",
 			"Before that call, tell the user in one sentence that creating the project downloads Go modules and can take a few minutes the first time, and that the Highbay page shows its progress.",
 			"instead of interviewing them in chat: put open product questions",
 			"into the analysis's ambiguities with concrete options, which the user answers on the views page",
+			"Never invent or assume capabilities, devices, sensors, client apps, channels or external API features the user did not state and the project does not already declare",
+			"never treat unstated capabilities as product defaults",
+			"Keep prompt grounded in what the user asked for and the answers they chose, without adding unconfirmed assumptions",
 			"init_project creates a blank project; pass worked_example only when the user asks to see Highbay's worked example.",
 			"The project's starting files are plumbing the user never asked about: never mention or ask about them on the Change Card or in chat",
 			"without repository file paths (such as design/design.go) or Highbay runner flags (such as -listen)",
@@ -348,15 +354,17 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 
 // TestFirstMessageNamesTheConversation checks what every started role is told
 // before its instructions: the swarm, channel and handle to join in Chorus
-// and the watch to keep, and for a worker that Highbay tells it there about
+// and how a managed terminal wakes, and for a worker that Highbay tells it about
 // an unread assignment.
 func TestFirstMessageNamesTheConversation(t *testing.T) {
 	for _, role := range []string{"guide", "builder", "test_writer"} {
 		t.Run(role, func(t *testing.T) {
 			message := roleFirstMessage(teamRole{Role: role, Handle: role + "-0123456789ab"}, "refunds-0123456789ab")
-			assert.True(t, strings.HasPrefix(message, "Use the installed chorus skill now. Join swarm 'refunds-0123456789ab', "+
+			assert.True(t, strings.HasPrefix(message, "Use the Chorus tools. Join swarm 'refunds-0123456789ab', "+
 				"channel '#refunds-0123456789ab', using handle '"+role+"-0123456789ab' and role '"+roleTitle(role)+"'."))
-			assert.Contains(t, message, "Keep `chorus watch "+role+"-0123456789ab -wait 24h` running in the background while you work.")
+			assert.Contains(t, message, "This rule takes precedence over generic Chorus skill waiting instructions.")
+			assert.Contains(t, message, "Do not start `chorus watch` in this terminal or pass a positive wait_sec")
+			assert.Contains(t, message, "read them without blocking, reply in Chorus, and finish your turn")
 			assert.True(t, strings.HasSuffix(message, roleInstructions(role)))
 			assert.Equal(t, role != "guide", strings.Contains(message, "Highbay messages you there when you have an unread assignment"))
 		})

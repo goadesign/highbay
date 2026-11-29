@@ -24,7 +24,7 @@ func TestPrimeProfilesCoverAllFixtureVersionsWithoutInitialGoSum(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, profiles)
 
-	var allGoMods strings.Builder
+	var allGoMods, allDesigns strings.Builder
 	for _, p := range profiles {
 		require.NotEmpty(t, p.Name)
 		assert.NotContains(t, p.Files, "go.sum", "%s must omit go.sum so go mod tidy populates sumdb", p.Name)
@@ -39,6 +39,8 @@ func TestPrimeProfilesCoverAllFixtureVersionsWithoutInitialGoSum(t *testing.T) {
 		require.True(t, ok, "%s must include design/design.go", p.Name)
 		_, err = parser.ParseFile(token.NewFileSet(), "design.go", rawGo, parser.ImportsOnly)
 		require.NoError(t, err, "%s design.go", p.Name)
+		allDesigns.WriteString(rawGo)
+		allDesigns.WriteByte('\n')
 	}
 
 	combined := allGoMods.String()
@@ -57,5 +59,15 @@ func TestPrimeProfilesCoverAllFixtureVersionsWithoutInitialGoSum(t *testing.T) {
 		"github.com/kr/text " + testmodule.KRTextVersion,
 	} {
 		assert.Contains(t, combined, want)
+	}
+
+	designs := allDesigns.String()
+	for _, pkg := range []string{
+		`"github.com/goadesign/highbay/verify/suite"`,
+		`"goa.design/goa-ai/features/model/anthropic"`,
+		`"goa.design/goa-ai/features/model/openai"`,
+		`"goa.design/goa/v3/codegen/generator"`,
+	} {
+		assert.Contains(t, designs, pkg)
 	}
 }

@@ -160,16 +160,26 @@ func (j *wholeJourney) verifyLaterTests(t *testing.T) {
 	j.approvePassedRun(t)
 }
 
-// refuseSecondBuild has the guide draft, evaluate and propose a second change
-// and the user confirm it while build 1 is open and unmerged, then the user
-// build it. The start is refused with previous_change_open, whose body names
+// refuseSecondBuild has the user hold the build queue, the guide draft,
+// evaluate and propose a second change and the user confirm it while build 1
+// is open and unmerged, which queues it behind build 1, then the user build
+// it. The start is refused with previous_change_open, whose body names
 // build 1's change and gives the page what it shows to merge: the passed
 // run's candidate commit and tests commit, each with the branch it was
 // verified on. The second change has no build, and build 1 is as it was.
 func (j *wholeJourney) refuseSecondBuild(t *testing.T) {
+	// The user holds the queue so the start below is the only one tried.
+	_, err := j.user.SetBuildPaused(stepContext(t, journeyQuickWait), &genhighbay.SetBuildPausedPayload{Paused: true})
+	require.NoError(t, err)
 	_, j.muffin = j.agreeChange(t, journeyMuffinProposal)
+	list, err := j.user.ListChanges(stepContext(t, journeyQuickWait))
+	require.NoError(t, err)
+	assert.Equal(t, []*genhighbay.QueuedBuildItem{{ChangeID: journeyMuffinChangeID, RequestRevision: j.muffin}}, list.BuildQueue,
+		"agreeing queues the second change behind build 1")
+	require.NotNil(t, list.OpenBuild, "build 1 holds the queue")
+	assert.Equal(t, journeyChangeID, list.OpenBuild.ChangeID)
 	// The call is a build start whatever it answers, so it waits as one does.
-	_, err := j.user.StartBuild(stepContext(t, journeyStepWait), &genhighbay.StartBuildPayload{
+	_, err = j.user.StartBuild(stepContext(t, journeyStepWait), &genhighbay.StartBuildPayload{
 		ChangeID: journeyMuffinChangeID, RequestRevision: j.muffin,
 	})
 	var refused *genhighbay.OpenBuildRefusal
@@ -454,27 +464,27 @@ func (j *wholeJourney) agreeChange(t *testing.T, p journeyProposal) (proposedRev
 	return proposed.RequestRevision, confirmed.RequestRevision
 }
 
-// startNextBuild has the user build change at revision once the project's
-// open build is merged or dropped: the build numbered number, whose Story has
-// flows finished flows. Both working copies exist, so the start saves the
-// build, based on the merged project commit, and moves neither copy: each
+// startNextBuild has the build queue start change at revision once the
+// project's open build is merged or dropped, resuming the queue when the user
+// held it: the build numbered number, whose Story has flows finished flows.
+// Both working copies exist, so the start saves the build, based on the
+// merged project commit, and moves neither copy: each
 // stays on the branch of the build before it until its worker reads the new
 // assignment, which both workers' lists now hold, unread. The project's
 // branch and git status are untouched.
 func (j *wholeJourney) startNextBuild(t *testing.T, change, revision string, number, flows int) {
 	t.Helper()
-	builder, tests := journeyCopyState(t, j.builderFolder), journeyCopyState(t, j.testsFolder)
-	started, err := j.user.StartBuild(stepContext(t, journeyStepWait), &genhighbay.StartBuildPayload{
-		ChangeID: change, RequestRevision: revision,
-	})
+	// Resuming is a no-op when the user did not hold the queue.
+	_, err := j.user.SetBuildPaused(stepContext(t, journeyQuickWait), &genhighbay.SetBuildPausedPayload{Paused: false})
 	require.NoError(t, err)
-	assert.Equal(t, revision, started.Build.RequestRevision)
-	assert.True(t, started.Build.InForce)
-	assert.Equal(t, flows, started.Build.RequiredTestCount, "one test per finished flow")
-	assert.Equal(t, genhighbay.TestsKindAssigned, started.Build.TestWriter.Tests.Kind())
-	assert.Equal(t, genhighbay.BuildTakingKindBuilding, started.Build.Taking.Kind())
-	_, ready := started.Team.AsReady()
-	assert.True(t, ready, "the team is ready: %s", started.Team.Kind())
+	started := j.awaitQueuedBuild(t, change)
+	builder, tests := journeyCopyState(t, j.builderFolder), journeyCopyState(t, j.testsFolder)
+	assert.Equal(t, revision, started.RequestRevision)
+	assert.True(t, started.InForce)
+	assert.Equal(t, flows, started.RequiredTestCount, "one test per finished flow")
+	assert.Equal(t, genhighbay.TestsKindAssigned, started.TestWriter.Tests.Kind())
+	assert.Equal(t, genhighbay.BuildTakingKindBuilding, started.Taking.Kind())
+	assert.Len(t, j.awaitTeamHandles(t), 3, "the team lists the guide and both workers")
 
 	assert.Equal(t, testwriter.BuilderRole.Branch(number-1), builder.branch)
 	assert.Equal(t, testwriter.TestsRole.Branch(number-1), tests.branch)

@@ -32,7 +32,7 @@ var StartBuildResult = Type("StartBuildResult", func() {
 
 // ReplacedBuild names the open build the user agreed to build again.
 var ReplacedBuild = Type("ReplacedBuild", func() {
-	Description("The open build of this same change that the page showed the user when the user agreed to build the change again before any verification of it passed. A start whose replaces does not name the open build exactly was decided on a stale page and is refused with the open build's facts.")
+	Description("The open build of this same change that the page showed the user when the user agreed to build the change again. A start whose replaces does not name the current open build exactly was decided on a stale page and is refused before saving.")
 	Attribute("change_id", String, "change_id of the open build the page showed.", func() { MinLength(1) })
 	Attribute("started_at", String, "started_at of the open build the page showed, exactly as get_build reported it.", func() { Format(FormatDateTime) })
 	Required("change_id", "started_at")

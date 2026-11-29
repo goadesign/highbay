@@ -1628,6 +1628,11 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Description: "The option that this revision's draft design, Story, examples and preserved behaviors already implement. confirm_intent accepts only this answer for the question; the user asks the coding agent to revise the change before confirming any other. Absent when every option works with the draft as it stands.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("explanation")},
+		JSONType:    "string",
+		Description: "What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
 		JSONType:    "object",
 		Description: "Owner-confirmed answers keyed by ambiguity question ID when status is confirmed and ambiguities is non-empty (empty when a confirmed card has no ambiguity questions). Each answer equals one of its question's declared options and takes precedence over open phrasing in summary.",
@@ -2112,6 +2117,26 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Description: "Explanation of why the recorded approval could not be verified against current release binaries and how to recover.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("draft_answers")},
+		JSONType:    "object",
+		Description: "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("draft_answers"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pending_answers")},
+		JSONType:    "object",
+		Description: "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pending_answers"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision")},
 		JSONType:    "object",
 		Description: "The revision the guide proposed beside this confirmed revision, while it waits for the user to adopt or decline it; absent otherwise. This card's own fields describe the revision in force.",
@@ -2165,6 +2190,11 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("draft_option")},
 		JSONType:    "string",
 		Description: "The option that this revision's draft design, Story, examples and preserved behaviors already implement. confirm_intent accepts only this answer for the question; the user asks the coding agent to revise the change before confirming any other. Absent when every option works with the draft as it stands.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("explanation")},
+		JSONType:    "string",
+		Description: "What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("examples")},
@@ -2412,6 +2442,26 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Description: "request_revision of the Change Card this program was composed for.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("draft_answers")},
+		JSONType:    "object",
+		Description: "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Present only while this proposal is the change's latest revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("draft_answers"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Present only while this proposal is the change's latest revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("pending_answers")},
+		JSONType:    "object",
+		Description: "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Present only while this proposal is the change's latest revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("pending_answers"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Present only while this proposal is the change's latest revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("changed_design_files")},
 		JSONType:    "array",
 		Description: "Paths of the design/*.go files that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
@@ -2508,12 +2558,12 @@ var confirmIntentPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
 		JSONType:    "object",
-		Description: "Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. A decision that no option expresses goes to the guide, which records it with revise_change; the user then confirms the resulting revision.",
+		Description: "Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide first (send_team_message with a revise_answers context); the user confirms the revision that implements it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. A decision that no option expresses goes to the guide, which records it with revise_change; the user then confirms the resulting revision.",
+		Description: "Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide first (send_team_message with a revise_answers context); the user confirms the revision that implements it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("examples")},
@@ -2617,6 +2667,11 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		Description: "The option that this revision's draft design, Story, examples and preserved behaviors already implement. confirm_intent accepts only this answer for the question; the user asks the coding agent to revise the change before confirming any other. Absent when every option works with the draft as it stands.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("explanation")},
+		JSONType:    "string",
+		Description: "What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
 		JSONType:    "object",
 		Description: "Owner-confirmed answers keyed by ambiguity question ID when status is confirmed and ambiguities is non-empty (empty when a confirmed card has no ambiguity questions). Each answer equals one of its question's declared options and takes precedence over open phrasing in summary.",
@@ -3101,6 +3156,26 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		Description: "Explanation of why the recorded approval could not be verified against current release binaries and how to recover.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("draft_answers")},
+		JSONType:    "object",
+		Description: "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("draft_answers"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pending_answers")},
+		JSONType:    "object",
+		Description: "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pending_answers"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision")},
 		JSONType:    "object",
 		Description: "The revision the guide proposed beside this confirmed revision, while it waits for the user to adopt or decline it; absent otherwise. This card's own fields describe the revision in force.",
@@ -3154,6 +3229,11 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("draft_option")},
 		JSONType:    "string",
 		Description: "The option that this revision's draft design, Story, examples and preserved behaviors already implement. confirm_intent accepts only this answer for the question; the user asks the coding agent to revise the change before confirming any other. Absent when every option works with the draft as it stands.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("explanation")},
+		JSONType:    "string",
+		Description: "What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("examples")},
@@ -3399,6 +3479,26 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ui_composition"), tools.FixedField("composed_for_revision")},
 		JSONType:    "string",
 		Description: "request_revision of the Change Card this program was composed for.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("draft_answers")},
+		JSONType:    "object",
+		Description: "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Present only while this proposal is the change's latest revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("draft_answers"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Present only while this proposal is the change's latest revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("pending_answers")},
+		JSONType:    "object",
+		Description: "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Present only while this proposal is the change's latest revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("pending_answers"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Present only while this proposal is the change's latest revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("changed_design_files")},
@@ -3493,6 +3593,11 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Description: "The option that this revision's draft design, Story, examples and preserved behaviors already implement. confirm_intent accepts only this answer for the question; the user asks the coding agent to revise the change before confirming any other. Absent when every option works with the draft as it stands.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("explanation")},
+		JSONType:    "string",
+		Description: "What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
 		JSONType:    "object",
 		Description: "Owner-confirmed answers keyed by ambiguity question ID when status is confirmed and ambiguities is non-empty (empty when a confirmed card has no ambiguity questions). Each answer equals one of its question's declared options and takes precedence over open phrasing in summary.",
@@ -3977,6 +4082,26 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Description: "Explanation of why the recorded approval could not be verified against current release binaries and how to recover.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("draft_answers")},
+		JSONType:    "object",
+		Description: "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("draft_answers"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pending_answers")},
+		JSONType:    "object",
+		Description: "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pending_answers"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision")},
 		JSONType:    "object",
 		Description: "The revision the guide proposed beside this confirmed revision, while it waits for the user to adopt or decline it; absent otherwise. This card's own fields describe the revision in force.",
@@ -4030,6 +4155,11 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("draft_option")},
 		JSONType:    "string",
 		Description: "The option that this revision's draft design, Story, examples and preserved behaviors already implement. confirm_intent accepts only this answer for the question; the user asks the coding agent to revise the change before confirming any other. Absent when every option works with the draft as it stands.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("explanation")},
+		JSONType:    "string",
+		Description: "What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("examples")},
@@ -4275,6 +4405,26 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ui_composition"), tools.FixedField("composed_for_revision")},
 		JSONType:    "string",
 		Description: "request_revision of the Change Card this program was composed for.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("draft_answers")},
+		JSONType:    "object",
+		Description: "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Present only while this proposal is the change's latest revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("draft_answers"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Present only while this proposal is the change's latest revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("pending_answers")},
+		JSONType:    "object",
+		Description: "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Present only while this proposal is the change's latest revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("pending_answers"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Present only while this proposal is the change's latest revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("changed_design_files")},
@@ -5686,6 +5836,11 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Description: "The option that this revision's draft design, Story, examples and preserved behaviors already implement. confirm_intent accepts only this answer for the question; the user asks the coding agent to revise the change before confirming any other. Absent when every option works with the draft as it stands.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("explanation")},
+		JSONType:    "string",
+		Description: "What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
 		JSONType:    "object",
 		Description: "Owner-confirmed answers keyed by ambiguity question ID when status is confirmed and ambiguities is non-empty (empty when a confirmed card has no ambiguity questions). Each answer equals one of its question's declared options and takes precedence over open phrasing in summary.",
@@ -6170,6 +6325,26 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Description: "Explanation of why the recorded approval could not be verified against current release binaries and how to recover.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("draft_answers")},
+		JSONType:    "object",
+		Description: "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("draft_answers"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pending_answers")},
+		JSONType:    "object",
+		Description: "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pending_answers"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision")},
 		JSONType:    "object",
 		Description: "The revision the guide proposed beside this confirmed revision, while it waits for the user to adopt or decline it; absent otherwise. This card's own fields describe the revision in force.",
@@ -6223,6 +6398,11 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("draft_option")},
 		JSONType:    "string",
 		Description: "The option that this revision's draft design, Story, examples and preserved behaviors already implement. confirm_intent accepts only this answer for the question; the user asks the coding agent to revise the change before confirming any other. Absent when every option works with the draft as it stands.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("explanation")},
+		JSONType:    "string",
+		Description: "What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("examples")},
@@ -6468,6 +6648,26 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ui_composition"), tools.FixedField("composed_for_revision")},
 		JSONType:    "string",
 		Description: "request_revision of the Change Card this program was composed for.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("draft_answers")},
+		JSONType:    "object",
+		Description: "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Present only while this proposal is the change's latest revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("draft_answers"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Present only while this proposal is the change's latest revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("pending_answers")},
+		JSONType:    "object",
+		Description: "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Present only while this proposal is the change's latest revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("pending_answers"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Present only while this proposal is the change's latest revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("changed_design_files")},
@@ -8214,7 +8414,7 @@ var listChangesResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("version")},
 		JSONType:    "string",
-		Description: "Opaque value for change detection. It changes whenever the listed cards, a card's get_build view (including the builder's branch head_commit and latest check), approval_available, initializing_phase, the owner's Story evaluation, get_team, get_team_conversation, or get_live_target changes; list_changes items carry no build or branch fields, so read get_build for those facts. Compare it only for equality.",
+		Description: "Opaque value for change detection. It changes whenever the listed cards, a card's get_build view (including the builder's branch head_commit and latest check), approval_available, initializing_phase, the owner's Story evaluation, get_team, get_team_conversation, get_live_target, target_branch, build_queue, build_paused or open_build changes; list_changes items carry no build or branch fields, so read get_build for those facts. Compare it only for equality.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("approval_available")},
@@ -8230,6 +8430,61 @@ var listChangesResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("draft_state")},
 		JSONType:    "string",
 		Description: "Progress of preparing the project's first Change Card while changes is empty and initializing_phase is absent: initialized after init_project published the starter in this server run, editing once update_draft prepared the guide's draft, evaluating_story while refresh_story is checking the Story and Goa design, story_ready after refresh_story succeeded and before propose_change saves the card, or story_failed when the latest refresh_story failed. Absent once a Change Card exists, while initializing_phase is set, or before starter initialization and draft preparation begin. version changes with it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("target_branch")},
+		JSONType:    "string",
+		Description: "Local branch checked out in the project folder while open_build is present: the branch approve_and_merge and merge_change merge the open build's approved result into. The page shows it on the final action and sends it back as target_branch; the merge checks the branch again immediately before each Git write. Absent without open_build or while HEAD is detached. version changes with it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build_queue")},
+		JSONType:    "array",
+		Description: "Agreed changes waiting to build, in the project owner's priority order; empty when none wait, and always empty for any other caller. version changes with it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build_queue"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreed changes waiting to build, in the project owner's priority order; empty when none wait, and always empty for any other caller. version changes with it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build_queue"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Queued change identifier.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build_queue"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "The agreed revision the queue will build. A revision the user has not agreed to is never built from the queue.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build_queue"), tools.DynamicField{}, tools.FixedField("last_error")},
+		JSONType:    "string",
+		Description: "Why the queue's last automatic start of this change was refused, in the user's terms with the step that resolves it, for example a build dropped after this revision was drafted. Absent until a start is refused. The queue skips a change while it has last_error; reordering the queue or confirming the change again clears it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build_paused")},
+		JSONType:    "boolean",
+		Description: "Whether the user paused the build queue: while true, no queued change starts automatically. version changes with it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("open_build")},
+		JSONType:    "object",
+		Description: "The open build while it holds the queue: started and neither merged nor dropped. Absent otherwise. version changes with it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("open_build"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change being built.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("open_build"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Agreed revision being built.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("open_build"), tools.FixedField("started_at")},
+		JSONType:    "string",
+		Description: "When the build started, as get_build reports it.",
 	},
 }
 var listTestWriterAssignmentsPayloadFields = []tools.FieldMetadata{
@@ -9062,17 +9317,17 @@ var openViewsResultFields = []tools.FieldMetadata{
 var previewArchitecturePayloadFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "Request for the Checkpoint 2 C4 topology and guardrails of a confirmed Change Card's agreed revision, from the architecture saved with it.",
+		Description: "Request for the Checkpoint 2 C4 topology and guardrails of one saved Change Card revision, from the architecture saved with it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
 		JSONType:    "string",
-		Description: "Confirmed Change Card identifier.",
+		Description: "Change Card identifier.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("request_revision")},
 		JSONType:    "string",
-		Description: "Expected CP1 request_revision digest.",
+		Description: "request_revision of the revision to show: the revision in force, confirmed or awaiting confirmation, or the revision proposed beside a confirmed card.",
 	},
 }
 var previewArchitectureResultFields = []tools.FieldMetadata{
@@ -9329,7 +9584,7 @@ var proposeChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("prompt")},
 		JSONType:    "string",
-		Description: "The user's feature request.",
+		Description: "The user's feature request in their terms, without adding capabilities, devices, or environment assumptions the user did not state.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("story_refresh_op_id")},
@@ -9344,47 +9599,52 @@ var proposeChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("summary")},
 		JSONType:    "string",
-		Description: "Concise plain-English description (2–4 sentences) of what the product or change will do for its users and the key product defaults your draft settles. Never describe file paths, candidate runner flags, or removal of Highbay's worked example.",
+		Description: "Concise plain-English description (2–4 sentences) of what the product or change will do for its users, grounded strictly in what the requester stated (plus any draft_option choices flagged in ambiguities—never unstated capabilities, devices, or integrations). Never describe file paths, candidate runner flags, or removal of Highbay's worked example.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities")},
 		JSONType:    "array",
-		Description: "Open questions only the requester can answer: product, domain, or operational choices that change user-visible behavior. Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles; state settled product defaults in summary, or in examples when they change an observable outcome. Send an empty list when nothing is open.",
+		Description: "Open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Never silently assume unstated capabilities or external features; surface them here (including an option to omit an unconfirmed capability when optional) instead of baking them in as defaults. Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Open questions only the requester can answer: product, domain, or operational choices that change user-visible behavior. Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles; state settled product defaults in summary, or in examples when they change an observable outcome. Send an empty list when nothing is open.",
+		Description: "Open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Never silently assume unstated capabilities or external features; surface them here (including an option to omit an unconfirmed capability when optional) instead of baking them in as defaults. Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("question")},
 		JSONType:    "string",
-		Description: "The decision in plain language, saying what the choice changes.",
+		Description: "The decision as one plain sentence. Put what the choice changes, and the tradeoffs, in explanation. In a revision, repeat a question's text exactly to keep it the same question, so the user's answers to it carry over.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("explanation")},
+		JSONType:    "string",
+		Description: "What this decision controls and the concrete tradeoffs between its options, in a few plain sentences. The page shows it only when the user asks for more information. Omit it when the question and its options already say everything.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("options")},
 		JSONType:    "array",
-		Description: "At least two distinct, self-contained choices; each states the behavior it selects and what follows from it. The requester's answer must be exactly one of these strings.",
+		Description: "At least two distinct choices, each a short one-line label that names the behavior it selects on its own; what follows from a choice belongs in explanation. The requester's answer must be exactly one of these strings. When the user asked for an answer that is not listed, add their exact text as an option.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "At least two distinct, self-contained choices; each states the behavior it selects and what follows from it. The requester's answer must be exactly one of these strings.",
+		Description: "At least two distinct choices, each a short one-line label that names the behavior it selects on its own; what follows from a choice belongs in explanation. The requester's answer must be exactly one of these strings. When the user asked for an answer that is not listed, add their exact text as an option.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("draft_option")},
 		JSONType:    "string",
-		Description: "The one string in options, character for character, that the draft design, Story, examples and preserved behaviors you send with this proposal already implement. Set it whenever choosing another option would require changing any of them. The user can then confirm only this option on the page; when they want another, the page sends them back to you, and you revise the change (revise_change) so the draft implements their choice before they confirm. Omit it only when every option works with the draft exactly as it stands.",
+		Description: "The one string in options, character for character, that the draft design, Story, examples and preserved behaviors you send with this proposal already implement. Set it whenever choosing another option would require changing any of them. The user can then confirm only this option. When they choose another option or write their own answer, the page asks you to implement it: revise the change (revise_change) so the draft implements their answer, keep that question's text, include their exact answer in options, and set draft_option to it. Omit it only when every option works with the draft exactly as it stands.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples")},
 		JSONType:    "array",
-		Description: "Concrete acceptance examples in plain domain terms, never placeholder text or leftovers of Highbay's worked example; each becomes a check the change must pass.",
+		Description: "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Concrete acceptance examples in plain domain terms, never placeholder text or leftovers of Highbay's worked example; each becomes a check the change must pass.",
+		Description: "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("scenario")},
@@ -9394,7 +9654,7 @@ var proposeChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("input_summary")},
 		JSONType:    "string",
-		Description: "The actual request, inputs, and starting state in this scenario, with real values from the request and the design, never placeholders.",
+		Description: "The actual request, inputs, and starting state in this scenario, using concrete values from the requester's stated domain and confirmed answers—never placeholders or unstated devices, client apps, or capabilities.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("expected_outcome")},
@@ -9486,6 +9746,11 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("draft_option")},
 		JSONType:    "string",
 		Description: "The option that this revision's draft design, Story, examples and preserved behaviors already implement. confirm_intent accepts only this answer for the question; the user asks the coding agent to revise the change before confirming any other. Absent when every option works with the draft as it stands.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("explanation")},
+		JSONType:    "string",
+		Description: "What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
@@ -9972,6 +10237,26 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Description: "Explanation of why the recorded approval could not be verified against current release binaries and how to recover.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("draft_answers")},
+		JSONType:    "object",
+		Description: "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("draft_answers"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pending_answers")},
+		JSONType:    "object",
+		Description: "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pending_answers"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision")},
 		JSONType:    "object",
 		Description: "The revision the guide proposed beside this confirmed revision, while it waits for the user to adopt or decline it; absent otherwise. This card's own fields describe the revision in force.",
@@ -10025,6 +10310,11 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("draft_option")},
 		JSONType:    "string",
 		Description: "The option that this revision's draft design, Story, examples and preserved behaviors already implement. confirm_intent accepts only this answer for the question; the user asks the coding agent to revise the change before confirming any other. Absent when every option works with the draft as it stands.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("explanation")},
+		JSONType:    "string",
+		Description: "What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("examples")},
@@ -10270,6 +10560,26 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ui_composition"), tools.FixedField("composed_for_revision")},
 		JSONType:    "string",
 		Description: "request_revision of the Change Card this program was composed for.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("draft_answers")},
+		JSONType:    "object",
+		Description: "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Present only while this proposal is the change's latest revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("draft_answers"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Present only while this proposal is the change's latest revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("pending_answers")},
+		JSONType:    "object",
+		Description: "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Present only while this proposal is the change's latest revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("pending_answers"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Present only while this proposal is the change's latest revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("changed_design_files")},
@@ -12705,7 +13015,7 @@ var reviseChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("prompt")},
 		JSONType:    "string",
-		Description: "The change's complete feature request as it now stands, restated in full: every requirement that still applies, with this and earlier revisions' additions, changes and removals applied, so a dropped or replaced requirement no longer appears. Never only the difference; that goes in revision_note.",
+		Description: "The change's complete feature request as it now stands, restated in full from what the user asked for and the answers they chose: every user-stated requirement that still applies, with this and earlier revisions' user-requested additions, changes and removals applied, so a dropped or replaced requirement no longer appears. Never add unconfirmed capabilities, devices, or environment assumptions, and never send only the difference; that goes in revision_note.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("revision_note")},
@@ -12725,37 +13035,42 @@ var reviseChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("summary")},
 		JSONType:    "string",
-		Description: "Concise plain-English description (2–4 sentences) of the revised product behavior and settled product defaults, without file paths, candidate runner flags, or references to Highbay's worked example.",
+		Description: "Concise plain-English description (2–4 sentences) of the revised product behavior grounded strictly in what the requester stated and confirmed (plus any draft_option choices flagged in ambiguities—never unstated capabilities, devices, or integrations), without file paths, candidate runner flags, or references to Highbay's worked example.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities")},
 		JSONType:    "array",
-		Description: "Open questions only the requester can answer: product, domain, or operational choices that change user-visible behavior. Never ask about Highbay's worked example or internal Go/Goa plumbing. Do not ask about details the request, the design or a confirmed answer already settle; state settled product defaults in summary, or in examples when they change an observable outcome. Send an empty list when nothing is open.",
+		Description: "Open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Never silently assume unstated capabilities or external features, and never ask about Highbay's worked example or internal Go/Goa plumbing. Keep the current card's questions that still apply, each with its text unchanged, so the user's answers carry over; add a question only for a choice the request and design leave open. Send an empty list when nothing is open.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Open questions only the requester can answer: product, domain, or operational choices that change user-visible behavior. Never ask about Highbay's worked example or internal Go/Goa plumbing. Do not ask about details the request, the design or a confirmed answer already settle; state settled product defaults in summary, or in examples when they change an observable outcome. Send an empty list when nothing is open.",
+		Description: "Open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Never silently assume unstated capabilities or external features, and never ask about Highbay's worked example or internal Go/Goa plumbing. Keep the current card's questions that still apply, each with its text unchanged, so the user's answers carry over; add a question only for a choice the request and design leave open. Send an empty list when nothing is open.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("question")},
 		JSONType:    "string",
-		Description: "The decision in plain language, saying what the choice changes.",
+		Description: "The decision as one plain sentence. Put what the choice changes, and the tradeoffs, in explanation. In a revision, repeat a question's text exactly to keep it the same question, so the user's answers to it carry over.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("explanation")},
+		JSONType:    "string",
+		Description: "What this decision controls and the concrete tradeoffs between its options, in a few plain sentences. The page shows it only when the user asks for more information. Omit it when the question and its options already say everything.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("options")},
 		JSONType:    "array",
-		Description: "At least two distinct, self-contained choices; each states the behavior it selects and what follows from it. The requester's answer must be exactly one of these strings.",
+		Description: "At least two distinct choices, each a short one-line label that names the behavior it selects on its own; what follows from a choice belongs in explanation. The requester's answer must be exactly one of these strings. When the user asked for an answer that is not listed, add their exact text as an option.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "At least two distinct, self-contained choices; each states the behavior it selects and what follows from it. The requester's answer must be exactly one of these strings.",
+		Description: "At least two distinct choices, each a short one-line label that names the behavior it selects on its own; what follows from a choice belongs in explanation. The requester's answer must be exactly one of these strings. When the user asked for an answer that is not listed, add their exact text as an option.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("draft_option")},
 		JSONType:    "string",
-		Description: "The one string in options, character for character, that the draft design, Story, examples and preserved behaviors you send with this proposal already implement. Set it whenever choosing another option would require changing any of them. The user can then confirm only this option on the page; when they want another, the page sends them back to you, and you revise the change (revise_change) so the draft implements their choice before they confirm. Omit it only when every option works with the draft exactly as it stands.",
+		Description: "The one string in options, character for character, that the draft design, Story, examples and preserved behaviors you send with this proposal already implement. Set it whenever choosing another option would require changing any of them. The user can then confirm only this option. When they choose another option or write their own answer, the page asks you to implement it: revise the change (revise_change) so the draft implements their answer, keep that question's text, include their exact answer in options, and set draft_option to it. Omit it only when every option works with the draft exactly as it stands.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples")},
@@ -12780,7 +13095,7 @@ var reviseChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("input_summary")},
 		JSONType:    "string",
-		Description: "The actual request, inputs, and starting state in this scenario, with real values from the request and the design, never placeholders.",
+		Description: "The actual request, inputs, and starting state in this scenario, using concrete values from the requester's stated domain and confirmed answers—never placeholders or unstated devices, client apps, or capabilities.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("expected_outcome")},
@@ -12882,6 +13197,11 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("draft_option")},
 		JSONType:    "string",
 		Description: "The option that this revision's draft design, Story, examples and preserved behaviors already implement. confirm_intent accepts only this answer for the question; the user asks the coding agent to revise the change before confirming any other. Absent when every option works with the draft as it stands.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("explanation")},
+		JSONType:    "string",
+		Description: "What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
@@ -13368,6 +13688,26 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Description: "Explanation of why the recorded approval could not be verified against current release binaries and how to recover.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("draft_answers")},
+		JSONType:    "object",
+		Description: "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("draft_answers"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pending_answers")},
+		JSONType:    "object",
+		Description: "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pending_answers"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision")},
 		JSONType:    "object",
 		Description: "The revision the guide proposed beside this confirmed revision, while it waits for the user to adopt or decline it; absent otherwise. This card's own fields describe the revision in force.",
@@ -13421,6 +13761,11 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("draft_option")},
 		JSONType:    "string",
 		Description: "The option that this revision's draft design, Story, examples and preserved behaviors already implement. confirm_intent accepts only this answer for the question; the user asks the coding agent to revise the change before confirming any other. Absent when every option works with the draft as it stands.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("explanation")},
+		JSONType:    "string",
+		Description: "What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("examples")},
@@ -13666,6 +14011,26 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ui_composition"), tools.FixedField("composed_for_revision")},
 		JSONType:    "string",
 		Description: "request_revision of the Change Card this program was composed for.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("draft_answers")},
+		JSONType:    "object",
+		Description: "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Present only while this proposal is the change's latest revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("draft_answers"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Present only while this proposal is the change's latest revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("pending_answers")},
+		JSONType:    "object",
+		Description: "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Present only while this proposal is the change's latest revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("pending_answers"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Present only while this proposal is the change's latest revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("changed_design_files")},
@@ -18072,6 +18437,22 @@ func MarshalApproveMergeResult(v *ApproveMergeResult) ([]byte, error) {
 	if in.UnverifiedApproval != nil {
 		out.UnverifiedApproval = encodeUnverifiedApprovalItemToUnverifiedApprovalItemTransport(in.UnverifiedApproval)
 	}
+	if in.DraftAnswers != nil {
+		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
+		for key, val := range in.DraftAnswers {
+			tk := key
+			tv := val
+			out.DraftAnswers[tk] = tv
+		}
+	}
+	if in.PendingAnswers != nil {
+		out.PendingAnswers = make(map[string]string, len(in.PendingAnswers))
+		for key, val := range in.PendingAnswers {
+			tk := key
+			tv := val
+			out.PendingAnswers[tk] = tv
+		}
+	}
 	if in.ProposedRevision != nil {
 		out.ProposedRevision = encodeProposedRevisionItemToProposedRevisionItemTransport(in.ProposedRevision)
 	}
@@ -18155,6 +18536,22 @@ func UnmarshalApproveMergeResult(data []byte) (*ApproveMergeResult, error) {
 	}
 	if in.UnverifiedApproval != nil {
 		out.UnverifiedApproval = decodeUnverifiedApprovalItemTransportToUnverifiedApprovalItem(in.UnverifiedApproval)
+	}
+	if in.DraftAnswers != nil {
+		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
+		for key, val := range in.DraftAnswers {
+			tk := key
+			tv := val
+			out.DraftAnswers[tk] = tv
+		}
+	}
+	if in.PendingAnswers != nil {
+		out.PendingAnswers = make(map[string]string, len(in.PendingAnswers))
+		for key, val := range in.PendingAnswers {
+			tk := key
+			tv := val
+			out.PendingAnswers[tk] = tv
+		}
 	}
 	if in.ProposedRevision != nil {
 		out.ProposedRevision = decodeProposedRevisionItemTransportToProposedRevisionItem(in.ProposedRevision)
@@ -18462,6 +18859,22 @@ func MarshalConfirmIntentResult(v *ConfirmIntentResult) ([]byte, error) {
 	if in.UnverifiedApproval != nil {
 		out.UnverifiedApproval = encodeUnverifiedApprovalItemToUnverifiedApprovalItemTransport(in.UnverifiedApproval)
 	}
+	if in.DraftAnswers != nil {
+		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
+		for key, val := range in.DraftAnswers {
+			tk := key
+			tv := val
+			out.DraftAnswers[tk] = tv
+		}
+	}
+	if in.PendingAnswers != nil {
+		out.PendingAnswers = make(map[string]string, len(in.PendingAnswers))
+		for key, val := range in.PendingAnswers {
+			tk := key
+			tv := val
+			out.PendingAnswers[tk] = tv
+		}
+	}
 	if in.ProposedRevision != nil {
 		out.ProposedRevision = encodeProposedRevisionItemToProposedRevisionItemTransport(in.ProposedRevision)
 	}
@@ -18545,6 +18958,22 @@ func UnmarshalConfirmIntentResult(data []byte) (*ConfirmIntentResult, error) {
 	}
 	if in.UnverifiedApproval != nil {
 		out.UnverifiedApproval = decodeUnverifiedApprovalItemTransportToUnverifiedApprovalItem(in.UnverifiedApproval)
+	}
+	if in.DraftAnswers != nil {
+		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
+		for key, val := range in.DraftAnswers {
+			tk := key
+			tv := val
+			out.DraftAnswers[tk] = tv
+		}
+	}
+	if in.PendingAnswers != nil {
+		out.PendingAnswers = make(map[string]string, len(in.PendingAnswers))
+		for key, val := range in.PendingAnswers {
+			tk := key
+			tv := val
+			out.PendingAnswers[tk] = tv
+		}
 	}
 	if in.ProposedRevision != nil {
 		out.ProposedRevision = decodeProposedRevisionItemTransportToProposedRevisionItem(in.ProposedRevision)
@@ -18660,6 +19089,22 @@ func MarshalDeclineRevisionResult(v *DeclineRevisionResult) ([]byte, error) {
 	if in.UnverifiedApproval != nil {
 		out.UnverifiedApproval = encodeUnverifiedApprovalItemToUnverifiedApprovalItemTransport(in.UnverifiedApproval)
 	}
+	if in.DraftAnswers != nil {
+		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
+		for key, val := range in.DraftAnswers {
+			tk := key
+			tv := val
+			out.DraftAnswers[tk] = tv
+		}
+	}
+	if in.PendingAnswers != nil {
+		out.PendingAnswers = make(map[string]string, len(in.PendingAnswers))
+		for key, val := range in.PendingAnswers {
+			tk := key
+			tv := val
+			out.PendingAnswers[tk] = tv
+		}
+	}
 	if in.ProposedRevision != nil {
 		out.ProposedRevision = encodeProposedRevisionItemToProposedRevisionItemTransport(in.ProposedRevision)
 	}
@@ -18743,6 +19188,22 @@ func UnmarshalDeclineRevisionResult(data []byte) (*DeclineRevisionResult, error)
 	}
 	if in.UnverifiedApproval != nil {
 		out.UnverifiedApproval = decodeUnverifiedApprovalItemTransportToUnverifiedApprovalItem(in.UnverifiedApproval)
+	}
+	if in.DraftAnswers != nil {
+		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
+		for key, val := range in.DraftAnswers {
+			tk := key
+			tv := val
+			out.DraftAnswers[tk] = tv
+		}
+	}
+	if in.PendingAnswers != nil {
+		out.PendingAnswers = make(map[string]string, len(in.PendingAnswers))
+		for key, val := range in.PendingAnswers {
+			tk := key
+			tv := val
+			out.PendingAnswers[tk] = tv
+		}
 	}
 	if in.ProposedRevision != nil {
 		out.ProposedRevision = decodeProposedRevisionItemTransportToProposedRevisionItem(in.ProposedRevision)
@@ -19430,6 +19891,22 @@ func MarshalGetChangeResult(v *GetChangeResult) ([]byte, error) {
 	if in.UnverifiedApproval != nil {
 		out.UnverifiedApproval = encodeUnverifiedApprovalItemToUnverifiedApprovalItemTransport(in.UnverifiedApproval)
 	}
+	if in.DraftAnswers != nil {
+		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
+		for key, val := range in.DraftAnswers {
+			tk := key
+			tv := val
+			out.DraftAnswers[tk] = tv
+		}
+	}
+	if in.PendingAnswers != nil {
+		out.PendingAnswers = make(map[string]string, len(in.PendingAnswers))
+		for key, val := range in.PendingAnswers {
+			tk := key
+			tv := val
+			out.PendingAnswers[tk] = tv
+		}
+	}
 	if in.ProposedRevision != nil {
 		out.ProposedRevision = encodeProposedRevisionItemToProposedRevisionItemTransport(in.ProposedRevision)
 	}
@@ -19513,6 +19990,22 @@ func UnmarshalGetChangeResult(data []byte) (*GetChangeResult, error) {
 	}
 	if in.UnverifiedApproval != nil {
 		out.UnverifiedApproval = decodeUnverifiedApprovalItemTransportToUnverifiedApprovalItem(in.UnverifiedApproval)
+	}
+	if in.DraftAnswers != nil {
+		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
+		for key, val := range in.DraftAnswers {
+			tk := key
+			tv := val
+			out.DraftAnswers[tk] = tv
+		}
+	}
+	if in.PendingAnswers != nil {
+		out.PendingAnswers = make(map[string]string, len(in.PendingAnswers))
+		for key, val := range in.PendingAnswers {
+			tk := key
+			tv := val
+			out.PendingAnswers[tk] = tv
+		}
 	}
 	if in.ProposedRevision != nil {
 		out.ProposedRevision = decodeProposedRevisionItemTransportToProposedRevisionItem(in.ProposedRevision)
@@ -20388,6 +20881,8 @@ func MarshalListChangesResult(v *ListChangesResult) ([]byte, error) {
 		ApprovalAvailable: &in.ApprovalAvailable,
 		InitializingPhase: in.InitializingPhase,
 		DraftState:        in.DraftState,
+		TargetBranch:      in.TargetBranch,
+		BuildPaused:       &in.BuildPaused,
 	}
 	out.Changes = make([]*toolhttp.ChangeListItemTransport, len(in.Changes))
 	for i, val := range in.Changes {
@@ -20396,6 +20891,17 @@ func MarshalListChangesResult(v *ListChangesResult) ([]byte, error) {
 			continue
 		}
 		out.Changes[i] = encodeChangeListItemToChangeListItemTransport(val)
+	}
+	out.BuildQueue = make([]*toolhttp.QueuedBuildItemTransport, len(in.BuildQueue))
+	for i, val := range in.BuildQueue {
+		if val == nil {
+			out.BuildQueue[i] = nil
+			continue
+		}
+		out.BuildQueue[i] = encodeQueuedBuildItemToQueuedBuildItemTransport(val)
+	}
+	if in.OpenBuild != nil {
+		out.OpenBuild = encodeOpenBuildSummaryToOpenBuildSummaryTransport(in.OpenBuild)
 	}
 	return json.Marshal(out)
 }
@@ -20425,6 +20931,8 @@ func UnmarshalListChangesResult(data []byte) (*ListChangesResult, error) {
 		ApprovalAvailable: *in.ApprovalAvailable,
 		InitializingPhase: in.InitializingPhase,
 		DraftState:        in.DraftState,
+		TargetBranch:      in.TargetBranch,
+		BuildPaused:       *in.BuildPaused,
 	}
 	out.Changes = make([]*ChangeListItem, len(in.Changes))
 	for i, val := range in.Changes {
@@ -20433,6 +20941,17 @@ func UnmarshalListChangesResult(data []byte) (*ListChangesResult, error) {
 			continue
 		}
 		out.Changes[i] = decodeChangeListItemTransportToChangeListItem(val)
+	}
+	out.BuildQueue = make([]*QueuedBuildItem, len(in.BuildQueue))
+	for i, val := range in.BuildQueue {
+		if val == nil {
+			out.BuildQueue[i] = nil
+			continue
+		}
+		out.BuildQueue[i] = decodeQueuedBuildItemTransportToQueuedBuildItem(val)
+	}
+	if in.OpenBuild != nil {
+		out.OpenBuild = decodeOpenBuildSummaryTransportToOpenBuildSummary(in.OpenBuild)
 	}
 	return out, nil
 }
@@ -21075,6 +21594,22 @@ func MarshalProposeChangeResult(v *ProposeChangeResult) ([]byte, error) {
 	if in.UnverifiedApproval != nil {
 		out.UnverifiedApproval = encodeUnverifiedApprovalItemToUnverifiedApprovalItemTransport(in.UnverifiedApproval)
 	}
+	if in.DraftAnswers != nil {
+		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
+		for key, val := range in.DraftAnswers {
+			tk := key
+			tv := val
+			out.DraftAnswers[tk] = tv
+		}
+	}
+	if in.PendingAnswers != nil {
+		out.PendingAnswers = make(map[string]string, len(in.PendingAnswers))
+		for key, val := range in.PendingAnswers {
+			tk := key
+			tv := val
+			out.PendingAnswers[tk] = tv
+		}
+	}
 	if in.ProposedRevision != nil {
 		out.ProposedRevision = encodeProposedRevisionItemToProposedRevisionItemTransport(in.ProposedRevision)
 	}
@@ -21158,6 +21693,22 @@ func UnmarshalProposeChangeResult(data []byte) (*ProposeChangeResult, error) {
 	}
 	if in.UnverifiedApproval != nil {
 		out.UnverifiedApproval = decodeUnverifiedApprovalItemTransportToUnverifiedApprovalItem(in.UnverifiedApproval)
+	}
+	if in.DraftAnswers != nil {
+		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
+		for key, val := range in.DraftAnswers {
+			tk := key
+			tv := val
+			out.DraftAnswers[tk] = tv
+		}
+	}
+	if in.PendingAnswers != nil {
+		out.PendingAnswers = make(map[string]string, len(in.PendingAnswers))
+		for key, val := range in.PendingAnswers {
+			tk := key
+			tv := val
+			out.PendingAnswers[tk] = tv
+		}
 	}
 	if in.ProposedRevision != nil {
 		out.ProposedRevision = decodeProposedRevisionItemTransportToProposedRevisionItem(in.ProposedRevision)
@@ -21769,6 +22320,22 @@ func MarshalReviseChangeResult(v *ReviseChangeResult) ([]byte, error) {
 	if in.UnverifiedApproval != nil {
 		out.UnverifiedApproval = encodeUnverifiedApprovalItemToUnverifiedApprovalItemTransport(in.UnverifiedApproval)
 	}
+	if in.DraftAnswers != nil {
+		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
+		for key, val := range in.DraftAnswers {
+			tk := key
+			tv := val
+			out.DraftAnswers[tk] = tv
+		}
+	}
+	if in.PendingAnswers != nil {
+		out.PendingAnswers = make(map[string]string, len(in.PendingAnswers))
+		for key, val := range in.PendingAnswers {
+			tk := key
+			tv := val
+			out.PendingAnswers[tk] = tv
+		}
+	}
 	if in.ProposedRevision != nil {
 		out.ProposedRevision = encodeProposedRevisionItemToProposedRevisionItemTransport(in.ProposedRevision)
 	}
@@ -21852,6 +22419,22 @@ func UnmarshalReviseChangeResult(data []byte) (*ReviseChangeResult, error) {
 	}
 	if in.UnverifiedApproval != nil {
 		out.UnverifiedApproval = decodeUnverifiedApprovalItemTransportToUnverifiedApprovalItem(in.UnverifiedApproval)
+	}
+	if in.DraftAnswers != nil {
+		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
+		for key, val := range in.DraftAnswers {
+			tk := key
+			tv := val
+			out.DraftAnswers[tk] = tv
+		}
+	}
+	if in.PendingAnswers != nil {
+		out.PendingAnswers = make(map[string]string, len(in.PendingAnswers))
+		for key, val := range in.PendingAnswers {
+			tk := key
+			tv := val
+			out.PendingAnswers[tk] = tv
+		}
 	}
 	if in.ProposedRevision != nil {
 		out.ProposedRevision = decodeProposedRevisionItemTransportToProposedRevisionItem(in.ProposedRevision)
@@ -23286,7 +23869,7 @@ func validateProposeChangePayloadJSONValue(path string, value any, description s
 		case "prompt":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The user's feature request.",
+				typed[key], "The user's feature request in their terms, without adding capabilities, devices, or environment assumptions the user did not state.",
 			); err != nil {
 				return err
 			}
@@ -23332,14 +23915,14 @@ func validateProposeChangePayloadCP1AnalysisTransportJSONValue(path string, valu
 		case "ambiguities":
 			if err := validateProposeChangePayloadCP1AnalysisTransportAmbiguitiesJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Open questions only the requester can answer: product, domain, or operational choices that change user-visible behavior. Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles; state settled product defaults in summary, or in examples when they change an observable outcome. Send an empty list when nothing is open.",
+				typed[key], "Open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Never silently assume unstated capabilities or external features; surface them here (including an option to omit an unconfirmed capability when optional) instead of baking them in as defaults. Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.",
 			); err != nil {
 				return err
 			}
 		case "examples":
 			if err := validateProposeChangePayloadCP1AnalysisTransportExamplesJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Concrete acceptance examples in plain domain terms, never placeholder text or leftovers of Highbay's worked example; each becomes a check the change must pass.",
+				typed[key], "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass.",
 			); err != nil {
 				return err
 			}
@@ -23353,7 +23936,7 @@ func validateProposeChangePayloadCP1AnalysisTransportJSONValue(path string, valu
 		case "summary":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Concise plain-English description (2–4 sentences) of what the product or change will do for its users and the key product defaults your draft settles. Never describe file paths, candidate runner flags, or removal of Highbay's worked example.",
+				typed[key], "Concise plain-English description (2–4 sentences) of what the product or change will do for its users, grounded strictly in what the requester stated (plus any draft_option choices flagged in ambiguities—never unstated capabilities, devices, or integrations). Never describe file paths, candidate runner flags, or removal of Highbay's worked example.",
 			); err != nil {
 				return err
 			}
@@ -23424,27 +24007,35 @@ func validateProposeChangePayloadCP1AnalysisAmbiguityTransportJSONValue(path str
 		case "draft_option":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The one string in options, character for character, that the draft design, Story, examples and preserved behaviors you send with this proposal already implement. Set it whenever choosing another option would require changing any of them. The user can then confirm only this option on the page; when they want another, the page sends them back to you, and you revise the change (revise_change) so the draft implements their choice before they confirm. Omit it only when every option works with the draft exactly as it stands.",
+				typed[key], "The one string in options, character for character, that the draft design, Story, examples and preserved behaviors you send with this proposal already implement. Set it whenever choosing another option would require changing any of them. The user can then confirm only this option. When they choose another option or write their own answer, the page asks you to implement it: revise the change (revise_change) so the draft implements their answer, keep that question's text, include their exact answer in options, and set draft_option to it. Omit it only when every option works with the draft exactly as it stands.",
+			); err != nil {
+				return err
+			}
+		case "explanation":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What this decision controls and the concrete tradeoffs between its options, in a few plain sentences. The page shows it only when the user asks for more information. Omit it when the question and its options already say everything.",
 			); err != nil {
 				return err
 			}
 		case "options":
 			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "At least two distinct, self-contained choices; each states the behavior it selects and what follows from it. The requester's answer must be exactly one of these strings.",
+				typed[key], "At least two distinct choices, each a short one-line label that names the behavior it selects on its own; what follows from a choice belongs in explanation. The requester's answer must be exactly one of these strings. When the user asked for an answer that is not listed, add their exact text as an option.",
 			); err != nil {
 				return err
 			}
 		case "question":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The decision in plain language, saying what the choice changes.",
+				typed[key], "The decision as one plain sentence. Put what the choice changes, and the tradeoffs, in explanation. In a revision, repeat a question's text exactly to keep it the same question, so the user's answers to it carry over.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"draft_option",
+				"explanation",
 				"options",
 				"question",
 			})
@@ -23547,7 +24138,7 @@ func validateProposeChangePayloadCP1AnalysisExampleTransportJSONValue(path strin
 		case "input_summary":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The actual request, inputs, and starting state in this scenario, with real values from the request and the design, never placeholders.",
+				typed[key], "The actual request, inputs, and starting state in this scenario, using concrete values from the requester's stated domain and confirmed answers—never placeholders or unstated devices, client apps, or capabilities.",
 			); err != nil {
 				return err
 			}
@@ -23632,10 +24223,24 @@ func validateProposeChangeResultJSONValue(path string, value any, description st
 			); err != nil {
 				return err
 			}
+		case "draft_answers":
+			if err := validateProposeChangeResultRootAnswersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
+			); err != nil {
+				return err
+			}
 		case "examples":
 			if err := validateProposeChangeResultRootExamplesJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Concrete examples mapped to evaluator checks.",
+			); err != nil {
+				return err
+			}
+		case "pending_answers":
+			if err := validateProposeChangeResultRootAnswersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
 			); err != nil {
 				return err
 			}
@@ -23716,7 +24321,9 @@ func validateProposeChangeResultJSONValue(path string, value any, description st
 				"approval",
 				"change_id",
 				"confirmed_by",
+				"draft_answers",
 				"examples",
+				"pending_answers",
 				"preserved_behaviors",
 				"prompt",
 				"proposed_revision",
@@ -23784,6 +24391,13 @@ func validateProposeChangeResultAmbiguityQuestionTransportJSONValue(path string,
 			); err != nil {
 				return err
 			}
+		case "explanation":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.",
+			); err != nil {
+				return err
+			}
 		case "id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -23808,6 +24422,7 @@ func validateProposeChangeResultAmbiguityQuestionTransportJSONValue(path string,
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"draft_option",
+				"explanation",
 				"id",
 				"options",
 				"question",
@@ -24196,10 +24811,24 @@ func validateProposeChangeResultProposedRevisionItemTransportJSONValue(path stri
 			); err != nil {
 				return err
 			}
+		case "draft_answers":
+			if err := validateProposeChangeResultRootAnswersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Present only while this proposal is the change's latest revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
+			); err != nil {
+				return err
+			}
 		case "examples":
 			if err := validateProposeChangeResultRootExamplesJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Concrete examples mapped to evaluator checks.",
+			); err != nil {
+				return err
+			}
+		case "pending_answers":
+			if err := validateProposeChangeResultRootAnswersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Present only while this proposal is the change's latest revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
 			); err != nil {
 				return err
 			}
@@ -24256,7 +24885,9 @@ func validateProposeChangeResultProposedRevisionItemTransportJSONValue(path stri
 			return unknownJSONFieldError(path, key, []string{
 				"ambiguities",
 				"changed_design_files",
+				"draft_answers",
 				"examples",
+				"pending_answers",
 				"preserved_behaviors",
 				"prompt",
 				"request_revision",
@@ -24855,7 +25486,7 @@ func validateReviseChangePayloadJSONValue(path string, value any, description st
 		case "prompt":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The change's complete feature request as it now stands, restated in full: every requirement that still applies, with this and earlier revisions' additions, changes and removals applied, so a dropped or replaced requirement no longer appears. Never only the difference; that goes in revision_note.",
+				typed[key], "The change's complete feature request as it now stands, restated in full from what the user asked for and the answers they chose: every user-stated requirement that still applies, with this and earlier revisions' user-requested additions, changes and removals applied, so a dropped or replaced requirement no longer appears. Never add unconfirmed capabilities, devices, or environment assumptions, and never send only the difference; that goes in revision_note.",
 			); err != nil {
 				return err
 			}
@@ -24917,7 +25548,7 @@ func validateReviseChangePayloadCP1RevisionAnalysisTransportJSONValue(path strin
 		case "ambiguities":
 			if err := validateProposeChangePayloadCP1AnalysisTransportAmbiguitiesJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Open questions only the requester can answer: product, domain, or operational choices that change user-visible behavior. Never ask about Highbay's worked example or internal Go/Goa plumbing. Do not ask about details the request, the design or a confirmed answer already settle; state settled product defaults in summary, or in examples when they change an observable outcome. Send an empty list when nothing is open.",
+				typed[key], "Open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Never silently assume unstated capabilities or external features, and never ask about Highbay's worked example or internal Go/Goa plumbing. Keep the current card's questions that still apply, each with its text unchanged, so the user's answers carry over; add a question only for a choice the request and design leave open. Send an empty list when nothing is open.",
 			); err != nil {
 				return err
 			}
@@ -24945,7 +25576,7 @@ func validateReviseChangePayloadCP1RevisionAnalysisTransportJSONValue(path strin
 		case "summary":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Concise plain-English description (2–4 sentences) of the revised product behavior and settled product defaults, without file paths, candidate runner flags, or references to Highbay's worked example.",
+				typed[key], "Concise plain-English description (2–4 sentences) of the revised product behavior grounded strictly in what the requester stated and confirmed (plus any draft_option choices flagged in ambiguities—never unstated capabilities, devices, or integrations), without file paths, candidate runner flags, or references to Highbay's worked example.",
 			); err != nil {
 				return err
 			}
@@ -25024,7 +25655,7 @@ func validateReviseChangePayloadCP1RevisionAnalysisExampleTransportJSONValue(pat
 		case "input_summary":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The actual request, inputs, and starting state in this scenario, with real values from the request and the design, never placeholders.",
+				typed[key], "The actual request, inputs, and starting state in this scenario, using concrete values from the requester's stated domain and confirmed answers—never placeholders or unstated devices, client apps, or capabilities.",
 			); err != nil {
 				return err
 			}
@@ -25085,7 +25716,7 @@ func validateConfirmIntentPayloadJSONValue(path string, value any, description s
 		case "answers":
 			if err := validateProposeChangeResultRootAnswersJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. A decision that no option expresses goes to the guide, which records it with revise_change; the user then confirms the resulting revision.",
+				typed[key], "Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide first (send_team_message with a revise_answers context); the user confirms the revision that implements it.",
 			); err != nil {
 				return err
 			}
@@ -25225,14 +25856,14 @@ func validatePreviewArchitecturePayloadJSONValue(path string, value any, descrip
 		case "change_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Confirmed Change Card identifier.",
+				typed[key], "Change Card identifier.",
 			); err != nil {
 				return err
 			}
 		case "request_revision":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Expected CP1 request_revision digest.",
+				typed[key], "request_revision of the revision to show: the revision in force, confirmed or awaiting confirmation, or the revision proposed beside a confirmed card.",
 			); err != nil {
 				return err
 			}
@@ -28531,6 +29162,20 @@ func validateListChangesResultJSONValue(path string, value any, description stri
 			); err != nil {
 				return err
 			}
+		case "build_paused":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the user paused the build queue: while true, no queued change starts automatically. version changes with it.",
+			); err != nil {
+				return err
+			}
+		case "build_queue":
+			if err := validateListChangesResultRootBuildQueueJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Agreed changes waiting to build, in the project owner's priority order; empty when none wait, and always empty for any other caller. version changes with it.",
+			); err != nil {
+				return err
+			}
 		case "changes":
 			if err := validateListChangesResultRootChangesJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -28552,20 +29197,114 @@ func validateListChangesResultJSONValue(path string, value any, description stri
 			); err != nil {
 				return err
 			}
+		case "open_build":
+			if err := validateListChangesResultOpenBuildSummaryTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The open build while it holds the queue: started and neither merged nor dropped. Absent otherwise. version changes with it.",
+			); err != nil {
+				return err
+			}
+		case "target_branch":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Local branch checked out in the project folder while open_build is present: the branch approve_and_merge and merge_change merge the open build's approved result into. The page shows it on the final action and sends it back as target_branch; the merge checks the branch again immediately before each Git write. Absent without open_build or while HEAD is detached. version changes with it.",
+			); err != nil {
+				return err
+			}
 		case "version":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Opaque value for change detection. It changes whenever the listed cards, a card's get_build view (including the builder's branch head_commit and latest check), approval_available, initializing_phase, the owner's Story evaluation, get_team, get_team_conversation, or get_live_target changes; list_changes items carry no build or branch fields, so read get_build for those facts. Compare it only for equality.",
+				typed[key], "Opaque value for change detection. It changes whenever the listed cards, a card's get_build view (including the builder's branch head_commit and latest check), approval_available, initializing_phase, the owner's Story evaluation, get_team, get_team_conversation, get_live_target, target_branch, build_queue, build_paused or open_build changes; list_changes items carry no build or branch fields, so read get_build for those facts. Compare it only for equality.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"approval_available",
+				"build_paused",
+				"build_queue",
 				"changes",
 				"draft_state",
 				"initializing_phase",
+				"open_build",
+				"target_branch",
 				"version",
+			})
+		}
+	}
+	return nil
+}
+
+// validateListChangesResultRootBuildQueueJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateListChangesResultRootBuildQueueJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateListChangesResultQueuedBuildItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateListChangesResultQueuedBuildItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateListChangesResultQueuedBuildItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Queued change identifier.",
+			); err != nil {
+				return err
+			}
+		case "last_error":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Why the queue's last automatic start of this change was refused, in the user's terms with the step that resolves it, for example a build dropped after this revision was drafted. Absent until a start is refused. The queue skips a change while it has last_error; reordering the queue or confirming the change again clears it.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The agreed revision the queue will build. A revision the user has not agreed to is never built from the queue.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"last_error",
+				"request_revision",
 			})
 		}
 	}
@@ -28726,6 +29465,58 @@ func validateListChangesResultLatestVerificationItemTransportJSONValue(path stri
 				"inputs_current",
 				"run_id",
 				"state",
+			})
+		}
+	}
+	return nil
+}
+
+// validateListChangesResultOpenBuildSummaryTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateListChangesResultOpenBuildSummaryTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change being built.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Agreed revision being built.",
+			); err != nil {
+				return err
+			}
+		case "started_at":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When the build started, as get_build reports it.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"request_revision",
+				"started_at",
 			})
 		}
 	}
@@ -31062,6 +31853,7 @@ func decodeAmbiguityQuestionTransportToAmbiguityQuestion(v *toolhttp.AmbiguityQu
 		ID:          *v.ID,
 		Question:    *v.Question,
 		DraftOption: v.DraftOption,
+		Explanation: v.Explanation,
 	}
 	res.Options = make([]string, len(v.Options))
 	for i, val := range v.Options {
@@ -31282,6 +32074,22 @@ func decodeProposedRevisionItemTransportToProposedRevisionItem(v *toolhttp.Propo
 	if v.UIComposition != nil {
 		res.UIComposition = decodeUICompositionItemTransportToUICompositionItem(v.UIComposition)
 	}
+	if v.DraftAnswers != nil {
+		res.DraftAnswers = make(map[string]string, len(v.DraftAnswers))
+		for key, val := range v.DraftAnswers {
+			tk := key
+			tv := val
+			res.DraftAnswers[tk] = tv
+		}
+	}
+	if v.PendingAnswers != nil {
+		res.PendingAnswers = make(map[string]string, len(v.PendingAnswers))
+		for key, val := range v.PendingAnswers {
+			tk := key
+			tv := val
+			res.PendingAnswers[tk] = tv
+		}
+	}
 	res.ChangedDesignFiles = make([]string, len(v.ChangedDesignFiles))
 	for i, val := range v.ChangedDesignFiles {
 		res.ChangedDesignFiles[i] = val
@@ -31294,6 +32102,7 @@ func encodeAmbiguityQuestionToAmbiguityQuestionTransport(v *AmbiguityQuestion) *
 		ID:          &v.ID,
 		Question:    &v.Question,
 		DraftOption: v.DraftOption,
+		Explanation: v.Explanation,
 	}
 	res.Options = make([]string, len(v.Options))
 	for i, val := range v.Options {
@@ -31515,6 +32324,22 @@ func encodeProposedRevisionItemToProposedRevisionItemTransport(v *ProposedRevisi
 	}
 	if v.UIComposition != nil {
 		res.UIComposition = encodeUICompositionItemToUICompositionItemTransport(v.UIComposition)
+	}
+	if v.DraftAnswers != nil {
+		res.DraftAnswers = make(map[string]string, len(v.DraftAnswers))
+		for key, val := range v.DraftAnswers {
+			tk := key
+			tv := val
+			res.DraftAnswers[tk] = tv
+		}
+	}
+	if v.PendingAnswers != nil {
+		res.PendingAnswers = make(map[string]string, len(v.PendingAnswers))
+		for key, val := range v.PendingAnswers {
+			tk := key
+			tv := val
+			res.PendingAnswers[tk] = tv
+		}
 	}
 	res.ChangedDesignFiles = make([]string, len(v.ChangedDesignFiles))
 	for i, val := range v.ChangedDesignFiles {
@@ -32542,6 +33367,24 @@ func decodeLatestVerificationItemTransportToLatestVerificationItem(v *toolhttp.L
 
 	return res
 }
+func decodeQueuedBuildItemTransportToQueuedBuildItem(v *toolhttp.QueuedBuildItemTransport) *QueuedBuildItem {
+	res := &QueuedBuildItem{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+		LastError:       v.LastError,
+	}
+
+	return res
+}
+func decodeOpenBuildSummaryTransportToOpenBuildSummary(v *toolhttp.OpenBuildSummaryTransport) *OpenBuildSummary {
+	res := &OpenBuildSummary{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+		StartedAt:       *v.StartedAt,
+	}
+
+	return res
+}
 func encodeChangeListItemToChangeListItemTransport(v *ChangeListItem) *toolhttp.ChangeListItemTransport {
 	res := &toolhttp.ChangeListItemTransport{
 		ChangeID:         &v.ChangeID,
@@ -32562,6 +33405,24 @@ func encodeLatestVerificationItemToLatestVerificationItemTransport(v *LatestVeri
 		RunID:         &v.RunID,
 		State:         &v.State,
 		InputsCurrent: &v.InputsCurrent,
+	}
+
+	return res
+}
+func encodeQueuedBuildItemToQueuedBuildItemTransport(v *QueuedBuildItem) *toolhttp.QueuedBuildItemTransport {
+	res := &toolhttp.QueuedBuildItemTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		LastError:       v.LastError,
+	}
+
+	return res
+}
+func encodeOpenBuildSummaryToOpenBuildSummaryTransport(v *OpenBuildSummary) *toolhttp.OpenBuildSummaryTransport {
+	res := &toolhttp.OpenBuildSummaryTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		StartedAt:       &v.StartedAt,
 	}
 
 	return res
@@ -32931,6 +33792,7 @@ func decodeCP1AnalysisTransportToCP1Analysis(v *toolhttp.CP1AnalysisTransport) *
 func decodeCP1AnalysisAmbiguityTransportToCP1AnalysisAmbiguity(v *toolhttp.CP1AnalysisAmbiguityTransport) *CP1AnalysisAmbiguity {
 	res := &CP1AnalysisAmbiguity{
 		Question:    *v.Question,
+		Explanation: v.Explanation,
 		DraftOption: v.DraftOption,
 	}
 	res.Options = make([]string, len(v.Options))
@@ -32983,6 +33845,7 @@ func encodeCP1AnalysisToCP1AnalysisTransport(v *CP1Analysis) *toolhttp.CP1Analys
 func encodeCP1AnalysisAmbiguityToCP1AnalysisAmbiguityTransport(v *CP1AnalysisAmbiguity) *toolhttp.CP1AnalysisAmbiguityTransport {
 	res := &toolhttp.CP1AnalysisAmbiguityTransport{
 		Question:    &v.Question,
+		Explanation: v.Explanation,
 		DraftOption: v.DraftOption,
 	}
 	res.Options = make([]*string, len(v.Options))

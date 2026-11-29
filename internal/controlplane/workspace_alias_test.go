@@ -17,6 +17,7 @@ import (
 // TestNewRejectsAliasedWorkspaceStorage checks each operator-owned store before
 // New can create its lock, for both workspace and enclosing-worktree grants.
 func TestNewRejectsAliasedWorkspaceStorage(t *testing.T) {
+	t.Parallel()
 	for _, gitTree := range []bool{false, true} {
 		for _, reverse := range []bool{false, true} {
 			for _, exists := range []bool{false, true} {

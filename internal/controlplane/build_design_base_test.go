@@ -17,6 +17,7 @@ import (
 // derived initial absence with actual draft/provenance/Build owners. The copy
 // and team are the existing deterministic fixtures; no candidate is executed.
 func TestBuildAdmitsANewDraftFileAndRejectsLaterRemovalAndRevert(t *testing.T) {
+	t.Parallel()
 	project := t.TempDir()
 	writeWorkspaceFiles(t, project, validWorkspaceStub("package design\nvar A=0\n"))
 	cp := newBuildControlPlane(t, Options{WorkspaceDir: project})
@@ -65,6 +66,7 @@ func TestBuildAdmitsANewDraftFileAndRejectsLaterRemovalAndRevert(t *testing.T) {
 // TestBuildBaseRefusalHasNoStartEffects proves an outside commit is rejected
 // before identity checks, preparing either copy, or saving an open build.
 func TestBuildBaseRefusalHasNoStartEffects(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	card := buildableChange(t, cp, "chg")
 	writeWorkspaceFiles(t, cp.activeWorkspaceDir, map[string]string{"design/outside.go": "package design\nvar Outside=1\n"})
@@ -82,6 +84,7 @@ func TestBuildBaseRefusalHasNoStartEffects(t *testing.T) {
 // TestBuildRechecksTheSameHashProvenance prevents a metadata-only update from
 // replacing the immutable group that passed the base check during preflight.
 func TestBuildRechecksTheSameHashProvenance(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	card := buildableChange(t, cp, "chg")
 	cp.buildIdentityCheck = func(context.Context, string) error {
@@ -99,6 +102,7 @@ func TestBuildRechecksTheSameHashProvenance(t *testing.T) {
 // TestBuildLegacyCardNamesTheGuideStep preserves old storage decoding while
 // refusing to build a card that cannot establish its design's provenance.
 func TestBuildLegacyCardNamesTheGuideStep(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	card := confirmedChange(t, cp, "chg")
 	_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})

@@ -28,10 +28,11 @@ type workspaceEntry struct {
 	Type uint32 `json:"type"`
 }
 
-// inPlaceAllowedEntries may coexist with a starter when they do not collide
-// with a generated entry. Initialization leaves their contents untouched.
-var inPlaceAllowedEntries = []string{
-	".claude", ".codex", ".cursor", ".gemini", ".agents", ".vscode", ".mcp.json", ".DS_Store",
+// inPlaceReservedNames supplement the project markers shared with child
+// initialization. In-place publication reserves root Git and Go workspace
+// metadata and the top-level names used by either starter.
+var inPlaceReservedNames = []string{
+	".git", ".gitignore", "go.sum", "go.work", "go.work.sum", "AGENTS_QUICKSTART.md",
 }
 
 // prepareInPlaceRecord snapshots the staged names and identities and checks
@@ -58,7 +59,7 @@ func (c *ControlPlane) prepareInPlaceRecord(
 	for _, entry := range entries {
 		name := entry.Name()
 		var st unix.Stat_t
-		// Stat the destination even for allowed entries, so a case-folded
+		// Stat the destination even for unrelated entries, so a case-folded
 		// alias on a case-insensitive volume is treated as a collision.
 		err := unix.Fstatat(workspaceFD, name, &st, unix.AT_SYMLINK_NOFOLLOW)
 		if err == nil {
@@ -131,7 +132,7 @@ func (c *ControlPlane) finishInPlaceWorkspace(wf workspaceFile, workspaceFD, sta
 		return err
 	}
 	if stageFD >= 0 {
-		if err := checkInPlaceNames(stageFD, stagePath, nil, wf.Entries); err != nil {
+		if err := checkInPlaceStageNames(stageFD, stagePath, wf.Entries); err != nil {
 			return err
 		}
 	}
@@ -172,7 +173,7 @@ func (c *ControlPlane) finishInPlaceWorkspace(wf workspaceFile, workspaceFD, sta
 			if err := checkInPlaceWorkspaceNames(workspaceFD, workspace, wf.Entries); err != nil {
 				return err
 			}
-			if err := checkInPlaceNames(stageFD, stagePath, nil, wf.Entries[i:]); err != nil {
+			if err := checkInPlaceStageNames(stageFD, stagePath, wf.Entries[i:]); err != nil {
 				return err
 			}
 			if err := verifyInPlaceEntries(workspaceFD, wf.WSDev, wf.Entries[:i]); err != nil {
@@ -260,23 +261,54 @@ func (c *ControlPlane) validateInPlaceWorkspaceRecord(wf workspaceFile) error {
 	return nil
 }
 
-// checkInPlaceWorkspaceNames admits only preserved dot entries and names
-// from a manifest when resuming a pending publication.
+// checkInPlaceWorkspaceNames leaves unrelated entries and symlinks alone
+// and rejects project markers. During recovery the manifest may name
+// starter entries already moved, whose identity is checked before any move.
 func checkInPlaceWorkspaceNames(workspaceFD int, workspace string, manifest []workspaceEntry) error {
-	return checkInPlaceNames(workspaceFD, workspace, inPlaceAllowedEntries, manifest)
+	// Look up literal markers through the bound directory so case aliases
+	// are refused on volumes that treat them as the same entry.
+	for _, name := range slices.Concat(projectMarkerNames, inPlaceReservedNames) {
+		if slices.ContainsFunc(manifest, func(e workspaceEntry) bool { return e.Name == name }) {
+			continue
+		}
+		var st unix.Stat_t
+		err := unix.Fstatat(workspaceFD, name, &st, unix.AT_SYMLINK_NOFOLLOW)
+		if err == nil {
+			return genhighbay.MakeConflict(fmt.Errorf(
+				"directory %s already contains project entry %q; in-place initialization would conflict", workspace, name,
+			))
+		}
+		if !errors.Is(err, unix.ENOENT) {
+			return fmt.Errorf("check in-place workspace %s for %q: %w", workspace, name, err)
+		}
+	}
+	entries, err := readDirEntriesFD(workspaceFD, workspace, -1)
+	if err != nil {
+		return fmt.Errorf("read in-place workspace %s: %w", workspace, err)
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if slices.ContainsFunc(manifest, func(e workspaceEntry) bool { return e.Name == name }) {
+			continue
+		}
+		folded := strings.ToLower(name)
+		if strings.HasPrefix(folded, ".highbay") || strings.HasSuffix(folded, ".go") {
+			return genhighbay.MakeConflict(fmt.Errorf("directory %s already contains project entry %q; in-place initialization would conflict", workspace, name))
+		}
+	}
+	return nil
 }
 
-// checkInPlaceNames checks directory entries without reading their contents
-// or following links. One more than the number of allowed names suffices to
-// find an unexpected entry even in a large directory.
-func checkInPlaceNames(dirFD int, dir string, preserved []string, manifest []workspaceEntry) error {
-	entries, err := readDirEntriesFD(dirFD, dir, len(preserved)+len(manifest)+1)
+// checkInPlaceStageNames rejects entries outside the prepared manifest.
+// One more than the number of manifest names suffices to find any extra.
+func checkInPlaceStageNames(dirFD int, dir string, manifest []workspaceEntry) error {
+	entries, err := readDirEntriesFD(dirFD, dir, len(manifest)+1)
 	if err != nil {
 		return fmt.Errorf("read in-place directory %s: %w", dir, err)
 	}
 	for _, entry := range entries {
 		name := entry.Name()
-		if slices.Contains(preserved, name) || slices.ContainsFunc(manifest, func(e workspaceEntry) bool { return e.Name == name }) {
+		if slices.ContainsFunc(manifest, func(e workspaceEntry) bool { return e.Name == name }) {
 			continue
 		}
 		return genhighbay.MakeConflict(fmt.Errorf("directory %s already contains %q; in-place initialization would conflict", dir, name))

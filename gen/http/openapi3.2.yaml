@@ -1897,6 +1897,216 @@ paths:
                                         name: working_folder_missing
                                         temporary: false
                                         timeout: false
+    /builds/paused:
+        put:
+            tags:
+                - highbay
+            summary: set_build_paused highbay
+            description: The user pauses or resumes the build queue on the views page. While paused, Highbay starts no queued change automatically; the open build and its agents keep working unless the user drops the build. Resuming lets the queue start its next change at once when no open build holds it. Returns the change list, whose build_paused shows the result.
+            operationId: highbay#set_build_paused
+            requestBody:
+                description: Request body for set_build_paused.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SetBuildPausedPayload'
+                        example:
+                            paused: true
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ChangeList'
+                            example:
+                                approval_available: false
+                                build_paused: false
+                                build_queue:
+                                    - change_id: Consequatur ullam rerum dolores consequatur non.
+                                      last_error: Laudantium ducimus.
+                                      request_revision: Totam dolores harum provident labore.
+                                    - change_id: Consequatur ullam rerum dolores consequatur non.
+                                      last_error: Laudantium ducimus.
+                                      request_revision: Totam dolores harum provident labore.
+                                changes:
+                                    - change_id: Suscipit minima enim mollitia vero.
+                                      latest_verification:
+                                        inputs_current: true
+                                        run_id: Et sed soluta occaecati consequatur doloribus.
+                                        state: passed
+                                      proposed_revision: Aut omnis possimus at.
+                                      request_revision: Qui eaque pariatur facere eum adipisci.
+                                      saved_at: "2008-01-06T14:52:24Z"
+                                      status: needs_confirmation
+                                      summary: Vel aut iste non.
+                                    - change_id: Suscipit minima enim mollitia vero.
+                                      latest_verification:
+                                        inputs_current: true
+                                        run_id: Et sed soluta occaecati consequatur doloribus.
+                                        state: passed
+                                      proposed_revision: Aut omnis possimus at.
+                                      request_revision: Qui eaque pariatur facere eum adipisci.
+                                      saved_at: "2008-01-06T14:52:24Z"
+                                      status: needs_confirmation
+                                      summary: Vel aut iste non.
+                                draft_state: story_failed
+                                initializing_phase: Et velit dolores.
+                                open_build:
+                                    change_id: Labore rem voluptatem fugiat.
+                                    request_revision: Velit perspiciatis non repellat cupiditate corporis sit.
+                                    started_at: "2014-02-07T00:46:16Z"
+                                target_branch: Dolor labore.
+                                version: Voluptas iste.
+                "403":
+                    description: 'forbidden: The caller is not the project owner whose team builds the queue.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+    /builds/queue:
+        put:
+            tags:
+                - highbay
+            summary: set_build_queue highbay
+            description: 'The user replaces the build queue''s order on the views page. Highbay builds one change at a time: when no open build holds the queue and the queue is not paused, it starts the first queued change without a last_error at its pinned agreed revision, as start_build does. Confirming a change adds it to the end of the queue, or updates its pinned revision in place, and starting it removes it. Each listed change keeps its pinned revision, or pins its agreed revision when it was not queued; every listed change''s last_error is cleared so the queue tries it again. Returns the change list, whose build_queue shows the result.'
+            operationId: highbay#set_build_queue
+            requestBody:
+                description: Request body for set_build_queue.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SetBuildQueuePayload'
+                        example:
+                            change_ids:
+                                - t
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ChangeList'
+                            example:
+                                approval_available: false
+                                build_paused: false
+                                build_queue:
+                                    - change_id: Consequatur ullam rerum dolores consequatur non.
+                                      last_error: Laudantium ducimus.
+                                      request_revision: Totam dolores harum provident labore.
+                                    - change_id: Consequatur ullam rerum dolores consequatur non.
+                                      last_error: Laudantium ducimus.
+                                      request_revision: Totam dolores harum provident labore.
+                                changes:
+                                    - change_id: Suscipit minima enim mollitia vero.
+                                      latest_verification:
+                                        inputs_current: true
+                                        run_id: Et sed soluta occaecati consequatur doloribus.
+                                        state: passed
+                                      proposed_revision: Aut omnis possimus at.
+                                      request_revision: Qui eaque pariatur facere eum adipisci.
+                                      saved_at: "2008-01-06T14:52:24Z"
+                                      status: needs_confirmation
+                                      summary: Vel aut iste non.
+                                    - change_id: Suscipit minima enim mollitia vero.
+                                      latest_verification:
+                                        inputs_current: true
+                                        run_id: Et sed soluta occaecati consequatur doloribus.
+                                        state: passed
+                                      proposed_revision: Aut omnis possimus at.
+                                      request_revision: Qui eaque pariatur facere eum adipisci.
+                                      saved_at: "2008-01-06T14:52:24Z"
+                                      status: needs_confirmation
+                                      summary: Vel aut iste non.
+                                    - change_id: Suscipit minima enim mollitia vero.
+                                      latest_verification:
+                                        inputs_current: true
+                                        run_id: Et sed soluta occaecati consequatur doloribus.
+                                        state: passed
+                                      proposed_revision: Aut omnis possimus at.
+                                      request_revision: Qui eaque pariatur facere eum adipisci.
+                                      saved_at: "2008-01-06T14:52:24Z"
+                                      status: needs_confirmation
+                                      summary: Vel aut iste non.
+                                    - change_id: Suscipit minima enim mollitia vero.
+                                      latest_verification:
+                                        inputs_current: true
+                                        run_id: Et sed soluta occaecati consequatur doloribus.
+                                        state: passed
+                                      proposed_revision: Aut omnis possimus at.
+                                      request_revision: Qui eaque pariatur facere eum adipisci.
+                                      saved_at: "2008-01-06T14:52:24Z"
+                                      status: needs_confirmation
+                                      summary: Vel aut iste non.
+                                draft_state: initialized
+                                initializing_phase: Minima dignissimos sit quis minus dolor qui.
+                                open_build:
+                                    change_id: Labore rem voluptatem fugiat.
+                                    request_revision: Velit perspiciatis non repellat cupiditate corporis sit.
+                                    started_at: "2014-02-07T00:46:16Z"
+                                target_branch: Sunt aspernatur.
+                                version: Quisquam odit et quia eum.
+                "403":
+                    description: 'forbidden: The caller is not the project owner whose team builds the queue.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: No Change Card exists with one of the change_ids.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: One of the changes is not confirmed, so there is no agreed revision to build; the user agrees to it first.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: A change_id appears more than once.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
     /change-updates:
         get:
             tags:
@@ -1955,6 +2165,14 @@ paths:
                                 $ref: '#/components/schemas/ChangeList'
                             example:
                                 approval_available: false
+                                build_paused: true
+                                build_queue:
+                                    - change_id: Consequatur ullam rerum dolores consequatur non.
+                                      last_error: Laudantium ducimus.
+                                      request_revision: Totam dolores harum provident labore.
+                                    - change_id: Consequatur ullam rerum dolores consequatur non.
+                                      last_error: Laudantium ducimus.
+                                      request_revision: Totam dolores harum provident labore.
                                 changes:
                                     - change_id: Suscipit minima enim mollitia vero.
                                       latest_verification:
@@ -1998,6 +2216,11 @@ paths:
                                       summary: Vel aut iste non.
                                 draft_state: story_failed
                                 initializing_phase: Veniam nesciunt cum dolorem accusantium eum.
+                                open_build:
+                                    change_id: Labore rem voluptatem fugiat.
+                                    request_revision: Velit perspiciatis non repellat cupiditate corporis sit.
+                                    started_at: "2014-02-07T00:46:16Z"
+                                target_branch: Nihil minus omnis.
                                 version: Labore optio totam quia velit ea molestiae.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -2039,6 +2262,7 @@ paths:
                             example:
                                 ambiguities:
                                     - draft_option: Commodi cumque tempore earum.
+                                      explanation: In aliquid nemo voluptas.
                                       id: Excepturi voluptates natus consequuntur est et amet.
                                       options:
                                         - Quia id error explicabo dolorum voluptas placeat.
@@ -2047,6 +2271,7 @@ paths:
                                         - Officiis ut et.
                                       question: Dolorem ex.
                                     - draft_option: Commodi cumque tempore earum.
+                                      explanation: In aliquid nemo voluptas.
                                       id: Excepturi voluptates natus consequuntur est et amet.
                                       options:
                                         - Quia id error explicabo dolorum voluptas placeat.
@@ -2055,6 +2280,7 @@ paths:
                                         - Officiis ut et.
                                       question: Dolorem ex.
                                     - draft_option: Commodi cumque tempore earum.
+                                      explanation: In aliquid nemo voluptas.
                                       id: Excepturi voluptates natus consequuntur est et amet.
                                       options:
                                         - Quia id error explicabo dolorum voluptas placeat.
@@ -2063,6 +2289,7 @@ paths:
                                         - Officiis ut et.
                                       question: Dolorem ex.
                                     - draft_option: Commodi cumque tempore earum.
+                                      explanation: In aliquid nemo voluptas.
                                       id: Excepturi voluptates natus consequuntur est et amet.
                                       options:
                                         - Quia id error explicabo dolorum voluptas placeat.
@@ -2088,6 +2315,9 @@ paths:
                                         source: written_tests
                                 change_id: Quis perspiciatis dolores voluptas.
                                 confirmed_by: Magnam ut est sit enim necessitatibus.
+                                draft_answers:
+                                    Ipsum aliquam voluptates qui asperiores.: Repellat libero ducimus est consequatur.
+                                    Nam quidem.: Et sunt et est.
                                 examples:
                                     - expected_outcome: Excepturi at deleniti quia.
                                       id: Facilis minima.
@@ -2099,6 +2329,8 @@ paths:
                                       input_summary: Amet voluptate asperiores.
                                       scenario: Praesentium et harum sed.
                                       verification_kind: deterministic
+                                pending_answers:
+                                    Magni deleniti eos exercitationem.: Rerum qui rerum quis.
                                 preserved_behaviors:
                                     - Optio illo corrupti.
                                     - Molestiae nesciunt ut cum.
@@ -2106,6 +2338,7 @@ paths:
                                 proposed_revision:
                                     ambiguities:
                                         - draft_option: Commodi cumque tempore earum.
+                                          explanation: In aliquid nemo voluptas.
                                           id: Excepturi voluptates natus consequuntur est et amet.
                                           options:
                                             - Quia id error explicabo dolorum voluptas placeat.
@@ -2114,6 +2347,7 @@ paths:
                                             - Officiis ut et.
                                           question: Dolorem ex.
                                         - draft_option: Commodi cumque tempore earum.
+                                          explanation: In aliquid nemo voluptas.
                                           id: Excepturi voluptates natus consequuntur est et amet.
                                           options:
                                             - Quia id error explicabo dolorum voluptas placeat.
@@ -2124,6 +2358,8 @@ paths:
                                     changed_design_files:
                                         - Quas officia doloremque ex ut temporibus.
                                         - Quisquam quia neque iste quis.
+                                    draft_answers:
+                                        Minima vel quisquam voluptatem est ut.: Sed temporibus sunt est nemo perspiciatis.
                                     examples:
                                         - expected_outcome: Excepturi at deleniti quia.
                                           id: Facilis minima.
@@ -2145,6 +2381,9 @@ paths:
                                           input_summary: Amet voluptate asperiores.
                                           scenario: Praesentium et harum sed.
                                           verification_kind: deterministic
+                                    pending_answers:
+                                        Eius delectus maiores et in incidunt.: Alias explicabo eaque assumenda dolorum fuga.
+                                        Modi quasi voluptas aut cumque ullam et.: Incidunt consequatur.
                                     preserved_behaviors:
                                         - Eum aut porro nulla qui voluptas voluptatem.
                                         - Hic nobis assumenda doloribus voluptatum.
@@ -4426,6 +4665,204 @@ paths:
                                 name: not_found
                                 temporary: false
                                 timeout: false
+    /changes/{change_id}/approve-and-merge:
+        post:
+            tags:
+                - highbay
+            summary: approve_and_merge highbay
+            description: 'The user''s one final action on a passed result of the open build: record the Checkpoint 5 approval exactly as approve_merge does, then merge the approved candidate and accepted tests into target_branch exactly as merge_change does. Approval refusals return before anything is saved. Once the approval is saved, the merge runs to completion on the server even if the browser disconnects; when the merge is refused, the approval stays saved and the merge''s refusal is returned, so the page shows the result as approved with the merge blocked and retries with merge_change. After a merge, only the merged build''s workers stop and the build queue may start the next change.'
+            operationId: highbay#approve_and_merge
+            parameters:
+                - name: change_id
+                  in: path
+                  description: Change identifier.
+                  required: true
+                  schema:
+                    type: string
+                    description: Change identifier.
+                    example: a
+                    minLength: 1
+                  example: a
+            requestBody:
+                description: Request body for approve_and_merge.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ApproveAndMergePayload'
+                        example:
+                            candidate_commit: 22206d37334c1e6ff76b01092e8a3140c78ee78f919e37c3b45e8710f465ae41
+                            report_digest: lq5
+                            request_revision: da4
+                            target_branch: oge
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/MergeChangeResult'
+                            example:
+                                branch: Explicabo modi quia et dolore illo.
+                                head_commit: Debitis perspiciatis aut sint.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: No Change Card exists with this change_id.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: |-
+                        conflict: The Change Card is not confirmed, its request_revision does not match, or the accepted tests changed while approving; read the current revision with get_change.
+
+                        no_build: Without stored verification settings: the change's revision in force was not built with a test writer, so no tests are accepted for it.
+
+                        tests_not_accepted: Without stored verification settings: Highbay has not accepted the tests of the change's build. The message names the test writer's state and who acts.
+
+                        build_branch_mismatch: The run's candidate is no longer on the build's branch, or that branch now holds another build's work: the builder verifies again, then the user approves that run.
+
+                        not_approved: The approval was saved, but the open build or approval changed before the merge; review the current result.
+
+                        branch_changed: The approval was saved, but the project's checked-out branch is no longer target_branch; the message names both.
+
+                        detached_head: The approval was saved, but the project has a detached HEAD; check out a local branch and merge again.
+
+                        dirty_worktree: The approval was saved, but tracked changes block the merge; commit or remove them and merge again.
+
+                        merge_conflict: The approval was saved, but Git could not merge the approved commits; the original tracked state was restored, or the error reports that restoration failed. When another Git operation switched or moved the branch during the merge, nothing is undone, so that operation's work is kept, and the error says what was merged.
+
+                        working_copy_busy: The approval was saved, but a project operation owns a working-copy turn; merge again when it finishes.
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            examples:
+                                branch_changed:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: branch_changed
+                                        temporary: false
+                                        timeout: false
+                                build_branch_mismatch:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: build_branch_mismatch
+                                        temporary: false
+                                        timeout: false
+                                conflict:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: conflict
+                                        temporary: false
+                                        timeout: false
+                                detached_head:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: detached_head
+                                        temporary: false
+                                        timeout: false
+                                dirty_worktree:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: dirty_worktree
+                                        temporary: false
+                                        timeout: false
+                                merge_conflict:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: merge_conflict
+                                        temporary: false
+                                        timeout: false
+                                no_build:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: no_build
+                                        temporary: false
+                                        timeout: false
+                                not_approved:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: not_approved
+                                        temporary: false
+                                        timeout: false
+                                tests_not_accepted:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: tests_not_accepted
+                                        temporary: false
+                                        timeout: false
+                                working_copy_busy:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: working_copy_busy
+                                        temporary: false
+                                        timeout: false
+                "422":
+                    description: 'unprocessable: The verification report did not pass or does not match the Change Card, the chosen tests'' commit, or (when promotion settings are configured) the promotion target''s staged binary digests.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "501":
+                    description: 'not_implemented: This control plane has no verification configuration bound to it.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_implemented
+                                temporary: false
+                                timeout: false
     /changes/{change_id}/build:
         get:
             tags:
@@ -4668,7 +5105,7 @@ paths:
                                 timeout: false
                 "409":
                     description: |-
-                        conflict: The Change Card is not confirmed or request_revision is not its agreed revision (a waiting proposal's revision cannot be built), or the agreed revision records no design to build from; nothing changed.
+                        conflict: The Change Card is not confirmed, request_revision is not its agreed revision (a waiting proposal's revision cannot be built), the agreed revision records no design to build from, or replaces names a build that is no longer the current open build; nothing changed.
 
                         not_repository: The project folder is not in a Git repository, which every build's working copies need; nothing was saved. The message ends with the step to create or select a repository.
 
@@ -5255,7 +5692,7 @@ paths:
             tags:
                 - highbay
             summary: merge_change highbay
-            description: Merge the user's current live-approved candidate and accepted tests into the clean checked-out local project branch. Rechecks approval, report and build identity before mutation. On failure restores the original branch and tracked state while preserving untracked files. After success stops only the merged build's workers. Repeating the exact already-taken approval is safe.
+            description: Merge the user's current live-approved candidate and accepted tests into the clean checked-out local project branch the page showed. The page calls it to retry after approve_and_merge saved the approval but the merge was refused. Rechecks approval, report and build identity, and that the project is still on target_branch, before mutation. On failure restores the original branch and tracked state while preserving untracked files. After success stops only the merged build's workers and lets the build queue start the next change. Repeating the exact already-taken approval is safe.
             operationId: highbay#merge_change
             parameters:
                 - name: change_id
@@ -5265,27 +5702,28 @@ paths:
                   schema:
                     type: string
                     description: Approved change identifier.
-                    example: m
+                    example: 0pm
                     minLength: 1
-                  example: m
+                  example: 0pm
             requestBody:
                 description: Request body for merge_change.
                 required: true
                 content:
                     application/json:
                         schema:
-                            $ref: '#/components/schemas/MergeChangeRequestBody'
+                            $ref: '#/components/schemas/MergeChangePayload'
                         example:
                             candidate_commit: 0b1e620a3dce5b5b5034ac0550ec82009884fddb
                             report_digest: q6f
                             request_revision: mww
+                            target_branch: uy
             responses:
                 "200":
                     description: OK response.
                     content:
                         application/json:
                             schema:
-                                $ref: '#/components/schemas/MergeChangeResponseBody'
+                                $ref: '#/components/schemas/MergeChangeResult'
                             example:
                                 branch: Aut similique amet velit aspernatur voluptatem.
                                 head_commit: Eveniet voluptate totam.
@@ -5319,11 +5757,13 @@ paths:
                     description: |-
                         not_approved: The current live approval, verification report or open build does not match this request.
 
+                        branch_changed: The project's checked-out branch is no longer target_branch when the merge starts or before one of its Git writes; the message names the branch. Review the change again before merging.
+
                         detached_head: Check out a local branch before merging.
 
                         dirty_worktree: Commit or remove tracked changes before merging; untracked files may remain.
 
-                        merge_conflict: Git could not merge the approved commits; the original tracked state was restored, or the error reports that restoration failed.
+                        merge_conflict: Git could not merge the approved commits; the original tracked state was restored, or the error reports that restoration failed. When another Git operation switched or moved the branch during the merge, nothing is undone, so that operation's work is kept, and the error says what was merged.
 
                         working_copy_busy: A project operation currently owns a working-copy turn; try again when it finishes.
                     content:
@@ -5331,6 +5771,14 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                             examples:
+                                branch_changed:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: branch_changed
+                                        temporary: false
+                                        timeout: false
                                 detached_head:
                                     value:
                                         fault: false
@@ -5710,6 +6158,7 @@ paths:
                             example:
                                 ambiguities:
                                     - draft_option: Commodi cumque tempore earum.
+                                      explanation: In aliquid nemo voluptas.
                                       id: Excepturi voluptates natus consequuntur est et amet.
                                       options:
                                         - Quia id error explicabo dolorum voluptas placeat.
@@ -5718,6 +6167,7 @@ paths:
                                         - Officiis ut et.
                                       question: Dolorem ex.
                                     - draft_option: Commodi cumque tempore earum.
+                                      explanation: In aliquid nemo voluptas.
                                       id: Excepturi voluptates natus consequuntur est et amet.
                                       options:
                                         - Quia id error explicabo dolorum voluptas placeat.
@@ -5726,6 +6176,7 @@ paths:
                                         - Officiis ut et.
                                       question: Dolorem ex.
                                     - draft_option: Commodi cumque tempore earum.
+                                      explanation: In aliquid nemo voluptas.
                                       id: Excepturi voluptates natus consequuntur est et amet.
                                       options:
                                         - Quia id error explicabo dolorum voluptas placeat.
@@ -5734,6 +6185,7 @@ paths:
                                         - Officiis ut et.
                                       question: Dolorem ex.
                                     - draft_option: Commodi cumque tempore earum.
+                                      explanation: In aliquid nemo voluptas.
                                       id: Excepturi voluptates natus consequuntur est et amet.
                                       options:
                                         - Quia id error explicabo dolorum voluptas placeat.
@@ -5760,6 +6212,9 @@ paths:
                                         source: written_tests
                                 change_id: Omnis optio nobis nisi omnis esse reiciendis.
                                 confirmed_by: Quos id consequatur et quo.
+                                draft_answers:
+                                    Aut quod.: Sunt repudiandae aut.
+                                    Est iusto est quas in laboriosam labore.: Quibusdam aut harum soluta non.
                                 examples:
                                     - expected_outcome: Excepturi at deleniti quia.
                                       id: Facilis minima.
@@ -5781,6 +6236,8 @@ paths:
                                       input_summary: Amet voluptate asperiores.
                                       scenario: Praesentium et harum sed.
                                       verification_kind: deterministic
+                                pending_answers:
+                                    Et voluptatem pariatur.: Alias nesciunt fugit autem enim labore.
                                 preserved_behaviors:
                                     - Et illum non vel voluptas enim.
                                     - Aperiam at voluptatibus eos quia dolores est.
@@ -5788,6 +6245,7 @@ paths:
                                 proposed_revision:
                                     ambiguities:
                                         - draft_option: Commodi cumque tempore earum.
+                                          explanation: In aliquid nemo voluptas.
                                           id: Excepturi voluptates natus consequuntur est et amet.
                                           options:
                                             - Quia id error explicabo dolorum voluptas placeat.
@@ -5796,6 +6254,7 @@ paths:
                                             - Officiis ut et.
                                           question: Dolorem ex.
                                         - draft_option: Commodi cumque tempore earum.
+                                          explanation: In aliquid nemo voluptas.
                                           id: Excepturi voluptates natus consequuntur est et amet.
                                           options:
                                             - Quia id error explicabo dolorum voluptas placeat.
@@ -5806,6 +6265,8 @@ paths:
                                     changed_design_files:
                                         - Quas officia doloremque ex ut temporibus.
                                         - Quisquam quia neque iste quis.
+                                    draft_answers:
+                                        Minima vel quisquam voluptatem est ut.: Sed temporibus sunt est nemo perspiciatis.
                                     examples:
                                         - expected_outcome: Excepturi at deleniti quia.
                                           id: Facilis minima.
@@ -5827,6 +6288,9 @@ paths:
                                           input_summary: Amet voluptate asperiores.
                                           scenario: Praesentium et harum sed.
                                           verification_kind: deterministic
+                                    pending_answers:
+                                        Eius delectus maiores et in incidunt.: Alias explicabo eaque assumenda dolorum fuga.
+                                        Modi quasi voluptas aut cumque ullam et.: Incidunt consequatur.
                                     preserved_behaviors:
                                         - Eum aut porro nulla qui voluptas voluptatem.
                                         - Hic nobis assumenda doloribus voluptatum.
@@ -8555,7 +9019,7 @@ paths:
             tags:
                 - highbay
             summary: confirm_intent highbay
-            description: 'Confirm or refine a Checkpoint 1 Change Card with the complete ambiguity answers and example table, or adopt the revision the guide proposed beside a confirmed card. Only the user''s browser session calls it, from the views page; the guide revises with revise_change and never confirms. Naming the proposed revision''s request_revision adopts it: its questions are answered, it becomes the confirmed revision in force under a new request_revision with no approval, and the proposal is gone. While a proposal waits, refining the confirmed revision is refused: adopt or decline the proposal first. Otherwise the request names the card''s request_revision: changed answers or examples produce a new request_revision; unchanged ones return the card as it is, with a saved approval returned in approval only while its suite_commit is still the tests'' commit chosen for this revision and either no promotion target is configured or its binary digests still match the promotion target''s current binaries, or in unverified_approval when a promotion target is configured and cannot measure the candidate''s binaries. A decision that no option expresses goes to the guide, which records it with revise_change; the user then confirms the resulting revision. The same holds for an option the draft does not implement: when a question names its draft_option, any other answer is refused until the guide has revised the change so the design, Story, examples and preserved behaviors implement it.'
+            description: 'Confirm or refine a Checkpoint 1 Change Card with the complete ambiguity answers and example table, or adopt the revision the guide proposed beside a confirmed card. Only the user''s browser session calls it, from the views page; the guide revises with revise_change and never confirms. Naming the proposed revision''s request_revision adopts it: its questions are answered, it becomes the confirmed revision in force under a new request_revision with no approval, and the proposal is gone. While a proposal waits, refining the confirmed revision is refused: adopt or decline the proposal first. Otherwise the request names the card''s request_revision: changed answers or examples produce a new request_revision; unchanged ones return the card as it is, with a saved approval returned in approval only while its suite_commit is still the tests'' commit chosen for this revision and either no promotion target is configured or its binary digests still match the promotion target''s current binaries, or in unverified_approval when a promotion target is configured and cannot measure the candidate''s binaries. A decision that no option expresses goes to the guide, which records it with revise_change; the user then confirms the resulting revision. The same holds for an option the draft does not implement: when a question names its draft_option, any other answer is refused until the guide has revised the change so the design, Story, examples and preserved behaviors implement it. Every confirmation drops the answers recorded on the change (draft_answers and pending_answers), including one that changes nothing on an agreed card. Confirming also queues the change to build at its agreed revision (see set_build_queue), unless the open build already built or is building that revision; when the queue cannot be saved, the confirmation is still saved and the error says so.'
             operationId: highbay#confirm_intent
             requestBody:
                 description: Request body for confirm_intent.
@@ -8596,6 +9060,7 @@ paths:
                             example:
                                 ambiguities:
                                     - draft_option: Commodi cumque tempore earum.
+                                      explanation: In aliquid nemo voluptas.
                                       id: Excepturi voluptates natus consequuntur est et amet.
                                       options:
                                         - Quia id error explicabo dolorum voluptas placeat.
@@ -8604,6 +9069,7 @@ paths:
                                         - Officiis ut et.
                                       question: Dolorem ex.
                                     - draft_option: Commodi cumque tempore earum.
+                                      explanation: In aliquid nemo voluptas.
                                       id: Excepturi voluptates natus consequuntur est et amet.
                                       options:
                                         - Quia id error explicabo dolorum voluptas placeat.
@@ -8629,6 +9095,8 @@ paths:
                                         source: written_tests
                                 change_id: Alias quis eos non.
                                 confirmed_by: Non eius qui facere.
+                                draft_answers:
+                                    Ipsa nam et quas incidunt fugit vel.: Molestias a occaecati nihil necessitatibus.
                                 examples:
                                     - expected_outcome: Excepturi at deleniti quia.
                                       id: Facilis minima.
@@ -8650,6 +9118,8 @@ paths:
                                       input_summary: Amet voluptate asperiores.
                                       scenario: Praesentium et harum sed.
                                       verification_kind: deterministic
+                                pending_answers:
+                                    Labore ipsam quis eos placeat delectus qui.: Et omnis.
                                 preserved_behaviors:
                                     - Voluptas voluptas voluptas a perspiciatis omnis ex.
                                     - Qui qui quis omnis.
@@ -8657,6 +9127,7 @@ paths:
                                 proposed_revision:
                                     ambiguities:
                                         - draft_option: Commodi cumque tempore earum.
+                                          explanation: In aliquid nemo voluptas.
                                           id: Excepturi voluptates natus consequuntur est et amet.
                                           options:
                                             - Quia id error explicabo dolorum voluptas placeat.
@@ -8665,6 +9136,7 @@ paths:
                                             - Officiis ut et.
                                           question: Dolorem ex.
                                         - draft_option: Commodi cumque tempore earum.
+                                          explanation: In aliquid nemo voluptas.
                                           id: Excepturi voluptates natus consequuntur est et amet.
                                           options:
                                             - Quia id error explicabo dolorum voluptas placeat.
@@ -8675,6 +9147,8 @@ paths:
                                     changed_design_files:
                                         - Quas officia doloremque ex ut temporibus.
                                         - Quisquam quia neque iste quis.
+                                    draft_answers:
+                                        Minima vel quisquam voluptatem est ut.: Sed temporibus sunt est nemo perspiciatis.
                                     examples:
                                         - expected_outcome: Excepturi at deleniti quia.
                                           id: Facilis minima.
@@ -8696,6 +9170,9 @@ paths:
                                           input_summary: Amet voluptate asperiores.
                                           scenario: Praesentium et harum sed.
                                           verification_kind: deterministic
+                                    pending_answers:
+                                        Eius delectus maiores et in incidunt.: Alias explicabo eaque assumenda dolorum fuga.
+                                        Modi quasi voluptas aut cumque ullam et.: Incidunt consequatur.
                                     preserved_behaviors:
                                         - Eum aut porro nulla qui voluptas voluptatem.
                                         - Hic nobis assumenda doloribus voluptatum.
@@ -11770,6 +12247,7 @@ paths:
                             example:
                                 ambiguities:
                                     - draft_option: Commodi cumque tempore earum.
+                                      explanation: In aliquid nemo voluptas.
                                       id: Excepturi voluptates natus consequuntur est et amet.
                                       options:
                                         - Quia id error explicabo dolorum voluptas placeat.
@@ -11778,6 +12256,7 @@ paths:
                                         - Officiis ut et.
                                       question: Dolorem ex.
                                     - draft_option: Commodi cumque tempore earum.
+                                      explanation: In aliquid nemo voluptas.
                                       id: Excepturi voluptates natus consequuntur est et amet.
                                       options:
                                         - Quia id error explicabo dolorum voluptas placeat.
@@ -11786,6 +12265,7 @@ paths:
                                         - Officiis ut et.
                                       question: Dolorem ex.
                                     - draft_option: Commodi cumque tempore earum.
+                                      explanation: In aliquid nemo voluptas.
                                       id: Excepturi voluptates natus consequuntur est et amet.
                                       options:
                                         - Quia id error explicabo dolorum voluptas placeat.
@@ -11812,6 +12292,9 @@ paths:
                                         source: written_tests
                                 change_id: Animi aliquid qui harum natus porro quia.
                                 confirmed_by: Quaerat quia modi.
+                                draft_answers:
+                                    Dolor inventore non voluptatem et temporibus ipsa.: Sed est occaecati corrupti totam modi sint.
+                                    Ullam nesciunt blanditiis aut animi nisi.: Minus voluptatem qui at.
                                 examples:
                                     - expected_outcome: Excepturi at deleniti quia.
                                       id: Facilis minima.
@@ -11823,6 +12306,8 @@ paths:
                                       input_summary: Amet voluptate asperiores.
                                       scenario: Praesentium et harum sed.
                                       verification_kind: deterministic
+                                pending_answers:
+                                    Voluptas nemo distinctio quaerat.: Non fugiat ex maxime explicabo eligendi.
                                 preserved_behaviors:
                                     - Nihil sed consectetur numquam est fugiat.
                                     - Quam sint et voluptate quia molestias officia.
@@ -11831,6 +12316,7 @@ paths:
                                 proposed_revision:
                                     ambiguities:
                                         - draft_option: Commodi cumque tempore earum.
+                                          explanation: In aliquid nemo voluptas.
                                           id: Excepturi voluptates natus consequuntur est et amet.
                                           options:
                                             - Quia id error explicabo dolorum voluptas placeat.
@@ -11839,6 +12325,7 @@ paths:
                                             - Officiis ut et.
                                           question: Dolorem ex.
                                         - draft_option: Commodi cumque tempore earum.
+                                          explanation: In aliquid nemo voluptas.
                                           id: Excepturi voluptates natus consequuntur est et amet.
                                           options:
                                             - Quia id error explicabo dolorum voluptas placeat.
@@ -11849,6 +12336,8 @@ paths:
                                     changed_design_files:
                                         - Quas officia doloremque ex ut temporibus.
                                         - Quisquam quia neque iste quis.
+                                    draft_answers:
+                                        Minima vel quisquam voluptatem est ut.: Sed temporibus sunt est nemo perspiciatis.
                                     examples:
                                         - expected_outcome: Excepturi at deleniti quia.
                                           id: Facilis minima.
@@ -11870,6 +12359,9 @@ paths:
                                           input_summary: Amet voluptate asperiores.
                                           scenario: Praesentium et harum sed.
                                           verification_kind: deterministic
+                                    pending_answers:
+                                        Eius delectus maiores et in incidunt.: Alias explicabo eaque assumenda dolorum fuga.
+                                        Modi quasi voluptas aut cumque ullam et.: Incidunt consequatur.
                                     preserved_behaviors:
                                         - Eum aut porro nulla qui voluptas voluptatem.
                                         - Hic nobis assumenda doloribus voluptatum.
@@ -14169,7 +14661,7 @@ paths:
             tags:
                 - highbay
             summary: preview_architecture highbay
-            description: Return the Checkpoint 2 C4 container topology, tool contracts, and Goa-AI guardrails of a confirmed Change Card's agreed revision, from the architecture its refresh evaluated and the revision saved; it reads and evaluates no file. It refuses a design with no Goa API or Service container and an agent without positive TimeBudget and DefaultCaps(MaxToolCalls). The result reports what the design declares; it does not compare the design with the Change Card's requirements. The guide sees the architecture of an unsaved draft with highbay preview -dir <draft_folder>.
+            description: 'Return the Checkpoint 2 C4 container topology, tool contracts, and Goa-AI guardrails of one saved Change Card revision, from the architecture its refresh evaluated and the revision saved; it reads and evaluates no file. The revision is the one in force, confirmed or awaiting confirmation, or the one proposed beside a confirmed card, so the user reviews the architecture before confirming: confirming queues the change to build. It refuses a design with no Goa API or Service container and an agent without positive TimeBudget and DefaultCaps(MaxToolCalls). The result reports what the design declares; it does not compare the design with the Change Card''s requirements. The guide sees the architecture of an unsaved draft with highbay preview -dir <draft_folder>.'
             operationId: highbay#preview_architecture
             requestBody:
                 description: Request body for preview_architecture.
@@ -14347,7 +14839,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'conflict: The Change Card is not confirmed, its request_revision does not match, or the agreed revision records no architecture to show; confirm the card or read the current revision with get_change.'
+                    description: 'conflict: request_revision names neither the revision in force nor the proposed revision, for example a proposal that another proposal replaced; read the current revisions with get_change.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -14360,7 +14852,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "422":
-                    description: 'unprocessable: The request or evaluated design did not meet Checkpoint 2 requirements; the message states which check failed.'
+                    description: 'unprocessable: The request or evaluated design did not meet Checkpoint 2 requirements, or the revision records no architecture to show; the message states which check failed.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -14390,24 +14882,28 @@ paths:
                             analysis:
                                 ambiguities:
                                     - draft_option: "\U00031313"
+                                      explanation: 3dy
                                       options:
                                         - "\U0009615B"
                                         - "\U000A9321"
                                         - "\U0005EFB0"
                                       question: "\U000DCEB9"
                                     - draft_option: "\U00031313"
+                                      explanation: 3dy
                                       options:
                                         - "\U0009615B"
                                         - "\U000A9321"
                                         - "\U0005EFB0"
                                       question: "\U000DCEB9"
                                     - draft_option: "\U00031313"
+                                      explanation: 3dy
                                       options:
                                         - "\U0009615B"
                                         - "\U000A9321"
                                         - "\U0005EFB0"
                                       question: "\U000DCEB9"
                                     - draft_option: "\U00031313"
+                                      explanation: 3dy
                                       options:
                                         - "\U0009615B"
                                         - "\U000A9321"
@@ -14446,6 +14942,7 @@ paths:
                             example:
                                 ambiguities:
                                     - draft_option: Commodi cumque tempore earum.
+                                      explanation: In aliquid nemo voluptas.
                                       id: Excepturi voluptates natus consequuntur est et amet.
                                       options:
                                         - Quia id error explicabo dolorum voluptas placeat.
@@ -14454,6 +14951,7 @@ paths:
                                         - Officiis ut et.
                                       question: Dolorem ex.
                                     - draft_option: Commodi cumque tempore earum.
+                                      explanation: In aliquid nemo voluptas.
                                       id: Excepturi voluptates natus consequuntur est et amet.
                                       options:
                                         - Quia id error explicabo dolorum voluptas placeat.
@@ -14479,6 +14977,10 @@ paths:
                                         source: written_tests
                                 change_id: Ullam quas.
                                 confirmed_by: Et nesciunt facere optio sit.
+                                draft_answers:
+                                    Aut molestiae commodi doloribus alias omnis.: Sit sunt quis quo.
+                                    Aut ut et optio.: Quia hic.
+                                    Quae eligendi et.: Quo cumque vero sapiente laudantium autem ex.
                                 examples:
                                     - expected_outcome: Excepturi at deleniti quia.
                                       id: Facilis minima.
@@ -14500,6 +15002,10 @@ paths:
                                       input_summary: Amet voluptate asperiores.
                                       scenario: Praesentium et harum sed.
                                       verification_kind: deterministic
+                                pending_answers:
+                                    Aperiam enim recusandae ea quas ipsa nesciunt.: Sint vitae.
+                                    Nesciunt cumque voluptatem in nisi architecto minima.: Dolorum voluptate inventore mollitia.
+                                    Voluptas dicta.: Quod placeat explicabo distinctio.
                                 preserved_behaviors:
                                     - Perspiciatis omnis.
                                     - Minima numquam ducimus error nesciunt eos rem.
@@ -14509,6 +15015,7 @@ paths:
                                 proposed_revision:
                                     ambiguities:
                                         - draft_option: Commodi cumque tempore earum.
+                                          explanation: In aliquid nemo voluptas.
                                           id: Excepturi voluptates natus consequuntur est et amet.
                                           options:
                                             - Quia id error explicabo dolorum voluptas placeat.
@@ -14517,6 +15024,7 @@ paths:
                                             - Officiis ut et.
                                           question: Dolorem ex.
                                         - draft_option: Commodi cumque tempore earum.
+                                          explanation: In aliquid nemo voluptas.
                                           id: Excepturi voluptates natus consequuntur est et amet.
                                           options:
                                             - Quia id error explicabo dolorum voluptas placeat.
@@ -14527,6 +15035,8 @@ paths:
                                     changed_design_files:
                                         - Quas officia doloremque ex ut temporibus.
                                         - Quisquam quia neque iste quis.
+                                    draft_answers:
+                                        Minima vel quisquam voluptatem est ut.: Sed temporibus sunt est nemo perspiciatis.
                                     examples:
                                         - expected_outcome: Excepturi at deleniti quia.
                                           id: Facilis minima.
@@ -14548,6 +15058,9 @@ paths:
                                           input_summary: Amet voluptate asperiores.
                                           scenario: Praesentium et harum sed.
                                           verification_kind: deterministic
+                                    pending_answers:
+                                        Eius delectus maiores et in incidunt.: Alias explicabo eaque assumenda dolorum fuga.
+                                        Modi quasi voluptas aut cumque ullam et.: Incidunt consequatur.
                                     preserved_behaviors:
                                         - Eum aut porro nulla qui voluptas voluptatem.
                                         - Hic nobis assumenda doloribus voluptatum.
@@ -16860,7 +17373,7 @@ paths:
             tags:
                 - highbay
             summary: revise_change highbay
-            description: 'Save the next revision of an existing Checkpoint 1 Change Card from the change''s complete feature request as it now stands, a note saying what this revision changes and why, and the guide''s analysis. Only the guide revises a change; only the user confirms or adopts a revision, with confirm_intent on the views page. The request is bound to the latest revision: the proposed revision''s request_revision when one waits, otherwise the card''s. On a card that was never confirmed, the new revision replaces it. On a confirmed card, the new revision is saved as the proposed revision beside the confirmed one, replacing any earlier proposal, and the confirmed revision stays in force with its answers, confirmation, approval, Stories and design source until the user adopts the proposal with confirm_intent or declines it. The analysis accounts for every example of the revision it revises exactly once, keeping or editing it through prior_id or dropping it through removed_example_ids. Highbay keeps the IDs of kept examples, gives new examples the lowest check_NN ID neither card uses, adopts the evaluated draft''s design, Stories, architecture, go.mod and made-from list when story_refresh_op_id is given, without reading any file, or keeps every snapshot field of the revision it revises when it is omitted, even with zero Stories, and saves the new revision in needs_confirmation status for the user''s review. The new revision has no answers, confirmed_by or approval: earlier decisions carry over only where the analysis restates them in its summary, examples or preserved behaviors. The result is the change as get_change returns it. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct. A project with a go.mod refuses an omitted op_id when the revision being revised has no design. A refresh from before the user dropped a build is refused with drafted_before_drop.'
+            description: 'Save the next revision of an existing Checkpoint 1 Change Card from the change''s complete feature request as it now stands, a note saying what this revision changes and why, and the guide''s analysis. Only the guide revises a change; only the user confirms or adopts a revision, with confirm_intent on the views page. The request is bound to the latest revision: the proposed revision''s request_revision when one waits, otherwise the card''s. On a card that was never confirmed, the new revision replaces it. On a confirmed card, the new revision is saved as the proposed revision beside the confirmed one, replacing any earlier proposal, and the confirmed revision stays in force with its answers, confirmation, approval, Stories and design source until the user adopts the proposal with confirm_intent or declines it. The analysis accounts for every example of the revision it revises exactly once, keeping or editing it through prior_id or dropping it through removed_example_ids. Highbay keeps the IDs of kept examples, gives new examples the lowest check_NN ID neither card uses, adopts the evaluated draft''s design, Stories, architecture, go.mod and made-from list when story_refresh_op_id is given, without reading any file, or keeps every snapshot field of the revision it revises when it is omitted, even with zero Stories, and saves the new revision in needs_confirmation status for the user''s review. A question whose text is unchanged keeps its ID, and a new question gets the lowest <change_id>-ambiguity-NN number neither revision uses. The answers the user chose on the revised revision bind the new one, or the request is refused: it must keep each question listed in pending_answers and name the answer as its draft_option, and on every question it keeps it must still accept the answer listed in draft_answers. The user''s recorded answers, and the confirmed answers of an agreed revision, then carry over, as draft_answers, to every question whose text is unchanged and whose options and draft_option still accept them; a question that gains an option other than an answer the user was waiting for stays open, so the user answers it again. The new revision has no confirmed answers, confirmed_by or approval: earlier decisions otherwise carry over only where the analysis restates them in its summary, examples or preserved behaviors. The result is the change as get_change returns it. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct. A project with a go.mod refuses an omitted op_id when the revision being revised has no design. A refresh from before the user dropped a build is refused with drafted_before_drop.'
             operationId: highbay#revise_change
             requestBody:
                 description: Request body for revise_change.
@@ -16873,12 +17386,14 @@ paths:
                             analysis:
                                 ambiguities:
                                     - draft_option: "\U00031313"
+                                      explanation: 3dy
                                       options:
                                         - "\U0009615B"
                                         - "\U000A9321"
                                         - "\U0005EFB0"
                                       question: "\U000DCEB9"
                                     - draft_option: "\U00031313"
+                                      explanation: 3dy
                                       options:
                                         - "\U0009615B"
                                         - "\U000A9321"
@@ -16919,6 +17434,7 @@ paths:
                             example:
                                 ambiguities:
                                     - draft_option: Commodi cumque tempore earum.
+                                      explanation: In aliquid nemo voluptas.
                                       id: Excepturi voluptates natus consequuntur est et amet.
                                       options:
                                         - Quia id error explicabo dolorum voluptas placeat.
@@ -16927,6 +17443,7 @@ paths:
                                         - Officiis ut et.
                                       question: Dolorem ex.
                                     - draft_option: Commodi cumque tempore earum.
+                                      explanation: In aliquid nemo voluptas.
                                       id: Excepturi voluptates natus consequuntur est et amet.
                                       options:
                                         - Quia id error explicabo dolorum voluptas placeat.
@@ -16935,6 +17452,7 @@ paths:
                                         - Officiis ut et.
                                       question: Dolorem ex.
                                     - draft_option: Commodi cumque tempore earum.
+                                      explanation: In aliquid nemo voluptas.
                                       id: Excepturi voluptates natus consequuntur est et amet.
                                       options:
                                         - Quia id error explicabo dolorum voluptas placeat.
@@ -16943,6 +17461,7 @@ paths:
                                         - Officiis ut et.
                                       question: Dolorem ex.
                                     - draft_option: Commodi cumque tempore earum.
+                                      explanation: In aliquid nemo voluptas.
                                       id: Excepturi voluptates natus consequuntur est et amet.
                                       options:
                                         - Quia id error explicabo dolorum voluptas placeat.
@@ -16970,6 +17489,10 @@ paths:
                                         source: written_tests
                                 change_id: Dignissimos vitae et inventore deserunt aut.
                                 confirmed_by: Quas ullam nesciunt blanditiis ut.
+                                draft_answers:
+                                    Ratione nihil ut iste soluta debitis ex.: Eum inventore esse alias laborum earum.
+                                    Sed commodi porro sint.: Sit ut.
+                                    Voluptatem officia.: Placeat asperiores voluptas.
                                 examples:
                                     - expected_outcome: Excepturi at deleniti quia.
                                       id: Facilis minima.
@@ -16991,6 +17514,9 @@ paths:
                                       input_summary: Amet voluptate asperiores.
                                       scenario: Praesentium et harum sed.
                                       verification_kind: deterministic
+                                pending_answers:
+                                    Architecto officia quis sed non et minima.: Enim inventore aut impedit inventore.
+                                    Autem enim facilis ut in voluptatum quia.: Amet perferendis.
                                 preserved_behaviors:
                                     - Et beatae voluptatibus eligendi laborum sunt.
                                     - Ea qui distinctio.
@@ -16998,6 +17524,7 @@ paths:
                                 proposed_revision:
                                     ambiguities:
                                         - draft_option: Commodi cumque tempore earum.
+                                          explanation: In aliquid nemo voluptas.
                                           id: Excepturi voluptates natus consequuntur est et amet.
                                           options:
                                             - Quia id error explicabo dolorum voluptas placeat.
@@ -17006,6 +17533,7 @@ paths:
                                             - Officiis ut et.
                                           question: Dolorem ex.
                                         - draft_option: Commodi cumque tempore earum.
+                                          explanation: In aliquid nemo voluptas.
                                           id: Excepturi voluptates natus consequuntur est et amet.
                                           options:
                                             - Quia id error explicabo dolorum voluptas placeat.
@@ -17016,6 +17544,8 @@ paths:
                                     changed_design_files:
                                         - Quas officia doloremque ex ut temporibus.
                                         - Quisquam quia neque iste quis.
+                                    draft_answers:
+                                        Minima vel quisquam voluptatem est ut.: Sed temporibus sunt est nemo perspiciatis.
                                     examples:
                                         - expected_outcome: Excepturi at deleniti quia.
                                           id: Facilis minima.
@@ -17037,6 +17567,9 @@ paths:
                                           input_summary: Amet voluptate asperiores.
                                           scenario: Praesentium et harum sed.
                                           verification_kind: deterministic
+                                    pending_answers:
+                                        Eius delectus maiores et in incidunt.: Alias explicabo eaque assumenda dolorum fuga.
+                                        Modi quasi voluptas aut cumque ullam et.: Incidunt consequatur.
                                     preserved_behaviors:
                                         - Eum aut porro nulla qui voluptas voluptatem.
                                         - Hic nobis assumenda doloribus voluptatum.
@@ -19345,7 +19878,7 @@ paths:
                                         temporary: false
                                         timeout: false
                 "422":
-                    description: 'unprocessable: The request could not be accepted: change_id, request_revision, prompt or revision_note is blank, an ambiguity repeats an option, the analysis does not account for every example of the revision it revises exactly once, story_refresh_op_id does not name the owner''s current succeeded refresh_story operation, or the project folder holds a go.mod and story_refresh_op_id is missing when the revision being revised has no design. The message says which; the card did not change.'
+                    description: 'unprocessable: The request could not be accepted: change_id, request_revision, prompt or revision_note is blank, an ambiguity repeats an option, the analysis does not account for every example of the revision it revises exactly once, the analysis drops or does not implement an answer listed in pending_answers or keeps a question without accepting its answer listed in draft_answers, story_refresh_op_id does not name the owner''s current succeeded refresh_story operation, or the project folder holds a go.mod and story_refresh_op_id is missing when the revision being revised has no design. The message says which; the card did not change.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -20100,7 +20633,9 @@ paths:
                                 directory: Voluptatum explicabo quasi debitis error quo.
                                 project_name: Fugiat hic fugit voluptas.
                                 roles:
-                                    - assignment: nothing_owed
+                                    - active_change_id: Doloribus numquam aliquam.
+                                      activity: Error placeat amet atque et.
+                                      assignment: nothing_owed
                                       attention: permission
                                       choice:
                                         client: gemini
@@ -20112,7 +20647,10 @@ paths:
                                       has_terminal: false
                                       role: guide
                                       state: ended
-                                    - assignment: nothing_owed
+                                      terminal_managed: false
+                                    - active_change_id: Doloribus numquam aliquam.
+                                      activity: Error placeat amet atque et.
+                                      assignment: nothing_owed
                                       attention: permission
                                       choice:
                                         client: gemini
@@ -20124,7 +20662,10 @@ paths:
                                       has_terminal: false
                                       role: guide
                                       state: ended
-                                    - assignment: nothing_owed
+                                      terminal_managed: false
+                                    - active_change_id: Doloribus numquam aliquam.
+                                      activity: Error placeat amet atque et.
+                                      assignment: nothing_owed
                                       attention: permission
                                       choice:
                                         client: gemini
@@ -20136,7 +20677,10 @@ paths:
                                       has_terminal: false
                                       role: guide
                                       state: ended
-                                    - assignment: nothing_owed
+                                      terminal_managed: false
+                                    - active_change_id: Doloribus numquam aliquam.
+                                      activity: Error placeat amet atque et.
+                                      assignment: nothing_owed
                                       attention: permission
                                       choice:
                                         client: gemini
@@ -20148,6 +20692,7 @@ paths:
                                       has_terminal: false
                                       role: guide
                                       state: ended
+                                      terminal_managed: false
                                 stage: merged
                                 team: Modi ad.
                 "403":
@@ -20551,7 +21096,9 @@ paths:
                                     - single_agent_family
                                     - single_agent_family
                                 roles:
-                                    - assignment: nothing_owed
+                                    - active_change_id: Doloribus numquam aliquam.
+                                      activity: Error placeat amet atque et.
+                                      assignment: nothing_owed
                                       attention: permission
                                       choice:
                                         client: gemini
@@ -20563,7 +21110,10 @@ paths:
                                       has_terminal: false
                                       role: guide
                                       state: ended
-                                    - assignment: nothing_owed
+                                      terminal_managed: false
+                                    - active_change_id: Doloribus numquam aliquam.
+                                      activity: Error placeat amet atque et.
+                                      assignment: nothing_owed
                                       attention: permission
                                       choice:
                                         client: gemini
@@ -20575,7 +21125,10 @@ paths:
                                       has_terminal: false
                                       role: guide
                                       state: ended
-                                    - assignment: nothing_owed
+                                      terminal_managed: false
+                                    - active_change_id: Doloribus numquam aliquam.
+                                      activity: Error placeat amet atque et.
+                                      assignment: nothing_owed
                                       attention: permission
                                       choice:
                                         client: gemini
@@ -20587,7 +21140,10 @@ paths:
                                       has_terminal: false
                                       role: guide
                                       state: ended
-                                    - assignment: nothing_owed
+                                      terminal_managed: false
+                                    - active_change_id: Doloribus numquam aliquam.
+                                      activity: Error placeat amet atque et.
+                                      assignment: nothing_owed
                                       attention: permission
                                       choice:
                                         client: gemini
@@ -20599,6 +21155,7 @@ paths:
                                       has_terminal: false
                                       role: guide
                                       state: ended
+                                      terminal_managed: false
                                 saved_choices:
                                     builder:
                                         client: gemini
@@ -20845,7 +21402,7 @@ paths:
             tags:
                 - highbay
             summary: send_team_message highbay
-            description: Post a message from the user in the browser workspace to the project's Chorus channel (mentioning the target role when directed). If the message targets guide or team and no guide is currently active, Highbay starts a managed guide terminal in herdr-core first so the user never leaves the browser.
+            description: Post a message from the user in the browser workspace to the project's Chorus channel (mentioning the target role when directed), saving any attached files or screenshots into the project's isolated attachment folder so coding agents can read them directly. If the message targets guide or team and no guide is currently active, Highbay starts a managed guide terminal in herdr-core first so the user never leaves the browser. A revise_answers context has its answers checked against the change's latest revision, and once the message is posted Highbay records them on that revision, each replacing the answer recorded earlier for its question, so get_change reports them as draft_answers and pending_answers and revise_change is held to them; on an agreed revision an answer equal to the confirmed one is recorded only when it replaces a recorded answer. A message that cannot be posted records nothing. Such messages are handled one at a time.
             operationId: highbay#send_team_message
             requestBody:
                 description: Request body for send_team_message.
@@ -20855,6 +21412,16 @@ paths:
                         schema:
                             $ref: '#/components/schemas/SendTeamMessagePayload'
                         example:
+                            attachments:
+                                - data: djZ4
+                                  media_type: xj9
+                                  name: i76
+                                - data: djZ4
+                                  media_type: xj9
+                                  name: i76
+                                - data: djZ4
+                                  media_type: xj9
+                                  name: i76
                             context:
                                 type: refine_change
                                 value:
@@ -20867,7 +21434,7 @@ paths:
                                 thinking: Sapiente vero ut impedit.
                                 yolo: true
                             reply_to: 8303348737552024948
-                            text: n9
+                            text: n9i
                             to: team
             responses:
                 "201":
@@ -20899,8 +21466,34 @@ paths:
                                 name: forbidden
                                 temporary: false
                                 timeout: false
+                "404":
+                    description: 'not_found: A revise_answers context names a change_id with no Change Card.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: A revise_answers context names a request_revision that is not the change''s latest revision (the waiting proposal''s, when one waits), or another revision became the latest while the message was being posted, in which case the message was sent and no answer was recorded; read the change with get_change and choose again.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
                 "422":
-                    description: 'unprocessable: The selected guide client is not installed, does not support the requested options, the target worker role is not registered yet, the message with its context exceeds Chorus''s 4,000-character limit, or a Change Card authoring context (new_change, refine_change, or revise_answers) targets a recipient other than guide.'
+                    description: 'unprocessable: Neither non-blank text nor an attachment was supplied, the selected guide client is not installed, does not support the requested options, the target worker role is not registered yet, the message with its context and attachment manifest exceeds Chorus''s 4,000-character limit, a Change Card authoring context (new_change, refine_change, or revise_answers) targets a recipient other than guide, or a revise_answers context carries no answer or answers a question the revision does not ask.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -20959,69 +21552,6 @@ paths:
                                 timeout: false
                 "503":
                     description: 'team_unavailable: The project notice preference could not be saved.'
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: team_unavailable
-                                temporary: false
-                                timeout: false
-    /team/roles/{role}/interrupt:
-        post:
-            tags:
-                - highbay
-            summary: interrupt_team_role highbay
-            description: Send an interrupt signal (SIGINT / Ctrl-C) to a running role's herdr-core terminal at the user's request.
-            operationId: highbay#interrupt_team_role
-            parameters:
-                - name: role
-                  in: path
-                  description: Registered role to interrupt.
-                  required: true
-                  schema:
-                    type: string
-                    description: Registered role to interrupt.
-                    example: guide
-                    enum:
-                        - guide
-                        - builder
-                        - test_writer
-                  example: guide
-            responses:
-                "204":
-                    description: No Content response.
-                "403":
-                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: forbidden
-                                temporary: false
-                                timeout: false
-                "409":
-                    description: 'role_not_running: The requested role has no running herdr-core terminal to interrupt.'
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: role_not_running
-                                temporary: false
-                                timeout: false
-                "503":
-                    description: 'team_unavailable: herdr-core could not interrupt the terminal.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -21112,69 +21642,6 @@ paths:
                                 timeout: false
                 "503":
                     description: 'team_unavailable: herdr-core or Chorus could not stop or start the role''s terminal.'
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: team_unavailable
-                                temporary: false
-                                timeout: false
-    /team/roles/{role}/stop:
-        post:
-            tags:
-                - highbay
-            summary: stop_team_role highbay
-            description: Terminate and remove a role's managed herdr-core terminal at the user's request so it can be restarted cleanly.
-            operationId: highbay#stop_team_role
-            parameters:
-                - name: role
-                  in: path
-                  description: Registered role to stop.
-                  required: true
-                  schema:
-                    type: string
-                    description: Registered role to stop.
-                    example: guide
-                    enum:
-                        - guide
-                        - builder
-                        - test_writer
-                  example: guide
-            responses:
-                "204":
-                    description: No Content response.
-                "403":
-                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: forbidden
-                                temporary: false
-                                timeout: false
-                "409":
-                    description: 'role_not_running: The requested role has no managed herdr-core terminal.'
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: role_not_running
-                                temporary: false
-                                timeout: false
-                "503":
-                    description: 'team_unavailable: herdr-core could not stop the terminal.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -24026,6 +24493,10 @@ components:
                     type: string
                     description: The option that this revision's draft design, Story, examples and preserved behaviors already implement. confirm_intent accepts only this answer for the question; the user asks the coding agent to revise the change before confirming any other. Absent when every option works with the draft as it stands.
                     example: Commodi cumque tempore earum.
+                explanation:
+                    type: string
+                    description: What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.
+                    example: In aliquid nemo voluptas.
                 id:
                     type: string
                     description: Stable question identifier.
@@ -24048,6 +24519,7 @@ components:
             description: Domain ambiguity surfaced with concrete examples at Checkpoint 1.
             example:
                 draft_option: Commodi cumque tempore earum.
+                explanation: In aliquid nemo voluptas.
                 id: Excepturi voluptates natus consequuntur est et amet.
                 options:
                     - Quia id error explicabo dolorum voluptas placeat.
@@ -24198,6 +24670,40 @@ components:
                 - artifacts
                 - scenario_count
                 - test_source
+        ApproveAndMergePayload:
+            type: object
+            properties:
+                candidate_commit:
+                    type: string
+                    description: Candidate commit of the passed result.
+                    example: 22206d37334c1e6ff76b01092e8a3140c78ee78f919e37c3b45e8710f465ae41
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                report_digest:
+                    type: string
+                    description: Digest of the passed verification report.
+                    example: lq5
+                    minLength: 1
+                request_revision:
+                    type: string
+                    description: Confirmed revision the result was verified against.
+                    example: da4
+                    minLength: 1
+                target_branch:
+                    type: string
+                    description: Local branch the page showed as receiving the result, from the change list's target_branch. The merge checks the checked-out branch and its tip immediately before each Git write and is refused with branch_changed when the branch differs.
+                    example: oge
+                    minLength: 1
+            description: Request body for approve_and_merge.
+            example:
+                candidate_commit: 22206d37334c1e6ff76b01092e8a3140c78ee78f919e37c3b45e8710f465ae41
+                report_digest: lq5
+                request_revision: da4
+                target_branch: oge
+            required:
+                - request_revision
+                - candidate_commit
+                - report_digest
+                - target_branch
         ApproveMergePayload:
             type: object
             properties:
@@ -25170,27 +25676,31 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/CP1AnalysisAmbiguity'
-                    description: 'Open questions only the requester can answer: product, domain, or operational choices that change user-visible behavior. Never ask whether to replace Highbay''s worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles; state settled product defaults in summary, or in examples when they change an observable outcome. Send an empty list when nothing is open.'
+                    description: 'Open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Never silently assume unstated capabilities or external features; surface them here (including an option to omit an unconfirmed capability when optional) instead of baking them in as defaults. Never ask whether to replace Highbay''s worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.'
                     example:
                         - draft_option: "\U00031313"
+                          explanation: 3dy
                           options:
                             - "\U0009615B"
                             - "\U000A9321"
                             - "\U0005EFB0"
                           question: "\U000DCEB9"
                         - draft_option: "\U00031313"
+                          explanation: 3dy
                           options:
                             - "\U0009615B"
                             - "\U000A9321"
                             - "\U0005EFB0"
                           question: "\U000DCEB9"
                         - draft_option: "\U00031313"
+                          explanation: 3dy
                           options:
                             - "\U0009615B"
                             - "\U000A9321"
                             - "\U0005EFB0"
                           question: "\U000DCEB9"
                         - draft_option: "\U00031313"
+                          explanation: 3dy
                           options:
                             - "\U0009615B"
                             - "\U000A9321"
@@ -25200,7 +25710,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/CP1AnalysisExample'
-                    description: Concrete acceptance examples in plain domain terms, never placeholder text or leftovers of Highbay's worked example; each becomes a check the change must pass.
+                    description: Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass.
                     example:
                         - expected_outcome: "\U0008C8CE"
                           input_summary: "\U00047F85"
@@ -25229,35 +25739,39 @@ components:
                         - "\U000A1062"
                 summary:
                     type: string
-                    description: Concise plain-English description (2–4 sentences) of what the product or change will do for its users and the key product defaults your draft settles. Never describe file paths, candidate runner flags, or removal of Highbay's worked example.
+                    description: Concise plain-English description (2–4 sentences) of what the product or change will do for its users, grounded strictly in what the requester stated (plus any draft_option choices flagged in ambiguities—never unstated capabilities, devices, or integrations). Never describe file paths, candidate runner flags, or removal of Highbay's worked example.
                     example: "\U00018467"
                     pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
                 ui_composition:
                     type: string
                     description: Optional OpenUI Lang program that helps the requester decide the open questions, built only from the decision components the highbay://golden-path resource lists. Refer to an ambiguity or example only by its 1-based position in this analysis (1 is the first); never invent identifiers. Highbay saves it unchanged without checking it; the views page validates and renders it. Omit it when a plain card is clearer.
                     example: Sed maiores quas amet enim voluptatum.
-            description: 'Product-level Change Card shown to the requester on the Highbay browser page to confirm intent before code is written. Write every field for a requester who knows only their own goal, not the repository: use plain domain language about observable user behavior, never repository file paths (such as design/design.go), Highbay candidate runner flags (such as -listen), or internal Goa/Goa-AI symbol names unless the requester explicitly asked about a CLI or API surface. When the project was created with Highbay''s worked example (init_project with worked_example: true) and the requester is building their own product, replace that example silently in your draft: never mention or ask about it on the Change Card. Highbay checks structure and cross-field rules; it cannot judge whether the analysis is complete or correct.'
+            description: 'Product-level Change Card shown to the requester on the Highbay browser page to confirm intent before code is written. Write every field for a requester who knows only their own goal, not the repository: use plain domain language about observable user behavior, never repository file paths (such as design/design.go), Highbay candidate runner flags (such as -listen), or internal Goa/Goa-AI symbol names unless the requester explicitly asked about a CLI or API surface. Ground the draft design, Story, summary, and examples strictly in capabilities, devices, channels, and external systems the requester stated or the project already declares; never invent or assume unstated hardware, sensors, client apps, data feeds, or external API capabilities as product defaults, and put any open question about what exists in the requester''s environment into ambiguities. When the project was created with Highbay''s worked example (init_project with worked_example: true) and the requester is building their own product, replace that example silently in your draft: never mention or ask about it on the Change Card. Highbay checks structure and cross-field rules; it cannot judge whether the analysis is complete or correct.'
             example:
                 ambiguities:
                     - draft_option: "\U00031313"
+                      explanation: 3dy
                       options:
                         - "\U0009615B"
                         - "\U000A9321"
                         - "\U0005EFB0"
                       question: "\U000DCEB9"
                     - draft_option: "\U00031313"
+                      explanation: 3dy
                       options:
                         - "\U0009615B"
                         - "\U000A9321"
                         - "\U0005EFB0"
                       question: "\U000DCEB9"
                     - draft_option: "\U00031313"
+                      explanation: 3dy
                       options:
                         - "\U0009615B"
                         - "\U000A9321"
                         - "\U0005EFB0"
                       question: "\U000DCEB9"
                     - draft_option: "\U00031313"
+                      explanation: 3dy
                       options:
                         - "\U0009615B"
                         - "\U000A9321"
@@ -25293,16 +25807,22 @@ components:
             properties:
                 draft_option:
                     type: string
-                    description: The one string in options, character for character, that the draft design, Story, examples and preserved behaviors you send with this proposal already implement. Set it whenever choosing another option would require changing any of them. The user can then confirm only this option on the page; when they want another, the page sends them back to you, and you revise the change (revise_change) so the draft implements their choice before they confirm. Omit it only when every option works with the draft exactly as it stands.
+                    description: 'The one string in options, character for character, that the draft design, Story, examples and preserved behaviors you send with this proposal already implement. Set it whenever choosing another option would require changing any of them. The user can then confirm only this option. When they choose another option or write their own answer, the page asks you to implement it: revise the change (revise_change) so the draft implements their answer, keep that question''s text, include their exact answer in options, and set draft_option to it. Omit it only when every option works with the draft exactly as it stands.'
                     example: "\U00031313"
                     pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                explanation:
+                    type: string
+                    description: What this decision controls and the concrete tradeoffs between its options, in a few plain sentences. The page shows it only when the user asks for more information. Omit it when the question and its options already say everything.
+                    example: 3dy
+                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                    maxLength: 600
                 options:
                     type: array
                     items:
                         type: string
                         example: "\U0009615B"
                         pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
-                    description: At least two distinct, self-contained choices; each states the behavior it selects and what follows from it. The requester's answer must be exactly one of these strings.
+                    description: At least two distinct choices, each a short one-line label that names the behavior it selects on its own; what follows from a choice belongs in explanation. The requester's answer must be exactly one of these strings. When the user asked for an answer that is not listed, add their exact text as an option.
                     example:
                         - "\U0009615B"
                         - "\U000A9321"
@@ -25310,12 +25830,13 @@ components:
                     minItems: 2
                 question:
                     type: string
-                    description: The decision in plain language, saying what the choice changes.
+                    description: The decision as one plain sentence. Put what the choice changes, and the tradeoffs, in explanation. In a revision, repeat a question's text exactly to keep it the same question, so the user's answers to it carry over.
                     example: "\U000DCEB9"
                     pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
-            description: One product, domain, or operational choice only the requester can make. Highbay gives it the ID <change_id>-ambiguity-NN, numbered in list order.
+            description: 'One product, domain, or operational choice only the requester can make. Highbay gives it the ID <change_id>-ambiguity-NN: numbered in list order in a proposal; in a revision, a question whose text is unchanged keeps its ID and a new question gets the lowest unused number.'
             example:
                 draft_option: "\U00031313"
+                explanation: 3dy
                 options:
                     - "\U0009615B"
                     - "\U000A9321"
@@ -25334,7 +25855,7 @@ components:
                     pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
                 input_summary:
                     type: string
-                    description: The actual request, inputs, and starting state in this scenario, with real values from the request and the design, never placeholders.
+                    description: The actual request, inputs, and starting state in this scenario, using concrete values from the requester's stated domain and confirmed answers—never placeholders or unstated devices, client apps, or capabilities.
                     example: "\U00047F85"
                     pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
                 scenario:
@@ -25367,15 +25888,17 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/CP1AnalysisAmbiguity'
-                    description: 'Open questions only the requester can answer: product, domain, or operational choices that change user-visible behavior. Never ask about Highbay''s worked example or internal Go/Goa plumbing. Do not ask about details the request, the design or a confirmed answer already settle; state settled product defaults in summary, or in examples when they change an observable outcome. Send an empty list when nothing is open.'
+                    description: 'Open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Never silently assume unstated capabilities or external features, and never ask about Highbay''s worked example or internal Go/Goa plumbing. Keep the current card''s questions that still apply, each with its text unchanged, so the user''s answers carry over; add a question only for a choice the request and design leave open. Send an empty list when nothing is open.'
                     example:
                         - draft_option: "\U00031313"
+                          explanation: 3dy
                           options:
                             - "\U0009615B"
                             - "\U000A9321"
                             - "\U0005EFB0"
                           question: "\U000DCEB9"
                         - draft_option: "\U00031313"
+                          explanation: 3dy
                           options:
                             - "\U0009615B"
                             - "\U000A9321"
@@ -25421,23 +25944,25 @@ components:
                         - ug
                 summary:
                     type: string
-                    description: Concise plain-English description (2–4 sentences) of the revised product behavior and settled product defaults, without file paths, candidate runner flags, or references to Highbay's worked example.
+                    description: Concise plain-English description (2–4 sentences) of the revised product behavior grounded strictly in what the requester stated and confirmed (plus any draft_option choices flagged in ambiguities—never unstated capabilities, devices, or integrations), without file paths, candidate runner flags, or references to Highbay's worked example.
                     example: "\U00055E1A"
                     pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
                 ui_composition:
                     type: string
                     description: Optional OpenUI Lang program that helps the requester decide the open questions, built only from the decision components the highbay://golden-path resource lists. Refer to an ambiguity or example only by its 1-based position in this analysis (1 is the first); never invent identifiers. Highbay saves it unchanged without checking it; the views page validates and renders it. Omit it when a plain card is clearer.
                     example: Aliquid ea quia tempora.
-            description: 'Updated product-level Change Card shown to the requester on the Highbay browser page, analyzed against the current Change Card (as get_change returns it at request_revision), the draft design, and highbay://golden-path. Write every field for a requester who knows their own goal, not the repository: use plain domain language without file paths (such as design/design.go), Highbay candidate runner flags (such as -listen), references to Highbay''s worked example, or internal Goa/Goa-AI symbol names unless the requester explicitly asked about a CLI or API surface. A confirmed answer stays settled unless the revised request or design contradicts it: do not ask it again, and restate it in summary, examples or preserved_behaviors, because the revised card drops every answer. An explicit instruction in the revised request or design replaces the decisions, examples and preserved behaviors it affects. An unanswered question stays in ambiguities unless the revised request or design answers it or removes its scope. Everything else on the current card stays unless the revised request or design changes it. Highbay checks the structure and the example accounting; it cannot judge whether the analysis is complete or correct.'
+            description: 'Updated product-level Change Card shown to the requester on the Highbay browser page, analyzed against the current Change Card (as get_change returns it at request_revision), the draft design, and highbay://golden-path. Write every field for a requester who knows their own goal, not the repository: use plain domain language without file paths (such as design/design.go), Highbay candidate runner flags (such as -listen), references to Highbay''s worked example, or internal Goa/Goa-AI symbol names unless the requester explicitly asked about a CLI or API surface. Ground the revised draft, Story, summary, and examples strictly in capabilities, devices, channels, and external systems the requester stated or confirmed; never invent or assume unstated capabilities or environment features as product defaults. Keep each question the current card asks, answered or not, repeating its text exactly, unless the revised request or design answers it or removes its scope: the user''s answers carry over to a question whose text is unchanged. A question listed in the card''s pending_answers must stay, with the user''s exact answer among its options and as its draft_option; a question listed in draft_answers must still accept that answer if you keep it. A confirmed answer stays settled unless the revised request or design contradicts it; when you drop its question, restate the decision in summary, examples or preserved_behaviors, because the revised card then no longer records it. An explicit instruction in the revised request or design replaces the decisions, examples and preserved behaviors it affects. Everything else on the current card stays unless the revised request or design changes it. Highbay checks the structure and the example accounting; it cannot judge whether the analysis is complete or correct.'
             example:
                 ambiguities:
                     - draft_option: "\U00031313"
+                      explanation: 3dy
                       options:
                         - "\U0009615B"
                         - "\U000A9321"
                         - "\U0005EFB0"
                       question: "\U000DCEB9"
                     - draft_option: "\U00031313"
+                      explanation: 3dy
                       options:
                         - "\U0009615B"
                         - "\U000A9321"
@@ -25479,7 +26004,7 @@ components:
                     pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
                 input_summary:
                     type: string
-                    description: The actual request, inputs, and starting state in this scenario, with real values from the request and the design, never placeholders.
+                    description: The actual request, inputs, and starting state in this scenario, using concrete values from the requester's stated domain and confirmed answers—never placeholders or unstated devices, client apps, or capabilities.
                     example: "\U00090C97"
                     pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
                 prior_id:
@@ -25922,6 +26447,7 @@ components:
                     description: Domain questions surfaced at CP1, retained for audit after confirmation.
                     example:
                         - draft_option: Commodi cumque tempore earum.
+                          explanation: In aliquid nemo voluptas.
                           id: Excepturi voluptates natus consequuntur est et amet.
                           options:
                             - Quia id error explicabo dolorum voluptas placeat.
@@ -25930,6 +26456,7 @@ components:
                             - Officiis ut et.
                           question: Dolorem ex.
                         - draft_option: Commodi cumque tempore earum.
+                          explanation: In aliquid nemo voluptas.
                           id: Excepturi voluptates natus consequuntur est et amet.
                           options:
                             - Quia id error explicabo dolorum voluptas placeat.
@@ -25955,6 +26482,16 @@ components:
                     type: string
                     description: User who confirmed the Change Card.
                     example: Et nesciunt facere optio sit.
+                draft_answers:
+                    type: object
+                    description: 'Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question''s options, and is that question''s draft_option when it names one, so confirm_intent accepts it as it stands. Reported on the change''s latest revision: here while no proposal waits, otherwise on proposed_revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.'
+                    example:
+                        Aut molestiae commodi doloribus alias omnis.: Sit sunt quis quo.
+                        Aut ut et optio.: Quia hic.
+                        Quae eligendi et.: Quo cumque vero sapiente laudantium autem ex.
+                    additionalProperties:
+                        type: string
+                        example: Quo cumque vero sapiente laudantium autem ex.
                 examples:
                     type: array
                     items:
@@ -25981,6 +26518,16 @@ components:
                           input_summary: Amet voluptate asperiores.
                           scenario: Praesentium et harum sed.
                           verification_kind: deterministic
+                pending_answers:
+                    type: object
+                    description: 'Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user''s own text, or an option other than the question''s draft_option. Reported on the change''s latest revision: here while no proposal waits, otherwise on proposed_revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision''s draft_answers. Never part of request_revision.'
+                    example:
+                        Aperiam enim recusandae ea quas ipsa nesciunt.: Sint vitae.
+                        Nesciunt cumque voluptatem in nisi architecto minima.: Dolorum voluptate inventore mollitia.
+                        Voluptas dicta.: Quod placeat explicabo distinctio.
+                    additionalProperties:
+                        type: string
+                        example: Sint vitae.
                 preserved_behaviors:
                     type: array
                     items:
@@ -26771,6 +27318,7 @@ components:
             example:
                 ambiguities:
                     - draft_option: Commodi cumque tempore earum.
+                      explanation: In aliquid nemo voluptas.
                       id: Excepturi voluptates natus consequuntur est et amet.
                       options:
                         - Quia id error explicabo dolorum voluptas placeat.
@@ -26779,6 +27327,7 @@ components:
                         - Officiis ut et.
                       question: Dolorem ex.
                     - draft_option: Commodi cumque tempore earum.
+                      explanation: In aliquid nemo voluptas.
                       id: Excepturi voluptates natus consequuntur est et amet.
                       options:
                         - Quia id error explicabo dolorum voluptas placeat.
@@ -26804,6 +27353,10 @@ components:
                         source: written_tests
                 change_id: Ullam quas.
                 confirmed_by: Et nesciunt facere optio sit.
+                draft_answers:
+                    Aut molestiae commodi doloribus alias omnis.: Sit sunt quis quo.
+                    Aut ut et optio.: Quia hic.
+                    Quae eligendi et.: Quo cumque vero sapiente laudantium autem ex.
                 examples:
                     - expected_outcome: Excepturi at deleniti quia.
                       id: Facilis minima.
@@ -26825,6 +27378,10 @@ components:
                       input_summary: Amet voluptate asperiores.
                       scenario: Praesentium et harum sed.
                       verification_kind: deterministic
+                pending_answers:
+                    Aperiam enim recusandae ea quas ipsa nesciunt.: Sint vitae.
+                    Nesciunt cumque voluptatem in nisi architecto minima.: Dolorum voluptate inventore mollitia.
+                    Voluptas dicta.: Quod placeat explicabo distinctio.
                 preserved_behaviors:
                     - Perspiciatis omnis.
                     - Minima numquam ducimus error nesciunt eos rem.
@@ -26834,6 +27391,7 @@ components:
                 proposed_revision:
                     ambiguities:
                         - draft_option: Commodi cumque tempore earum.
+                          explanation: In aliquid nemo voluptas.
                           id: Excepturi voluptates natus consequuntur est et amet.
                           options:
                             - Quia id error explicabo dolorum voluptas placeat.
@@ -26842,6 +27400,7 @@ components:
                             - Officiis ut et.
                           question: Dolorem ex.
                         - draft_option: Commodi cumque tempore earum.
+                          explanation: In aliquid nemo voluptas.
                           id: Excepturi voluptates natus consequuntur est et amet.
                           options:
                             - Quia id error explicabo dolorum voluptas placeat.
@@ -26852,6 +27411,8 @@ components:
                     changed_design_files:
                         - Quas officia doloremque ex ut temporibus.
                         - Quisquam quia neque iste quis.
+                    draft_answers:
+                        Minima vel quisquam voluptatem est ut.: Sed temporibus sunt est nemo perspiciatis.
                     examples:
                         - expected_outcome: Excepturi at deleniti quia.
                           id: Facilis minima.
@@ -26873,6 +27434,9 @@ components:
                           input_summary: Amet voluptate asperiores.
                           scenario: Praesentium et harum sed.
                           verification_kind: deterministic
+                    pending_answers:
+                        Eius delectus maiores et in incidunt.: Alias explicabo eaque assumenda dolorum fuga.
+                        Modi quasi voluptas aut cumque ullam et.: Incidunt consequatur.
                     preserved_behaviors:
                         - Eum aut porro nulla qui voluptas voluptatem.
                         - Hic nobis assumenda doloribus voluptatum.
@@ -29143,6 +29707,22 @@ components:
                     type: boolean
                     description: 'Whether approve_merge can record approvals on this server: true when the server runs Checkpoint 4 verification, as every server highbay starts does, and any stored promotion settings could be resolved; false when the server runs no verification or resolving the promotion target fails.'
                     example: false
+                build_paused:
+                    type: boolean
+                    description: 'Whether the user paused the build queue: while true, no queued change starts automatically. version changes with it.'
+                    example: true
+                build_queue:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/QueuedBuildItem'
+                    description: Agreed changes waiting to build, in the project owner's priority order; empty when none wait, and always empty for any other caller. version changes with it.
+                    example:
+                        - change_id: Consequatur ullam rerum dolores consequatur non.
+                          last_error: Laudantium ducimus.
+                          request_revision: Totam dolores harum provident labore.
+                        - change_id: Consequatur ullam rerum dolores consequatur non.
+                          last_error: Laudantium ducimus.
+                          request_revision: Totam dolores harum provident labore.
                 changes:
                     type: array
                     items:
@@ -29203,13 +29783,27 @@ components:
                     type: string
                     description: What init_project is doing now, as a short sentence for the user, such as "Resolving the service's Go modules"; absent when no initialization is running. A first initialization downloads Go modules and can take a few minutes. version changes with it, so wait_for_changes reports each phase.
                     example: Veniam nesciunt cum dolorem accusantium eum.
+                open_build:
+                    $ref: '#/components/schemas/OpenBuildSummary'
+                target_branch:
+                    type: string
+                    description: 'Local branch checked out in the project folder while open_build is present: the branch approve_and_merge and merge_change merge the open build''s approved result into. The page shows it on the final action and sends it back as target_branch; the merge checks the branch again immediately before each Git write. Absent without open_build or while HEAD is detached. version changes with it.'
+                    example: Nihil minus omnis.
                 version:
                     type: string
-                    description: Opaque value for change detection. It changes whenever the listed cards, a card's get_build view (including the builder's branch head_commit and latest check), approval_available, initializing_phase, the owner's Story evaluation, get_team, get_team_conversation, or get_live_target changes; list_changes items carry no build or branch fields, so read get_build for those facts. Compare it only for equality.
+                    description: Opaque value for change detection. It changes whenever the listed cards, a card's get_build view (including the builder's branch head_commit and latest check), approval_available, initializing_phase, the owner's Story evaluation, get_team, get_team_conversation, get_live_target, target_branch, build_queue, build_paused or open_build changes; list_changes items carry no build or branch fields, so read get_build for those facts. Compare it only for equality.
                     example: Labore optio totam quia velit ea molestiae.
             description: The project's saved Change Cards, most recently saved first (tie-broken by change_id).
             example:
                 approval_available: false
+                build_paused: true
+                build_queue:
+                    - change_id: Consequatur ullam rerum dolores consequatur non.
+                      last_error: Laudantium ducimus.
+                      request_revision: Totam dolores harum provident labore.
+                    - change_id: Consequatur ullam rerum dolores consequatur non.
+                      last_error: Laudantium ducimus.
+                      request_revision: Totam dolores harum provident labore.
                 changes:
                     - change_id: Suscipit minima enim mollitia vero.
                       latest_verification:
@@ -29253,11 +29847,18 @@ components:
                       summary: Vel aut iste non.
                 draft_state: story_failed
                 initializing_phase: Veniam nesciunt cum dolorem accusantium eum.
+                open_build:
+                    change_id: Labore rem voluptatem fugiat.
+                    request_revision: Velit perspiciatis non repellat cupiditate corporis sit.
+                    started_at: "2014-02-07T00:46:16Z"
+                target_branch: Nihil minus omnis.
                 version: Labore optio totam quia velit ea molestiae.
             required:
                 - changes
                 - version
                 - approval_available
+                - build_queue
+                - build_paused
         ChangeListItem:
             type: object
             properties:
@@ -29406,7 +30007,7 @@ components:
             properties:
                 answers:
                     type: object
-                    description: Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. A decision that no option expresses goes to the guide, which records it with revise_change; the user then confirms the resulting revision.
+                    description: Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide first (send_team_message with a revise_answers context); the user confirms the revision that implements it.
                     example:
                         Facilis placeat quas.: Nostrum repellendus suscipit inventore reprehenderit explicabo.
                         Itaque aut.: Quo ipsum ipsum odit.
@@ -30518,7 +31119,7 @@ components:
                     url: Sit rerum commodi esse.
             required:
                 - live_target
-        MergeChangeRequestBody:
+        MergeChangePayload:
             type: object
             properties:
                 candidate_commit:
@@ -30536,16 +31137,23 @@ components:
                     description: Approved revision.
                     example: mww
                     minLength: 1
+                target_branch:
+                    type: string
+                    description: Local branch the page showed as receiving the result, from the change list's target_branch. The merge checks the checked-out branch and its tip immediately before each Git write and is refused with branch_changed when the branch differs. Git has no merge that names its target branch, so a checkout that runs concurrently with a write itself is outside this check.
+                    example: uy
+                    minLength: 1
             description: Request body for merge_change.
             example:
                 candidate_commit: 0b1e620a3dce5b5b5034ac0550ec82009884fddb
                 report_digest: q6f
                 request_revision: mww
+                target_branch: uy
             required:
                 - request_revision
                 - candidate_commit
                 - report_digest
-        MergeChangeResponseBody:
+                - target_branch
+        MergeChangeResult:
             type: object
             properties:
                 branch:
@@ -30556,6 +31164,7 @@ components:
                     type: string
                     description: Resulting local branch commit.
                     example: Eveniet voluptate totam.
+            description: The local branch that received the approved work and its resulting commit.
             example:
                 branch: Aut similique amet velit aspernatur voluptatem.
                 head_commit: Eveniet voluptate totam.
@@ -30887,6 +31496,31 @@ components:
                 - message
                 - change_id
                 - build
+        OpenBuildSummary:
+            type: object
+            properties:
+                change_id:
+                    type: string
+                    description: Change being built.
+                    example: Labore rem voluptatem fugiat.
+                request_revision:
+                    type: string
+                    description: Agreed revision being built.
+                    example: Velit perspiciatis non repellat cupiditate corporis sit.
+                started_at:
+                    type: string
+                    description: When the build started, as get_build reports it.
+                    example: "2014-02-07T00:46:16Z"
+                    format: date-time
+            description: 'The project''s open build while it holds the queue: started and neither merged nor dropped. get_build(change_id) returns its progress.'
+            example:
+                change_id: Labore rem voluptatem fugiat.
+                request_revision: Velit perspiciatis non repellat cupiditate corporis sit.
+                started_at: "2014-02-07T00:46:16Z"
+            required:
+                - change_id
+                - request_revision
+                - started_at
         OpenViewsResult:
             type: object
             properties:
@@ -30928,11 +31562,11 @@ components:
             properties:
                 change_id:
                     type: string
-                    description: Confirmed Change Card identifier.
+                    description: Change Card identifier.
                     example: Explicabo beatae minima voluptatem et error.
                 request_revision:
                     type: string
-                    description: Expected CP1 request_revision digest.
+                    description: 'request_revision of the revision to show: the revision in force, confirmed or awaiting confirmation, or the revision proposed beside a confirmed card.'
                     example: Consequatur qui aut non.
             description: Request body for preview_architecture.
             example:
@@ -31006,7 +31640,9 @@ components:
                         $ref: '#/components/schemas/TeamRoleState'
                     description: Observed role states, without terminal addresses or credentials.
                     example:
-                        - assignment: nothing_owed
+                        - active_change_id: Doloribus numquam aliquam.
+                          activity: Error placeat amet atque et.
+                          assignment: nothing_owed
                           attention: permission
                           choice:
                             client: gemini
@@ -31018,7 +31654,10 @@ components:
                           has_terminal: false
                           role: guide
                           state: ended
-                        - assignment: nothing_owed
+                          terminal_managed: false
+                        - active_change_id: Doloribus numquam aliquam.
+                          activity: Error placeat amet atque et.
+                          assignment: nothing_owed
                           attention: permission
                           choice:
                             client: gemini
@@ -31030,7 +31669,10 @@ components:
                           has_terminal: false
                           role: guide
                           state: ended
-                        - assignment: nothing_owed
+                          terminal_managed: false
+                        - active_change_id: Doloribus numquam aliquam.
+                          activity: Error placeat amet atque et.
+                          assignment: nothing_owed
                           attention: permission
                           choice:
                             client: gemini
@@ -31042,7 +31684,10 @@ components:
                           has_terminal: false
                           role: guide
                           state: ended
-                        - assignment: nothing_owed
+                          terminal_managed: false
+                        - active_change_id: Doloribus numquam aliquam.
+                          activity: Error placeat amet atque et.
+                          assignment: nothing_owed
                           attention: permission
                           choice:
                             client: gemini
@@ -31054,6 +31699,7 @@ components:
                           has_terminal: false
                           role: guide
                           state: ended
+                          terminal_managed: false
                 stage:
                     type: string
                     description: Current saved stage.
@@ -31077,7 +31723,9 @@ components:
                 directory: Voluptatum explicabo quasi debitis error quo.
                 project_name: Fugiat hic fugit voluptas.
                 roles:
-                    - assignment: nothing_owed
+                    - active_change_id: Doloribus numquam aliquam.
+                      activity: Error placeat amet atque et.
+                      assignment: nothing_owed
                       attention: permission
                       choice:
                         client: gemini
@@ -31089,7 +31737,10 @@ components:
                       has_terminal: false
                       role: guide
                       state: ended
-                    - assignment: nothing_owed
+                      terminal_managed: false
+                    - active_change_id: Doloribus numquam aliquam.
+                      activity: Error placeat amet atque et.
+                      assignment: nothing_owed
                       attention: permission
                       choice:
                         client: gemini
@@ -31101,7 +31752,10 @@ components:
                       has_terminal: false
                       role: guide
                       state: ended
-                    - assignment: nothing_owed
+                      terminal_managed: false
+                    - active_change_id: Doloribus numquam aliquam.
+                      activity: Error placeat amet atque et.
+                      assignment: nothing_owed
                       attention: permission
                       choice:
                         client: gemini
@@ -31113,7 +31767,10 @@ components:
                       has_terminal: false
                       role: guide
                       state: ended
-                    - assignment: nothing_owed
+                      terminal_managed: false
+                    - active_change_id: Doloribus numquam aliquam.
+                      activity: Error placeat amet atque et.
+                      assignment: nothing_owed
                       attention: permission
                       choice:
                         client: gemini
@@ -31125,6 +31782,7 @@ components:
                       has_terminal: false
                       role: guide
                       state: ended
+                      terminal_managed: false
                 stage: merged
                 team: Modi ad.
             required:
@@ -31242,7 +31900,7 @@ components:
                     example: Omnis nesciunt vero aut.
                 prompt:
                     type: string
-                    description: The user's feature request.
+                    description: The user's feature request in their terms, without adding capabilities, devices, or environment assumptions the user did not state.
                     example: Deserunt pariatur distinctio occaecati aliquam.
                 story_refresh_op_id:
                     type: string
@@ -31253,24 +31911,28 @@ components:
                 analysis:
                     ambiguities:
                         - draft_option: "\U00031313"
+                          explanation: 3dy
                           options:
                             - "\U0009615B"
                             - "\U000A9321"
                             - "\U0005EFB0"
                           question: "\U000DCEB9"
                         - draft_option: "\U00031313"
+                          explanation: 3dy
                           options:
                             - "\U0009615B"
                             - "\U000A9321"
                             - "\U0005EFB0"
                           question: "\U000DCEB9"
                         - draft_option: "\U00031313"
+                          explanation: 3dy
                           options:
                             - "\U0009615B"
                             - "\U000A9321"
                             - "\U0005EFB0"
                           question: "\U000DCEB9"
                         - draft_option: "\U00031313"
+                          explanation: 3dy
                           options:
                             - "\U0009615B"
                             - "\U000A9321"
@@ -31313,6 +31975,7 @@ components:
                     description: Domain questions the user answers when adopting this revision.
                     example:
                         - draft_option: Commodi cumque tempore earum.
+                          explanation: In aliquid nemo voluptas.
                           id: Excepturi voluptates natus consequuntur est et amet.
                           options:
                             - Quia id error explicabo dolorum voluptas placeat.
@@ -31321,6 +31984,7 @@ components:
                             - Officiis ut et.
                           question: Dolorem ex.
                         - draft_option: Commodi cumque tempore earum.
+                          explanation: In aliquid nemo voluptas.
                           id: Excepturi voluptates natus consequuntur est et amet.
                           options:
                             - Quia id error explicabo dolorum voluptas placeat.
@@ -31337,6 +32001,14 @@ components:
                     example:
                         - Quas officia doloremque ex ut temporibus.
                         - Quisquam quia neque iste quis.
+                draft_answers:
+                    type: object
+                    description: 'Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question''s options, and is that question''s draft_option when it names one, so confirm_intent accepts it as it stands. Present only while this proposal is the change''s latest revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.'
+                    example:
+                        Minima vel quisquam voluptatem est ut.: Sed temporibus sunt est nemo perspiciatis.
+                    additionalProperties:
+                        type: string
+                        example: Sed temporibus sunt est nemo perspiciatis.
                 examples:
                     type: array
                     items:
@@ -31363,6 +32035,15 @@ components:
                           input_summary: Amet voluptate asperiores.
                           scenario: Praesentium et harum sed.
                           verification_kind: deterministic
+                pending_answers:
+                    type: object
+                    description: 'Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user''s own text, or an option other than the question''s draft_option. Present only while this proposal is the change''s latest revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision''s draft_answers. Never part of request_revision.'
+                    example:
+                        Eius delectus maiores et in incidunt.: Alias explicabo eaque assumenda dolorum fuga.
+                        Modi quasi voluptas aut cumque ullam et.: Incidunt consequatur.
+                    additionalProperties:
+                        type: string
+                        example: Alias explicabo eaque assumenda dolorum fuga.
                 preserved_behaviors:
                     type: array
                     items:
@@ -32880,6 +33561,7 @@ components:
             example:
                 ambiguities:
                     - draft_option: Commodi cumque tempore earum.
+                      explanation: In aliquid nemo voluptas.
                       id: Excepturi voluptates natus consequuntur est et amet.
                       options:
                         - Quia id error explicabo dolorum voluptas placeat.
@@ -32888,6 +33570,7 @@ components:
                         - Officiis ut et.
                       question: Dolorem ex.
                     - draft_option: Commodi cumque tempore earum.
+                      explanation: In aliquid nemo voluptas.
                       id: Excepturi voluptates natus consequuntur est et amet.
                       options:
                         - Quia id error explicabo dolorum voluptas placeat.
@@ -32898,6 +33581,8 @@ components:
                 changed_design_files:
                     - Quas officia doloremque ex ut temporibus.
                     - Quisquam quia neque iste quis.
+                draft_answers:
+                    Minima vel quisquam voluptatem est ut.: Sed temporibus sunt est nemo perspiciatis.
                 examples:
                     - expected_outcome: Excepturi at deleniti quia.
                       id: Facilis minima.
@@ -32919,6 +33604,9 @@ components:
                       input_summary: Amet voluptate asperiores.
                       scenario: Praesentium et harum sed.
                       verification_kind: deterministic
+                pending_answers:
+                    Eius delectus maiores et in incidunt.: Alias explicabo eaque assumenda dolorum fuga.
+                    Modi quasi voluptas aut cumque ullam et.: Incidunt consequatur.
                 preserved_behaviors:
                     - Eum aut porro nulla qui voluptas voluptatem.
                     - Hic nobis assumenda doloribus voluptatum.
@@ -34417,6 +35105,29 @@ components:
                 - preserved_behaviors
                 - request_revision
                 - changed_design_files
+        QueuedBuildItem:
+            type: object
+            properties:
+                change_id:
+                    type: string
+                    description: Queued change identifier.
+                    example: Consequatur ullam rerum dolores consequatur non.
+                last_error:
+                    type: string
+                    description: Why the queue's last automatic start of this change was refused, in the user's terms with the step that resolves it, for example a build dropped after this revision was drafted. Absent until a start is refused. The queue skips a change while it has last_error; reordering the queue or confirming the change again clears it.
+                    example: Laudantium ducimus.
+                request_revision:
+                    type: string
+                    description: The agreed revision the queue will build. A revision the user has not agreed to is never built from the queue.
+                    example: Totam dolores harum provident labore.
+            description: One agreed change waiting in the build queue, pinned to the revision the user agreed to. Confirming the change again updates the pinned revision in place.
+            example:
+                change_id: Consequatur ullam rerum dolores consequatur non.
+                last_error: Laudantium ducimus.
+                request_revision: Totam dolores harum provident labore.
+            required:
+                - change_id
+                - request_revision
         ReadCheckOutputPayload:
             type: object
             properties:
@@ -34467,7 +35178,7 @@ components:
                     description: started_at of the open build the page showed, exactly as get_build reported it.
                     example: "1981-10-26T22:34:41Z"
                     format: date-time
-            description: The open build of this same change that the page showed the user when the user agreed to build the change again before any verification of it passed. A start whose replaces does not name the open build exactly was decided on a stale page and is refused with the open build's facts.
+            description: The open build of this same change that the page showed the user when the user agreed to build the change again. A start whose replaces does not name the current open build exactly was decided on a stale page and is refused before saving.
             example:
                 change_id: e
                 started_at: "1981-10-26T22:34:41Z"
@@ -34597,13 +35308,14 @@ components:
             properties:
                 answers:
                     type: object
-                    description: Map of question ID to the user's chosen option.
+                    description: 'Map of ambiguity question ID to the user''s answer: one of the question''s options, or the user''s own text; at least one. Each value replaces the answer recorded earlier for that question on this revision.'
                     example:
-                        Odio optio natus.: Vel voluptas et assumenda ut.
-                        Voluptas expedita voluptates quo earum.: Ut et impedit eum neque ipsum harum.
+                        Odio optio natus.: "\U0007C68C"
+                        Voluptas expedita voluptates quo earum.: "\U000B1C41"
                     additionalProperties:
                         type: string
-                        example: Vel voluptas et assumenda ut.
+                        example: "\U0007C68C"
+                        pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
                 change_id:
                     type: string
                     description: Change Card identifier being revised.
@@ -34611,14 +35323,14 @@ components:
                     minLength: 1
                 request_revision:
                     type: string
-                    description: Current request_revision shown on the Agree view.
+                    description: 'request_revision of the change''s latest revision, which the answers are for: the proposed revision''s when one waits, otherwise the card''s own.'
                     example: b
                     minLength: 1
-            description: Selected Checkpoint 1 ambiguity answers that differ from the current draft_option and require a revised Change Card.
+            description: The answers the user currently chooses for the latest revision of a Change Card, sent when at least one of them needs the guide (the user's own text, or an option other than the question's draft_option) or takes such a request back. Highbay records them on the change, reports them back as draft_answers and pending_answers, and refuses a revise_change that does not implement the pending ones or that keeps a question without accepting its recorded answer.
             example:
                 answers:
-                    Odio optio natus.: Vel voluptas et assumenda ut.
-                    Voluptas expedita voluptates quo earum.: Ut et impedit eum neque ipsum harum.
+                    Odio optio natus.: "\U0007C68C"
+                    Voluptas expedita voluptates quo earum.: "\U000B1C41"
                 change_id: q
                 request_revision: b
             required:
@@ -34636,7 +35348,7 @@ components:
                     example: Ad sed sit consectetur exercitationem.
                 prompt:
                     type: string
-                    description: 'The change''s complete feature request as it now stands, restated in full: every requirement that still applies, with this and earlier revisions'' additions, changes and removals applied, so a dropped or replaced requirement no longer appears. Never only the difference; that goes in revision_note.'
+                    description: 'The change''s complete feature request as it now stands, restated in full from what the user asked for and the answers they chose: every user-stated requirement that still applies, with this and earlier revisions'' user-requested additions, changes and removals applied, so a dropped or replaced requirement no longer appears. Never add unconfirmed capabilities, devices, or environment assumptions, and never send only the difference; that goes in revision_note.'
                     example: Recusandae voluptatem.
                 request_revision:
                     type: string
@@ -34655,12 +35367,14 @@ components:
                 analysis:
                     ambiguities:
                         - draft_option: "\U00031313"
+                          explanation: 3dy
                           options:
                             - "\U0009615B"
                             - "\U000A9321"
                             - "\U0005EFB0"
                           question: "\U000DCEB9"
                         - draft_option: "\U00031313"
+                          explanation: 3dy
                           options:
                             - "\U0009615B"
                             - "\U000A9321"
@@ -34742,6 +35456,22 @@ components:
         SendTeamMessagePayload:
             type: object
             properties:
+                attachments:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/TeamMessageAttachment'
+                    description: Optional files or screenshots attached by the user from the browser composer.
+                    example:
+                        - data: djZ4
+                          media_type: xj9
+                          name: i76
+                        - data: djZ4
+                          media_type: xj9
+                          name: i76
+                        - data: djZ4
+                          media_type: xj9
+                          name: i76
+                    maxItems: 5
                 context:
                     type: object
                     description: Optional structured workspace context formatted into the Chorus message by the server.
@@ -34816,9 +35546,8 @@ components:
                     minimum: 1
                 text:
                     type: string
-                    description: Plain-English or Markdown message text.
-                    example: n9
-                    minLength: 1
+                    description: Plain-English or Markdown message text; may be empty when at least one attachment is supplied.
+                    example: n9i
                     maxLength: 3500
                 to:
                     type: string
@@ -34832,6 +35561,16 @@ components:
                         - test_writer
             description: Request body for send_team_message.
             example:
+                attachments:
+                    - data: djZ4
+                      media_type: xj9
+                      name: i76
+                    - data: djZ4
+                      media_type: xj9
+                      name: i76
+                    - data: djZ4
+                      media_type: xj9
+                      name: i76
                 context:
                     type: refine_change
                     value:
@@ -34844,11 +35583,41 @@ components:
                     thinking: Sapiente vero ut impedit.
                     yolo: true
                 reply_to: 8303348737552024948
-                text: n9
+                text: n9i
                 to: team
             required:
                 - to
                 - text
+        SetBuildPausedPayload:
+            type: object
+            properties:
+                paused:
+                    type: boolean
+                    description: 'true holds the queue: the open build runs to completion and the next change waits. false resumes automatic starts.'
+                    example: true
+            description: Request body for set_build_paused.
+            example:
+                paused: true
+            required:
+                - paused
+        SetBuildQueuePayload:
+            type: object
+            properties:
+                change_ids:
+                    type: array
+                    items:
+                        type: string
+                        example: t
+                        minLength: 1
+                    description: Every change that should wait to build, in priority order. Each must be the user's confirmed change. A queued change left out leaves the queue and stays agreed; an empty list empties the queue.
+                    example:
+                        - t
+            description: Request body for set_build_queue.
+            example:
+                change_ids:
+                    - t
+            required:
+                - change_ids
         StartBuildRequestBody:
             type: object
             properties:
@@ -38350,9 +39119,50 @@ components:
                 - sender_role
                 - text
                 - sent_at_ms
+        TeamMessageAttachment:
+            type: object
+            properties:
+                data:
+                    type: string
+                    description: Raw file bytes (up to 5 MiB per attachment).
+                    example: djZ4
+                    format: binary
+                    minLength: 1
+                    maxLength: 5242880
+                media_type:
+                    type: string
+                    description: MIME media type reported by the browser (for example image/png, text/markdown, or application/pdf).
+                    example: xj9
+                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                    minLength: 1
+                    maxLength: 120
+                name:
+                    type: string
+                    description: Original file name shown in the conversation and used to derive the saved file name.
+                    example: i76
+                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                    minLength: 1
+                    maxLength: 120
+            description: User-attached file or screenshot uploaded with a browser conversation message and saved to the project's isolated attachment folder so coding agents can read it directly.
+            example:
+                data: djZ4
+                media_type: xj9
+                name: i76
+            required:
+                - name
+                - media_type
+                - data
         TeamRoleState:
             type: object
             properties:
+                active_change_id:
+                    type: string
+                    description: Saved change the role is currently working on, when Highbay knows it.
+                    example: Doloribus numquam aliquam.
+                activity:
+                    type: string
+                    description: Latest observed work step for an active role, when Highbay knows it.
+                    example: Error placeat amet atque et.
                 assignment:
                     type: string
                     description: unread when this worker owes an assignment read; nothing_owed when it has work and owes no read; no_work when the open build needs nothing from it; unknown when assignments could not be read. The guide has no assignments (no_work).
@@ -38404,8 +39214,14 @@ components:
                         - waiting
                         - error
                         - unknown
+                terminal_managed:
+                    type: boolean
+                    description: True when has_terminal is a terminal Highbay started and manages interactively; false when has_terminal is a session the user started outside Highbay (observed passively) or when has_terminal is false.
+                    example: false
             description: Observed terminal, Chorus liveness, attention, and assignment state of one registered project role.
             example:
+                active_change_id: Doloribus numquam aliquam.
+                activity: Error placeat amet atque et.
                 assignment: nothing_owed
                 attention: permission
                 choice:
@@ -38418,10 +39234,12 @@ components:
                 has_terminal: false
                 role: guide
                 state: ended
+                terminal_managed: false
             required:
                 - role
                 - handle
                 - has_terminal
+                - terminal_managed
                 - state
                 - attention
                 - assignment
@@ -38456,7 +39274,9 @@ components:
                         $ref: '#/components/schemas/TeamRoleState'
                     description: Registered roles in guide, builder, test_writer order; empty before registration.
                     example:
-                        - assignment: nothing_owed
+                        - active_change_id: Doloribus numquam aliquam.
+                          activity: Error placeat amet atque et.
+                          assignment: nothing_owed
                           attention: permission
                           choice:
                             client: gemini
@@ -38468,7 +39288,10 @@ components:
                           has_terminal: false
                           role: guide
                           state: ended
-                        - assignment: nothing_owed
+                          terminal_managed: false
+                        - active_change_id: Doloribus numquam aliquam.
+                          activity: Error placeat amet atque et.
+                          assignment: nothing_owed
                           attention: permission
                           choice:
                             client: gemini
@@ -38480,7 +39303,10 @@ components:
                           has_terminal: false
                           role: guide
                           state: ended
-                        - assignment: nothing_owed
+                          terminal_managed: false
+                        - active_change_id: Doloribus numquam aliquam.
+                          activity: Error placeat amet atque et.
+                          assignment: nothing_owed
                           attention: permission
                           choice:
                             client: gemini
@@ -38492,7 +39318,10 @@ components:
                           has_terminal: false
                           role: guide
                           state: ended
-                        - assignment: nothing_owed
+                          terminal_managed: false
+                        - active_change_id: Doloribus numquam aliquam.
+                          activity: Error placeat amet atque et.
+                          assignment: nothing_owed
                           attention: permission
                           choice:
                             client: gemini
@@ -38504,6 +39333,7 @@ components:
                           has_terminal: false
                           role: guide
                           state: ended
+                          terminal_managed: false
                 saved_choices:
                     type: object
                     description: Saved client choices by role.
@@ -38534,7 +39364,9 @@ components:
                     - single_agent_family
                     - single_agent_family
                 roles:
-                    - assignment: nothing_owed
+                    - active_change_id: Doloribus numquam aliquam.
+                      activity: Error placeat amet atque et.
+                      assignment: nothing_owed
                       attention: permission
                       choice:
                         client: gemini
@@ -38546,7 +39378,10 @@ components:
                       has_terminal: false
                       role: guide
                       state: ended
-                    - assignment: nothing_owed
+                      terminal_managed: false
+                    - active_change_id: Doloribus numquam aliquam.
+                      activity: Error placeat amet atque et.
+                      assignment: nothing_owed
                       attention: permission
                       choice:
                         client: gemini
@@ -38558,7 +39393,10 @@ components:
                       has_terminal: false
                       role: guide
                       state: ended
-                    - assignment: nothing_owed
+                      terminal_managed: false
+                    - active_change_id: Doloribus numquam aliquam.
+                      activity: Error placeat amet atque et.
+                      assignment: nothing_owed
                       attention: permission
                       choice:
                         client: gemini
@@ -38570,7 +39408,10 @@ components:
                       has_terminal: false
                       role: guide
                       state: ended
-                    - assignment: nothing_owed
+                      terminal_managed: false
+                    - active_change_id: Doloribus numquam aliquam.
+                      activity: Error placeat amet atque et.
+                      assignment: nothing_owed
                       attention: permission
                       choice:
                         client: gemini
@@ -38582,6 +39423,7 @@ components:
                       has_terminal: false
                       role: guide
                       state: ended
+                      terminal_managed: false
                 saved_choices:
                     builder:
                         client: gemini

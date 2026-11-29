@@ -45,6 +45,7 @@ type mcpResultFrame struct {
 // composition in the analysis is saved byte for byte, bound to the revision it
 // was sent with, and kept out of request_revision.
 func TestProposeChangeBindsTheCallerCompositionToTheRevision(t *testing.T) {
+	t.Parallel()
 	ctx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	cp := newControlPlane(t, Options{})
 	card, err := cp.ProposeChange(ctx, &genhighbay.ProposeChangePayload{
@@ -69,6 +70,7 @@ func TestProposeChangeBindsTheCallerCompositionToTheRevision(t *testing.T) {
 // server never judges a composition: an empty, blank or invalid program is
 // saved as sent, and the card's questions and examples are saved with it.
 func TestProposeChangeCarriesAnyCallerCompositionVerbatim(t *testing.T) {
+	t.Parallel()
 	ctx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	cases := []struct {
 		name    string
@@ -104,6 +106,7 @@ func TestProposeChangeCarriesAnyCallerCompositionVerbatim(t *testing.T) {
 // confirmation that changes answers drops the composition, and that reads
 // never restore it.
 func TestCompositionDescribesOnlyTheRevisionItWasComposedFor(t *testing.T) {
+	t.Parallel()
 	ctx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	cp := newControlPlane(t, Options{})
 	proposed, err := cp.ProposeChange(ctx, &genhighbay.ProposeChangePayload{
@@ -134,6 +137,7 @@ func TestCompositionDescribesOnlyTheRevisionItWasComposedFor(t *testing.T) {
 // TestConfirmationDropsDraftCompositionAtTheNewRevision verifies that an unchanged
 // confirmation creates a new revision and drops the draft composition.
 func TestConfirmationDropsDraftCompositionAtTheNewRevision(t *testing.T) {
+	t.Parallel()
 	ctx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	analysis := compositionAnalysis(&[]string{compositionProgram}[0])
 	analysis.Ambiguities = []*genhighbay.CP1AnalysisAmbiguity{}
@@ -165,6 +169,7 @@ func TestConfirmationDropsDraftCompositionAtTheNewRevision(t *testing.T) {
 // code-assigned IDs. propose_change sends no progress notifications: there is
 // no slow step to report.
 func TestProposeChangeOverMCPCarriesTheCompositionVerbatim(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	srv := httptest.NewServer(NewHTTPHandler(cp, workflowAuthenticator(map[string]Principal{"alice-token": {ID: "alice@example.com"}})))
 	defer srv.Close()
@@ -217,6 +222,7 @@ func TestProposeChangeOverMCPCarriesTheCompositionVerbatim(t *testing.T) {
 // TestReportProgressWithoutARequestedTokenIsANoOp verifies reportProgress, which
 // preview_architecture uses, outside an MCP request with a progress token.
 func TestReportProgressWithoutARequestedTokenIsANoOp(t *testing.T) {
+	t.Parallel()
 	assert.NoError(t, reportProgress(context.Background(), 0, 1, "unused"))
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -229,6 +235,7 @@ func TestReportProgressWithoutARequestedTokenIsANoOp(t *testing.T) {
 // point at the playbook and decision catalog, and that the guidance resource
 // serves the decision catalog the ui_composition field names.
 func TestAnalysisToolsDescribeWhatAGoodAnalysisContains(t *testing.T) {
+	t.Parallel()
 	ctx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	cp := newControlPlane(t, Options{})
 	adapter := genmcpadapter.NewMCPAdapter(genhighbay.NewEndpoints(cp), nil)

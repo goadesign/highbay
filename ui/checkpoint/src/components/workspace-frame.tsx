@@ -1,369 +1,670 @@
-// workspace-frame.tsx renders the sticky top Studio header (#highbay-checkpoint-nav):
-// project identity, Changes / + New change navigation, the 5-step Change Stepper
-// (collapsing cleanly into Stage: <Current> ▾ below 900px with a single ID set),
-// narrow-viewport Conversation/Terminal sheet toggles (< 1080px), the Inspect
-// reference menu, and the contextual Agreed / Next bar.
+// workspace-frame.tsx renders Highbay Studio's single-row 48px navigation bar,
+// narrow-viewport surface switcher, and modal dialogs for Agent & Model
+// selection and Support info—keeping internal Chorus/hc identifiers out of the
+// workspace chrome.
 
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Button } from "./shadcn";
+import React, { useEffect, useRef, useState } from "react";
+import type { WorkerChoices, WorkerRole } from "../agent-choices";
+import type {
+  ChangeBuild,
+  ChangeList,
+  ChangeListItem,
+  InstalledAgentOption,
+  RoleAgentChoice,
+  TeamSnapshot,
+  TraceSpan,
+} from "../types";
+import { RoleChoiceFields } from "./agent-picker";
+import { ModalDialog } from "./modal-dialog";
+import {
+  KANBAN_COLUMN_TITLES,
+  ROLE_ORDER,
+  ROLE_TITLES,
+  StudioRole,
+  changeShortTitle,
+  classifyKanbanColumn,
+  describeRoleChip,
+  isStudioRoleRelevant,
+} from "./role-labels";
+import { Alert, Badge, Button } from "./shadcn";
 
-// FrameDestination names an existing destination without duplicating its owner.
-export interface FrameDestination {
-  id: string;
-  label: string;
-  active: boolean;
-  disabled?: boolean;
-  onClick: () => void;
+// ActiveStudioView names which primary workspace view is open in the left column.
+export type ActiveStudioView = "board" | "change" | "new";
+
+// MobileSurface names which single surface is visible below 1080px width.
+export type MobileSurface = "workspace" | "architect" | "agents";
+
+// WorkspaceHeaderProps supplies project state, navigation callbacks, team state,
+// and modal state for Agent Settings and Support Info.
+export interface WorkspaceHeaderProps {
+  projectName: string;
+  serverVersion: string;
+  activeView: ActiveStudioView;
+  activeChangeId: string | null;
+  mobileSurface: MobileSurface;
+  unreadChatCount: number;
+  changeList: ChangeList | null;
+  buildsByChangeId: ReadonlyMap<string, ChangeBuild>;
+  teamSnapshot: TeamSnapshot | null;
+  openTerminalRole: StudioRole | null;
+  terminalOpen: boolean;
+  pauseBusy: boolean;
+  disabled: boolean;
+  // Agent & model modal props
+  agentSettingsOpen: boolean;
+  agentOptions: readonly InstalledAgentOption[] | null;
+  agentOptionsLoading: boolean;
+  agentOptionsAttempted: boolean;
+  agentOptionsError: string | null;
+  guideChoice: RoleAgentChoice | undefined;
+  workerChoices: WorkerChoices;
+  restartingRole: StudioRole | null;
+  startingWorkers: boolean;
+  dismissingNotice: boolean;
+  teamActionError: string | null;
+  // Support info modal props
+  supportOpen: boolean;
+  traces: readonly TraceSpan[];
+  tracesLoading: boolean;
+  tracesError: string | null;
+  // Actions
+  onOpenBoard: () => void;
+  onOpenChange: (changeId: string) => void;
+  onOpenNewChange: () => void;
+  onSelectMobileSurface: (surface: MobileSurface) => void;
+  onToggleRoleTerminal: (role: StudioRole, invoker: HTMLElement | null) => void;
+  onToggleBuildPaused: () => void;
+  onOpenAgentSettings: () => void;
+  onCloseAgentSettings: () => void;
+  onLoadAgentOptions: () => void;
+  onRefreshAgentOptions: () => void;
+  onDismissSingleFamilyNotice: () => void;
+  onGuideChoiceChange: (choice: RoleAgentChoice) => void;
+  onWorkerChoiceChange: (role: WorkerRole, choice: RoleAgentChoice) => void;
+  onRestartRoleWithChoice: (role: StudioRole, choice: RoleAgentChoice | undefined) => void;
+  onStartConfiguredWorkers: () => void;
+  onOpenSupportInfo: () => void;
+  onCloseSupportInfo: () => void;
+  onRefreshTraces: () => void;
 }
 
-// JourneyStep describes one stage button in the 5-step Change Stepper.
-export interface JourneyStep extends FrameDestination {
-  status: "done" | "attention" | "neutral";
-  glyph?: string;
-  srStatus?: string;
-  unsaved?: boolean;
-}
-
-// MobileConversationToggle describes the narrow-viewport Conversation sheet trigger.
-export interface MobileConversationToggle {
-  active: boolean;
-  unreadCount: number;
-  messageCount: number;
-  onClick: (invoker: HTMLElement) => void;
-}
-
-// MobileTerminalToggle describes the narrow-viewport Terminal sheet trigger.
-export interface MobileTerminalToggle {
-  active: boolean;
-  label: string;
-  onClick: (invoker: HTMLElement) => void;
-}
-
-// WorkspaceFrameProps gives the fixed frame current page facts and one Next slot.
-export interface WorkspaceFrameProps {
-  project: string;
-  changesNav: FrameDestination | null;
-  newChangeNav: { active: boolean; disabled: boolean; primary: boolean; onClick: () => void } | null;
-  journey: JourneyStep[];
-  references: FrameDestination[];
-  mobileConversation: MobileConversationToggle | null;
-  mobileTerminal: MobileTerminalToggle | null;
-  agreed: string | null;
-  onReadFullSummary: (() => void) | null;
-  showSlots: boolean;
-  hideNextForSheet: boolean;
-  attention: string;
-  next: React.ReactNode;
-  details: React.ReactNode;
-  onToggleDiagnostics: () => void;
-  diagnosticsOpen: boolean;
-}
-
-// useMediaQuery subscribes to a CSS media query, returning false in layout-free DOM harnesses.
-function useMediaQuery(query: string): boolean {
-  const [matches, setMatches] = useState<boolean>(() =>
-    typeof window !== "undefined" && typeof window.matchMedia === "function"
-      ? window.matchMedia(query).matches
-      : false
-  );
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+// selectVisibleTabChanges chooses up to 4 changes for quick top-bar switching,
+// keeping any currently open change and active build visible first.
+function selectVisibleTabChanges(
+  changeList: ChangeList | null,
+  activeChangeId: string | null,
+): ChangeListItem[] {
+  if (changeList === null || changeList.changes.length === 0) {
+    return [];
+  }
+  const byId = new Map(changeList.changes.map((item) => [item.change_id, item]));
+  const chosen: ChangeListItem[] = [];
+  const pushId = (id: string | null | undefined) => {
+    if (!id) {
       return;
     }
-    const mql = window.matchMedia(query);
-    const update = () => setMatches(mql.matches);
-    update();
-    mql.addEventListener("change", update);
-    return () => mql.removeEventListener("change", update);
-  }, [query]);
-  return matches;
+    const found = byId.get(id);
+    if (found !== undefined && !chosen.some((c) => c.change_id === found.change_id)) {
+      chosen.push(found);
+    }
+  };
+  pushId(activeChangeId);
+  pushId(changeList.open_build?.change_id);
+  for (const queued of changeList.build_queue) {
+    if (chosen.length >= 4) {
+      break;
+    }
+    pushId(queued.change_id);
+  }
+  for (const item of changeList.changes) {
+    if (chosen.length >= 4) {
+      break;
+    }
+    pushId(item.change_id);
+  }
+  return chosen;
 }
 
-// WorkspaceFrame keeps secondary views in Inspect and shows a single Next
-// slot, which moves to the phone's bottom surface through CSS when actionable.
-export function WorkspaceFrame(props: WorkspaceFrameProps) {
-  const frame = useRef<HTMLDivElement>(null);
-  const next = useRef<HTMLDivElement>(null);
-  const inspect = useRef<HTMLDetailsElement>(null);
-  const inspectToggle = useRef<HTMLElement>(null);
-  const stageMenu = useRef<HTMLDetailsElement>(null);
-  const stageMenuToggle = useRef<HTMLElement>(null);
+// WorkspaceHeader renders the streamlined single-row 48px Studio bar, mobile
+// surface switcher, and secondary modals.
+export function WorkspaceHeader(props: WorkspaceHeaderProps) {
+  const {
+    projectName,
+    serverVersion,
+    activeView,
+    activeChangeId,
+    mobileSurface,
+    unreadChatCount,
+    changeList,
+    buildsByChangeId,
+    teamSnapshot,
+    openTerminalRole,
+    terminalOpen,
+    pauseBusy,
+    disabled,
+    agentSettingsOpen,
+    agentOptions,
+    agentOptionsLoading,
+    agentOptionsAttempted,
+    agentOptionsError,
+    guideChoice,
+    workerChoices,
+    restartingRole,
+    startingWorkers,
+    dismissingNotice,
+    teamActionError,
+    supportOpen,
+    traces,
+    tracesLoading,
+    tracesError,
+    onOpenBoard,
+    onOpenChange,
+    onOpenNewChange,
+    onSelectMobileSurface,
+    onToggleRoleTerminal,
+    onToggleBuildPaused,
+    onOpenAgentSettings,
+    onCloseAgentSettings,
+    onLoadAgentOptions,
+    onRefreshAgentOptions,
+    onDismissSingleFamilyNotice,
+    onGuideChoiceChange,
+    onWorkerChoiceChange,
+    onRestartRoleWithChoice,
+    onStartConfiguredWorkers,
+    onOpenSupportInfo,
+    onCloseSupportInfo,
+    onRefreshTraces,
+  } = props;
 
-  const compactStepper = useMediaQuery("(max-width: 899px)");
-  const narrowWorkspace = useMediaQuery("(max-width: 1079px)");
+  const moreMenuRef = useRef<HTMLDetailsElement | null>(null);
+  const [copiedSupport, setCopiedSupport] = useState(false);
 
   useEffect(() => {
-    const dismiss = (event: PointerEvent) => {
-      if (inspect.current?.open && event.target instanceof Node && !inspect.current.contains(event.target)) {
-        inspect.current.open = false;
-      }
-      if (stageMenu.current?.open && event.target instanceof Node && !stageMenu.current.contains(event.target)) {
-        stageMenu.current.open = false;
+    if (
+      agentSettingsOpen &&
+      agentOptions === null &&
+      !agentOptionsLoading &&
+      !agentOptionsAttempted
+    ) {
+      onLoadAgentOptions();
+    }
+  }, [
+    agentSettingsOpen,
+    agentOptions,
+    agentOptionsLoading,
+    agentOptionsAttempted,
+    onLoadAgentOptions,
+  ]);
+
+  useEffect(() => {
+    const handleOutsideClick = (event: MouseEvent) => {
+      const details = moreMenuRef.current;
+      if (details !== null && details.open && event.target instanceof Node && !details.contains(event.target)) {
+        details.open = false;
       }
     };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) {
-        return;
-      }
-      if (stageMenu.current?.open) {
-        event.preventDefault();
-        stageMenu.current.open = false;
-        stageMenuToggle.current?.focus();
-        return;
-      }
-      if (inspect.current?.open) {
-        event.preventDefault();
-        inspect.current.open = false;
-        inspectToggle.current?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const details = moreMenuRef.current;
+      if (event.key === "Escape" && details !== null && details.open) {
+        details.open = false;
       }
     };
-    document.addEventListener("pointerdown", dismiss);
-    document.addEventListener("keydown", escape);
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.removeEventListener("pointerdown", dismiss);
-      document.removeEventListener("keydown", escape);
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleKeyDown);
     };
   }, []);
 
-  useLayoutEffect(() => {
-    if (next.current !== null) {
-      next.current.inert = props.hideNextForSheet;
-    }
-  }, [props.hideNextForSheet, props.showSlots]);
+  const changes = changeList?.changes ?? [];
+  const tabChanges = selectVisibleTabChanges(changeList, activeChangeId);
+  const rolesByKey = new Map((teamSnapshot?.roles ?? []).map((r) => [r.role, r]));
+  const roleChips = ROLE_ORDER.map((role) =>
+    describeRoleChip(rolesByKey.get(role), role, changes)
+  );
+  const hasOpenBuild = changeList?.open_build !== undefined;
+  const visibleRoleChips = roleChips.filter((chip) => isStudioRoleRelevant(chip, hasOpenBuild));
+  const activeAgentsCount = roleChips.filter((c) => c.isActive || c.needsAttention).length;
+  const anyAttention = roleChips.some((c) => c.needsAttention);
+  const buildPaused = changeList?.build_paused ?? false;
+  const showPauseControl =
+    changeList !== null &&
+    (changeList.build_queue.length > 0 || buildPaused || changeList.open_build !== undefined);
+  const showSingleFamilyNotice =
+    agentOptions !== null &&
+    new Set(agentOptions.map((o) => o.client)).size === 1 &&
+    teamSnapshot !== null &&
+    !teamSnapshot.dismissed_notices.includes("single_agent_family");
 
-  useLayoutEffect(() => {
-    const navEl = frame.current?.closest("#highbay-checkpoint-nav") ?? frame.current;
-    const frameHeight = Math.ceil(navEl?.getBoundingClientRect().height ?? 0);
-    const nextHeight = props.hideNextForSheet
-      ? 0
-      : Math.ceil(next.current?.getBoundingClientRect().height ?? 0);
-    if (frameHeight > 0) {
-      document.documentElement.style.setProperty("--highbay-frame-height", `${frameHeight}px`);
+  const buildSupportSummary = (): string => {
+    const lines = [
+      `Highbay Studio (${projectName || "project"})`,
+      `Version: ${serverVersion || "unknown"}`,
+      `Changes: ${changes.length}`,
+      `Build queue: ${changeList?.build_queue.length ?? 0}${buildPaused ? " (paused)" : ""}`,
+      `Target branch: ${changeList?.target_branch ?? "none"}`,
+    ];
+    for (const chip of roleChips) {
+      lines.push(`${chip.title}: ${chip.detail ?? chip.statusLabel}`);
     }
-    document.documentElement.style.setProperty("--highbay-next-height", `${nextHeight}px`);
-  });
-
-  useEffect(() => {
-    if (typeof ResizeObserver === "undefined") {
-      return;
-    }
-    const measure = () => {
-      const navEl = frame.current?.closest("#highbay-checkpoint-nav") ?? frame.current;
-      document.documentElement.style.setProperty(
-        "--highbay-frame-height",
-        `${Math.ceil(navEl?.getBoundingClientRect().height ?? 0)}px`
-      );
-      document.documentElement.style.setProperty(
-        "--highbay-next-height",
-        `${props.hideNextForSheet ? 0 : Math.ceil(next.current?.getBoundingClientRect().height ?? 0)}px`
-      );
-    };
-    const observer = new ResizeObserver(measure);
-    const navEl = frame.current?.closest("#highbay-checkpoint-nav") ?? frame.current;
-    if (navEl !== null) {
-      observer.observe(navEl);
-    }
-    if (next.current !== null) {
-      observer.observe(next.current);
-    }
-    measure();
-    return () => observer.disconnect();
-  }, [props.showSlots, props.hideNextForSheet]);
-
-  function selectReference(open: () => void) {
-    if (inspect.current?.open) {
-      const restoreFocus = inspect.current.contains(document.activeElement);
-      inspect.current.open = false;
-      if (restoreFocus) {
-        inspectToggle.current?.focus();
+    if (traces.length > 0) {
+      lines.push("Recent operations:");
+      for (const span of traces.slice(0, 10)) {
+        lines.push(`- [${span.status}] ${span.name} (${span.duration_ms}ms) ${span.summary}`);
       }
     }
-    open();
-  }
+    return lines.join("\n");
+  };
 
-  function selectStage(open: () => void) {
-    if (stageMenu.current?.open) {
-      const restoreFocus = stageMenu.current.contains(document.activeElement);
-      stageMenu.current.open = false;
-      if (restoreFocus) {
-        stageMenuToggle.current?.focus();
+  const handleCopySupport = async () => {
+    const summary = buildSupportSummary();
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        await navigator.clipboard.writeText(summary);
+        setCopiedSupport(true);
+        window.setTimeout(() => setCopiedSupport(false), 2500);
       }
+    } catch {
+      // Support dialog still displays the full text for manual copy.
     }
-    open();
-  }
-
-  const activeReference = props.diagnosticsOpen
-    ? "Diagnostics"
-    : props.references.find((item) => item.active)?.label;
-  const activeStep = props.journey.find((step) => step.active);
-
-  const journeyGroup =
-    props.journey.length > 0 ? (
-      <div className="highbay-frame-journey" role="group" aria-label="Change journey">
-        {props.journey.map((step) => (
-          <Button
-            key={step.id}
-            id={step.id}
-            aria-current={step.active ? "step" : undefined}
-            data-step-status={step.status}
-            data-unsaved={step.unsaved ? "true" : undefined}
-            disabled={step.disabled}
-            onClick={() => selectStage(step.onClick)}
-          >
-            <span>{step.label}</span>
-            {step.srStatus !== undefined ? (
-              <span className="highbay-visually-hidden">{" (" + step.srStatus + ")"}</span>
-            ) : null}
-            {step.glyph !== undefined ? (
-              <span className="highbay-step-glyph" aria-hidden="true">
-                {step.glyph}
-              </span>
-            ) : null}
-          </Button>
-        ))}
-      </div>
-    ) : null;
+  };
 
   return (
-    <div className="highbay-fixed-frame" ref={frame}>
-      <div className="highbay-frame-where">
-        <div className="highbay-frame-brand-group">
-          <h1 className="highbay-frame-project">
-            <span>Highbay</span>
-            <span aria-hidden="true">/</span>
-            {props.project}
+    <>
+      <div className="highbay-studio-bar" id="highbay-studio-bar">
+        <div className="highbay-studio-left">
+          <h1 id="highbay-workspace-title" className="highbay-brand-title">
+            <span className="highbay-brand-mark">Highbay</span>
+            {projectName !== "" ? (
+              <>
+                <span className="highbay-brand-sep" aria-hidden="true">/</span>
+                <span className="highbay-project-name">{projectName}</span>
+              </>
+            ) : null}
           </h1>
-          {props.changesNav !== null ? (
-            <Button
-              id={props.changesNav.id}
-              variant="pill"
-              aria-current={props.changesNav.active ? "page" : undefined}
-              disabled={props.changesNav.disabled}
-              onClick={props.changesNav.onClick}
-            >
-              {props.changesNav.label}
-            </Button>
-          ) : null}
-          {props.newChangeNav !== null ? (
+
+          <nav className="highbay-primary-nav" aria-label="Changes">
+            {changes.length > 0 ? (
+              <Button
+                id="highbay-nav-changes"
+                variant="ghost"
+                className={
+                  "highbay-nav-tab" + (activeView === "board" ? " highbay-nav-tab-active" : "")
+                }
+                aria-current={activeView === "board" ? "page" : undefined}
+                disabled={disabled}
+                onClick={onOpenBoard}
+              >
+                <span>Board</span>
+                <span className="highbay-tab-count">{changes.length}</span>
+              </Button>
+            ) : null}
+
+            {tabChanges.map((item) => {
+              const col =
+                changeList !== null
+                  ? classifyKanbanColumn(item, changeList, buildsByChangeId)
+                  : "planning";
+              const isSelected = activeView === "change" && activeChangeId === item.change_id;
+              const label = changeShortTitle(item.summary, item.change_id, 28);
+              return (
+                <Button
+                  key={item.change_id}
+                  id={"highbay-tab-change-" + item.change_id}
+                  variant="ghost"
+                  className={
+                    "highbay-nav-tab highbay-change-tab" +
+                    (isSelected ? " highbay-nav-tab-active" : "")
+                  }
+                  aria-current={isSelected ? "page" : undefined}
+                  title={item.summary + " (" + KANBAN_COLUMN_TITLES[col] + ")"}
+                  disabled={disabled}
+                  onClick={() => onOpenChange(item.change_id)}
+                >
+                  <span
+                    className={"highbay-status-dot highbay-dot-" + col}
+                    aria-hidden="true"
+                  />
+                  <span className="highbay-tab-label">{label}</span>
+                </Button>
+              );
+            })}
+
             <Button
               id="highbay-new-change"
-              variant={props.newChangeNav.primary ? "primary" : props.newChangeNav.active ? "pill" : "secondary"}
-              aria-current={props.newChangeNav.active ? "page" : undefined}
-              disabled={props.newChangeNav.disabled}
-              onClick={props.newChangeNav.onClick}
+              variant="ghost"
+              className={
+                "highbay-nav-tab highbay-new-tab" +
+                (activeView === "new" ? " highbay-nav-tab-active" : "")
+              }
+              aria-current={activeView === "new" ? "page" : undefined}
+              disabled={disabled}
+              onClick={onOpenNewChange}
             >
-              + New change
+              + New
             </Button>
-          ) : null}
+          </nav>
         </div>
 
-        {journeyGroup !== null ? (
-          compactStepper ? (
-            <details id="highbay-stage-menu" className="highbay-stage-menu" ref={stageMenu}>
-              <summary ref={stageMenuToggle}>
-                {"Stage: " + (activeStep?.label ?? "Agree") + " ▾"}
-              </summary>
-              {journeyGroup}
-            </details>
-          ) : (
-            journeyGroup
-          )
-        ) : null}
-
-        <div className="highbay-frame-end-actions">
-          {narrowWorkspace && props.mobileConversation !== null ? (
-            <Button
-              id="highbay-mobile-conversation-toggle"
-              variant="pill"
-              aria-pressed={props.mobileConversation.active}
-              onClick={(event) => props.mobileConversation!.onClick(event.currentTarget)}
-            >
-              {"Chat (" +
-                (props.mobileConversation.unreadCount > 0
-                  ? props.mobileConversation.unreadCount + " new"
-                  : props.mobileConversation.messageCount) +
-                ")"}
-            </Button>
-          ) : null}
-          {narrowWorkspace && props.mobileTerminal !== null ? (
-            <Button
-              id="highbay-mobile-terminal-toggle"
-              variant="pill"
-              aria-pressed={props.mobileTerminal.active}
-              onClick={(event) => props.mobileTerminal!.onClick(event.currentTarget)}
-            >
-              {props.mobileTerminal.label}
-            </Button>
-          ) : null}
-          <details className="highbay-frame-project-menu" ref={inspect}>
-            <summary
-              ref={inspectToggle}
-              data-active={activeReference !== undefined ? "true" : undefined}
-            >
-              {activeReference === undefined ? "Inspect" : "Inspect · " + activeReference}
-            </summary>
-            <div className="highbay-frame-references" role="group" aria-label="Project references">
-              {props.references.map((item) => (
+        <div className="highbay-studio-right">
+          <div className="highbay-agent-strip" role="group" aria-label="Agents">
+            {visibleRoleChips.map((chip) => {
+              const selected = terminalOpen && openTerminalRole === chip.role;
+              return (
                 <Button
-                  key={item.id}
-                  id={item.id}
-                  aria-current={item.active ? "page" : undefined}
-                  disabled={item.disabled}
-                  onClick={() => selectReference(item.onClick)}
+                  key={chip.role}
+                  id={"highbay-header-role-" + chip.role}
+                  variant="pill"
+                  className={
+                    "highbay-agent-chip highbay-agent-tone-" +
+                    chip.tone +
+                    (selected ? " highbay-agent-chip-open" : "")
+                  }
+                  aria-pressed={selected}
+                  title={chip.title + ": " + (chip.detail ?? chip.statusLabel)}
+                  disabled={disabled}
+                  onClick={(event) => onToggleRoleTerminal(chip.role, event.currentTarget)}
                 >
-                  {item.label}
+                  <span className={"highbay-role-dot highbay-role-dot-" + chip.tone} aria-hidden="true" />
+                  <span className="highbay-agent-chip-name">{chip.title}</span>
+                  {chip.isActive || chip.needsAttention ? (
+                    <span className="highbay-agent-chip-step">{chip.statusLabel}</span>
+                  ) : null}
                 </Button>
-              ))}
-              <Button
-                id="highbay-trace-drawer-toggle"
-                aria-expanded={props.diagnosticsOpen}
-                aria-controls="highbay-trace-drawer"
-                onClick={() => selectReference(props.onToggleDiagnostics)}
+              );
+            })}
+          </div>
+
+          {showPauseControl ? (
+            <Button
+              id="highbay-toggle-pause"
+              variant={buildPaused ? "secondary" : "ghost"}
+              className={buildPaused ? "highbay-pause-btn-paused" : "highbay-pause-btn"}
+              aria-pressed={buildPaused}
+              disabled={disabled || pauseBusy}
+              onClick={onToggleBuildPaused}
+            >
+              {pauseBusy ? "Saving…" : buildPaused ? "Resume builds" : "Pause"}
+            </Button>
+          ) : null}
+
+          <details ref={moreMenuRef} className="highbay-more-menu" id="highbay-more-menu">
+            <summary
+              id="highbay-more-menu-button"
+              className="shadcn-btn highbay-btn shadcn-btn-ghost highbay-more-trigger"
+              aria-label="More workspace options"
+            >
+              ⋯
+            </summary>
+            <div className="highbay-more-popover" role="group" aria-label="Workspace options">
+              <button
+                id="highbay-open-agent-settings"
+                type="button"
+                className="highbay-menu-item"
+                onClick={() => {
+                  if (moreMenuRef.current !== null) {
+                    moreMenuRef.current.open = false;
+                  }
+                  document.getElementById("highbay-more-menu-button")?.focus();
+                  onOpenAgentSettings();
+                }}
               >
-                Diagnostics
-              </Button>
+                Choose agent / model…
+              </button>
+              <button
+                id="highbay-open-support-info"
+                type="button"
+                className="highbay-menu-item"
+                onClick={() => {
+                  if (moreMenuRef.current !== null) {
+                    moreMenuRef.current.open = false;
+                  }
+                  document.getElementById("highbay-more-menu-button")?.focus();
+                  onOpenSupportInfo();
+                }}
+              >
+                Support info…
+              </button>
             </div>
           </details>
         </div>
       </div>
 
-      {props.showSlots ? (
-        <dl className="highbay-frame-slots">
-          {props.agreed !== null ? (
-            <div className="highbay-frame-agreed">
-              <dt>Agreed</dt>
-              <dd>
-                <span className="highbay-frame-summary">{props.agreed}</span>
-                {props.onReadFullSummary !== null ? (
-                  <Button id="highbay-read-full-summary" onClick={props.onReadFullSummary}>
-                    Read full summary
-                  </Button>
-                ) : null}
-              </dd>
-            </div>
+      <div
+        id="highbay-mobile-surface-tabs"
+        className="highbay-mobile-surface-tabs"
+        role="tablist"
+        aria-label="Workspace surfaces"
+        onKeyDown={(event) => {
+          const order: MobileSurface[] = ["workspace", "architect", "agents"];
+          const currentIdx = order.indexOf(mobileSurface);
+          const delta =
+            event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+          if (delta === 0 || currentIdx < 0) {
+            return;
+          }
+          event.preventDefault();
+          const next = order[(currentIdx + delta + order.length) % order.length];
+          onSelectMobileSurface(next);
+          const nextBtn = document.getElementById("highbay-mobile-tab-" + next);
+          nextBtn?.focus();
+        }}
+      >
+        <button
+          id="highbay-mobile-tab-workspace"
+          type="button"
+          role="tab"
+          className="highbay-surface-tab"
+          aria-selected={mobileSurface === "workspace"}
+          tabIndex={mobileSurface === "workspace" ? 0 : -1}
+          onClick={() => onSelectMobileSurface("workspace")}
+        >
+          {activeView === "board" ? "Board" : activeView === "new" ? "New change" : "Change"}
+        </button>
+        <button
+          id="highbay-mobile-tab-architect"
+          type="button"
+          role="tab"
+          className="highbay-surface-tab"
+          aria-selected={mobileSurface === "architect"}
+          tabIndex={mobileSurface === "architect" ? 0 : -1}
+          onClick={() => onSelectMobileSurface("architect")}
+        >
+          <span>Architect</span>
+          {unreadChatCount > 0 ? (
+            <span className="highbay-tab-count">{unreadChatCount}</span>
           ) : null}
-          <div className="highbay-frame-attention">
-            <dt>Status</dt>
-            <dd>{props.attention}</dd>
-          </div>
-          <div
-            className="highbay-frame-next"
-            id="highbay-frame-next"
-            ref={next}
-            hidden={props.hideNextForSheet}
-          >
-            <dt>Next</dt>
-            <dd>{props.next}</dd>
-          </div>
-        </dl>
-      ) : null}
+        </button>
+        <button
+          id="highbay-mobile-tab-agents"
+          type="button"
+          role="tab"
+          className="highbay-surface-tab"
+          aria-selected={mobileSurface === "agents"}
+          tabIndex={mobileSurface === "agents" ? 0 : -1}
+          onClick={() => onSelectMobileSurface("agents")}
+        >
+          {anyAttention ? (
+            <span className="highbay-role-dot highbay-role-dot-attention" aria-hidden="true" />
+          ) : null}
+          <span>Agents</span>
+          {activeAgentsCount > 0 ? (
+            <span className="highbay-tab-count">{activeAgentsCount}</span>
+          ) : null}
+        </button>
+      </div>
 
-      {props.details !== null ? (
-        <details className="highbay-frame-context">
-          <summary>Current view details</summary>
-          {props.details}
-        </details>
-      ) : null}
-    </div>
+      <ModalDialog
+        id="highbay-agent-settings-dialog"
+        open={agentSettingsOpen}
+        title="Choose agent & model"
+        description="Select which installed coding agent and model power your Architect, Builder, and Tester."
+        onClose={onCloseAgentSettings}
+        footer={
+          <div className="highbay-toolbar-actions">
+            <Button
+              id="highbay-agent-settings-refresh"
+              variant="ghost"
+              disabled={disabled || agentOptionsLoading}
+              onClick={onRefreshAgentOptions}
+            >
+              {agentOptionsLoading ? "Refreshing…" : "Refresh installed"}
+            </Button>
+            <Button
+              id="highbay-agent-settings-start-workers"
+              variant="secondary"
+              disabled={disabled || startingWorkers || agentOptions === null || agentOptions.length === 0}
+              onClick={onStartConfiguredWorkers}
+            >
+              {startingWorkers ? "Applying…" : "Save & start idle workers"}
+            </Button>
+            <Button variant="secondary" onClick={onCloseAgentSettings}>
+              Done
+            </Button>
+          </div>
+        }
+      >
+        {teamActionError !== null ? (
+          <Alert variant="destructive" role="alert">
+            {teamActionError}
+          </Alert>
+        ) : null}
+        {agentOptionsError !== null ? (
+          <Alert variant="destructive" role="alert">
+            Could not read installed agents: {agentOptionsError}
+          </Alert>
+        ) : null}
+        {showSingleFamilyNotice ? (
+          <Alert id="highbay-single-family-notice" variant="default" role="status">
+            <div className="highbay-banner-row">
+              <span>
+                Only one coding agent family is installed. Installing a second family (for example
+                Codex alongside Claude Code) lets your Tester verify your Builder independently.
+              </span>
+              <Button
+                id="highbay-dismiss-single-family"
+                variant="ghost"
+                disabled={disabled || dismissingNotice}
+                onClick={onDismissSingleFamilyNotice}
+              >
+                {dismissingNotice ? "Dismissing…" : "Dismiss"}
+              </Button>
+            </div>
+          </Alert>
+        ) : null}
+        {agentOptions === null && agentOptionsLoading ? (
+          <p className="highbay-muted">Finding installed coding agents…</p>
+        ) : agentOptions !== null && agentOptions.length === 0 ? (
+          <p className="highbay-muted">
+            No supported coding agent was found on PATH. Install Claude Code, Codex, Gemini CLI, Cursor,
+            or Antigravity, then refresh.
+          </p>
+        ) : agentOptions !== null ? (
+          <div className="highbay-stack">
+            {ROLE_ORDER.map((role) => {
+              const roleState = rolesByKey.get(role);
+              const choice =
+                role === "guide"
+                  ? guideChoice ?? roleState?.choice
+                  : workerChoices[role] ?? roleState?.choice;
+              const isUnknown = roleState?.state === "unknown";
+              const isError = roleState?.state === "error";
+              const isRunning =
+                roleState !== undefined &&
+                roleState.state !== "not_started" &&
+                roleState.state !== "ended" &&
+                roleState.state !== "error" &&
+                roleState.state !== "unknown";
+              const statusBadge = isUnknown ? (
+                <Badge variant="outline">Status unavailable</Badge>
+              ) : isError ? (
+                <Badge variant="destructive">Stopped with error</Badge>
+              ) : isRunning ? (
+                <Badge variant="success">Running</Badge>
+              ) : (
+                <Badge variant="outline">Not running</Badge>
+              );
+              return (
+                <div key={role} className="highbay-agent-setting-card">
+                  <div className="highbay-field-row">
+                    <strong>{ROLE_TITLES[role]}</strong>
+                    {statusBadge}
+                    <Button
+                      id={"highbay-settings-restart-" + role}
+                      variant="ghost"
+                      disabled={disabled || restartingRole !== null}
+                      onClick={() => onRestartRoleWithChoice(role, choice)}
+                    >
+                      {restartingRole === role
+                        ? "Restarting…"
+                        : isRunning
+                        ? "Restart with selection"
+                        : "Start " + ROLE_TITLES[role]}
+                    </Button>
+                  </div>
+                  <RoleChoiceFields
+                    idPrefix={"highbay-modal-" + role}
+                    role={role}
+                    legend={ROLE_TITLES[role]}
+                    options={agentOptions}
+                    choice={choice}
+                    disabled={disabled || restartingRole !== null}
+                    compact={true}
+                    onChange={(next) => {
+                      if (role === "guide") {
+                        onGuideChoiceChange(next);
+                      } else {
+                        onWorkerChoiceChange(role, next);
+                      }
+                    }}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+      </ModalDialog>
+
+      <ModalDialog
+        id="highbay-support-dialog"
+        open={supportOpen}
+        title="Support info"
+        description="Copy workspace status and recent operations when reporting an issue."
+        onClose={onCloseSupportInfo}
+        footer={
+          <div className="highbay-toolbar-actions">
+            <Button
+              id="highbay-support-refresh"
+              variant="ghost"
+              disabled={tracesLoading}
+              onClick={onRefreshTraces}
+            >
+              {tracesLoading ? "Refreshing…" : "Refresh operations"}
+            </Button>
+            <Button
+              id="highbay-copy-support-info"
+              variant="secondary"
+              onClick={() => void handleCopySupport()}
+            >
+              {copiedSupport ? "Copied!" : "Copy support info"}
+            </Button>
+            <Button variant="ghost" onClick={onCloseSupportInfo}>
+              Close
+            </Button>
+          </div>
+        }
+      >
+        {tracesError !== null ? (
+          <Alert variant="destructive" role="alert">
+            {tracesError}
+          </Alert>
+        ) : null}
+        <pre className="highbay-support-pre" tabIndex={0}>
+          {buildSupportSummary()}
+        </pre>
+      </ModalDialog>
+    </>
   );
 }

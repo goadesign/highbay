@@ -109,6 +109,8 @@ type (
 const (
 	// maxCheckMessageBytes bounds one MCP result's message.
 	maxCheckMessageBytes = 16 << 10
+	// checkWorkFolder holds per-operation scratch and recovery records.
+	checkWorkFolder = "check-work"
 	// ownerFile is the operation's recovery record.
 	ownerFile = "owner.json"
 	// outputFile is the operation's captured output.
@@ -120,6 +122,39 @@ const (
 	// containerWork is the scratch directory inside containers.
 	containerWork = "/work"
 )
+
+// CheckOperationsInUse reports a held check helper lock or a container whose
+// removal is unconfirmed. The caller keeps project admission closed while
+// acting on an idle result. An unreadable owner record prevents removal.
+func CheckOperationsInUse(cardsDir string) (bool, error) {
+	work := filepath.Join(cardsDir, checkWorkFolder)
+	entries, err := os.ReadDir(work)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	for _, entry := range entries {
+		id := entry.Name()
+		if !opIDPattern.MatchString(id) {
+			continue
+		}
+		dir := filepath.Join(work, id)
+		fd, busy, err := tryCheckOperationLock(dir)
+		if err != nil || busy {
+			return busy, err
+		}
+		owner, _, readErr := readCheckOperationOwner(dir, id)
+		if err := errors.Join(readErr, unix.Flock(fd, unix.LOCK_UN), unix.Close(fd)); err != nil {
+			return false, err
+		}
+		if len(owner.Containers) > 0 {
+			return true, nil
+		}
+	}
+	return false, nil
+}
 
 // CheckProject copies the open build's builder working files into a protected
 // per-operation copy and runs go test ./... for every Go module in it in
@@ -248,33 +283,24 @@ func (c *ControlPlane) recoverCheckOperations() (retErr error) {
 
 // recoverCheckOperation recovers the operation directory id under the
 // directory's own lock, or skips it while a check helper holds that lock.
-func (c *ControlPlane) recoverCheckOperation(span trace.Span, id string) error {
+func (c *ControlPlane) recoverCheckOperation(span trace.Span, id string) (err error) {
 	dir := filepath.Join(c.checkWorkDir, id)
-	fd, err := unix.Open(dir, openDirFlags, 0)
-	if err != nil {
-		return fmt.Errorf("open operation directory %s: %w", dir, err)
-	}
-	defer unix.Close(fd)
-	if err := unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB); err != nil {
-		if errors.Is(err, unix.EWOULDBLOCK) {
-			span.AddEvent("operation_in_progress_skipped", trace.WithAttributes(attribute.String("highbay.check.op_id", id)))
-			return nil
-		}
-		return fmt.Errorf("lock operation directory %s: %w", dir, err)
-	}
-	raw, err := os.ReadFile(filepath.Join(dir, ownerFile))
-	if errors.Is(err, os.ErrNotExist) {
-		span.AddEvent("ownerless_scratch_removed", trace.WithAttributes(attribute.String("highbay.check.op_id", id)))
-		return removeOperationScratch(dir)
-	}
+	fd, busy, err := tryCheckOperationLock(dir)
 	if err != nil {
 		return err
 	}
-	owner, err := decodeCheckOwner(raw, id)
+	if busy {
+		span.AddEvent("operation_in_progress_skipped", trace.WithAttributes(attribute.String("highbay.check.op_id", id)))
+		return nil
+	}
+	defer func() { err = errors.Join(err, unix.Flock(fd, unix.LOCK_UN), unix.Close(fd)) }()
+	owner, exists, err := readCheckOperationOwner(dir, id)
 	if err != nil {
-		// Which containers may still pin this directory is unknown, so it
-		// stays whole.
-		return fmt.Errorf("decode %s; kept the operation directory: %w", filepath.Join(dir, ownerFile), err)
+		return err
+	}
+	if !exists {
+		span.AddEvent("ownerless_scratch_removed", trace.WithAttributes(attribute.String("highbay.check.op_id", id)))
+		return removeOperationScratch(dir)
 	}
 	engine := c.checker.Reopen(owner.Docker, owner.Host, filepath.Join(dir, "docker-config"))
 	span.AddEvent("retained_containers_retried", trace.WithAttributes(
@@ -306,6 +332,39 @@ func (c *ControlPlane) recoverCheckOperation(span trace.Span, id string) error {
 	}
 	errs = append(errs, writeOwnerRecord(dir, owner))
 	return errors.Join(errs...)
+}
+
+// tryCheckOperationLock holds a directory only when the helper does not own it.
+func tryCheckOperationLock(dir string) (int, bool, error) {
+	fd, err := unix.Open(dir, openDirFlags, 0)
+	if err != nil {
+		return -1, false, fmt.Errorf("open operation directory %s: %w", dir, err)
+	}
+	if err := unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		closeErr := unix.Close(fd)
+		if errors.Is(err, unix.EWOULDBLOCK) {
+			return -1, true, closeErr
+		}
+		return -1, false, errors.Join(fmt.Errorf("lock operation directory %s: %w", dir, err), closeErr)
+	}
+	return fd, false, nil
+}
+
+// readCheckOperationOwner returns the verified ownership record when one was published.
+func readCheckOperationOwner(dir, id string) (checkOwner, bool, error) {
+	path := filepath.Join(dir, ownerFile)
+	raw, err := readCardRegularFileNoFollow(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return checkOwner{}, false, nil
+	}
+	if err != nil {
+		return checkOwner{}, false, err
+	}
+	owner, err := decodeCheckOwner(raw, id)
+	if err != nil {
+		return checkOwner{}, false, fmt.Errorf("decode %s; kept the operation directory: %w", path, err)
+	}
+	return owner, true, nil
 }
 
 // checkProject runs check_project's operation inside the check helper: it

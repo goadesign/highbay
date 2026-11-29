@@ -77,3 +77,16 @@ func TestWorkspaceGitAdmission(t *testing.T) {
 		}
 	}
 }
+
+// TestSharedBuildCacheRejectsWorkspaceBeforeWriting verifies that a bad
+// operator cache path is refused before creating any cache or project state.
+func TestSharedBuildCacheRejectsWorkspaceBeforeWriting(t *testing.T) {
+	workspace, err := abspath.Eval(t.TempDir())
+	require.NoError(t, err)
+	state, err := project.Discover(workspace, workspace)
+	require.NoError(t, err)
+	_, err = configureProjectWorkspace(state)
+	require.ErrorContains(t, err, "build cache directory")
+	assert.NoDirExists(t, filepath.Join(workspace, "build-cache"))
+	assert.NoDirExists(t, state.Dir)
+}

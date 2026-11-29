@@ -144,6 +144,7 @@ func TestAssignmentWaitReturnsTheListAndItsVersion(t *testing.T) {
 // server's own lifetime ends, an open wait returns the unchanged list at
 // once, without its bounded wait or another read.
 func TestAssignmentWaitEndsWhenTheServerStops(t *testing.T) {
+	t.Parallel()
 	for _, signal := range []string{"the host begins to stop", "the server's lifetime ends"} {
 		t.Run(signal, func(t *testing.T) {
 			stopping, stop := context.WithCancel(context.Background())
@@ -244,6 +245,7 @@ func TestAssignmentWaitBoundsASlowRead(t *testing.T) {
 // with its new state, and acceptance removes it, so the wait returns an empty
 // list and the full assignment read says the tests were accepted.
 func TestTestWriterWaitEndsOnEachVerdict(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	agreed := confirmAgreedTerms(t, cp, "chg")
 	_, err := cp.StartBuild(agreedUser, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: agreed.RequestRevision})

@@ -2,6 +2,7 @@ package controlplane
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -19,6 +20,7 @@ import (
 // and checks that a new one on the same directory serves the same card,
 // owner and revision and can verify it.
 func TestCardsSurviveANewControlPlane(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	cfg := verificationConfig(t)
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
@@ -86,6 +88,7 @@ func TestCardsSurviveANewControlPlane(t *testing.T) {
 // TestCardsDirectoryIsHeldByOneControlPlane checks that a second control
 // plane cannot open a directory that one already holds.
 func TestCardsDirectoryIsHeldByOneControlPlane(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	opts := Options{CardsDir: dir, WorkspaceDir: realTempDir(t), Team: testTeamBinding()}
 	newControlPlane(t, opts)
@@ -126,6 +129,38 @@ func TestCardStoreInUseOnlyProbesExistingLock(t *testing.T) {
 	held, err = CardStoreInUse(dir)
 	require.NoError(t, err)
 	assert.False(t, held)
+
+	idle, err := WithIdleCardStore(dir, func() error {
+		held, probeErr := CardStoreInUse(dir)
+		require.NoError(t, probeErr)
+		assert.True(t, held, "the card-store lock remains held while maintenance runs")
+		second, startErr := openCardStore(dir)
+		if second != nil {
+			assert.NoError(t, second.close())
+		}
+		assert.ErrorContains(t, startErr, "in use")
+		return nil
+	})
+	require.NoError(t, err)
+	assert.True(t, idle)
+
+	fresh := filepath.Join(t.TempDir(), "initial-cards")
+	idle, err = WithIdleCardStore(fresh, func() error {
+		held, probeErr := CardStoreInUse(fresh)
+		require.NoError(t, probeErr)
+		assert.True(t, held, "maintenance owns the writer lock before the first server starts")
+		other, openErr := openCardStore(fresh)
+		if other != nil {
+			assert.NoError(t, other.close())
+		}
+		assert.ErrorContains(t, openErr, "in use")
+		return nil
+	})
+	require.NoError(t, err)
+	assert.True(t, idle)
+	held, err = CardStoreInUse(fresh)
+	require.NoError(t, err)
+	assert.False(t, held)
 }
 
 // TestCardStoreCloseReleasesDuplicatedLock checks the shutdown contract even
@@ -156,7 +191,12 @@ func TestCardStoreCloseReleasesDuplicatedLock(t *testing.T) {
 // TestUnreadableCardsAreErrors checks that a saved card file that is not a
 // complete, consistent card fails the call instead of being skipped.
 func TestUnreadableCardsAreErrors(t *testing.T) {
+	t.Parallel()
 	saved := confirmedCardFile(t)
+	var file struct {
+		Card struct{ RequestRevision string } `json:"card"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(saved), &file))
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	cases := []struct {
 		name    string
@@ -169,6 +209,16 @@ func TestUnreadableCardsAreErrors(t *testing.T) {
 		{"trailing data", saved + "}", "trailing data"},
 		{"content changed after saving", strings.Replace(saved, "Refunds up to $50 are instant.", "Refunds up to $500 are instant.", 1), "does not match its request_revision"},
 		{"only an ID and owner", `{"card":{"ChangeID":"chg"},"owner":"alice@example.com","design_source":""}`, "unknown status"},
+		{
+			"recorded answers for another revision",
+			strings.TrimSuffix(saved, "}") + `,"answer_draft":{"base_revision":"0000","answers":{"chg-ambiguity-01":"with_tax"}}}`,
+			"recorded answers that are not for its latest revision",
+		},
+		{
+			"a recorded answer to a question the card does not ask",
+			strings.TrimSuffix(saved, "}") + `,"answer_draft":{"base_revision":"` + file.Card.RequestRevision + `","answers":{"chg-ambiguity-09":"with_tax"}}}`,
+			"a recorded answer its latest revision does not ask for",
+		},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -183,6 +233,7 @@ func TestUnreadableCardsAreErrors(t *testing.T) {
 // TestCardFilesStayInsideTheDirectory checks that card file names come from
 // a hash of the change ID.
 func TestCardFilesStayInsideTheDirectory(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	path := cp.cards.path("../../etc/passwd")
 	assert.Equal(t, cp.cards.dir, filepath.Dir(path))
@@ -193,6 +244,7 @@ func TestCardFilesStayInsideTheDirectory(t *testing.T) {
 // approve_merge waits on the promotion target and checks that the approval
 // writes nothing to the directory a new control plane now holds.
 func TestRequestsFinishingAfterCloseDoNotWrite(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	spec := reportSpec{
 		SuiteID: "orders_acceptance", SuiteCommit: strings.Repeat("b", 40), Environment: "sim",
@@ -232,6 +284,7 @@ func TestRequestsFinishingAfterCloseDoNotWrite(t *testing.T) {
 // errCardsClosed and writes nothing to the directory the new control plane
 // holds: no card for a proposal, and the card unchanged for a revision.
 func TestProposalsAndRevisionsFinishingAfterCloseDoNotWrite(t *testing.T) {
+	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	// open returns a control plane on a new cards directory whose next span
 	// named held stops at its start until hold is released.
@@ -305,6 +358,7 @@ func TestProposalsAndRevisionsFinishingAfterCloseDoNotWrite(t *testing.T) {
 // checks that a confirm_intent that cannot be saved leaves the saved card as
 // it was.
 func TestAFailedSaveKeepsThePreviousCard(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	cp := newControlPlane(t, Options{CardsDir: dir})
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
@@ -329,6 +383,7 @@ func TestAFailedSaveKeepsThePreviousCard(t *testing.T) {
 // while with promotion settings whose release binaries cannot be read it is
 // returned in UnverifiedApproval without mutating the saved card on disk.
 func TestASavedApprovalNeedsAPromotionTarget(t *testing.T) {
+	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	recorded := &genhighbay.ApprovalItem{
 		ApprovedBy: "alice@example.com", ReportDigest: strings.Repeat("d", 64), CandidateCommit: strings.Repeat("c", 40),
@@ -375,6 +430,7 @@ func TestASavedApprovalNeedsAPromotionTarget(t *testing.T) {
 // TestSource field) decodes and stays visible while the selected stored
 // evaluator matches its SuiteCommit, independently of build assignments.
 func TestSavedCardInTodaysUntaggedFormWithApprovalDecodes(t *testing.T) {
+	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	suiteCommit := strings.Repeat("b", 40)
 	candidateCommit := strings.Repeat("c", 40)
@@ -427,6 +483,7 @@ func TestSavedCardInTodaysUntaggedFormWithApprovalDecodes(t *testing.T) {
 // saves current card data without response-only UnverifiedApproval, across
 // nil/empty collections and optional Approval/UIComposition fields.
 func TestCurrentSavedCardRoundTripExcludesResponseOnlyApproval(t *testing.T) {
+	t.Parallel()
 	confirmedBy := "alice@example.com"
 	cases := []struct {
 		name string
@@ -544,6 +601,7 @@ func confirmedCardFile(t *testing.T) string {
 // save that crashed before its rename would, and checks that a new control
 // plane still serves the saved card and that the next save succeeds.
 func TestAnUnfinishedSaveIsHarmless(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	workspace := realTempDir(t)
 	first := newControlPlane(t, Options{CardsDir: dir, WorkspaceDir: workspace})
@@ -577,6 +635,7 @@ func TestAnUnfinishedSaveIsHarmless(t *testing.T) {
 // valid (TestChangeIDsMustBeValidUTF8), and answer keys are code-owned
 // ambiguity IDs.
 func TestCardsWithInvalidUTF8RoundTrip(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	confirmedBy := "alice\xff"
 	card := &genhighbay.ChangeCardResult{ChangeID: "chg", Status: StatusConfirmed, Prompt: "Refunds \xff", ConfirmedBy: &confirmedBy}
@@ -593,6 +652,7 @@ func TestCardsWithInvalidUTF8RoundTrip(t *testing.T) {
 // TestStagingDoesNotFollowLinks plants a link at the staging name and checks
 // that a save fails instead of writing through it.
 func TestStagingDoesNotFollowLinks(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	victim := filepath.Join(t.TempDir(), "victim")
 	require.NoError(t, os.WriteFile(victim, []byte("keep"), 0o600))
@@ -610,6 +670,7 @@ func TestStagingDoesNotFollowLinks(t *testing.T) {
 // TestChangeIDsMustBeValidUTF8 checks that propose_change rejects an ID that
 // could not be found again once saved.
 func TestChangeIDsMustBeValidUTF8(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	_, err := cp.ProposeChange(WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser}),
 		&genhighbay.ProposeChangePayload{ChangeID: "chg\xff", Prompt: "Refunds up to $50 are instant.", Analysis: refundAnalysis("Refunds up to $50 are instant.")})
@@ -621,6 +682,7 @@ func TestChangeIDsMustBeValidUTF8(t *testing.T) {
 // invalid UTF-8, which only a Go authenticator can supply, is treated as
 // unauthenticated, so no card is saved under an owner it could not match.
 func TestPrincipalIDsMustBeValidUTF8(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	bad := WithPrincipal(context.Background(), Principal{ID: "alice\xff", CallerID: "alice\xff", Kind: CallerUser})
 	_, err := cp.ProposeChange(bad, &genhighbay.ProposeChangePayload{ChangeID: "chg", Prompt: "Refunds up to $50 are instant.", Analysis: refundAnalysis("Refunds up to $50 are instant.")})
@@ -636,6 +698,7 @@ func TestPrincipalIDsMustBeValidUTF8(t *testing.T) {
 // never evaluates creates no design evaluator workspace, that one that did
 // removes it on Close, and that it refuses evaluations afterwards.
 func TestCloseRemovesTheEvaluatorWorkspace(t *testing.T) {
+	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	incomplete := &genhighbay.DesignSnapshot{Files: map[string]string{"design/design.go": "package design\n"}}
 

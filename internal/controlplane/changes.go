@@ -153,6 +153,10 @@ func (c *ControlPlane) changeList(ctx context.Context, span trace.Span, owner st
 	if err == nil {
 		provenance, madeFromFound, err = c.cards.loadMadeFrom()
 	}
+	var queue buildQueueFile
+	if err == nil {
+		queue, err = c.cards.loadBuildQueue()
+	}
 	activeFound := found && !buildDropped(provenance, saved)
 	c.mu.RUnlock()
 	if err != nil {
@@ -168,6 +172,7 @@ func (c *ControlPlane) changeList(ctx context.Context, span trace.Span, owner st
 		return strings.Compare(a.card.ChangeID, b.card.ChangeID)
 	})
 	buildVersions := make([]string, 0, len(records))
+	var openBuild *genhighbay.OpenBuildSummary
 	items := make([]*genhighbay.ChangeListItem, 0, len(records))
 	for _, record := range records {
 		build, err := c.changeBuild(ctx, record, saved, found, draftedBeforeDrop(record, provenance))
@@ -184,6 +189,14 @@ func (c *ControlPlane) changeList(ctx context.Context, span trace.Span, owner st
 		}
 		sum := sha256.Sum256(raw)
 		buildVersions = append(buildVersions, hex.EncodeToString(sum[:]))
+		if started, ok := build.Build.AsStarted(); ok && activeFound && saved.ChangeID == record.card.ChangeID {
+			if kind := started.Taking.Kind(); kind != genhighbay.BuildTakingKindMerged && kind != genhighbay.BuildTakingKindDropped {
+				openBuild = &genhighbay.OpenBuildSummary{
+					ChangeID: saved.ChangeID, RequestRevision: saved.RequestRevision,
+					StartedAt: saved.StartedAt.UTC().Format(time.RFC3339Nano),
+				}
+			}
+		}
 		item := &genhighbay.ChangeListItem{
 			ChangeID:        record.card.ChangeID,
 			Summary:         record.card.Summary,
@@ -234,6 +247,36 @@ func (c *ControlPlane) changeList(ctx context.Context, span trace.Span, owner st
 			draftState = firstChangeDraftState(storyState, hasDraft, initCompleted)
 		}
 	}
+	// The branch the open build would merge into. Only an open build that has
+	// not been merged needs it, and a build implies the project's Git
+	// repository exists. A failed read keeps the list working without a merge
+	// target, as merge_change reads the branch again before any write; span
+	// records the cause.
+	var targetBranch *string
+	if initializing == nil && openBuild != nil {
+		c.workspaceMu.RLock()
+		workspace := c.activeWorkspaceDir
+		c.workspaceMu.RUnlock()
+		branch, attached, err := checkedOutBranch(ctx, workspace)
+		switch {
+		case err != nil:
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "read checked-out branch")
+		case attached:
+			targetBranch = &branch
+		}
+	}
+	// The queue belongs to the project owner: other principals see it empty.
+	if owner != c.team.Owner {
+		queue = buildQueueFile{}
+	}
+	buildQueue := make([]*genhighbay.QueuedBuildItem, len(queue.Entries))
+	for i, entry := range queue.Entries {
+		buildQueue[i] = &genhighbay.QueuedBuildItem{ChangeID: entry.ChangeID, RequestRevision: entry.RequestRevision}
+		if entry.LastError != "" {
+			buildQueue[i].LastError = &entry.LastError
+		}
+	}
 	// The team and its conversation are what the owner last observed, read
 	// without calling herdr-core or Chorus, so a new message or a role's
 	// changed state ends a wait the same way a saved card does.
@@ -250,16 +293,21 @@ func (c *ControlPlane) changeList(ctx context.Context, span trace.Span, owner st
 		}
 	}
 	raw, err := json.Marshal(struct {
-		Changes           []*genhighbay.ChangeListItem `json:"changes"`
-		Builds            []string                     `json:"builds"`
-		ApprovalAvailable bool                         `json:"approval_available"`
-		Team              *genhighbay.TeamSnapshot     `json:"team"`
-		Conversation      *genhighbay.TeamConversation `json:"conversation"`
-		StoryEvaluation   storyEvaluationVersion       `json:"story_evaluation"`
-		LiveTarget        liveTargetVersion            `json:"live_target"`
-		Initializing      *string                      `json:"initializing,omitempty"`
-		DraftState        *string                      `json:"draft_state,omitempty"`
-	}{items, buildVersions, approvalAvailable, team, conversation, story, c.liveTargetVersion(), initializing, draftState})
+		Changes           []*genhighbay.ChangeListItem  `json:"changes"`
+		Builds            []string                      `json:"builds"`
+		ApprovalAvailable bool                          `json:"approval_available"`
+		Team              *genhighbay.TeamSnapshot      `json:"team"`
+		Conversation      *genhighbay.TeamConversation  `json:"conversation"`
+		StoryEvaluation   storyEvaluationVersion        `json:"story_evaluation"`
+		LiveTarget        liveTargetVersion             `json:"live_target"`
+		Initializing      *string                       `json:"initializing,omitempty"`
+		DraftState        *string                       `json:"draft_state,omitempty"`
+		TargetBranch      *string                       `json:"target_branch,omitempty"`
+		BuildQueue        []*genhighbay.QueuedBuildItem `json:"build_queue"`
+		BuildPaused       bool                          `json:"build_paused"`
+		OpenBuild         *genhighbay.OpenBuildSummary  `json:"open_build,omitempty"`
+	}{items, buildVersions, approvalAvailable, team, conversation, story, c.liveTargetVersion(), initializing, draftState, targetBranch,
+		buildQueue, queue.Paused, openBuild})
 	if err != nil {
 		err = fmt.Errorf("encode change list version: %w", err)
 		span.RecordError(err)
@@ -273,6 +321,10 @@ func (c *ControlPlane) changeList(ctx context.Context, span trace.Span, owner st
 		ApprovalAvailable: approvalAvailable,
 		InitializingPhase: initializing,
 		DraftState:        draftState,
+		TargetBranch:      targetBranch,
+		BuildQueue:        buildQueue,
+		BuildPaused:       queue.Paused,
+		OpenBuild:         openBuild,
 	}, nil
 }
 

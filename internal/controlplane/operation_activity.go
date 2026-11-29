@@ -1,0 +1,95 @@
+// This file gives agent work operations their browser-visible activity labels.
+package controlplane
+
+import genhighbay "github.com/goadesign/highbay/gen/highbay"
+
+// operationActivity records a work step before the endpoint starts it and
+// returns its completion callback. Polling and browsing have no step.
+type operationActivity func(Principal, string, any) func(result any, accepted bool)
+
+// beginOperationActivity reads the worker's build from its owner before the
+// endpoint starts. It leaves long operations visible while they are running.
+// An operation refusal restores prior work without changing a newer step.
+func (c *ControlPlane) beginOperationActivity(
+	principal Principal, name string, req any,
+) func(result any, accepted bool) {
+	if principal.ID != c.team.Owner {
+		return nil
+	}
+	switch principal.Kind {
+	case CallerGuide, CallerBuilder, CallerTestWriter:
+	default:
+		return nil
+	}
+	changeID, step := agentWorkStep(name, req)
+	if step == "" {
+		return nil
+	}
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	var build *BuildIdentity
+	if principal.Kind == CallerGuide {
+		if changeID != "" {
+			if _, err := c.ownedCard(principal, changeID); err != nil {
+				return nil
+			}
+		}
+	} else {
+		saved, found, err := c.cards.loadOpenBuild()
+		if err != nil || !found || changeID != "" && changeID != saved.ChangeID {
+			return nil
+		}
+		active, err := c.activeBuildFound(saved, found)
+		if err != nil || !active || !c.usableBuild(saved) {
+			return nil
+		}
+		changeID = saved.ChangeID
+		build = &BuildIdentity{ChangeID: changeID, StartedAt: saved.StartedAt}
+	}
+	finish := c.team.Service.RecordRoleActivity(string(principal.Kind), changeID, step, build)
+	if finish == nil {
+		return nil
+	}
+	return func(result any, accepted bool) {
+		var savedChangeID string
+		if accepted && name == "propose_change" {
+			savedChangeID = result.(*genhighbay.ChangeCardResult).ChangeID
+		}
+		finish(accepted, savedChangeID)
+	}
+}
+
+// agentWorkStep names recognized operations. A new proposal has no saved
+// change yet. For a worker an empty ID selects its current owned build.
+func agentWorkStep(name string, req any) (changeID, step string) {
+	switch name {
+	case "init_project":
+		return "", "Preparing the project"
+	case "update_draft":
+		return "", "Updating the design draft"
+	case "refresh_story":
+		return "", "Evaluating planned behavior"
+	case "propose_change":
+		return "", "Preparing the proposal"
+	case "revise_change":
+		return req.(*genhighbay.ReviseChangePayload).ChangeID, "Revising the proposal"
+	case "get_builder_assignment":
+		return req.(*genhighbay.GetBuilderAssignmentPayload).ChangeID, "Implementing the change"
+	case "generate_code":
+		return "", "Generating code"
+	case "check_project":
+		return "", "Checking the code"
+	case "update_dependencies":
+		return "", "Updating dependencies"
+	case "start_live_target":
+		return req.(*genhighbay.StartLiveTargetPayload).ChangeID, "Trying prompts"
+	case "verify_change":
+		return req.(*genhighbay.VerifyChangePayload).ChangeID, "Verifying the change"
+	case "get_test_writer_assignment":
+		return req.(*genhighbay.GetTestWriterAssignmentPayload).ChangeID, "Writing tests"
+	case "report_tests_finished":
+		return req.(*genhighbay.ReportTestsFinishedPayload).ChangeID, "Submitting tests"
+	default:
+		return "", ""
+	}
+}

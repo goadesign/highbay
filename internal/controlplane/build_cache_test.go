@@ -15,6 +15,7 @@ import (
 // TestNewRequiresBuildCacheForExecution refuses missing inputs without deriving
 // an operation cache, and validates the supplied cache against the workspace.
 func TestNewRequiresBuildCacheForExecution(t *testing.T) {
+	t.Parallel()
 	for _, source := range []string{"stored", "written"} {
 		t.Run(source, func(t *testing.T) {
 			opts := Options{CardsDir: t.TempDir(), WorkspaceDir: t.TempDir(), RunsDir: t.TempDir(), Team: testTeamBinding()}
@@ -36,6 +37,7 @@ func TestNewRequiresBuildCacheForExecution(t *testing.T) {
 // TestProjectCompilerCacheOutlivesEvaluators exercises the default server's
 // evaluator and its fresh init generator against one retained compiler cache.
 func TestProjectCompilerCacheOutlivesEvaluators(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("compiles real design programs")
 	}
@@ -43,7 +45,10 @@ func TestProjectCompilerCacheOutlivesEvaluators(t *testing.T) {
 	cp := newControlPlane(t, Options{
 		CardsDir: t.TempDir(), WorkspaceDir: t.TempDir(), BuildCacheDir: cache,
 	})
-	files := testmodule.Snapshot(t, "", architectureTestDesign)
+	files := testmodule.Snapshot(t, "", `package design
+import . "goa.design/goa/v3/dsl"
+var _ = Service("orders", func() { Method("get", func() { Result(String) }) })
+`)
 	result, err := cp.evaluator.Evaluate(t.Context(), files)
 	require.NoError(t, err)
 	assert.NotEmpty(t, result.SystemName)

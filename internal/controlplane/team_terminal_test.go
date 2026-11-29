@@ -71,6 +71,7 @@ func (d *terminalDialer) DialContext(
 // Each case listens on a loopback port for a few milliseconds: an upgrade
 // takes over a real connection, which a recorded response cannot provide.
 func TestRoleTerminalStream(t *testing.T) {
+	t.Parallel()
 	const owner = "alice@example.com"
 	// serve starts one project's handler on a listening server.
 	serve := func(t *testing.T) (*ControlPlane, *teamServiceFixture, *httptest.Server) {
@@ -231,6 +232,7 @@ func (c *closeCountingConn) Close() error {
 // Each case listens on a loopback port for a few milliseconds, as an upgrade
 // needs a real connection.
 func TestRoleTerminalStreamClosesItsConnection(t *testing.T) {
+	t.Parallel()
 	const owner = "alice@example.com"
 	// dial opens the builder's terminal on a new server and returns the
 	// viewer's connection and the server's count of closed connections.
@@ -286,6 +288,7 @@ func TestRoleTerminalStreamClosesItsConnection(t *testing.T) {
 // connection it had just upgraded, since nothing else would. An upgrade
 // before that is recorded for the request and closed with it, once.
 func TestTerminalUpgradeAfterTheStreamEnded(t *testing.T) {
+	t.Parallel()
 	upgrader := &terminalUpgrader{upgrader: websocket.Upgrader{CheckOrigin: sameOriginUpgrade, HandshakeTimeout: terminalWriteWait}}
 	// serve upgrades one request with holder, after prepare ran on it, and
 	// reports the upgrader's error.

@@ -189,7 +189,7 @@ var _ = Service("orders", func() {
 	gitCommitAll(t, project, "Create the release approval project")
 	cardsDir := t.TempDir()
 	team := &workflowTeamFixture{}
-	opts := controlplane.Options{BuildCacheDir: t.TempDir(),
+	opts := controlplane.Options{BuildCacheDir: testmodule.CompilerCache(t),
 		CardsDir: cardsDir, WorkspaceDir: project,
 		Verification: &controlplane.VerificationConfig{Plan: verify.Plan{SuiteCommit: suiteCommit}},
 		Team:         &controlplane.TeamBinding{Owner: "alice@example.com", Service: team},
@@ -202,6 +202,9 @@ var _ = Service("orders", func() {
 	card, err := cp.ProposeChange(alice, &genhighbay.ProposeChangePayload{
 		ChangeID: "chg", Prompt: "Refunds up to $50 are instant.", Analysis: confirmedAnalysis(), StoryRefreshOpID: refresh.OpID,
 	})
+	require.NoError(t, err)
+	// This test starts the build itself, so agreeing must not start it first.
+	_, err = cp.SetBuildPaused(alice, &genhighbay.SetBuildPausedPayload{Paused: true})
 	require.NoError(t, err)
 	card, err = cp.ConfirmIntent(alice, &genhighbay.ConfirmIntentPayload{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Answers: map[string]string{}, Examples: card.Examples})
 	require.NoError(t, err)
@@ -305,18 +308,10 @@ func (f *workflowTeamFixture) ReadConversation(context.Context) (*genhighbay.Tea
 }
 
 // SendMessage refuses: this fixture has no conversation to post to.
-func (f *workflowTeamFixture) SendMessage(context.Context, *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error) {
+func (f *workflowTeamFixture) SendMessage(
+	context.Context, *genhighbay.SendTeamMessagePayload, []controlplane.RequestedAnswer,
+) (*genhighbay.TeamMessage, error) {
 	return nil, errors.New("the test host has no conversation")
-}
-
-// InterruptRole refuses: this fixture runs no agent.
-func (f *workflowTeamFixture) InterruptRole(context.Context, string) error {
-	return errors.New("the test host runs no agents")
-}
-
-// StopRole refuses: this fixture runs no agent.
-func (f *workflowTeamFixture) StopRole(context.Context, string) error {
-	return errors.New("the test host runs no agents")
 }
 
 // RestartRole refuses: this fixture runs no agent.
@@ -367,6 +362,11 @@ func (f *workflowTeamFixture) RegisterBuildRoles(context.Context, controlplane.B
 
 // BindAssignments accepts the control plane's assignment reader before supervision starts.
 func (f *workflowTeamFixture) BindAssignments(controlplane.AssignmentReader) {}
+
+// RecordRoleActivity ignores activity in the promotion fixture.
+func (f *workflowTeamFixture) RecordRoleActivity(string, string, string, *controlplane.BuildIdentity) func(bool, string) {
+	return nil
+}
 
 // Supervise ends with its owning control plane and starts no background worker.
 func (f *workflowTeamFixture) Supervise(ctx context.Context, _ controlplane.AssignmentReader) error {

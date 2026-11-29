@@ -33,6 +33,7 @@ import (
 // complete analysis of the confirmed card saves a proposed revision in
 // needs_confirmation beside it, which a later revision over MCP replaces.
 func TestReviseChangeOverHTTPAndMCP(t *testing.T) {
+	t.Parallel()
 	aliceCtx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	bobCtx := WithPrincipal(context.Background(), Principal{ID: "bob@example.com", CallerID: "bob@example.com", Kind: CallerUser})
 	cp := newControlPlane(t, Options{})
@@ -162,11 +163,12 @@ func TestReviseChangeOverHTTPAndMCP(t *testing.T) {
 // TestReviseChangeSavesARevisionThatOnlyItsContentDetermines verifies what a
 // revision keeps and drops: it enters needs_confirmation with no answers,
 // confirmed_by or approval while the confirmed revision beside it keeps its
-// own, numbers its questions afresh from 01,
+// own, gives a question with new text an ID the revised revision does not use,
 // binds its ui_composition to its own request_revision, and gets the same
 // request_revision as an earlier revision whose saved content it repeats
 // exactly, because request_revision is a digest of that content alone.
 func TestReviseChangeSavesARevisionThatOnlyItsContentDetermines(t *testing.T) {
+	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	cp := newControlPlane(t, buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(), Verification: verificationConfig(t)}))
 
@@ -233,7 +235,7 @@ choice = AmbiguityChoiceCard(1, "Shipping changes who waits")`
 	})
 	require.NoError(t, err)
 	require.Len(t, r2.Ambiguities, 1)
-	assert.Equal(t, "rev-ambiguity-01", r2.Ambiguities[0].ID, "a revision numbers its questions afresh")
+	assert.Equal(t, "rev-ambiguity-02", r2.Ambiguities[0].ID, "a question with new text is a new question")
 	assert.Equal(t, "Does shipping count toward the limit?", r2.Ambiguities[0].Question)
 	require.NotNil(t, r2.UIComposition)
 	assert.Equal(t, program, r2.UIComposition.Program)
@@ -266,6 +268,7 @@ choice = AmbiguityChoiceCard(1, "Shipping changes who waits")`
 // saved and every other one is refused as a conflict, because a revision is
 // saved only while the card still has the caller's request_revision.
 func TestReviseChangeConcurrentRevisionsSaveOnlyOne(t *testing.T) {
+	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	cp := newControlPlane(t, Options{})
 	r1 := mustPropose(t, cp, alice, "chg", "Refunds up to $50 are instant.", refundAnalysis("Refunds up to $50 are instant."))
@@ -321,6 +324,7 @@ func TestReviseChangeConcurrentRevisionsSaveOnlyOne(t *testing.T) {
 // workspace design/*.go changes on disk, fails if a saved Story field is
 // modified on disk.
 func TestSavedStoriesStayPairedWithTheirSourceAcrossConfirmAndRevise(t *testing.T) {
+	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	wsDir := t.TempDir()
 	writeWorkspaceFiles(t, wsDir, validWorkspaceStub("package design // refunds\n"))
@@ -422,6 +426,7 @@ func TestSavedStoriesStayPairedWithTheirSourceAcrossConfirmAndRevise(t *testing.
 // TestStoryWithActorsAndNoFlowsSurvivesReloadAndIdenticalRevision proves that
 // an unfinished Story stays paired with its source and has a stable revision.
 func TestStoryWithActorsAndNoFlowsSurvivesReloadAndIdenticalRevision(t *testing.T) {
+	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	workspace := t.TempDir()
 	writeWorkspaceFiles(t, workspace, validWorkspaceStub("package design // actor draft\n"))
@@ -486,6 +491,7 @@ func TestStoryWithActorsAndNoFlowsSurvivesReloadAndIdenticalRevision(t *testing.
 //   - adopting a succeeded refresh with zero Stories equals adopting none
 //     (Stories is nil, omitted from the saved card file and revision digest).
 func TestAdoptStoryRefreshOnProposeAndRevise(t *testing.T) {
+	t.Parallel()
 	aliceCtx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	wsDir := t.TempDir()
 	snapshot := map[string]string{
@@ -671,6 +677,7 @@ func TestAdoptStoryRefreshOnProposeAndRevise(t *testing.T) {
 // propose_change and revise_change: each returns an actionable unprocessable
 // error naming refresh_story and leaves card storage unchanged.
 func TestAdoptStoryRefreshRejectionsLeaveCardStorageUnchanged(t *testing.T) {
+	t.Parallel()
 	aliceCtx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	check01 := "check_01"
 	revAnalysis := &genhighbay.CP1RevisionAnalysis{
@@ -951,6 +958,7 @@ func proposalCard(t *testing.T, change *genhighbay.ChangeCardResult) *genhighbay
 // request_revision, so card and proposal files saved before notes were
 // recorded still load with the digests they were saved with.
 func TestReviseChangeRecordsTheRevisionNote(t *testing.T) {
+	t.Parallel()
 	user := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	cardsDir := t.TempDir()
 	options := buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(), Verification: verificationConfig(t), CardsDir: cardsDir})

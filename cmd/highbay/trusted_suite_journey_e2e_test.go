@@ -249,6 +249,10 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 	t.Helper()
 	setupCtx, cancelSetup := context.WithTimeout(t.Context(), journeyOwnerWait)
 	defer cancelSetup()
+	// This journey starts its build itself, so it holds the build queue first:
+	// agreeing would otherwise start the build.
+	_, err := user.SetBuildPaused(setupCtx, &genhighbay.SetBuildPausedPayload{Paused: true})
+	require.NoError(t, err)
 	phaseStart := time.Now()
 	refresh := trustedSuiteRefresh(t, setupCtx, client)
 	t.Logf("refresh: %s", time.Since(phaseStart))
