@@ -333,11 +333,6 @@ func TestViewsPagePreviewsArchitectureBeforeAgree(t *testing.T) {
 	cp := pageControlPlane(t, Options{WorkspaceDir: ws})
 	guide := WithPrincipal(context.Background(), Principal{ID: pageOwner, CallerID: "guide", Kind: CallerGuide})
 	refreshed := seedArchitectureRefreshForTest(t, cp, guide, "orders")
-	openUIProgram := strings.Join([]string{
-		`root = DecisionWorkspace("Refund decisions", [matrix])`,
-		`matrix = PolicySimulatorTable("Tax threshold comparison", 1, [refund])`,
-		`refund = PolicySimulatorRow("Refund at the limit", "Order total $50.00", ["Approved", "Manager review"], 1)`,
-	}, "\n")
 	explanation := "Counting tax lowers the effective merchandise limit in high-tax states."
 	analysis := refundAnalysis(
 		"Preview C4 architecture before Agree.",
@@ -347,7 +342,6 @@ func TestViewsPagePreviewsArchitectureBeforeAgree(t *testing.T) {
 			Options:     []string{"subtotal_only", "total_with_tax"},
 		},
 	)
-	analysis.UIComposition = &openUIProgram
 	proposed, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-arch-pre-agree",
 		Prompt:           "Preview C4 architecture before Agree.",
@@ -379,13 +373,6 @@ blockerJump.click();
 await until(
   () => page.doc.activeElement?.getAttribute("data-ambiguity-id") === input.qId,
   "clicking Agree blocker jump focused More info instead of the first answer option"
-);
-page.$("#highbay-toggle-openui").click();
-await until(() => page.$("#highbay-openui-workspace"), "Compare in table did not open");
-page.$('#highbay-plan-status-badge[data-blocker-jump="true"]').click();
-await until(
-  () => page.doc.activeElement?.getAttribute("data-openui-ambiguity-id") === input.qId,
-  "clicking Agree blocker jump in OpenUI table mode did not focus the unanswered OpenUI option"
 );
 expect(page.sent("POST", "/changes/preview").length === 0, "closed architecture card eagerly sent preview_architecture");
 const archNavLink = page.$('#highbay-section-nav a[href="#highbay-architecture-section"]');

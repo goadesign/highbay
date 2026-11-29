@@ -780,7 +780,7 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("golden_path", func() {
-		Description("Serve the Highbay Golden Path architecture playbook for Goa-AI agentic platforms, followed by the decision component catalog for the optional ui_composition of a propose_change or revise_change analysis.")
+		Description("Serve the Highbay Golden Path architecture playbook for Goa-AI multi-service agentic platforms.")
 		Result(String)
 		Resource("golden_path", "highbay://golden-path", "text/markdown")
 		HTTP(func() {
@@ -1184,6 +1184,7 @@ var _ = Service("highbay", func() {
 	buildMethods()
 	buildQueueMethods()
 	verificationReviewMethod()
+	studioMethods()
 })
 
 // builderCopyRefusals declares a builder tool's open-build and working-copy refusals.

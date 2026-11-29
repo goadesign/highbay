@@ -1096,6 +1096,7 @@ func DecodeApplyUpdateResponse(decoder func(*http.Response) goahttp.Decoder, res
 func unmarshalProjectTeamRoleResponseBodyToProjectProjectTeamRole(v *ProjectTeamRoleResponseBody) *project.ProjectTeamRole {
 	res := &project.ProjectTeamRole{
 		Role:        *v.Role,
+		ServiceKey:  v.ServiceKey,
 		Handle:      *v.Handle,
 		HasTerminal: *v.HasTerminal,
 		Running:     *v.Running,
@@ -1109,6 +1110,7 @@ func unmarshalProjectTeamRoleResponseBodyToProjectProjectTeamRole(v *ProjectTeam
 func unmarshalTeamRoleStateResponseBodyToProjectTeamRoleState(v *TeamRoleStateResponseBody) *project.TeamRoleState {
 	res := &project.TeamRoleState{
 		Role:            *v.Role,
+		ServiceKey:      v.ServiceKey,
 		Handle:          *v.Handle,
 		HasTerminal:     *v.HasTerminal,
 		TerminalManaged: *v.TerminalManaged,

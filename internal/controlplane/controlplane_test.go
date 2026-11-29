@@ -173,7 +173,6 @@ func TestProposeChangeWaitsForUserWithoutQuestions(t *testing.T) {
 	assert.Nil(t, card.ConfirmedBy)
 	assert.Empty(t, card.Ambiguities)
 	assert.Empty(t, card.Answers)
-	assert.Nil(t, card.UIComposition)
 	stored, ok, err := cp.cards.load("chg-instant")
 	require.NoError(t, err)
 	require.True(t, ok)
@@ -602,6 +601,7 @@ var _ = Service("orders", func() {
 		"get_build", "list_builder_assignments", "get_builder_assignment",
 		"list_test_writer_assignments", "get_test_writer_assignment", "report_tests_finished",
 		"wait_for_builder_assignment", "wait_for_test_writer_assignment",
+		"get_studio_snapshot", "submit_design_review",
 	}, toolNames)
 	// The views page reads the server directly; no tool asks a client to
 	// embed a page for its result.

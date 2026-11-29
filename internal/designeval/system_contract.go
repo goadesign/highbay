@@ -1,0 +1,554 @@
+// This file defines the shared Wave 1.5 compiler contract between 4-layer
+// system/suite evaluation (2A-1..3) and the Studio control plane / verification
+// runner (2B-1..3): authored contract file walking, ContractFilesClosure path
+// classification, transitive DesignDeps maps, SystemEvaluation, and SuiteEvaluation.
+package designeval
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"maps"
+	"os"
+	"path"
+	"slices"
+	"strings"
+
+	"golang.org/x/sys/unix"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval/designdoc"
+)
+
+type (
+	// SystemEvaluation holds the complete 4-layer compiler result produced from
+	// an authored system snapshot (Goa/Goa-AI/MCP + Pulse + C4 Model + Story +
+	// modular docs/design/ Markdown) plus its resolved module manifests.
+	SystemEvaluation struct {
+		// Result preserves the core declarations, C4 preview containers/edges,
+		// Goa-AI agent policies/tools, and legacy Story summaries.
+		Result `json:"result"`
+
+		// Outcome is OutcomeSucceeded ("succeeded"), OutcomeSucceededWithDiagnostics
+		// ("succeeded_with_diagnostics"), or OutcomeFailed ("failed").
+		Outcome string `json:"outcome"`
+
+		// DesignDeps maps each module path loaded transitively by the design
+		// packages (go list -deps) to "<effective_version_or_replace>#<go_sum_digest>".
+		// Runtime-only dependencies under services/* stay outside DesignDeps.
+		DesignDeps map[string]string `json:"design_deps,omitempty"`
+
+		// ModelJSON is the serialized goa.design/model JSON string consumed by
+		// ModelViewer and written to diagram/design.json during generation; empty
+		// when the draft has not yet declared a C4 Model (Frame 1 Story-only draft).
+		ModelJSON string `json:"model_json,omitempty"`
+
+		// Bindings supplies resolved Area->Container, Service->Container, and
+		// multi-edge C4 relationship mappings for TraceTick compilation.
+		Bindings CrossLayerBindings `json:"bindings"`
+
+		// Structural captures container, call, stream, confirmation, and area
+		// fingerprints for VerifyOptionTransition and FindSupersededDecisions.
+		Structural StructuralSnapshot `json:"structural"`
+
+		// Areas lists declared Story domain Areas in declaration order.
+		Areas []*genhighbay.StudioAreaItem `json:"areas,omitempty"`
+
+		// Flows lists declared causal Flows (complete and draft) in declaration order.
+		Flows []*genhighbay.StudioFlowItem `json:"flows,omitempty"`
+
+		// Decisions lists all declared Decision Pins across Flows in declaration order.
+		Decisions []*genhighbay.StudioDecisionItem `json:"decisions,omitempty"`
+
+		// TraceTicks lists compiled Step-through TraceTickItems across Flows,
+		// Branches, and Examples.
+		TraceTicks []*genhighbay.TraceTickItem `json:"trace_ticks,omitempty"`
+
+		// ServiceContracts lists per-service Contract Sheet summaries (methods,
+		// agents, tools, streams, pools, and generated isolated client packages).
+		ServiceContracts []*genhighbay.StudioServiceContractItem `json:"service_contracts,omitempty"`
+
+		// PulseStreams lists declared story/pulse Streams and topic payload types.
+		PulseStreams []*genhighbay.StudioPulseStreamItem `json:"pulse_streams,omitempty"`
+
+		// PulsePools lists declared story/pulse Worker Pools and job payload types.
+		PulsePools []*genhighbay.StudioPulsePoolItem `json:"pulse_pools,omitempty"`
+
+		// ParsedDocs holds the raw designdoc inventory and @symbol references.
+		ParsedDocs *designdoc.ParsedDocs `json:"parsed_docs,omitempty"`
+
+		// StudioDocs holds the Studio-ready Markdown & read-only Go source map.
+		StudioDocs *genhighbay.StudioDesignDocsItem `json:"studio_docs,omitempty"`
+
+		// Diagnostics lists all structured 4-layer evaluation diagnostics
+		// (compile_error, unresolved_key, missing_c4_edge, option_mismatch,
+		// missing_doc_anchor, missing_service_doc).
+		Diagnostics []*genhighbay.StudioDesignDiagnosticItem `json:"diagnostics,omitempty"`
+	}
+
+	// ContractFilesClosure bundles the immutable contract files ({design/**/*.go,
+	// services/*/design/**/*.go, diagram/**/*.go, diagram/design.json, gen/**}),
+	// root Go module manifests ({go.mod, go.sum}), and resolved transitive
+	// DesignDeps staged beside eval/ during EvaluateSuite and GenerateSuite.
+	ContractFilesClosure struct {
+		// Files maps clean repository-relative ContractFilesClosure paths to contents.
+		Files map[string]string `json:"files"`
+		// Manifests holds the agreed root {"go.mod": ..., "go.sum": ...}.
+		Manifests map[string]string `json:"manifests"`
+		// DesignDeps holds the agreed transitive design dependency graph
+		// ("<effective_version_or_replace>#<go_sum_digest>") compared before executing eval/ DSL.
+		DesignDeps map[string]string `json:"design_deps"`
+	}
+
+	// SuiteScenario describes one repair or holdout scenario declared in eval/.
+	SuiteScenario struct {
+		// ID is the scenario identifier.
+		ID string `json:"id"`
+		// Holdout is true when the scenario is marked Holdout() in the Suite DSL.
+		Holdout bool `json:"holdout"`
+		// FlowKey is the linked finished Story Flow key when derived from Story.
+		FlowKey string `json:"flow_key,omitempty"`
+		// CoveredExampleIDs lists Change Card / Flow Example IDs covered by this scenario.
+		CoveredExampleIDs []string `json:"covered_example_ids,omitempty"`
+	}
+
+	// SuiteEvaluation holds the result of evaluating an eval/ test module staged
+	// beside a stripped parent ContractFilesClosure (zero services/* implementation).
+	SuiteEvaluation struct {
+		// SuiteID is the evaluated Goa-AI Suite name.
+		SuiteID string `json:"suite_id"`
+		// Environment is the declared runtime dependency profile (for example "sim").
+		Environment string `json:"environment,omitempty"`
+		// Scenarios lists every declared repair and holdout scenario in order.
+		Scenarios []SuiteScenario `json:"scenarios,omitempty"`
+		// DesignDeps maps the effective design dependency graph resolved when
+		// loading eval/, verified equal to the agreed base's DesignDeps.
+		DesignDeps map[string]string `json:"design_deps,omitempty"`
+	}
+)
+
+const (
+	// OutcomeSucceeded indicates zero compile errors and zero 4-layer diagnostics.
+	OutcomeSucceeded = "succeeded"
+	// OutcomeSucceededWithDiagnostics indicates valid Go/DSL evaluation with
+	// structured cross-layer diagnostics (such as Story-only Frame 1).
+	OutcomeSucceededWithDiagnostics = "succeeded_with_diagnostics"
+	// OutcomeFailed indicates a Go syntax/type error or fatal DSL failure.
+	OutcomeFailed = "failed"
+)
+
+// IsAuthoredDesignPath reports whether cleanPath belongs to the authored system
+// contract map saved in DesignSource ({design/**/*.go, services/*/design/**/*.go,
+// diagram/**/*.go, docs/design/**/*.md, docs/design.md}, excluding *_test.go,
+// *_gen.go, hidden paths, and testdata). Generated files (gen/**,
+// diagram/design.json), diagram/layout.json, SVGs, and Go module manifests stay
+// outside DesignSource.
+func IsAuthoredDesignPath(cleanPath string) bool {
+	if cleanPath == "" || !fs.ValidPath(cleanPath) || hasHiddenOrTestdataSegment(cleanPath) {
+		return false
+	}
+	parts := strings.Split(cleanPath, "/")
+	if cleanPath == "docs/design.md" {
+		return true
+	}
+	if strings.HasPrefix(cleanPath, "docs/design/") && strings.HasSuffix(cleanPath, ".md") {
+		return true
+	}
+	if !strings.HasSuffix(cleanPath, ".go") ||
+		strings.HasSuffix(cleanPath, "_test.go") ||
+		strings.HasSuffix(cleanPath, "_gen.go") {
+		return false
+	}
+	if parts[0] == "design" || parts[0] == "diagram" {
+		return true
+	}
+	return len(parts) >= 4 && parts[0] == "services" && parts[2] == "design"
+}
+
+// IsContractClosurePath reports whether cleanPath belongs to ContractFilesClosure:
+// the immutable design + generated contract tree ({design/**/*.go,
+// services/*/design/**/*.go, diagram/**/*.go, diagram/design.json, gen/**})
+// staged beside eval/ and checked byte-for-byte across base_generation updates
+// and candidate verification.
+func IsContractClosurePath(cleanPath string) bool {
+	if cleanPath == "" || !fs.ValidPath(cleanPath) || hasHiddenSegment(cleanPath) {
+		return false
+	}
+	if cleanPath == "diagram/design.json" || strings.HasPrefix(cleanPath, "gen/") {
+		return true
+	}
+	if strings.HasPrefix(cleanPath, "docs/") {
+		return false
+	}
+	return IsAuthoredDesignPath(cleanPath)
+}
+
+// ReadSystemDesignFromRoot walks an os.Root without following internal symlinks
+// and returns the authored DesignSource map ({design, services/*/design,
+// diagram, docs/design}) separately from module manifests ({go.mod, go.sum}).
+func ReadSystemDesignFromRoot(root *os.Root) (authored, manifests map[string]string, err error) {
+	if root == nil {
+		return nil, nil, errors.New("system root is nil")
+	}
+	authored = make(map[string]string)
+	manifests = make(map[string]string, 2)
+
+	rootDir, err := root.Open(".")
+	if err != nil {
+		return nil, nil, err
+	}
+	defer func() { err = errors.Join(err, rootDir.Close()) }()
+
+	for _, manifest := range []string{"go.mod", "go.sum"} {
+		data, exists, readErr := readRegularNoFollow(rootDir, manifest)
+		if readErr != nil {
+			return nil, nil, fmt.Errorf("read %s: %w", manifest, readErr)
+		}
+		if exists {
+			manifests[manifest] = string(data)
+		}
+	}
+
+	for _, top := range []string{"design", "diagram", "docs", "services"} {
+		if walkErr := walkNoFollow(rootDir, top, func(rel string, data []byte) {
+			authored[rel] = string(data)
+		}); walkErr != nil {
+			return nil, nil, walkErr
+		}
+	}
+	return authored, manifests, nil
+}
+
+// AffectedServices derives the sorted list of service keys whose C4 container,
+// Goa/Agent/MCP contracts, isolated client inputs, Flow Examples, or modular
+// docs/design/<svc>.md specification changed between before and after.
+func AffectedServices(
+	before, after *SystemEvaluation,
+	beforeAuthored, afterAuthored map[string]string,
+) []string {
+	if after == nil {
+		return nil
+	}
+	declared := make(map[string]bool, len(after.ServiceContracts))
+	afterBySvc := make(map[string]*genhighbay.StudioServiceContractItem, len(after.ServiceContracts))
+	for _, sc := range after.ServiceContracts {
+		declared[sc.ServiceKey] = true
+		afterBySvc[sc.ServiceKey] = sc
+	}
+	beforeBySvc := make(map[string]*genhighbay.StudioServiceContractItem)
+	if before != nil {
+		for _, sc := range before.ServiceContracts {
+			beforeBySvc[sc.ServiceKey] = sc
+		}
+	}
+
+	affected := make(map[string]bool)
+	for svc, afterContract := range afterBySvc {
+		beforeContract, existed := beforeBySvc[svc]
+		if !existed || !sameServiceSliceInputs(before, beforeContract, after, afterContract) {
+			affected[svc] = true
+		}
+	}
+
+	allPaths := make(map[string]bool, len(beforeAuthored)+len(afterAuthored))
+	for p := range beforeAuthored {
+		allPaths[p] = true
+	}
+	for p := range afterAuthored {
+		allPaths[p] = true
+	}
+	for p := range allPaths {
+		if beforeAuthored[p] == afterAuthored[p] {
+			continue
+		}
+		parts := strings.Split(p, "/")
+		switch {
+		case len(parts) >= 4 && parts[0] == "services" && parts[2] == "design" && declared[parts[1]]:
+			affected[parts[1]] = true
+		case len(parts) == 3 && parts[0] == "docs" && parts[1] == "design" && strings.HasSuffix(parts[2], ".md"):
+			svc := strings.TrimSuffix(parts[2], ".md")
+			if declared[svc] {
+				affected[svc] = true
+			}
+		}
+	}
+
+	return slices.Sorted(maps.Keys(affected))
+}
+
+// EvaluateSystem evaluates a 4-layer system snapshot (authored files + module
+// manifests) and returns its SystemEvaluation. Slice 2A-1 replaces this seam
+// with full 4-layer Goa/Model/Pulse/Story/designdoc compilation.
+func (e *Evaluator) EvaluateSystem(
+	ctx context.Context, authored, manifests map[string]string,
+) (*SystemEvaluation, error) {
+	combined := make(map[string]string, len(authored)+len(manifests))
+	maps.Copy(combined, manifests)
+	for k, v := range authored {
+		if strings.HasSuffix(k, ".go") {
+			combined[k] = v
+		}
+	}
+	var res Result
+	if err := e.admitted(ctx, func(ctx context.Context, workDir string) (err error) {
+		res, err = evaluateWithMatrix(ctx, combined, workDir, e.buildCacheDir, true)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	parsedDocs := designdoc.Parse(authored)
+	return &SystemEvaluation{
+		Result:     res,
+		Outcome:    OutcomeSucceeded,
+		DesignDeps: map[string]string{},
+		ParsedDocs: parsedDocs,
+	}, nil
+}
+
+// EvaluateSuite evaluates an eval/ test module staged beside a stripped parent
+// ContractFilesClosure and verifies its effective DesignDeps match base.DesignDeps.
+// Slice 2A-1 replaces this seam with the full stripped-parent harness.
+func (e *Evaluator) EvaluateSuite(
+	_ context.Context,
+	base ContractFilesClosure,
+	_ map[string]string,
+) (*SuiteEvaluation, error) {
+	return &SuiteEvaluation{
+		DesignDeps: maps.Clone(base.DesignDeps),
+	}, nil
+}
+
+// GenerateSuite generates eval/gen/ (including eval/gen/topology/cluster_gen.go)
+// for an eval/ module staged beside base after verifying its effective DesignDeps.
+// Slice 2A-1 and 2A-3 implement the full suite and multi-binary cluster generator.
+func (e *Evaluator) GenerateSuite(
+	_ context.Context,
+	_ ContractFilesClosure,
+	_ map[string]string,
+) (map[string][]byte, error) {
+	return map[string][]byte{}, nil
+}
+
+// hasHiddenSegment reports whether cleanPath contains any dot-prefixed segment.
+func hasHiddenSegment(cleanPath string) bool {
+	for _, p := range strings.Split(cleanPath, "/") {
+		if strings.HasPrefix(p, ".") {
+			return true
+		}
+	}
+	return false
+}
+
+// sameServiceSliceInputs reports whether beforeContract and afterContract have
+// identical C4 container fingerprints, evaluated StudioServiceContractItem
+// declarations (transports, methods, agents, tools, streams, pools, isolated
+// clients), structural cross-container calls, and Flow Examples touching this
+// service or its hosted Areas.
+func sameServiceSliceInputs(
+	before *SystemEvaluation, beforeContract *genhighbay.StudioServiceContractItem,
+	after *SystemEvaluation, afterContract *genhighbay.StudioServiceContractItem,
+) bool {
+	var beforeKey, afterKey string
+	if beforeContract.ContainerKey != nil {
+		beforeKey = *beforeContract.ContainerKey
+	}
+	if afterContract.ContainerKey != nil {
+		afterKey = *afterContract.ContainerKey
+	}
+	if beforeKey != afterKey {
+		return false
+	}
+	if afterKey != "" && before.Structural.Containers[beforeKey] != after.Structural.Containers[afterKey] {
+		return false
+	}
+	if !jsonValueEqual(beforeContract, afterContract) {
+		return false
+	}
+	if afterKey != "" && !sameContainerCalls(before.Structural.Calls, after.Structural.Calls, afterKey) {
+		return false
+	}
+	return jsonValueEqual(
+		serviceFlowExamples(before, beforeContract),
+		serviceFlowExamples(after, afterContract),
+	)
+}
+
+// sameContainerCalls reports whether every Structural.Calls entry involving
+// containerKey (as caller or callee) matches between before and after.
+func sameContainerCalls(beforeCalls, afterCalls map[string]CallSnap, containerKey string) bool {
+	prefix := containerKey + "->"
+	needle := "->" + containerKey + ":"
+	for k, v := range beforeCalls {
+		if strings.HasPrefix(k, prefix) || strings.Contains(k, needle) {
+			if afterV, ok := afterCalls[k]; !ok || afterV != v {
+				return false
+			}
+		}
+	}
+	for k := range afterCalls {
+		if strings.HasPrefix(k, prefix) || strings.Contains(k, needle) {
+			if _, ok := beforeCalls[k]; !ok {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// serviceFlowExamples collects the ordered Flow Examples of every Flow whose
+// steps host an Area in sc.AreaKeys or call sc.ServiceKey.
+func serviceFlowExamples(
+	eval *SystemEvaluation, sc *genhighbay.StudioServiceContractItem,
+) []*genhighbay.StudioFlowExampleItem {
+	if eval == nil || sc == nil {
+		return nil
+	}
+	areas := make(map[string]bool, len(sc.AreaKeys))
+	for _, a := range sc.AreaKeys {
+		areas[a] = true
+	}
+	var out []*genhighbay.StudioFlowExampleItem
+	for _, f := range eval.Flows {
+		touches := false
+		for _, st := range f.Steps {
+			if st.AreaKey != nil && areas[*st.AreaKey] {
+				touches = true
+				break
+			}
+			for _, c := range st.Calls {
+				if c.ServiceKey == sc.ServiceKey {
+					touches = true
+					break
+				}
+			}
+			if touches {
+				break
+			}
+		}
+		if touches {
+			out = append(out, f.Examples...)
+		}
+	}
+	return out
+}
+
+// jsonValueEqual compares two serializable contract values by canonical JSON bytes.
+func jsonValueEqual(a, b any) bool {
+	ab, errA := json.Marshal(a)
+	bb, errB := json.Marshal(b)
+	return errA == nil && errB == nil && bytes.Equal(ab, bb)
+}
+
+// hasHiddenOrTestdataSegment reports whether cleanPath contains a hidden or testdata segment.
+func hasHiddenOrTestdataSegment(cleanPath string) bool {
+	for _, p := range strings.Split(cleanPath, "/") {
+		if strings.HasPrefix(p, ".") || p == "testdata" {
+			return true
+		}
+	}
+	return false
+}
+
+// readRegularNoFollow reads name inside parentFD with O_NOFOLLOW, rejecting
+// symlinks and non-regular files and returning exists=false when absent.
+func readRegularNoFollow(parent *os.File, name string) (_ []byte, exists bool, retErr error) {
+	fd, err := unix.Openat(int(parent.Fd()), name, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	file := os.NewFile(uintptr(fd), name)
+	defer func() { retErr = errors.Join(retErr, file.Close()) }()
+	info, err := file.Stat()
+	if err != nil {
+		return nil, false, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, false, fmt.Errorf("%s is not a regular file", name)
+	}
+	data, err := io.ReadAll(file)
+	return data, err == nil, err
+}
+
+// walkNoFollow recursively opens directories with O_DIRECTORY|O_NOFOLLOW from
+// parent and visits authored regular files matching IsAuthoredDesignPath.
+func walkNoFollow(parent *os.File, relDir string, visit func(rel string, data []byte)) (retErr error) {
+	base := path.Base(relDir)
+	fd, err := unix.Openat(int(parent.Fd()), base, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("open %s: %w", relDir, err)
+	}
+	dir := os.NewFile(uintptr(fd), relDir)
+	defer func() { retErr = errors.Join(retErr, dir.Close()) }()
+
+	entries, err := dir.ReadDir(-1)
+	if err != nil {
+		return fmt.Errorf("readdir %s: %w", relDir, err)
+	}
+	slices.SortFunc(entries, func(a, b os.DirEntry) int {
+		return strings.Compare(a.Name(), b.Name())
+	})
+	for _, entry := range entries {
+		name := entry.Name()
+		if strings.HasPrefix(name, ".") || name == "testdata" {
+			continue
+		}
+		childRel := relDir + "/" + name
+		parts := strings.Split(childRel, "/")
+		if entry.Type()&fs.ModeSymlink != 0 {
+			if IsAuthoredDesignPath(childRel) || isAuthoredDesignDirPrefix(parts) {
+				return fmt.Errorf("authored design path %s cannot be a symlink", childRel)
+			}
+			continue
+		}
+		if entry.IsDir() {
+			if (len(parts) == 2 && parts[0] == "docs" && parts[1] != "design") ||
+				(len(parts) == 3 && parts[0] == "services" && parts[2] != "design") {
+				continue
+			}
+			if err := walkNoFollow(dir, childRel, visit); err != nil {
+				return err
+			}
+			continue
+		}
+		if !IsAuthoredDesignPath(childRel) {
+			continue
+		}
+		data, exists, readErr := readRegularNoFollow(dir, name)
+		if readErr != nil {
+			return fmt.Errorf("read %s: %w", childRel, readErr)
+		}
+		if exists {
+			visit(childRel, data)
+		}
+	}
+	return nil
+}
+
+// isAuthoredDesignDirPrefix reports whether parts names a directory within the
+// authored design hierarchy ({design/**, diagram/**, docs/design/**,
+// services/<svc>, services/<svc>/design/**}) so directory symlinks are rejected.
+func isAuthoredDesignDirPrefix(parts []string) bool {
+	if len(parts) == 0 {
+		return false
+	}
+	switch parts[0] {
+	case "design", "diagram":
+		return true
+	case "docs":
+		return len(parts) >= 2 && parts[1] == "design"
+	case "services":
+		return len(parts) == 2 || (len(parts) >= 3 && parts[2] == "design")
+	default:
+		return false
+	}
+}

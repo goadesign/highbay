@@ -1,8 +1,6 @@
-// question-controls.tsx provides the shared per-question UI primitives used by
-// both the standard Questions checklist (plan-sections.tsx) and OpenUI decision
-// instruments (openui/library.tsx): on-demand Find-in-Page-searchable
-// explanations, inline Updating plan / Retry indicators, and IME-safe custom
-// answer inputs.
+// question-controls.tsx provides the shared per-question UI primitives:
+// on-demand Find-in-Page-searchable explanations, inline Updating plan / Retry
+// indicators, and IME-safe custom answer inputs.
 
 import React, { useEffect, useLayoutEffect, useRef } from "react";
 import { normalizeCustomChoice } from "../context/cp1-draft";

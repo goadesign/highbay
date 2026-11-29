@@ -9,20 +9,13 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  CP1DraftContext,
   PreservedDraft,
   answerNeedsProcessing,
-  areExamplesModified,
   computeUnappliedCustomCount,
   hasUnresolvedQuestionChoice,
   isDraftDirty,
   normalizeCustomChoice,
 } from "../context/cp1-draft";
-import {
-  Renderer,
-  highbayDecisionLibrary,
-  validateCompletedOpenUI,
-} from "../openui/library";
 import type {
   AmbiguityQuestion,
   ArchitecturePreviewResult,
@@ -257,29 +250,6 @@ function computeUnansweredCount(
   return count;
 }
 
-// buildProposalPreviewCard projects ProposedRevisionItem into a ChangeCardResult
-// shape so OpenUI and diff helpers inspect the waiting proposal identically.
-function buildProposalPreviewCard(
-  base: ChangeCardResult,
-  proposal: ProposedRevisionItem,
-  proposalAnswers: Record<string, string>,
-): ChangeCardResult {
-  return {
-    change_id: base.change_id,
-    status: "needs_confirmation",
-    request_revision: proposal.request_revision,
-    prompt: proposal.prompt,
-    summary: proposal.summary,
-    revision_note: proposal.revision_note,
-    ambiguities: proposal.ambiguities,
-    answers: proposalAnswers,
-    examples: proposal.examples,
-    preserved_behaviors: proposal.preserved_behaviors,
-    stories: proposal.stories,
-    ui_composition: proposal.ui_composition,
-  };
-}
-
 // flattenJourneys extracts ordered Story flows alongside their actor title lookup.
 function flattenJourneys(stories: readonly StorySummaryItem[] | undefined): FlattenedJourney[] {
   if (!stories || stories.length === 0) {
@@ -422,7 +392,6 @@ export function PlanSections(props: PlanSectionsProps) {
   const [expandedQuestionIds, setExpandedQuestionIds] = useState<Record<string, boolean>>({});
   const [expandedInfoIds, setExpandedInfoIds] = useState<Record<string, boolean>>({});
   const [editingExampleIds, setEditingExampleIds] = useState<Record<string, boolean>>({});
-  const [showOpenUI, setShowOpenUI] = useState(false);
   const [archOpen, setArchOpen] = useState(false);
   const [activeSectionId, setActiveSectionId] = useState<string>("");
 
@@ -622,24 +591,6 @@ export function PlanSections(props: PlanSectionsProps) {
     };
   }, [diffBase, showDiffBadges, activeQuestions, activeStories, activeExamples]);
 
-  const effectiveCardForOpenUI = useMemo(
-    () =>
-      activeProposal !== null
-        ? buildProposalPreviewCard(card, activeProposal, activeAnswers)
-        : card,
-    [card, activeProposal, activeAnswers]
-  );
-
-  const openUICheck = useMemo(() => {
-    const comp = effectiveCardForOpenUI.ui_composition;
-    if (comp === undefined) {
-      return null;
-    }
-    return validateCompletedOpenUI(comp.program, effectiveCardForOpenUI);
-  }, [effectiveCardForOpenUI]);
-
-  const validOpenUI = openUICheck !== null && openUICheck.ok;
-
   const journeys = useMemo(() => flattenJourneys(activeStories), [activeStories]);
 
   const scenarioByFlowKey = useMemo(() => {
@@ -806,8 +757,7 @@ export function PlanSections(props: PlanSectionsProps) {
 
   const heroTitle = changeShortTitle(activeSummary, card.change_id, 96);
   const heroDetails = summaryRemainder(activeSummary, heroTitle, false);
-  const hasQuestionsSection =
-    activeQuestions.length > 0 || effectiveCardForOpenUI.ui_composition !== undefined;
+  const hasQuestionsSection = activeQuestions.length > 0;
   const activeArch =
     architecture !== null && architecture.request_revision === activeRevision ? architecture : null;
 
@@ -1480,7 +1430,7 @@ export function PlanSections(props: PlanSectionsProps) {
         </Alert>
       ) : null}
 
-      {/* Section 1: Questions for you & Optional OpenUI Comparison */}
+      {/* Section 1: Questions for you */}
       {hasQuestionsSection ? (
         <section
           id="highbay-questions-section"
@@ -1493,7 +1443,7 @@ export function PlanSections(props: PlanSectionsProps) {
               className="highbay-section-heading"
               tabIndex={-1}
             >
-              {activeQuestions.length > 0 ? "Questions for you" : "Decision preview"}
+              Questions for you
             </h3>
             <div className="highbay-toolbar-actions">
               {activeQuestions.length > 0 &&
@@ -1505,28 +1455,8 @@ export function PlanSections(props: PlanSectionsProps) {
                   ✓ All {activeQuestions.length} answered
                 </span>
               ) : null}
-              {validOpenUI ? (
-                <Button
-                  id="highbay-toggle-openui"
-                  variant="ghost"
-                  aria-pressed={showOpenUI}
-                  onClick={() => setShowOpenUI((prev) => !prev)}
-                >
-                  {showOpenUI ? "Standard list" : "Compare in table"}
-                </Button>
-              ) : null}
             </div>
           </div>
-
-          {openUICheck !== null && !openUICheck.ok ? (
-            <Alert id="highbay-openui-error" variant="warning" role="status">
-              Comparison table skipped; standard questions and examples remain active below.
-              <details className="highbay-details">
-                <summary>Details</summary>
-                <p>{openUICheck.error}</p>
-              </details>
-            </Alert>
-          ) : null}
 
           {(() => {
             const renderQuestionItem = (amb: AmbiguityQuestion) => {
@@ -1711,62 +1641,6 @@ export function PlanSections(props: PlanSectionsProps) {
                 </li>
               );
             };
-
-            if (showOpenUI && openUICheck !== null && openUICheck.ok && effectiveCardForOpenUI.ui_composition !== undefined) {
-              const uncoveredQuestions = activeQuestions.filter(
-                (_, idx) => !openUICheck.questionIndices.has(idx + 1)
-              );
-              return (
-                <>
-                  <div
-                    id="highbay-openui-workspace"
-                    data-composed-for-revision={
-                      effectiveCardForOpenUI.ui_composition.composed_for_revision
-                    }
-                  >
-                    <CP1DraftContext.Provider
-                      value={{
-                        card: effectiveCardForOpenUI,
-                        draftAnswers: activeAnswers,
-                        draftExamples: activeExamples,
-                        rpcInFlight: confirmBusy || disabled || agreedPlanLockedByProposal,
-                        localExamplesEdited: areExamplesModified(
-                          effectiveCardForOpenUI.examples,
-                          activeExamples
-                        ),
-                        setAnswer: (id, opt) => setActiveAnswer(id, opt, false),
-                        updatingQuestionIds,
-                        questionSyncPending,
-                        questionErrorsById,
-                        customAnswerInputs: activeCustomInputs,
-                        expandedInfoIds,
-                        onToggleQuestionInfo: toggleQuestionInfo,
-                        onCustomInputChange: setActiveCustomInput,
-                        onApplyCustomAnswer: (id) => {
-                          const found = activeQuestions.find((q) => q.id === id);
-                          if (found !== undefined) {
-                            applyCustomAnswer(found);
-                          }
-                        },
-                        onRetryQuestionAnswer,
-                      }}
-                    >
-                      <Renderer
-                        library={highbayDecisionLibrary}
-                        response={effectiveCardForOpenUI.ui_composition.program}
-                        isStreaming={false}
-                        publishObservability={false}
-                      />
-                    </CP1DraftContext.Provider>
-                  </div>
-                  {uncoveredQuestions.length > 0 ? (
-                    <ol className="highbay-question-list" role="list">
-                      {uncoveredQuestions.map(renderQuestionItem)}
-                    </ol>
-                  ) : null}
-                </>
-              );
-            }
 
             return activeQuestions.length > 0 ? (
               <ol className="highbay-question-list" role="list">

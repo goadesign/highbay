@@ -25,17 +25,19 @@ export type KanbanColumn =
 // ROLE_TITLES maps internal wire role keys to Highbay Studio role names.
 export const ROLE_TITLES: Readonly<Record<StudioRole, string>> = {
   guide: "Architect",
+  skeptic: "Skeptic",
   builder: "Builder",
   test_writer: "Tester",
 };
 
 // ROLE_ORDER lists the Studio roles in display order across header chips and tabs.
-export const ROLE_ORDER: readonly StudioRole[] = ["guide", "builder", "test_writer"];
+export const ROLE_ORDER: readonly StudioRole[] = ["guide", "skeptic", "builder", "test_writer"];
 
 // SENDER_TITLES maps conversation message sender roles to plain-English names.
 export const SENDER_TITLES: Readonly<Record<TeamMessage["sender_role"], string>> = {
   you: "You",
   guide: "Architect",
+  skeptic: "Skeptic",
   builder: "Builder",
   test_writer: "Tester",
   service: "Highbay",
@@ -289,7 +291,7 @@ export function isStudioRoleRelevant(
     chip.isActive ||
     chip.needsAttention ||
     chip.hasTerminal ||
-    hasOpenBuild
+    (chip.role !== "skeptic" && hasOpenBuild)
   );
 }
 

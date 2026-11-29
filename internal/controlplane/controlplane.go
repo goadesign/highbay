@@ -821,9 +821,7 @@ func sameOriginUpgrade(r *http.Request) bool {
 	return err == nil && origin.Scheme == "http" && origin.Host != "" && origin.Host == r.Host
 }
 
-// GoldenPath returns the Markdown `highbay://golden-path` serves: the Golden
-// Path architecture playbook followed by the decision component catalog for
-// an analysis's optional ui_composition.
+// GoldenPath returns the Markdown `highbay://golden-path` serves.
 func (c *ControlPlane) GoldenPath(_ context.Context) (string, error) {
 	return goldenpath.ResourceMarkdown(), nil
 }
@@ -899,11 +897,6 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		return nil, err
 	}
 	card.RequestRevision = rev
-	// The composition is bound to the revision it was composed with but is
-	// not part of it: request_revision covers only the authoritative card.
-	if p.Analysis.UIComposition != nil {
-		card.UIComposition = &genhighbay.UICompositionItem{Program: *p.Analysis.UIComposition, ComposedForRevision: rev}
-	}
 
 	if snapshot.madeFrom != nil {
 		c.draftMu.Lock()

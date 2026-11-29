@@ -49,6 +49,8 @@ func NewMCPExecutor(caller mcpruntime.Caller) runtime.ToolCallExecutor {
 			return runtime.ExecuteMCPTool(ctx, caller, call, "get_live_target", genhighbay.SpecGetLiveTarget())
 		case genhighbay.GetStoryRefresh:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "get_story_refresh", genhighbay.SpecGetStoryRefresh())
+		case genhighbay.GetStudioSnapshot:
+			return runtime.ExecuteMCPTool(ctx, caller, call, "get_studio_snapshot", genhighbay.SpecGetStudioSnapshot())
 		case genhighbay.GetTestWriterAssignment:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "get_test_writer_assignment", genhighbay.SpecGetTestWriterAssignment())
 		case genhighbay.GetVerification:
@@ -85,6 +87,8 @@ func NewMCPExecutor(caller mcpruntime.Caller) runtime.ToolCallExecutor {
 			return runtime.ExecuteMCPTool(ctx, caller, call, "start_live_target", genhighbay.SpecStartLiveTarget())
 		case genhighbay.StopLiveTarget:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "stop_live_target", genhighbay.SpecStopLiveTarget())
+		case genhighbay.SubmitDesignReview:
+			return runtime.ExecuteMCPTool(ctx, caller, call, "submit_design_review", genhighbay.SpecSubmitDesignReview())
 		case genhighbay.UpdateDependencies:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "update_dependencies", genhighbay.SpecUpdateDependencies())
 		case genhighbay.UpdateDraft:

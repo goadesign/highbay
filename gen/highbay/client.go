@@ -71,10 +71,16 @@ type Client struct {
 	SetBuildQueueEndpoint               goa.Endpoint
 	SetBuildPausedEndpoint              goa.Endpoint
 	ReviewVerificationEndpoint          goa.Endpoint
+	GetStudioSnapshotEndpoint           goa.Endpoint
+	AnswerDecisionEndpoint              goa.Endpoint
+	DismissSkepticFindingEndpoint       goa.Endpoint
+	SubmitDesignReviewEndpoint          goa.Endpoint
+	SaveDiagramLayoutEndpoint           goa.Endpoint
+	WriteBaselineLayoutEndpoint         goa.Endpoint
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, listChanges, waitForChanges, startBuild, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, setBuildQueue, setBuildPaused, reviewVerification goa.Endpoint) *Client {
+func NewClient(goldenPath, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, listChanges, waitForChanges, startBuild, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, setBuildQueue, setBuildPaused, reviewVerification, getStudioSnapshot, answerDecision, dismissSkepticFinding, submitDesignReview, saveDiagramLayout, writeBaselineLayout goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                  goldenPath,
 		ProposeChangeEndpoint:               proposeChange,
@@ -132,6 +138,12 @@ func NewClient(goldenPath, proposeChange, reviseChange, confirmIntent, getChange
 		SetBuildQueueEndpoint:               setBuildQueue,
 		SetBuildPausedEndpoint:              setBuildPaused,
 		ReviewVerificationEndpoint:          reviewVerification,
+		GetStudioSnapshotEndpoint:           getStudioSnapshot,
+		AnswerDecisionEndpoint:              answerDecision,
+		DismissSkepticFindingEndpoint:       dismissSkepticFinding,
+		SubmitDesignReviewEndpoint:          submitDesignReview,
+		SaveDiagramLayoutEndpoint:           saveDiagramLayout,
+		WriteBaselineLayoutEndpoint:         writeBaselineLayout,
 	}
 }
 
@@ -1051,4 +1063,101 @@ func (c *Client) ReviewVerification(ctx context.Context, p *GetVerificationPaylo
 		return
 	}
 	return ires.(*VerificationReviewResult), nil
+}
+
+// GetStudioSnapshot calls the "get_studio_snapshot" endpoint of the "highbay"
+// service.
+// GetStudioSnapshot may return the following errors:
+//   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
+//   - "conflict" (type *goa.ServiceError): request_revision names neither the revision in force nor the waiting proposed revision.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) GetStudioSnapshot(ctx context.Context, p *GetStudioSnapshotPayload) (res *StudioSnapshotResult, err error) {
+	var ires any
+	ires, err = c.GetStudioSnapshotEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*StudioSnapshotResult), nil
+}
+
+// AnswerDecision calls the "answer_decision" endpoint of the "highbay" service.
+// AnswerDecision may return the following errors:
+//   - "not_found" (type *goa.ServiceError): No Change Card or Decision exists with the given identifiers.
+//   - "conflict" (type *goa.ServiceError): request_revision is not the change's latest revision.
+//   - "unprocessable" (type *goa.ServiceError): The answer is blank or invalid.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) AnswerDecision(ctx context.Context, p *AnswerDecisionPayload) (res *StudioSnapshotResult, err error) {
+	var ires any
+	ires, err = c.AnswerDecisionEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*StudioSnapshotResult), nil
+}
+
+// DismissSkepticFinding calls the "dismiss_skeptic_finding" endpoint of the
+// "highbay" service.
+// DismissSkepticFinding may return the following errors:
+//   - "not_found" (type *goa.ServiceError): No Change Card or Skeptic finding exists with the given identifiers.
+//   - "conflict" (type *goa.ServiceError): request_revision is not the change's latest revision.
+//   - "unprocessable" (type *goa.ServiceError): The dismissal reason is blank.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) DismissSkepticFinding(ctx context.Context, p *DismissSkepticFindingPayload) (res *ChangeCardResult, err error) {
+	var ires any
+	ires, err = c.DismissSkepticFindingEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*ChangeCardResult), nil
+}
+
+// SubmitDesignReview calls the "submit_design_review" endpoint of the
+// "highbay" service.
+// SubmitDesignReview may return the following errors:
+//   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
+//   - "unprocessable" (type *goa.ServiceError): A finding status, target_key, title, or skeptic_view is invalid.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) SubmitDesignReview(ctx context.Context, p *SubmitDesignReviewPayload) (res *SubmitDesignReviewResult, err error) {
+	var ires any
+	ires, err = c.SubmitDesignReviewEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*SubmitDesignReviewResult), nil
+}
+
+// SaveDiagramLayout calls the "save_diagram_layout" endpoint of the "highbay"
+// service.
+// SaveDiagramLayout may return the following errors:
+//   - "not_found" (type *goa.ServiceError): change_id was provided, but no Change Card exists with that ID.
+//   - "unprocessable" (type *goa.ServiceError): view_key or node coordinates are invalid.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) SaveDiagramLayout(ctx context.Context, p *SaveDiagramLayoutPayload) (res *SaveDiagramLayoutResult, err error) {
+	var ires any
+	ires, err = c.SaveDiagramLayoutEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*SaveDiagramLayoutResult), nil
+}
+
+// WriteBaselineLayout calls the "write_baseline_layout" endpoint of the
+// "highbay" service.
+// WriteBaselineLayout may return the following errors:
+//   - "dirty_worktree" (type *goa.ServiceError): Commit or stash tracked working-tree changes before writing diagram/layout.json.
+//   - "unprocessable" (type *goa.ServiceError): No unwritten baseline layout changes exist or diagram/layout.json cannot be written.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) WriteBaselineLayout(ctx context.Context) (res *WriteBaselineLayoutResult, err error) {
+	var ires any
+	ires, err = c.WriteBaselineLayoutEndpoint(ctx, nil)
+	if err != nil {
+		return
+	}
+	return ires.(*WriteBaselineLayoutResult), nil
 }

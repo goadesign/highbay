@@ -17,7 +17,7 @@ func (c *ControlPlane) beginOperationActivity(
 		return nil
 	}
 	switch principal.Kind {
-	case CallerGuide, CallerBuilder, CallerTestWriter:
+	case CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter:
 	default:
 		return nil
 	}
@@ -28,7 +28,7 @@ func (c *ControlPlane) beginOperationActivity(
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	var build *BuildIdentity
-	if principal.Kind == CallerGuide {
+	if principal.Kind == CallerGuide || principal.Kind == CallerSkeptic {
 		if changeID != "" {
 			if _, err := c.ownedCard(principal, changeID); err != nil {
 				return nil
@@ -89,6 +89,8 @@ func agentWorkStep(name string, req any) (changeID, step string) {
 		return req.(*genhighbay.GetTestWriterAssignmentPayload).ChangeID, "Writing tests"
 	case "report_tests_finished":
 		return req.(*genhighbay.ReportTestsFinishedPayload).ChangeID, "Submitting tests"
+	case "submit_design_review":
+		return req.(*genhighbay.SubmitDesignReviewPayload).ChangeID, "Submitting design review"
 	default:
 		return "", ""
 	}

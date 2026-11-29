@@ -7,7 +7,10 @@ import . "goa.design/goa/v3/dsl"
 // TeamRoleState contains the observed runtime state of one project role.
 var TeamRoleState = Type("TeamRoleState", func() {
 	Description("Observed terminal, Chorus liveness, attention, and assignment state of one registered project role.")
-	Attribute("role", String, "Registered role.", func() { Enum("guide", "builder", "test_writer") })
+	Attribute("role", String, "Registered role.", func() { Enum("guide", "skeptic", "builder", "test_writer") })
+	Attribute("service_key", String, "Assigned service slice key when a multi-service builder worker is bound to one service.", func() {
+		MinLength(1)
+	})
 	Attribute("handle", String, "Registered Chorus handle.")
 	Attribute("has_terminal", Boolean, "True when this role has a managed or attached herdr-core terminal that can be opened in the browser workspace.")
 	Attribute("terminal_managed", Boolean, "True when has_terminal is a terminal Highbay started and manages interactively; false when has_terminal is a session the user started outside Highbay (observed passively) or when has_terminal is false.")
@@ -48,7 +51,7 @@ var TeamMessage = Type("TeamMessage", func() {
 	Attribute("seq", Int, "Monotonic sequence number within target.", func() { Minimum(1) })
 	Attribute("sender", String, "Chorus handle of the sender.")
 	Attribute("sender_role", String, "Project role of the sender for UI presentation.", func() {
-		Enum("you", "guide", "builder", "test_writer", "service", "peer")
+		Enum("you", "guide", "skeptic", "builder", "test_writer", "service", "peer")
 	})
 	Attribute("model", String, "Reported model or participant kind (for example human, service, or model name).")
 	Attribute("text", String, "Markdown message text.")
@@ -116,6 +119,22 @@ var StoryFlowContext = Type("StoryFlowContext", func() {
 	Required("story")
 })
 
+// StudioKeyContext identifies a causal Story step, Area, Service, Decision, or
+// Design Doc @symbol targeted by a direct Studio gesture to the Architect.
+var StudioKeyContext = Type("StudioKeyContext", func() {
+	Description("Key-addressed Studio target and gesture sent to the Architect (guide).")
+	Attribute("change_id", String, "Change Card identifier when viewing a saved card.", func() { MinLength(1) })
+	Attribute("request_revision", String, "Reviewed request_revision when viewing a saved card.", func() { MinLength(1) })
+	Attribute("target_kind", String, "Kind of Studio element targeted by the gesture.", func() {
+		Enum("flow", "step", "area", "container", "relationship", "decision", "skeptic_finding", "doc_symbol")
+	})
+	Attribute("target_key", String, "Stable key of the targeted Studio element.", func() { MinLength(1) })
+	Attribute("gesture", String, "Optional direct canvas action requested by the user.", func() {
+		Enum("add_step", "rename", "delete", "move_to_area", "move_to_service", "split_area_to_service", "ask_architect")
+	})
+	Required("target_kind", "target_key")
+})
+
 // TeamMessageAttachment carries one user-attached file or screenshot uploaded from the browser composer.
 var TeamMessageAttachment = Type("TeamMessageAttachment", func() {
 	Description("User-attached file or screenshot uploaded with a browser conversation message and saved to the project's isolated attachment folder so coding agents can read it directly.")
@@ -139,9 +158,12 @@ var TeamMessageAttachment = Type("TeamMessageAttachment", func() {
 // SendTeamMessagePayload is the user's browser request to message the team or a specific role.
 var SendTeamMessagePayload = Type("SendTeamMessagePayload", func() {
 	Description("User-authored message posted from the browser workspace to the project's Chorus channel or a specific role, starting the guide automatically when needed.")
-	Attribute("to", String, "Recipient target: team posts to the primary #channel; guide, builder, or test_writer mentions that role in the primary #channel.", func() {
-		Enum("team", "guide", "builder", "test_writer")
+	Attribute("to", String, "Recipient target: team posts to the primary #channel; guide, skeptic, builder, or test_writer mentions that role in the primary #channel.", func() {
+		Enum("team", "guide", "skeptic", "builder", "test_writer")
 		Default("guide")
+	})
+	Attribute("service_key", String, "Optional service slice key when targeting a specific multi-service builder worker.", func() {
+		MinLength(1)
 	})
 	Attribute("text", String, "Plain-English or Markdown message text; may be empty when at least one attachment is supplied.", func() {
 		MaxLength(3500)
@@ -157,6 +179,7 @@ var SendTeamMessagePayload = Type("SendTeamMessagePayload", func() {
 		Attribute("revise_answers", ReviseAnswersContext)
 		Attribute("architecture_element", ArchitectureElementContext)
 		Attribute("story_flow", StoryFlowContext)
+		Attribute("studio_key", StudioKeyContext)
 	})
 	Required("to", "text")
 })
@@ -294,7 +317,8 @@ func teamMethods() {
 	Method("restart_team_role", func() {
 		Description("Atomically stop and remove a role's existing managed herdr-core terminal (when present) and launch a fresh managed herdr-core terminal for that role using the supplied choice, saved choice, or installed default. External non-managed sessions are never replaced.")
 		Payload(func() {
-			Attribute("role", String, "Registered role whose managed herdr-core terminal is being restarted.", func() { Enum("guide", "builder", "test_writer") })
+			Attribute("role", String, "Registered role whose managed herdr-core terminal is being restarted.", func() { Enum("guide", "skeptic", "builder", "test_writer") })
+			Attribute("service_key", String, "Optional service slice key when restarting a specific multi-service builder worker.", func() { MinLength(1) })
 			Attribute("choice", RoleAgentChoice, "Optional coding-agent CLI selection for the restarted terminal; when omitted, uses the role's saved choice or installed default.")
 			Required("role")
 		})
@@ -303,6 +327,7 @@ func teamMethods() {
 		Error("team_unavailable", ErrorResult, "herdr-core or Chorus could not stop or start the role's terminal.")
 		HTTP(func() {
 			POST("/team/roles/{role}/restart")
+			Param("service_key")
 			Response(StatusNoContent)
 			Response("role_not_running", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
@@ -312,13 +337,15 @@ func teamMethods() {
 	Method("create_terminal_ticket", func() {
 		Description("Mint a single-use 30-second WebSocket upgrade ticket for attaching the browser workspace to a role's herdr-core terminal.")
 		Payload(func() {
-			Attribute("role", String, "Registered role whose terminal is opening.", func() { Enum("guide", "builder", "test_writer") })
+			Attribute("role", String, "Registered role whose terminal is opening.", func() { Enum("guide", "skeptic", "builder", "test_writer") })
+			Attribute("service_key", String, "Optional service slice key when opening a specific multi-service builder worker's terminal.", func() { MinLength(1) })
 			Required("role")
 		})
 		Result(TerminalTicketResult)
 		Error("terminal_unavailable", ErrorResult, "The requested role has no live herdr-core terminal to attach.")
 		HTTP(func() {
 			POST("/team/roles/{role}/terminal-ticket")
+			Param("service_key")
 			Response(StatusCreated)
 			Response("terminal_unavailable", StatusConflict)
 		})
@@ -326,7 +353,8 @@ func teamMethods() {
 	Method("attach_role_terminal", func() {
 		Description("Upgrade to a bidirectional WebSocket attached to a role's live herdr-core PTY with 256 KiB credit flow control.")
 		Payload(func() {
-			Attribute("role", String, "Registered role whose herdr-core terminal is being attached.", func() { Enum("guide", "builder", "test_writer") })
+			Attribute("role", String, "Registered role whose herdr-core terminal is being attached.", func() { Enum("guide", "skeptic", "builder", "test_writer") })
+			Attribute("service_key", String, "Optional service slice key when attaching to a specific multi-service builder worker.", func() { MinLength(1) })
 			Attribute("ticket", String, "Single-use ticket returned by create_terminal_ticket.", func() { MinLength(16) })
 			Attribute("cols", Int, "Initial terminal width in columns.", func() { Minimum(20); Maximum(500); Default(100) })
 			Attribute("rows", Int, "Initial terminal height in rows.", func() { Minimum(5); Maximum(250); Default(30) })
@@ -339,6 +367,7 @@ func teamMethods() {
 		Error("unprocessable", ErrorResult, "The supplied terminal ticket is expired, invalid, or already consumed.")
 		HTTP(func() {
 			GET("/team/roles/{role}/terminal")
+			Param("service_key")
 			Param("ticket")
 			Param("cols")
 			Param("rows")
@@ -352,7 +381,7 @@ func teamMethods() {
 		Description("Discover installed coding-agent executables and their supported options on demand. Only the user may call it; ordinary team reads never run discovery subprocesses.")
 		Result(func() {
 			Attribute("agents", ArrayOf(InstalledAgentOption), "Installed coding agents.")
-			Attribute("build_roles", ArrayOf(String, func() { Enum("builder", "test_writer") }), "Worker roles a new build requires with the project's current verification settings.", func() { MinLength(1); MaxLength(2) })
+			Attribute("build_roles", ArrayOf(String, func() { Enum("skeptic", "builder", "test_writer") }), "Worker roles a new review or build uses with the project's current verification settings.", func() { MinLength(1); MaxLength(3) })
 			Required("agents", "build_roles")
 		})
 		Error("team_unavailable", ErrorResult, "Installed coding-agent discovery could not be completed.")

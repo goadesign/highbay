@@ -517,12 +517,6 @@ func checkOnboardingAndStudioInBrowser(t *testing.T) {
 	}, state.Record.ID)
 	fakes.core.stream.events <- hc.TerminalOutput{Data: []byte("STUDIO-PTY-READY\r\n")}
 
-	program := strings.Join([]string{
-		`root = DecisionWorkspace("Refund decisions", [matrix, rationale])`,
-		`matrix = PolicySimulatorTable("Tax threshold comparison", 1, [refund])`,
-		`refund = PolicySimulatorRow("Order just below the limit", "$48 subtotal plus $4 tax", ["Approve automatically", "Send to a manager"], 1)`,
-		`rationale = AmbiguityChoiceCard(1, "Including tax can send otherwise identical refunds to different approval paths.")`,
-	}, "\n")
 	draftOpt := "Use the order subtotal so changes to tax alone cannot move an otherwise identical refund into manager review."
 	payload, err := genhighbay.EncodeProposeChangePayload(&genhighbay.ProposeChangePayload{
 		ChangeID: "refund-rules",
@@ -550,7 +544,6 @@ func checkOnboardingAndStudioInBrowser(t *testing.T) {
 				VerificationKind: "deterministic",
 			}},
 			PreservedBehaviors: []string{},
-			UIComposition:      &program,
 		},
 	})
 	require.NoError(t, err)
@@ -710,7 +703,7 @@ var _ = Story("Order Refunds", func() {
 `
 	return storyWorkspace(t, testmodule.Tidy(t, map[string]string{
 		"go.mod": "module example.com/story-design\n\ngo 1.27.3\n\nrequire (\n" +
-			"\tgithub.com/goadesign/highbay/story v0.0.0-20261125231720-7e4be2233e61\n" +
+			"\tgithub.com/goadesign/highbay/story " + testmodule.HighbayVersion(t, "github.com/goadesign/highbay/story") + "\n" +
 			"\tgoa.design/goa/v3 " + testmodule.HighbayVersion(t, "goa.design/goa/v3") + "\n)\n",
 		"design/design.go": design,
 	}))

@@ -1,0 +1,106 @@
+// This file tests the Wave 1.5 System Studio stub endpoints on *ControlPlane,
+// covering repository_head and Change Card snapshot reads plus declared
+// not_found, conflict, and unprocessable refusals.
+package controlplane
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	goa "goa.design/goa/v3/pkg"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+)
+
+func TestStudioSnapshotAndStubRefusals(t *testing.T) {
+	t.Parallel()
+
+	cp := pageControlPlane(t, Options{})
+	user := WithPrincipal(t.Context(), Principal{ID: pageOwner, CallerID: pageOwner, Kind: CallerUser})
+	skeptic := WithPrincipal(t.Context(), Principal{ID: pageOwner, CallerID: "skeptic-1", Kind: CallerSkeptic})
+
+	// 1. Repository HEAD snapshot succeeds with empty 4-layer slices.
+	headSnap, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{})
+	require.NoError(t, err)
+	assert.Equal(t, "repository_head", headSnap.SubjectKind)
+	assert.False(t, headSnap.HeadVerified)
+	assert.Equal(t, "none", headSnap.RefreshState)
+
+	// 2. Missing change_id returns not_found.
+	missingID := "chg-missing"
+	_, err = cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{ChangeID: &missingID})
+	require.Error(t, err)
+	var svcErr *goa.ServiceError
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "not_found", svcErr.GoaErrorName())
+
+	// 3. Save a proposed Change Card, read its proposal snapshot as Skeptic, and
+	// verify conflict on an unknown request_revision.
+	card := saveProposedCardFixture(t, cp, pageOwner, "chg-studio", "Build incident studio", &genhighbay.CP1Analysis{
+		Summary: "Collaborate on incident flows and C4 topology",
+		Examples: []*genhighbay.CP1AnalysisExample{
+			{
+				Scenario:         "Alert opens incident",
+				InputSummary:     "Webhook alert",
+				ExpectedOutcome:  "202 Accepted",
+				VerificationKind: "deterministic",
+			},
+		},
+	})
+	propSnap, err := cp.GetStudioSnapshot(skeptic, &genhighbay.GetStudioSnapshotPayload{
+		ChangeID: &card.ChangeID,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "proposal", propSnap.SubjectKind)
+	require.NotNil(t, propSnap.RequestRevision)
+	assert.Equal(t, card.RequestRevision, *propSnap.RequestRevision)
+
+	wrongRev := strings.Repeat("f", 64)
+	_, err = cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
+		ChangeID:        &card.ChangeID,
+		RequestRevision: &wrongRev,
+	})
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "conflict", svcErr.GoaErrorName())
+
+	// 4. Write stubs validate Change Card ownership and refuse cleanly until 2B-1.
+	_, err = cp.AnswerDecision(user, &genhighbay.AnswerDecisionPayload{
+		ChangeID:        card.ChangeID,
+		RequestRevision: card.RequestRevision,
+		DecisionKey:     "d1",
+		SeenRevision:    card.RequestRevision,
+		Answer:          "opt1",
+	})
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
+
+	_, err = cp.DismissSkepticFinding(user, &genhighbay.DismissSkepticFindingPayload{
+		ChangeID:        card.ChangeID,
+		RequestRevision: card.RequestRevision,
+		FindingID:       "finding_01",
+		Reason:          "accepted risk",
+	})
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
+
+	_, err = cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID:         card.ChangeID,
+		ReviewedRevision: card.RequestRevision,
+	})
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
+
+	_, err = cp.SaveDiagramLayout(user, &genhighbay.SaveDiagramLayoutPayload{
+		ChangeID:       &card.ChangeID,
+		ViewKey:        "containers",
+		ViewLayoutJSON: "{}",
+	})
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
+
+	_, err = cp.WriteBaselineLayout(user)
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
+}

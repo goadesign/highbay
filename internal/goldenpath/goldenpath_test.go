@@ -10,22 +10,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestResourceMarkdownServesThePlaybookThenTheDecisionCatalog verifies that the
-// highbay://golden-path resource starts with the embedded GOLDEN_PATH.md
-// verbatim and ends with the generated decision catalog verbatim, so a caller
-// composing an analysis's ui_composition reads the same component list the
-// views page renders with.
-func TestResourceMarkdownServesThePlaybookThenTheDecisionCatalog(t *testing.T) {
+// TestResourceMarkdownServesThePlaybook verifies that the highbay://golden-path
+// resource serves the embedded GOLDEN_PATH.md verbatim.
+func TestResourceMarkdownServesThePlaybook(t *testing.T) {
 	t.Parallel()
 
 	require.NotEmpty(t, strings.TrimSpace(playbookMarkdown))
-	require.NotEmpty(t, strings.TrimSpace(decisionCatalog))
-	md := ResourceMarkdown()
-	assert.True(t, strings.HasPrefix(md, playbookMarkdown), "the resource must start with the playbook verbatim")
-	assert.True(t, strings.HasSuffix(md, decisionCatalog), "the resource must end with the decision catalog verbatim")
-	assert.Contains(t, md, "analysis.ui_composition", "the catalog section must name the field it serves")
-	assert.Contains(t, md, "1-based position", "a composition must reference items by position, not by invented IDs")
-	assert.Contains(t, md, "DecisionWorkspace(", "the component signatures must be served")
+	assert.Equal(t, playbookMarkdown, ResourceMarkdown())
 }
 
 // TestPlaybookLeavesConfirmationToTheUser verifies that the playbook every

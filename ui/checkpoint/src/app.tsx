@@ -634,6 +634,7 @@ export function bootstrapViewsPage() {
   let terminalCustomHeight: number | null = null;
   const terminalRestartSeq: Record<StudioRole, number> = {
     guide: 0,
+    skeptic: 0,
     builder: 0,
     test_writer: 0,
   };

@@ -230,6 +230,22 @@ func GetStoryRefreshResultCodec() tools.JSONCodec[*GetStoryRefreshResult] {
 	}
 }
 
+// GetStudioSnapshotPayloadCodec returns a fresh codec for *GetStudioSnapshotPayload.
+func GetStudioSnapshotPayloadCodec() tools.JSONCodec[*GetStudioSnapshotPayload] {
+	return tools.JSONCodec[*GetStudioSnapshotPayload]{
+		ToJSON:   MarshalGetStudioSnapshotPayload,
+		FromJSON: UnmarshalGetStudioSnapshotPayload,
+	}
+}
+
+// GetStudioSnapshotResultCodec returns a fresh codec for *GetStudioSnapshotResult.
+func GetStudioSnapshotResultCodec() tools.JSONCodec[*GetStudioSnapshotResult] {
+	return tools.JSONCodec[*GetStudioSnapshotResult]{
+		ToJSON:   MarshalGetStudioSnapshotResult,
+		FromJSON: UnmarshalGetStudioSnapshotResult,
+	}
+}
+
 // GetTestWriterAssignmentPayloadCodec returns a fresh codec for *GetTestWriterAssignmentPayload.
 func GetTestWriterAssignmentPayloadCodec() tools.JSONCodec[*GetTestWriterAssignmentPayload] {
 	return tools.JSONCodec[*GetTestWriterAssignmentPayload]{
@@ -515,6 +531,22 @@ func StopLiveTargetResultCodec() tools.JSONCodec[*StopLiveTargetResult] {
 	return tools.JSONCodec[*StopLiveTargetResult]{
 		ToJSON:   MarshalStopLiveTargetResult,
 		FromJSON: UnmarshalStopLiveTargetResult,
+	}
+}
+
+// SubmitDesignReviewPayloadCodec returns a fresh codec for *SubmitDesignReviewPayload.
+func SubmitDesignReviewPayloadCodec() tools.JSONCodec[*SubmitDesignReviewPayload] {
+	return tools.JSONCodec[*SubmitDesignReviewPayload]{
+		ToJSON:   MarshalSubmitDesignReviewPayload,
+		FromJSON: UnmarshalSubmitDesignReviewPayload,
+	}
+}
+
+// SubmitDesignReviewResultCodec returns a fresh codec for *SubmitDesignReviewResult.
+func SubmitDesignReviewResultCodec() tools.JSONCodec[*SubmitDesignReviewResult] {
+	return tools.JSONCodec[*SubmitDesignReviewResult]{
+		ToJSON:   MarshalSubmitDesignReviewResult,
+		FromJSON: UnmarshalSubmitDesignReviewResult,
 	}
 }
 
@@ -935,6 +967,32 @@ var (
 		},
 		FromJSON: func(data []byte) (any, error) {
 			return UnmarshalGetStoryRefreshResult(data)
+		},
+	}
+	// getStudioSnapshotPayloadCodec provides an untyped codec for *GetStudioSnapshotPayload.
+	getStudioSnapshotPayloadCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*GetStudioSnapshotPayload); ok {
+				return MarshalGetStudioSnapshotPayload(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *GetStudioSnapshotPayload: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalGetStudioSnapshotPayload(data)
+		},
+	}
+	// getStudioSnapshotResultCodec provides an untyped codec for *GetStudioSnapshotResult.
+	getStudioSnapshotResultCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*GetStudioSnapshotResult); ok {
+				return MarshalGetStudioSnapshotResult(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *GetStudioSnapshotResult: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalGetStudioSnapshotResult(data)
 		},
 	}
 	// getTestWriterAssignmentPayloadCodec provides an untyped codec for *GetTestWriterAssignmentPayload.
@@ -1403,6 +1461,32 @@ var (
 		},
 		FromJSON: func(data []byte) (any, error) {
 			return UnmarshalStopLiveTargetResult(data)
+		},
+	}
+	// submitDesignReviewPayloadCodec provides an untyped codec for *SubmitDesignReviewPayload.
+	submitDesignReviewPayloadCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*SubmitDesignReviewPayload); ok {
+				return MarshalSubmitDesignReviewPayload(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *SubmitDesignReviewPayload: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalSubmitDesignReviewPayload(data)
+		},
+	}
+	// submitDesignReviewResultCodec provides an untyped codec for *SubmitDesignReviewResult.
+	submitDesignReviewResultCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*SubmitDesignReviewResult); ok {
+				return MarshalSubmitDesignReviewResult(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *SubmitDesignReviewResult: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalSubmitDesignReviewResult(data)
 		},
 	}
 	// updateDependenciesPayloadCodec provides an untyped codec for *UpdateDependenciesPayload.
@@ -1878,19 +1962,64 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Description: "SHA-256 digest of the canonical versioned Change Card.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("ui_composition")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_status")},
+		JSONType:    "string",
+		Description: "Skeptic review state for this revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings")},
+		JSONType:    "array",
+		Description: "Findings submitted by the Skeptic for this revision or carried forward by target key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Decision view the caller composed for this revision in its analysis, when it sent one. A confirm_intent that changes answers or examples returns the new revision without it.",
+		Description: "Findings submitted by the Skeptic for this revision or carried forward by target key.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("ui_composition"), tools.FixedField("program")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("id")},
 		JSONType:    "string",
-		Description: "OpenUI Lang program from the analysis's ui_composition, exactly as the caller sent it. The server does not check it; the views page validates it and shows its error state, with the rest of the card still usable, when the program is not a valid composition.",
+		Description: "Server-assigned stable finding identifier (for example finding_01).",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("ui_composition"), tools.FixedField("composed_for_revision")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "request_revision of the Change Card this program was composed for.",
+		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "string",
+		Description: "needs_decision or model_reviewed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Short 1-line finding summary.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
+		JSONType:    "string",
+		Description: "Plain-English failure scenario or review note.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "request_revision the Skeptic originally inspected.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
+		JSONType:    "string",
+		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
+		JSONType:    "string",
+		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
+		JSONType:    "boolean",
+		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("approval")},
@@ -2427,19 +2556,64 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Description: "SHA-256 digest of this proposed revision: confirm_intent adopts it, decline_revision declines it, and revise_change replaces it when given this value.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ui_composition")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_status")},
+		JSONType:    "string",
+		Description: "Skeptic review state for this proposed revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings")},
+		JSONType:    "array",
+		Description: "Findings submitted by the Skeptic for this revision or carried forward by target key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Decision view the guide composed for this revision in its analysis, when it sent one.",
+		Description: "Findings submitted by the Skeptic for this revision or carried forward by target key.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ui_composition"), tools.FixedField("program")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("id")},
 		JSONType:    "string",
-		Description: "OpenUI Lang program from the analysis's ui_composition, exactly as the caller sent it. The server does not check it; the views page validates it and shows its error state, with the rest of the card still usable, when the program is not a valid composition.",
+		Description: "Server-assigned stable finding identifier (for example finding_01).",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ui_composition"), tools.FixedField("composed_for_revision")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "request_revision of the Change Card this program was composed for.",
+		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "string",
+		Description: "needs_decision or model_reviewed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Short 1-line finding summary.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
+		JSONType:    "string",
+		Description: "Plain-English failure scenario or review note.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "request_revision the Skeptic originally inspected.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
+		JSONType:    "string",
+		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
+		JSONType:    "string",
+		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
+		JSONType:    "boolean",
+		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("draft_answers")},
@@ -2599,6 +2773,11 @@ var confirmIntentPayloadFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("verification_kind")},
 		JSONType:    "string",
 		Description: "Evaluator check classification (deterministic or model_judged).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("waive_skeptic")},
+		JSONType:    "boolean",
+		Description: "When true, Agree without review waives an unstarted or still-running Skeptic pass and records skeptic_status as waived_while_running; already-landed needs_decision findings are never waived.",
 	},
 }
 var confirmIntentResultFields = []tools.FieldMetadata{
@@ -2917,19 +3096,64 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		Description: "SHA-256 digest of the canonical versioned Change Card.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("ui_composition")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_status")},
+		JSONType:    "string",
+		Description: "Skeptic review state for this revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings")},
+		JSONType:    "array",
+		Description: "Findings submitted by the Skeptic for this revision or carried forward by target key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Decision view the caller composed for this revision in its analysis, when it sent one. A confirm_intent that changes answers or examples returns the new revision without it.",
+		Description: "Findings submitted by the Skeptic for this revision or carried forward by target key.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("ui_composition"), tools.FixedField("program")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("id")},
 		JSONType:    "string",
-		Description: "OpenUI Lang program from the analysis's ui_composition, exactly as the caller sent it. The server does not check it; the views page validates it and shows its error state, with the rest of the card still usable, when the program is not a valid composition.",
+		Description: "Server-assigned stable finding identifier (for example finding_01).",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("ui_composition"), tools.FixedField("composed_for_revision")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "request_revision of the Change Card this program was composed for.",
+		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "string",
+		Description: "needs_decision or model_reviewed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Short 1-line finding summary.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
+		JSONType:    "string",
+		Description: "Plain-English failure scenario or review note.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "request_revision the Skeptic originally inspected.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
+		JSONType:    "string",
+		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
+		JSONType:    "string",
+		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
+		JSONType:    "boolean",
+		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("approval")},
@@ -3466,19 +3690,64 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		Description: "SHA-256 digest of this proposed revision: confirm_intent adopts it, decline_revision declines it, and revise_change replaces it when given this value.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ui_composition")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_status")},
+		JSONType:    "string",
+		Description: "Skeptic review state for this proposed revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings")},
+		JSONType:    "array",
+		Description: "Findings submitted by the Skeptic for this revision or carried forward by target key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Decision view the guide composed for this revision in its analysis, when it sent one.",
+		Description: "Findings submitted by the Skeptic for this revision or carried forward by target key.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ui_composition"), tools.FixedField("program")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("id")},
 		JSONType:    "string",
-		Description: "OpenUI Lang program from the analysis's ui_composition, exactly as the caller sent it. The server does not check it; the views page validates it and shows its error state, with the rest of the card still usable, when the program is not a valid composition.",
+		Description: "Server-assigned stable finding identifier (for example finding_01).",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ui_composition"), tools.FixedField("composed_for_revision")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "request_revision of the Change Card this program was composed for.",
+		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "string",
+		Description: "needs_decision or model_reviewed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Short 1-line finding summary.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
+		JSONType:    "string",
+		Description: "Plain-English failure scenario or review note.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "request_revision the Skeptic originally inspected.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
+		JSONType:    "string",
+		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
+		JSONType:    "string",
+		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
+		JSONType:    "boolean",
+		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("draft_answers")},
@@ -3843,19 +4112,64 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Description: "SHA-256 digest of the canonical versioned Change Card.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("ui_composition")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_status")},
+		JSONType:    "string",
+		Description: "Skeptic review state for this revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings")},
+		JSONType:    "array",
+		Description: "Findings submitted by the Skeptic for this revision or carried forward by target key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Decision view the caller composed for this revision in its analysis, when it sent one. A confirm_intent that changes answers or examples returns the new revision without it.",
+		Description: "Findings submitted by the Skeptic for this revision or carried forward by target key.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("ui_composition"), tools.FixedField("program")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("id")},
 		JSONType:    "string",
-		Description: "OpenUI Lang program from the analysis's ui_composition, exactly as the caller sent it. The server does not check it; the views page validates it and shows its error state, with the rest of the card still usable, when the program is not a valid composition.",
+		Description: "Server-assigned stable finding identifier (for example finding_01).",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("ui_composition"), tools.FixedField("composed_for_revision")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "request_revision of the Change Card this program was composed for.",
+		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "string",
+		Description: "needs_decision or model_reviewed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Short 1-line finding summary.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
+		JSONType:    "string",
+		Description: "Plain-English failure scenario or review note.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "request_revision the Skeptic originally inspected.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
+		JSONType:    "string",
+		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
+		JSONType:    "string",
+		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
+		JSONType:    "boolean",
+		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("approval")},
@@ -4392,19 +4706,64 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Description: "SHA-256 digest of this proposed revision: confirm_intent adopts it, decline_revision declines it, and revise_change replaces it when given this value.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ui_composition")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_status")},
+		JSONType:    "string",
+		Description: "Skeptic review state for this proposed revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings")},
+		JSONType:    "array",
+		Description: "Findings submitted by the Skeptic for this revision or carried forward by target key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Decision view the guide composed for this revision in its analysis, when it sent one.",
+		Description: "Findings submitted by the Skeptic for this revision or carried forward by target key.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ui_composition"), tools.FixedField("program")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("id")},
 		JSONType:    "string",
-		Description: "OpenUI Lang program from the analysis's ui_composition, exactly as the caller sent it. The server does not check it; the views page validates it and shows its error state, with the rest of the card still usable, when the program is not a valid composition.",
+		Description: "Server-assigned stable finding identifier (for example finding_01).",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ui_composition"), tools.FixedField("composed_for_revision")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "request_revision of the Change Card this program was composed for.",
+		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "string",
+		Description: "needs_decision or model_reviewed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Short 1-line finding summary.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
+		JSONType:    "string",
+		Description: "Plain-English failure scenario or review note.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "request_revision the Skeptic originally inspected.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
+		JSONType:    "string",
+		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
+		JSONType:    "string",
+		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
+		JSONType:    "boolean",
+		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("draft_answers")},
@@ -4538,6 +4897,11 @@ var draftOverridePayloadFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("target_kind")},
 		JSONType:    "string",
 		Description: "Override target kind (prompt_template or compiled_rule).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Target service key when multiple services in a multi-binary live target expose prompt endpoints.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("prompt_id")},
@@ -4704,6 +5068,138 @@ var getBuildResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("in_force")},
 		JSONType:    "boolean",
 		Description: "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; the assignments stay on the earlier revision until the user builds again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("base_generation")},
+		JSONType:    "integer",
+		Description: "Current immutable numbered base generation (highbay/base-<n>-g<k>) of this build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("slices")},
+		JSONType:    "array",
+		Description: "Per-service Builder slice states for multi-service builds; empty for Tester-only flow/example builds.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("slices"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Per-service Builder slice states for multi-service builds; empty for Tester-only flow/example builds.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("slices"), tools.DynamicField{}, tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Service key under services/<service_key>/ owned by this slice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("slices"), tools.DynamicField{}, tools.FixedField("state")},
+		JSONType:    "string",
+		Description: "Slice lifecycle state: queued, active, checked, or needs_changes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("slices"), tools.DynamicField{}, tools.FixedField("worker_handle")},
+		JSONType:    "string",
+		Description: "Chorus handle of the Builder worker currently owning or having completed this slice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("slices"), tools.DynamicField{}, tools.FixedField("branch")},
+		JSONType:    "string",
+		Description: "Git branch where this slice commits its work.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("slices"), tools.DynamicField{}, tools.FixedField("base_generation")},
+		JSONType:    "integer",
+		Description: "Immutable numbered base commit generation (highbay/base-<n>-g<k>) this slice is bound to.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("slices"), tools.DynamicField{}, tools.FixedField("slice_commit")},
+		JSONType:    "string",
+		Description: "Verified commit ID of this slice when state is checked.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("slices"), tools.DynamicField{}, tools.FixedField("last_check_passed")},
+		JSONType:    "boolean",
+		Description: "Whether the latest completed check_project on this slice passed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("slices"), tools.DynamicField{}, tools.FixedField("last_check_at")},
+		JSONType:    "string",
+		Description: "Timestamp when the latest check_project on this slice completed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("slices"), tools.DynamicField{}, tools.FixedField("finding_count")},
+		JSONType:    "integer",
+		Description: "Number of repair or check findings currently open on this slice.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -6086,19 +6582,64 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Description: "SHA-256 digest of the canonical versioned Change Card.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("ui_composition")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_status")},
+		JSONType:    "string",
+		Description: "Skeptic review state for this revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings")},
+		JSONType:    "array",
+		Description: "Findings submitted by the Skeptic for this revision or carried forward by target key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Decision view the caller composed for this revision in its analysis, when it sent one. A confirm_intent that changes answers or examples returns the new revision without it.",
+		Description: "Findings submitted by the Skeptic for this revision or carried forward by target key.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("ui_composition"), tools.FixedField("program")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("id")},
 		JSONType:    "string",
-		Description: "OpenUI Lang program from the analysis's ui_composition, exactly as the caller sent it. The server does not check it; the views page validates it and shows its error state, with the rest of the card still usable, when the program is not a valid composition.",
+		Description: "Server-assigned stable finding identifier (for example finding_01).",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("ui_composition"), tools.FixedField("composed_for_revision")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "request_revision of the Change Card this program was composed for.",
+		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "string",
+		Description: "needs_decision or model_reviewed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Short 1-line finding summary.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
+		JSONType:    "string",
+		Description: "Plain-English failure scenario or review note.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "request_revision the Skeptic originally inspected.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
+		JSONType:    "string",
+		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
+		JSONType:    "string",
+		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
+		JSONType:    "boolean",
+		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("approval")},
@@ -6635,19 +7176,64 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Description: "SHA-256 digest of this proposed revision: confirm_intent adopts it, decline_revision declines it, and revise_change replaces it when given this value.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ui_composition")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_status")},
+		JSONType:    "string",
+		Description: "Skeptic review state for this proposed revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings")},
+		JSONType:    "array",
+		Description: "Findings submitted by the Skeptic for this revision or carried forward by target key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Decision view the guide composed for this revision in its analysis, when it sent one.",
+		Description: "Findings submitted by the Skeptic for this revision or carried forward by target key.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ui_composition"), tools.FixedField("program")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("id")},
 		JSONType:    "string",
-		Description: "OpenUI Lang program from the analysis's ui_composition, exactly as the caller sent it. The server does not check it; the views page validates it and shows its error state, with the rest of the card still usable, when the program is not a valid composition.",
+		Description: "Server-assigned stable finding identifier (for example finding_01).",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ui_composition"), tools.FixedField("composed_for_revision")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "request_revision of the Change Card this program was composed for.",
+		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "string",
+		Description: "needs_decision or model_reviewed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Short 1-line finding summary.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
+		JSONType:    "string",
+		Description: "Plain-English failure scenario or review note.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "request_revision the Skeptic originally inspected.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
+		JSONType:    "string",
+		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
+		JSONType:    "string",
+		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
+		JSONType:    "boolean",
+		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("draft_answers")},
@@ -6775,7 +7361,7 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("url")},
 		JSONType:    "string",
-		Description: "The origin it listens on, as its evaluator suite reported it.",
+		Description: "The primary edge origin it listens on, as its evaluator suite reported it.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
@@ -6797,7 +7383,7 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("prompts")},
 		JSONType:    "array",
-		Description: "One entry per prompt whose draft it accepted, sorted by prompt_id; empty when none.",
+		Description: "One entry per prompt whose draft it accepted, sorted by service_key and prompt_id; empty when none.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
@@ -6808,7 +7394,18 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("prompts"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "One entry per prompt whose draft it accepted, sorted by prompt_id; empty when none.",
+		Description: "One entry per prompt whose draft it accepted, sorted by service_key and prompt_id; empty when none.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("prompts"), tools.DynamicField{}, tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Service key owning this prompt in a multi-service live target.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
@@ -6842,6 +7439,72 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("prompts"), tools.DynamicField{}, tools.FixedField("accepted_at")},
 		JSONType:    "string",
 		Description: "When the live target first accepted the version in force. A later draft that the target answers with the same version, such as the same text sent again, keeps this time.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("services")},
+		JSONType:    "array",
+		Description: "Per-service loopback origins and discovered prompt registries for multi-service live targets.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("services"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Per-service loopback origins and discovered prompt registries for multi-service live targets.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Service key declared in the system design.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("url")},
+		JSONType:    "string",
+		Description: "Loopback origin of this service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("available_prompts")},
+		JSONType:    "array",
+		Description: "Registered prompt IDs advertised by GET /prompts on this service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("available_prompts"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Registered prompt IDs advertised by GET /prompts on this service.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
@@ -7157,6 +7820,1397 @@ var getStoryRefreshResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("message")},
 		JSONType:    "string",
 		Description: "Summary of the current Story refresh state and next action. After a dropped build remakes the draft and until a revision is saved from it, begins by naming the dropped change and saying that edits made before then are gone.",
+	},
+}
+var getStudioSnapshotPayloadFields = []tools.FieldMetadata{
+	{
+		JSONType: "object",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Optional Change Card identifier; omit to read repository HEAD.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Optional specific revision (in force or waiting proposal) of change_id.",
+	},
+}
+var getStudioSnapshotResultFields = []tools.FieldMetadata{
+	{
+		JSONType:    "object",
+		Description: "Complete 4-layer System Studio snapshot for repository HEAD, an active Change Card revision, or a waiting proposed revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("subject_kind")},
+		JSONType:    "string",
+		Description: "Which subject this snapshot describes.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Bound Change Card ID when subject_kind is proposal or confirmed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Bound request_revision when subject_kind is proposal or confirmed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("head_commit")},
+		JSONType:    "string",
+		Description: "Repository HEAD commit when subject_kind is repository_head.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("head_verified")},
+		JSONType:    "boolean",
+		Description: "True when repository_head has a passed verification report; false shows Design read from repository · Not yet checked.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("refresh_state")},
+		JSONType:    "string",
+		Description: "Latest 4-layer evaluation state.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("stale")},
+		JSONType:    "boolean",
+		Description: "True when the latest draft evaluation failed and the canvas retains the last valid twin.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostic_banner")},
+		JSONType:    "string",
+		Description: "1-click error summary when refresh_state is failed or succeeded_with_diagnostics.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics")},
+		JSONType:    "array",
+		Description: "Structured 4-layer evaluation diagnostics.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Structured 4-layer evaluation diagnostics.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("code")},
+		JSONType:    "string",
+		Description: "Diagnostic category.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("file")},
+		JSONType:    "string",
+		Description: "Repository-relative file path when known.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("line")},
+		JSONType:    "integer",
+		Description: "1-based line number when known.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("target_key")},
+		JSONType:    "string",
+		Description: "Referenced service, edge, decision, or @symbol key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("message")},
+		JSONType:    "string",
+		Description: "Plain-English explanation and fix guidance.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("model_json")},
+		JSONType:    "string",
+		Description: "Generated goa.design/model JSON string consumed directly by ModelViewer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("layout_json")},
+		JSONType:    "string",
+		Description: "Merged diagram layout JSON string keyed by viewKey -> elementKey.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("baseline_layout_dirty")},
+		JSONType:    "boolean",
+		Description: "True when viewing repository_head with unsaved drags in baseline_layout.json ready to write to diagram/layout.json.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("areas")},
+		JSONType:    "array",
+		Description: "Declared domain Areas.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("areas"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Declared domain Areas.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("areas"), tools.DynamicField{}, tools.FixedField("key")},
+		JSONType:    "string",
+		Description: "Stable Area identifier.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("areas"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Plain-English Area title.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("areas"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "Optional explanation of the Area's responsibility.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("areas"), tools.DynamicField{}, tools.FixedField("container_key")},
+		JSONType:    "string",
+		Description: "C4 service container key hosting this Area; absent while unassigned in an early draft.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("areas"), tools.DynamicField{}, tools.FixedField("owned_state")},
+		JSONType:    "array",
+		Description: "Durable tables, state records, or stores owned exclusively by this Area.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("areas"), tools.DynamicField{}, tools.FixedField("owned_state"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Durable tables, state records, or stores owned exclusively by this Area.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows")},
+		JSONType:    "array",
+		Description: "Declared causal Flows.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Declared causal Flows.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("key")},
+		JSONType:    "string",
+		Description: "Stable Flow key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Human-facing Flow title.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "Optional summary of the Flow.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("complete")},
+		JSONType:    "boolean",
+		Description: "True when every trunk and branch path has a reachable outcome from the trunk Trigger.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps")},
+		JSONType:    "array",
+		Description: "All trunk and branch steps in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "All trunk and branch steps in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("key")},
+		JSONType:    "string",
+		Description: "Flow-scoped stable step key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("kind")},
+		JSONType:    "string",
+		Description: "Causal step role.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("actor_key")},
+		JSONType:    "string",
+		Description: "Actor key initiating a Trigger step.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("area_key")},
+		JSONType:    "string",
+		Description: "Area key hosting this step when assigned.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("chapter")},
+		JSONType:    "string",
+		Description: "Optional chapter band title for large multi-flow overviews.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Plain-English step sentence (may be empty in an incomplete early draft).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "Optional detailed step explanation.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("sees")},
+		JSONType:    "string",
+		Description: "Context visible to the actor before a Trigger fires.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("after")},
+		JSONType:    "array",
+		Description: "Predecessor step keys that precede this step.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("after"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Predecessor step keys that precede this step.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("when")},
+		JSONType:    "string",
+		Description: "Preceding step key that triggers a Reaction.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("by_agent")},
+		JSONType:    "string",
+		Description: "Goa-AI durable Agent key executing this Reaction when agent-driven.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("requires_confirmation")},
+		JSONType:    "boolean",
+		Description: "True when this step gates side effects behind human Confirmation.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("is_outcome")},
+		JSONType:    "boolean",
+		Description: "True when this step marks a terminal Flow or Branch outcome.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("branch_label")},
+		JSONType:    "string",
+		Description: "Authored Branch label when declared inside a Branch; omitted for trunk steps.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("calls")},
+		JSONType:    "array",
+		Description: "Synchronous Goa RPC or MCP calls performed by this step.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("calls"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Synchronous Goa RPC or MCP calls performed by this step.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("calls"), tools.DynamicField{}, tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Target Goa service / C4 container key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("calls"), tools.DynamicField{}, tools.FixedField("operation")},
+		JSONType:    "string",
+		Description: "Method or MCP tool name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("publishes")},
+		JSONType:    "array",
+		Description: "Pulse stream topics published by this step.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("publishes"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Pulse stream topics published by this step.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("publishes"), tools.DynamicField{}, tools.FixedField("stream_key")},
+		JSONType:    "string",
+		Description: "Pulse stream key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("publishes"), tools.DynamicField{}, tools.FixedField("topic")},
+		JSONType:    "string",
+		Description: "Published event topic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("dispatches")},
+		JSONType:    "array",
+		Description: "Pulse pool jobs dispatched by this step.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("dispatches"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Pulse pool jobs dispatched by this step.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("dispatches"), tools.DynamicField{}, tools.FixedField("pool_key")},
+		JSONType:    "string",
+		Description: "Pulse worker pool key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("dispatches"), tools.DynamicField{}, tools.FixedField("job_type")},
+		JSONType:    "string",
+		Description: "Job type name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("processes")},
+		JSONType:    "array",
+		Description: "Pulse pool jobs processed by this step.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("processes"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Pulse pool jobs processed by this step.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("processes"), tools.DynamicField{}, tools.FixedField("pool_key")},
+		JSONType:    "string",
+		Description: "Pulse worker pool key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("processes"), tools.DynamicField{}, tools.FixedField("job_type")},
+		JSONType:    "string",
+		Description: "Job type name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("branches")},
+		JSONType:    "array",
+		Description: "Declared alternate/failure branches.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("branches"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Declared alternate/failure branches.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("branches"), tools.DynamicField{}, tools.FixedField("label")},
+		JSONType:    "string",
+		Description: "Authored branch condition label.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("branches"), tools.DynamicField{}, tools.FixedField("step_keys")},
+		JSONType:    "array",
+		Description: "Ordered step keys declared inside this branch.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("branches"), tools.DynamicField{}, tools.FixedField("step_keys"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Ordered step keys declared inside this branch.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("examples")},
+		JSONType:    "array",
+		Description: "Concrete per-flow Examples.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("examples"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Concrete per-flow Examples.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("key")},
+		JSONType:    "string",
+		Description: "Flow-scoped Example key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Short domain scenario title.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "string",
+		Description: "Concrete starting request and state.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("step_values")},
+		JSONType:    "object",
+		Description: "Concrete intermediate payloads or observations keyed by step_key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("step_values"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Concrete intermediate payloads or observations keyed by step_key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("expect")},
+		JSONType:    "string",
+		Description: "Expected observable outcome or refusal.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "deterministic or model_judged check classification.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions")},
+		JSONType:    "array",
+		Description: "Flow- and step-anchored Decision Pins.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Flow- and step-anchored Decision Pins.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("key")},
+		JSONType:    "string",
+		Description: "Stable Decision key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("flow_key")},
+		JSONType:    "string",
+		Description: "Owning Flow key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("step_key")},
+		JSONType:    "string",
+		Description: "Optional Step key when anchored directly to one step.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("prompt")},
+		JSONType:    "string",
+		Description: "Plain-English decision question.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("architect_view")},
+		JSONType:    "string",
+		Description: "Architect's concise recommendation and tradeoff summary.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("addresses_finding_id")},
+		JSONType:    "string",
+		Description: "Optional server-owned skeptic_findings[].id this Decision resolves.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options")},
+		JSONType:    "array",
+		Description: "Declared options.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Declared options.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("label")},
+		JSONType:    "string",
+		Description: "Exact option label.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Optional plain-English explanation of tradeoffs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("draft")},
+		JSONType:    "boolean",
+		Description: "True when DraftOption marked this choice in the Story DSL.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("deltas")},
+		JSONType:    "array",
+		Description: "Structural deltas previewed on Flows and C4 when focusing or hovering this option.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("deltas"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Structural deltas previewed on Flows and C4 when focusing or hovering this option.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("deltas"), tools.DynamicField{}, tools.FixedField("op")},
+		JSONType:    "string",
+		Description: "Structural operation kind.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("deltas"), tools.DynamicField{}, tools.FixedField("target")},
+		JSONType:    "string",
+		Description: "Primary target key (container key, caller container key, stream key, step key, or area key).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("deltas"), tools.DynamicField{}, tools.FixedField("detail")},
+		JSONType:    "string",
+		Description: "Secondary target key (callee container key for calls, topic for streams, or destination container key for moves_area).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("deltas"), tools.DynamicField{}, tools.FixedField("operation")},
+		JSONType:    "string",
+		Description: "Method or MCP tool name on adds_call, changes_call, or removes_call.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("deltas"), tools.DynamicField{}, tools.FixedField("transport")},
+		JSONType:    "string",
+		Description: "Call transport when specified.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("deltas"), tools.DynamicField{}, tools.FixedField("container_kind")},
+		JSONType:    "string",
+		Description: "Container classification on adds_container or changes_container.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("deltas"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Optional human-facing label shown in the delta preview.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("no_structural_change")},
+		JSONType:    "boolean",
+		Description: "True when this option keeps the current C4/Contract/Flow topology unchanged.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions")},
+		JSONType:    "array",
+		Description: "All declared Decision Pins across Flows.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "All declared Decision Pins across Flows.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("key")},
+		JSONType:    "string",
+		Description: "Stable Decision key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("flow_key")},
+		JSONType:    "string",
+		Description: "Owning Flow key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("step_key")},
+		JSONType:    "string",
+		Description: "Optional Step key when anchored directly to one step.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("prompt")},
+		JSONType:    "string",
+		Description: "Plain-English decision question.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("architect_view")},
+		JSONType:    "string",
+		Description: "Architect's concise recommendation and tradeoff summary.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("addresses_finding_id")},
+		JSONType:    "string",
+		Description: "Optional server-owned skeptic_findings[].id this Decision resolves.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options")},
+		JSONType:    "array",
+		Description: "Declared options.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Declared options.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("label")},
+		JSONType:    "string",
+		Description: "Exact option label.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Optional plain-English explanation of tradeoffs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("draft")},
+		JSONType:    "boolean",
+		Description: "True when DraftOption marked this choice in the Story DSL.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("deltas")},
+		JSONType:    "array",
+		Description: "Structural deltas previewed on Flows and C4 when focusing or hovering this option.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("deltas"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Structural deltas previewed on Flows and C4 when focusing or hovering this option.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("deltas"), tools.DynamicField{}, tools.FixedField("op")},
+		JSONType:    "string",
+		Description: "Structural operation kind.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("deltas"), tools.DynamicField{}, tools.FixedField("target")},
+		JSONType:    "string",
+		Description: "Primary target key (container key, caller container key, stream key, step key, or area key).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("deltas"), tools.DynamicField{}, tools.FixedField("detail")},
+		JSONType:    "string",
+		Description: "Secondary target key (callee container key for calls, topic for streams, or destination container key for moves_area).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("deltas"), tools.DynamicField{}, tools.FixedField("operation")},
+		JSONType:    "string",
+		Description: "Method or MCP tool name on adds_call, changes_call, or removes_call.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("deltas"), tools.DynamicField{}, tools.FixedField("transport")},
+		JSONType:    "string",
+		Description: "Call transport when specified.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("deltas"), tools.DynamicField{}, tools.FixedField("container_kind")},
+		JSONType:    "string",
+		Description: "Container classification on adds_container or changes_container.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("deltas"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Optional human-facing label shown in the delta preview.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("no_structural_change")},
+		JSONType:    "boolean",
+		Description: "True when this option keeps the current C4/Contract/Flow topology unchanged.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_answers")},
+		JSONType:    "array",
+		Description: "Revision-bound Decision answer records.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_answers"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Revision-bound Decision answer records.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_answers"), tools.DynamicField{}, tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Decision key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_answers"), tools.DynamicField{}, tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "Chosen option label or custom user text.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_answers"), tools.DynamicField{}, tools.FixedField("seen_revision")},
+		JSONType:    "string",
+		Description: "request_revision visible to the user when the answer was submitted.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_answers"), tools.DynamicField{}, tools.FixedField("verified_at_revision")},
+		JSONType:    "string",
+		Description: "request_revision where the chosen Option's structural deltas were verified.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_answers"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "string",
+		Description: "Resolution state: confirmed, draft, pending_architect, options_updated, or superseded.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_answers"), tools.DynamicField{}, tools.FixedField("superseded_by")},
+		JSONType:    "string",
+		Description: "Later Decision key or gesture description that modified those keys after verified_at_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_status")},
+		JSONType:    "string",
+		Description: "Skeptic review state for this revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings")},
+		JSONType:    "array",
+		Description: "Server-owned Skeptic findings.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Server-owned Skeptic findings.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Server-assigned stable finding identifier (for example finding_01).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
+		JSONType:    "string",
+		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "string",
+		Description: "needs_decision or model_reviewed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Short 1-line finding summary.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
+		JSONType:    "string",
+		Description: "Plain-English failure scenario or review note.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "request_revision the Skeptic originally inspected.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
+		JSONType:    "string",
+		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
+		JSONType:    "string",
+		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
+		JSONType:    "boolean",
+		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("trace_ticks")},
+		JSONType:    "array",
+		Description: "Compiled Step-through TraceTicks across Flows, Branches, and Examples.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("trace_ticks"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Compiled Step-through TraceTicks across Flows, Branches, and Examples.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("trace_ticks"), tools.DynamicField{}, tools.FixedField("flow_key")},
+		JSONType:    "string",
+		Description: "Flow key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("trace_ticks"), tools.DynamicField{}, tools.FixedField("branch_label")},
+		JSONType:    "string",
+		Description: "Selected authored Branch label; omitted for the trunk path.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("trace_ticks"), tools.DynamicField{}, tools.FixedField("example_key")},
+		JSONType:    "string",
+		Description: "Selected Example key (empty when stepping without an Example).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("trace_ticks"), tools.DynamicField{}, tools.FixedField("tick_index")},
+		JSONType:    "integer",
+		Description: "Zero-based topological rank index.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("trace_ticks"), tools.DynamicField{}, tools.FixedField("steps")},
+		JSONType:    "array",
+		Description: "Steps firing concurrently at this rank.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("trace_ticks"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Steps firing concurrently at this rank.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("trace_ticks"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("step_key")},
+		JSONType:    "string",
+		Description: "Active Flow step key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("trace_ticks"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("area_key")},
+		JSONType:    "string",
+		Description: "Area key of the step when assigned.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("trace_ticks"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("container_key")},
+		JSONType:    "string",
+		Description: "Resolved C4 container key hosting this step when bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("trace_ticks"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("c4_edge_keys")},
+		JSONType:    "array",
+		Description: "All C4 relationship keys traversed by this step.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("trace_ticks"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("c4_edge_keys"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "All C4 relationship keys traversed by this step.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("trace_ticks"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("contract_ref")},
+		JSONType:    "string",
+		Description: "Human-readable RPC, MCP tool, stream topic, or pool job label.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("trace_ticks"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("value_summary")},
+		JSONType:    "string",
+		Description: "Concrete Example input, intermediate StepValue, or expected outcome at this step.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("trace_ticks"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("unbound")},
+		JSONType:    "boolean",
+		Description: "True when the step's Area or contract target is not yet bound in an early draft.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts")},
+		JSONType:    "array",
+		Description: "Per-service Contract Sheet summaries.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Per-service Contract Sheet summaries.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Service key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("container_key")},
+		JSONType:    "string",
+		Description: "C4 Container key when bound in the C4 model.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Display name of the container or service.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "Responsibility summary.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("transports")},
+		JSONType:    "array",
+		Description: "Exposed transports (for example http, sse, mcp, grpc, pulse).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("transports"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Exposed transports (for example http, sse, mcp, grpc, pulse).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("area_keys")},
+		JSONType:    "array",
+		Description: "Nested domain Area keys hosted in this service.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("area_keys"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Nested domain Area keys hosted in this service.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("owned_state")},
+		JSONType:    "array",
+		Description: "Union of durable state owned by this service's Areas.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("owned_state"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Union of durable state owned by this service's Areas.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods")},
+		JSONType:    "array",
+		Description: "Declared HTTP/gRPC methods and MCP tools.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Declared HTTP/gRPC methods and MCP tools.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "Method or tool name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("kind")},
+		JSONType:    "string",
+		Description: "Transport/exposure kind.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "Concise domain description.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload_summary")},
+		JSONType:    "string",
+		Description: "Compact payload type/field summary.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result_summary")},
+		JSONType:    "string",
+		Description: "Compact result type/field summary.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors")},
+		JSONType:    "array",
+		Description: "Declared domain error names.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Declared domain error names.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("doc_symbol")},
+		JSONType:    "string",
+		Description: "@method:<svc>.<op> symbol anchor.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agents")},
+		JSONType:    "array",
+		Description: "Goa-AI durable Agents hosted in this service.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agents"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Goa-AI durable Agents hosted in this service.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agents"), tools.DynamicField{}, tools.FixedField("agent_id")},
+		JSONType:    "string",
+		Description: "Scoped agent container identifier.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agents"), tools.DynamicField{}, tools.FixedField("max_execution_seconds")},
+		JSONType:    "integer",
+		Description: "Per-run execution time budget in seconds.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agents"), tools.DynamicField{}, tools.FixedField("max_tool_calls")},
+		JSONType:    "integer",
+		Description: "Per-run retrieval tool-call budget.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agents"), tools.DynamicField{}, tools.FixedField("max_recovery_turns")},
+		JSONType:    "integer",
+		Description: "Maximum consecutive recovery turns after validation failure.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agents"), tools.DynamicField{}, tools.FixedField("compress_at_turns")},
+		JSONType:    "integer",
+		Description: "Turn threshold for history compression.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agents"), tools.DynamicField{}, tools.FixedField("keep_recent_turns")},
+		JSONType:    "integer",
+		Description: "Recent turns retained uncompressed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agents"), tools.DynamicField{}, tools.FixedField("cache_after_system")},
+		JSONType:    "boolean",
+		Description: "True when prompt caching places a checkpoint after system prompts.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agents"), tools.DynamicField{}, tools.FixedField("cache_after_tools")},
+		JSONType:    "boolean",
+		Description: "True when prompt caching places a checkpoint after tool definitions.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agent_tools")},
+		JSONType:    "array",
+		Description: "Goa-AI Agent tool contracts (Inject, BoundedResult, Confirmation).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agent_tools"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Goa-AI Agent tool contracts (Inject, BoundedResult, Confirmation).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agent_tools"), tools.DynamicField{}, tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Consumer agent ID followed by the compiler's tool ID (<agent_id>/<tool_id>).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agent_tools"), tools.DynamicField{}, tools.FixedField("toolset")},
+		JSONType:    "string",
+		Description: "Compiler-selected toolset registration route.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agent_tools"), tools.DynamicField{}, tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "Tool name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agent_tools"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "Tool description.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agent_tools"), tools.DynamicField{}, tools.FixedField("args_schema")},
+		JSONType:    "string",
+		Description: "Generated provider model input before consumer binding.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agent_tools"), tools.DynamicField{}, tools.FixedField("text_only_args_schema")},
+		JSONType:    "string",
+		Description: "Generated provider text-only input, when supported.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agent_tools"), tools.DynamicField{}, tools.FixedField("input_binding")},
+		JSONType:    "object",
+		Description: "Compiled consumer input choices, when binding is declared.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agent_tools"), tools.DynamicField{}, tools.FixedField("input_binding"), tools.FixedField("args_schema")},
+		JSONType:    "string",
+		Description: "Generated ordinary bound model input.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agent_tools"), tools.DynamicField{}, tools.FixedField("input_binding"), tools.FixedField("text_only_args_schema")},
+		JSONType:    "string",
+		Description: "Generated ordinary text-only input, when supported.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agent_tools"), tools.DynamicField{}, tools.FixedField("input_binding"), tools.FixedField("lookup_args_schema")},
+		JSONType:    "string",
+		Description: "Generated lookup-key input, when declared; application lookup values are not inspected.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agent_tools"), tools.DynamicField{}, tools.FixedField("input_binding"), tools.FixedField("lookup_text_only_args_schema")},
+		JSONType:    "string",
+		Description: "Generated text-only lookup-key input, when supported.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agent_tools"), tools.DynamicField{}, tools.FixedField("input_binding"), tools.FixedField("injected_fields")},
+		JSONType:    "array",
+		Description: "Compiler-listed fields supplied outside the ordinary bound model input.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agent_tools"), tools.DynamicField{}, tools.FixedField("input_binding"), tools.FixedField("injected_fields"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Compiler-listed fields supplied outside the ordinary bound model input.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agent_tools"), tools.DynamicField{}, tools.FixedField("return_schema")},
+		JSONType:    "string",
+		Description: "Generated model-visible result schema; empty when the tool declares no result.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agent_tools"), tools.DynamicField{}, tools.FixedField("injected_fields")},
+		JSONType:    "array",
+		Description: "Compiler-listed runtime or provider fields omitted from the provider model input.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agent_tools"), tools.DynamicField{}, tools.FixedField("injected_fields"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Compiler-listed runtime or provider fields omitted from the provider model input.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agent_tools"), tools.DynamicField{}, tools.FixedField("requires_ui")},
+		JSONType:    "boolean",
+		Description: "True when the tool requires a UI-capable runtime.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agent_tools"), tools.DynamicField{}, tools.FixedField("requires_confirmation")},
+		JSONType:    "boolean",
+		Description: "True when the tool declares a design-time Confirmation gate. This is a declaration: it does not show that the application delivers the approval request or continues after the answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agent_tools"), tools.DynamicField{}, tools.FixedField("bounded_result")},
+		JSONType:    "boolean",
+		Description: "True when the tool declares a BoundedResult cursor/truncation contract.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("publishes")},
+		JSONType:    "array",
+		Description: "Pulse stream topics published by this service.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("publishes"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Pulse stream topics published by this service.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("publishes"), tools.DynamicField{}, tools.FixedField("stream_key")},
+		JSONType:    "string",
+		Description: "Pulse stream key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("publishes"), tools.DynamicField{}, tools.FixedField("topic")},
+		JSONType:    "string",
+		Description: "Published event topic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("subscribes")},
+		JSONType:    "array",
+		Description: "Pulse stream topics subscribed by this service.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("subscribes"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Pulse stream topics subscribed by this service.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("subscribes"), tools.DynamicField{}, tools.FixedField("stream_key")},
+		JSONType:    "string",
+		Description: "Pulse stream key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("subscribes"), tools.DynamicField{}, tools.FixedField("topic")},
+		JSONType:    "string",
+		Description: "Published event topic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("dispatches")},
+		JSONType:    "array",
+		Description: "Pulse pool jobs dispatched by this service.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("dispatches"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Pulse pool jobs dispatched by this service.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("dispatches"), tools.DynamicField{}, tools.FixedField("pool_key")},
+		JSONType:    "string",
+		Description: "Pulse worker pool key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("dispatches"), tools.DynamicField{}, tools.FixedField("job_type")},
+		JSONType:    "string",
+		Description: "Job type name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("processes")},
+		JSONType:    "array",
+		Description: "Pulse pool jobs processed by this service.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("processes"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Pulse pool jobs processed by this service.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("processes"), tools.DynamicField{}, tools.FixedField("pool_key")},
+		JSONType:    "string",
+		Description: "Pulse worker pool key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("processes"), tools.DynamicField{}, tools.FixedField("job_type")},
+		JSONType:    "string",
+		Description: "Job type name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("clients")},
+		JSONType:    "array",
+		Description: "Generated services/<service_key>/clients/<pkg> wrappers.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("clients"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Generated services/<service_key>/clients/<pkg> wrappers.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("clients"), tools.DynamicField{}, tools.FixedField("caller_service")},
+		JSONType:    "string",
+		Description: "Caller service key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("clients"), tools.DynamicField{}, tools.FixedField("package_name")},
+		JSONType:    "string",
+		Description: "Client package directory name under services/<caller>/clients/.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("clients"), tools.DynamicField{}, tools.FixedField("target_key")},
+		JSONType:    "string",
+		Description: "Destination C4 container, external system, stream, or pool key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("clients"), tools.DynamicField{}, tools.FixedField("kind")},
+		JSONType:    "string",
+		Description: "Client wrapper kind.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("clients"), tools.DynamicField{}, tools.FixedField("operations")},
+		JSONType:    "array",
+		Description: "Wrapped methods, tools, topics, or job types.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("clients"), tools.DynamicField{}, tools.FixedField("operations"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Wrapped methods, tools, topics, or job types.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("clients"), tools.DynamicField{}, tools.FixedField("doc_symbol")},
+		JSONType:    "string",
+		Description: "@client:<caller>.<pkg> symbol anchor.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("doc_file")},
+		JSONType:    "string",
+		Description: "Path to docs/design/<service_key>.md when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams")},
+		JSONType:    "array",
+		Description: "Declared Pulse event streams.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Declared Pulse event streams.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("key")},
+		JSONType:    "string",
+		Description: "Stream key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "Stream responsibility.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("max_len")},
+		JSONType:    "integer",
+		Description: "Bounded retention length when capped; 0 when unbounded.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("unbounded")},
+		JSONType:    "boolean",
+		Description: "True when the stream explicitly retains events without a MaxLen trim.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("topics")},
+		JSONType:    "object",
+		Description: "Map of topic name to Goa payload type name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("topics"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Map of topic name to Goa payload type name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools")},
+		JSONType:    "array",
+		Description: "Declared Pulse worker pools.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Declared Pulse worker pools.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("key")},
+		JSONType:    "string",
+		Description: "Pool key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "Pool responsibility.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("max_queued_jobs")},
+		JSONType:    "integer",
+		Description: "Maximum queued jobs per pool.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("recovery_grace")},
+		JSONType:    "string",
+		Description: "Sink idle recovery and orphan convergence duration (WithRecoveryGrace).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("jobs")},
+		JSONType:    "object",
+		Description: "Map of job type to Goa payload type name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("jobs"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Map of job type to Goa payload type name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_docs")},
+		JSONType:    "object",
+		Description: "Modular docs/design/ specifications and read-only Go design source tree.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_docs"), tools.FixedField("files")},
+		JSONType:    "array",
+		Description: "Sorted Markdown paths under docs/design/.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_docs"), tools.FixedField("files"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Sorted Markdown paths under docs/design/.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_docs"), tools.FixedField("has_modular_index")},
+		JSONType:    "boolean",
+		Description: "True when docs/design/index.md exists and is non-empty.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_docs"), tools.FixedField("service_docs")},
+		JSONType:    "object",
+		Description: "Map of service_key to docs/design/<service_key>.md path.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_docs"), tools.FixedField("service_docs"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Map of service_key to docs/design/<service_key>.md path.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_docs"), tools.FixedField("decision_docs")},
+		JSONType:    "object",
+		Description: "Map of decision_key to docs/design/decisions/<decision_key>.md path.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_docs"), tools.FixedField("decision_docs"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Map of decision_key to docs/design/decisions/<decision_key>.md path.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_docs"), tools.FixedField("refs")},
+		JSONType:    "array",
+		Description: "Extracted @symbol references in file/line order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_docs"), tools.FixedField("refs"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Extracted @symbol references in file/line order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_docs"), tools.FixedField("refs"), tools.DynamicField{}, tools.FixedField("file")},
+		JSONType:    "string",
+		Description: "Repository-relative Markdown file path.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_docs"), tools.FixedField("refs"), tools.DynamicField{}, tools.FixedField("line")},
+		JSONType:    "integer",
+		Description: "1-based line number.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_docs"), tools.FixedField("refs"), tools.DynamicField{}, tools.FixedField("kind")},
+		JSONType:    "string",
+		Description: "Referenced symbol kind.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_docs"), tools.FixedField("refs"), tools.DynamicField{}, tools.FixedField("target")},
+		JSONType:    "string",
+		Description: "Referenced target identifier.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_docs"), tools.FixedField("markdown_files")},
+		JSONType:    "object",
+		Description: "Full Markdown contents keyed by repository-relative path.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_docs"), tools.FixedField("markdown_files"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Full Markdown contents keyed by repository-relative path.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_docs"), tools.FixedField("source_files")},
+		JSONType:    "object",
+		Description: "Read-only authored Go files under design/, services/*/design/, and diagram/.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_docs"), tools.FixedField("source_files"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Read-only authored Go files under design/, services/*/design/, and diagram/.",
 	},
 }
 var getTestWriterAssignmentPayloadFields = []tools.FieldMetadata{
@@ -9676,11 +11730,6 @@ var proposeChangePayloadFields = []tools.FieldMetadata{
 		JSONType:    "string",
 		Description: "Existing user-facing behaviors of an established product that this change must keep, each stated in plain domain terms; send an empty list ([]) on a new product (including the first change after init_project: a blank project has no behavior to keep, and Highbay's worked example is replaced rather than preserved) or when none apply.",
 	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ui_composition")},
-		JSONType:    "string",
-		Description: "Optional OpenUI Lang program that helps the requester decide the open questions, built only from the decision components the highbay://golden-path resource lists. Refer to an ambiguity or example only by its 1-based position in this analysis (1 is the first); never invent identifiers. Highbay saves it unchanged without checking it; the views page validates and renders it. Omit it when a plain card is clearer.",
-	},
 }
 var proposeChangeResultFields = []tools.FieldMetadata{
 	{
@@ -9998,19 +12047,64 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Description: "SHA-256 digest of the canonical versioned Change Card.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("ui_composition")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_status")},
+		JSONType:    "string",
+		Description: "Skeptic review state for this revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings")},
+		JSONType:    "array",
+		Description: "Findings submitted by the Skeptic for this revision or carried forward by target key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Decision view the caller composed for this revision in its analysis, when it sent one. A confirm_intent that changes answers or examples returns the new revision without it.",
+		Description: "Findings submitted by the Skeptic for this revision or carried forward by target key.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("ui_composition"), tools.FixedField("program")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("id")},
 		JSONType:    "string",
-		Description: "OpenUI Lang program from the analysis's ui_composition, exactly as the caller sent it. The server does not check it; the views page validates it and shows its error state, with the rest of the card still usable, when the program is not a valid composition.",
+		Description: "Server-assigned stable finding identifier (for example finding_01).",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("ui_composition"), tools.FixedField("composed_for_revision")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "request_revision of the Change Card this program was composed for.",
+		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "string",
+		Description: "needs_decision or model_reviewed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Short 1-line finding summary.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
+		JSONType:    "string",
+		Description: "Plain-English failure scenario or review note.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "request_revision the Skeptic originally inspected.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
+		JSONType:    "string",
+		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
+		JSONType:    "string",
+		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
+		JSONType:    "boolean",
+		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("approval")},
@@ -10547,19 +12641,64 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Description: "SHA-256 digest of this proposed revision: confirm_intent adopts it, decline_revision declines it, and revise_change replaces it when given this value.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ui_composition")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_status")},
+		JSONType:    "string",
+		Description: "Skeptic review state for this proposed revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings")},
+		JSONType:    "array",
+		Description: "Findings submitted by the Skeptic for this revision or carried forward by target key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Decision view the guide composed for this revision in its analysis, when it sent one.",
+		Description: "Findings submitted by the Skeptic for this revision or carried forward by target key.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ui_composition"), tools.FixedField("program")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("id")},
 		JSONType:    "string",
-		Description: "OpenUI Lang program from the analysis's ui_composition, exactly as the caller sent it. The server does not check it; the views page validates it and shows its error state, with the rest of the card still usable, when the program is not a valid composition.",
+		Description: "Server-assigned stable finding identifier (for example finding_01).",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ui_composition"), tools.FixedField("composed_for_revision")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "request_revision of the Change Card this program was composed for.",
+		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "string",
+		Description: "needs_decision or model_reviewed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Short 1-line finding summary.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
+		JSONType:    "string",
+		Description: "Plain-English failure scenario or review note.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "request_revision the Skeptic originally inspected.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
+		JSONType:    "string",
+		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
+		JSONType:    "string",
+		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
+		JSONType:    "boolean",
+		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("draft_answers")},
@@ -13127,11 +15266,6 @@ var reviseChangePayloadFields = []tools.FieldMetadata{
 		JSONType:    "string",
 		Description: "Existing user-facing behaviors of the product that this revision must keep, each stated in plain domain terms; empty when none apply.",
 	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ui_composition")},
-		JSONType:    "string",
-		Description: "Optional OpenUI Lang program that helps the requester decide the open questions, built only from the decision components the highbay://golden-path resource lists. Refer to an ambiguity or example only by its 1-based position in this analysis (1 is the first); never invent identifiers. Highbay saves it unchanged without checking it; the views page validates and renders it. Omit it when a plain card is clearer.",
-	},
 }
 var reviseChangeResultFields = []tools.FieldMetadata{
 	{
@@ -13449,19 +15583,64 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Description: "SHA-256 digest of the canonical versioned Change Card.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("ui_composition")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_status")},
+		JSONType:    "string",
+		Description: "Skeptic review state for this revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings")},
+		JSONType:    "array",
+		Description: "Findings submitted by the Skeptic for this revision or carried forward by target key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Decision view the caller composed for this revision in its analysis, when it sent one. A confirm_intent that changes answers or examples returns the new revision without it.",
+		Description: "Findings submitted by the Skeptic for this revision or carried forward by target key.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("ui_composition"), tools.FixedField("program")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("id")},
 		JSONType:    "string",
-		Description: "OpenUI Lang program from the analysis's ui_composition, exactly as the caller sent it. The server does not check it; the views page validates it and shows its error state, with the rest of the card still usable, when the program is not a valid composition.",
+		Description: "Server-assigned stable finding identifier (for example finding_01).",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("ui_composition"), tools.FixedField("composed_for_revision")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "request_revision of the Change Card this program was composed for.",
+		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "string",
+		Description: "needs_decision or model_reviewed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Short 1-line finding summary.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
+		JSONType:    "string",
+		Description: "Plain-English failure scenario or review note.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "request_revision the Skeptic originally inspected.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
+		JSONType:    "string",
+		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
+		JSONType:    "string",
+		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
+		JSONType:    "boolean",
+		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("approval")},
@@ -13998,19 +16177,64 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Description: "SHA-256 digest of this proposed revision: confirm_intent adopts it, decline_revision declines it, and revise_change replaces it when given this value.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ui_composition")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_status")},
+		JSONType:    "string",
+		Description: "Skeptic review state for this proposed revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings")},
+		JSONType:    "array",
+		Description: "Findings submitted by the Skeptic for this revision or carried forward by target key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Decision view the guide composed for this revision in its analysis, when it sent one.",
+		Description: "Findings submitted by the Skeptic for this revision or carried forward by target key.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ui_composition"), tools.FixedField("program")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("id")},
 		JSONType:    "string",
-		Description: "OpenUI Lang program from the analysis's ui_composition, exactly as the caller sent it. The server does not check it; the views page validates it and shows its error state, with the rest of the card still usable, when the program is not a valid composition.",
+		Description: "Server-assigned stable finding identifier (for example finding_01).",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("ui_composition"), tools.FixedField("composed_for_revision")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "request_revision of the Change Card this program was composed for.",
+		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "string",
+		Description: "needs_decision or model_reviewed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Short 1-line finding summary.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
+		JSONType:    "string",
+		Description: "Plain-English failure scenario or review note.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "request_revision the Skeptic originally inspected.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
+		JSONType:    "string",
+		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
+		JSONType:    "string",
+		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
+		JSONType:    "boolean",
+		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("draft_answers")},
@@ -14099,6 +16323,128 @@ var stopLiveTargetResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("message")},
 		JSONType:    "string",
 		Description: "Operator-facing status explanation.",
+	},
+}
+var submitDesignReviewPayloadFields = []tools.FieldMetadata{
+	{
+		JSONType:    "object",
+		Description: "Adversarial domain and boundary review submitted by the Skeptic for a specific Change Card revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Reviewed Change Card identifier.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "Exact request_revision inspected by the Skeptic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings")},
+		JSONType:    "array",
+		Description: "Structured needs_decision and model_reviewed findings.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Structured needs_decision and model_reviewed findings.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("target_key")},
+		JSONType:    "string",
+		Description: "Key of the Flow, Step, Area, Container, or Relationship examined.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "string",
+		Description: "Finding classification: needs_decision requires a Decision resolution or explicit user dismissal before Agreement; model_reviewed records an examined area that passed review (never compiler_verified).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Short 1-line finding summary.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
+		JSONType:    "string",
+		Description: "Plain-English explanation of the concrete failure scenario or tradeoff; rendered directly on any linked Decision Pin.",
+	},
+}
+var submitDesignReviewResultFields = []tools.FieldMetadata{
+	{
+		JSONType:    "object",
+		Description: "Recorded Skeptic review state and findings on the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card identifier.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Current latest request_revision on the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_status")},
+		JSONType:    "string",
+		Description: "Updated skeptic_status.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings")},
+		JSONType:    "array",
+		Description: "Active findings after carry-forward.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Active findings after carry-forward.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Server-assigned stable finding identifier (for example finding_01).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("target_key")},
+		JSONType:    "string",
+		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "string",
+		Description: "needs_decision or model_reviewed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Short 1-line finding summary.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
+		JSONType:    "string",
+		Description: "Plain-English failure scenario or review note.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "request_revision the Skeptic originally inspected.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
+		JSONType:    "string",
+		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
+		JSONType:    "string",
+		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
+		JSONType:    "boolean",
+		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
 	},
 }
 var updateDependenciesPayloadFields = []tools.FieldMetadata{
@@ -15446,6 +17792,23 @@ func enrichGetStoryRefreshResultValidationError(err error) error {
 	}
 	return tools.NewValidationError(ve.Error(), issues, m)
 }
+func enrichGetStudioSnapshotResultValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(getStudioSnapshotResultFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
 func enrichGetTestWriterAssignmentPayloadValidationError(err error) error {
 	var ve *tools.ValidationError
 	if !errors.As(err, &ve) {
@@ -15951,6 +18314,40 @@ func enrichStopLiveTargetResultValidationError(err error) error {
 	m := make(map[string]string)
 	for _, is := range issues {
 		if field, ok := tools.LookupFieldMetadata(stopLiveTargetResultFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
+func enrichSubmitDesignReviewPayloadValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(submitDesignReviewPayloadFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
+func enrichSubmitDesignReviewResultValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(submitDesignReviewResultFields, is.Field); ok && field.Description != "" {
 			m[is.Field] = field.Description
 		}
 	}
@@ -16878,6 +19275,68 @@ func invalidGetStoryRefreshResultFieldTypeError(err error) error {
 		field = "$payload"
 	}
 	metadata, ok := tools.LookupFieldMetadata(getStoryRefreshResultFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidGetStudioSnapshotPayloadFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "GetStudioSnapshotPayloadTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(getStudioSnapshotPayloadFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidGetStudioSnapshotResultFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "GetStudioSnapshotResultTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(getStudioSnapshotResultFields, field)
 	if !ok || metadata.JSONType == "" {
 		return err
 	}
@@ -18014,6 +20473,68 @@ func invalidStopLiveTargetResultFieldTypeError(err error) error {
 		nil,
 	)
 }
+func invalidSubmitDesignReviewPayloadFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "SubmitDesignReviewPayloadTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(submitDesignReviewPayloadFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidSubmitDesignReviewResultFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "SubmitDesignReviewResultTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(submitDesignReviewResultFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
 func invalidUpdateDependenciesPayloadFieldTypeError(err error) error {
 	var typeErr *json.UnmarshalTypeError
 	if !errors.As(err, &typeErr) {
@@ -18387,6 +20908,7 @@ func MarshalApproveMergeResult(v *ApproveMergeResult) ([]byte, error) {
 		Summary:         &in.Summary,
 		ConfirmedBy:     in.ConfirmedBy,
 		RequestRevision: &in.RequestRevision,
+		SkepticStatus:   in.SkepticStatus,
 	}
 	if in.Ambiguities != nil {
 		out.Ambiguities = make([]*toolhttp.AmbiguityQuestionTransport, len(in.Ambiguities))
@@ -18428,8 +20950,15 @@ func MarshalApproveMergeResult(v *ApproveMergeResult) ([]byte, error) {
 			out.Stories[i] = encodeStorySummaryItemToStorySummaryItemTransport(val)
 		}
 	}
-	if in.UIComposition != nil {
-		out.UIComposition = encodeUICompositionItemToUICompositionItemTransport(in.UIComposition)
+	if in.SkepticFindings != nil {
+		out.SkepticFindings = make([]*toolhttp.SkepticFindingItemTransport, len(in.SkepticFindings))
+		for i, val := range in.SkepticFindings {
+			if val == nil {
+				out.SkepticFindings[i] = nil
+				continue
+			}
+			out.SkepticFindings[i] = encodeSkepticFindingItemToSkepticFindingItemTransport(val)
+		}
 	}
 	if in.Approval != nil {
 		out.Approval = encodeApprovalItemToApprovalItemTransport(in.Approval)
@@ -18487,6 +21016,7 @@ func UnmarshalApproveMergeResult(data []byte) (*ApproveMergeResult, error) {
 		Summary:         *in.Summary,
 		ConfirmedBy:     in.ConfirmedBy,
 		RequestRevision: *in.RequestRevision,
+		SkepticStatus:   in.SkepticStatus,
 	}
 	if in.Ambiguities != nil {
 		out.Ambiguities = make([]*AmbiguityQuestion, len(in.Ambiguities))
@@ -18528,8 +21058,15 @@ func UnmarshalApproveMergeResult(data []byte) (*ApproveMergeResult, error) {
 			out.Stories[i] = decodeStorySummaryItemTransportToStorySummaryItem(val)
 		}
 	}
-	if in.UIComposition != nil {
-		out.UIComposition = decodeUICompositionItemTransportToUICompositionItem(in.UIComposition)
+	if in.SkepticFindings != nil {
+		out.SkepticFindings = make([]*SkepticFindingItem, len(in.SkepticFindings))
+		for i, val := range in.SkepticFindings {
+			if val == nil {
+				out.SkepticFindings[i] = nil
+				continue
+			}
+			out.SkepticFindings[i] = decodeSkepticFindingItemTransportToSkepticFindingItem(val)
+		}
 	}
 	if in.Approval != nil {
 		out.Approval = decodeApprovalItemTransportToApprovalItem(in.Approval)
@@ -18734,6 +21271,7 @@ func MarshalConfirmIntentPayload(v *ConfirmIntentPayload) ([]byte, error) {
 	out = &toolhttp.ConfirmIntentPayloadTransport{
 		ChangeID:        &in.ChangeID,
 		RequestRevision: &in.RequestRevision,
+		WaiveSkeptic:    &in.WaiveSkeptic,
 	}
 	out.Answers = make(map[string]string, len(in.Answers))
 	for key, val := range in.Answers {
@@ -18776,6 +21314,9 @@ func UnmarshalConfirmIntentPayload(data []byte) (*ConfirmIntentPayload, error) {
 		ChangeID:        *in.ChangeID,
 		RequestRevision: *in.RequestRevision,
 	}
+	if in.WaiveSkeptic != nil {
+		out.WaiveSkeptic = *in.WaiveSkeptic
+	}
 	out.Answers = make(map[string]string, len(in.Answers))
 	for key, val := range in.Answers {
 		tk := key
@@ -18789,6 +21330,9 @@ func UnmarshalConfirmIntentPayload(data []byte) (*ConfirmIntentPayload, error) {
 			continue
 		}
 		out.Examples[i] = decodeExampleItemTransportToExampleItem(val)
+	}
+	if in.WaiveSkeptic == nil {
+		out.WaiveSkeptic = false
 	}
 	return out, nil
 }
@@ -18809,6 +21353,7 @@ func MarshalConfirmIntentResult(v *ConfirmIntentResult) ([]byte, error) {
 		Summary:         &in.Summary,
 		ConfirmedBy:     in.ConfirmedBy,
 		RequestRevision: &in.RequestRevision,
+		SkepticStatus:   in.SkepticStatus,
 	}
 	if in.Ambiguities != nil {
 		out.Ambiguities = make([]*toolhttp.AmbiguityQuestionTransport, len(in.Ambiguities))
@@ -18850,8 +21395,15 @@ func MarshalConfirmIntentResult(v *ConfirmIntentResult) ([]byte, error) {
 			out.Stories[i] = encodeStorySummaryItemToStorySummaryItemTransport(val)
 		}
 	}
-	if in.UIComposition != nil {
-		out.UIComposition = encodeUICompositionItemToUICompositionItemTransport(in.UIComposition)
+	if in.SkepticFindings != nil {
+		out.SkepticFindings = make([]*toolhttp.SkepticFindingItemTransport, len(in.SkepticFindings))
+		for i, val := range in.SkepticFindings {
+			if val == nil {
+				out.SkepticFindings[i] = nil
+				continue
+			}
+			out.SkepticFindings[i] = encodeSkepticFindingItemToSkepticFindingItemTransport(val)
+		}
 	}
 	if in.Approval != nil {
 		out.Approval = encodeApprovalItemToApprovalItemTransport(in.Approval)
@@ -18909,6 +21461,7 @@ func UnmarshalConfirmIntentResult(data []byte) (*ConfirmIntentResult, error) {
 		Summary:         *in.Summary,
 		ConfirmedBy:     in.ConfirmedBy,
 		RequestRevision: *in.RequestRevision,
+		SkepticStatus:   in.SkepticStatus,
 	}
 	if in.Ambiguities != nil {
 		out.Ambiguities = make([]*AmbiguityQuestion, len(in.Ambiguities))
@@ -18950,8 +21503,15 @@ func UnmarshalConfirmIntentResult(data []byte) (*ConfirmIntentResult, error) {
 			out.Stories[i] = decodeStorySummaryItemTransportToStorySummaryItem(val)
 		}
 	}
-	if in.UIComposition != nil {
-		out.UIComposition = decodeUICompositionItemTransportToUICompositionItem(in.UIComposition)
+	if in.SkepticFindings != nil {
+		out.SkepticFindings = make([]*SkepticFindingItem, len(in.SkepticFindings))
+		for i, val := range in.SkepticFindings {
+			if val == nil {
+				out.SkepticFindings[i] = nil
+				continue
+			}
+			out.SkepticFindings[i] = decodeSkepticFindingItemTransportToSkepticFindingItem(val)
+		}
 	}
 	if in.Approval != nil {
 		out.Approval = decodeApprovalItemTransportToApprovalItem(in.Approval)
@@ -19039,6 +21599,7 @@ func MarshalDeclineRevisionResult(v *DeclineRevisionResult) ([]byte, error) {
 		Summary:         &in.Summary,
 		ConfirmedBy:     in.ConfirmedBy,
 		RequestRevision: &in.RequestRevision,
+		SkepticStatus:   in.SkepticStatus,
 	}
 	if in.Ambiguities != nil {
 		out.Ambiguities = make([]*toolhttp.AmbiguityQuestionTransport, len(in.Ambiguities))
@@ -19080,8 +21641,15 @@ func MarshalDeclineRevisionResult(v *DeclineRevisionResult) ([]byte, error) {
 			out.Stories[i] = encodeStorySummaryItemToStorySummaryItemTransport(val)
 		}
 	}
-	if in.UIComposition != nil {
-		out.UIComposition = encodeUICompositionItemToUICompositionItemTransport(in.UIComposition)
+	if in.SkepticFindings != nil {
+		out.SkepticFindings = make([]*toolhttp.SkepticFindingItemTransport, len(in.SkepticFindings))
+		for i, val := range in.SkepticFindings {
+			if val == nil {
+				out.SkepticFindings[i] = nil
+				continue
+			}
+			out.SkepticFindings[i] = encodeSkepticFindingItemToSkepticFindingItemTransport(val)
+		}
 	}
 	if in.Approval != nil {
 		out.Approval = encodeApprovalItemToApprovalItemTransport(in.Approval)
@@ -19139,6 +21707,7 @@ func UnmarshalDeclineRevisionResult(data []byte) (*DeclineRevisionResult, error)
 		Summary:         *in.Summary,
 		ConfirmedBy:     in.ConfirmedBy,
 		RequestRevision: *in.RequestRevision,
+		SkepticStatus:   in.SkepticStatus,
 	}
 	if in.Ambiguities != nil {
 		out.Ambiguities = make([]*AmbiguityQuestion, len(in.Ambiguities))
@@ -19180,8 +21749,15 @@ func UnmarshalDeclineRevisionResult(data []byte) (*DeclineRevisionResult, error)
 			out.Stories[i] = decodeStorySummaryItemTransportToStorySummaryItem(val)
 		}
 	}
-	if in.UIComposition != nil {
-		out.UIComposition = decodeUICompositionItemTransportToUICompositionItem(in.UIComposition)
+	if in.SkepticFindings != nil {
+		out.SkepticFindings = make([]*SkepticFindingItem, len(in.SkepticFindings))
+		for i, val := range in.SkepticFindings {
+			if val == nil {
+				out.SkepticFindings[i] = nil
+				continue
+			}
+			out.SkepticFindings[i] = decodeSkepticFindingItemTransportToSkepticFindingItem(val)
+		}
 	}
 	if in.Approval != nil {
 		out.Approval = decodeApprovalItemTransportToApprovalItem(in.Approval)
@@ -19335,6 +21911,7 @@ func MarshalDraftOverridePayload(v *DraftOverridePayload) ([]byte, error) {
 	var out *toolhttp.DraftOverridePayloadTransport
 	out = &toolhttp.DraftOverridePayloadTransport{
 		TargetKind: &in.TargetKind,
+		ServiceKey: in.ServiceKey,
 		PromptID:   in.PromptID,
 		NewContent: &in.NewContent,
 	}
@@ -19363,6 +21940,7 @@ func UnmarshalDraftOverridePayload(data []byte) (*DraftOverridePayload, error) {
 	var out *DraftOverridePayload
 	out = &DraftOverridePayload{
 		TargetKind: *in.TargetKind,
+		ServiceKey: in.ServiceKey,
 		PromptID:   in.PromptID,
 		NewContent: *in.NewContent,
 	}
@@ -19841,6 +22419,7 @@ func MarshalGetChangeResult(v *GetChangeResult) ([]byte, error) {
 		Summary:         &in.Summary,
 		ConfirmedBy:     in.ConfirmedBy,
 		RequestRevision: &in.RequestRevision,
+		SkepticStatus:   in.SkepticStatus,
 	}
 	if in.Ambiguities != nil {
 		out.Ambiguities = make([]*toolhttp.AmbiguityQuestionTransport, len(in.Ambiguities))
@@ -19882,8 +22461,15 @@ func MarshalGetChangeResult(v *GetChangeResult) ([]byte, error) {
 			out.Stories[i] = encodeStorySummaryItemToStorySummaryItemTransport(val)
 		}
 	}
-	if in.UIComposition != nil {
-		out.UIComposition = encodeUICompositionItemToUICompositionItemTransport(in.UIComposition)
+	if in.SkepticFindings != nil {
+		out.SkepticFindings = make([]*toolhttp.SkepticFindingItemTransport, len(in.SkepticFindings))
+		for i, val := range in.SkepticFindings {
+			if val == nil {
+				out.SkepticFindings[i] = nil
+				continue
+			}
+			out.SkepticFindings[i] = encodeSkepticFindingItemToSkepticFindingItemTransport(val)
+		}
 	}
 	if in.Approval != nil {
 		out.Approval = encodeApprovalItemToApprovalItemTransport(in.Approval)
@@ -19941,6 +22527,7 @@ func UnmarshalGetChangeResult(data []byte) (*GetChangeResult, error) {
 		Summary:         *in.Summary,
 		ConfirmedBy:     in.ConfirmedBy,
 		RequestRevision: *in.RequestRevision,
+		SkepticStatus:   in.SkepticStatus,
 	}
 	if in.Ambiguities != nil {
 		out.Ambiguities = make([]*AmbiguityQuestion, len(in.Ambiguities))
@@ -19982,8 +22569,15 @@ func UnmarshalGetChangeResult(data []byte) (*GetChangeResult, error) {
 			out.Stories[i] = decodeStorySummaryItemTransportToStorySummaryItem(val)
 		}
 	}
-	if in.UIComposition != nil {
-		out.UIComposition = decodeUICompositionItemTransportToUICompositionItem(in.UIComposition)
+	if in.SkepticFindings != nil {
+		out.SkepticFindings = make([]*SkepticFindingItem, len(in.SkepticFindings))
+		for i, val := range in.SkepticFindings {
+			if val == nil {
+				out.SkepticFindings[i] = nil
+				continue
+			}
+			out.SkepticFindings[i] = decodeSkepticFindingItemTransportToSkepticFindingItem(val)
+		}
 	}
 	if in.Approval != nil {
 		out.Approval = decodeApprovalItemTransportToApprovalItem(in.Approval)
@@ -20272,6 +22866,267 @@ func UnmarshalGetStoryRefreshResult(data []byte) (*GetStoryRefreshResult, error)
 		}
 		out.Stories[i] = decodeStorySummaryItemTransportToStorySummaryItem(val)
 	}
+	return out, nil
+}
+
+// MarshalGetStudioSnapshotPayload serializes *GetStudioSnapshotPayload into JSON.
+func MarshalGetStudioSnapshotPayload(v *GetStudioSnapshotPayload) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("getStudioSnapshotPayload is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.GetStudioSnapshotPayloadTransport
+	out = &toolhttp.GetStudioSnapshotPayloadTransport{
+		ChangeID:        in.ChangeID,
+		RequestRevision: in.RequestRevision,
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalGetStudioSnapshotPayload deserializes JSON into *GetStudioSnapshotPayload.
+func UnmarshalGetStudioSnapshotPayload(data []byte) (*GetStudioSnapshotPayload, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("getStudioSnapshotPayload JSON is empty")
+	}
+	var tv toolhttp.GetStudioSnapshotPayloadTransport
+	if err := validateGetStudioSnapshotPayloadJSON(data); err != nil {
+		return nil, invalidGetStudioSnapshotPayloadFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidGetStudioSnapshotPayloadFieldTypeError(err)
+	}
+	in := &tv
+	_ = in
+	var out *GetStudioSnapshotPayload
+	out = &GetStudioSnapshotPayload{
+		ChangeID:        in.ChangeID,
+		RequestRevision: in.RequestRevision,
+	}
+	return out, nil
+}
+
+// MarshalGetStudioSnapshotResult serializes *GetStudioSnapshotResult into JSON.
+func MarshalGetStudioSnapshotResult(v *GetStudioSnapshotResult) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("getStudioSnapshotResult is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.GetStudioSnapshotResultTransport
+	out = &toolhttp.GetStudioSnapshotResultTransport{
+		SubjectKind:         &in.SubjectKind,
+		ChangeID:            in.ChangeID,
+		RequestRevision:     in.RequestRevision,
+		HeadCommit:          in.HeadCommit,
+		HeadVerified:        &in.HeadVerified,
+		RefreshState:        &in.RefreshState,
+		Stale:               &in.Stale,
+		DiagnosticBanner:    in.DiagnosticBanner,
+		ModelJSON:           &in.ModelJSON,
+		LayoutJSON:          &in.LayoutJSON,
+		BaselineLayoutDirty: &in.BaselineLayoutDirty,
+		SkepticStatus:       &in.SkepticStatus,
+	}
+	out.Diagnostics = make([]*toolhttp.StudioDesignDiagnosticItemTransport, len(in.Diagnostics))
+	for i, val := range in.Diagnostics {
+		if val == nil {
+			out.Diagnostics[i] = nil
+			continue
+		}
+		out.Diagnostics[i] = encodeStudioDesignDiagnosticItemToStudioDesignDiagnosticItemTransport(val)
+	}
+	out.Areas = make([]*toolhttp.StudioAreaItemTransport, len(in.Areas))
+	for i, val := range in.Areas {
+		if val == nil {
+			out.Areas[i] = nil
+			continue
+		}
+		out.Areas[i] = encodeStudioAreaItemToStudioAreaItemTransport(val)
+	}
+	out.Flows = make([]*toolhttp.StudioFlowItemTransport, len(in.Flows))
+	for i, val := range in.Flows {
+		if val == nil {
+			out.Flows[i] = nil
+			continue
+		}
+		out.Flows[i] = encodeStudioFlowItemToStudioFlowItemTransport(val)
+	}
+	out.Decisions = make([]*toolhttp.StudioDecisionItemTransport, len(in.Decisions))
+	for i, val := range in.Decisions {
+		if val == nil {
+			out.Decisions[i] = nil
+			continue
+		}
+		out.Decisions[i] = encodeStudioDecisionItemToStudioDecisionItemTransport(val)
+	}
+	out.DecisionAnswers = make([]*toolhttp.DecisionAnswerStateItemTransport, len(in.DecisionAnswers))
+	for i, val := range in.DecisionAnswers {
+		if val == nil {
+			out.DecisionAnswers[i] = nil
+			continue
+		}
+		out.DecisionAnswers[i] = encodeDecisionAnswerStateItemToDecisionAnswerStateItemTransport(val)
+	}
+	out.SkepticFindings = make([]*toolhttp.SkepticFindingItemTransport, len(in.SkepticFindings))
+	for i, val := range in.SkepticFindings {
+		if val == nil {
+			out.SkepticFindings[i] = nil
+			continue
+		}
+		out.SkepticFindings[i] = encodeSkepticFindingItemToSkepticFindingItemTransport(val)
+	}
+	out.TraceTicks = make([]*toolhttp.TraceTickItemTransport, len(in.TraceTicks))
+	for i, val := range in.TraceTicks {
+		if val == nil {
+			out.TraceTicks[i] = nil
+			continue
+		}
+		out.TraceTicks[i] = encodeTraceTickItemToTraceTickItemTransport(val)
+	}
+	out.ServiceContracts = make([]*toolhttp.StudioServiceContractItemTransport, len(in.ServiceContracts))
+	for i, val := range in.ServiceContracts {
+		if val == nil {
+			out.ServiceContracts[i] = nil
+			continue
+		}
+		out.ServiceContracts[i] = encodeStudioServiceContractItemToStudioServiceContractItemTransport(val)
+	}
+	out.PulseStreams = make([]*toolhttp.StudioPulseStreamItemTransport, len(in.PulseStreams))
+	for i, val := range in.PulseStreams {
+		if val == nil {
+			out.PulseStreams[i] = nil
+			continue
+		}
+		out.PulseStreams[i] = encodeStudioPulseStreamItemToStudioPulseStreamItemTransport(val)
+	}
+	out.PulsePools = make([]*toolhttp.StudioPulsePoolItemTransport, len(in.PulsePools))
+	for i, val := range in.PulsePools {
+		if val == nil {
+			out.PulsePools[i] = nil
+			continue
+		}
+		out.PulsePools[i] = encodeStudioPulsePoolItemToStudioPulsePoolItemTransport(val)
+	}
+	out.DesignDocs = encodeStudioDesignDocsItemToStudioDesignDocsItemTransport(in.DesignDocs)
+	return json.Marshal(out)
+}
+
+// UnmarshalGetStudioSnapshotResult deserializes JSON into *GetStudioSnapshotResult.
+func UnmarshalGetStudioSnapshotResult(data []byte) (*GetStudioSnapshotResult, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("getStudioSnapshotResult JSON is empty")
+	}
+	var tv toolhttp.GetStudioSnapshotResultTransport
+	if err := validateGetStudioSnapshotResultJSON(data); err != nil {
+		return nil, invalidGetStudioSnapshotResultFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidGetStudioSnapshotResultFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateGetStudioSnapshotResultTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichGetStudioSnapshotResultValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *GetStudioSnapshotResult
+	out = &GetStudioSnapshotResult{
+		SubjectKind:         *in.SubjectKind,
+		ChangeID:            in.ChangeID,
+		RequestRevision:     in.RequestRevision,
+		HeadCommit:          in.HeadCommit,
+		HeadVerified:        *in.HeadVerified,
+		RefreshState:        *in.RefreshState,
+		Stale:               *in.Stale,
+		DiagnosticBanner:    in.DiagnosticBanner,
+		ModelJSON:           *in.ModelJSON,
+		LayoutJSON:          *in.LayoutJSON,
+		BaselineLayoutDirty: *in.BaselineLayoutDirty,
+		SkepticStatus:       *in.SkepticStatus,
+	}
+	out.Diagnostics = make([]*StudioDesignDiagnosticItem, len(in.Diagnostics))
+	for i, val := range in.Diagnostics {
+		if val == nil {
+			out.Diagnostics[i] = nil
+			continue
+		}
+		out.Diagnostics[i] = decodeStudioDesignDiagnosticItemTransportToStudioDesignDiagnosticItem(val)
+	}
+	out.Areas = make([]*StudioAreaItem, len(in.Areas))
+	for i, val := range in.Areas {
+		if val == nil {
+			out.Areas[i] = nil
+			continue
+		}
+		out.Areas[i] = decodeStudioAreaItemTransportToStudioAreaItem(val)
+	}
+	out.Flows = make([]*StudioFlowItem, len(in.Flows))
+	for i, val := range in.Flows {
+		if val == nil {
+			out.Flows[i] = nil
+			continue
+		}
+		out.Flows[i] = decodeStudioFlowItemTransportToStudioFlowItem(val)
+	}
+	out.Decisions = make([]*StudioDecisionItem, len(in.Decisions))
+	for i, val := range in.Decisions {
+		if val == nil {
+			out.Decisions[i] = nil
+			continue
+		}
+		out.Decisions[i] = decodeStudioDecisionItemTransportToStudioDecisionItem(val)
+	}
+	out.DecisionAnswers = make([]*DecisionAnswerStateItem, len(in.DecisionAnswers))
+	for i, val := range in.DecisionAnswers {
+		if val == nil {
+			out.DecisionAnswers[i] = nil
+			continue
+		}
+		out.DecisionAnswers[i] = decodeDecisionAnswerStateItemTransportToDecisionAnswerStateItem(val)
+	}
+	out.SkepticFindings = make([]*SkepticFindingItem, len(in.SkepticFindings))
+	for i, val := range in.SkepticFindings {
+		if val == nil {
+			out.SkepticFindings[i] = nil
+			continue
+		}
+		out.SkepticFindings[i] = decodeSkepticFindingItemTransportToSkepticFindingItem(val)
+	}
+	out.TraceTicks = make([]*TraceTickItem, len(in.TraceTicks))
+	for i, val := range in.TraceTicks {
+		if val == nil {
+			out.TraceTicks[i] = nil
+			continue
+		}
+		out.TraceTicks[i] = decodeTraceTickItemTransportToTraceTickItem(val)
+	}
+	out.ServiceContracts = make([]*StudioServiceContractItem, len(in.ServiceContracts))
+	for i, val := range in.ServiceContracts {
+		if val == nil {
+			out.ServiceContracts[i] = nil
+			continue
+		}
+		out.ServiceContracts[i] = decodeStudioServiceContractItemTransportToStudioServiceContractItem(val)
+	}
+	out.PulseStreams = make([]*StudioPulseStreamItem, len(in.PulseStreams))
+	for i, val := range in.PulseStreams {
+		if val == nil {
+			out.PulseStreams[i] = nil
+			continue
+		}
+		out.PulseStreams[i] = decodeStudioPulseStreamItemTransportToStudioPulseStreamItem(val)
+	}
+	out.PulsePools = make([]*StudioPulsePoolItem, len(in.PulsePools))
+	for i, val := range in.PulsePools {
+		if val == nil {
+			out.PulsePools[i] = nil
+			continue
+		}
+		out.PulsePools[i] = decodeStudioPulsePoolItemTransportToStudioPulsePoolItem(val)
+	}
+	out.DesignDocs = decodeStudioDesignDocsItemTransportToStudioDesignDocsItem(in.DesignDocs)
 	return out, nil
 }
 
@@ -21544,6 +24399,7 @@ func MarshalProposeChangeResult(v *ProposeChangeResult) ([]byte, error) {
 		Summary:         &in.Summary,
 		ConfirmedBy:     in.ConfirmedBy,
 		RequestRevision: &in.RequestRevision,
+		SkepticStatus:   in.SkepticStatus,
 	}
 	if in.Ambiguities != nil {
 		out.Ambiguities = make([]*toolhttp.AmbiguityQuestionTransport, len(in.Ambiguities))
@@ -21585,8 +24441,15 @@ func MarshalProposeChangeResult(v *ProposeChangeResult) ([]byte, error) {
 			out.Stories[i] = encodeStorySummaryItemToStorySummaryItemTransport(val)
 		}
 	}
-	if in.UIComposition != nil {
-		out.UIComposition = encodeUICompositionItemToUICompositionItemTransport(in.UIComposition)
+	if in.SkepticFindings != nil {
+		out.SkepticFindings = make([]*toolhttp.SkepticFindingItemTransport, len(in.SkepticFindings))
+		for i, val := range in.SkepticFindings {
+			if val == nil {
+				out.SkepticFindings[i] = nil
+				continue
+			}
+			out.SkepticFindings[i] = encodeSkepticFindingItemToSkepticFindingItemTransport(val)
+		}
 	}
 	if in.Approval != nil {
 		out.Approval = encodeApprovalItemToApprovalItemTransport(in.Approval)
@@ -21644,6 +24507,7 @@ func UnmarshalProposeChangeResult(data []byte) (*ProposeChangeResult, error) {
 		Summary:         *in.Summary,
 		ConfirmedBy:     in.ConfirmedBy,
 		RequestRevision: *in.RequestRevision,
+		SkepticStatus:   in.SkepticStatus,
 	}
 	if in.Ambiguities != nil {
 		out.Ambiguities = make([]*AmbiguityQuestion, len(in.Ambiguities))
@@ -21685,8 +24549,15 @@ func UnmarshalProposeChangeResult(data []byte) (*ProposeChangeResult, error) {
 			out.Stories[i] = decodeStorySummaryItemTransportToStorySummaryItem(val)
 		}
 	}
-	if in.UIComposition != nil {
-		out.UIComposition = decodeUICompositionItemTransportToUICompositionItem(in.UIComposition)
+	if in.SkepticFindings != nil {
+		out.SkepticFindings = make([]*SkepticFindingItem, len(in.SkepticFindings))
+		for i, val := range in.SkepticFindings {
+			if val == nil {
+				out.SkepticFindings[i] = nil
+				continue
+			}
+			out.SkepticFindings[i] = decodeSkepticFindingItemTransportToSkepticFindingItem(val)
+		}
 	}
 	if in.Approval != nil {
 		out.Approval = decodeApprovalItemTransportToApprovalItem(in.Approval)
@@ -22270,6 +25141,7 @@ func MarshalReviseChangeResult(v *ReviseChangeResult) ([]byte, error) {
 		Summary:         &in.Summary,
 		ConfirmedBy:     in.ConfirmedBy,
 		RequestRevision: &in.RequestRevision,
+		SkepticStatus:   in.SkepticStatus,
 	}
 	if in.Ambiguities != nil {
 		out.Ambiguities = make([]*toolhttp.AmbiguityQuestionTransport, len(in.Ambiguities))
@@ -22311,8 +25183,15 @@ func MarshalReviseChangeResult(v *ReviseChangeResult) ([]byte, error) {
 			out.Stories[i] = encodeStorySummaryItemToStorySummaryItemTransport(val)
 		}
 	}
-	if in.UIComposition != nil {
-		out.UIComposition = encodeUICompositionItemToUICompositionItemTransport(in.UIComposition)
+	if in.SkepticFindings != nil {
+		out.SkepticFindings = make([]*toolhttp.SkepticFindingItemTransport, len(in.SkepticFindings))
+		for i, val := range in.SkepticFindings {
+			if val == nil {
+				out.SkepticFindings[i] = nil
+				continue
+			}
+			out.SkepticFindings[i] = encodeSkepticFindingItemToSkepticFindingItemTransport(val)
+		}
 	}
 	if in.Approval != nil {
 		out.Approval = encodeApprovalItemToApprovalItemTransport(in.Approval)
@@ -22370,6 +25249,7 @@ func UnmarshalReviseChangeResult(data []byte) (*ReviseChangeResult, error) {
 		Summary:         *in.Summary,
 		ConfirmedBy:     in.ConfirmedBy,
 		RequestRevision: *in.RequestRevision,
+		SkepticStatus:   in.SkepticStatus,
 	}
 	if in.Ambiguities != nil {
 		out.Ambiguities = make([]*AmbiguityQuestion, len(in.Ambiguities))
@@ -22411,8 +25291,15 @@ func UnmarshalReviseChangeResult(data []byte) (*ReviseChangeResult, error) {
 			out.Stories[i] = decodeStorySummaryItemTransportToStorySummaryItem(val)
 		}
 	}
-	if in.UIComposition != nil {
-		out.UIComposition = decodeUICompositionItemTransportToUICompositionItem(in.UIComposition)
+	if in.SkepticFindings != nil {
+		out.SkepticFindings = make([]*SkepticFindingItem, len(in.SkepticFindings))
+		for i, val := range in.SkepticFindings {
+			if val == nil {
+				out.SkepticFindings[i] = nil
+				continue
+			}
+			out.SkepticFindings[i] = decodeSkepticFindingItemTransportToSkepticFindingItem(val)
+		}
 	}
 	if in.Approval != nil {
 		out.Approval = decodeApprovalItemTransportToApprovalItem(in.Approval)
@@ -22598,6 +25485,124 @@ func UnmarshalStopLiveTargetResult(data []byte) (*StopLiveTargetResult, error) {
 	out = &StopLiveTargetResult{
 		Stopped: *in.Stopped,
 		Message: *in.Message,
+	}
+	return out, nil
+}
+
+// MarshalSubmitDesignReviewPayload serializes *SubmitDesignReviewPayload into JSON.
+func MarshalSubmitDesignReviewPayload(v *SubmitDesignReviewPayload) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("submitDesignReviewPayload is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.SubmitDesignReviewPayloadTransport
+	out = &toolhttp.SubmitDesignReviewPayloadTransport{
+		ChangeID:         &in.ChangeID,
+		ReviewedRevision: &in.ReviewedRevision,
+	}
+	out.Findings = make([]*toolhttp.SkepticFindingInputTransport, len(in.Findings))
+	for i, val := range in.Findings {
+		if val == nil {
+			out.Findings[i] = nil
+			continue
+		}
+		out.Findings[i] = encodeSkepticFindingInputToSkepticFindingInputTransport(val)
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalSubmitDesignReviewPayload deserializes JSON into *SubmitDesignReviewPayload.
+func UnmarshalSubmitDesignReviewPayload(data []byte) (*SubmitDesignReviewPayload, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("submitDesignReviewPayload JSON is empty")
+	}
+	var tv toolhttp.SubmitDesignReviewPayloadTransport
+	if err := validateSubmitDesignReviewPayloadJSON(data); err != nil {
+		return nil, invalidSubmitDesignReviewPayloadFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidSubmitDesignReviewPayloadFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateSubmitDesignReviewPayloadTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichSubmitDesignReviewPayloadValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *SubmitDesignReviewPayload
+	out = &SubmitDesignReviewPayload{
+		ChangeID:         *in.ChangeID,
+		ReviewedRevision: *in.ReviewedRevision,
+	}
+	out.Findings = make([]*SkepticFindingInput, len(in.Findings))
+	for i, val := range in.Findings {
+		if val == nil {
+			out.Findings[i] = nil
+			continue
+		}
+		out.Findings[i] = decodeSkepticFindingInputTransportToSkepticFindingInput(val)
+	}
+	return out, nil
+}
+
+// MarshalSubmitDesignReviewResult serializes *SubmitDesignReviewResult into JSON.
+func MarshalSubmitDesignReviewResult(v *SubmitDesignReviewResult) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("submitDesignReviewResult is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.SubmitDesignReviewResultTransport
+	out = &toolhttp.SubmitDesignReviewResultTransport{
+		ChangeID:        &in.ChangeID,
+		RequestRevision: &in.RequestRevision,
+		SkepticStatus:   &in.SkepticStatus,
+	}
+	out.Findings = make([]*toolhttp.SkepticFindingItemTransport, len(in.Findings))
+	for i, val := range in.Findings {
+		if val == nil {
+			out.Findings[i] = nil
+			continue
+		}
+		out.Findings[i] = encodeSkepticFindingItemToSkepticFindingItemTransport(val)
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalSubmitDesignReviewResult deserializes JSON into *SubmitDesignReviewResult.
+func UnmarshalSubmitDesignReviewResult(data []byte) (*SubmitDesignReviewResult, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("submitDesignReviewResult JSON is empty")
+	}
+	var tv toolhttp.SubmitDesignReviewResultTransport
+	if err := validateSubmitDesignReviewResultJSON(data); err != nil {
+		return nil, invalidSubmitDesignReviewResultFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidSubmitDesignReviewResultFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateSubmitDesignReviewResultTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichSubmitDesignReviewResultValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *SubmitDesignReviewResult
+	out = &SubmitDesignReviewResult{
+		ChangeID:        *in.ChangeID,
+		RequestRevision: *in.RequestRevision,
+		SkepticStatus:   *in.SkepticStatus,
+	}
+	out.Findings = make([]*SkepticFindingItem, len(in.Findings))
+	for i, val := range in.Findings {
+		if val == nil {
+			out.Findings[i] = nil
+			continue
+		}
+		out.Findings[i] = decodeSkepticFindingItemTransportToSkepticFindingItem(val)
 	}
 	return out, nil
 }
@@ -23710,6 +26715,46 @@ func validateReviewVerificationResultJSON(data []byte) error {
 	return validateReviewVerificationResultJSONValue("", root, "")
 }
 
+// validateGetStudioSnapshotPayloadJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateGetStudioSnapshotPayloadJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateGetStudioSnapshotPayloadJSONValue("", root, "")
+}
+
+// validateGetStudioSnapshotResultJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateGetStudioSnapshotResultJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateGetStudioSnapshotResultJSONValue("", root, "")
+}
+
+// validateSubmitDesignReviewPayloadJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateSubmitDesignReviewPayloadJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateSubmitDesignReviewPayloadJSONValue("", root, "")
+}
+
+// validateSubmitDesignReviewResultJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateSubmitDesignReviewResultJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateSubmitDesignReviewResultJSONValue("", root, "")
+}
+
 // readStrictToolJSON checks the complete JSON document for malformed text and
 // duplicate members, then returns values with their original number text.
 func readStrictToolJSON(data []byte) (any, error) {
@@ -23940,20 +26985,12 @@ func validateProposeChangePayloadCP1AnalysisTransportJSONValue(path string, valu
 			); err != nil {
 				return err
 			}
-		case "ui_composition":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Optional OpenUI Lang program that helps the requester decide the open questions, built only from the decision components the highbay://golden-path resource lists. Refer to an ambiguity or example only by its 1-based position in this analysis (1 is the first); never invent identifiers. Highbay saves it unchanged without checking it; the views page validates and renders it. Omit it when a plain card is clearer.",
-			); err != nil {
-				return err
-			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"ambiguities",
 				"examples",
 				"preserved_behaviors",
 				"summary",
-				"ui_composition",
 			})
 		}
 	}
@@ -24279,6 +27316,20 @@ func validateProposeChangeResultJSONValue(path string, value any, description st
 			); err != nil {
 				return err
 			}
+		case "skeptic_findings":
+			if err := validateProposeChangeResultProposedRevisionItemTransportSkepticFindingsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Findings submitted by the Skeptic for this revision or carried forward by target key.",
+			); err != nil {
+				return err
+			}
+		case "skeptic_status":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Skeptic review state for this revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.",
+			); err != nil {
+				return err
+			}
 		case "status":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -24297,13 +27348,6 @@ func validateProposeChangeResultJSONValue(path string, value any, description st
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Plain-English summary of the proposed change from propose_change or revise_change. confirm_intent does not rewrite this text; when status is confirmed, answers records the owner's resolutions for ambiguities.",
-			); err != nil {
-				return err
-			}
-		case "ui_composition":
-			if err := validateProposeChangeResultUICompositionItemTransportJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Decision view the caller composed for this revision in its analysis, when it sent one. A confirm_intent that changes answers or examples returns the new revision without it.",
 			); err != nil {
 				return err
 			}
@@ -24329,10 +27373,11 @@ func validateProposeChangeResultJSONValue(path string, value any, description st
 				"proposed_revision",
 				"request_revision",
 				"revision_note",
+				"skeptic_findings",
+				"skeptic_status",
 				"status",
 				"stories",
 				"summary",
-				"ui_composition",
 				"unverified_approval",
 			})
 		}
@@ -24860,6 +27905,20 @@ func validateProposeChangeResultProposedRevisionItemTransportJSONValue(path stri
 			); err != nil {
 				return err
 			}
+		case "skeptic_findings":
+			if err := validateProposeChangeResultProposedRevisionItemTransportSkepticFindingsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Findings submitted by the Skeptic for this revision or carried forward by target key.",
+			); err != nil {
+				return err
+			}
+		case "skeptic_status":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Skeptic review state for this proposed revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.",
+			); err != nil {
+				return err
+			}
 		case "stories":
 			if err := validateProposeChangeResultProposedRevisionItemTransportStoriesJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -24874,13 +27933,6 @@ func validateProposeChangeResultProposedRevisionItemTransportJSONValue(path stri
 			); err != nil {
 				return err
 			}
-		case "ui_composition":
-			if err := validateProposeChangeResultUICompositionItemTransportJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Decision view the guide composed for this revision in its analysis, when it sent one.",
-			); err != nil {
-				return err
-			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"ambiguities",
@@ -24892,11 +27944,152 @@ func validateProposeChangeResultProposedRevisionItemTransportJSONValue(path stri
 				"prompt",
 				"request_revision",
 				"revision_note",
+				"skeptic_findings",
+				"skeptic_status",
 				"stories",
 				"summary",
-				"ui_composition",
 			})
 		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultProposedRevisionItemTransportSkepticFindingsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultProposedRevisionItemTransportSkepticFindingsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateProposeChangeResultSkepticFindingItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultSkepticFindingItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultSkepticFindingItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "addressed_by_decision_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Decision key whose AddressesFinding(id) links to this finding, when present.",
+			); err != nil {
+				return err
+			}
+		case "dismissed_reason":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
+			); err != nil {
+				return err
+			}
+		case "id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Server-assigned stable finding identifier (for example finding_01).",
+			); err != nil {
+				return err
+			}
+		case "reviewed_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "request_revision the Skeptic originally inspected.",
+			); err != nil {
+				return err
+			}
+		case "skeptic_view":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Plain-English failure scenario or review note.",
+			); err != nil {
+				return err
+			}
+		case "stale_target":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
+			); err != nil {
+				return err
+			}
+		case "status":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "needs_decision or model_reviewed.",
+			); err != nil {
+				return err
+			}
+		case "target_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+			); err != nil {
+				return err
+			}
+		case "title":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Short 1-line finding summary.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"addressed_by_decision_key",
+				"dismissed_reason",
+				"id",
+				"reviewed_revision",
+				"skeptic_view",
+				"stale_target",
+				"status",
+				"target_key",
+				"title",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBooleanJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBooleanJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "boolean", "null", description)
+	}
+	_, ok := value.(bool)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "boolean", decodedJSONType(value), description)
 	}
 	return nil
 }
@@ -25161,22 +28354,6 @@ func validateProposeChangeResultStoryFlowItemTransportJSONValue(path string, val
 	return nil
 }
 
-// validateBooleanJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBooleanJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "boolean", "null", description)
-	}
-	_, ok := value.(bool)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "boolean", decodedJSONType(value), description)
-	}
-	return nil
-}
-
 // validateProposeChangeResultStoryFlowItemTransportQuestionsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateProposeChangeResultStoryFlowItemTransportQuestionsJSONValue(path string, value any, description string) error {
 	field := path
@@ -25361,50 +28538,6 @@ func validateProposeChangeResultStoryStepItemTransportJSONValue(path string, val
 	return nil
 }
 
-// validateProposeChangeResultUICompositionItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultUICompositionItemTransportJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "composed_for_revision":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "request_revision of the Change Card this program was composed for.",
-			); err != nil {
-				return err
-			}
-		case "program":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "OpenUI Lang program from the analysis's ui_composition, exactly as the caller sent it. The server does not check it; the views page validates it and shows its error state, with the rest of the card still usable, when the program is not a valid composition.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"composed_for_revision",
-				"program",
-			})
-		}
-	}
-	return nil
-}
-
 // validateProposeChangeResultUnverifiedApprovalItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateProposeChangeResultUnverifiedApprovalItemTransportJSONValue(path string, value any, description string) error {
 	field := path
@@ -25580,13 +28713,6 @@ func validateReviseChangePayloadCP1RevisionAnalysisTransportJSONValue(path strin
 			); err != nil {
 				return err
 			}
-		case "ui_composition":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Optional OpenUI Lang program that helps the requester decide the open questions, built only from the decision components the highbay://golden-path resource lists. Refer to an ambiguity or example only by its 1-based position in this analysis (1 is the first); never invent identifiers. Highbay saves it unchanged without checking it; the views page validates and renders it. Omit it when a plain card is clearer.",
-			); err != nil {
-				return err
-			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"ambiguities",
@@ -25594,7 +28720,6 @@ func validateReviseChangePayloadCP1RevisionAnalysisTransportJSONValue(path strin
 				"preserved_behaviors",
 				"removed_example_ids",
 				"summary",
-				"ui_composition",
 			})
 		}
 	}
@@ -25741,12 +28866,20 @@ func validateConfirmIntentPayloadJSONValue(path string, value any, description s
 			); err != nil {
 				return err
 			}
+		case "waive_skeptic":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When true, Agree without review waives an unstarted or still-running Skeptic pass and records skeptic_status as waived_while_running; already-landed needs_decision findings are never waived.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"answers",
 				"change_id",
 				"examples",
 				"request_revision",
+				"waive_skeptic",
 			})
 		}
 	}
@@ -26503,6 +29636,13 @@ func validateDraftOverridePayloadJSONValue(path string, value any, description s
 			); err != nil {
 				return err
 			}
+		case "service_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Target service key when multiple services in a multi-binary live target expose prompt endpoints.",
+			); err != nil {
+				return err
+			}
 		case "target_kind":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -26514,6 +29654,7 @@ func validateDraftOverridePayloadJSONValue(path string, value any, description s
 			return unknownJSONFieldError(path, key, []string{
 				"new_content",
 				"prompt_id",
+				"service_key",
 				"target_kind",
 			})
 		}
@@ -26871,7 +30012,14 @@ func validateGetLiveTargetResultRunningLiveTargetTransportJSONValue(path string,
 		case "prompts":
 			if err := validateGetLiveTargetResultRunningLiveTargetTransportPromptsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "One entry per prompt whose draft it accepted, sorted by prompt_id; empty when none.",
+				typed[key], "One entry per prompt whose draft it accepted, sorted by service_key and prompt_id; empty when none.",
+			); err != nil {
+				return err
+			}
+		case "services":
+			if err := validateGetLiveTargetResultRunningLiveTargetTransportServicesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Per-service loopback origins and discovered prompt registries for multi-service live targets.",
 			); err != nil {
 				return err
 			}
@@ -26885,7 +30033,7 @@ func validateGetLiveTargetResultRunningLiveTargetTransportJSONValue(path string,
 		case "url":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The origin it listens on, as its evaluator suite reported it.",
+				typed[key], "The primary edge origin it listens on, as its evaluator suite reported it.",
 			); err != nil {
 				return err
 			}
@@ -26893,6 +30041,7 @@ func validateGetLiveTargetResultRunningLiveTargetTransportJSONValue(path string,
 			return unknownJSONFieldError(path, key, []string{
 				"candidate_commit",
 				"prompts",
+				"services",
 				"started_at",
 				"url",
 			})
@@ -26959,6 +30108,13 @@ func validateGetLiveTargetResultLivePromptItemTransportJSONValue(path string, va
 			); err != nil {
 				return err
 			}
+		case "service_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Service key owning this prompt in a multi-service live target.",
+			); err != nil {
+				return err
+			}
 		case "version":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -26970,7 +30126,84 @@ func validateGetLiveTargetResultLivePromptItemTransportJSONValue(path string, va
 			return unknownJSONFieldError(path, key, []string{
 				"accepted_at",
 				"prompt_id",
+				"service_key",
 				"version",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetLiveTargetResultRunningLiveTargetTransportServicesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetLiveTargetResultRunningLiveTargetTransportServicesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetLiveTargetResultLiveServiceTargetTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetLiveTargetResultLiveServiceTargetTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetLiveTargetResultLiveServiceTargetTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "available_prompts":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Registered prompt IDs advertised by GET /prompts on this service.",
+			); err != nil {
+				return err
+			}
+		case "service_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Service key declared in the system design.",
+			); err != nil {
+				return err
+			}
+		case "url":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Loopback origin of this service.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"available_prompts",
+				"service_key",
+				"url",
 			})
 		}
 	}
@@ -29636,6 +32869,13 @@ func validateGetBuildResultStartedBuildTransportJSONValue(path string, value any
 			); err != nil {
 				return err
 			}
+		case "base_generation":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Current immutable numbered base generation (highbay/base-<n>-g<k>) of this build.",
+			); err != nil {
+				return err
+			}
 		case "builder":
 			if err := validateGetBuildResultBuilderProgressTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -29685,6 +32925,13 @@ func validateGetBuildResultStartedBuildTransportJSONValue(path string, value any
 			); err != nil {
 				return err
 			}
+		case "slices":
+			if err := validateGetBuildResultStartedBuildTransportSlicesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Per-service Builder slice states for multi-service builds; empty for Tester-only flow/example builds.",
+			); err != nil {
+				return err
+			}
 		case "started_at":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -29709,6 +32956,7 @@ func validateGetBuildResultStartedBuildTransportJSONValue(path string, value any
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"answers",
+				"base_generation",
 				"builder",
 				"coverage_statements",
 				"examples",
@@ -29716,6 +32964,7 @@ func validateGetBuildResultStartedBuildTransportJSONValue(path string, value any
 				"request_revision",
 				"required_test_count",
 				"required_tests",
+				"slices",
 				"started_at",
 				"taking",
 				"test_writer",
@@ -30031,6 +33280,130 @@ func validateGetBuildResultRequiredTestTransportJSONValue(path string, value any
 				"hook",
 				"scenario",
 				"story",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultStartedBuildTransportSlicesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultStartedBuildTransportSlicesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetBuildResultBuilderSliceProgressItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultBuilderSliceProgressItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultBuilderSliceProgressItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "base_generation":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Immutable numbered base commit generation (highbay/base-<n>-g<k>) this slice is bound to.",
+			); err != nil {
+				return err
+			}
+		case "branch":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Git branch where this slice commits its work.",
+			); err != nil {
+				return err
+			}
+		case "finding_count":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of repair or check findings currently open on this slice.",
+			); err != nil {
+				return err
+			}
+		case "last_check_at":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Timestamp when the latest check_project on this slice completed.",
+			); err != nil {
+				return err
+			}
+		case "last_check_passed":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the latest completed check_project on this slice passed.",
+			); err != nil {
+				return err
+			}
+		case "service_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Service key under services/<service_key>/ owned by this slice.",
+			); err != nil {
+				return err
+			}
+		case "slice_commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Verified commit ID of this slice when state is checked.",
+			); err != nil {
+				return err
+			}
+		case "state":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Slice lifecycle state: queued, active, checked, or needs_changes.",
+			); err != nil {
+				return err
+			}
+		case "worker_handle":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Chorus handle of the Builder worker currently owning or having completed this slice.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"base_generation",
+				"branch",
+				"finding_count",
+				"last_check_at",
+				"last_check_passed",
+				"service_key",
+				"slice_commit",
+				"state",
+				"worker_handle",
 			})
 		}
 	}
@@ -31715,6 +35088,2674 @@ func validateReviewVerificationResultRecordedTestCoverageTransportJSONValue(path
 	return nil
 }
 
+// validateGetStudioSnapshotPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotPayloadJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional Change Card identifier; omit to read repository HEAD.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional specific revision (in force or waiting proposal) of change_id.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"request_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "areas":
+			if err := validateGetStudioSnapshotResultRootAreasJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Declared domain Areas.",
+			); err != nil {
+				return err
+			}
+		case "baseline_layout_dirty":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when viewing repository_head with unsaved drags in baseline_layout.json ready to write to diagram/layout.json.",
+			); err != nil {
+				return err
+			}
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Bound Change Card ID when subject_kind is proposal or confirmed.",
+			); err != nil {
+				return err
+			}
+		case "decision_answers":
+			if err := validateGetStudioSnapshotResultRootDecisionAnswersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Revision-bound Decision answer records.",
+			); err != nil {
+				return err
+			}
+		case "decisions":
+			if err := validateGetStudioSnapshotResultRootDecisionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "All declared Decision Pins across Flows.",
+			); err != nil {
+				return err
+			}
+		case "design_docs":
+			if err := validateGetStudioSnapshotResultStudioDesignDocsItemTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Modular docs/design/ specifications and read-only Go design source tree.",
+			); err != nil {
+				return err
+			}
+		case "diagnostic_banner":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "1-click error summary when refresh_state is failed or succeeded_with_diagnostics.",
+			); err != nil {
+				return err
+			}
+		case "diagnostics":
+			if err := validateGetStudioSnapshotResultRootDiagnosticsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Structured 4-layer evaluation diagnostics.",
+			); err != nil {
+				return err
+			}
+		case "flows":
+			if err := validateGetStudioSnapshotResultRootFlowsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Declared causal Flows.",
+			); err != nil {
+				return err
+			}
+		case "head_commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Repository HEAD commit when subject_kind is repository_head.",
+			); err != nil {
+				return err
+			}
+		case "head_verified":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when repository_head has a passed verification report; false shows Design read from repository · Not yet checked.",
+			); err != nil {
+				return err
+			}
+		case "layout_json":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Merged diagram layout JSON string keyed by viewKey -> elementKey.",
+			); err != nil {
+				return err
+			}
+		case "model_json":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Generated goa.design/model JSON string consumed directly by ModelViewer.",
+			); err != nil {
+				return err
+			}
+		case "pulse_pools":
+			if err := validateGetStudioSnapshotResultRootPulsePoolsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Declared Pulse worker pools.",
+			); err != nil {
+				return err
+			}
+		case "pulse_streams":
+			if err := validateGetStudioSnapshotResultRootPulseStreamsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Declared Pulse event streams.",
+			); err != nil {
+				return err
+			}
+		case "refresh_state":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Latest 4-layer evaluation state.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Bound request_revision when subject_kind is proposal or confirmed.",
+			); err != nil {
+				return err
+			}
+		case "service_contracts":
+			if err := validateGetStudioSnapshotResultRootServiceContractsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Per-service Contract Sheet summaries.",
+			); err != nil {
+				return err
+			}
+		case "skeptic_findings":
+			if err := validateProposeChangeResultProposedRevisionItemTransportSkepticFindingsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Server-owned Skeptic findings.",
+			); err != nil {
+				return err
+			}
+		case "skeptic_status":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Skeptic review state for this revision.",
+			); err != nil {
+				return err
+			}
+		case "stale":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when the latest draft evaluation failed and the canvas retains the last valid twin.",
+			); err != nil {
+				return err
+			}
+		case "subject_kind":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Which subject this snapshot describes.",
+			); err != nil {
+				return err
+			}
+		case "trace_ticks":
+			if err := validateGetStudioSnapshotResultRootTraceTicksJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Compiled Step-through TraceTicks across Flows, Branches, and Examples.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"areas",
+				"baseline_layout_dirty",
+				"change_id",
+				"decision_answers",
+				"decisions",
+				"design_docs",
+				"diagnostic_banner",
+				"diagnostics",
+				"flows",
+				"head_commit",
+				"head_verified",
+				"layout_json",
+				"model_json",
+				"pulse_pools",
+				"pulse_streams",
+				"refresh_state",
+				"request_revision",
+				"service_contracts",
+				"skeptic_findings",
+				"skeptic_status",
+				"stale",
+				"subject_kind",
+				"trace_ticks",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultRootAreasJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultRootAreasJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioAreaItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioAreaItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioAreaItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "container_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "C4 service container key hosting this Area; absent while unassigned in an early draft.",
+			); err != nil {
+				return err
+			}
+		case "description":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional explanation of the Area's responsibility.",
+			); err != nil {
+				return err
+			}
+		case "key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Stable Area identifier.",
+			); err != nil {
+				return err
+			}
+		case "owned_state":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Durable tables, state records, or stores owned exclusively by this Area.",
+			); err != nil {
+				return err
+			}
+		case "title":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Plain-English Area title.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"container_key",
+				"description",
+				"key",
+				"owned_state",
+				"title",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultRootDecisionAnswersJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultRootDecisionAnswersJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultDecisionAnswerStateItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultDecisionAnswerStateItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultDecisionAnswerStateItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "answer":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Chosen option label or custom user text.",
+			); err != nil {
+				return err
+			}
+		case "decision_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Decision key.",
+			); err != nil {
+				return err
+			}
+		case "seen_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "request_revision visible to the user when the answer was submitted.",
+			); err != nil {
+				return err
+			}
+		case "status":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Resolution state: confirmed, draft, pending_architect, options_updated, or superseded.",
+			); err != nil {
+				return err
+			}
+		case "superseded_by":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Later Decision key or gesture description that modified those keys after verified_at_revision.",
+			); err != nil {
+				return err
+			}
+		case "verified_at_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "request_revision where the chosen Option's structural deltas were verified.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"answer",
+				"decision_key",
+				"seen_revision",
+				"status",
+				"superseded_by",
+				"verified_at_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultRootDecisionsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultRootDecisionsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioDecisionItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioDecisionItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioDecisionItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "addresses_finding_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional server-owned skeptic_findings[].id this Decision resolves.",
+			); err != nil {
+				return err
+			}
+		case "architect_view":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Architect's concise recommendation and tradeoff summary.",
+			); err != nil {
+				return err
+			}
+		case "flow_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Owning Flow key.",
+			); err != nil {
+				return err
+			}
+		case "key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Stable Decision key.",
+			); err != nil {
+				return err
+			}
+		case "options":
+			if err := validateGetStudioSnapshotResultStudioDecisionItemTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Declared options.",
+			); err != nil {
+				return err
+			}
+		case "prompt":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Plain-English decision question.",
+			); err != nil {
+				return err
+			}
+		case "step_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional Step key when anchored directly to one step.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"addresses_finding_id",
+				"architect_view",
+				"flow_key",
+				"key",
+				"options",
+				"prompt",
+				"step_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioDecisionItemTransportOptionsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioDecisionItemTransportOptionsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioDecisionOptionItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioDecisionOptionItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioDecisionOptionItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "deltas":
+			if err := validateGetStudioSnapshotResultStudioDecisionOptionItemTransportDeltasJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Structural deltas previewed on Flows and C4 when focusing or hovering this option.",
+			); err != nil {
+				return err
+			}
+		case "draft":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when DraftOption marked this choice in the Story DSL.",
+			); err != nil {
+				return err
+			}
+		case "label":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact option label.",
+			); err != nil {
+				return err
+			}
+		case "no_structural_change":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when this option keeps the current C4/Contract/Flow topology unchanged.",
+			); err != nil {
+				return err
+			}
+		case "summary":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional plain-English explanation of tradeoffs.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"deltas",
+				"draft",
+				"label",
+				"no_structural_change",
+				"summary",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioDecisionOptionItemTransportDeltasJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioDecisionOptionItemTransportDeltasJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioProposedDeltaItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioProposedDeltaItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioProposedDeltaItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "container_kind":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Container classification on adds_container or changes_container.",
+			); err != nil {
+				return err
+			}
+		case "detail":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Secondary target key (callee container key for calls, topic for streams, or destination container key for moves_area).",
+			); err != nil {
+				return err
+			}
+		case "op":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Structural operation kind.",
+			); err != nil {
+				return err
+			}
+		case "operation":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Method or MCP tool name on adds_call, changes_call, or removes_call.",
+			); err != nil {
+				return err
+			}
+		case "summary":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional human-facing label shown in the delta preview.",
+			); err != nil {
+				return err
+			}
+		case "target":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Primary target key (container key, caller container key, stream key, step key, or area key).",
+			); err != nil {
+				return err
+			}
+		case "transport":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Call transport when specified.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"container_kind",
+				"detail",
+				"op",
+				"operation",
+				"summary",
+				"target",
+				"transport",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioDesignDocsItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioDesignDocsItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "decision_docs":
+			if err := validateProposeChangeResultRootAnswersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Map of decision_key to docs/design/decisions/<decision_key>.md path.",
+			); err != nil {
+				return err
+			}
+		case "files":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Sorted Markdown paths under docs/design/.",
+			); err != nil {
+				return err
+			}
+		case "has_modular_index":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when docs/design/index.md exists and is non-empty.",
+			); err != nil {
+				return err
+			}
+		case "markdown_files":
+			if err := validateProposeChangeResultRootAnswersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Full Markdown contents keyed by repository-relative path.",
+			); err != nil {
+				return err
+			}
+		case "refs":
+			if err := validateGetStudioSnapshotResultStudioDesignDocsItemTransportRefsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Extracted @symbol references in file/line order.",
+			); err != nil {
+				return err
+			}
+		case "service_docs":
+			if err := validateProposeChangeResultRootAnswersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Map of service_key to docs/design/<service_key>.md path.",
+			); err != nil {
+				return err
+			}
+		case "source_files":
+			if err := validateProposeChangeResultRootAnswersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Read-only authored Go files under design/, services/*/design/, and diagram/.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"decision_docs",
+				"files",
+				"has_modular_index",
+				"markdown_files",
+				"refs",
+				"service_docs",
+				"source_files",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioDesignDocsItemTransportRefsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioDesignDocsItemTransportRefsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioDesignDocRefItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioDesignDocRefItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioDesignDocRefItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "file":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Repository-relative Markdown file path.",
+			); err != nil {
+				return err
+			}
+		case "kind":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Referenced symbol kind.",
+			); err != nil {
+				return err
+			}
+		case "line":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "1-based line number.",
+			); err != nil {
+				return err
+			}
+		case "target":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Referenced target identifier.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"file",
+				"kind",
+				"line",
+				"target",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultRootDiagnosticsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultRootDiagnosticsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioDesignDiagnosticItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioDesignDiagnosticItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioDesignDiagnosticItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "code":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Diagnostic category.",
+			); err != nil {
+				return err
+			}
+		case "file":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Repository-relative file path when known.",
+			); err != nil {
+				return err
+			}
+		case "line":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "1-based line number when known.",
+			); err != nil {
+				return err
+			}
+		case "message":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Plain-English explanation and fix guidance.",
+			); err != nil {
+				return err
+			}
+		case "target_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Referenced service, edge, decision, or @symbol key.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"code",
+				"file",
+				"line",
+				"message",
+				"target_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultRootFlowsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultRootFlowsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioFlowItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioFlowItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioFlowItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "branches":
+			if err := validateGetStudioSnapshotResultStudioFlowItemTransportBranchesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Declared alternate/failure branches.",
+			); err != nil {
+				return err
+			}
+		case "complete":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when every trunk and branch path has a reachable outcome from the trunk Trigger.",
+			); err != nil {
+				return err
+			}
+		case "decisions":
+			if err := validateGetStudioSnapshotResultRootDecisionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Flow- and step-anchored Decision Pins.",
+			); err != nil {
+				return err
+			}
+		case "description":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional summary of the Flow.",
+			); err != nil {
+				return err
+			}
+		case "examples":
+			if err := validateGetStudioSnapshotResultStudioFlowItemTransportExamplesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Concrete per-flow Examples.",
+			); err != nil {
+				return err
+			}
+		case "key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Stable Flow key.",
+			); err != nil {
+				return err
+			}
+		case "steps":
+			if err := validateGetStudioSnapshotResultStudioFlowItemTransportStepsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "All trunk and branch steps in declaration order.",
+			); err != nil {
+				return err
+			}
+		case "title":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Human-facing Flow title.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"branches",
+				"complete",
+				"decisions",
+				"description",
+				"examples",
+				"key",
+				"steps",
+				"title",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioFlowItemTransportBranchesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioFlowItemTransportBranchesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioFlowBranchItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioFlowBranchItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioFlowBranchItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "label":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Authored branch condition label.",
+			); err != nil {
+				return err
+			}
+		case "step_keys":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Ordered step keys declared inside this branch.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"label",
+				"step_keys",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioFlowItemTransportExamplesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioFlowItemTransportExamplesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioFlowExampleItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioFlowExampleItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioFlowExampleItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "expect":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Expected observable outcome or refusal.",
+			); err != nil {
+				return err
+			}
+		case "input":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Concrete starting request and state.",
+			); err != nil {
+				return err
+			}
+		case "key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Flow-scoped Example key.",
+			); err != nil {
+				return err
+			}
+		case "step_values":
+			if err := validateProposeChangeResultRootAnswersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Concrete intermediate payloads or observations keyed by step_key.",
+			); err != nil {
+				return err
+			}
+		case "title":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Short domain scenario title.",
+			); err != nil {
+				return err
+			}
+		case "verification_kind":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "deterministic or model_judged check classification.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"expect",
+				"input",
+				"key",
+				"step_values",
+				"title",
+				"verification_kind",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioFlowItemTransportStepsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioFlowItemTransportStepsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioFlowStepItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioFlowStepItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioFlowStepItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "actor_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Actor key initiating a Trigger step.",
+			); err != nil {
+				return err
+			}
+		case "after":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Predecessor step keys that precede this step.",
+			); err != nil {
+				return err
+			}
+		case "area_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Area key hosting this step when assigned.",
+			); err != nil {
+				return err
+			}
+		case "branch_label":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Authored Branch label when declared inside a Branch; omitted for trunk steps.",
+			); err != nil {
+				return err
+			}
+		case "by_agent":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Goa-AI durable Agent key executing this Reaction when agent-driven.",
+			); err != nil {
+				return err
+			}
+		case "calls":
+			if err := validateGetStudioSnapshotResultStudioFlowStepItemTransportCallsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Synchronous Goa RPC or MCP calls performed by this step.",
+			); err != nil {
+				return err
+			}
+		case "chapter":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional chapter band title for large multi-flow overviews.",
+			); err != nil {
+				return err
+			}
+		case "description":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional detailed step explanation.",
+			); err != nil {
+				return err
+			}
+		case "dispatches":
+			if err := validateGetStudioSnapshotResultStudioFlowStepItemTransportDispatchesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Pulse pool jobs dispatched by this step.",
+			); err != nil {
+				return err
+			}
+		case "is_outcome":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when this step marks a terminal Flow or Branch outcome.",
+			); err != nil {
+				return err
+			}
+		case "key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Flow-scoped stable step key.",
+			); err != nil {
+				return err
+			}
+		case "kind":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Causal step role.",
+			); err != nil {
+				return err
+			}
+		case "processes":
+			if err := validateGetStudioSnapshotResultStudioFlowStepItemTransportDispatchesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Pulse pool jobs processed by this step.",
+			); err != nil {
+				return err
+			}
+		case "publishes":
+			if err := validateGetStudioSnapshotResultStudioFlowStepItemTransportPublishesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Pulse stream topics published by this step.",
+			); err != nil {
+				return err
+			}
+		case "requires_confirmation":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when this step gates side effects behind human Confirmation.",
+			); err != nil {
+				return err
+			}
+		case "sees":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Context visible to the actor before a Trigger fires.",
+			); err != nil {
+				return err
+			}
+		case "summary":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Plain-English step sentence (may be empty in an incomplete early draft).",
+			); err != nil {
+				return err
+			}
+		case "when":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Preceding step key that triggers a Reaction.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"actor_key",
+				"after",
+				"area_key",
+				"branch_label",
+				"by_agent",
+				"calls",
+				"chapter",
+				"description",
+				"dispatches",
+				"is_outcome",
+				"key",
+				"kind",
+				"processes",
+				"publishes",
+				"requires_confirmation",
+				"sees",
+				"summary",
+				"when",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioFlowStepItemTransportCallsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioFlowStepItemTransportCallsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioFlowCallItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioFlowCallItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioFlowCallItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "operation":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Method or MCP tool name.",
+			); err != nil {
+				return err
+			}
+		case "service_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Target Goa service / C4 container key.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"operation",
+				"service_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioFlowStepItemTransportDispatchesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioFlowStepItemTransportDispatchesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioFlowPoolJobItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioFlowPoolJobItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioFlowPoolJobItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "job_type":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Job type name.",
+			); err != nil {
+				return err
+			}
+		case "pool_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Pulse worker pool key.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"job_type",
+				"pool_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioFlowStepItemTransportPublishesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioFlowStepItemTransportPublishesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioFlowStreamEventItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioFlowStreamEventItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioFlowStreamEventItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "stream_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Pulse stream key.",
+			); err != nil {
+				return err
+			}
+		case "topic":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Published event topic.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"stream_key",
+				"topic",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultRootPulsePoolsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultRootPulsePoolsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioPulsePoolItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioPulsePoolItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioPulsePoolItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "description":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Pool responsibility.",
+			); err != nil {
+				return err
+			}
+		case "jobs":
+			if err := validateProposeChangeResultRootAnswersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Map of job type to Goa payload type name.",
+			); err != nil {
+				return err
+			}
+		case "key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Pool key.",
+			); err != nil {
+				return err
+			}
+		case "max_queued_jobs":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Maximum queued jobs per pool.",
+			); err != nil {
+				return err
+			}
+		case "recovery_grace":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Sink idle recovery and orphan convergence duration (WithRecoveryGrace).",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"description",
+				"jobs",
+				"key",
+				"max_queued_jobs",
+				"recovery_grace",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultRootPulseStreamsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultRootPulseStreamsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioPulseStreamItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioPulseStreamItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioPulseStreamItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "description":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Stream responsibility.",
+			); err != nil {
+				return err
+			}
+		case "key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Stream key.",
+			); err != nil {
+				return err
+			}
+		case "max_len":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Bounded retention length when capped; 0 when unbounded.",
+			); err != nil {
+				return err
+			}
+		case "topics":
+			if err := validateProposeChangeResultRootAnswersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Map of topic name to Goa payload type name.",
+			); err != nil {
+				return err
+			}
+		case "unbounded":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when the stream explicitly retains events without a MaxLen trim.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"description",
+				"key",
+				"max_len",
+				"topics",
+				"unbounded",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultRootServiceContractsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultRootServiceContractsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioServiceContractItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioServiceContractItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioServiceContractItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "agent_tools":
+			if err := validatePreviewArchitectureResultRootToolsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Goa-AI Agent tool contracts (Inject, BoundedResult, Confirmation).",
+			); err != nil {
+				return err
+			}
+		case "agents":
+			if err := validatePreviewArchitectureResultRootAgentPoliciesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Goa-AI durable Agents hosted in this service.",
+			); err != nil {
+				return err
+			}
+		case "area_keys":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Nested domain Area keys hosted in this service.",
+			); err != nil {
+				return err
+			}
+		case "clients":
+			if err := validateGetStudioSnapshotResultStudioServiceContractItemTransportClientsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Generated services/<service_key>/clients/<pkg> wrappers.",
+			); err != nil {
+				return err
+			}
+		case "container_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "C4 Container key when bound in the C4 model.",
+			); err != nil {
+				return err
+			}
+		case "description":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Responsibility summary.",
+			); err != nil {
+				return err
+			}
+		case "dispatches":
+			if err := validateGetStudioSnapshotResultStudioFlowStepItemTransportDispatchesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Pulse pool jobs dispatched by this service.",
+			); err != nil {
+				return err
+			}
+		case "doc_file":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Path to docs/design/<service_key>.md when present.",
+			); err != nil {
+				return err
+			}
+		case "methods":
+			if err := validateGetStudioSnapshotResultStudioServiceContractItemTransportMethodsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Declared HTTP/gRPC methods and MCP tools.",
+			); err != nil {
+				return err
+			}
+		case "owned_state":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Union of durable state owned by this service's Areas.",
+			); err != nil {
+				return err
+			}
+		case "processes":
+			if err := validateGetStudioSnapshotResultStudioFlowStepItemTransportDispatchesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Pulse pool jobs processed by this service.",
+			); err != nil {
+				return err
+			}
+		case "publishes":
+			if err := validateGetStudioSnapshotResultStudioFlowStepItemTransportPublishesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Pulse stream topics published by this service.",
+			); err != nil {
+				return err
+			}
+		case "service_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Service key.",
+			); err != nil {
+				return err
+			}
+		case "subscribes":
+			if err := validateGetStudioSnapshotResultStudioFlowStepItemTransportPublishesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Pulse stream topics subscribed by this service.",
+			); err != nil {
+				return err
+			}
+		case "title":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Display name of the container or service.",
+			); err != nil {
+				return err
+			}
+		case "transports":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exposed transports (for example http, sse, mcp, grpc, pulse).",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"agent_tools",
+				"agents",
+				"area_keys",
+				"clients",
+				"container_key",
+				"description",
+				"dispatches",
+				"doc_file",
+				"methods",
+				"owned_state",
+				"processes",
+				"publishes",
+				"service_key",
+				"subscribes",
+				"title",
+				"transports",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioServiceContractItemTransportClientsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioServiceContractItemTransportClientsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioClientPackageItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioClientPackageItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioClientPackageItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "caller_service":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Caller service key.",
+			); err != nil {
+				return err
+			}
+		case "doc_symbol":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "@client:<caller>.<pkg> symbol anchor.",
+			); err != nil {
+				return err
+			}
+		case "kind":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Client wrapper kind.",
+			); err != nil {
+				return err
+			}
+		case "operations":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Wrapped methods, tools, topics, or job types.",
+			); err != nil {
+				return err
+			}
+		case "package_name":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Client package directory name under services/<caller>/clients/.",
+			); err != nil {
+				return err
+			}
+		case "target_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Destination C4 container, external system, stream, or pool key.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"caller_service",
+				"doc_symbol",
+				"kind",
+				"operations",
+				"package_name",
+				"target_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioServiceContractItemTransportMethodsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioServiceContractItemTransportMethodsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioMethodSummaryItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioMethodSummaryItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioMethodSummaryItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "description":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Concise domain description.",
+			); err != nil {
+				return err
+			}
+		case "doc_symbol":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "@method:<svc>.<op> symbol anchor.",
+			); err != nil {
+				return err
+			}
+		case "errors":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Declared domain error names.",
+			); err != nil {
+				return err
+			}
+		case "kind":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Transport/exposure kind.",
+			); err != nil {
+				return err
+			}
+		case "name":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Method or tool name.",
+			); err != nil {
+				return err
+			}
+		case "payload_summary":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Compact payload type/field summary.",
+			); err != nil {
+				return err
+			}
+		case "result_summary":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Compact result type/field summary.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"description",
+				"doc_symbol",
+				"errors",
+				"kind",
+				"name",
+				"payload_summary",
+				"result_summary",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultRootTraceTicksJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultRootTraceTicksJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultTraceTickItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultTraceTickItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultTraceTickItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "branch_label":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Selected authored Branch label; omitted for the trunk path.",
+			); err != nil {
+				return err
+			}
+		case "example_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Selected Example key (empty when stepping without an Example).",
+			); err != nil {
+				return err
+			}
+		case "flow_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Flow key.",
+			); err != nil {
+				return err
+			}
+		case "steps":
+			if err := validateGetStudioSnapshotResultTraceTickItemTransportStepsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Steps firing concurrently at this rank.",
+			); err != nil {
+				return err
+			}
+		case "tick_index":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Zero-based topological rank index.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"branch_label",
+				"example_key",
+				"flow_key",
+				"steps",
+				"tick_index",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultTraceTickItemTransportStepsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultTraceTickItemTransportStepsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultTraceStepCueItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultTraceStepCueItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultTraceStepCueItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "area_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Area key of the step when assigned.",
+			); err != nil {
+				return err
+			}
+		case "c4_edge_keys":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "All C4 relationship keys traversed by this step.",
+			); err != nil {
+				return err
+			}
+		case "container_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Resolved C4 container key hosting this step when bound.",
+			); err != nil {
+				return err
+			}
+		case "contract_ref":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Human-readable RPC, MCP tool, stream topic, or pool job label.",
+			); err != nil {
+				return err
+			}
+		case "step_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Active Flow step key.",
+			); err != nil {
+				return err
+			}
+		case "unbound":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when the step's Area or contract target is not yet bound in an early draft.",
+			); err != nil {
+				return err
+			}
+		case "value_summary":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Concrete Example input, intermediate StepValue, or expected outcome at this step.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"area_key",
+				"c4_edge_keys",
+				"container_key",
+				"contract_ref",
+				"step_key",
+				"unbound",
+				"value_summary",
+			})
+		}
+	}
+	return nil
+}
+
+// validateSubmitDesignReviewPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSubmitDesignReviewPayloadJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Reviewed Change Card identifier.",
+			); err != nil {
+				return err
+			}
+		case "findings":
+			if err := validateSubmitDesignReviewPayloadRootFindingsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Structured needs_decision and model_reviewed findings.",
+			); err != nil {
+				return err
+			}
+		case "reviewed_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact request_revision inspected by the Skeptic.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"findings",
+				"reviewed_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateSubmitDesignReviewPayloadRootFindingsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSubmitDesignReviewPayloadRootFindingsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateSubmitDesignReviewPayloadSkepticFindingInputTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateSubmitDesignReviewPayloadSkepticFindingInputTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSubmitDesignReviewPayloadSkepticFindingInputTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "skeptic_view":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Plain-English explanation of the concrete failure scenario or tradeoff; rendered directly on any linked Decision Pin.",
+			); err != nil {
+				return err
+			}
+		case "status":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Finding classification: needs_decision requires a Decision resolution or explicit user dismissal before Agreement; model_reviewed records an examined area that passed review (never compiler_verified).",
+			); err != nil {
+				return err
+			}
+		case "target_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Key of the Flow, Step, Area, Container, or Relationship examined.",
+			); err != nil {
+				return err
+			}
+		case "title":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Short 1-line finding summary.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"skeptic_view",
+				"status",
+				"target_key",
+				"title",
+			})
+		}
+	}
+	return nil
+}
+
+// validateSubmitDesignReviewResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSubmitDesignReviewResultJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card identifier.",
+			); err != nil {
+				return err
+			}
+		case "findings":
+			if err := validateProposeChangeResultProposedRevisionItemTransportSkepticFindingsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Active findings after carry-forward.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Current latest request_revision on the Change Card.",
+			); err != nil {
+				return err
+			}
+		case "skeptic_status":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Updated skeptic_status.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"findings",
+				"request_revision",
+				"skeptic_status",
+			})
+		}
+	}
+	return nil
+}
+
 // generatedJSONChildPath keeps fixed object fields dotted. After an array index
 // or caller-defined map key, it uses slash-separated paths so later keys stay clear.
 func generatedJSONChildPath(path, key string, useSlashPath bool) string {
@@ -31964,10 +38005,17 @@ func decodeStoryQuestionItemTransportToStoryQuestionItem(v *toolhttp.StoryQuesti
 
 	return res
 }
-func decodeUICompositionItemTransportToUICompositionItem(v *toolhttp.UICompositionItemTransport) *UICompositionItem {
-	res := &UICompositionItem{
-		Program:             *v.Program,
-		ComposedForRevision: *v.ComposedForRevision,
+func decodeSkepticFindingItemTransportToSkepticFindingItem(v *toolhttp.SkepticFindingItemTransport) *SkepticFindingItem {
+	res := &SkepticFindingItem{
+		ID:                     *v.ID,
+		TargetKey:              *v.TargetKey,
+		Status:                 *v.Status,
+		Title:                  *v.Title,
+		SkepticView:            *v.SkepticView,
+		ReviewedRevision:       *v.ReviewedRevision,
+		AddressedByDecisionKey: v.AddressedByDecisionKey,
+		DismissedReason:        v.DismissedReason,
+		StaleTarget:            *v.StaleTarget,
 	}
 
 	return res
@@ -32038,6 +38086,7 @@ func decodeProposedRevisionItemTransportToProposedRevisionItem(v *toolhttp.Propo
 		RevisionNote:    v.RevisionNote,
 		Summary:         *v.Summary,
 		RequestRevision: *v.RequestRevision,
+		SkepticStatus:   v.SkepticStatus,
 	}
 	if v.Ambiguities != nil {
 		res.Ambiguities = make([]*AmbiguityQuestion, len(v.Ambiguities))
@@ -32071,8 +38120,15 @@ func decodeProposedRevisionItemTransportToProposedRevisionItem(v *toolhttp.Propo
 			res.Stories[i] = decodeStorySummaryItemTransportToStorySummaryItem(val)
 		}
 	}
-	if v.UIComposition != nil {
-		res.UIComposition = decodeUICompositionItemTransportToUICompositionItem(v.UIComposition)
+	if v.SkepticFindings != nil {
+		res.SkepticFindings = make([]*SkepticFindingItem, len(v.SkepticFindings))
+		for i, val := range v.SkepticFindings {
+			if val == nil {
+				res.SkepticFindings[i] = nil
+				continue
+			}
+			res.SkepticFindings[i] = decodeSkepticFindingItemTransportToSkepticFindingItem(val)
+		}
 	}
 	if v.DraftAnswers != nil {
 		res.DraftAnswers = make(map[string]string, len(v.DraftAnswers))
@@ -32213,10 +38269,17 @@ func encodeStoryQuestionItemToStoryQuestionItemTransport(v *StoryQuestionItem) *
 
 	return res
 }
-func encodeUICompositionItemToUICompositionItemTransport(v *UICompositionItem) *toolhttp.UICompositionItemTransport {
-	res := &toolhttp.UICompositionItemTransport{
-		Program:             &v.Program,
-		ComposedForRevision: &v.ComposedForRevision,
+func encodeSkepticFindingItemToSkepticFindingItemTransport(v *SkepticFindingItem) *toolhttp.SkepticFindingItemTransport {
+	res := &toolhttp.SkepticFindingItemTransport{
+		ID:                     &v.ID,
+		TargetKey:              &v.TargetKey,
+		Status:                 &v.Status,
+		Title:                  &v.Title,
+		SkepticView:            &v.SkepticView,
+		ReviewedRevision:       &v.ReviewedRevision,
+		AddressedByDecisionKey: v.AddressedByDecisionKey,
+		DismissedReason:        v.DismissedReason,
+		StaleTarget:            &v.StaleTarget,
 	}
 
 	return res
@@ -32289,6 +38352,7 @@ func encodeProposedRevisionItemToProposedRevisionItemTransport(v *ProposedRevisi
 		RevisionNote:    v.RevisionNote,
 		Summary:         &v.Summary,
 		RequestRevision: &v.RequestRevision,
+		SkepticStatus:   v.SkepticStatus,
 	}
 	if v.Ambiguities != nil {
 		res.Ambiguities = make([]*toolhttp.AmbiguityQuestionTransport, len(v.Ambiguities))
@@ -32322,8 +38386,15 @@ func encodeProposedRevisionItemToProposedRevisionItemTransport(v *ProposedRevisi
 			res.Stories[i] = encodeStorySummaryItemToStorySummaryItemTransport(val)
 		}
 	}
-	if v.UIComposition != nil {
-		res.UIComposition = encodeUICompositionItemToUICompositionItemTransport(v.UIComposition)
+	if v.SkepticFindings != nil {
+		res.SkepticFindings = make([]*toolhttp.SkepticFindingItemTransport, len(v.SkepticFindings))
+		for i, val := range v.SkepticFindings {
+			if val == nil {
+				res.SkepticFindings[i] = nil
+				continue
+			}
+			res.SkepticFindings[i] = encodeSkepticFindingItemToSkepticFindingItemTransport(val)
+		}
 	}
 	if v.DraftAnswers != nil {
 		res.DraftAnswers = make(map[string]string, len(v.DraftAnswers))
@@ -32380,7 +38451,18 @@ func decodeStartedBuildTransportToStartedBuild(v *toolhttp.StartedBuildTransport
 		RequestRevision:   *v.RequestRevision,
 		StartedAt:         *v.StartedAt,
 		InForce:           *v.InForce,
+		BaseGeneration:    v.BaseGeneration,
 		RequiredTestCount: *v.RequiredTestCount,
+	}
+	if v.Slices != nil {
+		res.Slices = make([]*BuilderSliceProgressItem, len(v.Slices))
+		for i, val := range v.Slices {
+			if val == nil {
+				res.Slices[i] = nil
+				continue
+			}
+			res.Slices[i] = decodeBuilderSliceProgressItemTransportToBuilderSliceProgressItem(val)
+		}
 	}
 	res.Builder = decodeBuilderProgressTransportToBuilderProgress(v.Builder)
 	res.TestWriter = decodeTestWriterProgressTransportToTestWriterProgress(v.TestWriter)
@@ -32453,6 +38535,21 @@ func decodeStartedBuildTransportToStartedBuild(v *toolhttp.StartedBuildTransport
 		u := res.Taking
 		u.SetDropped((*BuildDropped)(obj))
 		res.Taking = u
+	}
+
+	return res
+}
+func decodeBuilderSliceProgressItemTransportToBuilderSliceProgressItem(v *toolhttp.BuilderSliceProgressItemTransport) *BuilderSliceProgressItem {
+	res := &BuilderSliceProgressItem{
+		ServiceKey:      *v.ServiceKey,
+		State:           *v.State,
+		WorkerHandle:    v.WorkerHandle,
+		Branch:          v.Branch,
+		BaseGeneration:  *v.BaseGeneration,
+		SliceCommit:     v.SliceCommit,
+		LastCheckPassed: v.LastCheckPassed,
+		LastCheckAt:     v.LastCheckAt,
+		FindingCount:    *v.FindingCount,
 	}
 
 	return res
@@ -32675,7 +38772,18 @@ func encodeStartedBuildToStartedBuildTransport(v *StartedBuild) *toolhttp.Starte
 		RequestRevision:   &v.RequestRevision,
 		StartedAt:         &v.StartedAt,
 		InForce:           &v.InForce,
+		BaseGeneration:    v.BaseGeneration,
 		RequiredTestCount: &v.RequiredTestCount,
+	}
+	if v.Slices != nil {
+		res.Slices = make([]*toolhttp.BuilderSliceProgressItemTransport, len(v.Slices))
+		for i, val := range v.Slices {
+			if val == nil {
+				res.Slices[i] = nil
+				continue
+			}
+			res.Slices[i] = encodeBuilderSliceProgressItemToBuilderSliceProgressItemTransport(val)
+		}
 	}
 	res.Builder = encodeBuilderProgressToBuilderProgressTransport(v.Builder)
 	res.TestWriter = encodeTestWriterProgressToTestWriterProgressTransport(v.TestWriter)
@@ -32751,6 +38859,21 @@ func encodeStartedBuildToStartedBuildTransport(v *StartedBuild) *toolhttp.Starte
 		takingValue = u
 	}
 	res.Taking = &takingValue
+
+	return res
+}
+func encodeBuilderSliceProgressItemToBuilderSliceProgressItemTransport(v *BuilderSliceProgressItem) *toolhttp.BuilderSliceProgressItemTransport {
+	res := &toolhttp.BuilderSliceProgressItemTransport{
+		ServiceKey:      &v.ServiceKey,
+		State:           &v.State,
+		WorkerHandle:    v.WorkerHandle,
+		Branch:          v.Branch,
+		BaseGeneration:  &v.BaseGeneration,
+		SliceCommit:     v.SliceCommit,
+		LastCheckPassed: v.LastCheckPassed,
+		LastCheckAt:     v.LastCheckAt,
+		FindingCount:    &v.FindingCount,
+	}
 
 	return res
 }
@@ -33008,14 +39131,37 @@ func decodeRunningLiveTargetTransportToRunningLiveTarget(v *toolhttp.RunningLive
 		}
 		res.Prompts[i] = decodeLivePromptItemTransportToLivePromptItem(val)
 	}
+	if v.Services != nil {
+		res.Services = make([]*LiveServiceTarget, len(v.Services))
+		for i, val := range v.Services {
+			if val == nil {
+				res.Services[i] = nil
+				continue
+			}
+			res.Services[i] = decodeLiveServiceTargetTransportToLiveServiceTarget(val)
+		}
+	}
 
 	return res
 }
 func decodeLivePromptItemTransportToLivePromptItem(v *toolhttp.LivePromptItemTransport) *LivePromptItem {
 	res := &LivePromptItem{
+		ServiceKey: v.ServiceKey,
 		PromptID:   *v.PromptID,
 		Version:    *v.Version,
 		AcceptedAt: *v.AcceptedAt,
+	}
+
+	return res
+}
+func decodeLiveServiceTargetTransportToLiveServiceTarget(v *toolhttp.LiveServiceTargetTransport) *LiveServiceTarget {
+	res := &LiveServiceTarget{
+		ServiceKey: *v.ServiceKey,
+		URL:        *v.URL,
+	}
+	res.AvailablePrompts = make([]string, len(v.AvailablePrompts))
+	for i, val := range v.AvailablePrompts {
+		res.AvailablePrompts[i] = val
 	}
 
 	return res
@@ -33065,14 +39211,37 @@ func encodeRunningLiveTargetToRunningLiveTargetTransport(v *RunningLiveTarget) *
 		}
 		res.Prompts[i] = encodeLivePromptItemToLivePromptItemTransport(val)
 	}
+	if v.Services != nil {
+		res.Services = make([]*toolhttp.LiveServiceTargetTransport, len(v.Services))
+		for i, val := range v.Services {
+			if val == nil {
+				res.Services[i] = nil
+				continue
+			}
+			res.Services[i] = encodeLiveServiceTargetToLiveServiceTargetTransport(val)
+		}
+	}
 
 	return res
 }
 func encodeLivePromptItemToLivePromptItemTransport(v *LivePromptItem) *toolhttp.LivePromptItemTransport {
 	res := &toolhttp.LivePromptItemTransport{
+		ServiceKey: v.ServiceKey,
 		PromptID:   &v.PromptID,
 		Version:    &v.Version,
 		AcceptedAt: &v.AcceptedAt,
+	}
+
+	return res
+}
+func encodeLiveServiceTargetToLiveServiceTargetTransport(v *LiveServiceTarget) *toolhttp.LiveServiceTargetTransport {
+	res := &toolhttp.LiveServiceTargetTransport{
+		ServiceKey: &v.ServiceKey,
+		URL:        &v.URL,
+	}
+	res.AvailablePrompts = make([]string, len(v.AvailablePrompts))
+	for i, val := range v.AvailablePrompts {
+		res.AvailablePrompts[i] = val
 	}
 
 	return res
@@ -33091,6 +39260,1056 @@ func encodeLiveTargetEndedToLiveTargetEndedTransport(v *LiveTargetEnded) *toolht
 		StartedAt:       &v.StartedAt,
 		EndedAt:         &v.EndedAt,
 		Message:         &v.Message,
+	}
+
+	return res
+}
+func decodeStudioDesignDiagnosticItemTransportToStudioDesignDiagnosticItem(v *toolhttp.StudioDesignDiagnosticItemTransport) *StudioDesignDiagnosticItem {
+	res := &StudioDesignDiagnosticItem{
+		Code:      *v.Code,
+		File:      v.File,
+		Line:      v.Line,
+		TargetKey: v.TargetKey,
+		Message:   *v.Message,
+	}
+
+	return res
+}
+func decodeStudioAreaItemTransportToStudioAreaItem(v *toolhttp.StudioAreaItemTransport) *StudioAreaItem {
+	res := &StudioAreaItem{
+		Key:          *v.Key,
+		Title:        *v.Title,
+		Description:  v.Description,
+		ContainerKey: v.ContainerKey,
+	}
+	res.OwnedState = make([]string, len(v.OwnedState))
+	for i, val := range v.OwnedState {
+		res.OwnedState[i] = val
+	}
+
+	return res
+}
+func decodeStudioFlowItemTransportToStudioFlowItem(v *toolhttp.StudioFlowItemTransport) *StudioFlowItem {
+	res := &StudioFlowItem{
+		Key:         *v.Key,
+		Title:       *v.Title,
+		Description: v.Description,
+		Complete:    *v.Complete,
+	}
+	res.Steps = make([]*StudioFlowStepItem, len(v.Steps))
+	for i, val := range v.Steps {
+		if val == nil {
+			res.Steps[i] = nil
+			continue
+		}
+		res.Steps[i] = decodeStudioFlowStepItemTransportToStudioFlowStepItem(val)
+	}
+	res.Branches = make([]*StudioFlowBranchItem, len(v.Branches))
+	for i, val := range v.Branches {
+		if val == nil {
+			res.Branches[i] = nil
+			continue
+		}
+		res.Branches[i] = decodeStudioFlowBranchItemTransportToStudioFlowBranchItem(val)
+	}
+	res.Examples = make([]*StudioFlowExampleItem, len(v.Examples))
+	for i, val := range v.Examples {
+		if val == nil {
+			res.Examples[i] = nil
+			continue
+		}
+		res.Examples[i] = decodeStudioFlowExampleItemTransportToStudioFlowExampleItem(val)
+	}
+	res.Decisions = make([]*StudioDecisionItem, len(v.Decisions))
+	for i, val := range v.Decisions {
+		if val == nil {
+			res.Decisions[i] = nil
+			continue
+		}
+		res.Decisions[i] = decodeStudioDecisionItemTransportToStudioDecisionItem(val)
+	}
+
+	return res
+}
+func decodeStudioFlowStepItemTransportToStudioFlowStepItem(v *toolhttp.StudioFlowStepItemTransport) *StudioFlowStepItem {
+	res := &StudioFlowStepItem{
+		Key:                  *v.Key,
+		Kind:                 *v.Kind,
+		ActorKey:             v.ActorKey,
+		AreaKey:              v.AreaKey,
+		Chapter:              v.Chapter,
+		Summary:              *v.Summary,
+		Description:          v.Description,
+		Sees:                 v.Sees,
+		When:                 v.When,
+		ByAgent:              v.ByAgent,
+		RequiresConfirmation: *v.RequiresConfirmation,
+		IsOutcome:            *v.IsOutcome,
+		BranchLabel:          v.BranchLabel,
+	}
+	res.After = make([]string, len(v.After))
+	for i, val := range v.After {
+		res.After[i] = val
+	}
+	res.Calls = make([]*StudioFlowCallItem, len(v.Calls))
+	for i, val := range v.Calls {
+		if val == nil {
+			res.Calls[i] = nil
+			continue
+		}
+		res.Calls[i] = decodeStudioFlowCallItemTransportToStudioFlowCallItem(val)
+	}
+	res.Publishes = make([]*StudioFlowStreamEventItem, len(v.Publishes))
+	for i, val := range v.Publishes {
+		if val == nil {
+			res.Publishes[i] = nil
+			continue
+		}
+		res.Publishes[i] = decodeStudioFlowStreamEventItemTransportToStudioFlowStreamEventItem(val)
+	}
+	res.Dispatches = make([]*StudioFlowPoolJobItem, len(v.Dispatches))
+	for i, val := range v.Dispatches {
+		if val == nil {
+			res.Dispatches[i] = nil
+			continue
+		}
+		res.Dispatches[i] = decodeStudioFlowPoolJobItemTransportToStudioFlowPoolJobItem(val)
+	}
+	res.Processes = make([]*StudioFlowPoolJobItem, len(v.Processes))
+	for i, val := range v.Processes {
+		if val == nil {
+			res.Processes[i] = nil
+			continue
+		}
+		res.Processes[i] = decodeStudioFlowPoolJobItemTransportToStudioFlowPoolJobItem(val)
+	}
+
+	return res
+}
+func decodeStudioFlowCallItemTransportToStudioFlowCallItem(v *toolhttp.StudioFlowCallItemTransport) *StudioFlowCallItem {
+	res := &StudioFlowCallItem{
+		ServiceKey: *v.ServiceKey,
+		Operation:  *v.Operation,
+	}
+
+	return res
+}
+func decodeStudioFlowStreamEventItemTransportToStudioFlowStreamEventItem(v *toolhttp.StudioFlowStreamEventItemTransport) *StudioFlowStreamEventItem {
+	res := &StudioFlowStreamEventItem{
+		StreamKey: *v.StreamKey,
+		Topic:     *v.Topic,
+	}
+
+	return res
+}
+func decodeStudioFlowPoolJobItemTransportToStudioFlowPoolJobItem(v *toolhttp.StudioFlowPoolJobItemTransport) *StudioFlowPoolJobItem {
+	res := &StudioFlowPoolJobItem{
+		PoolKey: *v.PoolKey,
+		JobType: *v.JobType,
+	}
+
+	return res
+}
+func decodeStudioFlowBranchItemTransportToStudioFlowBranchItem(v *toolhttp.StudioFlowBranchItemTransport) *StudioFlowBranchItem {
+	res := &StudioFlowBranchItem{
+		Label: *v.Label,
+	}
+	res.StepKeys = make([]string, len(v.StepKeys))
+	for i, val := range v.StepKeys {
+		res.StepKeys[i] = val
+	}
+
+	return res
+}
+func decodeStudioFlowExampleItemTransportToStudioFlowExampleItem(v *toolhttp.StudioFlowExampleItemTransport) *StudioFlowExampleItem {
+	res := &StudioFlowExampleItem{
+		Key:              *v.Key,
+		Title:            *v.Title,
+		Input:            *v.Input,
+		Expect:           *v.Expect,
+		VerificationKind: *v.VerificationKind,
+	}
+	res.StepValues = make(map[string]string, len(v.StepValues))
+	for key, val := range v.StepValues {
+		tk := key
+		tv := val
+		res.StepValues[tk] = tv
+	}
+
+	return res
+}
+func decodeStudioDecisionItemTransportToStudioDecisionItem(v *toolhttp.StudioDecisionItemTransport) *StudioDecisionItem {
+	res := &StudioDecisionItem{
+		Key:                *v.Key,
+		FlowKey:            *v.FlowKey,
+		StepKey:            v.StepKey,
+		Prompt:             *v.Prompt,
+		ArchitectView:      v.ArchitectView,
+		AddressesFindingID: v.AddressesFindingID,
+	}
+	res.Options = make([]*StudioDecisionOptionItem, len(v.Options))
+	for i, val := range v.Options {
+		if val == nil {
+			res.Options[i] = nil
+			continue
+		}
+		res.Options[i] = decodeStudioDecisionOptionItemTransportToStudioDecisionOptionItem(val)
+	}
+
+	return res
+}
+func decodeStudioDecisionOptionItemTransportToStudioDecisionOptionItem(v *toolhttp.StudioDecisionOptionItemTransport) *StudioDecisionOptionItem {
+	res := &StudioDecisionOptionItem{
+		Label:              *v.Label,
+		Summary:            v.Summary,
+		Draft:              *v.Draft,
+		NoStructuralChange: *v.NoStructuralChange,
+	}
+	res.Deltas = make([]*StudioProposedDeltaItem, len(v.Deltas))
+	for i, val := range v.Deltas {
+		if val == nil {
+			res.Deltas[i] = nil
+			continue
+		}
+		res.Deltas[i] = decodeStudioProposedDeltaItemTransportToStudioProposedDeltaItem(val)
+	}
+
+	return res
+}
+func decodeStudioProposedDeltaItemTransportToStudioProposedDeltaItem(v *toolhttp.StudioProposedDeltaItemTransport) *StudioProposedDeltaItem {
+	res := &StudioProposedDeltaItem{
+		Op:            *v.Op,
+		Target:        *v.Target,
+		Detail:        v.Detail,
+		Operation:     v.Operation,
+		Transport:     v.Transport,
+		ContainerKind: v.ContainerKind,
+		Summary:       v.Summary,
+	}
+
+	return res
+}
+func decodeDecisionAnswerStateItemTransportToDecisionAnswerStateItem(v *toolhttp.DecisionAnswerStateItemTransport) *DecisionAnswerStateItem {
+	res := &DecisionAnswerStateItem{
+		DecisionKey:        *v.DecisionKey,
+		Answer:             *v.Answer,
+		SeenRevision:       *v.SeenRevision,
+		VerifiedAtRevision: v.VerifiedAtRevision,
+		Status:             *v.Status,
+		SupersededBy:       v.SupersededBy,
+	}
+
+	return res
+}
+func decodeTraceTickItemTransportToTraceTickItem(v *toolhttp.TraceTickItemTransport) *TraceTickItem {
+	res := &TraceTickItem{
+		FlowKey:     *v.FlowKey,
+		BranchLabel: v.BranchLabel,
+		ExampleKey:  v.ExampleKey,
+		TickIndex:   *v.TickIndex,
+	}
+	res.Steps = make([]*TraceStepCueItem, len(v.Steps))
+	for i, val := range v.Steps {
+		if val == nil {
+			res.Steps[i] = nil
+			continue
+		}
+		res.Steps[i] = decodeTraceStepCueItemTransportToTraceStepCueItem(val)
+	}
+
+	return res
+}
+func decodeTraceStepCueItemTransportToTraceStepCueItem(v *toolhttp.TraceStepCueItemTransport) *TraceStepCueItem {
+	res := &TraceStepCueItem{
+		StepKey:      *v.StepKey,
+		AreaKey:      v.AreaKey,
+		ContainerKey: v.ContainerKey,
+		ContractRef:  v.ContractRef,
+		ValueSummary: v.ValueSummary,
+		Unbound:      *v.Unbound,
+	}
+	res.C4EdgeKeys = make([]string, len(v.C4EdgeKeys))
+	for i, val := range v.C4EdgeKeys {
+		res.C4EdgeKeys[i] = val
+	}
+
+	return res
+}
+func decodeStudioServiceContractItemTransportToStudioServiceContractItem(v *toolhttp.StudioServiceContractItemTransport) *StudioServiceContractItem {
+	res := &StudioServiceContractItem{
+		ServiceKey:   *v.ServiceKey,
+		ContainerKey: v.ContainerKey,
+		Title:        *v.Title,
+		Description:  v.Description,
+		DocFile:      v.DocFile,
+	}
+	res.Transports = make([]string, len(v.Transports))
+	for i, val := range v.Transports {
+		res.Transports[i] = val
+	}
+	res.AreaKeys = make([]string, len(v.AreaKeys))
+	for i, val := range v.AreaKeys {
+		res.AreaKeys[i] = val
+	}
+	res.OwnedState = make([]string, len(v.OwnedState))
+	for i, val := range v.OwnedState {
+		res.OwnedState[i] = val
+	}
+	res.Methods = make([]*StudioMethodSummaryItem, len(v.Methods))
+	for i, val := range v.Methods {
+		if val == nil {
+			res.Methods[i] = nil
+			continue
+		}
+		res.Methods[i] = decodeStudioMethodSummaryItemTransportToStudioMethodSummaryItem(val)
+	}
+	res.Agents = make([]*AgentPolicyItem, len(v.Agents))
+	for i, val := range v.Agents {
+		if val == nil {
+			res.Agents[i] = nil
+			continue
+		}
+		res.Agents[i] = decodeAgentPolicyItemTransportToAgentPolicyItem(val)
+	}
+	res.AgentTools = make([]*ToolContractItem, len(v.AgentTools))
+	for i, val := range v.AgentTools {
+		if val == nil {
+			res.AgentTools[i] = nil
+			continue
+		}
+		res.AgentTools[i] = decodeToolContractItemTransportToToolContractItem(val)
+	}
+	res.Publishes = make([]*StudioFlowStreamEventItem, len(v.Publishes))
+	for i, val := range v.Publishes {
+		if val == nil {
+			res.Publishes[i] = nil
+			continue
+		}
+		res.Publishes[i] = decodeStudioFlowStreamEventItemTransportToStudioFlowStreamEventItem(val)
+	}
+	res.Subscribes = make([]*StudioFlowStreamEventItem, len(v.Subscribes))
+	for i, val := range v.Subscribes {
+		if val == nil {
+			res.Subscribes[i] = nil
+			continue
+		}
+		res.Subscribes[i] = decodeStudioFlowStreamEventItemTransportToStudioFlowStreamEventItem(val)
+	}
+	res.Dispatches = make([]*StudioFlowPoolJobItem, len(v.Dispatches))
+	for i, val := range v.Dispatches {
+		if val == nil {
+			res.Dispatches[i] = nil
+			continue
+		}
+		res.Dispatches[i] = decodeStudioFlowPoolJobItemTransportToStudioFlowPoolJobItem(val)
+	}
+	res.Processes = make([]*StudioFlowPoolJobItem, len(v.Processes))
+	for i, val := range v.Processes {
+		if val == nil {
+			res.Processes[i] = nil
+			continue
+		}
+		res.Processes[i] = decodeStudioFlowPoolJobItemTransportToStudioFlowPoolJobItem(val)
+	}
+	res.Clients = make([]*StudioClientPackageItem, len(v.Clients))
+	for i, val := range v.Clients {
+		if val == nil {
+			res.Clients[i] = nil
+			continue
+		}
+		res.Clients[i] = decodeStudioClientPackageItemTransportToStudioClientPackageItem(val)
+	}
+
+	return res
+}
+func decodeStudioMethodSummaryItemTransportToStudioMethodSummaryItem(v *toolhttp.StudioMethodSummaryItemTransport) *StudioMethodSummaryItem {
+	res := &StudioMethodSummaryItem{
+		Name:           *v.Name,
+		Kind:           *v.Kind,
+		Description:    v.Description,
+		PayloadSummary: v.PayloadSummary,
+		ResultSummary:  v.ResultSummary,
+		DocSymbol:      *v.DocSymbol,
+	}
+	res.Errors = make([]string, len(v.Errors))
+	for i, val := range v.Errors {
+		res.Errors[i] = val
+	}
+
+	return res
+}
+func decodeAgentPolicyItemTransportToAgentPolicyItem(v *toolhttp.AgentPolicyItemTransport) *AgentPolicyItem {
+	res := &AgentPolicyItem{
+		AgentID:             *v.AgentID,
+		MaxExecutionSeconds: *v.MaxExecutionSeconds,
+		MaxToolCalls:        *v.MaxToolCalls,
+		MaxRecoveryTurns:    *v.MaxRecoveryTurns,
+		CompressAtTurns:     *v.CompressAtTurns,
+		KeepRecentTurns:     *v.KeepRecentTurns,
+		CacheAfterSystem:    *v.CacheAfterSystem,
+		CacheAfterTools:     *v.CacheAfterTools,
+	}
+
+	return res
+}
+func decodeToolContractItemTransportToToolContractItem(v *toolhttp.ToolContractItemTransport) *ToolContractItem {
+	res := &ToolContractItem{
+		ID:                   *v.ID,
+		Toolset:              *v.Toolset,
+		Name:                 *v.Name,
+		Description:          *v.Description,
+		ArgsSchema:           *v.ArgsSchema,
+		TextOnlyArgsSchema:   v.TextOnlyArgsSchema,
+		ReturnSchema:         *v.ReturnSchema,
+		RequiresUI:           *v.RequiresUI,
+		RequiresConfirmation: *v.RequiresConfirmation,
+		BoundedResult:        *v.BoundedResult,
+	}
+	if v.InputBinding != nil {
+		res.InputBinding = decodeToolInputBindingItemTransportToToolInputBindingItem(v.InputBinding)
+	}
+	res.InjectedFields = make([]string, len(v.InjectedFields))
+	for i, val := range v.InjectedFields {
+		res.InjectedFields[i] = val
+	}
+
+	return res
+}
+func decodeToolInputBindingItemTransportToToolInputBindingItem(v *toolhttp.ToolInputBindingItemTransport) *ToolInputBindingItem {
+	res := &ToolInputBindingItem{
+		ArgsSchema:               *v.ArgsSchema,
+		TextOnlyArgsSchema:       v.TextOnlyArgsSchema,
+		LookupArgsSchema:         v.LookupArgsSchema,
+		LookupTextOnlyArgsSchema: v.LookupTextOnlyArgsSchema,
+	}
+	res.InjectedFields = make([]string, len(v.InjectedFields))
+	for i, val := range v.InjectedFields {
+		res.InjectedFields[i] = val
+	}
+
+	return res
+}
+func decodeStudioClientPackageItemTransportToStudioClientPackageItem(v *toolhttp.StudioClientPackageItemTransport) *StudioClientPackageItem {
+	res := &StudioClientPackageItem{
+		CallerService: *v.CallerService,
+		PackageName:   *v.PackageName,
+		TargetKey:     *v.TargetKey,
+		Kind:          *v.Kind,
+		DocSymbol:     *v.DocSymbol,
+	}
+	res.Operations = make([]string, len(v.Operations))
+	for i, val := range v.Operations {
+		res.Operations[i] = val
+	}
+
+	return res
+}
+func decodeStudioPulseStreamItemTransportToStudioPulseStreamItem(v *toolhttp.StudioPulseStreamItemTransport) *StudioPulseStreamItem {
+	res := &StudioPulseStreamItem{
+		Key:         *v.Key,
+		Description: v.Description,
+		MaxLen:      *v.MaxLen,
+		Unbounded:   *v.Unbounded,
+	}
+	res.Topics = make(map[string]string, len(v.Topics))
+	for key, val := range v.Topics {
+		tk := key
+		tv := val
+		res.Topics[tk] = tv
+	}
+
+	return res
+}
+func decodeStudioPulsePoolItemTransportToStudioPulsePoolItem(v *toolhttp.StudioPulsePoolItemTransport) *StudioPulsePoolItem {
+	res := &StudioPulsePoolItem{
+		Key:           *v.Key,
+		Description:   v.Description,
+		MaxQueuedJobs: *v.MaxQueuedJobs,
+		RecoveryGrace: v.RecoveryGrace,
+	}
+	res.Jobs = make(map[string]string, len(v.Jobs))
+	for key, val := range v.Jobs {
+		tk := key
+		tv := val
+		res.Jobs[tk] = tv
+	}
+
+	return res
+}
+func decodeStudioDesignDocsItemTransportToStudioDesignDocsItem(v *toolhttp.StudioDesignDocsItemTransport) *StudioDesignDocsItem {
+	res := &StudioDesignDocsItem{
+		HasModularIndex: *v.HasModularIndex,
+	}
+	res.Files = make([]string, len(v.Files))
+	for i, val := range v.Files {
+		res.Files[i] = val
+	}
+	res.ServiceDocs = make(map[string]string, len(v.ServiceDocs))
+	for key, val := range v.ServiceDocs {
+		tk := key
+		tv := val
+		res.ServiceDocs[tk] = tv
+	}
+	res.DecisionDocs = make(map[string]string, len(v.DecisionDocs))
+	for key, val := range v.DecisionDocs {
+		tk := key
+		tv := val
+		res.DecisionDocs[tk] = tv
+	}
+	res.Refs = make([]*StudioDesignDocRefItem, len(v.Refs))
+	for i, val := range v.Refs {
+		if val == nil {
+			res.Refs[i] = nil
+			continue
+		}
+		res.Refs[i] = decodeStudioDesignDocRefItemTransportToStudioDesignDocRefItem(val)
+	}
+	res.MarkdownFiles = make(map[string]string, len(v.MarkdownFiles))
+	for key, val := range v.MarkdownFiles {
+		tk := key
+		tv := val
+		res.MarkdownFiles[tk] = tv
+	}
+	res.SourceFiles = make(map[string]string, len(v.SourceFiles))
+	for key, val := range v.SourceFiles {
+		tk := key
+		tv := val
+		res.SourceFiles[tk] = tv
+	}
+
+	return res
+}
+func decodeStudioDesignDocRefItemTransportToStudioDesignDocRefItem(v *toolhttp.StudioDesignDocRefItemTransport) *StudioDesignDocRefItem {
+	res := &StudioDesignDocRefItem{
+		File:   *v.File,
+		Line:   *v.Line,
+		Kind:   *v.Kind,
+		Target: *v.Target,
+	}
+
+	return res
+}
+func encodeStudioDesignDiagnosticItemToStudioDesignDiagnosticItemTransport(v *StudioDesignDiagnosticItem) *toolhttp.StudioDesignDiagnosticItemTransport {
+	res := &toolhttp.StudioDesignDiagnosticItemTransport{
+		Code:      &v.Code,
+		File:      v.File,
+		Line:      v.Line,
+		TargetKey: v.TargetKey,
+		Message:   &v.Message,
+	}
+
+	return res
+}
+func encodeStudioAreaItemToStudioAreaItemTransport(v *StudioAreaItem) *toolhttp.StudioAreaItemTransport {
+	res := &toolhttp.StudioAreaItemTransport{
+		Key:          &v.Key,
+		Title:        &v.Title,
+		Description:  v.Description,
+		ContainerKey: v.ContainerKey,
+	}
+	res.OwnedState = make([]string, len(v.OwnedState))
+	for i, val := range v.OwnedState {
+		res.OwnedState[i] = val
+	}
+
+	return res
+}
+func encodeStudioFlowItemToStudioFlowItemTransport(v *StudioFlowItem) *toolhttp.StudioFlowItemTransport {
+	res := &toolhttp.StudioFlowItemTransport{
+		Key:         &v.Key,
+		Title:       &v.Title,
+		Description: v.Description,
+		Complete:    &v.Complete,
+	}
+	res.Steps = make([]*toolhttp.StudioFlowStepItemTransport, len(v.Steps))
+	for i, val := range v.Steps {
+		if val == nil {
+			res.Steps[i] = nil
+			continue
+		}
+		res.Steps[i] = encodeStudioFlowStepItemToStudioFlowStepItemTransport(val)
+	}
+	res.Branches = make([]*toolhttp.StudioFlowBranchItemTransport, len(v.Branches))
+	for i, val := range v.Branches {
+		if val == nil {
+			res.Branches[i] = nil
+			continue
+		}
+		res.Branches[i] = encodeStudioFlowBranchItemToStudioFlowBranchItemTransport(val)
+	}
+	res.Examples = make([]*toolhttp.StudioFlowExampleItemTransport, len(v.Examples))
+	for i, val := range v.Examples {
+		if val == nil {
+			res.Examples[i] = nil
+			continue
+		}
+		res.Examples[i] = encodeStudioFlowExampleItemToStudioFlowExampleItemTransport(val)
+	}
+	res.Decisions = make([]*toolhttp.StudioDecisionItemTransport, len(v.Decisions))
+	for i, val := range v.Decisions {
+		if val == nil {
+			res.Decisions[i] = nil
+			continue
+		}
+		res.Decisions[i] = encodeStudioDecisionItemToStudioDecisionItemTransport(val)
+	}
+
+	return res
+}
+func encodeStudioFlowStepItemToStudioFlowStepItemTransport(v *StudioFlowStepItem) *toolhttp.StudioFlowStepItemTransport {
+	res := &toolhttp.StudioFlowStepItemTransport{
+		Key:                  &v.Key,
+		Kind:                 &v.Kind,
+		ActorKey:             v.ActorKey,
+		AreaKey:              v.AreaKey,
+		Chapter:              v.Chapter,
+		Summary:              &v.Summary,
+		Description:          v.Description,
+		Sees:                 v.Sees,
+		When:                 v.When,
+		ByAgent:              v.ByAgent,
+		RequiresConfirmation: &v.RequiresConfirmation,
+		IsOutcome:            &v.IsOutcome,
+		BranchLabel:          v.BranchLabel,
+	}
+	res.After = make([]string, len(v.After))
+	for i, val := range v.After {
+		res.After[i] = val
+	}
+	res.Calls = make([]*toolhttp.StudioFlowCallItemTransport, len(v.Calls))
+	for i, val := range v.Calls {
+		if val == nil {
+			res.Calls[i] = nil
+			continue
+		}
+		res.Calls[i] = encodeStudioFlowCallItemToStudioFlowCallItemTransport(val)
+	}
+	res.Publishes = make([]*toolhttp.StudioFlowStreamEventItemTransport, len(v.Publishes))
+	for i, val := range v.Publishes {
+		if val == nil {
+			res.Publishes[i] = nil
+			continue
+		}
+		res.Publishes[i] = encodeStudioFlowStreamEventItemToStudioFlowStreamEventItemTransport(val)
+	}
+	res.Dispatches = make([]*toolhttp.StudioFlowPoolJobItemTransport, len(v.Dispatches))
+	for i, val := range v.Dispatches {
+		if val == nil {
+			res.Dispatches[i] = nil
+			continue
+		}
+		res.Dispatches[i] = encodeStudioFlowPoolJobItemToStudioFlowPoolJobItemTransport(val)
+	}
+	res.Processes = make([]*toolhttp.StudioFlowPoolJobItemTransport, len(v.Processes))
+	for i, val := range v.Processes {
+		if val == nil {
+			res.Processes[i] = nil
+			continue
+		}
+		res.Processes[i] = encodeStudioFlowPoolJobItemToStudioFlowPoolJobItemTransport(val)
+	}
+
+	return res
+}
+func encodeStudioFlowCallItemToStudioFlowCallItemTransport(v *StudioFlowCallItem) *toolhttp.StudioFlowCallItemTransport {
+	res := &toolhttp.StudioFlowCallItemTransport{
+		ServiceKey: &v.ServiceKey,
+		Operation:  &v.Operation,
+	}
+
+	return res
+}
+func encodeStudioFlowStreamEventItemToStudioFlowStreamEventItemTransport(v *StudioFlowStreamEventItem) *toolhttp.StudioFlowStreamEventItemTransport {
+	res := &toolhttp.StudioFlowStreamEventItemTransport{
+		StreamKey: &v.StreamKey,
+		Topic:     &v.Topic,
+	}
+
+	return res
+}
+func encodeStudioFlowPoolJobItemToStudioFlowPoolJobItemTransport(v *StudioFlowPoolJobItem) *toolhttp.StudioFlowPoolJobItemTransport {
+	res := &toolhttp.StudioFlowPoolJobItemTransport{
+		PoolKey: &v.PoolKey,
+		JobType: &v.JobType,
+	}
+
+	return res
+}
+func encodeStudioFlowBranchItemToStudioFlowBranchItemTransport(v *StudioFlowBranchItem) *toolhttp.StudioFlowBranchItemTransport {
+	res := &toolhttp.StudioFlowBranchItemTransport{
+		Label: &v.Label,
+	}
+	res.StepKeys = make([]string, len(v.StepKeys))
+	for i, val := range v.StepKeys {
+		res.StepKeys[i] = val
+	}
+
+	return res
+}
+func encodeStudioFlowExampleItemToStudioFlowExampleItemTransport(v *StudioFlowExampleItem) *toolhttp.StudioFlowExampleItemTransport {
+	res := &toolhttp.StudioFlowExampleItemTransport{
+		Key:              &v.Key,
+		Title:            &v.Title,
+		Input:            &v.Input,
+		Expect:           &v.Expect,
+		VerificationKind: &v.VerificationKind,
+	}
+	res.StepValues = make(map[string]string, len(v.StepValues))
+	for key, val := range v.StepValues {
+		tk := key
+		tv := val
+		res.StepValues[tk] = tv
+	}
+
+	return res
+}
+func encodeStudioDecisionItemToStudioDecisionItemTransport(v *StudioDecisionItem) *toolhttp.StudioDecisionItemTransport {
+	res := &toolhttp.StudioDecisionItemTransport{
+		Key:                &v.Key,
+		FlowKey:            &v.FlowKey,
+		StepKey:            v.StepKey,
+		Prompt:             &v.Prompt,
+		ArchitectView:      v.ArchitectView,
+		AddressesFindingID: v.AddressesFindingID,
+	}
+	res.Options = make([]*toolhttp.StudioDecisionOptionItemTransport, len(v.Options))
+	for i, val := range v.Options {
+		if val == nil {
+			res.Options[i] = nil
+			continue
+		}
+		res.Options[i] = encodeStudioDecisionOptionItemToStudioDecisionOptionItemTransport(val)
+	}
+
+	return res
+}
+func encodeStudioDecisionOptionItemToStudioDecisionOptionItemTransport(v *StudioDecisionOptionItem) *toolhttp.StudioDecisionOptionItemTransport {
+	res := &toolhttp.StudioDecisionOptionItemTransport{
+		Label:              &v.Label,
+		Summary:            v.Summary,
+		Draft:              &v.Draft,
+		NoStructuralChange: &v.NoStructuralChange,
+	}
+	res.Deltas = make([]*toolhttp.StudioProposedDeltaItemTransport, len(v.Deltas))
+	for i, val := range v.Deltas {
+		if val == nil {
+			res.Deltas[i] = nil
+			continue
+		}
+		res.Deltas[i] = encodeStudioProposedDeltaItemToStudioProposedDeltaItemTransport(val)
+	}
+
+	return res
+}
+func encodeStudioProposedDeltaItemToStudioProposedDeltaItemTransport(v *StudioProposedDeltaItem) *toolhttp.StudioProposedDeltaItemTransport {
+	res := &toolhttp.StudioProposedDeltaItemTransport{
+		Op:            &v.Op,
+		Target:        &v.Target,
+		Detail:        v.Detail,
+		Operation:     v.Operation,
+		Transport:     v.Transport,
+		ContainerKind: v.ContainerKind,
+		Summary:       v.Summary,
+	}
+
+	return res
+}
+func encodeDecisionAnswerStateItemToDecisionAnswerStateItemTransport(v *DecisionAnswerStateItem) *toolhttp.DecisionAnswerStateItemTransport {
+	res := &toolhttp.DecisionAnswerStateItemTransport{
+		DecisionKey:        &v.DecisionKey,
+		Answer:             &v.Answer,
+		SeenRevision:       &v.SeenRevision,
+		VerifiedAtRevision: v.VerifiedAtRevision,
+		Status:             &v.Status,
+		SupersededBy:       v.SupersededBy,
+	}
+
+	return res
+}
+func encodeTraceTickItemToTraceTickItemTransport(v *TraceTickItem) *toolhttp.TraceTickItemTransport {
+	res := &toolhttp.TraceTickItemTransport{
+		FlowKey:     &v.FlowKey,
+		BranchLabel: v.BranchLabel,
+		ExampleKey:  v.ExampleKey,
+		TickIndex:   &v.TickIndex,
+	}
+	res.Steps = make([]*toolhttp.TraceStepCueItemTransport, len(v.Steps))
+	for i, val := range v.Steps {
+		if val == nil {
+			res.Steps[i] = nil
+			continue
+		}
+		res.Steps[i] = encodeTraceStepCueItemToTraceStepCueItemTransport(val)
+	}
+
+	return res
+}
+func encodeTraceStepCueItemToTraceStepCueItemTransport(v *TraceStepCueItem) *toolhttp.TraceStepCueItemTransport {
+	res := &toolhttp.TraceStepCueItemTransport{
+		StepKey:      &v.StepKey,
+		AreaKey:      v.AreaKey,
+		ContainerKey: v.ContainerKey,
+		ContractRef:  v.ContractRef,
+		ValueSummary: v.ValueSummary,
+		Unbound:      &v.Unbound,
+	}
+	res.C4EdgeKeys = make([]string, len(v.C4EdgeKeys))
+	for i, val := range v.C4EdgeKeys {
+		res.C4EdgeKeys[i] = val
+	}
+
+	return res
+}
+func encodeStudioServiceContractItemToStudioServiceContractItemTransport(v *StudioServiceContractItem) *toolhttp.StudioServiceContractItemTransport {
+	res := &toolhttp.StudioServiceContractItemTransport{
+		ServiceKey:   &v.ServiceKey,
+		ContainerKey: v.ContainerKey,
+		Title:        &v.Title,
+		Description:  v.Description,
+		DocFile:      v.DocFile,
+	}
+	res.Transports = make([]string, len(v.Transports))
+	for i, val := range v.Transports {
+		res.Transports[i] = val
+	}
+	res.AreaKeys = make([]string, len(v.AreaKeys))
+	for i, val := range v.AreaKeys {
+		res.AreaKeys[i] = val
+	}
+	res.OwnedState = make([]string, len(v.OwnedState))
+	for i, val := range v.OwnedState {
+		res.OwnedState[i] = val
+	}
+	res.Methods = make([]*toolhttp.StudioMethodSummaryItemTransport, len(v.Methods))
+	for i, val := range v.Methods {
+		if val == nil {
+			res.Methods[i] = nil
+			continue
+		}
+		res.Methods[i] = encodeStudioMethodSummaryItemToStudioMethodSummaryItemTransport(val)
+	}
+	res.Agents = make([]*toolhttp.AgentPolicyItemTransport, len(v.Agents))
+	for i, val := range v.Agents {
+		if val == nil {
+			res.Agents[i] = nil
+			continue
+		}
+		res.Agents[i] = encodeAgentPolicyItemToAgentPolicyItemTransport(val)
+	}
+	res.AgentTools = make([]*toolhttp.ToolContractItemTransport, len(v.AgentTools))
+	for i, val := range v.AgentTools {
+		if val == nil {
+			res.AgentTools[i] = nil
+			continue
+		}
+		res.AgentTools[i] = encodeToolContractItemToToolContractItemTransport(val)
+	}
+	res.Publishes = make([]*toolhttp.StudioFlowStreamEventItemTransport, len(v.Publishes))
+	for i, val := range v.Publishes {
+		if val == nil {
+			res.Publishes[i] = nil
+			continue
+		}
+		res.Publishes[i] = encodeStudioFlowStreamEventItemToStudioFlowStreamEventItemTransport(val)
+	}
+	res.Subscribes = make([]*toolhttp.StudioFlowStreamEventItemTransport, len(v.Subscribes))
+	for i, val := range v.Subscribes {
+		if val == nil {
+			res.Subscribes[i] = nil
+			continue
+		}
+		res.Subscribes[i] = encodeStudioFlowStreamEventItemToStudioFlowStreamEventItemTransport(val)
+	}
+	res.Dispatches = make([]*toolhttp.StudioFlowPoolJobItemTransport, len(v.Dispatches))
+	for i, val := range v.Dispatches {
+		if val == nil {
+			res.Dispatches[i] = nil
+			continue
+		}
+		res.Dispatches[i] = encodeStudioFlowPoolJobItemToStudioFlowPoolJobItemTransport(val)
+	}
+	res.Processes = make([]*toolhttp.StudioFlowPoolJobItemTransport, len(v.Processes))
+	for i, val := range v.Processes {
+		if val == nil {
+			res.Processes[i] = nil
+			continue
+		}
+		res.Processes[i] = encodeStudioFlowPoolJobItemToStudioFlowPoolJobItemTransport(val)
+	}
+	res.Clients = make([]*toolhttp.StudioClientPackageItemTransport, len(v.Clients))
+	for i, val := range v.Clients {
+		if val == nil {
+			res.Clients[i] = nil
+			continue
+		}
+		res.Clients[i] = encodeStudioClientPackageItemToStudioClientPackageItemTransport(val)
+	}
+
+	return res
+}
+func encodeStudioMethodSummaryItemToStudioMethodSummaryItemTransport(v *StudioMethodSummaryItem) *toolhttp.StudioMethodSummaryItemTransport {
+	res := &toolhttp.StudioMethodSummaryItemTransport{
+		Name:           &v.Name,
+		Kind:           &v.Kind,
+		Description:    v.Description,
+		PayloadSummary: v.PayloadSummary,
+		ResultSummary:  v.ResultSummary,
+		DocSymbol:      &v.DocSymbol,
+	}
+	res.Errors = make([]string, len(v.Errors))
+	for i, val := range v.Errors {
+		res.Errors[i] = val
+	}
+
+	return res
+}
+func encodeAgentPolicyItemToAgentPolicyItemTransport(v *AgentPolicyItem) *toolhttp.AgentPolicyItemTransport {
+	res := &toolhttp.AgentPolicyItemTransport{
+		AgentID:             &v.AgentID,
+		MaxExecutionSeconds: &v.MaxExecutionSeconds,
+		MaxToolCalls:        &v.MaxToolCalls,
+		MaxRecoveryTurns:    &v.MaxRecoveryTurns,
+		CompressAtTurns:     &v.CompressAtTurns,
+		KeepRecentTurns:     &v.KeepRecentTurns,
+		CacheAfterSystem:    &v.CacheAfterSystem,
+		CacheAfterTools:     &v.CacheAfterTools,
+	}
+
+	return res
+}
+func encodeToolContractItemToToolContractItemTransport(v *ToolContractItem) *toolhttp.ToolContractItemTransport {
+	res := &toolhttp.ToolContractItemTransport{
+		ID:                   &v.ID,
+		Toolset:              &v.Toolset,
+		Name:                 &v.Name,
+		Description:          &v.Description,
+		ArgsSchema:           &v.ArgsSchema,
+		TextOnlyArgsSchema:   v.TextOnlyArgsSchema,
+		ReturnSchema:         &v.ReturnSchema,
+		RequiresUI:           &v.RequiresUI,
+		RequiresConfirmation: &v.RequiresConfirmation,
+		BoundedResult:        &v.BoundedResult,
+	}
+	if v.InputBinding != nil {
+		res.InputBinding = encodeToolInputBindingItemToToolInputBindingItemTransport(v.InputBinding)
+	}
+	res.InjectedFields = make([]string, len(v.InjectedFields))
+	for i, val := range v.InjectedFields {
+		res.InjectedFields[i] = val
+	}
+
+	return res
+}
+func encodeToolInputBindingItemToToolInputBindingItemTransport(v *ToolInputBindingItem) *toolhttp.ToolInputBindingItemTransport {
+	res := &toolhttp.ToolInputBindingItemTransport{
+		ArgsSchema:               &v.ArgsSchema,
+		TextOnlyArgsSchema:       v.TextOnlyArgsSchema,
+		LookupArgsSchema:         v.LookupArgsSchema,
+		LookupTextOnlyArgsSchema: v.LookupTextOnlyArgsSchema,
+	}
+	res.InjectedFields = make([]string, len(v.InjectedFields))
+	for i, val := range v.InjectedFields {
+		res.InjectedFields[i] = val
+	}
+
+	return res
+}
+func encodeStudioClientPackageItemToStudioClientPackageItemTransport(v *StudioClientPackageItem) *toolhttp.StudioClientPackageItemTransport {
+	res := &toolhttp.StudioClientPackageItemTransport{
+		CallerService: &v.CallerService,
+		PackageName:   &v.PackageName,
+		TargetKey:     &v.TargetKey,
+		Kind:          &v.Kind,
+		DocSymbol:     &v.DocSymbol,
+	}
+	res.Operations = make([]string, len(v.Operations))
+	for i, val := range v.Operations {
+		res.Operations[i] = val
+	}
+
+	return res
+}
+func encodeStudioPulseStreamItemToStudioPulseStreamItemTransport(v *StudioPulseStreamItem) *toolhttp.StudioPulseStreamItemTransport {
+	res := &toolhttp.StudioPulseStreamItemTransport{
+		Key:         &v.Key,
+		Description: v.Description,
+		MaxLen:      &v.MaxLen,
+		Unbounded:   &v.Unbounded,
+	}
+	res.Topics = make(map[string]string, len(v.Topics))
+	for key, val := range v.Topics {
+		tk := key
+		tv := val
+		res.Topics[tk] = tv
+	}
+
+	return res
+}
+func encodeStudioPulsePoolItemToStudioPulsePoolItemTransport(v *StudioPulsePoolItem) *toolhttp.StudioPulsePoolItemTransport {
+	res := &toolhttp.StudioPulsePoolItemTransport{
+		Key:           &v.Key,
+		Description:   v.Description,
+		MaxQueuedJobs: &v.MaxQueuedJobs,
+		RecoveryGrace: v.RecoveryGrace,
+	}
+	res.Jobs = make(map[string]string, len(v.Jobs))
+	for key, val := range v.Jobs {
+		tk := key
+		tv := val
+		res.Jobs[tk] = tv
+	}
+
+	return res
+}
+func encodeStudioDesignDocsItemToStudioDesignDocsItemTransport(v *StudioDesignDocsItem) *toolhttp.StudioDesignDocsItemTransport {
+	res := &toolhttp.StudioDesignDocsItemTransport{
+		HasModularIndex: &v.HasModularIndex,
+	}
+	res.Files = make([]string, len(v.Files))
+	for i, val := range v.Files {
+		res.Files[i] = val
+	}
+	res.ServiceDocs = make(map[string]string, len(v.ServiceDocs))
+	for key, val := range v.ServiceDocs {
+		tk := key
+		tv := val
+		res.ServiceDocs[tk] = tv
+	}
+	res.DecisionDocs = make(map[string]string, len(v.DecisionDocs))
+	for key, val := range v.DecisionDocs {
+		tk := key
+		tv := val
+		res.DecisionDocs[tk] = tv
+	}
+	res.Refs = make([]*toolhttp.StudioDesignDocRefItemTransport, len(v.Refs))
+	for i, val := range v.Refs {
+		if val == nil {
+			res.Refs[i] = nil
+			continue
+		}
+		res.Refs[i] = encodeStudioDesignDocRefItemToStudioDesignDocRefItemTransport(val)
+	}
+	res.MarkdownFiles = make(map[string]string, len(v.MarkdownFiles))
+	for key, val := range v.MarkdownFiles {
+		tk := key
+		tv := val
+		res.MarkdownFiles[tk] = tv
+	}
+	res.SourceFiles = make(map[string]string, len(v.SourceFiles))
+	for key, val := range v.SourceFiles {
+		tk := key
+		tv := val
+		res.SourceFiles[tk] = tv
+	}
+
+	return res
+}
+func encodeStudioDesignDocRefItemToStudioDesignDocRefItemTransport(v *StudioDesignDocRefItem) *toolhttp.StudioDesignDocRefItemTransport {
+	res := &toolhttp.StudioDesignDocRefItemTransport{
+		File:   &v.File,
+		Line:   &v.Line,
+		Kind:   &v.Kind,
+		Target: &v.Target,
 	}
 
 	return res
@@ -33640,57 +40859,6 @@ func decodeC4EdgeItemTransportToC4EdgeItem(v *toolhttp.C4EdgeItemTransport) *C4E
 
 	return res
 }
-func decodeAgentPolicyItemTransportToAgentPolicyItem(v *toolhttp.AgentPolicyItemTransport) *AgentPolicyItem {
-	res := &AgentPolicyItem{
-		AgentID:             *v.AgentID,
-		MaxExecutionSeconds: *v.MaxExecutionSeconds,
-		MaxToolCalls:        *v.MaxToolCalls,
-		MaxRecoveryTurns:    *v.MaxRecoveryTurns,
-		CompressAtTurns:     *v.CompressAtTurns,
-		KeepRecentTurns:     *v.KeepRecentTurns,
-		CacheAfterSystem:    *v.CacheAfterSystem,
-		CacheAfterTools:     *v.CacheAfterTools,
-	}
-
-	return res
-}
-func decodeToolContractItemTransportToToolContractItem(v *toolhttp.ToolContractItemTransport) *ToolContractItem {
-	res := &ToolContractItem{
-		ID:                   *v.ID,
-		Toolset:              *v.Toolset,
-		Name:                 *v.Name,
-		Description:          *v.Description,
-		ArgsSchema:           *v.ArgsSchema,
-		TextOnlyArgsSchema:   v.TextOnlyArgsSchema,
-		ReturnSchema:         *v.ReturnSchema,
-		RequiresUI:           *v.RequiresUI,
-		RequiresConfirmation: *v.RequiresConfirmation,
-		BoundedResult:        *v.BoundedResult,
-	}
-	if v.InputBinding != nil {
-		res.InputBinding = decodeToolInputBindingItemTransportToToolInputBindingItem(v.InputBinding)
-	}
-	res.InjectedFields = make([]string, len(v.InjectedFields))
-	for i, val := range v.InjectedFields {
-		res.InjectedFields[i] = val
-	}
-
-	return res
-}
-func decodeToolInputBindingItemTransportToToolInputBindingItem(v *toolhttp.ToolInputBindingItemTransport) *ToolInputBindingItem {
-	res := &ToolInputBindingItem{
-		ArgsSchema:               *v.ArgsSchema,
-		TextOnlyArgsSchema:       v.TextOnlyArgsSchema,
-		LookupArgsSchema:         v.LookupArgsSchema,
-		LookupTextOnlyArgsSchema: v.LookupTextOnlyArgsSchema,
-	}
-	res.InjectedFields = make([]string, len(v.InjectedFields))
-	for i, val := range v.InjectedFields {
-		res.InjectedFields[i] = val
-	}
-
-	return res
-}
 func encodeC4ContainerItemToC4ContainerItemTransport(v *C4ContainerItem) *toolhttp.C4ContainerItemTransport {
 	res := &toolhttp.C4ContainerItemTransport{
 		ID:          &v.ID,
@@ -33710,61 +40878,9 @@ func encodeC4EdgeItemToC4EdgeItemTransport(v *C4EdgeItem) *toolhttp.C4EdgeItemTr
 
 	return res
 }
-func encodeAgentPolicyItemToAgentPolicyItemTransport(v *AgentPolicyItem) *toolhttp.AgentPolicyItemTransport {
-	res := &toolhttp.AgentPolicyItemTransport{
-		AgentID:             &v.AgentID,
-		MaxExecutionSeconds: &v.MaxExecutionSeconds,
-		MaxToolCalls:        &v.MaxToolCalls,
-		MaxRecoveryTurns:    &v.MaxRecoveryTurns,
-		CompressAtTurns:     &v.CompressAtTurns,
-		KeepRecentTurns:     &v.KeepRecentTurns,
-		CacheAfterSystem:    &v.CacheAfterSystem,
-		CacheAfterTools:     &v.CacheAfterTools,
-	}
-
-	return res
-}
-func encodeToolContractItemToToolContractItemTransport(v *ToolContractItem) *toolhttp.ToolContractItemTransport {
-	res := &toolhttp.ToolContractItemTransport{
-		ID:                   &v.ID,
-		Toolset:              &v.Toolset,
-		Name:                 &v.Name,
-		Description:          &v.Description,
-		ArgsSchema:           &v.ArgsSchema,
-		TextOnlyArgsSchema:   v.TextOnlyArgsSchema,
-		ReturnSchema:         &v.ReturnSchema,
-		RequiresUI:           &v.RequiresUI,
-		RequiresConfirmation: &v.RequiresConfirmation,
-		BoundedResult:        &v.BoundedResult,
-	}
-	if v.InputBinding != nil {
-		res.InputBinding = encodeToolInputBindingItemToToolInputBindingItemTransport(v.InputBinding)
-	}
-	res.InjectedFields = make([]string, len(v.InjectedFields))
-	for i, val := range v.InjectedFields {
-		res.InjectedFields[i] = val
-	}
-
-	return res
-}
-func encodeToolInputBindingItemToToolInputBindingItemTransport(v *ToolInputBindingItem) *toolhttp.ToolInputBindingItemTransport {
-	res := &toolhttp.ToolInputBindingItemTransport{
-		ArgsSchema:               &v.ArgsSchema,
-		TextOnlyArgsSchema:       v.TextOnlyArgsSchema,
-		LookupArgsSchema:         v.LookupArgsSchema,
-		LookupTextOnlyArgsSchema: v.LookupTextOnlyArgsSchema,
-	}
-	res.InjectedFields = make([]string, len(v.InjectedFields))
-	for i, val := range v.InjectedFields {
-		res.InjectedFields[i] = val
-	}
-
-	return res
-}
 func decodeCP1AnalysisTransportToCP1Analysis(v *toolhttp.CP1AnalysisTransport) *CP1Analysis {
 	res := &CP1Analysis{
-		Summary:       *v.Summary,
-		UIComposition: v.UIComposition,
+		Summary: *v.Summary,
 	}
 	res.Ambiguities = make([]*CP1AnalysisAmbiguity, len(v.Ambiguities))
 	for i, val := range v.Ambiguities {
@@ -33814,8 +40930,7 @@ func decodeCP1AnalysisExampleTransportToCP1AnalysisExample(v *toolhttp.CP1Analys
 }
 func encodeCP1AnalysisToCP1AnalysisTransport(v *CP1Analysis) *toolhttp.CP1AnalysisTransport {
 	res := &toolhttp.CP1AnalysisTransport{
-		Summary:       &v.Summary,
-		UIComposition: v.UIComposition,
+		Summary: &v.Summary,
 	}
 	res.Ambiguities = make([]*toolhttp.CP1AnalysisAmbiguityTransport, len(v.Ambiguities))
 	for i, val := range v.Ambiguities {
@@ -34257,8 +41372,7 @@ func encodeRunApprovalBlockedToRunApprovalBlockedTransport(v *RunApprovalBlocked
 }
 func decodeCP1RevisionAnalysisTransportToCP1RevisionAnalysis(v *toolhttp.CP1RevisionAnalysisTransport) *CP1RevisionAnalysis {
 	res := &CP1RevisionAnalysis{
-		Summary:       *v.Summary,
-		UIComposition: v.UIComposition,
+		Summary: *v.Summary,
 	}
 	res.Ambiguities = make([]*CP1AnalysisAmbiguity, len(v.Ambiguities))
 	for i, val := range v.Ambiguities {
@@ -34300,8 +41414,7 @@ func decodeCP1RevisionAnalysisExampleTransportToCP1RevisionAnalysisExample(v *to
 }
 func encodeCP1RevisionAnalysisToCP1RevisionAnalysisTransport(v *CP1RevisionAnalysis) *toolhttp.CP1RevisionAnalysisTransport {
 	res := &toolhttp.CP1RevisionAnalysisTransport{
-		Summary:       &v.Summary,
-		UIComposition: v.UIComposition,
+		Summary: &v.Summary,
 	}
 	res.Ambiguities = make([]*toolhttp.CP1AnalysisAmbiguityTransport, len(v.Ambiguities))
 	for i, val := range v.Ambiguities {
@@ -34341,6 +41454,26 @@ func encodeCP1RevisionAnalysisExampleToCP1RevisionAnalysisExampleTransport(v *CP
 		InputSummary:     &v.InputSummary,
 		ExpectedOutcome:  &v.ExpectedOutcome,
 		VerificationKind: &v.VerificationKind,
+	}
+
+	return res
+}
+func decodeSkepticFindingInputTransportToSkepticFindingInput(v *toolhttp.SkepticFindingInputTransport) *SkepticFindingInput {
+	res := &SkepticFindingInput{
+		TargetKey:   *v.TargetKey,
+		Status:      *v.Status,
+		Title:       *v.Title,
+		SkepticView: *v.SkepticView,
+	}
+
+	return res
+}
+func encodeSkepticFindingInputToSkepticFindingInputTransport(v *SkepticFindingInput) *toolhttp.SkepticFindingInputTransport {
+	res := &toolhttp.SkepticFindingInputTransport{
+		TargetKey:   &v.TargetKey,
+		Status:      &v.Status,
+		Title:       &v.Title,
+		SkepticView: &v.SkepticView,
 	}
 
 	return res

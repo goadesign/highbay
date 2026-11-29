@@ -1,0 +1,63 @@
+{
+  "name": "1_empty_welcome",
+  "studio": {
+    "subject_kind": "repository_head",
+    "head_verified": false,
+    "refresh_state": "none",
+    "stale": false,
+    "diagnostics": [],
+    "model_json": "",
+    "layout_json": "{}",
+    "baseline_layout_dirty": false,
+    "areas": [],
+    "flows": [],
+    "decisions": [],
+    "decision_answers": [],
+    "skeptic_status": "pending",
+    "skeptic_findings": [],
+    "trace_ticks": [],
+    "service_contracts": [],
+    "pulse_streams": [],
+    "pulse_pools": [],
+    "design_docs": {
+      "files": [],
+      "has_modular_index": false,
+      "service_docs": {},
+      "decision_docs": {},
+      "refs": [],
+      "markdown_files": {},
+      "source_files": {}
+    }
+  },
+  "change": null,
+  "build": null,
+  "team": {
+    "team": "incidents",
+    "channel": "#incidents",
+    "chorus_status": "connected",
+    "dismissed_notices": [],
+    "saved_choices": {
+      "guide": {
+        "client": "claude",
+        "program": "claude",
+        "yolo": false
+      },
+      "skeptic": {
+        "client": "codex",
+        "program": "codex",
+        "yolo": false
+      }
+    },
+    "roles": [
+      {
+        "role": "guide",
+        "handle": "guide",
+        "state": "not_started",
+        "attention": "none",
+        "assignment": "no_work",
+        "has_terminal": false,
+        "terminal_managed": false
+      }
+    ]
+  }
+}
