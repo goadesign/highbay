@@ -22,8 +22,8 @@ import (
 // Warnings describe problems that did not prevent publication, including
 // leftover directories from earlier runs or incomplete change listings.
 type Result struct {
-	// WrittenFiles lists generated files written by this call, including the
-	// root agent guide only when writing it succeeded.
+	// WrittenFiles lists the generator's published output paths, including
+	// side outputs such as the agent guide and client wrappers.
 	WrittenFiles []string
 	// Added lists files under gen/ that did not exist before publication.
 	Added []string
@@ -31,11 +31,11 @@ type Result struct {
 	Changed []string
 	// Removed lists files removed from gen/.
 	Removed []string
-	// Warnings describe incomplete reporting or cleanup and guide-write errors.
+	// Warnings describe incomplete change listings or staging cleanup.
 	Warnings []string
 }
 
-// quickstartGuide is the only generated file allowed outside gen/.
+// quickstartGuide is the generated agent guide at the module root.
 const quickstartGuide = "AGENTS_QUICKSTART.md"
 
 // noReplace and exchangeNames are replaced by package tests to exercise
@@ -87,6 +87,11 @@ func Publish(
 	}()
 	if err := stage.write(root, generated); err != nil {
 		return result, err
+	}
+	if len(side.next) > 0 {
+		if err := writeManifest(stage.dir, ownedManifest, side.next); err != nil {
+			return result, err
+		}
 	}
 	if err := ctx.Err(); err != nil {
 		return result, err

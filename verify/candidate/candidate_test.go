@@ -77,24 +77,54 @@ func TestExecRefusesAModifiedBinary(t *testing.T) {
 func TestExecPassesOnlyTheRequestedExtraFiles(t *testing.T) {
 	state := t.TempDir()
 	script := filepath.Join(state, "write-descriptor")
-	require.NoError(t, os.WriteFile(script, []byte("#!/bin/sh\nprintf ready >&3\n"), 0o700))
+	require.NoError(t, os.WriteFile(script, []byte(`#!/bin/sh
+set -e
+test ! -e "/dev/fd/$1"
+printf ready >&3
+printf health >&4
+printf done
+`), 0o700))
 	store := t.TempDir()
 	t.Cleanup(func() { require.NoError(t, RemoveStore(store)) })
 	artifact, err := Pin(store, script)
 	require.NoError(t, err)
-	file, err := os.Create(filepath.Join(state, "handshake"))
-	require.NoError(t, err)
-	process, startErr := Exec(t.Context(), artifact, Spec{
-		ExtraFiles: []*os.File{file},
-		StateDir:   state,
-		LogFile:    filepath.Join(state, "candidate.log"),
-	})
-	require.NoError(t, file.Close())
-	require.NoError(t, startErr)
-	require.NoError(t, process.Wait())
-	got, err := os.ReadFile(filepath.Join(state, "handshake"))
-	require.NoError(t, err)
-	assert.Equal(t, "ready", string(got))
+	for _, mode := range []string{"exec", "run", "output"} {
+		t.Run(mode, func(t *testing.T) {
+			state := t.TempDir()
+			first, err := os.Create(filepath.Join(state, "handshake"))
+			require.NoError(t, err)
+			second, err := os.Create(filepath.Join(state, "status"))
+			require.NoError(t, err)
+			unpassed, err := os.Create(filepath.Join(state, "parent-only"))
+			require.NoError(t, err)
+			t.Cleanup(func() { assert.NoError(t, unpassed.Close()) })
+			spec := Spec{
+				Args:       []string{strconv.FormatUint(uint64(unpassed.Fd()), 10)},
+				ExtraFiles: []*os.File{first, second},
+				StateDir:   state,
+				LogFile:    filepath.Join(state, "candidate.log"),
+			}
+			switch mode {
+			case "exec":
+				process, err := Exec(t.Context(), artifact, spec)
+				require.NoError(t, errors.Join(first.Close(), second.Close()))
+				require.NoError(t, err)
+				require.NoError(t, process.Wait())
+			case "run":
+				err := Run(t.Context(), artifact, spec, (*exec.Cmd).Run)
+				require.NoError(t, errors.Join(err, first.Close(), second.Close()))
+			case "output":
+				out, err := Output(t.Context(), artifact, spec, 64, (*exec.Cmd).Run)
+				require.NoError(t, errors.Join(err, first.Close(), second.Close()))
+				assert.Equal(t, "done", string(out))
+			}
+			for _, step := range []struct{ path, want string }{{"handshake", "ready"}, {"status", "health"}} {
+				got, err := os.ReadFile(filepath.Join(state, step.path))
+				require.NoError(t, err)
+				assert.Equal(t, step.want, string(got))
+			}
+		})
+	}
 }
 
 func TestPinIsolatesTheArtifactFromItsSource(t *testing.T) {

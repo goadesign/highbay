@@ -42,6 +42,10 @@ func (runtime projectRuntime) runUp(args []string, stdout io.Writer) error {
 		return fmt.Errorf("unexpected arguments %q", fs.Args())
 	}
 	if *protobuf || *temporal {
+		toolsDir, err := runtime.localBuildToolsDir()
+		if err != nil {
+			return err
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), dependencySetupTimeout)
 		defer cancel()
 		opts := depinstall.Options{
@@ -54,7 +58,10 @@ func (runtime projectRuntime) runUp(args []string, stdout io.Writer) error {
 			if !request.needed {
 				continue
 			}
-			if _, err := resolveBuildTool(ctx, runtime.configRoot, request.tool, opts); err != nil {
+			if _, err := depinstall.ResolveBuildTools(ctx, toolsDir, request.tool, opts); err != nil {
+				return err
+			}
+			if _, err := fmt.Fprintf(stdout, "Pinned %s tools are ready.\n", request.tool); err != nil {
 				return err
 			}
 		}

@@ -62,7 +62,7 @@ func (runtime projectRuntime) gen(args []string, stdout, stderr io.Writer) (err 
 	if err != nil {
 		return err
 	}
-	ev.SetProtobufResolver(runtime.protobufResolver(*yes, stderr))
+	ev.SetProtobufResolver(runtime.protobufResolver(*yes, stderr, cleanDir))
 	evClosed := false
 	defer func() {
 		if !evClosed {

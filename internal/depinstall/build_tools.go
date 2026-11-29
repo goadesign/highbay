@@ -9,9 +9,9 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net/http"
 	"os"
 	"os/exec"
-	"path"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -27,7 +27,10 @@ type (
 
 	// buildRelease describes one exact upstream archive and its installed member.
 	buildRelease struct {
-		url, checksum, member, filename string
+		url      string // official release asset URL
+		checksum string // pinned SHA-256 digest of the archive
+		member   string // executable member in a tar archive, or empty for protoc's zip
+		filename string // executable name to install under bin
 	}
 )
 
@@ -55,7 +58,7 @@ var ErrRedisUnavailable = errors.New("Pulse checks need redis-server or valkey-s
 // Once installed, the versioned directory is shared across concurrent runs.
 func ResolveBuildTools(
 	ctx context.Context, dir string, tool BuildTool, opts Options,
-) (_ string, retErr error) {
+) (string, error) {
 	if tool == Redis {
 		return resolveRedis(ctx)
 	}
@@ -73,12 +76,17 @@ func ResolveBuildTools(
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return "", err
 	}
-	if !opts.Yes && !opts.Interactive {
-		return "", fmt.Errorf("Highbay needs %s. Run highbay up -%s -yes, then retry", name, tool)
-	}
-	if err := authorizeInstall(opts, []string{name}); err != nil {
+	if err := authorizeInstall(opts, []string{name}, fmt.Sprintf("highbay up -%s -yes", tool)); err != nil {
 		return "", err
 	}
+	return publishBuildTool(ctx, dir, name, entry, tool, releases, NewReleaseClient())
+}
+
+// publishBuildTool stages an authorized tool and adopts the verified install
+// that wins publication if two authorized callers finish at the same time.
+func publishBuildTool(
+	ctx context.Context, dir, name, entry string, tool BuildTool, releases []buildRelease, client *http.Client,
+) (_ string, retErr error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
@@ -87,14 +95,18 @@ func ResolveBuildTools(
 		return "", err
 	}
 	defer func() { retErr = errors.Join(retErr, os.RemoveAll(stage)) }()
-	if err := installBuildTool(ctx, stage, tool, releases); err != nil {
+	if err := installBuildTool(ctx, stage, tool, releases, client); err != nil {
 		return "", err
 	}
+	dest := filepath.Join(dir, name)
 	if err := renameat.NoReplace(unix.AT_FDCWD, stage, unix.AT_FDCWD, dest); err != nil &&
 		!errors.Is(err, fs.ErrExist) {
 		return "", fmt.Errorf("publish %s: %w", name, err)
 	}
-	return checkedBuildTool(dest, tool, exe)
+	if err := syncBuildToolDir(dir); err != nil {
+		return "", fmt.Errorf("sync installed %s: %w", name, err)
+	}
+	return checkedBuildTool(dest, tool, filepath.Join(dest, entry))
 }
 
 // buildToolReleases fixes both the asset and checksum independently of the
@@ -165,12 +177,13 @@ func buildToolReleases(tool BuildTool, goos, goarch string) (string, string, []b
 
 // installBuildTool stages only known file members. The zip supplies protoc's
 // built-in include files, which the wrapper adds without using ambient PATH.
-func installBuildTool(ctx context.Context, stage string, tool BuildTool, releases []buildRelease) error {
+func installBuildTool(
+	ctx context.Context, stage string, tool BuildTool, releases []buildRelease, client *http.Client,
+) error {
 	bin := filepath.Join(stage, "bin")
 	if err := os.Mkdir(bin, 0o700); err != nil {
 		return err
 	}
-	client := NewReleaseClient()
 	for _, release := range releases {
 		digest, err := decodeDigest(release.checksum)
 		if err != nil {
@@ -198,8 +211,8 @@ func installBuildTool(ctx context.Context, stage string, tool BuildTool, release
 		}
 	}
 	if tool == Protobuf {
-		const wrapper = "#!/bin/sh\nexec \"${0%/*}/protoc.bin\" \"-I${0%/*}/../include\" \"$@\"\n"
-		if err := os.WriteFile(filepath.Join(bin, "protoc"), []byte(wrapper), 0o755); err != nil {
+		const wrapper = "#!/bin/sh\nexec \"${0%/*}/protoc.bin\" \"$@\" \"-I${0%/*}/../include\"\n"
+		if err := writeBuildTool(filepath.Join(bin, "protoc"), strings.NewReader(wrapper), 0o755); err != nil {
 			return err
 		}
 	}
@@ -207,8 +220,15 @@ func installBuildTool(ctx context.Context, stage string, tool BuildTool, release
 	if tool == Protobuf {
 		entry = bin
 	}
-	_, err := checkedBuildTool(stage, tool, entry)
-	return err
+	if _, err := checkedBuildTool(stage, tool, entry); err != nil {
+		return err
+	}
+	return filepath.WalkDir(stage, func(path string, item fs.DirEntry, err error) error {
+		if err != nil || !item.IsDir() {
+			return err
+		}
+		return syncBuildToolDir(path)
+	})
 }
 
 // unpackProtoc copies protoc and the shipped Google .proto files from the
@@ -221,12 +241,15 @@ func unpackProtoc(stage, archive string) (retErr error) {
 	defer func() { retErr = errors.Join(retErr, reader.Close()) }()
 	for _, member := range reader.File {
 		name := member.Name
+		archivePath := strings.TrimSuffix(name, "/")
+		if !fs.ValidPath(archivePath) || archivePath == "." || strings.Contains(name, "\\") {
+			return fmt.Errorf("invalid protoc archive member path %q", name)
+		}
 		mode := os.FileMode(0o644)
 		switch {
 		case name == "bin/protoc":
 			name, mode = "bin/protoc.bin", 0o755
-		case strings.HasPrefix(name, "include/google/protobuf/") &&
-			strings.HasSuffix(name, ".proto") && path.Clean(name) == name:
+		case strings.HasPrefix(name, "include/google/protobuf/") && strings.HasSuffix(name, ".proto"):
 		default:
 			continue
 		}
@@ -241,16 +264,36 @@ func unpackProtoc(stage, archive string) (retErr error) {
 		if err != nil {
 			return err
 		}
-		out, err := os.OpenFile(destination, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
-		if err != nil {
-			return errors.Join(err, in.Close())
-		}
-		_, copyErr := io.Copy(out, in)
-		if err := errors.Join(copyErr, out.Close(), in.Close()); err != nil {
+		if err := errors.Join(writeBuildTool(destination, in, mode), in.Close()); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// writeBuildTool bounds the expanded member and makes it durable before publication.
+func writeBuildTool(name string, contents io.Reader, mode fs.FileMode) error {
+	out, err := os.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
+	if err != nil {
+		return err
+	}
+	n, writeErr := io.Copy(out, io.LimitReader(contents, maxBinary+1))
+	if n > maxBinary {
+		writeErr = fmt.Errorf("build tool member %s is too large", filepath.Base(name))
+	}
+	if writeErr == nil {
+		writeErr = out.Sync()
+	}
+	return errors.Join(writeErr, out.Close())
+}
+
+// syncBuildToolDir persists all entries in the named directory.
+func syncBuildToolDir(name string) error {
+	dir, err := os.Open(name)
+	if err != nil {
+		return err
+	}
+	return errors.Join(dir.Sync(), dir.Close())
 }
 
 // checkedBuildTool refuses incomplete or redirected private installations.
@@ -260,6 +303,13 @@ func checkedBuildTool(dir string, tool BuildTool, entry string) (string, error) 
 		required = []string{
 			"bin/protoc", "bin/protoc.bin", "bin/protoc-gen-go", "bin/protoc-gen-go-grpc",
 			"include/google/protobuf/descriptor.proto",
+			"include/google/protobuf/any.proto",
+			"include/google/protobuf/duration.proto",
+			"include/google/protobuf/empty.proto",
+			"include/google/protobuf/field_mask.proto",
+			"include/google/protobuf/struct.proto",
+			"include/google/protobuf/timestamp.proto",
+			"include/google/protobuf/wrappers.proto",
 		}
 	}
 	for _, rel := range required {

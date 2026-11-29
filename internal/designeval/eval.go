@@ -698,7 +698,7 @@ func generatorEnv(tc toolchainEnv, buildCacheDir, protobufDir string) []string {
 	return []string{
 		"PATH=" + path, "GOROOT=" + tc.goroot, "GOMODCACHE=" + tc.modCache,
 		"GOCACHE=" + buildCacheDir, "GOWORK=off", "GOTOOLCHAIN=local", "GOENV=off",
-		"GOPROXY=off", "GOFLAGS=-mod=readonly", "CGO_ENABLED=0",
+		"GOPROXY=off", "GONOSUMDB=*", "GOFLAGS=-mod=readonly", "CGO_ENABLED=0",
 	}
 }
 

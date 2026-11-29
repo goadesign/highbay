@@ -111,6 +111,11 @@ The command then runs [`highbay setup -global`](#highbay-setup--global) and star
 the companion services. Run `highbay` in a project folder to open the workspace.
 If you added a coding agent, rerun `highbay up` and reload the client.
 
+Run `highbay up -protobuf` to install the pinned protobuf compiler and Go
+plugins for gRPC code generation. Run `highbay up -temporal` to install the
+pinned Temporal development server in the same tools directory. These flags install
+only the requested tools. Add `-yes` when running without a terminal.
+
 | Setting | Effect |
 | --- | --- |
 | `HIGHBAY_NO_DEPS=1` | Skip dependency checks and installation. |
@@ -496,6 +501,8 @@ absent, and it never replaces an existing entry.
   version the `highbay` binary was built from and is required for a `(devel)` or
   `+dirty` build; `latest` and branch names are refused.
 - `-example`: create Highbay's worked example instead of the blank project.
+- `-yes` authorizes installation of the pinned protobuf tools if the starter's
+  design declares a gRPC transport.
 
 **What the blank project holds.** The service in `design/design.go` has no
 methods, and `cmd/<name>` serves it on `-listen <host:port>` with nothing

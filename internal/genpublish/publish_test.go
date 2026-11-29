@@ -183,7 +183,7 @@ func TestPublishRecoversSideOutputsAfterGenExchange(t *testing.T) {
 	const partial = "services/orders/clients/partial/client_gen.go"
 	layout(t, dir, map[string]string{
 		"gen/orders/service.go":                 "interrupted\n",
-		pendingManifest:                         "[\"" + old + "\",\"" + partial + "\"]\n",
+		PendingManifestPath:                     "[\"" + old + "\",\"" + partial + "\"]\n",
 		old:                                     goMarker + "package old\n",
 		partial:                                 goMarker + "package partial\n",
 		"services/orders/clients/old/client.go": "package old\n",
@@ -192,7 +192,32 @@ func TestPublishRecoversSideOutputsAfterGenExchange(t *testing.T) {
 	require.NoError(t, err)
 	assert.NoFileExists(t, filepath.Join(dir, old))
 	assert.NoFileExists(t, filepath.Join(dir, partial))
-	assert.NoFileExists(t, filepath.Join(dir, pendingManifest))
+	assert.NoFileExists(t, filepath.Join(dir, PendingManifestPath))
+	assert.NoFileExists(t, filepath.Join(dir, ownedManifest))
 	assert.FileExists(t, filepath.Join(dir, "services/orders/clients/old/client.go"))
 	assert.Equal(t, "package orders\n", files(t, dir, "gen")["gen/orders/service.go"])
+}
+
+// TestPublishPreservesReplacementsAtObsoletePaths verifies that an obsolete
+// generated path is no longer owned when its current entry is a link or folder.
+func TestPublishPreservesReplacementsAtObsoletePaths(t *testing.T) {
+	dir, root := moduleRoot(t)
+	const linked = "services/orders/clients/old/client_gen.go"
+	layout(t, dir, map[string]string{
+		ownedManifest:  `["` + linked + `","` + quickstartGuide + `"]` + "\n",
+		"mine/README":  "my guide\n",
+		"mine/side.go": goMarker + "package mine\n",
+	})
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, filepath.Dir(linked)), 0o755))
+	require.NoError(t, os.Symlink(filepath.Join(dir, "mine/side.go"), filepath.Join(dir, linked)))
+	require.NoError(t, os.Mkdir(filepath.Join(dir, quickstartGuide), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, quickstartGuide, "README"), []byte("my guide\n"), 0o644))
+
+	_, err := Publish(t.Context(), root, generatedFiles)
+	require.NoError(t, err)
+	assert.NoFileExists(t, filepath.Join(dir, ownedManifest))
+	assert.NoFileExists(t, filepath.Join(dir, PendingManifestPath))
+	assert.FileExists(t, filepath.Join(dir, linked))
+	assert.FileExists(t, filepath.Join(dir, "mine/side.go"))
+	assert.FileExists(t, filepath.Join(dir, quickstartGuide, "README"))
 }

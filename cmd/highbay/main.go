@@ -612,7 +612,7 @@ func projectServeOptions(state *project.State, environ []string) (controlplane.O
 		CheckTimeout:           defaultCheckTimeout,
 		GoProxyEnv:             goProxyEnv,
 		ResolveProtobuf: func(ctx context.Context) (string, error) {
-			return resolveBuildTool(ctx, os.UserConfigDir, depinstall.Protobuf, depinstall.Options{})
+			return depinstall.ResolveBuildTools(ctx, ws.toolsDir, depinstall.Protobuf, depinstall.Options{})
 		},
 	}, nil
 }

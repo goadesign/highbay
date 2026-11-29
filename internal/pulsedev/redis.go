@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"os/exec"
@@ -22,57 +23,67 @@ import (
 // Server is one temporary, loopback-only Redis process. Start creates it in
 // an operation-owned directory, and the caller closes it when the run ends.
 type Server struct {
-	address, password string
-	process           *os.Process
-	done              chan struct{}
-	waitErr           error // readable after done closes
+	address  string        // loopback endpoint selected by the run
+	password string        // unique authentication for this instance
+	process  *os.Process   // process started by Start and reaped by wait
+	done     chan struct{} // closed after the only waiter records the result
+	waitErr  error         // readable after done closes
 }
+
+// startAttempts bounds the number of retries when a child exits before its
+// readiness check, which can happen if another process takes the selected port.
+const startAttempts = 3
+
+// errExitedBeforeReady marks a child that ended before readiness succeeded.
+var errExitedBeforeReady = errors.New("Pulse Redis exited before becoming ready")
 
 // Start launches an explicitly resolved Redis or Valkey executable with
 // persistence disabled. ctx owns the process lifetime. Readiness uses the
 // password of this process, so a competing endpoint on the chosen port
 // cannot accidentally satisfy the probe.
-func Start(ctx context.Context, executable, dir string) (_ *Server, retErr error) {
+func Start(ctx context.Context, executable, dir string) (server *Server, retErr error) {
 	if !filepath.IsAbs(executable) || !filepath.IsAbs(dir) {
 		return nil, errors.New("Pulse Redis executable and run directory must be absolute")
 	}
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return nil, fmt.Errorf("choose Pulse Redis address: %w", err)
-	}
-	port := listener.Addr().(*net.TCPAddr).Port
-	address := listener.Addr().String()
-	if err := listener.Close(); err != nil {
-		return nil, err
-	}
-	log, err := os.OpenFile(filepath.Join(dir, "redis.log"), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	log, err := os.OpenFile(filepath.Join(dir, "redis.log"), os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return nil, err
 	}
-	password := rand.Text()
-	config := fmt.Sprintf("bind 127.0.0.1\nport %d\nsave \"\"\nappendonly no\nrequirepass %s\n", port, password)
-	cmd := exec.CommandContext(ctx, executable, "-")
-	cmd.Dir = dir
-	cmd.Env = []string{"HOME=" + dir, "TMPDIR=" + dir}
-	cmd.Stdin = strings.NewReader(config)
-	cmd.Stdout, cmd.Stderr = log, log
-	if err := cmd.Start(); err != nil {
-		return nil, errors.Join(fmt.Errorf("start Pulse Redis: %w", err), log.Close())
-	}
-	server := &Server{address: address, password: password, process: cmd.Process, done: make(chan struct{})}
-	go server.wait(cmd)
 	defer func() {
-		if retErr != nil {
-			retErr = errors.Join(retErr, server.Close())
+		if err := log.Close(); err != nil {
+			retErr = errors.Join(retErr, err)
+			if server != nil {
+				retErr = errors.Join(retErr, server.Close())
+				server = nil
+			}
 		}
 	}()
-	if err := log.Close(); err != nil {
-		return nil, err
+	for attempt := 0; attempt < startAttempts; attempt++ {
+		if attempt > 0 {
+			if err := log.Truncate(0); err != nil {
+				return nil, err
+			}
+			if _, err := log.Seek(0, io.SeekStart); err != nil {
+				return nil, err
+			}
+		}
+		server, err := startOnLoopback(ctx, executable, dir, log)
+		if err == nil {
+			return server, nil
+		}
+		retErr = err
+		if !errors.Is(err, errExitedBeforeReady) || ctx.Err() != nil {
+			break
+		}
 	}
-	if err := server.awaitReady(ctx); err != nil {
-		return nil, err
+	if _, err := log.Seek(0, io.SeekStart); err != nil {
+		return nil, errors.Join(retErr, err)
 	}
-	return server, nil
+	diagnostic, err := io.ReadAll(io.LimitReader(log, 4096))
+	if len(diagnostic) > 0 {
+		retErr = fmt.Errorf("%w\nRedis startup output: %s", retErr, strings.TrimSpace(string(diagnostic)))
+	}
+	return nil, errors.Join(retErr, err)
 }
 
 // ClientOptions describes the run-owned instance. Scenarios use DB 0 with
@@ -95,6 +106,41 @@ func (s *Server) Close() error {
 		}
 	}
 	return s.waitErr
+}
+
+// startOnLoopback owns one port selection and readiness attempt. It stops
+// and reaps its native process before returning a failed attempt.
+func startOnLoopback(ctx context.Context, executable, dir string, log *os.File) (_ *Server, retErr error) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return nil, fmt.Errorf("choose Pulse Redis address: %w", err)
+	}
+	port := listener.Addr().(*net.TCPAddr).Port
+	address := listener.Addr().String()
+	if err := listener.Close(); err != nil {
+		return nil, err
+	}
+	password := rand.Text()
+	config := fmt.Sprintf("bind 127.0.0.1\nport %d\nsave \"\"\nappendonly no\nrequirepass %s\n", port, password)
+	cmd := exec.CommandContext(ctx, executable, "-")
+	cmd.Dir = dir
+	cmd.Env = []string{"HOME=" + dir, "TMPDIR=" + dir}
+	cmd.Stdin = strings.NewReader(config)
+	cmd.Stdout, cmd.Stderr = log, log
+	if err := cmd.Start(); err != nil {
+		return nil, fmt.Errorf("start Pulse Redis: %w", err)
+	}
+	server := &Server{address: address, password: password, process: cmd.Process, done: make(chan struct{})}
+	go server.wait(cmd)
+	defer func() {
+		if retErr != nil && !errors.Is(retErr, errExitedBeforeReady) {
+			retErr = errors.Join(retErr, server.Close())
+		}
+	}()
+	if err := server.awaitReady(ctx); err != nil {
+		return nil, err
+	}
+	return server, nil
 }
 
 // wait is the only waiter on the native process.
@@ -121,7 +167,7 @@ func (s *Server) awaitReady(ctx context.Context) (retErr error) {
 		}
 		select {
 		case <-s.done:
-			return fmt.Errorf("Pulse Redis exited before becoming ready: %w", s.waitErr)
+			return errors.Join(errExitedBeforeReady, s.waitErr, ready.Err())
 		case <-ready.Done():
 			return fmt.Errorf("wait for Pulse Redis readiness: %w", ready.Err())
 		case <-tick.C:

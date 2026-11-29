@@ -402,7 +402,7 @@ jobs:
             os: ubuntu-latest
             module: .
             # Owns real Stream reclaim and Pool dispatch against native Redis.
-            args: -tags=e2e ./internal/pulsedev
+            args: -tags=e2e -run '^TestPulse(StreamReclaimsAndAcknowledges|PoolDispatchesAndStopsJob)$' ./internal/pulsedev
             test_timeout: 2m
             job_timeout: 8
           - suite: journey

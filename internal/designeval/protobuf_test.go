@@ -6,6 +6,7 @@ import (
 	"context"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -39,6 +40,10 @@ func TestGenerateFinalizesGRPC(t *testing.T) {
 	design = strings.Replace(design, `Service("orders", func() {`, `Service("orders", func() {
 		JSONRPC(func() { POST("/mcp") })
 		MCP("orders_mcp", "1.0.0")
+		Method("decode_details", func() {
+			Payload(func() { Field(1, "opaque_details", Any) })
+			GRPC(func() {})
+		})
 		Agent("triage", "Routes order questions", func() {
 			Use("lookup", func() {
 				Tool("find_order", "Find an order", func() {
@@ -48,7 +53,8 @@ func TestGenerateFinalizesGRPC(t *testing.T) {
 			})
 		})
 	`, 1)
-	out, err := evaluator.Generate(t.Context(), testmodule.Snapshot(t, "", design))
+	snapshot := testmodule.Snapshot(t, "", design)
+	out, err := evaluator.Generate(t.Context(), snapshot)
 	require.NoError(t, err)
 	names := slices.Sorted(maps.Keys(out))
 	const protobuf = "gen/grpc/orders/pb/goagen_design_orders"
@@ -58,10 +64,26 @@ func TestGenerateFinalizesGRPC(t *testing.T) {
 	} {
 		assert.Contains(t, names, name)
 	}
+	assert.Contains(t, string(out[protobuf+".proto"]), `import "google/protobuf/struct.proto";`)
 	assert.Contains(t, string(out[quickstartPath]), "orders.triage")
 	assert.True(t, slices.ContainsFunc(names, func(name string) bool {
 		return strings.HasPrefix(name, "gen/jsonrpc/") && strings.HasSuffix(name, "/client/client.go")
 	}), "generated MCP client: %v", names)
+
+	module := t.TempDir()
+	for name, content := range snapshot {
+		require.NoError(t, os.MkdirAll(filepath.Dir(filepath.Join(module, name)), 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(module, name), []byte(content), 0o644))
+	}
+	for name, content := range out {
+		require.NoError(t, os.MkdirAll(filepath.Dir(filepath.Join(module, name)), 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(module, name), content, 0o644))
+	}
+	compile := exec.CommandContext(t.Context(), "go", "build", "-mod=mod", "./gen/grpc/orders/pb")
+	compile.Dir = module
+	compile.Env = append(goEnv(), "GOWORK=off", "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
+	output, err := compile.CombinedOutput()
+	require.NoError(t, err, "%s", output)
 }
 
 // TestGenerateNeedsPinnedProtobufTools checks the structured demand signal.
@@ -72,6 +94,10 @@ func TestGenerateNeedsPinnedProtobufTools(t *testing.T) {
 	}
 	_, err := testEvaluator.Generate(t.Context(), testmodule.Snapshot(t, "", grpcTestDesign()))
 	require.ErrorContains(t, err, "gRPC generation requires Highbay's pinned protobuf tools")
+	design := strings.Replace(grpcTestDesign(), `Service("orders", func() {`,
+		`Service("orders", func() { Meta("protoc:cmd", "unexpected-protoc")`, 1)
+	_, err = testEvaluator.Generate(t.Context(), testmodule.Snapshot(t, "", design))
+	require.ErrorContains(t, err, `Remove protoc:cmd from service "orders"`)
 }
 
 // grpcTestDesign adds gRPC while retaining the existing HTTP entry point.

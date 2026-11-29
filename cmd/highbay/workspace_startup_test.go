@@ -90,3 +90,23 @@ func TestSharedBuildCacheRejectsWorkspaceBeforeWriting(t *testing.T) {
 	assert.NoDirExists(t, filepath.Join(workspace, "build-cache"))
 	assert.NoDirExists(t, state.Dir)
 }
+
+// TestProjectToolDirFollowsState rejects a tool directory redirected into the
+// workspace and finds the replacement at the loaded state's operator root.
+func TestProjectToolDirFollowsState(t *testing.T) {
+	workspace, err := abspath.Eval(t.TempDir())
+	require.NoError(t, err)
+	operator, err := abspath.Eval(t.TempDir())
+	require.NoError(t, err)
+	state, err := project.Discover(operator, workspace)
+	require.NoError(t, err)
+	tools := filepath.Join(operator, "tools")
+	require.NoError(t, os.Symlink(workspace, tools))
+	_, err = configureProjectWorkspace(state)
+	require.ErrorContains(t, err, "build tools directory")
+	assert.NoDirExists(t, state.Dir)
+	require.NoError(t, os.Remove(tools))
+	config, err := configureProjectWorkspace(state)
+	require.NoError(t, err)
+	assert.Equal(t, tools, config.toolsDir)
+}

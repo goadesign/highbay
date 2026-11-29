@@ -1,6 +1,6 @@
 //go:build e2e
 
-// Package pulsedev verifies the in-process Redis used by generated acceptance
+// Package pulsedev verifies the native Redis used by generated acceptance
 // suites against the same Pulse library as the Highbay runtime.
 package pulsedev
 

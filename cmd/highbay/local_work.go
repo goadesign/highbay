@@ -35,26 +35,38 @@ func (runtime projectRuntime) newLocalEvaluator(roots ...string) (*designeval.Ev
 
 // protobufResolver binds the CLI's consent to one generation. A server
 // uses the same installed tools with no installation consent.
-func (runtime projectRuntime) protobufResolver(yes bool, output io.Writer) func(context.Context) (string, error) {
+func (runtime projectRuntime) protobufResolver(
+	yes bool, output io.Writer, workspace string,
+) func(context.Context) (string, error) {
 	return func(ctx context.Context) (string, error) {
+		startup, err := abspath.Eval(".")
+		if err != nil {
+			return "", err
+		}
+		protected, err := workspaceProtectedDirs(startup, context.WithTimeout)
+		if err != nil {
+			return "", err
+		}
+		tools, err := runtime.localBuildToolsDir(append(protected, workspace)...)
+		if err != nil {
+			return "", err
+		}
 		opts := depinstall.Options{
 			Input: os.Stdin, Output: output, Yes: yes, Interactive: upInteractive(os.Stdin),
 		}
-		return resolveBuildTool(ctx, runtime.configRoot, depinstall.Protobuf, opts)
+		return depinstall.ResolveBuildTools(ctx, tools, depinstall.Protobuf, opts)
 	}
 }
 
-// resolveBuildTool keeps verified tool installation in the operator's config
-// directory, independent of the project or the calling agent's worktree.
-func resolveBuildTool(
-	ctx context.Context, configRoot func() (string, error), tool depinstall.BuildTool,
-	opts depinstall.Options,
-) (string, error) {
-	config, err := configRoot()
+// localBuildToolsDir uses the same account-wide operator root as the project
+// launcher. The workspace must never be able to supply its compiler binaries.
+func (runtime projectRuntime) localBuildToolsDir(protected ...string) (string, error) {
+	root, err := runtime.operatorRoot("", protected...)
 	if err != nil {
-		return "", fmt.Errorf("locate Highbay's config directory: %w", err)
+		return "", err
 	}
-	return depinstall.ResolveBuildTools(ctx, filepath.Join(config, "highbay", "operator", "tools"), tool, opts)
+	dir := filepath.Join(root, "tools")
+	return dir, validateWorkspaceDirSeparation("build tools directory", dir, protected...)
 }
 
 // localEvalWorkDir chooses a protected parent for a command's evaluator.

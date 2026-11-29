@@ -94,7 +94,7 @@ func (runtime projectRuntime) init(args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	ev.SetProtobufResolver(runtime.protobufResolver(*yes, stdout))
+	ev.SetProtobufResolver(runtime.protobufResolver(*yes, stdout, filepath.Dir(target)))
 	name, err := scaffold.Init(ctx, scaffold.Options{
 		Dir: target, Module: *modulePath, HighbayVersion: *version, WorkDir: workDir, Example: *example,
 	}, scaffold.RunCommand, ev)

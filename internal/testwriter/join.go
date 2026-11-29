@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/internal/shquote"
 )
 
@@ -113,6 +114,7 @@ const (
 var testsGeneratedPaths = []string{
 	"eval/gen",
 	"eval/AGENTS_QUICKSTART.md",
+	"eval/" + genpublish.PendingManifestPath,
 	"eval/" + designeval.StoryTestsPath,
 }
 
