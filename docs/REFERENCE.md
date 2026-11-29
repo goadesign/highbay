@@ -613,32 +613,33 @@ summary. It gives no compatibility verdict.
 <a id="hbay-gen"></a>
 ### `highbay gen`
 
-Regenerates a design module's `gen/` from its `design/` and
-replaces `gen/` in one atomic rename, so `gen/` is never missing or
-half-written. Generated subfolders the design does not produce disappear,
-and top-level files in `gen/` that Highbay did not generate are kept. On success
-it prints `gen/ updated`, the files added, changed and removed, and a reminder
-that it did not build the application against the regenerated code; after
-the swap, problems are only warnings. Before the swap, any failure or
-interrupt leaves `gen/` untouched and exits non-zero. It never changes
-`go.mod` or `go.sum`, and says to run `go mod tidy` when generated code
-imports a module `go.mod` lacks. Leftover `.highbay-gen-*` folders from an
-interrupted run are listed, never deleted, because another run's staging
-folder looks the same.
+Regenerates a design module from its `design/` and replaces `gen/` in one
+atomic rename. Generated subfolders the design no longer produces disappear.
+Top-level files in `gen/` that Highbay did not generate are kept. Highbay
+also updates the generated files it owns elsewhere in the module. If a
+handwritten file occupies one of those paths, it reports the conflict before
+changing `gen/`. If publication is interrupted after the exchange, rerun
+generation to finish updating the other generated files.
 
-- `-dir <path>`: the module's root (default `.`).
+On success Highbay prints `gen/ updated`, lists the files added, changed and
+removed, and reminds you to check the application against the regenerated
+code. It leaves `go.mod` and `go.sum` alone and names missing module
+requirements so you can run `go mod tidy`.
+
+- `-dir <path>` selects the module root. The default is `.`.
+- `-yes` authorizes installation of any missing pinned protobuf tools when the
+  design declares gRPC.
 
 | The module | What generation also writes |
 | --- | --- |
 | Declares agents | `AGENTS_QUICKSTART.md`, Goa-AI's guide to the design's agents and tools. Highbay replaces its parts that name commands to run with steps that use Highbay's operations, and replaces its evaluation section when the design declares no evaluation suite. |
 | Is a Highbay test module: its path is `<service module>/eval`, its design declares exactly one evaluation suite, and it has an `acceptance` package | The program `gen/cmd/<service>-evals/main.go`, built from the generated tests and the `acceptance` package's `Name`, `Hooks`, `New`, `Live` and `LiveThroughGateway`. A missing scenario method then fails to compile. Every run declares the environment `scripted-model`. `AGENTS_QUICKSTART.md` gains a section naming those five names. |
 
-Generation needs `goa.design/goa/v3` `v3.35.1-0.20261103205041-35e789e8f9b1`
-or later; with an older Goa the build fails and the error names the Goa
-version in use. The named-section rewrite of `AGENTS_QUICKSTART.md` needs
-`goa.design/goa-ai` `v0.90.1-0.20261110011046-f32bd628f2bf` or later. A design
-with gRPC transports is refused, because `highbay gen` runs Goa's generator
-without protoc; generate it with the module's own `go run goa.design/goa/v3/cmd/goa gen`.
+Generation uses the Goa and Goa-AI versions that the target module resolves.
+For gRPC designs it uses the pinned protobuf compiler and Go plugins to
+produce `.pb.go` files in addition to `.proto` files. Install these tools
+ahead of a project-server operation with `highbay up -protobuf -yes`.
+HTTP and MCP generation can run without protobuf tools.
 `generate_code` writes the same files. A Highbay test module's Story table,
 `design/story_tests.go`, is a source file of its design, so regenerating the
 module keeps the tests the table requires (see

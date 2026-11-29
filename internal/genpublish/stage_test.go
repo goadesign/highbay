@@ -212,10 +212,10 @@ func TestKeptUserFilesKeepTheirPermissions(t *testing.T) {
 	}
 }
 
-func TestWriteGuideReplacesTheGuide(t *testing.T) {
+func TestWriteSideFileReplacesTheGuide(t *testing.T) {
 	dir, root := moduleRoot(t)
 	layout(t, dir, map[string]string{quickstartGuide: "old\n"})
-	require.NoError(t, writeGuide(root, []byte("new\n")))
+	require.NoError(t, writeSideFile(root, quickstartGuide, []byte("new\n")))
 	got, err := os.ReadFile(filepath.Join(dir, quickstartGuide))
 	require.NoError(t, err)
 	assert.Equal(t, "new\n", string(got))

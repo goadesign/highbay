@@ -9,9 +9,10 @@ import (
 	"io/fs"
 	"maps"
 	"os"
-	"path"
 	"slices"
 	"strings"
+
+	"golang.org/x/sys/unix"
 
 	"github.com/goadesign/highbay/internal/renameat"
 )
@@ -44,26 +45,30 @@ var (
 	exchangeNames = renameat.Exchange
 )
 
-// Publish writes generated files into a new staging directory inside root and
-// replaces gen/ in one atomic exchange. Only clean paths inside gen/ and the
-// root AGENTS_QUICKSTART.md are accepted. It preserves top-level regular user
-// files and their permissions, removes stale generated subdirectories, and
-// never writes go.mod or go.sum. The input map is neither changed nor retained.
-// The caller owns root and keeps it open until Publish returns.
-//
-// An error means gen/ was not published. Cancellation is checked immediately
-// before the exchange. After that success point, guide-write, change-listing,
-// and cleanup failures become warnings and Publish returns a nil error, so the
-// caller never reports failure for a tree it already replaced. Result may hold
-// warnings about earlier staging directories even when publication fails.
+// Publish writes generated files under the module's held root. It replaces
+// gen in one atomic exchange and records generated files elsewhere in a
+// synced manifest. A failed side output leaves the pending manifest visible
+// so the next publication can finish or prune it. Handwritten side-path
+// conflicts are refused before exchanging gen. Go manifests are untouched.
 func Publish(
 	ctx context.Context, root *os.Root, generated map[string][]byte,
 ) (result Result, err error) {
 	for p := range generated {
-		if p != quickstartGuide &&
-			(p != path.Clean(p) || !strings.HasPrefix(p, "gen/") || strings.HasPrefix(p, "/")) {
-			return result, fmt.Errorf("refusing to write %q: generated files must be inside gen/", p)
+		if !sideOutput(p) && (!fs.ValidPath(p) || !strings.HasPrefix(p, "gen/") || p == ownedManifest) {
+			return result, fmt.Errorf("refusing to write %q: outside Highbay's generated paths", p)
 		}
+	}
+	module, err := root.Open(".")
+	if err != nil {
+		return result, err
+	}
+	defer func() { err = errors.Join(err, module.Close()) }()
+	if err := unix.Flock(int(module.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		return result, fmt.Errorf("lock generated publication: %w", err)
+	}
+	side, err := planSidePublication(root, generated)
+	if err != nil {
+		return result, err
 	}
 	if leftovers := leftoverStages(root); len(leftovers) > 0 {
 		result.Warnings = append(result.Warnings, fmt.Sprintf(
@@ -86,6 +91,9 @@ func Publish(
 	if err := ctx.Err(); err != nil {
 		return result, err
 	}
+	if err := side.prepare(root); err != nil {
+		return result, err
+	}
 	var exchangeErr error
 	published, exchangeErr = stage.exchange(root)
 	if !published {
@@ -96,18 +104,12 @@ func Publish(
 			"gen/ was updated; closing exchange directory handles failed: %v", exchangeErr))
 	}
 
-	// gen/ is now replaced. All remaining failures describe incomplete
-	// auxiliary work, and cannot turn this completed publication into failure.
-	result.WrittenFiles = slices.Sorted(maps.Keys(generated))
-	if guide, ok := generated[quickstartGuide]; ok {
-		if err := writeGuide(root, guide); err != nil {
-			result.WrittenFiles = slices.DeleteFunc(result.WrittenFiles, func(p string) bool {
-				return p == quickstartGuide
-			})
-			result.Warnings = append(result.Warnings, fmt.Sprintf(
-				"gen/ was updated; %s was not: %v", quickstartGuide, err))
-		}
+	// Finish side outputs after the gen exchange. Keep the pending manifest
+	// when a step fails, then let the next publication recover it.
+	if err := side.finish(root, generated); err != nil {
+		return result, errors.Join(fmt.Errorf("gen/ was updated; retry to finish publishing generated files: %w", err), stage.cleanup(root))
 	}
+	result.WrittenFiles = slices.Sorted(maps.Keys(generated))
 	if err := stage.report(root, &result); err != nil {
 		result.Warnings = append(result.Warnings, fmt.Sprintf("could not list every change: %v", err))
 	}

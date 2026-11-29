@@ -72,6 +72,31 @@ func TestExecRefusesAModifiedBinary(t *testing.T) {
 	require.ErrorIs(t, err, ErrDigestMismatch)
 }
 
+// TestExecPassesOnlyTheRequestedExtraFiles exercises the descriptor handoff
+// used by a harness to pass a bound listener to a pinned candidate.
+func TestExecPassesOnlyTheRequestedExtraFiles(t *testing.T) {
+	state := t.TempDir()
+	script := filepath.Join(state, "write-descriptor")
+	require.NoError(t, os.WriteFile(script, []byte("#!/bin/sh\nprintf ready >&3\n"), 0o700))
+	store := t.TempDir()
+	t.Cleanup(func() { require.NoError(t, RemoveStore(store)) })
+	artifact, err := Pin(store, script)
+	require.NoError(t, err)
+	file, err := os.Create(filepath.Join(state, "handshake"))
+	require.NoError(t, err)
+	process, startErr := Exec(t.Context(), artifact, Spec{
+		ExtraFiles: []*os.File{file},
+		StateDir:   state,
+		LogFile:    filepath.Join(state, "candidate.log"),
+	})
+	require.NoError(t, file.Close())
+	require.NoError(t, startErr)
+	require.NoError(t, process.Wait())
+	got, err := os.ReadFile(filepath.Join(state, "handshake"))
+	require.NoError(t, err)
+	assert.Equal(t, "ready", string(got))
+}
+
 func TestPinIsolatesTheArtifactFromItsSource(t *testing.T) {
 	src := filepath.Join(t.TempDir(), "bin")
 	require.NoError(t, os.WriteFile(src, []byte("original"), 0o700))

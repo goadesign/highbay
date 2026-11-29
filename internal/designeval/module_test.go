@@ -34,7 +34,6 @@ func TestEvaluateRejectsAnIncompleteModule(t *testing.T) {
 }
 
 func TestEvaluateRefusesToUpgradeTheTargetsGenerator(t *testing.T) {
-	assert.Equal(t, testmodule.CompleteSourcesGoaVersion, completeSourcesGoa)
 	// The target requires only goa, at a version older than the evaluator's
 	// goa-ai needs; building the evaluator against it would upgrade goa.
 	old := testmodule.OlderThanGoaAIGoaVersion

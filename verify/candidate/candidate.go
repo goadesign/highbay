@@ -50,6 +50,10 @@ type (
 		// Env is the complete environment as KEY=VALUE entries, after HOME
 		// and TMPDIR; nothing is inherited from the caller.
 		Env []string
+		// ExtraFiles are borrowed until the start call returns (Exec) or the
+		// run completes (Run or Output). The child receives them starting at
+		// descriptor 3. The caller closes its own copies.
+		ExtraFiles []*os.File
 		// StateDir is the process's working directory, HOME and TMPDIR. It
 		// must exist.
 		StateDir string
@@ -515,6 +519,7 @@ func prepare(ctx context.Context, a Artifact, spec Spec) (*exec.Cmd, *os.File, e
 	cmd := exec.CommandContext(ctx, a.path, spec.Args...)
 	cmd.Dir = stateDir
 	cmd.Env = append([]string{"HOME=" + stateDir, "TMPDIR=" + stateDir}, spec.Env...)
+	cmd.ExtraFiles = spec.ExtraFiles
 	return cmd, logFile, nil
 }
 

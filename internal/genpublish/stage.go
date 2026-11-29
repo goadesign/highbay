@@ -132,17 +132,6 @@ func treeDigests(root *os.Root) (map[string][sha256.Size]byte, error) {
 
 // writeGuide writes the agent guide at the module root through a temporary
 // file renamed over the old one, both inside root.
-func writeGuide(root *os.Root, content []byte) error {
-	tmp := "." + quickstartGuide + ".highbay-" + strings.ToLower(rand.Text())
-	if err := writeSynced(root, tmp, content, 0o644); err != nil {
-		return errors.Join(err, removeIfPresent(root, tmp))
-	}
-	if err := root.Rename(tmp, quickstartGuide); err != nil {
-		return errors.Join(err, removeIfPresent(root, tmp))
-	}
-	return nil
-}
-
 // writeSynced creates name inside root, which must not exist, with exactly
 // the permission bits perm (whatever the umask), writes content, syncs it and
 // closes it.
@@ -264,7 +253,7 @@ func (s *genStage) write(root *os.Root, generated map[string][]byte) error {
 		return err
 	}
 	for _, p := range slices.Sorted(maps.Keys(generated)) {
-		if p == quickstartGuide {
+		if sideOutput(p) {
 			continue
 		}
 		if err := s.dir.MkdirAll(path.Dir(p), 0o755); err != nil {

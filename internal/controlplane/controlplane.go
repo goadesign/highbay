@@ -130,6 +130,9 @@ type (
 		// The default uses BuildCacheDir when supplied; embedded hosts can pass
 		// it through designeval.NewEvaluatorWithCache too.
 		Evaluator *designeval.Evaluator
+		// ResolveProtobuf supplies the host's pinned compiler directory to
+		// default generators if their staged design declares gRPC.
+		ResolveProtobuf func(context.Context) (string, error)
 		// NewGenerator constructs a fresh scaffold.Generator for each
 		// init_project call. When nil, InitProject constructs a fresh
 		// evaluator under "<CardsDir>/designeval" per call, sharing BuildCacheDir
@@ -434,6 +437,8 @@ type (
 		// newGenerator constructs a fresh scaffold.Generator for each
 		// InitProject call when non-nil.
 		newGenerator func() scaffold.Generator
+		// resolveProtobuf is also used by fresh init_project generators.
+		resolveProtobuf func(context.Context) (string, error)
 		// initRunner runs external commands during InitProject.
 		initRunner scaffold.Runner
 		// highbayVersion pins the Highbay module version in eval/go.mod during
@@ -636,6 +641,7 @@ func newWithWorkspaceGitTimeout(
 		} else {
 			eval = designeval.NewEvaluatorInDir(parent)
 		}
+		eval.SetProtobufResolver(opts.ResolveProtobuf)
 	}
 	cp := &ControlPlane{
 		cards:                  cards,
@@ -663,6 +669,7 @@ func newWithWorkspaceGitTimeout(
 		checkTimeout:           opts.CheckTimeout,
 		goProxyEnv:             opts.GoProxyEnv,
 		newGenerator:           opts.NewGenerator,
+		resolveProtobuf:        opts.ResolveProtobuf,
 		initRunner:             opts.InitRunner,
 		highbayVersion:         highbayVersion,
 		liveState:              newLiveState(opts.Live, cards.dir),

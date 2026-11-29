@@ -4,8 +4,10 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -13,6 +15,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/goadesign/highbay/internal/abspath"
+	"github.com/goadesign/highbay/internal/depinstall"
 	"github.com/goadesign/highbay/internal/designeval"
 )
 
@@ -28,6 +31,30 @@ func (runtime projectRuntime) newLocalEvaluator(roots ...string) (*designeval.Ev
 		return designeval.NewEvaluatorWithCache(evalWorkDir, runtime.evalBuildCacheDir)
 	}
 	return designeval.NewEvaluatorInDir(evalWorkDir), nil
+}
+
+// protobufResolver binds the CLI's consent to one generation. A server
+// uses the same installed tools with no installation consent.
+func (runtime projectRuntime) protobufResolver(yes bool, output io.Writer) func(context.Context) (string, error) {
+	return func(ctx context.Context) (string, error) {
+		opts := depinstall.Options{
+			Input: os.Stdin, Output: output, Yes: yes, Interactive: upInteractive(os.Stdin),
+		}
+		return resolveBuildTool(ctx, runtime.configRoot, depinstall.Protobuf, opts)
+	}
+}
+
+// resolveBuildTool keeps verified tool installation in the operator's config
+// directory, independent of the project or the calling agent's worktree.
+func resolveBuildTool(
+	ctx context.Context, configRoot func() (string, error), tool depinstall.BuildTool,
+	opts depinstall.Options,
+) (string, error) {
+	config, err := configRoot()
+	if err != nil {
+		return "", fmt.Errorf("locate Highbay's config directory: %w", err)
+	}
+	return depinstall.ResolveBuildTools(ctx, filepath.Join(config, "highbay", "operator", "tools"), tool, opts)
 }
 
 // localEvalWorkDir chooses a protected parent for a command's evaluator.

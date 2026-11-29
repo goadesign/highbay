@@ -31,6 +31,8 @@ const (
 func (runtime projectRuntime) runUp(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("up", flag.ContinueOnError)
 	var yes bool
+	protobuf := fs.Bool("protobuf", false, "Install the pinned protobuf compiler and Go plugins")
+	temporal := fs.Bool("temporal", false, "Install the pinned Temporal development server")
 	fs.BoolVar(&yes, "yes", false, "Install missing companion tools without asking")
 	fs.BoolVar(&yes, "y", false, "Shorthand for -yes")
 	if err := fs.Parse(args); err != nil {
@@ -38,6 +40,25 @@ func (runtime projectRuntime) runUp(args []string, stdout io.Writer) error {
 	}
 	if fs.NArg() > 0 {
 		return fmt.Errorf("unexpected arguments %q", fs.Args())
+	}
+	if *protobuf || *temporal {
+		ctx, cancel := context.WithTimeout(context.Background(), dependencySetupTimeout)
+		defer cancel()
+		opts := depinstall.Options{
+			Input: os.Stdin, Output: stdout, Yes: yes, Interactive: upInteractive(os.Stdin),
+		}
+		for _, request := range []struct {
+			needed bool
+			tool   depinstall.BuildTool
+		}{{*protobuf, depinstall.Protobuf}, {*temporal, depinstall.Temporal}} {
+			if !request.needed {
+				continue
+			}
+			if _, err := resolveBuildTool(ctx, runtime.configRoot, request.tool, opts); err != nil {
+				return err
+			}
+		}
+		return nil
 	}
 	return runtime.up(yes, stdout, depinstall.Ensure, processSetupEnvironment, dialHerdrCore)
 }

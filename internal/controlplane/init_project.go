@@ -561,10 +561,18 @@ func (c *ControlPlane) makeInitGenerator(defaultTempParent string) (scaffold.Gen
 	if c.newGenerator != nil {
 		return c.newGenerator(), nil
 	}
+	var ev *designeval.Evaluator
 	if c.buildCacheDir != "" {
-		return designeval.NewEvaluatorWithCache(defaultTempParent, c.buildCacheDir)
+		var err error
+		ev, err = designeval.NewEvaluatorWithCache(defaultTempParent, c.buildCacheDir)
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		ev = designeval.NewEvaluatorInDir(defaultTempParent)
 	}
-	return designeval.NewEvaluatorInDir(defaultTempParent), nil
+	ev.SetProtobufResolver(c.resolveProtobuf)
+	return ev, nil
 }
 
 // validateInitDirName checks that name is a single direct child directory name

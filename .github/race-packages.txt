@@ -5,6 +5,7 @@ github.com/goadesign/highbay/internal/controlplane
 github.com/goadesign/highbay/internal/designeval
 github.com/goadesign/highbay/internal/hc
 github.com/goadesign/highbay/internal/project
+github.com/goadesign/highbay/internal/pulsedev
 github.com/goadesign/highbay/internal/selfupdate
 github.com/goadesign/highbay/internal/traceview
 github.com/goadesign/highbay/internal/verifyrun

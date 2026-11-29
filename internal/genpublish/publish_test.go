@@ -21,7 +21,7 @@ func TestPublishReportsWrittenFilesAndChanges(t *testing.T) {
 		"go.mod": "module example.com/shop\n", "go.sum": "untouched\n",
 		"gen/stale/old.go": "old\n", "gen/orders/service.go": "old\n",
 		"gen/NOTES.md": "mine\n", "gen/goa.json": "{\"goa_version\": \"test\"}\n",
-		quickstartGuide: "old guide\n",
+		quickstartGuide: legacyTitle + "\nThis guide describes the project. " + legacyOwner + " the guide is regenerated.\n",
 	})
 	generated := maps.Clone(generatedFiles)
 	generated[quickstartGuide] = []byte("new guide\n")
@@ -29,7 +29,7 @@ func TestPublishReportsWrittenFilesAndChanges(t *testing.T) {
 	result, err := Publish(t.Context(), root, generated)
 	require.NoError(t, err)
 	assert.Equal(t, []string{quickstartGuide, "gen/goa.json", "gen/orders/service.go"}, result.WrittenFiles)
-	assert.Empty(t, result.Added)
+	assert.Equal(t, []string{ownedManifest}, result.Added)
 	assert.Equal(t, []string{"gen/orders/service.go"}, result.Changed)
 	assert.Equal(t, []string{"gen/stale/old.go"}, result.Removed)
 	assert.Empty(t, result.Warnings)
@@ -37,7 +37,8 @@ func TestPublishReportsWrittenFilesAndChanges(t *testing.T) {
 	assert.Equal(t, map[string]string{
 		"go.mod": "module example.com/shop\n", "go.sum": "untouched\n",
 		"gen/orders/service.go": "package orders\n", "gen/NOTES.md": "mine\n",
-		"gen/goa.json": "{\"goa_version\": \"test\"}\n", quickstartGuide: "new guide\n",
+		"gen/goa.json": "{\"goa_version\": \"test\"}\n", quickstartGuide: markdownMarker + "new guide\n",
+		ownedManifest: "[\"AGENTS_QUICKSTART.md\"]\n",
 	}, files(t, dir, "."))
 }
 
@@ -94,22 +95,17 @@ func TestPublishExchangeFailureLeavesGenUntouched(t *testing.T) {
 	assert.Equal(t, map[string]string{"gen/orders/service.go": "old\n"}, files(t, dir, "."))
 }
 
-// TestPublishGuideFailureIsAWarning checks that gen/ publication remains
-// successful when a directory at the guide's name prevents replacing it.
-func TestPublishGuideFailureIsAWarning(t *testing.T) {
+// TestPublishRefusesHandwrittenSideOutput preserves both the handwritten
+// guide and the last usable generated tree.
+func TestPublishRefusesHandwrittenSideOutput(t *testing.T) {
 	dir, root := moduleRoot(t)
-	require.NoError(t, root.Mkdir(quickstartGuide, 0o755))
+	before := map[string]string{quickstartGuide: "the author's guide\n", "gen/orders/service.go": "old\n"}
+	layout(t, dir, before)
 	generated := maps.Clone(generatedFiles)
 	generated[quickstartGuide] = []byte("guide\n")
-	result, err := Publish(t.Context(), root, generated)
-	require.NoError(t, err)
-	assert.Equal(t, []string{"gen/goa.json", "gen/orders/service.go"}, result.WrittenFiles)
-	require.Len(t, result.Warnings, 1)
-	assert.Contains(t, result.Warnings[0], "gen/ was updated; AGENTS_QUICKSTART.md was not:")
-	assert.Equal(t, "package orders\n", files(t, dir, "gen")["gen/orders/service.go"])
-	stages, err := filepath.Glob(filepath.Join(dir, ".*highbay-*"))
-	require.NoError(t, err)
-	assert.Empty(t, stages, "failed guide writing removes its temporary file")
+	_, err := Publish(t.Context(), root, generated)
+	require.ErrorContains(t, err, "without Highbay generation provenance")
+	assert.Equal(t, before, files(t, dir, "."))
 }
 
 // TestPublishCleanupFailureIsAWarning checks success after another process
@@ -176,4 +172,27 @@ func TestPublishLeavesEarlierStagesAlone(t *testing.T) {
 	got, err := os.ReadFile(filepath.Join(dir, ".highbay-gen-earlier/gen/keep.txt"))
 	require.NoError(t, err)
 	assert.Equal(t, "keep\n", string(got))
+}
+
+// TestPublishRecoversSideOutputsAfterGenExchange starts with the disk state
+// left by a crash after gen and one wrapper were written, before commit of
+// the new manifest. A later generation prunes both recorded stale wrappers.
+func TestPublishRecoversSideOutputsAfterGenExchange(t *testing.T) {
+	dir, root := moduleRoot(t)
+	const old = "services/orders/clients/old/client_gen.go"
+	const partial = "services/orders/clients/partial/client_gen.go"
+	layout(t, dir, map[string]string{
+		"gen/orders/service.go":                 "interrupted\n",
+		pendingManifest:                         "[\"" + old + "\",\"" + partial + "\"]\n",
+		old:                                     goMarker + "package old\n",
+		partial:                                 goMarker + "package partial\n",
+		"services/orders/clients/old/client.go": "package old\n",
+	})
+	_, err := Publish(t.Context(), root, generatedFiles)
+	require.NoError(t, err)
+	assert.NoFileExists(t, filepath.Join(dir, old))
+	assert.NoFileExists(t, filepath.Join(dir, partial))
+	assert.NoFileExists(t, filepath.Join(dir, pendingManifest))
+	assert.FileExists(t, filepath.Join(dir, "services/orders/clients/old/client.go"))
+	assert.Equal(t, "package orders\n", files(t, dir, "gen")["gen/orders/service.go"])
 }
