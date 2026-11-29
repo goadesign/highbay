@@ -27,10 +27,11 @@ type starterEvalFixture struct {
 	plain map[string][]byte
 }
 
-// preCompleteSourcesGoa is goa-ai's minimum Goa version, which lacks
-// generator.CompleteSources. Tests use it to verify generation rejection and
-// evaluation with a target version older than Highbay's own.
-const preCompleteSourcesGoa = testmodule.MinimumGoaAIGoaVersion
+// Legacy targets exercise generation and inspection with their own pinned Goa.
+const (
+	preCompleteSourcesGoa = testmodule.MinimumGoaAIGoaVersion
+	completeSourcesGoa    = testmodule.CompleteSourcesGoaVersion
+)
 
 var (
 	// starterEvalOnce prepares the identical baseline at most once per test binary.
@@ -61,77 +62,24 @@ func TestGenerateReturnsWhatGoaGenWrites(t *testing.T) {
 	assert.Contains(t, res.Declarations, "Service:orders/Method:get_order")
 }
 
-func TestGenerateNeedsAGoaWithCompleteSources(t *testing.T) {
+// TestGenerateUsesTheEffectiveGoaVersion covers released single-service
+// targets and projects using a versioned replacement.
+func TestGenerateUsesTheEffectiveGoaVersion(t *testing.T) {
 	t.Parallel()
 	if testing.Short() {
 		t.Skip("runs the Go toolchain; the full suite (go test without -short) covers it")
 	}
-	cases := []struct {
-		name string
-		// files is the target module.
-		files func(t *testing.T) map[string]string
-		// wantErr lists fragments of the expected error; empty means success.
-		wantErr []string
-	}{
-		{
-			name: "goa without CompleteSources",
-			files: func(t *testing.T) map[string]string {
-				return testmodule.Snapshot(t, preCompleteSourcesGoa, minimalDesign)
-			},
-			wantErr: []string{
-				"If that output shows that generator.CompleteSources is undefined",
-				"(" + preCompleteSourcesGoa + ") lacks it",
-				"requirement, or its replace directive",
-			},
-		},
-		{
-			name: "old requirement replaced by a goa that has it",
-			files: func(t *testing.T) map[string]string {
-				return withGoaReplace(t, preCompleteSourcesGoa, completeSourcesGoa)
-			},
-		},
-		{
-			name: "new requirement replaced by a goa that lacks it",
-			files: func(t *testing.T) map[string]string {
-				return withGoaReplace(t, completeSourcesGoa, preCompleteSourcesGoa)
-			},
-			wantErr: []string{"=> goa.design/goa/v3@" + preCompleteSourcesGoa, "CompleteSources"},
-		},
-		{
-			name: "goa without CompleteSources and an unrelated design error",
-			files: func(t *testing.T) map[string]string {
-				return testmodule.Snapshot(t, preCompleteSourcesGoa, minimalDesign+"\nvar _ = undefinedInDesign\n")
-			},
-			wantErr: []string{"undefinedInDesign", "If that output shows that generator.CompleteSources is undefined"},
-		},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			out, err := testEvaluator.Generate(t.Context(), tc.files(t))
-			if len(tc.wantErr) == 0 {
-				require.NoError(t, err)
-				assert.Contains(t, out, "gen/orders/service.go")
-				return
-			}
-			require.Error(t, err)
-			for _, w := range tc.wantErr {
-				assert.ErrorContains(t, err, w)
-			}
-			assert.True(t, strings.HasPrefix(err.Error(), "compile Goa design"),
-				"the compiler's error leads; the CompleteSources recovery follows it: %v", err)
-			assert.Nil(t, out)
+	for _, tc := range []struct{ required, replaced string }{
+		{preCompleteSourcesGoa, completeSourcesGoa},
+		{completeSourcesGoa, preCompleteSourcesGoa},
+	} {
+		t.Run(tc.replaced, func(t *testing.T) {
+			out, err := testEvaluator.Generate(t.Context(), withGoaReplace(t, tc.required, tc.replaced))
+			require.NoError(t, err)
+			require.Contains(t, out, "gen/goa.json")
+			assert.Contains(t, out, "gen/orders/service.go")
 		})
 	}
-}
-
-func TestGenerateRefusesAGRPCDesign(t *testing.T) {
-	if testing.Short() {
-		t.Skip("runs the Go toolchain; the full suite (go test without -short) covers it")
-	}
-	design := strings.Replace(minimalDesign, `Method("get_order", func() {`, "Method(\"get_order\", func() {\n\t\tGRPC(func() {})", 1)
-	_, err := testEvaluator.Generate(t.Context(), testmodule.Snapshot(t, completeSourcesGoa, design))
-	require.Error(t, err)
-	assert.ErrorContains(t, err, ".proto (finalizer)", "Goa names the protobuf file protoc would finish")
 }
 
 // withGoaReplace returns the minimal design's module requiring goa at

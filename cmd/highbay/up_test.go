@@ -106,6 +106,22 @@ func TestUpSkipsSetupAndServicesWhenExplicitlyDisabled(t *testing.T) {
 	require.NoError(t, testProjectRuntimeAt(dir).runUp([]string{"-y"}, io.Discard))
 }
 
+// TestUpBuildToolOptionsGiveToolSpecificSetupCommand checks these options
+// enter the compiler installer before companion setup or startup.
+func TestUpBuildToolOptionsGiveToolSpecificSetupCommand(t *testing.T) {
+	for _, tool := range []string{"protobuf", "temporal"} {
+		t.Run(tool, func(t *testing.T) {
+			toolPath := os.Getenv("PATH")
+			dir := upTestEnvironment(t)
+			t.Setenv("PATH", toolPath)
+			rt := testProjectRuntimeAt(dir)
+			err := rt.runUp([]string{"-" + tool}, io.Discard)
+			require.ErrorContains(t, err, "highbay up -"+tool+" -yes")
+			assert.NoDirExists(t, filepath.Join(dir, "highbay", "operator"))
+		})
+	}
+}
+
 func TestUpNamesTheSkipWhenSetupFails(t *testing.T) {
 	dir := upTestEnvironment(t)
 	config := filepath.Join(dir, ".cursor", "mcp.json")

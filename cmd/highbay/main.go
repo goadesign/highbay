@@ -23,6 +23,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/depinstall"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/diff"
 	"github.com/goadesign/highbay/internal/project"
@@ -610,6 +611,9 @@ func projectServeOptions(state *project.State, environ []string) (controlplane.O
 		CheckHelper:            checkHelperCommand(self),
 		CheckTimeout:           defaultCheckTimeout,
 		GoProxyEnv:             goProxyEnv,
+		ResolveProtobuf: func(ctx context.Context) (string, error) {
+			return depinstall.ResolveBuildTools(ctx, ws.toolsDir, depinstall.Protobuf, depinstall.Options{})
+		},
 	}, nil
 }
 

@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/genpublish"
 )
 
 // TestFactsReadsBranchOperationsAndUncommitted verifies WorkingCopy.Facts and
@@ -231,15 +232,16 @@ func TestJoinRestoresAndCleansGeneratedPathsInTestsCopy(t *testing.T) {
 	tw, err := MakeCopy(t.Context(), repo, TestsRole, TestsRole.Branch(1), b1)
 	require.NoError(t, err)
 
-	// Dirty all three generated paths, add an untracked file under eval/gen,
+	// Dirty generated paths and an interrupted publication record, add an untracked file under eval/gen,
 	// put an unmerged stage-1/2/3 entry on eval/gen/evals/suite.go and on
 	// eval/design/story_tests.go, and edit a hand-written file.
 	writeFiles(t, tw.Dir(), map[string]string{
-		"eval/gen/evals/suite.go":           "package evals // prepared\n",
-		"eval/gen/evals/extra.go":           "package evals // untracked in gen\n",
-		"eval/AGENTS_QUICKSTART.md":         "prepared guide\n",
-		"eval/" + designeval.StoryTestsPath: "package design // story table\n",
-		"eval/acceptance/acceptance.go":     "package acceptance // hand-written edit\n",
+		"eval/gen/evals/suite.go":                "package evals // prepared\n",
+		"eval/gen/evals/extra.go":                "package evals // untracked in gen\n",
+		"eval/AGENTS_QUICKSTART.md":              "prepared guide\n",
+		"eval/" + designeval.StoryTestsPath:      "package design // story table\n",
+		"eval/" + genpublish.PendingManifestPath: "[\"AGENTS_QUICKSTART.md\"]\n",
+		"eval/acceptance/acceptance.go":          "package acceptance // hand-written edit\n",
 	})
 	blob := runGit(t, repo, "hash-object", "-w", filepath.Join(tw.Dir(), "eval/gen/evals/suite.go"))
 	indexInfo := fmt.Sprintf("100644 %s 1\teval/gen/evals/suite.go\n100644 %s 2\teval/gen/evals/suite.go\n100644 %s 2\teval/%s\n",
@@ -266,6 +268,8 @@ func TestJoinRestoresAndCleansGeneratedPathsInTestsCopy(t *testing.T) {
 		designeval.StoryTestsPath)
 	assert.NotContains(t, runGit(t, repo, "ls-tree", "-r", "--name-only", "highbay/tests-1"),
 		"eval/gen/evals/extra.go")
+	assert.NotContains(t, runGit(t, repo, "ls-tree", "-r", "--name-only", "highbay/tests-1"),
+		genpublish.PendingManifestPath)
 
 	// A symbolic link at eval, eval/design, or eval/gen pointing to a folder
 	// outside the copy must never be followed to delete files outside the copy.
