@@ -219,28 +219,30 @@ func TestGenerateCodeHTTPMCPAndIteration(t *testing.T) {
 	assert.Equal(t, candidateBeforeEval, generationFiles(t, working, "gen"))
 	assert.Equal(t, evalBeforeFailure, generationFiles(t, filepath.Join(working, "eval"), "gen"))
 
-	// Both designs compile as Go but fail inside the generator.
-	// Their explanations must survive the MCP protocol-error path, followed
-	// by successful generation after correction on this same server.
+	// Both designs compile as Go. One fails DSL evaluation, and the other
+	// needs pinned compiler tools. The MCP errors explain how to recover,
+	// and the same server still generates valid HTTP designs afterward.
 	for _, failure := range []struct {
-		name, design, want string
+		name, design, stage, want string
 	}{
 		{
 			name:   "invalid DSL",
 			design: strings.Replace(updated, "Payload(String)", `Payload(func() { Attribute("id", String); Required("missing") })`, 1),
+			stage:  "evaluating the design and generating files",
 			want:   `required field "missing" does not exist`,
 		},
 		{
-			name:   "unsupported gRPC finalization",
+			name:   "missing pinned protobuf tools",
 			design: strings.Replace(updated, `Method("get_order", func() {`, `Method("get_order", func() { GRPC(func() {})`, 1),
-			want:   ".proto (finalizer)",
+			stage:  "resolving pinned protobuf tools",
+			want:   "highbay up -protobuf -yes",
 		},
 	} {
 		t.Run(failure.name, func(t *testing.T) {
 			writeGenerationFiles(t, filepath.Join(working, "eval"), map[string]string{"design/design.go": failure.design})
 			_, err := mcpClient.ToolsCall(generationRequest(t), &genmcphighbay.ToolsCallPayload{Name: "generate_code", Arguments: args})
 			require.Error(t, err, "a failed generation uses the MCP protocol-error path")
-			assert.ErrorContains(t, err, "evaluating the design and generating files")
+			assert.ErrorContains(t, err, failure.stage)
 			assert.ErrorContains(t, err, failure.want)
 			assert.ErrorContains(t, err, "call generate_code again on the same server")
 			assert.NotContains(t, err.Error(), filepath.Base(privateCards))
