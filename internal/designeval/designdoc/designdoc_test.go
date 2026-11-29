@@ -1,6 +1,7 @@
 package designdoc_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -86,6 +87,27 @@ Underscore emphasis around snake_case _@event:incident_events.alert_opened_ reso
 	assert.Equal(t, "docs/design/intake.md", brokenDiags[0].File)
 	assert.Equal(t, 7, brokenDiags[0].Line)
 	assert.Equal(t, "@method:intake.missing_op", brokenDiags[0].TargetKey)
+}
+
+func TestParseDenseUnmatchedAtSigns(t *testing.T) {
+	dense := "# Notes\n\n" + strings.Repeat("@ ", 16*1024) + "@service:intake\n"
+	parsed := designdoc.Parse(map[string]string{"docs/design/intake.md": dense})
+	require.Len(t, parsed.Refs, 1)
+	assert.Equal(t, designdoc.SymbolService, parsed.Refs[0].Kind)
+	assert.Equal(t, "intake", parsed.Refs[0].Target)
+}
+
+func BenchmarkParseDenseUnmatchedAtSigns(b *testing.B) {
+	dense := map[string]string{
+		"docs/design/intake.md": "# Notes\n\n" + strings.Repeat("@ ", 16*1024) + "@service:intake\n",
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		parsed := designdoc.Parse(dense)
+		if len(parsed.Refs) != 1 {
+			b.Fatalf("unexpected refs: %+v", parsed.Refs)
+		}
+	}
 }
 
 func TestValidateReportsMissingServiceDocsAndBrokenAnchors(t *testing.T) {

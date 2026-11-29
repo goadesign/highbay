@@ -4,6 +4,7 @@
 package designdoc
 
 import (
+	"bytes"
 	"cmp"
 	"fmt"
 	"path"
@@ -94,12 +95,12 @@ const (
 	CodeMissingServiceDoc = "missing_service_doc"
 	// CodeMissingDocAnchor reports an @symbol anchor whose target does not exist in the evaluated design.
 	CodeMissingDocAnchor = "missing_doc_anchor"
+
+	// maxSymbolKindLen bounds the prefix scan after '@' ("service" is 7 bytes).
+	maxSymbolKindLen = len("service")
 )
 
 var (
-	// validSymbolKinds lists the supported @<kind>:<target> prefixes.
-	validSymbolKinds = []string{"service", "method", "event", "client", "flow"}
-
 	// markdownParser parses CommonMark + GFM tables/autolinks so @symbol extraction
 	// walks only visible AST text and inline code spans.
 	markdownParser = goldmark.New(goldmark.WithExtensions(extension.GFM)).Parser()
@@ -259,7 +260,7 @@ func extractRefs(file, content string) []SymbolRef {
 	doc := markdownParser.Parse(text.NewReader(source))
 
 	var refs []SymbolRef
-	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+	if err := ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
 			return ast.WalkContinue, nil
 		}
@@ -274,7 +275,10 @@ func extractRefs(file, content string) []SymbolRef {
 			refs = append(refs, scanTextSegment(file, source, newlines, coalesceAdjacentText(node), inCodeSpan)...)
 		}
 		return ast.WalkContinue, nil
-	})
+	}); err != nil {
+		// The visitor above never returns a non-nil error.
+		panic(fmt.Sprintf("walk design doc AST for %s: %v", file, err))
+	}
 	return refs
 }
 
@@ -356,7 +360,7 @@ func scanTextSegment(file string, source []byte, newlines []int, seg text.Segmen
 			i++
 			continue
 		}
-		kind, target, consumed, ok := parseSymbolAt(string(segmentBytes[i+1:]))
+		kind, target, consumed, ok := parseSymbolAt(segmentBytes[i+1:])
 		if !ok {
 			i++
 			continue
@@ -364,7 +368,7 @@ func scanTextSegment(file string, source []byte, newlines []int, seg text.Segmen
 		refs = append(refs, SymbolRef{
 			File:   file,
 			Line:   lineForOffset(newlines, absPos),
-			Kind:   SymbolKind(kind),
+			Kind:   kind,
 			Target: target,
 		})
 		i += 1 + consumed
@@ -381,14 +385,16 @@ func isEmailOrPathPrefixByte(b byte) bool {
 		b == '.' || b == '+' || b == '-' || b == '/' || b == ':' || b == '@'
 }
 
-// parseSymbolAt parses "<kind>:<target>" starting right after '@'.
-func parseSymbolAt(rest string) (string, string, int, bool) {
-	colon := strings.IndexByte(rest, ':')
+// parseSymbolAt parses "<kind>:<target>" starting right after '@' in O(target)
+// bytes without allocating strings for unmatched '@' characters.
+func parseSymbolAt(rest []byte) (SymbolKind, string, int, bool) {
+	prefixWindow := rest[:min(len(rest), maxSymbolKindLen+1)]
+	colon := bytes.IndexByte(prefixWindow, ':')
 	if colon <= 0 {
 		return "", "", 0, false
 	}
-	kind := rest[:colon]
-	if !slices.Contains(validSymbolKinds, kind) {
+	kind, ok := matchSymbolKind(rest[:colon])
+	if !ok {
 		return "", "", 0, false
 	}
 	after := rest[colon+1:]
@@ -399,12 +405,33 @@ func parseSymbolAt(rest string) (string, string, int, bool) {
 	for end < len(after) && isTargetBodyByte(after[end]) {
 		end++
 	}
-	rawTarget := after[:end]
-	target := strings.TrimRight(rawTarget, ".-/")
-	if target == "" {
+	trimmedEnd := end
+	for trimmedEnd > 0 && (after[trimmedEnd-1] == '.' || after[trimmedEnd-1] == '-' || after[trimmedEnd-1] == '/') {
+		trimmedEnd--
+	}
+	if trimmedEnd == 0 {
 		return "", "", 0, false
 	}
-	return kind, target, colon + 1 + len(target), true
+	return kind, string(after[:trimmedEnd]), colon + 1 + trimmedEnd, true
+}
+
+// matchSymbolKind matches raw kind bytes against the 5 supported symbol kinds
+// with zero heap allocation.
+func matchSymbolKind(raw []byte) (SymbolKind, bool) {
+	switch string(raw) {
+	case "service":
+		return SymbolService, true
+	case "method":
+		return SymbolMethod, true
+	case "event":
+		return SymbolEvent, true
+	case "client":
+		return SymbolClient, true
+	case "flow":
+		return SymbolFlow, true
+	default:
+		return "", false
+	}
 }
 
 // isTargetStartByte checks the first character of a symbol target.
