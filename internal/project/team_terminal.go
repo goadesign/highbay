@@ -70,9 +70,11 @@ func (s *Server) CreateTerminalTicket(ctx context.Context, role string) (*genhig
 
 // AttachTerminal consumes the request's ticket and relays one viewer's
 // frames between the page and the role's terminal until the page disconnects
-// or the terminal's stream closes. An unusable ticket is unprocessable; a
-// role without a live terminal is terminal_unavailable. Both are answered
-// before the connection is upgraded.
+// or the terminal's stream closes. A terminal the user attached (lacking
+// labelManaged) is always observed passively so the browser never resizes or
+// sends keystrokes into the user's own session. An unusable ticket is
+// unprocessable; a role without a live terminal is terminal_unavailable. Both
+// are answered before the connection is upgraded.
 func (s *Server) AttachTerminal(
 	ctx context.Context, p *genhighbay.AttachRoleTerminalPayload, viewer genhighbay.AttachRoleTerminalServerStream,
 ) error {
@@ -87,6 +89,8 @@ func (s *Server) AttachTerminal(
 	if err != nil {
 		return err
 	}
+	observe := p.Observe || terminal.Labels[labelManaged] != "true"
+	span.SetAttributes(attribute.Bool("terminal.observe", observe))
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
 	if err != nil {
 		return terminalUnavailable()
@@ -96,12 +100,12 @@ func (s *Server) AttachTerminal(
 		Cols:     uint16(p.Cols),
 		Rows:     uint16(p.Rows),
 		History:  terminalHistory,
-		Observe:  p.Observe,
+		Observe:  observe,
 	})
 	if err != nil {
 		return terminalUnavailable()
 	}
-	err = errors.Join(relayTerminal(ctx, stream, viewer, p.Observe), stream.Close())
+	err = errors.Join(relayTerminal(ctx, stream, viewer, observe), stream.Close())
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "terminal stream failed")

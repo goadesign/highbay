@@ -443,6 +443,7 @@ func TestCP1FailuresProduceSafeSavedRecovery(t *testing.T) {
 // TestSharedProviderKeepsControlPlaneHistoriesSeparate exercises two embedded
 // instances and unrelated host spans on one provider, without identity tags.
 func TestSharedProviderKeepsControlPlaneHistoriesSeparate(t *testing.T) {
+	t.Parallel()
 	full := tracetest.NewInMemoryExporter()
 	tp := sdktrace.NewTracerProvider(sdktrace.WithSyncer(full))
 	t.Cleanup(func() { assert.NoError(t, tp.Shutdown(context.Background())) })
@@ -486,6 +487,7 @@ func TestSharedProviderKeepsControlPlaneHistoriesSeparate(t *testing.T) {
 // TestDiagnosticTracingPreservesSDKParentAccounting keeps the SDK context's
 // concrete parent span, its child count and normal parent-child identifiers.
 func TestDiagnosticTracingPreservesSDKParentAccounting(t *testing.T) {
+	t.Parallel()
 	full := tracetest.NewInMemoryExporter()
 	tp := sdktrace.NewTracerProvider(sdktrace.WithSyncer(full))
 	t.Cleanup(func() { assert.NoError(t, tp.Shutdown(context.Background())) })
@@ -505,6 +507,7 @@ func TestDiagnosticTracingPreservesSDKParentAccounting(t *testing.T) {
 // TestDiagnosticTracingPreservesSDKPanicEvidence compares direct and indirect
 // deferred End calls with the unwrapped SDK, including continued panics.
 func TestDiagnosticTracingPreservesSDKPanicEvidence(t *testing.T) {
+	t.Parallel()
 	for _, direct := range []bool{true, false} {
 		name := "indirect End"
 		if direct {
@@ -553,6 +556,7 @@ func runDiagnosticPanic(ctx context.Context, tracer trace.Tracer, direct bool) (
 // request boundary and inside the control plane. A worker's other spans are
 // saved, so only the exclusion keeps its waits out.
 func TestWaitingReadBoundaryExportsWithoutRecording(t *testing.T) {
+	t.Parallel()
 	exported := tracetest.NewInMemoryExporter()
 	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exported))
 	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
@@ -600,6 +604,7 @@ func TestWaitingReadBoundaryExportsWithoutRecording(t *testing.T) {
 // The waiting read stays out even when it ends with an error. Every call
 // keeps its exported spans and their status.
 func TestHistoryLeavesOutOnlyTheUsersSuccessfulReads(t *testing.T) {
+	t.Parallel()
 	const (
 		owner = "alice@example.com"
 		// user, guide and builder are workflowAuthenticator's credentials;
@@ -782,6 +787,7 @@ func TestHistoryLeavesOutOnlyTheUsersSuccessfulReads(t *testing.T) {
 // TestMCPTransportFailureAppearsInHistory verifies that actual transport
 // failures are saved for the authenticated caller, including user sessions.
 func TestMCPTransportFailureAppearsInHistory(t *testing.T) {
+	t.Parallel()
 	for _, kind := range []CallerKind{CallerUser, CallerBuilder} {
 		t.Run(string(kind), func(t *testing.T) {
 			provider := sdktrace.NewTracerProvider()
@@ -815,6 +821,7 @@ func TestMCPTransportFailureAppearsInHistory(t *testing.T) {
 // of a GET route the user may call; a route that cannot be decoded fails as
 // not run.
 func TestUserGETRoutesOnlyRead(t *testing.T) {
+	t.Parallel()
 	workspace := t.TempDir()
 	cp := newBuildControlPlane(t, Options{WorkspaceDir: workspace})
 	card := buildableChange(t, cp, "chg")

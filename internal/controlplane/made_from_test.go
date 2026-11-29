@@ -34,6 +34,7 @@ func codecMadeFrom() madeFromRecord {
 // TestMadeFromRecordStrictDecode permits interrupted additions/deletions while
 // refusing contradictory entry order, versions, drop identities and write bounds.
 func TestMadeFromRecordStrictDecode(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name  string
 		edit  func(*madeFromRecord)
@@ -146,6 +147,7 @@ func TestMadeFromRecordStrictDecode(t *testing.T) {
 
 // TestMadeFromRecordReloadAndFailedSave proves storage, not merely JSON readback.
 func TestMadeFromRecordReloadAndFailedSave(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store, err := openCardStore(dir)
 	require.NoError(t, err)
@@ -185,6 +187,7 @@ func TestMadeFromRecordReloadAndFailedSave(t *testing.T) {
 // TestDesignVersionStorage verifies canonical/hash identity across reopen,
 // immutable corruption handling and absence distinct from a missing required blob.
 func TestDesignVersionStorage(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store, err := openCardStore(dir)
 	require.NoError(t, err)
@@ -226,6 +229,7 @@ func TestDesignVersionStorage(t *testing.T) {
 // TestDesignVersionRefusesLinks keeps both directory and text paths inside
 // the owner, including failed staging writes that leave existing text intact.
 func TestDesignVersionRefusesLinks(t *testing.T) {
+	t.Parallel()
 	t.Run("directory", func(t *testing.T) {
 		store, err := openCardStore(t.TempDir())
 		require.NoError(t, err)
@@ -269,6 +273,7 @@ func TestDesignVersionRefusesLinks(t *testing.T) {
 // A reader distinguishes nonblocking-open alone from rejecting the descriptor
 // before any record or text can be sent into the pipe.
 func TestDesignVersionAndRecordFIFOStaging(t *testing.T) {
+	t.Parallel()
 	for _, kind := range []string{"build", "provenance", "version"} {
 		for _, reader := range []bool{false, true} {
 			t.Run(kind+map[bool]string{false: "/without reader", true: "/with reader"}[reader], func(t *testing.T) {
@@ -334,6 +339,7 @@ func TestDesignVersionAndRecordFIFOStaging(t *testing.T) {
 // TestRecordStagingFIFOHelper invokes only the selected store write. Its parent
 // supplies and owns the directory, deadline, FIFO readers and cleanup.
 func TestRecordStagingFIFOHelper(t *testing.T) {
+	t.Parallel()
 	dir := os.Getenv("HIGHBAY_TEST_RECORD_STAGING_DIR")
 	if dir == "" {
 		t.Skip("runs only as the bounded FIFO staging subprocess")

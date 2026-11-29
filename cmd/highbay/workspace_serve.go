@@ -94,7 +94,14 @@ func configureProjectWorkspaceWithTimeout(
 	if err != nil {
 		return workspaceServeConfig{}, fmt.Errorf("%w; check that Git can read the workspace, then run highbay again", err)
 	}
-	for _, name := range []string{"cards", "runs", "reports", "designeval-work", "build-cache", "check-modcache"} {
+	buildCacheDir := filepath.Join(filepath.Dir(state.Dir), "build-cache")
+	if err := validateWorkspaceDirSeparation("build cache directory", buildCacheDir, protected...); err != nil {
+		return workspaceServeConfig{}, err
+	}
+	if err := markOperatorPrivateDir(buildCacheDir); err != nil {
+		return workspaceServeConfig{}, err
+	}
+	for _, name := range []string{"cards", "runs", "reports", "designeval-work", "check-modcache"} {
 		if err := markOperatorPrivateDir(filepath.Join(state.Dir, name)); err != nil {
 			return workspaceServeConfig{}, err
 		}
@@ -103,7 +110,7 @@ func configureProjectWorkspaceWithTimeout(
 		workspaceDir:        initial,
 		cardsDir:            state.CardsDir(),
 		runsDir:             filepath.Join(state.Dir, "runs"),
-		buildCacheDir:       filepath.Join(state.Dir, "build-cache"),
+		buildCacheDir:       buildCacheDir,
 		checkModuleCacheDir: filepath.Join(state.Dir, "check-modcache"),
 		initStageDir:        filepath.Join(state.Dir, "init-stage"),
 		evalWorkDir:         filepath.Join(state.Dir, "designeval-work"),

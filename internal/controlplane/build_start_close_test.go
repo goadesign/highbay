@@ -19,6 +19,7 @@ import (
 // after it acknowledges cancellation. Once every goroutine is durably blocked,
 // Close must still wait for explicit release; deleting its drain fails this test.
 func TestStartBuildCloseDrainsAfterCancellation(t *testing.T) {
+	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		cards := t.TempDir()
 		cp := newBuildControlPlane(t, Options{CardsDir: cards})

@@ -5,22 +5,46 @@ package project
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	genchorus "github.com/goadesign/chorus/gen/view"
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
 	"go.opentelemetry.io/otel"
 )
 
-// chorusTextLimit is the longest message Chorus stores, in characters.
-const chorusTextLimit = 4000
+type (
+	// savedAttachment records one user-uploaded file planned for and persisted to
+	// the project's private attachment folder during a single SendMessage call.
+	savedAttachment struct {
+		// displayName is the sanitized single-line file name shown in Markdown.
+		displayName string
+		// mediaType is the normalized MIME type (for example image/png or text/plain).
+		mediaType string
+		// path is the absolute path of the 0600 file in State.AttachmentsDir().
+		path string
+		// byteLen is the raw byte size of the uploaded file.
+		byteLen int
+	}
+)
+
+const (
+	// chorusTextLimit is the longest message Chorus stores, in characters.
+	chorusTextLimit = 4000
+)
 
 // ReadConversation returns the project's Chorus channel and the direct
 // messages sent to the user, oldest first, as last read from Chorus. It calls
@@ -72,12 +96,18 @@ func (s *Server) ReadConversation(ctx context.Context) (*genhighbay.TeamConversa
 }
 
 // SendMessage posts the user's message to the project's Chorus channel,
-// mentioning the role it is for so that role wakes. A message for the guide
-// or the whole team first starts a guide in a herdr-core terminal when none
-// is running and no attached guide session is present in Chorus, using
-// p.GuideChoice, else the saved choice, else an installed default. It returns
-// the message as Chorus stored it.
-func (s *Server) SendMessage(ctx context.Context, p *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error) {
+// mentioning the role it is for so that role wakes, after persisting any
+// attached files into the project's private attachment folder. A message for
+// the guide or the whole team first starts a guide in a herdr-core terminal
+// when none is running and no attached guide session is present in Chorus,
+// using p.GuideChoice, else the saved choice, else an installed default.
+// answers are the answers the control plane recorded for a revise_answers
+// context, in question order, and nil for every other message. If posting
+// fails, any files saved for this message are removed. It returns the message
+// as Chorus stored it.
+func (s *Server) SendMessage(
+	ctx context.Context, p *genhighbay.SendTeamMessagePayload, answers []controlplane.RequestedAnswer,
+) (*genhighbay.TeamMessage, error) {
 	ctx, cancel := s.acceptedTeamContext(ctx)
 	defer cancel()
 	ctx, span := otel.Tracer("highbay/project").Start(ctx, "highbay.project.send_message")
@@ -88,8 +118,12 @@ func (s *Server) SendMessage(ctx context.Context, p *genhighbay.SendTeamMessageP
 		return nil, userTeamError(teamUnavailable(ctx, "lifetime", "stopping"))
 	}
 	record, roles := s.currentTeam()
+	planned, err := s.planAttachments(ctx, p.Attachments)
+	if err != nil {
+		return nil, err
+	}
 	guide := s.guide(record, roles)
-	text, err := messageText(p, guide, roles)
+	text, err := messageText(p, guide, roles, answers, planned)
 	if err != nil {
 		return nil, err
 	}
@@ -99,6 +133,15 @@ func (s *Server) SendMessage(ctx context.Context, p *genhighbay.SendTeamMessageP
 		}
 		record, roles = s.currentTeam()
 	}
+	if err := s.writeAttachments(ctx, p.Attachments, planned); err != nil {
+		return nil, err
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			removeSavedAttachments(planned)
+		}
+	}()
 	chorus, err := s.team.chorus.client(ctx, s.team.dependencies.ConnectChorus)
 	if err != nil {
 		return nil, userTeamError(teamUnavailable(ctx, "connect_chorus", "chorus"))
@@ -111,6 +154,7 @@ func (s *Server) SendMessage(ctx context.Context, p *genhighbay.SendTeamMessageP
 		s.team.chorus.forget(chorus)
 		return nil, userTeamError(teamUnavailable(ctx, "post_message", "chorus"))
 	}
+	committed = true
 	return teamMessage(posted.Target, posted.Message, user, roles), nil
 }
 
@@ -126,17 +170,45 @@ func highbayHandle(record Record) string {
 	return teamName("highbay", record.ID)
 }
 
-// messageText builds the text Chorus stores for the user's message: a mention
-// of the role it is for, the user's words, and the page's context for them,
-// if any. It refuses a Change Card authoring context sent to anyone other than
-// guide, a message for a worker role that no build has registered, and a
-// message that outgrows what Chorus stores.
-func messageText(p *genhighbay.SendTeamMessagePayload, guide teamRole, roles []teamRole) (string, error) {
+// validateMessageTarget enforces cross-field and team-state rules not expressible
+// in Goa attribute constraints: a message must carry non-blank text or at least
+// one attachment, Change Card authoring contexts target only the guide, and
+// worker targets must already be registered on this project's team.
+func validateMessageTarget(p *genhighbay.SendTeamMessagePayload, roles []teamRole) error {
+	if strings.TrimSpace(p.Text) == "" && len(p.Attachments) == 0 {
+		return genhighbay.MakeUnprocessable(errors.New("Write a message or attach a file before sending."))
+	}
 	_, isNew := p.Context.AsNewChange()
 	_, isRefine := p.Context.AsRefineChange()
 	_, isAnswers := p.Context.AsReviseAnswers()
 	if (isNew || isRefine || isAnswers) && p.To != "guide" {
-		return "", genhighbay.MakeUnprocessable(errors.New("Change Card authoring context may only be sent to guide"))
+		return genhighbay.MakeUnprocessable(errors.New("Send change authoring messages to the Architect."))
+	}
+	if p.To != "team" && p.To != "guide" {
+		at := slices.IndexFunc(roles, func(role teamRole) bool { return role.Role == p.To })
+		if at < 0 {
+			return genhighbay.MakeUnprocessable(errors.New("that role is not part of this project's team yet; it joins when a build starts"))
+		}
+	}
+	return nil
+}
+
+// messageText builds the text Chorus stores for the user's message: a mention
+// of the role it is for, the user's words, the page's context for them, if
+// any (with answers naming the answers of a revise_answers context), and any
+// saved file attachments. It refuses a Change Card authoring context sent to
+// anyone other than guide, a message for a worker role that no build has
+// registered, an empty message without attachments, and a message that
+// outgrows what Chorus stores.
+func messageText(
+	p *genhighbay.SendTeamMessagePayload,
+	guide teamRole,
+	roles []teamRole,
+	answers []controlplane.RequestedAnswer,
+	saved []savedAttachment,
+) (string, error) {
+	if err := validateMessageTarget(p, roles); err != nil {
+		return "", err
 	}
 	var text strings.Builder
 	switch p.To {
@@ -145,13 +217,19 @@ func messageText(p *genhighbay.SendTeamMessagePayload, guide teamRole, roles []t
 		text.WriteString("@" + guide.Handle + " ")
 	default:
 		at := slices.IndexFunc(roles, func(role teamRole) bool { return role.Role == p.To })
-		if at < 0 {
-			return "", genhighbay.MakeUnprocessable(errors.New("that role is not part of this project's team yet; it joins when a build starts"))
-		}
 		text.WriteString("@" + roles[at].Handle + " ")
 	}
-	text.WriteString(p.Text)
-	text.WriteString(messageContext(p.Context))
+	ctxText := messageContext(p.Context, answers)
+	if p.Text == "" && ctxText != "" {
+		text.WriteString(strings.TrimPrefix(ctxText, "\n\n"))
+	} else {
+		text.WriteString(p.Text)
+		text.WriteString(ctxText)
+	}
+	if len(saved) > 0 {
+		hasBody := p.Text != "" || ctxText != ""
+		text.WriteString(attachmentsContext(saved, hasBody))
+	}
 	message := text.String()
 	if utf8.RuneCountInString(message) > chorusTextLimit {
 		return "", genhighbay.MakeUnprocessable(errors.New("the message with its context is too long; shorten it and send it again"))
@@ -160,8 +238,9 @@ func messageText(p *genhighbay.SendTeamMessagePayload, guide teamRole, roles []t
 }
 
 // messageContext says, in Markdown the recipient can act on, what on the page
-// the user's message is about. It is empty when the message carries no context.
-func messageContext(context genhighbay.Context) string {
+// the user's message is about. It is empty when the message carries no
+// context. answers are the recorded answers of a revise_answers context.
+func messageContext(context genhighbay.Context, answers []controlplane.RequestedAnswer) string {
 	var text strings.Builder
 	if _, ok := context.AsNewChange(); ok {
 		text.WriteString("\n\n**New Change Card requested:** Prepare a separate change in the draft and save it as a new Change Card with propose_change (do not call revise_change on an existing Change Card).")
@@ -170,17 +249,8 @@ func messageContext(context genhighbay.Context) string {
 		text.WriteString("\n\n**Revise this Change Card** (change `" + refine.ChangeID +
 			"`, latest request revision `" + refine.RequestRevision + "`): Update the draft for this request and submit a revised Change Card with revise_change.")
 	}
-	if answers, ok := context.AsReviseAnswers(); ok {
-		text.WriteString("\n\n**Revise the draft to implement my answers** (change `" + answers.ChangeID +
-			"`, request revision `" + answers.RequestRevision + "`):")
-		questions := make([]string, 0, len(answers.Answers))
-		for question := range answers.Answers {
-			questions = append(questions, question)
-		}
-		sort.Strings(questions)
-		for _, question := range questions {
-			text.WriteString("\n- `" + question + "`: " + answers.Answers[question])
-		}
+	if requested, ok := context.AsReviseAnswers(); ok {
+		text.WriteString(answersContext(requested, answers))
 	}
 	if element, ok := context.AsArchitectureElement(); ok {
 		text.WriteString("\n\n**About this architecture element:** " + element.ElementName + " (`" + element.ElementID + "`)")
@@ -196,6 +266,40 @@ func messageContext(context genhighbay.Context) string {
 		if flow.ChangeID != nil {
 			text.WriteString(", change `" + *flow.ChangeID + "`")
 		}
+	}
+	return text.String()
+}
+
+// answersContext tells the guide which answers the user chose on the page,
+// each under its question's text. Answers the revision does not implement yet
+// come first, with what a revision must do for the user to see them applied:
+// revise_change is refused until it does. Answers the revision already
+// implements follow, so the guide keeps accepting them, which revise_change
+// also requires; when there are no others, the user has taken back an earlier
+// request and no revision is needed.
+func answersContext(requested *genhighbay.ReviseAnswersContext, answers []controlplane.RequestedAnswer) string {
+	var waiting, kept strings.Builder
+	for _, answer := range answers {
+		line := "\n- " + answer.Question + " → " + answer.Answer
+		if answer.Implemented {
+			kept.WriteString(line)
+		} else {
+			waiting.WriteString(line)
+		}
+	}
+	where := " (change `" + requested.ChangeID + "`, request revision `" + requested.RequestRevision + "`)"
+	var text strings.Builder
+	if waiting.Len() == 0 {
+		text.WriteString("\n\n**My answers are now what the draft already implements**" + where +
+			": no revision is needed for them, an earlier request to change them no longer applies, and a revision that stops accepting them is refused." + kept.String())
+		return text.String()
+	}
+	text.WriteString("\n\n**Revise the draft to implement my answers**" + where + ":" + waiting.String() +
+		"\nRepeat each of these questions' text exactly, include my exact answer in its options, set its draft_option to it," +
+		" change the design, Story, examples and preserved behaviors to match, and submit the revision with revise_change," +
+		" which is refused until it implements every answer above.")
+	if kept.Len() > 0 {
+		text.WriteString("\n\nThe draft already implements these answers; keep accepting them:" + kept.String())
 	}
 	return text.String()
 }
@@ -227,6 +331,178 @@ func teamMessage(target string, message *genchorus.Message, user string, roles [
 		ReplyTo:    message.ReplyTo,
 		SentAtMs:   message.SentAtMs,
 	}
+}
+
+// attachmentsContext renders saved attachments as a structured Markdown list
+// naming each saved file on disk without copying file contents into Chorus
+// channel history, so coding agents read attached files from disk and the
+// browser workspace rewrites the list into path-scrubbed attachment pills.
+func attachmentsContext(saved []savedAttachment, hasLeadingBody bool) string {
+	var out strings.Builder
+	if hasLeadingBody {
+		out.WriteString("\n\n")
+	}
+	out.WriteString("**Attached files** (read from disk if needed):")
+	for _, att := range saved {
+		fmt.Fprintf(
+			&out,
+			"\n- `%s` (%s, %s) — saved at `%s`",
+			att.displayName,
+			att.mediaType,
+			formatAttachmentBytes(att.byteLen),
+			att.path,
+		)
+	}
+	return out.String()
+}
+
+// removeSavedAttachments deletes uncommitted attachment files when a send fails.
+func removeSavedAttachments(saved []savedAttachment) {
+	for _, att := range saved {
+		if err := os.Remove(att.path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			otel.Handle(err)
+		}
+	}
+}
+
+// cleanDisplayAttachmentName strips directory components, control characters,
+// and Markdown backticks from an uploaded filename and bounds its length.
+func cleanDisplayAttachmentName(raw string) string {
+	slashNormalized := strings.ReplaceAll(strings.TrimSpace(raw), "\\", "/")
+	base := filepath.Base(slashNormalized)
+	var b strings.Builder
+	for _, r := range base {
+		if r == '`' || unicode.IsControl(r) {
+			continue
+		}
+		b.WriteRune(r)
+	}
+	cleaned := strings.Join(strings.Fields(b.String()), " ")
+	if cleaned == "" || cleaned == "." || cleaned == ".." {
+		return "attachment"
+	}
+	runes := []rune(cleaned)
+	if len(runes) > 80 {
+		return string(runes[:80])
+	}
+	return cleaned
+}
+
+// cleanSavedFileName restricts a filename leaf to portable ASCII identifier
+// characters and strips leading dots so saved files never collide with temp files.
+func cleanSavedFileName(displayName string) string {
+	var b strings.Builder
+	for _, r := range displayName {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9',
+			r == '.', r == '_', r == '-':
+			b.WriteRune(r)
+		default:
+			b.WriteByte('_')
+		}
+	}
+	cleaned := strings.TrimLeft(b.String(), "._-")
+	if cleaned == "" {
+		return "attachment"
+	}
+	if len(cleaned) > 64 {
+		ext := filepath.Ext(cleaned)
+		if len(ext) > 0 && len(ext) <= 12 {
+			return cleaned[:64-len(ext)] + ext
+		}
+		return cleaned[:64]
+	}
+	return cleaned
+}
+
+// cleanAttachmentMediaType normalizes a MIME type essence to safe token characters.
+func cleanAttachmentMediaType(raw string) string {
+	essence, _, _ := strings.Cut(strings.TrimSpace(strings.ToLower(raw)), ";")
+	essence = strings.TrimSpace(essence)
+	if essence == "" {
+		return "application/octet-stream"
+	}
+	for _, r := range essence {
+		if (r < 'a' || r > 'z') && (r < '0' || r > '9') &&
+			r != '/' && r != '.' && r != '+' && r != '-' {
+			return "application/octet-stream"
+		}
+	}
+	if !strings.Contains(essence, "/") {
+		return "application/octet-stream"
+	}
+	return essence
+}
+
+// formatAttachmentBytes formats a byte count into a short human-readable unit.
+func formatAttachmentBytes(n int) string {
+	switch {
+	case n < 1024:
+		return fmt.Sprintf("%d B", n)
+	case n < 1024*1024:
+		kb := float64(n) / 1024.0
+		if kb < 10 {
+			return fmt.Sprintf("%.1f KB", kb)
+		}
+		return fmt.Sprintf("%d KB", (n+512)/1024)
+	default:
+		return fmt.Sprintf("%.1f MB", float64(n)/(1024.0*1024.0))
+	}
+}
+
+// planAttachments assigns sanitized names and target paths inside the project's
+// isolated attachment folder without touching disk before message validation.
+func (s *Server) planAttachments(
+	ctx context.Context, attachments []*genhighbay.TeamMessageAttachment,
+) ([]savedAttachment, error) {
+	if len(attachments) == 0 {
+		return nil, nil
+	}
+	dir := s.state.AttachmentsDir()
+	planned := make([]savedAttachment, 0, len(attachments))
+	nowMs := s.now().UTC().UnixMilli()
+	for idx, att := range attachments {
+		var suffix [4]byte
+		if _, err := rand.Read(suffix[:]); err != nil {
+			return nil, userTeamError(teamUnavailable(ctx, "attachment_id", "state"))
+		}
+		displayName := cleanDisplayAttachmentName(att.Name)
+		safeLeaf := cleanSavedFileName(displayName)
+		fileName := fmt.Sprintf("att-%d-%d-%s-%s", nowMs, idx+1, hex.EncodeToString(suffix[:]), safeLeaf)
+		planned = append(planned, savedAttachment{
+			displayName: displayName,
+			mediaType:   cleanAttachmentMediaType(att.MediaType),
+			path:        filepath.Join(dir, fileName),
+			byteLen:     len(att.Data),
+		})
+	}
+	return planned, nil
+}
+
+// writeAttachments writes planned attachments as private 0600 files inside the
+// project's isolated attachment folder, rolling back partial writes on error.
+func (s *Server) writeAttachments(
+	ctx context.Context,
+	attachments []*genhighbay.TeamMessageAttachment,
+	planned []savedAttachment,
+) error {
+	if len(planned) == 0 {
+		return nil
+	}
+	dir := s.state.AttachmentsDir()
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return userTeamError(teamUnavailable(ctx, "attachments_dir", "state"))
+	}
+	if err := privateDirectory(dir); err != nil {
+		return userTeamError(teamUnavailable(ctx, "attachments_dir", "state"))
+	}
+	for idx, item := range planned {
+		if err := writePrivate(item.path, attachments[idx].Data); err != nil {
+			removeSavedAttachments(planned[:idx])
+			return userTeamError(teamUnavailable(ctx, "write_attachment", "state"))
+		}
+	}
+	return nil
 }
 
 // startGuide starts the guide's terminal unless a guide is already there to

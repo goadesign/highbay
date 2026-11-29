@@ -72,6 +72,8 @@ Commands:
 
   up              check dependencies, install missing companions, and start Herdr Core
                   and Chorus after registering Highbay with local coding agents
+  down            stop running Highbay project servers, managed terminals, Chorus,
+                  and Herdr Core
   setup -global   register highbay stdio and the /highbay skill with local coding agents
   update          check for or install a published Highbay release
   init            create a blank service and its evaluator suite (-example: a worked example)
@@ -158,7 +160,9 @@ func runWithRuntime(args []string, stdout io.Writer, runtime projectRuntime) err
 func dispatch(sub string, args []string, stdout io.Writer, runtime projectRuntime) error {
 	switch sub {
 	case "up":
-		return runUp(args, stdout)
+		return runtime.runUp(args, stdout)
+	case "down":
+		return runtime.down(args, stdout)
 	case "update":
 		return runtime.update(args, os.Stdin, stdout)
 	case "setup":

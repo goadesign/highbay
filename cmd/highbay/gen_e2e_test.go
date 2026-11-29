@@ -229,6 +229,12 @@ func TestGenOnAFreshStarterChangesNothingAndKeepsModulesApart(t *testing.T) {
 	require.NoError(t, os.WriteFile(commentPath, append(source, []byte("\n// Builder-only comment; evaluator behavior stays unchanged.\n")...), 0o644))
 	candidateCommit := trustedSuiteCommit(t, dir)
 	require.NotEqual(t, initialized.Commit, candidateCommit)
+	// The refusal below needs a change with no build, so the operator holds the
+	// build queue: agreeing would otherwise start the change's build.
+	_, err = cp.SetBuildPaused(controlplane.WithPrincipal(t.Context(), controlplane.Principal{
+		ID: "operator@example.com", CallerID: "user", Kind: controlplane.CallerUser,
+	}), &genhighbay.SetBuildPausedPayload{Paused: true})
+	require.NoError(t, err)
 	phaseStart = time.Now()
 	assertVerifyRefusedWithoutBuild(t, client, opts.RunsDir, "operator@example.com", "unbuilt", candidateCommit)
 	t.Logf("initial refresh and refused verification: %s", time.Since(phaseStart))
@@ -267,7 +273,7 @@ func TestGenOnAFreshStarterChangesNothingAndKeepsModulesApart(t *testing.T) {
 	userTransport := genhttpclient.NewClient(serverURL.Scheme, serverURL.Host,
 		&bearerDoer{client: srv.Client(), token: "test-token"},
 		goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
-	user := &genhighbay.Client{StartBuildEndpoint: userTransport.StartBuild()}
+	user := &genhighbay.Client{StartBuildEndpoint: userTransport.StartBuild(), SetBuildPausedEndpoint: userTransport.SetBuildPaused()}
 	// The control-plane owner reloads the actual initialized child from workspace.json.
 	result, err = client.ToolsCall(stepContext(t, journeyQuickWait), call)
 	require.NoError(t, err)

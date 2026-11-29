@@ -254,10 +254,39 @@ func TestHC(t *testing.T) {
 	assertManagementRefused(t, third, restarted.ManagementCredential, true)
 	assert.Equal(t, originalPort, third.Record.Port)
 	assertAgentGuidance(t, third, string(credential))
-	require.NoError(t, client.Stop(ctx))
+
+	// Exercise `highbay down` against the real isolated Herdr Core (omitting host Chorus):
+	// it stops the running server in order, removes all Highbay server terminals, and
+	// stops the isolated Herdr Core daemon cleanly, remaining idempotent on a second run.
+	downDeps := productionDownDependencies()
+	downDeps.findCompanion = func(name string) (string, bool, error) {
+		if name == "hc" {
+			return hc, true, nil
+		}
+		return "", false, nil
+	}
+	var downOut bytes.Buffer
+	require.NoError(t, herdrTestRuntime().downWith(ctx, false, &downOut, downDeps))
+	assert.Contains(t, downOut.String(), "Stopped Highbay project server for "+third.Record.Directory+".")
+	assert.Contains(t, downOut.String(), "Highbay is down.")
 	waitForStoreRelease(t, third)
 	_, err = third.ReadRunning()
 	assert.ErrorIs(t, err, os.ErrNotExist)
+	require.Eventually(t, func() bool {
+		_, socketErr := os.Stat(os.Getenv("HC_SOCKET"))
+		return errors.Is(socketErr, os.ErrNotExist)
+	}, 5*time.Second, 25*time.Millisecond, "highbay down must stop the isolated Herdr Core")
+
+	downOut.Reset()
+	require.NoError(t, herdrTestRuntime().downWith(ctx, false, &downOut, downDeps))
+	assert.Contains(t, downOut.String(), "Highbay is down.")
+	require.Eventually(t, func() bool {
+		_, socketErr := os.Stat(os.Getenv("HC_SOCKET"))
+		return errors.Is(socketErr, os.ErrNotExist)
+	}, 5*time.Second, 25*time.Millisecond, "second highbay down must leave the isolated Herdr Core stopped")
+	coreStarted = false
+	current = nil
+	terminals = nil
 }
 
 // isolatedHerdr bounds each command and inherits the test's unique session and scratch XDG environment.

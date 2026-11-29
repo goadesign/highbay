@@ -23,6 +23,7 @@ import (
 // TestReportCoverageValidatesBeforeMutation proves required wire presence and
 // the domain refusal before a report number, verdict or saved input changes.
 func TestReportCoverageValidatesBeforeMutation(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	card := confirmAgreedTerms(t, cp, "chg")
 	_, err := cp.StartBuild(agreedUser, &genhighbay.StartBuildPayload{
@@ -58,6 +59,7 @@ func TestReportCoverageValidatesBeforeMutation(t *testing.T) {
 // TestCoverageScenarioMembership permits extra listed scenarios and refuses
 // only references absent from the exact program already described by Check.
 func TestCoverageScenarioMembership(t *testing.T) {
+	t.Parallel()
 	rows := []*genhighbay.TestCoverageStatement{{Scenario: "additional_boundary"}}
 	assert.Empty(t, coverageScenarioFindings(rows, []string{"required_refund", "additional_boundary"}))
 	findings := coverageScenarioFindings(rows, []string{"required_refund"})
@@ -70,6 +72,7 @@ func TestCoverageScenarioMembership(t *testing.T) {
 // TestStoredCoverageUsesTheBuiltAgreement checks the storage boundary, including
 // old omission, without imposing new wire presence rules on historical records.
 func TestStoredCoverageUsesTheBuiltAgreement(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	card := confirmAgreedTerms(t, cp, "chg")
 	_, err := cp.StartBuild(agreedUser, &genhighbay.StartBuildPayload{
@@ -116,6 +119,7 @@ func TestStoredCoverageUsesTheBuiltAgreement(t *testing.T) {
 // TestReportedCoverageCorrection uses the existing report-check seam and real
 // temporary branch state. It proves orchestration without another compilation.
 func TestReportedCoverageCorrection(t *testing.T) {
+	t.Parallel()
 	copy := &standInCopy{check: func(context.Context, int) (testwriter.Verdict, error) {
 		return testwriter.Verdict{DeclaredScenarios: []string{"extra_refund"}}, nil
 	}}
@@ -152,6 +156,7 @@ func TestReportedCoverageCorrection(t *testing.T) {
 // selection used by verification, then reaccepts the same commit with a new
 // statement. The earlier selected report survives a generated-codec round trip.
 func TestWrittenTestSelectionKeepsItsAcceptedCoverage(t *testing.T) {
+	t.Parallel()
 	config := verificationConfig(t)
 	cp := newBuildControlPlane(t, verificationSourceOptions(config, false))
 	card := confirmAgreedTerms(t, cp, "chg")

@@ -11,33 +11,50 @@ import (
 	"testing"
 
 	"github.com/goadesign/highbay/internal/depinstall"
+	"github.com/goadesign/highbay/internal/hc"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func TestUpStartsRegisteredCompanionsInOrder(t *testing.T) {
 	dir := upTestEnvironment(t)
+	rt := testProjectRuntimeAt(dir)
+	expired := expiredProjectStateFixture(t, rt)
+	active := expiredProjectStateFixture(t, rt)
+	var events []string
 	require.NoError(t, os.Mkdir(filepath.Join(dir, ".cursor"), 0o700))
 	t.Setenv("ANTHROPIC_API_KEY", "provider-sentinel")
-	hc := filepath.Join(dir, "hc")
+	hcPath := filepath.Join(dir, "hc")
 	chorus := filepath.Join(dir, "chorus")
-	require.NoError(t, os.WriteFile(hc, []byte("#!/bin/sh\nprintf 'hc %s\\n' \"$*\"\n"), 0o755))
+	require.NoError(t, os.WriteFile(hcPath, []byte("#!/bin/sh\nprintf 'hc %s\\n' \"$*\"\n"), 0o755))
 	require.NoError(t, os.WriteFile(chorus, []byte(`#!/bin/sh
 printf 'chorus %s no_setup=%s key=%s hc=%s\n' "$*" "$CHORUS_NO_SETUP" "${ANTHROPIC_API_KEY:-unset}" "$(command -v hc)"
 `), 0o755))
 	var out bytes.Buffer
-	require.NoError(t, up(true, &out, func(_ context.Context, opts depinstall.Options) (depinstall.Tools, error) {
+	require.NoError(t, rt.up(true, &out, func(_ context.Context, opts depinstall.Options) (depinstall.Tools, error) {
 		assert.True(t, opts.Yes)
 		assert.Same(t, os.Stdin, opts.Input)
 		assert.Equal(t, dir, opts.InstallDir)
 		assert.True(t, filepath.IsAbs(opts.HighbayPath))
-		return depinstall.Tools{HC: hc, Chorus: chorus}, nil
+		return depinstall.Tools{HC: hcPath, Chorus: chorus}, nil
 	}, func() (setupEnvironment, error) {
 		return testSetupEnvironment(dir), nil
+	}, func(_ context.Context, _ string, _ []string) (herdrDownClient, error) {
+		terminals := []hc.Terminal{
+			{Address: "t-active", State: hc.StateLive, Labels: map[string]string{
+				"highbay.project": active.Record.ID, "highbay.managed": "true",
+			}},
+			{Address: "remote/t-expired", State: hc.StateLive, Labels: map[string]string{
+				"highbay.project": expired.Record.ID, "highbay.managed": "true",
+			}},
+		}
+		return &fakeHerdrDownClient{events: &events, terminals: terminals}, nil
 	}))
 	lines := []string{
 		"Installed the /highbay skill", "hc server start",
-		"chorus up no_setup=1 key=unset hc=" + hc, "Highbay is ready",
+		"chorus up no_setup=1 key=unset hc=" + hcPath,
+		"Removed stale state for deleted project " + expired.Record.Directory + ".",
+		"Highbay is ready",
 	}
 	last := -1
 	for _, line := range lines {
@@ -45,6 +62,9 @@ printf 'chorus %s no_setup=%s key=%s hc=%s\n' "$*" "$CHORUS_NO_SETUP" "${ANTHROP
 		assert.Greater(t, at, last, "%q in order in %s", line, out.String())
 		last = at
 	}
+	assert.NoDirExists(t, expired.Dir)
+	assert.DirExists(t, active.Dir)
+	assert.Equal(t, []string{"hc.list:live", "hc.close"}, events)
 }
 
 func TestUpDependencyFailureAndDependencyOnlySkipSetup(t *testing.T) {
@@ -60,14 +80,14 @@ func TestUpDependencyFailureAndDependencyOnlySkipSetup(t *testing.T) {
 			dir := upTestEnvironment(t)
 			t.Setenv("HIGHBAY_NO_START", tc.noStart)
 			called := false
-			err := up(false, io.Discard, func(_ context.Context, opts depinstall.Options) (depinstall.Tools, error) {
+			err := testProjectRuntimeAt(dir).up(false, io.Discard, func(_ context.Context, opts depinstall.Options) (depinstall.Tools, error) {
 				called = true
 				assert.False(t, opts.Yes)
 				return depinstall.Tools{}, tc.refusal
 			}, func() (setupEnvironment, error) {
 				t.Error("setup ran before dependency consent or with HIGHBAY_NO_START")
 				return setupEnvironment{}, errors.New("unexpected setup")
-			})
+			}, unexpectedUpSweepDial(t))
 			assert.True(t, called)
 			assert.ErrorIs(t, err, tc.refusal)
 			_, err = os.Stat(filepath.Join(dir, ".agents"))
@@ -77,27 +97,51 @@ func TestUpDependencyFailureAndDependencyOnlySkipSetup(t *testing.T) {
 }
 
 func TestUpSkipsSetupAndServicesWhenExplicitlyDisabled(t *testing.T) {
-	upTestEnvironment(t)
+	dir := upTestEnvironment(t)
 	t.Setenv("HIGHBAY_NO_DEPS", "1")
 	t.Setenv("HIGHBAY_NO_START", "1")
 	// No install directory is needed when both phases are skipped.
 	t.Setenv("HIGHBAY_INSTALL_DIR", "relative")
-	require.NoError(t, runUp([]string{"--yes"}, io.Discard))
-	require.NoError(t, runUp([]string{"-y"}, io.Discard))
+	require.NoError(t, testProjectRuntimeAt(dir).runUp([]string{"--yes"}, io.Discard))
+	require.NoError(t, testProjectRuntimeAt(dir).runUp([]string{"-y"}, io.Discard))
 }
 
 func TestUpNamesTheSkipWhenSetupFails(t *testing.T) {
 	dir := upTestEnvironment(t)
 	config := filepath.Join(dir, ".cursor", "mcp.json")
 	writeTestFile(t, config, "{")
-	err := up(false, io.Discard, func(context.Context, depinstall.Options) (depinstall.Tools, error) {
+	err := testProjectRuntimeAt(dir).up(false, io.Discard, func(context.Context, depinstall.Options) (depinstall.Tools, error) {
 		return depinstall.Tools{}, nil
 	}, func() (setupEnvironment, error) {
 		return testSetupEnvironment(dir), nil
-	})
+	}, unexpectedUpSweepDial(t))
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "parse JSON in "+config)
 	assert.Contains(t, err.Error(), "set HIGHBAY_NO_SETUP=1 to skip setup")
+}
+
+// TestStartupSweepKeepsStateWhenHerdrCannotBeInspected verifies startup does
+// not retire a record whose managed terminal ownership cannot be checked.
+func TestStartupSweepKeepsStateWhenHerdrCannotBeInspected(t *testing.T) {
+	rt := testProjectRuntimeAt(physicalDownTestDir(t))
+	state := expiredProjectStateFixture(t, rt)
+	var out bytes.Buffer
+	err := rt.sweepStartupState(t.Context(), &out, "/fake/hc",
+		func(context.Context, string, []string) (herdrDownClient, error) {
+			return nil, os.ErrPermission
+		})
+	require.ErrorIs(t, err, os.ErrPermission)
+	assert.DirExists(t, state.Dir)
+	assert.Empty(t, out.String())
+}
+
+// unexpectedUpSweepDial fails if a path that never starts services tries maintenance.
+func unexpectedUpSweepDial(t *testing.T) func(context.Context, string, []string) (herdrDownClient, error) {
+	t.Helper()
+	return func(context.Context, string, []string) (herdrDownClient, error) {
+		t.Error("Herdr maintenance ran before startup completed")
+		return nil, errors.New("unexpected maintenance")
+	}
 }
 
 func TestUpDependencyDiscoveryUsesOnlyDurableNPMCompanions(t *testing.T) {

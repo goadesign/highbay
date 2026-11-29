@@ -4254,6 +4254,8 @@ func EncodeSendTeamMessageRequest(encoder func(*http.Request) goahttp.Encoder) f
 // response body should be restored after having been read.
 // DecodeSendTeamMessageResponse may return the following errors:
 //   - "team_unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
@@ -4307,6 +4309,34 @@ func DecodeSendTeamMessageResponse(decoder func(*http.Response) goahttp.Decoder,
 				return nil, goahttp.ErrValidationError("highbay", "send_team_message", err)
 			}
 			return nil, NewSendTeamMessageTeamUnavailable(&body)
+		case http.StatusNotFound:
+			var (
+				body SendTeamMessageNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "send_team_message", err)
+			}
+			err = ValidateSendTeamMessageNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "send_team_message", err)
+			}
+			return nil, NewSendTeamMessageNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body SendTeamMessageConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "send_team_message", err)
+			}
+			err = ValidateSendTeamMessageConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "send_team_message", err)
+			}
+			return nil, NewSendTeamMessageConflict(&body)
 		case http.StatusUnprocessableEntity:
 			var (
 				body SendTeamMessageUnprocessableResponseBody
@@ -4468,226 +4498,6 @@ func DecodeStartTeamAgentsResponse(decoder func(*http.Response) goahttp.Decoder,
 				return nil, goahttp.ErrDecodingError("highbay", "start_team_agents", err)
 			}
 			return nil, goahttp.ErrInvalidResponse("highbay", "start_team_agents", resp.StatusCode, string(body))
-		}
-	}
-}
-
-// BuildInterruptTeamRoleRequest instantiates a HTTP request object with method
-// and path set to call the "highbay" service "interrupt_team_role" endpoint
-func (c *Client) BuildInterruptTeamRoleRequest(ctx context.Context, v any) (*http.Request, error) {
-	var (
-		role string
-	)
-	{
-		p, ok := v.(*highbay.InterruptTeamRolePayload)
-		if !ok {
-			return nil, goahttp.ErrInvalidType("highbay", "interrupt_team_role", "*highbay.InterruptTeamRolePayload", v)
-		}
-		role = p.Role
-	}
-
-	rawPath := fmt.Sprintf("/team/roles/%v/interrupt", url.PathEscape(fmt.Sprint(role)))
-	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: InterruptTeamRoleHighbayPath(role), RawPath: rawPath}
-	req, err := http.NewRequest("POST", u.String(), nil)
-	if err != nil {
-		return nil, goahttp.ErrInvalidURL("highbay", "interrupt_team_role", u.String(), err)
-	}
-	if ctx != nil {
-		req = req.WithContext(ctx)
-	}
-
-	return req, nil
-}
-
-// DecodeInterruptTeamRoleResponse returns a decoder for responses returned by
-// the highbay interrupt_team_role endpoint. restoreBody controls whether the
-// response body should be restored after having been read.
-// DecodeInterruptTeamRoleResponse may return the following errors:
-//   - "role_not_running" (type *goa.ServiceError): http.StatusConflict
-//   - "team_unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
-//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
-//   - error: internal error
-func DecodeInterruptTeamRoleResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
-	return func(resp *http.Response) (result any, decodeErr error) {
-		responseBody := resp.Body
-		if restoreBody {
-			b, readErr := io.ReadAll(responseBody)
-			closeErr := responseBody.Close()
-			if err := errors.Join(readErr, closeErr); err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "interrupt_team_role", err)
-			}
-			resp.Body = io.NopCloser(bytes.NewBuffer(b))
-			defer func() {
-				resp.Body = io.NopCloser(bytes.NewBuffer(b))
-			}()
-		} else {
-			defer func() {
-				if err := responseBody.Close(); err != nil {
-					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "interrupt_team_role", err))
-				}
-			}()
-		}
-		switch resp.StatusCode {
-		case http.StatusNoContent:
-			return nil, nil
-		case http.StatusConflict:
-			var (
-				body InterruptTeamRoleRoleNotRunningResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "interrupt_team_role", err)
-			}
-			err = ValidateInterruptTeamRoleRoleNotRunningResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "interrupt_team_role", err)
-			}
-			return nil, NewInterruptTeamRoleRoleNotRunning(&body)
-		case http.StatusServiceUnavailable:
-			var (
-				body InterruptTeamRoleTeamUnavailableResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "interrupt_team_role", err)
-			}
-			err = ValidateInterruptTeamRoleTeamUnavailableResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "interrupt_team_role", err)
-			}
-			return nil, NewInterruptTeamRoleTeamUnavailable(&body)
-		case http.StatusForbidden:
-			var (
-				body InterruptTeamRoleForbiddenResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "interrupt_team_role", err)
-			}
-			err = ValidateInterruptTeamRoleForbiddenResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "interrupt_team_role", err)
-			}
-			return nil, NewInterruptTeamRoleForbidden(&body)
-		default:
-			body, err := io.ReadAll(resp.Body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "interrupt_team_role", err)
-			}
-			return nil, goahttp.ErrInvalidResponse("highbay", "interrupt_team_role", resp.StatusCode, string(body))
-		}
-	}
-}
-
-// BuildStopTeamRoleRequest instantiates a HTTP request object with method and
-// path set to call the "highbay" service "stop_team_role" endpoint
-func (c *Client) BuildStopTeamRoleRequest(ctx context.Context, v any) (*http.Request, error) {
-	var (
-		role string
-	)
-	{
-		p, ok := v.(*highbay.StopTeamRolePayload)
-		if !ok {
-			return nil, goahttp.ErrInvalidType("highbay", "stop_team_role", "*highbay.StopTeamRolePayload", v)
-		}
-		role = p.Role
-	}
-
-	rawPath := fmt.Sprintf("/team/roles/%v/stop", url.PathEscape(fmt.Sprint(role)))
-	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: StopTeamRoleHighbayPath(role), RawPath: rawPath}
-	req, err := http.NewRequest("POST", u.String(), nil)
-	if err != nil {
-		return nil, goahttp.ErrInvalidURL("highbay", "stop_team_role", u.String(), err)
-	}
-	if ctx != nil {
-		req = req.WithContext(ctx)
-	}
-
-	return req, nil
-}
-
-// DecodeStopTeamRoleResponse returns a decoder for responses returned by the
-// highbay stop_team_role endpoint. restoreBody controls whether the response
-// body should be restored after having been read.
-// DecodeStopTeamRoleResponse may return the following errors:
-//   - "role_not_running" (type *goa.ServiceError): http.StatusConflict
-//   - "team_unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
-//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
-//   - error: internal error
-func DecodeStopTeamRoleResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
-	return func(resp *http.Response) (result any, decodeErr error) {
-		responseBody := resp.Body
-		if restoreBody {
-			b, readErr := io.ReadAll(responseBody)
-			closeErr := responseBody.Close()
-			if err := errors.Join(readErr, closeErr); err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "stop_team_role", err)
-			}
-			resp.Body = io.NopCloser(bytes.NewBuffer(b))
-			defer func() {
-				resp.Body = io.NopCloser(bytes.NewBuffer(b))
-			}()
-		} else {
-			defer func() {
-				if err := responseBody.Close(); err != nil {
-					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "stop_team_role", err))
-				}
-			}()
-		}
-		switch resp.StatusCode {
-		case http.StatusNoContent:
-			return nil, nil
-		case http.StatusConflict:
-			var (
-				body StopTeamRoleRoleNotRunningResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "stop_team_role", err)
-			}
-			err = ValidateStopTeamRoleRoleNotRunningResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "stop_team_role", err)
-			}
-			return nil, NewStopTeamRoleRoleNotRunning(&body)
-		case http.StatusServiceUnavailable:
-			var (
-				body StopTeamRoleTeamUnavailableResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "stop_team_role", err)
-			}
-			err = ValidateStopTeamRoleTeamUnavailableResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "stop_team_role", err)
-			}
-			return nil, NewStopTeamRoleTeamUnavailable(&body)
-		case http.StatusForbidden:
-			var (
-				body StopTeamRoleForbiddenResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "stop_team_role", err)
-			}
-			err = ValidateStopTeamRoleForbiddenResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "stop_team_role", err)
-			}
-			return nil, NewStopTeamRoleForbidden(&body)
-		default:
-			body, err := io.ReadAll(resp.Body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "stop_team_role", err)
-			}
-			return nil, goahttp.ErrInvalidResponse("highbay", "stop_team_role", resp.StatusCode, string(body))
 		}
 	}
 }
@@ -5417,6 +5227,7 @@ func EncodeMergeChangeRequest(encoder func(*http.Request) goahttp.Encoder) func(
 // DecodeMergeChangeResponse may return the following errors:
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
 //   - "not_approved" (type *goa.ServiceError): http.StatusConflict
+//   - "branch_changed" (type *goa.ServiceError): http.StatusConflict
 //   - "detached_head" (type *goa.ServiceError): http.StatusConflict
 //   - "dirty_worktree" (type *goa.ServiceError): http.StatusConflict
 //   - "merge_conflict" (type *goa.ServiceError): http.StatusConflict
@@ -5490,6 +5301,20 @@ func DecodeMergeChangeResponse(decoder func(*http.Response) goahttp.Decoder, res
 					return nil, goahttp.ErrValidationError("highbay", "merge_change", err)
 				}
 				return nil, NewMergeChangeNotApproved(&body)
+			case "branch_changed":
+				var (
+					body MergeChangeBranchChangedResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "merge_change", err)
+				}
+				err = ValidateMergeChangeBranchChangedResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "merge_change", err)
+				}
+				return nil, NewMergeChangeBranchChanged(&body)
 			case "detached_head":
 				var (
 					body MergeChangeDetachedHeadResponseBody
@@ -5573,6 +5398,320 @@ func DecodeMergeChangeResponse(decoder func(*http.Response) goahttp.Decoder, res
 				return nil, goahttp.ErrDecodingError("highbay", "merge_change", err)
 			}
 			return nil, goahttp.ErrInvalidResponse("highbay", "merge_change", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildApproveAndMergeRequest instantiates a HTTP request object with method
+// and path set to call the "highbay" service "approve_and_merge" endpoint
+func (c *Client) BuildApproveAndMergeRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		changeID string
+	)
+	{
+		p, ok := v.(*highbay.ApproveAndMergePayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "approve_and_merge", "*highbay.ApproveAndMergePayload", v)
+		}
+		changeID = p.ChangeID
+	}
+
+	rawPath := fmt.Sprintf("/changes/%v/approve-and-merge", url.PathEscape(fmt.Sprint(changeID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ApproveAndMergeHighbayPath(changeID), RawPath: rawPath}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "approve_and_merge", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeApproveAndMergeRequest returns an encoder for requests sent to the
+// highbay approve_and_merge server.
+func EncodeApproveAndMergeRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.ApproveAndMergePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "approve_and_merge", "*highbay.ApproveAndMergePayload", v)
+		}
+		body := NewApproveAndMergeRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "approve_and_merge", err)
+		}
+		return nil
+	}
+}
+
+// DecodeApproveAndMergeResponse returns a decoder for responses returned by
+// the highbay approve_and_merge endpoint. restoreBody controls whether the
+// response body should be restored after having been read.
+// DecodeApproveAndMergeResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "no_build" (type *goa.ServiceError): http.StatusConflict
+//   - "tests_not_accepted" (type *goa.ServiceError): http.StatusConflict
+//   - "build_branch_mismatch" (type *goa.ServiceError): http.StatusConflict
+//   - "not_approved" (type *goa.ServiceError): http.StatusConflict
+//   - "branch_changed" (type *goa.ServiceError): http.StatusConflict
+//   - "detached_head" (type *goa.ServiceError): http.StatusConflict
+//   - "dirty_worktree" (type *goa.ServiceError): http.StatusConflict
+//   - "merge_conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "working_copy_busy" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "not_implemented" (type *goa.ServiceError): http.StatusNotImplemented
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeApproveAndMergeResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "approve_and_merge", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "approve_and_merge", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ApproveAndMergeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "approve_and_merge", err)
+			}
+			err = ValidateApproveAndMergeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "approve_and_merge", err)
+			}
+			res := NewApproveAndMergeMergeChangeResultOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body ApproveAndMergeNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "approve_and_merge", err)
+			}
+			err = ValidateApproveAndMergeNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "approve_and_merge", err)
+			}
+			return nil, NewApproveAndMergeNotFound(&body)
+		case http.StatusConflict:
+			en := resp.Header.Get("goa-error")
+			switch en {
+			case "conflict":
+				var (
+					body ApproveAndMergeConflictResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "approve_and_merge", err)
+				}
+				err = ValidateApproveAndMergeConflictResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "approve_and_merge", err)
+				}
+				return nil, NewApproveAndMergeConflict(&body)
+			case "no_build":
+				var (
+					body ApproveAndMergeNoBuildResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "approve_and_merge", err)
+				}
+				err = ValidateApproveAndMergeNoBuildResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "approve_and_merge", err)
+				}
+				return nil, NewApproveAndMergeNoBuild(&body)
+			case "tests_not_accepted":
+				var (
+					body ApproveAndMergeTestsNotAcceptedResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "approve_and_merge", err)
+				}
+				err = ValidateApproveAndMergeTestsNotAcceptedResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "approve_and_merge", err)
+				}
+				return nil, NewApproveAndMergeTestsNotAccepted(&body)
+			case "build_branch_mismatch":
+				var (
+					body ApproveAndMergeBuildBranchMismatchResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "approve_and_merge", err)
+				}
+				err = ValidateApproveAndMergeBuildBranchMismatchResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "approve_and_merge", err)
+				}
+				return nil, NewApproveAndMergeBuildBranchMismatch(&body)
+			case "not_approved":
+				var (
+					body ApproveAndMergeNotApprovedResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "approve_and_merge", err)
+				}
+				err = ValidateApproveAndMergeNotApprovedResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "approve_and_merge", err)
+				}
+				return nil, NewApproveAndMergeNotApproved(&body)
+			case "branch_changed":
+				var (
+					body ApproveAndMergeBranchChangedResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "approve_and_merge", err)
+				}
+				err = ValidateApproveAndMergeBranchChangedResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "approve_and_merge", err)
+				}
+				return nil, NewApproveAndMergeBranchChanged(&body)
+			case "detached_head":
+				var (
+					body ApproveAndMergeDetachedHeadResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "approve_and_merge", err)
+				}
+				err = ValidateApproveAndMergeDetachedHeadResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "approve_and_merge", err)
+				}
+				return nil, NewApproveAndMergeDetachedHead(&body)
+			case "dirty_worktree":
+				var (
+					body ApproveAndMergeDirtyWorktreeResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "approve_and_merge", err)
+				}
+				err = ValidateApproveAndMergeDirtyWorktreeResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "approve_and_merge", err)
+				}
+				return nil, NewApproveAndMergeDirtyWorktree(&body)
+			case "merge_conflict":
+				var (
+					body ApproveAndMergeMergeConflictResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "approve_and_merge", err)
+				}
+				err = ValidateApproveAndMergeMergeConflictResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "approve_and_merge", err)
+				}
+				return nil, NewApproveAndMergeMergeConflict(&body)
+			case "working_copy_busy":
+				var (
+					body ApproveAndMergeWorkingCopyBusyResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "approve_and_merge", err)
+				}
+				err = ValidateApproveAndMergeWorkingCopyBusyResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "approve_and_merge", err)
+				}
+				return nil, NewApproveAndMergeWorkingCopyBusy(&body)
+			default:
+				body, err := io.ReadAll(resp.Body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "approve_and_merge", err)
+				}
+				return nil, goahttp.ErrInvalidResponse("highbay", "approve_and_merge", resp.StatusCode, string(body))
+			}
+		case http.StatusUnprocessableEntity:
+			var (
+				body ApproveAndMergeUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "approve_and_merge", err)
+			}
+			err = ValidateApproveAndMergeUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "approve_and_merge", err)
+			}
+			return nil, NewApproveAndMergeUnprocessable(&body)
+		case http.StatusNotImplemented:
+			var (
+				body ApproveAndMergeNotImplementedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "approve_and_merge", err)
+			}
+			err = ValidateApproveAndMergeNotImplementedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "approve_and_merge", err)
+			}
+			return nil, NewApproveAndMergeNotImplemented(&body)
+		case http.StatusForbidden:
+			var (
+				body ApproveAndMergeForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "approve_and_merge", err)
+			}
+			err = ValidateApproveAndMergeForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "approve_and_merge", err)
+			}
+			return nil, NewApproveAndMergeForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "approve_and_merge", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "approve_and_merge", resp.StatusCode, string(body))
 		}
 	}
 }
@@ -7439,6 +7578,245 @@ func DecodeReportTestsFinishedResponse(decoder func(*http.Response) goahttp.Deco
 	}
 }
 
+// BuildSetBuildQueueRequest instantiates a HTTP request object with method and
+// path set to call the "highbay" service "set_build_queue" endpoint
+func (c *Client) BuildSetBuildQueueRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: SetBuildQueueHighbayPath()}
+	req, err := http.NewRequest("PUT", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "set_build_queue", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeSetBuildQueueRequest returns an encoder for requests sent to the
+// highbay set_build_queue server.
+func EncodeSetBuildQueueRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.SetBuildQueuePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "set_build_queue", "*highbay.SetBuildQueuePayload", v)
+		}
+		body := NewSetBuildQueueRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "set_build_queue", err)
+		}
+		return nil
+	}
+}
+
+// DecodeSetBuildQueueResponse returns a decoder for responses returned by the
+// highbay set_build_queue endpoint. restoreBody controls whether the response
+// body should be restored after having been read.
+// DecodeSetBuildQueueResponse may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - error: internal error
+func DecodeSetBuildQueueResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "set_build_queue", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "set_build_queue", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body SetBuildQueueResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "set_build_queue", err)
+			}
+			err = ValidateSetBuildQueueResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "set_build_queue", err)
+			}
+			res := NewSetBuildQueueChangeListOK(&body)
+			return res, nil
+		case http.StatusForbidden:
+			var (
+				body SetBuildQueueForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "set_build_queue", err)
+			}
+			err = ValidateSetBuildQueueForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "set_build_queue", err)
+			}
+			return nil, NewSetBuildQueueForbidden(&body)
+		case http.StatusNotFound:
+			var (
+				body SetBuildQueueNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "set_build_queue", err)
+			}
+			err = ValidateSetBuildQueueNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "set_build_queue", err)
+			}
+			return nil, NewSetBuildQueueNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body SetBuildQueueConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "set_build_queue", err)
+			}
+			err = ValidateSetBuildQueueConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "set_build_queue", err)
+			}
+			return nil, NewSetBuildQueueConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body SetBuildQueueUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "set_build_queue", err)
+			}
+			err = ValidateSetBuildQueueUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "set_build_queue", err)
+			}
+			return nil, NewSetBuildQueueUnprocessable(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "set_build_queue", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "set_build_queue", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildSetBuildPausedRequest instantiates a HTTP request object with method
+// and path set to call the "highbay" service "set_build_paused" endpoint
+func (c *Client) BuildSetBuildPausedRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: SetBuildPausedHighbayPath()}
+	req, err := http.NewRequest("PUT", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "set_build_paused", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeSetBuildPausedRequest returns an encoder for requests sent to the
+// highbay set_build_paused server.
+func EncodeSetBuildPausedRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.SetBuildPausedPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "set_build_paused", "*highbay.SetBuildPausedPayload", v)
+		}
+		body := NewSetBuildPausedRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "set_build_paused", err)
+		}
+		return nil
+	}
+}
+
+// DecodeSetBuildPausedResponse returns a decoder for responses returned by the
+// highbay set_build_paused endpoint. restoreBody controls whether the response
+// body should be restored after having been read.
+// DecodeSetBuildPausedResponse may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeSetBuildPausedResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "set_build_paused", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "set_build_paused", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body SetBuildPausedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "set_build_paused", err)
+			}
+			err = ValidateSetBuildPausedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "set_build_paused", err)
+			}
+			res := NewSetBuildPausedChangeListOK(&body)
+			return res, nil
+		case http.StatusForbidden:
+			var (
+				body SetBuildPausedForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "set_build_paused", err)
+			}
+			err = ValidateSetBuildPausedForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "set_build_paused", err)
+			}
+			return nil, NewSetBuildPausedForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "set_build_paused", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "set_build_paused", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildReviewVerificationRequest instantiates a HTTP request object with
 // method and path set to call the "highbay" service "review_verification"
 // endpoint
@@ -7612,6 +7990,7 @@ func marshalHighbayCP1AnalysisToCP1AnalysisRequestBody(v *highbay.CP1Analysis) *
 func marshalHighbayCP1AnalysisAmbiguityToCP1AnalysisAmbiguityRequestBody(v *highbay.CP1AnalysisAmbiguity) *CP1AnalysisAmbiguityRequestBody {
 	res := &CP1AnalysisAmbiguityRequestBody{
 		Question:    v.Question,
+		Explanation: v.Explanation,
 		DraftOption: v.DraftOption,
 	}
 	if v.Options != nil {
@@ -7689,6 +8068,7 @@ func marshalCP1AnalysisRequestBodyToHighbayCP1Analysis(v *CP1AnalysisRequestBody
 func marshalCP1AnalysisAmbiguityRequestBodyToHighbayCP1AnalysisAmbiguity(v *CP1AnalysisAmbiguityRequestBody) *highbay.CP1AnalysisAmbiguity {
 	res := &highbay.CP1AnalysisAmbiguity{
 		Question:    v.Question,
+		Explanation: v.Explanation,
 		DraftOption: v.DraftOption,
 	}
 	if v.Options != nil {
@@ -7725,6 +8105,7 @@ func unmarshalAmbiguityQuestionResponseBodyToHighbayAmbiguityQuestion(v *Ambigui
 		ID:          *v.ID,
 		Question:    *v.Question,
 		DraftOption: v.DraftOption,
+		Explanation: v.Explanation,
 	}
 	res.Options = make([]string, len(v.Options))
 	for i, val := range v.Options {
@@ -7988,6 +8369,22 @@ func unmarshalProposedRevisionItemResponseBodyToHighbayProposedRevisionItem(v *P
 	}
 	if v.UIComposition != nil {
 		res.UIComposition = unmarshalUICompositionItemResponseBodyToHighbayUICompositionItem(v.UIComposition)
+	}
+	if v.DraftAnswers != nil {
+		res.DraftAnswers = make(map[string]string, len(v.DraftAnswers))
+		for key, val := range v.DraftAnswers {
+			tk := key
+			tv := val
+			res.DraftAnswers[tk] = tv
+		}
+	}
+	if v.PendingAnswers != nil {
+		res.PendingAnswers = make(map[string]string, len(v.PendingAnswers))
+		for key, val := range v.PendingAnswers {
+			tk := key
+			tv := val
+			res.PendingAnswers[tk] = tv
+		}
 	}
 	res.ChangedDesignFiles = make([]string, len(v.ChangedDesignFiles))
 	for i, val := range v.ChangedDesignFiles {
@@ -8609,12 +9006,15 @@ func unmarshalDraftCorrectionResponseBodyToHighbayDraftCorrection(v *DraftCorrec
 // type *highbay.TeamRoleState from a value of type *TeamRoleStateResponseBody.
 func unmarshalTeamRoleStateResponseBodyToHighbayTeamRoleState(v *TeamRoleStateResponseBody) *highbay.TeamRoleState {
 	res := &highbay.TeamRoleState{
-		Role:        *v.Role,
-		Handle:      *v.Handle,
-		HasTerminal: *v.HasTerminal,
-		State:       *v.State,
-		Attention:   *v.Attention,
-		Assignment:  *v.Assignment,
+		Role:            *v.Role,
+		Handle:          *v.Handle,
+		HasTerminal:     *v.HasTerminal,
+		TerminalManaged: *v.TerminalManaged,
+		State:           *v.State,
+		Attention:       *v.Attention,
+		Assignment:      *v.Assignment,
+		ActiveChangeID:  v.ActiveChangeID,
+		Activity:        v.Activity,
 	}
 	if v.Choice != nil {
 		res.Choice = unmarshalRoleAgentChoiceResponseBodyToHighbayRoleAgentChoice(v.Choice)
@@ -8666,6 +9066,19 @@ func marshalHighbayRoleAgentChoiceToRoleAgentChoiceRequestBody(v *highbay.RoleAg
 		Model:    v.Model,
 		Thinking: v.Thinking,
 		Yolo:     v.Yolo,
+	}
+
+	return res
+}
+
+// marshalHighbayTeamMessageAttachmentToTeamMessageAttachmentRequestBody builds
+// a value of type *TeamMessageAttachmentRequestBody from a value of type
+// *highbay.TeamMessageAttachment.
+func marshalHighbayTeamMessageAttachmentToTeamMessageAttachmentRequestBody(v *highbay.TeamMessageAttachment) *TeamMessageAttachmentRequestBody {
+	res := &TeamMessageAttachmentRequestBody{
+		Name:      v.Name,
+		MediaType: v.MediaType,
+		Data:      v.Data,
 	}
 
 	return res
@@ -8750,6 +9163,19 @@ func marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(v *RoleAgentChoic
 		Model:    v.Model,
 		Thinking: v.Thinking,
 		Yolo:     v.Yolo,
+	}
+
+	return res
+}
+
+// marshalTeamMessageAttachmentRequestBodyToHighbayTeamMessageAttachment builds
+// a value of type *highbay.TeamMessageAttachment from a value of type
+// *TeamMessageAttachmentRequestBody.
+func marshalTeamMessageAttachmentRequestBodyToHighbayTeamMessageAttachment(v *TeamMessageAttachmentRequestBody) *highbay.TeamMessageAttachment {
+	res := &highbay.TeamMessageAttachment{
+		Name:      v.Name,
+		MediaType: v.MediaType,
+		Data:      v.Data,
 	}
 
 	return res
@@ -8971,6 +9397,32 @@ func unmarshalLatestVerificationItemResponseBodyToHighbayLatestVerificationItem(
 		RunID:         *v.RunID,
 		State:         *v.State,
 		InputsCurrent: *v.InputsCurrent,
+	}
+
+	return res
+}
+
+// unmarshalQueuedBuildItemResponseBodyToHighbayQueuedBuildItem builds a value
+// of type *highbay.QueuedBuildItem from a value of type
+// *QueuedBuildItemResponseBody.
+func unmarshalQueuedBuildItemResponseBodyToHighbayQueuedBuildItem(v *QueuedBuildItemResponseBody) *highbay.QueuedBuildItem {
+	res := &highbay.QueuedBuildItem{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+		LastError:       v.LastError,
+	}
+
+	return res
+}
+
+// unmarshalOpenBuildSummaryResponseBodyToHighbayOpenBuildSummary builds a
+// value of type *highbay.OpenBuildSummary from a value of type
+// *OpenBuildSummaryResponseBody.
+func unmarshalOpenBuildSummaryResponseBodyToHighbayOpenBuildSummary(v *OpenBuildSummaryResponseBody) *highbay.OpenBuildSummary {
+	res := &highbay.OpenBuildSummary{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+		StartedAt:       *v.StartedAt,
 	}
 
 	return res

@@ -19,6 +19,7 @@ import (
 // preserving the exact operation, branches, paths and total count authored by
 // the copy owner. Starting or dropping a build remains a user HTTP operation.
 func TestMCPWorkerRefusalKeepsItsNameAndFacts(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	branch, own := "'topic'", "highbay/build-2"
 	message := "Your working copy is on 'topic'; change exports is built on highbay/build-2. " +
@@ -55,6 +56,7 @@ func TestMCPWorkerRefusalKeepsItsNameAndFacts(t *testing.T) {
 // TestMCPRefusalMappingKeepsIndependentFailureOwnership prevents the mapper
 // from selecting one typed child of a joined storage or cleanup failure.
 func TestMCPRefusalMappingKeepsIndependentFailureOwnership(t *testing.T) {
+	t.Parallel()
 	refusal := &genhighbay.CopyOffBranch{Name: "copy_off_branch", Message: "Put your work on your build's branch."}
 	for _, failure := range []error{
 		errors.New("storage failed"),

@@ -1,7 +1,7 @@
 // This file tests the views page's OpenUI Decision Studio and the checks on
 // rendered content: the built page matches its sources, authored sources
 // never inject HTML, a valid composition drives the one shared draft, and
-// every invalid composition falls back to the canonical editor.
+// every invalid composition falls back to the standard Change Workspace.
 package controlplane
 
 import (
@@ -47,17 +47,20 @@ func TestCheckpointUIBuildIsCurrentAndInjectsNoHTML(t *testing.T) {
 
 // TestCheckpointUIOpenUIDecisionStudio verifies through the page's real
 // requests that:
-//  1. A Change Card carrying a valid ui_composition renders the OpenUI
-//     Renderer inside #highbay-openui-workspace over the single CP1 draft.
-//  2. Choosing an option in PolicySimulatorTable updates the canonical answer
-//     and highlights its column, and confirm_intent saves that answer.
+//  1. A Change Card carrying a valid ui_composition offers the table comparison
+//     toggle (#highbay-toggle-openui) and renders #highbay-openui-workspace.
+//  2. Choosing a non-draft option in PolicySimulatorTable transparently holds
+//     Agree disabled with Updating plan… and automatically dispatches
+//     revise_answers; switching back to draft_option clears pending_answers
+//     and re-enables Agree without exposing internal "In the plan" badges.
 //  3. Editing an example surfaces #highbay-openui-local-edit-notice.
 //  4. Malformed, incomplete, out-of-range, mismatched, revision-skewed or
-//     forged compositions render #highbay-openui-error while the canonical
-//     editor keeps working, and an answer with undeclared fields is refused
-//     at the page's response boundary.
+//     forged compositions render #highbay-openui-error while the standard
+//     questions and examples remain usable, and undeclared wire fields are
+//     rejected at the response boundary.
 func TestCheckpointUIOpenUIDecisionStudio(t *testing.T) {
-	cp := pageControlPlane(t, Options{})
+	team := &teamServiceFixture{snapshot: pageTeamSnapshot("ready")}
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: team}})
 	ps := startPageServer(t, cp)
 	validProgram := strings.Join([]string{
 		`root = DecisionWorkspace("Refund Threshold Decision Studio", [sim, choice, timeline, callout])`,
@@ -71,10 +74,27 @@ func TestCheckpointUIOpenUIDecisionStudio(t *testing.T) {
 		`callout = ImpactCallout("warning", "Tenant Isolation Invariant", "Cross-tenant lookups always return 404.")`,
 	}, "\n")
 	runPageScript(t, ps, map[string]any{"program": validProgram}, `
-function analysis(program, questions) {
+function analysis(program, questions, twoQuestions = false) {
+  const ambiguities = !questions
+    ? []
+    : twoQuestions
+    ? [
+        {
+          question: "Does the $50 limit include tax?",
+          explanation: "Tax-inclusive caps vary by state.",
+          options: ["subtotal_only", "total_with_tax"],
+          draft_option: "subtotal_only",
+        },
+        {
+          question: "How should refunds settle?",
+          options: ["Original payment", "Store credit"],
+          draft_option: "Original payment",
+        },
+      ]
+    : [{ question: "Does the $50 limit include tax?", options: ["subtotal_only", "total_with_tax"], draft_option: "subtotal_only" }];
   return {
     summary: "Route refunds >= $50 to manager approval.",
-    ambiguities: questions ? [{ question: "Does the $50 limit include tax?", options: ["subtotal_only", "total_with_tax"], draft_option: "subtotal_only" }] : [],
+    ambiguities,
     examples: [
       { scenario: "Borderline $48 order", input_summary: "$48 subtotal + $4 tax", expected_outcome: "Auto-approved", verification_kind: "deterministic" },
       { scenario: "Large $75 order", input_summary: "$75 subtotal + $6 tax", expected_outcome: "Manager approval required", verification_kind: "deterministic" },
@@ -83,8 +103,8 @@ function analysis(program, questions) {
     ...(program === undefined ? {} : { ui_composition: program }),
   };
 }
-async function propose(changeId, program, questions = true) {
-  const out = await api(origin, "POST", "/changes/propose", { change_id: changeId, prompt: "Route refunds >= $50 to manager approval.", analysis: analysis(program, questions) }, input.guide);
+async function propose(changeId, program, questions = true, twoQuestions = false) {
+  const out = await api(origin, "POST", "/changes/propose", { change_id: changeId, prompt: "Route refunds >= $50 to manager approval.", analysis: analysis(program, questions, twoQuestions) }, input.guide);
   expect(out.status === 200, "could not propose " + changeId + ": " + JSON.stringify(out));
   return out.body;
 }
@@ -100,92 +120,116 @@ const badCases = [
   { id: "chg-bad-9", program: 'root = DecisionWorkspace("D", [WorkflowTimeline("Flow", [WorkflowStep("S", "A", {bad: "x"})])])', wantErr: "validation failed" },
   { id: "chg-bad-10", program: 'root = DecisionWorkspace("D", [{type: "element", typeName: "ImpactCallout", props: {variant: "info", title: "Shown", summary: "Shown", unexpected: "Dropped model field"}, partial: false}])', wantErr: "ImpactCallout props failed schema validation" },
 ];
-await propose("chg-openui", input.program);
+await propose("chg-openui", input.program, true, true);
 await propose("chg-zero-amb", undefined, false);
 await propose("chg-extra-field", undefined);
-await propose("chg-timeline-only", 'root = DecisionWorkspace("Flow Only", [WorkflowTimeline("Steps", [WorkflowStep("S1", "api", "D1")]), ImpactCallout("info", "Invariant", "Preserved")])');
+await propose("chg-timeline-only", 'root = DecisionWorkspace("Flow Only", [WorkflowTimeline("Steps", [WorkflowStep("S1", "api", "D1")]), ImpactCallout("info", "Invariant", "Preserved")])', false);
 for (const tc of badCases) {
   await propose(tc.id, tc.program);
 }
 const page = await openPage(origin, { link: input.link });
-const editorRegion = () => page.$("#highbay-cp1-editor");
+const workspaceRoot = () => page.$(".highbay-change-workspace");
 const open = async (changeId) => {
-  if (!page.$("#highbay-change-list")) {
+  if (!page.$("#highbay-kanban-board")) {
     page.$("#highbay-nav-changes").click();
+    await until(() => page.$("#highbay-kanban-board"), "board did not open");
   }
-  await until(() => page.$("#highbay-open-change-" + changeId) && !page.$("#highbay-open-change-" + changeId).disabled, "the list does not offer " + changeId);
+  await until(() => page.$("#highbay-open-change-" + changeId), "board missing " + changeId);
   page.$("#highbay-open-change-" + changeId).click();
-  await until(() => editorRegion().dataset.changeId === changeId, changeId + " did not open");
+  await until(() => workspaceRoot()?.dataset.changeId === changeId, changeId + " did not open");
 };
-await until(() => page.$$("#highbay-change-list li").length === 14, "the page did not list every change");
+await until(() => page.$$(".highbay-kanban-card").length === 14, "board did not list all 14 changes");
 
-// 1. A valid composition renders inside the editor.
+// 1. Valid OpenUI composition toggles on and renders cleanly.
 await open("chg-openui");
-const card = await (async () => (await api(origin, "GET", "/changes/chg-openui", undefined, input.guide)).body)();
+await until(() => page.$("#highbay-toggle-openui"), "expected Compare in table toggle");
+page.$("#highbay-toggle-openui").click();
+await until(() => page.$("#highbay-openui-workspace"), "OpenUI workspace did not mount after toggle");
+const card = (await api(origin, "GET", "/changes/chg-openui", undefined, input.guide)).body;
 const workspace = page.$("#highbay-openui-workspace");
 expect(workspace && workspace.getAttribute("data-composed-for-revision") === card.request_revision && !page.$("#highbay-openui-error"), "expected #highbay-openui-workspace to render valid OpenUI composition");
 for (const want of ["Refund Threshold Decision Studio", "Tax Inclusion Matrix", "Borderline $48 order + $4 tax", "Auto-approved (< $50 subtotal)", "Subtotal keeps tax fluctuations out of approval routing.", "Refund Execution Flow", "Tenant Isolation Invariant"]) {
   expect(workspace.textContent.includes(want), "OpenUI workspace missing expected content " + JSON.stringify(want));
 }
-const table = workspace.querySelector('[role="region"][tabindex="0"] table.shadcn-table');
-expect(table, "expected responsive shadcn-table inside focusable region");
-const cells = table.querySelectorAll("tbody tr:first-child td[data-label]");
-expect(cells.length === 4 && cells[0].getAttribute("data-label") === "Scenario" && cells[1].getAttribute("data-label") === "Input" && cells[2].getAttribute("data-label") === "subtotal_only" && cells[3].getAttribute("data-label") === "total_with_tax", "expected PolicySimulatorTable cells to carry data-label attributes for narrow responsive layouts");
 
-// 2. Choosing in the simulator updates the canonical draft.
+// 2. OpenUI renders More info explanations, uncovered checklist questions below the table,
+//    inline Retry on 503 (preserving local choice across re-reads), custom answer input,
+//    and transparent auto-sync + take-back without "In the plan" badges.
+const q1 = "chg-openui-ambiguity-01";
+const q2 = "chg-openui-ambiguity-02";
+expect(page.$("#highbay-question-" + q2), "uncovered question 2 vanished in Compare in table view");
+page.$('[data-ambiguity-id="' + q2 + '"][data-option="Original payment"]').click();
+
+const openuiInfoBtn = workspace.querySelector("#highbay-openui-info-btn-" + q1);
+expect(openuiInfoBtn && workspace.querySelector("#highbay-custom-answer-" + q1),
+       "OpenUI card omitted More info toggle or inline custom answer input");
+openuiInfoBtn.click();
+await until(
+  () => workspace.querySelector("#highbay-openui-info-" + q1) &&
+        !workspace.querySelector("#highbay-openui-info-" + q1).hasAttribute("hidden") &&
+        workspace.textContent.includes("Tax-inclusive caps vary by state."),
+  "OpenUI More info toggle did not reveal explanation"
+);
+
 const draftMatch = workspace.querySelector('[data-openui-option="subtotal_only"]');
 const draftMismatch = workspace.querySelector('[data-openui-option="total_with_tax"]');
-expect(draftMatch.textContent.includes("Matches current draft") && !draftMismatch.textContent.includes("Matches current draft"),
-       "the OpenUI choice did not mark the exact answer that the saved draft implements");
+expect(!draftMatch.textContent.includes("In the plan") && !draftMismatch.textContent.includes("In the plan"),
+       "OpenUI choice leaked obsolete In the plan badge");
+await control(origin, "reply", {
+  key: "POST /team/messages",
+  status: 503,
+  body: { id: "e503", name: "team_unavailable", message: "Chorus temporarily unreachable.", temporary: true, timeout: false, fault: true },
+});
 draftMismatch.click();
-const confirm = page.$("#highbay-confirm-submit");
-expect(confirm.disabled && draftMismatch.getAttribute("aria-pressed") === "true" &&
-       page.text(".highbay-frame-attention dd").includes("coding agent to revise"), "a requested revision was not retained and identified");
-confirm.click();
-expect(page.sent("POST", "/changes/confirm").length === 0, "Confirm submitted an answer the draft does not implement");
-page.$("#highbay-review-revision-request").click();
-expect(page.doc.activeElement === page.$("#highbay-confirm-revision-needed"), "Next did not focus the revision request");
-// The revision is asked of the guide directly, with the selected answers.
-await until(() => !page.$("#highbay-confirm-revision-needed-send").disabled, "the revision request never became available");
-page.$("#highbay-confirm-revision-needed-send").click();
-await until(() => page.sent("POST", "/team/messages").length === 1, "the revision request was not sent to the guide");
-const revision = page.sent("POST", "/team/messages")[0].body;
-expect(revision.to === "guide" && revision.text.includes("chg-openui") &&
-       revision.context.type === "revise_answers" && revision.context.value.change_id === "chg-openui" &&
-       revision.context.value.answers["chg-openui-ambiguity-01"] === "total_with_tax",
-       "the revision request omitted or changed the selected option: " + JSON.stringify(revision));
-draftMatch.click();
-expect(!confirm.disabled && !page.$("#highbay-confirm-revision-needed"), "the supported answer did not restore confirmation");
-const canonicalPill = editorRegion().querySelector('[data-ambiguity-id="chg-openui-ambiguity-01"][data-option="subtotal_only"]');
-const activeCells = workspace.querySelectorAll(".shadcn-cell-active");
-expect(canonicalPill && canonicalPill.getAttribute("aria-pressed") === "true" && activeCells.length === 3 &&
-       editorRegion().querySelectorAll('[data-ambiguity-id="chg-openui-ambiguity-01"]').length === 2 &&
-       !page.$("#highbay-confirmed-decisions") && editorRegion().textContent.includes("Summary: ") &&
-       !editorRegion().textContent.includes("[Selected draft answer:"), "OpenUI click did not update the single choice group and active column");
-expect(workspace.querySelectorAll("details").length === 0, "decision instruments exposed repeated technical disclosures");
+await until(
+  () => workspace.querySelector("#highbay-retry-question-" + q1),
+  "OpenUI view omitted inline Retry button when POST /team/messages returned 503"
+);
+// Navigate to Board and back so GET /changes/chg-openui runs while Retry is pending; local choice must survive.
+page.$("#highbay-nav-changes").click();
+await until(() => page.$("#highbay-kanban-board"), "board did not open");
+page.$("#highbay-open-change-chg-openui").click();
+await until(() => page.$("#highbay-toggle-openui"), "chg-openui did not reopen");
+if (!page.$("#highbay-openui-workspace")) {
+  page.$("#highbay-toggle-openui").click();
+  await until(() => page.$("#highbay-openui-workspace"), "OpenUI did not remount");
+}
+page.$("#highbay-openui-workspace").querySelector("#highbay-retry-question-" + q1).click();
+await until(
+  () =>
+    page.$("#highbay-confirm-intent")?.disabled &&
+    page.text("#highbay-agree-bar").includes("Updating plan") &&
+    page.sent("POST", "/team/messages").filter((r) => r.status === 201).length === 1,
+  "OpenUI Retry did not re-send non-draft option and hold Agree disabled"
+);
+const revision = page.sent("POST", "/team/messages").find((r) => r.status === 201).body;
+expect(revision.to === "guide" && revision.context.type === "revise_answers" &&
+       revision.context.value.change_id === "chg-openui" &&
+       revision.context.value.answers[q1] === "total_with_tax",
+       "unexpected revise_answers payload after Retry: " + JSON.stringify(revision));
 
-// 3. A local example edit qualifies the illustration.
+page.$("#highbay-openui-workspace").querySelector('[data-openui-option="subtotal_only"]').click();
+await until(
+  () =>
+    page.sent("POST", "/team/messages").filter((r) => r.status === 201).length === 2 &&
+    page.$("#highbay-confirm-intent") &&
+    !page.$("#highbay-confirm-intent").disabled,
+  "reverting to draft_option did not clear pending_answers and re-enable Agree"
+);
+
+// 3. Editing an example surfaces #highbay-openui-local-edit-notice and saves on Agree.
 expect(!page.$("#highbay-openui-local-edit-notice"), "unexpected local-edit notice before editing examples");
-page.type(editorRegion().querySelector('textarea[data-example-id="check_01"][data-field="expected_outcome"]'), "Auto-approved with audit log");
-expect(page.$("#highbay-openui-local-edit-notice"), "expected #highbay-openui-local-edit-notice after editing example locally");
+page.$("#highbay-edit-example-check_01").click();
+await until(() => page.$('input[data-example-id="check_01"][data-field="expected_outcome"]'), "inline example input did not open");
+page.type(page.$('input[data-example-id="check_01"][data-field="expected_outcome"]'), "Auto-approved with audit log");
+await until(() => page.$("#highbay-openui-local-edit-notice"), "expected #highbay-openui-local-edit-notice after editing example locally");
 
-// The page's confirmation saves the OpenUI answer and the edited example.
-page.$("#highbay-confirm-submit").click();
-await until(() => !page.$("#highbay-openui-workspace") && page.text("#highbay-confirmed-decisions").includes("subtotal_only"), "expected #highbay-openui-workspace to unmount and the saved agreement to show the confirmed answer after confirm_intent");
+page.$("#highbay-confirm-intent").click();
+await until(() => page.sent("POST", "/changes/confirm").length === 1, "Agree did not send confirm_intent");
 const sent = page.sent("POST", "/changes/confirm")[0].body;
-expect(sent.answers["chg-openui-ambiguity-01"] === "subtotal_only" && sent.examples[0].expected_outcome === "Auto-approved with audit log", "confirm_intent did not send the OpenUI answer: " + JSON.stringify(sent));
-const confirmed = (await api(origin, "GET", "/changes/chg-openui", undefined, input.guide)).body;
-expect(confirmed.status === "confirmed" && confirmed.answers["chg-openui-ambiguity-01"] === "subtotal_only" && !confirmed.ui_composition, "unexpected saved card after OpenUI selection: " + JSON.stringify(confirmed));
-const decisions = page.$("#highbay-confirmed-decisions");
-expect(decisions && decisions.textContent.includes("Confirmed Decisions:") && decisions.textContent.includes("Does the $50 limit include tax?") && decisions.textContent.includes("subtotal_only") && editorRegion().textContent.includes("Initial Proposal Summary: "), "expected #highbay-confirmed-decisions and Initial Proposal Summary heading on confirmed card with ambiguities");
+expect(sent.answers["chg-openui-ambiguity-01"] === "subtotal_only" && sent.examples[0].expected_outcome === "Auto-approved with audit log", "confirm_intent did not send the OpenUI answer and edited example: " + JSON.stringify(sent));
 
-// A confirmed card without questions keeps the plain Summary heading.
-await open("chg-zero-amb");
-page.$("#highbay-confirm-submit").click();
-await until(() => page.$("#highbay-agreement-details"), "the zero-question card did not confirm");
-expect(!page.$("#highbay-confirmed-decisions") && editorRegion().textContent.includes("Summary: ") && !editorRegion().textContent.includes("Initial Proposal Summary: "), "expected zero-ambiguity confirmed card to omit #highbay-confirmed-decisions and keep Summary heading");
-
-// 4. Every invalid composition falls back to the canonical editor.
+// 4. Every invalid composition falls back to the standard questions & examples.
 const skewed = (await api(origin, "GET", "/changes/chg-bad-3", undefined, input.guide)).body;
 skewed.ui_composition.composed_for_revision = "rev-stale-mismatch";
 await control(origin, "reply", { key: "GET /changes/chg-bad-3", status: 200, body: skewed });
@@ -193,25 +237,31 @@ for (const tc of badCases) {
   await open(tc.id);
   const errEl = page.$("#highbay-openui-error");
   const errDetails = errEl && errEl.querySelector("details.highbay-details");
-  expect(errEl && errEl.textContent.includes("Interactive decision preview unavailable:") && errDetails && errDetails.textContent.includes(tc.wantErr) && !page.$("#highbay-openui-workspace"), "case " + tc.id + " did not render expected #highbay-openui-error with Details disclosure (" + tc.wantErr + "), got: " + (errEl && errEl.textContent));
-  expect(editorRegion().querySelector('[data-ambiguity-id="' + tc.id + '-ambiguity-01"][data-option="total_with_tax"]'), "case " + tc.id + " broke canonical CP1 inspector fallback");
+  expect(errEl && errDetails && errDetails.textContent.includes(tc.wantErr) && !page.$("#highbay-openui-workspace"),
+         "case " + tc.id + " did not render #highbay-openui-error (" + tc.wantErr + ")");
+  expect(workspaceRoot().querySelector('[data-ambiguity-id="' + tc.id + '-ambiguity-01"][data-option="total_with_tax"]'),
+         "case " + tc.id + " broke standard question fallback");
 }
 
-// An answer carrying an undeclared field is refused at the response boundary.
+// 5. An answer carrying an undeclared field is refused at the response boundary.
 const extra = (await api(origin, "GET", "/changes/chg-extra-field", undefined, input.guide)).body;
 extra.unexpected_wire_field = "must be rejected by generated schema";
 await control(origin, "reply", { key: "GET /changes/chg-extra-field", status: 200, body: extra });
+await open("chg-extra-field").catch(() => {});
 page.$("#highbay-nav-changes").click();
+await until(() => page.$("#highbay-open-change-chg-extra-field"), "board missing chg-extra-field");
+await control(origin, "reply", { key: "GET /changes/chg-extra-field", status: 200, body: extra });
 page.$("#highbay-open-change-chg-extra-field").click();
 await until(() => page.$("#highbay-change-open-error"), "an answer with an undeclared field was accepted");
-expect(page.text("#highbay-change-open-error").includes("did not match its declared result") && editorRegion()?.dataset.changeId !== "chg-extra-field", "the refused answer was shown as a card");
+expect(page.text("#highbay-change-open-error").includes("did not match its declared result"), "the refused answer was not flagged");
 
-// A timeline and callout composition still marks itself as an illustration.
+// 6. A timeline-only composition renders when toggled on.
 await open("chg-timeline-only");
+await until(() => page.$("#highbay-toggle-openui"), "expected Compare in table toggle on chg-timeline-only");
+page.$("#highbay-toggle-openui").click();
+await until(() => page.$("#highbay-openui-workspace"), "timeline-only OpenUI did not render");
 const timeline = page.$("#highbay-openui-workspace");
-expect(timeline && timeline.textContent.includes("Model-Proposed Illustration"), "expected workspace-level Model-Proposed Illustration badge on timeline/callout workspace");
-page.type(editorRegion().querySelector('textarea[data-example-id="check_01"][data-field="expected_outcome"]'), "Locally edited outcome on timeline workspace");
-expect(page.$("#highbay-openui-local-edit-notice"), "expected workspace-level #highbay-openui-local-edit-notice on timeline/callout workspace after example edit");
+expect(timeline && timeline.textContent.includes("Model-Proposed Illustration"), "expected Model-Proposed Illustration badge");
 page.close();
 `)
 }

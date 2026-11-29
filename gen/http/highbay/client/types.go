@@ -22,7 +22,8 @@ import (
 type ProposeChangeRequestBody struct {
 	// Unique change identifier.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// The user's feature request.
+	// The user's feature request in their terms, without adding capabilities,
+	// devices, or environment assumptions the user did not state.
 	Prompt string `form:"prompt" json:"prompt" xml:"prompt"`
 	// op_id of a succeeded refresh_story operation whose evaluated draft this card
 	// adopts: its design, Stories, architecture, go.mod and made-from list.
@@ -41,11 +42,13 @@ type ReviseChangeRequestBody struct {
 	// when the change shows one waiting (proposed_revision.request_revision),
 	// otherwise the change's own.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
-	// The change's complete feature request as it now stands, restated in full:
-	// every requirement that still applies, with this and earlier revisions'
-	// additions, changes and removals applied, so a dropped or replaced
-	// requirement no longer appears. Never only the difference; that goes in
-	// revision_note.
+	// The change's complete feature request as it now stands, restated in full
+	// from what the user asked for and the answers they chose: every user-stated
+	// requirement that still applies, with this and earlier revisions'
+	// user-requested additions, changes and removals applied, so a dropped or
+	// replaced requirement no longer appears. Never add unconfirmed capabilities,
+	// devices, or environment assumptions, and never send only the difference;
+	// that goes in revision_note.
 	Prompt string `form:"prompt" json:"prompt" xml:"prompt"`
 	// What this revision changes and why, in the user's terms, for example "Legal
 	// requires pre-approval before a listing goes live".
@@ -70,9 +73,10 @@ type ConfirmIntentRequestBody struct {
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
 	// Selected resolution per ambiguity question ID. Answer every current
 	// question, and give each value exactly as one string from that question's
-	// options, character for character. A decision that no option expresses goes
-	// to the guide, which records it with revise_change; the user then confirms
-	// the resulting revision.
+	// options, character for character. A decision that no option expresses, or an
+	// option other than a question's draft_option, goes to the guide first
+	// (send_team_message with a revise_answers context); the user confirms the
+	// revision that implements it.
 	Answers map[string]string `form:"answers" json:"answers" xml:"answers"`
 	// The complete confirmed example table, including examples you edited or
 	// added. Keep an existing example's id when you edit it, and give an example
@@ -93,9 +97,10 @@ type DeclineRevisionRequestBody struct {
 // PreviewArchitectureRequestBody is the type of the "highbay" service
 // "preview_architecture" endpoint HTTP request body.
 type PreviewArchitectureRequestBody struct {
-	// Confirmed Change Card identifier.
+	// Change Card identifier.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// Expected CP1 request_revision digest.
+	// request_revision of the revision to show: the revision in force, confirmed
+	// or awaiting confirmation, or the revision proposed beside a confirmed card.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
 }
 
@@ -224,13 +229,16 @@ type SendTeamMessageRequestBody struct {
 	// Recipient target: team posts to the primary #channel; guide, builder, or
 	// test_writer mentions that role in the primary #channel.
 	To string `form:"to" json:"to" xml:"to"`
-	// Plain-English or Markdown message text.
+	// Plain-English or Markdown message text; may be empty when at least one
+	// attachment is supplied.
 	Text string `form:"text" json:"text" xml:"text"`
 	// Optional sequence number in the primary #channel being replied to.
 	ReplyTo *int `form:"reply_to,omitempty" json:"reply_to,omitempty" xml:"reply_to,omitempty"`
 	// Optional coding-agent CLI selection used if Highbay starts a missing guide
 	// for this message.
 	GuideChoice *RoleAgentChoiceRequestBody `form:"guide_choice,omitempty" json:"guide_choice,omitempty" xml:"guide_choice,omitempty"`
+	// Optional files or screenshots attached by the user from the browser composer.
+	Attachments []*TeamMessageAttachmentRequestBody `form:"attachments,omitempty" json:"attachments,omitempty" xml:"attachments,omitempty"`
 	// Optional structured workspace context formatted into the Chorus message by
 	// the server.
 	Context *ContextRequestBody `form:"context,omitempty" json:"context,omitempty" xml:"context,omitempty"`
@@ -272,6 +280,28 @@ type MergeChangeRequestBody struct {
 	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
 	// Approved report digest.
 	ReportDigest string `form:"report_digest" json:"report_digest" xml:"report_digest"`
+	// Local branch the page showed as receiving the result, from the change list's
+	// target_branch. The merge checks the checked-out branch and its tip
+	// immediately before each Git write and is refused with branch_changed when
+	// the branch differs. Git has no merge that names its target branch, so a
+	// checkout that runs concurrently with a write itself is outside this check.
+	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
+}
+
+// ApproveAndMergeRequestBody is the type of the "highbay" service
+// "approve_and_merge" endpoint HTTP request body.
+type ApproveAndMergeRequestBody struct {
+	// Confirmed revision the result was verified against.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+	// Candidate commit of the passed result.
+	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
+	// Digest of the passed verification report.
+	ReportDigest string `form:"report_digest" json:"report_digest" xml:"report_digest"`
+	// Local branch the page showed as receiving the result, from the change list's
+	// target_branch. The merge checks the checked-out branch and its tip
+	// immediately before each Git write and is refused with branch_changed when
+	// the branch differs.
+	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
 }
 
 // StartBuildRequestBody is the type of the "highbay" service "start_build"
@@ -280,9 +310,9 @@ type StartBuildRequestBody struct {
 	// The Change Card's agreed revision, the one in force (not a waiting
 	// proposal's).
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
-	// The open build of this same change the page showed, sent when the user
-	// agreed to build it again before any verification of it passed. Omit it
-	// otherwise.
+	// The open build of this same change the page showed when the user confirmed
+	// building it again. Required while no verification of the open build has
+	// passed, and validated against the current open build whenever supplied.
 	Replaces *ReplacedBuildRequestBody `form:"replaces,omitempty" json:"replaces,omitempty" xml:"replaces,omitempty"`
 	// Choices for missing workers. Omitted and empty both use saved choices then
 	// installed cross-family defaults. Never launches or changes the guide.
@@ -306,6 +336,23 @@ type ReportTestsFinishedRequestBody struct {
 	// [] when none is stated. Highbay validates references but does not judge
 	// assertion meaning.
 	CoverageStatements []*TestCoverageStatementRequestBody `form:"coverage_statements" json:"coverage_statements" xml:"coverage_statements"`
+}
+
+// SetBuildQueueRequestBody is the type of the "highbay" service
+// "set_build_queue" endpoint HTTP request body.
+type SetBuildQueueRequestBody struct {
+	// Every change that should wait to build, in priority order. Each must be the
+	// user's confirmed change. A queued change left out leaves the queue and stays
+	// agreed; an empty list empties the queue.
+	ChangeIds []string `form:"change_ids" json:"change_ids" xml:"change_ids"`
+}
+
+// SetBuildPausedRequestBody is the type of the "highbay" service
+// "set_build_paused" endpoint HTTP request body.
+type SetBuildPausedRequestBody struct {
+	// true holds the queue: the open build runs to completion and the next change
+	// waits. false resumes automatic starts.
+	Paused bool `form:"paused" json:"paused" xml:"paused"`
 }
 
 // ProposeChangeResponseBody is the type of the "highbay" service
@@ -364,6 +411,26 @@ type ProposeChangeResponseBody struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *UnverifiedApprovalItemResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
+	// Answers the user chose on this revision and has not confirmed, keyed by
+	// ambiguity question ID, that the revision already implements: each is one of
+	// its question's options, and is that question's draft_option when it names
+	// one, so confirm_intent accepts it as it stands. Reported on the change's
+	// latest revision: here while no proposal waits, otherwise on
+	// proposed_revision. send_team_message records them from a revise_answers
+	// context. A revision that keeps the question must still accept the answer,
+	// and carries it over unless it adds other options to the question, which the
+	// user then answers again; on an agreed revision an answer here can equal the
+	// confirmed one, when the user took back a change they had asked for. Never
+	// part of request_revision.
+	DraftAnswers map[string]string `form:"draft_answers,omitempty" json:"draft_answers,omitempty" xml:"draft_answers,omitempty"`
+	// Answers the user asked the guide to implement on this revision, keyed by
+	// ambiguity question ID, that the revision does not implement yet: the user's
+	// own text, or an option other than the question's draft_option. Reported on
+	// the change's latest revision: here while no proposal waits, otherwise on
+	// proposed_revision. revise_change accepts a new revision only when it keeps
+	// each of these questions with the answer as its draft_option; they then
+	// appear in that revision's draft_answers. Never part of request_revision.
+	PendingAnswers map[string]string `form:"pending_answers,omitempty" json:"pending_answers,omitempty" xml:"pending_answers,omitempty"`
 	// The revision the guide proposed beside this confirmed revision, while it
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
@@ -426,6 +493,26 @@ type ReviseChangeResponseBody struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *UnverifiedApprovalItemResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
+	// Answers the user chose on this revision and has not confirmed, keyed by
+	// ambiguity question ID, that the revision already implements: each is one of
+	// its question's options, and is that question's draft_option when it names
+	// one, so confirm_intent accepts it as it stands. Reported on the change's
+	// latest revision: here while no proposal waits, otherwise on
+	// proposed_revision. send_team_message records them from a revise_answers
+	// context. A revision that keeps the question must still accept the answer,
+	// and carries it over unless it adds other options to the question, which the
+	// user then answers again; on an agreed revision an answer here can equal the
+	// confirmed one, when the user took back a change they had asked for. Never
+	// part of request_revision.
+	DraftAnswers map[string]string `form:"draft_answers,omitempty" json:"draft_answers,omitempty" xml:"draft_answers,omitempty"`
+	// Answers the user asked the guide to implement on this revision, keyed by
+	// ambiguity question ID, that the revision does not implement yet: the user's
+	// own text, or an option other than the question's draft_option. Reported on
+	// the change's latest revision: here while no proposal waits, otherwise on
+	// proposed_revision. revise_change accepts a new revision only when it keeps
+	// each of these questions with the answer as its draft_option; they then
+	// appear in that revision's draft_answers. Never part of request_revision.
+	PendingAnswers map[string]string `form:"pending_answers,omitempty" json:"pending_answers,omitempty" xml:"pending_answers,omitempty"`
 	// The revision the guide proposed beside this confirmed revision, while it
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
@@ -488,6 +575,26 @@ type ConfirmIntentResponseBody struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *UnverifiedApprovalItemResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
+	// Answers the user chose on this revision and has not confirmed, keyed by
+	// ambiguity question ID, that the revision already implements: each is one of
+	// its question's options, and is that question's draft_option when it names
+	// one, so confirm_intent accepts it as it stands. Reported on the change's
+	// latest revision: here while no proposal waits, otherwise on
+	// proposed_revision. send_team_message records them from a revise_answers
+	// context. A revision that keeps the question must still accept the answer,
+	// and carries it over unless it adds other options to the question, which the
+	// user then answers again; on an agreed revision an answer here can equal the
+	// confirmed one, when the user took back a change they had asked for. Never
+	// part of request_revision.
+	DraftAnswers map[string]string `form:"draft_answers,omitempty" json:"draft_answers,omitempty" xml:"draft_answers,omitempty"`
+	// Answers the user asked the guide to implement on this revision, keyed by
+	// ambiguity question ID, that the revision does not implement yet: the user's
+	// own text, or an option other than the question's draft_option. Reported on
+	// the change's latest revision: here while no proposal waits, otherwise on
+	// proposed_revision. revise_change accepts a new revision only when it keeps
+	// each of these questions with the answer as its draft_option; they then
+	// appear in that revision's draft_answers. Never part of request_revision.
+	PendingAnswers map[string]string `form:"pending_answers,omitempty" json:"pending_answers,omitempty" xml:"pending_answers,omitempty"`
 	// The revision the guide proposed beside this confirmed revision, while it
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
@@ -550,6 +657,26 @@ type GetChangeResponseBody struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *UnverifiedApprovalItemResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
+	// Answers the user chose on this revision and has not confirmed, keyed by
+	// ambiguity question ID, that the revision already implements: each is one of
+	// its question's options, and is that question's draft_option when it names
+	// one, so confirm_intent accepts it as it stands. Reported on the change's
+	// latest revision: here while no proposal waits, otherwise on
+	// proposed_revision. send_team_message records them from a revise_answers
+	// context. A revision that keeps the question must still accept the answer,
+	// and carries it over unless it adds other options to the question, which the
+	// user then answers again; on an agreed revision an answer here can equal the
+	// confirmed one, when the user took back a change they had asked for. Never
+	// part of request_revision.
+	DraftAnswers map[string]string `form:"draft_answers,omitempty" json:"draft_answers,omitempty" xml:"draft_answers,omitempty"`
+	// Answers the user asked the guide to implement on this revision, keyed by
+	// ambiguity question ID, that the revision does not implement yet: the user's
+	// own text, or an option other than the question's draft_option. Reported on
+	// the change's latest revision: here while no proposal waits, otherwise on
+	// proposed_revision. revise_change accepts a new revision only when it keeps
+	// each of these questions with the answer as its draft_option; they then
+	// appear in that revision's draft_answers. Never part of request_revision.
+	PendingAnswers map[string]string `form:"pending_answers,omitempty" json:"pending_answers,omitempty" xml:"pending_answers,omitempty"`
 	// The revision the guide proposed beside this confirmed revision, while it
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
@@ -612,6 +739,26 @@ type DeclineRevisionResponseBody struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *UnverifiedApprovalItemResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
+	// Answers the user chose on this revision and has not confirmed, keyed by
+	// ambiguity question ID, that the revision already implements: each is one of
+	// its question's options, and is that question's draft_option when it names
+	// one, so confirm_intent accepts it as it stands. Reported on the change's
+	// latest revision: here while no proposal waits, otherwise on
+	// proposed_revision. send_team_message records them from a revise_answers
+	// context. A revision that keeps the question must still accept the answer,
+	// and carries it over unless it adds other options to the question, which the
+	// user then answers again; on an agreed revision an answer here can equal the
+	// confirmed one, when the user took back a change they had asked for. Never
+	// part of request_revision.
+	DraftAnswers map[string]string `form:"draft_answers,omitempty" json:"draft_answers,omitempty" xml:"draft_answers,omitempty"`
+	// Answers the user asked the guide to implement on this revision, keyed by
+	// ambiguity question ID, that the revision does not implement yet: the user's
+	// own text, or an option other than the question's draft_option. Reported on
+	// the change's latest revision: here while no proposal waits, otherwise on
+	// proposed_revision. revise_change accepts a new revision only when it keeps
+	// each of these questions with the answer as its draft_option; they then
+	// appear in that revision's draft_answers. Never part of request_revision.
+	PendingAnswers map[string]string `form:"pending_answers,omitempty" json:"pending_answers,omitempty" xml:"pending_answers,omitempty"`
 	// The revision the guide proposed beside this confirmed revision, while it
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
@@ -820,6 +967,26 @@ type ApproveMergeResponseBody struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *UnverifiedApprovalItemResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
+	// Answers the user chose on this revision and has not confirmed, keyed by
+	// ambiguity question ID, that the revision already implements: each is one of
+	// its question's options, and is that question's draft_option when it names
+	// one, so confirm_intent accepts it as it stands. Reported on the change's
+	// latest revision: here while no proposal waits, otherwise on
+	// proposed_revision. send_team_message records them from a revise_answers
+	// context. A revision that keeps the question must still accept the answer,
+	// and carries it over unless it adds other options to the question, which the
+	// user then answers again; on an agreed revision an answer here can equal the
+	// confirmed one, when the user took back a change they had asked for. Never
+	// part of request_revision.
+	DraftAnswers map[string]string `form:"draft_answers,omitempty" json:"draft_answers,omitempty" xml:"draft_answers,omitempty"`
+	// Answers the user asked the guide to implement on this revision, keyed by
+	// ambiguity question ID, that the revision does not implement yet: the user's
+	// own text, or an option other than the question's draft_option. Reported on
+	// the change's latest revision: here while no proposal waits, otherwise on
+	// proposed_revision. revise_change accepts a new revision only when it keeps
+	// each of these questions with the answer as its draft_option; they then
+	// appear in that revision's draft_answers. Never part of request_revision.
+	PendingAnswers map[string]string `form:"pending_answers,omitempty" json:"pending_answers,omitempty" xml:"pending_answers,omitempty"`
 	// The revision the guide proposed beside this confirmed revision, while it
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
@@ -1150,6 +1317,15 @@ type MergeChangeResponseBody struct {
 	HeadCommit *string `form:"head_commit,omitempty" json:"head_commit,omitempty" xml:"head_commit,omitempty"`
 }
 
+// ApproveAndMergeResponseBody is the type of the "highbay" service
+// "approve_and_merge" endpoint HTTP response body.
+type ApproveAndMergeResponseBody struct {
+	// Checked-out local branch that received the approved work.
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// Resulting local branch commit.
+	HeadCommit *string `form:"head_commit,omitempty" json:"head_commit,omitempty" xml:"head_commit,omitempty"`
+}
+
 // ListChangesResponseBody is the type of the "highbay" service "list_changes"
 // endpoint HTTP response body.
 type ListChangesResponseBody struct {
@@ -1158,9 +1334,10 @@ type ListChangesResponseBody struct {
 	// Opaque value for change detection. It changes whenever the listed cards, a
 	// card's get_build view (including the builder's branch head_commit and latest
 	// check), approval_available, initializing_phase, the owner's Story
-	// evaluation, get_team, get_team_conversation, or get_live_target changes;
-	// list_changes items carry no build or branch fields, so read get_build for
-	// those facts. Compare it only for equality.
+	// evaluation, get_team, get_team_conversation, get_live_target, target_branch,
+	// build_queue, build_paused or open_build changes; list_changes items carry no
+	// build or branch fields, so read get_build for those facts. Compare it only
+	// for equality.
 	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 	// Whether approve_merge can record approvals on this server: true when the
 	// server runs Checkpoint 4 verification, as every server highbay starts does,
@@ -1182,6 +1359,23 @@ type ListChangesResponseBody struct {
 	// or before starter initialization and draft preparation begin. version
 	// changes with it.
 	DraftState *string `form:"draft_state,omitempty" json:"draft_state,omitempty" xml:"draft_state,omitempty"`
+	// Local branch checked out in the project folder while open_build is present:
+	// the branch approve_and_merge and merge_change merge the open build's
+	// approved result into. The page shows it on the final action and sends it
+	// back as target_branch; the merge checks the branch again immediately before
+	// each Git write. Absent without open_build or while HEAD is detached. version
+	// changes with it.
+	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// Agreed changes waiting to build, in the project owner's priority order;
+	// empty when none wait, and always empty for any other caller. version changes
+	// with it.
+	BuildQueue []*QueuedBuildItemResponseBody `form:"build_queue,omitempty" json:"build_queue,omitempty" xml:"build_queue,omitempty"`
+	// Whether the user paused the build queue: while true, no queued change starts
+	// automatically. version changes with it.
+	BuildPaused *bool `form:"build_paused,omitempty" json:"build_paused,omitempty" xml:"build_paused,omitempty"`
+	// The open build while it holds the queue: started and neither merged nor
+	// dropped. Absent otherwise. version changes with it.
+	OpenBuild *OpenBuildSummaryResponseBody `form:"open_build,omitempty" json:"open_build,omitempty" xml:"open_build,omitempty"`
 }
 
 // WaitForChangesResponseBody is the type of the "highbay" service
@@ -1398,6 +1592,110 @@ type ReportTestsFinishedResponseBody struct {
 	InForce *bool `form:"in_force,omitempty" json:"in_force,omitempty" xml:"in_force,omitempty"`
 	// Where this assignment stands.
 	Progress *TestWriterProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
+}
+
+// SetBuildQueueResponseBody is the type of the "highbay" service
+// "set_build_queue" endpoint HTTP response body.
+type SetBuildQueueResponseBody struct {
+	// Saved Change Cards, most recently saved first.
+	Changes []*ChangeListItemResponseBody `form:"changes,omitempty" json:"changes,omitempty" xml:"changes,omitempty"`
+	// Opaque value for change detection. It changes whenever the listed cards, a
+	// card's get_build view (including the builder's branch head_commit and latest
+	// check), approval_available, initializing_phase, the owner's Story
+	// evaluation, get_team, get_team_conversation, get_live_target, target_branch,
+	// build_queue, build_paused or open_build changes; list_changes items carry no
+	// build or branch fields, so read get_build for those facts. Compare it only
+	// for equality.
+	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+	// Whether approve_merge can record approvals on this server: true when the
+	// server runs Checkpoint 4 verification, as every server highbay starts does,
+	// and any stored promotion settings could be resolved; false when the server
+	// runs no verification or resolving the promotion target fails.
+	ApprovalAvailable *bool `form:"approval_available,omitempty" json:"approval_available,omitempty" xml:"approval_available,omitempty"`
+	// What init_project is doing now, as a short sentence for the user, such as
+	// "Resolving the service's Go modules"; absent when no initialization is
+	// running. A first initialization downloads Go modules and can take a few
+	// minutes. version changes with it, so wait_for_changes reports each phase.
+	InitializingPhase *string `form:"initializing_phase,omitempty" json:"initializing_phase,omitempty" xml:"initializing_phase,omitempty"`
+	// Progress of preparing the project's first Change Card while changes is empty
+	// and initializing_phase is absent: initialized after init_project published
+	// the starter in this server run, editing once update_draft prepared the
+	// guide's draft, evaluating_story while refresh_story is checking the Story
+	// and Goa design, story_ready after refresh_story succeeded and before
+	// propose_change saves the card, or story_failed when the latest refresh_story
+	// failed. Absent once a Change Card exists, while initializing_phase is set,
+	// or before starter initialization and draft preparation begin. version
+	// changes with it.
+	DraftState *string `form:"draft_state,omitempty" json:"draft_state,omitempty" xml:"draft_state,omitempty"`
+	// Local branch checked out in the project folder while open_build is present:
+	// the branch approve_and_merge and merge_change merge the open build's
+	// approved result into. The page shows it on the final action and sends it
+	// back as target_branch; the merge checks the branch again immediately before
+	// each Git write. Absent without open_build or while HEAD is detached. version
+	// changes with it.
+	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// Agreed changes waiting to build, in the project owner's priority order;
+	// empty when none wait, and always empty for any other caller. version changes
+	// with it.
+	BuildQueue []*QueuedBuildItemResponseBody `form:"build_queue,omitempty" json:"build_queue,omitempty" xml:"build_queue,omitempty"`
+	// Whether the user paused the build queue: while true, no queued change starts
+	// automatically. version changes with it.
+	BuildPaused *bool `form:"build_paused,omitempty" json:"build_paused,omitempty" xml:"build_paused,omitempty"`
+	// The open build while it holds the queue: started and neither merged nor
+	// dropped. Absent otherwise. version changes with it.
+	OpenBuild *OpenBuildSummaryResponseBody `form:"open_build,omitempty" json:"open_build,omitempty" xml:"open_build,omitempty"`
+}
+
+// SetBuildPausedResponseBody is the type of the "highbay" service
+// "set_build_paused" endpoint HTTP response body.
+type SetBuildPausedResponseBody struct {
+	// Saved Change Cards, most recently saved first.
+	Changes []*ChangeListItemResponseBody `form:"changes,omitempty" json:"changes,omitempty" xml:"changes,omitempty"`
+	// Opaque value for change detection. It changes whenever the listed cards, a
+	// card's get_build view (including the builder's branch head_commit and latest
+	// check), approval_available, initializing_phase, the owner's Story
+	// evaluation, get_team, get_team_conversation, get_live_target, target_branch,
+	// build_queue, build_paused or open_build changes; list_changes items carry no
+	// build or branch fields, so read get_build for those facts. Compare it only
+	// for equality.
+	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+	// Whether approve_merge can record approvals on this server: true when the
+	// server runs Checkpoint 4 verification, as every server highbay starts does,
+	// and any stored promotion settings could be resolved; false when the server
+	// runs no verification or resolving the promotion target fails.
+	ApprovalAvailable *bool `form:"approval_available,omitempty" json:"approval_available,omitempty" xml:"approval_available,omitempty"`
+	// What init_project is doing now, as a short sentence for the user, such as
+	// "Resolving the service's Go modules"; absent when no initialization is
+	// running. A first initialization downloads Go modules and can take a few
+	// minutes. version changes with it, so wait_for_changes reports each phase.
+	InitializingPhase *string `form:"initializing_phase,omitempty" json:"initializing_phase,omitempty" xml:"initializing_phase,omitempty"`
+	// Progress of preparing the project's first Change Card while changes is empty
+	// and initializing_phase is absent: initialized after init_project published
+	// the starter in this server run, editing once update_draft prepared the
+	// guide's draft, evaluating_story while refresh_story is checking the Story
+	// and Goa design, story_ready after refresh_story succeeded and before
+	// propose_change saves the card, or story_failed when the latest refresh_story
+	// failed. Absent once a Change Card exists, while initializing_phase is set,
+	// or before starter initialization and draft preparation begin. version
+	// changes with it.
+	DraftState *string `form:"draft_state,omitempty" json:"draft_state,omitempty" xml:"draft_state,omitempty"`
+	// Local branch checked out in the project folder while open_build is present:
+	// the branch approve_and_merge and merge_change merge the open build's
+	// approved result into. The page shows it on the final action and sends it
+	// back as target_branch; the merge checks the branch again immediately before
+	// each Git write. Absent without open_build or while HEAD is detached. version
+	// changes with it.
+	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// Agreed changes waiting to build, in the project owner's priority order;
+	// empty when none wait, and always empty for any other caller. version changes
+	// with it.
+	BuildQueue []*QueuedBuildItemResponseBody `form:"build_queue,omitempty" json:"build_queue,omitempty" xml:"build_queue,omitempty"`
+	// Whether the user paused the build queue: while true, no queued change starts
+	// automatically. version changes with it.
+	BuildPaused *bool `form:"build_paused,omitempty" json:"build_paused,omitempty" xml:"build_paused,omitempty"`
+	// The open build while it holds the queue: started and neither merged nor
+	// dropped. Absent otherwise. version changes with it.
+	OpenBuild *OpenBuildSummaryResponseBody `form:"open_build,omitempty" json:"open_build,omitempty" xml:"open_build,omitempty"`
 }
 
 // ReviewVerificationResponseBody is the type of the "highbay" service
@@ -3681,6 +3979,42 @@ type SendTeamMessageTeamUnavailableResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// SendTeamMessageNotFoundResponseBody is the type of the "highbay" service
+// "send_team_message" endpoint HTTP response body for the "not_found" error.
+type SendTeamMessageNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// SendTeamMessageConflictResponseBody is the type of the "highbay" service
+// "send_team_message" endpoint HTTP response body for the "conflict" error.
+type SendTeamMessageConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // SendTeamMessageUnprocessableResponseBody is the type of the "highbay"
 // service "send_team_message" endpoint HTTP response body for the
 // "unprocessable" error.
@@ -3759,118 +4093,6 @@ type StartTeamAgentsUnprocessableResponseBody struct {
 // StartTeamAgentsForbiddenResponseBody is the type of the "highbay" service
 // "start_team_agents" endpoint HTTP response body for the "forbidden" error.
 type StartTeamAgentsForbiddenResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// InterruptTeamRoleRoleNotRunningResponseBody is the type of the "highbay"
-// service "interrupt_team_role" endpoint HTTP response body for the
-// "role_not_running" error.
-type InterruptTeamRoleRoleNotRunningResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// InterruptTeamRoleTeamUnavailableResponseBody is the type of the "highbay"
-// service "interrupt_team_role" endpoint HTTP response body for the
-// "team_unavailable" error.
-type InterruptTeamRoleTeamUnavailableResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// InterruptTeamRoleForbiddenResponseBody is the type of the "highbay" service
-// "interrupt_team_role" endpoint HTTP response body for the "forbidden" error.
-type InterruptTeamRoleForbiddenResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// StopTeamRoleRoleNotRunningResponseBody is the type of the "highbay" service
-// "stop_team_role" endpoint HTTP response body for the "role_not_running"
-// error.
-type StopTeamRoleRoleNotRunningResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// StopTeamRoleTeamUnavailableResponseBody is the type of the "highbay" service
-// "stop_team_role" endpoint HTTP response body for the "team_unavailable"
-// error.
-type StopTeamRoleTeamUnavailableResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// StopTeamRoleForbiddenResponseBody is the type of the "highbay" service
-// "stop_team_role" endpoint HTTP response body for the "forbidden" error.
-type StopTeamRoleForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -4184,6 +4406,24 @@ type MergeChangeNotApprovedResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// MergeChangeBranchChangedResponseBody is the type of the "highbay" service
+// "merge_change" endpoint HTTP response body for the "branch_changed" error.
+type MergeChangeBranchChangedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // MergeChangeDetachedHeadResponseBody is the type of the "highbay" service
 // "merge_change" endpoint HTTP response body for the "detached_head" error.
 type MergeChangeDetachedHeadResponseBody struct {
@@ -4259,6 +4499,267 @@ type MergeChangeWorkingCopyBusyResponseBody struct {
 // MergeChangeForbiddenResponseBody is the type of the "highbay" service
 // "merge_change" endpoint HTTP response body for the "forbidden" error.
 type MergeChangeForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ApproveAndMergeNotFoundResponseBody is the type of the "highbay" service
+// "approve_and_merge" endpoint HTTP response body for the "not_found" error.
+type ApproveAndMergeNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ApproveAndMergeConflictResponseBody is the type of the "highbay" service
+// "approve_and_merge" endpoint HTTP response body for the "conflict" error.
+type ApproveAndMergeConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ApproveAndMergeNoBuildResponseBody is the type of the "highbay" service
+// "approve_and_merge" endpoint HTTP response body for the "no_build" error.
+type ApproveAndMergeNoBuildResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ApproveAndMergeTestsNotAcceptedResponseBody is the type of the "highbay"
+// service "approve_and_merge" endpoint HTTP response body for the
+// "tests_not_accepted" error.
+type ApproveAndMergeTestsNotAcceptedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ApproveAndMergeBuildBranchMismatchResponseBody is the type of the "highbay"
+// service "approve_and_merge" endpoint HTTP response body for the
+// "build_branch_mismatch" error.
+type ApproveAndMergeBuildBranchMismatchResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ApproveAndMergeNotApprovedResponseBody is the type of the "highbay" service
+// "approve_and_merge" endpoint HTTP response body for the "not_approved" error.
+type ApproveAndMergeNotApprovedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ApproveAndMergeBranchChangedResponseBody is the type of the "highbay"
+// service "approve_and_merge" endpoint HTTP response body for the
+// "branch_changed" error.
+type ApproveAndMergeBranchChangedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ApproveAndMergeDetachedHeadResponseBody is the type of the "highbay" service
+// "approve_and_merge" endpoint HTTP response body for the "detached_head"
+// error.
+type ApproveAndMergeDetachedHeadResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ApproveAndMergeDirtyWorktreeResponseBody is the type of the "highbay"
+// service "approve_and_merge" endpoint HTTP response body for the
+// "dirty_worktree" error.
+type ApproveAndMergeDirtyWorktreeResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ApproveAndMergeMergeConflictResponseBody is the type of the "highbay"
+// service "approve_and_merge" endpoint HTTP response body for the
+// "merge_conflict" error.
+type ApproveAndMergeMergeConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ApproveAndMergeWorkingCopyBusyResponseBody is the type of the "highbay"
+// service "approve_and_merge" endpoint HTTP response body for the
+// "working_copy_busy" error.
+type ApproveAndMergeWorkingCopyBusyResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ApproveAndMergeUnprocessableResponseBody is the type of the "highbay"
+// service "approve_and_merge" endpoint HTTP response body for the
+// "unprocessable" error.
+type ApproveAndMergeUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ApproveAndMergeNotImplementedResponseBody is the type of the "highbay"
+// service "approve_and_merge" endpoint HTTP response body for the
+// "not_implemented" error.
+type ApproveAndMergeNotImplementedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ApproveAndMergeForbiddenResponseBody is the type of the "highbay" service
+// "approve_and_merge" endpoint HTTP response body for the "forbidden" error.
+type ApproveAndMergeForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -5229,6 +5730,96 @@ type ReportTestsFinishedForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// SetBuildQueueForbiddenResponseBody is the type of the "highbay" service
+// "set_build_queue" endpoint HTTP response body for the "forbidden" error.
+type SetBuildQueueForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// SetBuildQueueNotFoundResponseBody is the type of the "highbay" service
+// "set_build_queue" endpoint HTTP response body for the "not_found" error.
+type SetBuildQueueNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// SetBuildQueueConflictResponseBody is the type of the "highbay" service
+// "set_build_queue" endpoint HTTP response body for the "conflict" error.
+type SetBuildQueueConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// SetBuildQueueUnprocessableResponseBody is the type of the "highbay" service
+// "set_build_queue" endpoint HTTP response body for the "unprocessable" error.
+type SetBuildQueueUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// SetBuildPausedForbiddenResponseBody is the type of the "highbay" service
+// "set_build_paused" endpoint HTTP response body for the "forbidden" error.
+type SetBuildPausedForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // ReviewVerificationNotFoundResponseBody is the type of the "highbay" service
 // "review_verification" endpoint HTTP response body for the "not_found" error.
 type ReviewVerificationNotFoundResponseBody struct {
@@ -5299,6 +5890,10 @@ type AmbiguityQuestionResponseBody struct {
 	// confirming any other. Absent when every option works with the draft as it
 	// stands.
 	DraftOption *string `json:"draft_option,omitempty"`
+	// What this decision controls and the tradeoffs between its options, for a
+	// user who asks for more information than the question and options give.
+	// Absent when the guide sent none.
+	Explanation *string `json:"explanation,omitempty"`
 }
 
 // ExampleItemResponseBody is used to define fields on response body types.
@@ -5476,6 +6071,25 @@ type ProposedRevisionItemResponseBody struct {
 	// Decision view the guide composed for this revision in its analysis, when it
 	// sent one.
 	UIComposition *UICompositionItemResponseBody `form:"ui_composition,omitempty" json:"ui_composition,omitempty" xml:"ui_composition,omitempty"`
+	// Answers the user chose on this revision and has not confirmed, keyed by
+	// ambiguity question ID, that the revision already implements: each is one of
+	// its question's options, and is that question's draft_option when it names
+	// one, so confirm_intent accepts it as it stands. Present only while this
+	// proposal is the change's latest revision. send_team_message records them
+	// from a revise_answers context. A revision that keeps the question must still
+	// accept the answer, and carries it over unless it adds other options to the
+	// question, which the user then answers again; on an agreed revision an answer
+	// here can equal the confirmed one, when the user took back a change they had
+	// asked for. Never part of request_revision.
+	DraftAnswers map[string]string `form:"draft_answers,omitempty" json:"draft_answers,omitempty" xml:"draft_answers,omitempty"`
+	// Answers the user asked the guide to implement on this revision, keyed by
+	// ambiguity question ID, that the revision does not implement yet: the user's
+	// own text, or an option other than the question's draft_option. Present only
+	// while this proposal is the change's latest revision. revise_change accepts a
+	// new revision only when it keeps each of these questions with the answer as
+	// its draft_option; they then appear in that revision's draft_answers. Never
+	// part of request_revision.
+	PendingAnswers map[string]string `form:"pending_answers,omitempty" json:"pending_answers,omitempty" xml:"pending_answers,omitempty"`
 	// Paths of the design/*.go files that differ between the design source the
 	// confirmed revision was made from and the one this revision was made from
 	// (added, removed or changed), in path order; empty when both were made from
@@ -5830,6 +6444,10 @@ type TeamRoleStateResponseBody struct {
 	// True when this role has a managed or attached herdr-core terminal that can
 	// be opened in the browser workspace.
 	HasTerminal *bool `form:"has_terminal,omitempty" json:"has_terminal,omitempty" xml:"has_terminal,omitempty"`
+	// True when has_terminal is a terminal Highbay started and manages
+	// interactively; false when has_terminal is a session the user started outside
+	// Highbay (observed passively) or when has_terminal is false.
+	TerminalManaged *bool `form:"terminal_managed,omitempty" json:"terminal_managed,omitempty" xml:"terminal_managed,omitempty"`
 	// Current role state; unknown means herdr-core and Chorus cannot establish it.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// Reported block kind when the role needs the user (for example permission,
@@ -5842,6 +6460,10 @@ type TeamRoleStateResponseBody struct {
 	Assignment *string `form:"assignment,omitempty" json:"assignment,omitempty" xml:"assignment,omitempty"`
 	// Configured coding-agent CLI selection for this role when saved.
 	Choice *RoleAgentChoiceResponseBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
+	// Saved change the role is currently working on, when Highbay knows it.
+	ActiveChangeID *string `form:"active_change_id,omitempty" json:"active_change_id,omitempty" xml:"active_change_id,omitempty"`
+	// Latest observed work step for an active role, when Highbay knows it.
+	Activity *string `form:"activity,omitempty" json:"activity,omitempty" xml:"activity,omitempty"`
 }
 
 // RoleAgentChoiceResponseBody is used to define fields on response body types.
@@ -5979,6 +6601,31 @@ type LatestVerificationItemResponseBody struct {
 	// suite in the stored verification settings. It does not say whether the
 	// candidate working tree, deployment or approval is current.
 	InputsCurrent *bool `form:"inputs_current,omitempty" json:"inputs_current,omitempty" xml:"inputs_current,omitempty"`
+}
+
+// QueuedBuildItemResponseBody is used to define fields on response body types.
+type QueuedBuildItemResponseBody struct {
+	// Queued change identifier.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// The agreed revision the queue will build. A revision the user has not agreed
+	// to is never built from the queue.
+	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+	// Why the queue's last automatic start of this change was refused, in the
+	// user's terms with the step that resolves it, for example a build dropped
+	// after this revision was drafted. Absent until a start is refused. The queue
+	// skips a change while it has last_error; reordering the queue or confirming
+	// the change again clears it.
+	LastError *string `form:"last_error,omitempty" json:"last_error,omitempty" xml:"last_error,omitempty"`
+}
+
+// OpenBuildSummaryResponseBody is used to define fields on response body types.
+type OpenBuildSummaryResponseBody struct {
+	// Change being built.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Agreed revision being built.
+	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+	// When the build started, as get_build reports it.
+	StartedAt *string `form:"started_at,omitempty" json:"started_at,omitempty" xml:"started_at,omitempty"`
 }
 
 // StartedBuildResponseBody is used to define fields on response body types.
@@ -6334,20 +6981,24 @@ type RunApprovalBlockedResponseBody struct {
 // CP1AnalysisRequestBody is used to define fields on request body types.
 type CP1AnalysisRequestBody struct {
 	// Concise plain-English description (2–4 sentences) of what the product or
-	// change will do for its users and the key product defaults your draft
-	// settles. Never describe file paths, candidate runner flags, or removal of
-	// Highbay's worked example.
+	// change will do for its users, grounded strictly in what the requester stated
+	// (plus any draft_option choices flagged in ambiguities—never unstated
+	// capabilities, devices, or integrations). Never describe file paths,
+	// candidate runner flags, or removal of Highbay's worked example.
 	Summary string `form:"summary" json:"summary" xml:"summary"`
-	// Open questions only the requester can answer: product, domain, or
-	// operational choices that change user-visible behavior. Never ask whether to
+	// Open questions only the requester can answer: which capabilities, devices,
+	// channels, or external systems exist in their environment and are in scope,
+	// alongside product, domain, or policy choices that change user-visible
+	// behavior. Never silently assume unstated capabilities or external features;
+	// surface them here (including an option to omit an unconfirmed capability
+	// when optional) instead of baking them in as defaults. Never ask whether to
 	// replace Highbay's worked example or ask about internal Go/Goa plumbing. Do
-	// not ask about details the request already settles; state settled product
-	// defaults in summary, or in examples when they change an observable outcome.
-	// Send an empty list when nothing is open.
+	// not ask about details the request already settles. Send an empty list when
+	// nothing is open.
 	Ambiguities []*CP1AnalysisAmbiguityRequestBody `form:"ambiguities" json:"ambiguities" xml:"ambiguities"`
-	// Concrete acceptance examples in plain domain terms, never placeholder text
-	// or leftovers of Highbay's worked example; each becomes a check the change
-	// must pass.
+	// Concrete acceptance examples in plain domain terms, never placeholder text,
+	// unstated capabilities, or leftovers of Highbay's worked example; each
+	// becomes a check the change must pass.
 	Examples []*CP1AnalysisExampleRequestBody `form:"examples" json:"examples" xml:"examples"`
 	// Existing user-facing behaviors of an established product that this change
 	// must keep, each stated in plain domain terms; send an empty list ([]) on a
@@ -6367,20 +7018,30 @@ type CP1AnalysisRequestBody struct {
 // CP1AnalysisAmbiguityRequestBody is used to define fields on request body
 // types.
 type CP1AnalysisAmbiguityRequestBody struct {
-	// The decision in plain language, saying what the choice changes.
+	// The decision as one plain sentence. Put what the choice changes, and the
+	// tradeoffs, in explanation. In a revision, repeat a question's text exactly
+	// to keep it the same question, so the user's answers to it carry over.
 	Question string `form:"question" json:"question" xml:"question"`
-	// At least two distinct, self-contained choices; each states the behavior it
-	// selects and what follows from it. The requester's answer must be exactly one
-	// of these strings.
+	// What this decision controls and the concrete tradeoffs between its options,
+	// in a few plain sentences. The page shows it only when the user asks for more
+	// information. Omit it when the question and its options already say
+	// everything.
+	Explanation *string `form:"explanation,omitempty" json:"explanation,omitempty" xml:"explanation,omitempty"`
+	// At least two distinct choices, each a short one-line label that names the
+	// behavior it selects on its own; what follows from a choice belongs in
+	// explanation. The requester's answer must be exactly one of these strings.
+	// When the user asked for an answer that is not listed, add their exact text
+	// as an option.
 	Options []string `form:"options" json:"options" xml:"options"`
 	// The one string in options, character for character, that the draft design,
 	// Story, examples and preserved behaviors you send with this proposal already
 	// implement. Set it whenever choosing another option would require changing
-	// any of them. The user can then confirm only this option on the page; when
-	// they want another, the page sends them back to you, and you revise the
-	// change (revise_change) so the draft implements their choice before they
-	// confirm. Omit it only when every option works with the draft exactly as it
-	// stands.
+	// any of them. The user can then confirm only this option. When they choose
+	// another option or write their own answer, the page asks you to implement it:
+	// revise the change (revise_change) so the draft implements their answer, keep
+	// that question's text, include their exact answer in options, and set
+	// draft_option to it. Omit it only when every option works with the draft
+	// exactly as it stands.
 	DraftOption *string `form:"draft_option,omitempty" json:"draft_option,omitempty" xml:"draft_option,omitempty"`
 }
 
@@ -6388,8 +7049,9 @@ type CP1AnalysisAmbiguityRequestBody struct {
 type CP1AnalysisExampleRequestBody struct {
 	// Short name of the situation, in the requester's domain terms.
 	Scenario string `form:"scenario" json:"scenario" xml:"scenario"`
-	// The actual request, inputs, and starting state in this scenario, with real
-	// values from the request and the design, never placeholders.
+	// The actual request, inputs, and starting state in this scenario, using
+	// concrete values from the requester's stated domain and confirmed
+	// answers—never placeholders or unstated devices, client apps, or capabilities.
 	InputSummary string `form:"input_summary" json:"input_summary" xml:"input_summary"`
 	// The observable result or refusal that must hold.
 	ExpectedOutcome string `form:"expected_outcome" json:"expected_outcome" xml:"expected_outcome"`
@@ -6402,15 +7064,20 @@ type CP1AnalysisExampleRequestBody struct {
 // types.
 type CP1RevisionAnalysisRequestBody struct {
 	// Concise plain-English description (2–4 sentences) of the revised product
-	// behavior and settled product defaults, without file paths, candidate runner
-	// flags, or references to Highbay's worked example.
+	// behavior grounded strictly in what the requester stated and confirmed (plus
+	// any draft_option choices flagged in ambiguities—never unstated capabilities,
+	// devices, or integrations), without file paths, candidate runner flags, or
+	// references to Highbay's worked example.
 	Summary string `form:"summary" json:"summary" xml:"summary"`
-	// Open questions only the requester can answer: product, domain, or
-	// operational choices that change user-visible behavior. Never ask about
-	// Highbay's worked example or internal Go/Goa plumbing. Do not ask about
-	// details the request, the design or a confirmed answer already settle; state
-	// settled product defaults in summary, or in examples when they change an
-	// observable outcome. Send an empty list when nothing is open.
+	// Open questions only the requester can answer: which capabilities, devices,
+	// channels, or external systems exist in their environment and are in scope,
+	// alongside product, domain, or policy choices that change user-visible
+	// behavior. Never silently assume unstated capabilities or external features,
+	// and never ask about Highbay's worked example or internal Go/Goa plumbing.
+	// Keep the current card's questions that still apply, each with its text
+	// unchanged, so the user's answers carry over; add a question only for a
+	// choice the request and design leave open. Send an empty list when nothing is
+	// open.
 	Ambiguities []*CP1AnalysisAmbiguityRequestBody `form:"ambiguities" json:"ambiguities" xml:"ambiguities"`
 	// Concrete acceptance examples in plain domain terms. Give prior_id for each
 	// current example you keep or edit; omit it for new ones.
@@ -6440,8 +7107,9 @@ type CP1RevisionAnalysisExampleRequestBody struct {
 	PriorID *string `form:"prior_id,omitempty" json:"prior_id,omitempty" xml:"prior_id,omitempty"`
 	// Short name of the situation, in the requester's domain terms.
 	Scenario string `form:"scenario" json:"scenario" xml:"scenario"`
-	// The actual request, inputs, and starting state in this scenario, with real
-	// values from the request and the design, never placeholders.
+	// The actual request, inputs, and starting state in this scenario, using
+	// concrete values from the requester's stated domain and confirmed
+	// answers—never placeholders or unstated devices, client apps, or capabilities.
 	InputSummary string `form:"input_summary" json:"input_summary" xml:"input_summary"`
 	// The observable result or refusal that must hold.
 	ExpectedOutcome string `form:"expected_outcome" json:"expected_outcome" xml:"expected_outcome"`
@@ -6487,6 +7155,19 @@ type RoleAgentChoiceRequestBody struct {
 	Yolo bool `form:"yolo" json:"yolo" xml:"yolo"`
 }
 
+// TeamMessageAttachmentRequestBody is used to define fields on request body
+// types.
+type TeamMessageAttachmentRequestBody struct {
+	// Original file name shown in the conversation and used to derive the saved
+	// file name.
+	Name string `form:"name" json:"name" xml:"name"`
+	// MIME media type reported by the browser (for example image/png,
+	// text/markdown, or application/pdf).
+	MediaType string `form:"media_type" json:"media_type" xml:"media_type"`
+	// Raw file bytes (up to 5 MiB per attachment).
+	Data []byte `form:"data" json:"data" xml:"data"`
+}
+
 // NewChangeContextRequestBody is used to define fields on request body types.
 type NewChangeContextRequestBody struct {
 	// Scope of the requested Change Card.
@@ -6507,9 +7188,12 @@ type RefineChangeContextRequestBody struct {
 type ReviseAnswersContextRequestBody struct {
 	// Change Card identifier being revised.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// Current request_revision shown on the Agree view.
+	// request_revision of the change's latest revision, which the answers are for:
+	// the proposed revision's when one waits, otherwise the card's own.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
-	// Map of question ID to the user's chosen option.
+	// Map of ambiguity question ID to the user's answer: one of the question's
+	// options, or the user's own text; at least one. Each value replaces the
+	// answer recorded earlier for that question on this revision.
 	Answers map[string]string `form:"answers" json:"answers" xml:"answers"`
 }
 
@@ -10859,6 +11543,16 @@ func NewSendTeamMessageRequestBody(p *highbay.SendTeamMessagePayload) *SendTeamM
 	if p.GuideChoice != nil {
 		body.GuideChoice = marshalHighbayRoleAgentChoiceToRoleAgentChoiceRequestBody(p.GuideChoice)
 	}
+	if p.Attachments != nil {
+		body.Attachments = make([]*TeamMessageAttachmentRequestBody, len(p.Attachments))
+		for i, val := range p.Attachments {
+			if val == nil {
+				body.Attachments[i] = nil
+				continue
+			}
+			body.Attachments[i] = marshalHighbayTeamMessageAttachmentToTeamMessageAttachmentRequestBody(val)
+		}
+	}
 	if p.Context.Kind() != "" {
 		var contextValue ContextRequestBody
 		switch string(p.Context.Kind()) {
@@ -11004,6 +11698,19 @@ func NewMergeChangeRequestBody(p *highbay.MergeChangePayload) *MergeChangeReques
 		RequestRevision: p.RequestRevision,
 		CandidateCommit: p.CandidateCommit,
 		ReportDigest:    p.ReportDigest,
+		TargetBranch:    p.TargetBranch,
+	}
+	return body
+}
+
+// NewApproveAndMergeRequestBody builds the HTTP request body from the payload
+// of the "approve_and_merge" endpoint of the "highbay" service.
+func NewApproveAndMergeRequestBody(p *highbay.ApproveAndMergePayload) *ApproveAndMergeRequestBody {
+	body := &ApproveAndMergeRequestBody{
+		RequestRevision: p.RequestRevision,
+		CandidateCommit: p.CandidateCommit,
+		ReportDigest:    p.ReportDigest,
+		TargetBranch:    p.TargetBranch,
 	}
 	return body
 }
@@ -11057,6 +11764,30 @@ func NewReportTestsFinishedRequestBody(p *highbay.ReportTestsFinishedPayload) *R
 		}
 	} else {
 		body.CoverageStatements = []*TestCoverageStatementRequestBody{}
+	}
+	return body
+}
+
+// NewSetBuildQueueRequestBody builds the HTTP request body from the payload of
+// the "set_build_queue" endpoint of the "highbay" service.
+func NewSetBuildQueueRequestBody(p *highbay.SetBuildQueuePayload) *SetBuildQueueRequestBody {
+	body := &SetBuildQueueRequestBody{}
+	if p.ChangeIds != nil {
+		body.ChangeIds = make([]string, len(p.ChangeIds))
+		for i, val := range p.ChangeIds {
+			body.ChangeIds[i] = val
+		}
+	} else {
+		body.ChangeIds = []string{}
+	}
+	return body
+}
+
+// NewSetBuildPausedRequestBody builds the HTTP request body from the payload
+// of the "set_build_paused" endpoint of the "highbay" service.
+func NewSetBuildPausedRequestBody(p *highbay.SetBuildPausedPayload) *SetBuildPausedRequestBody {
+	body := &SetBuildPausedRequestBody{
+		Paused: p.Paused,
 	}
 	return body
 }
@@ -11136,6 +11867,22 @@ func NewProposeChangeChangeCardResultOK(body *ProposeChangeResponseBody) *highba
 	}
 	if body.UnverifiedApproval != nil {
 		v.UnverifiedApproval = unmarshalUnverifiedApprovalItemResponseBodyToHighbayUnverifiedApprovalItem(body.UnverifiedApproval)
+	}
+	if body.DraftAnswers != nil {
+		v.DraftAnswers = make(map[string]string, len(body.DraftAnswers))
+		for key, val := range body.DraftAnswers {
+			tk := key
+			tv := val
+			v.DraftAnswers[tk] = tv
+		}
+	}
+	if body.PendingAnswers != nil {
+		v.PendingAnswers = make(map[string]string, len(body.PendingAnswers))
+		for key, val := range body.PendingAnswers {
+			tk := key
+			tv := val
+			v.PendingAnswers[tk] = tv
+		}
 	}
 	if body.ProposedRevision != nil {
 		v.ProposedRevision = unmarshalProposedRevisionItemResponseBodyToHighbayProposedRevisionItem(body.ProposedRevision)
@@ -11264,6 +12011,22 @@ func NewReviseChangeChangeCardResultOK(body *ReviseChangeResponseBody) *highbay.
 	}
 	if body.UnverifiedApproval != nil {
 		v.UnverifiedApproval = unmarshalUnverifiedApprovalItemResponseBodyToHighbayUnverifiedApprovalItem(body.UnverifiedApproval)
+	}
+	if body.DraftAnswers != nil {
+		v.DraftAnswers = make(map[string]string, len(body.DraftAnswers))
+		for key, val := range body.DraftAnswers {
+			tk := key
+			tv := val
+			v.DraftAnswers[tk] = tv
+		}
+	}
+	if body.PendingAnswers != nil {
+		v.PendingAnswers = make(map[string]string, len(body.PendingAnswers))
+		for key, val := range body.PendingAnswers {
+			tk := key
+			tv := val
+			v.PendingAnswers[tk] = tv
+		}
 	}
 	if body.ProposedRevision != nil {
 		v.ProposedRevision = unmarshalProposedRevisionItemResponseBodyToHighbayProposedRevisionItem(body.ProposedRevision)
@@ -11408,6 +12171,22 @@ func NewConfirmIntentChangeCardResultOK(body *ConfirmIntentResponseBody) *highba
 	if body.UnverifiedApproval != nil {
 		v.UnverifiedApproval = unmarshalUnverifiedApprovalItemResponseBodyToHighbayUnverifiedApprovalItem(body.UnverifiedApproval)
 	}
+	if body.DraftAnswers != nil {
+		v.DraftAnswers = make(map[string]string, len(body.DraftAnswers))
+		for key, val := range body.DraftAnswers {
+			tk := key
+			tv := val
+			v.DraftAnswers[tk] = tv
+		}
+	}
+	if body.PendingAnswers != nil {
+		v.PendingAnswers = make(map[string]string, len(body.PendingAnswers))
+		for key, val := range body.PendingAnswers {
+			tk := key
+			tv := val
+			v.PendingAnswers[tk] = tv
+		}
+	}
 	if body.ProposedRevision != nil {
 		v.ProposedRevision = unmarshalProposedRevisionItemResponseBodyToHighbayProposedRevisionItem(body.ProposedRevision)
 	}
@@ -11536,6 +12315,22 @@ func NewGetChangeChangeCardResultOK(body *GetChangeResponseBody) *highbay.Change
 	if body.UnverifiedApproval != nil {
 		v.UnverifiedApproval = unmarshalUnverifiedApprovalItemResponseBodyToHighbayUnverifiedApprovalItem(body.UnverifiedApproval)
 	}
+	if body.DraftAnswers != nil {
+		v.DraftAnswers = make(map[string]string, len(body.DraftAnswers))
+		for key, val := range body.DraftAnswers {
+			tk := key
+			tv := val
+			v.DraftAnswers[tk] = tv
+		}
+	}
+	if body.PendingAnswers != nil {
+		v.PendingAnswers = make(map[string]string, len(body.PendingAnswers))
+		for key, val := range body.PendingAnswers {
+			tk := key
+			tv := val
+			v.PendingAnswers[tk] = tv
+		}
+	}
 	if body.ProposedRevision != nil {
 		v.ProposedRevision = unmarshalProposedRevisionItemResponseBodyToHighbayProposedRevisionItem(body.ProposedRevision)
 	}
@@ -11633,6 +12428,22 @@ func NewDeclineRevisionChangeCardResultOK(body *DeclineRevisionResponseBody) *hi
 	}
 	if body.UnverifiedApproval != nil {
 		v.UnverifiedApproval = unmarshalUnverifiedApprovalItemResponseBodyToHighbayUnverifiedApprovalItem(body.UnverifiedApproval)
+	}
+	if body.DraftAnswers != nil {
+		v.DraftAnswers = make(map[string]string, len(body.DraftAnswers))
+		for key, val := range body.DraftAnswers {
+			tk := key
+			tv := val
+			v.DraftAnswers[tk] = tv
+		}
+	}
+	if body.PendingAnswers != nil {
+		v.PendingAnswers = make(map[string]string, len(body.PendingAnswers))
+		for key, val := range body.PendingAnswers {
+			tk := key
+			tv := val
+			v.PendingAnswers[tk] = tv
+		}
 	}
 	if body.ProposedRevision != nil {
 		v.ProposedRevision = unmarshalProposedRevisionItemResponseBodyToHighbayProposedRevisionItem(body.ProposedRevision)
@@ -12637,6 +13448,22 @@ func NewApproveMergeChangeCardResultOK(body *ApproveMergeResponseBody) *highbay.
 	}
 	if body.UnverifiedApproval != nil {
 		v.UnverifiedApproval = unmarshalUnverifiedApprovalItemResponseBodyToHighbayUnverifiedApprovalItem(body.UnverifiedApproval)
+	}
+	if body.DraftAnswers != nil {
+		v.DraftAnswers = make(map[string]string, len(body.DraftAnswers))
+		for key, val := range body.DraftAnswers {
+			tk := key
+			tv := val
+			v.DraftAnswers[tk] = tv
+		}
+	}
+	if body.PendingAnswers != nil {
+		v.PendingAnswers = make(map[string]string, len(body.PendingAnswers))
+		for key, val := range body.PendingAnswers {
+			tk := key
+			tv := val
+			v.PendingAnswers[tk] = tv
+		}
 	}
 	if body.ProposedRevision != nil {
 		v.ProposedRevision = unmarshalProposedRevisionItemResponseBodyToHighbayProposedRevisionItem(body.ProposedRevision)
@@ -13948,6 +14775,36 @@ func NewSendTeamMessageTeamUnavailable(body *SendTeamMessageTeamUnavailableRespo
 	return v
 }
 
+// NewSendTeamMessageNotFound builds a highbay service send_team_message
+// endpoint not_found error.
+func NewSendTeamMessageNotFound(body *SendTeamMessageNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewSendTeamMessageConflict builds a highbay service send_team_message
+// endpoint conflict error.
+func NewSendTeamMessageConflict(body *SendTeamMessageConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewSendTeamMessageUnprocessable builds a highbay service send_team_message
 // endpoint unprocessable error.
 func NewSendTeamMessageUnprocessable(body *SendTeamMessageUnprocessableResponseBody) *goa.ServiceError {
@@ -14030,96 +14887,6 @@ func NewStartTeamAgentsUnprocessable(body *StartTeamAgentsUnprocessableResponseB
 // NewStartTeamAgentsForbidden builds a highbay service start_team_agents
 // endpoint forbidden error.
 func NewStartTeamAgentsForbidden(body *StartTeamAgentsForbiddenResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewInterruptTeamRoleRoleNotRunning builds a highbay service
-// interrupt_team_role endpoint role_not_running error.
-func NewInterruptTeamRoleRoleNotRunning(body *InterruptTeamRoleRoleNotRunningResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewInterruptTeamRoleTeamUnavailable builds a highbay service
-// interrupt_team_role endpoint team_unavailable error.
-func NewInterruptTeamRoleTeamUnavailable(body *InterruptTeamRoleTeamUnavailableResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewInterruptTeamRoleForbidden builds a highbay service interrupt_team_role
-// endpoint forbidden error.
-func NewInterruptTeamRoleForbidden(body *InterruptTeamRoleForbiddenResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewStopTeamRoleRoleNotRunning builds a highbay service stop_team_role
-// endpoint role_not_running error.
-func NewStopTeamRoleRoleNotRunning(body *StopTeamRoleRoleNotRunningResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewStopTeamRoleTeamUnavailable builds a highbay service stop_team_role
-// endpoint team_unavailable error.
-func NewStopTeamRoleTeamUnavailable(body *StopTeamRoleTeamUnavailableResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewStopTeamRoleForbidden builds a highbay service stop_team_role endpoint
-// forbidden error.
-func NewStopTeamRoleForbidden(body *StopTeamRoleForbiddenResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -14465,6 +15232,21 @@ func NewMergeChangeNotApproved(body *MergeChangeNotApprovedResponseBody) *goa.Se
 	return v
 }
 
+// NewMergeChangeBranchChanged builds a highbay service merge_change endpoint
+// branch_changed error.
+func NewMergeChangeBranchChanged(body *MergeChangeBranchChangedResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewMergeChangeDetachedHead builds a highbay service merge_change endpoint
 // detached_head error.
 func NewMergeChangeDetachedHead(body *MergeChangeDetachedHeadResponseBody) *goa.ServiceError {
@@ -14540,6 +15322,227 @@ func NewMergeChangeForbidden(body *MergeChangeForbiddenResponseBody) *goa.Servic
 	return v
 }
 
+// NewApproveAndMergeMergeChangeResultOK builds a "highbay" service
+// "approve_and_merge" endpoint result from a HTTP "OK" response.
+func NewApproveAndMergeMergeChangeResultOK(body *ApproveAndMergeResponseBody) *highbay.MergeChangeResult {
+	v := &highbay.MergeChangeResult{
+		Branch:     *body.Branch,
+		HeadCommit: *body.HeadCommit,
+	}
+
+	return v
+}
+
+// NewApproveAndMergeNotFound builds a highbay service approve_and_merge
+// endpoint not_found error.
+func NewApproveAndMergeNotFound(body *ApproveAndMergeNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewApproveAndMergeConflict builds a highbay service approve_and_merge
+// endpoint conflict error.
+func NewApproveAndMergeConflict(body *ApproveAndMergeConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewApproveAndMergeNoBuild builds a highbay service approve_and_merge
+// endpoint no_build error.
+func NewApproveAndMergeNoBuild(body *ApproveAndMergeNoBuildResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewApproveAndMergeTestsNotAccepted builds a highbay service
+// approve_and_merge endpoint tests_not_accepted error.
+func NewApproveAndMergeTestsNotAccepted(body *ApproveAndMergeTestsNotAcceptedResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewApproveAndMergeBuildBranchMismatch builds a highbay service
+// approve_and_merge endpoint build_branch_mismatch error.
+func NewApproveAndMergeBuildBranchMismatch(body *ApproveAndMergeBuildBranchMismatchResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewApproveAndMergeNotApproved builds a highbay service approve_and_merge
+// endpoint not_approved error.
+func NewApproveAndMergeNotApproved(body *ApproveAndMergeNotApprovedResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewApproveAndMergeBranchChanged builds a highbay service approve_and_merge
+// endpoint branch_changed error.
+func NewApproveAndMergeBranchChanged(body *ApproveAndMergeBranchChangedResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewApproveAndMergeDetachedHead builds a highbay service approve_and_merge
+// endpoint detached_head error.
+func NewApproveAndMergeDetachedHead(body *ApproveAndMergeDetachedHeadResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewApproveAndMergeDirtyWorktree builds a highbay service approve_and_merge
+// endpoint dirty_worktree error.
+func NewApproveAndMergeDirtyWorktree(body *ApproveAndMergeDirtyWorktreeResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewApproveAndMergeMergeConflict builds a highbay service approve_and_merge
+// endpoint merge_conflict error.
+func NewApproveAndMergeMergeConflict(body *ApproveAndMergeMergeConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewApproveAndMergeWorkingCopyBusy builds a highbay service approve_and_merge
+// endpoint working_copy_busy error.
+func NewApproveAndMergeWorkingCopyBusy(body *ApproveAndMergeWorkingCopyBusyResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewApproveAndMergeUnprocessable builds a highbay service approve_and_merge
+// endpoint unprocessable error.
+func NewApproveAndMergeUnprocessable(body *ApproveAndMergeUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewApproveAndMergeNotImplemented builds a highbay service approve_and_merge
+// endpoint not_implemented error.
+func NewApproveAndMergeNotImplemented(body *ApproveAndMergeNotImplementedResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewApproveAndMergeForbidden builds a highbay service approve_and_merge
+// endpoint forbidden error.
+func NewApproveAndMergeForbidden(body *ApproveAndMergeForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewListChangesChangeListOK builds a "highbay" service "list_changes"
 // endpoint result from a HTTP "OK" response.
 func NewListChangesChangeListOK(body *ListChangesResponseBody) *highbay.ChangeList {
@@ -14548,6 +15551,8 @@ func NewListChangesChangeListOK(body *ListChangesResponseBody) *highbay.ChangeLi
 		ApprovalAvailable: *body.ApprovalAvailable,
 		InitializingPhase: body.InitializingPhase,
 		DraftState:        body.DraftState,
+		TargetBranch:      body.TargetBranch,
+		BuildPaused:       *body.BuildPaused,
 	}
 	v.Changes = make([]*highbay.ChangeListItem, len(body.Changes))
 	for i, val := range body.Changes {
@@ -14556,6 +15561,17 @@ func NewListChangesChangeListOK(body *ListChangesResponseBody) *highbay.ChangeLi
 			continue
 		}
 		v.Changes[i] = unmarshalChangeListItemResponseBodyToHighbayChangeListItem(val)
+	}
+	v.BuildQueue = make([]*highbay.QueuedBuildItem, len(body.BuildQueue))
+	for i, val := range body.BuildQueue {
+		if val == nil {
+			v.BuildQueue[i] = nil
+			continue
+		}
+		v.BuildQueue[i] = unmarshalQueuedBuildItemResponseBodyToHighbayQueuedBuildItem(val)
+	}
+	if body.OpenBuild != nil {
+		v.OpenBuild = unmarshalOpenBuildSummaryResponseBodyToHighbayOpenBuildSummary(body.OpenBuild)
 	}
 
 	return v
@@ -15630,6 +16646,149 @@ func NewReportTestsFinishedNotFound(body *ReportTestsFinishedNotFoundResponseBod
 // NewReportTestsFinishedForbidden builds a highbay service
 // report_tests_finished endpoint forbidden error.
 func NewReportTestsFinishedForbidden(body *ReportTestsFinishedForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewSetBuildQueueChangeListOK builds a "highbay" service "set_build_queue"
+// endpoint result from a HTTP "OK" response.
+func NewSetBuildQueueChangeListOK(body *SetBuildQueueResponseBody) *highbay.ChangeList {
+	v := &highbay.ChangeList{
+		Version:           *body.Version,
+		ApprovalAvailable: *body.ApprovalAvailable,
+		InitializingPhase: body.InitializingPhase,
+		DraftState:        body.DraftState,
+		TargetBranch:      body.TargetBranch,
+		BuildPaused:       *body.BuildPaused,
+	}
+	v.Changes = make([]*highbay.ChangeListItem, len(body.Changes))
+	for i, val := range body.Changes {
+		if val == nil {
+			v.Changes[i] = nil
+			continue
+		}
+		v.Changes[i] = unmarshalChangeListItemResponseBodyToHighbayChangeListItem(val)
+	}
+	v.BuildQueue = make([]*highbay.QueuedBuildItem, len(body.BuildQueue))
+	for i, val := range body.BuildQueue {
+		if val == nil {
+			v.BuildQueue[i] = nil
+			continue
+		}
+		v.BuildQueue[i] = unmarshalQueuedBuildItemResponseBodyToHighbayQueuedBuildItem(val)
+	}
+	if body.OpenBuild != nil {
+		v.OpenBuild = unmarshalOpenBuildSummaryResponseBodyToHighbayOpenBuildSummary(body.OpenBuild)
+	}
+
+	return v
+}
+
+// NewSetBuildQueueForbidden builds a highbay service set_build_queue endpoint
+// forbidden error.
+func NewSetBuildQueueForbidden(body *SetBuildQueueForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewSetBuildQueueNotFound builds a highbay service set_build_queue endpoint
+// not_found error.
+func NewSetBuildQueueNotFound(body *SetBuildQueueNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewSetBuildQueueConflict builds a highbay service set_build_queue endpoint
+// conflict error.
+func NewSetBuildQueueConflict(body *SetBuildQueueConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewSetBuildQueueUnprocessable builds a highbay service set_build_queue
+// endpoint unprocessable error.
+func NewSetBuildQueueUnprocessable(body *SetBuildQueueUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewSetBuildPausedChangeListOK builds a "highbay" service "set_build_paused"
+// endpoint result from a HTTP "OK" response.
+func NewSetBuildPausedChangeListOK(body *SetBuildPausedResponseBody) *highbay.ChangeList {
+	v := &highbay.ChangeList{
+		Version:           *body.Version,
+		ApprovalAvailable: *body.ApprovalAvailable,
+		InitializingPhase: body.InitializingPhase,
+		DraftState:        body.DraftState,
+		TargetBranch:      body.TargetBranch,
+		BuildPaused:       *body.BuildPaused,
+	}
+	v.Changes = make([]*highbay.ChangeListItem, len(body.Changes))
+	for i, val := range body.Changes {
+		if val == nil {
+			v.Changes[i] = nil
+			continue
+		}
+		v.Changes[i] = unmarshalChangeListItemResponseBodyToHighbayChangeListItem(val)
+	}
+	v.BuildQueue = make([]*highbay.QueuedBuildItem, len(body.BuildQueue))
+	for i, val := range body.BuildQueue {
+		if val == nil {
+			v.BuildQueue[i] = nil
+			continue
+		}
+		v.BuildQueue[i] = unmarshalQueuedBuildItemResponseBodyToHighbayQueuedBuildItem(val)
+	}
+	if body.OpenBuild != nil {
+		v.OpenBuild = unmarshalOpenBuildSummaryResponseBodyToHighbayOpenBuildSummary(body.OpenBuild)
+	}
+
+	return v
+}
+
+// NewSetBuildPausedForbidden builds a highbay service set_build_paused
+// endpoint forbidden error.
+func NewSetBuildPausedForbidden(body *SetBuildPausedForbiddenResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -17131,6 +18290,18 @@ func ValidateMergeChangeResponseBody(body *MergeChangeResponseBody) (err error) 
 	return
 }
 
+// ValidateApproveAndMergeResponseBody runs the validations defined on
+// ApproveAndMergeResponseBody
+func ValidateApproveAndMergeResponseBody(body *ApproveAndMergeResponseBody) (err error) {
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if body.HeadCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("head_commit", "body"))
+	}
+	return
+}
+
 // ValidateListChangesResponseBody runs the validations defined on
 // ListChangesResponseBody
 func ValidateListChangesResponseBody(body *ListChangesResponseBody) (err error) {
@@ -17143,6 +18314,12 @@ func ValidateListChangesResponseBody(body *ListChangesResponseBody) (err error) 
 	if body.ApprovalAvailable == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approval_available", "body"))
 	}
+	if body.BuildQueue == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("build_queue", "body"))
+	}
+	if body.BuildPaused == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("build_paused", "body"))
+	}
 	for _, e := range body.Changes {
 		if e != nil {
 			if err2 := validateChangeListItemResponseBody(e, "body.changes[*]"); err2 != nil {
@@ -17153,6 +18330,18 @@ func ValidateListChangesResponseBody(body *ListChangesResponseBody) (err error) 
 	if body.DraftState != nil {
 		if !(*body.DraftState == "initialized" || *body.DraftState == "editing" || *body.DraftState == "evaluating_story" || *body.DraftState == "story_ready" || *body.DraftState == "story_failed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.draft_state", *body.DraftState, []any{"initialized", "editing", "evaluating_story", "story_ready", "story_failed"}))
+		}
+	}
+	for _, e := range body.BuildQueue {
+		if e != nil {
+			if err2 := validateQueuedBuildItemResponseBody(e, "body.build_queue[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.OpenBuild != nil {
+		if err2 := validateOpenBuildSummaryResponseBody(body.OpenBuild, "body.open_build"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -17529,6 +18718,96 @@ func ValidateReportTestsFinishedResponseBody(body *ReportTestsFinishedResponseBo
 	}
 	if body.Progress != nil {
 		if err2 := validateTestWriterProgressResponseBody(body.Progress, "body.progress"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateSetBuildQueueResponseBody runs the validations defined on
+// SetBuildQueueResponseBody
+func ValidateSetBuildQueueResponseBody(body *SetBuildQueueResponseBody) (err error) {
+	if body.Changes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("changes", "body"))
+	}
+	if body.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
+	}
+	if body.ApprovalAvailable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approval_available", "body"))
+	}
+	if body.BuildQueue == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("build_queue", "body"))
+	}
+	if body.BuildPaused == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("build_paused", "body"))
+	}
+	for _, e := range body.Changes {
+		if e != nil {
+			if err2 := validateChangeListItemResponseBody(e, "body.changes[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.DraftState != nil {
+		if !(*body.DraftState == "initialized" || *body.DraftState == "editing" || *body.DraftState == "evaluating_story" || *body.DraftState == "story_ready" || *body.DraftState == "story_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.draft_state", *body.DraftState, []any{"initialized", "editing", "evaluating_story", "story_ready", "story_failed"}))
+		}
+	}
+	for _, e := range body.BuildQueue {
+		if e != nil {
+			if err2 := validateQueuedBuildItemResponseBody(e, "body.build_queue[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.OpenBuild != nil {
+		if err2 := validateOpenBuildSummaryResponseBody(body.OpenBuild, "body.open_build"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateSetBuildPausedResponseBody runs the validations defined on
+// SetBuildPausedResponseBody
+func ValidateSetBuildPausedResponseBody(body *SetBuildPausedResponseBody) (err error) {
+	if body.Changes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("changes", "body"))
+	}
+	if body.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
+	}
+	if body.ApprovalAvailable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approval_available", "body"))
+	}
+	if body.BuildQueue == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("build_queue", "body"))
+	}
+	if body.BuildPaused == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("build_paused", "body"))
+	}
+	for _, e := range body.Changes {
+		if e != nil {
+			if err2 := validateChangeListItemResponseBody(e, "body.changes[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.DraftState != nil {
+		if !(*body.DraftState == "initialized" || *body.DraftState == "editing" || *body.DraftState == "evaluating_story" || *body.DraftState == "story_ready" || *body.DraftState == "story_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.draft_state", *body.DraftState, []any{"initialized", "editing", "evaluating_story", "story_ready", "story_failed"}))
+		}
+	}
+	for _, e := range body.BuildQueue {
+		if e != nil {
+			if err2 := validateQueuedBuildItemResponseBody(e, "body.build_queue[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.OpenBuild != nil {
+		if err2 := validateOpenBuildSummaryResponseBody(body.OpenBuild, "body.open_build"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -20576,6 +21855,54 @@ func ValidateSendTeamMessageTeamUnavailableResponseBody(body *SendTeamMessageTea
 	return
 }
 
+// ValidateSendTeamMessageNotFoundResponseBody runs the validations defined on
+// SendTeamMessageNotFoundResponseBody
+func ValidateSendTeamMessageNotFoundResponseBody(body *SendTeamMessageNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateSendTeamMessageConflictResponseBody runs the validations defined on
+// SendTeamMessageConflictResponseBody
+func ValidateSendTeamMessageConflictResponseBody(body *SendTeamMessageConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateSendTeamMessageUnprocessableResponseBody runs the validations
 // defined on SendTeamMessageUnprocessableResponseBody
 func ValidateSendTeamMessageUnprocessableResponseBody(body *SendTeamMessageUnprocessableResponseBody) (err error) {
@@ -20675,150 +22002,6 @@ func ValidateStartTeamAgentsUnprocessableResponseBody(body *StartTeamAgentsUnpro
 // ValidateStartTeamAgentsForbiddenResponseBody runs the validations defined on
 // StartTeamAgentsForbiddenResponseBody
 func ValidateStartTeamAgentsForbiddenResponseBody(body *StartTeamAgentsForbiddenResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateInterruptTeamRoleRoleNotRunningResponseBody runs the validations
-// defined on InterruptTeamRoleRoleNotRunningResponseBody
-func ValidateInterruptTeamRoleRoleNotRunningResponseBody(body *InterruptTeamRoleRoleNotRunningResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateInterruptTeamRoleTeamUnavailableResponseBody runs the validations
-// defined on InterruptTeamRoleTeamUnavailableResponseBody
-func ValidateInterruptTeamRoleTeamUnavailableResponseBody(body *InterruptTeamRoleTeamUnavailableResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateInterruptTeamRoleForbiddenResponseBody runs the validations defined
-// on InterruptTeamRoleForbiddenResponseBody
-func ValidateInterruptTeamRoleForbiddenResponseBody(body *InterruptTeamRoleForbiddenResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateStopTeamRoleRoleNotRunningResponseBody runs the validations defined
-// on StopTeamRoleRoleNotRunningResponseBody
-func ValidateStopTeamRoleRoleNotRunningResponseBody(body *StopTeamRoleRoleNotRunningResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateStopTeamRoleTeamUnavailableResponseBody runs the validations defined
-// on StopTeamRoleTeamUnavailableResponseBody
-func ValidateStopTeamRoleTeamUnavailableResponseBody(body *StopTeamRoleTeamUnavailableResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateStopTeamRoleForbiddenResponseBody runs the validations defined on
-// StopTeamRoleForbiddenResponseBody
-func ValidateStopTeamRoleForbiddenResponseBody(body *StopTeamRoleForbiddenResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -21224,6 +22407,30 @@ func ValidateMergeChangeNotApprovedResponseBody(body *MergeChangeNotApprovedResp
 	return
 }
 
+// ValidateMergeChangeBranchChangedResponseBody runs the validations defined on
+// MergeChangeBranchChangedResponseBody
+func ValidateMergeChangeBranchChangedResponseBody(body *MergeChangeBranchChangedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateMergeChangeDetachedHeadResponseBody runs the validations defined on
 // MergeChangeDetachedHeadResponseBody
 func ValidateMergeChangeDetachedHeadResponseBody(body *MergeChangeDetachedHeadResponseBody) (err error) {
@@ -21323,6 +22530,342 @@ func ValidateMergeChangeWorkingCopyBusyResponseBody(body *MergeChangeWorkingCopy
 // ValidateMergeChangeForbiddenResponseBody runs the validations defined on
 // MergeChangeForbiddenResponseBody
 func ValidateMergeChangeForbiddenResponseBody(body *MergeChangeForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateApproveAndMergeNotFoundResponseBody runs the validations defined on
+// ApproveAndMergeNotFoundResponseBody
+func ValidateApproveAndMergeNotFoundResponseBody(body *ApproveAndMergeNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateApproveAndMergeConflictResponseBody runs the validations defined on
+// ApproveAndMergeConflictResponseBody
+func ValidateApproveAndMergeConflictResponseBody(body *ApproveAndMergeConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateApproveAndMergeNoBuildResponseBody runs the validations defined on
+// ApproveAndMergeNoBuildResponseBody
+func ValidateApproveAndMergeNoBuildResponseBody(body *ApproveAndMergeNoBuildResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateApproveAndMergeTestsNotAcceptedResponseBody runs the validations
+// defined on ApproveAndMergeTestsNotAcceptedResponseBody
+func ValidateApproveAndMergeTestsNotAcceptedResponseBody(body *ApproveAndMergeTestsNotAcceptedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateApproveAndMergeBuildBranchMismatchResponseBody runs the validations
+// defined on ApproveAndMergeBuildBranchMismatchResponseBody
+func ValidateApproveAndMergeBuildBranchMismatchResponseBody(body *ApproveAndMergeBuildBranchMismatchResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateApproveAndMergeNotApprovedResponseBody runs the validations defined
+// on ApproveAndMergeNotApprovedResponseBody
+func ValidateApproveAndMergeNotApprovedResponseBody(body *ApproveAndMergeNotApprovedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateApproveAndMergeBranchChangedResponseBody runs the validations
+// defined on ApproveAndMergeBranchChangedResponseBody
+func ValidateApproveAndMergeBranchChangedResponseBody(body *ApproveAndMergeBranchChangedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateApproveAndMergeDetachedHeadResponseBody runs the validations defined
+// on ApproveAndMergeDetachedHeadResponseBody
+func ValidateApproveAndMergeDetachedHeadResponseBody(body *ApproveAndMergeDetachedHeadResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateApproveAndMergeDirtyWorktreeResponseBody runs the validations
+// defined on ApproveAndMergeDirtyWorktreeResponseBody
+func ValidateApproveAndMergeDirtyWorktreeResponseBody(body *ApproveAndMergeDirtyWorktreeResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateApproveAndMergeMergeConflictResponseBody runs the validations
+// defined on ApproveAndMergeMergeConflictResponseBody
+func ValidateApproveAndMergeMergeConflictResponseBody(body *ApproveAndMergeMergeConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateApproveAndMergeWorkingCopyBusyResponseBody runs the validations
+// defined on ApproveAndMergeWorkingCopyBusyResponseBody
+func ValidateApproveAndMergeWorkingCopyBusyResponseBody(body *ApproveAndMergeWorkingCopyBusyResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateApproveAndMergeUnprocessableResponseBody runs the validations
+// defined on ApproveAndMergeUnprocessableResponseBody
+func ValidateApproveAndMergeUnprocessableResponseBody(body *ApproveAndMergeUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateApproveAndMergeNotImplementedResponseBody runs the validations
+// defined on ApproveAndMergeNotImplementedResponseBody
+func ValidateApproveAndMergeNotImplementedResponseBody(body *ApproveAndMergeNotImplementedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateApproveAndMergeForbiddenResponseBody runs the validations defined on
+// ApproveAndMergeForbiddenResponseBody
+func ValidateApproveAndMergeForbiddenResponseBody(body *ApproveAndMergeForbiddenResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -22575,6 +24118,126 @@ func ValidateReportTestsFinishedNotFoundResponseBody(body *ReportTestsFinishedNo
 // ValidateReportTestsFinishedForbiddenResponseBody runs the validations
 // defined on ReportTestsFinishedForbiddenResponseBody
 func ValidateReportTestsFinishedForbiddenResponseBody(body *ReportTestsFinishedForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateSetBuildQueueForbiddenResponseBody runs the validations defined on
+// SetBuildQueueForbiddenResponseBody
+func ValidateSetBuildQueueForbiddenResponseBody(body *SetBuildQueueForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateSetBuildQueueNotFoundResponseBody runs the validations defined on
+// SetBuildQueueNotFoundResponseBody
+func ValidateSetBuildQueueNotFoundResponseBody(body *SetBuildQueueNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateSetBuildQueueConflictResponseBody runs the validations defined on
+// SetBuildQueueConflictResponseBody
+func ValidateSetBuildQueueConflictResponseBody(body *SetBuildQueueConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateSetBuildQueueUnprocessableResponseBody runs the validations defined
+// on SetBuildQueueUnprocessableResponseBody
+func ValidateSetBuildQueueUnprocessableResponseBody(body *SetBuildQueueUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateSetBuildPausedForbiddenResponseBody runs the validations defined on
+// SetBuildPausedForbiddenResponseBody
+func ValidateSetBuildPausedForbiddenResponseBody(body *SetBuildPausedForbiddenResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -24408,6 +26071,9 @@ func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err err
 	if body.HasTerminal == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("has_terminal", "body"))
 	}
+	if body.TerminalManaged == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("terminal_managed", "body"))
+	}
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
@@ -24456,6 +26122,9 @@ func validateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody, path str
 	}
 	if body.HasTerminal == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("has_terminal", path))
+	}
+	if body.TerminalManaged == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("terminal_managed", path))
 	}
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
@@ -24971,6 +26640,66 @@ func validateLatestVerificationItemResponseBody(body *LatestVerificationItemResp
 		if !(*body.State == "running" || *body.State == "passed" || *body.State == "failed" || *body.State == "not_completed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"running", "passed", "failed", "not_completed"}))
 		}
+	}
+	return
+}
+
+// ValidateQueuedBuildItemResponseBody runs the validations defined on
+// QueuedBuildItem
+func ValidateQueuedBuildItemResponseBody(body *QueuedBuildItemResponseBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	return
+}
+
+// validateQueuedBuildItemResponseBody checks QueuedBuildItem and reports
+// errors using the path supplied by its caller
+func validateQueuedBuildItemResponseBody(body *QueuedBuildItemResponseBody, path string) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", path))
+	}
+	return
+}
+
+// ValidateOpenBuildSummaryResponseBody runs the validations defined on
+// OpenBuildSummary
+func ValidateOpenBuildSummaryResponseBody(body *OpenBuildSummaryResponseBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.StartedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("started_at", "body"))
+	}
+	if body.StartedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *body.StartedAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// validateOpenBuildSummaryResponseBody checks OpenBuildSummary and reports
+// errors using the path supplied by its caller
+func validateOpenBuildSummaryResponseBody(body *OpenBuildSummaryResponseBody, path string) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", path))
+	}
+	if body.StartedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("started_at", path))
+	}
+	if body.StartedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".started_at", *body.StartedAt, goa.FormatDateTime))
 	}
 	return
 }
@@ -26540,6 +28269,12 @@ func ValidateCP1AnalysisAmbiguityRequestBody(body *CP1AnalysisAmbiguityRequestBo
 		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
 	}
 	err = goa.MergeErrors(err, goa.ValidatePattern("body.question", body.Question, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	if body.Explanation != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.explanation", *body.Explanation, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Explanation) > 600 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.explanation", *body.Explanation, utf8.RuneCountInString(*body.Explanation), 600, false))
+		}
+	}
 	if len(body.Options) < 2 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("body.options", body.Options, len(body.Options), 2, true))
 	}
@@ -26559,6 +28294,12 @@ func validateCP1AnalysisAmbiguityRequestBody(body *CP1AnalysisAmbiguityRequestBo
 		err = goa.MergeErrors(err, goa.MissingFieldError("options", path))
 	}
 	err = goa.MergeErrors(err, goa.ValidatePattern(path+".question", body.Question, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	if body.Explanation != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".explanation", *body.Explanation, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Explanation) > 600 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".explanation", *body.Explanation, utf8.RuneCountInString(*body.Explanation), 600, false))
+		}
+	}
 	if len(body.Options) < 2 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".options", body.Options, len(body.Options), 2, true))
 	}
@@ -26789,6 +28530,64 @@ func validateRoleAgentChoiceRequestBody(body *RoleAgentChoiceRequestBody, path s
 	return
 }
 
+// ValidateTeamMessageAttachmentRequestBody runs the validations defined on
+// TeamMessageAttachment
+func ValidateTeamMessageAttachmentRequestBody(body *TeamMessageAttachmentRequestBody) (err error) {
+	if body.Data == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("data", "body"))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("body.name", body.Name, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	if utf8.RuneCountInString(body.Name) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", body.Name, utf8.RuneCountInString(body.Name), 1, true))
+	}
+	if utf8.RuneCountInString(body.Name) > 120 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", body.Name, utf8.RuneCountInString(body.Name), 120, false))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("body.media_type", body.MediaType, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	if utf8.RuneCountInString(body.MediaType) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.media_type", body.MediaType, utf8.RuneCountInString(body.MediaType), 1, true))
+	}
+	if utf8.RuneCountInString(body.MediaType) > 120 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.media_type", body.MediaType, utf8.RuneCountInString(body.MediaType), 120, false))
+	}
+	if len(body.Data) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.data", body.Data, len(body.Data), 1, true))
+	}
+	if len(body.Data) > 5242880 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.data", body.Data, len(body.Data), 5242880, false))
+	}
+	return
+}
+
+// validateTeamMessageAttachmentRequestBody checks TeamMessageAttachment and
+// reports errors using the path supplied by its caller
+func validateTeamMessageAttachmentRequestBody(body *TeamMessageAttachmentRequestBody, path string) (err error) {
+	if body.Data == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("data", path))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern(path+".name", body.Name, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	if utf8.RuneCountInString(body.Name) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".name", body.Name, utf8.RuneCountInString(body.Name), 1, true))
+	}
+	if utf8.RuneCountInString(body.Name) > 120 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".name", body.Name, utf8.RuneCountInString(body.Name), 120, false))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern(path+".media_type", body.MediaType, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	if utf8.RuneCountInString(body.MediaType) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".media_type", body.MediaType, utf8.RuneCountInString(body.MediaType), 1, true))
+	}
+	if utf8.RuneCountInString(body.MediaType) > 120 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".media_type", body.MediaType, utf8.RuneCountInString(body.MediaType), 120, false))
+	}
+	if len(body.Data) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".data", body.Data, len(body.Data), 1, true))
+	}
+	if len(body.Data) > 5242880 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".data", body.Data, len(body.Data), 5242880, false))
+	}
+	return
+}
+
 // ValidateNewChangeContextRequestBody runs the validations defined on
 // NewChangeContext
 func ValidateNewChangeContextRequestBody(body *NewChangeContextRequestBody) (err error) {
@@ -26843,6 +28642,9 @@ func ValidateReviseAnswersContextRequestBody(body *ReviseAnswersContextRequestBo
 	if utf8.RuneCountInString(body.RequestRevision) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", body.RequestRevision, utf8.RuneCountInString(body.RequestRevision), 1, true))
 	}
+	for _, v := range body.Answers {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.answers[key]", v, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
 	return
 }
 
@@ -26857,6 +28659,9 @@ func validateReviseAnswersContextRequestBody(body *ReviseAnswersContextRequestBo
 	}
 	if utf8.RuneCountInString(body.RequestRevision) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".request_revision", body.RequestRevision, utf8.RuneCountInString(body.RequestRevision), 1, true))
+	}
+	for _, v := range body.Answers {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".answers[key]", v, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 	}
 	return
 }

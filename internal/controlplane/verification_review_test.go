@@ -35,6 +35,7 @@ type reviewFixture struct {
 // TestRunStoryEvidenceUsesRecordedFlows checks exact generation mapping and the
 // distinction between excluded drafts, no recorded context and evaluator unknowns.
 func TestRunStoryEvidenceUsesRecordedFlows(t *testing.T) {
+	t.Parallel()
 	stories := []designeval.StorySummary{{Name: "Orders", Actors: []designeval.StoryActor{{Key: "buyer", Title: "Buyer"}}}}
 	for _, key := range []string{"place-order", "cancel-order", "draft-return"} {
 		flow := designeval.StoryFlow{Key: key, Title: key, Complete: key != "draft-return",
@@ -76,6 +77,7 @@ func TestRunStoryEvidenceUsesRecordedFlows(t *testing.T) {
 // TestReviewVerificationObservesApprovalWithoutWriting exercises the shared
 // preflight, safe report projection and persisted approval states on real builds.
 func TestReviewVerificationObservesApprovalWithoutWriting(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name   string
 		change func(*testing.T, reviewFixture)
@@ -133,6 +135,7 @@ func TestReviewVerificationObservesApprovalWithoutWriting(t *testing.T) {
 // TestReviewVerificationRechecksAgreementDuringArtifacts prevents an available
 // observation assembled from agreement/test facts that changed while unlocked.
 func TestReviewVerificationRechecksAgreementDuringArtifacts(t *testing.T) {
+	t.Parallel()
 	f := newReviewFixture(t)
 	reading, release := make(chan struct{}), make(chan struct{})
 	releaseArtifacts := sync.OnceFunc(func() { close(release) })
@@ -165,6 +168,7 @@ func TestReviewVerificationRechecksAgreementDuringArtifacts(t *testing.T) {
 // TestReviewVerificationHTTPPolicy proves required review on the user wire and
 // rejects all agent roles at the same boundary that governs MCP discovery.
 func TestReviewVerificationHTTPPolicy(t *testing.T) {
+	t.Parallel()
 	f := newReviewFixture(t)
 	credentials := map[string]Principal{}
 	for _, kind := range []CallerKind{CallerUser, CallerGuide, CallerBuilder, CallerTestWriter} {
@@ -200,6 +204,7 @@ func TestReviewVerificationHTTPPolicy(t *testing.T) {
 // TestReviewVerificationKeepsHistoricalStory reads accepted evidence after a
 // real agreement revision and restart, and distinguishes old missing context.
 func TestReviewVerificationKeepsHistoricalStory(t *testing.T) {
+	t.Parallel()
 	f := newReviewFixture(t)
 	f.req.StoryContext.Stories = sampleAdoptedStories()
 	// This historical written-test record remains readable when the server
@@ -266,6 +271,7 @@ func TestReviewVerificationKeepsHistoricalStory(t *testing.T) {
 // TestReviewVerificationUsesCurrentApprovalReportStore preserves historical
 // evidence across a restart while requiring the write owner's current lookup.
 func TestReviewVerificationUsesCurrentApprovalReportStore(t *testing.T) {
+	t.Parallel()
 	f := newReviewFixture(t)
 	require.NoError(t, f.cp.Close())
 	current := *f.cfg
@@ -309,6 +315,7 @@ func TestReviewVerificationUsesCurrentApprovalReportStore(t *testing.T) {
 // TestReviewVerificationDoesNotOfferFailedOrIncompleteRuns keeps a completed
 // failure distinct from execution failure and interruption in the real read.
 func TestReviewVerificationDoesNotOfferFailedOrIncompleteRuns(t *testing.T) {
+	t.Parallel()
 	for _, kind := range []string{"failed", "execution_failed", "interrupted"} {
 		t.Run(kind, func(t *testing.T) {
 			f := newReviewFixture(t)

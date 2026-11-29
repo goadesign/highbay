@@ -51,6 +51,15 @@ func (s *Server) ReadTeam(ctx context.Context) (*genhighbay.TeamSnapshot, error)
 	return result, nil
 }
 
+// RecordRoleActivity publishes the in-flight Highbay work step. The returned
+// callback restores the prior accepted step on failure. Herdr and Chorus
+// still report liveness.
+func (s *Server) RecordRoleActivity(
+	role, changeID, activity string, build *controlplane.BuildIdentity,
+) func(bool, string) {
+	return s.team.observed.recordRoleActivity(role, changeID, activity, build)
+}
+
 // EnsureTeam is the existing management view of saved team metadata. It
 // performs no preparation; the guide attaches and users start workers explicitly.
 func (s *Server) EnsureTeam(ctx context.Context) (*genproject.ProjectTeam, error) {
@@ -165,7 +174,7 @@ func userTeamStep(cause string) string {
 	case "stopping":
 		return "the project server is stopping; run highbay in the project folder, or ask your coding agent to open Highbay views, which starts it again and opens a fresh page, then try again there"
 	case "chorus":
-		return "Chorus is not running or its settings are invalid. Run chorus up (or chorus status to see the error), then try again."
+		return "Chorus is not running or its settings are invalid. Run chorus status to see the error (highbay up installs and starts it), then try again."
 	case "hc":
 		return "herdr-core (hc), which runs each agent's terminal, did not complete a terminal command; run hc server status to see the error (highbay up installs and starts it), then try again"
 	case "project_state":

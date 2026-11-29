@@ -99,6 +99,11 @@ run_selected ./cmd/highbay \
   TestConfigureServeWorkspaceKeepsHistoryAcrossSpellingsOfTheWorkspace \
   TestDefaultOperatorRootDeterministicAndPermissionValidation \
   TestDetachedTeamStartersSurvivePollingDeadline \
+  TestDownCLIUsageAndDeletedProjectDirectory \
+  TestDownContinuesAcrossProjectsAndWithholdsSharedStopOnDamagedProject \
+  TestDownPreservesExpiredStateWhenTerminalCleanupFails \
+  TestDownSweepErrorDoesNotReportSuccess \
+  TestDownSweepsExpiredProjectState \
   TestInitConsidersTheCompleteLocationBeforeSelecting \
   TestInitUsesTemporaryStorageOnTheDestinationDevice \
   TestLeftoverLiveFoldersAreNamedAndKept \
@@ -153,9 +158,16 @@ run_selected ./cmd/highbay \
 run_selected ./internal/project \
   TestBrokenStateNamesPathAndStep \
   TestInitializeNamesClosedStateFolder \
+  TestInspectProjectsAndTeamName \
   TestNewProjectAvoidsPortsOtherProjectsSaved \
   TestOpenServesOnlyTheNamedProjectState \
-  TestRosterOmitsMissingWorkingFolders
+  TestRosterOmitsMissingWorkingFolders \
+  TestReopeningProjectResetsAbsence \
+  TestStartLockChecksThePublishedInode \
+  TestSweepRemovedProjects \
+  TestSweepRemovedProjectsFinishesRetiredState \
+  TestSweepRemovedProjectsPreservesUnknownTargets \
+  TestWorkspaceMountAvailability
 
 # Repository/worktree path confinement and the owned command/output boundary.
 run_selected ./internal/verify \

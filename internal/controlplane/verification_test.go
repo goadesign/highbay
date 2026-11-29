@@ -40,6 +40,7 @@ type artifactTextFixture struct {
 const plantedArtifactText = "FAKE_HOLDOUT_refund_over_limit_417"
 
 func TestVerifyChangeAcceptsOnlyTheOwnersCurrentConfirmedRevision(t *testing.T) {
+	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	bob := WithPrincipal(context.Background(), Principal{ID: "bob@example.com", CallerID: "bob@example.com", Kind: CallerUser})
 	cp, card, cfg := verificationSetup(t)
@@ -103,6 +104,7 @@ func TestVerifyChangeAcceptsOnlyTheOwnersCurrentConfirmedRevision(t *testing.T) 
 }
 
 func TestGetVerificationReadsTheRunFromDiskInEveryState(t *testing.T) {
+	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	cp, card, cfg := verificationSetup(t)
 	commit := strings.Repeat("a", 40)

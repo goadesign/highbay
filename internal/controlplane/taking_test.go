@@ -20,6 +20,7 @@ import (
 // TestCommitTakenRecognizesSquashBeforeLaterEdit checks the historical tree,
 // not only the current tree, while rejecting a different project edit.
 func TestCommitTakenRecognizesSquashBeforeLaterEdit(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: verificationConfig(t)})
 	workspace, _, _ := cp.currentWorkspaceTarget()
 	base := productionBuildGit(t, workspace, "rev-parse", "HEAD")
@@ -50,6 +51,7 @@ func TestCommitTakenRecognizesSquashBeforeLaterEdit(t *testing.T) {
 // TestDropBuildPersistsAndRejectsRepeatedDrop checks the Drop result and
 // subsequent reads, including worker assignments and a repeated request.
 func TestDropBuildPersistsAndRejectsRepeatedDrop(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: verificationConfig(t)})
 	card := buildableChange(t, cp, "x")
 	user := asCaller("alice@example.com", CallerUser)
@@ -81,6 +83,7 @@ func TestDropBuildPersistsAndRejectsRepeatedDrop(t *testing.T) {
 // TestDropRefusesStalePageKeepsTheOpenBuild ensures a stale identity never
 // changes the provenance, and gives the current start back to the page.
 func TestDropRefusesStalePageKeepsTheOpenBuild(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: verificationConfig(t)})
 	card := buildableChange(t, cp, "x")
 	user := asCaller("alice@example.com", CallerUser)
@@ -101,6 +104,7 @@ func TestDropRefusesStalePageKeepsTheOpenBuild(t *testing.T) {
 // TestDropDuringStartPreservesBuild proves Drop can interleave with the copy
 // preflight, and the second admission check refuses without saving a build.
 func TestDropDuringStartPreservesBuild(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	card := buildableChange(t, cp, "x")
 	user := asCaller("alice@example.com", CallerUser)
@@ -146,6 +150,7 @@ func TestDropDuringStartPreservesBuild(t *testing.T) {
 // TestBuildReadIgnoresExternalDiff proves repository diff configuration cannot
 // execute a program or turn a different tree into a merged build.
 func TestBuildReadIgnoresExternalDiff(t *testing.T) {
+	t.Parallel()
 	cfg := verificationConfig(t)
 	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: cfg})
 	card := buildableChange(t, cp, "x")
@@ -185,6 +190,7 @@ func TestBuildReadIgnoresExternalDiff(t *testing.T) {
 // TestDroppedBuildReportsCurrentKeptBranches observes deleted and newly
 // created refs without changing the immutable tips captured by Drop.
 func TestDroppedBuildReportsCurrentKeptBranches(t *testing.T) {
+	t.Parallel()
 	cfg := verificationConfig(t)
 	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: cfg})
 	card := buildableChange(t, cp, "x")
@@ -223,6 +229,7 @@ func TestDroppedBuildReportsCurrentKeptBranches(t *testing.T) {
 // TestWrittenRunNeedsBothCommits uses independent candidate and tests commits;
 // taking tests alone is insufficient, while separately squashing both works.
 func TestWrittenRunNeedsBothCommits(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: verificationConfig(t)})
 	workspace, _, _ := cp.currentWorkspaceTarget()
 	productionBuildGit(t, workspace, "switch", "--quiet", "-c", "candidate-fixture")
@@ -255,6 +262,7 @@ func TestWrittenRunNeedsBothCommits(t *testing.T) {
 // TestOlderPassedRunCanEstablishMerged keeps the newest pass for display but
 // lets any eligible pass prove that the user's branch took the build.
 func TestOlderPassedRunCanEstablishMerged(t *testing.T) {
+	t.Parallel()
 	cfg := verificationConfig(t)
 	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: cfg})
 	card := buildableChange(t, cp, "x")
@@ -327,6 +335,7 @@ func TestOlderPassedRunCanEstablishMerged(t *testing.T) {
 // TestDropGuidanceSeesMergeOnlyChanges checks history paths introduced by a
 // merge, even when no ordinary first-parent commit changed that file.
 func TestDropGuidanceSeesMergeOnlyChanges(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: verificationConfig(t)})
 	workspace, _, _ := cp.currentWorkspaceTarget()
 	require.NoError(t, os.WriteFile(filepath.Join(workspace, "shared.txt"), []byte("base\n"), 0o600))
@@ -357,6 +366,7 @@ func TestDropGuidanceSeesMergeOnlyChanges(t *testing.T) {
 // TestDropBeforeAnyAssignmentAdvancesTheNextNumber preserves the saved number
 // even when no worker ever created a numbered branch.
 func TestDropBeforeAnyAssignmentAdvancesTheNextNumber(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: verificationConfig(t)})
 	card := buildableChange(t, cp, "x")
 	y := buildableChange(t, cp, "y")
@@ -390,6 +400,7 @@ func TestDropBeforeAnyAssignmentAdvancesTheNextNumber(t *testing.T) {
 
 // TestDropSurvivesOwnerRestart reloads the Drop record without another save.
 func TestDropSurvivesOwnerRestart(t *testing.T) {
+	t.Parallel()
 	cfg := verificationConfig(t)
 	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: cfg})
 	card := buildableChange(t, cp, "x")
@@ -420,6 +431,7 @@ func TestDropSurvivesOwnerRestart(t *testing.T) {
 
 // TestDropAcceptsMergedBuild keeps Drop available even when the project took it.
 func TestDropAcceptsMergedBuild(t *testing.T) {
+	t.Parallel()
 	cfg := verificationConfig(t)
 	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: cfg})
 	card := buildableChange(t, cp, "x")
@@ -455,6 +467,7 @@ func TestDropAcceptsMergedBuild(t *testing.T) {
 // TestRewriteRefusalExplainsWhenDropIsSafe checks the user's actual admission
 // refusal after the project branch is rewritten away from the build base.
 func TestRewriteRefusalExplainsWhenDropIsSafe(t *testing.T) {
+	t.Parallel()
 	cfg := verificationConfig(t)
 	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: cfg})
 	x := buildableChange(t, cp, "x")

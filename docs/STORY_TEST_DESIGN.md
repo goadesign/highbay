@@ -598,9 +598,9 @@ so (`base_in_branch` is `false`) and the page warns that the merges bring
 that history back; to start from the branch as it is, the user drops the
 build and builds the change again.
 
-**Dropping.** The user drops the open build on the views page (**Drop…**,
-then **Drop change**), which calls `drop_build` with the build the page
-showed. Drop writes one record and changes no working copy, branch, draft or
+**Dropping.** The user stops the open build on the views page (**Stop build…**
+or **Stop…** on the Board, then **Stop build**), which calls `drop_build` with
+the build the page showed. Drop writes one record and changes no working copy, branch, draft or
 file of the user's: the build's commits stay on its branches, and
 `kept_branches` lists the branches that hold a commit made after the build's
 base. From then on Highbay builds nothing on that build, no role has work for

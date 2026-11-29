@@ -13,6 +13,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbayclient "github.com/goadesign/highbay/gen/http/highbay/client"
+	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
 	"github.com/gorilla/websocket"
@@ -211,6 +212,53 @@ func TestAttachTerminal(t *testing.T) {
 		assert.Equal(t, uint32(7), stream.credit)
 		stream.mu.Unlock()
 	})
+
+	t.Run("a terminal the user attached is always observed passively", func(t *testing.T) {
+		server, fakes := teamServer(t)
+		record, _ := server.currentTeam()
+		fakes.core.add(hc.Terminal{
+			Address: "user-guide",
+			State:   hc.StateLive,
+			Cwd:     record.Directory,
+		})
+		id := "user-guide"
+		_, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{HcTerminalID: &id})
+		require.NoError(t, err)
+
+		ctx := userContext(server.state)
+		ticket, err := server.CreateTerminalTicket(ctx, "guide")
+		require.NoError(t, err)
+
+		exit := int32(0)
+		stream, viewer := fakes.core.stream, newFakeViewer()
+		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewClientFrameInput(&genhighbay.TerminalInputFrame{Data: []byte("whoami\r")})}
+		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewClientFrameResize(&genhighbay.TerminalResize{Cols: 80, Rows: 24})}
+		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewClientFrameFocus(&genhighbay.TerminalFocusFrame{Focused: true})}
+		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewClientFrameCredit(&genhighbay.TerminalCreditFrame{Bytes: 4})}
+		stream.events <- hc.TerminalOutput{Data: []byte("live")}
+
+		done := make(chan error, 1)
+		go func() {
+			done <- server.AttachTerminal(ctx, &genhighbay.AttachRoleTerminalPayload{
+				Role: "guide", Ticket: ticket.Ticket, Cols: 80, Rows: 24, Observe: false,
+			}, viewer)
+		}()
+		require.Eventually(t, func() bool {
+			stream.mu.Lock()
+			defer stream.mu.Unlock()
+			return stream.credit == 4
+		}, 5*time.Second, time.Millisecond)
+		stream.events <- hc.TerminalClosed{Reason: hc.CloseReason{Reason: "detached", ExitCode: &exit}}
+		require.NoError(t, <-done)
+
+		require.Len(t, fakes.core.attaches, 1)
+		assert.True(t, fakes.core.attaches[0].Observe, "user-attached terminal was attached interactively instead of passively")
+		stream.mu.Lock()
+		assert.Empty(t, stream.input, "browser sent keystrokes into user-attached terminal")
+		assert.Empty(t, stream.sizes, "browser resized user-attached terminal")
+		assert.Empty(t, stream.focus, "browser sent focus change into user-attached terminal")
+		stream.mu.Unlock()
+	})
 }
 
 // TestAttachTerminalEnds covers the other ways a stream ends.
@@ -320,10 +368,10 @@ func TestTerminalRefusals(t *testing.T) {
 			payload: func(ticket string) *genhighbay.AttachRoleTerminalPayload {
 				return &genhighbay.AttachRoleTerminalPayload{Role: "builder", Ticket: ticket}
 			},
-			arrange: func(server *Server, _ *teamFakes) {
-				if err := server.StopRole(userContext(server.state), "builder"); err != nil {
-					panic(err)
-				}
+			arrange: func(server *Server, fakes *teamFakes) {
+				_, err := fakes.core.Kill(t.Context(), "t1")
+				require.NoError(t, err)
+				observeCore(t, server, fakes)
 			},
 			want: "terminal_unavailable",
 		},

@@ -689,6 +689,7 @@ func TestInitProjectErrorAndSpanClassificationAndEndToEndTransition(t *testing.T
 // TestInitProjectUsesSavedSourceToProtectAnExistingProject exercises the real
 // admission boundary after design files disappear, and permits a pre-init card.
 func TestInitProjectUsesSavedSourceToProtectAnExistingProject(t *testing.T) {
+	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	for _, withSource := range []bool{false, true} {
 		name := "empty pre-init card"
@@ -916,6 +917,7 @@ func TestCloseDrainsAndCancelsInFlightInitProjectBeforeReleasingLocks(t *testing
 // request_revision; nothing interprets it. The authored evaluated snapshot
 // isolates this persistence contract from the compiler's extraction contract.
 func TestCP1WorkspaceDesignSourceProvenanceAcrossProposeReviseAndReopen(t *testing.T) {
+	t.Parallel()
 	project := t.TempDir()
 	opts := Options{WorkspaceDir: project, CardsDir: t.TempDir()}
 	guide, user := asCaller("alice@example.com", CallerGuide), asCaller("alice@example.com", CallerUser)
@@ -930,6 +932,9 @@ func TestCP1WorkspaceDesignSourceProvenanceAcrossProposeReviseAndReopen(t *testi
 		Analysis: refundAnalysis("Route refunds under $50 automatically."), StoryRefreshOpID: refreshed.OpID,
 	})
 	require.NoError(t, err)
+	unconfirmed, err := first.PreviewArchitecture(user, &genhighbay.PreviewArchitecturePayload{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision})
+	require.NoError(t, err, "the user reads the architecture before confirming")
+	assert.Equal(t, "orders", unconfirmed.SystemName)
 	card, err = first.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Answers: map[string]string{}, Examples: card.Examples,
 	})
@@ -980,6 +985,19 @@ func TestCP1WorkspaceDesignSourceProvenanceAcrossProposeReviseAndReopen(t *testi
 	assert.Equal(t, nextFiles["go.mod"], replaced.goMod)
 	assert.NotEqual(t, original.goMod, replaced.goMod)
 	assert.NotEqual(t, original.madeFrom, replaced.madeFrom)
+	proposalPreview, err := second.PreviewArchitecture(user, &genhighbay.PreviewArchitecturePayload{
+		ChangeID: card.ChangeID, RequestRevision: revised.ProposedRevision.RequestRevision,
+	})
+	require.NoError(t, err, "the waiting proposal's architecture is readable before adopting it")
+	assert.Equal(t, "shipping", proposalPreview.SystemName)
+	inForce, err := second.PreviewArchitecture(user, &genhighbay.PreviewArchitecturePayload{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision})
+	require.NoError(t, err)
+	assert.Equal(t, "orders", inForce.SystemName, "the confirmed revision keeps its own architecture while a proposal waits")
+	_, err = second.PreviewArchitecture(user, &genhighbay.PreviewArchitecturePayload{
+		ChangeID: card.ChangeID, RequestRevision: kept.ProposedRevision.RequestRevision,
+	})
+	assertServiceError(t, err, "conflict")
+	assert.ErrorContains(t, err, "neither the revision in force nor the proposed revision", "a replaced proposal is refused")
 	adopted, err := second.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: card.ChangeID, RequestRevision: revised.ProposedRevision.RequestRevision,
 		Answers: map[string]string{card.ChangeID + "-ambiguity-01": "with_tax"}, Examples: revised.ProposedRevision.Examples,

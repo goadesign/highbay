@@ -223,9 +223,10 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 				httpOrResourceOnly := map[string]bool{
 					"golden_path": true, "wait_for_changes": true, "start_build": true, "drop_build": true, "get_model_connection": true, "get_test_findings": true,
 					"get_team": true, "start_team_agents": true, "hand_over_model_settings": true,
-					"get_team_conversation": true, "send_team_message": true, "interrupt_team_role": true, "stop_team_role": true, "restart_team_role": true,
+					"get_team_conversation": true, "send_team_message": true, "restart_team_role": true,
 					"create_terminal_ticket": true, "attach_role_terminal": true,
-					"list_team_agent_options": true, "dismiss_team_notice": true, "merge_change": true,
+					"list_team_agent_options": true, "dismiss_team_notice": true, "merge_change": true, "approve_and_merge": true,
+					"set_build_queue": true, "set_build_paused": true,
 				}
 				for _, name := range genhighbay.MethodNames {
 					if !httpOrResourceOnly[name] {
@@ -473,8 +474,6 @@ func policyHTTPRequests(card *genhighbay.ChangeCardResult, propose, confirm stri
 		{"get_team", http.MethodGet, "/team", ""},
 		{"get_team_conversation", http.MethodGet, "/team/conversation", ""},
 		{"send_team_message", http.MethodPost, "/team/messages", `{"to":"team","text":"hello"}`},
-		{"interrupt_team_role", http.MethodPost, "/team/roles/guide/interrupt", ""},
-		{"stop_team_role", http.MethodPost, "/team/roles/guide/stop", ""},
 		{"restart_team_role", http.MethodPost, "/team/roles/guide/restart", "{}"},
 		{"create_terminal_ticket", http.MethodPost, "/team/roles/guide/terminal-ticket", ""},
 		{"attach_role_terminal", http.MethodGet, "/team/roles/guide/terminal?ticket=0123456789abcdef", ""},
@@ -482,7 +481,10 @@ func policyHTTPRequests(card *genhighbay.ChangeCardResult, propose, confirm stri
 		{"list_team_agent_options", http.MethodGet, "/team/agent-options", ""},
 		{"dismiss_team_notice", http.MethodPost, "/team/notices/dismiss", `{"notice":"single_agent_family"}`},
 		{"open_views", http.MethodPost, "/views/open", ""},
-		{"merge_change", http.MethodPost, "/changes/change/merge", fmt.Sprintf(`{"request_revision":%q,"candidate_commit":%q,"report_digest":"report"}`, revision, commit)},
+		{"merge_change", http.MethodPost, "/changes/change/merge", fmt.Sprintf(`{"request_revision":%q,"candidate_commit":%q,"report_digest":"report","target_branch":"main"}`, revision, commit)},
+		{"approve_and_merge", http.MethodPost, "/changes/change/approve-and-merge", fmt.Sprintf(`{"request_revision":%q,"candidate_commit":%q,"report_digest":"report","target_branch":"main"}`, revision, commit)},
+		{"set_build_queue", http.MethodPut, "/builds/queue", `{"change_ids":[]}`},
+		{"set_build_paused", http.MethodPut, "/builds/paused", `{"paused":true}`},
 		{"golden_path", "GET", "/golden-path", ""},
 		{"propose_change", "POST", "/changes/propose", propose},
 		{"revise_change", "POST", "/changes/revise", revise},

@@ -127,6 +127,19 @@ type (
 		// Proposed is the revision the guide proposed beside a confirmed Card,
 		// absent otherwise. It is checked against its own request_revision.
 		Proposed *proposedFile `json:"proposed,omitempty"`
+		// AnswerDraft holds the answers the user chose on the latest revision
+		// and has not confirmed, absent when there are none. No
+		// request_revision covers it.
+		AnswerDraft *savedAnswerDraft `json:"answer_draft,omitempty"`
+	}
+
+	// savedAnswerDraft is the saved form of an answerDraft.
+	savedAnswerDraft struct {
+		// BaseRevision is the request_revision the answers were chosen on,
+		// always the change's latest revision.
+		BaseRevision string `json:"base_revision"`
+		// Answers maps that revision's question IDs to the user's answer.
+		Answers map[string]string `json:"answers"`
 	}
 
 	// proposedFile is the saved form of a proposed revision: the revision with
@@ -182,17 +195,12 @@ func openCardStore(dir string) (*cardStore, error) {
 	if err != nil {
 		return nil, fmt.Errorf("resolve created cards directory: %w", err)
 	}
-	lock, err := os.OpenFile(filepath.Join(physDir, "lock"), os.O_RDWR|os.O_CREATE, 0o600)
+	lock, busy, err := tryCardStoreWriterLock(physDir, os.O_CREATE)
 	if err != nil {
-		return nil, fmt.Errorf("open cards directory lock: %w", err)
+		return nil, err
 	}
-	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		if errors.Is(err, syscall.EWOULDBLOCK) {
-			err = fmt.Errorf("cards directory %s is in use by another process", physDir)
-		} else {
-			err = fmt.Errorf("lock cards directory: %w", err)
-		}
-		return nil, errors.Join(err, lock.Close())
+	if busy {
+		return nil, fmt.Errorf("cards directory %s is in use by another process", physDir)
 	}
 	return &cardStore{dir: physDir, lock: lock}, nil
 }
@@ -214,7 +222,7 @@ func (s *cardStore) close() error {
 	}
 	// A child between fork and exec can still hold a duplicate descriptor.
 	// The store owns the lock lifetime, so release it before closing our copy.
-	err := errors.Join(syscall.Flock(int(s.lock.Fd()), syscall.LOCK_UN), s.lock.Close())
+	err := releaseCardStoreWriterLock(s.lock)
 	s.lock = nil
 	return err
 }
@@ -283,7 +291,7 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 		savedAt:      f.SavedAt,
 	}
 	if f.Proposed == nil {
-		return record, nil
+		return withSavedAnswerDraft(label, record, f.AnswerDraft)
 	}
 	// A proposal waits only beside an agreed revision, and is itself an
 	// unconfirmed revision of the same change with nothing recorded on it.
@@ -308,6 +316,28 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 		card: proposal, designSource: f.Proposed.DesignSource, stories: proposalStories,
 		architecture: f.Proposed.Architecture, goMod: f.Proposed.GoMod, madeFrom: f.Proposed.MadeFrom,
 	}
+	return withSavedAnswerDraft(label, record, f.AnswerDraft)
+}
+
+// withSavedAnswerDraft returns record with the answers saved beside it, after
+// checking that they belong to its latest revision: they name that revision,
+// answer only its questions, and none is blank.
+func withSavedAnswerDraft(
+	label string, record storedChangeCard, saved *savedAnswerDraft,
+) (storedChangeCard, error) {
+	if saved == nil {
+		return record, nil
+	}
+	latest := record.latest().card
+	if saved.BaseRevision != latest.RequestRevision || len(saved.Answers) == 0 {
+		return storedChangeCard{}, fmt.Errorf("change card %q has recorded answers that are not for its latest revision", label)
+	}
+	for id, answer := range saved.Answers {
+		if questionByID(latest.Ambiguities, id) == nil || strings.TrimSpace(answer) == "" {
+			return storedChangeCard{}, fmt.Errorf("change card %q has a recorded answer its latest revision does not ask for", label)
+		}
+	}
+	record.answers = &answerDraft{baseRevision: saved.BaseRevision, answers: saved.Answers}
 	return record, nil
 }
 
@@ -391,6 +421,9 @@ func (s *cardStore) save(record storedChangeCard) error {
 			GoMod:        p.goMod,
 			MadeFrom:     p.madeFrom,
 		}
+	}
+	if a := record.answers; a != nil {
+		file.AnswerDraft = &savedAnswerDraft{BaseRevision: a.baseRevision, Answers: a.answers}
 	}
 	data, err := json.Marshal(file)
 	if err != nil {
@@ -570,21 +603,77 @@ func readCardRegularFileNoFollow(path string) ([]byte, error) {
 }
 
 // CardStoreInUse probes the writer lock without creating a store or reading any cards.
-// The caller must serialize start decisions separately; the lock, not a PID record, proves liveness.
-func CardStoreInUse(dir string) (inUse bool, err error) {
-	lock, err := os.OpenFile(filepath.Join(dir, "lock"), os.O_RDWR, 0)
+// The caller must serialize start decisions separately. The lock proves liveness.
+func CardStoreInUse(dir string) (bool, error) {
+	lock, busy, err := tryCardStoreWriterLock(dir, 0)
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
 	}
+	if err != nil || busy {
+		return busy, err
+	}
+	return false, releaseCardStoreWriterLock(lock)
+}
+
+// WithIdleCardStore calls use while holding the card-store writer lock in a
+// private project directory. It creates a missing lock before use so a server
+// starting its first card store must compete for the same lock. A busy lock
+// skips use and returns false.
+func WithIdleCardStore(dir string, use func() error) (idle bool, err error) {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return false, fmt.Errorf("create cards directory: %w", err)
+	}
+	info, err := os.Lstat(dir)
 	if err != nil {
 		return false, err
 	}
-	defer func() { err = errors.Join(err, lock.Close()) }()
-	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		if errors.Is(err, syscall.EWOULDBLOCK) {
-			return true, nil
-		}
+	owner, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || !info.IsDir() || int(owner.Uid) != os.Geteuid() || info.Mode().Perm() != 0o700 {
+		return false, fmt.Errorf("cards directory %s must be a private directory owned by this account", dir)
+	}
+	lock, busy, err := tryCardStoreWriterLock(dir, os.O_CREATE)
+	if err != nil || busy {
 		return false, err
 	}
-	return false, syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
+	defer func() { err = errors.Join(err, releaseCardStoreWriterLock(lock)) }()
+	return true, use()
+}
+
+// tryCardStoreWriterLock takes an exclusive lock on the currently published
+// inode. When a project directory has been moved, an open descriptor to its
+// previous lock cannot admit another writer at the original path.
+func tryCardStoreWriterLock(dir string, creationFlag int) (*os.File, bool, error) {
+	path := filepath.Join(dir, "lock")
+	lock, err := os.OpenFile(path, os.O_RDWR|syscall.O_NOFOLLOW|syscall.O_NONBLOCK|creationFlag, 0o600)
+	if err != nil {
+		return nil, false, fmt.Errorf("open cards directory lock: %w", err)
+	}
+	info, err := lock.Stat()
+	if err != nil {
+		return nil, false, errors.Join(err, lock.Close())
+	}
+	if !info.Mode().IsRegular() {
+		return nil, false, errors.Join(
+			fmt.Errorf("cards directory %s has a non-regular lock", dir), lock.Close())
+	}
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		if errors.Is(err, syscall.EWOULDBLOCK) {
+			return nil, true, lock.Close()
+		}
+		return nil, false, errors.Join(fmt.Errorf("lock cards directory: %w", err), lock.Close())
+	}
+	current, err := os.Lstat(path)
+	if err != nil {
+		return nil, false, errors.Join(err, releaseCardStoreWriterLock(lock))
+	}
+	if !os.SameFile(info, current) {
+		return nil, false, errors.Join(
+			fmt.Errorf("cards directory %s changed during lock acquisition", dir), releaseCardStoreWriterLock(lock))
+	}
+	return lock, false, nil
+}
+
+// releaseCardStoreWriterLock unlocks the shared descriptor and closes this copy.
+func releaseCardStoreWriterLock(lock *os.File) error {
+	return errors.Join(syscall.Flock(int(lock.Fd()), syscall.LOCK_UN), lock.Close())
 }

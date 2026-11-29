@@ -78,8 +78,11 @@ or link validation error exits nonzero without printing a link.
 
 The guide can call [`open_views`](#open_views) to open a new session for the
 user. Use [`highbay status`](#highbay-status) to read the project's current stage and
-roles without opening a session. The [team API](#team-supervision) exposes
-installed agent options and accepts explicit launch choices.
+roles without opening a session, [`highbay stop`](#highbay-and-highbay-stop) to stop
+only this folder's project server, and [`highbay down`](#highbay-down) to shut down
+all running Highbay project servers along with shared Chorus and Herdr Core.
+The [team API](#team-supervision) exposes installed agent options and accepts
+explicit launch choices.
 
 ## Commands
 
@@ -119,6 +122,35 @@ If you added a coding agent, rerun `highbay up` and reload the client.
 The shell installer verifies and installs `highbay`, then runs `highbay up --yes`
 using those settings. npm selects the binary release matching the package
 version and puts the packaged Chorus executable on the command's `PATH`.
+
+<a id="highbay-down"></a>
+### `highbay down`
+
+Stops all running Highbay project servers on this machine in order, ends and
+removes Highbay-managed local agent and server terminals (preserving terminals
+on remote machines added with `hc machine add` and user-attached sessions), and
+stops the shared Chorus and Herdr Core background services started by
+[`highbay up`](#highbay-up). To stop only the current folder's project server
+while leaving other projects and shared services running, use
+[`highbay stop`](#highbay-and-highbay-stop).
+
+If another non-Highbay Chorus swarm has online agents or local live terminals
+Highbay does not manage remain in Herdr Core, `highbay down` leaves that shared
+service running and prints a note. Active swarms and terminals are checked right
+before calling `chorus down` and `hc server stop`; because Chorus 1.2.0 and
+Herdr Core 0.1.22 expose unconditional stop commands, a non-Highbay swarm joined
+or local terminal opened between that check and the stop command is stopped too.
+Pass `-force` to stop both shared services regardless. With Herdr Core 0.1.22 on
+macOS and Linux, checking terminals connects through `hc`, which briefly starts
+a stopped core before `hc server stop` shuts it down (if a non-Highbay kept
+terminal is restored as a shell on that start, Herdr Core stays running unless
+`-force` is passed). If any project's state folder cannot be read or its server
+fails to stop, `highbay down` finishes stopping the remaining discoverable
+projects, leaves shared Chorus and Herdr Core running, and exits non-zero.
+
+| Option | Effect |
+| --- | --- |
+| `-force` | Stop shared Chorus and Herdr Core even when non-Highbay swarms or unmanaged local terminals are active. |
 
 ### `highbay update`
 
@@ -267,27 +299,42 @@ outside the folder, in
 the user's configuration folder (on macOS, `~/Library/Application Support`).
 It holds the owner's account identity, one saved `127.0.0.1` port, the Change
 Cards and builds (`cards/`), verification runs (`runs/`), reports
-(`reports/`), the Go build cache (`build-cache/`), Docker dependency inputs
-(`check-modcache/`), agent credentials
-(`agents/`), stored settings, and the running server's record. A new project
+(`reports/`), Docker dependency inputs (`check-modcache/`), agent credentials
+(`agents/`), stored settings, and the running server's record. Files and
+screenshots attached in the browser conversation are saved in a sibling
+`<UserConfigDir>/highbay/operator/attachments-<project_id>/` folder (`0700`
+folder, `0600` files) outside both `project-<digest>/` and the project's Git
+working tree. A new project
 saves a free port that no other project of this account saved, running or not,
 and keeps it. No caller chooses an
 identity, address, token or storage path.
 
-Through the project server, Story evaluation and generation during refreshes
-and initialization,
-test-report checks, live starts and verifications share this project's compiled
-Go packages in `build-cache/`. Every operation still processes its current
-inputs and runs its checks; a cache hit is never a passed check. Live starts
+On startup and shutdown, `highbay up` and `highbay down` check this account's
+private project state. The first confirmed absence of a workspace starts a
+seven-day waiting period. Seeing the workspace again resets that period. A
+later sweep removes the private state of an expired project once its server
+and verification runs have stopped. This frees its saved port and removes
+its Change Cards, verification history, chat attachments, credentials and stored settings.
+Unavailable volumes, starting or running projects, active verification runs,
+and checks or live targets awaiting confirmed cleanup keep their state.
+Startup preserves state for live managed local terminals. Opening a project
+after its workspace returns also resets the waiting period.
+
+Highbay projects share compiled Go packages in
+`<UserConfigDir>/highbay/operator/build-cache/`. Story evaluation and
+generation, test-report checks, live starts and verification use that cache.
+Each operation processes its current inputs and runs its checks even when Go
+reuses compiled packages. Live starts
 and verifications still check out the selected commits, build new output
 binaries and measure their digests, and verification runs its test program.
 Scratch, staging, checkouts, outputs and
 evidence stay in each operation's work directory; reports are published in
 the project's shared `reports/` folder. The cache survives Stop, server restart
-and pruning individual runs. Go maintains its cache entries. Use it on a local
-filesystem on one machine; sharing it across machines or a network filesystem
-is unsupported. When none of these compiler operations is running, you can delete
-`build-cache/`; the next operation recreates it and builds cold.
+and pruning individual runs. Go maintains its entries on this machine's local
+filesystem. You can delete the shared cache while compiler operations for all
+projects are idle. The next operation recreates it and builds cold. After an
+upgrade, you can remove an older project-local cache once all operations
+using it have finished.
 
 The retained packages are trusted compiler inputs, like the Go module cache,
 toolchain, executable search path and Highbay's files. Go checks a cached file's
@@ -377,10 +424,11 @@ in place.
 released the project, then prints `Highbay stopped.`, or `Highbay is stopped.`
 when no server was running. Before its listener closes, the server revokes its
 management credential and withdraws its running record. Agent terminals
-belong to Herdr Core and can continue after the server stops. To end a managed
-agent, use **Stop** for its role in Team before stopping Highbay. Interrupt,
-termination and hangup signals cause the same server shutdown. A killed
-server is recovered by the next `highbay`.
+belong to Herdr Core and can continue after the server stops. Run
+[`highbay down`](#highbay-down) to stop all Highbay servers along with
+Highbay-started local terminals. Interrupt, termination and hangup signals
+cause the same server shutdown. A killed server is recovered by the next
+`highbay`.
 
 **Credentials and browser access.** Each server creates a management
 credential in memory and publishes it in its private running record after
@@ -522,9 +570,10 @@ that differs from the binary the run verified, prevents approval; the
 refusal names no folder path and ends with the step "publish the binaries
 the run built, whose folder the run's Proof view shows, into the release
 folder that the promotion settings name, in a folder named after the commit,
-or remove the promotion settings". The Verify view shows the selected run's
-actual source folder under **Binaries built by this run**, as selectable code;
-the approval error panel repeats it. Without promotion settings, an approval
+or remove the promotion settings". **Verification results** shows the selected
+run's actual source folder under **Binaries built by this run**, as selectable
+code; the blocked-approval notice and merge error panel repeat it. Without
+promotion settings, an approval
 records no release binaries. A stored file the server cannot accept, such
 as one with any other field (`suite_id`), stops the server while it starts;
 the shown error ends by naming
@@ -800,6 +849,8 @@ all act for that owner.
 | [`diff`](#diff) | ✓ | ✓ | ✓ | | | MCP tool and HTTP |
 | [`start_build`](#start_build) | ✓ | | | | | HTTP |
 | [`drop_build`](#drop_build) | ✓ | | | | | HTTP |
+| [`set_build_queue`](#set_build_queue) | ✓ | | | | | HTTP |
+| [`set_build_paused`](#set_build_paused) | ✓ | | | | | HTTP |
 | [`get_build`](#get_build) | ✓ | ✓ | ✓ | ✓ | | MCP tool and HTTP |
 | [`get_test_findings`](#get_test_findings) | ✓ | | | | | HTTP |
 | [`list_builder_assignments`](#list_builder_assignments-and-get_builder_assignment) | | | ✓ | | | MCP tool and HTTP |
@@ -822,12 +873,12 @@ all act for that owner.
 | [`list_verifications`](#list_verifications) | ✓ | ✓ | ✓ | ✓ | | MCP tool and HTTP |
 | [`approve_merge`](#approve_merge) | ✓ | | | | | MCP tool and HTTP |
 | [`merge_change`](#merge_change) | ✓ | | | | | HTTP |
+| [`approve_and_merge`](#approve_and_merge) | ✓ | | | | | HTTP |
 | [`list_traces`](#list_traces) | ✓ | ✓ | ✓ | | | MCP tool and HTTP |
 | [`get_team`](#get_team) | ✓ | | | | | HTTP |
 | [`get_team_conversation`](#get_team_conversation) | ✓ | | | | | HTTP |
 | [`send_team_message`](#send_team_message) | ✓ | | | | | HTTP |
-| [`interrupt_team_role`](#role-controls) | ✓ | | | | | HTTP |
-| [`stop_team_role`](#role-controls) | ✓ | | | | | HTTP |
+| [`restart_team_role`](#role-controls) | ✓ | | | | | HTTP |
 | [`create_terminal_ticket`](#terminal-stream) | ✓ | | | | | HTTP |
 | [`attach_role_terminal`](#terminal-stream) | ✓ | | | | | WebSocket |
 | [`start_team_agents`](#start_team_agents) | ✓ | | | | | HTTP |
@@ -902,7 +953,8 @@ its named refusals. The types and every field's description are in
 #### `list_changes`
 
 `GET /changes`. **Input:** none. **Output:** `ChangeList` (`changes`,
-`version`, `approval_available`, `initializing_phase?`, `draft_state?`).
+`version`, `approval_available`, `initializing_phase?`, `draft_state?`,
+`target_branch?`, `build_queue`, `build_paused`, `open_build?`).
 
 Lists the project's Change Cards, most recently saved first (ties by
 `change_id`). While [`init_project`](#init_project) is actively creating a
@@ -927,7 +979,18 @@ recorded on the read's span
 on each of its polls). Outside initialization, a server started by `highbay`
 always runs verification, with or without promotion settings, so there it is
 `true` unless resolving stored promotion settings fails.
-`version` changes whenever a listed value, `initializing_phase` or `draft_state` changes, and also when a build, the
+`build_queue` lists the agreed changes waiting to build, in the user's
+priority order, each as `change_id`, its pinned `request_revision` and
+`last_error?`; `build_paused` says whether the user paused automatic starts;
+and `open_build` (`change_id`, `request_revision`, `started_at`) names the
+build that holds the queue while it is started and neither merged nor dropped.
+See [`set_build_queue`](#set_build_queue).
+While `open_build` is present, `target_branch` names the local branch checked out in
+the project: the branch [`approve_and_merge`](#approve_and_merge) and
+[`merge_change`](#merge_change) merge into. It is omitted without `open_build`
+or HEAD is detached, and also when reading it fails; the error is then
+recorded on the read's span and the merge reads the branch again itself.
+`version` changes whenever a listed value, `initializing_phase`, `draft_state`, `target_branch`, the build queue, its pause or `open_build` changes, and also when a build, the
 team, the Story evaluation or the live target changes. A card, build or run
 that cannot be read fails the call instead of being left out.
 
@@ -965,6 +1028,17 @@ an agreed change is returned in `proposed_revision` with its `prompt`,
 `design/*.go` files that differ from the ones the agreed revision was made
 from). The server checks each saved revision's digest when it reads the file.
 `not_found` (`404`) means no card has this `change_id`.
+
+The change's latest revision, the proposed revision when one waits and
+otherwise the card, also reports the answers the user has chosen on it and not
+yet confirmed, each keyed by question `id`. They are recorded by
+[`send_team_message`](#send_team_message) with a `revise_answers` context and
+are never part of `request_revision`.
+
+| Field | The answers it holds |
+| --- | --- |
+| `draft_answers` | Answers the revision already implements: one of the question's `options`, and its `draft_option` when it names one. `confirm_intent` accepts each as it stands. On an agreed revision an answer here can equal the confirmed one, after the user took back a change they had asked for. |
+| `pending_answers` | Answers the user is waiting for the guide to implement: the user's own text, or an option other than the question's `draft_option`. They move to `draft_answers` on the revision that implements them. |
 
 A saved approval is returned in `approval` only while the tests chosen for
 its revision are still at the approval's `suite_commit` and, when promotion
@@ -1004,7 +1078,7 @@ sends `analysis`:
 | Field | Content |
 | --- | --- |
 | `summary` | The change in plain words. |
-| `ambiguities` | The questions only the user can answer, each a `question` with at least two distinct `options` and optional `draft_option` (the exact string in `options` that the evaluated draft design, Story, examples and preserved behaviors already implement when the choice changes them; omitted when every option fits the current draft); empty when nothing is open. |
+| `ambiguities` | The questions only the user can answer, each a one-sentence `question` with at least two distinct one-line `options`, an optional `explanation` of what the decision controls and its tradeoffs (at most 600 characters, shown when the user asks for more), and an optional `draft_option` (the exact string in `options` that the evaluated draft design, Story, examples and preserved behaviors already implement when the choice changes them; omitted when every option fits the current draft); empty when nothing is open. |
 | `examples` | At least one concrete example: `scenario`, `input_summary`, `expected_outcome`, and `verification_kind` (`deterministic` or `model_judged`). `verification_kind` is a saved label for people and the test writer. Verification runs the scenarios of the selected suite, the tests Highbay accepted for the build or, with stored [verification settings](#highbay-verification-and-highbay-promotion), the operator's evaluator; the label does not select how or whether one runs. |
 | `preserved_behaviors` | The behaviors the change must keep, possibly none. |
 | `ui_composition` *(optional)* | An illustration of the decision for the views page (see [MCP resources](#mcp-resources)). It is never checked, never part of `request_revision`, and is dropped when the user changes the answers or examples. |
@@ -1060,8 +1134,19 @@ save.
 
 The guide keeps or edits each current example by naming it in `prior_id`,
 lists each dropped one in `removed_example_ids`, and restates the decisions
-that still hold, because the revision has no answers of its own. Kept and
-edited examples keep their IDs; added ones get the lowest free `check_NN`.
+that still hold, because the revision has no confirmed answers of its own.
+Kept and edited examples keep their IDs; added ones get the lowest free
+`check_NN`. A question keeps its ID when the revision repeats its text
+exactly, apart from surrounding spaces; a question with new text gets the
+lowest `<change_id>-ambiguity-NN` that neither revision uses.
+
+The answers the user chose on the revised revision bind the new one:
+
+| The answer is | The new revision |
+| --- | --- |
+| In `pending_answers` | Must keep that question's text and name the answer as its `draft_option`, which requires it among the `options`. Otherwise the call is refused and names the question and answer. The answer then appears in the new revision's `draft_answers`. |
+| In `draft_answers` | Must still accept the answer when it keeps the question's text; otherwise the call is refused and names the question and answer. The answer then carries over, unless the revision adds other options to the question. A revision that rewords or removes the question drops the answer. |
+| A confirmed answer of the agreed revision | Carries over to `draft_answers` when the new revision keeps the question's text, still accepts the answer and adds no other option to the question; otherwise it is dropped and the user answers that question again. |
 With `story_refresh_op_id`, the revision saves what that succeeded
 [`refresh_story`](#refresh_story) operation evaluated from the draft—its
 design, Stories, architecture, `go.mod` and made-from record—without reading
@@ -1075,15 +1160,15 @@ an omitted `story_refresh_op_id` when the revision being revised has no design.
 | `not_found` (`404`) | No card has this `change_id`. |
 | `conflict` (`409`) | `request_revision` is not the latest revision, including the agreed revision while a proposed revision waits. |
 | `drafted_before_drop` (`409`) | The user dropped a build after `story_refresh_op_id` was evaluated; call `refresh_story` to remake and evaluate the draft from the project folder, then revise again. |
-| `unprocessable` (`422`) | Blank text, including a blank `prompt` or `revision_note`, an example not accounted for exactly once, `story_refresh_op_id` does not name the owner's current succeeded `refresh_story` operation, or the project folder holds a `go.mod` and `story_refresh_op_id` is omitted when the revision being revised has no design. |
+| `unprocessable` (`422`) | Blank text, including a blank `prompt` or `revision_note`, an example not accounted for exactly once, an answer in `pending_answers` the revision drops or does not implement, a kept question that no longer accepts its answer in `draft_answers`, `story_refresh_op_id` does not name the owner's current succeeded `refresh_story` operation, or the project folder holds a `go.mod` and `story_refresh_op_id` is omitted when the revision being revised has no design. |
 
 #### `confirm_intent`
 
 `POST /changes/confirm`. **Input:** `change_id`, `request_revision`,
 `answers`, `examples`. **Output:** `ChangeCardResult`.
 
-The user's **Confirm Intent & Lock Examples**, **Refine Confirmed Answers &
-Examples** and **Adopt this revision** on the views page. It
+The user's **Agree**, **Save agreement**, and **Use the new plan** actions on
+the views page. It
 confirms a waiting card, refines an agreed card, or adopts the proposed
 revision named by `request_revision`. `answers` maps every open question's
 `id` to exactly one of its `options`, character for character. Adopting makes
@@ -1094,7 +1179,17 @@ keeps both and returns the approval as [`get_change`](#get_change) does. When an
 ambiguity declares `draft_option`, confirming an option that differs from
 `draft_option` is refused with `unprocessable`: that choice requires the guide
 to update the draft design, Story, examples or preserved behaviors with
-`revise_change` first, as does a decision no option expresses.
+`revise_change` first, as does a decision no option expresses. Every
+confirmation drops the answers recorded on the change (`draft_answers` and
+`pending_answers`), including one that changes nothing on an agreed card:
+agreeing to it again takes back a change to an answer the user had asked for.
+
+Confirming also queues the change to build: it joins the end of the
+[build queue](#set_build_queue) at its agreed revision, or keeps its place
+with the new revision when already queued. A revision the open build already
+built or is building is not queued again. If the queue cannot be saved, the
+confirmation is still saved and the error says so; reorder the queue to add
+the change.
 
 | Refusal | When |
 | --- | --- |
@@ -1272,11 +1367,13 @@ Pass `dir: "."` (or omit both `module_path` and `dir`) to initialize the bound
 folder in place. When `module_path` is given and `dir` is omitted or empty,
 Highbay creates a child folder named for the service. A named child must match
 `^[a-zA-Z0-9][a-zA-Z0-9._-]*$` and cannot start with `.highbay`. In-place mode
-may already contain `.claude`, `.codex`, `.cursor`, `.gemini`, `.agents`,
-`.vscode`, `.mcp.json` or `.DS_Store`. Highbay preserves those entries and
-refuses other existing entries or collisions with generated files in this mode.
-It publishes the checked starter with `.git` last and resumes interrupted
-publication on restart.
+preserves existing unrelated files, notes (including `README.md` and
+`prompt.txt`, keeping an existing `README.md` outside the starter commit), and
+unrelated symlinks; it refuses existing Go/Highbay project markers (`go.mod`,
+`go.sum`, `go.work`, `go.work.sum`, `*.go`, `.git`, `.gitignore`, `.highbay*`,
+`cmd`, `design`, `eval`, `gen`, `internal`, `AGENTS_QUICKSTART.md`) or collisions
+with generated starter paths. It publishes the checked starter with `.git` last
+and resumes interrupted publication on restart.
 
 | Refusal | When |
 | --- | --- |
@@ -1401,9 +1498,12 @@ end. Each operation keeps at most 64 MiB; `dropped_bytes` counts the rest.
 `POST /changes/preview`. **Input:** `change_id`, `request_revision`.
 **Output:** `ArchitecturePreviewResult`.
 
-For a confirmed change, returns the architecture saved with the
-agreed revision, as the [`refresh_story`](#refresh_story) operation the
-guide proposed or revised with evaluated it: the C4 `containers` and
+Returns the architecture saved with the revision that `request_revision`
+names: the revision in force, whether it is confirmed or still awaiting
+confirmation, or the revision proposed beside a confirmed change. The user
+reads it before confirming, because confirming queues the change to build.
+The architecture is the one the [`refresh_story`](#refresh_story) operation
+the guide proposed or revised with evaluated: the C4 `containers` and
 `edges`, `agent_policies`, and `tools` with their `input_binding`. It reads
 and evaluates no file. It reports what the design declares; it does not
 compare it with the change. A tool's `requires_confirmation` shows a design
@@ -1413,8 +1513,8 @@ declares a confirmation gate, not that the application delivers it; see
 | Refusal | When |
 | --- | --- |
 | `not_found` (`404`) | No card has this `change_id`. |
-| `conflict` (`409`) | The card is not confirmed, or `request_revision` is stale. |
-| `unprocessable` (`422`) | The agreed revision holds no saved architecture (the guide calls `refresh_story`, then `revise_change` with its `op_id`), the design declares no Goa API or service container, or an agent declares no positive `TimeBudget` and `DefaultCaps(MaxToolCalls)`. |
+| `conflict` (`409`) | `request_revision` names neither the revision in force nor the proposed revision, for example a proposal another proposal replaced. |
+| `unprocessable` (`422`) | The revision holds no saved architecture (the guide calls `refresh_story`, then `revise_change` with its `op_id`), the design declares no Goa API or service container, or an agent declares no positive `TimeBudget` and `DefaultCaps(MaxToolCalls)`. |
 
 #### `diff`
 
@@ -1658,7 +1758,7 @@ provider's settings.
 | `working_folder_missing` | The builder's working folder in `.highbay-build` is missing or not a directory. |
 | `build_branch_mismatch` | `candidate_commit` is not on the open build's branch `highbay/build-<n>`, does not descend from the build's base commit, is the base commit itself, or holds commits from another build's branch. |
 | `design_changed_outside` | A design file at `candidate_commit`'s merge base with the project's commit was changed outside Highbay. |
-| `tests_not_accepted` | Highbay has not accepted the build's tests. The message names their state (assigned, reported, needs changes, could not run) and who acts next, and ends with the builder's own step, for example `the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; your step: keep your Chorus watcher running; Highbay messages you there when the tests are accepted; then read get_builder_assignment and verify or call start_live_target again`. |
+| `tests_not_accepted` | Highbay has not accepted the build's tests. The message names their state (assigned, reported, needs changes, could not run) and who acts next, and ends with the builder's own step, for example `the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; your step: call wait_for_builder_assignment until the tests are accepted; then read get_builder_assignment and verify or call start_live_target again`. |
 | `no_test_layout` | A commit lacks the layout, naming what is missing: the builder fixes its commit, or the test writer reports again for the tests commit. Also an accepted tests commit the repository does not hold (the test writer reports again, or the user builds again), and a project folder in no Git repository (make it one and commit). |
 | `conflict` | The card is not confirmed or `request_revision` is stale; Highbay is using the builder's working copy (call `verify_change` again when that operation has ended); `candidate_commit` is not in the repository (commit it and try again), shares no history with the project's current commit, or its `design/` differs from the open build's agreed design (run `generate_code` to restore the agreed design, commit on `highbay/build-<n>`, and verify again); without stored verification settings, `candidate_commit` changes hand-written files of the test module since the last commit it shares with the accepted tests commit (`eval/gen/...` and `eval/AGENTS_QUICKSTART.md` excluded; the message names up to 20 files, notes on `eval/go.mod` changes that renaming the service module is the user's to do on their own branch between changes, and gives the `git restore` or `git rm -f` command to restore or remove them and commit again) or shares no commit with the accepted tests commit (build the change again from the project's current commit, then read the new assignments and verify again); or the project folder was replaced after the server started (stop and start Highbay). |
 
@@ -1777,13 +1877,22 @@ for the current approved result and keeps manual instructions as a secondary pat
 
 #### `merge_change`
 
-`POST /changes/{change_id}/merge`. Only the user's browser session may call it.
-Send `request_revision`, `candidate_commit` and `report_digest` from the
-current approval for that change. The server checks that the live approval,
-verification report, selected tests and open build still match. It merges the
-candidate and, for written tests, the accepted tests commit into the local
-branch checked out in the project. An evaluator from stored verification
-settings stays in its own repository.
+`POST /changes/{change_id}/merge`. Only the user's browser session may call it,
+to retry a merge that [`approve_and_merge`](#approve_and_merge) left blocked
+after saving the approval. Send `request_revision`, `candidate_commit` and
+`report_digest` from the current approval for that change, and
+`target_branch`, the branch [`list_changes`](#list_changes) showed. The server
+checks that the live approval, verification report, selected tests and open
+build still match. It merges the candidate and, for written tests, the
+accepted tests commit into the local branch checked out in the project, which
+must still be `target_branch`. The server checks the branch and its tip again
+immediately before each Git write. Git has no merge that names its target
+branch, so a checkout that runs at the same moment as a write is outside this
+check. An evaluator from stored verification
+settings stays in its own repository. The success reply names the target
+branch's own tip, read after the last write, and only once that tip holds
+every approved commit; otherwise the merge is reported as unconfirmed with
+`merge_conflict` and nothing is undone.
 
 The local branch must have clean tracked files. Untracked and ignored files
 may remain, and a file that would be overwritten blocks the merge. If any
@@ -1809,10 +1918,28 @@ unchanged; Highbay does not silently discard the configured behavior.
 | --- | --- |
 | `not_found` (`404`) | Find the owned change before merging. |
 | `not_approved` (`409`) | Review and approve the current result for the open build. |
+| `branch_changed` (`409`) | The project is no longer on `target_branch` when the merge starts or before one of its writes; the message names the branch. Review the change again; the page then shows the branch now checked out. |
 | `detached_head` (`409`) | Check out the local branch that should receive the result. |
 | `dirty_worktree` (`409`) | Commit or stash the tracked changes named in the refusal. |
-| `working_copy_busy` (`409`) | Finish the other Git or Highbay operation, then retry. |
-| `merge_conflict` (`409`) | Read the Git and restoration outcomes. If Highbay names an unsupported Git configuration, review it and merge the approved commits manually. |
+| `working_copy_busy` (`409`) | Finish the other Git or Highbay operation, then retry. This includes a branch tip that moved while Highbay prepared the merge. |
+| `merge_conflict` (`409`) | Read the Git and restoration outcomes. If Highbay names an unsupported Git configuration, review it and merge the approved commits manually. If another Git operation switched or moved the branch during the merge, Highbay undoes nothing, so that operation's work is kept, and the message says what was merged; inspect the branch before merging again. |
+
+#### `approve_and_merge`
+
+`POST /changes/{change_id}/approve-and-merge`. Only the user's browser session
+may call it. It is the page's one final action on a passed result of the open
+build. Send `request_revision`, `candidate_commit` and `report_digest` of the
+passed run, and `target_branch` from [`list_changes`](#list_changes). The
+server records the approval exactly as [`approve_merge`](#approve_merge) does,
+then merges exactly as [`merge_change`](#merge_change) does and returns its
+`branch` and `head_commit`.
+
+An approval refusal returns `approve_merge`'s refusal and saves nothing. Once
+the approval is saved, the merge runs to completion on the server even if the
+browser disconnects. When the merge is refused, the approval stays saved and
+the merge's refusal is returned; the page shows the result as approved with
+the merge blocked, and retries with `merge_change` after the user resolves
+the reason. Refusals are the union of both operations' tables above.
 
 ### Diagnostics
 
@@ -1939,7 +2066,7 @@ Every refusal below saves no build and registers no role.
 | Refusal | HTTP | Recovery |
 | --- | --- | --- |
 | `not_found` | 404 | No card has this `change_id`. |
-| `conflict` | 409 | The card is not confirmed, `request_revision` is not its agreed revision, or the agreed revision records no design. |
+| `conflict` | 409 | The card is not confirmed, `request_revision` is not its agreed revision, the agreed revision records no design, or `replaces` was supplied when no open build exists or after the open build changed. |
 | `previous_change_open` | 409 | Another change's open build (`OpenBuildRefusal`: `name`, `message`, `change_id` and `build`, the open build as `get_build` reports it, with its `started_at` and `taking`) is still `building` or `passed`; merge or drop it first. |
 | `unfinished_build_open` | 409 | This change's open build (`OpenBuildRefusal`) is still `building`, and `replaces` was omitted or did not match its `change_id` and `started_at`. |
 | `drafted_before_drop` | 409 | The agreed revision was made from a draft before a build was dropped; the guide refreshes the Story and revises the change, and the user adopts the revision before building. |
@@ -1953,6 +2080,54 @@ Every refusal below saves no build and registers no role.
 | `tests_branch_in_use` | 409 | Another working copy holds `highbay/build-<n>` or `highbay/tests-<n>`; the message names it and the step. |
 | `working_copy_busy` | 409 | Build again when the current build start, assignment read or report check has ended. |
 | `unavailable` | 503 | The server is stopping or the start ran out of time; build again. |
+
+### `set_build_queue`
+
+`PUT /builds/queue`. **Input:** `change_ids` (the whole queue, first to build
+first). **Output:** `ChangeList`.
+
+Highbay builds one change at a time. When no open build holds the queue and
+the queue is not paused, it starts the first queued change without a
+`last_error` at its pinned agreed revision, exactly as `start_build` would,
+and the change leaves the queue. The queue runs on the server: it tries when
+the server starts, after a confirmation, a reorder, a resume, a merge or a
+drop, and again shortly after a start found the working copies busy. A build
+merged with Git outside Highbay is noticed at the next of these.
+
+Each listed change must be the user's confirmed change; it is pinned to its
+agreed revision. A queued change left out leaves the queue and stays agreed,
+which is how the board's **Planning** column holds it. Reordering clears every
+listed change's `last_error`, so the queue tries each again.
+
+When the queue's start of a change is refused for a reason the user must
+resolve, such as `drafted_before_drop`, `design_changed_outside` or
+`git_identity_missing`, the refusal's message becomes that change's
+`last_error` and the queue moves on to the next change. An open build is not an
+error: the queue waits for the user to merge or drop it, even when it is a
+build of a queued change, whose passed result may still be merged. Busy
+working copies, a stopping server and faults are not the change's fault
+either: the queue tries again later, waiting longer after each such pass, up
+to five minutes, while the server runs. Pausing, removing or reordering while
+the queue is starting a change always wins: that start saves nothing.
+
+Only the project owner, whose team builds the queue, may change it or see it;
+any other caller reads an empty queue.
+
+| Refusal | When |
+| --- | --- |
+| `forbidden` (`403`) | The caller is not the project owner. |
+| `not_found` (`404`) | No card has one of the `change_ids`. |
+| `conflict` (`409`) | One of the changes is not confirmed. |
+| `unprocessable` (`422`) | A `change_id` appears more than once. |
+
+### `set_build_paused`
+
+`PUT /builds/paused`. **Input:** `paused`. **Output:** `ChangeList`.
+
+While paused, the queue starts nothing automatically. The open build and its
+agents keep working unless dropped with [`drop_build`](#drop_build).
+Resuming lets the queue start its next change at once when no open build holds
+it. A caller other than the project owner is refused with `forbidden` (`403`).
 
 ### `drop_build`
 
@@ -2256,10 +2431,13 @@ processes and marks no assignments read.
 | `role` | `guide`, `builder`, or `test_writer`. |
 | `handle` | The role's Chorus handle. |
 | `has_terminal` | Whether the browser can open the role's Herdr Core terminal. |
+| `terminal_managed` | Whether Highbay started and manages `has_terminal` interactively (`false` when observed passively or when `has_terminal` is `false`). |
 | `state` | `not_started`, `ended`, `starting`, `needs_you`, `working`, `waiting`, `error`, or `unknown`. |
 | `attention` | `none`, `permission`, `question`, `auth`, `silent`, or `unknown`. |
 | `assignment` | `unread` when the role owes a read, `nothing_owed` when a working role owes none, `no_work` when the build needs nothing from the role, or `unknown`. Guide reads `no_work`. |
 | `choice` | The role's saved agent choice, when set. |
+| `active_change_id` | The Change Card the active role is currently working on, when Highbay knows it. |
+| `activity` | Plain-English description of the active role's latest observed step while working. |
 
 ### `get_team_conversation`
 
@@ -2272,10 +2450,16 @@ target. New messages advance `wait_for_changes`.
 
 ### `send_team_message`
 
-`POST /team/messages` posts the user's `text` (1–3,500 characters). `to`
-accepts `team`, `guide`, `builder`, or `test_writer`. Role targets become
-mentions in the project channel. Supply `reply_to` to reply to a message in
-that channel.
+`POST /team/messages` posts the user's `text` (0–3,500 characters) and optional
+`attachments` (1–5 files, each with `name`, `media_type`, and 1 B–5 MiB base64
+`data`); at least non-blank `text` or one attachment is required (`422` when
+both are empty). `to` accepts `team`, `guide`, `builder`, or `test_writer`.
+Role targets become mentions in the project channel. Supply `reply_to` to reply
+to a message in that channel. Highbay writes uploaded attachments as `0600`
+files in `attachments-<project_id>/` (removing them if posting to Chorus fails)
+and appends a structured attachment list naming each saved file path so coding
+agents read attached files from disk without copying file contents into Chorus
+channel history.
 
 The first message to guide or team starts a guide when there is no active
 one. Supply `guide_choice` to select its client, or let Highbay use the
@@ -2290,6 +2474,28 @@ existing Change Card (`refine_change`), include answers to revise
 `test_writer`, or `team`. A successful request returns the posted message.
 An invalid selection or context returns `422`.
 When Chorus or Herdr Core cannot accept the request, it returns `503`.
+
+A `revise_answers` context carries `change_id`, the `request_revision` of the
+change's latest revision, and `answers`: a map of question `id` to the user's
+answer, which is one of the question's `options` or the user's own text.
+Surrounding spaces are dropped, and text that then equals an option is that
+option.
+Highbay checks the answers against that revision, posts the message, and then
+records the answers, each replacing the answer recorded earlier for its
+question, and
+[`get_change`](#get_change) reports them as `draft_answers` and
+`pending_answers`. On an agreed revision, an answer equal to the confirmed one
+is recorded only when it replaces a recorded answer, which takes back an
+earlier request to change it. The message
+the guide reads lists each question's text with its answer. A message that
+cannot be posted records nothing, so no answer is ever reported as waiting for
+a guide who did not receive it. Highbay handles one such message at a time.
+
+| Refusal | When |
+| --- | --- |
+| `not_found` (`404`) | `revise_answers` names a `change_id` with no card. |
+| `conflict` (`409`) | `revise_answers` names a `request_revision` that is not the change's latest revision, or another revision became the latest while the message was being posted; the message was then sent and no answer was recorded. |
+| `unprocessable` (`422`) | `revise_answers` carries no answer, or answers a question the revision does not ask. |
 
 <a id="show_team_pane"></a>
 ### Terminal stream
@@ -2309,11 +2515,16 @@ expired, or reused tickets return `422`.
 
 ### Role controls
 
-`POST /team/roles/{role}/interrupt` sends SIGINT to the running terminal.
-`POST /team/roles/{role}/stop` removes a managed terminal so the role can
-start again. Both return `204` on success, `409` when the role has no
-eligible running terminal, or `503` when Herdr Core cannot perform the
-operation.
+`POST /team/roles/{role}/restart` (`restart_team_role`) stops and removes the
+existing Highbay-managed terminal for `role` (`guide`, `builder`, or
+`test_writer`), if any, and starts a fresh managed terminal using the optional
+`choice` payload, the role's saved choice, or an installed default. External
+user-attached sessions are never replaced. It returns `204` on success, `409`
+(`role_not_running`) when the role runs in a session Highbay did not start or
+is a worker no build has registered, `422` (`unprocessable`) when the selected
+coding-agent client is not installed or does not support the requested options,
+or `503` (`team_unavailable`) when Herdr Core or Chorus cannot perform the
+restart.
 
 ### `start_team_agents`
 
@@ -2469,201 +2680,44 @@ Changing this contract breaks every target that implements it.
 
 ## Views page
 
-The server serves the views page at `GET /views` on its loopback address.
+The server serves Highbay Studio at `GET /views` on its loopback address.
 `highbay` opens a single-use link in the address fragment
 (`/views#link=<link>`). The page removes the fragment after exchanging
-the link. Browser storage keeps the session credential in that origin and
-restores sign-in after a reload or when opening another tab on the same
-project server. In-place [updates](#highbay-update) carry the session forward.
-After a separate stop and start, run `highbay` or ask the guide to
-[reopen Highbay](#open_views) to get a new link.
-
-The session response includes `project_name`, the base name of the
-project folder. The page title includes the next step and project name,
-for example `Confirm change: shop`. If updates fail, the title names the
-recovery state, for example `Reconnecting: shop`.
+the link. Browser storage keeps the session credential in `localStorage` for
+that origin (with zero cookies) and restores sign-in after a reload or when
+opening another tab on the same project server. In-place
+[updates](#highbay-update) carry the session forward. After a separate stop and
+start, run `highbay` or ask the Architect to [reopen Highbay](#open_views) to
+get a new link.
 
 Opening a fresh link in the same tab reloads the page through the normal link
-exchange. If there are unsaved CP1 edits, unadopted proposal answers, Model-form
-edits, or a pending edit request, the page removes the link from the address
-and holds it only in memory. Save or discard those inputs, then choose **Open
-link**. A failed save keeps the inputs and the guard. **Discard model edits**
-clears only unsent Model-form input, without changing the saved connection.
-The link still expires two minutes after it was printed, not after it was
-pasted. Obtain another link if it expires while you finish editing.
-A used or expired link is reported as such. When the server answers `401`, as
-it does after a restart, the page keeps everything typed visible and
-available and explains how to reopen the workspace. Leaving with
-unsaved edits asks the browser to confirm, including for unadopted proposal answers and Model-form edits.
+exchange. If there are unsaved Change Card edits, welcome/new-change prompt
+text, or unsent Architect composer text, the page removes the link from the
+address and holds it only in memory (`#highbay-pending-link`). Save or choose
+**Discard edits**, then choose **Open link**. A failed save keeps the inputs
+and the guard. The link still expires two minutes after it was printed, not
+after it was pasted. A used or expired link is reported as such. When the
+server answers `401`, as it does after a restart, the page keeps everything
+typed visible and copyable (`#highbay-session-ended`) and explains how to reopen
+the workspace. Leaving with unsaved edits asks the browser to confirm.
 
-**Every view.** The Studio header names **Describe** (or **Changes**), **+ New
-change**, and the five-step change journey **Agree**, **Architecture**,
-**Build**, **Verify**, and **Approve**; open **Inspect** to
-reach **Team**, **Story**, **Live target**, or **Diagnostics**. The label names the current inspection, and
-Escape closes the disclosure and returns focus to it. On an empty project with
-a connected coding agent and no outstanding issue, the frame leaves room for
-the welcome card (showing live `initializing_phase` status while `init_project`
-runs). When a confirmed agreement is open, the frame previews at
-most two lines of its summary. **Read full summary** expands **Agreement
-details** in Agree and focuses the saved summary while retaining unsaved edits.
-That preview remains available if you open another view while editing the card.
-While a proposed revision waits on a confirmed card, **Status** names
-adopting or declining the proposal across **Agree** and **Build**, and clicking
-**Build agreed revision** asks for confirmation before building the older
-agreement.
+Highbay Studio presents three task-focused surfaces without exposing internal
+Chorus handles, channel names, or terminal dimensions:
 
-The page shows an attention notice when a role needs your help. The notice
-can open the role's **Terminal** interactively when it has a live terminal;
-watching a working role's terminal defaults to passive `observe=true` mode
-until you choose **Type in terminal**. The notice clears as
-the role recovers.
-The page keeps one `wait_for_changes` read open and reads again only what
-changed. The operation status announces progress to assistive technology.
-When the server does not answer, a visible notice explains that updates are
-unavailable, every edit is kept, and the page retries after 5 seconds, doubling up to 30.
-Hiding the tab pauses this. A failed read keeps the last facts with a
-last-read label. An incoming revision never replaces typed edits: the page
-holds it beside them (**Switch to Incoming Card**).
-
-| View | What it shows and does |
+| Surface | What it shows and does |
 | --- | --- |
-| **Describe / Changes / + New change** | The launch workspace takes your request (`new_change`) and starts the guide when needed, showing **Preparing your project** with `initializing_phase` while [`init_project`](#init_project) runs and **Working on your request** / **Drafting your Change Card** while your coding agent or `draft_state` prepares the first Change Card. Unconfirmed network/5xx sends preserve your draft and prompt you to check Conversation before resending, while a stopped guide after a confirmed receipt offers **Restart Guide** without re-posting the request. The first proposed Change Card opens automatically while the empty view is displayed. A project with one existing change also opens directly to its card. **Changes** lists saved cards via [`list_changes`](#list_changes), and **+ New change** drafts a separate Change Card alongside an independent **Proposals waiting for review** queue. |
-| **Conversation** | Project messages, role mentions, replies, subject pills, and the channel pin. Auto-collapsed on an idle empty project so one goal input leads Launch, and respects explicit user collapse thereafter. |
-| **Team** | Each role's observed state and its worker assignment. **Start workers** requests missing workers with work. **Terminal** watches a live role terminal passively (`observe=true`) or upgrades via **Type in terminal** (`observe=false`). Use `Ctrl+Shift+Escape` to move keyboard focus out of the terminal. |
-| **Story** | The Story saved with the shown revision, one row of step cards per flow. A finished flow is marked **will be tested end to end**. Other flows are marked **draft: not tested** with the reasons. Below it, see the current Story evaluation ([`get_story_refresh`](#get_story_refresh)) and how it differs from the change's Story. A draft joins the change when your coding agent proposes it and you confirm the new revision. |
-| **Live target** | Whether a live target is starting, running, ended unexpectedly or not confirmed stopped. A running target shows its commit, address, accepted prompt versions (never the text), and **Stop live target**, which asks first. An ended target shows its commit, launch and observed-end times, and the builder's recovery step. Below it, the model live targets started afterwards use and a form whose **Apply** sends [`configure_model`](#configure_model); a refusal names a missing key's variable. |
-| **Agree** | Dedicated single-column Change Card view: questions to answer, examples, preserved behaviors, **Ask Guide to revise** (`refine_change`), and **Confirm Intent & Lock Examples** (on an agreed card, folded **Agreement details** and **Refine agreed answers and examples** with **Refine Confirmed Answers & Examples**). A proposed revision appears above the agreed one with everything adopting it would confirm, **Adopt this revision**, **Ask Guide to revise** (bound to the proposed revision), and **Decline**. Unsaved drafts stay isolated per Change Card across navigation. **Review saved approval** opens the record in Approve. |
-| **Architecture** | Optional [`preview_architecture`](#preview_architecture) for a confirmed revision (unconfirmed cards show a Prerequisite Card pointing to Agree). Ask the guide or team about a selected element from the page. |
-| **Verify** | The change's verification runs and each report's scenario outcomes, hidden scenarios anonymous. **Check started** shows the request's start time in local time, not a completion time; the exact recorded timestamp stays in details. A single saved run needs no selector. Failed or incomplete runs in the current build offer **Message Builder**. With promotion settings, a completed run shows its actual binary folder under **Binaries built by this run**, as selectable code; the approval error panel repeats the selected run's folder. A run of written tests shows the `notice` of its `test_source`. **Candidate and run details** shows the run's candidate commit and its tests commit, labeled **Accepted tests commit** for written tests and **Evaluator commit** for an evaluator named in stored verification settings. |
-| **Approve** | The exact selected run’s recorded Story flows, required tests and outcomes; excluded drafts and unknown mapping; test source, human judgment limits and verified commits. **Test details and saved runs** discloses the safe report and history. **Verified inputs and digests** discloses full bindings. Next owns the single approval action, based on [`review_verification`](#review_verification); blocked or unverified records retain the owner’s reason. Unsaved Agree edits remain available on return. |
-| **Diagnostics** | A drawer listing recorded errors, with **All statuses** and **Without error status**, older pages, and **Retry from newest** after a failed read. |
+| **1. Studio Bar & Workstreams Board** | Single-row `48px` navigation with **Board** (`#highbay-nav-changes`), up to four quick Change tabs, **+ New** (`#highbay-new-change`), live **Architect** / **Builder** / **Tester** status chips (referencing internal roles `guide`, `builder`, `test_writer`), **Pause** / **Resume builds** (`set_build_paused`), and `⋯` (**Choose agent / model…** and **Support info…** modal `<dialog>`s). On an empty project, the workspace opens to **What would you like to build?** with live `initializing_phase` / `draft_state` status and auto-opens the first proposed Change Card. A single-change project opens directly to its Change Card. **Board** displays five columns: **Planning**, **Up next** (pointer-capture drag-and-drop plus `↑`, `↓`, and **Hold** calling `set_build_queue`), **Building** (at most one active build, with **Pause** and a **Stop…** confirmation `<dialog>` calling `drop_build`), **Ready to merge**, and **Merged**. |
+| **2. Continuous Change Workspace** | Before **Agree**, one continuous planning document per Change Card: summary, **What you asked for** disclosure, sticky top **Plan Bar** with live section navigation (**Questions**, **Architecture**, **Journeys**, **Examples**, and conditional **Keeps working**) alongside the integrated readiness & **Agree** bar (`confirm_intent`, with clickable jump pills for remaining questions or incomplete examples and **✓ Plan ready** when settled), revision/proposal diff banner (**Next change**, **Hide highlights**, **Use the new plan** vs **Keep agreed plan**), compact **Saved from your earlier draft** bar (**Use my edit** / **Use my answer** / **Dismiss**) on concurrent edit collisions, **Questions for you** (single checklist where settled answers fold to one line, **More info** reveals each question's `explanation` on demand, inline custom answers and non-`draft_option` choices automatically dispatch `revise_answers` with an inline **Updating plan…** spinner, **Resend** while waiting, and **Retry** on send failure, and optional OpenUI **Compare in table** toggle), **How it will be built** (`preview_architecture` service diagram and tools placed right below Questions both before and after **Agree**, with click-to-ask-Architect), **What it will do** (vertical Story journeys with **Won't be tested** on incomplete flows, post-run test badges, and **Change…**), **Examples** (2-line rows, **Judged by AI** on `model_judged`, inline **Edit** and **+ Add example**, and Tester coverage notes), and conditional **Keeps working** (hidden when `preserved_behaviors` is empty). Pressing **Agree** switches immediately to a dedicated **Building** tab (`#highbay-mode-building`, alongside **Agreed plan** `#highbay-mode-plan` unless a proposal or draft edit awaits attention): a 4-step `<progress>` track (`Workspace` → `Acceptance tests` → `Implementation` → `Verification`), header toolbar with **Diagram**, **Revise plan…**, **Restart build…** (`#highbay-rebuild-change`), and **Stop build…** (`#highbay-change-drop-build`, with **Ask Architect to refresh plan** recovery after stopping), live **Tester** & **Builder** cards with **Message** steering (`#highbay-message-tester`, `#highbay-message-builder`), auto-expanded test findings via `get_test_findings`, scenario outcomes with **Show failing only**, **Binaries built by this run** when promotion is configured, contextual **Live preview & AI model** for AI services or active live targets, and **Approve & Merge into `<target_branch>`** calling `approve_and_merge` (with **Merge into `<target_branch>`** retry via `merge_change` when Git refuses merge after approval). |
+| **3. Conversation Rail & Live Agent Terminal** | Desktop (`>= 1080px`) renders a two-column layout with the drag-and-keyboard-resizable conversation pane (`#highbay-conversation-resizer`) beside the workspace, plus **Maximize** / **Split view** (`#highbay-conversation-maximize`, `Escape` to restore split view), clean GFM message rows (tables, blockquotes, fenced code blocks with **Copy**, reply quotes, recipient tags, and path-scrubbed attachment pills), an inline wave-dots live agent activity row (`#highbay-conversation-activity`) when sending, awaiting a reply, actively working, or paused for terminal input, and an always-visible auto-growing composer card (`#highbay-composer-form`) with active-build `To: Architect | Builder | Tester | Team` recipient routing (`#highbay-composer-recipients` plus leading `@builder` / `@tester` / `@architect` / `@team` prefixes; outside an open build, messages target `guide`), `↑` / `↓` draft-preserving prompt history, and `+` file, screenshot, drag-and-drop, clipboard paste, and plan-context attachments. It auto-docks the **Live Agent Terminal** beneath the workspace when managed roles run or need input—toggled anytime from the Studio Bar role pills, with relevant **Architect** / **Builder** / **Tester** tabs, **Restart** (`restart_team_role`) and **Copy output**, top drag and keyboard resize sash, wide-screen (`>= 1280px`) **Split** view, interactive `observe=false` xterm.js + `FitAddon` sizing for Highbay-managed terminals (with **Waiting for your input** when `needs_you`), **View only** `observe=true` streaming for user-attached terminals, bottom tailing with scrollback + **Jump to live output**, and `Ctrl+Shift+Escape` focus escape. Narrow viewports (`< 1080px`) switch one surface at a time via **Board / Change**, **Architect**, and **Agents** tabs. |
 
-**The Build section.** It appears once the change is confirmed or has a
-saved build, and then always offers **View team**. While the agreed
-revision has no open build in `building`, `passed` or `merged` (and
-`drafted_before_drop` is `false`), it offers one start button: **Build this
-change** before any build, **Build current agreed revision** when the change
-has a saved build (an earlier revision's build or a `dropped` build), and
-**Build agreed revision** in either case while a proposed revision waits.
-When replacing an earlier revision's open build whose `taking.state` is
-`building`, that button asks first (**Replace the earlier build with the agreed
-revision?**, with **Build again** and **Cancel**) and sends `replaces`. While
-the agreed revision's open build is `building` or `passed`, it offers **Build
-again…** instead, which asks first (**Build the agreed revision again?**, with
-**Build again** and **Cancel**, sending `replaces` when `building`). A merged
-build of the current agreement keeps completion guidance (`Merged.`, `It is in
-your branch. Build another change or refine this one when there is more to do.
-No role has work on this build.`) and offers **Build again…** as a secondary
-action; confirmation (**Build the agreed revision again?**, with **Build again**
-and **Cancel**) starts a new numbered build from the branch as it is now, with
-fresh unread assignments for the same agreement. Earlier reports do not
-establish that the new build passed. A merged build of an earlier agreement
-keeps the primary **Build current agreed revision** action; while a proposed
-revision waits, the button reads **Build agreed revision** and is no longer the
-primary action. When `drafted_before_drop` is
-`true`, the page instead explains refresh (`refresh_story`), revision
-(`revise_change`) and adoption before building; a proposal already waiting may
-predate the drop. Before any build and inside the rebuild confirmation, it
-explains which agents start: the builder and, unless the project uses
-configured tests, a test writer. Beside every control that starts a build,
-including the start button of a change that already has a saved build, it says
-that, from Build on, the tests and the builder's code run on this machine as
-ordinary programs, with your access to files and the network, that nothing
-confines them, and that approval decides only what merges. While the change's
-open build is `building` or `passed`, it also offers **Drop…**, which asks
-**Drop change `<change_id>`?** with **Drop change** and **Keep building** (when
-`building`) or **Keep this build** (when `passed`), calling
-[`drop_build`](#drop_build). When another change's open build blocks starting a
-build (`previous_change_open`), a blocking panel names that change, explains
-that a passed result still needs review and approval before merging, and
-offers **Open change `<change_id>`** and **Drop `<change_id>`’s build…**.
-Rebuild and drop questions
-are asked one at a time, and opening the rebuild question first re-reads the
-saved build. It refuses to start from an
-unconfirmed change (`Confirm the change before building it.`) or an older
-revision, and builds the agreed revision even while the editor holds unsaved
-edits. It shows the open build's `taking` state (`building`, `passed`, `merged`
-or `dropped`, with any kept branches), when the build started, the required
-test count, whether
-each assignment is read, the test writer's state, the accepted tests commit,
-the `not_judged` sentence, and, when tests need changes, the findings read
-with [`get_test_findings`](#get_test_findings). A passed build offers
-**Review result** until its exact result has current approval. Once that
-approval is freshly read, Next offers **Merge into current branch**, and
-**Manual merge instructions** discloses the approved candidate and tests
-commits as a secondary path. A start's team outcome is shown with the time
-of that start, not as current health.
-
-When tests need changes, the test writer is the actor that fixes and reports
-them; **Read findings** opens **What Highbay told the test writer**. A matching
-passed check gives the build **Review result**, opening that exact run.
-The selected run refreshes its input match when the agreement or build
-changes, including when it is older than the latest run. A stale, pending or
-unreadable match disables approval while keeping the saved report and any
-unsaved edits visible. A written-tests run shows its isolation notice directly
-under the outcome.
-
-**Before the agreed revision changes.** When the agreed revision has a build,
-the page says what a different agreed revision does to it, above **Adopt this
-revision** and, once an answer or an example is edited, above **Refine
-Confirmed Answers & Examples**: the build stays on the earlier revision, and
-a build of the changed revision replaces both assignments and clears the test
-writer's report and verdict, so its tests must be reported, checked and
-accepted again before verification. With stored verification settings it
-says instead that such a build updates the builder's assignment and that
-verification keeps using those settings. When the page could not read the
-build, it gives the same warning for any existing build. A confirmation that
-changes nothing keeps the revision and its build.
-
-**Approval on the page.** The frame shows the project, journey, agreed change,
-what needs you and one Next action. On a phone, Next moves to a bottom surface
-with reserved document space. Approve presents the run’s recorded evidence;
-**Refresh result** reads the owner’s current requirements for that same run.
-When a newer check is available, **Review latest check** opens it for review;
-the shown result stays selected until you choose it. Earlier results remain
-selectable in **Test details and saved runs**, and a saved approval stays bound
-to its own verified inputs. Only an `available`
-observation enables **Approve this result**. Pending or failed reads keep the
-evidence and disable submission. A refusal stays on the same stage with its
-reason; success shows the recorded approval and moves focus to it. A saved
-approval without a readable run remains available through **Review saved
-approval**, with **Check current approval** to read the card again.
-
-After the approved result's current build is merged, Next points to describing
-the next change. The selected approval keeps its own evidence. An unrelated
-historical result does not borrow the current build's completion; a pending or
-failed build read withholds merge/completion guidance, and **Read current
-build** retries that owner read.
-
-The recorded approval shows **Builder's commit** and **Tests' commit**.
-For an approved result of the current agreement's passed build, Next offers
-**Merge into current branch**. The server rechecks that exact approval and
-merges into the checked-out local branch through [`merge_change`](#merge_change).
-Pending, failed or stale owner reads withhold the action. Git refusals keep the
-approval and show recovery, including any restoration result. A successful
-dated merge receipt names the actual destination branch and short resulting
-commit; **Merge receipt** discloses the full commit and timestamp. Once the
-build is `merged`, **Verify the merged branch from the terminal** discloses a
-separate [`highbay verify`](#highbay-verify) template: on **Approve** (when the
-displayed run matches the recorded approval of the current build), it binds
-that approval's `suite_commit` and any matching merge receipt's resulting
-commit (otherwise checking `"$(git rev-parse --verify HEAD)"` on the checked-out
-merged branch); on **Build**, a merged build discloses the same template using
-the matched approval's `suite_commit`, the build's currently accepted tests
-commit (labeled as such), or a placeholder when no suite commit is known.
-
-Only while that same live approval is freshly read, the secondary
-**Manual merge instructions** name `git merge <candidate_commit>`
-first and, for written tests, a separate `git merge <tests_commit>`. Branch
-labels show where those commits were verified. An earlier agreement's build
-receives no merge action on Approve; its commit bindings remain readable.
-Existing Verify history preserves older results.
-An unverified saved record remains explicitly unverified.
+The page keeps one `wait_for_changes` read open and re-reads only what changed,
+pausing while the tab is hidden and retrying with exponential backoff (`5s` up
+to `30s`) when the server is unreachable.
 
 **What the page never shows or does.** It never shows prompt text or
 structural `diff` results, and it starts no live target and sends no prompt
-draft: the builder does those. A guide's `ui_composition` is an
-illustration, not the Story.
+draft: the Builder does those. An Architect's `ui_composition` is an optional
+comparison table, not the Story.
 
 **Browser policy.** The page is a fixed shell with no project data, built
 from [`ui/checkpoint/`](../ui/checkpoint/). It sends only the operations
@@ -2693,9 +2747,9 @@ and exchanging the link or using a browser session still requires
 ## Operation diagnostics
 
 The server records safe summaries of the operations callers make, with no
-collector to set up. On the views page, open **Inspect → Diagnostics** (showing
-each span's caller role and safe failure summaries such as container-check
-timeouts or engine errors); agents use
+collector to set up. On the views page, open `⋯` → **Support info…** (showing
+each span's caller role, safe failure summaries such as container-check
+timeouts or engine errors, and **Copy support info**); agents use
 [`list_traces`](#list_traces).
 
 **What is saved.** Every call by the guide, the builder or the test writer,
@@ -2999,8 +3053,7 @@ window and team effects; it starts no coding agent or model. Each package comman
 has a five-minute alarm and the job has a ten-minute backstop. These bounds are
 not measured completion times. The complete selected set is in
 [the integration workflow](../.github/workflows/integration.yml).
-The page-policy journey covers browser session recovery, long Story rows scroll within the Story view, and Live
-fits a 375-pixel-wide screen.
+The page-policy journey covers browser session recovery, vertical Story journeys without horizontal overflow, and phone-width layout down to 375 pixels.
 
 Local native checks need Chrome or Chromium and Node 22 or later. Set
 `HIGHBAY_TEST_BROWSER` when the browser is not installed in a standard place.

@@ -16,6 +16,7 @@ import (
 // TestCheckModuleCacheAdmission checks configuration before operation storage
 // allocation and the helper's private stdin contract before Docker admission.
 func TestCheckModuleCacheAdmission(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		path func(*testing.T, string, string) string

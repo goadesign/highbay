@@ -339,6 +339,59 @@ func TestInitializeNamesClosedStateFolder(t *testing.T) {
 	}
 }
 
+// TestInspectProjectsAndTeamName verifies that InspectProjects returns valid
+// projects alongside per-folder errors for non-private, unreadable, missing, or
+// damaged records while skipping start.lock-only directories, and checks saved
+// versus derived TeamName values.
+func TestInspectProjectsAndTeamName(t *testing.T) {
+	missingRoot := filepath.Join(physicalTempDir(t), "absent-operator")
+	states, errs := InspectProjects(missingRoot)
+	assert.Empty(t, states)
+	assert.Empty(t, errs)
+
+	root := physicalTempDir(t)
+	projectDir := filepath.Join(physicalTempDir(t), "orders-service")
+	require.NoError(t, os.MkdirAll(projectDir, 0o700))
+	valid := initializedState(t, root, projectDir)
+	assert.True(t, strings.HasPrefix(valid.TeamName(), "orders-service-"))
+	valid.Record.Team = "custom-team"
+	assert.Equal(t, "custom-team", valid.TeamName())
+
+	// StartLock-only folder without project.json is skipped cleanly.
+	uninit := filepath.Join(root, "project-0000000000000000000000000000000000000000000000000000000000000000")
+	require.NoError(t, os.Mkdir(uninit, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(uninit, "start.lock"), nil, 0o600))
+
+	// Folder with cards/ but missing project.json is reported.
+	missingRecord := filepath.Join(root, "project-1111111111111111111111111111111111111111111111111111111111111111")
+	require.NoError(t, os.MkdirAll(filepath.Join(missingRecord, "cards"), 0o700))
+
+	// Folder with corrupt JSON in project.json is reported.
+	corrupt := filepath.Join(root, "project-2222222222222222222222222222222222222222222222222222222222222222")
+	require.NoError(t, os.Mkdir(corrupt, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(corrupt, "project.json"), []byte("{corrupt"), 0o600))
+
+	// Folder whose project.json names a different directory than its hash is reported.
+	mismatched := filepath.Join(root, "project-3333333333333333333333333333333333333333333333333333333333333333")
+	require.NoError(t, os.Mkdir(mismatched, 0o700))
+	rawValid, err := os.ReadFile(filepath.Join(valid.Dir, "project.json"))
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(mismatched, "project.json"), rawValid, 0o600))
+
+	states, errs = InspectProjects(root)
+	require.Len(t, states, 1)
+	assert.Equal(t, valid.Record.ID, states[0].Record.ID)
+	require.Len(t, errs, 3)
+
+	// Closed operator root reports its folder repair.
+	closedRoot := physicalTempDir(t)
+	closeFolder(t, closedRoot, 0o000)
+	states, errs = InspectProjects(closedRoot)
+	assert.Empty(t, states)
+	require.Len(t, errs, 1)
+	assert.Contains(t, errs[0].Error(), "chmod 700 "+closedRoot)
+}
+
 // stateFolder is the private state folder of state's project.
 func stateFolder(state *State) string { return state.Dir }
 

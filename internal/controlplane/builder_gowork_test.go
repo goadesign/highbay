@@ -25,6 +25,7 @@ import (
 // TestBuilderGoWorkDependencyCommands compares the public assignment and real
 // HTTP/MCP dependency refusal with one owning selection for root/nested copies.
 func TestBuilderGoWorkDependencyCommands(t *testing.T) {
+	t.Parallel()
 	for _, prefix := range []string{".", "app"} {
 		for _, internal := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/internal=%t", prefix, internal), func(t *testing.T) {
@@ -97,6 +98,7 @@ func TestBuilderGoWorkDependencyCommands(t *testing.T) {
 // shape while excluding an enclosing file, ignoring a directory, and refusing
 // a module that resolves outside the source root.
 func TestBuilderGoWorkUsesTheOwnersPathRules(t *testing.T) {
+	t.Parallel()
 	parent := realTempDir(t)
 	root := filepath.Join(parent, "copy")
 	module := filepath.Join(root, "app")
@@ -116,6 +118,7 @@ func TestBuilderGoWorkUsesTheOwnersPathRules(t *testing.T) {
 // TestBuilderGoWorkRefusesOutsideModule preserves the existing typed consumer
 // refusal when selection resolves an intermediate link outside the copy.
 func TestBuilderGoWorkRefusesOutsideModule(t *testing.T) {
+	t.Parallel()
 	project, cp, _, assignment := buildGenerationFixture(t, "apps/shop")
 	writeBuildDesignFixture(t, project, "design/design.go", "package design // user's source\n")
 	writeBuildDesignFixture(t, project, "gen/keep.go", "package gen // user's output\n")
@@ -158,6 +161,7 @@ func TestBuilderGoWorkRefusesOutsideModule(t *testing.T) {
 // builder commands and the offline candidate build using the same workspace.
 // Local focused checks use -short and execute none of these Go commands.
 func TestBuilderGoWorkBuildsOnlyWithInternalWorkspace(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("native workspace builds run in the hosted full profile")
 	}

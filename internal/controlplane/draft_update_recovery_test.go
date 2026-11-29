@@ -116,6 +116,7 @@ func TestDraftHistoryDoesNotReadExcludedAncestry(t *testing.T) {
 // TestRepairedHistoryDoesNotKeepBrokenGoAsAPermanentBlocker preserves strict
 // current-commit validation while treating old unparsable text as nonmatching.
 func TestRepairedHistoryDoesNotKeepBrokenGoAsAPermanentBlocker(t *testing.T) {
+	t.Parallel()
 	base := "package design\nvar A=0\n"
 	f := newDraftUpdateFixture(t, base, base, base)
 	list := f.list()
@@ -142,6 +143,7 @@ func TestRepairedHistoryDoesNotKeepBrokenGoAsAPermanentBlocker(t *testing.T) {
 // newly gained linear commit descends from an older holder of the taken text.
 // C5 must not confuse that history with an incomparable candidate branch.
 func TestDraftTakeRecognizesAHolderBeforeTheStart(t *testing.T) {
+	t.Parallel()
 	base, guide, user := updateGoTexts(t)
 	dir := t.TempDir()
 	writeWorkspaceFiles(t, dir, validWorkspaceStub(user))
@@ -172,6 +174,7 @@ func TestDraftTakeRecognizesAHolderBeforeTheStart(t *testing.T) {
 // TestDesignHistoryRecognizesAbsenceBeforeAnAddition covers the implicit
 // absence at a change commit's parent, which path-only log omits as a change.
 func TestDesignHistoryRecognizesAbsenceBeforeAnAddition(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	writeWorkspaceFiles(t, dir, map[string]string{"go.mod": "module example.com/project\n\ngo 1.27.3\n"})
 	gitForLayoutTest(t, dir, "init", "-q")

@@ -28,6 +28,7 @@ import (
 // commit, and leaving uncommitted work in place when already on the build's
 // branch.
 func TestAssignmentReadJoinsCopyToBuild(t *testing.T) {
+	t.Parallel()
 	repo, project, cp, _ := reviewProject(t, Options{})
 	user := asCaller("alice@example.com", CallerUser)
 	builder := asCaller("alice@example.com", CallerBuilder)
@@ -118,6 +119,7 @@ func TestAssignmentReadJoinsCopyToBuild(t *testing.T) {
 // report_tests_finished over HTTP (409 Conflict with the refusal's name and
 // message) and MCP, and pins B2's stop text on builderCopyReady and GetTestFindings.
 func TestAssignmentReadRefusesBusyAndDroppedBuilds(t *testing.T) {
+	t.Parallel()
 	_, project, cp, _ := reviewProject(t, Options{})
 	user := asCaller("alice@example.com", CallerUser)
 	builder := asCaller("alice@example.com", CallerBuilder)
@@ -200,6 +202,7 @@ func TestAssignmentReadRefusesBusyAndDroppedBuilds(t *testing.T) {
 // working_folder_missing when a copy folder is absent, and copy_off_branch
 // before and after a join for both roles.
 func TestWorkerRefusalsCoverUnreadMissingAndOffBranch(t *testing.T) {
+	t.Parallel()
 	repo, project, cp, _ := reviewProject(t, Options{})
 	user := asCaller("alice@example.com", CallerUser)
 	builder := asCaller("alice@example.com", CallerBuilder)
@@ -353,6 +356,7 @@ func TestWorkerRefusalsCoverUnreadMissingAndOffBranch(t *testing.T) {
 // gowork_off true, whereas a committed go.work inside the repository enters
 // .highbay-build and sets gowork_off false.
 func TestBuilderWorkingFolderIsolatesOuterGoWork(t *testing.T) {
+	t.Parallel()
 	t.Run("untracked outer go.work stays outside .highbay-build", func(t *testing.T) {
 		_, project, cp, _ := reviewProject(t, Options{})
 		require.NoError(t, os.WriteFile(filepath.Join(project, "go.work"), []byte("go 1.27.3\nuse .\n"), 0o600))
@@ -392,6 +396,7 @@ func TestBuilderWorkingFolderIsolatesOuterGoWork(t *testing.T) {
 //   - a clean copy on a side branch or detached HEAD joining;
 //   - typed CopyOffBranch facts over HTTP (409 Conflict) and MCP.
 func TestAssignmentReadEditedDuringJoinAndStoppedBeforeOrAfterSwitch(t *testing.T) {
+	t.Parallel()
 	repo, project, cp, _ := reviewProject(t, Options{})
 	user := asCaller("alice@example.com", CallerUser)
 	builder := asCaller("alice@example.com", CallerBuilder)
@@ -598,12 +603,14 @@ func TestAssignmentReadEditedDuringJoinAndStoppedBeforeOrAfterSwitch(t *testing.
 // and in N1 a subsequent build 4 read only by the builder followed by build 5
 // joins from highbay/build-4 and highbay/tests-3 to highbay/*-5.
 func TestReviewN1N2(t *testing.T) {
+	t.Parallel()
 	for _, builderReadsX := range []bool{false, true} {
 		name := "N1 no read of X"
 		if builderReadsX {
 			name = "N2 only the builder read X"
 		}
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			repo, project, cp, _ := reviewProject(t, Options{})
 			user := asCaller("alice@example.com", CallerUser)
 			builder := asCaller("alice@example.com", CallerBuilder)
@@ -709,6 +716,7 @@ func TestReviewN1N2(t *testing.T) {
 // TestReviewBuilderReadDuringATestsCheck: the tests turn is held (a check
 // runs); the builder's read joins, the test writer's is busy, the next joins.
 func TestReviewBuilderReadDuringATestsCheck(t *testing.T) {
+	t.Parallel()
 	_, project, cp, _ := reviewProject(t, Options{})
 	user := asCaller("alice@example.com", CallerUser)
 	builder := asCaller("alice@example.com", CallerBuilder)
@@ -751,6 +759,7 @@ func TestReviewBuilderReadDuringATestsCheck(t *testing.T) {
 // TestReviewReportRefusalsWriteNothing: each report refusal leaves the build
 // file byte-identical and wakes no checker.
 func TestReviewReportRefusalsWriteNothing(t *testing.T) {
+	t.Parallel()
 	_, project, cp, _ := reviewProject(t, Options{})
 	user := asCaller("alice@example.com", CallerUser)
 	writer := asCaller("alice@example.com", CallerTestWriter)
@@ -787,6 +796,7 @@ func TestReviewReportRefusalsWriteNothing(t *testing.T) {
 // GetBuilderAssignment or GetTestWriterAssignment) and Q10 (Read stays true
 // after a failed Prepare on a marking GetTestWriterAssignment).
 func TestAssignmentReadQ3DropAndReplacementDuringJoinAndQ10FailedPrepare(t *testing.T) {
+	t.Parallel()
 	t.Run("Q3 drop and replacement during Join", func(t *testing.T) {
 		repo, project, cp, _ := reviewProject(t, Options{})
 		user := asCaller("alice@example.com", CallerUser)

@@ -23,6 +23,7 @@ import (
 // generated HTTP consumer, preserving the user's project and prior gen while
 // the builder receives actionable dependency commands for its own copy.
 func TestBuildGenerationWritesAgreedDesignBeforeDependencyRefusal(t *testing.T) {
+	t.Parallel()
 	project, cp, _, assignment := buildGenerationFixture(t, ".")
 	working := assignment.WorkingFolder
 	writeBuildDesignFixture(t, project, "design/design.go", "package design // user's later edit\n")
@@ -80,6 +81,7 @@ func TestBuildGenerationWritesAgreedDesignBeforeDependencyRefusal(t *testing.T) 
 // TestBuildGenerationRefusesBeforeWriting checks real worker readiness and
 // stale-revision refusals against a previously generated builder file.
 func TestBuildGenerationRefusesBeforeWriting(t *testing.T) {
+	t.Parallel()
 	for _, state := range []string{"unread", "dropped", "off branch", "stale revision", "busy"} {
 		t.Run(state, func(t *testing.T) {
 			_, cp, card, assignment := buildGenerationFixture(t, ".")
@@ -141,6 +143,7 @@ func TestBuildGenerationRefusesBeforeWriting(t *testing.T) {
 // TestBuildGenerationRefusesNestedPathLinks preserves both design and gen
 // when an ordinary uncommitted directory link points at the user's project.
 func TestBuildGenerationRefusesNestedPathLinks(t *testing.T) {
+	t.Parallel()
 	project, cp, _, assignment := buildGenerationFixture(t, "apps/shop")
 	writeBuildDesignFixture(t, project, "design/design.go", "package design // user's source\n")
 	writeBuildDesignFixture(t, project, "gen/keep.go", "package gen // user's generated files\n")

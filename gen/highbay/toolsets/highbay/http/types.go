@@ -82,6 +82,26 @@ type (
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
 		UnverifiedApproval *UnverifiedApprovalItemTransport `json:"unverified_approval,omitempty"`
+		// Answers the user chose on this revision and has not confirmed, keyed by
+		// ambiguity question ID, that the revision already implements: each is one of
+		// its question's options, and is that question's draft_option when it names
+		// one, so confirm_intent accepts it as it stands. Reported on the change's
+		// latest revision: here while no proposal waits, otherwise on
+		// proposed_revision. send_team_message records them from a revise_answers
+		// context. A revision that keeps the question must still accept the answer,
+		// and carries it over unless it adds other options to the question, which the
+		// user then answers again; on an agreed revision an answer here can equal the
+		// confirmed one, when the user took back a change they had asked for. Never
+		// part of request_revision.
+		DraftAnswers map[string]string `json:"draft_answers,omitempty"`
+		// Answers the user asked the guide to implement on this revision, keyed by
+		// ambiguity question ID, that the revision does not implement yet: the user's
+		// own text, or an option other than the question's draft_option. Reported on
+		// the change's latest revision: here while no proposal waits, otherwise on
+		// proposed_revision. revise_change accepts a new revision only when it keeps
+		// each of these questions with the answer as its draft_option; they then
+		// appear in that revision's draft_answers. Never part of request_revision.
+		PendingAnswers map[string]string `json:"pending_answers,omitempty"`
 		// The revision the guide proposed beside this confirmed revision, while it
 		// waits for the user to adopt or decline it; absent otherwise. This card's own
 		// fields describe the revision in force.
@@ -145,9 +165,10 @@ type (
 		RequestRevision *string `json:"request_revision"`
 		// Selected resolution per ambiguity question ID. Answer every current
 		// question, and give each value exactly as one string from that question's
-		// options, character for character. A decision that no option expresses goes
-		// to the guide, which records it with revise_change; the user then confirms
-		// the resulting revision.
+		// options, character for character. A decision that no option expresses, or an
+		// option other than a question's draft_option, goes to the guide first
+		// (send_team_message with a revise_answers context); the user confirms the
+		// revision that implements it.
 		Answers map[string]string `json:"answers"`
 		// The complete confirmed example table, including examples you edited or
 		// added. Keep an existing example's id when you edit it, and give an example
@@ -212,6 +233,26 @@ type (
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
 		UnverifiedApproval *UnverifiedApprovalItemTransport `json:"unverified_approval,omitempty"`
+		// Answers the user chose on this revision and has not confirmed, keyed by
+		// ambiguity question ID, that the revision already implements: each is one of
+		// its question's options, and is that question's draft_option when it names
+		// one, so confirm_intent accepts it as it stands. Reported on the change's
+		// latest revision: here while no proposal waits, otherwise on
+		// proposed_revision. send_team_message records them from a revise_answers
+		// context. A revision that keeps the question must still accept the answer,
+		// and carries it over unless it adds other options to the question, which the
+		// user then answers again; on an agreed revision an answer here can equal the
+		// confirmed one, when the user took back a change they had asked for. Never
+		// part of request_revision.
+		DraftAnswers map[string]string `json:"draft_answers,omitempty"`
+		// Answers the user asked the guide to implement on this revision, keyed by
+		// ambiguity question ID, that the revision does not implement yet: the user's
+		// own text, or an option other than the question's draft_option. Reported on
+		// the change's latest revision: here while no proposal waits, otherwise on
+		// proposed_revision. revise_change accepts a new revision only when it keeps
+		// each of these questions with the answer as its draft_option; they then
+		// appear in that revision's draft_answers. Never part of request_revision.
+		PendingAnswers map[string]string `json:"pending_answers,omitempty"`
 		// The revision the guide proposed beside this confirmed revision, while it
 		// waits for the user to adopt or decline it; absent otherwise. This card's own
 		// fields describe the revision in force.
@@ -286,6 +327,26 @@ type (
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
 		UnverifiedApproval *UnverifiedApprovalItemTransport `json:"unverified_approval,omitempty"`
+		// Answers the user chose on this revision and has not confirmed, keyed by
+		// ambiguity question ID, that the revision already implements: each is one of
+		// its question's options, and is that question's draft_option when it names
+		// one, so confirm_intent accepts it as it stands. Reported on the change's
+		// latest revision: here while no proposal waits, otherwise on
+		// proposed_revision. send_team_message records them from a revise_answers
+		// context. A revision that keeps the question must still accept the answer,
+		// and carries it over unless it adds other options to the question, which the
+		// user then answers again; on an agreed revision an answer here can equal the
+		// confirmed one, when the user took back a change they had asked for. Never
+		// part of request_revision.
+		DraftAnswers map[string]string `json:"draft_answers,omitempty"`
+		// Answers the user asked the guide to implement on this revision, keyed by
+		// ambiguity question ID, that the revision does not implement yet: the user's
+		// own text, or an option other than the question's draft_option. Reported on
+		// the change's latest revision: here while no proposal waits, otherwise on
+		// proposed_revision. revise_change accepts a new revision only when it keeps
+		// each of these questions with the answer as its draft_option; they then
+		// appear in that revision's draft_answers. Never part of request_revision.
+		PendingAnswers map[string]string `json:"pending_answers,omitempty"`
 		// The revision the guide proposed beside this confirmed revision, while it
 		// waits for the user to adopt or decline it; absent otherwise. This card's own
 		// fields describe the revision in force.
@@ -506,6 +567,26 @@ type (
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
 		UnverifiedApproval *UnverifiedApprovalItemTransport `json:"unverified_approval,omitempty"`
+		// Answers the user chose on this revision and has not confirmed, keyed by
+		// ambiguity question ID, that the revision already implements: each is one of
+		// its question's options, and is that question's draft_option when it names
+		// one, so confirm_intent accepts it as it stands. Reported on the change's
+		// latest revision: here while no proposal waits, otherwise on
+		// proposed_revision. send_team_message records them from a revise_answers
+		// context. A revision that keeps the question must still accept the answer,
+		// and carries it over unless it adds other options to the question, which the
+		// user then answers again; on an agreed revision an answer here can equal the
+		// confirmed one, when the user took back a change they had asked for. Never
+		// part of request_revision.
+		DraftAnswers map[string]string `json:"draft_answers,omitempty"`
+		// Answers the user asked the guide to implement on this revision, keyed by
+		// ambiguity question ID, that the revision does not implement yet: the user's
+		// own text, or an option other than the question's draft_option. Reported on
+		// the change's latest revision: here while no proposal waits, otherwise on
+		// proposed_revision. revise_change accepts a new revision only when it keeps
+		// each of these questions with the answer as its draft_option; they then
+		// appear in that revision's draft_answers. Never part of request_revision.
+		PendingAnswers map[string]string `json:"pending_answers,omitempty"`
 		// The revision the guide proposed beside this confirmed revision, while it
 		// waits for the user to adopt or decline it; absent otherwise. This card's own
 		// fields describe the revision in force.
@@ -737,9 +818,10 @@ type (
 		// Opaque value for change detection. It changes whenever the listed cards, a
 		// card's get_build view (including the builder's branch head_commit and latest
 		// check), approval_available, initializing_phase, the owner's Story
-		// evaluation, get_team, get_team_conversation, or get_live_target changes;
-		// list_changes items carry no build or branch fields, so read get_build for
-		// those facts. Compare it only for equality.
+		// evaluation, get_team, get_team_conversation, get_live_target, target_branch,
+		// build_queue, build_paused or open_build changes; list_changes items carry no
+		// build or branch fields, so read get_build for those facts. Compare it only
+		// for equality.
 		Version *string `json:"version"`
 		// Whether approve_merge can record approvals on this server: true when the
 		// server runs Checkpoint 4 verification, as every server highbay starts does,
@@ -761,6 +843,23 @@ type (
 		// or before starter initialization and draft preparation begin. version
 		// changes with it.
 		DraftState *string `json:"draft_state,omitempty"`
+		// Local branch checked out in the project folder while open_build is present:
+		// the branch approve_and_merge and merge_change merge the open build's
+		// approved result into. The page shows it on the final action and sends it
+		// back as target_branch; the merge checks the branch again immediately before
+		// each Git write. Absent without open_build or while HEAD is detached. version
+		// changes with it.
+		TargetBranch *string `json:"target_branch,omitempty"`
+		// Agreed changes waiting to build, in the project owner's priority order;
+		// empty when none wait, and always empty for any other caller. version changes
+		// with it.
+		BuildQueue []*QueuedBuildItemTransport `json:"build_queue"`
+		// Whether the user paused the build queue: while true, no queued change starts
+		// automatically. version changes with it.
+		BuildPaused *bool `json:"build_paused"`
+		// The open build while it holds the queue: started and neither merged nor
+		// dropped. Absent otherwise. version changes with it.
+		OpenBuild *OpenBuildSummaryTransport `json:"open_build,omitempty"`
 	}
 	// ListTestWriterAssignmentsPayloadTransport is the internal JSON transport type for ListTestWriterAssignmentsPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -849,9 +948,10 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	PreviewArchitecturePayloadTransport struct {
-		// Confirmed Change Card identifier.
+		// Change Card identifier.
 		ChangeID *string `json:"change_id"`
-		// Expected CP1 request_revision digest.
+		// request_revision of the revision to show: the revision in force, confirmed
+		// or awaiting confirmation, or the revision proposed beside a confirmed card.
 		RequestRevision *string `json:"request_revision"`
 	}
 	// PreviewArchitectureResultTransport is the internal JSON transport type for PreviewArchitectureResult.
@@ -886,7 +986,8 @@ type (
 	ProposeChangePayloadTransport struct {
 		// Unique change identifier.
 		ChangeID *string `json:"change_id"`
-		// The user's feature request.
+		// The user's feature request in their terms, without adding capabilities,
+		// devices, or environment assumptions the user did not state.
 		Prompt *string `json:"prompt"`
 		// op_id of a succeeded refresh_story operation whose evaluated draft this card
 		// adopts: its design, Stories, architecture, go.mod and made-from list.
@@ -953,6 +1054,26 @@ type (
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
 		UnverifiedApproval *UnverifiedApprovalItemTransport `json:"unverified_approval,omitempty"`
+		// Answers the user chose on this revision and has not confirmed, keyed by
+		// ambiguity question ID, that the revision already implements: each is one of
+		// its question's options, and is that question's draft_option when it names
+		// one, so confirm_intent accepts it as it stands. Reported on the change's
+		// latest revision: here while no proposal waits, otherwise on
+		// proposed_revision. send_team_message records them from a revise_answers
+		// context. A revision that keeps the question must still accept the answer,
+		// and carries it over unless it adds other options to the question, which the
+		// user then answers again; on an agreed revision an answer here can equal the
+		// confirmed one, when the user took back a change they had asked for. Never
+		// part of request_revision.
+		DraftAnswers map[string]string `json:"draft_answers,omitempty"`
+		// Answers the user asked the guide to implement on this revision, keyed by
+		// ambiguity question ID, that the revision does not implement yet: the user's
+		// own text, or an option other than the question's draft_option. Reported on
+		// the change's latest revision: here while no proposal waits, otherwise on
+		// proposed_revision. revise_change accepts a new revision only when it keeps
+		// each of these questions with the answer as its draft_option; they then
+		// appear in that revision's draft_answers. Never part of request_revision.
+		PendingAnswers map[string]string `json:"pending_answers,omitempty"`
 		// The revision the guide proposed beside this confirmed revision, while it
 		// waits for the user to adopt or decline it; absent otherwise. This card's own
 		// fields describe the revision in force.
@@ -1108,11 +1229,13 @@ type (
 		// when the change shows one waiting (proposed_revision.request_revision),
 		// otherwise the change's own.
 		RequestRevision *string `json:"request_revision"`
-		// The change's complete feature request as it now stands, restated in full:
-		// every requirement that still applies, with this and earlier revisions'
-		// additions, changes and removals applied, so a dropped or replaced
-		// requirement no longer appears. Never only the difference; that goes in
-		// revision_note.
+		// The change's complete feature request as it now stands, restated in full
+		// from what the user asked for and the answers they chose: every user-stated
+		// requirement that still applies, with this and earlier revisions'
+		// user-requested additions, changes and removals applied, so a dropped or
+		// replaced requirement no longer appears. Never add unconfirmed capabilities,
+		// devices, or environment assumptions, and never send only the difference;
+		// that goes in revision_note.
 		Prompt *string `json:"prompt"`
 		// What this revision changes and why, in the user's terms, for example "Legal
 		// requires pre-approval before a listing goes live".
@@ -1185,6 +1308,26 @@ type (
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
 		UnverifiedApproval *UnverifiedApprovalItemTransport `json:"unverified_approval,omitempty"`
+		// Answers the user chose on this revision and has not confirmed, keyed by
+		// ambiguity question ID, that the revision already implements: each is one of
+		// its question's options, and is that question's draft_option when it names
+		// one, so confirm_intent accepts it as it stands. Reported on the change's
+		// latest revision: here while no proposal waits, otherwise on
+		// proposed_revision. send_team_message records them from a revise_answers
+		// context. A revision that keeps the question must still accept the answer,
+		// and carries it over unless it adds other options to the question, which the
+		// user then answers again; on an agreed revision an answer here can equal the
+		// confirmed one, when the user took back a change they had asked for. Never
+		// part of request_revision.
+		DraftAnswers map[string]string `json:"draft_answers,omitempty"`
+		// Answers the user asked the guide to implement on this revision, keyed by
+		// ambiguity question ID, that the revision does not implement yet: the user's
+		// own text, or an option other than the question's draft_option. Reported on
+		// the change's latest revision: here while no proposal waits, otherwise on
+		// proposed_revision. revise_change accepts a new revision only when it keeps
+		// each of these questions with the answer as its draft_option; they then
+		// appear in that revision's draft_answers. Never part of request_revision.
+		PendingAnswers map[string]string `json:"pending_answers,omitempty"`
 		// The revision the guide proposed beside this confirmed revision, while it
 		// waits for the user to adopt or decline it; absent otherwise. This card's own
 		// fields describe the revision in force.
@@ -1412,6 +1555,10 @@ type (
 		// confirming any other. Absent when every option works with the draft as it
 		// stands.
 		DraftOption *string `json:"draft_option,omitempty"`
+		// What this decision controls and the tradeoffs between its options, for a
+		// user who asks for more information than the question and options give.
+		// Absent when the guide sent none.
+		Explanation *string `json:"explanation,omitempty"`
 	}
 	// ApprovalItemTransport is the internal JSON transport type for ApprovalItemTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -1608,20 +1755,30 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	CP1AnalysisAmbiguityTransport struct {
-		// The decision in plain language, saying what the choice changes.
+		// The decision as one plain sentence. Put what the choice changes, and the
+		// tradeoffs, in explanation. In a revision, repeat a question's text exactly
+		// to keep it the same question, so the user's answers to it carry over.
 		Question *string `json:"question"`
-		// At least two distinct, self-contained choices; each states the behavior it
-		// selects and what follows from it. The requester's answer must be exactly one
-		// of these strings.
+		// What this decision controls and the concrete tradeoffs between its options,
+		// in a few plain sentences. The page shows it only when the user asks for more
+		// information. Omit it when the question and its options already say
+		// everything.
+		Explanation *string `json:"explanation,omitempty"`
+		// At least two distinct choices, each a short one-line label that names the
+		// behavior it selects on its own; what follows from a choice belongs in
+		// explanation. The requester's answer must be exactly one of these strings.
+		// When the user asked for an answer that is not listed, add their exact text
+		// as an option.
 		Options []*string `json:"options"`
 		// The one string in options, character for character, that the draft design,
 		// Story, examples and preserved behaviors you send with this proposal already
 		// implement. Set it whenever choosing another option would require changing
-		// any of them. The user can then confirm only this option on the page; when
-		// they want another, the page sends them back to you, and you revise the
-		// change (revise_change) so the draft implements their choice before they
-		// confirm. Omit it only when every option works with the draft exactly as it
-		// stands.
+		// any of them. The user can then confirm only this option. When they choose
+		// another option or write their own answer, the page asks you to implement it:
+		// revise the change (revise_change) so the draft implements their answer, keep
+		// that question's text, include their exact answer in options, and set
+		// draft_option to it. Omit it only when every option works with the draft
+		// exactly as it stands.
 		DraftOption *string `json:"draft_option,omitempty"`
 	}
 	// CP1AnalysisExampleTransport is the internal JSON transport type for CP1AnalysisExampleTransport.
@@ -1631,8 +1788,9 @@ type (
 	CP1AnalysisExampleTransport struct {
 		// Short name of the situation, in the requester's domain terms.
 		Scenario *string `json:"scenario"`
-		// The actual request, inputs, and starting state in this scenario, with real
-		// values from the request and the design, never placeholders.
+		// The actual request, inputs, and starting state in this scenario, using
+		// concrete values from the requester's stated domain and confirmed
+		// answers—never placeholders or unstated devices, client apps, or capabilities.
 		InputSummary *string `json:"input_summary"`
 		// The observable result or refusal that must hold.
 		ExpectedOutcome *string `json:"expected_outcome"`
@@ -1646,20 +1804,24 @@ type (
 	// the public tool type.
 	CP1AnalysisTransport struct {
 		// Concise plain-English description (2–4 sentences) of what the product or
-		// change will do for its users and the key product defaults your draft
-		// settles. Never describe file paths, candidate runner flags, or removal of
-		// Highbay's worked example.
+		// change will do for its users, grounded strictly in what the requester stated
+		// (plus any draft_option choices flagged in ambiguities—never unstated
+		// capabilities, devices, or integrations). Never describe file paths,
+		// candidate runner flags, or removal of Highbay's worked example.
 		Summary *string `json:"summary"`
-		// Open questions only the requester can answer: product, domain, or
-		// operational choices that change user-visible behavior. Never ask whether to
+		// Open questions only the requester can answer: which capabilities, devices,
+		// channels, or external systems exist in their environment and are in scope,
+		// alongside product, domain, or policy choices that change user-visible
+		// behavior. Never silently assume unstated capabilities or external features;
+		// surface them here (including an option to omit an unconfirmed capability
+		// when optional) instead of baking them in as defaults. Never ask whether to
 		// replace Highbay's worked example or ask about internal Go/Goa plumbing. Do
-		// not ask about details the request already settles; state settled product
-		// defaults in summary, or in examples when they change an observable outcome.
-		// Send an empty list when nothing is open.
+		// not ask about details the request already settles. Send an empty list when
+		// nothing is open.
 		Ambiguities []*CP1AnalysisAmbiguityTransport `json:"ambiguities"`
-		// Concrete acceptance examples in plain domain terms, never placeholder text
-		// or leftovers of Highbay's worked example; each becomes a check the change
-		// must pass.
+		// Concrete acceptance examples in plain domain terms, never placeholder text,
+		// unstated capabilities, or leftovers of Highbay's worked example; each
+		// becomes a check the change must pass.
 		Examples []*CP1AnalysisExampleTransport `json:"examples"`
 		// Existing user-facing behaviors of an established product that this change
 		// must keep, each stated in plain domain terms; send an empty list ([]) on a
@@ -1686,8 +1848,9 @@ type (
 		PriorID *string `json:"prior_id,omitempty"`
 		// Short name of the situation, in the requester's domain terms.
 		Scenario *string `json:"scenario"`
-		// The actual request, inputs, and starting state in this scenario, with real
-		// values from the request and the design, never placeholders.
+		// The actual request, inputs, and starting state in this scenario, using
+		// concrete values from the requester's stated domain and confirmed
+		// answers—never placeholders or unstated devices, client apps, or capabilities.
 		InputSummary *string `json:"input_summary"`
 		// The observable result or refusal that must hold.
 		ExpectedOutcome *string `json:"expected_outcome"`
@@ -1701,15 +1864,20 @@ type (
 	// the public tool type.
 	CP1RevisionAnalysisTransport struct {
 		// Concise plain-English description (2–4 sentences) of the revised product
-		// behavior and settled product defaults, without file paths, candidate runner
-		// flags, or references to Highbay's worked example.
+		// behavior grounded strictly in what the requester stated and confirmed (plus
+		// any draft_option choices flagged in ambiguities—never unstated capabilities,
+		// devices, or integrations), without file paths, candidate runner flags, or
+		// references to Highbay's worked example.
 		Summary *string `json:"summary"`
-		// Open questions only the requester can answer: product, domain, or
-		// operational choices that change user-visible behavior. Never ask about
-		// Highbay's worked example or internal Go/Goa plumbing. Do not ask about
-		// details the request, the design or a confirmed answer already settle; state
-		// settled product defaults in summary, or in examples when they change an
-		// observable outcome. Send an empty list when nothing is open.
+		// Open questions only the requester can answer: which capabilities, devices,
+		// channels, or external systems exist in their environment and are in scope,
+		// alongside product, domain, or policy choices that change user-visible
+		// behavior. Never silently assume unstated capabilities or external features,
+		// and never ask about Highbay's worked example or internal Go/Goa plumbing.
+		// Keep the current card's questions that still apply, each with its text
+		// unchanged, so the user's answers carry over; add a question only for a
+		// choice the request and design leave open. Send an empty list when nothing is
+		// open.
 		Ambiguities []*CP1AnalysisAmbiguityTransport `json:"ambiguities"`
 		// Concrete acceptance examples in plain domain terms. Give prior_id for each
 		// current example you keep or edit; omit it for new ones.
@@ -1885,6 +2053,18 @@ type (
 		// When the start began.
 		Since *string `json:"since"`
 	}
+	// OpenBuildSummaryTransport is the internal JSON transport type for OpenBuildSummaryTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	OpenBuildSummaryTransport struct {
+		// Change being built.
+		ChangeID *string `json:"change_id"`
+		// Agreed revision being built.
+		RequestRevision *string `json:"request_revision"`
+		// When the build started, as get_build reports it.
+		StartedAt *string `json:"started_at"`
+	}
 	// OperatorEvaluatorTestsTransport is the internal JSON transport type for OperatorEvaluatorTestsTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -1920,12 +2100,48 @@ type (
 		// Decision view the guide composed for this revision in its analysis, when it
 		// sent one.
 		UIComposition *UICompositionItemTransport `json:"ui_composition,omitempty"`
+		// Answers the user chose on this revision and has not confirmed, keyed by
+		// ambiguity question ID, that the revision already implements: each is one of
+		// its question's options, and is that question's draft_option when it names
+		// one, so confirm_intent accepts it as it stands. Present only while this
+		// proposal is the change's latest revision. send_team_message records them
+		// from a revise_answers context. A revision that keeps the question must still
+		// accept the answer, and carries it over unless it adds other options to the
+		// question, which the user then answers again; on an agreed revision an answer
+		// here can equal the confirmed one, when the user took back a change they had
+		// asked for. Never part of request_revision.
+		DraftAnswers map[string]string `json:"draft_answers,omitempty"`
+		// Answers the user asked the guide to implement on this revision, keyed by
+		// ambiguity question ID, that the revision does not implement yet: the user's
+		// own text, or an option other than the question's draft_option. Present only
+		// while this proposal is the change's latest revision. revise_change accepts a
+		// new revision only when it keeps each of these questions with the answer as
+		// its draft_option; they then appear in that revision's draft_answers. Never
+		// part of request_revision.
+		PendingAnswers map[string]string `json:"pending_answers,omitempty"`
 		// Paths of the design/*.go files that differ between the design source the
 		// confirmed revision was made from and the one this revision was made from
 		// (added, removed or changed), in path order; empty when both were made from
 		// the same design files. Adopting the revision binds it to its own design
 		// source.
 		ChangedDesignFiles []string `json:"changed_design_files"`
+	}
+	// QueuedBuildItemTransport is the internal JSON transport type for QueuedBuildItemTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	QueuedBuildItemTransport struct {
+		// Queued change identifier.
+		ChangeID *string `json:"change_id"`
+		// The agreed revision the queue will build. A revision the user has not agreed
+		// to is never built from the queue.
+		RequestRevision *string `json:"request_revision"`
+		// Why the queue's last automatic start of this change was refused, in the
+		// user's terms with the step that resolves it, for example a build dropped
+		// after this revision was drafted. Absent until a start is refused. The queue
+		// skips a change while it has last_error; reordering the queue or confirming
+		// the change again clears it.
+		LastError *string `json:"last_error,omitempty"`
 	}
 	// RecordedRunStoryTransport is the internal JSON transport type for RecordedRunStoryTransport.
 	// It lives in the toolset-local http package and is used only for JSON

@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -16,6 +17,10 @@ import (
 
 	"github.com/goadesign/highbay/internal/testmodule"
 )
+
+// storyRefreshWait follows the control plane's five-minute Story refresh
+// allowance, plus process cleanup and observation, as its real refresh tests do.
+const storyRefreshWait = 5*time.Minute + 30*time.Second
 
 // TestStoryFixtureNeedsCachedModules makes missing module bytes fail at setup
 // with a fixture-input diagnosis, rather than waiting for the network.
@@ -115,4 +120,16 @@ var _ = Story("Order Refunds", func() {
 	}
 	files["go.sum"] = string(seed)
 	return files
+}
+
+// storyWorkspace writes files into a new workspace directory and returns it.
+func storyWorkspace(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for name, content := range files {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+		require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
+	}
+	return dir
 }

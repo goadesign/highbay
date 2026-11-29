@@ -16,6 +16,7 @@ import (
 // after stored verification settings are removed. Only a writer build remains
 // usable, with its folder derived from the project instead of saved in the record.
 func TestBuilderOnlyBuildRequiresStoredSettings(t *testing.T) {
+	t.Parallel()
 	for _, roles := range []string{buildRolesBuilderOnly, buildRolesBuilderAndTestWriter} {
 		t.Run(roles, func(t *testing.T) {
 			opts := Options{BuildCacheDir: t.TempDir(), CardsDir: t.TempDir(), WorkspaceDir: t.TempDir(),
@@ -93,6 +94,7 @@ func TestBuilderOnlyBuildRequiresStoredSettings(t *testing.T) {
 // TestBuildRoleRecordIsStrict preserves the two explicit modes without a saved
 // folder and rejects the removed working_folder field rather than inferring a mode.
 func TestBuildRoleRecordIsStrict(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, roles string
 		valid       bool

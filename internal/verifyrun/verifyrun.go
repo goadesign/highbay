@@ -516,6 +516,46 @@ func LatestByChange(root, owner string) (map[string]Run, error) {
 	return latest, nil
 }
 
+// RunsInUse reports whether a verification supervisor still holds a run lock.
+// The caller must prevent new runs from being accepted while acting on an idle
+// result. A missing root or an unpublished directory without a lock is idle.
+func RunsInUse(root string) (bool, error) {
+	entries, err := os.ReadDir(root)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("read verification runs: %w", err)
+	}
+	for _, entry := range entries {
+		if !runIDPattern.MatchString(entry.Name()) {
+			continue
+		}
+		dir := filepath.Join(root, entry.Name())
+		if !entry.IsDir() {
+			return false, fmt.Errorf("verification run %s must be a directory", dir)
+		}
+		lock, busy, err := tryRunReadLock(dir)
+		if errors.Is(err, fs.ErrNotExist) {
+			_, requestErr := os.Lstat(filepath.Join(dir, requestFile))
+			if errors.Is(requestErr, fs.ErrNotExist) {
+				continue
+			}
+			err = errors.Join(err, requestErr)
+		}
+		if err != nil {
+			return false, fmt.Errorf("check verification run %s: %w", dir, err)
+		}
+		if busy {
+			return true, nil
+		}
+		if err := lock.Close(); err != nil {
+			return false, err
+		}
+	}
+	return false, nil
+}
+
 // LoadReport reads the report saved under reportDir with digest, such as a
 // completed run's report or an interrupted run's PartialReportDigest, and
 // checks that it is the report that digest names.
@@ -563,17 +603,14 @@ func (l *limitedWriter) Write(p []byte) (int, error) {
 // readState classifies the run in dir by its kernel lock and, once unlocked,
 // its result.json and saved report.
 func readState(dir string, req Request) (State, error) {
-	lock, err := os.Open(filepath.Join(dir, lockFile))
+	lock, busy, err := tryRunReadLock(dir)
 	if err != nil {
-		return State{}, fmt.Errorf("open run lock: %w", err)
+		return State{}, err
+	}
+	if busy {
+		return State{Kind: StateRunning}, nil
 	}
 	defer lock.Close()
-	switch err := syscall.Flock(int(lock.Fd()), syscall.LOCK_SH|syscall.LOCK_NB); {
-	case errors.Is(err, syscall.EWOULDBLOCK):
-		return State{Kind: StateRunning}, nil
-	case err != nil:
-		return State{}, fmt.Errorf("lock run for reading: %w", err)
-	}
 	raw, err := os.ReadFile(filepath.Join(dir, resultFile))
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -593,6 +630,31 @@ func readState(dir string, req Request) (State, error) {
 		return State{}, err
 	}
 	return State{Kind: StateCompleted, Report: report}, nil
+}
+
+// tryRunReadLock opens the run's regular lock and attempts a shared hold. A
+// busy result means the supervisor has not released ownership.
+func tryRunReadLock(dir string) (*os.File, bool, error) {
+	lock, err := os.OpenFile(filepath.Join(dir, lockFile),
+		os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, false, fmt.Errorf("open run lock: %w", err)
+	}
+	info, err := lock.Stat()
+	if err != nil {
+		return nil, false, errors.Join(err, lock.Close())
+	}
+	if !info.Mode().IsRegular() {
+		return nil, false, errors.Join(errors.New("run lock is not a regular file"), lock.Close())
+	}
+	switch err := syscall.Flock(int(lock.Fd()), syscall.LOCK_SH|syscall.LOCK_NB); {
+	case errors.Is(err, syscall.EWOULDBLOCK):
+		return nil, true, lock.Close()
+	case err != nil:
+		return nil, false, errors.Join(fmt.Errorf("lock run for reading: %w", err), lock.Close())
+	default:
+		return lock, false, nil
+	}
 }
 
 // interrupted returns the outcome of a run whose processes ended before it

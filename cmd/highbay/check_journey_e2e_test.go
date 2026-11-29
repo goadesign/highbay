@@ -156,6 +156,7 @@ func TestCheckProjectRepairsDependenciesOnOneServer(t *testing.T) {
 		goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
 	user := &genhighbay.Client{
 		ConfirmIntentEndpoint: userTransport.ConfirmIntent(), StartBuildEndpoint: userTransport.StartBuild(),
+		SetBuildPausedEndpoint: userTransport.SetBuildPaused(),
 	}
 
 	shopModule := "example.com/shop"
@@ -280,6 +281,10 @@ func journeyBuild(
 	require.NoError(t, err)
 	confirmCtx, cancelConfirm := context.WithTimeout(t.Context(), journeyCallTimeout)
 	defer cancelConfirm()
+	// This journey starts its build itself, so it holds the build queue first:
+	// agreeing would otherwise start the build.
+	_, err = user.SetBuildPaused(confirmCtx, &genhighbay.SetBuildPausedPayload{Paused: true})
+	require.NoError(t, err)
 	confirmed, err := user.ConfirmIntent(confirmCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID: proposed.ChangeID, RequestRevision: proposed.RequestRevision,
 		Answers: map[string]string{}, Examples: proposed.Examples,

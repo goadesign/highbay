@@ -69,6 +69,7 @@ func (c *ControlPlane) ConfirmIntent(ctx context.Context, p *genhighbay.ConfirmI
 	if err != nil {
 		return nil, err
 	}
+	c.wakeBuildQueue()
 	if changed {
 		return record.card, nil
 	}
@@ -87,7 +88,7 @@ func proposedCardContent(
 	changeID string,
 	in *genhighbay.CP1Analysis,
 ) ([]*genhighbay.AmbiguityQuestion, []*genhighbay.ExampleItem, []string, error) {
-	ambiguities, err := validateAmbiguities(changeID, in.Ambiguities)
+	ambiguities, err := validateAmbiguities(changeID, in.Ambiguities, nil)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -105,20 +106,21 @@ func proposedCardContent(
 }
 
 // revisedCardContent turns a revision's analysis into Change Card content
-// against priorExamples, the examples of the card revision being revised. It
-// requires every prior example ID to appear exactly once, either as an
-// examples[].prior_id or in removed_example_ids, and every ID named there to
-// be a prior example. Kept or edited examples keep their prior IDs; each new
-// example gets the lowest check_NN ID absent from both the prior and the
-// resulting tables. Ambiguities are numbered and checked as for a proposal,
-// and the preserved behaviors are returned as a new non-nil slice. The error
-// names the first broken rule.
+// against prior, the card revision being revised. It requires every prior
+// example ID to appear exactly once, either as an examples[].prior_id or in
+// removed_example_ids, and every ID named there to be a prior example. Kept
+// or edited examples keep their prior IDs; each new example gets the lowest
+// check_NN ID absent from both the prior and the resulting tables.
+// Ambiguities are checked as for a proposal; a question whose text is
+// unchanged keeps its prior ID (questionIDs). The preserved behaviors are
+// returned as a new non-nil slice. The error names the first broken rule.
 func revisedCardContent(
 	changeID string,
-	priorExamples []*genhighbay.ExampleItem,
+	prior *genhighbay.ChangeCardResult,
 	in *genhighbay.CP1RevisionAnalysis,
 ) ([]*genhighbay.AmbiguityQuestion, []*genhighbay.ExampleItem, []string, error) {
-	ambiguities, err := validateAmbiguities(changeID, in.Ambiguities)
+	priorExamples := prior.Examples
+	ambiguities, err := validateAmbiguities(changeID, in.Ambiguities, prior.Ambiguities)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -208,18 +210,24 @@ func allocateExampleID(reserved map[string]bool) string {
 	}
 }
 
-// validateAmbiguities assigns each ambiguity question its code-owned ID
-// (`<changeID>-ambiguity-NN`, in list order) and rejects a question that
-// repeats an option, comparing options both exactly and with surrounding
-// whitespace removed. It returns nil when in is empty, so a card without
-// ambiguities hashes them as null, as saved cards always have.
-func validateAmbiguities(changeID string, in []*genhighbay.CP1AnalysisAmbiguity) ([]*genhighbay.AmbiguityQuestion, error) {
+// validateAmbiguities gives each ambiguity question its code-owned ID
+// (questionIDs, against the prior revision's questions, nil for a proposal)
+// and rejects a question that repeats an option, comparing options both
+// exactly and with surrounding whitespace removed. It returns nil when in is
+// empty, so a card without ambiguities hashes them as null, as saved cards
+// always have.
+func validateAmbiguities(
+	changeID string,
+	in []*genhighbay.CP1AnalysisAmbiguity,
+	prior []*genhighbay.AmbiguityQuestion,
+) ([]*genhighbay.AmbiguityQuestion, error) {
 	if len(in) == 0 {
 		return nil, nil
 	}
+	ids := questionIDs(changeID, in, prior)
 	out := make([]*genhighbay.AmbiguityQuestion, 0, len(in))
 	for i, q := range in {
-		id := fmt.Sprintf("%s-ambiguity-%02d", changeID, i+1)
+		id := ids[i]
 		seenOpts := make(map[string]bool, len(q.Options)*2)
 		opts := make([]string, 0, len(q.Options))
 		for j, opt := range q.Options {
@@ -241,9 +249,48 @@ func validateAmbiguities(changeID string, in []*genhighbay.CP1AnalysisAmbiguity)
 			Question:    q.Question,
 			Options:     opts,
 			DraftOption: q.DraftOption,
+			Explanation: q.Explanation,
 		})
 	}
 	return out, nil
+}
+
+// questionIDs returns the code-owned ID of each question of in, in order. A
+// question whose text, ignoring surrounding whitespace, is that of a question
+// in prior keeps that question's ID, so answers recorded for it still name
+// it; when several share one text they take the prior IDs in order, each at
+// most once. Every other question gets the lowest <changeID>-ambiguity-NN
+// that neither prior nor the result uses, which numbers a proposal's
+// questions, with no prior, in list order.
+func questionIDs(
+	changeID string, in []*genhighbay.CP1AnalysisAmbiguity, prior []*genhighbay.AmbiguityQuestion,
+) []string {
+	used := make(map[string]bool, len(prior)+len(in))
+	unclaimed := make(map[string][]string, len(prior))
+	for _, q := range prior {
+		used[q.ID] = true
+		text := strings.TrimSpace(q.Question)
+		unclaimed[text] = append(unclaimed[text], q.ID)
+	}
+	ids := make([]string, len(in))
+	for i, q := range in {
+		text := strings.TrimSpace(q.Question)
+		if kept := unclaimed[text]; len(kept) > 0 {
+			ids[i], unclaimed[text] = kept[0], kept[1:]
+		}
+	}
+	next := 1
+	for i := range ids {
+		for ids[i] == "" {
+			candidate := fmt.Sprintf("%s-ambiguity-%02d", changeID, next)
+			next++
+			if !used[candidate] {
+				used[candidate] = true
+				ids[i] = candidate
+			}
+		}
+	}
+	return ids
 }
 
 // validateAmbiguityAnswers verifies that answers resolves every open ambiguity
@@ -380,13 +427,29 @@ func cp1SafeFaultSummary(revise bool, stage cp1FaultStage) string {
 	}
 }
 
-// confirm applies a confirm_intent submission under c.mu. It returns the
-// saved change and true when the submission adopted the proposal or changed
-// the answers or examples, or the unchanged saved change and false.
+// confirm applies a confirm_intent submission and, under the same hold of
+// c.mu, queues the agreed revision to build, so a later confirmation's pin
+// can never be replaced by an earlier one's. When the queue cannot be saved,
+// the confirmation is still saved and the error says so.
 func (c *ControlPlane) confirm(principal Principal, p *genhighbay.ConfirmIntentPayload) (storedChangeCard, bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	record, changed, err := c.confirmLocked(principal, p)
+	if err != nil {
+		return storedChangeCard{}, false, err
+	}
+	if err := c.enqueueAgreed(record); err != nil {
+		return storedChangeCard{}, false, fmt.Errorf(
+			"your agreement was saved, but Highbay could not add the change to the build queue; reorder the queue to add it: %w", err,
+		)
+	}
+	return record, changed, nil
+}
 
+// confirmLocked applies a confirm_intent submission; callers hold c.mu. It returns the
+// saved change and true when the submission adopted the proposal or changed
+// the answers or examples, or the unchanged saved change and false.
+func (c *ControlPlane) confirmLocked(principal Principal, p *genhighbay.ConfirmIntentPayload) (storedChangeCard, bool, error) {
 	record, ok, err := c.cards.load(p.ChangeID)
 	if err != nil {
 		return storedChangeCard{}, false, err
@@ -448,7 +511,15 @@ func (c *ControlPlane) confirm(principal Principal, p *genhighbay.ConfirmIntentP
 		return storedChangeCard{}, false, err
 	}
 	if rev == existing.RequestRevision && !adopting {
-		// Same answers and examples on an already confirmed card.
+		// Same answers and examples on an already confirmed card. Agreeing
+		// to it again takes back a change to an answer the user had asked
+		// for and not yet received.
+		if record.answers != nil {
+			record.answers = nil
+			if err := c.cards.save(record); err != nil {
+				return storedChangeCard{}, false, err
+			}
+		}
 		return record, false, nil
 	}
 	confirmed.RequestRevision = rev

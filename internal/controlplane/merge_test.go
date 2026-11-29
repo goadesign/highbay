@@ -6,11 +6,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testwriter"
+	"github.com/goadesign/highbay/internal/verify"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	goa "goa.design/goa/v3/pkg"
@@ -34,7 +36,29 @@ type (
 		payload             genhighbay.MergeChangePayload
 		build               buildFile
 		repo, branch, suite string
+		// reportDir is where the verifier keeps reports when tests come from
+		// the evaluator; empty for written tests.
+		reportDir string
 	}
+
+	// cachedMergeState memoizes the initial committed repository and card-store
+	// files for one (source, failureShape) merge fixture shape.
+	cachedMergeState struct {
+		once      sync.Once
+		owner     string
+		ready     bool
+		repoTree  []cachedFixtureTreeEntry
+		cardsTree []cachedFixtureTreeEntry
+		branch    string
+		suite     string
+		payload   genhighbay.MergeChangePayload
+		err       error
+	}
+)
+
+var (
+	// mergeFixtureCache caches initial merge repositories by (source, failureShape).
+	mergeFixtureCache sync.Map
 )
 
 // StopWorkers records every cleanup request and observes the completed action.
@@ -47,11 +71,13 @@ func (t *mergeLifecycleTeam) StopWorkers(ctx context.Context, build BuildIdentit
 }
 
 func TestMergeChangeAppliesApprovedCommits(t *testing.T) {
+	t.Parallel()
 	for _, source := range []string{"evaluator", "written"} {
 		t.Run(source, func(t *testing.T) {
 			f := newMergeFixture(t, source, "")
 			f.branch = "merge=approved"
 			productionBuildGit(t, f.repo, "branch", "-m", f.branch)
+			f.payload.TargetBranch = f.branch
 			f.write(t, ".mcp.json", "user configuration\n")
 			f.write(t, ".git/info/exclude", ".claude/\n")
 			require.NoError(t, os.Mkdir(filepath.Join(f.repo, ".claude"), 0o700))
@@ -174,6 +200,7 @@ func TestMergeChangeRollsBackSecondGitFailure(t *testing.T) {
 }
 
 func TestMergeChangeRefusesUnsafeOrStaleInputs(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, refusal, message string
 		change                 func(*testing.T, *mergeFixture)
@@ -192,6 +219,9 @@ func TestMergeChangeRefusesUnsafeOrStaleInputs(t *testing.T) {
 		}},
 		{name: "detached", refusal: "detached_head", change: func(t *testing.T, f *mergeFixture) {
 			productionBuildGit(t, f.repo, "switch", "--detach")
+		}},
+		{name: "branch switched", refusal: "branch_changed", message: `The project is on branch "other"`, change: func(t *testing.T, f *mergeFixture) {
+			productionBuildGit(t, f.repo, "switch", "-c", "other")
 		}},
 		{name: "dirty tracked", refusal: "dirty_worktree", message: "base.txt", change: func(t *testing.T, f *mergeFixture) {
 			f.write(t, "base.txt", "user edit\n")
@@ -239,6 +269,7 @@ func TestMergeChangeRefusesUnsafeOrStaleInputs(t *testing.T) {
 }
 
 func TestMergeChangeChecksLiveApprovalAndPublication(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{"tests changed", "binaries changed", "promotion unavailable", "approval changed during lookup", "drop during lookup"} {
 		t.Run(name, func(t *testing.T) {
 			f := newMergeFixture(t, "written", "")
@@ -344,6 +375,7 @@ func TestMergeChangeRefusesGitAttributeCommandsBeforeReadingTheWorktree(t *testi
 }
 
 func TestMergeChangeAllowsUnusedGitHelpersInAnExternalConfig(t *testing.T) {
+	t.Parallel()
 	f := newMergeFixture(t, "written", "")
 	config := filepath.Join(t.TempDir(), "config")
 	require.NoError(t, os.WriteFile(config, []byte("[filter \"lfs\"]\nprocess = printf invoked > .git/fixture-command-ran\n"), 0o600))
@@ -386,6 +418,7 @@ func addMergeFixtureAttributes(t *testing.T, f *mergeFixture, suite bool, attrib
 }
 
 func TestDropBuildStopsWorkersOnlyAfterSave(t *testing.T) {
+	t.Parallel()
 	f := newMergeFixture(t, "evaluator", "")
 	f.team.onStop = func(context.Context) error {
 		build, err := f.cp.GetBuild(f.ctx, &genhighbay.GetBuildPayload{ChangeID: f.payload.ChangeID})
@@ -426,70 +459,178 @@ func (f *mergeFixture) dropPayload() *genhighbay.DropBuildPayload {
 // the exact build and approval that a consumer of Approve would send back.
 func newMergeFixture(t *testing.T, source, failure string) *mergeFixture {
 	t.Helper()
+	shape := ""
+	switch {
+	case failure == "conflict":
+		shape = "conflict"
+	case failure == "ignored ancestor collision":
+		shape = "ignored ancestor collision"
+	case strings.HasPrefix(failure, "ignored "):
+		shape = "ignored"
+	}
+	cacheKey := source + ":" + shape
+	raw, _ := mergeFixtureCache.LoadOrStore(cacheKey, &cachedMergeState{})
+	cached := raw.(*cachedMergeState)
+	cached.once.Do(func() {
+		cached.owner = t.Name()
+		tmpRoot, err := os.MkdirTemp("", "highbay-merge-fixture-*")
+		if err != nil {
+			cached.err = err
+			return
+		}
+		defer os.RemoveAll(tmpRoot)
+		repoDir := filepath.Join(tmpRoot, "repo")
+		cardsDir := filepath.Join(tmpRoot, "cards")
+		if err := os.MkdirAll(repoDir, 0o755); err != nil {
+			cached.err = err
+			return
+		}
+		seedTeam := &mergeLifecycleTeam{teamServiceFixture: &teamServiceFixture{}}
+		seedOpts := Options{
+			Team:          &TeamBinding{Owner: "alice@example.com", Service: seedTeam},
+			BuildCacheDir: filepath.Join(tmpRoot, "build-cache"),
+			WorkspaceDir:  repoDir,
+			CardsDir:      cardsDir,
+		}
+		roles := buildRolesBuilderOnly
+		if source == "written" {
+			roles = buildRolesBuilderAndTestWriter
+			seedOpts.RunsDir = filepath.Join(tmpRoot, "runs")
+			seedOpts.WrittenTestRuns = &WrittenTestRuns{ReportDir: filepath.Join(tmpRoot, "reports"), Timeout: time.Minute}
+		} else {
+			seedOpts.Verification = &VerificationConfig{
+				RunsDir: filepath.Join(tmpRoot, "runs"),
+				Plan: verify.Plan{
+					CandidateRepo: "/repos/candidate", CandidateModule: ".", Binaries: map[string]string{"orders": "./cmd/orders"},
+					SuiteRepo: "/repos/suite", SuiteCommit: strings.Repeat("b", 40), SuiteModule: "eval",
+					SuiteCommand: "./cmd/orders-evals", ReportDir: filepath.Join(tmpRoot, "reports"),
+				},
+				Command: []string{"/bin/sh", "-c", "exit 0", "sh"},
+				Timeout: time.Hour,
+			}
+		}
+		seedOpts = buildFixtureOptions(t, seedOpts)
+		seedCP, err := New(seedOpts)
+		if err != nil {
+			cached.err = err
+			return
+		}
+		defer func() {
+			if seedCP != nil {
+				cached.err = errors.Join(cached.err, seedCP.Close())
+			}
+		}()
+		ws := seedCP.activeWorkspaceDir
+		cached.branch = productionBuildGit(t, ws, "branch", "--show-current")
+		require.NoError(t, os.WriteFile(filepath.Join(ws, "base.txt"), []byte("base contents\n"), 0o600))
+		if strings.HasPrefix(shape, "ignored") {
+			require.NoError(t, os.WriteFile(filepath.Join(ws, ".gitignore"), []byte("tests.txt\nblocked\n"), 0o600))
+			productionBuildGit(t, ws, "add", ".gitignore")
+		}
+		productionBuildGit(t, ws, "add", "base.txt")
+		productionBuildGit(t, ws, "commit", "-m", "Record merge base")
+		saveCard(t, seedCP, nil)
+		card := attachBuildSnapshot(t, seedCP, "chg")
+		seedBuild := fixtureOpenBuild(t, seedCP, card, roles)
+		productionBuildGit(t, ws, "switch", "-c", testwriter.BuilderRole.Branch(seedBuild.Number))
+		require.NoError(t, os.WriteFile(filepath.Join(ws, "candidate.txt"), []byte("approved change\n"), 0o600))
+		if shape == "conflict" {
+			require.NoError(t, os.WriteFile(filepath.Join(ws, "base.txt"), []byte("builder content\n"), 0o600))
+		}
+		productionBuildGit(t, ws, "add", "candidate.txt", "base.txt")
+		productionBuildGit(t, ws, "commit", "-m", "Build candidate")
+		cached.payload = genhighbay.MergeChangePayload{
+			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+			CandidateCommit: productionBuildGit(t, ws, "rev-parse", "HEAD"), ReportDigest: strings.Repeat("a", 64),
+			TargetBranch: cached.branch,
+		}
+		if source == "written" {
+			productionBuildGit(t, ws, "switch", "-c", testwriter.TestsRole.Branch(seedBuild.Number), seedBuild.Base)
+			testsPath := "tests.txt"
+			if shape == "ignored ancestor collision" {
+				require.NoError(t, os.Mkdir(filepath.Join(ws, "blocked"), 0o700))
+				testsPath = "blocked/tests.txt"
+			}
+			require.NoError(t, os.WriteFile(filepath.Join(ws, testsPath), []byte("accepted tests\n"), 0o600))
+			if shape == "conflict" {
+				require.NoError(t, os.WriteFile(filepath.Join(ws, "base.txt"), []byte("test writer content\n"), 0o600))
+			}
+			productionBuildGit(t, ws, "add", "-f", testsPath, "base.txt")
+			productionBuildGit(t, ws, "commit", "-m", "Accept written tests")
+			cached.suite = productionBuildGit(t, ws, "rev-parse", "HEAD")
+			seedBuild.TestWriter = testWriterAssignment{State: testsAccepted, Commit: cached.suite, CheckedAt: time.Now().UTC()}
+		} else {
+			cached.suite = seedOpts.Verification.Plan.SuiteCommit
+		}
+		productionBuildGit(t, ws, "switch", cached.branch)
+		record := loadMetadataRecord(t, seedCP, card.ChangeID)
+		record.card.Approval = &genhighbay.ApprovalItem{
+			ApprovedBy: seedOpts.Team.Owner, CandidateCommit: cached.payload.CandidateCommit, ReportDigest: cached.payload.ReportDigest,
+			SuiteCommit: cached.suite, SuiteID: "fixture", Environment: "sim", ScenarioCount: 1, Artifacts: map[string]string{},
+		}
+		saveMetadataRecord(t, seedCP, record)
+		seedCP.mu.Lock()
+		saveErr := seedCP.cards.saveOpenBuild(seedBuild)
+		seedCP.mu.Unlock()
+		if saveErr != nil {
+			cached.err = saveErr
+			return
+		}
+		if err := seedCP.Close(); err != nil {
+			cached.err = err
+			return
+		}
+		seedCP = nil
+		cached.repoTree, cached.err = snapshotFixtureTree(ws)
+		if cached.err == nil {
+			cached.cardsTree, cached.err = snapshotFixtureTree(cardsDir)
+		}
+		cached.ready = cached.err == nil
+	})
+	require.NoError(t, cached.err)
+	require.Truef(t, cached.ready, "merge fixture setup failed in %s", cached.owner)
+	repoDir := filepath.Join(realTempDir(t), "repo")
+	cardsDir := filepath.Join(realTempDir(t), "cards")
+	require.NoError(t, materializeFixtureTree(repoDir, cached.repoTree))
+	require.NoError(t, materializeFixtureTree(cardsDir, cached.cardsTree))
+	if err := os.Remove(filepath.Join(cardsDir, "lock")); err != nil && !errors.Is(err, os.ErrNotExist) {
+		require.NoError(t, err)
+	}
+
 	team := &mergeLifecycleTeam{teamServiceFixture: &teamServiceFixture{}}
-	opts := Options{Team: &TeamBinding{Owner: "alice@example.com", Service: team}}
-	roles := buildRolesBuilderOnly
+	opts := Options{
+		Team:           &TeamBinding{Owner: "alice@example.com", Service: team},
+		WorkspaceDir:   repoDir,
+		CardsDir:       cardsDir,
+		HighbayVersion: testHighbayVersion,
+	}
+	var reportDir string
 	if source == "written" {
-		roles = buildRolesBuilderAndTestWriter
 		opts.RunsDir = t.TempDir()
 		opts.WrittenTestRuns = &WrittenTestRuns{ReportDir: t.TempDir(), Timeout: time.Minute}
 	} else {
-		opts.Verification = verificationConfig(t)
+		cfg := verificationConfig(t)
+		cfg.Plan.SuiteCommit = cached.suite
+		opts.Verification = cfg
+		reportDir = cfg.Plan.ReportDir
 	}
-	cp := newControlPlane(t, buildFixtureOptions(t, opts))
-	f := &mergeFixture{cp: cp, team: team, repo: cp.activeWorkspaceDir, ctx: asCaller("alice@example.com", CallerUser)}
-	f.branch = productionBuildGit(t, f.repo, "branch", "--show-current")
-	f.write(t, "base.txt", "base contents\n")
-	if strings.HasPrefix(failure, "ignored ") {
-		f.write(t, ".gitignore", "tests.txt\nblocked\n")
-		productionBuildGit(t, f.repo, "add", ".gitignore")
-	}
-	productionBuildGit(t, f.repo, "add", "base.txt")
-	productionBuildGit(t, f.repo, "commit", "-m", "Record merge base")
-	saveCard(t, cp, nil)
-	card := attachBuildSnapshot(t, cp, "chg")
-	f.build = fixtureOpenBuild(t, cp, card, roles)
-	productionBuildGit(t, f.repo, "switch", "-c", testwriter.BuilderRole.Branch(f.build.Number))
-	f.write(t, "candidate.txt", "approved change\n")
-	if failure == "conflict" {
-		f.write(t, "base.txt", "builder content\n")
-	}
-	productionBuildGit(t, f.repo, "add", "candidate.txt", "base.txt")
-	productionBuildGit(t, f.repo, "commit", "-m", "Build candidate")
-	f.payload = genhighbay.MergeChangePayload{
-		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-		CandidateCommit: productionBuildGit(t, f.repo, "rev-parse", "HEAD"), ReportDigest: strings.Repeat("a", 64),
-	}
-	if source == "written" {
-		productionBuildGit(t, f.repo, "switch", "-c", testwriter.TestsRole.Branch(f.build.Number), f.build.Base)
-		testsPath := "tests.txt"
-		if failure == "ignored ancestor collision" {
-			require.NoError(t, os.Mkdir(filepath.Join(f.repo, "blocked"), 0o700))
-			testsPath = "blocked/tests.txt"
-		}
-		f.write(t, testsPath, "accepted tests\n")
-		if failure == "conflict" {
-			f.write(t, "base.txt", "test writer content\n")
-		}
-		productionBuildGit(t, f.repo, "add", "-f", testsPath, "base.txt")
-		productionBuildGit(t, f.repo, "commit", "-m", "Accept written tests")
-		f.suite = productionBuildGit(t, f.repo, "rev-parse", "HEAD")
-		f.build.TestWriter = testWriterAssignment{State: testsAccepted, Commit: f.suite, CheckedAt: time.Now().UTC()}
-	} else {
-		f.suite = opts.Verification.Plan.SuiteCommit
-	}
-	productionBuildGit(t, f.repo, "switch", f.branch)
-	record := loadMetadataRecord(t, cp, card.ChangeID)
-	record.card.Approval = &genhighbay.ApprovalItem{
-		ApprovedBy: opts.Team.Owner, CandidateCommit: f.payload.CandidateCommit, ReportDigest: f.payload.ReportDigest,
-		SuiteCommit: f.suite, SuiteID: "fixture", Environment: "sim", ScenarioCount: 1, Artifacts: map[string]string{},
-	}
-	saveMetadataRecord(t, cp, record)
+	cp := newControlPlane(t, opts)
 	cp.mu.Lock()
-	err := cp.cards.saveOpenBuild(f.build)
+	loadedBuild, hasBuild, loadErr := cp.cards.loadOpenBuild()
 	cp.mu.Unlock()
-	require.NoError(t, err)
-	return f
+	require.NoError(t, loadErr)
+	require.True(t, hasBuild)
+	return &mergeFixture{
+		cp:        cp,
+		team:      team,
+		ctx:       asCaller("alice@example.com", CallerUser),
+		payload:   cached.payload,
+		build:     loadedBuild,
+		repo:      cp.activeWorkspaceDir,
+		branch:    cached.branch,
+		suite:     cached.suite,
+		reportDir: reportDir,
+	}
 }
 
 // write creates a plain fixture file under its temporary project.
@@ -510,4 +651,117 @@ func requireMergeRefusal(t *testing.T, err error, name, detail string) {
 	require.ErrorAs(t, err, &refusal)
 	assert.Equal(t, name, refusal.Name)
 	assert.Contains(t, refusal.Message, detail)
+}
+
+// TestMergeChangeKeepsAnotherOperationsWorkBetweenWrites changes the project
+// between the candidate's and the tests' merges, the window a check at the
+// start of the merge cannot see. Highbay must not write the tests' merge, and
+// must not roll back over the other operation's work.
+func TestMergeChangeKeepsAnotherOperationsWorkBetweenWrites(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, hook, cause string
+		// check inspects the project the other operation left.
+		check func(t *testing.T, f *mergeFixture)
+	}{
+		{
+			name: "branch switched", hook: "git switch --quiet -c other\n", cause: "switched from branch",
+			check: func(t *testing.T, f *mergeFixture) {
+				assert.Equal(t, "other", productionBuildGit(t, f.repo, "branch", "--show-current"))
+				assert.Equal(t, f.payload.CandidateCommit, productionBuildGit(t, f.repo, "rev-parse", f.branch),
+					"the candidate's merge is kept, not reset")
+			},
+		},
+		{
+			name: "tip moved", hook: "git commit --quiet --allow-empty -m 'Another operation'\n", cause: "no longer holds only Highbay's merge",
+			check: func(t *testing.T, f *mergeFixture) {
+				assert.Equal(t, f.branch, productionBuildGit(t, f.repo, "branch", "--show-current"))
+				assert.Equal(t, "Another operation", productionBuildGit(t, f.repo, "log", "-1", "--format=%s"),
+					"the other operation's commit is kept")
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newMergeFixture(t, "written", "")
+			require.NoError(t, os.MkdirAll(filepath.Join(f.repo, ".git", "hooks"), 0o700))
+			productionBuildGit(t, f.repo, "config", "--unset", "core.hooksPath")
+			// Git runs post-merge after the candidate's fast-forward, before
+			// the tests' merge starts.
+			require.NoError(t, os.WriteFile(filepath.Join(f.repo, ".git", "hooks", "post-merge"), []byte("#!/bin/sh\n"+tc.hook), 0o700))
+
+			result, err := f.cp.MergeChange(f.ctx, &f.payload)
+			requireMergeRefusal(t, err, "merge_conflict", "merged nothing more and undid nothing")
+			assert.Contains(t, err.Error(), tc.cause)
+			assert.Nil(t, result)
+			assert.Empty(t, f.team.stopped)
+			holders := strings.Fields(productionBuildGit(t, f.repo, "branch", "--contains", f.suite, "--format=%(refname:short)"))
+			assert.NotContains(t, holders, "other", "the tests' merge never ran on another branch")
+			assert.NotContains(t, holders, f.branch, "the tests' merge never ran on the original branch")
+			tc.check(t, f)
+		})
+	}
+}
+
+// TestMergeChangeRollbackKeepsAnotherOperationsWork fails the tests' merge
+// after another operation moved the branch during it. Rolling back to the
+// original tip would discard that operation's commit, so nothing is undone.
+func TestMergeChangeRollbackKeepsAnotherOperationsWork(t *testing.T) {
+	t.Parallel()
+	f := newMergeFixture(t, "written", "")
+	require.NoError(t, os.MkdirAll(filepath.Join(f.repo, ".git", "hooks"), 0o700))
+	productionBuildGit(t, f.repo, "config", "--unset", "core.hooksPath")
+	// The candidate fast-forwards; Git calls commit-msg only for the tests'
+	// merge commit, which this hook refuses after moving the branch.
+	hook := "#!/bin/sh\n" +
+		"ref=$(git symbolic-ref HEAD)\n" +
+		"other=$(git commit-tree \"$(git rev-parse 'HEAD^{tree}')\" -p HEAD -m 'Another operation')\n" +
+		"git update-ref \"$ref\" \"$other\"\n" +
+		"echo 'fixture commit hook refused' >&2\nexit 1\n"
+	require.NoError(t, os.WriteFile(filepath.Join(f.repo, ".git", "hooks", "commit-msg"), []byte(hook), 0o700))
+
+	result, err := f.cp.MergeChange(f.ctx, &f.payload)
+	requireMergeRefusal(t, err, "merge_conflict", "Highbay undid nothing")
+	assert.Contains(t, err.Error(), "fixture commit hook refused")
+	assert.Nil(t, result)
+	assert.Empty(t, f.team.stopped)
+	assert.Equal(t, f.branch, productionBuildGit(t, f.repo, "branch", "--show-current"))
+	assert.Equal(t, "Another operation", productionBuildGit(t, f.repo, "log", "-1", "--format=%s"), "the other operation's commit is kept")
+	assert.Equal(t, f.payload.CandidateCommit, productionBuildGit(t, f.repo, "rev-parse", "HEAD^"), "the candidate's merge is not undone")
+}
+
+// TestMergeChangeReceiptNamesTheTargetBranch runs a hook after the only
+// merge write. The receipt must report the target branch's own tip, and only
+// when that tip holds the approved commit; otherwise nothing is undone and
+// the outcome is reported as unconfirmed.
+func TestMergeChangeReceiptNamesTheTargetBranch(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, hook string
+		landed     bool
+	}{
+		{"switched away", "git switch --quiet -c other ORIG_HEAD\n", true},
+		{"target reset", "git reset --quiet --hard ORIG_HEAD\n", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newMergeFixture(t, "evaluator", "")
+			require.NoError(t, os.MkdirAll(filepath.Join(f.repo, ".git", "hooks"), 0o700))
+			productionBuildGit(t, f.repo, "config", "--unset", "core.hooksPath")
+			require.NoError(t, os.WriteFile(filepath.Join(f.repo, ".git", "hooks", "post-merge"), []byte("#!/bin/sh\n"+tc.hook), 0o700))
+
+			result, err := f.cp.MergeChange(f.ctx, &f.payload)
+			if tc.landed {
+				require.NoError(t, err)
+				assert.Equal(t, f.branch, result.Branch)
+				assert.Equal(t, f.payload.CandidateCommit, result.HeadCommit, "the receipt names the target branch's tip, not HEAD")
+				assert.Equal(t, productionBuildGit(t, f.repo, "rev-parse", f.branch), result.HeadCommit)
+				assert.Equal(t, []BuildIdentity{f.identity()}, f.team.stopped)
+				return
+			}
+			requireMergeRefusal(t, err, "merge_conflict", "could not confirm that branch")
+			assert.Contains(t, err.Error(), "does not hold approved commit "+f.payload.CandidateCommit)
+			assert.Nil(t, result)
+			assert.Empty(t, f.team.stopped, "workers stay while the outcome is unconfirmed")
+			assert.Equal(t, f.build.Base, productionBuildGit(t, f.repo, "rev-parse", f.branch), "Highbay undid nothing more")
+		})
+	}
 }

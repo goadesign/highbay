@@ -291,6 +291,7 @@ func goaErrorName(err error) string {
 }
 
 func TestLiveTargetAppliesDraftsThroughTheGeneratedContract(t *testing.T) {
+	t.Parallel()
 	cp, root := newLiveControlPlane(t, "serve")
 	_, found, err := cp.cards.loadOpenBuild()
 	require.NoError(t, err)
@@ -347,6 +348,7 @@ func TestLiveTargetAppliesDraftsThroughTheGeneratedContract(t *testing.T) {
 }
 
 func TestLiveTargetRejectsAWrongKey(t *testing.T) {
+	t.Parallel()
 	cp, _ := newLiveControlPlane(t, "serve")
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	_, err := cp.StartLiveTarget(alice, &genhighbay.StartLiveTargetPayload{ChangeID: liveTestChangeID, CandidateCommit: strings.Repeat("a", 40)})
@@ -359,6 +361,7 @@ func TestLiveTargetRejectsAWrongKey(t *testing.T) {
 }
 
 func TestLiveTargetReportsAnUnconfirmedUpdate(t *testing.T) {
+	t.Parallel()
 	cp, _ := newLiveControlPlane(t, "drop")
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	_, err := cp.StartLiveTarget(alice, &genhighbay.StartLiveTargetPayload{ChangeID: liveTestChangeID, CandidateCommit: strings.Repeat("a", 40)})
@@ -368,6 +371,7 @@ func TestLiveTargetReportsAnUnconfirmedUpdate(t *testing.T) {
 }
 
 func TestLiveTargetThatEndsIsUnboundAndCleanedUp(t *testing.T) {
+	t.Parallel()
 	cp, _ := newLiveControlPlane(t, "serve")
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	res, err := cp.StartLiveTarget(alice, &genhighbay.StartLiveTargetPayload{ChangeID: liveTestChangeID, CandidateCommit: strings.Repeat("a", 40)})
@@ -397,6 +401,7 @@ func TestLiveTargetThatEndsIsUnboundAndCleanedUp(t *testing.T) {
 }
 
 func TestLiveTargetStartFailuresAreTyped(t *testing.T) {
+	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	cp, root := newLiveControlPlane(t, "fail")
 	_, err := cp.StartLiveTarget(alice, &genhighbay.StartLiveTargetPayload{ChangeID: liveTestChangeID, CandidateCommit: strings.Repeat("a", 40)})
@@ -415,6 +420,7 @@ func TestLiveTargetStartFailuresAreTyped(t *testing.T) {
 }
 
 func TestLiveTargetReplacementNeverReachesTwoTargets(t *testing.T) {
+	t.Parallel()
 	cp, root := newLiveControlPlane(t, "serve")
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	first, err := cp.StartLiveTarget(alice, &genhighbay.StartLiveTargetPayload{ChangeID: liveTestChangeID, CandidateCommit: strings.Repeat("a", 40)})
@@ -472,6 +478,7 @@ func TestLiveTargetReplacementNeverReachesTwoTargets(t *testing.T) {
 }
 
 func TestCloseStopsTheLiveTarget(t *testing.T) {
+	t.Parallel()
 	self, err := os.Executable()
 	require.NoError(t, err)
 	cardsDir := t.TempDir()
@@ -499,6 +506,7 @@ func TestCloseStopsTheLiveTarget(t *testing.T) {
 }
 
 func TestCloseEndsAStartInProgressAndRefusesLaterStarts(t *testing.T) {
+	t.Parallel()
 	self, err := os.Executable()
 	require.NoError(t, err)
 	cardsDir := t.TempDir()
@@ -623,6 +631,7 @@ func workspaces(t *testing.T, dir string) []string {
 }
 
 func TestTargetMessagesNeverReachCallers(t *testing.T) {
+	t.Parallel()
 	cp, _ := newLiveControlPlane(t, "leaky")
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	_, err := cp.StartLiveTarget(alice, &genhighbay.StartLiveTargetPayload{ChangeID: liveTestChangeID, CandidateCommit: strings.Repeat("a", 40)})
@@ -666,6 +675,7 @@ func TestTargetMessagesNeverReachCallers(t *testing.T) {
 // targets, over the Go service, HTTP (409 with the goa-error name) and MCP.
 // A compiled_rule draft needs no target and still answers.
 func TestDraftWithNoLiveTargetNamesTheStepThatEnablesIt(t *testing.T) {
+	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerBuilder})
 	cases := []struct {
 		name string
@@ -762,6 +772,7 @@ func TestLiveTargetVersionsMustNotBeBlank(t *testing.T) {
 }
 
 func TestServersWithDifferentCardsDirectoriesNeverSeeEachOthersTargets(t *testing.T) {
+	t.Parallel()
 	a, rootA := newLiveControlPlane(t, "serve")
 	_, rootB := newLiveControlPlane(t, "serve")
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
@@ -776,6 +787,7 @@ func TestServersWithDifferentCardsDirectoriesNeverSeeEachOthersTargets(t *testin
 }
 
 func TestToolsListWarnsThatStartingDiscardsTheRunningTargetsDrafts(t *testing.T) {
+	t.Parallel()
 	cp, _ := newLiveControlPlane(t, "serve")
 	adapter := genmcpadapter.NewMCPAdapter(genhighbay.NewEndpoints(cp), nil)
 	res, err := adapter.ToolsList(context.Background(), &genmcpadapter.ToolsListPayload{})
@@ -792,6 +804,7 @@ func TestToolsListWarnsThatStartingDiscardsTheRunningTargetsDrafts(t *testing.T)
 }
 
 func TestAStartThatFailsBeforeReadyAndCannotBeCleanedUpKeepsItsOwner(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS != "darwin" {
 		t.Skip("making a stop fail needs macOS's chflags")
 	}
@@ -838,6 +851,7 @@ func TestAStartThatFailsBeforeReadyAndCannotBeCleanedUpKeepsItsOwner(t *testing.
 }
 
 func TestAStartThatTimesOutSaysSo(t *testing.T) {
+	t.Parallel()
 	self, err := os.Executable()
 	require.NoError(t, err)
 	cardsDir := t.TempDir()
@@ -861,6 +875,7 @@ func TestAStartThatTimesOutSaysSo(t *testing.T) {
 }
 
 func TestLiveTargetAnsweringForAnotherPromptIsNotConfirmed(t *testing.T) {
+	t.Parallel()
 	cp, _ := newLiveControlPlane(t, "other-prompt")
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	_, err := cp.StartLiveTarget(alice, &genhighbay.StartLiveTargetPayload{ChangeID: liveTestChangeID, CandidateCommit: strings.Repeat("a", 40)})
@@ -882,6 +897,7 @@ func TestLiveTargetAnsweringForAnotherPromptIsNotConfirmed(t *testing.T) {
 // carries the version in force but never the drafted text, and no span the
 // server recorded holds that text.
 func TestGetLiveTargetFollowsEachTransition(t *testing.T) {
+	t.Parallel()
 	exporter := tracetest.NewInMemoryExporter()
 	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
 	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
@@ -982,6 +998,7 @@ func TestGetLiveTargetFollowsEachTransition(t *testing.T) {
 // it began, although the start holds the live lock, and that it is shown as
 // none once Close ends it.
 func TestGetLiveTargetShowsAStartInProgressWithoutWaiting(t *testing.T) {
+	t.Parallel()
 	self, err := os.Executable()
 	require.NoError(t, err)
 	cp, err := New(buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(),
@@ -1113,6 +1130,7 @@ func getWithToken(t *testing.T, url, token string) (int, string) {
 // about the target changes, and that a waiting read answers soon after a
 // draft without the live target's part recording any span of its own.
 func TestChangeListVersionFollowsTheLiveTarget(t *testing.T) {
+	t.Parallel()
 	exporter := tracetest.NewInMemoryExporter()
 	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
 	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
@@ -1196,6 +1214,7 @@ func TestChangeListVersionFollowsTheLiveTarget(t *testing.T) {
 // TestStoredEvaluatorLiveTargetSurvivesDrop verifies the real live-target
 // consumer before a build and after the user drops it.
 func TestStoredEvaluatorLiveTargetSurvivesDrop(t *testing.T) {
+	t.Parallel()
 	self, err := os.Executable()
 	require.NoError(t, err)
 	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(),

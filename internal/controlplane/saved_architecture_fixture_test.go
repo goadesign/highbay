@@ -11,6 +11,50 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
+// architectureTestDesign declares an agent whose tool injects tenant_id and
+// requires confirmation, so the preview shows both guardrails.
+const architectureTestDesign = `package design
+
+import (
+	. "goa.design/goa/v3/dsl"
+	. "goa.design/goa-ai/dsl"
+)
+
+var _ = API("orders", func() {})
+
+var RefundTools = Toolset("refund_tools", func() {
+	Description("Order lookup and payment refund tools")
+	Tool("issue_refund", "Issue a payment refund", func() {
+		Args(func() {
+			Attribute("tenant_id", String)
+			Attribute("order_id", String)
+			Required("tenant_id", "order_id")
+		})
+		Return(func() {
+			Attribute("status", String)
+			Required("status")
+		})
+		Inject("tenant_id")
+		Confirmation(func() {
+			Title("Approve refund")
+			PromptTemplate("Approve {{ .order_id }}?")
+			DeniedResultTemplate(` + "`{\"status\":\"denied\"}`" + `)
+		})
+	})
+})
+
+var _ = Service("orders", func() {
+	Description("Public Orders HTTP and MCP service")
+	Agent("refund_agent", "Executes durable order refund workflows", func() {
+		Use(RefundTools)
+		RunPolicy(func() {
+			DefaultCaps(MaxToolCalls(6), MaxRecoveryTurns(2))
+			TimeBudget("2m")
+		})
+	})
+})
+`
+
 // seedArchitectureRefreshForTest binds authored architectureTestDesign facts to
 // the real draft's digest, source, module and provenance. Normal adoption saves
 // them; no caller bypasses the card's persistence or revision checks.

@@ -203,7 +203,7 @@ func TestWholeJourneyThroughTheProjectServer(t *testing.T) {
 		{"the starter project is committed", j.commitStarter},
 		{"the project server runs its team and opens the user's session", j.serveProject},
 		{"the guide adds a flow, proposes the change and the user confirms it", j.proposeAndConfirm},
-		{"the user starts the build and each worker reads its assignment", j.startBuild},
+		{"agreeing starts the build and each worker reads its assignment", j.startBuild},
 		{"a report for an earlier revision is refused", j.refuseEarlierReport},
 		{"verification before accepted tests is refused with the test writer's step",
 			j.refuseUnacceptedVerification},
@@ -360,6 +360,7 @@ func (j *wholeJourney) serveProject(t *testing.T) {
 		ListChangesEndpoint:     transport.ListChanges(),
 		GetChangeEndpoint:       transport.GetChange(),
 		ApproveMergeEndpoint:    transport.ApproveMerge(),
+		SetBuildPausedEndpoint:  transport.SetBuildPaused(),
 	}
 	seen, err := j.user.GetTeam(ctx)
 	require.NoError(t, err, "the user's session reads the team")
@@ -399,28 +400,20 @@ func (j *wholeJourney) proposeAndConfirm(t *testing.T) {
 		"the guide's flow is in its draft, not in the project's design")
 }
 
-// startBuild has the user start the build of the confirmed revision, build 1,
-// then connects the builder and the test writer with the roles and credentials
-// that start registered, and has each read its assignment. The start makes
-// both working copies on build 1's branches without showing in the project's
-// git status, and the test writer's first read, not the start, writes the
-// required tests into its copy.
+// startBuild waits for the build queue to start the build of the confirmed
+// revision, build 1, which agreeing queued, then connects the builder and the
+// test writer with the roles and credentials that start registered, and has
+// each read its assignment. The start makes both working copies on build 1's
+// branches without showing in the project's git status, and the test writer's
+// first read, not the start, writes the required tests into its copy.
 func (j *wholeJourney) startBuild(t *testing.T) {
-	started, err := j.user.StartBuild(stepContext(t, journeyStepWait), &genhighbay.StartBuildPayload{
-		ChangeID: journeyChangeID, RequestRevision: j.confirmed,
-	})
-	require.NoError(t, err)
-	assert.Equal(t, j.confirmed, started.Build.RequestRevision)
-	assert.True(t, started.Build.InForce)
-	assert.Equal(t, 2, started.Build.RequiredTestCount, "one test per finished flow")
-	assert.Equal(t, genhighbay.TestsKindAssigned, started.Build.TestWriter.Tests.Kind())
-	j.startedAt = started.Build.StartedAt
-	team, ok := started.Team.AsReady()
-	require.True(t, ok, "the team is ready: %s", started.Team.Kind())
-	handles := map[string]string{}
-	for _, role := range team.Roles {
-		handles[role.Role] = role.Handle
-	}
+	started := j.awaitQueuedBuild(t, journeyChangeID)
+	assert.Equal(t, j.confirmed, started.RequestRevision)
+	assert.True(t, started.InForce)
+	assert.Equal(t, 2, started.RequiredTestCount, "one test per finished flow")
+	assert.Equal(t, genhighbay.TestsKindAssigned, started.TestWriter.Tests.Kind())
+	j.startedAt = started.StartedAt
+	handles := j.awaitTeamHandles(t)
 
 	buildCopyDir := filepath.Join(j.dir, testwriter.BuilderRole.Folder)
 	assert.Equal(t, j.projectCommit, strings.TrimSpace(runTestGit(t, buildCopyDir, "rev-parse", "HEAD")))

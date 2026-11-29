@@ -47,8 +47,6 @@ type Endpoints struct {
 	GetTeamConversation         goa.Endpoint
 	SendTeamMessage             goa.Endpoint
 	StartTeamAgents             goa.Endpoint
-	InterruptTeamRole           goa.Endpoint
-	StopTeamRole                goa.Endpoint
 	RestartTeamRole             goa.Endpoint
 	CreateTerminalTicket        goa.Endpoint
 	AttachRoleTerminal          goa.Endpoint
@@ -56,6 +54,7 @@ type Endpoints struct {
 	DismissTeamNotice           goa.Endpoint
 	OpenViews                   goa.Endpoint
 	MergeChange                 goa.Endpoint
+	ApproveAndMerge             goa.Endpoint
 	ListChanges                 goa.Endpoint
 	WaitForChanges              goa.Endpoint
 	StartBuild                  goa.Endpoint
@@ -69,6 +68,8 @@ type Endpoints struct {
 	WaitForTestWriterAssignment goa.Endpoint
 	GetTestWriterAssignment     goa.Endpoint
 	ReportTestsFinished         goa.Endpoint
+	SetBuildQueue               goa.Endpoint
+	SetBuildPaused              goa.Endpoint
 	ReviewVerification          goa.Endpoint
 }
 
@@ -117,8 +118,6 @@ func NewEndpoints(s Service) *Endpoints {
 		GetTeamConversation:         NewGetTeamConversationEndpoint(s),
 		SendTeamMessage:             NewSendTeamMessageEndpoint(s),
 		StartTeamAgents:             NewStartTeamAgentsEndpoint(s),
-		InterruptTeamRole:           NewInterruptTeamRoleEndpoint(s),
-		StopTeamRole:                NewStopTeamRoleEndpoint(s),
 		RestartTeamRole:             NewRestartTeamRoleEndpoint(s),
 		CreateTerminalTicket:        NewCreateTerminalTicketEndpoint(s),
 		AttachRoleTerminal:          NewAttachRoleTerminalEndpoint(s),
@@ -126,6 +125,7 @@ func NewEndpoints(s Service) *Endpoints {
 		DismissTeamNotice:           NewDismissTeamNoticeEndpoint(s),
 		OpenViews:                   NewOpenViewsEndpoint(s),
 		MergeChange:                 NewMergeChangeEndpoint(s),
+		ApproveAndMerge:             NewApproveAndMergeEndpoint(s),
 		ListChanges:                 NewListChangesEndpoint(s),
 		WaitForChanges:              NewWaitForChangesEndpoint(s),
 		StartBuild:                  NewStartBuildEndpoint(s),
@@ -139,6 +139,8 @@ func NewEndpoints(s Service) *Endpoints {
 		WaitForTestWriterAssignment: NewWaitForTestWriterAssignmentEndpoint(s),
 		GetTestWriterAssignment:     NewGetTestWriterAssignmentEndpoint(s),
 		ReportTestsFinished:         NewReportTestsFinishedEndpoint(s),
+		SetBuildQueue:               NewSetBuildQueueEndpoint(s),
+		SetBuildPaused:              NewSetBuildPausedEndpoint(s),
 		ReviewVerification:          NewReviewVerificationEndpoint(s),
 	}
 }
@@ -177,8 +179,6 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GetTeamConversation = m(e.GetTeamConversation)
 	e.SendTeamMessage = m(e.SendTeamMessage)
 	e.StartTeamAgents = m(e.StartTeamAgents)
-	e.InterruptTeamRole = m(e.InterruptTeamRole)
-	e.StopTeamRole = m(e.StopTeamRole)
 	e.RestartTeamRole = m(e.RestartTeamRole)
 	e.CreateTerminalTicket = m(e.CreateTerminalTicket)
 	e.AttachRoleTerminal = m(e.AttachRoleTerminal)
@@ -186,6 +186,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.DismissTeamNotice = m(e.DismissTeamNotice)
 	e.OpenViews = m(e.OpenViews)
 	e.MergeChange = m(e.MergeChange)
+	e.ApproveAndMerge = m(e.ApproveAndMerge)
 	e.ListChanges = m(e.ListChanges)
 	e.WaitForChanges = m(e.WaitForChanges)
 	e.StartBuild = m(e.StartBuild)
@@ -199,6 +200,8 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.WaitForTestWriterAssignment = m(e.WaitForTestWriterAssignment)
 	e.GetTestWriterAssignment = m(e.GetTestWriterAssignment)
 	e.ReportTestsFinished = m(e.ReportTestsFinished)
+	e.SetBuildQueue = m(e.SetBuildQueue)
+	e.SetBuildPaused = m(e.SetBuildPaused)
 	e.ReviewVerification = m(e.ReviewVerification)
 }
 
@@ -479,24 +482,6 @@ func NewStartTeamAgentsEndpoint(s Service) goa.Endpoint {
 	}
 }
 
-// NewInterruptTeamRoleEndpoint returns an endpoint function that calls the
-// method "interrupt_team_role" of service "highbay".
-func NewInterruptTeamRoleEndpoint(s Service) goa.Endpoint {
-	return func(ctx context.Context, req any) (any, error) {
-		p := req.(*InterruptTeamRolePayload)
-		return nil, s.InterruptTeamRole(ctx, p)
-	}
-}
-
-// NewStopTeamRoleEndpoint returns an endpoint function that calls the method
-// "stop_team_role" of service "highbay".
-func NewStopTeamRoleEndpoint(s Service) goa.Endpoint {
-	return func(ctx context.Context, req any) (any, error) {
-		p := req.(*StopTeamRolePayload)
-		return nil, s.StopTeamRole(ctx, p)
-	}
-}
-
 // NewRestartTeamRoleEndpoint returns an endpoint function that calls the
 // method "restart_team_role" of service "highbay".
 func NewRestartTeamRoleEndpoint(s Service) goa.Endpoint {
@@ -555,6 +540,15 @@ func NewMergeChangeEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*MergeChangePayload)
 		return s.MergeChange(ctx, p)
+	}
+}
+
+// NewApproveAndMergeEndpoint returns an endpoint function that calls the
+// method "approve_and_merge" of service "highbay".
+func NewApproveAndMergeEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ApproveAndMergePayload)
+		return s.ApproveAndMerge(ctx, p)
 	}
 }
 
@@ -669,6 +663,24 @@ func NewReportTestsFinishedEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*ReportTestsFinishedPayload)
 		return s.ReportTestsFinished(ctx, p)
+	}
+}
+
+// NewSetBuildQueueEndpoint returns an endpoint function that calls the method
+// "set_build_queue" of service "highbay".
+func NewSetBuildQueueEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*SetBuildQueuePayload)
+		return s.SetBuildQueue(ctx, p)
+	}
+}
+
+// NewSetBuildPausedEndpoint returns an endpoint function that calls the method
+// "set_build_paused" of service "highbay".
+func NewSetBuildPausedEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*SetBuildPausedPayload)
+		return s.SetBuildPaused(ctx, p)
 	}
 }
 

@@ -36,6 +36,8 @@ type (
 		assignments controlplane.TeamAssignments
 		// assignmentsKnown is false when the latest assignment read failed.
 		assignmentsKnown bool
+		// activity keeps the most recent Highbay work step for each registered role.
+		activity map[string]*roleActivity
 		// notified maps a worker role to the assignment generation Highbay
 		// last told it about in Chorus.
 		notified map[string]string
@@ -44,6 +46,17 @@ type (
 		// Chorus keeps showing the guide as recently active for minutes
 		// after its program is gone, which must not count as a guide.
 		guideStopped time.Time
+	}
+	// roleActivity binds the step to its worker assignment when observed.
+	roleActivity struct {
+		changeID string
+		step     string
+		build    *controlplane.BuildIdentity
+		// pending is true until the operation accepts this step.
+		pending bool
+		// previous is the last accepted step in the same build or guide turn.
+		// Accepted steps have no previous pointer.
+		previous *roleActivity
 	}
 )
 
@@ -94,6 +107,7 @@ func (o *teamObservation) applyTerminals(update hc.StreamUpdate, project string)
 			return
 		case hc.StatusChanged:
 			terminal.Status, terminal.Records, terminal.Reported = change.Status, change.Records, change.Reported
+			o.clearGuideActivityIfWaiting(terminal)
 		case hc.TurnEnded:
 			terminal.Turn = change.Turn
 		case hc.TitleChanged:
@@ -123,6 +137,7 @@ func (o *teamObservation) replaceTerminals(terminals []hc.Terminal) {
 	o.terminals = make(map[string]hc.Terminal, len(terminals))
 	for _, terminal := range terminals {
 		o.terminals[terminal.Address] = terminal
+		o.clearGuideActivityIfWaiting(terminal)
 	}
 	o.terminalsKnown = true
 }
@@ -135,13 +150,22 @@ func (o *teamObservation) terminalsLost() {
 	o.terminals, o.terminalsKnown = nil, false
 }
 
-// chorusRead records the outcome of a Chorus read. A nil view with connected
-// true means nothing changed since the view already held.
-func (o *teamObservation) chorusRead(view *genchorus.SwarmView, connected bool) {
+// chorusRead records the outcome of a Chorus read. An external guide's own
+// watcher ends its visible work step. A nil view leaves prior facts intact.
+func (o *teamObservation) chorusRead(view *genchorus.SwarmView, connected bool, guide string) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if view != nil {
 		o.view = view
+		if guide != "" && o.watching(guide) {
+			liveGuide := false
+			for _, terminal := range o.terminals {
+				liveGuide = liveGuide || terminal.State == hc.StateLive && terminal.Labels[labelRole] == "guide"
+			}
+			if !liveGuide {
+				delete(o.activity, "guide")
+			}
+		}
 	}
 	o.chorusConnected = connected
 }
@@ -188,6 +212,7 @@ func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) 
 		state.HasTerminal = true
 	case len(live) == 1:
 		state.HasTerminal = true
+		state.TerminalManaged = live[0].Labels[labelManaged] == "true"
 		state.State, state.Attention = terminalState(now, live[0], shell)
 	case len(terminals) > 0:
 		// The role's program ended. That outranks Chorus, which shows an
@@ -208,7 +233,91 @@ func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) 
 	default:
 		state.State = "not_started"
 	}
+	if activeTeamState(state.State) && state.State != "waiting" {
+		o.applyRoleActivity(state)
+	}
 	return state
+}
+
+// recordRoleActivity publishes the build identity read by the control plane,
+// without waiting for the team supervisor to observe the new build.
+func (o *teamObservation) recordRoleActivity(
+	role, changeID, activity string, build *controlplane.BuildIdentity,
+) func(bool, string) {
+	o.mu.Lock()
+	previous := o.activity[role]
+	if previous != nil && previous.pending {
+		previous = previous.previous
+	}
+	if previous != nil && build != nil && (previous.build == nil || !sameBuild(*previous.build, *build)) {
+		previous = nil
+	}
+	step := &roleActivity{
+		changeID: changeID, step: activity, build: build,
+		pending: true, previous: previous,
+	}
+	if o.activity == nil {
+		o.activity = make(map[string]*roleActivity)
+	}
+	o.activity[role] = step
+	o.mu.Unlock()
+	return func(accepted bool, savedChangeID string) {
+		o.mu.Lock()
+		defer o.mu.Unlock()
+		if o.activity[role] != step {
+			return
+		}
+		if accepted {
+			next := *step
+			next.pending, next.previous = false, nil
+			if savedChangeID != "" {
+				next.changeID = savedChangeID
+			}
+			o.activity[role] = &next
+		} else if step.previous != nil {
+			o.activity[role] = step.previous
+		} else {
+			delete(o.activity, role)
+		}
+	}
+}
+
+// applyRoleActivity hides steps ended by newer or terminal assignment state.
+// An older supervisor read cannot hide a step on a newly published build.
+// The caller holds the observation's read lock.
+func (o *teamObservation) applyRoleActivity(state *genhighbay.TeamRoleState) {
+	step, known := o.activity[state.Role]
+	if !known {
+		return
+	}
+	if build := o.assignments.BuildIdentity; step.build != nil && o.assignmentsKnown && build != nil {
+		if !sameBuild(*step.build, *build) && !build.StartedAt.Before(step.build.StartedAt) {
+			return
+		}
+		if sameBuild(*step.build, *build) && (o.assignments.Merged || o.assignments.Dropped || !o.assignments.HasWork(state.Role)) {
+			return
+		}
+	}
+	state.Activity = &step.step
+	if step.changeID != "" {
+		state.ActiveChangeID = &step.changeID
+	}
+}
+
+// clearGuideActivityIfWaiting prevents an idle managed guide's last step
+// carrying into its next turn. o.mu is held by terminal observation writers.
+func (o *teamObservation) clearGuideActivityIfWaiting(terminal hc.Terminal) {
+	if terminal.Labels[labelRole] == "guide" && terminal.Status != nil &&
+		(terminal.Status.State == "idle" || terminal.Status.State == "done") {
+		delete(o.activity, "guide")
+	}
+}
+
+// clearRoleActivity removes the previous process's step before a replacement runs.
+func (o *teamObservation) clearRoleActivity(role string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	delete(o.activity, role)
 }
 
 // assignment is the role's assignment state. The guide has no assignments.

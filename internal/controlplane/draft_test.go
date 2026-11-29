@@ -29,6 +29,7 @@ import (
 // TestDraftFirstUsePreservesAnExistingFolder rejects an unknown published
 // folder before writing a marker, provenance or replacement design.
 func TestDraftFirstUsePreservesAnExistingFolder(t *testing.T) {
+	t.Parallel()
 	for _, marked := range []bool{false, true} {
 		t.Run(fmt.Sprintf("marked=%t", marked), func(t *testing.T) {
 			project := t.TempDir()
@@ -65,6 +66,7 @@ func TestDraftFirstUsePreservesAnExistingFolder(t *testing.T) {
 // TestDraftFirstUsePublishesCanonicalFilesAndProvenance checks the public
 // folder result, replacement of owned interrupted staging and restart read.
 func TestDraftFirstUsePublishesCanonicalFilesAndProvenance(t *testing.T) {
+	t.Parallel()
 	project := t.TempDir()
 	files := validWorkspaceStub("package design\nvar  A=1\n")
 	writeWorkspaceFiles(t, project, files)
@@ -108,6 +110,7 @@ func TestDraftFirstUsePublishesCanonicalFilesAndProvenance(t *testing.T) {
 // TestExistingDraftDoesNotReadOrRepairTheProject proves that unrelated links,
 // malformed source, and broken module text cannot contaminate a later refresh.
 func TestExistingDraftDoesNotReadOrRepairTheProject(t *testing.T) {
+	t.Parallel()
 	project := t.TempDir()
 	writeWorkspaceFiles(t, project, validWorkspaceStub("package design\nvar A = 1\n"))
 	cp := newControlPlane(t, Options{WorkspaceDir: project})
@@ -137,6 +140,7 @@ func TestExistingDraftDoesNotReadOrRepairTheProject(t *testing.T) {
 // TestDraftRefusesUnownedStagingAndLinkedFolders proves recovery never erases
 // an unrelated folder or follows a link outside the project.
 func TestDraftRefusesUnownedStagingAndLinkedFolders(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{draftStagingName, draftFolderName} {
 		t.Run(name, func(t *testing.T) {
 			project := t.TempDir()
@@ -170,6 +174,7 @@ func TestDraftRefusesUnownedStagingAndLinkedFolders(t *testing.T) {
 // TestDraftRetriesAStopBeforeTheFirstStagingMarker covers the only unmarked
 // staging folder safe to remove: one still empty after its Mkdir succeeded.
 func TestDraftRetriesAStopBeforeTheFirstStagingMarker(t *testing.T) {
+	t.Parallel()
 	project := t.TempDir()
 	writeWorkspaceFiles(t, project, validWorkspaceStub("package design\n"))
 	require.NoError(t, os.Mkdir(filepath.Join(project, draftStagingName), 0o700))
@@ -323,6 +328,7 @@ func TestDraftRevalidatesAfterUnlockedGit(t *testing.T) {
 // TestDraftInitialCommittedAndUncommittedVersionsEnterTogether proves an
 // uncommitted design neither hides S nor changes its initial entry ordering.
 func TestDraftInitialCommittedAndUncommittedVersionsEnterTogether(t *testing.T) {
+	t.Parallel()
 	project := t.TempDir()
 	writeWorkspaceFiles(t, project, validWorkspaceStub("package design\nvar A = 0\n"))
 	gitForLayoutTest(t, project, "init", "-q")
@@ -343,6 +349,7 @@ func TestDraftInitialCommittedAndUncommittedVersionsEnterTogether(t *testing.T) 
 // TestDraftCommittedWalkUsesTheProjectPrefixAndDesignExclusions preserves the
 // same file set as ReadDraft when the module is below the repository root.
 func TestDraftCommittedWalkUsesTheProjectPrefixAndDesignExclusions(t *testing.T) {
+	t.Parallel()
 	repo := t.TempDir()
 	project := filepath.Join(repo, "app")
 	writeWorkspaceFiles(t, project, validWorkspaceStub("package design\n"))
@@ -417,6 +424,7 @@ func TestRefreshReuseRequiresTheDraftAndTheList(t *testing.T) {
 // TestMissingDraftRestoresTheLatestEligibleRevision exercises confirmed,
 // waiting and declined stored revisions with real confirmation and decline.
 func TestMissingDraftRestoresTheLatestEligibleRevision(t *testing.T) {
+	t.Parallel()
 	for _, state := range []string{"confirmed", "waiting", "declined"} {
 		t.Run(state, func(t *testing.T) {
 			project := t.TempDir()
@@ -519,6 +527,7 @@ func saveCompleteRemakeCard(t *testing.T, cp *ControlPlane, id string) {
 // TestOlderDraftMarkerRemakesFromProject proves a new drop generation ignores
 // older eligible cards and clears the old take/recovery state before evaluation.
 func TestOlderDraftMarkerRemakesFromProject(t *testing.T) {
+	t.Parallel()
 	project := t.TempDir()
 	writeWorkspaceFiles(t, project, validWorkspaceStub("package design\nvar A = 1\n"))
 	cp := newControlPlane(t, Options{WorkspaceDir: project})
@@ -552,6 +561,7 @@ func TestOlderDraftMarkerRemakesFromProject(t *testing.T) {
 // TestMissingDraftAfterDropStillCapturesTheNewStartCommit covers a drop whose
 // previous folder was deleted before refresh could see the older marker.
 func TestMissingDraftAfterDropStillCapturesTheNewStartCommit(t *testing.T) {
+	t.Parallel()
 	project := t.TempDir()
 	writeWorkspaceFiles(t, project, validWorkspaceStub("package design\nvar A = 0\n"))
 	gitForLayoutTest(t, project, "init", "-q")
@@ -584,6 +594,7 @@ func TestMissingDraftAfterDropStillCapturesTheNewStartCommit(t *testing.T) {
 // TestDroppedDraftWithMissingIgnoreDoesNotRetainOldEdits covers a deleted
 // marker after Drop has published its start but before the draft was remade.
 func TestDroppedDraftWithMissingIgnoreDoesNotRetainOldEdits(t *testing.T) {
+	t.Parallel()
 	project := t.TempDir()
 	writeWorkspaceFiles(t, project, validWorkspaceStub("package design\nvar A = 1\n"))
 	cp := newControlPlane(t, Options{WorkspaceDir: project})
@@ -610,6 +621,7 @@ func TestDroppedDraftWithMissingIgnoreDoesNotRetainOldEdits(t *testing.T) {
 // each durable boundary, including the list-before-rename interval that must
 // never relabel the old dropped text as a new-generation draft.
 func TestDroppedUnmarkedDraftPublicationRecoversAtEveryStop(t *testing.T) {
+	t.Parallel()
 	for _, phase := range []string{"before removal", "after removal", "after list", "after rename"} {
 		t.Run(phase, func(t *testing.T) {
 			project := t.TempDir()
@@ -678,6 +690,7 @@ func TestDroppedUnmarkedDraftPublicationRecoversAtEveryStop(t *testing.T) {
 // writer after removal, proving the implementation's ordering rather than
 // merely reconstructing the expected durable states.
 func TestDroppedUnmarkedDraftIsRemovedBeforeTheListWrite(t *testing.T) {
+	t.Parallel()
 	for _, start := range []uint64{1, 2} {
 		t.Run(fmt.Sprint(start), func(t *testing.T) {
 			project := t.TempDir()

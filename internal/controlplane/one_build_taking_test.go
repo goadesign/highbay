@@ -17,6 +17,7 @@ import (
 // TestOneBuildSelectsTheNewestMatchingPassedRun exercises the real run reader,
 // including passes hidden by a newer failure and the exact start boundary.
 func TestOneBuildSelectsTheNewestMatchingPassedRun(t *testing.T) {
+	t.Parallel()
 	start := time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)
 	// Named fixture records keep the scenarios readable without depending on
 	// the run writer's report representation.
@@ -71,6 +72,7 @@ func TestOneBuildSelectsTheNewestMatchingPassedRun(t *testing.T) {
 // TestOneBuildDoesNotTreatUnreadableEvidenceAsUnfinished ensures a damaged
 // matching run fails the read instead of silently allowing a replacement.
 func TestOneBuildDoesNotTreatUnreadableEvidenceAsUnfinished(t *testing.T) {
+	t.Parallel()
 	runs := t.TempDir()
 	cp := newControlPlane(t, Options{RunsDir: runs})
 	card := mustPropose(t, cp, asCaller("alice@example.com", CallerGuide), "x", "Keep refunds bounded", refundAnalysis("Keep refunds bounded"))
@@ -88,6 +90,7 @@ func TestOneBuildDoesNotTreatUnreadableEvidenceAsUnfinished(t *testing.T) {
 // must not erase that pass, make the page unreadable, or require new consent.
 // The stacked native journey separately proves the actual verification run.
 func TestOneBuildPassRemainsReadableAfterItsBranchMovesOrDisappears(t *testing.T) {
+	t.Parallel()
 	for _, action := range []string{"moved", "deleted"} {
 		t.Run(action, func(t *testing.T) {
 			cfg := verificationConfig(t)

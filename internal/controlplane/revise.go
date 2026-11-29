@@ -105,10 +105,11 @@ func (c *ControlPlane) ReviseChange(
 	)
 	defer span.End()
 
-	// Phase 2: build the revision. The examples checked here are the ones the
-	// caller's request_revision names; Phase 3 saves only while that is still
-	// the latest revision, so they are still its examples then.
-	ambiguities, examples, preserved, err := revisedCardContent(p.ChangeID, latest.card.Examples, p.Analysis)
+	// Phase 2: build the revision. The examples and questions checked here
+	// are the ones the caller's request_revision names; Phase 3 saves only
+	// while that is still the latest revision, so they are still its examples
+	// and questions then.
+	ambiguities, examples, preserved, err := revisedCardContent(p.ChangeID, latest.card, p.Analysis)
 	if err != nil {
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1RejectedAnalysisSummary(true)))
 		return nil, genhighbay.MakeUnprocessable(fmt.Errorf("invalid analysis: %w", err))
@@ -285,14 +286,26 @@ func (c *ControlPlane) saveRevision(
 			return storedChangeCard{}, err
 		}
 	}
+	// The answers the user chose on the revised revision are read under this
+	// lock, so an answer recorded while the guide was drafting still binds
+	// the revision: it must implement the ones the user is waiting for, keep
+	// accepting the others on the questions it keeps, and it starts with
+	// every answer that still fits.
+	revisedFrom := current.latest().card
+	if err := checkRecordedAnswers(revisedFrom, current.answers, next.card.Ambiguities); err != nil {
+		span.SetAttributes(attribute.String("highbay.public_summary", cp1RejectedAnalysisSummary(true)))
+		return storedChangeCard{}, genhighbay.MakeUnprocessable(fmt.Errorf("invalid analysis: %w", err))
+	}
+	carried := carriedAnswers(revisedFrom, current.answers, next.card)
 	saved := storedChangeCard{
 		card: next.card, owner: principal.ID, designSource: next.designSource, stories: next.stories,
-		architecture: next.architecture, goMod: next.goMod, madeFrom: next.madeFrom,
+		architecture: next.architecture, goMod: next.goMod, madeFrom: next.madeFrom, answers: carried,
 	}
 	summary := "Revised Change Card (needs_confirmation)."
 	if current.card.Status == StatusConfirmed {
 		saved = current
 		saved.proposed = &next
+		saved.answers = carried
 		summary = "Proposed a revision beside the confirmed Change Card (needs the user's adoption)."
 	}
 	if err := c.cards.save(saved); err != nil {
@@ -333,6 +346,8 @@ func (c *ControlPlane) declineRevision(principal Principal, p *genhighbay.Declin
 		))
 	}
 	record.proposed = nil
+	// The recorded answers were for the proposal.
+	record.answers = nil
 	if err := c.cards.save(record); err != nil {
 		return storedChangeCard{}, err
 	}
@@ -348,12 +363,8 @@ func (c *ControlPlane) changeResult(ctx context.Context, record storedChangeCard
 	if err != nil {
 		return nil, err
 	}
-	if record.proposed == nil {
-		return card, nil
-	}
 	out := *card
-	out.ProposedRevision, err = proposedRevisionItem(record)
-	if err != nil {
+	if err := reportLatest(record, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -372,6 +383,7 @@ func proposedRevisionItem(record storedChangeCard) (*genhighbay.ProposedRevision
 		return nil, fmt.Errorf("change card %q: %w", record.card.ChangeID, err)
 	}
 	card := record.proposed.card
+	draftAnswers, pendingAnswers := record.answers.views(card.Ambiguities)
 	return &genhighbay.ProposedRevisionItem{
 		Prompt:             card.Prompt,
 		RevisionNote:       card.RevisionNote,
@@ -382,6 +394,8 @@ func proposedRevisionItem(record storedChangeCard) (*genhighbay.ProposedRevision
 		Stories:            card.Stories,
 		RequestRevision:    card.RequestRevision,
 		UIComposition:      card.UIComposition,
+		DraftAnswers:       draftAnswers,
+		PendingAnswers:     pendingAnswers,
 		ChangedDesignFiles: changed,
 	}, nil
 }

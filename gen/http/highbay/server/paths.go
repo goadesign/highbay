@@ -169,16 +169,6 @@ func StartTeamAgentsHighbayPath() string {
 	return "/team/agents"
 }
 
-// InterruptTeamRoleHighbayPath returns the URL path to the highbay service interrupt_team_role HTTP endpoint.
-func InterruptTeamRoleHighbayPath(role string) string {
-	return fmt.Sprintf("/team/roles/%v/interrupt", role)
-}
-
-// StopTeamRoleHighbayPath returns the URL path to the highbay service stop_team_role HTTP endpoint.
-func StopTeamRoleHighbayPath(role string) string {
-	return fmt.Sprintf("/team/roles/%v/stop", role)
-}
-
 // RestartTeamRoleHighbayPath returns the URL path to the highbay service restart_team_role HTTP endpoint.
 func RestartTeamRoleHighbayPath(role string) string {
 	return fmt.Sprintf("/team/roles/%v/restart", role)
@@ -212,6 +202,11 @@ func OpenViewsHighbayPath() string {
 // MergeChangeHighbayPath returns the URL path to the highbay service merge_change HTTP endpoint.
 func MergeChangeHighbayPath(changeID string) string {
 	return fmt.Sprintf("/changes/%v/merge", changeID)
+}
+
+// ApproveAndMergeHighbayPath returns the URL path to the highbay service approve_and_merge HTTP endpoint.
+func ApproveAndMergeHighbayPath(changeID string) string {
+	return fmt.Sprintf("/changes/%v/approve-and-merge", changeID)
 }
 
 // ListChangesHighbayPath returns the URL path to the highbay service list_changes HTTP endpoint.
@@ -277,6 +272,16 @@ func GetTestWriterAssignmentHighbayPath(changeID string) string {
 // ReportTestsFinishedHighbayPath returns the URL path to the highbay service report_tests_finished HTTP endpoint.
 func ReportTestsFinishedHighbayPath(changeID string) string {
 	return fmt.Sprintf("/assignments/test-writer/%v/finished", changeID)
+}
+
+// SetBuildQueueHighbayPath returns the URL path to the highbay service set_build_queue HTTP endpoint.
+func SetBuildQueueHighbayPath() string {
+	return "/builds/queue"
+}
+
+// SetBuildPausedHighbayPath returns the URL path to the highbay service set_build_paused HTTP endpoint.
+func SetBuildPausedHighbayPath() string {
+	return "/builds/paused"
 }
 
 // ReviewVerificationHighbayPath returns the URL path to the highbay service review_verification HTTP endpoint.

@@ -1108,12 +1108,15 @@ func unmarshalProjectTeamRoleResponseBodyToProjectProjectTeamRole(v *ProjectTeam
 // type *project.TeamRoleState from a value of type *TeamRoleStateResponseBody.
 func unmarshalTeamRoleStateResponseBodyToProjectTeamRoleState(v *TeamRoleStateResponseBody) *project.TeamRoleState {
 	res := &project.TeamRoleState{
-		Role:        *v.Role,
-		Handle:      *v.Handle,
-		HasTerminal: *v.HasTerminal,
-		State:       *v.State,
-		Attention:   *v.Attention,
-		Assignment:  *v.Assignment,
+		Role:            *v.Role,
+		Handle:          *v.Handle,
+		HasTerminal:     *v.HasTerminal,
+		TerminalManaged: *v.TerminalManaged,
+		State:           *v.State,
+		Attention:       *v.Attention,
+		Assignment:      *v.Assignment,
+		ActiveChangeID:  v.ActiveChangeID,
+		Activity:        v.Activity,
 	}
 	if v.Choice != nil {
 		res.Choice = unmarshalRoleAgentChoiceResponseBodyToProjectRoleAgentChoice(v.Choice)

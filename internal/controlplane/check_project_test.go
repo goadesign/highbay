@@ -53,6 +53,7 @@ func newPublishOp(t *testing.T, grant string, before map[string][]byte) *checkOp
 }
 
 func TestPublishManifest(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name        string
 		live        map[string]string
@@ -138,6 +139,7 @@ func TestPublishManifest(t *testing.T) {
 }
 
 func TestPublishManifestRefusesLiveSymlinkAndKeepsItsTarget(t *testing.T) {
+	t.Parallel()
 	// The live go.sum is a symlink to an operator file outside the
 	// workspace, which a go mod tidy run on the host would overwrite.
 	grant := realTempDir(t)
@@ -160,6 +162,7 @@ func TestPublishManifestRefusesLiveSymlinkAndKeepsItsTarget(t *testing.T) {
 }
 
 func TestPublishManifestWritesThroughTheHeldGrant(t *testing.T) {
+	t.Parallel()
 	// The workspace is renamed away and a new directory takes its path while
 	// go mod tidy runs: the write lands in the verified tree, not the
 	// replacement.
@@ -184,6 +187,7 @@ func TestPublishManifestWritesThroughTheHeldGrant(t *testing.T) {
 }
 
 func TestPublishManifestWritesThroughTheVerifiedNestedWorkspace(t *testing.T) {
+	t.Parallel()
 	// grant=/repo, workspace=/repo/app: app is replaced while go mod tidy
 	// runs. The write goes to the verified app, never the replacement.
 	repo := realTempDir(t)
@@ -213,6 +217,7 @@ func TestPublishManifestWritesThroughTheVerifiedNestedWorkspace(t *testing.T) {
 }
 
 func TestOpenLiveUsesTheSourceRootsAcceptedAtStartup(t *testing.T) {
+	t.Parallel()
 	parent := realTempDir(t)
 	repo := filepath.Join(parent, "repo")
 	writeTree(t, parent, map[string]string{
@@ -262,6 +267,7 @@ func TestOpenLiveUsesTheSourceRootsAcceptedAtStartup(t *testing.T) {
 }
 
 func TestOpenLiveRefusesAWorkspaceReparentedBeforeBinding(t *testing.T) {
+	t.Parallel()
 	// The server verified /repo/app; the same app directory is then moved
 	// under another parent before the operation binds its grant. Walking
 	// ".." from it reaches the other parent, which is not the accepted root.
@@ -284,6 +290,7 @@ func TestOpenLiveRefusesAWorkspaceReparentedBeforeBinding(t *testing.T) {
 }
 
 func TestCheckBindingAcceptsOtherSpellingsThroughTheStartupPipeline(t *testing.T) {
+	t.Parallel()
 	// The operator starts the server with a spelling the volume resolves to
 	// the stored directories, while Git reports the stored spelling of the
 	// working tree. New records both; the operation must still bind.
@@ -347,6 +354,7 @@ func TestPublishManifestRefusesWhileAnotherWriterHoldsTheDirectory(t *testing.T)
 	require.ErrorIs(t, err, errManifestConflict)
 	assert.Contains(t, err.Error(), "another update_dependencies is writing the directory of go.sum")
 	assert.False(t, changed)
+	require.NoError(t, syscall.Flock(holder, syscall.LOCK_UN))
 	require.NoError(t, syscall.Close(holder))
 
 	changed, err = first.publishManifest(context.Background(), "go.sum")
@@ -362,6 +370,7 @@ func TestPublishManifestRefusesWhileAnotherWriterHoldsTheDirectory(t *testing.T)
 }
 
 func TestOutputKeepsMultiByteCharactersWhole(t *testing.T) {
+	t.Parallel()
 	// "é" is two bytes; place one across the 16 KiB page boundary.
 	workDir := realTempDir(t)
 	id := strings.Repeat("ab", 16)
@@ -400,6 +409,7 @@ func TestOutputKeepsMultiByteCharactersWhole(t *testing.T) {
 }
 
 func TestCheckAdmissionIsOrderedWithClose(t *testing.T) {
+	t.Parallel()
 	cardsDir := filepath.Join(realTempDir(t), "cards")
 	cp, err := New(Options{
 		CardsDir:     cardsDir,
@@ -443,10 +453,55 @@ func TestCheckAdmissionIsOrderedWithClose(t *testing.T) {
 	assert.Len(t, entries, 1, "no new operation directory")
 }
 
+// TestCheckOperationsInUse checks a detached helper, an unconfirmed container,
+// and a damaged recovery record without contacting an engine.
+func TestCheckOperationsInUse(t *testing.T) {
+	t.Parallel()
+	cards := realTempDir(t)
+	id := strings.Repeat("a", 32)
+	dir := filepath.Join(cards, checkWorkFolder, id)
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+
+	inUse, err := CheckOperationsInUse(cards)
+	require.NoError(t, err)
+	assert.False(t, inUse)
+	fd, err := syscall.Open(dir, openDirFlags, 0)
+	require.NoError(t, err)
+	require.NoError(t, syscall.Flock(fd, syscall.LOCK_EX|syscall.LOCK_NB))
+	inUse, probeErr := CheckOperationsInUse(cards)
+	require.NoError(t, syscall.Flock(fd, syscall.LOCK_UN))
+	require.NoError(t, syscall.Close(fd))
+	require.NoError(t, probeErr)
+	assert.True(t, inUse, "a helper may hold the lock before writing its recovery record")
+
+	owner := checkOwner{
+		Version:    ownerVersion,
+		Docker:     "/fake/docker",
+		Host:       "unix:///fake/docker.sock",
+		Containers: []ownedContainer{{Name: "highbay-check-" + id + "-1", State: stateCreationAnswered}},
+	}
+	require.NoError(t, writeOwnerRecord(dir, owner))
+	inUse, err = CheckOperationsInUse(cards)
+	require.NoError(t, err)
+	assert.True(t, inUse, "an exited helper may leave a container behind")
+	owner.Containers = []ownedContainer{}
+	require.NoError(t, writeOwnerRecord(dir, owner))
+	inUse, err = CheckOperationsInUse(cards)
+	require.NoError(t, err)
+	assert.False(t, inUse)
+
+	path := filepath.Join(dir, ownerFile)
+	require.NoError(t, os.WriteFile(path, []byte("{"), 0o600))
+	_, err = CheckOperationsInUse(cards)
+	assert.ErrorContains(t, err, "kept the operation directory")
+	assert.FileExists(t, path)
+}
+
 // TestCheckFinishPreservesFailureCauses verifies that output recovery leaves
 // named error flags, joined capture and container failures, and timeout causes
 // available to callers without changing scratch retention.
 func TestCheckFinishPreservesFailureCauses(t *testing.T) {
+	t.Parallel()
 	for _, named := range []bool{false, true} {
 		for _, keepContainer := range []bool{false, true} {
 			t.Run(fmt.Sprintf("named=%t/keep_container=%t", named, keepContainer), func(t *testing.T) {
@@ -507,6 +562,7 @@ func TestCheckFinishPreservesFailureCauses(t *testing.T) {
 }
 
 func TestReadCheckOutputBudgetsTheTextTheCallerReceives(t *testing.T) {
+	t.Parallel()
 	// Arbitrary test output: invalid bytes (each becomes a 3-byte U+FFFD),
 	// multi-byte characters and ASCII, read through the generated HTTP
 	// client so the budget is checked after transport.
@@ -553,6 +609,7 @@ func TestReadCheckOutputBudgetsTheTextTheCallerReceives(t *testing.T) {
 }
 
 func TestReadCheckOutputRefusesDamagedOutput(t *testing.T) {
+	t.Parallel()
 	ctx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	cases := []struct {
 		name    string
@@ -582,6 +639,7 @@ func TestReadCheckOutputRefusesDamagedOutput(t *testing.T) {
 }
 
 func TestRecoverCheckOperationsKeepsScratchItCannotAttribute(t *testing.T) {
+	t.Parallel()
 	id := strings.Repeat("ef", 16)
 	cases := []struct {
 		name      string
@@ -636,6 +694,7 @@ func TestRecoverCheckOperationsKeepsScratchItCannotAttribute(t *testing.T) {
 // update_dependencies refuses to publish a go.mod that is a symlink and
 // leaves both the live link and its target unchanged.
 func TestPublishManifestRefusesALinkedGoModInTheCopy(t *testing.T) {
+	t.Parallel()
 	// A module whose go.mod is a symlink is checked, but update_dependencies
 	// never writes through or replaces the link.
 	grant := realTempDir(t)
@@ -669,6 +728,7 @@ func runGitForTest(t *testing.T, dir string, args ...string) {
 }
 
 func TestRecoverCheckOperationsRemovesScratchOfOperationsWithoutContainers(t *testing.T) {
+	t.Parallel()
 	// The server stopped after copying but before saving owner.json, so no
 	// container was ever created: the scratch goes, the output stays.
 	workDir := realTempDir(t)
@@ -685,6 +745,7 @@ func TestRecoverCheckOperationsRemovesScratchOfOperationsWithoutContainers(t *te
 }
 
 func TestNewRejectsANonPositiveCheckTimeout(t *testing.T) {
+	t.Parallel()
 	for _, timeout := range []time.Duration{0, -time.Second} {
 		_, err := New(Options{
 			CardsDir:     filepath.Join(realTempDir(t), "cards"),
@@ -774,6 +835,7 @@ func TestPublishManifestsStopsBeforeEachFileOnceCanceled(t *testing.T) {
 // TestNewRequiresACheckHelperWithAChecker checks that a control plane that
 // runs checks cannot be built without the launcher of its check helper.
 func TestNewRequiresACheckHelperWithAChecker(t *testing.T) {
+	t.Parallel()
 	_, err := New(Options{
 		CardsDir:     filepath.Join(realTempDir(t), "cards"),
 		WorkspaceDir: realTempDir(t),
@@ -789,6 +851,7 @@ func TestNewRequiresACheckHelperWithAChecker(t *testing.T) {
 // does not run checks starts without a check helper, and that its check
 // tools then report not_implemented.
 func TestNewNeedsNoCheckHelperWithoutAChecker(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{CardsDir: filepath.Join(realTempDir(t), "cards")})
 	ctx := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	_, err := cp.CheckProject(ctx)
@@ -798,6 +861,7 @@ func TestNewNeedsNoCheckHelperWithoutAChecker(t *testing.T) {
 }
 
 func TestCapWriterReportsWriteFailure(t *testing.T) {
+	t.Parallel()
 	dir := realTempDir(t)
 	w, err := newCapWriter(filepath.Join(dir, outputFile))
 	require.NoError(t, err)
@@ -823,6 +887,7 @@ func TestCapWriterReportsWriteFailure(t *testing.T) {
 }
 
 func TestResultMessagesAreBoundedAsAWhole(t *testing.T) {
+	t.Parallel()
 	newOp := func(t *testing.T, output string, dropped int64) *checkOperation {
 		t.Helper()
 		dir := realTempDir(t)
@@ -886,6 +951,7 @@ func TestResultMessagesAreBoundedAsAWhole(t *testing.T) {
 }
 
 func TestCheckToolsRequireAnAuthenticatedPrincipal(t *testing.T) {
+	t.Parallel()
 	workDir := realTempDir(t)
 	c := &ControlPlane{checkWorkDir: workDir}
 	_, err := c.CheckProject(context.Background())
@@ -903,6 +969,7 @@ func TestCheckToolsRequireAnAuthenticatedPrincipal(t *testing.T) {
 }
 
 func TestCapWriterRecordsGap(t *testing.T) {
+	t.Parallel()
 	dir := realTempDir(t)
 	w, err := newCapWriter(filepath.Join(dir, outputFile))
 	require.NoError(t, err)
@@ -922,6 +989,7 @@ func TestCapWriterRecordsGap(t *testing.T) {
 }
 
 func TestReadCheckOutputPages(t *testing.T) {
+	t.Parallel()
 	workDir := realTempDir(t)
 	id := strings.Repeat("ab", 16)
 	opDir := filepath.Join(workDir, id)

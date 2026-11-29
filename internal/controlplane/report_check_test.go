@@ -147,6 +147,7 @@ func accepting(context.Context, int) (testwriter.Verdict, error) { return testwr
 // records the tests once, carries the commit and the fixed sentence, and
 // makes both assignments unread.
 func TestAReportIsJudgedWithoutAnotherCall(t *testing.T) {
+	t.Parallel()
 	checking, release := make(chan int, 2), make(chan struct{})
 	tests := &standInCopy{check: func(_ context.Context, call int) (testwriter.Verdict, error) {
 		checking <- call
@@ -192,6 +193,7 @@ func TestAReportIsJudgedWithoutAnotherCall(t *testing.T) {
 // accepting first check records nothing on the tests branch; the second
 // report is checked after it, and the saved verdict is the second's.
 func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
+	t.Parallel()
 	for _, accept := range []bool{false, true} {
 		t.Run(map[bool]string{false: "findings", true: "accepted"}[accept], func(t *testing.T) {
 			checking, release := make(chan int, 2), make(chan struct{}, 2)
@@ -260,6 +262,7 @@ func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 // check records its commit: the report waits until the verdict is saved,
 // then counts as report 2, which is judged next.
 func TestAReportDuringRecordWaitsAndKeepsItsNumber(t *testing.T) {
+	t.Parallel()
 	recording, release := make(chan int, 2), make(chan struct{})
 	tests := &standInCopy{check: accepting, record: func(_ context.Context, call int, _ string) (string, error) {
 		recording <- call
@@ -305,6 +308,7 @@ func TestAReportDuringRecordWaitsAndKeepsItsNumber(t *testing.T) {
 // report's own wake is spent on the first judgment, so only the retry can
 // wake the checker again.
 func TestAVerdictThatCannotBeSavedIsJudgedAgain(t *testing.T) {
+	t.Parallel()
 	checking, release := make(chan int, 2), make(chan struct{}, 2)
 	tests := &standInCopy{check: func(_ context.Context, call int) (testwriter.Verdict, error) {
 		checking <- call
@@ -379,6 +383,7 @@ func TestRetriesAfterAFailedSaveAreBounded(t *testing.T) {
 // by itself, and once the build can be read it is judged and its verdict
 // saved.
 func TestAReportedBuildThatCouldNotBeReadIsJudgedOnceItCanBe(t *testing.T) {
+	t.Parallel()
 	for _, place := range []string{"the scan", "the judgment's read"} {
 		t.Run(place, func(t *testing.T) {
 			exporter := tracetest.NewInMemoryExporter()
@@ -426,6 +431,7 @@ func TestAReportedBuildThatCouldNotBeReadIsJudgedOnceItCanBe(t *testing.T) {
 // read, the next wake judges it, and that round starts the count again: a
 // build left unreadable afterwards gets the same number of retries.
 func TestRetriesAfterAFailedReadAreBounded(t *testing.T) {
+	t.Parallel()
 	exporter := tracetest.NewInMemoryExporter()
 	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
 	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
@@ -473,6 +479,7 @@ func TestRetriesAfterAFailedReadAreBounded(t *testing.T) {
 // build again is refused as busy, because the check holds the working-copy
 // turn, and succeeds once the check has ended.
 func TestABuildStartIsRefusedDuringACheck(t *testing.T) {
+	t.Parallel()
 	checking, release := make(chan int, 1), make(chan struct{})
 	tests := &standInCopy{check: func(_ context.Context, call int) (testwriter.Verdict, error) {
 		checking <- call
@@ -501,6 +508,7 @@ func TestABuildStartIsRefusedDuringACheck(t *testing.T) {
 // so the verdict is that the check could not run, with the step to build
 // again.
 func TestAStoppedServerSavesNothingAndARestartedOneJudges(t *testing.T) {
+	t.Parallel()
 	checking, ended := make(chan int, 1), make(chan struct{})
 	tests := &standInCopy{check: func(ctx context.Context, call int) (testwriter.Verdict, error) {
 		checking <- call
@@ -543,6 +551,7 @@ func TestAStoppedServerSavesNothingAndARestartedOneJudges(t *testing.T) {
 // owner, writes the required tests again and saves its own verdict for the
 // report, with the module's finding for the test writer to fix.
 func TestAReportIsJudgedThroughTheProductionCopy(t *testing.T) {
+	t.Parallel()
 	eval := map[string]string{
 		"go.mod":           fmt.Sprintf("module example.com/shop/eval\n\ngo 1.27.3\n\nrequire goa.design/goa/v3 %s\n", testmodule.HighbayVersion(t, "goa.design/goa/v3")),
 		"design/design.go": buildProbeDesign,
@@ -600,6 +609,7 @@ func TestAReportIsJudgedThroughTheProductionCopy(t *testing.T) {
 // limit and the user's step. A check that ends with its context at the limit
 // could not run either, while findings given at the limit stand.
 func TestTheWholeCheckLimit(t *testing.T) {
+	t.Parallel()
 	const limit = 500 * time.Millisecond
 	sleepThen := func(d time.Duration, v testwriter.Verdict) func(context.Context, int) (testwriter.Verdict, error) {
 		return func(context.Context, int) (testwriter.Verdict, error) {
@@ -646,6 +656,7 @@ func TestTheWholeCheckLimit(t *testing.T) {
 // assignment becomes unread and the builder's stays read. An author's
 // failure from Prepare is a finding instead, recorded as no error.
 func TestACheckThatCannotRunNamesTheUsersStep(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name       string
 		copyErr    error
@@ -727,6 +738,7 @@ func TestACheckThatCannotRunNamesTheUsersStep(t *testing.T) {
 // saying why, the findings read is refused, and the build, saved as
 // reported, is never judged.
 func TestStoredEvaluatorProjectsNeverJudge(t *testing.T) {
+	t.Parallel()
 	cp, revision := newReportFixture(t, Options{BuildCacheDir: t.TempDir(), Verification: &VerificationConfig{RunsDir: t.TempDir()}}, &standInCopy{})
 	tests := asCaller("alice@example.com", CallerTestWriter)
 	report := &genhighbay.ReportTestsFinishedPayload{ChangeID: "chg", RequestRevision: revision, CoverageStatements: []*genhighbay.TestCoverageStatement{}}
@@ -757,6 +769,7 @@ func TestStoredEvaluatorProjectsNeverJudge(t *testing.T) {
 // may make and no tool offers. Once the tests are reported again, the
 // findings read is refused.
 func TestOnlyTheTestWriterAndTheUserReadFindings(t *testing.T) {
+	t.Parallel()
 	const finding = "RefundOverLimit is not implemented"
 	cp, revision := newReportFixture(t, Options{}, &standInCopy{})
 	srv := roleServer(t, cp)
@@ -807,6 +820,7 @@ func TestOnlyTheTestWriterAndTheUserReadFindings(t *testing.T) {
 // writes through the generated client's validation of an accepted result,
 // which allows only the design's sentence.
 func TestAcceptedTestsCarryTheContractsSentence(t *testing.T) {
+	t.Parallel()
 	commit, at := standInCommit, "2026-11-13T09:30:00Z"
 	for _, tc := range []struct {
 		sentence string
@@ -825,6 +839,7 @@ func TestAcceptedTestsCarryTheContractsSentence(t *testing.T) {
 // leave the builder's read; an acceptance finishes the test writer's work and
 // owes the builder a read of a generation it never had.
 func TestVerdictsGiveSupervisionNewGenerations(t *testing.T) {
+	t.Parallel()
 	answers := []testwriter.Verdict{needsChanges("RefundOverLimit is not implemented"), {}}
 	tests := &standInCopy{check: func(_ context.Context, call int) (testwriter.Verdict, error) { return answers[call-1], nil }}
 	cp, revision := newReportFixture(t, Options{}, tests)
@@ -872,6 +887,7 @@ func TestVerdictsGiveSupervisionNewGenerations(t *testing.T) {
 //     in could_not_run naming the lock file in Step;
 //   - if Record fails for any non-lock reason, Record is attempted only once.
 func TestARecordWithAnOnBranchLockRetriesOnlyRecord(t *testing.T) {
+	t.Parallel()
 	t.Run("lock removed during retries ends accepted with one commit", func(t *testing.T) {
 		repo, project, cp, _ := reviewProject(t, Options{})
 		cp.reports.retry = 20 * time.Millisecond
@@ -895,19 +911,23 @@ func TestARecordWithAnOnBranchLockRetriesOnlyRecord(t *testing.T) {
 		require.NoError(t, os.WriteFile(filepath.Join(testsDir, "eval", "accepted_test.go"), []byte("package eval\n"), 0o600))
 		runGitForTest(t, testsDir, "add", "eval/accepted_test.go")
 		tree := productionBuildGit(t, testsDir, "write-tree")
+		commit := productionBuildGit(t, testsDir, "commit-tree", "--no-gpg-sign", tree, "-p", tip, "-m", "Add accepted tests")
 
 		standIn = &standInCopy{
 			check: accepting,
 			record: func(ctx context.Context, call int, _ string) (string, error) {
-				commit := productionBuildGit(t, testsDir, "commit-tree", "--no-gpg-sign", tree, "-p", tip, "-m", "Add accepted tests")
 				_, err := runGitRead(ctx, testsDir, "--git-dir="+testsGitDir, "--work-tree="+testsDir, "read-tree", commit)
 				if err != nil {
 					if call == 1 {
-						require.NoError(t, os.Remove(lockFile))
+						if rmErr := os.Remove(lockFile); rmErr != nil {
+							return "", rmErr
+						}
 					}
 					return "", &testwriter.IndexLockError{Path: lockFile, Err: err}
 				}
-				runGitForTest(t, testsDir, "update-ref", "refs/heads/highbay/tests-1", commit, tip)
+				if _, err := runGitRead(ctx, testsDir, "update-ref", "refs/heads/highbay/tests-1", commit, tip); err != nil {
+					return "", err
+				}
 				return commit, nil
 			},
 		}
@@ -954,10 +974,10 @@ func TestARecordWithAnOnBranchLockRetriesOnlyRecord(t *testing.T) {
 		require.NoError(t, os.WriteFile(filepath.Join(testsDir, "eval", "accepted_test.go"), []byte("package eval\n"), 0o600))
 		runGitForTest(t, testsDir, "add", "eval/accepted_test.go")
 		tree := productionBuildGit(t, testsDir, "write-tree")
+		commit := productionBuildGit(t, testsDir, "commit-tree", "--no-gpg-sign", tree, "-p", tip, "-m", "Add accepted tests")
 		standIn = &standInCopy{
 			check: accepting,
 			record: func(ctx context.Context, _ int, _ string) (string, error) {
-				commit := productionBuildGit(t, testsDir, "commit-tree", "--no-gpg-sign", tree, "-p", tip, "-m", "Add accepted tests")
 				_, err := runGitRead(ctx, testsDir, "--git-dir="+testsGitDir, "--work-tree="+testsDir, "read-tree", commit)
 				if err != nil {
 					return "", &testwriter.IndexLockError{Path: lockFile, Err: err}

@@ -17,6 +17,7 @@ import (
 // TestBuildDesignSynchronizesOnlyOwnedFiles covers addition, replacement,
 // deletion and replay without modifying tests, nested modules or manifests.
 func TestBuildDesignSynchronizesOnlyOwnedFiles(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	preserved := map[string]string{
 		"design/design_test.go":      "package design // builder's test\n",
@@ -61,6 +62,7 @@ func TestBuildDesignSynchronizesOnlyOwnedFiles(t *testing.T) {
 // TestBuildDesignDoesNotWriteThroughHardLinks keeps an alias outside the
 // design unchanged when its owned name receives the agreed source.
 func TestBuildDesignDoesNotWriteThroughHardLinks(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	module := filepath.Join(dir, "module")
 	writeBuildDesignFixture(t, module, "design/design.go", "package design // original\n")
@@ -83,6 +85,7 @@ func TestBuildDesignDoesNotWriteThroughHardLinks(t *testing.T) {
 // TestBuildDesignRefusesPathsOutsideItsOwnership rejects corrupt saved paths
 // before any existing design file can be replaced or removed.
 func TestBuildDesignRefusesPathsOutsideItsOwnership(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{
 		"../outside.go", "/design/file.go", "./design/file.go", "go.mod",
 		"design/design_test.go", "design/testdata/file.go", "design/.hidden/file.go",
@@ -105,6 +108,7 @@ func TestBuildDesignRefusesPathsOutsideItsOwnership(t *testing.T) {
 // TestBuildDesignRefusesLinksAndNestedModules preserves linked targets and
 // excluded module contents, including a special file that must never block.
 func TestBuildDesignRefusesLinksAndNestedModules(t *testing.T) {
+	t.Parallel()
 	for _, kind := range []string{"design link", "directory link", "file link", "nested module", "FIFO"} {
 		t.Run(kind, func(t *testing.T) {
 			dir := t.TempDir()
@@ -149,6 +153,7 @@ func TestBuildDesignRefusesLinksAndNestedModules(t *testing.T) {
 
 // TestBuildDesignCanceledLeavesFiles proves cancellation precedes the design walk.
 func TestBuildDesignCanceledLeavesFiles(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	writeBuildDesignFixture(t, dir, "design/current.go", "package design // kept\n")
 	root, err := os.OpenRoot(dir)

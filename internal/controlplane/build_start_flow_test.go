@@ -32,6 +32,7 @@ import (
 // TestStartBuildOrdersItsOwners observes the saved record at role registration,
 // the saved Story at generation, and the released turn at the window boundary.
 func TestStartBuildOrdersItsOwners(t *testing.T) {
+	t.Parallel()
 	f := &teamServiceFixture{}
 	cp := newBuildControlPlane(t, Options{Team: &TeamBinding{Owner: "alice@example.com", Service: f}})
 	card := saveBuildStoryCard(t, cp, "chg", StatusConfirmed, refundStory("Agreed flow"))
@@ -105,6 +106,7 @@ func TestStartBuildOrdersItsOwners(t *testing.T) {
 // failures and reports made while required tests are being generated on the
 // marking read.
 func TestStartBuildKeepsPostSaveOutcomes(t *testing.T) {
+	t.Parallel()
 	for _, scenario := range []string{"author", "operational", "reported during generation"} {
 		t.Run(scenario, func(t *testing.T) {
 			cp := newBuildControlPlane(t, Options{})
@@ -157,6 +159,7 @@ func TestStartBuildKeepsPostSaveOutcomes(t *testing.T) {
 // failure no case names gives no private text, and its cause is on the read's
 // span. Each reason holds no absolute path and each step fits the contract.
 func TestAPreparationThatCouldNotRunSaysWhatFailed(t *testing.T) {
+	t.Parallel()
 	const buildAgain = "Build this change again on the views page."
 	cases := []struct {
 		name string
@@ -243,6 +246,7 @@ func TestAPreparationThatCouldNotRunSaysWhatFailed(t *testing.T) {
 // TestStartBuildRefusalsReachTheHTTPConsumer exercises all seven ordinary named
 // errors, their status, actionable suffix, and the absence of saved/team effects.
 func TestStartBuildRefusalsReachTheHTTPConsumer(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{"not_repository", "no_commit", "no_test_layout", "git_identity_missing", "copy_folder_in_use", "tests_branch_in_use", "working_copy_busy"} {
 		t.Run(name, func(t *testing.T) {
 			cp := newBuildControlPlane(t, Options{})
@@ -308,6 +312,7 @@ func TestStartBuildRefusalsReachTheHTTPConsumer(t *testing.T) {
 // TestStartBuildOwnerPrecedesTheTurn denies another owner even while the owner
 // is busy, without saving a build.
 func TestStartBuildOwnerPrecedesTheTurn(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	card := buildableChange(t, cp, "chg")
 	cp.workingCopyTurn <- struct{}{}
@@ -322,6 +327,7 @@ func TestStartBuildOwnerPrecedesTheTurn(t *testing.T) {
 // identity (which every build needs for its builder copy), and takes both copy
 // turns.
 func TestStartBuildStoredEvaluatorBypassesWriterPrerequisites(t *testing.T) {
+	t.Parallel()
 	f := &teamServiceFixture{}
 	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(),
 		Verification: &VerificationConfig{RunsDir: t.TempDir()},
@@ -368,6 +374,7 @@ func TestStartBuildStoredEvaluatorBypassesWriterPrerequisites(t *testing.T) {
 // become ready after registration leaves the build saved, and that the
 // owner's typed cause selects the step start_build returns.
 func TestStartBuildTeamWarningsKeepTheSavedBuild(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		err  error
@@ -405,6 +412,7 @@ func TestStartBuildTeamWarningsKeepTheSavedBuild(t *testing.T) {
 // accepted preparation before stores close; reopening proves the interrupted
 // verdict and role mode persisted.
 func TestStartBuildOwnsItsAcceptedLifetime(t *testing.T) {
+	t.Parallel()
 	for _, stopServer := range []bool{false, true} {
 		t.Run(fmt.Sprint("server_stop=", stopServer), func(t *testing.T) {
 			cards := t.TempDir()
@@ -474,6 +482,7 @@ func TestStartBuildOwnsItsAcceptedLifetime(t *testing.T) {
 // at and above the production five-minute deadline. Real filesystem effects and
 // the ordinary context timer still run; no real deadline sleep occurs.
 func TestStartBuildDeadlineBoundaries(t *testing.T) {
+	t.Parallel()
 	for _, elapsed := range []time.Duration{defaultBuildStartTimeout - time.Nanosecond, defaultBuildStartTimeout, defaultBuildStartTimeout + time.Nanosecond} {
 		t.Run(elapsed.String(), func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {

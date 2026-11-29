@@ -26,6 +26,7 @@ import (
 // run against one current selection, including an older matching run when the
 // newest run is stale, and preserves test-writer access without accepted tests.
 func TestVerificationCurrentInputsFollowWrittenSelection(t *testing.T) {
+	t.Parallel()
 	runsDir := t.TempDir()
 	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(),
 		RunsDir:         runsDir,
@@ -130,6 +131,7 @@ func TestVerificationCurrentInputsFollowWrittenSelection(t *testing.T) {
 // TestVerificationCurrentInputsUseFullStoredTuple verifies evaluator identity
 // even without a build. Each reopened server has one immutable selection.
 func TestVerificationCurrentInputsUseFullStoredTuple(t *testing.T) {
+	t.Parallel()
 	cardsDir, runsDir := t.TempDir(), t.TempDir()
 	plan := verify.Plan{SuiteCommit: strings.Repeat("2", 40)}
 	opts := func(selected verify.Plan) Options {
@@ -182,6 +184,7 @@ func TestVerificationCurrentInputsUseFullStoredTuple(t *testing.T) {
 // TestVerificationCurrentInputsSafeFailures keeps run authorization ahead of
 // current-record reads and treats unreadable owned inputs as unknown errors.
 func TestVerificationCurrentInputsSafeFailures(t *testing.T) {
+	t.Parallel()
 	for _, damaged := range []string{"card", "build", "unreadable card", "unreadable build"} {
 		t.Run(damaged, func(t *testing.T) {
 			exporter := tracetest.NewInMemoryExporter()
@@ -249,6 +252,7 @@ func TestVerificationCurrentInputsSafeFailures(t *testing.T) {
 // TestVerificationCurrentInputsIgnoreForeignCard preserves authorized history
 // when the current card belongs to another principal; its build is never read.
 func TestVerificationCurrentInputsIgnoreForeignCard(t *testing.T) {
+	t.Parallel()
 	runsDir := t.TempDir()
 	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(),
 		RunsDir:         runsDir,
@@ -272,6 +276,7 @@ func TestVerificationCurrentInputsIgnoreForeignCard(t *testing.T) {
 // the entry's earliest current-input read must fail safely before a supervisor
 // accepts a run, while preserving its raw failure on the operation span.
 func TestVerifyChangeReadsCurrentInputsBeforeAcceptance(t *testing.T) {
+	t.Parallel()
 	for _, damaged := range []string{"malformed build", "linked build"} {
 		t.Run(damaged, func(t *testing.T) {
 			exporter := tracetest.NewInMemoryExporter()
@@ -334,6 +339,7 @@ func editVerificationRequest(t *testing.T, runsDir, runID string, edit func(*ver
 // TestDroppedWrittenBuildMakesVerificationInputsNonCurrent exercises all
 // three user-facing readers while retaining the historical report.
 func TestDroppedWrittenBuildMakesVerificationInputsNonCurrent(t *testing.T) {
+	t.Parallel()
 	runs := t.TempDir()
 	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), RunsDir: runs, WrittenTestRuns: &WrittenTestRuns{ReportDir: t.TempDir(), Timeout: time.Minute}})
 	card := buildableChange(t, cp, "chg")

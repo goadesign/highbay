@@ -93,76 +93,11 @@ func (s *Server) StopWorkers(ctx context.Context, build controlplane.BuildIdenti
 		return teamUnavailable(ctx, "dial_terminals", "hc")
 	}
 	for _, role := range []string{"builder", "test_writer"} {
-		if _, _, err := s.removeManagedRoleTerminals(ctx, client, role); err != nil {
+		if err := s.removeManagedRoleTerminals(ctx, client, role); err != nil {
 			return teamUnavailable(ctx, "stop_workers", "hc")
 		}
 	}
 	s.team.lastStopped = build
-	return nil
-}
-
-// InterruptRole presses the stop key in the role's running terminal. It
-// returns role_not_running when the role has no running terminal.
-func (s *Server) InterruptRole(ctx context.Context, role string) error {
-	ctx, cancel := s.acceptedTeamContext(ctx)
-	defer cancel()
-	ctx, span := otel.Tracer("highbay/project").Start(ctx, "highbay.project.interrupt_role")
-	defer span.End()
-	span.SetAttributes(attribute.String("team.role", role))
-	if s.teamClosed() || ctx.Err() != nil {
-		return userTeamError(teamUnavailable(ctx, "lifetime", "stopping"))
-	}
-	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
-	if err != nil {
-		return userTeamError(teamUnavailable(ctx, "dial_terminals", "hc"))
-	}
-	terminals, err := s.listRoleTerminals(ctx, client, role)
-	if err != nil {
-		return userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
-	}
-	for _, terminal := range terminals {
-		if terminal.State != hc.StateLive {
-			continue
-		}
-		_, err := client.Interrupt(ctx, terminal.Address)
-		switch {
-		case err == nil:
-			return nil
-		case errors.Is(err, hc.ErrFinished), errors.Is(err, hc.ErrNotFound):
-			// It ended between the list and the key press.
-		default:
-			return userTeamError(teamUnavailable(ctx, "interrupt", "hc"))
-		}
-	}
-	return genhighbay.MakeRoleNotRunning(errors.New("that role has no running terminal to interrupt"))
-}
-
-// StopRole ends and removes the terminal Highbay started for role, so the
-// role can be started again. It returns role_not_running when Highbay runs no
-// terminal for the role; a session the user attached is theirs to end, and
-// is left exactly as it is.
-func (s *Server) StopRole(ctx context.Context, role string) error {
-	ctx, cancel := s.acceptedTeamContext(ctx)
-	defer cancel()
-	ctx, span := otel.Tracer("highbay/project").Start(ctx, "highbay.project.stop_role")
-	defer span.End()
-	span.SetAttributes(attribute.String("team.role", role))
-	s.team.Lock()
-	defer s.team.Unlock()
-	if s.team.closed || ctx.Err() != nil {
-		return userTeamError(teamUnavailable(ctx, "lifetime", "stopping"))
-	}
-	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
-	if err != nil {
-		return userTeamError(teamUnavailable(ctx, "dial_terminals", "hc"))
-	}
-	removed, _, err := s.removeManagedRoleTerminals(ctx, client, role)
-	if err != nil {
-		return userTeamError(teamUnavailable(ctx, "stop_role", "hc"))
-	}
-	if removed == 0 {
-		return genhighbay.MakeRoleNotRunning(errors.New("Highbay runs no terminal for that role"))
-	}
 	return nil
 }
 
@@ -223,7 +158,7 @@ func (s *Server) RestartRole(ctx context.Context, role string, requested *genhig
 	if err := s.prepareWorkerTrust(ctx, record, []teamRole{target}, choices, true); err != nil {
 		return err
 	}
-	if _, _, err := s.removeManagedRoleTerminals(ctx, client, role); err != nil {
+	if err := s.removeManagedRoleTerminals(ctx, client, role); err != nil {
 		return userTeamError(teamUnavailable(ctx, "stop_role", "hc"))
 	}
 	return s.startRoles(ctx, record, []teamRole{target}, choices, false)
@@ -263,7 +198,7 @@ func clearedRoleLabels() map[string]string {
 
 // guideAlreadyRunning preserves the running guide session.
 func guideAlreadyRunning() error {
-	return genhighbay.MakeUnprocessable(errors.New("the current guide session is already running"))
+	return genhighbay.MakeUnprocessable(errors.New("The Architect is already running."))
 }
 
 // sameBuild compares the saved change and timestamp, regardless of time location.
@@ -361,11 +296,13 @@ func (s *Server) startRole(
 	}
 	labels := roleLabels(record, role)
 	labels[labelManaged] = "true"
+	s.team.observed.clearRoleActivity(role.Role)
 	_, err = client.Run(ctx, hc.RunRequest{
 		Argv:          argv,
 		Cwd:           role.Folder,
 		Env:           s.team.dependencies.AgentEnv,
 		Labels:        labels,
+		Size:          &hc.Size{Cols: 100, Rows: 32},
 		NoParent:      true,
 		OutliveParent: true,
 		NoNotify:      true,
@@ -416,31 +353,28 @@ func (s *Server) replaceRoleTerminals(ctx context.Context, client TeamTerminals,
 }
 
 // removeManagedRoleTerminals ends and removes the terminals Highbay started
-// for role and reports how many it removed. It touches no other terminal: a
-// session the user attached keeps running and keeps its labels. attached
-// reports whether such a session is live. Ending the guide's terminal is
-// recorded, so the guide's last activity in Chorus stops counting.
-func (s *Server) removeManagedRoleTerminals(
-	ctx context.Context, client TeamTerminals, role string,
-) (removed int, attached bool, err error) {
+// for role. It touches no other terminal: a session the user attached keeps
+// running and keeps its labels. Ending the guide's terminal is recorded so the
+// guide's last activity in Chorus stops counting before a new terminal starts.
+func (s *Server) removeManagedRoleTerminals(ctx context.Context, client TeamTerminals, role string) error {
 	terminals, err := s.listRoleTerminals(ctx, client, role)
 	if err != nil {
-		return 0, false, err
+		return err
 	}
+	removed := 0
 	for _, terminal := range terminals {
 		if terminal.Labels[labelManaged] != "true" {
-			attached = attached || terminal.State == hc.StateLive
 			continue
 		}
 		if err := s.removeTerminal(ctx, client, terminal); err != nil {
-			return removed, attached, err
+			return err
 		}
 		removed++
 	}
 	if role == "guide" && removed > 0 {
 		s.team.observed.guideEnded(s.now())
 	}
-	return removed, attached, nil
+	return nil
 }
 
 // removeTerminal ends terminal's program when it still runs and removes the
@@ -455,13 +389,6 @@ func (s *Server) removeTerminal(ctx context.Context, client TeamTerminals, termi
 		return err
 	}
 	return nil
-}
-
-// teamClosed reports whether the server closed its team.
-func (s *Server) teamClosed() bool {
-	s.team.Lock()
-	defer s.team.Unlock()
-	return s.team.closed
 }
 
 // prepareWorkerTrust checks explicit client restrictions and pre-populates

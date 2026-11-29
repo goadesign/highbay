@@ -173,8 +173,8 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	// new installed-client discovery, notice preference and merge operations.
 	httpOnly := []string{"wait_for_changes", "start_build", "drop_build", "get_model_connection",
 		"get_test_findings", "get_team", "start_team_agents", "hand_over_model_settings",
-		"list_team_agent_options", "dismiss_team_notice", "merge_change",
-		"get_team_conversation", "send_team_message", "interrupt_team_role", "stop_team_role", "restart_team_role",
+		"list_team_agent_options", "dismiss_team_notice", "merge_change", "approve_and_merge", "set_build_queue", "set_build_paused",
+		"get_team_conversation", "send_team_message", "restart_team_role",
 		"create_terminal_ticket", "attach_role_terminal"}
 	assert.Len(t, toolNames, len(genhighbay.MethodNames)-len(rawResources)-len(httpOnly))
 	for _, operation := range httpOnly {

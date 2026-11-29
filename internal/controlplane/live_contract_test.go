@@ -23,6 +23,7 @@ import (
 // TestLiveStartRefusesUnauthorizedCardsWithoutWaiting proves entry checks
 // precede liveMu: an unrelated start cannot make these callers wait for it.
 func TestLiveStartRefusesUnauthorizedCardsWithoutWaiting(t *testing.T) {
+	t.Parallel()
 	cp, root := newLiveControlPlane(t, "serve")
 	saveBuildStoryCard(t, cp, "chg-unconfirmed", StatusNeedsConfirmation, refundStory("Refund waits"))
 	cases := []struct {
@@ -59,6 +60,7 @@ func TestLiveStartRefusesUnauthorizedCardsWithoutWaiting(t *testing.T) {
 // TestLiveStartRefusalsPreserveTheRunningTarget checks a failed caller cannot
 // unbind the target or discard the drafts already applied to it.
 func TestLiveStartRefusalsPreserveTheRunningTarget(t *testing.T) {
+	t.Parallel()
 	cp, root := newLiveControlPlane(t, "serve")
 	builder := asCaller("alice@example.com", CallerBuilder)
 	started, err := cp.StartLiveTarget(builder, &genhighbay.StartLiveTargetPayload{
@@ -97,6 +99,7 @@ func TestLiveStartRefusalsPreserveTheRunningTarget(t *testing.T) {
 // cannot trigger compilation without a usable model; stored fixtures above
 // continue to start without a model choice, using their builder-only build.
 func TestWrittenLiveStartNeedsAModelBeforeLaunching(t *testing.T) {
+	t.Parallel()
 	self, err := os.Executable()
 	require.NoError(t, err)
 	root := realTempDir(t)
@@ -246,6 +249,7 @@ func TestAQueuedLiveStartUsesTheCurrentAcceptedTestsAndModel(t *testing.T) {
 // TestGatewayAddressValidationPreservesThePreviousChoice validates syntax at
 // Apply, without resolving names or sending traffic to the chosen gateway.
 func TestGatewayAddressValidationPreservesThePreviousChoice(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	user := asCaller("alice@example.com", CallerUser)
 	for _, address := range []string{"model.local:1", "127.0.0.1:65535", "[::1]:9090"} {
@@ -290,6 +294,7 @@ func TestGatewayAddressValidationPreservesThePreviousChoice(t *testing.T) {
 // TestEndedLiveTargetRetainsOnlyItsPublicObservation covers read/reload,
 // refusal preservation, successful Stop and server restart lifetimes.
 func TestEndedLiveTargetRetainsOnlyItsPublicObservation(t *testing.T) {
+	t.Parallel()
 	cp, root := newLiveControlPlane(t, "serve-settings")
 	const header = "X-Test-Secret: sentinel-ended-header-a71b"
 	handOverSettings(t, cp, &genhighbay.HandOverModelSettingsPayload{Anthropic: map[string]string{
@@ -390,6 +395,7 @@ func TestEndedLiveTargetRetainsOnlyItsPublicObservation(t *testing.T) {
 // TestEndedPublicationNeverLooksLikeNoTarget coordinates output EOF with
 // cleanup and exercises both read consumers throughout the transition.
 func TestEndedPublicationNeverLooksLikeNoTarget(t *testing.T) {
+	t.Parallel()
 	cp, _ := newLiveControlPlane(t, "serve")
 	builder := asCaller("alice@example.com", CallerBuilder)
 	started, err := cp.StartLiveTarget(builder, &genhighbay.StartLiveTargetPayload{
@@ -437,6 +443,7 @@ func TestEndedPublicationNeverLooksLikeNoTarget(t *testing.T) {
 // TestAcceptedReplacementDoesNotReviveTheOlderEnd verifies an accepted new
 // attempt owns its failure, even when the executor cannot be launched.
 func TestAcceptedReplacementDoesNotReviveTheOlderEnd(t *testing.T) {
+	t.Parallel()
 	cp, _ := newLiveControlPlane(t, "serve")
 	builder := asCaller("alice@example.com", CallerBuilder)
 	started, err := cp.StartLiveTarget(builder, &genhighbay.StartLiveTargetPayload{
@@ -463,6 +470,7 @@ func TestAcceptedReplacementDoesNotReviveTheOlderEnd(t *testing.T) {
 // TestLiveWithoutVerificationKeepsItsUnavailableRefusal covers an embedding
 // that supplies a launch command but no verification profile.
 func TestLiveWithoutVerificationKeepsItsUnavailableRefusal(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{Live: &LiveConfig{Command: []string{"unused"}}})
 	_, err := cp.StartLiveTarget(asCaller("alice@example.com", CallerBuilder), &genhighbay.StartLiveTargetPayload{
 		ChangeID: "unknown", CandidateCommit: strings.Repeat("a", 40),

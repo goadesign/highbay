@@ -41,7 +41,8 @@ var operationRoles = map[string][]CallerKind{
 	// The page reads whether a newer release exists. The page and the
 	// highbay update command may each install one.
 	"get_update_status": {CallerUser}, "apply_update": {CallerUser, CallerManagement},
-	"open_views": {CallerUser, CallerGuide}, "merge_change": {CallerUser},
+	"open_views": {CallerUser, CallerGuide}, "merge_change": {CallerUser}, "approve_and_merge": {CallerUser},
+	"set_build_queue": {CallerUser}, "set_build_paused": {CallerUser},
 	"list_team_agent_options": {CallerUser}, "dismiss_team_notice": {CallerUser},
 	"hand_over_model_settings": {CallerManagement}, "confirm_intent": {CallerUser}, "approve_merge": {CallerUser}, "configure_model": {CallerUser},
 	"update_draft": {CallerGuide}, "drop_build": {CallerUser},
@@ -66,7 +67,7 @@ var operationRoles = map[string][]CallerKind{
 	// The conversation and the terminals are the user's alone: an agent reads
 	// and posts through Chorus, and never types into another role's terminal.
 	"get_team_conversation": {CallerUser}, "send_team_message": {CallerUser},
-	"interrupt_team_role": {CallerUser}, "stop_team_role": {CallerUser}, "restart_team_role": {CallerUser},
+	"restart_team_role":      {CallerUser},
 	"create_terminal_ticket": {CallerUser}, "attach_role_terminal": {CallerUser},
 	"start_build": {CallerUser}, "get_build": {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter}, "get_test_findings": {CallerUser},
 	// get_builder_assignment and get_test_writer_assignment are GET routes that
@@ -92,7 +93,9 @@ func OperationAllowed(kind CallerKind, operation string) bool {
 }
 
 // authorizeOperation refuses before the operation touches domain state.
-func authorizeOperation(name string, next goa.Endpoint, recorder trace.Tracer) goa.Endpoint {
+func authorizeOperation(
+	name string, next goa.Endpoint, recorder trace.Tracer, begin operationActivity,
+) goa.Endpoint {
 	return func(ctx context.Context, req any) (result any, err error) {
 		ctx, span := recorder.Start(ctx, "highbay.request."+name)
 		defer span.End()
@@ -107,13 +110,23 @@ func authorizeOperation(name string, next goa.Endpoint, recorder trace.Tracer) g
 		if !ok || !OperationAllowed(principal.Kind, name) {
 			return nil, genhighbay.MakeForbidden(fmt.Errorf("caller may not call %s", name))
 		}
-		return next(ctx, req)
+		var accepted bool
+		if begin != nil {
+			if finish := begin(principal, name, req); finish != nil {
+				defer func() { finish(result, accepted) }()
+			}
+		}
+		result, err = next(ctx, req)
+		accepted = err == nil
+		return result, err
 	}
 }
 
 // applyOperationPolicy wraps the one endpoint set supplied to both generated transports.
-func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer) {
-	wrap := func(name string, next goa.Endpoint) goa.Endpoint { return authorizeOperation(name, next, recorder) }
+func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin operationActivity) {
+	wrap := func(name string, next goa.Endpoint) goa.Endpoint {
+		return authorizeOperation(name, next, recorder, begin)
+	}
 	e.GoldenPath = wrap("golden_path", e.GoldenPath)
 	e.ProposeChange = wrap("propose_change", e.ProposeChange)
 	e.ReviseChange = wrap("revise_change", e.ReviseChange)
@@ -146,14 +159,15 @@ func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer) {
 	e.GetTeam = wrap("get_team", e.GetTeam)
 	e.GetTeamConversation = wrap("get_team_conversation", e.GetTeamConversation)
 	e.SendTeamMessage = wrap("send_team_message", e.SendTeamMessage)
-	e.InterruptTeamRole = wrap("interrupt_team_role", e.InterruptTeamRole)
-	e.StopTeamRole = wrap("stop_team_role", e.StopTeamRole)
 	e.RestartTeamRole = wrap("restart_team_role", e.RestartTeamRole)
 	e.CreateTerminalTicket = wrap("create_terminal_ticket", e.CreateTerminalTicket)
 	e.AttachRoleTerminal = wrap("attach_role_terminal", e.AttachRoleTerminal)
 	e.StartTeamAgents = wrap("start_team_agents", e.StartTeamAgents)
 	e.OpenViews = wrap("open_views", e.OpenViews)
 	e.MergeChange = wrap("merge_change", e.MergeChange)
+	e.ApproveAndMerge = wrap("approve_and_merge", e.ApproveAndMerge)
+	e.SetBuildQueue = wrap("set_build_queue", e.SetBuildQueue)
+	e.SetBuildPaused = wrap("set_build_paused", e.SetBuildPaused)
 	e.ListTeamAgentOptions = wrap("list_team_agent_options", e.ListTeamAgentOptions)
 	e.DismissTeamNotice = wrap("dismiss_team_notice", e.DismissTeamNotice)
 	e.DropBuild = wrap("drop_build", e.DropBuild)

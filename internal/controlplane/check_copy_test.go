@@ -85,6 +85,7 @@ func caseInsensitive(t *testing.T, dir string) bool {
 }
 
 func TestCopyGrantCopiesLiveTree(t *testing.T) {
+	t.Parallel()
 	grant := realTempDir(t)
 	writeTree(t, grant, map[string]string{
 		"go.mod":                      "module example.com/shop\n",
@@ -122,6 +123,7 @@ func TestCopyGrantCopiesLiveTree(t *testing.T) {
 }
 
 func TestCopyGrantWorkspaceInsideMonorepo(t *testing.T) {
+	t.Parallel()
 	grant := realTempDir(t)
 	writeTree(t, grant, map[string]string{
 		"lib/go.mod":           "module example.com/lib\n",
@@ -136,6 +138,7 @@ func TestCopyGrantWorkspaceInsideMonorepo(t *testing.T) {
 }
 
 func TestCopyEntryReportsVanishedEntry(t *testing.T) {
+	t.Parallel()
 	grant := realTempDir(t)
 	fd, err := syscall.Open(grant, openDirFlags, 0)
 	require.NoError(t, err)
@@ -148,6 +151,7 @@ func TestCopyEntryReportsVanishedEntry(t *testing.T) {
 }
 
 func TestCopyGrantExcludesProtectedDirectoryAliases(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name        string
 		insensitive bool
@@ -209,6 +213,7 @@ func TestCopyGrantExcludesProtectedDirectoryAliases(t *testing.T) {
 }
 
 func TestCopyGrantStopsWhenTheOperationEnds(t *testing.T) {
+	t.Parallel()
 	grant := realTempDir(t)
 	writeTree(t, grant, map[string]string{"go.mod": "module example.com/shop\n", "big.bin": strings.Repeat("x", 1<<20)})
 	ctx, cancel := context.WithCancel(context.Background())
@@ -238,6 +243,7 @@ func (r *endlessReader) Read(p []byte) (int, error) {
 }
 
 func TestCopyEntryDecidesProtectedAliasWhenItOpensTheEntry(t *testing.T) {
+	t.Parallel()
 	// The directory was listed with .HIGHBAY in it; .HIGHBAY is then replaced by
 	// a new directory before its entry is decided. The decision uses the
 	// current kernel resolution, so the replacement is still excluded.
@@ -262,6 +268,7 @@ func TestCopyEntryDecidesProtectedAliasWhenItOpensTheEntry(t *testing.T) {
 }
 
 func TestCopyGrantRefusesAReplacedNestedWorkspace(t *testing.T) {
+	t.Parallel()
 	// grant=/repo, workspace=/repo/app: app is replaced after the server
 	// verified it, so the copy refuses instead of reading the replacement.
 	grant := realTempDir(t)
@@ -284,6 +291,7 @@ func TestCopyGrantRefusesAReplacedNestedWorkspace(t *testing.T) {
 // for its own go commands, and that the link is copied raw and never
 // recorded as a publishable manifest.
 func TestCopyGrantTreatsSymlinkedGoModAsAModule(t *testing.T) {
+	t.Parallel()
 	// A directory with a go.mod symlink gets its own go commands; the link is
 	// copied raw, and Go in the container resolves it and decides which
 	// module owns the directory's packages.
@@ -311,6 +319,7 @@ func TestCopyGrantTreatsSymlinkedGoModAsAModule(t *testing.T) {
 // openEntry opens regular files and directories for reading, opens symbolic
 // links without following them, and opens FIFOs without blocking.
 func TestOpenEntryHandlesRegularFileDirectorySymlinkAndFIFO(t *testing.T) {
+	t.Parallel()
 	dir := realTempDir(t)
 	writeTree(t, dir, map[string]string{
 		"go.mod":        "module example.com/shop\n",
@@ -380,6 +389,7 @@ func TestOpenEntryHandlesRegularFileDirectorySymlinkAndFIFO(t *testing.T) {
 // openEntry does not report ENOENT (which isProtectedEntry would treat as a
 // missing .git/.highbay directory) and copyGrant does not report errSourceChanged.
 func TestCopyGrantWithoutProc(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS != "linux" {
 		t.Skip("Linux-only /proc check")
 	}

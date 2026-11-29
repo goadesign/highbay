@@ -117,7 +117,7 @@ func TestSuperviseFollowsChorus(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "connected", team.ChorusStatus)
 
-		_, err = server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{To: "team", Text: "Hello"})
+		_, err = server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{To: "team", Text: "Hello"}, nil)
 		require.NoError(t, err)
 		time.Sleep(time.Second)
 		synctest.Wait()

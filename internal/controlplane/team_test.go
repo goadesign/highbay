@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -38,16 +39,17 @@ type teamServiceFixture struct {
 	bound        AssignmentReader
 	supervise    func(context.Context, AssignmentReader) error
 	// Action hooks return owner refusals without a terminal or external process.
-	register  func(context.Context, BuildFolders) error
-	start     func(context.Context) (*genhighbay.ProjectTeam, error)
-	options   func(context.Context) ([]*genhighbay.InstalledAgentOption, error)
-	dismiss   func(context.Context, string) error
-	send      func(context.Context, *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error)
-	interrupt func(context.Context, string) error
+	register func(context.Context, BuildFolders) error
+	start    func(context.Context) (*genhighbay.ProjectTeam, error)
+	options  func(context.Context) ([]*genhighbay.InstalledAgentOption, error)
+	dismiss  func(context.Context, string) error
+	send     func(context.Context, *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error)
 	// choices captures the last selection crossing the CP-to-team owner boundary.
 	choices map[string]*genhighbay.RoleAgentChoice
 	// sent is the last message SendMessage received.
 	sent *genhighbay.SendTeamMessagePayload
+	// sentAnswers are the recorded answers SendMessage received with sent.
+	sentAnswers []RequestedAnswer
 	// attached is the last payload AttachTerminal received.
 	attached *genhighbay.AttachRoleTerminalPayload
 	// typed counts the input frames AttachTerminal received from viewers.
@@ -115,11 +117,12 @@ func (f *teamServiceFixture) ReadConversation(context.Context) (*genhighbay.Team
 
 // SendMessage records the user's message and returns it as Chorus would save it.
 func (f *teamServiceFixture) SendMessage(
-	ctx context.Context, p *genhighbay.SendTeamMessagePayload,
+	ctx context.Context, p *genhighbay.SendTeamMessagePayload, answers []RequestedAnswer,
 ) (*genhighbay.TeamMessage, error) {
 	f.mu.Lock()
 	f.calls = append(f.calls, "send:"+p.To)
 	f.sent = p
+	f.sentAnswers = answers
 	send := f.send
 	f.mu.Unlock()
 	if send != nil {
@@ -147,26 +150,6 @@ func (f *teamServiceFixture) StartAgents(ctx context.Context, choices map[string
 		return start(ctx)
 	}
 	return &genhighbay.ProjectTeam{Team: "team", Step: "The fixture agents have started.", Roles: []*genhighbay.ProjectTeamRole{}}, nil
-}
-
-// InterruptRole records which role's stop key the user pressed.
-func (f *teamServiceFixture) InterruptRole(ctx context.Context, role string) error {
-	f.mu.Lock()
-	f.calls = append(f.calls, "interrupt:"+role)
-	interrupt := f.interrupt
-	f.mu.Unlock()
-	if interrupt != nil {
-		return interrupt(ctx, role)
-	}
-	return nil
-}
-
-// StopRole records which role's terminal the user ended.
-func (f *teamServiceFixture) StopRole(_ context.Context, role string) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.calls = append(f.calls, "stop:"+role)
-	return nil
 }
 
 // RestartRole records which role the user restarted and with which coding
@@ -286,6 +269,43 @@ func (f *teamServiceFixture) BindAssignments(read AssignmentReader) {
 	f.bound = read
 }
 
+// RecordRoleActivity updates the fixture's role snapshot after a work step.
+func (f *teamServiceFixture) RecordRoleActivity(role, changeID, activity string, _ *BuildIdentity) func(bool, string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i, state := range f.snapshot.Roles {
+		if state.Role == role {
+			roles := slices.Clone(f.snapshot.Roles)
+			next := *state
+			next.ActiveChangeID = nil
+			if changeID != "" {
+				next.ActiveChangeID = &changeID
+			}
+			next.Activity = &activity
+			roles[i] = &next
+			f.snapshot.Roles = roles
+			return func(accepted bool, savedChangeID string) {
+				f.mu.Lock()
+				defer f.mu.Unlock()
+				if i < len(f.snapshot.Roles) && f.snapshot.Roles[i] == &next {
+					roles := slices.Clone(f.snapshot.Roles)
+					if accepted {
+						saved := next
+						if savedChangeID != "" {
+							saved.ActiveChangeID = &savedChangeID
+						}
+						roles[i] = &saved
+					} else {
+						roles[i] = state
+					}
+					f.snapshot.Roles = roles
+				}
+			}
+		}
+	}
+	return nil
+}
+
 // Supervise is a bounded stand-in that ends when its owner does.
 func (f *teamServiceFixture) Supervise(ctx context.Context, read AssignmentReader) error {
 	if f.supervise != nil {
@@ -312,6 +332,7 @@ func testTeamBinding() *TeamBinding {
 // TestTeamAgentOptionsReturnsBuildRoles binds discovery to the saved evaluator
 // contract, rather than guessing needed roles from currently running panes.
 func TestTeamAgentOptionsReturnsBuildRoles(t *testing.T) {
+	t.Parallel()
 	for _, stored := range []bool{false, true} {
 		t.Run(fmt.Sprint(stored), func(t *testing.T) {
 			opts := Options{Team: &TeamBinding{Owner: "owner", Service: &teamServiceFixture{}}}
@@ -342,13 +363,13 @@ func TestTeamAgentOptionsReturnsBuildRoles(t *testing.T) {
 // The terminal stream's route is a WebSocket upgrade; TestRoleTerminalStream
 // sends it.
 func TestTeamUserTransport(t *testing.T) {
+	t.Parallel()
 	routes := []struct{ method, path, body string }{
 		{"GET", "/team", ""},
 		{"GET", "/team/conversation", ""},
 		{"POST", "/team/messages", `{"to":"builder","text":"Please rerun the checks."}`},
 		{"POST", "/team/agents", `{}`},
-		{"POST", "/team/roles/builder/interrupt", ""},
-		{"POST", "/team/roles/builder/stop", ""},
+		{"POST", "/team/roles/builder/restart", `{}`},
 		{"POST", "/team/roles/builder/terminal-ticket", ""},
 		{"GET", "/team/agent-options", ""},
 		{"POST", "/team/notices/dismiss", `{"notice":"single_agent_family"}`},
@@ -370,13 +391,13 @@ func TestTeamUserTransport(t *testing.T) {
 			if kind == CallerUser {
 				assert.Equal(t, []string{
 					"read", "conversation", "send:builder", "start",
-					"interrupt:builder", "stop:builder", "ticket:builder",
+					"restart:builder:saved", "ticket:builder",
 				}, f.recorded())
 			} else {
 				assert.Empty(t, f.recorded())
 			}
 			response := httptest.NewRecorder()
-			handler.ServeHTTP(response, httptest.NewRequest("POST", "/team/roles/other/interrupt", nil))
+			handler.ServeHTTP(response, httptest.NewRequest("POST", "/team/roles/other/restart", strings.NewReader("{}")))
 			assert.Equal(t, 400, response.Code)
 		})
 	}
@@ -386,16 +407,16 @@ func TestTeamUserTransport(t *testing.T) {
 		owner                  *teamServiceFixture
 	}{
 		{
-			name: "role_not_running", path: "/team/roles/builder/interrupt",
-			call: "interrupt:builder", status: http.StatusConflict,
-			owner: &teamServiceFixture{interrupt: func(context.Context, string) error {
-				return genhighbay.MakeRoleNotRunning(errors.New("the builder has no running terminal to interrupt"))
-			}},
+			name: "role_not_running", path: "/team/roles/builder/restart", body: `{}`,
+			call: "restart:builder:saved", status: http.StatusConflict,
+			owner: &teamServiceFixture{restartErr: genhighbay.MakeRoleNotRunning(
+				errors.New("that role runs in a session Highbay did not start; restart it there"),
+			)},
 		},
 		{
 			name: "team_unavailable", path: "/team/agents", body: `{}`, call: "start", status: http.StatusServiceUnavailable,
 			owner: &teamServiceFixture{start: func(context.Context) (*genhighbay.ProjectTeam, error) {
-				return nil, genhighbay.MakeTeamUnavailable(errors.New("run chorus up, then try again"))
+				return nil, genhighbay.MakeTeamUnavailable(errors.New("run chorus status to see the error (highbay up installs and starts it), then try again"))
 			}},
 		},
 	} {
@@ -419,6 +440,7 @@ func TestTeamUserTransport(t *testing.T) {
 // TestTeamAgentChangeListDescription exposes only readable facts to an agent;
 // its opaque version must not instruct the agent to read the user-only team API.
 func TestTeamAgentChangeListDescription(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	server := httptest.NewServer(NewHTTPHandler(cp, fixtureCredentials(map[string]Principal{"builder": {ID: "owner", Kind: CallerBuilder}})))
 	defer server.Close()
@@ -447,6 +469,7 @@ func TestTeamAgentChangeListDescription(t *testing.T) {
 // TestTeamUserResourceOwner refuses another user principal before the single
 // bound project owner sees any read or action, independently of caller purpose.
 func TestTeamUserResourceOwner(t *testing.T) {
+	t.Parallel()
 	f := &teamServiceFixture{}
 	cp := newControlPlane(t, Options{Team: &TeamBinding{Owner: "alice", Service: f}})
 	handler := NewHTTPHandler(cp, func(*http.Request) (Principal, error) {
@@ -467,6 +490,7 @@ func TestTeamUserResourceOwner(t *testing.T) {
 // TestTeamVersionBelongsToResourceOwner keeps other owners' change-list waits
 // independent of the bound team's activity and never reads that team for them.
 func TestTeamVersionBelongsToResourceOwner(t *testing.T) {
+	t.Parallel()
 	f := &teamServiceFixture{snapshot: genhighbay.TeamSnapshot{Team: "team"}}
 	cp := newControlPlane(t, Options{Team: &TeamBinding{Owner: "alice", Service: f}})
 	cp.changesWait = time.Millisecond
@@ -495,6 +519,7 @@ func TestTeamVersionBelongsToResourceOwner(t *testing.T) {
 // TestTeamAssignmentGenerations reads only the binding's owner, preserves stale
 // revision debt, and proves neither inspection nor a failed read marks it read.
 func TestTeamAssignmentGenerations(t *testing.T) {
+	t.Parallel()
 	f := &teamServiceFixture{}
 	opts := Options{CardsDir: t.TempDir(), WorkspaceDir: t.TempDir(),
 		Team: &TeamBinding{Owner: "alice@example.com", Service: f}}
@@ -556,6 +581,7 @@ func TestTeamAssignmentGenerations(t *testing.T) {
 // projection: a stored evaluator has no test-writer work, but still owes the
 // builder's read. Ordinary projects continue to owe both unread assignments.
 func TestTeamAssignmentGenerationsMatchBuildWork(t *testing.T) {
+	t.Parallel()
 	for _, stored := range []bool{false, true} {
 		t.Run(map[bool]string{false: "ordinary project", true: "stored evaluator"}[stored], func(t *testing.T) {
 			opts := Options{Team: &TeamBinding{Owner: "alice@example.com", Service: &teamServiceFixture{}}}
@@ -614,6 +640,7 @@ func TestTeamAssignmentGenerationsMatchBuildWork(t *testing.T) {
 // TestTeamSupervisorOwnedShutdown proves startup admission, cancel and drain
 // happen even without Live configured, and failures have a bounded retry delay.
 func TestTeamSupervisorOwnedShutdown(t *testing.T) {
+	t.Parallel()
 	for _, early := range []bool{false, true} {
 		t.Run(map[bool]string{false: "drain", true: "early return"}[early], func(t *testing.T) {
 			started := make(chan struct{}, 2)
@@ -654,6 +681,7 @@ func TestTeamSupervisorOwnedShutdown(t *testing.T) {
 // TestTeamSupervisorNormalOwnerCompletion ends the worker without a failure
 // or a retry when the project's independent lifetime finishes before CP.Close.
 func TestTeamSupervisorNormalOwnerCompletion(t *testing.T) {
+	t.Parallel()
 	exporter := tracetest.NewInMemoryExporter()
 	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
 	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
@@ -686,6 +714,7 @@ func TestTeamSupervisorNormalOwnerCompletion(t *testing.T) {
 // team fact and the conversation, each changed alone, and neither its request
 // nor its inner span reaches bounded history.
 func TestTeamWaitingVersionAndHistory(t *testing.T) {
+	t.Parallel()
 	exporter := tracetest.NewInMemoryExporter()
 	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
 	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
@@ -698,7 +727,7 @@ func TestTeamWaitingVersionAndHistory(t *testing.T) {
 	list, err := cp.ListChanges(user)
 	require.NoError(t, err)
 	endpoints := genhighbay.NewEndpoints(cp)
-	applyOperationPolicy(endpoints, cp.tracer("test"))
+	applyOperationPolicy(endpoints, cp.tracer("test"), cp.beginOperationActivity)
 	for _, tc := range []struct {
 		name string
 		// change replaces one fact of the fixture while its lock is held.
@@ -707,7 +736,10 @@ func TestTeamWaitingVersionAndHistory(t *testing.T) {
 		{"state", func(role *genhighbay.TeamRoleState) { role.State = "needs_you" }},
 		{"attention", func(role *genhighbay.TeamRoleState) { role.Attention = "permission" }},
 		{"terminal", func(role *genhighbay.TeamRoleState) { role.HasTerminal = true }},
+		{"terminal managed", func(role *genhighbay.TeamRoleState) { role.TerminalManaged = true }},
 		{"assignment", func(role *genhighbay.TeamRoleState) { role.Assignment = "unread" }},
+		{"active change", func(role *genhighbay.TeamRoleState) { role.ActiveChangeID = new("chg-1") }},
+		{"activity", func(role *genhighbay.TeamRoleState) { role.Activity = new("Writing code") }},
 		{"chorus status", func(*genhighbay.TeamRoleState) { f.snapshot.ChorusStatus = "unavailable" }},
 		{"conversation message", func(*genhighbay.TeamRoleState) {
 			f.conversation.Messages = []*genhighbay.TeamMessage{fixtureTeamMessage("The tests are accepted.")}
@@ -745,6 +777,7 @@ func TestTeamWaitingVersionAndHistory(t *testing.T) {
 // supervision worker, so a team request arriving before Supervise runs still
 // reads the control plane's assignments.
 func TestTeamBindAssignmentsBeforeSupervise(t *testing.T) {
+	t.Parallel()
 	superviseGate := make(chan struct{})
 	f := &teamServiceFixture{}
 	f.supervise = func(ctx context.Context, _ AssignmentReader) error {
@@ -784,6 +817,7 @@ func TestTeamBindAssignmentsBeforeSupervise(t *testing.T) {
 // single assignment reads by change_id stay readable after acceptance or a
 // passed run.
 func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
+	t.Parallel()
 	runsDir := t.TempDir()
 	reportDir := t.TempDir()
 	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(),

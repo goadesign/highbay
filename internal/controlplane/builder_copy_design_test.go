@@ -21,6 +21,7 @@ import (
 // TestBuilderCopyV1CandidateDesign compares canonical design sets, retaining
 // equivalent formatting and the design walk's excluded files in both profiles.
 func TestBuilderCopyV1CandidateDesign(t *testing.T) {
+	t.Parallel()
 	for _, stored := range []bool{false, true} {
 		profile := "written"
 		if stored {
@@ -28,6 +29,7 @@ func TestBuilderCopyV1CandidateDesign(t *testing.T) {
 		}
 		for _, scenario := range []string{"changed", "added", "removed", "malformed", "line directive", "absolute line directive", "canonical", "excluded", "merged"} {
 			t.Run(profile+"/"+scenario, func(t *testing.T) {
+				t.Parallel()
 				cp, card, build, candidate, builder := builderCopyV1Fixture(t, stored)
 				file := "design/build_fixture.go"
 				want := ""
@@ -88,6 +90,7 @@ func TestBuilderCopyV1CandidateDesign(t *testing.T) {
 // TestBuilderCopyV1CandidateBase refuses an outside fix and an outside revert
 // at merge-base(C, project HEAD), even after the mutable draft has taken it.
 func TestBuilderCopyV1CandidateBase(t *testing.T) {
+	t.Parallel()
 	for _, stored := range []bool{false, true} {
 		profile := "written"
 		if stored {
@@ -99,6 +102,7 @@ func TestBuilderCopyV1CandidateBase(t *testing.T) {
 				name = "revert"
 			}
 			t.Run(profile+"/"+name, func(t *testing.T) {
+				t.Parallel()
 				cp, card, build, builder := builderDesignBaseFixture(t, stored)
 				workspace := cp.currentWorkspaceDir()
 				file := updateDesignFile
@@ -135,6 +139,7 @@ func TestBuilderCopyV1CandidateBase(t *testing.T) {
 // from an orphan candidate: C still belongs to its build, but Build again
 // cannot change that build's base, so recovery must start with Drop.
 func TestBuilderCopyV1UnrelatedProjectHistory(t *testing.T) {
+	t.Parallel()
 	for _, stored := range []bool{false, true} {
 		profile := "written"
 		if stored {

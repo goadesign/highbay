@@ -573,6 +573,7 @@ func initGitWorktreeForBoundaryTest(t *testing.T, dir string) {
 // started with another spelling of an empty workspace on a case-insensitive
 // volume initializes it instead of reporting it replaced.
 func TestInitProjectAcceptsAnotherSpellingOfTheWorkspace(t *testing.T) {
+	t.Parallel()
 	root, err := abspath.Eval(t.TempDir())
 	require.NoError(t, err)
 	ws := filepath.Join(root, "ws")

@@ -159,6 +159,7 @@ func TestStarterPlanReadsTheCommittedLayout(t *testing.T) {
 // after status data is removed: NUL-delimited names retain special characters,
 // deleted and added paths stay ordered, and generated files remain excluded.
 func TestTestModuleChangedPathsPreserveGitNames(t *testing.T) {
+	t.Parallel()
 	repo := realTempDir(t)
 	gitForLayoutTest(t, repo, "init", "-q")
 	writeStarterAt(t, repo, "example.com/shop")

@@ -80,6 +80,7 @@ const (
 // TestUpdateDraftUnavailableAfterServerStops refuses a bound workspace before
 // reading its files or creating a draft when the server has closed.
 func TestUpdateDraftUnavailableAfterServerStops(t *testing.T) {
+	t.Parallel()
 	workspace := realTempDir(t)
 	cp := newControlPlane(t, Options{WorkspaceDir: workspace})
 	require.NoError(t, cp.Close())
@@ -275,6 +276,7 @@ func TestUpdateDraftFailureNoCallerCanCorrectStaysAFault(t *testing.T) {
 // that names the project folder in a field, over HTTP and MCP, and a draft
 // file left as it was.
 func TestUpdateDraftSaysWhichFolderHoldsAProjectFileToCorrect(t *testing.T) {
+	t.Parallel()
 	e := newUpdateDraftEntry(t, updateBaseDesign, updateBaseDesign, updateBaseDesign)
 	e.project("package design\n\nvar = broken\n")
 	before := e.draft()
@@ -301,6 +303,7 @@ func TestUpdateDraftSaysWhichFolderHoldsAProjectFileToCorrect(t *testing.T) {
 // the guide's draft for a file the guide corrects, the project folder for the
 // user's own design file or go.mod that cannot be parsed.
 func TestUpdateDraftCorrectionsNameTheFolderOfTheFileToCorrect(t *testing.T) {
+	t.Parallel()
 	changed, other := "package design\n\nvar A = 1\n", "package design\n\nvar A = 2\n"
 	broken := "package design\n\nvar = broken\n"
 	module := "module example.com/orders\n\ngo 1.24\n"
@@ -399,6 +402,7 @@ func TestUpdateDraftCorrectionsNameTheFolderOfTheFileToCorrect(t *testing.T) {
 // project-folder correction to its end: the guide's draft stays as it was
 // while the user's file cannot be parsed, and takes the change once it can.
 func TestUpdateDraftBringsTheChangeOnceTheUserCorrectedTheProjectFile(t *testing.T) {
+	t.Parallel()
 	f := newDraftUpdateFixture(t, updateBaseDesign, updateBaseDesign, updateBaseDesign)
 	f.project("package design\n\nvar = broken\n")
 	before := f.draft()

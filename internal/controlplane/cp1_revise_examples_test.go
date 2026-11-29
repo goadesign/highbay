@@ -47,6 +47,7 @@ func withRevisionAnalysis(t *testing.T, p *genhighbay.ReviseChangePayload, analy
 // assigns check_01, check_02, ... IDs matching the goa-ai/eval validateID regex
 // even when change_id contains hyphens and digits.
 func TestProposeChangeAssignsDefaultExampleIDs_Decision2A(t *testing.T) {
+	t.Parallel()
 	aliceCtx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	proposalJSON := `{
 		"summary": "Process refunds under $50 instantly.",
@@ -79,6 +80,7 @@ func TestProposeChangeAssignsDefaultExampleIDs_Decision2A(t *testing.T) {
 // preserves surviving prior examples' exact IDs via prior_id (both code-assigned check_01
 // and caller-confirmed custom IDs like ex-search).
 func TestReviseChangePreservesSurvivingPriorExamples_Decision1A(t *testing.T) {
+	t.Parallel()
 	aliceCtx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	proposalJSON := `{
 		"summary": "Search products.",
@@ -145,6 +147,7 @@ func TestReviseChangePreservesSurvivingPriorExamples_Decision1A(t *testing.T) {
 // TestReviseChangeAllocatesLowestUnusedIDAbsentFromBothTables verifies that brand-new
 // examples in revise_change receive the lowest check_%02d absent from both input and output tables.
 func TestReviseChangeAllocatesLowestUnusedIDAbsentFromBothTables(t *testing.T) {
+	t.Parallel()
 	aliceCtx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 
 	t.Run("surviving check_01 and check_05 allocate check_02 for new example", func(t *testing.T) {
@@ -257,6 +260,7 @@ func TestReviseChangeAllocatesLowestUnusedIDAbsentFromBothTables(t *testing.T) {
 // rejects any prior example omitted from both examples[*].prior_id and removed_example_ids
 // as unprocessable, leaving the saved card untouched.
 func TestReviseChangeRejectsOmittedPriorExampleID_Decision1A(t *testing.T) {
+	t.Parallel()
 	aliceCtx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	proposalJSON := `{
 		"summary": "Feature.",
@@ -304,6 +308,7 @@ func TestReviseChangeRejectsOmittedPriorExampleID_Decision1A(t *testing.T) {
 // rejects unknown prior_id, duplicate prior_id, unknown removed_example_ids, duplicate
 // removed_example_ids, ID in both lists, or a whitespace-only removed entry as unprocessable.
 func TestReviseChangeRejectsInvalidPriorAccounting_Decision1A(t *testing.T) {
+	t.Parallel()
 	aliceCtx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 
 	cases := []struct {
@@ -438,6 +443,7 @@ func TestReviseChangeRejectsInvalidPriorAccounting_Decision1A(t *testing.T) {
 //     and a later revision (R4) after " check_01 " is no longer in the prior table can
 //     allocate "check_01" again.
 func TestReviseChangeWhitespaceManualIDRemovalAndCollision(t *testing.T) {
+	t.Parallel()
 	aliceCtx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	proposeR1JSON := `{
 		"summary": "Initial feature.",

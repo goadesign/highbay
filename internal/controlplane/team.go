@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -26,19 +27,29 @@ type (
 	// start no call to herdr-core or Chorus, so the change list may read both
 	// on every poll. SendMessage posts the user's message to the project's
 	// Chorus channel and starts a missing guide first when the message is for
-	// the guide or the whole team. InterruptRole presses a running role's stop
-	// key; StopRole ends and removes the role's managed terminal.
+	// the guide or the whole team; answers are the recorded answers of a
+	// revise_answers context in question order, nil for every other message,
+	// and the message names them by question text. RestartRole ends and replaces
+	// a role's managed terminal while refusing sessions Highbay did not start.
 	// CreateTerminalTicket mints the single-use value AttachTerminal consumes;
 	// AttachTerminal relays one viewer's frames until either side ends the
 	// stream. The owner returns the generated errors each operation declares.
 	Team interface {
 		BindAssignments(AssignmentReader)
 		ReadTeam(context.Context) (*genhighbay.TeamSnapshot, error)
+		// RecordRoleActivity publishes one authenticated work step. build
+		// identifies the worker's current build and is nil for the Architect.
+		// The returned callback commits the step or restores the previous
+		// accepted one if it is still current. savedChangeID may identify a
+		// proposal that the operation just saved.
+		RecordRoleActivity(
+			role, changeID, activity string, build *BuildIdentity,
+		) (finish func(accepted bool, savedChangeID string))
 		ReadConversation(context.Context) (*genhighbay.TeamConversation, error)
-		SendMessage(context.Context, *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error)
+		SendMessage(
+			ctx context.Context, p *genhighbay.SendTeamMessagePayload, answers []RequestedAnswer,
+		) (*genhighbay.TeamMessage, error)
 		StartAgents(context.Context, map[string]*genhighbay.RoleAgentChoice) (*genhighbay.ProjectTeam, error)
-		InterruptRole(ctx context.Context, role string) error
-		StopRole(ctx context.Context, role string) error
 		// RestartRole ends the terminal Highbay started for role, if any,
 		// and starts the role again with choice, else its saved choice, else
 		// an installed default. It refuses a role that runs in a session
@@ -192,35 +203,50 @@ func (c *ControlPlane) GetTeamConversation(ctx context.Context) (*genhighbay.Tea
 // SendTeamMessage posts the user's message through the team owner, which
 // starts a missing guide first, and turns a client-policy refusal of that
 // start into the user's next step.
-func (c *ControlPlane) SendTeamMessage(ctx context.Context, p *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error) {
+//
+// It first checks p against the design's rules with the generated
+// genhighbay.ValidateSendTeamMessagePayloadValue, so a Go caller gets the
+// checks the HTTP decoder applies and no blank answer is ever recorded.
+//
+// A revise_answers context has its answers checked against the change's
+// latest revision before the message is posted and recorded on it afterwards
+// (requestedAnswers, recordAnswers), one such message at a time. A message
+// that cannot be posted, or whose server stops while posting it, therefore
+// records nothing, and no read reports answers as waiting for a guide who
+// never heard of them.
+func (c *ControlPlane) SendTeamMessage(
+	ctx context.Context, p *genhighbay.SendTeamMessagePayload,
+) (*genhighbay.TeamMessage, error) {
 	team, err := c.ownedTeam(ctx)
 	if err != nil {
 		return nil, err
 	}
-	message, err := team.SendMessage(ctx, p)
-	var policy *TeamPolicyRefusal
-	if errors.As(err, &policy) {
-		return nil, genhighbay.MakeUnprocessable(errors.New(policy.Step("then send your message again.")))
+	if err := genhighbay.ValidateSendTeamMessagePayloadValue(p); err != nil {
+		return nil, genhighbay.MakeUnprocessable(err)
 	}
-	return message, err
-}
-
-// InterruptTeamRole presses the stop key in the role's terminal for the user.
-func (c *ControlPlane) InterruptTeamRole(ctx context.Context, p *genhighbay.InterruptTeamRolePayload) error {
-	team, err := c.ownedTeam(ctx)
+	if strings.TrimSpace(p.Text) == "" && len(p.Attachments) == 0 {
+		return nil, genhighbay.MakeUnprocessable(errors.New("Write a message or attach a file before sending."))
+	}
+	requested, ok := p.Context.AsReviseAnswers()
+	if !ok {
+		return postTeamMessage(ctx, team, p, nil)
+	}
+	// ownedTeam admitted the caller, so the principal is present.
+	principal, _ := PrincipalFromContext(ctx)
+	c.answerSends.Lock()
+	defer c.answerSends.Unlock()
+	listed, answers, err := c.requestedAnswers(principal, requested)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return team.InterruptRole(ctx, p.Role)
-}
-
-// StopTeamRole ends and removes the role's managed terminal for the user.
-func (c *ControlPlane) StopTeamRole(ctx context.Context, p *genhighbay.StopTeamRolePayload) error {
-	team, err := c.ownedTeam(ctx)
+	message, err := postTeamMessage(ctx, team, p, listed)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return team.StopRole(ctx, p.Role)
+	if err := c.recordAnswers(requested, answers); err != nil {
+		return nil, err
+	}
+	return message, nil
 }
 
 // RestartTeamRole ends the role's managed terminal and starts the role
@@ -389,6 +415,20 @@ func (c *ControlPlane) DismissTeamNotice(ctx context.Context, p *genhighbay.Dism
 		return err
 	}
 	return team.DismissNotice(ctx, p.Notice)
+}
+
+// postTeamMessage posts p through team with the answers of its revise_answers
+// context, nil for any other message, and turns a client-policy refusal of
+// the guide's start into the user's next step.
+func postTeamMessage(
+	ctx context.Context, team Team, p *genhighbay.SendTeamMessagePayload, answers []RequestedAnswer,
+) (*genhighbay.TeamMessage, error) {
+	message, err := team.SendMessage(ctx, p, answers)
+	var policy *TeamPolicyRefusal
+	if errors.As(err, &policy) {
+		return nil, genhighbay.MakeUnprocessable(errors.New(policy.Step("then send your message again.")))
+	}
+	return message, err
 }
 
 // policyClientDisplayName maps a client key to its user-facing product name.

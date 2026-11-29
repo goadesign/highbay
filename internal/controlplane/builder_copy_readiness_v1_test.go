@@ -22,6 +22,7 @@ import (
 // link that resolves the builder's nested module outside its copy. Both test
 // sources receive conflict over HTTP/MCP, accept no run, and work after repair.
 func TestBuilderCopyV1OutsideModuleReadiness(t *testing.T) {
+	t.Parallel()
 	for _, stored := range []bool{false, true} {
 		profile := "written"
 		if stored {

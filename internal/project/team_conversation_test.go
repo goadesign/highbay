@@ -4,12 +4,14 @@ package project
 
 import (
 	"errors"
+	"os"
 	"strings"
 	"testing"
 
 	genchorus "github.com/goadesign/chorus/gen/view"
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genproject "github.com/goadesign/highbay/gen/project"
+	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -21,7 +23,8 @@ func observeChorus(t *testing.T, server *Server, fakes *teamFakes) {
 	t.Helper()
 	view, err := fakes.chorus.View(t.Context(), &genchorus.ViewPayload{})
 	require.NoError(t, err)
-	server.team.observed.chorusRead(view, true)
+	record, roles := server.currentTeam()
+	server.team.observed.chorusRead(view, true, server.guide(record, roles).Handle)
 }
 
 // TestMessageText checks the text Chorus stores for each recipient and each
@@ -33,6 +36,9 @@ func TestMessageText(t *testing.T) {
 	for _, test := range []struct {
 		name    string
 		payload genhighbay.SendTeamMessagePayload
+		// answers are the answers the control plane recorded for a
+		// revise_answers context, nil for every other message.
+		answers []controlplane.RequestedAnswer
 		want    string
 	}{
 		{name: "the whole team", payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "Status?"}, want: "Status?"},
@@ -53,12 +59,32 @@ func TestMessageText(t *testing.T) {
 			want: "@guide-1 Support CSV output too.\n\n**Revise this Change Card** (change `refunds`, latest request revision `rev-3`): Update the draft for this request and submit a revised Change Card with revise_change.",
 		},
 		{
-			name: "answers to revise, in question order",
+			// Questions are named by their text, never by ID, and only the
+			// answers the draft lacks carry the revision instruction.
+			name: "answers the draft must implement beside answers it already implements",
 			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Revise the draft.", Context: genhighbay.NewContextReviseAnswers(
-				&genhighbay.ReviseAnswersContext{ChangeID: "refunds", RequestRevision: "rev-2", Answers: map[string]string{"q2": "Manager approves", "q1": "Total charged"}},
+				&genhighbay.ReviseAnswersContext{ChangeID: "refunds", RequestRevision: "rev-2", Answers: map[string]string{"q3": "Nobody", "q2": "Manager approves", "q1": "Total charged"}},
 			)},
+			answers: []controlplane.RequestedAnswer{
+				{Question: "What does the limit count?", Answer: "Total charged"},
+				{Question: "Who approves above the limit?", Answer: "Manager approves", Implemented: true},
+				{Question: "Who is told?", Answer: "Nobody"},
+			},
 			want: "@guide-1 Revise the draft.\n\n**Revise the draft to implement my answers** (change `refunds`, request revision `rev-2`):\n" +
-				"- `q1`: Total charged\n- `q2`: Manager approves",
+				"- What does the limit count? → Total charged\n- Who is told? → Nobody\n" +
+				"Repeat each of these questions' text exactly, include my exact answer in its options, set its draft_option to it," +
+				" change the design, Story, examples and preserved behaviors to match, and submit the revision with revise_change," +
+				" which is refused until it implements every answer above.\n\n" +
+				"The draft already implements these answers; keep accepting them:\n- Who approves above the limit? → Manager approves",
+		},
+		{
+			name: "answers taken back to what the draft implements",
+			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Keep the plan.", Context: genhighbay.NewContextReviseAnswers(
+				&genhighbay.ReviseAnswersContext{ChangeID: "refunds", RequestRevision: "rev-2", Answers: map[string]string{"q1": "Total charged"}},
+			)},
+			answers: []controlplane.RequestedAnswer{{Question: "What does the limit count?", Answer: "Total charged", Implemented: true}},
+			want: "@guide-1 Keep the plan.\n\n**My answers are now what the draft already implements** (change `refunds`, request revision `rev-2`):" +
+				" no revision is needed for them, an earlier request to change them no longer applies, and a revision that stops accepting them is refused.\n- What does the limit count? → Total charged",
 		},
 		{
 			name: "an architecture element of a change",
@@ -104,7 +130,7 @@ func TestMessageText(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			got, err := messageText(&test.payload, guide, roles)
+			got, err := messageText(&test.payload, guide, roles, test.answers, nil)
 			require.NoError(t, err)
 			assert.Equal(t, test.want, got)
 		})
@@ -121,21 +147,21 @@ func TestMessageText(t *testing.T) {
 			payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "Add exports", Context: genhighbay.NewContextNewChange(
 				&genhighbay.NewChangeContext{Scope: "separate_card"},
 			)},
-			want: "only be sent to guide",
+			want: "Send change authoring messages to the Architect.",
 		},
 		{
 			name: "refine_change context sent to builder",
 			payload: genhighbay.SendTeamMessagePayload{To: "builder", Text: "Revise card", Context: genhighbay.NewContextRefineChange(
 				&genhighbay.RefineChangeContext{ChangeID: "refunds", RequestRevision: "rev-1"},
 			)},
-			want: "only be sent to guide",
+			want: "Send change authoring messages to the Architect.",
 		},
 		{
 			name: "revise_answers context sent to builder",
 			payload: genhighbay.SendTeamMessagePayload{To: "builder", Text: "Revise answers", Context: genhighbay.NewContextReviseAnswers(
 				&genhighbay.ReviseAnswersContext{ChangeID: "refunds", RequestRevision: "rev-1", Answers: map[string]string{"q1": "A"}},
 			)},
-			want: "only be sent to guide",
+			want: "Send change authoring messages to the Architect.",
 		},
 		{
 			name:    "one character past what Chorus stores",
@@ -154,7 +180,7 @@ func TestMessageText(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := messageText(&test.payload, guide, roles)
+			_, err := messageText(&test.payload, guide, roles, nil, nil)
 			assert.Equal(t, "unprocessable", errorName(err))
 			assert.ErrorContains(t, err, test.want)
 		})
@@ -164,7 +190,7 @@ func TestMessageText(t *testing.T) {
 	// characters is as long as one of single-byte characters.
 	for _, character := range []string{"a", "é", "語"} {
 		t.Run("exactly what Chorus stores, of "+character, func(t *testing.T) {
-			got, err := messageText(&genhighbay.SendTeamMessagePayload{To: "team", Text: strings.Repeat(character, chorusTextLimit)}, guide, roles)
+			got, err := messageText(&genhighbay.SendTeamMessagePayload{To: "team", Text: strings.Repeat(character, chorusTextLimit)}, guide, roles, nil, nil)
 			require.NoError(t, err)
 			assert.Equal(t, strings.Repeat(character, chorusTextLimit), got)
 		})
@@ -181,7 +207,7 @@ func TestSendMessage(t *testing.T) {
 	message, err := server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
 		To: "guide", Text: "Build a refund assistant", ReplyTo: &reply,
 		GuideChoice: &genhighbay.RoleAgentChoice{Client: "codex", Program: "/bin/codex"},
-	})
+	}, nil)
 	require.NoError(t, err)
 
 	guide := teamName("guide", record.ID)
@@ -201,7 +227,7 @@ func TestSendMessage(t *testing.T) {
 		Model: &kind, Text: "@" + guide + " Build a refund assistant", ReplyTo: &reply, SentAtMs: message.SentAtMs,
 	}, message)
 
-	_, err = server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{To: "team", Text: "Thanks"})
+	_, err = server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{To: "team", Text: "Thanks"}, nil)
 	require.NoError(t, err)
 	assert.Len(t, fakes.core.runs, 1, "a running guide is not started again")
 	assert.Len(t, fakes.chorus.posted(), 2)
@@ -251,7 +277,7 @@ func TestSendMessageStartsTheGuideOnlyWhenNobodyAnswers(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			server, fakes := teamServer(t)
 			test.arrange(t, server, fakes)
-			_, err := server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{To: test.to, Text: "Hello"})
+			_, err := server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{To: test.to, Text: "Hello"}, nil)
 			require.NoError(t, err)
 			assert.Len(t, fakes.core.runs, test.starts)
 			assert.Len(t, fakes.chorus.posted(), 1)
@@ -312,6 +338,12 @@ func TestSendMessageRefusals(t *testing.T) {
 			want: "team_unavailable", cause: "chorus",
 		},
 		{
+			name:    "a blank message without attachments",
+			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "   "},
+			arrange: func(*testing.T, *Server, *teamFakes) {},
+			want:    "unprocessable",
+		},
+		{
 			name:    "Chorus refuses the post",
 			payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "Hello"},
 			arrange: func(_ *testing.T, _ *Server, fakes *teamFakes) { fakes.chorus.fail(errors.New("handle in use")) },
@@ -321,7 +353,7 @@ func TestSendMessageRefusals(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			server, fakes := teamServer(t)
 			test.arrange(t, server, fakes)
-			_, err := server.SendMessage(userContext(server.state), &test.payload)
+			_, err := server.SendMessage(userContext(server.state), &test.payload, nil)
 			assert.Equal(t, test.want, errorName(err))
 			var unavailable *genproject.TeamUnavailable
 			if test.cause != "" && assert.ErrorAs(t, err, &unavailable) {
@@ -337,10 +369,10 @@ func TestSendMessageRefusals(t *testing.T) {
 	t.Run("Chorus is resolved again after a failed post", func(t *testing.T) {
 		server, fakes := teamServer(t)
 		fakes.chorus.fail(errors.New("connection refused"))
-		_, err := server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{To: "team", Text: "Hello"})
+		_, err := server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{To: "team", Text: "Hello"}, nil)
 		require.Error(t, err)
 		fakes.chorus.fail(nil)
-		_, err = server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{To: "team", Text: "Hello"})
+		_, err = server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{To: "team", Text: "Hello"}, nil)
 		require.NoError(t, err)
 		assert.Equal(t, 2, fakes.chorus.connects)
 	})
@@ -406,4 +438,105 @@ func TestReadConversation(t *testing.T) {
 			message(channel, 4, "helper", "peer", &model, "I can review", nil, 50),
 		},
 	}, conversation)
+}
+
+// TestSendMessageAttachments verifies that uploaded files are written as 0600
+// files inside the project's isolated sibling attachments directory (never inside
+// State.Dir or the workspace), sanitized, never inlined into Chorus channel
+// history (protecting secrets in .env or config files), accepted with empty text,
+// and rolled back if posting to Chorus fails.
+func TestSendMessageAttachments(t *testing.T) {
+	server, fakes := teamServer(t)
+	record, _ := server.currentTeam()
+	wsBefore, err := os.ReadDir(record.Directory)
+	require.NoError(t, err)
+
+	mdContent := []byte("Edge case:\n```json\n{\"limit\": 50}\n```\n")
+	envContent := []byte("SECRET_API_KEY=sk-live-do-not-inline\n")
+	pngBytes := []byte{0x89, 0x50, 0x4e, 0x47, 0x00, 0x01, 0xff}
+
+	msg, err := server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
+		To:   "guide",
+		Text: "Please review these specs.",
+		Attachments: []*genhighbay.TeamMessageAttachment{
+			{
+				Name:      "../dir/`spec`.md",
+				MediaType: "text/markdown; charset=utf-8",
+				Data:      mdContent,
+			},
+			{
+				Name:      ".env",
+				MediaType: "text/plain",
+				Data:      envContent,
+			},
+			{
+				Name:      "screen.png",
+				MediaType: "image/png",
+				Data:      pngBytes,
+			},
+		},
+		GuideChoice: &genhighbay.RoleAgentChoice{Client: "codex", Program: "/bin/codex"},
+	}, nil)
+	require.NoError(t, err)
+
+	attDir := server.state.AttachmentsDir()
+	dirInfo, err := os.Stat(attDir)
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o700), dirInfo.Mode().Perm())
+
+	entries, err := os.ReadDir(attDir)
+	require.NoError(t, err)
+	require.Len(t, entries, 3)
+	for _, entry := range entries {
+		info, statErr := entry.Info()
+		require.NoError(t, statErr)
+		assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	}
+
+	assert.Contains(t, msg.Text, "Please review these specs.\n\n**Attached files** (read from disk if needed):")
+	assert.Contains(t, msg.Text, "- `spec.md` (text/markdown, 37 B) — saved at `"+attDir)
+	assert.Contains(t, msg.Text, "- `.env` (text/plain, 37 B) — saved at `"+attDir)
+	assert.Contains(t, msg.Text, "- `screen.png` (image/png, 7 B) — saved at `"+attDir)
+	assert.NotContains(t, msg.Text, "sk-live-do-not-inline", "Chorus message must never inline attached file contents")
+	assert.NotContains(t, msg.Text, "Edge case:", "Chorus message must reference saved disk paths instead of inlining file bodies")
+	assert.NotContains(t, msg.Text, "\x89PNG")
+
+	wsAfter, err := os.ReadDir(record.Directory)
+	require.NoError(t, err)
+	assert.Equal(t, len(wsBefore), len(wsAfter), "workspace directory stays untouched by chat attachments")
+	stateEntries, err := os.ReadDir(server.state.Dir)
+	require.NoError(t, err)
+	for _, entry := range stateEntries {
+		assert.False(t, strings.HasPrefix(entry.Name(), "att-") || strings.Contains(entry.Name(), "attachment"),
+			"State.Dir stays isolated from chat attachments: %s", entry.Name())
+	}
+
+	// Attachment-only message (empty Text) succeeds cleanly.
+	onlyAtt, err := server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
+		To:   "guide",
+		Text: "",
+		Attachments: []*genhighbay.TeamMessageAttachment{
+			{Name: "wireframe.png", MediaType: "image/png", Data: pngBytes},
+		},
+	}, nil)
+	require.NoError(t, err)
+	assert.Contains(t, onlyAtt.Text, "**Attached files** (read from disk if needed):\n- `wireframe.png`")
+
+	entriesBeforeFail, err := os.ReadDir(attDir)
+	require.NoError(t, err)
+	require.Len(t, entriesBeforeFail, 4)
+
+	// Downstream Chorus post failure rolls back newly written attachment files.
+	fakes.chorus.fail(errors.New("chorus offline"))
+	_, err = server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
+		To:   "guide",
+		Text: "Should roll back",
+		Attachments: []*genhighbay.TeamMessageAttachment{
+			{Name: "orphan.txt", MediaType: "text/plain", Data: []byte("rollback me")},
+		},
+	}, nil)
+	require.Error(t, err)
+	entriesAfterFail, err := os.ReadDir(attDir)
+	require.NoError(t, err)
+	assert.Len(t, entriesAfterFail, 4, "failed send deletes uncommitted attachment files")
 }

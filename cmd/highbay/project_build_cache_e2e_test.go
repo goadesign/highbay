@@ -139,7 +139,7 @@ func TestProjectBuildCacheNativeLifecycle(t *testing.T) {
 			opts, err := projectServeOptions(state, os.Environ())
 			require.NoError(t, err)
 			cache := opts.BuildCacheDir
-			assert.Equal(t, filepath.Join(state.Dir, "build-cache"), cache)
+			assert.Equal(t, filepath.Join(filepath.Dir(state.Dir), "build-cache"), cache)
 			plan := verify.Plan{CandidateRepo: workspace, CandidateCommit: commit, CandidateModule: ".", Binaries: map[string]string{"app": ".", "worker": "./cmd/worker"}, SuiteRepo: workspace, SuiteCommit: commit, SuiteModule: "eval", SuiteCommand: ".", Tests: source, RequestRevision: "cache-fixture"}
 			self, err := selfCommand()
 			require.NoError(t, err)

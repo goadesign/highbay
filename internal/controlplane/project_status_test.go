@@ -18,14 +18,16 @@ import (
 // callback. No agents, promotion checks or builds run. The tiny Git fixture
 // proves that taking the passed commit changes the status on the next read.
 func TestProjectStatusFollowsSavedChange(t *testing.T) {
+	t.Parallel()
 	cards, err := openCardStore(t.TempDir())
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, cards.close()) })
 	workspace := realTempDir(t)
 	const owner = "alice@example.com"
 	guide := &genhighbay.TeamRoleState{
-		Role: "guide", Handle: "guide-test", HasTerminal: true, State: "needs_you", Attention: "question",
-		Assignment: "no_work",
+		Role: "guide", Handle: "guide-test", HasTerminal: true, TerminalManaged: true, State: "needs_you", Attention: "question",
+		Assignment: "no_work", Choice: &genhighbay.RoleAgentChoice{Client: "codex", Program: "/bin/codex"},
+		ActiveChangeID: new("chg-next"), Activity: new("Updating the design draft"),
 	}
 	builder := &genhighbay.TeamRoleState{
 		Role: "builder", Handle: "builder-test", State: "not_started", Attention: "none", Assignment: "no_work",
@@ -56,11 +58,13 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 		// guide does, the builder that has not started does not.
 		assert.Equal(t, []*genproject.TeamRoleState{
 			{
-				Role: guide.Role, Handle: guide.Handle, HasTerminal: true, State: guide.State,
+				Role: guide.Role, Handle: guide.Handle, HasTerminal: true, TerminalManaged: true, State: guide.State,
 				Attention: guide.Attention, Assignment: guide.Assignment,
+				Choice:         (*genproject.RoleAgentChoice)(guide.Choice),
+				ActiveChangeID: guide.ActiveChangeID, Activity: guide.Activity,
 			},
 			{
-				Role: builder.Role, Handle: builder.Handle, HasTerminal: false, State: builder.State,
+				Role: builder.Role, Handle: builder.Handle, HasTerminal: false, TerminalManaged: false, State: builder.State,
 				Attention: builder.Attention, Assignment: builder.Assignment,
 			},
 		}, status.Roles)
@@ -73,7 +77,7 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 		}
 	}
 
-	check("describe", "Your coding agent needs your attention.", nil)
+	check("describe", "The Architect needs your attention.", nil)
 	guide.State, guide.Attention = "waiting", "none"
 	confirmed := saveCard(t, cp, nil)
 	check("build", "Start a build for the current agreement.", confirmed)

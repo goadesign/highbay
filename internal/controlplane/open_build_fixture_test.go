@@ -4,13 +4,18 @@ package controlplane
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -19,6 +24,32 @@ import (
 	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/stretchr/testify/require"
+)
+
+type (
+	// cachedFixtureTreeEntry stores one immutable directory, symlink, or file
+	// inside an in-memory test repository template.
+	cachedFixtureTreeEntry struct {
+		rel  string
+		mode fs.FileMode
+		dir  bool
+		link string
+		data []byte
+	}
+
+	// cachedFixtureTree memoizes an immutable directory tree across tests.
+	cachedFixtureTree struct {
+		once    sync.Once
+		owner   string
+		ready   bool
+		entries []cachedFixtureTreeEntry
+		err     error
+	}
+)
+
+var (
+	// buildFixtureGitTrees memoizes initial .git directories keyed by workspace content digest.
+	buildFixtureGitTrees sync.Map
 )
 
 // buildableChange confirms a unit fixture whose saved evaluation snapshot is
@@ -153,9 +184,16 @@ func saveStoredCardBuildFixture(
 // stored-evaluator unit tests. It exercises consumers, not build production.
 func saveStoredBuildFixture(t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCardResult) {
 	t.Helper()
+	cp.builderCopyTurn <- struct{}{}
+	defer func() { <-cp.builderCopyTurn }()
 	build := fixtureOpenBuild(t, cp, card, buildRolesBuilderOnly)
 	cp.mu.Lock()
-	err := cp.cards.saveOpenBuild(build)
+	queue, qErr := cp.cards.loadBuildQueue()
+	if qErr == nil && len(queue.Entries) > 0 {
+		queue.Entries = slices.DeleteFunc(queue.Entries, func(e queuedBuild) bool { return e.ChangeID == card.ChangeID })
+		qErr = cp.cards.saveBuildQueue(queue)
+	}
+	err := errors.Join(qErr, cp.cards.saveOpenBuild(build))
 	cp.mu.Unlock()
 	require.NoError(t, err)
 }
@@ -189,10 +227,36 @@ func fixtureTestWriterFolder(t *testing.T, cp *ControlPlane) string {
 
 // ensureBuildFixtureRepository creates only a missing test repository and its
 // first commit. Existing repositories and their histories remain untouched.
+// Identical plain initial file trees share an in-memory .git snapshot so unit
+// tests do not spawn nine git subprocesses per subtest.
 func ensureBuildFixtureRepository(t *testing.T, workspace string) {
 	t.Helper()
-	probe := exec.CommandContext(t.Context(), "git", "-C", workspace, "rev-parse", "--show-toplevel")
-	if err := probe.Run(); err == nil {
+	if hasEnclosingGitMarker(workspace) {
+		return
+	}
+	if digest, files, ok := plainWorkspaceDigest(workspace); ok {
+		raw, _ := buildFixtureGitTrees.LoadOrStore(digest, &cachedFixtureTree{})
+		entry := raw.(*cachedFixtureTree)
+		entry.once.Do(func() {
+			entry.owner = t.Name()
+			var tmp string
+			tmp, entry.err = os.MkdirTemp("", "highbay-build-git-*")
+			if entry.err != nil {
+				return
+			}
+			defer os.RemoveAll(tmp)
+			if entry.err = materializeFixtureTree(tmp, files); entry.err != nil {
+				return
+			}
+			if entry.err = initCommittedFixtureGit(tmp); entry.err != nil {
+				return
+			}
+			entry.entries, entry.err = snapshotFixtureTree(filepath.Join(tmp, ".git"))
+			entry.ready = entry.err == nil
+		})
+		require.NoError(t, entry.err)
+		require.Truef(t, entry.ready, "fixture repository setup failed in %s", entry.owner)
+		require.NoError(t, materializeFixtureTree(filepath.Join(workspace, ".git"), entry.entries))
 		return
 	}
 	initGitWorktreeForBoundaryTest(t, workspace)
@@ -248,4 +312,140 @@ func writeFixtureQuestions(source *strings.Builder, questions []designeval.Story
 		}
 		source.WriteString("})\n")
 	}
+}
+
+// hasEnclosingGitMarker checks whether dir or any ancestor inside the temp
+// tree already holds a .git directory or worktree file.
+func hasEnclosingGitMarker(dir string) bool {
+	cur := filepath.Clean(dir)
+	for {
+		if _, err := os.Lstat(filepath.Join(cur, ".git")); err == nil {
+			return true
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return false
+		}
+		cur = parent
+	}
+}
+
+// plainWorkspaceDigest snapshots a small directory containing only directories
+// and regular files and returns a deterministic SHA-256 digest of its paths,
+// permissions, and contents.
+func plainWorkspaceDigest(root string) (string, []cachedFixtureTreeEntry, bool) {
+	entries, err := snapshotFixtureTree(root)
+	if err != nil {
+		return "", nil, false
+	}
+	h := sha256.New()
+	for _, e := range entries {
+		if e.link != "" {
+			return "", nil, false
+		}
+		fmt.Fprintf(h, "%s\x00%o\x00%t\x00%d\x00", e.rel, e.mode, e.dir, len(e.data))
+		h.Write(e.data)
+	}
+	return hex.EncodeToString(h.Sum(nil)), entries, true
+}
+
+// initCommittedFixtureGit initializes a standalone repository at dir with
+// deterministic test identity, hooks disabled, and one initial commit.
+func initCommittedFixtureGit(dir string) error {
+	run := func(args ...string) error {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		cmd.Env = append(cleanGitEnv(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("git %v: %w: %s", args, err, string(out))
+		}
+		return nil
+	}
+	if err := run("init", "--quiet"); err != nil {
+		return err
+	}
+	for _, kv := range [][2]string{
+		{"user.name", "Build Tester"},
+		{"user.email", "build@example.com"},
+		{"commit.gpgsign", "false"},
+		{"core.hooksPath", "/dev/null"},
+		{"core.fsmonitor", "false"},
+	} {
+		if err := run("config", kv[0], kv[1]); err != nil {
+			return err
+		}
+	}
+	if err := run("add", "--all"); err != nil {
+		return err
+	}
+	return run("commit", "--quiet", "--allow-empty", "-m", "Create the build fixture")
+}
+
+// snapshotFixtureTree reads every directory, regular file, and symlink under
+// root into immutable memory slices in lexical WalkDir order.
+func snapshotFixtureTree(root string) ([]cachedFixtureTreeEntry, error) {
+	var out []cachedFixtureTreeEntry
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if path == root {
+			return nil
+		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		if d.Type()&fs.ModeSymlink != 0 {
+			target, err := os.Readlink(path)
+			if err != nil {
+				return err
+			}
+			out = append(out, cachedFixtureTreeEntry{rel: rel, link: target})
+			return nil
+		}
+		if d.IsDir() {
+			out = append(out, cachedFixtureTreeEntry{rel: rel, mode: info.Mode().Perm() | 0o700, dir: true})
+			return nil
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("unsupported fixture file mode %v at %s", info.Mode(), rel)
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		out = append(out, cachedFixtureTreeEntry{rel: rel, mode: info.Mode().Perm(), data: data})
+		return nil
+	})
+	return out, err
+}
+
+// materializeFixtureTree writes a snapshotted directory tree under dst.
+func materializeFixtureTree(dst string, entries []cachedFixtureTreeEntry) error {
+	if err := os.MkdirAll(dst, 0o755); err != nil {
+		return err
+	}
+	for _, e := range entries {
+		target := filepath.Join(dst, e.rel)
+		switch {
+		case e.dir:
+			if err := os.MkdirAll(target, e.mode); err != nil {
+				return err
+			}
+		case e.link != "":
+			if err := os.Symlink(e.link, target); err != nil {
+				return err
+			}
+		default:
+			if err := os.WriteFile(target, e.data, e.mode); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

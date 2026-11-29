@@ -11,6 +11,12 @@ import {
   Renderer,
 } from "@openuidev/react-lang";
 import {
+  QuestionCustomAnswerRow,
+  QuestionExplanation,
+  QuestionMoreInfoButton,
+  QuestionStatusIndicator,
+} from "../components/question-controls";
+import {
   Alert,
   Badge,
   Card,
@@ -21,8 +27,8 @@ import {
   ChoiceGroup,
   ResponsiveTable,
 } from "../components/shadcn";
-import { useCP1Draft } from "../context/cp1-draft";
-import { ChangeCardResult } from "../types";
+import { answerNeedsProcessing, useCP1Draft } from "../context/cp1-draft";
+import { AmbiguityQuestion, ChangeCardResult } from "../types";
 
 interface ElementNodeLike {
   type?: string;
@@ -75,6 +81,109 @@ export const PolicySimulatorRow = defineComponent({
   component: () => null,
 });
 
+// OpenUIQuestionControls renders More info, Updating plan / Retry status,
+// option radio rows, and inline custom-answer entry inside an OpenUI card.
+function OpenUIQuestionControls({
+  amb,
+  selectedOption,
+  controlsDisabled,
+}: {
+  amb: AmbiguityQuestion;
+  selectedOption: string;
+  controlsDisabled: boolean;
+}) {
+  const draft = useCP1Draft();
+  if (!draft) {
+    return null;
+  }
+  const explanation = amb.explanation?.trim() ?? "";
+  const infoOpen = Boolean(draft.expandedInfoIds?.[amb.id]);
+  const rowError = draft.questionErrorsById?.get(amb.id);
+  const isUpdating =
+    rowError === undefined &&
+    (Boolean(draft.updatingQuestionIds?.has(amb.id)) ||
+      (selectedOption.trim() !== "" && answerNeedsProcessing(amb, selectedOption)));
+  const isCustomSelected =
+    selectedOption.trim() !== "" && !amb.options.includes(selectedOption);
+  const customInputValue =
+    draft.customAnswerInputs &&
+    Object.prototype.hasOwnProperty.call(draft.customAnswerInputs, amb.id)
+      ? draft.customAnswerInputs[amb.id]
+      : isCustomSelected
+      ? selectedOption
+      : "";
+
+  return (
+    <div className="highbay-openui-question-controls" data-updating={isUpdating ? "true" : undefined}>
+      {(explanation !== "" && draft.onToggleQuestionInfo !== undefined) ||
+      rowError !== undefined ||
+      isUpdating ? (
+        <div className="highbay-question-header">
+          <div className="highbay-question-prompt-wrap">
+            {explanation !== "" && draft.onToggleQuestionInfo !== undefined ? (
+              <>
+                <QuestionMoreInfoButton
+                  questionId={amb.id}
+                  questionText={amb.question}
+                  controlsId={"highbay-openui-info-" + amb.id}
+                  open={infoOpen}
+                  idPrefix="highbay-openui-info-btn-"
+                  onToggle={() => draft.onToggleQuestionInfo?.(amb.id)}
+                />
+                <QuestionExplanation
+                  id={"highbay-openui-info-" + amb.id}
+                  text={explanation}
+                  open={infoOpen}
+                  onReveal={() => draft.onToggleQuestionInfo?.(amb.id, true)}
+                />
+              </>
+            ) : null}
+          </div>
+          <QuestionStatusIndicator
+            questionId={amb.id}
+            questionText={amb.question}
+            error={rowError}
+            isUpdating={isUpdating}
+            canResend={!Boolean(draft.questionSyncPending)}
+            disabled={controlsDisabled}
+            onRetry={() => draft.onRetryQuestionAnswer?.(amb.id)}
+          />
+        </div>
+      ) : null}
+
+      <ChoiceGroup
+        label={amb.question}
+        options={amb.options}
+        selected={amb.options.includes(selectedOption) ? selectedOption : ""}
+        disabled={controlsDisabled}
+        onSelect={(option) => {
+          draft.onCustomInputChange?.(amb.id, undefined);
+          draft.setAnswer(amb.id, option);
+        }}
+        optionAttributes={(option) => ({
+          "data-ambiguity-id": amb.id,
+          "data-option": option,
+          "data-openui-ambiguity-id": amb.id,
+          "data-openui-option": option,
+        })}
+      />
+
+      {draft.onCustomInputChange !== undefined && draft.onApplyCustomAnswer !== undefined ? (
+        <QuestionCustomAnswerRow
+          question={amb}
+          selected={selectedOption}
+          customInputValue={customInputValue}
+          isUpdating={isUpdating}
+          hasError={rowError !== undefined}
+          disabled={controlsDisabled}
+          onInputChange={(val) => draft.onCustomInputChange?.(amb.id, val)}
+          onApply={() => draft.onApplyCustomAnswer?.(amb.id)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 // PolicySimulatorTable renders an interactive option toggle and responsive comparison matrix.
 export const PolicySimulatorTable = defineComponent({
   name: "PolicySimulatorTable",
@@ -103,6 +212,7 @@ export const PolicySimulatorTable = defineComponent({
 
     return (
       <Card
+        id={showsChoices ? "highbay-question-" + amb.id : undefined}
         className="highbay-openui-card"
         data-openui-component="PolicySimulatorTable"
         data-openui-ambiguity-index={String(props.ambiguityIndex)}
@@ -115,12 +225,13 @@ export const PolicySimulatorTable = defineComponent({
           {showsChoices ? <CardDescription>{amb.question}</CardDescription> : null}
         </CardHeader>
         <CardContent>
-          {showsChoices ? <ChoiceGroup label={amb.question} options={amb.options} selected={selectedOption} matchingOption={amb.draft_option}
-            disabled={controlsDisabled} onSelect={(option) => draft.setAnswer(amb.id, option)}
-            optionAttributes={(option) => ({
-              "data-ambiguity-id": amb.id, "data-option": option,
-              "data-openui-ambiguity-id": amb.id, "data-openui-option": option,
-            })} /> : null}
+          {showsChoices ? (
+            <OpenUIQuestionControls
+              amb={amb}
+              selectedOption={selectedOption}
+              controlsDisabled={controlsDisabled}
+            />
+          ) : null}
           <ResponsiveTable ariaLabel={props.title}>
             <thead>
               <tr>
@@ -209,6 +320,7 @@ export const AmbiguityChoiceCard = defineComponent({
 
     return (
       <Card
+        id={showsChoices ? "highbay-question-" + amb.id : undefined}
         className="highbay-openui-card"
         data-openui-component="AmbiguityChoiceCard"
         data-openui-ambiguity-index={String(props.ambiguityIndex)}
@@ -219,14 +331,15 @@ export const AmbiguityChoiceCard = defineComponent({
           </div>
           {props.rationale ? <CardDescription>{props.rationale}</CardDescription> : null}
         </CardHeader>
-        {showsChoices ? <CardContent>
-          <ChoiceGroup label={amb.question} options={amb.options} selected={selectedOption} matchingOption={amb.draft_option}
-            disabled={controlsDisabled} onSelect={(option) => draft.setAnswer(amb.id, option)}
-            optionAttributes={(option) => ({
-              "data-ambiguity-id": amb.id, "data-option": option,
-              "data-openui-ambiguity-id": amb.id, "data-openui-option": option,
-            })} />
-        </CardContent> : null}
+        {showsChoices ? (
+          <CardContent>
+            <OpenUIQuestionControls
+              amb={amb}
+              selectedOption={selectedOption}
+              controlsDisabled={controlsDisabled}
+            />
+          </CardContent>
+        ) : null}
       </Card>
     );
   },

@@ -73,10 +73,16 @@ type (
 	}
 )
 
-// freePortAttempts bounds how many free ports Initialize asks the kernel for while each
-// offer is a port another project saved. The kernel offers ports across its ephemeral
-// range, so even many saved ports rarely take a second try; the bound only ends the loop.
-const freePortAttempts = 20
+const (
+	// freePortAttempts bounds how many free ports Initialize asks the kernel for while each
+	// offer is a port another project saved. The kernel offers ports across its ephemeral
+	// range, so even many saved ports rarely take a second try; the bound only ends the loop.
+	freePortAttempts = 20
+	// projectAttachmentsPrefix names the private sibling folder under root that stores
+	// user-uploaded conversation attachments separately from State.Dir credentials and
+	// outside the project's Git workspace.
+	projectAttachmentsPrefix = "attachments-"
+)
 
 var (
 	// errNotPrivateFolder refuses a state folder that is a link, can be opened by another
@@ -175,29 +181,85 @@ func Open(dir string) (*State, error) {
 	return &State{Dir: dir, Record: record}, nil
 }
 
-// StartLock bounds waiting for a concurrent start and keeps start/attach/stop decisions serialized.
-func (s *State) StartLock(ctx context.Context) (*Lock, error) {
-	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
-		return nil, fmt.Errorf("project state folder %s could not be created: %w; make %s a folder this account can write, then try again", s.Dir, err, filepath.Dir(s.Dir))
-	}
-	if err := privateDirectory(s.Dir); err != nil {
-		return nil, stateFolderError(s.Dir, err)
-	}
-	f, err := os.OpenFile(filepath.Join(s.Dir, "start.lock"), os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0o600)
+// InspectProjects reads the saved records of every project folder in root, the
+// operator directory where Discover places all projects of this account. A
+// missing root returns nil, nil; a root this account cannot list returns its
+// repair error. Every valid project is returned alongside per-folder errors for
+// any project-* directory that is not private, has an unreadable or damaged
+// project.json, or is missing project.json after creating state beyond start.lock.
+func InspectProjects(root string) ([]*State, []error) {
+	entries, err := os.ReadDir(root)
 	if err != nil {
-		return nil, stateFolderError(s.Dir, err)
-	}
-	for {
-		err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
-		if err == nil {
-			return &Lock{file: f}, nil
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, nil
 		}
-		if !errors.Is(err, syscall.EWOULDBLOCK) {
-			return nil, errors.Join(err, f.Close())
+		return nil, []error{stateFolderError(root, err)}
+	}
+	states := make([]*State, 0, len(entries))
+	var errs []error
+	for _, entry := range entries {
+		if !strings.HasPrefix(entry.Name(), "project-") {
+			continue
+		}
+		dir := filepath.Join(root, entry.Name())
+		if err := privateDirectory(dir); err != nil {
+			errs = append(errs, stateFolderError(dir, err))
+			continue
+		}
+		var record Record
+		err := readJSON(filepath.Join(dir, "project.json"), &record)
+		if errors.Is(err, os.ErrNotExist) {
+			uninitialized, checkErr := isUninitializedProjectDir(dir)
+			if checkErr != nil {
+				errs = append(errs, checkErr)
+				continue
+			}
+			if uninitialized {
+				continue
+			}
+			errs = append(errs, fmt.Errorf(
+				"the Highbay project state folder %s is missing project.json; restore it from a backup or move %s out of %s, then try again",
+				dir, dir, root,
+			))
+			continue
+		}
+		if err != nil {
+			errs = append(errs, inspectRecordError(dir, err))
+			continue
+		}
+		if !filepath.IsAbs(record.Directory) || projectDirectory(root, record.Directory) != dir {
+			errs = append(errs, inspectRecordError(dir, errors.New("project state folder does not match stored directory")))
+			continue
+		}
+		if err := validateRecord(record, record.Directory); err != nil {
+			errs = append(errs, stateFileError(dir, record.Directory, err))
+			continue
+		}
+		states = append(states, &State{Dir: dir, Record: record})
+	}
+	return states, errs
+}
+
+// StartLock bounds waiting for a concurrent start and serializes start, attach,
+// stop and project-state removal. Each attempt opens the current lock path.
+func (s *State) StartLock(ctx context.Context) (*Lock, error) {
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if err := os.MkdirAll(s.Dir, 0o700); err != nil {
+			return nil, fmt.Errorf("project state folder %s could not be created: %w; make %s a folder this account can write, then try again", s.Dir, err, filepath.Dir(s.Dir))
+		}
+		lock, err := s.tryStartLock()
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return nil, err
+		}
+		if lock != nil {
+			return lock, nil
 		}
 		select {
 		case <-ctx.Done():
-			return nil, errors.Join(ctx.Err(), f.Close())
+			return nil, ctx.Err()
 		case <-time.After(25 * time.Millisecond):
 		}
 	}
@@ -224,7 +286,7 @@ func (s *State) initialize(owner string, freePort func() (int, error)) (bool, er
 			return false, stateFileError(s.Dir, s.Record.Directory, err)
 		}
 		s.Record = record
-		return false, nil
+		return false, s.clearObservedAbsence()
 	}
 	if !errors.Is(err, os.ErrNotExist) {
 		return false, recordReadError(s.Dir, s.Record.Directory, err)
@@ -285,8 +347,24 @@ func (s *State) Address() string { return net.JoinHostPort("127.0.0.1", strconv.
 // Origin is the exact browser origin; localhost and other loopback spellings are refused.
 func (s *State) Origin() string { return "http://" + s.Address() }
 
+// TeamName returns the project's Chorus swarm name: the saved Team field when
+// persisted, or the deterministic name derived from Directory and ID before the
+// team's first save.
+func (s *State) TeamName() string {
+	if s.Record.Team != "" {
+		return s.Record.Team
+	}
+	return teamName(filepath.Base(s.Record.Directory), s.Record.ID)
+}
+
 // CardsDir is the existing writer-lock owner's directory inside this project's state.
 func (s *State) CardsDir() string { return filepath.Join(s.Dir, "cards") }
+
+// AttachmentsDir returns the private sibling directory under the project state root that
+// stores user-uploaded conversation attachments separately from credentials and worktrees.
+func (s *State) AttachmentsDir() string {
+	return filepath.Join(filepath.Dir(s.Dir), projectAttachmentsPrefix+s.Record.ID)
+}
 
 // AgentFile names a private credential whose contents never belong in an argument or label.
 func (s *State) AgentFile(id string) string { return filepath.Join(s.Dir, "agents", id) }
@@ -301,6 +379,9 @@ func (s *State) AgentCredential(handle string) (string, error) {
 
 // SaveRunning records a server that already holds the existing writer lock and listener.
 func (s *State) SaveRunning(record Running) error {
+	if err := s.clearObservedAbsence(); err != nil {
+		return err
+	}
 	return writeJSON(filepath.Join(s.Dir, "running.json"), record)
 }
 
@@ -434,11 +515,58 @@ func stateFileError(dir, project string, err error) error {
 	return fmt.Errorf("the record of the Highbay project in %s is damaged: %s: %w; restore it from a backup and try again, or move the folder %s out of %s, then start Highbay in %s again to make that project folder a new, empty Highbay project", project, path, err, dir, filepath.Dir(dir), project)
 }
 
+// lockNamesCurrentFile checks that a held descriptor still protects the published path.
+func lockNamesCurrentFile(f *os.File, path string) (bool, error) {
+	held, err := f.Stat()
+	if err != nil {
+		return false, err
+	}
+	current, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return os.SameFile(held, current), nil
+}
+
 // stateFolderError names a private Highbay state folder this account cannot use and its
 // repair: either one project's state folder or the operator folder that holds them all,
 // which must both be folders of this account that only this account can open.
 func stateFolderError(dir string, err error) error {
 	return fmt.Errorf("the Highbay state folder %s cannot be used: %w; make it a folder of this account that only this account can open (chmod 700 %s, and chown -R it to this account if another account owns it), then try again", dir, err, dir)
+}
+
+// isUninitializedProjectDir reports whether dir holds nothing beyond start.lock,
+// meaning StartLock created the directory before Initialize ever wrote a project.
+func isUninitializedProjectDir(dir string) (bool, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false, stateFolderError(dir, err)
+	}
+	for _, entry := range entries {
+		if entry.Name() != "start.lock" {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+// inspectRecordError reports an unreadable or damaged project.json discovered
+// during an operator-root scan where the project folder path itself could not be read.
+func inspectRecordError(dir string, err error) error {
+	path := filepath.Join(dir, "project.json")
+	if errors.Is(err, errNotPrivateFile) || errors.Is(err, os.ErrPermission) || errors.Is(err, syscall.ELOOP) {
+		return fmt.Errorf(
+			"the Highbay project record %s cannot be read: %w; make it a regular file of this account that only this account can read and write (chmod 600 %s, and chown it to this account if another account owns it), then try again",
+			path, err, path,
+		)
+	}
+	return fmt.Errorf(
+		"the Highbay project record %s is damaged: %w; restore it from a backup or move %s out of %s, then try again",
+		path, err, dir, filepath.Dir(dir),
+	)
 }
 
 // projectDirectory derives one private state folder from the canonical folder identity.
@@ -518,11 +646,16 @@ func privateDirectory(path string) error {
 	if err != nil {
 		return err
 	}
-	st, ok := info.Sys().(*syscall.Stat_t)
-	if !ok || !info.IsDir() || info.Mode().Perm() != 0o700 || int(st.Uid) != os.Geteuid() {
+	if !ownedDirectory(info) || info.Mode().Perm() != 0o700 {
 		return errNotPrivateFolder
 	}
 	return nil
+}
+
+// ownedDirectory verifies that info names a real directory of this account.
+func ownedDirectory(info os.FileInfo) bool {
+	st, ok := info.Sys().(*syscall.Stat_t)
+	return ok && info.IsDir() && int(st.Uid) == os.Geteuid()
 }
 
 // readPrivate refuses links and non-private files before reading their credential-bearing bytes.
@@ -597,4 +730,31 @@ func validateAgent(actor string, agent agentRecord) error {
 		return errors.New("agent folder must be an absolute clean directory path")
 	}
 	return nil
+}
+
+// tryStartLock acquires the current project start lock without waiting or creating
+// a project directory. A competing owner or a retired lock file yields no lock.
+func (s *State) tryStartLock() (*Lock, error) {
+	if err := privateDirectory(s.Dir); err != nil {
+		return nil, stateFolderError(s.Dir, err)
+	}
+	path := filepath.Join(s.Dir, "start.lock")
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0o600)
+	if err != nil {
+		return nil, stateFolderError(s.Dir, err)
+	}
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		if errors.Is(err, syscall.EWOULDBLOCK) {
+			return nil, f.Close()
+		}
+		return nil, errors.Join(err, f.Close())
+	}
+	lock := &Lock{file: f}
+	// A cleanup can rename the directory between open and flock. A lock on the
+	// retired inode cannot serialize a start against the new directory.
+	current, err := lockNamesCurrentFile(f, path)
+	if err != nil || !current {
+		return nil, errors.Join(err, lock.Close())
+	}
+	return lock, nil
 }

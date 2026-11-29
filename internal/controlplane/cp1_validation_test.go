@@ -24,6 +24,7 @@ import (
 // question that names the option its draft implements accepts only that
 // answer; a question that names none accepts each of its options.
 func TestValidateAmbiguityAnswersReportsEveryProblemOnce(t *testing.T) {
+	t.Parallel()
 	drafted := "Listing seller"
 	questions := []*genhighbay.AmbiguityQuestion{
 		{ID: "chg-ambiguity-01", Question: "Who signs in?", Options: []string{"Bearer token auth", "Demo persona header"}},
@@ -114,6 +115,7 @@ func TestValidateAmbiguityAnswersReportsEveryProblemOnce(t *testing.T) {
 // A proposal's draft_option must be one of the question's options exactly;
 // the saved question keeps it, and keeps none when the proposal names none.
 func TestValidateAmbiguitiesKeepsTheDraftOption(t *testing.T) {
+	t.Parallel()
 	second, spaced, missing := "Any seller", "Any seller ", "Nobody"
 	options := []string{"Listing seller", "Any seller"}
 	cases := []struct {
@@ -131,7 +133,7 @@ func TestValidateAmbiguitiesKeepsTheDraftOption(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := validateAmbiguities("chg", []*genhighbay.CP1AnalysisAmbiguity{{Question: "Who accepts offers?", Options: options, DraftOption: tc.draft}})
+			got, err := validateAmbiguities("chg", []*genhighbay.CP1AnalysisAmbiguity{{Question: "Who accepts offers?", Options: options, DraftOption: tc.draft}}, nil)
 			if tc.want != "" {
 				require.Error(t, err)
 				assert.Equal(t, tc.want, err.Error())
@@ -144,10 +146,12 @@ func TestValidateAmbiguitiesKeepsTheDraftOption(t *testing.T) {
 	}
 }
 
-// A card whose questions name no draft option keeps the request_revision it
-// had before questions could name one, and saves no such field: saved builds
-// and approvals refer to that revision. Naming one changes the revision.
+// A card whose questions name no draft option and carry no explanation keeps
+// the request_revision it had before questions could have either, and saves
+// no such field: saved builds and approvals refer to that revision. Naming a
+// draft option or adding an explanation changes the revision.
 func TestRequestRevisionIgnoresAnAbsentDraftOption(t *testing.T) {
+	t.Parallel()
 	by := "user"
 	card := &genhighbay.ChangeCardResult{
 		ChangeID: "orders", Status: StatusConfirmed, Prompt: "p", Summary: "s",
@@ -168,6 +172,14 @@ func TestRequestRevisionIgnoresAnAbsentDraftOption(t *testing.T) {
 	withDraft, err := computeCanonicalRevision(card, "owner", "package design")
 	require.NoError(t, err)
 	assert.NotEqual(t, rev, withDraft)
+
+	card.Ambiguities[0].DraftOption = nil
+	explanation := "Why it matters."
+	card.Ambiguities[0].Explanation = &explanation
+	withExplanation, err := computeCanonicalRevision(card, "owner", "package design")
+	require.NoError(t, err)
+	assert.NotEqual(t, rev, withExplanation)
+	assert.NotEqual(t, withDraft, withExplanation)
 }
 
 // TestConfirmIntentRefusesAnAnswerTheDraftDoesNotImplement follows a saved
@@ -175,6 +187,7 @@ func TestRequestRevisionIgnoresAnAbsentDraftOption(t *testing.T) {
 // with another option is refused and leaves the card unconfirmed, and the
 // draft's option confirms the card in place.
 func TestConfirmIntentRefusesAnAnswerTheDraftDoesNotImplement(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	drafted := "original_payment"
 	proposed := saveProposedCardFixture(t, cp, agreedOwner, "chg", "Refunds up to $50 are instant.", refundAnalysis(
@@ -215,6 +228,7 @@ func TestConfirmIntentRefusesAnAnswerTheDraftDoesNotImplement(t *testing.T) {
 // 422, 501), and that MCP tools/call continues to return
 // non-fault tool error results with the same domain error message.
 func TestChangeCardHTTPErrorsAndMCPToolPreservation(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("runs the Go toolchain; the full suite (go test without -short) covers it")
 	}
@@ -303,7 +317,7 @@ func TestChangeCardHTTPErrorsAndMCPToolPreservation(t *testing.T) {
 				"verification_kind": pending.Examples[0].VerificationKind,
 			}},
 		}, http.StatusUnprocessableEntity, false, "is not one of its options"},
-		{"preview unconfirmed card", handler, http.MethodPost, "/changes/preview", "alice-token", map[string]any{"change_id": "chg", "request_revision": pending.RequestRevision}, http.StatusConflict, false, `change_id "chg" must be confirmed before architecture preview (status "needs_confirmation")`},
+		{"preview a revision that is not saved", handler, http.MethodPost, "/changes/preview", "alice-token", map[string]any{"change_id": "chg", "request_revision": strings.Repeat("0", 64)}, http.StatusConflict, false, "neither the revision in force nor the proposed revision"},
 		{"preview without saved architecture", handler, http.MethodPost, "/changes/preview", "alice-token", map[string]any{"change_id": "chg-ok", "request_revision": confirmed.RequestRevision}, http.StatusUnprocessableEntity, false, "no architecture to show"},
 		{"verify_change without config", handler, http.MethodPost, "/changes/chg-ok/verifications", "alice-token", map[string]any{"request_revision": confirmed.RequestRevision, "candidate_commit": strings.Repeat("a", 40)}, http.StatusNotImplemented, false, "verification is not configured"},
 	} {
@@ -332,7 +346,7 @@ func TestChangeCardHTTPErrorsAndMCPToolPreservation(t *testing.T) {
 
 	adapter := genmcpadapter.NewMCPAdapter(genhighbay.NewEndpoints(cp), nil)
 	argsJSON, err := json.Marshal(map[string]any{
-		"change_id": "chg", "request_revision": pending.RequestRevision,
+		"change_id": "chg", "request_revision": strings.Repeat("0", 64),
 	})
 	require.NoError(t, err)
 	mcpRes, err := adapter.ToolsCall(aliceCtx, &genmcpadapter.ToolsCallPayload{Name: "preview_architecture", Arguments: argsJSON})
@@ -343,7 +357,7 @@ func TestChangeCardHTTPErrorsAndMCPToolPreservation(t *testing.T) {
 	assert.True(t, *complete.IsError)
 	require.NotEmpty(t, complete.Content)
 	require.NotNil(t, complete.Content[0].Text)
-	assert.Contains(t, *complete.Content[0].Text, `change_id "chg" must be confirmed before architecture preview (status "needs_confirmation")`)
+	assert.Contains(t, *complete.Content[0].Text, "neither the revision in force nor the proposed revision")
 }
 
 // TestAnalysisTextsMustHoldMoreThanWhitespace verifies the design's non-blank
@@ -356,6 +370,7 @@ func TestChangeCardHTTPErrorsAndMCPToolPreservation(t *testing.T) {
 // including one made only of U+200B or U+FEFF, is saved byte for byte as sent,
 // surrounding whitespace included.
 func TestAnalysisTextsMustHoldMoreThanWhitespace(t *testing.T) {
+	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	cp := newControlPlane(t, Options{})
 	adapter := genmcpadapter.NewMCPAdapter(genhighbay.NewEndpoints(cp), nil)

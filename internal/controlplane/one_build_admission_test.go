@@ -20,6 +20,7 @@ import (
 // TestOneBuildAdmissionHasNoEffectsWithoutCurrentConsent exercises the public
 // start and read consumers, including consent from an obsolete page.
 func TestOneBuildAdmissionHasNoEffectsWithoutCurrentConsent(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	x := buildableChange(t, cp, "x")
 	y := buildableChange(t, cp, "y")
@@ -73,6 +74,7 @@ func TestOneBuildAdmissionHasNoEffectsWithoutCurrentConsent(t *testing.T) {
 // TestOneBuildRestartKeepsItsNumberAndBase proves a fresh start does not reuse
 // an old read or renumber the same open build, including without run storage.
 func TestOneBuildRestartKeepsItsNumberAndBase(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	cp.runsDir = ""
 	card := buildableChange(t, cp, "x")
@@ -113,6 +115,7 @@ func TestOneBuildRestartKeepsItsNumberAndBase(t *testing.T) {
 // TestOneBuildRefusesLegacyMetadataBeforeEffects keeps old cards readable but
 // requires a real refreshed revision before creating their first new build.
 func TestOneBuildRefusesLegacyMetadataBeforeEffects(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	card := confirmedChange(t, cp, "old")
 	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
@@ -137,6 +140,7 @@ func TestOneBuildRefusesLegacyMetadataBeforeEffects(t *testing.T) {
 // which starts a missing guide, answer unprocessable with the same repair,
 // each ending with its own retry.
 func TestBuildAndTeamStartSurfaceBoundedPolicyRefusal(t *testing.T) {
+	t.Parallel()
 	refusals := []struct {
 		name       string
 		refusal    *TeamPolicyRefusal
@@ -233,4 +237,84 @@ func TestBuildAndTeamStartSurfaceBoundedPolicyRefusal(t *testing.T) {
 			assert.ErrorContains(t, restartErr, "then choose Restart again.")
 		})
 	}
+}
+
+// TestStartBuildRefusesStaleReplacesAcrossPassedAndMergedBuilds proves that
+// supplying replaces when no open build exists, or when a passed or merged open
+// build was already replaced by a newer build, is refused with conflict before
+// any working-copy effects run.
+func TestStartBuildRefusesStaleReplacesAcrossPassedAndMergedBuilds(t *testing.T) {
+	t.Parallel()
+	cfg := verificationConfig(t)
+	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: cfg})
+	card := buildableChange(t, cp, "x")
+	user := asCaller("alice@example.com", CallerUser)
+	staleTime := "2026-01-01T00:00:00Z"
+
+	// 1. No open build exists yet: supplying replaces must be refused.
+	_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
+		ChangeID:        "x",
+		RequestRevision: card.RequestRevision,
+		Replaces:        &genhighbay.ReplacedBuild{ChangeID: "x", StartedAt: staleTime},
+	})
+	assertRefused(t, err, "conflict")
+
+	// 2. Start Build A and record a passing candidate commit so Taking == Passed.
+	buildA, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
+		ChangeID:        "x",
+		RequestRevision: card.RequestRevision,
+	})
+	require.NoError(t, err)
+	startedA, err := time.Parse(time.RFC3339Nano, buildA.Build.StartedAt)
+	require.NoError(t, err)
+	workspace, _, _ := cp.currentWorkspaceTarget()
+	productionBuildGit(t, workspace, "switch", "--quiet", "-c", "candidate-b")
+	require.NoError(t, os.WriteFile(filepath.Join(workspace, "candidate.txt"), []byte("candidate\n"), 0o600))
+	productionBuildGit(t, workspace, "add", "candidate.txt")
+	productionBuildGit(t, workspace, "commit", "--quiet", "-m", "Candidate")
+	candidate := productionBuildGit(t, workspace, "rev-parse", "HEAD")
+	productionBuildGit(t, workspace, "switch", "--quiet", "-")
+	writeListedRunAt(t, cfg.RunsDir, "alice@example.com", card, strings.Repeat("a", 32), startedA.Add(time.Millisecond), true, candidate)
+
+	// Start Build B replacing Passed Build A, and record a passing run on Build B too.
+	buildB, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
+		ChangeID:        "x",
+		RequestRevision: card.RequestRevision,
+		Replaces:        &genhighbay.ReplacedBuild{ChangeID: "x", StartedAt: buildA.Build.StartedAt},
+	})
+	require.NoError(t, err)
+	startedB, err := time.Parse(time.RFC3339Nano, buildB.Build.StartedAt)
+	require.NoError(t, err)
+	writeListedRunAt(t, cfg.RunsDir, "alice@example.com", card, strings.Repeat("b", 32), startedB.Add(time.Millisecond), true, candidate)
+
+	readPassed, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "x"})
+	require.NoError(t, err)
+	passedNow, ok := readPassed.Build.AsStarted()
+	require.True(t, ok)
+	require.Equal(t, genhighbay.BuildTakingKindPassed, passedNow.Taking.Kind())
+
+	// Delayed rebuild from a tab still showing Build A must fail against Passed Build B.
+	_, err = cp.StartBuild(user, &genhighbay.StartBuildPayload{
+		ChangeID:        "x",
+		RequestRevision: card.RequestRevision,
+		Replaces:        &genhighbay.ReplacedBuild{ChangeID: "x", StartedAt: buildA.Build.StartedAt},
+	})
+	assertRefused(t, err, "conflict")
+
+	// 3. Merge candidate onto workspace HEAD so Build B becomes Taking == Merged;
+	// stale replaces naming Build A must still fail with conflict.
+	productionBuildGit(t, workspace, "merge", "--squash", "candidate-b")
+	productionBuildGit(t, workspace, "commit", "--quiet", "-m", "Merge candidate")
+	readMerged, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "x"})
+	require.NoError(t, err)
+	mergedNow, ok := readMerged.Build.AsStarted()
+	require.True(t, ok)
+	require.Equal(t, genhighbay.BuildTakingKindMerged, mergedNow.Taking.Kind())
+
+	_, err = cp.StartBuild(user, &genhighbay.StartBuildPayload{
+		ChangeID:        "x",
+		RequestRevision: card.RequestRevision,
+		Replaces:        &genhighbay.ReplacedBuild{ChangeID: "x", StartedAt: buildA.Build.StartedAt},
+	})
+	assertRefused(t, err, "conflict")
 }

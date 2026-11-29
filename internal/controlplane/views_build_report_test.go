@@ -186,15 +186,15 @@ async function report(number) {
   await control(origin, "act", { key: "release-check" });
 }
 ` + pageReportNativeStageScript + `
-await until(() => page.$("#highbay-checkpoint-view").dataset.changeId === input.change, "the confirmed Story did not open");
-await until(() => page.$("#highbay-build-start") && !page.$("#highbay-build-start").disabled, "the agreed change offered no enabled Build control");
-checkControl(page, page.$("#highbay-build-start"), "Build control");
-await nativeStage("build", 0, "assigned", async () => page.$("#highbay-build-start").click(),
+await until(() => page.$(".highbay-change-workspace")?.dataset.changeId === input.change, "the confirmed Story did not open");
+await until(() => page.$("#highbay-start-build-now") && !page.$("#highbay-start-build-now").disabled, "the agreed change offered no enabled Build now control");
+checkControl(page, page.$("#highbay-start-build-now"), "Build now control");
+await nativeStage("build", 0, "assigned", async () => page.$("#highbay-start-build-now").click(),
   () => page.sent("POST", buildPath).some((r) => r.status === 200) && shownBuild("assigned", 0));
 const started = shownBuild("assigned", 0);
 expect(started.required_test_count === 1 && started.request_revision === input.revision && started.in_force, "Build did not use exactly the complete Story flow: " + JSON.stringify(started));
 expect(!started.builder.read && !started.test_writer.read, "new assignments were already read");
-await until(() => page.text("#highbay-build-builder").includes("assignment unread") && page.text("#highbay-build-test-writer").includes("assignment unread"), "the page did not show both new assignments as unread");
+await until(() => page.$("#highbay-worker-cards"), "the page did not render Tester and Builder progress cards");
 expect(page.sent("POST", buildPath).length === 1, "the user click did not send exactly one Build");
 await version("assigned");
 
@@ -207,15 +207,7 @@ expect(writer.progress.read && builder.read, "full assignment reads did not mark
 expect(writer.required_tests.length === 1 && writer.required_tests[0].hook === "RefundOverLimit", "the draft flow changed the required tests: " + JSON.stringify(writer.required_tests));
 expect(writer.stories.length === 1 && writer.stories[0].flows.length === 2 && writer.working_folder.length > 0, "the full assignment lacks its saved Story or working folder");
 await version("read-1");
-await until(() => page.text("#highbay-build-builder").includes("assignment read") && page.text("#highbay-build-test-writer").includes("assignment read"), "full agent reads did not update the page's assignment facts");
-expect(page.text(".highbay-frame-attention dd") === "Nothing now." &&
-       page.text("#highbay-frame-next dd").includes("The test writer prepares and reports the tests"),
-       "agents reading their assignments did not clear user attention or preserve the next step");
-const inputSelector = 'textarea[data-field="expected_outcome"]';
-page.$("#highbay-nav-cp1").click();
-page.$("#highbay-refine-agreement").open = true;
-page.type(page.$(inputSelector), "Keep this unsaved expected outcome");
-page.$("#highbay-nav-build").click();
+await until(() => page.text("#highbay-worker-cards").includes("Writing tests") && page.text("#highbay-worker-cards").includes("Implementing"), "full agent reads did not update Tester and Builder status");
 
 await nativeStage("report-1", 1, "needs_changes", () => report(1),
   () => shownBuild("needs_changes", 1) && page.$("#highbay-build-findings"));
@@ -226,21 +218,16 @@ const findings = answers(findingsPath).findLast((f) => f.report === 1);
 expect(findings.change_id === input.change && findings.request_revision === input.revision && findings.started_at === started.started_at && findings.report === 1 && findings.checked_at === rejected.test_writer.tests.checked_at, "finding text was not correlated to all five build/verdict values: " + JSON.stringify(findings));
 expect(findings.findings.length === 1 && findings.findings[0].includes("RefundOverLimit") && findings.findings[0].includes("does not compile"), "the finding did not come from the missing-hook compilation: " + JSON.stringify(findings));
 await until(() => page.text("#highbay-build-findings").includes("RefundOverLimit"), "the user's page showed only a finding count");
-expect(page.text("#highbay-build-test-writer").includes("assignment unread"), "the compiler verdict did not show new unread writer work");
 await version("needs_changes");
 
 await control(origin, "act", { key: "repair-hook" });
 await version("read-2");
 await nativeStage("report-2", 2, "accepted", () => report(2),
-  () => shownBuild("accepted", 2) && page.$("#highbay-build-test-writer").dataset.state === "accepted");
+  () => shownBuild("accepted", 2) && page.text("#highbay-worker-cards").includes("Tests accepted"));
 const accepted = shownBuild("accepted", 2);
 expect(/^[a-f0-9]{40,64}$/.test(accepted.test_writer.tests.commit) && !accepted.builder.read && !accepted.test_writer.read, "acceptance did not record a commit and new unread assignments: " + JSON.stringify(accepted));
-expect(page.text("#highbay-build-builder").includes("assignment unread") && page.text("#highbay-build-test-writer").includes("assignment unread"), "acceptance did not show both new unread assignments");
-expect(page.text("#highbay-build-section").includes(accepted.test_writer.tests.not_judged) && accepted.test_writer.tests.not_judged.includes("did not judge what they assert"), "the page overstated what acceptance proves");
+expect(page.text("#highbay-worker-cards").includes(accepted.test_writer.tests.not_judged) && accepted.test_writer.tests.not_judged.includes("did not judge what they assert"), "the page overstated what acceptance proves");
 expect(!page.$("#highbay-build-findings"), "the superseded finding stayed beside acceptance");
-page.$("#highbay-nav-cp1").click();
-expect(page.$(inputSelector).value === "Keep this unsaved expected outcome", "worker refreshes or acceptance lost typed input");
-page.$("#highbay-nav-build").click();
 await version("accepted");
 const acceptedWriter = await agent("GET", writerPath, undefined, input.testWriter);
 const acceptedBuilder = await agent("GET", "/assignments/builder/" + input.change, undefined, input.builder);
@@ -263,7 +250,7 @@ func TestViewsPageFollowsRealTestReports(t *testing.T) {
 	// Written-test runs make the project verify with the tests a build
 	// accepts, so the build uses a test writer; without them the page harness
 	// stores verification settings and the build would use none.
-	cp := pageControlPlane(t, Options{BuildCacheDir: t.TempDir(),
+	cp := pageControlPlane(t, Options{BuildCacheDir: testmodule.CompilerCache(t),
 		WorkspaceDir: project, Team: &TeamBinding{Owner: pageOwner, Service: team},
 		RunsDir:         t.TempDir(),
 		WrittenTestRuns: &WrittenTestRuns{ReportDir: t.TempDir(), Command: []string{"/bin/sh", "-c", "exit 0", "sh"}, Timeout: time.Hour},
@@ -361,7 +348,8 @@ func pageReportModule(t *testing.T) map[string]string {
 		"design/design.go": pageReportDesign,
 	})
 	module["acceptance/acceptance.go"] = pageReportAcceptance
-	evaluator := designeval.NewEvaluatorInDir(t.TempDir())
+	evaluator, err := designeval.NewEvaluatorWithCache(t.TempDir(), testmodule.CompilerCache(t))
+	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, evaluator.Close()) })
 	generated, err := evaluator.Generate(t.Context(), module)
 	require.NoError(t, err)

@@ -62,6 +62,7 @@ func TestStartAgentsStartsMissingWorkers(t *testing.T) {
 			"chorus.project": record.Directory, "chorus.swarm": record.Team, "chorus.role": want.role, "chorus.handle": handle,
 		}, run.Labels)
 		assert.Equal(t, []string{want.program, "--", roleFirstMessage(teamRole{Role: want.role, Handle: handle, Folder: want.folder}, record.Team)}, run.Argv)
+		assert.Equal(t, &hc.Size{Cols: 100, Rows: 32}, run.Size)
 		assert.Equal(t, map[string]string{"LOGIN": "yes"}, run.Env)
 		assert.True(t, run.NoParent && run.OutliveParent && run.NoNotify, "an agent's terminal has no parent and outlives the server")
 	}
@@ -326,56 +327,6 @@ func TestStopWorkers(t *testing.T) {
 		require.ErrorAs(t, server.StopWorkers(t.Context(), build), &unavailable)
 		assert.Equal(t, "hc", unavailable.Cause)
 	})
-}
-
-// TestStopAndInterruptRole covers the user's two controls over one role.
-func TestStopAndInterruptRole(t *testing.T) {
-	started := func(t *testing.T) (*Server, *teamFakes) {
-		server, fakes := teamServer(t)
-		buildTeam(t, server)
-		_, err := server.StartAgents(userContext(server.state), nil)
-		require.NoError(t, err)
-		return server, fakes
-	}
-
-	t.Run("stop ends and removes the role's terminal", func(t *testing.T) {
-		server, fakes := started(t)
-		require.NoError(t, server.StopRole(userContext(server.state), "builder"))
-		assert.Equal(t, []string{"t1"}, fakes.core.kills)
-		assert.Equal(t, []string{"t1"}, fakes.core.removes)
-		assert.Equal(t, "role_not_running", errorName(server.StopRole(userContext(server.state), "builder")), "nothing is left to stop")
-	})
-
-	t.Run("stop leaves a session the user attached", func(t *testing.T) {
-		server, fakes := teamServer(t)
-		record, _ := server.currentTeam()
-		fakes.core.add(hc.Terminal{Address: "mine", State: hc.StateLive, Labels: map[string]string{labelProject: record.ID, labelRole: "guide"}})
-		assert.Equal(t, "role_not_running", errorName(server.StopRole(userContext(server.state), "guide")))
-		assert.Empty(t, fakes.core.kills)
-	})
-
-	t.Run("interrupt presses the stop key", func(t *testing.T) {
-		server, fakes := started(t)
-		require.NoError(t, server.InterruptRole(userContext(server.state), "test_writer"))
-		assert.Equal(t, []string{"t2"}, fakes.core.interrupts)
-	})
-
-	t.Run("interrupt finds no running terminal", func(t *testing.T) {
-		server, _ := teamServer(t)
-		assert.Equal(t, "role_not_running", errorName(server.InterruptRole(userContext(server.state), "builder")))
-	})
-
-	for _, operation := range []string{"stop", "interrupt"} {
-		t.Run(operation+" when herdr-core cannot be reached", func(t *testing.T) {
-			server, fakes := started(t)
-			fakes.core.callErr = hc.ErrClosed
-			err := server.StopRole(userContext(server.state), "builder")
-			if operation == "interrupt" {
-				err = server.InterruptRole(userContext(server.state), "builder")
-			}
-			assert.Equal(t, "team_unavailable", errorName(err))
-		})
-	}
 }
 
 // TestAttachGuide covers which herdr-core terminal, if any, the calling

@@ -20,6 +20,7 @@ import (
 // owner's durable save. The merge/drop transition that permits it is B2's
 // responsibility; these late consumers must be harmless after that save.
 func TestOneBuildLateConsumersPreserveTheNewOpenRecord(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	x := buildableChange(t, cp, "x")
 	y := buildableChange(t, cp, "y")
@@ -102,6 +103,7 @@ func TestOneBuildLateConsumersPreserveTheNewOpenRecord(t *testing.T) {
 // TestOneBuildLeavesLegacyPerChangeFilesUnread proves even a corrupt old
 // per-change file cannot become the new project's open build or break reads.
 func TestOneBuildLeavesLegacyPerChangeFilesUnread(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	card := confirmedChange(t, cp, "old")
 	legacy := filepath.Join(cp.cards.dir, fmt.Sprintf("%x.build.json", sha256.Sum256([]byte("old"))))

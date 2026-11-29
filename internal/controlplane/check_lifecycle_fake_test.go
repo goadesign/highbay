@@ -100,6 +100,9 @@ type (
 		failCreate bool
 		// failList makes docker container ls fail.
 		failList bool
+		// stopCh closes right before the backing httptest.Server shuts down so
+		// long-blocking onStart hooks unblock without multi-second sleeps.
+		stopCh chan struct{}
 	}
 
 	// checkClients bundles a test server's ControlPlane and HTTP/MCP clients.
@@ -216,9 +219,16 @@ func buildFakeDocker(t *testing.T) []byte {
 // newFakeDockerDaemon starts an in-process fakeDockerDaemon backed by httptest.Server.
 func newFakeDockerDaemon(t *testing.T) *fakeDockerDaemon {
 	t.Helper()
-	d := &fakeDockerDaemon{rmCounts: map[string]int{}, failRemove: map[string]bool{}}
+	d := &fakeDockerDaemon{
+		rmCounts:   map[string]int{},
+		failRemove: map[string]bool{},
+		stopCh:     make(chan struct{}),
+	}
 	srv := httptest.NewServer(http.HandlerFunc(d.handleInvoke))
-	t.Cleanup(srv.Close)
+	t.Cleanup(func() {
+		close(d.stopCh)
+		srv.Close()
+	})
 	ep := filepath.Join(realTempDir(t), "docker.sock")
 	require.NoError(t, os.WriteFile(ep, []byte(srv.URL+"\n"), 0o600))
 	d.serverURL, d.hostURI = srv.URL, "unix://"+ep
@@ -348,9 +358,16 @@ func readCheckBuilderFixture(t *testing.T, cp *ControlPlane) string {
 // written-test fixtures; stored-evaluator tests retain their existing modules.
 func prepareCheckProjectFixture(t *testing.T, workspace string) {
 	t.Helper()
-	probe := exec.CommandContext(t.Context(), "git", "-C", workspace, "rev-parse", "--show-toplevel")
-	if err := probe.Run(); err != nil {
-		initGitWorktreeForBoundaryTest(t, workspace)
+	if !hasEnclosingGitMarker(workspace) {
+		if _, err := os.Stat(filepath.Join(workspace, "eval", "go.mod")); os.IsNotExist(err) {
+			writeTree(t, workspace, map[string]string{
+				"eval/go.mod": "module example.com/shop/eval\n\ngo 1.24\n",
+			})
+		} else {
+			require.NoError(t, err)
+		}
+		ensureBuildFixtureRepository(t, workspace)
+		return
 	}
 	repo := productionBuildGit(t, workspace, "rev-parse", "--show-toplevel")
 	for _, setting := range []struct{ name, value string }{

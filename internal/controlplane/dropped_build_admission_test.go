@@ -15,6 +15,7 @@ import (
 // TestDroppedBuildSameRevisionRecovery uses saved compiler results while real
 // refresh reuse, revision, adoption, Drop and StartBuild own draft provenance.
 func TestDroppedBuildSameRevisionRecovery(t *testing.T) {
+	t.Parallel()
 	workspace := t.TempDir()
 	snapshot := goaGoaAIDSLFixture(t, generationDesign)
 	writeGenerationFiles(t, workspace, snapshot)
@@ -138,6 +139,7 @@ func TestDroppedBuildSameRevisionRecovery(t *testing.T) {
 // TestDraftedBeforeDropMatchesOnlyAgreedProvenance covers the strict generation
 // boundary and the separate missing-agreement/design admission conditions.
 func TestDraftedBeforeDropMatchesOnlyAgreedProvenance(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name                    string
 		agreed, design, dropped bool

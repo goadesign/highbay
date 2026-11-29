@@ -114,6 +114,7 @@ func TestBuilderCopyCheckPublishesOnlyInItsCopy(t *testing.T) {
 // TestBuilderCopyCheckRefusesBeforeStarting preserves the builder and project
 // when readiness, branch ownership or exclusive use fails.
 func TestBuilderCopyCheckRefusesBeforeStarting(t *testing.T) {
+	t.Parallel()
 	for _, state := range []string{"unread", "dropped", "off branch", "busy", "nested link", "missing folder"} {
 		t.Run(state, func(t *testing.T) {
 			project, cp, card, assignment := buildGenerationFixture(t, "apps/shop")
@@ -252,6 +253,7 @@ func TestBuilderCopyCheckTurnCoversCleanup(t *testing.T) {
 // TestBuilderCopyCheckReleasesAfterLaunchFailure covers failures after the
 // operation directory exists but before the helper takes ownership of it.
 func TestBuilderCopyCheckReleasesAfterLaunchFailure(t *testing.T) {
+	t.Parallel()
 	_, cp, _, _ := buildGenerationFixture(t, ".")
 	configureBuilderCopyCheck(t, cp)
 	cp.checkHelper = func() *exec.Cmd { return exec.Command(filepath.Join(t.TempDir(), "missing-helper")) }
@@ -269,6 +271,7 @@ func TestBuilderCopyCheckReleasesAfterLaunchFailure(t *testing.T) {
 // TestBuilderCopyCheckBusyHTTPMCP proves the generated HTTP error contract and
 // MCP tool result preserve the busy-copy refusal before any helper starts.
 func TestBuilderCopyCheckBusyHTTPMCP(t *testing.T) {
+	t.Parallel()
 	_, cp, _, assignment := buildGenerationFixture(t, ".")
 	configureBuilderCopyCheck(t, cp)
 	design, err := os.ReadFile(filepath.Join(assignment.WorkingFolder, "design", "design.go"))
@@ -346,8 +349,10 @@ func TestBuilderCopyCheckBusyHTTPMCP(t *testing.T) {
 // TestBuilderCopyCheckSpanOutcomes preserves expected worker refusals as
 // outcomes, while an actual helper launch failure remains an error span.
 func TestBuilderCopyCheckSpanOutcomes(t *testing.T) {
+	t.Parallel()
 	for _, state := range []string{"busy", "unread", "dropped", "off branch", "helper failed"} {
 		t.Run(state, func(t *testing.T) {
+			t.Parallel()
 			exporter := tracetest.NewInMemoryExporter()
 			provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
 			t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
@@ -472,6 +477,7 @@ func TestBuilderCheckVerdictStaysWithTheCheckedBuild(t *testing.T) {
 // on the build that was open when the check started: a check of another
 // start records nothing, and building the change again starts without one.
 func TestBuilderCheckRecordBelongsToItsBuild(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	agreed := confirmAgreedTerms(t, cp, "chg")
 	_, err := cp.StartBuild(agreedUser, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: agreed.RequestRevision})
@@ -511,7 +517,7 @@ func TestBuilderCheckRecordBelongsToItsBuild(t *testing.T) {
 func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 	installFakeDocker(t)
 	const (
-		timeLimit = "Stopped at its time limit of 1.5s. Call it again; a first run downloads modules and images."
+		timeLimit = "Stopped at its time limit of 500ms. Call it again; a first run downloads modules and images."
 		deadline  = "Stopped at the caller's deadline before it finished. Call it again with more time."
 		canceled  = "Canceled before it finished: the caller went away or the server was stopping."
 		engine    = "The local container engine could not be used. The tool error says what to do; then call again."
@@ -532,73 +538,87 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 		{"busy", outcome, "unset"},
 	} {
 		t.Run(tc.state, func(t *testing.T) {
-			provider := sdktrace.NewTracerProvider()
-			t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
-			cp := newControlPlane(t, Options{
-				WorkspaceDir: newShopModule(t, nil), TracerProvider: provider,
-				Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
-			})
-			readCheckBuilderFixture(t, cp)
 			daemon := newFakeDockerDaemon(t)
 			t.Setenv("DOCKER_HOST", daemon.hostURI)
+			if tc.state == "engine unavailable" {
+				t.Setenv("DOCKER_HOST", "unix://"+filepath.Join(t.TempDir(), "missing.sock"))
+			}
 			// cancelCall ends the call in flight, as a caller going away does.
 			var cancelCall atomic.Pointer[context.CancelFunc]
 			switch tc.state {
 			case "time limit":
-				cp.checkTimeout = 1500 * time.Millisecond
-				daemon.setOnStart(func(*recordedContainer) (string, string, int) {
-					time.Sleep(4 * time.Second)
-					return "", "", 0
+				daemon.setBeforeCall(func(reqCtx context.Context, verb string) {
+					if verb == "start" {
+						<-reqCtx.Done()
+					}
 				})
 			case "caller deadline":
-				// The configured limit stays a minute; the caller allows less.
-				daemon.setOnStart(func(*recordedContainer) (string, string, int) {
-					time.Sleep(4 * time.Second)
-					return "", "", 0
+				// Caller timeout closes check-run stdin, canceling runCtx and reqCtx.
+				daemon.setBeforeCall(func(reqCtx context.Context, verb string) {
+					if verb == "start" {
+						select {
+						case <-reqCtx.Done():
+						case <-daemon.stopCh:
+						}
+					}
 				})
 			case "canceled":
-				daemon.setOnStart(func(*recordedContainer) (string, string, int) {
-					if cancel := cancelCall.Load(); cancel != nil {
-						(*cancel)()
+				daemon.setBeforeCall(func(reqCtx context.Context, verb string) {
+					if verb == "start" {
+						if cancel := cancelCall.Load(); cancel != nil {
+							(*cancel)()
+						}
+						select {
+						case <-reqCtx.Done():
+						case <-daemon.stopCh:
+						}
 					}
-					time.Sleep(2 * time.Second)
-					return "", "", 0
 				})
-			case "engine unavailable":
-				t.Setenv("DOCKER_HOST", "tcp://192.0.2.1:2375")
-			case "helper failed":
-				cp.checkHelper = func() *exec.Cmd { return exec.Command(filepath.Join(t.TempDir(), "missing-helper")) }
-			case "busy":
-				cp.builderCopyTurn <- struct{}{}
-				defer func() { <-cp.builderCopyTurn }()
 			}
-			endpoints := genhighbay.NewEndpoints(cp)
-			applyOperationPolicy(endpoints, cp.tracer("highbay/requests"))
-			calls := map[string]func(context.Context, any) (any, error){
-				"check_project": endpoints.CheckProject, "update_dependencies": endpoints.UpdateDependencies,
-			}
-			for name, call := range calls {
+			for _, name := range []string{"check_project", "update_dependencies"} {
+				provider := sdktrace.NewTracerProvider()
+				t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
+				cp := newControlPlane(t, Options{
+					WorkspaceDir: newShopModule(t, nil), TracerProvider: provider,
+					Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+				})
+				readCheckBuilderFixture(t, cp)
+				switch tc.state {
+				case "time limit":
+					cp.checkTimeout = 500 * time.Millisecond
+				case "helper failed":
+					cp.checkHelper = func() *exec.Cmd { return exec.Command(filepath.Join(t.TempDir(), "missing-helper")) }
+				case "busy":
+					cp.builderCopyTurn <- struct{}{}
+				}
+				endpoints := genhighbay.NewEndpoints(cp)
+				applyOperationPolicy(endpoints, cp.tracer("highbay/requests"), cp.beginOperationActivity)
+				call := endpoints.CheckProject
+				if name == "update_dependencies" {
+					call = endpoints.UpdateDependencies
+				}
 				ctx, cancel := context.WithCancel(asCaller("alice@example.com", CallerBuilder))
 				if tc.state == "caller deadline" {
-					ctx, cancel = context.WithTimeout(ctx, 1500*time.Millisecond)
+					ctx, cancel = context.WithTimeout(ctx, 400*time.Millisecond)
 				}
 				cancelCall.Store(&cancel)
 				_, err := call(ctx, nil)
 				cancel()
+				if tc.state == "busy" {
+					<-cp.builderCopyTurn
+				}
 				require.Error(t, err, name)
 				if tc.state == "engine unavailable" {
 					var service *goa.ServiceError
 					require.ErrorAs(t, err, &service, "callers still get the service error")
 					assert.Equal(t, "unavailable", service.Name)
 				}
-			}
-			history, err := cp.traces.List("alice@example.com", "all", 50, nil)
-			require.NoError(t, err)
-			saved := map[string]*genhighbay.TraceSpan{}
-			for _, record := range history.Spans {
-				saved[record.Name] = record
-			}
-			for name := range calls {
+				history, err := cp.traces.List("alice@example.com", "all", 50, nil)
+				require.NoError(t, err)
+				saved := map[string]*genhighbay.TraceSpan{}
+				for _, record := range history.Spans {
+					saved[record.Name] = record
+				}
 				for _, span := range []string{"highbay.request." + name, "highbay.controlplane." + name} {
 					record := saved[span]
 					require.NotNil(t, record, span)

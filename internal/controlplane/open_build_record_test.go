@@ -27,6 +27,7 @@ func codecOpenBuild() buildFile {
 // TestOpenBuildRecordStrictDecode preserves every state/report/time invariant
 // while excluding paths and filename rules of the superseded per-change record.
 func TestOpenBuildRecordStrictDecode(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name  string
 		edit  func(*buildFile)
@@ -113,6 +114,7 @@ func TestOpenBuildRecordStrictDecode(t *testing.T) {
 // TestOpenBuildRecordSurvivesReload preserves the previous publication on a
 // failed staging write and independently verifies the state after reopening.
 func TestOpenBuildRecordSurvivesReload(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store, err := openCardStore(dir)
 	require.NoError(t, err)

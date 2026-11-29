@@ -24,6 +24,7 @@ import (
 // the number of any findings, and the builder's assignment shows where the
 // tests stand, both with each verdict's time.
 func TestBuildStatesReadTheSameOnBothInterfaces(t *testing.T) {
+	t.Parallel()
 	commit := strings.Repeat("c", 40)
 	at := "2026-11-13T09:30:00Z"
 	cases := []struct {
@@ -120,6 +121,7 @@ func TestBuildStatesReadTheSameOnBothInterfaces(t *testing.T) {
 // from every result that carries the test writer's progress, over HTTP and
 // over MCP.
 func TestBuildReadsShowTheSavedReportNumber(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	srv := roleServer(t, cp)
 	card := buildableChange(t, cp, "chg")
@@ -156,6 +158,7 @@ func TestBuildReadsShowTheSavedReportNumber(t *testing.T) {
 // offset, as a file could hold it, and checks that reads return it in UTC
 // and that the next save writes it in UTC.
 func TestVerdictTimesAreSavedAndReturnedInUTC(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	card := buildableChange(t, cp, "chg")
 	_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
@@ -178,6 +181,7 @@ func TestVerdictTimesAreSavedAndReturnedInUTC(t *testing.T) {
 // every read shows that no test writer is used, while the same saved state in
 // a project without one reads as saved.
 func TestStoredEvaluatorBuildsReadNotUsed(t *testing.T) {
+	t.Parallel()
 	commit := strings.Repeat("c", 40)
 	at := "2026-11-13T09:30:00Z"
 	saved := []map[string]any{
@@ -229,6 +233,7 @@ func TestStoredEvaluatorBuildsReadNotUsed(t *testing.T) {
 // and the verdict's time, findings, commit, reason and step are gone, so the
 // build still reads.
 func TestReportAfterAVerdictClearsIt(t *testing.T) {
+	t.Parallel()
 	at := "2026-11-13T09:30:00Z"
 	verdicts := []map[string]any{
 		{"state": "needs_changes", "findings": []string{"RefundOverLimit is not implemented"}, "checked_at": at},
@@ -264,6 +269,7 @@ func TestReportAfterAVerdictClearsIt(t *testing.T) {
 // with a stored evaluator and in one without: the started build itself says
 // that no test writer is used only in the first.
 func TestStartBuildWithAStoredEvaluatorReturnsNotUsed(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name  string
 		opts  func(t *testing.T) Options
@@ -305,7 +311,9 @@ func editBuildFile(t *testing.T, cp *ControlPlane, changeID string, edit func(ma
 	require.NoError(t, json.Unmarshal(readBuildFile(t, cp, changeID), &file))
 	raw, err := json.Marshal(edit(file))
 	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(filepath.Join(cp.cards.dir, openBuildRecordFile), raw, 0o600))
+	staging := filepath.Join(cp.cards.dir, "edit-open-build-staging.json")
+	require.NoError(t, os.WriteFile(staging, raw, 0o600))
+	require.NoError(t, os.Rename(staging, filepath.Join(cp.cards.dir, openBuildRecordFile)))
 }
 
 // jsonAt returns the JSON value at keys in raw; a key that is a number

@@ -20,6 +20,7 @@ import (
 // TestBuildStartAdmissionOwnsCancellation keeps accepted work after a client
 // disconnect and makes Close cancel and drain it before stores are released.
 func TestBuildStartAdmissionOwnsCancellation(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	request, disconnect := context.WithCancel(asCaller("alice@example.com", CallerUser))
 	accepted, finish, err := cp.admitBuildStart(request)
@@ -63,6 +64,7 @@ func TestBuildStartAdmissionOwnsCancellation(t *testing.T) {
 // TestBuildTeamOutcomeUsesTypedConditions keeps peer-authored messages out of
 // every warning and returns the original team result when admission succeeds.
 func TestBuildTeamOutcomeUsesTypedConditions(t *testing.T) {
+	t.Parallel()
 	team := &genhighbay.ProjectTeam{Team: "team", Step: "The fixture team is ready for its assignment.", Roles: []*genhighbay.ProjectTeamRole{}}
 	private := "private external reply"
 	cases := []struct {
@@ -98,6 +100,7 @@ func TestBuildTeamOutcomeUsesTypedConditions(t *testing.T) {
 // starts no agents, so only the stopping step names it, as the way to start
 // the server again before the retry.
 func TestBuildTeamOutcomeGivesEachCauseItsStep(t *testing.T) {
+	t.Parallel()
 	const generic = "The project team could not be prepared. Use Team → Start workers on the views page " +
 		"to start the team agents for this saved build."
 	for _, tc := range []struct {
@@ -107,7 +110,7 @@ func TestBuildTeamOutcomeGivesEachCauseItsStep(t *testing.T) {
 		repair string
 	}{
 		{name: "stopping", cause: "stopping", repair: "Run highbay in the project folder, or ask your coding agent to open Highbay views; either starts the server again and opens a fresh page"},
-		{name: "chorus", cause: "chorus", repair: "Run chorus up (or chorus status to see the error)"},
+		{name: "chorus", cause: "chorus", repair: "Run chorus status to see the error (highbay up installs and starts it)"},
 		{name: "herdr-core", cause: "hc", repair: "Run hc server status to see the error (highbay up installs and starts it)"},
 		{name: "project state", cause: "project_state", repair: "Make sure this account can read and write this project's Highbay state (under highbay/operator in your user configuration folder) and restore anything missing or damaged there from a backup"},
 		{name: "role folder", cause: "role_folder", repair: "Make sure this account can open the project folder and its build working folders"},
@@ -145,6 +148,7 @@ func TestBuildTeamOutcomeGivesEachCauseItsStep(t *testing.T) {
 // TestStartedBuildDerivesRequiredTestCount reports finished flows from the saved
 // Story, including a build that requires no Story test, without a saved count.
 func TestStartedBuildDerivesRequiredTestCount(t *testing.T) {
+	t.Parallel()
 	receipts := refundStory("Refund with a receipt")
 	receipts[0].Name = "Receipts"
 	receipts[0].Flows[0].Key = "receipt-refund"

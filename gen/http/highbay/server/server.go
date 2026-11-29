@@ -51,8 +51,6 @@ type Server struct {
 	GetTeamConversation         http.Handler
 	SendTeamMessage             http.Handler
 	StartTeamAgents             http.Handler
-	InterruptTeamRole           http.Handler
-	StopTeamRole                http.Handler
 	RestartTeamRole             http.Handler
 	CreateTerminalTicket        http.Handler
 	AttachRoleTerminal          http.Handler
@@ -60,6 +58,7 @@ type Server struct {
 	DismissTeamNotice           http.Handler
 	OpenViews                   http.Handler
 	MergeChange                 http.Handler
+	ApproveAndMerge             http.Handler
 	ListChanges                 http.Handler
 	WaitForChanges              http.Handler
 	StartBuild                  http.Handler
@@ -73,6 +72,8 @@ type Server struct {
 	WaitForTestWriterAssignment http.Handler
 	GetTestWriterAssignment     http.Handler
 	ReportTestsFinished         http.Handler
+	SetBuildQueue               http.Handler
+	SetBuildPaused              http.Handler
 	ReviewVerification          http.Handler
 }
 
@@ -140,8 +141,6 @@ func New(
 			{"GetTeamConversation", "GET", "/team/conversation"},
 			{"SendTeamMessage", "POST", "/team/messages"},
 			{"StartTeamAgents", "POST", "/team/agents"},
-			{"InterruptTeamRole", "POST", "/team/roles/{role}/interrupt"},
-			{"StopTeamRole", "POST", "/team/roles/{role}/stop"},
 			{"RestartTeamRole", "POST", "/team/roles/{role}/restart"},
 			{"CreateTerminalTicket", "POST", "/team/roles/{role}/terminal-ticket"},
 			{"AttachRoleTerminal", "GET", "/team/roles/{role}/terminal"},
@@ -149,6 +148,7 @@ func New(
 			{"DismissTeamNotice", "POST", "/team/notices/dismiss"},
 			{"OpenViews", "POST", "/views/open"},
 			{"MergeChange", "POST", "/changes/{change_id}/merge"},
+			{"ApproveAndMerge", "POST", "/changes/{change_id}/approve-and-merge"},
 			{"ListChanges", "GET", "/changes"},
 			{"WaitForChanges", "GET", "/change-updates"},
 			{"StartBuild", "POST", "/changes/{change_id}/build"},
@@ -162,6 +162,8 @@ func New(
 			{"WaitForTestWriterAssignment", "GET", "/assignment-updates/test-writer"},
 			{"GetTestWriterAssignment", "GET", "/assignments/test-writer/{change_id}"},
 			{"ReportTestsFinished", "POST", "/assignments/test-writer/{change_id}/finished"},
+			{"SetBuildQueue", "PUT", "/builds/queue"},
+			{"SetBuildPaused", "PUT", "/builds/paused"},
 			{"ReviewVerification", "GET", "/verifications/{run_id}/review"},
 		},
 		GoldenPath:                  NewGoldenPathHandler(e.GoldenPath, mux, decoder, encoder, errhandler, formatter),
@@ -196,8 +198,6 @@ func New(
 		GetTeamConversation:         NewGetTeamConversationHandler(e.GetTeamConversation, mux, decoder, encoder, errhandler, formatter),
 		SendTeamMessage:             NewSendTeamMessageHandler(e.SendTeamMessage, mux, decoder, encoder, errhandler, formatter),
 		StartTeamAgents:             NewStartTeamAgentsHandler(e.StartTeamAgents, mux, decoder, encoder, errhandler, formatter),
-		InterruptTeamRole:           NewInterruptTeamRoleHandler(e.InterruptTeamRole, mux, decoder, encoder, errhandler, formatter),
-		StopTeamRole:                NewStopTeamRoleHandler(e.StopTeamRole, mux, decoder, encoder, errhandler, formatter),
 		RestartTeamRole:             NewRestartTeamRoleHandler(e.RestartTeamRole, mux, decoder, encoder, errhandler, formatter),
 		CreateTerminalTicket:        NewCreateTerminalTicketHandler(e.CreateTerminalTicket, mux, decoder, encoder, errhandler, formatter),
 		AttachRoleTerminal:          NewAttachRoleTerminalHandler(e.AttachRoleTerminal, mux, decoder, encoder, errhandler, formatter, upgrader, configurer.AttachRoleTerminalFn),
@@ -205,6 +205,7 @@ func New(
 		DismissTeamNotice:           NewDismissTeamNoticeHandler(e.DismissTeamNotice, mux, decoder, encoder, errhandler, formatter),
 		OpenViews:                   NewOpenViewsHandler(e.OpenViews, mux, decoder, encoder, errhandler, formatter),
 		MergeChange:                 NewMergeChangeHandler(e.MergeChange, mux, decoder, encoder, errhandler, formatter),
+		ApproveAndMerge:             NewApproveAndMergeHandler(e.ApproveAndMerge, mux, decoder, encoder, errhandler, formatter),
 		ListChanges:                 NewListChangesHandler(e.ListChanges, mux, decoder, encoder, errhandler, formatter),
 		WaitForChanges:              NewWaitForChangesHandler(e.WaitForChanges, mux, decoder, encoder, errhandler, formatter),
 		StartBuild:                  NewStartBuildHandler(e.StartBuild, mux, decoder, encoder, errhandler, formatter),
@@ -218,6 +219,8 @@ func New(
 		WaitForTestWriterAssignment: NewWaitForTestWriterAssignmentHandler(e.WaitForTestWriterAssignment, mux, decoder, encoder, errhandler, formatter),
 		GetTestWriterAssignment:     NewGetTestWriterAssignmentHandler(e.GetTestWriterAssignment, mux, decoder, encoder, errhandler, formatter),
 		ReportTestsFinished:         NewReportTestsFinishedHandler(e.ReportTestsFinished, mux, decoder, encoder, errhandler, formatter),
+		SetBuildQueue:               NewSetBuildQueueHandler(e.SetBuildQueue, mux, decoder, encoder, errhandler, formatter),
+		SetBuildPaused:              NewSetBuildPausedHandler(e.SetBuildPaused, mux, decoder, encoder, errhandler, formatter),
 		ReviewVerification:          NewReviewVerificationHandler(e.ReviewVerification, mux, decoder, encoder, errhandler, formatter),
 	}
 }
@@ -259,8 +262,6 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.GetTeamConversation = m(s.GetTeamConversation)
 	s.SendTeamMessage = m(s.SendTeamMessage)
 	s.StartTeamAgents = m(s.StartTeamAgents)
-	s.InterruptTeamRole = m(s.InterruptTeamRole)
-	s.StopTeamRole = m(s.StopTeamRole)
 	s.RestartTeamRole = m(s.RestartTeamRole)
 	s.CreateTerminalTicket = m(s.CreateTerminalTicket)
 	s.AttachRoleTerminal = m(s.AttachRoleTerminal)
@@ -268,6 +269,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.DismissTeamNotice = m(s.DismissTeamNotice)
 	s.OpenViews = m(s.OpenViews)
 	s.MergeChange = m(s.MergeChange)
+	s.ApproveAndMerge = m(s.ApproveAndMerge)
 	s.ListChanges = m(s.ListChanges)
 	s.WaitForChanges = m(s.WaitForChanges)
 	s.StartBuild = m(s.StartBuild)
@@ -281,6 +283,8 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.WaitForTestWriterAssignment = m(s.WaitForTestWriterAssignment)
 	s.GetTestWriterAssignment = m(s.GetTestWriterAssignment)
 	s.ReportTestsFinished = m(s.ReportTestsFinished)
+	s.SetBuildQueue = m(s.SetBuildQueue)
+	s.SetBuildPaused = m(s.SetBuildPaused)
 	s.ReviewVerification = m(s.ReviewVerification)
 }
 
@@ -321,8 +325,6 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountGetTeamConversationHandler(mux, h.GetTeamConversation)
 	MountSendTeamMessageHandler(mux, h.SendTeamMessage)
 	MountStartTeamAgentsHandler(mux, h.StartTeamAgents)
-	MountInterruptTeamRoleHandler(mux, h.InterruptTeamRole)
-	MountStopTeamRoleHandler(mux, h.StopTeamRole)
 	MountRestartTeamRoleHandler(mux, h.RestartTeamRole)
 	MountCreateTerminalTicketHandler(mux, h.CreateTerminalTicket)
 	MountAttachRoleTerminalHandler(mux, h.AttachRoleTerminal)
@@ -330,6 +332,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountDismissTeamNoticeHandler(mux, h.DismissTeamNotice)
 	MountOpenViewsHandler(mux, h.OpenViews)
 	MountMergeChangeHandler(mux, h.MergeChange)
+	MountApproveAndMergeHandler(mux, h.ApproveAndMerge)
 	MountListChangesHandler(mux, h.ListChanges)
 	MountWaitForChangesHandler(mux, h.WaitForChanges)
 	MountStartBuildHandler(mux, h.StartBuild)
@@ -343,6 +346,8 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountWaitForTestWriterAssignmentHandler(mux, h.WaitForTestWriterAssignment)
 	MountGetTestWriterAssignmentHandler(mux, h.GetTestWriterAssignment)
 	MountReportTestsFinishedHandler(mux, h.ReportTestsFinished)
+	MountSetBuildQueueHandler(mux, h.SetBuildQueue)
+	MountSetBuildPausedHandler(mux, h.SetBuildPaused)
 	MountReviewVerificationHandler(mux, h.ReviewVerification)
 }
 
@@ -1970,112 +1975,6 @@ func NewStartTeamAgentsHandler(
 	})
 }
 
-// MountInterruptTeamRoleHandler configures the mux to serve the "highbay"
-// service "interrupt_team_role" endpoint.
-func MountInterruptTeamRoleHandler(mux goahttp.Muxer, h http.Handler) {
-	f, ok := h.(http.HandlerFunc)
-	if !ok {
-		f = func(w http.ResponseWriter, r *http.Request) {
-			h.ServeHTTP(w, r)
-		}
-	}
-	mux.Handle("POST", "/team/roles/{role}/interrupt", f)
-}
-
-// NewInterruptTeamRoleHandler creates a HTTP handler which loads the HTTP
-// request and calls the "highbay" service "interrupt_team_role" endpoint.
-func NewInterruptTeamRoleHandler(
-	endpoint goa.Endpoint,
-	mux goahttp.Muxer,
-	decoder func(*http.Request) goahttp.Decoder,
-	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
-	errhandler func(context.Context, http.ResponseWriter, error),
-	formatter func(ctx context.Context, err error) goahttp.Statuser,
-) http.Handler {
-	var (
-		decodeRequest  = DecodeInterruptTeamRoleRequest(mux, decoder)
-		encodeResponse = EncodeInterruptTeamRoleResponse(encoder)
-		encodeError    = EncodeInterruptTeamRoleError(encoder, formatter)
-	)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
-		ctx = context.WithValue(ctx, goa.MethodKey, "interrupt_team_role")
-		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
-		payload, err := decodeRequest(r)
-		if err != nil {
-			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-			return
-		}
-		res, err := endpoint(ctx, payload)
-		if err != nil {
-			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-			return
-		}
-		if err := encodeResponse(ctx, w, res); err != nil {
-			if errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-		}
-	})
-}
-
-// MountStopTeamRoleHandler configures the mux to serve the "highbay" service
-// "stop_team_role" endpoint.
-func MountStopTeamRoleHandler(mux goahttp.Muxer, h http.Handler) {
-	f, ok := h.(http.HandlerFunc)
-	if !ok {
-		f = func(w http.ResponseWriter, r *http.Request) {
-			h.ServeHTTP(w, r)
-		}
-	}
-	mux.Handle("POST", "/team/roles/{role}/stop", f)
-}
-
-// NewStopTeamRoleHandler creates a HTTP handler which loads the HTTP request
-// and calls the "highbay" service "stop_team_role" endpoint.
-func NewStopTeamRoleHandler(
-	endpoint goa.Endpoint,
-	mux goahttp.Muxer,
-	decoder func(*http.Request) goahttp.Decoder,
-	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
-	errhandler func(context.Context, http.ResponseWriter, error),
-	formatter func(ctx context.Context, err error) goahttp.Statuser,
-) http.Handler {
-	var (
-		decodeRequest  = DecodeStopTeamRoleRequest(mux, decoder)
-		encodeResponse = EncodeStopTeamRoleResponse(encoder)
-		encodeError    = EncodeStopTeamRoleError(encoder, formatter)
-	)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
-		ctx = context.WithValue(ctx, goa.MethodKey, "stop_team_role")
-		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
-		payload, err := decodeRequest(r)
-		if err != nil {
-			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-			return
-		}
-		res, err := endpoint(ctx, payload)
-		if err != nil {
-			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-			return
-		}
-		if err := encodeResponse(ctx, w, res); err != nil {
-			if errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-		}
-	})
-}
-
 // MountRestartTeamRoleHandler configures the mux to serve the "highbay"
 // service "restart_team_role" endpoint.
 func MountRestartTeamRoleHandler(mux goahttp.Muxer, h http.Handler) {
@@ -2431,6 +2330,59 @@ func NewMergeChangeHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "merge_change")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountApproveAndMergeHandler configures the mux to serve the "highbay"
+// service "approve_and_merge" endpoint.
+func MountApproveAndMergeHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/changes/{change_id}/approve-and-merge", f)
+}
+
+// NewApproveAndMergeHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "approve_and_merge" endpoint.
+func NewApproveAndMergeHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeApproveAndMergeRequest(mux, decoder)
+		encodeResponse = EncodeApproveAndMergeResponse(encoder)
+		encodeError    = EncodeApproveAndMergeError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "approve_and_merge")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {
@@ -3103,6 +3055,112 @@ func NewReportTestsFinishedHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "report_tests_finished")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountSetBuildQueueHandler configures the mux to serve the "highbay" service
+// "set_build_queue" endpoint.
+func MountSetBuildQueueHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("PUT", "/builds/queue", f)
+}
+
+// NewSetBuildQueueHandler creates a HTTP handler which loads the HTTP request
+// and calls the "highbay" service "set_build_queue" endpoint.
+func NewSetBuildQueueHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeSetBuildQueueRequest(mux, decoder)
+		encodeResponse = EncodeSetBuildQueueResponse(encoder)
+		encodeError    = EncodeSetBuildQueueError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "set_build_queue")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountSetBuildPausedHandler configures the mux to serve the "highbay" service
+// "set_build_paused" endpoint.
+func MountSetBuildPausedHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("PUT", "/builds/paused", f)
+}
+
+// NewSetBuildPausedHandler creates a HTTP handler which loads the HTTP request
+// and calls the "highbay" service "set_build_paused" endpoint.
+func NewSetBuildPausedHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeSetBuildPausedRequest(mux, decoder)
+		encodeResponse = EncodeSetBuildPausedResponse(encoder)
+		encodeError    = EncodeSetBuildPausedError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "set_build_paused")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

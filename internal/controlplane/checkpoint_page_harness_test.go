@@ -94,8 +94,11 @@ const (
 // also need ui/checkpoint's installed packages (npm ci --prefix
 // ui/checkpoint), which tests never install themselves: installing writes
 // the source tree and races other test binaries reading it. Under CI=true a
-// missing tool fails the test, because CI installs both before running Go
-// tests; elsewhere the test is skipped with the step that enables it.
+// missing tool fails the test, because CI installs both before running the
+// pages-* root groups; name every test that calls requirePageTools
+// TestViewsPage* or TestCheckpoint* so .github/scripts/test-root.sh routes it
+// to those Node-equipped groups. Elsewhere the test is skipped with the step
+// that enables it.
 func requirePageTools(t *testing.T) string {
 	t.Helper()
 	node, err := exec.LookPath("node")
@@ -588,6 +591,22 @@ func passedRun(card *genhighbay.ChangeCardResult, runID, commit, digest string) 
 				},
 			},
 		}),
+	}
+}
+
+// pageTeamSnapshot builds a standard 3-role TeamSnapshot in the given state.
+func pageTeamSnapshot(state string) genhighbay.TeamSnapshot {
+	return genhighbay.TeamSnapshot{
+		Team:             "refunds-team",
+		Channel:          "#refunds-team",
+		ChorusStatus:     "connected",
+		SavedChoices:     map[string]*genhighbay.RoleAgentChoice{},
+		DismissedNotices: []string{},
+		Roles: []*genhighbay.TeamRoleState{
+			{Role: "guide", Handle: "guide-1", State: state, Attention: "none", Assignment: "no_work"},
+			{Role: "builder", Handle: "builder-1", State: state, Attention: "none", Assignment: "nothing_owed"},
+			{Role: "test_writer", Handle: "tester-1", State: state, Attention: "none", Assignment: "nothing_owed"},
+		},
 	}
 }
 

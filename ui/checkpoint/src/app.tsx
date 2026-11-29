@@ -1,65 +1,49 @@
-// Package main implements the Highbay Studio views page (/views). The page
-// exchanges the one-use link `highbay` opened it with for an origin-scoped
-// Bearer session, then coordinates the sticky Studio header
-// (#highbay-checkpoint-nav), global notices (#highbay-checkpoint-notices),
-// single-column main stage (main#highbay-checkpoint-view[data-stage=...]),
-// stage-docked terminal drawer (section#highbay-terminal-region), full-height
-// Chorus conversation dock (aside#highbay-conversation-rail), and diagnostics
-// drawer (aside#highbay-trace-region).
+// Package main implements the Highbay Studio browser workspace (/views) across
+// three streamlined surfaces:
+// 1. Studio Header & 5-Column Kanban Board (Planning, Up next, Building,
+//    Ready to merge, Merged)
+// 2. Continuous Change Workspace (Summary, Questions, Journeys, Examples, C4
+//    Architecture, Agree, Build Progress, Verification Results, Approve & Merge)
+// 3. Full-Height Architect Conversation Rail & Auto-Docked Live Agent Terminal.
 
-// zod-jitless stays the first import: it configures zod before any imported
-// module builds a schema.
+// zod-jitless must remain the first import so Zod v4 runs under strict CSP.
 import "./zod-jitless";
-import React, { useEffect } from "react";
+import React from "react";
 import { flushSync } from "react-dom";
 import { createRoot, Root } from "react-dom/client";
-import { ArchitecturePreviewView, IncomingChangeCardView } from "./components/c4-graph";
-import { ChangeListView } from "./components/change-list";
 import {
-  ComposerContext,
-  ComposerDraft,
-  ComposerRecipient,
-  ConversationRail,
-  contextRequiresGuide,
-  guideRoleNeedsStart,
-} from "./components/conversation";
-import {
-  DraftChangeWorkspace,
-  ProposalReviewQueue,
-  findLinkedGuideReply,
-} from "./components/draft-workspace";
-import { CP1EditorView } from "./components/cp1-editor";
-import {
-  BuildMergeInstructions,
-  BuildSectionView,
-  BuildStartReceipt,
-  buildTimestampNanos,
-  runBelongsToBuild,
-} from "./components/build";
-import { AgentPickerView } from "./components/agent-picker";
-import {
+  WorkerChoices,
+  WorkerRole,
   choicesForRoles,
   proposeGuideChoice,
   proposeWorkerChoices,
   roleChoiceError,
-  workerChoicesReady,
 } from "./agent-choices";
-import type { WorkerChoices, WorkerRole } from "./agent-choices";
-import { MergeFeedback, MergePrimaryAction, MergedBranchVerification } from "./components/merge-action";
-import type { MergeControls } from "./components/merge-action";
-import { VerificationView } from "./components/cp4-verification";
-import { ProposedRevisionView } from "./components/proposal";
-import { ApprovalStage } from "./components/approval-stage";
-import { JourneyStep, WorkspaceFrame } from "./components/workspace-frame";
-import { SessionEndedNotice, SignedOutReason, SignedOutView } from "./components/session";
-import { StoryStageView } from "./components/story";
 import {
-  GlobalTeamAttention,
-  TeamFactsError,
-  TeamStageProps,
-  TeamStageView,
-  teamAttentionText,
-} from "./components/team";
+  ComposerAttachment,
+  ComposerContext,
+  ComposerDraft,
+  ComposerRecipient,
+  ConversationRail,
+  SentPromptEntry,
+  guideRoleNeedsStart,
+  isContextAllowedForRecipient,
+  resolveValidComposerRecipient,
+} from "./components/conversation";
+import { DraftWorkspaceView } from "./components/draft-workspace";
+import { KanbanBoard } from "./components/kanban-board";
+import { PlanSections, computeOpenQuestionCount } from "./components/plan-sections";
+import { ResultsMergeSection } from "./components/results-merge-section";
+import {
+  ROLE_ORDER,
+  StudioRole,
+  changeShortTitle,
+  describeRoleChip,
+  isStudioRoleRelevant,
+  isUserVisibleTeamMessage,
+} from "./components/role-labels";
+import { SessionEndedNotice, SignedOutReason, SignedOutView } from "./components/session";
+import { Alert, Button } from "./components/shadcn";
 import {
   TerminalDrawer,
   TerminalDrawerSize,
@@ -67,56 +51,55 @@ import {
 } from "./components/terminal-drawer";
 import { UpdateBanner, UpdateProgress } from "./components/update-banner";
 import {
-  LiveTargetStageView,
-  ModelDraft,
-  ServerAnswer,
-  describeApplied,
-} from "./components/live-target";
-import { Alert, Badge, Button, Card } from "./components/shadcn";
-import { TraceDrawer, TraceFilter } from "./components/trace-drawer";
-import { answersNeedingRevision, isDraftDirty, PreservedDraft } from "./context/cp1-draft";
+  ActiveStudioView,
+  MobileSurface,
+  WorkspaceHeader,
+} from "./components/workspace-frame";
+import {
+  PreservedDraft,
+  PreservedEditItem,
+  answerNeedsProcessing,
+  areExamplesModified,
+  computeUnappliedCustomCount,
+  confirmedAnswersForCard,
+  hasUnresolvedQuestionChoice,
+  isDraftDirty,
+  normalizeCustomChoice,
+  serverAnswersForCard,
+  serverAnswersForProposal,
+} from "./context/cp1-draft";
 import {
   AmbiguityQuestion,
   ArchitecturePreviewResult,
-  ApprovalItem,
-  ChangeCardResult,
   ChangeBuild,
+  ChangeCardResult,
   ChangeList,
-  ConfigureModelRequest,
+  ConfigureModelPayload,
   ExampleItem,
+  InstalledAgentOption,
   LiveTargetStatus,
   ModelConnection,
   OperationName,
-  OpenBuildRefusal,
-  ReplacedBuild,
-  RoleAgentChoice,
-  ProposedRevisionItem,
   Operations,
+  ProposedRevisionItem,
   ROUTES,
-  SendTeamMessagePayload,
+  RoleAgentChoice,
   ServerFailure,
-  StartedBuild,
   StoryRefreshResult,
   TeamConversation,
-  TraceList,
-  TeamRoleState,
   TeamSnapshot,
   TestFindings,
+  TraceSpan,
   UpdateStatusResult,
-  VerificationListResult,
-  VerificationReview,
+  VerificationReviewResult,
   VerificationStatusResult,
   isPlainObject,
 } from "./types";
 
-// WAIT_RETRY_MS is how long the page waits before asking again after the
-// first failed round of its waiting read. Each further failed round doubles
-// the wait, up to WAIT_RETRY_MAX_MS.
 const WAIT_RETRY_MS = 5000;
-// WAIT_RETRY_MAX_MS bounds the wait between failed rounds.
 const WAIT_RETRY_MAX_MS = 30000;
+const SESSION_STORAGE_KEY = "highbay.session";
 
-// Failure describes one request the server refused or never answered.
 interface Failure {
   kind: "session" | "server" | "network" | "aborted";
   status: number;
@@ -124,514 +107,72 @@ interface Failure {
   body?: ServerFailure;
 }
 
-// Outcome is the page's view of one finished request.
 type Outcome<T> = { ok: true; result: T } | ({ ok: false } & Failure);
 
-// PendingCall records one outstanding request so views derive their waiting
-// state from the requests actually in flight.
-interface PendingCall {
-  op: OperationName;
-  subject: string;
-}
-
-// ActiveEditorState keeps received saved values separate from editable drafts
-// for one specific Change Card in editorsByChangeId.
-interface ActiveEditorState {
-  card: ChangeCardResult;
-  priorCard: ChangeCardResult | null;
-  incomingCard: ChangeCardResult | null;
-  draftAnswers: Record<string, string>;
-  draftExamples: ExampleItem[];
-  preservedDraft: PreservedDraft | null;
-  formError: { message: string; source: "input" | "request" } | null;
-  proposalAnswers: Record<string, string>;
-  proposalError: string | null;
-}
-
-// ChangeStageName names one of the 5 stages in the Change Stepper.
-type ChangeStageName = "agree" | "arch" | "build" | "verify" | "approve";
-
-// WorkspaceView names the single stage rendered in main#highbay-checkpoint-view.
-type WorkspaceView =
-  | { kind: "changes" }
-  | { kind: "new" }
-  | { kind: "change"; changeId: string; stage: ChangeStageName }
-  | { kind: "team" }
-  | { kind: "story" }
-  | { kind: "live" };
-
-// MobileSurface selects the single visible surface below 1080px.
-type MobileSurface = "stage" | "conversation" | "terminal";
-
-// HistoryViewState stores opaque navigation IDs in window.history.state on
-// exact /views without ever storing user-typed prompt or draft text.
-interface HistoryViewState {
-  view: "changes" | "new" | "change" | "team" | "story" | "live";
-  changeId?: string;
-  stage?: ChangeStageName;
-  runId?: string;
-  mobileSurface?: MobileSurface;
-  newDraft?: { sentMessageId?: string };
-}
-
-// SessionState is the page's session lifecycle.
 type SessionState = "starting" | "active" | "signed-out" | "ended";
 
-// WorkspaceSubjectDescriptor describes the displayed subject in Current view details.
-interface WorkspaceSubjectDescriptor {
-  role: "editor" | "incoming" | "result";
-  label: string;
-  stage: string;
-  changeId?: string;
-  requestRevision?: string;
-  detail?: string;
-}
-
-// DraftRevisionAidLoader triggers initial agent-option discovery inside a React
-// effect rather than mutating state during render.
-function DraftRevisionAidLoader({
-  active,
-  onLoad,
-}: {
-  active: boolean;
-  onLoad: () => void;
-}) {
-  useEffect(() => {
-    if (active) {
-      onLoad();
-    }
-  }, [active, onLoad]);
-  return null;
-}
-
-// StagePrerequisiteCard explains calmly when Architecture or Build requires
-// confirming the Change Card in Agree first, without firing a 409 RPC.
-function StagePrerequisiteCard({
-  stageTitle,
-  explanation,
-  primaryGoAgree,
-  onGoAgree,
-}: {
-  stageTitle: string;
-  explanation: string;
-  primaryGoAgree: boolean;
-  onGoAgree: () => void;
-}) {
-  return (
-    <Card
-      id="highbay-stage-prerequisite"
-      className="highbay-card"
-      role="status"
-      aria-labelledby="highbay-prerequisite-title"
-    >
-      <h2 id="highbay-prerequisite-title" tabIndex={-1}>
-        {stageTitle + " follows Agree"}
-      </h2>
-      <p>{explanation}</p>
-      <div className="highbay-field-row">
-        <Button
-          id="highbay-prerequisite-go-agree"
-          variant={primaryGoAgree ? "primary" : "secondary"}
-          onClick={onGoAgree}
-        >
-          Go to Agree
-        </Button>
-      </div>
-    </Card>
-  );
-}
-
-// ReadOnlyAgreementSummary renders the folded Agreement details disclosure on
-// Build so users can check the agreed decisions and saved approval without leaving Build.
-function ReadOnlyAgreementSummary({
-  card,
-  onOpenAgree,
-  onReviewApproval,
-}: {
+interface ChangeEditorState {
   card: ChangeCardResult;
-  onOpenAgree: () => void;
-  onReviewApproval: () => void;
-}) {
-  const ambiguities = Array.isArray(card.ambiguities) ? card.ambiguities : [];
-  return (
-    <>
-      <Card className="highbay-card">
-        <h2>{"Agreed: " + card.prompt}</h2>
-        <details className="highbay-details" id="highbay-agreement-details">
-          <summary>Agreement details</summary>
-          {card.status === "confirmed" && ambiguities.length > 0 ? (
-            <div id="highbay-confirmed-decisions" role="region" aria-label="Confirmed Decisions">
-              <p>
-                <strong>Confirmed Decisions:</strong>
-              </p>
-              <ul>
-                {ambiguities.map((amb) => (
-                  <li key={amb.id}>
-                    <strong>{amb.question}</strong> <code>{card.answers?.[amb.id] ?? ""}</code>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          <p id="highbay-agreement-summary" tabIndex={-1}>
-            <strong>
-              {card.status === "confirmed" && ambiguities.length > 0
-                ? "Initial Proposal Summary: "
-                : "Summary: "}
-            </strong>
-            {card.summary}
-          </p>
-          {card.confirmed_by ? (
-            <p>
-              <strong>
-                {card.confirmed_by.startsWith("uid:")
-                  ? "Agreed by (operating system user): "
-                  : "Agreed by (recorded user identity): "}
-              </strong>
-              <code>{card.confirmed_by}</code>
-            </p>
-          ) : null}
-          <details className="highbay-details">
-            <summary>Agreement identifiers</summary>
-            <p>
-              change_id: <code>{card.change_id}</code> · status: <code>{card.status}</code> ·
-              request_revision: <code>{card.request_revision}</code>
-            </p>
-          </details>
-          <div className="highbay-field-row">
-            <Button variant="secondary" onClick={onOpenAgree}>
-              Open in Agree
-            </Button>
-          </div>
-        </details>
-      </Card>
-      {card.approval !== undefined || card.unverified_approval !== undefined ? (
-        <section className="highbay-approval-summary" aria-label="Saved approval">
-          <p>
-            <strong>
-              {card.unverified_approval !== undefined
-                ? "Saved approval needs checking."
-                : "Approval recorded."}
-            </strong>{" "}
-            Read its evidence, verified commits and current status in Approve.
-          </p>
-          <Button id="highbay-review-approval" onClick={onReviewApproval}>
-            Review saved approval
-          </Button>
-        </section>
-      ) : null}
-    </>
-  );
-}
-
-// isHistoryViewState narrows unknown browser history state to HistoryViewState.
-function isHistoryViewState(value: unknown): value is HistoryViewState {
-  if (!isPlainObject(value)) {
-    return false;
-  }
-  const view = value.view;
-  if (
-    view !== "changes" &&
-    view !== "new" &&
-    view !== "change" &&
-    view !== "team" &&
-    view !== "story" &&
-    view !== "live"
-  ) {
-    return false;
-  }
-  if (value.changeId !== undefined && typeof value.changeId !== "string") {
-    return false;
-  }
-  if (
-    value.stage !== undefined &&
-    value.stage !== "agree" &&
-    value.stage !== "arch" &&
-    value.stage !== "build" &&
-    value.stage !== "verify" &&
-    value.stage !== "approve"
-  ) {
-    return false;
-  }
-  if (value.runId !== undefined && typeof value.runId !== "string") {
-    return false;
-  }
-  if (
-    value.mobileSurface !== undefined &&
-    value.mobileSurface !== "stage" &&
-    value.mobileSurface !== "conversation" &&
-    value.mobileSurface !== "terminal"
-  ) {
-    return false;
-  }
-  if (value.newDraft !== undefined) {
-    if (!isPlainObject(value.newDraft)) {
-      return false;
-    }
-    if (
-      value.newDraft.sentMessageId !== undefined &&
-      typeof value.newDraft.sentMessageId !== "string"
-    ) {
-      return false;
-    }
-  }
-  return true;
-}
-
-// formatChangedDraftLines formats only the ambiguity answers and acceptance
-// examples that differ from the saved Change Card, optionally excluding values
-// already satisfied by an adopted revision.
-function formatChangedDraftLines(
-  ed: ActiveEditorState,
-  adopted?: ChangeCardResult
-): string[] {
-  const rev = ed.card.request_revision;
-  const ambiguities = Array.isArray(ed.card.ambiguities) ? ed.card.ambiguities : [];
-  const savedAnswers = isPlainObject(ed.card.answers) ? ed.card.answers : {};
-  const adoptedAnswers = adopted && isPlainObject(adopted.answers) ? adopted.answers : null;
-  const draftAnswers = ed.draftAnswers || {};
-  const questionByID = new Map<string, string>();
-  const answerIDs: string[] = [];
-  const seenIDs = new Set<string>();
-  for (let i = 0; i < ambiguities.length; i++) {
-    const amb = ambiguities[i];
-    if (amb && typeof amb.id === "string") {
-      if (typeof amb.question === "string") {
-        questionByID.set(amb.id, amb.question);
-      }
-      if (!seenIDs.has(amb.id)) {
-        seenIDs.add(amb.id);
-        answerIDs.push(amb.id);
-      }
-    }
-  }
-  for (const k of Object.keys(savedAnswers).concat(Object.keys(draftAnswers))) {
-    if (!seenIDs.has(k)) {
-      seenIDs.add(k);
-      answerIDs.push(k);
-    }
-  }
-
-  const lines: string[] = [];
-  for (let i = 0; i < answerIDs.length; i++) {
-    const k = answerIDs[i];
-    const savedVal = Object.prototype.hasOwnProperty.call(savedAnswers, k) ? savedAnswers[k] : "";
-    const draftVal = Object.prototype.hasOwnProperty.call(draftAnswers, k) ? draftAnswers[k] : "";
-    if (draftVal !== savedVal) {
-      if (
-        adoptedAnswers !== null &&
-        Object.prototype.hasOwnProperty.call(adoptedAnswers, k) &&
-        adoptedAnswers[k] === draftVal
-      ) {
-        continue;
-      }
-      const q = questionByID.get(k);
-      lines.push("[" + rev + "] " + k + (q ? " (" + q + ")" : "") + "=" + draftVal);
-    }
-  }
-
-  const savedExamples = Array.isArray(ed.card.examples) ? ed.card.examples : [];
-  const adoptedExamples = adopted && Array.isArray(adopted.examples) ? adopted.examples : null;
-  const draftExamples = Array.isArray(ed.draftExamples) ? ed.draftExamples : [];
-  for (let i = 0; i < draftExamples.length; i++) {
-    const ex = draftExamples[i];
-    const savedEx = savedExamples.find((s) => s.id === ex.id);
-    const differsFromSaved =
-      !savedEx ||
-      savedEx.scenario !== ex.scenario ||
-      savedEx.input_summary !== ex.input_summary ||
-      savedEx.expected_outcome !== ex.expected_outcome ||
-      savedEx.verification_kind !== ex.verification_kind;
-    if (!differsFromSaved) {
-      continue;
-    }
-    if (adoptedExamples !== null) {
-      const adoptedEx = adoptedExamples.find((a) => a.id === ex.id);
-      if (
-        adoptedEx &&
-        adoptedEx.scenario === ex.scenario &&
-        adoptedEx.input_summary === ex.input_summary &&
-        adoptedEx.expected_outcome === ex.expected_outcome &&
-        adoptedEx.verification_kind === ex.verification_kind
-      ) {
-        continue;
-      }
-    }
-    lines.push(
-      "[" +
-        rev +
-        "] " +
-        ex.id +
-        ": " +
-        ex.scenario +
-        " | " +
-        ex.input_summary +
-        " -> " +
-        ex.expected_outcome +
-        " [" +
-        ex.verification_kind +
-        "]"
-    );
-  }
-  return lines;
-}
-
-// snapshotUnsavedDraft preserves unsaved local edits for one specific Change Card.
-function snapshotUnsavedDraft(
-  ed: ActiveEditorState,
-  adopted?: ChangeCardResult
-): PreservedDraft | null {
-  const priorLines = ed.preservedDraft ? ed.preservedDraft.lines : [];
-  const currentLines = formatChangedDraftLines(ed, adopted);
-  if (currentLines.length === 0 && priorLines.length === 0) {
-    return null;
-  }
-  return {
-    fromRevision:
-      currentLines.length > 0 ? ed.card.request_revision : ed.preservedDraft!.fromRevision,
-    lines: priorLines.concat(currentLines),
-  };
-}
-
-// nextPriorCard returns the immediately prior saved card when transitioning
-// between distinct revisions of the same change_id, preserves the existing
-// priorCard when refreshing the same revision, and returns null when
-// mounting an initial card or switching to a different change_id.
-function nextPriorCard(
-  current: ActiveEditorState | null,
-  next: ChangeCardResult
-): ChangeCardResult | null {
-  if (!current || current.card.change_id !== next.change_id) {
-    return null;
-  }
-  if (current.card.request_revision === next.request_revision) {
-    return current.priorCard;
-  }
-  return current.card;
-}
-
-// editorDraftFrom starts editable drafts from a saved card's own values, with
-// no answers chosen yet for a waiting proposal.
-function editorDraftFrom(card: ChangeCardResult): {
+  priorCard: ChangeCardResult | null;
   draftAnswers: Record<string, string>;
   draftExamples: ExampleItem[];
+  customAnswerInputs: Record<string, string>;
+  proposalRevision: string | null;
   proposalAnswers: Record<string, string>;
-  proposalError: string | null;
-} {
-  return {
-    proposalAnswers: {},
-    proposalError: null,
-    draftAnswers: isPlainObject(card.answers) ? { ...card.answers } : {},
-    draftExamples: card.examples.map((ex) => ({
-      id: ex.id,
-      scenario: ex.scenario,
-      input_summary: ex.input_summary,
-      expected_outcome: ex.expected_outcome,
-      verification_kind: ex.verification_kind,
-    })),
-  };
+  proposalExamples: ExampleItem[];
+  proposalCustomAnswerInputs: Record<string, string>;
+  viewingProposal: boolean;
+  preservedDraft: PreservedDraft | null;
+  confirmError: string | null;
 }
 
-// keepProposalAnswers keeps the user's choices that still fit next: same
-// question ID, same question, and the option still offered. A re-read of the
-// same proposal therefore keeps every choice.
-function keepProposalAnswers(
-  answers: Record<string, string>,
-  previous: ProposedRevisionItem | undefined,
-  next: ProposedRevisionItem | undefined
-): Record<string, string> {
-  if (previous === undefined || next === undefined) {
-    return {};
-  }
-  const before = new Map((previous.ambiguities ?? []).map((q) => [q.id, q.question]));
-  const kept: Record<string, string> = {};
-  for (const question of next.ambiguities ?? []) {
-    const chosen = answers[question.id];
-    if (
-      chosen !== undefined &&
-      before.get(question.id) === question.question &&
-      question.options.includes(chosen)
-    ) {
-      kept[question.id] = chosen;
-    }
-  }
-  return kept;
+interface HistoryStateShape {
+  view: ActiveStudioView;
+  changeId?: string;
+  mobileSurface?: MobileSurface;
 }
 
-// readLinkFromFragment returns the one-use link carried in the URL fragment.
+type PrimaryActionKey =
+  | "welcome_submit"
+  | "new_submit"
+  | "board_card"
+  | "agree"
+  | "adopt_proposal"
+  | "approve_and_merge"
+  | "retry_merge"
+  | "resume_builds"
+  | "queue_build"
+  | "ask_refresh_drop"
+  | "rail_send"
+  | null;
+
 function readLinkFromFragment(hash: string): string | null {
   const params = new URLSearchParams(hash.startsWith("#") ? hash.slice(1) : hash);
   const link = params.get("link");
   return link !== null && link !== "" ? link : null;
 }
 
-// validateVerificationListPayload verifies change_id correlation on list_verifications.
-function validateVerificationListPayload(
-  payload: VerificationListResult,
-  expectedChangeId: string
-): string | null {
-  if (!payload.change_id || payload.change_id.trim().length === 0) {
-    return "The server returned a verification list without a change_id.";
+function isHistoryStateShape(value: unknown): value is HistoryStateShape {
+  if (!isPlainObject(value)) {
+    return false;
   }
-  if (payload.change_id !== expectedChangeId) {
-    return (
-      "The server returned verification runs for Change Card " +
-      payload.change_id +
-      " instead of " +
-      expectedChangeId +
-      "."
-    );
+  if (value.view !== "board" && value.view !== "change" && value.view !== "new") {
+    return false;
   }
-  for (let i = 0; i < payload.runs.length; i++) {
-    if (payload.runs[i].change_id !== payload.change_id) {
-      return (
-        "The server returned a verification run for Change Card " +
-        payload.runs[i].change_id +
-        " inside the list for " +
-        payload.change_id +
-        "."
-      );
-    }
+  if (value.changeId !== undefined && typeof value.changeId !== "string") {
+    return false;
   }
-  return null;
+  if (
+    value.mobileSurface !== undefined &&
+    value.mobileSurface !== "workspace" &&
+    value.mobileSurface !== "architect" &&
+    value.mobileSurface !== "agents"
+  ) {
+    return false;
+  }
+  return true;
 }
 
-// liveTargetKey names a live target read's case, commit, start and end.
-function liveTargetKey(target: LiveTargetStatus): string {
-  const live = target.live_target;
-  switch (live.state) {
-    case "none":
-      return "none";
-    case "starting":
-      return "starting " + live.candidate_commit + " " + live.since;
-    case "running":
-      return "running " + live.candidate_commit + " " + live.started_at;
-    case "ended":
-      return "ended " + live.candidate_commit + " " + live.started_at + " " + live.ended_at;
-    case "not_confirmed_stopped":
-      return "not_confirmed_stopped " + live.candidate_commit;
-  }
-}
-
-// stripSeededBoilerplate removes action-seeded boilerplate when switching
-// recipients, preserving any additional text typed by the user.
-function stripSeededBoilerplate(text: string, seeded: string | undefined): string {
-  if (seeded === undefined || seeded === "") {
-    return text;
-  }
-  if (text === seeded) {
-    return "";
-  }
-  if (text.endsWith("\n\n" + seeded)) {
-    return text.slice(0, text.length - ("\n\n" + seeded).length);
-  }
-  if (text.startsWith(seeded + "\n\n")) {
-    return text.slice((seeded + "\n\n").length);
-  }
-  return text;
-}
-
-// isNarrowViewport reports whether the viewport is below the 1080px 2-column desktop breakpoint.
 function isNarrowViewport(): boolean {
   return (
     typeof window !== "undefined" &&
@@ -640,8 +181,334 @@ function isNarrowViewport(): boolean {
   );
 }
 
-// bootstrapViewsPage mounts the Highbay Studio views page, exchanges or restores
-// the origin-scoped session, and drives reactive updates.
+function examplesEqual(a: ExampleItem, b: ExampleItem): boolean {
+  return (
+    a.scenario === b.scenario &&
+    a.input_summary === b.input_summary &&
+    a.expected_outcome === b.expected_outcome &&
+    a.verification_kind === b.verification_kind
+  );
+}
+
+function findMatchingQuestion(
+  prevId: string,
+  prevQuestionText: string | undefined,
+  nextQuestions: readonly AmbiguityQuestion[],
+): AmbiguityQuestion | undefined {
+  const byId = nextQuestions.find((q) => q.id === prevId);
+  if (byId !== undefined && (prevQuestionText === undefined || byId.question === prevQuestionText)) {
+    return byId;
+  }
+  if (prevQuestionText !== undefined) {
+    const byText = nextQuestions.filter((q) => q.question === prevQuestionText);
+    if (byText.length === 1) {
+      return byText[0];
+    }
+  }
+  return undefined;
+}
+
+function reconcileRevisionAnswers(
+  prevQuestions: readonly AmbiguityQuestion[] | undefined,
+  prevServerAnswers: Readonly<Record<string, string>>,
+  prevLocalAnswers: Readonly<Record<string, string>>,
+  nextQuestions: readonly AmbiguityQuestion[] | undefined,
+  nextServerAnswers: Readonly<Record<string, string>>,
+  revTag: string,
+  carriedCustomInputs?: Readonly<Record<string, string>>,
+  offerQuestionChoiceOnSurviving = false,
+): { answers: Record<string, string>; orphaned: PreservedEditItem[] } {
+  const kept: Record<string, string> = { ...nextServerAnswers };
+  const orphaned: PreservedEditItem[] = [];
+  const prevById = new Map((prevQuestions ?? []).map((q) => [q.id, q]));
+  const targetQuestions = nextQuestions ?? [];
+
+  for (const [prevId, chosen] of Object.entries(prevLocalAnswers)) {
+    if (chosen === "" || prevServerAnswers[prevId] === chosen) {
+      continue;
+    }
+    const prevQ = prevById.get(prevId);
+    const nextQ = findMatchingQuestion(prevId, prevQ?.question, targetQuestions);
+    if (nextQ !== undefined) {
+      if (nextServerAnswers[nextQ.id] === chosen) {
+        continue;
+      }
+      if (
+        nextQ.options.includes(chosen) &&
+        !answerNeedsProcessing(nextQ, chosen) &&
+        (!Object.prototype.hasOwnProperty.call(kept, nextQ.id) ||
+          kept[nextQ.id] === prevServerAnswers[prevId])
+      ) {
+        kept[nextQ.id] = chosen;
+        continue;
+      }
+      if (
+        carriedCustomInputs !== undefined &&
+        Object.prototype.hasOwnProperty.call(carriedCustomInputs, nextQ.id) &&
+        normalizeCustomChoice(nextQ, carriedCustomInputs[nextQ.id]) === chosen
+      ) {
+        continue;
+      }
+      orphaned.push({
+        key: `q:${prevId}:${revTag}`,
+        label: nextQ.question,
+        summary: chosen,
+        ...(offerQuestionChoiceOnSurviving
+          ? { questionChoice: { questionId: nextQ.id, answer: chosen } }
+          : {}),
+      });
+      continue;
+    }
+    orphaned.push({
+      key: `q:${prevId}:${revTag}`,
+      label: prevQ?.question ?? prevId,
+      summary: chosen,
+    });
+  }
+
+  return { answers: kept, orphaned };
+}
+
+function areExamplesComplete(examples: readonly ExampleItem[]): boolean {
+  return (
+    examples.length > 0 &&
+    examples.every(
+      (ex) =>
+        ex.scenario.trim() !== "" &&
+        ex.input_summary.trim() !== "" &&
+        ex.expected_outcome.trim() !== ""
+    )
+  );
+}
+
+function pruneSettledCustomInputs(
+  questions: readonly AmbiguityQuestion[] | undefined,
+  answers: Readonly<Record<string, string>>,
+  inputs: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  const qById = new Map((questions ?? []).map((q) => [q.id, q]));
+  for (const [id, val] of Object.entries(inputs)) {
+    const q = qById.get(id);
+    const chosen = Object.prototype.hasOwnProperty.call(answers, id) ? answers[id] : "";
+    if (val === "") {
+      if (chosen !== "" && (q === undefined || !q.options.includes(chosen))) {
+        out[id] = "";
+      }
+      continue;
+    }
+    if (q !== undefined && chosen !== "" && q.options.includes(chosen) && normalizeCustomChoice(q, val) === chosen) {
+      continue;
+    }
+    out[id] = val;
+  }
+  return out;
+}
+
+function reconcileCustomAnswerInputs(
+  prevQuestions: readonly AmbiguityQuestion[] | undefined,
+  prevLocalAnswers: Readonly<Record<string, string>>,
+  prevInputs: Readonly<Record<string, string>>,
+  nextQuestions: readonly AmbiguityQuestion[] | undefined,
+  nextAnswers: Readonly<Record<string, string>>,
+  revTag: string,
+): { inputs: Record<string, string>; orphaned: PreservedEditItem[] } {
+  const inputs: Record<string, string> = {};
+  const orphaned: PreservedEditItem[] = [];
+  const prevById = new Map((prevQuestions ?? []).map((q) => [q.id, q]));
+  const targets = nextQuestions ?? [];
+
+  for (const [prevId, raw] of Object.entries(prevInputs)) {
+    const trimmed = raw.trim();
+    if (trimmed === "") {
+      continue;
+    }
+    const prevQ = prevById.get(prevId);
+    const prevChosen = Object.prototype.hasOwnProperty.call(prevLocalAnswers, prevId)
+      ? prevLocalAnswers[prevId]
+      : "";
+    const resolvedPrev = prevQ !== undefined ? normalizeCustomChoice(prevQ, raw) : trimmed;
+    const nextQ = findMatchingQuestion(prevId, prevQ?.question, targets);
+    if (nextQ !== undefined) {
+      const nextChosen = Object.prototype.hasOwnProperty.call(nextAnswers, nextQ.id)
+        ? nextAnswers[nextQ.id]
+        : "";
+      if (
+        nextChosen !== "" &&
+        nextQ.options.includes(nextChosen) &&
+        normalizeCustomChoice(nextQ, raw) === nextChosen
+      ) {
+        continue;
+      }
+      inputs[nextQ.id] = raw;
+      continue;
+    }
+    if (resolvedPrev !== "" && resolvedPrev !== prevChosen) {
+      orphaned.push({
+        key: `custom:${prevId}:${revTag}`,
+        label: prevQ?.question ?? prevId,
+        summary: resolvedPrev,
+      });
+    }
+  }
+  return { inputs, orphaned };
+}
+
+function reconcileRevisionExamples(
+  prevBaseExamples: readonly ExampleItem[],
+  prevDraftExamples: readonly ExampleItem[],
+  nextBaseExamples: readonly ExampleItem[],
+  revTag: string,
+  keepUserAdded = true,
+): { examples: ExampleItem[]; orphaned: PreservedEditItem[] } {
+  const nextExamples = nextBaseExamples.map((ex) => ({ ...ex }));
+  const orphaned: PreservedEditItem[] = [];
+
+  for (const draftEx of prevDraftExamples) {
+    const prevBase = prevBaseExamples.find((s) => s.id === draftEx.id);
+    if (prevBase !== undefined && examplesEqual(prevBase, draftEx)) {
+      continue;
+    }
+    const nextIdx = nextExamples.findIndex((s) => s.id === draftEx.id);
+    if (nextIdx >= 0) {
+      if (examplesEqual(nextExamples[nextIdx], draftEx)) {
+        continue;
+      }
+      if (prevBase !== undefined && examplesEqual(nextExamples[nextIdx], prevBase)) {
+        nextExamples[nextIdx] = { ...draftEx };
+        continue;
+      }
+    } else if (prevBase === undefined && keepUserAdded) {
+      nextExamples.push({ ...draftEx });
+      continue;
+    }
+    orphaned.push({
+      key: `ex:${draftEx.id}:${revTag}`,
+      label: draftEx.scenario || "Untitled example",
+      summary: `${draftEx.input_summary} → ${draftEx.expected_outcome}`,
+      examplePatch: { ...draftEx },
+    });
+  }
+
+  return { examples: nextExamples, orphaned };
+}
+
+function createEditorState(
+  card: ChangeCardResult,
+  priorCard: ChangeCardResult | null = null,
+  preservedDraft: PreservedDraft | null = null,
+): ChangeEditorState {
+  const proposal = card.proposed_revision;
+  return {
+    card,
+    priorCard,
+    draftAnswers: serverAnswersForCard(card),
+    draftExamples: card.examples.map((ex) => ({ ...ex })),
+    customAnswerInputs: {},
+    proposalRevision: proposal?.request_revision ?? null,
+    proposalAnswers: serverAnswersForProposal(proposal),
+    proposalExamples: proposal !== undefined ? proposal.examples.map((ex) => ({ ...ex })) : [],
+    proposalCustomAnswerInputs: {},
+    viewingProposal: proposal !== undefined,
+    preservedDraft,
+    confirmError: null,
+  };
+}
+
+function isProposalDraftDirty(ed: ChangeEditorState): boolean {
+  const proposal = ed.card.proposed_revision;
+  if (proposal === undefined) {
+    return false;
+  }
+  if (
+    computeUnappliedCustomCount(
+      proposal.ambiguities,
+      ed.proposalAnswers,
+      ed.proposalCustomAnswerInputs
+    ) > 0
+  ) {
+    return true;
+  }
+  const initialAnswers = serverAnswersForProposal(proposal);
+  for (const q of proposal.ambiguities ?? []) {
+    const cur = Object.prototype.hasOwnProperty.call(ed.proposalAnswers, q.id)
+      ? ed.proposalAnswers[q.id]
+      : "";
+    const saved = Object.prototype.hasOwnProperty.call(initialAnswers, q.id)
+      ? initialAnswers[q.id]
+      : "";
+    if (cur !== saved) {
+      return true;
+    }
+  }
+  return areExamplesModified(proposal.examples, ed.proposalExamples);
+}
+
+function collectProposalUnsavedItems(ed: ChangeEditorState): PreservedEditItem[] {
+  const proposal = ed.card.proposed_revision;
+  if (proposal === undefined) {
+    return [];
+  }
+  const revTag = proposal.request_revision;
+  const ansRec = reconcileRevisionAnswers(
+    proposal.ambiguities,
+    serverAnswersForProposal(proposal),
+    ed.proposalAnswers,
+    [],
+    {},
+    revTag
+  );
+  const customRec = reconcileCustomAnswerInputs(
+    proposal.ambiguities,
+    ed.proposalAnswers,
+    ed.proposalCustomAnswerInputs,
+    [],
+    {},
+    revTag
+  );
+  const exRec = reconcileRevisionExamples(
+    proposal.examples,
+    ed.proposalExamples,
+    [],
+    revTag,
+    false
+  );
+  return [...ansRec.orphaned, ...customRec.orphaned, ...exRec.orphaned];
+}
+
+function collectUnsavedItems(ed: ChangeEditorState): PreservedEditItem[] {
+  const revTag = ed.card.request_revision;
+  const baseline =
+    ed.card.status === "confirmed"
+      ? confirmedAnswersForCard(ed.card)
+      : serverAnswersForCard(ed.card);
+  const ansRec = reconcileRevisionAnswers(
+    ed.card.ambiguities,
+    baseline,
+    ed.draftAnswers,
+    [],
+    {},
+    revTag
+  );
+  const customRec = reconcileCustomAnswerInputs(
+    ed.card.ambiguities,
+    ed.draftAnswers,
+    ed.customAnswerInputs,
+    [],
+    {},
+    revTag
+  );
+  const exRec = reconcileRevisionExamples(
+    ed.card.examples,
+    ed.draftExamples,
+    [],
+    revTag,
+    false
+  );
+  return [...ansRec.orphaned, ...customRec.orphaned, ...exRec.orphaned, ...collectProposalUnsavedItems(ed)];
+}
+
+// bootstrapViewsPage mounts Highbay Studio into the static HTML regions.
 export function bootstrapViewsPage() {
   const rawRootEl = document.getElementById("highbay-checkpoint-root");
   const rawSkipEl = document.getElementById("highbay-skip-link");
@@ -677,444 +544,358 @@ export function bootstrapViewsPage() {
   const viewEl: HTMLElement = rawViewEl;
   const terminalRegionEl: HTMLElement = rawTerminalEl;
   const conversationRegionEl: HTMLElement = rawConversationEl;
-  const traceRegionEl: HTMLElement = rawTraceEl;
 
   const navRoot: Root = createRoot(navEl);
   const noticeRoot: Root = createRoot(noticesEl);
   const viewRoot: Root = createRoot(viewEl);
   const terminalRoot: Root = createRoot(terminalRegionEl);
   const conversationRoot: Root = createRoot(conversationRegionEl);
-  const traceRoot: Root = createRoot(traceRegionEl);
 
-  const SESSION_STORAGE_KEY = "highbay.session";
+  // Session & server identity
   let session: string | null = null;
-  let projectName: string | null = null;
   let sessionState: SessionState = "starting";
   let signedOutReason: SignedOutReason = "no-link";
   let signedOutMessage = "";
-  const pendingCalls = new Set<PendingCall>();
-
-  // Re-entrancy guard around flushSync so effects triggered on mount never
-  // invoke nested flushSync inside a React lifecycle commit.
-  let syncingRegions = false;
-  let syncAgain = false;
-
-  let currentView: WorkspaceView = { kind: "changes" };
-  let activeChangeId: string | null = null;
-  let navigationSeq = 0;
-  let handlingPopState = false;
-  let restoringInitialHistory: HistoryViewState | null = null;
-  let mobileSurface: MobileSurface = "stage";
-  let mobileSurfaceInvoker: HTMLElement | null = null;
-  let terminalReturnSurface: MobileSurface = "stage";
-
-  let changeList: ChangeList | null = null;
-  let listError: string | null = null;
-  let listRequest: Promise<boolean> | null = null;
-  let waitController: AbortController | null = null;
-  let waitLoopRunning = false;
-  let waitTroubleShown = false;
-
-  // Per-change isolated CP1 editors and strict request/generation tracking.
-  const editorsByChangeId = new Map<string, ActiveEditorState>();
-  const editorRequestsByChangeId = new Map<string, OperationName>();
-  const editorGenerationByChangeId = new Map<string, number>();
-  const cardRefreshInFlight = new Map<string, Promise<void>>();
-  const cardRefreshAgain = new Set<string>();
-  const cardRefreshAfterEditor = new Set<string>();
-  const seenCardRevisionsByChangeId = new Map<string, Set<string>>();
-  const knownAmbiguitiesByRevision = new Map<string, readonly AmbiguityQuestion[]>();
-  const pendingOpenByChangeId = new Map<
-    string,
-    {
-      openSeq: number;
-      explicitStage?: ChangeStageName;
-      historyMode: "push" | "replace";
-      mobileSurface: MobileSurface;
-    }
-  >();
-  const pendingDefaultVerifyCheck = new Map<string, { openSeq: number; runId: string }>();
-  const pendingDefaultBuildSeq = new Map<string, number>();
-
-  let traceOpen = false;
-  let traceFilter: TraceFilter = "error";
-  let tracePage: TraceList | null = null;
-  let traceError: string | null = null;
-
-  let previewState: ArchitecturePreviewResult | null = null;
-  const previewErrors = new Map<string, string>();
-
-  let storyEvaluation: StoryRefreshResult | null = null;
-  let storyEvaluationError: string | null = null;
-  let storyEvaluationStale = true;
-  let storyReadAgain = false;
-
-  let liveTarget: LiveTargetStatus | null = null;
-  let liveTargetError: string | null = null;
-  let liveTargetStale = true;
-  let liveReadAgain = false;
-  let liveStopOutcome: ServerAnswer | null = null;
-  let liveStopBasis: string | null = null;
-  let liveStopAfterRead = 0;
-  let liveReadCount = 0;
-
-  let modelConnection: ModelConnection | null = null;
-  let modelConnectionError: string | null = null;
-  let modelApplyOutcome: ServerAnswer | null = null;
-  let modelDraft: ModelDraft = { kind: null, provider: "anthropic", modelName: "", gatewayAddr: "" };
-  let modelDraftDirty = false;
-  let modelDraftReset = 0;
-
+  let projectName = "";
+  let serverVersion = "";
+  let initialUiBuild: string | null = null;
+  let uiBuildChanged = false;
+  let updateStatus: UpdateStatusResult | null = null;
+  let updateProgress: UpdateProgress | null = null;
   let pendingLinkFragment: string | null = null;
 
+  // Navigation & surface state
+  let activeView: ActiveStudioView = "board";
+  let activeChangeId: string | null = null;
+  let userChoseInitialView = false;
+  let mobileSurface: MobileSurface = "workspace";
+  let handlingPopState = false;
+
+  // Domain state
+  let changeList: ChangeList | null = null;
+  let listSeq = 0;
+  let listError: string | null = null;
+  let waitOutage = false;
+  let storyRefresh: StoryRefreshResult | null = null;
+  const editorsByChangeId = new Map<string, ChangeEditorState>();
+  const cardWriteSeqByChangeId = new Map<string, number>();
+  const cardLoadErrors = new Map<string, string>();
+  const buildsByChangeId = new Map<string, ChangeBuild>();
+  const findingsByChangeId = new Map<string, TestFindings>();
+  const architecturesByKey = new Map<string, ArchitecturePreviewResult>();
+  const architectureErrorsByKey = new Map<string, string>();
+  const verificationsByChangeId = new Map<string, VerificationStatusResult[]>();
+  const selectedRunByChangeId = new Map<string, string>();
+  const reviewsByRunId = new Map<string, VerificationReviewResult>();
+  const reviewErrorsByRunId = new Map<string, string>();
+  let reviewInvalidationGen = 0;
+  const reviewObservedGenByRunId = new Map<string, number>();
+  const reviewRequiredGenByRunId = new Map<string, number>();
+  const pendingReviewRefreshRuns = new Set<string>();
+  let liveTarget: LiveTargetStatus | null = null;
+  let modelConnection: ModelConnection | null = null;
+
+  // Team, conversation & terminal state
   let teamSnapshot: TeamSnapshot | null = null;
-  let teamReadError: TeamFactsError | null = null;
-  let teamReadAgain = false;
-  let teamStartReceipt: TeamStageProps["startReceipt"] = null;
-  let teamActionError: string | null = null;
-
-  let agentOptions: Operations["list_team_agent_options"]["result"] | null = null;
-  let agentOptionsError: string | null = null;
-  let workerChoices: WorkerChoices = {};
-  const editedWorkerChoices = new Set<WorkerRole>();
-  let guideChoice: RoleAgentChoice | undefined = undefined;
-  let guideChoiceEdited = false;
-
-  // Chorus conversation dock, unread tracking, and + New change receipt state.
-  let conversationOpen = true;
-  let userCollapsedConversation = false;
-  let seenMessageCount = 0;
   let teamConversation: TeamConversation | null = null;
   let conversationError: string | null = null;
-  let conversationReadAgain = false;
-  let composerDraft: ComposerDraft = { to: "guide", text: "", replyTo: null, context: null };
-  let activeComposerScope = "draft";
+  let seenMessageCount = 0;
+  let agentOptions: InstalledAgentOption[] | null = null;
+  let agentOptionsAttempted = false;
+  let agentOptionsError: string | null = null;
+  let guideChoice: RoleAgentChoice | undefined = undefined;
+  let guideChoiceEdited = false;
+  let workerChoices: WorkerChoices = {};
+  const editedWorkerRoles = new Set<WorkerRole>();
+
+  // Drafts, composer & rail layout state
+  let welcomePromptText = "";
+  let welcomeSendError: string | null = null;
+  let newChangePromptText = "";
+  let newChangeSendError: string | null = null;
+  let awaitingCreatedChangeFromNew = false;
   const composerDraftsByScope = new Map<string, ComposerDraft>();
-  const composerSendErrorsByScope = new Map<string, string | null>();
-  const composerDraftGenerationByScope = new Map<string, number>();
-  let composerSendError: string | null = null;
-  let composerDetachedNotice: string | null = null;
+  const composerSendErrorsByScope = new Map<string, string>();
+  let railMaximized = false;
+  let railCustomWidth: number | null = null;
+  const sessionSentPrompts: SentPromptEntry[] = [];
+  let awaitingSentMessageId: string | null = null;
+  let awaitingSentRecipient: ComposerRecipient | null = null;
+  let awaitingSawRoleWorking = false;
+  const confirmedModeByChangeId = new Map<string, "building" | "plan">();
+  let openArchitectureSeq = 0;
 
-  let describeText = "";
-  let describeSendError: string | null = null;
-  let describeSendUncertain = false;
-  let draftSentMessageId: string | undefined = undefined;
-
-  // Stage-docked terminal state.
-  let openTerminalRole: TeamRoleState["role"] | null = null;
-  let terminalObserveMode = true;
+  // Terminal drawer state
+  let terminalOpen = false;
+  let terminalRole: StudioRole = "guide";
+  let terminalAutoFocused = false;
+  let terminalReturnFocusEl: HTMLElement | null = null;
   let terminalSize: TerminalDrawerSize = "default";
-  let terminalInvoker: HTMLElement | null = null;
-  let terminalActionError: string | null = null;
-  const terminalRestartSeq: Record<TeamRoleState["role"], number> = {
+  let terminalCustomHeight: number | null = null;
+  const terminalRestartSeq: Record<StudioRole, number> = {
     guide: 0,
     builder: 0,
     test_writer: 0,
   };
+  let terminalActionError: string | null = null;
+  let dismissedBurstSignature: string | null = null;
+  let previouslyNeedsYouRoles = new Set<StudioRole>();
 
-  // Server release update and UI bundle build tracking.
-  let initialUiBuild: string | null = null;
-  let uiBuildChanged = false;
-  let uiBuildProbeInFlight = false;
-  let uiBuildProbeAgain = false;
-  let updateStatus: UpdateStatusResult | null = null;
-  let updateProgress: UpdateProgress | null = null;
+  // Modals & action errors
+  let agentSettingsOpen = false;
+  let teamActionError: string | null = null;
+  let supportOpen = false;
+  let traces: TraceSpan[] = [];
+  let tracesError: string | null = null;
+  let boardError: string | null = null;
+  const buildReadErrorsByChangeId = new Map<string, string>();
+  const buildActionErrorsByChangeId = new Map<string, string>();
+  let mergeError: string | null = null;
+  let liveTargetError: string | null = null;
 
-  type TeamNotice = TeamSnapshot["dismissed_notices"][number];
-  const noticeDismissed = new Set<TeamNotice>();
-  const noticeErrors = new Map<TeamNotice, string>();
+  // In-flight flags & background question sync
+  const QUESTION_DEBOUNCE_MS = 450;
+  const inFlight = new Set<string>();
+  const activeCardFetches = new Map<string, Promise<void>>();
+  const pendingCardActivate = new Set<string>();
+  const queuedQuestionChoices = new Map<string, Map<string, string>>();
+  const inFlightQuestionsByScope = new Map<string, Map<string, string>>();
+  const questionSyncTimers = new Map<string, number>();
+  const questionSyncRunning = new Set<string>();
+  const questionErrorsByScope = new Map<string, Map<string, string>>();
+  let waitController: AbortController | null = null;
+  let waitLoopRunning = false;
+  let syncingRegions = false;
+  let syncAgain = false;
 
-  let mergeOutcome: {
-    identity: string;
-    receipt: MergeControls["receipt"];
-    error: MergeControls["error"];
-  } | null = null;
+  function isBusy(key: string): boolean {
+    return inFlight.has(key);
+  }
 
-  let buildChangeId: string | null = null;
-  let buildSnapshot: ChangeBuild["build"] | null = null;
-  let buildDraftedBeforeDrop: boolean | null = null;
-  let buildReadError: string | null = null;
-  let buildStartError: string | null = null;
-  let buildReadAgain = false;
-  let buildGeneration = 0;
-  let buildStartReceipt: BuildStartReceipt | null = null;
-  let openBuildRefusal: OpenBuildRefusal | null = null;
-  const buildReadWaiters = new Map<string, Array<(build: ChangeBuild | null) => void>>();
+  function questionScopeKey(changeId: string, isProposal: boolean): string {
+    return changeId + ":" + (isProposal ? "proposal" : "card");
+  }
 
-  let buildFindings: TestFindings | null = null;
-  let findingsBasis: string | null = null;
-  let findingsError: string | null = null;
-  let findingsReadAgain = false;
-
-  const runsById = new Map<string, VerificationStatusResult>();
-  let verificationGeneration = 0;
-  let verificationReadOrder = 0;
-  const runObservationGeneration = new Map<string, number>();
-  const runObservationOrder = new Map<string, number>();
-  const runReadAgain = new Set<string>();
-  const reviewsByRunId = new Map<
-    string,
-    { generation: number; order: number; review: VerificationReview }
-  >();
-  const lastLoadedListByChangeId = new Map<string, string[]>();
-  let selectedVerificationChangeId: string | null = null;
-  let selectedRunId: string | null = null;
-  const pendingRestoredRunByChangeId = new Map<string, string>();
-  const selectionTouchedDuringList = new Map<string, boolean>();
-  const runRequestErrors = new Map<string, string>();
-  const listRequestErrors = new Map<string, string>();
-  const cardLoadErrors = new Map<string, string>();
-  const approveErrors = new Map<string, string>();
-  let approvalUnavailable: string | null = null;
-  let lastOpenAttempt: string | null = null;
-
-  // recordObservedCard records seen revisions and question definitions for card
-  // so stale-context guards reconcile by question identity and detect unseen revisions.
-  function recordObservedCard(card: ChangeCardResult) {
-    let seen = seenCardRevisionsByChangeId.get(card.change_id);
-    if (seen === undefined) {
-      seen = new Set<string>();
-      seenCardRevisionsByChangeId.set(card.change_id, seen);
+  function clearQuestionScope(scopeKey: string) {
+    const timer = questionSyncTimers.get(scopeKey);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      questionSyncTimers.delete(scopeKey);
     }
-    seen.add(card.request_revision);
-    knownAmbiguitiesByRevision.set(
-      card.change_id + ":" + card.request_revision,
-      card.ambiguities ?? []
+    queuedQuestionChoices.delete(scopeKey);
+    questionErrorsByScope.delete(scopeKey);
+  }
+
+  function bumpCardWriteSeq(changeId: string) {
+    cardWriteSeqByChangeId.set(
+      changeId,
+      (cardWriteSeqByChangeId.get(changeId) ?? 0) + 1
     );
-    if (card.proposed_revision !== undefined) {
-      seen.add(card.proposed_revision.request_revision);
-      knownAmbiguitiesByRevision.set(
-        card.change_id + ":" + card.proposed_revision.request_revision,
-        card.proposed_revision.ambiguities ?? []
-      );
-    }
   }
 
-  // targetComposerScope derives the active composer scope from currentView and activeChangeId.
-  function targetComposerScope(): string {
-    if (currentView.kind === "change") {
-      return "change:" + currentView.changeId;
-    }
-    if ((currentView.kind === "story" || currentView.kind === "live") && activeChangeId !== null) {
-      return "change:" + activeChangeId;
-    }
-    return "draft";
+  function currentComposerScope(): string {
+    return activeView === "change" && activeChangeId !== null
+      ? "change:" + activeChangeId
+      : "project";
   }
 
-  // switchComposerScope saves the current scope's unsent composer draft/error and restores nextScope's.
-  function switchComposerScope(nextScope: string) {
-    if (nextScope === activeComposerScope) {
-      return;
-    }
-    composerDraftsByScope.set(activeComposerScope, composerDraft);
-    composerSendErrorsByScope.set(activeComposerScope, composerSendError);
-    activeComposerScope = nextScope;
-    composerDraft = composerDraftsByScope.get(nextScope) ?? {
-      to: "guide",
-      text: "",
-      replyTo: null,
-      context: null,
-    };
-    composerSendError = composerSendErrorsByScope.get(nextScope) ?? null;
-    composerDetachedNotice = null;
-  }
-
-  // syncComposerScope aligns activeComposerScope with targetComposerScope().
-  function syncComposerScope() {
-    switchComposerScope(targetComposerScope());
-  }
-
-  // bumpScopeDraftGeneration increments scope's draft generation when user/UI mutates its draft.
-  function bumpScopeDraftGeneration(scope: string) {
-    composerDraftGenerationByScope.set(scope, (composerDraftGenerationByScope.get(scope) ?? 0) + 1);
-  }
-
-  // readScopeDraft reads scope's current ComposerDraft without changing activeComposerScope.
-  function readScopeDraft(scope: string): ComposerDraft {
-    if (scope === activeComposerScope) {
-      return composerDraft;
-    }
+  function readComposerDraft(): ComposerDraft {
+    const scope = currentComposerScope();
     return (
       composerDraftsByScope.get(scope) ?? {
         to: "guide",
         text: "",
         replyTo: null,
         context: null,
+        attachments: [],
       }
     );
   }
 
-  // writeScopeDraft updates scope's ComposerDraft in place or in composerDraftsByScope.
-  function writeScopeDraft(scope: string, next: ComposerDraft, bumpGeneration = false) {
-    if (scope === activeComposerScope) {
-      composerDraft = next;
-    } else {
-      composerDraftsByScope.set(scope, next);
-    }
-    if (bumpGeneration) {
-      bumpScopeDraftGeneration(scope);
-    }
-  }
-
-  // writeScopeSendError updates scope's send error in place or in composerSendErrorsByScope.
-  function writeScopeSendError(scope: string, nextError: string | null) {
-    if (scope === activeComposerScope) {
-      composerSendError = nextError;
-    } else {
-      composerSendErrorsByScope.set(scope, nextError);
-    }
-  }
-
-  // isScopeSending reports whether a rail or agree send is in flight for scope.
-  function isScopeSending(scope: string): boolean {
-    return hasPending("send_team_message", "scope:" + scope);
-  }
-
-  // isChorusUnavailable reports whether either Chorus observation indicates unavailability.
-  function isChorusUnavailable(): boolean {
-    return (
-      teamConversation?.chorus_status === "unavailable" ||
-      teamSnapshot?.chorus_status === "unavailable"
+  function updateComposerDraft(patch: Partial<ComposerDraft>) {
+    const scope = currentComposerScope();
+    const prev = readComposerDraft();
+    const merged = { ...prev, ...patch };
+    const nextTo = resolveValidComposerRecipient(
+      merged.to,
+      teamSnapshot,
+      changeList?.open_build !== undefined
     );
+    const nextCtx = isContextAllowedForRecipient(merged.context, nextTo)
+      ? merged.context
+      : null;
+    composerDraftsByScope.set(scope, {
+      ...merged,
+      to: nextTo,
+      context: nextCtx,
+      ...(nextCtx === null && merged.context !== null ? { seededText: undefined } : {}),
+    });
+    composerSendErrorsByScope.delete(scope);
+    syncAllRegions();
   }
 
-  // isGuideChoiceInvalidForRecipient reports whether recipient targets Guide while
-  // initial Team status is still unread or starting Guide lacks a valid choice.
-  function isGuideChoiceInvalidForRecipient(to: ComposerRecipient): boolean {
-    const targetsGuide = to === "guide" || to === "team";
-    if (!targetsGuide) {
-      return false;
+  function resolveConfirmedMode(ed: ChangeEditorState): "building" | "plan" {
+    const card = ed.card;
+    if (card.status !== "confirmed") {
+      return "plan";
     }
-    if (teamSnapshot === null && hasPending("get_team", "")) {
+    const explicit = confirmedModeByChangeId.get(card.change_id);
+    if (explicit !== undefined) {
+      return explicit;
+    }
+    const cardErrors = questionErrorsByScope.get(questionScopeKey(card.change_id, false));
+    const hasPlanActivity =
+      card.proposed_revision !== undefined ||
+      ed.preservedDraft !== null ||
+      isDraftDirty(card, ed.draftAnswers, ed.draftExamples, ed.customAnswerInputs) ||
+      computeUpdatingQuestionIds(card.change_id, false).size > 0 ||
+      hasPendingQuestionSync(card.change_id, false) ||
+      (cardErrors !== undefined && cardErrors.size > 0);
+    return hasPlanActivity ? "plan" : "building";
+  }
+
+  function composerContextTarget(
+    ctx: ComposerContext | null,
+  ): { changeId: string; requestRevision: string } | null {
+    if (ctx === null) {
+      return null;
+    }
+    if (ctx.type === "refine_change") {
+      return {
+        changeId: ctx.value.change_id,
+        requestRevision: ctx.value.request_revision,
+      };
+    }
+    if (ctx.type === "revise_answers") {
+      return {
+        changeId: ctx.value.change_id,
+        requestRevision: ctx.value.request_revision,
+      };
+    }
+    return null;
+  }
+
+  function latestKnownCardRevision(changeId: string): string | null {
+    const ed = editorsByChangeId.get(changeId);
+    if (ed !== undefined) {
+      return ed.card.proposed_revision?.request_revision ?? ed.card.request_revision;
+    }
+    const listed = changeList?.changes.find((c) => c.change_id === changeId);
+    if (listed !== undefined) {
+      return listed.proposed_revision ?? listed.request_revision;
+    }
+    return null;
+  }
+
+  function hasUnsavedPageInput(): boolean {
+    if (welcomePromptText.trim() !== "" || newChangePromptText.trim() !== "") {
       return true;
     }
-    const needsGuide = guideRoleNeedsStart(teamSnapshot);
-    return (
-      needsGuide &&
-      (agentOptions === null ||
-        guideChoice === undefined ||
-        roleChoiceError(guideChoice, agentOptions.agents) !== null)
-    );
-  }
-
-  // canSendFromRailComposer checks whether draft may be submitted from ConversationRail right now.
-  function canSendFromRailComposer(draft: ComposerDraft): boolean {
-    return (
-      sessionState === "active" &&
-      !isScopeSending(activeComposerScope) &&
-      !isChorusUnavailable() &&
-      !isGuideChoiceInvalidForRecipient(draft.to) &&
-      draft.text.trim() !== ""
-    );
-  }
-
-  // isTerminalVisible reports whether an open TerminalDrawer is currently visible on screen.
-  function isTerminalVisible(): boolean {
-    return openTerminalRole !== null && (!isNarrowViewport() || mobileSurface === "terminal");
-  }
-
-  // isMissingOrForbiddenFailure reports whether failure proves a resource is absent or forbidden.
-  function isMissingOrForbiddenFailure(failure: Failure): boolean {
-    return (
-      failure.status === 404 ||
-      failure.status === 403 ||
-      failure.body?.name === "not_found" ||
-      failure.body?.name === "forbidden"
-    );
-  }
-
-  // isFocusableVisible reports whether el is attached and neither hidden nor inert.
-  function isFocusableVisible(el: HTMLElement | null): el is HTMLElement {
-    if (el === null || !document.contains(el)) {
-      return false;
-    }
-    if (el.closest("[hidden]") !== null || el.closest("[inert]") !== null) {
-      return false;
-    }
-    if (isNarrowViewport() && el.getClientRects().length === 0) {
-      return false;
-    }
-    return true;
-  }
-
-  // getActiveEditor returns the isolated editor state for activeChangeId, if any.
-  function getActiveEditor(): ActiveEditorState | null {
-    return activeChangeId !== null ? editorsByChangeId.get(activeChangeId) ?? null : null;
-  }
-
-  // getEditorRequest returns the active Change Card RPC for changeId, or null.
-  function getEditorRequest(changeId: string | null): OperationName | null {
-    return changeId !== null ? editorRequestsByChangeId.get(changeId) ?? null : null;
-  }
-
-  // bumpEditorGeneration advances changeId's request generation so older reads are ignored.
-  function bumpEditorGeneration(changeId: string): number {
-    const next = (editorGenerationByChangeId.get(changeId) ?? 0) + 1;
-    editorGenerationByChangeId.set(changeId, next);
-    return next;
-  }
-
-  // isEditorDirtyState reports whether ed holds unsaved answers, examples, or preserved lines.
-  function isEditorDirtyState(ed: ActiveEditorState): boolean {
-    return isDraftDirty(ed.card, ed.draftAnswers, ed.draftExamples) || ed.preservedDraft !== null;
-  }
-
-  // currentHistoryState derives opaque IDs for window.history.state on /views.
-  function currentHistoryState(): HistoryViewState {
-    const normalizedSurface: MobileSurface =
-      mobileSurface === "terminal" && openTerminalRole === null ? "stage" : mobileSurface;
-    const isDraftSurface =
-      currentView.kind === "new" ||
-      (currentView.kind === "changes" &&
-        (changeList === null || changeList.changes.length === 0));
-    const base: HistoryViewState = {
-      view: currentView.kind,
-      ...(normalizedSurface !== "stage" ? { mobileSurface: normalizedSurface } : {}),
-      ...(isDraftSurface && draftSentMessageId !== undefined
-        ? { newDraft: { sentMessageId: draftSentMessageId } }
-        : {}),
-    };
-    if (currentView.kind === "change") {
-      base.changeId = currentView.changeId;
-      base.stage = currentView.stage;
-      if ((currentView.stage === "verify" || currentView.stage === "approve") && selectedRunId !== null) {
-        base.runId = selectedRunId;
+    for (const draft of composerDraftsByScope.values()) {
+      const liveText =
+        draft.historyBrowse !== undefined ? draft.historyBrowse.liveText : draft.text;
+      if (liveText.trim() !== "" || draft.attachments.length > 0) {
+        return true;
       }
-    } else if (activeChangeId !== null && (currentView.kind === "story" || currentView.kind === "live")) {
-      base.changeId = activeChangeId;
     }
-    return base;
+    for (const ed of editorsByChangeId.values()) {
+      if (
+        isDraftDirty(ed.card, ed.draftAnswers, ed.draftExamples, ed.customAnswerInputs) ||
+        isProposalDraftDirty(ed) ||
+        ed.preservedDraft !== null
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
-  // syncHistoryState updates window.history.state on exact /views without mutating pathname/search/hash.
-  function syncHistoryState(mode: "push" | "replace") {
-    if (
-      handlingPopState ||
-      sessionState !== "active" ||
-      readLinkFromFragment(window.location.hash) !== null
-    ) {
-      return;
+  function discardAllUnsavedInput() {
+    welcomePromptText = "";
+    welcomeSendError = null;
+    newChangePromptText = "";
+    newChangeSendError = null;
+    awaitingCreatedChangeFromNew = false;
+    awaitingSentMessageId = null;
+    awaitingSentRecipient = null;
+    awaitingSawRoleWorking = false;
+    composerDraftsByScope.clear();
+    composerSendErrorsByScope.clear();
+    for (const [id, ed] of editorsByChangeId.entries()) {
+      clearQuestionScope(questionScopeKey(id, false));
+      clearQuestionScope(questionScopeKey(id, true));
+      editorsByChangeId.set(id, createEditorState(ed.card, ed.priorCard, null));
     }
-    const next = currentHistoryState();
-    const prev = window.history.state;
-    if (isHistoryViewState(prev) && JSON.stringify(prev) === JSON.stringify(next) && window.location.hash === "") {
-      return;
+    syncAllRegions();
+  }
+
+  function allUnsavedSummaryLines(): string[] {
+    const out: string[] = [];
+    if (welcomePromptText.trim() !== "") {
+      out.push("Draft request: " + welcomePromptText.trim());
     }
-    const targetUrl = window.location.pathname + window.location.search;
-    if (mode === "push") {
-      window.history.pushState(next, "", targetUrl);
-    } else {
-      window.history.replaceState(next, "", targetUrl);
+    if (newChangePromptText.trim() !== "") {
+      out.push("New change request: " + newChangePromptText.trim());
+    }
+    for (const draft of composerDraftsByScope.values()) {
+      const liveText =
+        draft.historyBrowse !== undefined ? draft.historyBrowse.liveText : draft.text;
+      if (liveText.trim() !== "") {
+        out.push("Unsent Architect message: " + liveText.trim());
+      }
+      if (draft.attachments.length > 0) {
+        out.push(
+          "Unsent attachments: " + draft.attachments.map((att) => att.name).join(", ")
+        );
+      }
+    }
+    for (const ed of editorsByChangeId.values()) {
+      if (ed.preservedDraft !== null) {
+        for (const item of ed.preservedDraft.items) {
+          out.push(`${item.label}: ${item.summary}`);
+        }
+      }
+      for (const item of collectUnsavedItems(ed)) {
+        out.push(`${item.label}: ${item.summary}`);
+      }
+    }
+    return out;
+  }
+
+  function saveStoredSession(token: string) {
+    try {
+      window.localStorage.setItem(SESSION_STORAGE_KEY, token);
+    } catch {
+      // In-memory session remains active.
     }
   }
 
-  // send encodes one request with the generated route, sends it to the page's
-  // own address with the session, and validates the answer with the generated
-  // result validator. It is the page's only HTTP network call.
+  function readStoredSession(): string | null {
+    try {
+      const val = window.localStorage.getItem(SESSION_STORAGE_KEY);
+      return val !== null && val !== "" ? val : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function clearStoredSession(rejectedToken: string | null) {
+    if (rejectedToken === null) {
+      return;
+    }
+    try {
+      if (window.localStorage.getItem(SESSION_STORAGE_KEY) === rejectedToken) {
+        window.localStorage.removeItem(SESSION_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage errors.
+    }
+  }
+
   async function send<K extends OperationName>(
     op: K,
     request: Operations[K]["request"],
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ): Promise<Outcome<Operations[K]["result"]>> {
     const route = ROUTES[op];
     const encoded = route.encode(request);
@@ -1165,7 +946,7 @@ export function bootstrapViewsPage() {
         ok: false,
         kind: "server",
         status,
-        message: "The server's answer to " + op + " did not match its declared result.",
+        message: `The server's answer to ${op} did not match its declared result.`,
       };
     }
     const body = route.decodeFailure(status, parsed) ? parsed : undefined;
@@ -1176,374 +957,72 @@ export function bootstrapViewsPage() {
       ok: false,
       kind: status === 401 ? "session" : "server",
       status,
-      message:
-        body !== undefined ? body.message : "The server refused the request (HTTP " + status + ").",
+      message: body !== undefined ? body.message : `Request refused (HTTP ${status}).`,
       body,
     };
   }
 
-  // hasPending reports whether a request of op about subject is in flight.
-  function hasPending(op: OperationName, subject: string): boolean {
-    for (const call of pendingCalls) {
-      if (call.op === op && call.subject === subject) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  // callServer sends one request whose waiting state views derive from pendingCalls.
-  function callServer<K extends OperationName>(
+  async function runTracked<K extends OperationName>(
+    busyKey: string,
     op: K,
     request: Operations[K]["request"],
-    subject: string,
-    onSuccess: (result: Operations[K]["result"]) => void,
-    onError: (message: string, failure: Failure) => void
-  ) {
+  ): Promise<Outcome<Operations[K]["result"]>> {
     if (session === null) {
-      onError(sessionEndedMessage(), {
+      endSession();
+      return {
+        ok: false,
         kind: "session",
-        status: 0,
-        message: sessionEndedMessage(),
-      });
-      syncAllRegions();
-      return;
+        status: 401,
+        message: "Session ended.",
+      };
     }
-    const call: PendingCall = { op, subject };
-    pendingCalls.add(call);
+    inFlight.add(busyKey);
     syncAllRegions();
-    void send(op, request).then((outcome) => {
-      pendingCalls.delete(call);
-      if (outcome.ok) {
-        onSuccess(outcome.result);
-      } else {
-        if (outcome.kind === "session") {
-          endSession();
-        }
-        onError(outcome.message, outcome);
-      }
-      syncAllRegions();
-    });
-  }
-
-  // callEditorServer owns the editable form for one specific Change Card;
-  // late responses whose generation was superseded are ignored.
-  function callEditorServer<K extends OperationName>(
-    op: K,
-    request: Operations[K]["request"],
-    changeId: string,
-    onSuccess: (result: Operations[K]["result"]) => void,
-    onError: (message: string, failure: Failure) => void
-  ) {
-    const reqGen = bumpEditorGeneration(changeId);
-    editorRequestsByChangeId.set(changeId, op);
-    const readDeferredCard = () => {
-      if (cardRefreshAfterEditor.delete(changeId)) {
-        refreshOpenCard(changeId);
-      }
-    };
-    callServer(
-      op,
-      request,
-      changeId,
-      (result) => {
-        if (editorRequestsByChangeId.get(changeId) === op) {
-          editorRequestsByChangeId.delete(changeId);
-        }
-        if ((editorGenerationByChangeId.get(changeId) ?? 0) === reqGen) {
-          onSuccess(result);
-        }
-        readDeferredCard();
-      },
-      (message, failure) => {
-        if (editorRequestsByChangeId.get(changeId) === op) {
-          editorRequestsByChangeId.delete(changeId);
-        }
-        if ((editorGenerationByChangeId.get(changeId) ?? 0) === reqGen) {
-          onError(message, failure);
-        }
-        readDeferredCard();
-      }
-    );
-  }
-
-  function sessionEndedMessage(): string {
-    return "This page’s Highbay session has ended. Run highbay in your project folder or invoke /highbay in your coding agent to open Highbay views.";
-  }
-
-  function saveStoredSession(token: string) {
-    try {
-      window.localStorage.setItem(SESSION_STORAGE_KEY, token);
-    } catch {
-      // Storage-restricted browser profiles still retain the in-memory session.
+    const outcome = await send(op, request);
+    inFlight.delete(busyKey);
+    if (!outcome.ok && outcome.kind === "session") {
+      endSession();
     }
+    syncAllRegions();
+    return outcome;
   }
 
-  function readStoredSession(): string | null {
-    try {
-      const stored = window.localStorage.getItem(SESSION_STORAGE_KEY);
-      return stored !== null && stored !== "" ? stored : null;
-    } catch {
-      return null;
-    }
-  }
-
-  function clearStoredSession(rejectedToken: string | null) {
-    if (rejectedToken === null) {
+  function syncHistoryState(mode: "push" | "replace") {
+    if (
+      handlingPopState ||
+      sessionState !== "active" ||
+      readLinkFromFragment(window.location.hash) !== null
+    ) {
       return;
     }
-    try {
-      if (window.localStorage.getItem(SESSION_STORAGE_KEY) === rejectedToken) {
-        window.localStorage.removeItem(SESSION_STORAGE_KEY);
-      }
-    } catch {
-      // Ignore storage access errors on teardown.
+    const next: HistoryStateShape = {
+      view: activeView,
+      ...(activeView === "change" && activeChangeId !== null ? { changeId: activeChangeId } : {}),
+      ...(mobileSurface !== "workspace" ? { mobileSurface } : {}),
+    };
+    const prev = window.history.state;
+    if (isHistoryStateShape(prev) && JSON.stringify(prev) === JSON.stringify(next)) {
+      return;
     }
-  }
-
-  // start exchanges #link=<token> or validates the stored origin-scoped session.
-  async function start() {
-    const initialHistory = isHistoryViewState(window.history.state) ? window.history.state : null;
-    const link = readLinkFromFragment(window.location.hash);
-    if (window.location.hash !== "") {
-      window.history.replaceState(
-        link !== null ? null : initialHistory,
-        "",
-        window.location.pathname + window.location.search
-      );
-    }
-    if (link !== null) {
-      statusEl.textContent = "Opening your Highbay session...";
-      const outcome = await send("exchange_browser_link", { link });
-      if (!outcome.ok) {
-        signOut(outcome.status === 422 ? "link-used" : "link-failed", outcome.message);
-        return;
-      }
-      session = outcome.result.session;
-      projectName = outcome.result.project_name;
-      initialUiBuild = outcome.result.ui_build;
-      saveStoredSession(session);
-      maybeCheckUpdateStatus(outcome.result.version);
+    const url = window.location.pathname + window.location.search;
+    if (mode === "push") {
+      window.history.pushState(next, "", url);
     } else {
-      const stored = readStoredSession();
-      if (stored === null) {
-        signOut("no-link", "");
-        return;
-      }
-      statusEl.textContent = "Restoring your Highbay session...";
-      session = stored;
-      const outcome = await send("get_browser_session", {});
-      if (!outcome.ok) {
-        session = null;
-        if (outcome.kind === "session") {
-          clearStoredSession(stored);
-          signOut("no-link", "");
-        } else {
-          signOut("link-failed", outcome.message);
-        }
-        return;
-      }
-      session = outcome.result.session;
-      projectName = outcome.result.project_name;
-      initialUiBuild = outcome.result.ui_build;
-      maybeCheckUpdateStatus(outcome.result.version);
-    }
-    sessionState = "active";
-    rootEl.dataset.session = "active";
-    currentView = { kind: "changes" };
-    restoringInitialHistory = link === null ? initialHistory : null;
-    readConversation();
-    const loaded = await loadChanges();
-    const historyToRestore = restoringInitialHistory;
-    restoringInitialHistory = null;
-    if (loaded && historyToRestore !== null) {
-      applyHistoryViewState(historyToRestore);
-    } else {
-      syncHistoryState("replace");
+      window.history.replaceState(next, "", url);
     }
   }
 
   function signOut(reason: SignedOutReason, message: string) {
+    session = null;
     sessionState = "signed-out";
     signedOutReason = reason;
     signedOutMessage = message;
     rootEl.dataset.session = "none";
-    if (window.location.hash === "") {
-      window.history.replaceState(null, "", window.location.pathname + window.location.search);
-    }
     statusEl.textContent =
       reason === "link-used"
-        ? "This link was already used. Run highbay in your project folder or invoke /highbay in your coding agent."
-        : "Run highbay in your project folder or invoke /highbay in your coding agent to open Highbay views.";
+        ? "This link was already used. Run highbay in your project folder."
+        : "Open Highbay from your project folder.";
     syncAllRegions();
-  }
-
-  function isReleaseBuildVersion(version: string): boolean {
-    return /^v?\d+\.\d+\.\d+$/.test(version);
-  }
-
-  function maybeCheckUpdateStatus(currentVersion: string) {
-    if (!isReleaseBuildVersion(currentVersion)) {
-      return;
-    }
-    void (async () => {
-      const outcome = await send("get_update_status", {});
-      if (!outcome.ok) {
-        if (outcome.kind === "session") {
-          endSession();
-          syncAllRegions();
-        }
-        return;
-      }
-      updateStatus = outcome.result.update_available ? outcome.result : null;
-      syncNoticeRegion();
-    })();
-  }
-
-  function normalizeVersionTag(version: string): string {
-    return version.startsWith("v") ? version : "v" + version;
-  }
-
-  function probeUiBuildAfterReconnect() {
-    if (session === null || sessionState !== "active" || uiBuildChanged) {
-      return;
-    }
-    if (uiBuildProbeInFlight) {
-      uiBuildProbeAgain = true;
-      return;
-    }
-    uiBuildProbeInFlight = true;
-    uiBuildProbeAgain = false;
-    void (async () => {
-      try {
-        const outcome = await send("get_browser_session", {});
-        if (!outcome.ok) {
-          if (outcome.kind === "session") {
-            endSession();
-            syncAllRegions();
-          }
-          return;
-        }
-        let changed = false;
-        if (initialUiBuild !== null && outcome.result.ui_build !== initialUiBuild) {
-          uiBuildChanged = true;
-          changed = true;
-        }
-        if (
-          updateStatus !== null &&
-          normalizeVersionTag(outcome.result.version) ===
-            normalizeVersionTag(updateStatus.latest_version)
-        ) {
-          updateStatus = null;
-          changed = true;
-        }
-        if (changed) {
-          syncNoticeRegion();
-        }
-      } finally {
-        uiBuildProbeInFlight = false;
-        if (uiBuildProbeAgain && session !== null && sessionState === "active" && !uiBuildChanged) {
-          probeUiBuildAfterReconnect();
-        }
-      }
-    })();
-  }
-
-  async function waitForUpdatedServer(targetVersion: string) {
-    const normalizedTarget = targetVersion.startsWith("v") ? targetVersion : "v" + targetVersion;
-    updateProgress = { kind: "restarting", targetVersion: normalizedTarget };
-    syncNoticeRegion();
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 30000);
-    try {
-      while (!controller.signal.aborted && session !== null) {
-        const outcome = await send("get_browser_session", {}, controller.signal);
-        if (outcome.ok) {
-          const observed = outcome.result.version.startsWith("v")
-            ? outcome.result.version
-            : "v" + outcome.result.version;
-          if (observed === normalizedTarget) {
-            if (initialUiBuild !== null && outcome.result.ui_build !== initialUiBuild) {
-              uiBuildChanged = true;
-            }
-            updateStatus = null;
-            updateProgress = { kind: "ready", version: normalizedTarget };
-            syncNoticeRegion();
-            void loadChanges();
-            return;
-          }
-        } else if (outcome.kind === "session") {
-          endSession();
-          syncAllRegions();
-          return;
-        }
-        if (!controller.signal.aborted) {
-          await new Promise<void>((resolve) => window.setTimeout(resolve, 250));
-        }
-      }
-      if (session !== null) {
-        updateProgress = {
-          kind: "restart_failed",
-          targetVersion: normalizedTarget,
-          message:
-            "Highbay " +
-            normalizedTarget +
-            " has not finished restarting yet. Check highbay status, then check again.",
-        };
-        syncNoticeRegion();
-      }
-    } finally {
-      window.clearTimeout(timer);
-    }
-  }
-
-  function applyServerUpdate() {
-    if (sessionState !== "active" || session === null) {
-      return;
-    }
-    const target =
-      updateProgress?.kind === "error"
-        ? updateProgress.targetVersion
-        : updateStatus?.latest_version;
-    if (target === undefined || target === "") {
-      return;
-    }
-    if (updateProgress?.kind === "installing" || updateProgress?.kind === "restarting") {
-      return;
-    }
-    updateProgress = { kind: "installing", targetVersion: target };
-    syncNoticeRegion();
-    void (async () => {
-      const outcome = await send("apply_update", { version: target });
-      if (!outcome.ok) {
-        if (outcome.kind === "session") {
-          endSession();
-          syncAllRegions();
-          return;
-        }
-        if (outcome.status === 409) {
-          updateProgress = {
-            kind: "conflict",
-            message: outcome.message + " Reload when ready to check the current version.",
-          };
-        } else {
-          updateProgress = {
-            kind: "error",
-            targetVersion: target,
-            message: "Could not complete the Highbay update: " + outcome.message,
-          };
-        }
-        syncNoticeRegion();
-        return;
-      }
-      if (outcome.result.status === "up_to_date") {
-        updateStatus = null;
-        updateProgress = { kind: "ready", version: outcome.result.version };
-        syncNoticeRegion();
-        return;
-      }
-      await waitForUpdatedServer(outcome.result.version);
-    })();
   }
 
   function endSession() {
@@ -1554,5326 +1033,2077 @@ export function bootstrapViewsPage() {
     session = null;
     clearStoredSession(expiredSession);
     sessionState = "ended";
-    openTerminalRole = null;
-    if (mobileSurface === "terminal") {
-      mobileSurface = "stage";
-    }
-    buildStartReceipt = null;
-    buildStartError = null;
-    openBuildRefusal = null;
-    for (const waiters of buildReadWaiters.values()) {
-      for (const ready of waiters) {
-        ready(null);
-      }
-    }
-    buildReadWaiters.clear();
-    teamStartReceipt = null;
-    buildGeneration++;
     rootEl.dataset.session = "ended";
+    for (const timer of questionSyncTimers.values()) {
+      window.clearTimeout(timer);
+    }
+    questionSyncTimers.clear();
+    queuedQuestionChoices.clear();
     if (waitController !== null) {
       waitController.abort();
     }
-    statusEl.textContent = sessionEndedMessage();
+    if (pendingLinkFragment === null) {
+      statusEl.textContent = "This page's Highbay session has ended.";
+    }
     syncAllRegions();
   }
 
-  // reconcileConversationDefaultOpen collapses Conversation only on idle Moment 0
-  // unless the user explicitly collapsed it.
-  function reconcileConversationDefaultOpen() {
-    if (changeList === null || teamSnapshot === null || teamConversation === null) {
+  // Data loaders
+  async function loadAgentOptions(force = false) {
+    if ((agentOptions !== null && !force) || isBusy("agent_options")) {
       return;
     }
-    const isIdleMomentZero =
-      changeList.changes.length === 0 &&
-      changeList.initializing_phase === undefined &&
-      changeList.draft_state === undefined &&
-      connectedGuide() === undefined &&
-      teamConversation.messages.length === 0 &&
-      !teamSnapshot.roles.some((role) => role.state === "needs_you") &&
-      currentView.kind === "changes";
-    if (isIdleMomentZero) {
-      conversationOpen = false;
-    } else if (!userCollapsedConversation) {
-      conversationOpen = true;
-    }
-  }
-
-  function loadChanges(): Promise<boolean> {
-    if (listRequest !== null) {
-      return listRequest;
-    }
-    const pending = (async () => {
-      const call: PendingCall = { op: "list_changes", subject: "" };
-      pendingCalls.add(call);
+    agentOptionsAttempted = true;
+    const outcome = await runTracked("agent_options", "list_team_agent_options", {});
+    if (!outcome.ok) {
+      agentOptionsError = outcome.message;
       syncAllRegions();
-      const outcome = await send("list_changes", {});
-      pendingCalls.delete(call);
-      if (!outcome.ok) {
-        if (outcome.kind === "session") {
-          endSession();
-        }
-        listError = outcome.message;
-        if (currentView.kind === "changes") {
-          statusEl.textContent = "Could not read this project's changes.";
-        }
-        syncAllRegions();
-        return false;
-      }
-      const previous = changeList;
-      changeList = outcome.result;
-      listError = null;
-      if (previous === null || previous.version !== outcome.result.version) {
-        verificationGeneration++;
-      }
-      applyListChanges(previous, outcome.result);
-      if (previous === null || previous.version !== outcome.result.version) {
-        readTeam();
-        readConversation();
-        const activeEd = getActiveEditor();
-        if (activeEd !== null) {
-          readBuild(activeEd.card.change_id);
-          refreshVerificationObservations(activeEd.card.change_id);
-        }
-        if (currentView.kind === "story" || currentView.kind === "new") {
-          readStoryEvaluation();
-        } else {
-          storyEvaluationStale = true;
-        }
-        if (currentView.kind === "live") {
-          readLiveTarget();
-        } else {
-          liveTargetStale = true;
-        }
-      }
-      reconcileConversationDefaultOpen();
-      syncAllRegions();
-      startWaiting();
-      return true;
-    })();
-    listRequest = pending;
-    void pending.finally(() => {
-      listRequest = null;
-    });
-    return pending;
-  }
-
-  // loadCardIntoCache warms changeId in editorsByChangeId via the shared
-  // fetchChangeCard path so any concurrent openChange request consumes it.
-  function loadCardIntoCache(changeId: string) {
-    if (
-      !changeId ||
-      editorsByChangeId.has(changeId) ||
-      editorRequestsByChangeId.has(changeId) ||
-      cardRefreshInFlight.has(changeId)
-    ) {
       return;
     }
-    fetchChangeCard(changeId);
+    agentOptionsError = null;
+    agentOptions = outcome.result.agents;
+    const saved = teamSnapshot?.saved_choices ?? {};
+    if (!guideChoiceEdited) {
+      guideChoice = proposeGuideChoice(agentOptions, saved);
+    }
+    const defaults = proposeWorkerChoices(["builder", "test_writer"], agentOptions, saved);
+    for (const role of ["builder", "test_writer"] satisfies WorkerRole[]) {
+      if (!editedWorkerRoles.has(role) && defaults[role] !== undefined) {
+        workerChoices = { ...workerChoices, [role]: defaults[role] };
+      }
+    }
+    syncAllRegions();
   }
 
-  // applyListChanges auto-opens the sole Change Card on 0 -> 1 transitions when
-  // the user has no unsaved input, and refreshes any retained editors whose
-  // saved revision or verification moved.
-  function applyListChanges(previous: ChangeList | null, next: ChangeList) {
-    if (
-      editorsByChangeId.size === 0 &&
-      activeChangeId === null &&
-      next.changes.length === 1
-    ) {
-      const onlyId = next.changes[0].change_id;
+  const handleLoadAgentOptions = () => {
+    void loadAgentOptions(false);
+  };
+
+  const handleRefreshAgentOptions = () => {
+    void loadAgentOptions(true);
+  };
+
+  async function loadTeam() {
+    if (isBusy("get_team")) {
+      return;
+    }
+    const outcome = await runTracked("get_team", "get_team", {});
+    if (!outcome.ok) {
+      return;
+    }
+    teamSnapshot = outcome.result;
+    if (awaitingSentMessageId !== null) {
+      const targetTo = awaitingSentRecipient ?? "guide";
+      const targetRoles =
+        targetTo === "team"
+          ? teamSnapshot.roles
+          : teamSnapshot.roles.filter((r) => r.role === targetTo);
       if (
-        !hasUnsavedPageInput() &&
-        ((previous === null &&
-          restoringInitialHistory === null &&
-          currentView.kind === "changes" &&
-          navigationSeq === 0) ||
-          (previous !== null &&
-            previous.changes.length === 0 &&
-            (currentView.kind === "changes" || currentView.kind === "new")))
+        targetRoles.some(
+          (r) =>
+            r.state === "starting" ||
+            r.state === "working" ||
+            r.state === "needs_you"
+        )
       ) {
-        draftSentMessageId = undefined;
-        describeSendUncertain = false;
-        describeSendError = null;
-        openChange(onlyId, undefined, {
-          historyMode: previous === null ? "replace" : "push",
-        });
-        return;
-      }
-      if (previous === null && restoringInitialHistory?.view !== "change") {
-        loadCardIntoCache(onlyId);
+        awaitingSawRoleWorking = true;
+      } else if (
+        awaitingSawRoleWorking &&
+        targetRoles.length > 0 &&
+        targetRoles.every((r) => r.state === "waiting")
+      ) {
+        awaitingSentMessageId = null;
+        awaitingSentRecipient = null;
+        awaitingSawRoleWorking = false;
       }
     }
-    const initializing = next.initializing_phase !== undefined;
-    const wasInitializing = previous?.initializing_phase !== undefined;
-    const drafting = next.draft_state !== undefined;
-    const wasDrafting = previous?.draft_state !== undefined;
-    if (
-      currentView.kind === "changes" &&
-      (previous === null || initializing !== wasInitializing || drafting !== wasDrafting)
-    ) {
-      statusEl.textContent = initializing
-        ? "Preparing the starter project."
-        : drafting
-        ? "Drafting the project's first Change Card."
-        : next.changes.length === 0
-        ? "This project has no changes yet."
-        : "Showing this project's " + next.changes.length + " changes.";
+    if (agentOptions !== null) {
+      if (!guideChoiceEdited) {
+        guideChoice = proposeGuideChoice(agentOptions, teamSnapshot.saved_choices);
+      }
+      const defaults = proposeWorkerChoices(
+        ["builder", "test_writer"],
+        agentOptions,
+        teamSnapshot.saved_choices
+      );
+      for (const role of ["builder", "test_writer"] satisfies WorkerRole[]) {
+        if (!editedWorkerRoles.has(role) && defaults[role] !== undefined) {
+          workerChoices = { ...workerChoices, [role]: defaults[role] };
+        }
+      }
     }
-    if (previous === null) {
+
+    // Auto-open docked terminal when managed agents actively run or newly enter
+    // needs_you, without stealing keyboard focus or overriding user dismissal.
+    const activeTerminalRoles = teamSnapshot.roles.filter(
+      (r) =>
+        r.has_terminal &&
+        r.terminal_managed &&
+        (r.state === "needs_you" || r.state === "working" || r.state === "starting")
+    );
+    const signature = activeTerminalRoles
+      .map((r) => `${r.role}:${r.state}:${r.attention}`)
+      .join("|");
+    const currentNeedsYou = new Set<StudioRole>(
+      activeTerminalRoles.filter((r) => r.state === "needs_you").map((r) => r.role)
+    );
+    const newlyNeedsYou = activeTerminalRoles.find(
+      (r) => r.state === "needs_you" && !previouslyNeedsYouRoles.has(r.role)
+    );
+    previouslyNeedsYouRoles = currentNeedsYou;
+
+    if (newlyNeedsYou !== undefined) {
+      terminalOpen = true;
+      terminalRole = newlyNeedsYou.role;
+      terminalAutoFocused = false;
+    } else if (activeTerminalRoles.length > 0 && signature !== dismissedBurstSignature) {
+      if (!terminalOpen) {
+        const preferred =
+          activeTerminalRoles.find((r) => r.role === "builder") ??
+          activeTerminalRoles.find((r) => r.role === "test_writer") ??
+          activeTerminalRoles[0];
+        terminalOpen = true;
+        terminalRole = preferred.role;
+        terminalAutoFocused = false;
+      }
+    } else if (activeTerminalRoles.length === 0) {
+      dismissedBurstSignature = null;
+    }
+    syncAllRegions();
+  }
+
+  async function loadConversation() {
+    if (isBusy("get_team_conversation")) {
       return;
     }
-    for (const changeId of editorsByChangeId.keys()) {
-      const before = previous.changes.find((item) => item.change_id === changeId);
-      const after = next.changes.find((item) => item.change_id === changeId);
-      if (!after) {
+    const outcome = await runTracked("get_team_conversation", "get_team_conversation", {});
+    if (!outcome.ok) {
+      conversationError = outcome.message;
+      syncAllRegions();
+      return;
+    }
+    conversationError = null;
+    teamConversation = outcome.result;
+    const visibleMessages = teamConversation.messages.filter(isUserVisibleTeamMessage);
+    if (awaitingSentMessageId !== null) {
+      const sentIdx = visibleMessages.findIndex((m) => m.id === awaitingSentMessageId);
+      if (
+        sentIdx >= 0 &&
+        visibleMessages.slice(sentIdx + 1).some((m) => m.sender_role !== "you")
+      ) {
+        awaitingSentMessageId = null;
+        awaitingSentRecipient = null;
+        awaitingSawRoleWorking = false;
+      }
+    }
+    if (!isNarrowViewport() || mobileSurface === "architect") {
+      seenMessageCount = visibleMessages.length;
+    }
+    syncAllRegions();
+  }
+
+  async function loadStoryRefresh() {
+    const outcome = await runTracked("story_refresh", "get_story_refresh", {});
+    if (outcome.ok) {
+      storyRefresh = outcome.result;
+      syncAllRegions();
+    }
+  }
+
+  async function loadLiveAndModel() {
+    const [liveOut, modelOut] = await Promise.all([
+      send("get_live_target", {}),
+      send("get_model_connection", {}),
+    ]);
+    if (liveOut.ok) {
+      liveTarget = liveOut.result;
+    }
+    if (modelOut.ok) {
+      modelConnection = modelOut.result;
+    }
+    syncAllRegions();
+  }
+
+  async function loadArchitecture(changeId: string, requestRevision: string) {
+    const key = changeId + ":" + requestRevision;
+    if (isBusy("arch:" + key)) {
+      return;
+    }
+    const outcome = await runTracked("arch:" + key, "preview_architecture", {
+      change_id: changeId,
+      request_revision: requestRevision,
+    });
+    if (outcome.ok) {
+      architecturesByKey.set(key, outcome.result);
+      architectureErrorsByKey.delete(key);
+    } else {
+      architectureErrorsByKey.set(key, outcome.message);
+    }
+    syncAllRegions();
+  }
+
+  function currentRequiredReviewGen(runId: string): number {
+    return Math.max(reviewInvalidationGen, reviewRequiredGenByRunId.get(runId) ?? 0);
+  }
+
+  function isReviewStale(runId: string): boolean {
+    if (pendingReviewRefreshRuns.has(runId)) {
+      return true;
+    }
+    if (!reviewsByRunId.has(runId)) {
+      return false;
+    }
+    return (reviewObservedGenByRunId.get(runId) ?? -1) < currentRequiredReviewGen(runId);
+  }
+
+  async function loadRunReview(runId: string) {
+    if (!runId) {
+      return;
+    }
+    if (isBusy("review:" + runId)) {
+      reviewRequiredGenByRunId.set(runId, currentRequiredReviewGen(runId) + 1);
+      pendingReviewRefreshRuns.add(runId);
+      syncAllRegions();
+      return;
+    }
+    pendingReviewRefreshRuns.delete(runId);
+    const startedGen = currentRequiredReviewGen(runId);
+    const revOut = await runTracked("review:" + runId, "review_verification", {
+      run_id: runId,
+    });
+    const invalidatedWhileInFlight = startedGen < currentRequiredReviewGen(runId);
+    if (revOut.ok) {
+      reviewsByRunId.set(runId, revOut.result);
+      reviewObservedGenByRunId.set(runId, startedGen);
+      reviewErrorsByRunId.delete(runId);
+    } else if (
+      revOut.kind !== "session" &&
+      revOut.kind !== "aborted" &&
+      !invalidatedWhileInFlight &&
+      !pendingReviewRefreshRuns.has(runId)
+    ) {
+      reviewErrorsByRunId.set(runId, revOut.message);
+    }
+    const needsFollowUp =
+      (pendingReviewRefreshRuns.has(runId) || invalidatedWhileInFlight) &&
+      !waitOutage &&
+      listError === null &&
+      sessionState === "active";
+    if (needsFollowUp) {
+      pendingReviewRefreshRuns.delete(runId);
+      syncAllRegions();
+      await loadRunReview(runId);
+      return;
+    }
+    syncAllRegions();
+  }
+
+  async function loadBuildSummary(changeId: string) {
+    const out = await send("get_build", { change_id: changeId });
+    if (out.ok) {
+      buildsByChangeId.set(changeId, out.result);
+      syncAllRegions();
+    }
+  }
+
+  function isApprovalObservationCurrent(changeId: string): boolean {
+    return (
+      !waitOutage &&
+      listError === null &&
+      !isBusy("list_changes") &&
+      !cardLoadErrors.has(changeId) &&
+      !isBusy("card:" + changeId) &&
+      !buildReadErrorsByChangeId.has(changeId) &&
+      !isBusy("build:" + changeId)
+    );
+  }
+
+  async function loadBuildAndVerifications(changeId: string) {
+    const busyKey = "build:" + changeId;
+    const trackedHere = !inFlight.has(busyKey);
+    if (trackedHere) {
+      inFlight.add(busyKey);
+      syncAllRegions();
+    }
+    try {
+      const [buildOut, verOut] = await Promise.all([
+        send("get_build", { change_id: changeId }),
+        send("list_verifications", { change_id: changeId }),
+      ]);
+      let passedRunId: string | null = null;
+      if (buildOut.ok) {
+        buildReadErrorsByChangeId.delete(changeId);
+        buildsByChangeId.set(changeId, buildOut.result);
+        if (buildOut.result.build.state === "started") {
+          if (buildOut.result.build.taking.state === "passed") {
+            passedRunId = buildOut.result.build.taking.run_id;
+          }
+          if (buildOut.result.build.test_writer.tests.state === "needs_changes") {
+            const findingsOut = await send("get_test_findings", { change_id: changeId });
+            if (findingsOut.ok) {
+              findingsByChangeId.set(changeId, findingsOut.result);
+            }
+          } else {
+            findingsByChangeId.delete(changeId);
+          }
+        } else {
+          findingsByChangeId.delete(changeId);
+        }
+      } else if (buildOut.kind !== "session" && buildOut.kind !== "aborted") {
+        buildsByChangeId.delete(changeId);
+        buildReadErrorsByChangeId.set(changeId, buildOut.message);
+      }
+      if (verOut.ok) {
+        verificationsByChangeId.set(changeId, verOut.result.runs);
+      }
+      const runs = verOut.ok ? verOut.result.runs : verificationsByChangeId.get(changeId) ?? [];
+      const chosenRunId = selectedRunByChangeId.get(changeId) ?? runs[0]?.run_id;
+      const reviewIds = new Set<string>();
+      if (chosenRunId !== undefined) {
+        reviewIds.add(chosenRunId);
+      }
+      if (passedRunId !== null) {
+        reviewIds.add(passedRunId);
+      }
+      if (reviewIds.size > 0) {
+        await Promise.all(Array.from(reviewIds).map((id) => loadRunReview(id)));
+      }
+    } finally {
+      if (trackedHere) {
+        inFlight.delete(busyKey);
+      }
+      syncAllRegions();
+    }
+  }
+
+  async function fetchChangeCard(changeId: string, activateOnLoad = false): Promise<void> {
+    if (!changeId) {
+      return;
+    }
+    if (activateOnLoad) {
+      pendingCardActivate.add(changeId);
+    }
+    const running = activeCardFetches.get(changeId);
+    if (running !== undefined) {
+      await running;
+      return;
+    }
+    const task = runFetchChangeCard(changeId);
+    activeCardFetches.set(changeId, task);
+    try {
+      await task;
+    } finally {
+      activeCardFetches.delete(changeId);
+    }
+  }
+
+  async function runFetchChangeCard(changeId: string): Promise<void> {
+    let nextCard: ChangeCardResult | null = null;
+    for (let reconcileDepth = 0; reconcileDepth < 3; reconcileDepth++) {
+      const observedWriteSeq = cardWriteSeqByChangeId.get(changeId) ?? 0;
+      const observedListSeq = listSeq;
+      const outcome = await runTracked("card:" + changeId, "get_change", { change_id: changeId });
+      if ((cardWriteSeqByChangeId.get(changeId) ?? 0) !== observedWriteSeq) {
+        // A card mutation committed while this read was in flight; refetch inside
+        // the same single-flight promise so callers await a post-write snapshot.
         continue;
       }
-      if (
-        !before ||
-        before.request_revision !== after.request_revision ||
-        before.proposed_revision !== after.proposed_revision ||
-        before.saved_at !== after.saved_at
-      ) {
-        refreshOpenCard(changeId);
+      if (!outcome.ok) {
+        if (outcome.kind !== "session" && outcome.kind !== "aborted") {
+          cardLoadErrors.set(changeId, outcome.message);
+        }
+        pendingCardActivate.delete(changeId);
+        syncAllRegions();
+        return;
       }
-      const runBefore = before?.latest_verification;
-      const runAfter = after.latest_verification;
-      if (
-        changeId === activeChangeId &&
-        lastLoadedListByChangeId.has(changeId) &&
-        (runBefore?.run_id !== runAfter?.run_id || runBefore?.state !== runAfter?.state)
-      ) {
-        refreshVerificationsInBackground(changeId);
+      const candidate = outcome.result;
+      if (listSeq !== observedListSeq) {
+        const listed = changeList?.changes.find((c) => c.change_id === changeId);
+        const candPropRev = candidate.proposed_revision?.request_revision ?? "";
+        if (
+          listed !== undefined &&
+          (listed.request_revision !== candidate.request_revision ||
+            listed.status !== candidate.status ||
+            (listed.proposed_revision ?? "") !== candPropRev)
+        ) {
+          // Another session updated changeList while this get_change was pending;
+          // refetch so the stale pre-update card never overwrites newer state.
+          continue;
+        }
       }
+      nextCard = candidate;
+      break;
+    }
+    if (nextCard === null) {
+      pendingCardActivate.delete(changeId);
+      return;
+    }
+    cardLoadErrors.delete(changeId);
+
+    function markSentAnswersOnSurvivingQuestions(
+      target: Record<string, string>,
+      sentMaps: ReadonlyArray<ReadonlyMap<string, string> | undefined>,
+      prevQuestions: readonly AmbiguityQuestion[] | undefined,
+      nextQuestions: readonly AmbiguityQuestion[] | undefined,
+    ) {
+      const prevById = new Map((prevQuestions ?? []).map((q) => [q.id, q]));
+      const targets = nextQuestions ?? [];
+      for (const sent of sentMaps) {
+        if (sent === undefined) {
+          continue;
+        }
+        for (const [oldId, val] of sent.entries()) {
+          if (findMatchingQuestion(oldId, prevById.get(oldId)?.question, targets) !== undefined) {
+            target[oldId] = val;
+          }
+        }
+      }
+    }
+
+    const existing = editorsByChangeId.get(changeId);
+    if (existing === undefined) {
+      editorsByChangeId.set(changeId, createEditorState(nextCard));
+    } else if (existing.card.request_revision === nextCard.request_revision) {
+      const cardScope = questionScopeKey(changeId, false);
+      const nextCardSrv = serverAnswersForCard(nextCard);
+      const prevCardSrv = serverAnswersForCard(existing.card);
+      const mergedCardAnswers: Record<string, string> = { ...nextCardSrv };
+      for (const [k, v] of Object.entries(existing.draftAnswers)) {
+        if (v !== "" && prevCardSrv[k] !== v && nextCardSrv[k] === prevCardSrv[k]) {
+          mergedCardAnswers[k] = v;
+        }
+      }
+      const inFlightCard = inFlightQuestionsByScope.get(cardScope);
+      if (inFlightCard !== undefined) {
+        for (const [k, v] of inFlightCard.entries()) {
+          mergedCardAnswers[k] = v;
+        }
+      }
+      const queuedCard = queuedQuestionChoices.get(cardScope);
+      if (queuedCard !== undefined) {
+        for (const [k, v] of queuedCard.entries()) {
+          mergedCardAnswers[k] = v;
+        }
+      }
+      const nextCustomCard = pruneSettledCustomInputs(
+        nextCard.ambiguities,
+        mergedCardAnswers,
+        existing.customAnswerInputs
+      );
+
+      const nextPropRev = nextCard.proposed_revision?.request_revision ?? null;
+      const propScope = questionScopeKey(changeId, true);
+      if (existing.proposalRevision === nextPropRev) {
+        const nextPropSrv = serverAnswersForProposal(nextCard.proposed_revision);
+        const prevPropSrv = serverAnswersForProposal(existing.card.proposed_revision);
+        const mergedPropAnswers: Record<string, string> = { ...nextPropSrv };
+        for (const [k, v] of Object.entries(existing.proposalAnswers)) {
+          if (v !== "" && prevPropSrv[k] !== v && nextPropSrv[k] === prevPropSrv[k]) {
+            mergedPropAnswers[k] = v;
+          }
+        }
+        const inFlightProp = inFlightQuestionsByScope.get(propScope);
+        if (inFlightProp !== undefined) {
+          for (const [k, v] of inFlightProp.entries()) {
+            mergedPropAnswers[k] = v;
+          }
+        }
+        const queuedProp = queuedQuestionChoices.get(propScope);
+        if (queuedProp !== undefined) {
+          for (const [k, v] of queuedProp.entries()) {
+            mergedPropAnswers[k] = v;
+          }
+        }
+        const nextCustomProp = pruneSettledCustomInputs(
+          nextCard.proposed_revision?.ambiguities,
+          mergedPropAnswers,
+          existing.proposalCustomAnswerInputs
+        );
+        editorsByChangeId.set(changeId, {
+          ...existing,
+          card: nextCard,
+          draftAnswers: mergedCardAnswers,
+          customAnswerInputs: nextCustomCard,
+          proposalAnswers: mergedPropAnswers,
+          proposalCustomAnswerInputs: nextCustomProp,
+        });
+      } else {
+        clearQuestionScope(propScope);
+        const transitioningFromConfirmedCard =
+          existing.card.status === "confirmed" &&
+          existing.card.proposed_revision === undefined &&
+          nextCard.proposed_revision !== undefined;
+        if (transitioningFromConfirmedCard) {
+          clearQuestionScope(cardScope);
+        }
+        const sourceQuestions = transitioningFromConfirmedCard
+          ? existing.card.ambiguities
+          : existing.card.proposed_revision?.ambiguities;
+        const sourceLocalAnswers = transitioningFromConfirmedCard
+          ? existing.draftAnswers
+          : existing.proposalAnswers;
+        const sourceCustomInputs = transitioningFromConfirmedCard
+          ? existing.customAnswerInputs
+          : existing.proposalCustomAnswerInputs;
+        const sourceBaseExamples = transitioningFromConfirmedCard
+          ? existing.card.examples
+          : existing.card.proposed_revision?.examples;
+        const sourceDraftExamples = transitioningFromConfirmedCard
+          ? existing.draftExamples
+          : existing.proposalExamples;
+        const prevPropSrv = {
+          ...(transitioningFromConfirmedCard
+            ? serverAnswersForCard(existing.card)
+            : serverAnswersForProposal(existing.card.proposed_revision)),
+        };
+        markSentAnswersOnSurvivingQuestions(
+          prevPropSrv,
+          [
+            inFlightQuestionsByScope.get(
+              transitioningFromConfirmedCard ? cardScope : propScope
+            ),
+          ],
+          sourceQuestions,
+          nextCard.proposed_revision?.ambiguities
+        );
+        const nextPropSrv = serverAnswersForProposal(nextCard.proposed_revision);
+        const revTag = existing.proposalRevision ?? existing.card.request_revision;
+        const customRec = reconcileCustomAnswerInputs(
+          sourceQuestions,
+          sourceLocalAnswers,
+          sourceCustomInputs,
+          nextCard.proposed_revision?.ambiguities,
+          nextPropSrv,
+          revTag
+        );
+        const ansRec = reconcileRevisionAnswers(
+          sourceQuestions,
+          prevPropSrv,
+          sourceLocalAnswers,
+          nextCard.proposed_revision?.ambiguities,
+          nextPropSrv,
+          revTag,
+          customRec.inputs,
+          true
+        );
+        const exRec =
+          nextCard.proposed_revision !== undefined && sourceBaseExamples !== undefined
+            ? reconcileRevisionExamples(
+                sourceBaseExamples,
+                sourceDraftExamples,
+                nextCard.proposed_revision.examples,
+                revTag
+              )
+            : {
+                examples:
+                  nextCard.proposed_revision !== undefined
+                    ? nextCard.proposed_revision.examples.map((ex) => ({ ...ex }))
+                    : [],
+                orphaned:
+                  sourceBaseExamples !== undefined
+                    ? reconcileRevisionExamples(
+                        sourceBaseExamples,
+                        sourceDraftExamples,
+                        [],
+                        revTag,
+                        false
+                      ).orphaned
+                    : [],
+              };
+        const proposalUnsaved = [...ansRec.orphaned, ...customRec.orphaned, ...exRec.orphaned];
+        const preserved: PreservedDraft | null =
+          proposalUnsaved.length > 0 || existing.preservedDraft !== null
+            ? {
+                fromRevision:
+                  proposalUnsaved.length > 0
+                    ? revTag
+                    : existing.preservedDraft!.fromRevision,
+                items: [...(existing.preservedDraft?.items ?? []), ...proposalUnsaved],
+              }
+            : null;
+        editorsByChangeId.set(changeId, {
+          ...existing,
+          card: nextCard,
+          draftAnswers: transitioningFromConfirmedCard
+            ? confirmedAnswersForCard(nextCard)
+            : mergedCardAnswers,
+          draftExamples: transitioningFromConfirmedCard
+            ? nextCard.examples.map((ex) => ({ ...ex }))
+            : existing.draftExamples,
+          customAnswerInputs: transitioningFromConfirmedCard ? {} : nextCustomCard,
+          proposalRevision: nextPropRev,
+          proposalAnswers: ansRec.answers,
+          proposalCustomAnswerInputs: customRec.inputs,
+          proposalExamples: exRec.examples,
+          viewingProposal: nextCard.proposed_revision !== undefined,
+          preservedDraft: preserved,
+        });
+        if (nextCard.proposed_revision !== undefined) {
+          confirmedModeByChangeId.set(changeId, "plan");
+          statusEl.textContent = "The Architect proposed an updated plan.";
+          if (
+            awaitingSentMessageId !== null &&
+            (awaitingSentRecipient === "guide" ||
+              awaitingSentRecipient === "team" ||
+              awaitingSentRecipient === null)
+          ) {
+            awaitingSentMessageId = null;
+            awaitingSentRecipient = null;
+            awaitingSawRoleWorking = false;
+          }
+        }
+      }
+    } else {
+      const cardScope = questionScopeKey(changeId, false);
+      const propScope = questionScopeKey(changeId, true);
+      clearQuestionScope(cardScope);
+      clearQuestionScope(propScope);
+      const prevCardSrv = { ...serverAnswersForCard(existing.card) };
+      markSentAnswersOnSurvivingQuestions(
+        prevCardSrv,
+        [inFlightQuestionsByScope.get(cardScope)],
+        existing.card.ambiguities,
+        nextCard.ambiguities
+      );
+      const nextCardSrv = serverAnswersForCard(nextCard);
+      const revTag = existing.card.request_revision;
+      const customRec = reconcileCustomAnswerInputs(
+        existing.card.ambiguities,
+        existing.draftAnswers,
+        existing.customAnswerInputs,
+        nextCard.ambiguities,
+        nextCardSrv,
+        revTag
+      );
+      const ansRec = reconcileRevisionAnswers(
+        existing.card.ambiguities,
+        prevCardSrv,
+        existing.draftAnswers,
+        nextCard.ambiguities,
+        nextCardSrv,
+        revTag,
+        customRec.inputs,
+        true
+      );
+      const exRec = reconcileRevisionExamples(
+        existing.card.examples,
+        existing.draftExamples,
+        nextCard.examples,
+        revTag
+      );
+      const propOrphaned = collectProposalUnsavedItems(existing);
+      const unsaved = [
+        ...ansRec.orphaned,
+        ...customRec.orphaned,
+        ...exRec.orphaned,
+        ...propOrphaned,
+      ];
+      const preserved: PreservedDraft | null =
+        unsaved.length > 0 || existing.preservedDraft !== null
+          ? {
+              fromRevision:
+                unsaved.length > 0 ? revTag : existing.preservedDraft!.fromRevision,
+              items: [...(existing.preservedDraft?.items ?? []), ...unsaved],
+            }
+          : null;
+      const baseState = createEditorState(nextCard, existing.card, preserved);
+      editorsByChangeId.set(changeId, {
+        ...baseState,
+        draftAnswers: ansRec.answers,
+        customAnswerInputs: customRec.inputs,
+        draftExamples: exRec.examples,
+      });
+      statusEl.textContent = "The Architect saved a newer revision of this plan.";
+      if (
+        awaitingSentMessageId !== null &&
+        (awaitingSentRecipient === "guide" ||
+          awaitingSentRecipient === "team" ||
+          awaitingSentRecipient === null)
+      ) {
+        awaitingSentMessageId = null;
+        awaitingSentRecipient = null;
+        awaitingSawRoleWorking = false;
+      }
+    }
+
+    if (pendingCardActivate.delete(changeId)) {
+      activeView = "change";
+      activeChangeId = changeId;
+      syncHistoryState("replace");
+    }
+
+    const updatedEd = editorsByChangeId.get(changeId);
+    const activeRev =
+      updatedEd !== undefined &&
+      updatedEd.viewingProposal &&
+      nextCard.proposed_revision !== undefined
+        ? nextCard.proposed_revision.request_revision
+        : nextCard.request_revision;
+    const archDisclosure = document.getElementById("highbay-architecture-disclosure");
+    if (archDisclosure instanceof HTMLDetailsElement && archDisclosure.open) {
+      void loadArchitecture(changeId, activeRev);
+    }
+    if (nextCard.status === "confirmed") {
+      void loadBuildAndVerifications(changeId);
+      void loadLiveAndModel();
+    }
+    syncAllRegions();
+  }
+
+  async function loadChanges(): Promise<boolean> {
+    const hadEmptyLoadedList = changeList !== null && changeList.changes.length === 0;
+    const previousIds = new Set((changeList?.changes ?? []).map((c) => c.change_id));
+    const previousOpenBuildId = changeList?.open_build?.change_id ?? null;
+    const hadListError = listError !== null;
+    const outcome = await runTracked("list_changes", "list_changes", {});
+    if (!outcome.ok) {
+      listError = outcome.message;
+      reviewInvalidationGen += 1;
+      if (outcome.kind !== "session") {
+        statusEl.textContent = "Could not read this project's changes; trying again.";
+      }
+      syncAllRegions();
+      return false;
+    }
+    listError = null;
+    if (hadListError) {
+      reviewInvalidationGen += 1;
+      statusEl.textContent = "This page is up to date with the Highbay server again.";
+    }
+    changeList = outcome.result;
+    listSeq += 1;
+
+    // Only auto-open a newly created card when the user has no unsent request
+    // text in the Welcome or "+ New" composer.
+    const newlyCreated = changeList.changes.find((c) => !previousIds.has(c.change_id));
+    if (
+      newlyCreated !== undefined &&
+      awaitingSentMessageId !== null &&
+      (awaitingSentRecipient === "guide" ||
+        awaitingSentRecipient === "team" ||
+        awaitingSentRecipient === null)
+    ) {
+      awaitingSentMessageId = null;
+      awaitingSentRecipient = null;
+      awaitingSawRoleWorking = false;
+    }
+    if (
+      newlyCreated !== undefined &&
+      ((activeView === "new" &&
+        awaitingCreatedChangeFromNew &&
+        newChangePromptText.trim() === "") ||
+        (!userChoseInitialView &&
+          hadEmptyLoadedList &&
+          welcomePromptText.trim() === ""))
+    ) {
+      userChoseInitialView = true;
+      awaitingCreatedChangeFromNew = false;
+      activeView = "change";
+      activeChangeId = newlyCreated.change_id;
+      void fetchChangeCard(newlyCreated.change_id, true);
+    } else if (
+      !userChoseInitialView &&
+      changeList.changes.length > 0 &&
+      welcomePromptText.trim() === ""
+    ) {
+      userChoseInitialView = true;
+      if (changeList.changes.length === 1) {
+        const single = changeList.changes[0];
+        activeView = "change";
+        activeChangeId = single.change_id;
+        void fetchChangeCard(single.change_id, true);
+      } else {
+        activeView = "board";
+      }
+    }
+
+    // Refresh open build progress, any just-completed open build, and build
+    // taking states needed to place confirmed cards truthfully on the Board.
+    if (changeList.open_build !== undefined) {
+      void loadBuildAndVerifications(changeList.open_build.change_id);
+    }
+    if (
+      previousOpenBuildId !== null &&
+      changeList.open_build?.change_id !== previousOpenBuildId
+    ) {
+      void loadBuildSummary(previousOpenBuildId);
+    }
+    const queuedSet = new Set(changeList.build_queue.map((q) => q.change_id));
+    for (const item of changeList.changes) {
+      if (
+        item.status === "confirmed" &&
+        !queuedSet.has(item.change_id) &&
+        changeList.open_build?.change_id !== item.change_id &&
+        !buildsByChangeId.has(item.change_id)
+      ) {
+        void loadBuildSummary(item.change_id);
+      }
+    }
+    if (activeChangeId !== null) {
+      const listed = changeList.changes.find((c) => c.change_id === activeChangeId);
+      if (listed !== undefined) {
+        const existing = editorsByChangeId.get(activeChangeId);
+        const cardChanged =
+          existing === undefined ||
+          cardLoadErrors.has(activeChangeId) ||
+          existing.card.request_revision !== listed.request_revision ||
+          existing.card.status !== listed.status ||
+          (existing.card.proposed_revision?.request_revision ?? "") !==
+            (listed.proposed_revision ?? "");
+        if (cardChanged) {
+          void fetchChangeCard(activeChangeId, false);
+        } else if (
+          existing.card.status === "confirmed" &&
+          changeList.open_build?.change_id !== activeChangeId
+        ) {
+          void loadBuildAndVerifications(activeChangeId);
+        }
+      }
+    }
+    if (changeList.changes.length === 0) {
+      void loadStoryRefresh();
+    }
+
+    startWaiting();
+    syncAllRegions();
+    return true;
+  }
+
+  async function probeSessionBuild() {
+    if (session === null || sessionState !== "active") {
+      return;
+    }
+    const out = await send("get_browser_session", {});
+    if (!out.ok) {
+      if (out.kind === "session") {
+        endSession();
+      }
+      return;
+    }
+    let changed = false;
+    if (initialUiBuild !== null && out.result.ui_build !== initialUiBuild && !uiBuildChanged) {
+      uiBuildChanged = true;
+      changed = true;
+    }
+    const norm = (v: string) => (v.startsWith("v") ? v : "v" + v);
+    if (updateStatus !== null && norm(out.result.version) === norm(updateStatus.latest_version)) {
+      updateStatus = null;
+      changed = true;
+    }
+    serverVersion = out.result.version;
+    if (changed) {
+      syncAllRegions();
     }
   }
 
   function startWaiting() {
-    if (waitLoopRunning || session === null || changeList === null || document.hidden) {
+    if (waitLoopRunning || sessionState !== "active" || document.hidden || changeList === null) {
       return;
     }
     waitLoopRunning = true;
-    void waitLoop().finally(() => {
-      waitLoopRunning = false;
-    });
-  }
-
-  async function waitLoop() {
-    let failedRounds = 0;
-    while (session !== null && changeList !== null && !document.hidden) {
-      const controller = new AbortController();
-      waitController = controller;
-      const since = changeList.version;
-      const outcome = await send("wait_for_changes", { since }, controller.signal);
-      waitController = null;
-      let trouble: string;
-      if (outcome.ok) {
-        const changed = changeList !== null && outcome.result.version !== changeList.version;
-        if (!changed || (await loadChanges())) {
-          failedRounds = 0;
-          if (waitTroubleShown) {
-            waitTroubleShown = false;
+    void (async () => {
+      let retryMs = WAIT_RETRY_MS;
+      let observedSince = changeList.version;
+      try {
+        while (sessionState === "active" && !document.hidden && changeList !== null) {
+          const since = observedSince;
+          const controller = new AbortController();
+          waitController = controller;
+          const outcome = await send("wait_for_changes", { since }, controller.signal);
+          waitController = null;
+          if (!outcome.ok) {
+            if (outcome.kind === "aborted") {
+              break;
+            }
+            if (outcome.kind === "session") {
+              endSession();
+              break;
+            }
+            waitOutage = true;
+            reviewInvalidationGen += 1;
+            statusEl.dataset.connectionWarning = "true";
+            statusEl.textContent = "Reconnecting to Highbay server…";
+            syncAllRegions();
+            await new Promise<void>((resolve) => window.setTimeout(resolve, retryMs));
+            retryMs = Math.min(WAIT_RETRY_MAX_MS, retryMs * 2);
+            continue;
+          }
+          const recoveringFromOutage = waitOutage;
+          waitOutage = false;
+          delete statusEl.dataset.connectionWarning;
+          if (recoveringFromOutage) {
+            reviewInvalidationGen += 1;
+          }
+          if (outcome.result.version !== since) {
+            void probeSessionBuild();
+            const [changesOk] = await Promise.all([
+              loadChanges(),
+              loadTeam(),
+              loadConversation(),
+            ]);
+            if (!changesOk) {
+              if (sessionState !== "active" || document.hidden) {
+                break;
+              }
+              await new Promise<void>((resolve) => window.setTimeout(resolve, retryMs));
+              retryMs = Math.min(WAIT_RETRY_MAX_MS, retryMs * 2);
+              continue;
+            }
+            if (recoveringFromOutage) {
+              statusEl.textContent = "This page is up to date with the Highbay server again.";
+              syncAllRegions();
+            }
+            observedSince = changeList?.version ?? outcome.result.version;
+          } else if (recoveringFromOutage) {
             statusEl.textContent = "This page is up to date with the Highbay server again.";
+            const refreshRunIds = new Set<string>();
+            for (const b of buildsByChangeId.values()) {
+              if (b.build.state === "started" && b.build.taking.state === "passed") {
+                refreshRunIds.add(b.build.taking.run_id);
+              }
+            }
+            for (const id of reviewsByRunId.keys()) {
+              refreshRunIds.add(id);
+            }
+            for (const key of inFlight) {
+              if (key.startsWith("review:")) {
+                refreshRunIds.add(key.slice("review:".length));
+              }
+            }
+            if (refreshRunIds.size > 0) {
+              await Promise.all(Array.from(refreshRunIds).map((id) => loadRunReview(id)));
+            }
             syncAllRegions();
           }
-          probeUiBuildAfterReconnect();
-          continue;
+          retryMs = WAIT_RETRY_MS;
         }
-        if (session === null) {
-          return;
-        }
-        trouble =
-          "Could not read this project's changes; trying again. Your edits stay on this page. " +
-          (listError ?? "");
-      } else if (outcome.kind === "aborted") {
-        continue;
-      } else if (outcome.kind === "session") {
-        endSession();
-        return;
-      } else {
-        trouble =
-          "Lost contact with the Highbay server; trying again. Your edits stay on this page. " +
-          outcome.message;
+      } finally {
+        waitLoopRunning = false;
       }
-      if (!waitTroubleShown) {
-        waitTroubleShown = true;
-        statusEl.textContent = trouble;
-        syncAllRegions();
-      }
-      failedRounds += 1;
-      const delay = Math.min(WAIT_RETRY_MS * 2 ** (failedRounds - 1), WAIT_RETRY_MAX_MS);
-      await new Promise<void>((resume) => window.setTimeout(resume, delay));
-    }
-  }
-
-  // refreshOpenCard refreshes changeId's Change Card in the background without
-  // clobbering an in-flight write or superseding a newer generation.
-  function refreshOpenCard(changeId: string) {
-    if (editorRequestsByChangeId.has(changeId)) {
-      cardRefreshAfterEditor.add(changeId);
-      return;
-    }
-    if (cardRefreshInFlight.has(changeId)) {
-      cardRefreshAgain.add(changeId);
-      return;
-    }
-    const task = (async () => {
-      do {
-        cardRefreshAgain.delete(changeId);
-        const startGen = editorGenerationByChangeId.get(changeId) ?? 0;
-        const outcome = await send("get_change", { change_id: changeId });
-        if (editorRequestsByChangeId.has(changeId)) {
-          cardRefreshAfterEditor.add(changeId);
-          return;
-        }
-        if ((editorGenerationByChangeId.get(changeId) ?? 0) !== startGen) {
-          continue;
-        }
-        if (!outcome.ok) {
-          if (outcome.kind === "session") {
-            endSession();
-          }
-          cardLoadErrors.set(changeId, outcome.message);
-          return;
-        }
-        if (outcome.result.change_id !== changeId) {
-          cardLoadErrors.set(changeId, "The server returned a different Change Card.");
-          return;
-        }
-        cardLoadErrors.delete(changeId);
-        receiveLatestCard(outcome.result);
-      } while (cardRefreshAgain.has(changeId) && session !== null);
     })();
-    cardRefreshInFlight.set(changeId, task);
-    void task.finally(() => {
-      cardRefreshInFlight.delete(changeId);
-      syncAllRegions();
-    });
+  }
+
+  // Navigation actions
+  function openBoard(mode: "push" | "replace" = "push") {
+    userChoseInitialView = true;
+    awaitingCreatedChangeFromNew = false;
+    railMaximized = false;
+    activeView = "board";
+    mobileSurface = "workspace";
+    boardError = null;
+    syncHistoryState(mode);
     syncAllRegions();
   }
 
-  // receiveLatestCard reconciles a background read of latest.change_id inside
-  // editorsByChangeId, checking dirty state strictly on that card.
-  function receiveLatestCard(latest: ChangeCardResult) {
-    recordObservedCard(latest);
-    const ed = editorsByChangeId.get(latest.change_id);
-    if (!ed) {
-      return;
+  function openChange(changeId: string, mode: "push" | "replace" = "push") {
+    userChoseInitialView = true;
+    awaitingCreatedChangeFromNew = false;
+    railMaximized = false;
+    activeView = "change";
+    activeChangeId = changeId;
+    mobileSurface = "workspace";
+    mergeError = null;
+    void fetchChangeCard(changeId, false);
+    syncHistoryState(mode);
+    syncAllRegions();
+  }
+
+  function openNewChange(mode: "push" | "replace" = "push") {
+    userChoseInitialView = true;
+    awaitingCreatedChangeFromNew = false;
+    railMaximized = false;
+    activeView = "new";
+    mobileSurface = "workspace";
+    newChangeSendError = null;
+    syncHistoryState(mode);
+    syncAllRegions();
+  }
+
+  function closeTerminalDrawer(restoreFocus = false) {
+    const activeTerminalRoles = (teamSnapshot?.roles ?? []).filter(
+      (r) =>
+        r.has_terminal &&
+        r.terminal_managed &&
+        (r.state === "needs_you" || r.state === "working" || r.state === "starting")
+    );
+    dismissedBurstSignature = activeTerminalRoles
+      .map((r) => `${r.role}:${r.state}:${r.attention}`)
+      .join("|");
+    terminalOpen = false;
+    if (mobileSurface === "agents") {
+      mobileSurface = "workspace";
     }
-    cardLoadErrors.delete(latest.change_id);
-    const isActive = activeChangeId === latest.change_id;
-    if (latest.request_revision !== ed.card.request_revision || latest.status !== ed.card.status) {
-      verificationGeneration++;
-      if (isActive) {
-        refreshVerificationObservations(latest.change_id);
-      }
+    const returnEl = terminalReturnFocusEl;
+    terminalReturnFocusEl = null;
+    syncAllRegions();
+    if (restoreFocus && returnEl !== null && returnEl.isConnected) {
+      returnEl.focus();
     }
-    if (latest.request_revision === ed.card.request_revision) {
-      const before = ed.card.proposed_revision;
-      const after = latest.proposed_revision;
-      editorsByChangeId.set(latest.change_id, {
-        ...ed,
-        card: latest,
-        proposalAnswers: keepProposalAnswers(ed.proposalAnswers, before, after),
-        proposalError: before?.request_revision === after?.request_revision ? ed.proposalError : null,
-      });
-      if (
-        isActive &&
-        (ed.card.approval ?? ed.card.unverified_approval?.approval)?.report_digest !==
-          (latest.approval ?? latest.unverified_approval?.approval)?.report_digest
-      ) {
-        refreshVerificationObservations(latest.change_id);
-      }
-      if (isActive && after !== undefined && before?.request_revision !== after.request_revision) {
-        statusEl.textContent =
-          (before === undefined
-            ? "Your coding agent proposed a new revision of this change."
-            : "Your coding agent replaced its proposed revision of this change.") +
-          " Adopt or decline it in Agree; the agreed revision stays in force until then.";
-      }
-      syncAllRegions();
-      return;
+  }
+
+  function openRoleTerminal(role: StudioRole, invoker: HTMLElement | null = null) {
+    if (invoker !== null) {
+      terminalReturnFocusEl = invoker;
     }
-    if (ed.incomingCard && ed.incomingCard.request_revision === latest.request_revision) {
-      editorsByChangeId.set(latest.change_id, { ...ed, incomingCard: latest });
-      syncAllRegions();
-      return;
-    }
-    const cardBusyOrDirty =
-      editorRequestsByChangeId.has(latest.change_id) ||
-      isEditorDirtyState(ed) ||
-      ed.formError !== null ||
-      Object.keys(ed.proposalAnswers).length > 0;
-    if (cardBusyOrDirty) {
-      editorsByChangeId.set(latest.change_id, { ...ed, incomingCard: latest });
-      if (isActive) {
-        statusEl.textContent =
-          "A newer revision of this Change Card was saved. Your unsaved edits are kept; use Switch to Incoming Card to review it.";
-      }
-      syncAllRegions();
-      return;
-    }
-    editorsByChangeId.set(latest.change_id, {
-      card: latest,
-      priorCard: nextPriorCard(ed, latest),
-      incomingCard: null,
-      ...editorDraftFrom(latest),
-      preservedDraft: null,
-      formError: null,
-    });
-    if (isActive) {
-      statusEl.textContent = "A newer revision of this Change Card was saved and is now shown.";
+    railMaximized = false;
+    terminalOpen = true;
+    terminalRole = role;
+    terminalAutoFocused = true;
+    terminalActionError = null;
+    if (isNarrowViewport()) {
+      mobileSurface = "agents";
+      syncHistoryState("replace");
     }
     syncAllRegions();
   }
 
-  function refreshVerificationsInBackground(changeId: string) {
-    if (hasPending("list_verifications", changeId)) {
+  function toggleRoleTerminal(role: StudioRole, invoker: HTMLElement | null = null) {
+    if (!isNarrowViewport() && terminalOpen && terminalRole === role) {
+      closeTerminalDrawer(false);
       return;
     }
-    const generation = verificationGeneration;
-    const order = ++verificationReadOrder;
-    for (const run of runsById.values()) {
-      if (run.change_id === changeId) {
-        markRunReadPending(run.run_id, order);
-      }
-    }
-    callServer(
-      "list_verifications",
-      { change_id: changeId },
-      changeId,
-      (payload) => {
-        if (validateVerificationListPayload(payload, changeId) !== null) {
-          return;
-        }
-        for (let i = 0; i < payload.runs.length; i++) {
-          upsertRunSnapshot(payload.runs[i], generation, order);
-        }
-        const loadedIds = payload.runs.map((r) => r.run_id);
-        lastLoadedListByChangeId.set(changeId, loadedIds);
-        listRequestErrors.delete(changeId);
-        const restoredRun = pendingRestoredRunByChangeId.get(changeId);
-        if (restoredRun !== undefined) {
-          pendingRestoredRunByChangeId.delete(changeId);
-          if (selectedVerificationChangeId === changeId && selectedRunId === restoredRun) {
-            if (!loadedIds.includes(restoredRun)) {
-              const card = editorsByChangeId.get(changeId)?.card;
-              const approval = card?.approval ?? card?.unverified_approval?.approval;
-              const onApproveStage =
-                currentView.kind === "change" &&
-                currentView.changeId === changeId &&
-                currentView.stage === "approve";
-              selectedRunId =
-                onApproveStage && card !== undefined && approval !== undefined
-                  ? savedApprovalEvidenceRun(card, approval)?.run_id ?? loadedIds[0] ?? null
-                  : loadedIds[0] ?? null;
-              syncHistoryState("replace");
-            }
-          }
-        } else if (
-          selectedVerificationChangeId === changeId &&
-          selectedRunId === null &&
-          loadedIds.length > 0
-        ) {
-          const card = editorsByChangeId.get(changeId)?.card;
-          const approval = card?.approval ?? card?.unverified_approval?.approval;
-          const onApproveStage =
-            currentView.kind === "change" &&
-            currentView.changeId === changeId &&
-            currentView.stage === "approve";
-          selectedRunId =
-            onApproveStage && card !== undefined && approval !== undefined
-              ? savedApprovalEvidenceRun(card, approval)?.run_id ?? null
-              : loadedIds[0];
-        }
-        if (
-          selectedVerificationChangeId === changeId &&
-          selectedRunId !== null &&
-          isViewingSelectedRun(selectedRunId)
-        ) {
-          readApprovalReview(selectedRunId, changeId);
-        }
-      },
-      (message) => {
-        listRequestErrors.set(changeId, message);
-      }
-    );
+    openRoleTerminal(role, invoker);
   }
 
-  function resolveDisplayedVerificationRun(): VerificationStatusResult | null {
-    return selectedRunId !== null ? runsById.get(selectedRunId) ?? null : null;
-  }
-
-  function runInputsKnown(run: VerificationStatusResult): boolean {
-    const listed = changeList?.changes.find((item) => item.change_id === run.change_id);
-    const ed = editorsByChangeId.get(run.change_id) ?? null;
-    const cardMatchesList =
-      ed === null ||
-      [ed.card, ed.incomingCard].some(
-        (card) =>
-          card !== null &&
-          card.request_revision === listed?.request_revision &&
-          card.status === listed.status
-      );
-    return (
-      sessionState === "active" &&
-      !document.hidden &&
-      changeList !== null &&
-      listError === null &&
-      !hasPending("list_changes", "") &&
-      cardMatchesList &&
-      !waitTroubleShown &&
-      !editorRequestsByChangeId.has(run.change_id) &&
-      !cardRefreshInFlight.has(run.change_id) &&
-      runObservationGeneration.get(run.run_id) === verificationGeneration &&
-      !hasPending("get_verification", run.run_id) &&
-      !hasPending("review_verification", run.run_id) &&
-      !hasPending("list_verifications", run.change_id) &&
-      !hasPending("get_build", run.change_id) &&
-      !hasPending("start_build", run.change_id) &&
-      !cardLoadErrors.has(run.change_id) &&
-      (buildChangeId !== run.change_id || buildReadError === null)
-    );
-  }
-
-  function refreshVerificationObservations(changeId: string) {
-    const latest = changeList?.changes.find((item) => item.change_id === changeId)?.latest_verification;
-    if (latest !== undefined) {
-      readVerification(latest.run_id, changeId);
-    }
-    if (
-      selectedVerificationChangeId === changeId &&
-      selectedRunId !== null &&
-      selectedRunId !== latest?.run_id
-    ) {
-      readVerification(selectedRunId, changeId);
-    }
-    const card = editorsByChangeId.get(changeId)?.card;
-    const approval = card?.approval ?? card?.unverified_approval?.approval;
-    if (
-      card !== undefined &&
-      approval !== undefined &&
-      knownTakingBuild(changeId) !== null &&
-      !listRequestErrors.has(changeId) &&
-      approvalRunFor(card, approval) === null
-    ) {
-      refreshVerificationsInBackground(changeId);
-    }
-  }
-
-  function knownTakingBuild(changeId: string): StartedBuild | null {
-    return sessionState === "active" &&
-      !waitTroubleShown &&
-      buildChangeId === changeId &&
-      buildSnapshot?.state === "started" &&
-      buildReadError === null &&
-      !hasPending("get_build", changeId) &&
-      !hasPending("start_build", changeId) &&
-      !Array.from(pendingCalls).some((call) => call.op === "drop_build")
-      ? buildSnapshot
-      : null;
-  }
-
-  // currentInForceBuild returns the active in-force non-dropped StartedBuild
-  // matching card.request_revision when all build reads are fresh.
-  function currentInForceBuild(card: ChangeCardResult): StartedBuild | null {
-    const build = knownTakingBuild(card.change_id);
-    if (
-      build === null ||
-      !build.in_force ||
-      build.taking.state === "dropped" ||
-      build.request_revision !== card.request_revision
-    ) {
-      return null;
-    }
-    return build;
-  }
-
-  // runStartedInCurrentBuild attributes both passing and failed/incomplete runs
-  // to the current build without changing runBelongsToBuild's merge admission.
-  function runStartedInCurrentBuild(
-    card: ChangeCardResult,
-    build: StartedBuild,
-    run: VerificationStatusResult
-  ): boolean {
-    return (
-      run.change_id === card.change_id &&
-      run.request_revision === build.request_revision &&
-      buildTimestampNanos(run.accepted_at) >= buildTimestampNanos(build.started_at)
-    );
-  }
-
-  function approvalRunFor(
-    card: ChangeCardResult,
-    approval: ApprovalItem
-  ): VerificationStatusResult | null {
-    const build = knownTakingBuild(card.change_id);
-    if (build === null) {
-      return null;
-    }
-    for (const run of runsById.values()) {
-      if (
-        runInputsKnown(run) &&
-        runBelongsToBuild(card.change_id, build, run) &&
-        run.request_revision === card.request_revision &&
-        run.candidate_commit === approval.candidate_commit &&
-        run.suite_commit === approval.suite_commit &&
-        run.test_source.source === approval.test_source.source &&
-        run.state.type === "completed" &&
-        run.state.value.report.report_digest === approval.report_digest
-      ) {
-        return run;
-      }
-    }
-    return null;
-  }
-
-  function savedApprovalEvidenceRun(
-    card: ChangeCardResult,
-    approval: ApprovalItem
-  ): VerificationStatusResult | null {
-    const matches = Array.from(runsById.values()).filter(
-      (run) =>
-        run.change_id === card.change_id &&
-        run.request_revision === card.request_revision &&
-        run.candidate_commit === approval.candidate_commit &&
-        run.suite_commit === approval.suite_commit &&
-        run.test_source.source === approval.test_source.source &&
-        run.state.type === "completed" &&
-        run.state.value.report.report_digest === approval.report_digest
-    );
-    return matches.length === 1 ? matches[0] : approvalRunFor(card, approval);
-  }
-
-  function latestVerificationFor(changeId: string): VerificationStatusResult | null {
-    const id = changeList?.changes.find((item) => item.change_id === changeId)?.latest_verification
-      ?.run_id;
-    return id === undefined ? null : runsById.get(id) ?? null;
-  }
-
-  function newerCheckFor(run: VerificationStatusResult): VerificationStatusResult | null {
-    const latest = latestVerificationFor(run.change_id);
-    const history = lastLoadedListByChangeId.get(run.change_id);
-    return latest !== null && history?.[0] === latest.run_id && history.indexOf(run.run_id) > 0
-      ? latest
-      : null;
-  }
-
-  function reviewForRun(runId: string | null): VerificationReview | null {
-    return runId !== null ? reviewsByRunId.get(runId)?.review ?? null : null;
-  }
-
-  function displayedApprovalReview(): VerificationReview | null {
-    return reviewForRun(selectedRunId);
-  }
-
-  function isViewingSelectedRun(runId: string): boolean {
-    const runChangeId = runsById.get(runId)?.change_id;
-    return (
-      selectedRunId === runId &&
-      currentView.kind === "change" &&
-      (currentView.stage === "verify" ||
-        currentView.stage === "approve" ||
-        (currentView.stage === "build" && currentView.changeId === runChangeId))
-    );
-  }
-
-  function approvalReviewFresh(run: VerificationStatusResult): boolean {
-    const entry = reviewsByRunId.get(run.run_id);
-    return (
-      runInputsKnown(run) &&
-      !hasPending("review_verification", run.run_id) &&
-      entry !== undefined &&
-      entry.generation === verificationGeneration &&
-      entry.order >= (runObservationOrder.get(run.run_id) ?? -1)
-    );
-  }
-
-  function mergeIdentity(run: VerificationStatusResult): string | null {
-    const build =
-      buildChangeId === run.change_id && buildSnapshot?.state === "started" ? buildSnapshot : null;
-    return build !== null && run.state.type === "completed"
-      ? JSON.stringify([
-          run.change_id,
-          build.started_at,
-          run.request_revision,
-          run.candidate_commit,
-          run.state.value.report.report_digest,
-        ])
-      : null;
-  }
-
-  function buildApprovalRun(card: ChangeCardResult): VerificationStatusResult | null {
-    const approval = card.approval;
-    if (approval === undefined) {
-      return null;
-    }
-    const selected = resolveDisplayedVerificationRun();
-    if (
-      selected !== null &&
-      selected.change_id === card.change_id &&
-      selected.request_revision === card.request_revision &&
-      selected.candidate_commit === approval.candidate_commit &&
-      selected.state.type === "completed" &&
-      selected.state.value.report.report_digest === approval.report_digest
-    ) {
-      return selected;
-    }
-    return savedApprovalEvidenceRun(card, approval);
-  }
-
-  function refreshMergeState(run: VerificationStatusResult) {
-    if (sessionState !== "active") {
-      return;
-    }
-    selectedRunId = run.run_id;
-    selectedVerificationChangeId = run.change_id;
-    readBuild(run.change_id);
-    readApprovalReview(run.run_id, run.change_id);
-    refreshOpenCard(run.change_id);
-    readTeam();
-  }
-
-  function mergeControls(run: VerificationStatusResult | null): MergeControls {
-    const build = run !== null ? knownTakingBuild(run.change_id) : null;
-    const review = run !== null ? reviewForRun(run.run_id) : null;
-    const anyMergePending = Array.from(pendingCalls).some((call) => call.op === "merge_change");
-    const pending = run !== null && hasPending("merge_change", run.change_id);
-    const identity = run !== null ? mergeIdentity(run) : null;
-    const outcome = identity !== null && mergeOutcome?.identity === identity ? mergeOutcome : null;
-    let reason: string | null = null;
-    if (run === null) reason = "Read the exact saved approval before merging.";
-    else if (sessionState !== "active")
-      reason = "Open a fresh Highbay page through your coding agent to check current approval.";
-    else if (anyMergePending && !pending)
-      reason = "Another change is being merged. Wait for that operation to finish.";
-    else if (build === null) reason = "Read the current build before merging.";
-    else if (build.taking.state === "merged")
-      reason = "This build is already merged. Describe the next change when you are ready.";
-    else if (build.taking.state === "dropped")
-      reason = "This build was dropped; it cannot be merged through Highbay.";
-    else if (!build.in_force || !runBelongsToBuild(run.change_id, build, run))
-      reason = "This result does not belong to the current agreed build.";
-    else if (!approvalReviewFresh(run))
-      reason = "Refresh merge state to read current approval and build facts.";
-    else if (review?.approval.state !== "recorded")
-      reason = "Review and approve this result before merging.";
-    else if (build.taking.state !== "passed")
-      reason = "The current build has no passed result to merge.";
-    else if (
-      run.state.type !== "completed" ||
-      !run.state.value.report.passed ||
-      review.approval.candidate_commit !== run.candidate_commit ||
-      review.approval.report_digest !== run.state.value.report.report_digest ||
-      review.approval.suite_commit !== run.suite_commit
-    )
-      reason = "The saved approval does not match this result. Refresh merge state.";
-    return {
-      eligible: reason === null && !pending,
-      pending,
-      reason,
-      receipt: outcome?.receipt ?? null,
-      error: outcome?.error ?? null,
-      onMerge: () => {
-        if (run !== null) mergeApprovedRun(run);
-      },
-      onRefresh: () => {
-        if (run !== null) refreshMergeState(run);
-      },
+  function focusComposerForRole(
+    role: ComposerRecipient,
+    text = "",
+    context: ComposerContext | null = null,
+  ) {
+    const scope = currentComposerScope();
+    const prev = composerDraftsByScope.get(scope) ?? {
+      to: "guide",
+      text: "",
+      replyTo: null,
+      context: null,
+      attachments: [],
     };
-  }
-
-  function mergeApprovedRun(run: VerificationStatusResult) {
-    if (!mergeControls(run).eligible || run.state.type !== "completed") {
-      return;
-    }
-    const identity = mergeIdentity(run);
-    if (identity === null) {
-      return;
-    }
-    const request: Operations["merge_change"]["request"] = {
-      change_id: run.change_id,
-      request_revision: run.request_revision,
-      candidate_commit: run.candidate_commit,
-      report_digest: run.state.value.report.report_digest,
-    };
-    mergeOutcome = { identity, receipt: null, error: null };
-    buildGeneration++;
-    verificationGeneration++;
-    callServer(
-      "merge_change",
-      request,
-      run.change_id,
-      (result) => {
-        if (sessionState !== "active") return;
-        mergeOutcome = { identity, receipt: { at: new Date().toISOString(), ...result }, error: null };
-        statusEl.textContent =
-          "Merged approved change " +
-          run.change_id +
-          " into " +
-          result.branch +
-          " at " +
-          result.head_commit.slice(0, 12) +
-          ".";
-        readBuild(run.change_id);
-        refreshOpenCard(run.change_id);
-        readTeam();
-        void loadChanges();
-      },
-      (message, failure) => {
-        if (sessionState !== "active") return;
-        mergeOutcome = {
-          identity,
-          receipt: null,
-          error: {
-            name: failure.kind === "server" ? failure.body?.name ?? null : null,
-            message,
-          },
-        };
-        statusEl.textContent = "Merge was not confirmed. Refresh merge state before trying again.";
-      }
+    const prevLive =
+      prev.historyBrowse !== undefined ? prev.historyBrowse.liveText : prev.text;
+    const nextText = prevLive.trim() !== "" ? prevLive : text;
+    const validRole = resolveValidComposerRecipient(
+      role,
+      teamSnapshot,
+      changeList?.open_build !== undefined
     );
+    const nextCtx =
+      context !== null
+        ? isContextAllowedForRecipient(context, validRole)
+          ? context
+          : null
+        : isContextAllowedForRecipient(prev.context, validRole)
+        ? prev.context
+        : null;
+    composerDraftsByScope.set(scope, {
+      to: validRole,
+      text: nextText,
+      replyTo: null,
+      context: nextCtx,
+      attachments: prev.attachments,
+      historyBrowse: undefined,
+      ...(text !== "" ? { seededText: text } : {}),
+    });
+    if (isNarrowViewport()) {
+      mobileSurface = "architect";
+    }
+    syncAllRegions();
+    window.setTimeout(() => {
+      const input = document.getElementById("highbay-composer-input");
+      if (input instanceof HTMLTextAreaElement) {
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      }
+    }, 0);
   }
 
-  function mergePanel(
-    run: VerificationStatusResult | null,
-    idPrefix: string,
-    observedBuild: StartedBuild | null = null
-  ): React.ReactNode {
-    const controls = mergeControls(run);
-    const build = run !== null ? knownTakingBuild(run.change_id) : observedBuild;
-    const review = run !== null ? reviewForRun(run.run_id) : null;
-    const approvedBuild =
-      run !== null &&
-      build !== null &&
-      build.in_force &&
-      runBelongsToBuild(run.change_id, build, run) &&
-      (build.taking.state === "passed" || build.taking.state === "merged") &&
-      review?.approval.state === "recorded";
-    const tests = build?.test_writer.tests;
-    const postMerge =
-      build?.taking.state === "merged" && (approvedBuild || observedBuild !== null) ? (
-        <MergedBranchVerification
-          id={idPrefix + "-verify-merged"}
-          requestRevision={build.request_revision}
-          suiteCommit={
-            approvedBuild ? run.suite_commit : tests?.state === "accepted" ? tests.commit : null
+  function quoteToArchitect(text: string, context: ComposerContext | null) {
+    focusComposerForRole("guide", text, context);
+  }
+
+  // Server mutation handlers
+  async function handleSendToArchitect(
+    text: string,
+    context: ComposerContext | null,
+    source: "rail" | "welcome" | "new_change",
+    replyTo: number | null = null,
+    attachments: readonly ComposerAttachment[] = [],
+    to: ComposerRecipient = "guide",
+  ) {
+    const trimmed = text.trim();
+    if (trimmed === "" && attachments.length === 0) {
+      return;
+    }
+    const sentScope = currentComposerScope();
+    const sentText = text;
+    const sentAttachmentIds = new Set(attachments.map((att) => att.id));
+    const busyKey = source === "rail" ? "send:rail:" + sentScope : "send:" + source;
+    const effectiveTo: ComposerRecipient =
+      source === "rail"
+        ? resolveValidComposerRecipient(
+            to,
+            teamSnapshot,
+            changeList?.open_build !== undefined
+          )
+        : "guide";
+    const effectiveContext = isContextAllowedForRecipient(context, effectiveTo)
+      ? context
+      : null;
+    const needsStart =
+      (effectiveTo === "guide" || effectiveTo === "team") &&
+      guideRoleNeedsStart(teamSnapshot);
+    const payload: Operations["send_team_message"]["request"] = {
+      to: effectiveTo,
+      text: trimmed,
+      ...(replyTo !== null ? { reply_to: replyTo } : {}),
+      ...(effectiveContext !== null ? { context: effectiveContext } : {}),
+      ...(attachments.length > 0
+        ? {
+            attachments: attachments.map((att) => ({
+              name: att.name,
+              media_type: att.mediaType,
+              data: att.data,
+            })),
           }
-          approvedSuite={approvedBuild}
-          mergedCommit={approvedBuild ? controls.receipt?.head_commit ?? null : null}
-          storedEvaluator={tests?.state === "not_used"}
-        />
-      ) : null;
+        : {}),
+      ...(needsStart && guideChoice !== undefined ? { guide_choice: guideChoice } : {}),
+    };
+    const outcome = await runTracked(busyKey, "send_team_message", payload);
+    if (!outcome.ok) {
+      if (source === "welcome") {
+        welcomeSendError = outcome.message;
+      } else if (source === "new_change") {
+        newChangeSendError = outcome.message;
+      } else {
+        composerSendErrorsByScope.set(sentScope, outcome.message);
+      }
+      syncAllRegions();
+      return;
+    }
     if (
-      run === null ||
-      (!approvedBuild && !controls.pending && controls.receipt === null && controls.error === null)
+      trimmed !== "" &&
+      !sessionSentPrompts.some((entry) => entry.id === outcome.result.id)
     ) {
-      return postMerge;
+      sessionSentPrompts.push({ id: outcome.result.id, text: trimmed });
     }
-    let manualInstructions: React.ReactNode = null;
-    if (
-      controls.eligible &&
-      build !== null &&
-      build.taking.state === "passed" &&
-      review?.approval.state === "recorded" &&
-      approvalReviewFresh(run) &&
-      runBelongsToBuild(run.change_id, build, run) &&
-      run.state.type === "completed"
-    ) {
-      manualInstructions = (
-        <BuildMergeInstructions
-          taking={build.taking}
-          candidateCommit={run.candidate_commit}
-          testsCommit={run.test_source.source === "written_tests" ? run.test_source.commit : null}
-          onFocusedControlRemoved={focusVerificationHeading}
-        />
-      );
+    awaitingSentMessageId = outcome.result.id;
+    awaitingSentRecipient = effectiveTo;
+    awaitingSawRoleWorking = false;
+    if (source === "welcome") {
+      if (welcomePromptText === sentText || welcomePromptText.trim() === trimmed) {
+        welcomePromptText = "";
+      }
+      welcomeSendError = null;
+    } else if (source === "new_change") {
+      if (newChangePromptText === sentText || newChangePromptText.trim() === trimmed) {
+        newChangePromptText = "";
+        awaitingCreatedChangeFromNew = true;
+      }
+      newChangeSendError = null;
+    } else {
+      const currentInSentScope = composerDraftsByScope.get(sentScope);
+      if (currentInSentScope !== undefined) {
+        const remainingText =
+          currentInSentScope.historyBrowse !== undefined
+            ? currentInSentScope.historyBrowse.liveText
+            : currentInSentScope.text === sentText || currentInSentScope.text.trim() === trimmed
+            ? ""
+            : currentInSentScope.text.startsWith(sentText)
+            ? currentInSentScope.text.slice(sentText.length).trimStart()
+            : currentInSentScope.text;
+        const remainingAttachments = currentInSentScope.attachments.filter(
+          (att) => !sentAttachmentIds.has(att.id)
+        );
+        const keptTo = resolveValidComposerRecipient(
+          currentInSentScope.to,
+          teamSnapshot,
+          changeList?.open_build !== undefined
+        );
+        const keptContext =
+          remainingText === "" && remainingAttachments.length === 0
+            ? null
+            : isContextAllowedForRecipient(currentInSentScope.context, keptTo)
+            ? currentInSentScope.context
+            : null;
+        composerDraftsByScope.set(sentScope, {
+          to: keptTo,
+          text: remainingText,
+          replyTo: null,
+          context: keptContext,
+          attachments: remainingAttachments,
+          historyBrowse: undefined,
+        });
+      }
+      composerSendErrorsByScope.delete(sentScope);
     }
-    return (
-      <>
-        <MergeFeedback idPrefix={idPrefix} controls={controls} />
-        {manualInstructions}
-        {postMerge}
-      </>
-    );
+    await Promise.all([loadConversation(), loadTeam(), loadChanges()]);
   }
 
-  // reviewSavedCheck opens Approve on the exact run whose action the user selected.
-  function reviewSavedCheck(run: VerificationStatusResult) {
-    navigationSeq++;
-    activeChangeId = run.change_id;
-    selectedVerificationChangeId = run.change_id;
-    selectedRunId = run.run_id;
-    mobileSurface = "stage";
-    currentView = { kind: "change", changeId: run.change_id, stage: "approve" };
-    statusEl.textContent = "Review the saved check before approving it.";
-    if (!lastLoadedListByChangeId.has(run.change_id)) {
-      refreshVerificationsInBackground(run.change_id);
+  async function handleSetBuildQueue(changeIds: string[]) {
+    boardError = null;
+    if (activeChangeId !== null) {
+      buildActionErrorsByChangeId.delete(activeChangeId);
     }
-    readApprovalReview(run.run_id, run.change_id);
-    syncHistoryState("push");
-    syncAllRegions();
-    focusResult("#highbay-cp5-title");
-  }
-
-  function openApproval() {
-    navigationSeq++;
-    const changeId = activeChangeId ?? selectedVerificationChangeId;
-    if (changeId === null) {
+    const outcome = await runTracked("set_build_queue", "set_build_queue", {
+      change_ids: changeIds,
+    });
+    if (!outcome.ok) {
+      boardError = outcome.message;
+      if (activeChangeId !== null) {
+        buildActionErrorsByChangeId.set(activeChangeId, outcome.message);
+      }
+      syncAllRegions();
       return;
     }
-    const onVerifyOrApprove =
-      currentView.kind === "change" &&
-      (currentView.stage === "verify" || currentView.stage === "approve");
-    const displayed = resolveDisplayedVerificationRun();
-    const selected =
-      displayed !== null &&
-      displayed.change_id === changeId &&
-      (onVerifyOrApprove ||
-        (displayed.state.type === "completed" && displayed.state.value.report.passed))
-        ? displayed
-        : null;
-    const ed = editorsByChangeId.get(changeId);
-    const savedApproval = ed?.card.approval ?? ed?.card.unverified_approval?.approval;
-    const savedRun =
-      ed !== undefined && savedApproval !== undefined
-        ? savedApprovalEvidenceRun(ed.card, savedApproval)
-        : null;
-    const run = selected ?? savedRun ?? latestVerificationFor(changeId);
-    if (run !== null) {
-      reviewSavedCheck(run);
-      return;
+    changeList = outcome.result;
+    listSeq += 1;
+    if (activeChangeId !== null) {
+      void loadBuildAndVerifications(activeChangeId);
     }
-    selectedRunId = null;
-    selectedVerificationChangeId = changeId;
-    mobileSurface = "stage";
-    currentView = { kind: "change", changeId, stage: "approve" };
-    syncComposerScope();
-    refreshVerificationsInBackground(changeId);
-    syncHistoryState("push");
-    syncAllRegions();
-    focusResult("#highbay-cp5-title");
-  }
-
-  function openRecordedApproval() {
-    const ed = getActiveEditor();
-    if (ed === null) {
-      return;
-    }
-    const card = ed.card;
-    const approval = card.approval ?? card.unverified_approval?.approval;
-    const run = approval !== undefined ? savedApprovalEvidenceRun(card, approval) : null;
-    if (run !== null) {
-      reviewSavedCheck(run);
-      return;
-    }
-    navigationSeq++;
-    selectedVerificationChangeId = card.change_id;
-    selectedRunId = null;
-    mobileSurface = "stage";
-    currentView = { kind: "change", changeId: card.change_id, stage: "approve" };
-    if (!lastLoadedListByChangeId.has(card.change_id) && !listRequestErrors.has(card.change_id)) {
-      refreshVerificationsInBackground(card.change_id);
-    }
-    syncHistoryState("push");
-    syncAllRegions();
-    focusResult("#highbay-cp5-title");
-  }
-
-  // dirtyChangeIds lists all changeIds in editorsByChangeId with unsaved edits or proposal answers.
-  function dirtyChangeIds(): Set<string> {
-    const out = new Set<string>();
-    for (const [id, ed] of editorsByChangeId.entries()) {
-      if (isEditorDirtyState(ed) || Object.keys(ed.proposalAnswers).length > 0) {
-        out.add(id);
-      }
-    }
-    return out;
-  }
-
-  function hasAnyUnsavedEdits(): boolean {
-    for (const ed of editorsByChangeId.values()) {
-      if (isEditorDirtyState(ed)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  function hasPendingEditorSave(): boolean {
-    for (const op of editorRequestsByChangeId.values()) {
-      if (ROUTES[op].method !== "GET") {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  function hasUnsavedPageInput(): boolean {
-    if (
-      hasAnyUnsavedEdits() ||
-      hasPendingEditorSave() ||
-      modelDraftDirty ||
-      composerDraft.text.trim() !== "" ||
-      describeText.trim() !== ""
-    ) {
-      return true;
-    }
-    for (const [scope, draft] of composerDraftsByScope.entries()) {
-      if (scope !== activeComposerScope && draft.text.trim() !== "") {
-        return true;
-      }
-    }
-    for (const ed of editorsByChangeId.values()) {
-      if (Object.keys(ed.proposalAnswers).length > 0) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  function discardAllPageDrafts() {
-    if (hasPendingEditorSave()) {
-      return;
-    }
-    for (const [id, ed] of editorsByChangeId.entries()) {
-      editorsByChangeId.set(id, {
-        card: ed.card,
-        priorCard: ed.priorCard,
-        incomingCard: ed.incomingCard,
-        ...editorDraftFrom(ed.card),
-        preservedDraft: null,
-        formError: null,
-      });
-    }
-    composerDraft = { ...composerDraft, text: "", seededText: undefined };
-    bumpScopeDraftGeneration(activeComposerScope);
-    for (const [scope, draft] of composerDraftsByScope.entries()) {
-      composerDraftsByScope.set(scope, { ...draft, text: "", seededText: undefined });
-      bumpScopeDraftGeneration(scope);
-    }
-    composerSendError = null;
-    composerSendErrorsByScope.clear();
-    composerDetachedNotice = null;
-    describeText = "";
-    if (!hasPending("configure_model", "")) {
-      modelDraft = { kind: null, provider: "anthropic", modelName: "", gatewayAddr: "" };
-      modelDraftDirty = false;
-      modelDraftReset++;
-    }
+    void loadTeam();
     syncAllRegions();
   }
 
-  function openPendingLink() {
-    if (pendingLinkFragment === null || hasUnsavedPageInput()) {
-      return;
-    }
-    window.history.replaceState(
-      null,
-      "",
-      window.location.pathname + window.location.search + pendingLinkFragment
-    );
-    window.location.reload();
-  }
-
-  function showChanges(options?: { historyMode?: "push" | "replace"; mobileSurface?: MobileSurface }) {
-    navigationSeq++;
-    mobileSurface = options?.mobileSurface ?? "stage";
-    currentView = { kind: "changes" };
-    syncComposerScope();
-    statusEl.textContent =
-      changeList === null
-        ? "Reading this project's changes..."
-        : changeList.changes.length === 0
-        ? "This project has no changes yet."
-        : "Showing this project's " + changeList.changes.length + " changes.";
+  async function handleToggleBuildPaused() {
     if (changeList === null) {
-      void loadChanges();
-    }
-    syncHistoryState(options?.historyMode ?? (handlingPopState ? "replace" : "push"));
-    syncAllRegions();
-  }
-
-  function openNewChange(options?: { historyMode?: "push" | "replace"; mobileSurface?: MobileSurface }) {
-    navigationSeq++;
-    mobileSurface = options?.mobileSurface ?? "stage";
-    if (changeList !== null && changeList.changes.length === 0) {
-      currentView = { kind: "changes" };
-    } else {
-      currentView = { kind: "new" };
-    }
-    syncComposerScope();
-    statusEl.textContent = "Describe the next change for Guide to draft.";
-    if (storyEvaluation === null || storyEvaluationStale) {
-      readStoryEvaluation();
-    }
-    syncHistoryState(options?.historyMode ?? (handlingPopState ? "replace" : "push"));
-    syncAllRegions();
-    focusResult("#highbay-describe-input");
-  }
-
-  function openStory(options?: { historyMode?: "push" | "replace"; mobileSurface?: MobileSurface }) {
-    navigationSeq++;
-    mobileSurface = options?.mobileSurface ?? "stage";
-    currentView = { kind: "story" };
-    syncComposerScope();
-    const ed = getActiveEditor();
-    statusEl.textContent =
-      ed !== null
-        ? "Showing the Story of Change Card " + ed.card.change_id + "."
-        : "Showing the current Story draft.";
-    if (storyEvaluation === null || storyEvaluationStale) {
-      readStoryEvaluation();
-    }
-    syncHistoryState(options?.historyMode ?? (handlingPopState ? "replace" : "push"));
-    syncAllRegions();
-  }
-
-  function readStoryEvaluation() {
-    if (hasPending("get_story_refresh", "")) {
-      storyReadAgain = true;
       return;
     }
-    storyReadAgain = false;
-    storyEvaluationStale = false;
-    const done = () => {
-      if (storyReadAgain) {
-        readStoryEvaluation();
+    boardError = null;
+    if (activeChangeId !== null) {
+      buildActionErrorsByChangeId.delete(activeChangeId);
+    }
+    const outcome = await runTracked("set_build_paused", "set_build_paused", {
+      paused: !changeList.build_paused,
+    });
+    if (!outcome.ok) {
+      boardError = outcome.message;
+      if (activeChangeId !== null) {
+        buildActionErrorsByChangeId.set(activeChangeId, outcome.message);
       }
-    };
-    callServer(
-      "get_story_refresh",
-      {},
-      "",
-      (evaluation) => {
-        storyEvaluation = evaluation;
-        storyEvaluationError = null;
-        done();
-      },
-      (message) => {
-        storyEvaluationError = message;
-        storyEvaluationStale = true;
-        if (currentView.kind === "story") {
-          statusEl.textContent = "Could not read the current Story draft.";
+      syncAllRegions();
+      return;
+    }
+    changeList = outcome.result;
+    listSeq += 1;
+    syncAllRegions();
+  }
+
+  async function handleConfirmIntent(
+    changeId: string,
+    targetRevision: string,
+    answers: Record<string, string>,
+    examples: ExampleItem[],
+  ) {
+    const ed = editorsByChangeId.get(changeId);
+    if (ed !== undefined) {
+      editorsByChangeId.set(changeId, { ...ed, confirmError: null });
+    }
+    const outcome = await runTracked("confirm:" + changeId, "confirm_intent", {
+      change_id: changeId,
+      request_revision: targetRevision,
+      answers,
+      examples,
+    });
+    if (!outcome.ok) {
+      const shownError =
+        outcome.status === 409
+          ? "This plan was updated before your agreement was saved. Review the latest plan above and agree again."
+          : outcome.message;
+      const latest = editorsByChangeId.get(changeId);
+      if (latest !== undefined) {
+        editorsByChangeId.set(changeId, { ...latest, confirmError: shownError });
+      }
+      syncAllRegions();
+      if (outcome.kind === "server") {
+        bumpCardWriteSeq(changeId);
+        await Promise.all([fetchChangeCard(changeId, false), loadChanges()]);
+        const afterReload = editorsByChangeId.get(changeId);
+        if (afterReload !== undefined && afterReload.confirmError === null) {
+          editorsByChangeId.set(changeId, { ...afterReload, confirmError: shownError });
+          syncAllRegions();
         }
-        done();
       }
-    );
-  }
-
-  function openTeam(options?: { historyMode?: "push" | "replace"; mobileSurface?: MobileSurface }) {
-    navigationSeq++;
-    mobileSurface = options?.mobileSurface ?? "stage";
-    currentView = { kind: "team" };
-    syncComposerScope();
-    statusEl.textContent = "Showing the project team.";
-    if (teamSnapshot === null || teamReadError !== null || waitTroubleShown) {
-      readTeam();
-    }
-    syncHistoryState(options?.historyMode ?? (handlingPopState ? "replace" : "push"));
-    syncAllRegions();
-    document.getElementById("highbay-team-title")?.focus();
-  }
-
-  function readTeam() {
-    if (sessionState !== "active") return;
-    if (hasPending("get_team", "")) {
-      teamReadAgain = true;
       return;
     }
-    teamReadAgain = false;
-    const done = () => {
-      if (teamReadAgain && sessionState === "active") readTeam();
-    };
-    callServer(
-      "get_team",
-      {},
-      "",
-      (snapshot) => {
-        if (sessionState !== "active") return;
-        teamSnapshot = snapshot;
-        teamReadError = null;
-        proposeMissingWorkerChoices();
-        reconcileConversationDefaultOpen();
-        done();
-      },
-      (message) => {
-        if (sessionState !== "active") return;
-        const firstFailure = teamReadError === null;
-        teamReadError = { readFailed: true, message };
-        if (firstFailure) {
-          statusEl.textContent =
-            "Could not read the project team. Open Team to see the error and retry.";
-        }
-        done();
-      }
-    );
-  }
-
-  function buildWorkerRoles(): readonly WorkerRole[] {
-    return agentOptions?.build_roles ?? [];
-  }
-
-  function teamWorkerRoles(): WorkerRole[] {
-    return (teamSnapshot?.roles ?? []).flatMap((role) =>
-      role.role !== "guide" && (role.assignment === "unread" || role.assignment === "nothing_owed")
-        ? [role.role]
-        : []
-    );
-  }
-
-  function readConversation() {
-    if (sessionState !== "active") return;
-    if (hasPending("get_team_conversation", "")) {
-      conversationReadAgain = true;
-      return;
+    bumpCardWriteSeq(changeId);
+    clearQuestionScope(questionScopeKey(changeId, false));
+    clearQuestionScope(questionScopeKey(changeId, true));
+    const updated = outcome.result;
+    const latest = editorsByChangeId.get(changeId);
+    let remainingItems: PreservedEditItem[] = [];
+    if (latest !== undefined) {
+      const ansRec = reconcileRevisionAnswers(
+        latest.card.ambiguities,
+        serverAnswersForCard(latest.card),
+        latest.draftAnswers,
+        updated.ambiguities,
+        serverAnswersForCard(updated),
+        updated.request_revision
+      );
+      const exRec = reconcileRevisionExamples(
+        latest.card.examples,
+        latest.draftExamples,
+        updated.examples,
+        updated.request_revision
+      );
+      remainingItems = [...ansRec.orphaned, ...exRec.orphaned];
     }
-    conversationReadAgain = false;
-    const done = () => {
-      if (conversationReadAgain && sessionState === "active") readConversation();
-    };
-    callServer(
-      "get_team_conversation",
-      {},
-      "",
-      (conv) => {
-        if (sessionState !== "active") return;
-        teamConversation = conv;
-        conversationError = null;
-        reconcileConversationDefaultOpen();
-        const visibleOnScreen = isNarrowViewport()
-          ? mobileSurface === "conversation"
-          : conversationOpen;
-        if (visibleOnScreen) {
-          seenMessageCount = conv.messages.length;
-        }
-        done();
-      },
-      (message) => {
-        if (sessionState !== "active") return;
-        conversationError = message;
-        done();
-      }
-    );
-  }
-
-  function proposeMissingWorkerChoices() {
-    if (agentOptions === null) return;
-    const saved = { ...(teamSnapshot?.saved_choices ?? {}) };
-    if (!guideChoiceEdited) {
-      guideChoice = proposeGuideChoice(agentOptions.agents, saved);
-    }
-    if (teamSnapshot === null) return;
-    for (const role of editedWorkerChoices) {
-      const choice = workerChoices[role];
-      if (choice !== undefined) saved[role] = choice;
-    }
-    const roles = Array.from(new Set([...buildWorkerRoles(), ...teamWorkerRoles()]));
-    const proposed = proposeWorkerChoices(roles, agentOptions.agents, saved);
-    for (const role of roles) {
-      if (!editedWorkerChoices.has(role)) workerChoices[role] = proposed[role];
-    }
-  }
-
-  // loadAgentOptions starts initial discovery directly when options are unread.
-  function loadAgentOptions() {
-    if (agentOptions === null && agentOptionsError === null) {
-      readAgentOptions();
-    }
-  }
-
-  function readAgentOptions() {
-    if (sessionState !== "active" || hasPending("list_team_agent_options", "")) return;
-    if (teamSnapshot === null || teamFactsError() !== null) readTeam();
-    callServer(
-      "list_team_agent_options",
-      {},
-      "",
-      (result) => {
-        if (sessionState !== "active") return;
-        agentOptions = result;
-        agentOptionsError = null;
-        proposeMissingWorkerChoices();
-      },
-      (message) => {
-        if (sessionState === "active") agentOptionsError = message;
-      }
-    );
-  }
-
-  function workersReady(roles: readonly WorkerRole[]): boolean {
-    return (
-      agentOptions !== null &&
-      agentOptionsError === null &&
-      !hasPending("list_team_agent_options", "") &&
-      teamFactsError() === null &&
-      workerChoicesReady(roles, workerChoices, agentOptions.agents)
-    );
-  }
-
-  function dismissTeamNotice(notice: TeamNotice) {
-    if (sessionState !== "active" || hasPending("dismiss_team_notice", notice)) return;
-    noticeErrors.delete(notice);
-    callServer(
-      "dismiss_team_notice",
-      { notice },
-      notice,
-      () => {
-        if (sessionState !== "active") return;
-        noticeDismissed.add(notice);
-        readTeam();
-      },
-      (message) => {
-        if (sessionState === "active") noticeErrors.set(notice, message);
-      }
-    );
-  }
-
-  function workerRecommendations(idPrefix: string): React.ReactNode {
-    const snapshot = teamSnapshot;
-    if (snapshot === null || teamFactsError() !== null) return null;
-    const families = new Set((agentOptions?.agents ?? []).map((option) => option.client));
-    const notices: { notice: TeamNotice; title: string; text: string }[] = [];
-    if (buildWorkerRoles().includes("test_writer") && families.size === 1) {
-      notices.push({
-        notice: "single_agent_family",
-        title: "One coding-agent family is installed.",
-        text: "Highbay can use it for both workers. A second model family can give the builder and test writer different perspectives.",
-      });
-    }
-    return notices
-      .filter(
-        ({ notice }) => !noticeDismissed.has(notice) && !snapshot.dismissed_notices.includes(notice)
-      )
-      .map(({ notice, title, text }) => (
-        <Alert key={notice} id={idPrefix + "-notice-" + notice}>
-          <p>
-            <strong>{title}</strong>
-          </p>
-          <p>{text}</p>
-          {noticeErrors.has(notice) ? (
-            <p role="alert">Could not save this dismissal. {noticeErrors.get(notice)}</p>
-          ) : null}
-          <Button
-            id={idPrefix + "-notice-" + notice + "-dismiss"}
-            disabled={sessionState !== "active" || hasPending("dismiss_team_notice", notice)}
-            onClick={() => dismissTeamNotice(notice)}
-          >
-            {hasPending("dismiss_team_notice", notice)
-              ? "Saving…"
-              : noticeErrors.has(notice)
-              ? "Retry dismissal"
-              : "Dismiss recommendation"}
-          </Button>
-        </Alert>
-      ));
-  }
-
-  function workerPicker(idPrefix: string, roles: readonly WorkerRole[]): React.ReactNode {
-    return (
-      <>
-        {workerRecommendations(idPrefix)}
-        <AgentPickerView
-          idPrefix={idPrefix}
-          roles={roles}
-          options={agentOptions?.agents ?? null}
-          choices={workerChoices}
-          loading={hasPending("list_team_agent_options", "")}
-          error={agentOptionsError}
-          disabled={
-            sessionState !== "active" ||
-            hasPending("start_team_agents", "") ||
-            Array.from(pendingCalls).some((call) => call.op === "start_build")
-          }
-          onChoiceChange={(role, choice) => {
-            workerChoices = { ...workerChoices, [role]: choice };
-            editedWorkerChoices.add(role);
-            proposeMissingWorkerChoices();
-            syncAllRegions();
-          }}
-          onRefresh={readAgentOptions}
-          onLoad={loadAgentOptions}
-        />
-      </>
-    );
-  }
-
-  function teamFactsError(): TeamFactsError | null {
-    if (teamReadError !== null) return teamReadError;
-    if (sessionState !== "active") {
-      return { readFailed: false, message: "The session ended; these are last-read facts." };
-    }
-    if (waitTroubleShown) {
-      return { readFailed: false, message: "Updates are unavailable; these are last-read facts." };
-    }
-    return null;
-  }
-
-  function connectedGuide(): TeamRoleState | undefined {
-    return teamSnapshot?.roles.find(
-      (role) => role.role === "guide" && role.state !== "not_started" && role.state !== "ended"
-    );
-  }
-
-  function pendingRoleOperations(
-    op: "interrupt_team_role" | "stop_team_role" | "restart_team_role"
-  ): TeamRoleState["role"][] {
-    return (teamSnapshot?.roles ?? [])
-      .filter((role) => hasPending(op, role.role))
-      .map((role) => role.role);
-  }
-
-  function focusCurrentViewHeading() {
-    const heading = viewEl.querySelector<HTMLElement>("h2, h3");
-    if (heading !== null) {
-      heading.tabIndex = -1;
-      heading.focus();
-    } else {
-      viewEl.focus();
-    }
-  }
-
-  function focusVerificationHeading() {
-    focusResult(
-      currentView.kind === "change" && currentView.stage === "approve"
-        ? "#highbay-cp5-title"
-        : "#highbay-cp4-title"
-    );
-  }
-
-  function teamWorkersHaveWork(): boolean {
-    return (
-      teamSnapshot?.roles.some(
-        (role) =>
-          role.role !== "guide" &&
-          (role.assignment === "unread" || role.assignment === "nothing_owed")
-      ) ?? false
-    );
-  }
-
-  function startTeamWorkers() {
-    if (
-      sessionState !== "active" ||
-      !teamWorkersHaveWork() ||
-      !workersReady(teamWorkerRoles()) ||
-      hasPending("start_team_agents", "")
-    ) {
-      return;
-    }
-    const begun = new Date().toISOString();
-    teamActionError = null;
-    callServer(
-      "start_team_agents",
-      { choices: choicesForRoles(teamWorkerRoles(), workerChoices) },
-      "",
-      (result) => {
-        if (sessionState !== "active") return;
-        teamStartReceipt = { at: begun, result };
-        buildStartReceipt = null;
-        statusEl.textContent =
-          "This start (begun " + new Date(begun).toLocaleString() + ") returned: " + result.step;
-        readTeam();
-      },
-      (message) => {
-        if (sessionState !== "active") return;
-        teamActionError = message;
-        statusEl.textContent = "Could not start workers. " + message;
-      }
-    );
-  }
-
-  // resolveBuildWaiters notifies any callbacks awaiting changeId's build read.
-  function resolveBuildWaiters(changeId: string, build: ChangeBuild | null) {
-    const waiters = buildReadWaiters.get(changeId);
-    if (!waiters) {
-      return;
-    }
-    buildReadWaiters.delete(changeId);
-    for (const ready of waiters) {
-      ready(build);
-    }
-  }
-
-  function readBuild(changeId: string, onSettled?: (build: ChangeBuild | null) => void) {
-    if (onSettled !== undefined) {
-      const existing = buildReadWaiters.get(changeId) ?? [];
-      existing.push(onSettled);
-      buildReadWaiters.set(changeId, existing);
-    }
-    if (sessionState !== "active" || activeChangeId !== changeId) {
-      resolveBuildWaiters(changeId, null);
-      return;
-    }
-    if (buildChangeId !== changeId) {
-      buildChangeId = changeId;
-      buildSnapshot = null;
-      buildDraftedBeforeDrop = null;
-      buildReadError = null;
-      buildStartReceipt = null;
-      buildStartError = null;
-      openBuildRefusal = null;
-      followBuildFindings();
-      buildGeneration++;
-    }
-    if (hasPending("get_build", changeId)) {
-      buildReadAgain = true;
-      return;
-    }
-    buildReadAgain = false;
-    const generation = buildGeneration;
-    const relevant = () =>
-      sessionState === "active" && buildChangeId === changeId && activeChangeId === changeId;
-    const done = () => {
-      if (relevant() && buildReadAgain) readBuild(changeId);
-    };
-    callServer(
-      "get_build",
-      { change_id: changeId },
+    editorsByChangeId.set(
       changeId,
-      (result) => {
-        if (relevant() && generation === buildGeneration) {
-          if (result.change_id !== changeId) {
-            buildReadError = "The server returned a build for a different change.";
-            resolveBuildWaiters(changeId, null);
-          } else {
-            const before = buildSnapshot;
-            buildSnapshot = result.build;
-            buildDraftedBeforeDrop = result.drafted_before_drop;
-            buildReadError = null;
-            const replaced =
-              before?.state === "started"
-                ? result.build.state !== "started" || before.started_at !== result.build.started_at
-                : result.build.state === "started";
-            if (replaced) {
-              buildStartReceipt = null;
-              buildStartError = null;
-            }
-            if (before === null || JSON.stringify(before) !== JSON.stringify(result.build)) {
-              verificationGeneration++;
-              if (before !== null) refreshOpenCard(changeId);
-            }
-            refreshVerificationObservations(changeId);
-            followBuildFindings();
-            readBlockingBuild();
-            resolveBuildWaiters(changeId, result);
-          }
-        } else if (!relevant()) {
-          resolveBuildWaiters(changeId, null);
-        }
-        done();
-      },
-      (message) => {
-        if (relevant() && generation === buildGeneration) {
-          buildReadError = message;
-          resolveBuildWaiters(changeId, null);
-        } else if (!relevant()) {
-          resolveBuildWaiters(changeId, null);
-        }
-        done();
-      }
+      createEditorState(
+        updated,
+        null,
+        remainingItems.length > 0
+          ? { fromRevision: updated.request_revision, items: remainingItems }
+          : null
+      )
     );
-  }
-
-  function readBlockingBuild() {
-    const refused = openBuildRefusal;
-    if (
-      refused === null ||
-      refused.change_id === activeChangeId ||
-      sessionState !== "active" ||
-      hasPending("get_build", refused.change_id)
-    ) {
-      return;
+    confirmedModeByChangeId.set(changeId, remainingItems.length > 0 ? "plan" : "building");
+    viewEl.scrollTop = 0;
+    if (typeof document !== "undefined" && document.documentElement !== null) {
+      document.documentElement.scrollTop = 0;
     }
-    const selected = activeChangeId;
-    callServer(
-      "get_build",
-      { change_id: refused.change_id },
-      refused.change_id,
-      (result) => {
-        if (
-          sessionState !== "active" ||
-          activeChangeId !== selected ||
-          openBuildRefusal !== refused ||
-          result.change_id !== refused.change_id
-        ) {
-          return;
-        }
-        if (
-          result.build.state !== "started" ||
-          (result.build.taking.state !== "building" && result.build.taking.state !== "passed")
-        ) {
-          openBuildRefusal = null;
-          buildStartError = null;
-        } else {
-          openBuildRefusal = { ...refused, build: result.build };
-        }
-      },
-      () => {
-        /* Keep last owner-reported blocker until a successful read. */
-      }
-    );
-  }
-
-  function currentFindingsBasis(): string | null {
-    if (
-      buildChangeId === null ||
-      buildSnapshot?.state !== "started" ||
-      (buildSnapshot.taking.state !== "building" && buildSnapshot.taking.state !== "passed") ||
-      buildSnapshot.test_writer.tests.state !== "needs_changes" ||
-      hasPending("start_build", buildChangeId)
-    ) {
-      return null;
-    }
-    return JSON.stringify([
-      buildChangeId,
-      buildSnapshot.request_revision,
-      buildSnapshot.started_at,
-      buildSnapshot.test_writer.report,
-      buildSnapshot.test_writer.tests.checked_at,
-      buildSnapshot.test_writer.tests.finding_count,
+    await Promise.all([
+      loadChanges(),
+      loadBuildAndVerifications(changeId),
+      loadTeam(),
     ]);
   }
 
-  function followBuildFindings() {
-    const next = currentFindingsBasis();
-    if (next === findingsBasis) return;
-    findingsBasis = next;
-    buildFindings = null;
-    findingsError = null;
-    if (next !== null) readBuildFindings();
-  }
-
-  function readBuildFindings() {
-    const expected = buildSnapshot;
-    const changeId = buildChangeId;
-    const basis = currentFindingsBasis();
-    if (
-      sessionState !== "active" ||
-      changeId === null ||
-      basis === null ||
-      expected?.state !== "started" ||
-      expected.test_writer.tests.state !== "needs_changes" ||
-      activeChangeId !== changeId
-    ) {
-      return;
-    }
-    if (hasPending("get_test_findings", changeId)) {
-      findingsReadAgain = true;
-      return;
-    }
-    findingsReadAgain = false;
-    findingsError = null;
-    const generation = buildGeneration;
-    const verdict = expected.test_writer.tests;
-    const relevant = () =>
-      sessionState === "active" &&
-      buildGeneration === generation &&
-      activeChangeId === changeId &&
-      findingsBasis === basis &&
-      currentFindingsBasis() === basis;
-    const done = () => {
-      if (findingsReadAgain) {
-        findingsReadAgain = false;
-        readBuildFindings();
-      }
-    };
-    callServer(
-      "get_test_findings",
-      { change_id: changeId },
-      changeId,
-      (result) => {
-        if (relevant()) {
-          if (
-            result.change_id !== changeId ||
-            result.request_revision !== expected.request_revision ||
-            result.started_at !== expected.started_at ||
-            result.report !== expected.test_writer.report ||
-            result.checked_at !== verdict.checked_at ||
-            result.findings.length !== verdict.finding_count
-          ) {
-            findingsError =
-              "The findings no longer match this build. Refresh the build to read its current verdict.";
-            readBuild(changeId);
-          } else {
-            buildFindings = result;
-          }
-        }
-        done();
-      },
-      (message, failure) => {
-        if (relevant()) {
-          findingsError = message;
-          if (failure.kind === "server" && (failure.status === 404 || failure.status === 409)) {
-            readBuild(changeId);
-          }
-        }
-        done();
-      }
-    );
-  }
-
-  function prepareBuildConfirmation(ready: (build: ChangeBuild | null) => void) {
-    const ed = getActiveEditor();
-    if (ed === null || sessionState !== "active") return;
-    readBuild(ed.card.change_id, ready);
-  }
-
-  function retainOpenBuild(failure: Failure) {
-    const body = failure.body;
-    if (
-      body !== undefined &&
-      "build" in body &&
-      (body.name === "previous_change_open" ||
-        body.name === "unfinished_build_open" ||
-        body.name === "build_changed")
-    ) {
-      openBuildRefusal = body;
-      if (body.change_id === buildChangeId) {
-        buildSnapshot = { ...body.build, state: "started" };
-        buildDraftedBeforeDrop = null;
-        buildReadError = null;
-      }
-    }
-  }
-
-  function startBuild(replaces?: ReplacedBuild) {
-    const ed = getActiveEditor();
-    if (
-      ed === null ||
-      sessionState !== "active" ||
-      editorRequestsByChangeId.has(ed.card.change_id) ||
-      ed.card.status !== "confirmed" ||
-      ed.incomingCard !== null ||
-      !workersReady(buildWorkerRoles()) ||
-      buildChangeId !== ed.card.change_id ||
-      buildSnapshot === null ||
-      buildReadError !== null ||
-      buildDraftedBeforeDrop !== false ||
-      hasPending("start_build", ed.card.change_id) ||
-      (openBuildRefusal !== null && openBuildRefusal.change_id !== ed.card.change_id)
-    ) {
-      return;
-    }
-    const changeId = ed.card.change_id;
-    const revision = ed.card.request_revision;
-    if (
-      buildSnapshot.state === "started" &&
-      buildSnapshot.in_force &&
-      buildSnapshot.request_revision !== revision
-    ) {
-      return;
-    }
-    const listedRevision = changeList?.changes.find((item) => item.change_id === changeId)
-      ?.request_revision;
-    if (listedRevision !== undefined && listedRevision !== revision) {
-      return;
-    }
-    const request: Operations["start_build"]["request"] = {
+  async function handleDeclineProposal(changeId: string, proposalRevision: string) {
+    const before = editorsByChangeId.get(changeId);
+    const proposalItems = before !== undefined ? collectProposalUnsavedItems(before) : [];
+    const outcome = await runTracked("decline:" + changeId, "decline_revision", {
       change_id: changeId,
-      request_revision: revision,
-      choices: choicesForRoles(buildWorkerRoles(), workerChoices),
-    };
-    if (buildSnapshot.state === "started" && buildSnapshot.taking.state === "building") {
-      if (replaces?.change_id !== changeId || replaces.started_at !== buildSnapshot.started_at) {
-        return;
-      }
-      request.replaces = replaces;
-    }
-    const begun = new Date().toISOString();
-    buildGeneration++;
-    verificationGeneration++;
-    buildStartReceipt = null;
-    buildStartError = null;
-    openBuildRefusal = null;
-    resolveBuildWaiters(changeId, null);
-    buildFindings = null;
-    findingsBasis = null;
-    findingsError = null;
-    findingsReadAgain = false;
-    callServer(
-      "start_build",
-      request,
-      changeId,
-      (result) => {
-        const currentEd = editorsByChangeId.get(changeId);
-        if (
-          sessionState !== "active" ||
-          activeChangeId !== changeId ||
-          currentEd?.card.request_revision !== revision
-        ) {
-          return;
-        }
-        buildGeneration++;
-        verificationGeneration++;
-        if (result.build.request_revision !== revision) {
-          buildStartError =
-            "The server returned a build for a different revision. Refresh the saved build.";
-          statusEl.textContent = buildStartError;
-          readBuild(changeId);
-          return;
-        }
-        buildSnapshot = { ...result.build, state: "started" };
-        buildDraftedBeforeDrop = null;
-        buildReadError = null;
-        buildStartReceipt = { at: begun, team: result.team };
-        followBuildFindings();
-        statusEl.textContent = "The build started for the agreed revision.";
-        readBuild(changeId);
-        refreshVerificationObservations(changeId);
-        refreshOpenCard(changeId);
-        readTeam();
-      },
-      (message, failure) => {
-        if (sessionState === "active" && activeChangeId === changeId) {
-          buildStartError =
-            (failure.kind === "server"
-              ? "Build did not start. "
-              : "Could not confirm whether the build started. ") + message;
-          retainOpenBuild(failure);
-          statusEl.textContent =
-            openBuildRefusal !== null && openBuildRefusal.change_id !== changeId
-              ? ""
-              : buildStartError;
-          readBuild(changeId);
-        }
-      }
-    );
-  }
-
-  function dropBuild(target: ReplacedBuild) {
-    const ed = getActiveEditor();
-    if (
-      sessionState !== "active" ||
-      ed === null ||
-      editorRequestsByChangeId.has(ed.card.change_id) ||
-      hasPending("drop_build", target.change_id)
-    ) {
-      return;
-    }
-    const shown =
-      target.change_id === buildChangeId && buildSnapshot?.state === "started"
-        ? buildSnapshot
-        : openBuildRefusal?.change_id === target.change_id
-        ? openBuildRefusal.build
-        : null;
-    if (
-      shown === null ||
-      shown.started_at !== target.started_at ||
-      (shown.taking.state !== "building" && shown.taking.state !== "passed")
-    ) {
-      return;
-    }
-    const selected = ed.card.change_id;
-    buildGeneration++;
-    resolveBuildWaiters(selected, null);
-    buildStartError = null;
-    callServer(
-      "drop_build",
-      target,
-      target.change_id,
-      (result) => {
-        if (sessionState !== "active" || activeChangeId !== selected) return;
-        buildGeneration++;
-        openBuildRefusal = null;
-        if (result.change_id === buildChangeId) {
-          buildSnapshot = result.build;
-          buildDraftedBeforeDrop = result.drafted_before_drop;
-        }
-        statusEl.textContent =
-          "The build was dropped. Ask your coding agent to refresh its draft and propose a revision. Adopt the revision before building again.";
-        readBuild(selected);
-        refreshOpenCard(selected);
-        refreshVerificationObservations(selected);
-        readTeam();
-      },
-      (message, failure) => {
-        if (sessionState !== "active" || activeChangeId !== selected) return;
-        buildStartError = "Could not drop the build. " + message;
-        retainOpenBuild(failure);
-        statusEl.textContent =
-          openBuildRefusal !== null && openBuildRefusal.change_id !== selected
-            ? ""
-            : buildStartError;
-        readBuild(selected);
-      }
-    );
-  }
-
-  // openRoleTerminal opens the stage-docked terminal in observe=true passive
-  // watch mode unless the role is in needs_you or explicitObserve === false.
-  function openRoleTerminal(
-    role: TeamRoleState["role"],
-    invoker: HTMLElement | null,
-    explicitObserve?: boolean
-  ) {
-    if (sessionState !== "active") return;
-    const roleState = teamSnapshot?.roles.find((r) => r.role === role) ?? null;
-    const nextObserve =
-      explicitObserve !== undefined ? explicitObserve : roleState?.state !== "needs_you";
-    openTerminalRole = role;
-    terminalObserveMode = nextObserve;
-    if (terminalSize === "minimized") {
-      terminalSize = "default";
-    }
-    terminalInvoker = invoker;
-    terminalActionError = null;
-    if (isNarrowViewport()) {
-      terminalReturnSurface = mobileSurface === "conversation" ? "conversation" : "stage";
-      mobileSurface = "terminal";
-      if (terminalReturnSurface === "stage") {
-        mobileSurfaceInvoker = invoker;
-      }
-    }
-    syncHistoryState("replace");
-    syncAllRegions();
-    if (isNarrowViewport()) {
-      if (nextObserve) {
-        (
-          document.getElementById("highbay-terminal-interactive") ??
-          document.getElementById("highbay-terminal-close")
-        )?.focus();
-      }
-    } else {
-      document.getElementById("highbay-terminal-drawer")?.scrollIntoView({ block: "nearest" });
-    }
-  }
-
-  function closeRoleTerminal() {
-    const returnTo = terminalInvoker ?? mobileSurfaceInvoker;
-    openTerminalRole = null;
-    terminalInvoker = null;
-    terminalActionError = null;
-    if (mobileSurface === "terminal") {
-      mobileSurface = isNarrowViewport() ? terminalReturnSurface : "stage";
-      terminalReturnSurface = "stage";
-      if (mobileSurface === "stage") {
-        mobileSurfaceInvoker = null;
-      }
-    }
-    syncHistoryState("replace");
-    syncAllRegions();
-    if (isFocusableVisible(returnTo)) {
-      returnTo.focus();
-      return;
-    }
-    if (isNarrowViewport()) {
-      const mobileToggle =
-        mobileSurface === "conversation"
-          ? document.getElementById("highbay-conversation-title")
-          : document.getElementById("highbay-mobile-terminal-toggle") ??
-            document.getElementById("highbay-mobile-conversation-toggle");
-      if (isFocusableVisible(mobileToggle)) {
-        mobileToggle.focus();
-        return;
-      }
-    }
-    focusCurrentViewHeading();
-  }
-
-  async function createTerminalTicket(
-    role: TeamRoleState["role"],
-    signal: AbortSignal
-  ): Promise<TerminalTicketOutcome> {
-    if (session === null) {
-      return { ok: false, message: sessionEndedMessage() };
-    }
-    const outcome = await send("create_terminal_ticket", { role }, signal);
+      request_revision: proposalRevision,
+    });
     if (!outcome.ok) {
-      if (outcome.kind === "session") {
-        endSession();
+      const latest = editorsByChangeId.get(changeId);
+      if (latest !== undefined) {
+        editorsByChangeId.set(changeId, { ...latest, confirmError: outcome.message });
       }
-      return { ok: false, message: outcome.message };
-    }
-    return { ok: true, ticket: outcome.result.ticket };
-  }
-
-  function interruptTeamRole(role: TeamRoleState["role"]) {
-    if (sessionState !== "active" || hasPending("interrupt_team_role", role)) return;
-    teamActionError = null;
-    terminalActionError = null;
-    callServer(
-      "interrupt_team_role",
-      { role },
-      role,
-      () => {
-        if (sessionState !== "active") return;
-        statusEl.textContent = "Sent interrupt signal to " + role.replaceAll("_", " ") + ".";
-        readTeam();
-      },
-      (message) => {
-        if (sessionState !== "active") return;
-        teamActionError = message;
-        terminalActionError = message;
-      }
-    );
-  }
-
-  function stopTeamRole(role: TeamRoleState["role"]) {
-    if (sessionState !== "active" || hasPending("stop_team_role", role)) return;
-    teamActionError = null;
-    terminalActionError = null;
-    callServer(
-      "stop_team_role",
-      { role },
-      role,
-      () => {
-        if (sessionState !== "active") return;
-        statusEl.textContent = "Stopped " + role.replaceAll("_", " ") + " terminal.";
-        readTeam();
-      },
-      (message) => {
-        if (sessionState !== "active") return;
-        teamActionError = message;
-        terminalActionError = message;
-      }
-    );
-  }
-
-  function restartTeamRole(role: TeamRoleState["role"]) {
-    if (sessionState !== "active" || hasPending("restart_team_role", role)) return;
-    teamActionError = null;
-    terminalActionError = null;
-    let choice: RoleAgentChoice | undefined = undefined;
-    if (role === "guide") {
-      if (guideChoiceEdited && guideChoice !== undefined) {
-        choice = guideChoice;
-      }
-    } else if (editedWorkerChoices.has(role) && workerChoices[role] !== undefined) {
-      choice = workerChoices[role];
-    }
-    callServer(
-      "restart_team_role",
-      choice !== undefined ? { role, choice } : { role },
-      role,
-      () => {
-        if (sessionState !== "active") return;
-        terminalRestartSeq[role]++;
-        statusEl.textContent = "Restarted " + role.replaceAll("_", " ") + " terminal.";
-        readTeam();
-      },
-      (message) => {
-        if (sessionState !== "active") return;
-        teamActionError = message;
-        terminalActionError = message;
-      }
-    );
-  }
-
-  function mergeStagePrompt(existingText: string, stageText: string): string {
-    const trimmedExisting = existingText.trimEnd();
-    if (trimmedExisting.trim() === "") {
-      return stageText;
-    }
-    if (stageText === "" || trimmedExisting.includes(stageText)) {
-      return existingText;
-    }
-    return trimmedExisting + "\n\n" + stageText;
-  }
-
-  // openConversationSurface reveals the Conversation dock/sheet and clears unread badges.
-  function openConversationSurface(invoker: HTMLElement | null = null) {
-    conversationOpen = true;
-    userCollapsedConversation = false;
-    seenMessageCount = teamConversation?.messages.length ?? seenMessageCount;
-    if (isNarrowViewport()) {
-      mobileSurface = "conversation";
-      mobileSurfaceInvoker = invoker;
-    }
-    syncHistoryState("replace");
-  }
-
-  // focusComposerForRole opens the conversation dock/sheet targeting role,
-  // detaching Guide-only contexts if switching away from Guide or starting an explicit reply.
-  function focusComposerForRole(
-    role: ComposerRecipient,
-    context: ComposerContext | null = null,
-    suggestedText = "",
-    explicitReplyTo?: number | null
-  ) {
-    syncComposerScope();
-    openConversationSurface();
-    composerDetachedNotice = null;
-    const switchingAwayFromGuide = role !== "guide" && composerDraft.to === "guide";
-    const stripSeeded = switchingAwayFromGuide || explicitReplyTo !== undefined;
-    const baseText = stripSeeded
-      ? stripSeededBoilerplate(composerDraft.text, composerDraft.seededText)
-      : composerDraft.text;
-    const nextContext =
-      explicitReplyTo !== undefined
-        ? context
-        : context !== null
-        ? context
-        : role !== "guide" && contextRequiresGuide(composerDraft.context)
-        ? null
-        : composerDraft.context;
-    if (
-      explicitReplyTo === undefined &&
-      context === null &&
-      role !== "guide" &&
-      (contextRequiresGuide(composerDraft.context) || composerDraft.replyTo !== null)
-    ) {
-      composerDetachedNotice =
-        "Detached the previous Guide attachment when switching to " +
-        role.replaceAll("_", " ") +
-        ". Your typed message is preserved.";
-    }
-    composerDraft = {
-      to: role,
-      text: suggestedText !== "" ? mergeStagePrompt(baseText, suggestedText) : baseText,
-      replyTo:
-        explicitReplyTo !== undefined
-          ? explicitReplyTo
-          : context !== null || switchingAwayFromGuide
-          ? null
-          : composerDraft.replyTo,
-      context: nextContext,
-      seededText:
-        suggestedText !== ""
-          ? suggestedText
-          : stripSeeded
-          ? undefined
-          : composerDraft.seededText,
-    };
-    bumpScopeDraftGeneration(activeComposerScope);
-    syncAllRegions();
-    document.getElementById("highbay-composer-input")?.focus();
-  }
-
-  // handleReplyToConversationMessage attaches msg.seq in ConversationRail while
-  // detaching Guide-only contexts and seeded boilerplate when replying to another role.
-  function handleReplyToConversationMessage(
-    seq: number,
-    senderRole: TeamConversation["messages"][number]["sender_role"]
-  ) {
-    syncComposerScope();
-    const nextTo: ComposerRecipient =
-      senderRole === "builder"
-        ? "builder"
-        : senderRole === "test_writer"
-        ? "test_writer"
-        : senderRole === "guide"
-        ? "guide"
-        : composerDraft.to;
-    let detached = false;
-    let nextContext = composerDraft.context;
-    let nextText = composerDraft.text;
-    let nextSeeded = composerDraft.seededText;
-    if (nextTo !== "guide") {
-      if (contextRequiresGuide(nextContext)) {
-        nextContext = null;
-        detached = true;
-      }
-      if (nextSeeded !== undefined) {
-        nextText = stripSeededBoilerplate(nextText, nextSeeded);
-        nextSeeded = undefined;
-        detached = true;
-      }
-    }
-    composerDetachedNotice = detached
-      ? "Detached the Guide-only revision attachment when switching recipient. Your message text is preserved."
-      : null;
-    composerDraft = {
-      to: nextTo,
-      text: nextText,
-      replyTo: seq,
-      context: nextContext,
-      seededText: nextSeeded,
-    };
-    bumpScopeDraftGeneration(activeComposerScope);
-    syncAllRegions();
-    document.getElementById("highbay-composer-input")?.focus();
-  }
-
-  // handleSwitchComposerRecipient detaches Guide-only contexts/replies and
-  // action-seeded boilerplate while preserving user-typed text and informative contexts.
-  function handleSwitchComposerRecipient(nextTo: ComposerRecipient) {
-    syncComposerScope();
-    if (nextTo === composerDraft.to) {
-      return;
-    }
-    let detached = false;
-    let nextContext = composerDraft.context;
-    let nextReplyTo = composerDraft.replyTo;
-    let nextText = composerDraft.text;
-    let nextSeeded = composerDraft.seededText;
-
-    if (nextTo !== "guide") {
-      if (contextRequiresGuide(nextContext)) {
-        nextContext = null;
-        detached = true;
-      }
-      if (nextReplyTo !== null) {
-        const replied = (teamConversation?.messages ?? []).find((m) => m.seq === nextReplyTo);
-        if (replied === undefined || replied.sender_role === "guide") {
-          nextReplyTo = null;
-          detached = true;
-        }
-      }
-      if (nextSeeded !== undefined) {
-        nextText = stripSeededBoilerplate(nextText, nextSeeded);
-        nextSeeded = undefined;
-        detached = true;
-      }
-    }
-
-    composerDetachedNotice = detached
-      ? "Detached the Guide-only revision attachment when switching recipient. Your message text is preserved."
-      : null;
-    composerDraft = {
-      to: nextTo,
-      text: nextText,
-      replyTo: nextReplyTo,
-      context: nextContext,
-      seededText: nextSeeded,
-    };
-    bumpScopeDraftGeneration(activeComposerScope);
-    syncAllRegions();
-  }
-
-  // latestRevisionTargetForChange returns the newest observed revision + ambiguities
-  // for changeId, preferring incomingCard and unseen server-listed revisions over stale proposals.
-  function latestRevisionTargetForChange(
-    changeId: string
-  ): {
-    revision: string;
-    ambiguities: readonly AmbiguityQuestion[] | undefined;
-    knownAmbiguities: boolean;
-  } | null {
-    const listed = changeList?.changes.find((c) => c.change_id === changeId);
-    const listedRev =
-      listed !== undefined ? listed.proposed_revision ?? listed.request_revision : null;
-    const seen = seenCardRevisionsByChangeId.get(changeId);
-    const ed = editorsByChangeId.get(changeId);
-    if (ed !== undefined) {
-      if (listedRev !== null && !(seen?.has(listedRev) ?? false)) {
-        return {
-          revision: listedRev,
-          ambiguities: undefined,
-          knownAmbiguities: false,
-        };
-      }
-      const newestCard = ed.incomingCard ?? ed.card;
-      if (newestCard.proposed_revision !== undefined) {
-        return {
-          revision: newestCard.proposed_revision.request_revision,
-          ambiguities: newestCard.proposed_revision.ambiguities,
-          knownAmbiguities: true,
-        };
-      }
-      return {
-        revision: newestCard.request_revision,
-        ambiguities: newestCard.ambiguities,
-        knownAmbiguities: true,
-      };
-    }
-    if (listedRev !== null) {
-      return {
-        revision: listedRev,
-        ambiguities: undefined,
-        knownAmbiguities: false,
-      };
-    }
-    return null;
-  }
-
-  // submitTeamMessage posts a message to Chorus through Highbay, separating
-  // known pre-post 4xx refusals from uncertain transport/5xx/invalid-2xx outcomes.
-  function submitTeamMessage(
-    source: "rail" | "describe" | "agree",
-    payload: SendTeamMessagePayload
-  ) {
-    syncComposerScope();
-    const originScope = activeComposerScope;
-    const originNavSeq = navigationSeq;
-    const submittedGen = composerDraftGenerationByScope.get(originScope) ?? 0;
-    const pendingKey = source === "describe" ? "describe" : "scope:" + originScope;
-    if (
-      sessionState !== "active" ||
-      hasPending("send_team_message", pendingKey) ||
-      payload.text.trim() === ""
-    ) {
-      return;
-    }
-    if (isGuideChoiceInvalidForRecipient(payload.to)) {
-      return;
-    }
-    const needsGuide =
-      (payload.to === "guide" || payload.to === "team") && guideRoleNeedsStart(teamSnapshot);
-    const fullPayload: SendTeamMessagePayload = {
-      ...payload,
-      ...(needsGuide && guideChoice !== undefined ? { guide_choice: guideChoice } : {}),
-    };
-    if (source === "describe") {
-      describeSendError = null;
-      describeSendUncertain = false;
-    } else {
-      writeScopeSendError(originScope, null);
-      composerDetachedNotice = null;
-    }
-    callServer(
-      "send_team_message",
-      fullPayload,
-      pendingKey,
-      (posted) => {
-        if (sessionState !== "active") return;
-        syncComposerScope();
-        if (source === "describe") {
-          describeText = "";
-          describeSendUncertain = false;
-          describeSendError = null;
-          draftSentMessageId = posted.id;
-          syncHistoryState("replace");
-        } else if (source === "rail") {
-          if ((composerDraftGenerationByScope.get(originScope) ?? 0) === submittedGen) {
-            const existing = readScopeDraft(originScope);
-            writeScopeDraft(originScope, {
-              to: existing.to,
-              text: "",
-              replyTo: null,
-              context: null,
-            });
-          }
-          writeScopeSendError(originScope, null);
-        } else {
-          writeScopeSendError(originScope, null);
-        }
-        if (
-          teamConversation !== null &&
-          !teamConversation.messages.some((m) => m.id === posted.id)
-        ) {
-          teamConversation = {
-            ...teamConversation,
-            messages: [...teamConversation.messages, posted],
-          };
-        }
-        statusEl.textContent = "Message sent to " + payload.to.replaceAll("_", " ") + ".";
-        readConversation();
-        readTeam();
-      },
-      (message, failure) => {
-        if (sessionState !== "active") return;
-        syncComposerScope();
-        const knownPrePostRefusal = failure.status >= 400 && failure.status < 500;
-        if (source === "describe") {
-          describeSendUncertain = !knownPrePostRefusal;
-          describeSendError = message;
-          if (!knownPrePostRefusal) {
-            readConversation();
-            readTeam();
-          }
-          statusEl.textContent = knownPrePostRefusal
-            ? "Could not send message. " + message
-            : "Send not confirmed — check Conversation before sending again.";
-        } else {
-          if (source === "agree") {
-            const currentOriginDraft = readScopeDraft(originScope);
-            if (currentOriginDraft.text.trim() === "") {
-              writeScopeDraft(originScope, {
-                to: payload.to,
-                text: payload.text,
-                replyTo: payload.reply_to ?? null,
-                context: payload.context ?? null,
-                seededText: payload.text,
-              });
-            }
-          }
-          writeScopeSendError(
-            originScope,
-            knownPrePostRefusal
-              ? message
-              : "Send not confirmed — check Conversation before sending again. " + message
-          );
-          if (!knownPrePostRefusal) {
-            readConversation();
-            readTeam();
-          }
-          if (activeComposerScope === originScope && navigationSeq === originNavSeq) {
-            openConversationSurface();
-            statusEl.textContent = knownPrePostRefusal
-              ? "Could not send message. " + message
-              : "Send not confirmed — check Conversation before sending again.";
-          }
-        }
-      }
-    );
-  }
-
-  function openLive(options?: { historyMode?: "push" | "replace"; mobileSurface?: MobileSurface }) {
-    navigationSeq++;
-    mobileSurface = options?.mobileSurface ?? "stage";
-    currentView = { kind: "live" };
-    syncComposerScope();
-    statusEl.textContent = "Showing the live target and the model connection.";
-    if (liveTarget === null || liveTargetStale) {
-      readLiveTarget();
-    }
-    readModelConnection();
-    syncHistoryState(options?.historyMode ?? (handlingPopState ? "replace" : "push"));
-    syncAllRegions();
-  }
-
-  function readLiveTarget() {
-    if (hasPending("get_live_target", "")) {
-      liveReadAgain = true;
-      return;
-    }
-    liveReadAgain = false;
-    liveTargetStale = false;
-    liveReadCount += 1;
-    const read = liveReadCount;
-    const done = () => {
-      if (liveReadAgain) {
-        readLiveTarget();
-      }
-    };
-    callServer(
-      "get_live_target",
-      {},
-      "",
-      (target) => {
-        liveTarget = target;
-        liveTargetError = null;
-        if (liveStopOutcome !== null && read > liveStopAfterRead) {
-          const key = liveTargetKey(target);
-          if (liveStopBasis === null) {
-            liveStopBasis = key;
-          } else if (liveStopBasis !== key) {
-            liveStopOutcome = null;
-            liveStopBasis = null;
-          }
-        }
-        done();
-      },
-      (message) => {
-        liveTargetError = message;
-        liveTargetStale = true;
-        if (currentView.kind === "live") {
-          statusEl.textContent = "Could not read the live target.";
-        }
-        done();
-      }
-    );
-  }
-
-  function readModelConnection() {
-    if (hasPending("get_model_connection", "")) {
-      return;
-    }
-    callServer(
-      "get_model_connection",
-      {},
-      "",
-      (connection) => {
-        modelConnection = connection;
-        modelConnectionError = null;
-      },
-      (message) => {
-        modelConnectionError = message;
-      }
-    );
-  }
-
-  function stopLiveTarget() {
-    if (hasPending("stop_live_target", "")) {
-      return;
-    }
-    liveStopOutcome = null;
-    callServer(
-      "stop_live_target",
-      {},
-      "",
-      (result) => {
-        showStopAnswer({ message: result.message, refused: false });
-      },
-      (message) => {
-        showStopAnswer({ message, refused: true });
-      }
-    );
-  }
-
-  function showStopAnswer(answer: ServerAnswer) {
-    liveStopOutcome = answer;
-    liveStopBasis = null;
-    liveStopAfterRead = liveReadCount;
-    readLiveTarget();
-  }
-
-  function updateModelDraft(change: Partial<ModelDraft>) {
-    const redraw = !modelDraftDirty || change.kind !== undefined;
-    modelDraft = { ...modelDraft, ...change };
-    modelDraftDirty = true;
-    if (redraw) {
-      syncViewRegion();
-      syncNoticeRegion();
-    }
-  }
-
-  function discardModelDraft() {
-    if (hasPending("configure_model", "")) return;
-    modelDraft = { kind: null, provider: "anthropic", modelName: "", gatewayAddr: "" };
-    modelDraftDirty = false;
-    modelDraftReset++;
-    syncAllRegions();
-    document.getElementById("highbay-model-title")?.focus();
-  }
-
-  function applyModel(choice: ConfigureModelRequest) {
-    if (hasPending("configure_model", "")) {
-      return;
-    }
-    modelApplyOutcome = null;
-    callServer(
-      "configure_model",
-      choice,
-      "",
-      (result) => {
-        modelDraftDirty = false;
-        modelApplyOutcome = { message: describeApplied(result), refused: false };
-        readModelConnection();
-      },
-      (message) => {
-        modelApplyOutcome = { message, refused: true };
-      }
-    );
-  }
-
-  // openArchitecture opens Architecture: if unconfirmed, shows the Prerequisite
-  // Card with zero 409 POST /changes/preview RPC; if confirmed, previews the design.
-  function openArchitecture() {
-    const ed = getActiveEditor();
-    if (!ed) {
-      return;
-    }
-    navigationSeq++;
-    mobileSurface = "stage";
-    const card = ed.card;
-    currentView = { kind: "change", changeId: card.change_id, stage: "arch" };
-    if (card.status !== "confirmed") {
-      statusEl.textContent = "Confirm the Change Card in Agree before previewing its architecture.";
-    } else if (
-      previewState === null ||
-      previewState.change_id !== card.change_id ||
-      previewState.request_revision !== card.request_revision
-    ) {
-      requestArchitecture(card);
-    } else {
-      statusEl.textContent = "Showing architecture preview for " + previewState.system_name + ".";
-    }
-    syncHistoryState("push");
-    syncAllRegions();
-  }
-
-  function requestArchitecture(card: ChangeCardResult) {
-    if (card.status !== "confirmed" || hasPending("preview_architecture", card.change_id)) {
-      return;
-    }
-    previewErrors.delete(card.change_id);
-    statusEl.textContent = "Evaluating the design for Change Card " + card.change_id + "...";
-    callServer(
-      "preview_architecture",
-      { change_id: card.change_id, request_revision: card.request_revision },
-      card.change_id,
-      (preview) => {
-        if (preview.change_id !== card.change_id) {
-          previewErrors.set(
-            card.change_id,
-            "The server returned the architecture of Change Card " + preview.change_id + "."
-          );
-          return;
-        }
-        previewState = preview;
-        if (currentView.kind === "change" && currentView.stage === "arch") {
-          statusEl.textContent = "Showing architecture preview for " + preview.system_name + ".";
-        }
-      },
-      (message) => {
-        previewErrors.set(card.change_id, message);
-        if (currentView.kind === "change" && currentView.stage === "arch") {
-          statusEl.textContent = "Could not preview the architecture.";
-        }
-      }
-    );
-  }
-
-  function openProof() {
-    const changeId = activeChangeId ?? selectedVerificationChangeId;
-    if (!changeId) {
-      return;
-    }
-    navigationSeq++;
-    mobileSurface = "stage";
-    if (selectedVerificationChangeId === changeId && lastLoadedListByChangeId.has(changeId)) {
-      currentView = { kind: "change", changeId, stage: "verify" };
-      statusEl.textContent =
-        selectedRunId !== null
-          ? "Showing the saved verification result."
-          : "Showing saved verification runs for Change Card " + changeId + ".";
-      if (selectedRunId !== null) readVerification(selectedRunId, changeId);
-      syncHistoryState("push");
       syncAllRegions();
       return;
     }
-    handleListVerifications(changeId);
-  }
-
-  // isResolvingDefaultStage reports whether openChange is still awaiting build
-  // or verification facts before settling onto a confirmed card's default stage.
-  function isResolvingDefaultStage(changeId: string): boolean {
-    return (
-      pendingDefaultBuildSeq.get(changeId) === navigationSeq ||
-      pendingDefaultVerifyCheck.get(changeId)?.openSeq === navigationSeq
-    );
-  }
-
-  // displayedRunNeedsBuilderFix reports whether displayedRun is a failed or
-  // incomplete check started in the current in-force build.
-  function displayedRunNeedsBuilderFix(displayedRun: VerificationStatusResult | null): boolean {
-    if (displayedRun === null) {
-      return false;
-    }
-    const cardForBuild = editorsByChangeId.get(displayedRun.change_id)?.card ?? null;
-    const inForce = cardForBuild !== null ? currentInForceBuild(cardForBuild) : null;
-    return (
-      cardForBuild !== null &&
-      inForce !== null &&
-      runInputsKnown(displayedRun) &&
-      displayedRun.inputs_current &&
-      runStartedInCurrentBuild(cardForBuild, inForce, displayedRun) &&
-      (displayedRun.state.type === "not_completed" ||
-        (displayedRun.state.type === "completed" && !displayedRun.state.value.report.passed))
-    );
-  }
-
-  // resolvePrimaryAttentionRole orders needs_you roles by stage affinity, then
-  // guide -> builder -> test_writer, returning the first role whose visible
-  // interactive terminal is not yet open.
-  function resolvePrimaryAttentionRole(): TeamRoleState["role"] | null {
-    const roles = teamSnapshot?.roles ?? [];
-    const terminalVis = isTerminalVisible();
-    const buildCentric =
-      currentView.kind === "live" ||
-      (currentView.kind === "change" &&
-        (currentView.stage === "build" ||
-          currentView.stage === "verify" ||
-          currentView.stage === "approve"));
-    const order: readonly TeamRoleState["role"][] = buildCentric
-      ? ["builder", "test_writer", "guide"]
-      : ["guide", "builder", "test_writer"];
-    for (const roleName of order) {
-      const role = roles.find((item) => item.role === roleName && item.state === "needs_you");
-      if (
-        role !== undefined &&
-        !(role.has_terminal && terminalVis && openTerminalRole === role.role && !terminalObserveMode)
-      ) {
-        return role.role;
-      }
-    }
-    return null;
-  }
-
-  // resolvePrimaryActionId computes the single page-wide control ID permitted
-  // to carry variant="primary" (data-primary-action="true").
-  function resolvePrimaryActionId(): {
-    attentionRole: TeamRoleState["role"] | null;
-    actionId: string | null;
-  } {
-    const narrow = isNarrowViewport();
-    const attentionRole = resolvePrimaryAttentionRole();
-    if (attentionRole !== null) {
-      if (openTerminalRole === attentionRole && terminalObserveMode && isTerminalVisible()) {
-        return { attentionRole: null, actionId: "highbay-terminal-interactive" };
-      }
-      return { attentionRole, actionId: "attention:" + attentionRole };
-    }
-    if (narrow && mobileSurface === "conversation") {
-      return { attentionRole: null, actionId: "highbay-composer-send" };
-    }
-    if (narrow && mobileSurface === "terminal" && openTerminalRole !== null) {
-      const roleState = teamSnapshot?.roles.find((r) => r.role === openTerminalRole) ?? null;
-      const canRestart =
-        roleState !== null &&
-        !roleState.has_terminal &&
-        (roleState.state === "not_started" ||
-          roleState.state === "ended" ||
-          roleState.state === "error");
-      return {
-        attentionRole: null,
-        actionId: canRestart ? "highbay-terminal-restart" : null,
-      };
-    }
-
-    if (currentView.kind === "new" || (currentView.kind === "changes" && changeList !== null && changeList.changes.length === 0 && listError === null && (lastOpenAttempt === null || !cardLoadErrors.has(lastOpenAttempt)))) {
-      const isFirst = currentView.kind === "changes";
-      const guide = teamSnapshot?.roles.find((r) => r.role === "guide");
-      const sentMsg =
-        draftSentMessageId !== undefined
-          ? (teamConversation?.messages ?? []).find((m) => m.id === draftSentMessageId) ?? null
-          : null;
-      const hasLinkedReply =
-        guide?.state === "waiting" && findLinkedGuideReply(teamConversation, sentMsg) !== null;
-      if (!describeSendUncertain && hasLinkedReply) {
-        return { attentionRole: null, actionId: "highbay-draft-reply" };
-      }
-      if (
-        !describeSendUncertain &&
-        draftSentMessageId !== undefined &&
-        !hasPending("get_team", "") &&
-        teamSnapshot !== null &&
-        (guide === undefined ||
-          guide.state === "ended" ||
-          guide.state === "error" ||
-          guide.state === "not_started")
-      ) {
-        return { attentionRole: null, actionId: "highbay-draft-restart-guide" };
-      }
-      if (!describeSendUncertain && isFirst && changeList?.draft_state === "story_failed") {
-        return { attentionRole: null, actionId: "highbay-draft-reply" };
-      }
-      return { attentionRole: null, actionId: "highbay-describe-submit" };
-    }
-
-    if (currentView.kind === "changes") {
-      return {
-        attentionRole: null,
-        actionId: changeList !== null && changeList.changes.length > 0 ? "highbay-new-change" : null,
-      };
-    }
-
-    if (currentView.kind === "team") {
-      const err = teamFactsError();
-      if (err !== null) {
-        return { attentionRole: null, actionId: "highbay-team-refresh" };
-      }
-      const needsStart =
-        teamSnapshot !== null &&
-        teamSnapshot.roles.some(
-          (r) => r.role !== "guide" && (r.state === "not_started" || r.state === "ended")
-        );
-      return {
-        attentionRole: null,
-        actionId: needsStart && teamWorkersHaveWork() ? "highbay-team-start" : null,
-      };
-    }
-
-    if (currentView.kind === "live") {
-      return { attentionRole: null, actionId: "highbay-model-apply" };
-    }
-
-    if (currentView.kind === "story") {
-      return { attentionRole: null, actionId: null };
-    }
-
-    // currentView.kind === "change"
-    const ed = getActiveEditor();
-    if (currentView.stage === "agree" && ed !== null) {
-      const proposal = ed.card.proposed_revision;
-      if (proposal !== undefined) {
-        const needsProposalRev =
-          answersNeedingRevision(proposal.ambiguities, ed.proposalAnswers).length > 0;
-        return {
-          attentionRole: null,
-          actionId: needsProposalRev
-            ? "highbay-proposal-revision-needed-send"
-            : "highbay-proposal-adopt",
-        };
-      }
-      if (answersNeedingRevision(ed.card.ambiguities, ed.draftAnswers).length > 0) {
-        return { attentionRole: null, actionId: "highbay-confirm-revision-needed-send" };
-      }
-      if (ed.card.status === "needs_confirmation") {
-        if (unansweredQuestions(ed).length > 0) {
-          return { attentionRole: null, actionId: "highbay-cp1-next-question" };
-        }
-        if (firstIncompleteExample(ed) !== null) {
-          return { attentionRole: null, actionId: "highbay-cp1-next-example" };
-        }
-        return { attentionRole: null, actionId: "highbay-cp1-next-confirm" };
-      }
-      if (isDraftDirty(ed.card, ed.draftAnswers, ed.draftExamples)) {
-        return { attentionRole: null, actionId: "highbay-confirm-submit" };
-      }
-      return { attentionRole: null, actionId: "highbay-agree-continue-build" };
-    }
-
-    if (currentView.stage === "arch" && ed !== null) {
-      return {
-        attentionRole: null,
-        actionId:
-          ed.card.status !== "confirmed"
-            ? "highbay-prerequisite-go-agree"
-            : "highbay-arch-continue-build",
-      };
-    }
-
-    if (currentView.stage === "build" && ed !== null) {
-      if (isResolvingDefaultStage(ed.card.change_id)) {
-        return { attentionRole: null, actionId: null };
-      }
-      const saved =
-        buildChangeId === ed.card.change_id && buildSnapshot?.state === "started"
-          ? buildSnapshot
-          : null;
-      if (
-        ed.card.status !== "confirmed" &&
-        saved === null &&
-        !hasPending("get_build", ed.card.change_id) &&
-        buildReadError === null
-      ) {
-        return { attentionRole: null, actionId: "highbay-prerequisite-go-agree" };
-      }
-      if (hasPending("merge_change", ed.card.change_id)) {
-        return { attentionRole: null, actionId: "highbay-build-merge" };
-      }
-      if (
-        ed.incomingCard === null &&
-        sessionState === "active" &&
-        getEditorRequest(ed.card.change_id) === null &&
-        !cardLoadErrors.has(ed.card.change_id)
-      ) {
-        const proposal = ed.card.proposed_revision;
-        const revNeeded =
-          proposal !== undefined
-            ? answersNeedingRevision(proposal.ambiguities, ed.proposalAnswers).length > 0
-            : answersNeedingRevision(ed.card.ambiguities, ed.draftAnswers).length > 0;
-        if (revNeeded) {
-          return { attentionRole: null, actionId: "highbay-review-revision-request" };
-        }
-        if (proposal !== undefined && ed.card.status === "confirmed") {
-          return { attentionRole: null, actionId: "highbay-review-proposal" };
-        }
-      }
-      if (saved !== null && saved.in_force && saved.taking.state === "merged") {
-        return { attentionRole: null, actionId: "highbay-new-change" };
-      }
-      if (saved !== null && saved.in_force && saved.taking.state === "passed") {
-        const approved = buildApprovalRun(ed.card);
-        if (approved !== null && mergeControls(approved).eligible) {
-          return { attentionRole: null, actionId: "highbay-build-merge" };
-        }
-      }
-      const latestCheck = latestVerificationFor(ed.card.change_id);
-      const report =
-        latestCheck?.state.type === "completed" ? latestCheck.state.value.report : null;
-      const matchedCheck =
-        latestCheck !== null &&
-        runInputsKnown(latestCheck) &&
-        latestCheck.inputs_current &&
-        latestCheck.change_id === ed.card.change_id &&
-        latestCheck.request_revision === ed.card.request_revision;
-      const recordedCheck =
-        report !== null && ed.card.approval?.report_digest === report.report_digest;
-      const open =
-        saved !== null && (saved.taking.state === "building" || saved.taking.state === "passed");
-      const current = saved !== null && saved.in_force;
-      const replay = current && saved.taking.state === "merged";
-      const currentRev =
-        changeList?.changes.find((item) => item.change_id === ed.card.change_id)?.request_revision ??
-        ed.incomingCard?.request_revision ??
-        ed.card.request_revision;
-      const displayedCurrent =
-        currentRev === ed.card.request_revision &&
-        (!current || saved.request_revision === ed.card.request_revision);
-      const dirty = isDraftDirty(ed.card, ed.draftAnswers, ed.draftExamples);
-      const otherPrimary =
-        ed.card.status !== "confirmed" ||
-        !displayedCurrent ||
-        dirty ||
-        ed.card.proposed_revision !== undefined;
-      const sentBack = open && current && saved.test_writer.tests.state === "needs_changes";
-      const approvalAvail = approvalUnavailable === null && changeList?.approval_available === true;
-      const reviewPrimary =
-        open &&
-        approvalAvail &&
-        !otherPrimary &&
-        !sentBack &&
-        matchedCheck &&
-        report?.passed === true &&
-        !recordedCheck;
-      if (reviewPrimary) {
-        return { attentionRole: null, actionId: "highbay-build-review-check" };
-      }
-      const showDirect =
-        (!current || !open) &&
-        !replay &&
-        buildDraftedBeforeDrop === false &&
-        ed.card.status === "confirmed" &&
-        displayedCurrent &&
-        buildSnapshot !== null;
-      if (showDirect && !otherPrimary && !sentBack) {
-        return { attentionRole: null, actionId: "highbay-build-start" };
-      }
-      return { attentionRole: null, actionId: null };
-    }
-
-    if (currentView.stage === "verify") {
-      const displayedRun = resolveDisplayedVerificationRun();
-      if (
-        displayedRun !== null &&
-        (displayedRun.state.type === "running" ||
-          runRequestErrors.has(displayedRun.run_id) ||
-          !runInputsKnown(displayedRun))
-      ) {
-        return { attentionRole: null, actionId: "highbay-cp4-check-status" };
-      }
-      if (displayedRunNeedsBuilderFix(displayedRun)) {
-        return { attentionRole: null, actionId: "highbay-cp4-message-builder" };
-      }
-      return { attentionRole: null, actionId: "highbay-verify-review-result" };
-    }
-
-    if (currentView.stage === "approve") {
-      const run = resolveDisplayedVerificationRun();
-      const review = displayedApprovalReview();
-      if (run !== null && hasPending("merge_change", run.change_id)) {
-        return { attentionRole: null, actionId: "highbay-cp5-merge" };
-      }
-      if (review?.approval.state === "available" && run !== null) {
-        return { attentionRole: null, actionId: "highbay-cp5-approve" };
-      }
-      if (review?.approval.state === "recorded" && run !== null) {
-        const build = knownTakingBuild(run.change_id);
-        if (build !== null && build.in_force && runBelongsToBuild(run.change_id, build, run)) {
-          if (build.taking.state === "passed") {
-            return { attentionRole: null, actionId: "highbay-cp5-merge" };
+    bumpCardWriteSeq(changeId);
+    clearQuestionScope(questionScopeKey(changeId, true));
+    const latest = editorsByChangeId.get(changeId);
+    const preserved: PreservedDraft | null =
+      proposalItems.length > 0 || (latest?.preservedDraft ?? null) !== null
+        ? {
+            fromRevision: proposalRevision,
+            items: [...(latest?.preservedDraft?.items ?? []), ...proposalItems],
           }
-          if (build.taking.state === "merged") {
-            return { attentionRole: null, actionId: "highbay-new-change" };
-          }
-        }
-      }
-      const newer = run !== null ? newerCheckFor(run) : null;
-      if (newer !== null && review?.approval.state !== "available" && review?.approval.state !== "recorded") {
-        return { attentionRole: null, actionId: "highbay-cp5-review-latest" };
-      }
-      return { attentionRole: null, actionId: null };
+        : null;
+    if (latest !== undefined && latest.card.request_revision === outcome.result.request_revision) {
+      editorsByChangeId.set(changeId, {
+        ...latest,
+        card: outcome.result,
+        proposalRevision: null,
+        proposalAnswers: {},
+        proposalExamples: [],
+        proposalCustomAnswerInputs: {},
+        viewingProposal: false,
+        preservedDraft: preserved,
+        confirmError: null,
+      });
+    } else {
+      editorsByChangeId.set(
+        changeId,
+        createEditorState(outcome.result, latest?.priorCard ?? null, preserved)
+      );
     }
-
-    return { attentionRole: null, actionId: null };
+    confirmedModeByChangeId.set(changeId, preserved !== null ? "plan" : "building");
+    await loadChanges();
   }
 
-  // computeJourneySteps computes the 5-step Change Stepper statuses and glyphs.
-  function computeJourneySteps(): JourneyStep[] {
-    const ed = getActiveEditor();
-    const targetChangeId = ed?.card.change_id ?? selectedVerificationChangeId;
-    if (targetChangeId === null) {
-      return [];
-    }
-    const activeStage =
-      currentView.kind === "change" && currentView.changeId === targetChangeId
-        ? currentView.stage
-        : null;
-    const agreeUnsaved = ed !== null && isEditorDirtyState(ed);
-    const agreeAttention =
-      ed !== null &&
-      (ed.card.proposed_revision !== undefined ||
-        ed.incomingCard !== null ||
-        answersNeedingRevision(ed.card.ambiguities, ed.draftAnswers).length > 0 ||
-        ed.formError !== null);
-    const agreeDone = ed !== null && ed.card.status === "confirmed" && !agreeAttention;
+  function computeUpdatingQuestionIds(changeId: string, isProposal: boolean): Set<string> {
+    const scopeKey = questionScopeKey(changeId, isProposal);
+    const out = new Set<string>();
+    const ed = editorsByChangeId.get(changeId);
+    const questions = isProposal
+      ? ed?.card.proposed_revision?.ambiguities ?? []
+      : ed?.card.ambiguities ?? [];
+    const pendingMap = isProposal
+      ? ed?.card.proposed_revision?.pending_answers
+      : ed?.card.pending_answers;
+    const queued = queuedQuestionChoices.get(scopeKey);
+    const inflight = inFlightQuestionsByScope.get(scopeKey);
 
-    const inForce = ed !== null ? currentInForceBuild(ed.card) : null;
-    const savedBuild =
-      ed !== null && buildChangeId === ed.card.change_id && buildSnapshot?.state === "started"
-        ? buildSnapshot
-        : null;
-    const buildDone =
-      inForce !== null && (inForce.taking.state === "passed" || inForce.taking.state === "merged");
-    const buildAttention =
-      !buildDone &&
-      ed !== null &&
-      (buildReadError !== null ||
-        ed.card.proposed_revision !== undefined ||
-        (inForce !== null && inForce.test_writer.tests.state === "could_not_run"));
-
-    const latestRun = latestVerificationFor(targetChangeId);
-    const verifyDone =
-      ed !== null &&
-      inForce !== null &&
-      latestRun !== null &&
-      runInputsKnown(latestRun) &&
-      latestRun.inputs_current &&
-      runBelongsToBuild(ed.card.change_id, inForce, latestRun);
-    const verifyAttention =
-      !verifyDone &&
-      ed !== null &&
-      inForce !== null &&
-      latestRun !== null &&
-      runInputsKnown(latestRun) &&
-      latestRun.inputs_current &&
-      runStartedInCurrentBuild(ed.card, inForce, latestRun) &&
-      (latestRun.state.type === "not_completed" ||
-        (latestRun.state.type === "completed" && !latestRun.state.value.report.passed));
-
-    const latestReview = latestRun !== null ? reviewForRun(latestRun.run_id) : null;
-    const approveDone =
-      verifyDone &&
-      latestRun !== null &&
-      latestReview !== null &&
-      approvalReviewFresh(latestRun) &&
-      latestReview.approval.state === "recorded";
-    const merged = inForce?.taking.state === "merged";
-
-    const steps: JourneyStep[] = [];
-    if (ed !== null) {
-      steps.push({
-        id: "highbay-nav-cp1",
-        label: "Agree",
-        active: activeStage === "agree",
-        status: agreeAttention ? "attention" : agreeDone ? "done" : "neutral",
-        glyph: agreeAttention ? "!" : agreeUnsaved ? "Unsaved" : agreeDone ? "✓" : undefined,
-        srStatus: agreeAttention
-          ? "needs attention"
-          : agreeUnsaved
-          ? "unsaved edits"
-          : agreeDone
-          ? "completed"
-          : undefined,
-        unsaved: agreeUnsaved,
-        onClick: handleReturnToChangeCard,
-      });
-      steps.push({
-        id: "highbay-nav-cp2",
-        label: "Architecture",
-        active: activeStage === "arch",
-        status: "neutral",
-        glyph: ed.card.status !== "confirmed" ? "(After Agree)" : "Optional",
-        srStatus: ed.card.status !== "confirmed" ? "available after Agree" : "optional",
-        onClick: openArchitecture,
-      });
-      steps.push({
-        id: "highbay-nav-build",
-        label: "Build",
-        active: activeStage === "build",
-        status: buildAttention ? "attention" : buildDone ? "done" : "neutral",
-        glyph:
-          ed.card.status !== "confirmed" && savedBuild === null
-            ? "(After Agree)"
-            : buildAttention
-            ? "!"
-            : buildDone
-            ? "✓"
-            : undefined,
-        srStatus:
-          ed.card.status !== "confirmed" && savedBuild === null
-            ? "available after Agree"
-            : buildAttention
-            ? "needs attention"
-            : buildDone
-            ? "completed"
-            : undefined,
-        onClick: () => {
-          showChangeEditor("build");
-          focusResult("#highbay-build-title, #highbay-prerequisite-title");
-        },
-      });
-    }
-    steps.push({
-      id: "highbay-nav-cp4",
-      label: "Verify",
-      active: activeStage === "verify",
-      status: verifyAttention ? "attention" : verifyDone ? "done" : "neutral",
-      glyph: verifyAttention ? "!" : verifyDone ? "✓" : undefined,
-      srStatus: verifyAttention ? "needs attention" : verifyDone ? "completed" : undefined,
-      onClick: openProof,
-    });
-    steps.push({
-      id: "highbay-nav-cp5",
-      label: "Approve",
-      active: activeStage === "approve",
-      status: approveDone || merged ? "done" : "neutral",
-      glyph: merged ? "Merged" : approveDone ? "✓" : undefined,
-      srStatus: merged ? "merged" : approveDone ? "completed" : undefined,
-      onClick: openApproval,
-    });
-    return steps;
-  }
-
-  // describeDisplayedSubjects summarizes the single active stage for Current view details.
-  function describeDisplayedSubjects(): WorkspaceSubjectDescriptor[] {
-    const ed = getActiveEditor();
-    const out: WorkspaceSubjectDescriptor[] = [];
-    if (currentView.kind === "change") {
-      if (currentView.stage === "agree" && ed !== null) {
-        out.push({
-          role: "editor",
-          label: "Showing",
-          stage: "Agree",
-          changeId: ed.card.change_id,
-          requestRevision: ed.card.request_revision,
-          detail: ed.card.status === "confirmed" ? "confirmed" : "needs confirmation",
-        });
-        if (ed.incomingCard !== null) {
-          out.push({
-            role: "incoming",
-            label: "Incoming card",
-            stage: "Updated Change Card",
-            changeId: ed.incomingCard.change_id,
-            requestRevision: ed.incomingCard.request_revision,
-            detail: ed.incomingCard.status === "confirmed" ? "confirmed" : "needs confirmation",
-          });
+    for (const q of questions) {
+      const override = queued?.get(q.id) ?? inflight?.get(q.id);
+      if (override !== undefined) {
+        if (answerNeedsProcessing(q, override)) {
+          out.add(q.id);
         }
-        return out;
+      } else if (
+        isPlainObject(pendingMap) &&
+        Object.prototype.hasOwnProperty.call(pendingMap, q.id)
+      ) {
+        out.add(q.id);
       }
-      if (currentView.stage === "build" && ed !== null) {
-        out.push({
-          role: "editor",
-          label: "Showing",
-          stage: "Build",
-          changeId: ed.card.change_id,
-          requestRevision: ed.card.request_revision,
-          detail: ed.card.status === "confirmed" ? "confirmed" : "needs confirmation",
-        });
-        return out;
-      }
-      if (currentView.stage === "arch") {
-        const shownPreview =
-          previewState !== null && ed !== null && previewState.change_id === ed.card.change_id
-            ? previewState
-            : null;
-        if (shownPreview !== null) {
-          out.push({
-            role: "result",
-            label: "Showing",
-            stage: "Architecture · " + shownPreview.system_name,
-            changeId: shownPreview.change_id,
-            requestRevision: shownPreview.request_revision,
-            detail: "design " + shownPreview.design_digest.slice(0, 15),
-          });
-        }
-        return out;
-      }
-      const displayedRun = resolveDisplayedVerificationRun();
-      const stageLabel = currentView.stage === "approve" ? "Approve" : "Verify";
-      if (displayedRun !== null) {
-        out.push({
-          role: "result",
-          label: "Showing",
-          stage: stageLabel,
-          changeId: displayedRun.change_id,
-          requestRevision: displayedRun.request_revision,
-          detail:
-            "run " +
-            displayedRun.run_id.slice(0, 8) +
-            " · commit " +
-            displayedRun.candidate_commit.slice(0, 7),
-        });
-      } else {
-        out.push({
-          role: "result",
-          label: "Showing",
-          stage: stageLabel,
-          changeId: selectedVerificationChangeId || undefined,
-          detail: "saved verification runs",
-        });
-      }
-      return out;
-    }
-    if (currentView.kind === "story") {
-      let draft = "current draft not read yet";
-      if (storyEvaluation !== null) {
-        draft = "current draft " + storyEvaluation.state;
-        if (storyEvaluation.snapshot_digest) {
-          draft += " · snapshot " + storyEvaluation.snapshot_digest.slice(0, 15);
-        }
-      }
-      out.push({
-        role: "result",
-        label: "Showing",
-        stage: "Story",
-        changeId: ed?.card.change_id,
-        requestRevision: ed?.card.request_revision,
-        detail: draft,
-      });
-      return out;
-    }
-    if (currentView.kind === "team") {
-      out.push({
-        role: "result",
-        label: "Showing",
-        stage: "Project team",
-        detail: teamSnapshot?.team,
-      });
-      return out;
     }
     return out;
   }
 
-  function syncNavRegion(primaryActionId: string | null) {
-    const approvalWasFocused = document.activeElement?.id === "highbay-cp5-approve";
-    if (sessionState === "starting" || sessionState === "signed-out") {
-      navEl.hidden = true;
-      flushSync(() => {
-        navRoot.render(null);
+  function hasPendingQuestionSync(changeId: string, isProposal: boolean): boolean {
+    const scopeKey = questionScopeKey(changeId, isProposal);
+    return (
+      questionSyncTimers.has(scopeKey) ||
+      (queuedQuestionChoices.get(scopeKey)?.size ?? 0) > 0 ||
+      (inFlightQuestionsByScope.get(scopeKey)?.size ?? 0) > 0
+    );
+  }
+
+  function updateCustomAnswerInput(
+    changeId: string,
+    isProposal: boolean,
+    questionId: string,
+    value: string | undefined,
+  ) {
+    const latest = editorsByChangeId.get(changeId);
+    if (latest === undefined) {
+      return;
+    }
+    const questions = isProposal
+      ? latest.card.proposed_revision?.ambiguities ?? []
+      : latest.card.ambiguities ?? [];
+    const answers = isProposal ? latest.proposalAnswers : latest.draftAnswers;
+    const amb = questions.find((q) => q.id === questionId);
+    const selected = Object.prototype.hasOwnProperty.call(answers, questionId)
+      ? answers[questionId]
+      : "";
+    const isCustomSelected =
+      selected.trim() !== "" && !(amb?.options.includes(selected) ?? false);
+
+    if (isProposal) {
+      const next = { ...latest.proposalCustomAnswerInputs };
+      if (value === undefined || (value === "" && !isCustomSelected)) {
+        delete next[questionId];
+      } else {
+        next[questionId] = value;
+      }
+      editorsByChangeId.set(changeId, {
+        ...latest,
+        proposalCustomAnswerInputs: next,
+        confirmError: null,
       });
+    } else {
+      const next = { ...latest.customAnswerInputs };
+      if (value === undefined || (value === "" && !isCustomSelected)) {
+        delete next[questionId];
+      } else {
+        next[questionId] = value;
+      }
+      editorsByChangeId.set(changeId, {
+        ...latest,
+        customAnswerInputs: next,
+        confirmError: null,
+      });
+    }
+    syncAllRegions();
+  }
+
+  function selectQuestionAnswer(
+    changeId: string,
+    isProposal: boolean,
+    questionId: string,
+    option: string,
+    immediate = false,
+  ) {
+    const latest = editorsByChangeId.get(changeId);
+    if (latest === undefined) {
+      return;
+    }
+    const scopeKey = questionScopeKey(changeId, isProposal);
+    const errMap = questionErrorsByScope.get(scopeKey);
+    if (errMap !== undefined) {
+      errMap.delete(questionId);
+      if (errMap.size === 0) {
+        questionErrorsByScope.delete(scopeKey);
+      }
+    }
+
+    let nextPreserved = latest.preservedDraft;
+    if (nextPreserved !== null) {
+      const filtered = nextPreserved.items.filter(
+        (entry) => entry.questionChoice?.questionId !== questionId
+      );
+      if (filtered.length !== nextPreserved.items.length) {
+        nextPreserved =
+          filtered.length > 0
+            ? { fromRevision: nextPreserved.fromRevision, items: filtered }
+            : null;
+      }
+    }
+
+    if (isProposal) {
+      editorsByChangeId.set(changeId, {
+        ...latest,
+        proposalAnswers: { ...latest.proposalAnswers, [questionId]: option },
+        preservedDraft: nextPreserved,
+        confirmError: null,
+      });
+    } else {
+      editorsByChangeId.set(changeId, {
+        ...latest,
+        draftAnswers: { ...latest.draftAnswers, [questionId]: option },
+        preservedDraft: nextPreserved,
+        confirmError: null,
+      });
+    }
+
+    const questions = isProposal
+      ? latest.card.proposed_revision?.ambiguities ?? []
+      : latest.card.ambiguities ?? [];
+    const amb = questions.find((q) => q.id === questionId);
+    const serverPendingMap = isProposal
+      ? latest.card.proposed_revision?.pending_answers
+      : latest.card.pending_answers;
+    const serverPendingVal = isPlainObject(serverPendingMap)
+      ? serverPendingMap[questionId]
+      : undefined;
+    const serverDraftMap = isProposal
+      ? latest.card.proposed_revision?.draft_answers
+      : latest.card.draft_answers;
+    const serverDraftVal = isPlainObject(serverDraftMap)
+      ? serverDraftMap[questionId]
+      : undefined;
+    const inFlightVal = inFlightQuestionsByScope.get(scopeKey)?.get(questionId);
+    const needsServerSync =
+      (amb !== undefined && answerNeedsProcessing(amb, option)) ||
+      (serverPendingVal !== undefined && serverPendingVal !== option) ||
+      (serverDraftVal !== undefined && serverDraftVal !== option) ||
+      (inFlightVal !== undefined && inFlightVal !== option);
+
+    if (!needsServerSync) {
+      const queued = queuedQuestionChoices.get(scopeKey);
+      if (queued !== undefined) {
+        queued.delete(questionId);
+        if (queued.size === 0) {
+          queuedQuestionChoices.delete(scopeKey);
+          const timer = questionSyncTimers.get(scopeKey);
+          if (timer !== undefined) {
+            window.clearTimeout(timer);
+            questionSyncTimers.delete(scopeKey);
+          }
+        }
+      }
+      syncAllRegions();
       return;
     }
 
-    const ed = getActiveEditor();
-    const activeEditorReq = getEditorRequest(ed?.card.change_id ?? null);
-    const onChanges = currentView.kind === "changes";
-    const hasChangesOrEditor =
-      changeList !== null && (changeList.changes.length > 0 || editorsByChangeId.size > 0);
-    const changesLabel = hasChangesOrEditor ? "Changes" : "Describe";
-    const changesNav =
-      !onChanges || changeList === null || hasChangesOrEditor
-        ? {
-            id: "highbay-nav-changes",
-            label: changesLabel,
-            active: onChanges,
-            onClick: showChanges,
-          }
-        : null;
+    let queued = queuedQuestionChoices.get(scopeKey);
+    if (queued === undefined) {
+      queued = new Map<string, string>();
+      queuedQuestionChoices.set(scopeKey, queued);
+    }
+    queued.set(questionId, option);
 
-    const newChangeNav =
-      changeList !== null && changeList.changes.length > 0
-        ? {
-            active: currentView.kind === "new",
-            disabled: sessionState !== "active",
-            primary: primaryActionId === "highbay-new-change",
-            onClick: openNewChange,
-          }
-        : null;
-
-    // Team stays first inside Inspect so Tab from Inspect lands on #highbay-nav-team.
-    const references = [
-      {
-        id: "highbay-nav-team",
-        label: "Team",
-        active: currentView.kind === "team",
-        onClick: openTeam,
-      },
-      {
-        id: "highbay-nav-story",
-        label: "Story",
-        active: currentView.kind === "story",
-        onClick: openStory,
-      },
-      {
-        id: "highbay-nav-live",
-        label: "Live target",
-        active: currentView.kind === "live",
-        onClick: openLive,
-      },
-    ];
-
-    const journey = currentView.kind !== "new" ? computeJourneySteps() : [];
-
-    const subjects = describeDisplayedSubjects();
-    const run = resolveDisplayedVerificationRun();
-    const review = displayedApprovalReview();
-    const onApproval = currentView.kind === "change" && currentView.stage === "approve";
-    const onAgree = currentView.kind === "change" && currentView.stage === "agree";
-    const onBuild = currentView.kind === "change" && currentView.stage === "build";
-    const onArch = currentView.kind === "change" && currentView.stage === "arch";
-    const onVerify = currentView.kind === "change" && currentView.stage === "verify";
-
-    const fresh = run !== null && approvalReviewFresh(run);
-    const teamError = teamFactsError();
-    const teamLoading = hasPending("get_team", "");
-    const teamStarting = hasPending("start_team_agents", "");
-    const teamRoles = teamSnapshot?.roles ?? [];
-    const guide = connectedGuide();
-    const guideHasTerminal = guide?.has_terminal ?? false;
-    const teamNeedsYou = teamRoles.find((role) => role.state === "needs_you");
-    const teamStatusUnknown = teamRoles.some(
-      (role) => role.state === "error" || (role.state === "unknown" && (role.role !== "guide" || guideHasTerminal))
-    );
-
-    const proposal = ed?.card.proposed_revision;
-    const revisionTarget =
-      ed === null
-        ? null
-        : proposal !== undefined
-        ? answersNeedingRevision(proposal.ambiguities, ed.proposalAnswers).length > 0
-          ? "#highbay-proposal-revision-needed"
-          : null
-        : answersNeedingRevision(ed.card.ambiguities, ed.draftAnswers).length > 0
-        ? "#highbay-confirm-revision-needed"
-        : null;
-
-    const edHasUnsaved =
-      ed !== null &&
-      (isEditorDirtyState(ed) ||
-        ed.formError !== null ||
-        (activeEditorReq !== null && ROUTES[activeEditorReq].method !== "GET"));
-    const showingInitialization =
-      onChanges &&
-      !edHasUnsaved &&
-      listError === null &&
-      changeList?.initializing_phase !== undefined &&
-      changeList.changes.length === 0;
-    const storyDraftAttention =
-      changeList?.draft_state === "story_failed" && guide?.state !== "working";
-    const hideEmptyWelcomeSlots =
-      (onChanges || currentView.kind === "new") &&
-      !edHasUnsaved &&
-      listError === null &&
-      (lastOpenAttempt === null || !cardLoadErrors.has(lastOpenAttempt)) &&
-      (currentView.kind === "new" ||
-        (changeList !== null &&
-          changeList.changes.length === 0 &&
-          !storyDraftAttention &&
-          teamError === null &&
-          !teamLoading &&
-          !teamStarting &&
-          teamSnapshot !== null &&
-          teamNeedsYou === undefined &&
-          !teamStatusUnknown &&
-          (guide === undefined || guide.state !== "starting")));
-    const showSlots = !showingInitialization && !hideEmptyWelcomeSlots;
-
-    let attention = "Nothing now.";
-    let next: React.ReactNode = null;
-    if (onApproval) {
-      attention =
-        review?.approval.state === "blocked"
-          ? "Approval unavailable."
-          : review?.approval.state === "unverified"
-          ? "Saved approval needs checking."
-          : review?.approval.state === "recorded"
-          ? "Your approval is recorded."
-          : fresh
-          ? "Decide whether this verified result may be promoted."
-          : "Check the owner’s current approval requirements.";
-      next =
-        review?.approval.state === "available" && run !== null ? (
-          <>
-            <Button
-              id="highbay-cp5-approve"
-              variant={primaryActionId === "highbay-cp5-approve" ? "primary" : "secondary"}
-              disabled={!fresh || activeEditorReq !== null}
-              aria-describedby={!fresh ? "highbay-cp5-observation-status" : undefined}
-              onClick={() => handleApprove(run)}
-            >
-              {activeEditorReq !== null ? "Approving…" : "Approve this result"}
-            </Button>
-            <span className="highbay-frame-action-binding">Run {run.run_id.slice(0, 12)}</span>
-          </>
-        ) : review?.approval.state === "recorded" ? (
-          <span>Review the current build before merging.</span>
-        ) : review?.approval.state === "blocked" ? (
-          <Button onClick={() => focusResult("#highbay-cp5-approve-blocked")}>
-            Review requirements
-          </Button>
-        ) : review?.approval.state === "unverified" ? (
-          <span>Check current approval.</span>
-        ) : (
-          <span>Read current requirements.</span>
-        );
-
-      if (review?.approval.state === "recorded" && run !== null) {
-        const build = knownTakingBuild(run.change_id);
-        if (build === null) {
-          next = (
-            <Button
-              disabled={activeEditorReq !== null || hasPending("get_build", run.change_id)}
-              onClick={() => readBuild(run.change_id)}
-            >
-              Read current build
-            </Button>
-          );
-        } else if (build.in_force && runBelongsToBuild(run.change_id, build, run)) {
-          switch (build.taking.state) {
-            case "merged":
-              attention = "The approved build is merged.";
-              next = <span>Describe the next change when you are ready.</span>;
-              break;
-            case "passed":
-              next = (
-                <MergePrimaryAction
-                  id="highbay-cp5-merge"
-                  primary={primaryActionId === "highbay-cp5-merge"}
-                  controls={mergeControls(run)}
-                />
-              );
-              break;
-            case "dropped":
-              attention = "This build was dropped. Your saved approval remains readable.";
-              next = <span>Review the current agreement before building again.</span>;
-              break;
-          }
-        }
-      }
-      const newer = run !== null ? newerCheckFor(run) : null;
-      if (newer !== null) {
-        if (review?.approval.state === "blocked") {
-          attention = "A newer check is available.";
-        }
-        next = (
-          <>
-            <Button
-              id="highbay-cp5-review-latest"
-              variant={
-                primaryActionId === "highbay-cp5-review-latest" ? "primary" : "default"
-              }
-              disabled={activeEditorReq !== null}
-              onClick={() => reviewSavedCheck(newer)}
-            >
-              Review latest check
-            </Button>
-            {next}
-          </>
-        );
-      }
-      if (run !== null && hasPending("merge_change", run.change_id)) {
-        attention = "Merging the approved result.";
-        next = (
-          <MergePrimaryAction
-            id="highbay-cp5-merge"
-            primary={primaryActionId === "highbay-cp5-merge"}
-            controls={mergeControls(run)}
-          />
-        );
-      }
-    } else if (
-      (onAgree || onBuild) &&
-      ed !== null &&
-      (revisionTarget !== null || (proposal !== undefined && ed.card.status === "confirmed")) &&
-      ed.incomingCard === null &&
-      sessionState === "active" &&
-      activeEditorReq === null &&
-      !cardLoadErrors.has(ed.card.change_id) &&
-      !hasPending("merge_change", ed.card.change_id)
-    ) {
-      if (revisionTarget !== null) {
-        attention = "Ask your coding agent to revise the draft for your selected answers.";
-        next = (
-          <Button
-            id="highbay-review-revision-request"
-            variant={
-              primaryActionId === "highbay-review-revision-request" ? "primary" : "secondary"
-            }
-            onClick={() => {
-              if (!onAgree) showChangeEditor("agree");
-              focusResult(revisionTarget);
-            }}
-          >
-            Review revision request
-          </Button>
-        );
-      } else {
-        attention = "Adopt or decline the proposed revision.";
-        next = (
-          <Button
-            id="highbay-review-proposal"
-            variant={primaryActionId === "highbay-review-proposal" ? "primary" : "secondary"}
-            onClick={() => {
-              if (!onAgree) showChangeEditor("agree");
-              focusResult("#highbay-proposal");
-            }}
-          >
-            Review proposed revision
-          </Button>
-        );
-      }
-    } else if (onBuild && ed !== null && isResolvingDefaultStage(ed.card.change_id)) {
-      attention = "Reading this change’s build and latest check.";
-      next = <span>Wait for the current status to load.</span>;
-    } else if (onBuild && ed !== null) {
-      const build =
-        buildChangeId === ed.card.change_id && buildSnapshot?.state === "started"
-          ? buildSnapshot
-          : null;
-      if (buildReadError !== null && (ed.card.status === "confirmed" || build !== null)) {
-        attention = "Current build facts could not be read.";
-        next = <span>Refresh Build below to read its current state.</span>;
-      } else if (build !== null) {
-        const tests = build.test_writer.tests;
-        if (!build.in_force) {
-          attention = "This build belongs to an earlier agreement.";
-          next = <span>Review the current agreement before deciding to build again.</span>;
-        } else if (build.taking.state === "dropped") {
-          attention = "This build was dropped.";
-          next = <span>Your coding agent prepares a fresh revision before another build.</span>;
-        } else if (build.taking.state === "merged") {
-          attention = "The verified commits are merged.";
-          next = <span>Describe the next change when you are ready.</span>;
-        } else if (tests.state === "needs_changes") {
-          attention =
-            teamError !== null || teamSnapshot === null || teamStatusUnknown
-              ? "Team status unknown."
-              : "Nothing now.";
-          next = <span>The test writer corrects the tests and reports again.</span>;
-        } else if (tests.state === "could_not_run") {
-          attention = "The tests could not be checked.";
-          next = <span>{tests.step}</span>;
-        } else if (build.taking.state === "passed") {
-          const approved = buildApprovalRun(ed.card);
-          attention =
-            approved !== null ? "Your approval is recorded." : "A verification of this build passed.";
-          next =
-            approved !== null && mergeControls(approved).eligible ? (
-              <MergePrimaryAction
-                id="highbay-build-merge"
-                primary={primaryActionId === "highbay-build-merge"}
-                controls={mergeControls(approved)}
-              />
-            ) : approved !== null ? (
-              <Button onClick={() => refreshMergeState(approved)}>Check current approval</Button>
-            ) : (
-              <span>Review the saved result below before approving it.</span>
-            );
-        } else if (tests.state === "reported") {
-          attention = "Highbay is checking the reported tests.";
-          next = <span>Wait for Highbay's verdict.</span>;
-        } else {
-          const assignmentsRead =
-            build.builder.read &&
-            (build.test_writer.read || tests.state === "accepted" || tests.state === "not_used");
-          attention =
-            teamError !== null || teamSnapshot === null || teamStatusUnknown
-              ? "Team status unknown."
-              : assignmentsRead
-              ? "Nothing now."
-              : "A worker assignment is unread.";
-          next = (
-            <span>
-              {tests.state === "accepted" || tests.state === "not_used"
-                ? "The builder implements and verifies the change."
-                : "The test writer prepares and reports the tests."}
-            </span>
-          );
-        }
-      }
-      if (hasPending("merge_change", ed.card.change_id)) {
-        attention = "Merging the approved result.";
-        next = (
-          <MergePrimaryAction
-            id="highbay-build-merge"
-            primary={primaryActionId === "highbay-build-merge"}
-            controls={mergeControls(buildApprovalRun(ed.card))}
-          />
-        );
-      }
-      if (next !== null && teamError === null && teamNeedsYou !== undefined) {
-        attention = teamRoles
-          .filter((role) => role.state === "needs_you")
-          .map((role) => teamAttentionText(role))
-          .join(". ");
-      }
-    } else if (onVerify) {
-      const displayedRun = resolveDisplayedVerificationRun();
-      if (displayedRunNeedsBuilderFix(displayedRun)) {
-        if (displayedRun !== null && runRequestErrors.has(displayedRun.run_id)) {
-          attention = "Could not refresh this check’s status.";
-          next = <span>Use Check status in Verify below before acting on this check.</span>;
-        } else {
-          attention = "This check did not pass.";
-          next = <span>Message Builder in Verify below to fix the issue and run another check.</span>;
-        }
-      } else {
-        attention = "Read the saved test evidence, then review the result for approval.";
-        next = (
-          <Button
-            id="highbay-verify-review-result"
-            variant={primaryActionId === "highbay-verify-review-result" ? "primary" : "secondary"}
-            onClick={openApproval}
-          >
-            Review result
-          </Button>
-        );
-      }
+    const existingTimer = questionSyncTimers.get(scopeKey);
+    if (existingTimer !== undefined) {
+      window.clearTimeout(existingTimer);
+      questionSyncTimers.delete(scopeKey);
     }
 
-    if (next === null) {
-      attention =
-        teamNeedsYou !== undefined
-          ? teamRoles
-              .filter((role) => role.state === "needs_you")
-              .map((role) => teamAttentionText(role))
-              .join(". ")
-          : teamLoading || teamSnapshot === null
-          ? "Waiting for Team status."
-          : teamStatusUnknown
-          ? "Team status unknown."
-          : "Nothing now.";
-      let step: string | React.ReactElement;
-      if (sessionState !== "active") {
-        attention = "The session ended.";
-        step =
-          "Run highbay in your project folder or invoke /highbay in your coding agent to open Highbay views.";
-      } else if (listError !== null) {
-        attention = "The changes could not be read.";
-        step = onChanges
-          ? "Choose Read the changes again below."
-          : "Open " + changesLabel + " to retry reading changes.";
-      } else if (waitTroubleShown) {
-        attention = "Updates are unavailable.";
-        step = "Wait for Highbay to reconnect.";
-      } else if (teamError !== null) {
-        attention = "Team status could not be read.";
-        step =
-          currentView.kind === "team"
-            ? "Choose Retry team read below."
-            : "Open Team to retry reading roles.";
-      } else if (
-        lastOpenAttempt !== null &&
-        lastOpenAttempt !== ed?.card.change_id &&
-        cardLoadErrors.has(lastOpenAttempt)
-      ) {
-        attention = "The Change Card could not be opened.";
-        step = onChanges
-          ? "Try opening the change again below."
-          : "Open " + changesLabel + " and try opening the change again.";
-      } else if (ed !== null && cardLoadErrors.has(ed.card.change_id)) {
-        attention = "The latest saved Change Card could not be read.";
-        step =
-          activeEditorReq !== null ? (
-            "Wait for the current Change Card request."
-          ) : (onAgree || onBuild) && ed.formError !== null ? (
-            "Choose Load Latest Card to review the saved card alongside your edits."
-          ) : (
-            <Button onClick={handleLoadLatestCard}>Load Latest Card</Button>
-          );
-      } else if (onChanges) {
-        if (activeEditorReq === "get_change") {
-          step = "Wait for the Change Card to open.";
-        } else if (changeList === null) {
-          step = "Wait for Highbay to read the changes.";
-        } else if (changeList.changes.length > 0) {
-          step = "Open a change from the list below, or start a new change.";
-        } else if (changeList.initializing_phase !== undefined) {
-          step = "Wait for Highbay to finish preparing the project.";
-        } else if (teamLoading || teamSnapshot === null) {
-          step = "Wait for Team status.";
-        } else if (guide === undefined) {
-          step = "Describe what you want to build below to start Guide.";
-        } else if (guide.state === "starting") {
-          step = "Wait for Guide to start.";
-        } else if (guide.state === "needs_you") {
-          step = guideHasTerminal
-            ? "Open Guide terminal to answer its prompt, or reply in Team conversation."
-            : "Reply to Guide in Team conversation.";
-        } else if (guide.state === "error" || (guideHasTerminal && guide.state === "unknown")) {
-          if (teamNeedsYou === undefined) {
-            attention = guide.state === "unknown" ? "Guide status unknown." : "Guide reported an error.";
-          }
-          step = "Open Team or Guide terminal to check Guide’s status.";
-        } else if (guide.state === "working" || changeList.draft_state === "evaluating_story") {
-          step = "Wait for Guide to propose the Change Card.";
-        } else if (changeList.draft_state === "story_failed") {
-          if (teamNeedsYou === undefined) attention = "Story check needs attention.";
-          step = "Ask Guide below or in Team conversation to fix the Story and propose the Change Card.";
-        } else if (changeList.draft_state !== undefined) {
-          step = "Wait for Guide to propose the Change Card, or message Guide in Team conversation.";
-        } else {
-          step = "Describe what you want to build below.";
-        }
-      } else if (onAgree && ed !== null) {
-        if (activeEditorReq !== null && activeEditorReq !== "confirm_intent") {
-          step = "Wait for the current Change Card request.";
-        } else if (ed.incomingCard !== null) {
-          attention = "A newer saved revision is available.";
-          step = "Choose Switch to Incoming Card to review it and keep your unsaved edits.";
-        } else if (ed.card.proposed_revision !== undefined) {
-          attention = "A proposed revision is waiting for your decision.";
-          step = "Review the proposal below, then choose Adopt or Decline.";
-        } else if (ed.formError?.source === "request") {
-          attention = "The Change Card request failed.";
-          step = "Choose Load Latest Card to review the saved card alongside your edits.";
-        } else if (ed.card.status === "needs_confirmation") {
-          const unanswered = unansweredQuestions(ed);
-          const question = unanswered[0];
-          const exampleIssue = firstIncompleteExample(ed);
-          const confirming = activeEditorReq === "confirm_intent";
-          if (question !== undefined) {
-            attention =
-              unanswered.length === 1
-                ? "1 question to answer."
-                : unanswered.length + " questions to answer.";
-            step = (
-              <Button
-                id="highbay-cp1-next-question"
-                variant={primaryActionId === "highbay-cp1-next-question" ? "primary" : "secondary"}
-                onClick={() => focusDraftQuestion(question.id)}
-              >
-                Jump to unanswered question
-              </Button>
-            );
-          } else if (exampleIssue !== null) {
-            attention = "An example needs " + exampleIssue.label + ".";
-            step = (
-              <Button
-                id="highbay-cp1-next-example"
-                variant={primaryActionId === "highbay-cp1-next-example" ? "primary" : "secondary"}
-                onClick={() => focusDraftExample(exampleIssue)}
-              >
-                Review example
-              </Button>
-            );
-          } else {
-            attention = confirming ? "Saving your agreement." : "Ready to confirm intent.";
-            step = (
-              <Button
-                id="highbay-cp1-next-confirm"
-                variant={primaryActionId === "highbay-cp1-next-confirm" ? "primary" : "secondary"}
-                disabled={confirming}
-                onClick={handleConfirmSubmit}
-              >
-                {confirming ? "Confirming…" : "Confirm intent"}
-              </Button>
-            );
-          }
-        } else if (ed.preservedDraft !== null) {
-          attention = "You have edits from an earlier revision.";
-          step = "Review the saved card and reapply any of the preserved edits you still need.";
-        } else if (isDraftDirty(ed.card, ed.draftAnswers, ed.draftExamples)) {
-          attention = "You have unsaved refinements.";
-          step = "Save or discard your refinements below.";
-        } else {
-          step = (
-            <Button
-              id="highbay-agree-continue-build"
-              variant={primaryActionId === "highbay-agree-continue-build" ? "primary" : "secondary"}
-              onClick={() => {
-                showChangeEditor("build");
-                focusResult("#highbay-build-title");
-              }}
-            >
-              Review Agreement details, then Continue to Build
-            </Button>
-          );
-        }
-      } else if (onBuild && ed !== null) {
-        if (ed.card.status !== "confirmed") {
-          attention = "This change needs confirmation.";
-          step = "Confirm the Change Card in Agree before starting a build.";
-        } else {
-          step = "Review the Build controls below for this change.";
-        }
-      } else if (onArch && ed !== null) {
-        const card = ed.card;
-        if (card.status !== "confirmed") {
-          attention = "This change needs confirmation.";
-          step = "Confirm the Change Card in Agree to preview its architecture.";
-        } else if (hasPending("preview_architecture", card.change_id)) {
-          step = "Wait for Highbay to evaluate the design.";
-        } else if (previewErrors.has(card.change_id)) {
-          attention = "The architecture preview could not be loaded.";
-          step = "Use Evaluate the design below to try again.";
-        } else {
-          step = (
-            <Button
-              id="highbay-arch-continue-build"
-              variant={primaryActionId === "highbay-arch-continue-build" ? "primary" : "secondary"}
-              onClick={() => {
-                showChangeEditor("build");
-                focusResult("#highbay-build-title");
-              }}
-            >
-              Continue to Build
-            </Button>
-          );
-        }
-      } else if (currentView.kind === "team") {
-        step = teamStarting
-          ? "Wait for workers to start."
-          : teamLoading || teamSnapshot === null
-          ? "Wait for Team status."
-          : teamNeedsYou === undefined && teamWorkersHaveWork()
-          ? "Use Start workers to bring up missing build workers."
-          : guide === undefined
-          ? "Send a message in Team conversation to start Guide."
-          : teamRoles.some((role) => role.has_terminal)
-          ? "Review role status and open a role terminal or message an agent."
-          : "Review role status below.";
-      } else if (currentView.kind === "story") {
-        if (storyEvaluationError !== null) {
-          attention = "The Story draft could not be read.";
-          step = "Choose Read the draft again below.";
-        } else {
-          step =
-            storyEvaluation === null
-              ? "Wait for Highbay to read the Story draft."
-              : storyEvaluation.state === "none"
-              ? "Ask your coding agent to refresh the Story."
-              : storyEvaluation.state === "running"
-              ? "Wait for the Story evaluation."
-              : storyEvaluation.state === "failed"
-              ? "Ask your coding agent to fix the Story and refresh it."
-              : "Review the current draft and any saved Story below.";
-        }
-      } else if (currentView.kind === "live") {
-        if (liveTargetError !== null || modelConnectionError !== null) {
-          attention =
-            liveTargetError !== null
-              ? "The live target could not be read."
-              : "The model connection could not be read.";
-          step =
-            liveTargetError !== null
-              ? "Choose Read the live target again below."
-              : "Choose Read the model connection again below.";
-        } else {
-          const target = liveTarget?.live_target;
-          step =
-            target === undefined
-              ? "Wait for Highbay to read the live target."
-              : target.state === "running"
-              ? "Review the running service and its prompt drafts below."
-              : target.state === "starting"
-              ? "Wait for the live target to start."
-              : target.state === "none"
-              ? "Ask the builder to start a live target to try prompts."
-              : "Review the last live target’s status below.";
-        }
-      } else {
-        step = "Open " + changesLabel + " to find a change.";
-      }
-      next = typeof step === "string" ? <span>{step}</span> : step;
-    }
-
-    const agreedCard =
-      ed !== null &&
-      ed.card.status === "confirmed" &&
-      ((currentView.kind !== "changes" && currentView.kind !== "new") || edHasUnsaved)
-        ? ed.card
-        : null;
-
-    const messages = teamConversation?.messages ?? [];
-    const unreadCount = Math.max(0, messages.length - seenMessageCount);
-    const anyTerminalRole =
-      openTerminalRole ??
-      teamRoles.find((r) => r.state === "needs_you" && r.has_terminal)?.role ??
-      teamRoles.find((r) => r.has_terminal)?.role ??
-      null;
-
-    navEl.hidden = false;
-    const hideNextForSheet = isNarrowViewport() && mobileSurface !== "stage";
-
-    flushSync(() => {
-      navRoot.render(
-        <WorkspaceFrame
-          project={projectName ?? "Project"}
-          changesNav={changesNav}
-          newChangeNav={newChangeNav}
-          journey={journey}
-          references={references}
-          mobileConversation={{
-            active: mobileSurface === "conversation",
-            unreadCount,
-            messageCount: messages.length,
-            onClick: (invoker) => {
-              if (mobileSurface === "conversation") {
-                mobileSurface = "stage";
-                syncHistoryState("replace");
-                syncAllRegions();
-                invoker.focus();
-              } else {
-                openConversationSurface(invoker);
-                syncAllRegions();
-                document.getElementById("highbay-composer-input")?.focus();
-              }
-            },
-          }}
-          mobileTerminal={
-            anyTerminalRole !== null
-              ? {
-                  active: mobileSurface === "terminal",
-                  label:
-                    mobileSurface === "terminal"
-                      ? "Back to stage"
-                      : (anyTerminalRole === "guide"
-                          ? "Guide"
-                          : anyTerminalRole === "builder"
-                          ? "Builder"
-                          : "Test writer") + " terminal",
-                  onClick: (invoker) => {
-                    if (mobileSurface === "terminal") {
-                      mobileSurface = "stage";
-                      syncHistoryState("replace");
-                      syncAllRegions();
-                      invoker.focus();
-                    } else {
-                      openRoleTerminal(anyTerminalRole, invoker);
-                    }
-                  },
-                }
-              : null
-          }
-          agreed={agreedCard?.summary ?? null}
-          onReadFullSummary={agreedCard !== null ? handleReadFullSummary : null}
-          showSlots={showSlots}
-          hideNextForSheet={hideNextForSheet}
-          attention={attention}
-          next={next}
-          diagnosticsOpen={traceOpen}
-          onToggleDiagnostics={() => {
-            traceOpen = !traceOpen;
-            if (traceOpen && tracePage === null) loadTracePage();
-            syncAllRegions();
-          }}
-          details={
-            subjects.length >= 1 ? (
-              <div
-                id="highbay-workspace-context"
-                className="highbay-workspace-context"
-                role="region"
-                aria-label="Displayed workspace subject"
-              >
-                {subjects.map((subj) => (
-                  <div
-                    key={subj.role}
-                    id={"highbay-context-" + subj.role}
-                    className="highbay-subject-item"
-                    data-subject-role={subj.role}
-                    data-change-id={subj.changeId}
-                    data-request-revision={subj.requestRevision}
-                  >
-                    <span className="highbay-subject-label">{subj.label}</span>{" "}
-                    <strong>{subj.stage}</strong>
-                    {subj.changeId ? (
-                      <>
-                        {" · "}
-                        <code>{subj.changeId}</code>
-                      </>
-                    ) : null}
-                    {subj.requestRevision ? (
-                      <>
-                        {" · "}
-                        <code>{subj.requestRevision.slice(0, 12)}</code>
-                      </>
-                    ) : null}
-                    {subj.detail ? (
-                      <>
-                        {" · "}
-                        <span>{subj.detail}</span>
-                      </>
-                    ) : null}
-                  </div>
-                ))}
-              </div>
-            ) : null
-          }
-        />
-      );
-    });
-    if (approvalWasFocused && document.getElementById("highbay-cp5-approve") === null) {
-      focusResult("#highbay-cp5-title");
-    }
-  }
-
-  function projectTitle(): string {
-    if (projectName === null) return "Highbay";
-    let step: string;
-    const ed = getActiveEditor();
-    if (sessionState !== "active") {
-      step = "Reopen project";
-    } else if (waitTroubleShown) {
-      step = "Reconnecting";
-    } else if (listError !== null) {
-      step = "Retry reading changes";
-    } else if (teamReadError !== null) {
-      step = "Refresh Team";
-    } else if (lastOpenAttempt !== null && cardLoadErrors.has(lastOpenAttempt)) {
-      step = "Retry opening change";
+    syncAllRegions();
+    if (immediate) {
+      void flushQuestionSync(changeId, isProposal);
     } else {
-      const attention = (["guide", "builder", "test_writer"] as const)
-        .map((role) =>
-          teamSnapshot?.roles.find((item) => item.role === role && item.state === "needs_you")
-        )
-        .find((role) => role !== undefined);
-      if (attention !== undefined) {
-        step = teamAttentionText(attention);
-      } else if (ed !== null && currentView.kind !== "new") {
-        if (ed.incomingCard !== null || ed.card.proposed_revision !== undefined) {
-          step = "Review proposed change";
-        } else if (ed.card.status === "needs_confirmation") {
-          step = "Confirm change";
-        } else if (isDraftDirty(ed.card, ed.draftAnswers, ed.draftExamples)) {
-          step = "Refine change";
-        } else {
-          step = "Review change";
-        }
-      } else if (changeList === null) {
-        step = "Opening project";
-      } else if (changeList.changes.length === 0 || currentView.kind === "new") {
-        const guide = connectedGuide();
-        if (changeList.initializing_phase !== undefined) {
-          step = "Preparing project";
-        } else if (changeList.draft_state === "story_failed" && guide?.state !== "working") {
-          step = "Story check failed";
-        } else if (guide?.state === "working" || changeList.draft_state !== undefined) {
-          step = "Drafting Change Card";
-        } else {
-          step = "Describe your change";
-        }
-      } else {
-        step = "Open a change";
-      }
+      const timerId = window.setTimeout(() => {
+        questionSyncTimers.delete(scopeKey);
+        void flushQuestionSync(changeId, isProposal);
+      }, QUESTION_DEBOUNCE_MS);
+      questionSyncTimers.set(scopeKey, timerId);
     }
-    return step + ": " + projectName;
   }
 
-  // collectAllUnsavedLines aggregates unsaved edits across all editorsByChangeId
-  // plus unsent composer/describe text for SessionEndedNotice.
-  function collectAllUnsavedLines(): string[] {
-    const lines: string[] = [];
-    for (const ed of editorsByChangeId.values()) {
-      const snap = snapshotUnsavedDraft(ed);
-      if (snap !== null) {
-        lines.push(...snap.lines);
-      }
+  function retryQuestionAnswer(changeId: string, isProposal: boolean, questionId: string) {
+    const latest = editorsByChangeId.get(changeId);
+    if (latest === undefined) {
+      return;
     }
-    if (describeText.trim() !== "") {
-      lines.push("[New change draft] " + describeText);
+    const answers = isProposal ? latest.proposalAnswers : latest.draftAnswers;
+    const val = Object.prototype.hasOwnProperty.call(answers, questionId)
+      ? answers[questionId]
+      : "";
+    if (val.trim() === "") {
+      return;
     }
-    if (composerDraft.text.trim() !== "") {
-      lines.push("[Conversation draft to " + composerDraft.to + "] " + composerDraft.text);
-    }
-    for (const [scope, draft] of composerDraftsByScope.entries()) {
-      if (scope !== activeComposerScope && draft.text.trim() !== "") {
-        lines.push("[Conversation draft (" + scope + ") to " + draft.to + "] " + draft.text);
-      }
-    }
-    return lines;
+    selectQuestionAnswer(changeId, isProposal, questionId, val, true);
   }
 
-  // waitingProposalItems lists Change Cards with unconfirmed intent or a waiting
-  // proposed_revision for the independent ProposalReviewQueue.
-  function waitingProposalItems(excludeChangeId: string | null) {
-    return (changeList?.changes ?? []).filter(
-      (item) =>
-        item.change_id !== excludeChangeId &&
-        (item.status === "needs_confirmation" || item.proposed_revision !== undefined)
-    );
-  }
-
-  function syncNoticeRegion(primaryAttentionRole: TeamRoleState["role"] | null = resolvePrimaryAttentionRole()) {
-    document.title = projectTitle();
-    const dirtyIds = Array.from(dirtyChangeIds());
-    const showGlobalProposalQueue =
-      sessionState === "active" &&
-      currentView.kind !== "new" &&
-      currentView.kind !== "changes";
-    const globalQueueItems = showGlobalProposalQueue
-      ? waitingProposalItems(currentView.kind === "change" ? currentView.changeId : null)
-      : [];
-
-    flushSync(() => {
-      noticeRoot.render(
-        <>
-          {sessionState === "active" || sessionState === "ended" ? (
-            <UpdateBanner
-              available={updateStatus}
-              progress={updateProgress}
-              uiBuildChanged={uiBuildChanged}
-              hasUnsavedInput={hasUnsavedPageInput()}
-              disabled={sessionState !== "active"}
-              onInstall={applyServerUpdate}
-              onCheckRestart={(targetVersion) => {
-                void waitForUpdatedServer(targetVersion);
-              }}
-              onReload={() => window.location.reload()}
-            />
-          ) : null}
-          {pendingLinkFragment !== null ? (
-            <Alert id="highbay-pending-link" role="status">
-              <p>
-                You opened a new Highbay link in this tab. Save or discard your edits, then choose
-                Open link.
-              </p>
-              {hasPendingEditorSave() ? <p>Wait for the current save to finish.</p> : null}
-              {Array.from(editorsByChangeId.values()).some(
-                (entry) => Object.keys(entry.proposalAnswers).length > 0
-              ) ? (
-                <p>
-                  For proposal answers, choose Adopt this revision or Discard proposal answers.
-                  Discard clears your answers without declining the proposal.
-                </p>
-              ) : null}
-              {dirtyIds.length > 0 ? (
-                <div className="highbay-field-row">
-                  <span>Unsaved Change Card drafts:</span>
-                  {dirtyIds.map((id) => (
-                    <Button key={id} variant="ghost" onClick={() => openChange(id, "agree")}>
-                      {"Open " + id}
-                    </Button>
-                  ))}
-                </div>
-              ) : null}
-              {modelDraftDirty ? (
-                <p>For the model choice, choose Apply or Discard model edits.</p>
-              ) : null}
-              <p>
-                The link expires two minutes after it was printed, even while you finish your edits.
-              </p>
-              <div className="highbay-field-row">
-                <Button
-                  id="highbay-open-pending-link"
-                  disabled={hasUnsavedPageInput()}
-                  onClick={openPendingLink}
-                >
-                  Open link
-                </Button>
-                {hasUnsavedPageInput() && !hasPendingEditorSave() ? (
-                  <Button
-                    id="highbay-discard-all-drafts"
-                    variant="ghost"
-                    onClick={discardAllPageDrafts}
-                  >
-                    Discard all unsaved drafts
-                  </Button>
-                ) : null}
-              </div>
-            </Alert>
-          ) : null}
-          {sessionState === "ended" ? (
-            <SessionEndedNotice unsavedLines={collectAllUnsavedLines()} />
-          ) : null}
-          {sessionState === "active" || sessionState === "ended" ? (
-            <GlobalTeamAttention
-              snapshot={teamSnapshot}
-              lastRead={teamFactsError() !== null}
-              disabled={sessionState !== "active"}
-              openTerminalRole={isTerminalVisible() && !terminalObserveMode ? openTerminalRole : null}
-              primaryRole={primaryAttentionRole}
-              onOpenTerminal={(role, invoker) => openRoleTerminal(role, invoker, false)}
-              onMessageRole={(role) => focusComposerForRole(role)}
-              onFocusedControlRemoved={focusCurrentViewHeading}
-            />
-          ) : null}
-          {globalQueueItems.length > 0 ? (
-            <ProposalReviewQueue
-              items={globalQueueItems}
-              disabled={sessionState !== "active"}
-              onOpenChange={(id) => openChange(id, "agree")}
-            />
-          ) : null}
-          {teamActionError !== null && currentView.kind !== "team" ? (
-            <Alert id="highbay-team-action-error" variant="destructive" role="alert">
-              {teamActionError}
-            </Alert>
-          ) : null}
-        </>
+  function restorePreservedItem(changeId: string, itemKey: string) {
+    const latest = editorsByChangeId.get(changeId);
+    if (latest === undefined || latest.preservedDraft === null) {
+      return;
+    }
+    const item = latest.preservedDraft.items.find((entry) => entry.key === itemKey);
+    if (item === undefined) {
+      return;
+    }
+    const remaining = latest.preservedDraft.items.filter((entry) => entry.key !== itemKey);
+    const nextPreserved: PreservedDraft | null =
+      remaining.length > 0
+        ? { fromRevision: latest.preservedDraft.fromRevision, items: remaining }
+        : null;
+    const onProposal = latest.viewingProposal && latest.card.proposed_revision !== undefined;
+    if (item.questionChoice !== undefined) {
+      editorsByChangeId.set(changeId, {
+        ...latest,
+        preservedDraft: nextPreserved,
+        confirmError: null,
+      });
+      selectQuestionAnswer(
+        changeId,
+        onProposal,
+        item.questionChoice.questionId,
+        item.questionChoice.answer,
+        true
       );
+      return;
+    }
+    if (item.examplePatch === undefined) {
+      editorsByChangeId.set(changeId, { ...latest, preservedDraft: nextPreserved });
+      syncAllRegions();
+      return;
+    }
+    const patch = item.examplePatch;
+    const baseList = onProposal ? latest.proposalExamples : latest.draftExamples;
+    const idx = baseList.findIndex((ex) => ex.id === patch.id);
+    const updatedExamples =
+      idx >= 0
+        ? baseList.map((ex, i) => (i === idx ? { ...patch } : ex))
+        : [...baseList, { ...patch }];
+    editorsByChangeId.set(changeId, {
+      ...latest,
+      ...(onProposal
+        ? { proposalExamples: updatedExamples }
+        : { draftExamples: updatedExamples }),
+      preservedDraft: nextPreserved,
+      confirmError: null,
     });
+    syncAllRegions();
   }
 
-  function revisionBuildNotice(card: ChangeCardResult): string | null {
-    if (card.status !== "confirmed") return null;
-    const known =
-      buildChangeId === card.change_id &&
-      buildSnapshot !== null &&
-      buildReadError === null &&
-      !waitTroubleShown;
-    if (!known || buildSnapshot === null) {
-      return (
-        "Changing the agreed revision leaves any existing build on the earlier revision. " +
-        "Starting a new build replaces its assignments; when it uses a test writer, its report " +
-        "and verdict reset and its tests need acceptance again before verification."
-      );
+  async function flushQuestionSync(changeId: string, isProposal: boolean) {
+    const scopeKey = questionScopeKey(changeId, isProposal);
+    const timer = questionSyncTimers.get(scopeKey);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      questionSyncTimers.delete(scopeKey);
     }
-    if (
-      buildSnapshot.state !== "started" ||
-      !buildSnapshot.in_force ||
-      buildSnapshot.request_revision !== card.request_revision
-    ) {
-      return null;
+    if (questionSyncRunning.has(scopeKey)) {
+      return;
     }
-    if (buildSnapshot.test_writer.tests.state === "not_used") {
-      return (
-        "Changing the agreed revision leaves this build on the earlier revision. " +
-        "Start a new build to update the builder’s assignment. " +
-        "Verification keeps using the stored verification settings."
-      );
+    questionSyncRunning.add(scopeKey);
+    try {
+      while (true) {
+        const queued = queuedQuestionChoices.get(scopeKey);
+        if (queued === undefined || queued.size === 0) {
+          break;
+        }
+        const ed = editorsByChangeId.get(changeId);
+        if (ed === undefined) {
+          queuedQuestionChoices.delete(scopeKey);
+          break;
+        }
+        if (isProposal && ed.card.proposed_revision === undefined) {
+          queuedQuestionChoices.delete(scopeKey);
+          break;
+        }
+        const targetRevision = isProposal
+          ? ed.card.proposed_revision!.request_revision
+          : ed.card.request_revision;
+        const questions = isProposal
+          ? ed.card.proposed_revision!.ambiguities ?? []
+          : ed.card.ambiguities ?? [];
+        const currentAnswers = isProposal ? ed.proposalAnswers : ed.draftAnswers;
+        const serverPendingMap = isProposal
+          ? ed.card.proposed_revision!.pending_answers
+          : ed.card.pending_answers;
+        const serverDraftMap = isProposal
+          ? ed.card.proposed_revision!.draft_answers
+          : ed.card.draft_answers;
+        const qById = new Map(questions.map((q) => [q.id, q]));
+
+        const sentBatch = new Map<string, string>();
+        for (const [qId, val] of Array.from(queued.entries())) {
+          const amb = qById.get(qId);
+          if (amb === undefined) {
+            queued.delete(qId);
+            continue;
+          }
+          const srvPending = isPlainObject(serverPendingMap) ? serverPendingMap[qId] : undefined;
+          const srvDraft = isPlainObject(serverDraftMap) ? serverDraftMap[qId] : undefined;
+          const stillNeeds =
+            answerNeedsProcessing(amb, val) ||
+            (srvPending !== undefined && srvPending !== val) ||
+            (srvDraft !== undefined && srvDraft !== val);
+          if (!stillNeeds || val.trim() === "") {
+            queued.delete(qId);
+            continue;
+          }
+          sentBatch.set(qId, val);
+        }
+        if (queued.size === 0) {
+          queuedQuestionChoices.delete(scopeKey);
+        }
+        if (sentBatch.size === 0) {
+          syncAllRegions();
+          break;
+        }
+
+        const payloadAnswers: Record<string, string> = {};
+        for (const q of questions) {
+          const curVal = sentBatch.has(q.id)
+            ? sentBatch.get(q.id)!
+            : Object.prototype.hasOwnProperty.call(currentAnswers, q.id)
+            ? currentAnswers[q.id]
+            : "";
+          if (curVal.trim() !== "") {
+            payloadAnswers[q.id] = curVal;
+          }
+        }
+
+        // Move sentBatch from queued to inFlight while keeping newer clicks in queued.
+        const currentQueued = queuedQuestionChoices.get(scopeKey);
+        if (currentQueued !== undefined) {
+          for (const [qId, val] of sentBatch.entries()) {
+            if (currentQueued.get(qId) === val) {
+              currentQueued.delete(qId);
+            }
+          }
+          if (currentQueued.size === 0) {
+            queuedQuestionChoices.delete(scopeKey);
+          }
+        }
+        inFlightQuestionsByScope.set(scopeKey, new Map(sentBatch));
+        syncAllRegions();
+
+        const pairs = Array.from(sentBatch.entries())
+          .map(([k, v]) => `${qById.get(k)?.question ?? k}: ${v}`)
+          .join("; ");
+        const anyNeedsRevision = Array.from(sentBatch.entries()).some(([k, v]) => {
+          const amb = qById.get(k);
+          return amb !== undefined && answerNeedsProcessing(amb, v);
+        });
+        const messageLead = anyNeedsRevision
+          ? `Update the plan for my selected ${sentBatch.size === 1 ? "answer" : "answers"}`
+          : `Selected ${sentBatch.size === 1 ? "answer" : "answers"} matching the current plan`;
+        const needsStart = guideRoleNeedsStart(teamSnapshot);
+        const outcome = await runTracked("send:switch:" + scopeKey, "send_team_message", {
+          to: "guide",
+          text: `${messageLead}: ${pairs}`,
+          context: {
+            type: "revise_answers",
+            value: {
+              change_id: changeId,
+              request_revision: targetRevision,
+              answers: payloadAnswers,
+            },
+          },
+          ...(needsStart && guideChoice !== undefined ? { guide_choice: guideChoice } : {}),
+        });
+
+        if (!outcome.ok) {
+          inFlightQuestionsByScope.delete(scopeKey);
+          if (outcome.kind === "session" || outcome.kind === "aborted") {
+            queuedQuestionChoices.delete(scopeKey);
+            syncAllRegions();
+            break;
+          }
+          if (outcome.status === 409) {
+            // Revision changed before or while sending: never auto-requeue or loop on 409.
+            const prevEd = editorsByChangeId.get(changeId);
+            const prevCardRev = prevEd?.card.request_revision ?? "";
+            const prevPropRev = prevEd?.card.proposed_revision?.request_revision ?? "";
+            clearQuestionScope(scopeKey);
+            bumpCardWriteSeq(changeId);
+            await Promise.all([
+              fetchChangeCard(changeId, false),
+              loadConversation(),
+              loadTeam(),
+              loadChanges(),
+            ]);
+            const afterEd = editorsByChangeId.get(changeId);
+            const sameRevisions =
+              afterEd !== undefined &&
+              afterEd.card.request_revision === prevCardRev &&
+              (afterEd.card.proposed_revision?.request_revision ?? "") === prevPropRev;
+            if (sameRevisions) {
+              let errMap = questionErrorsByScope.get(scopeKey);
+              if (errMap === undefined) {
+                errMap = new Map<string, string>();
+                questionErrorsByScope.set(scopeKey, errMap);
+              }
+              for (const qId of sentBatch.keys()) {
+                errMap.set(qId, outcome.message);
+              }
+            }
+            syncAllRegions();
+            break;
+          }
+          let errMap = questionErrorsByScope.get(scopeKey);
+          if (errMap === undefined) {
+            errMap = new Map<string, string>();
+            questionErrorsByScope.set(scopeKey, errMap);
+          }
+          for (const qId of sentBatch.keys()) {
+            errMap.set(qId, outcome.message);
+          }
+          syncAllRegions();
+          break;
+        }
+
+        bumpCardWriteSeq(changeId);
+        await Promise.all([
+          fetchChangeCard(changeId, false),
+          loadConversation(),
+          loadTeam(),
+          loadChanges(),
+        ]);
+        inFlightQuestionsByScope.delete(scopeKey);
+        syncAllRegions();
+      }
+    } finally {
+      inFlightQuestionsByScope.delete(scopeKey);
+      questionSyncRunning.delete(scopeKey);
+      syncAllRegions();
     }
-    return (
-      "Changing the agreed revision leaves this build on the earlier revision. " +
-      "A new build replaces both assignments and clears the test writer’s report and verdict. " +
-      "Its tests must be reported, checked and accepted again before verification."
-    );
   }
 
-  function draftRevisionAid(
-    id: string,
+  async function handleDropBuild(changeId: string, startedAt: string) {
+    boardError = null;
+    buildActionErrorsByChangeId.delete(changeId);
+    const outcome = await runTracked("drop_build", "drop_build", {
+      change_id: changeId,
+      started_at: startedAt,
+    });
+    if (!outcome.ok) {
+      boardError = outcome.message;
+      buildActionErrorsByChangeId.set(changeId, outcome.message);
+      syncAllRegions();
+      return;
+    }
+    buildsByChangeId.set(changeId, outcome.result);
+    await Promise.all([loadChanges(), loadTeam()]);
+  }
+
+  async function handleApproveAndMerge(
     changeId: string,
     requestRevision: string,
-    choices: ReturnType<typeof answersNeedingRevision>,
-    primarySend: boolean
+    candidateCommit: string,
+    reportDigest: string,
+    targetBranch: string,
   ) {
-    if (choices.length === 0) return null;
-    const needsGuide = guideRoleNeedsStart(teamSnapshot);
-    const sending = isScopeSending("change:" + changeId);
-    const guideInvalid = isGuideChoiceInvalidForRecipient("guide");
-    const chorusDown = isChorusUnavailable();
-    const changedAnswers: Record<string, string> = {};
-    for (const item of choices) {
-      changedAnswers[item.id] = item.answer;
+    mergeError = null;
+    const outcome = await runTracked("merge:" + changeId, "approve_and_merge", {
+      change_id: changeId,
+      request_revision: requestRevision,
+      candidate_commit: candidateCommit,
+      report_digest: reportDigest,
+      target_branch: targetBranch,
+    });
+    if (!outcome.ok) {
+      mergeError = outcome.message;
+      bumpCardWriteSeq(changeId);
+      // Reload card & build in case approval succeeded before Git merge was refused.
+      await Promise.all([
+        fetchChangeCard(changeId, false),
+        loadBuildAndVerifications(changeId),
+        loadChanges(),
+      ]);
+      return;
     }
-    const context: ComposerContext = {
-      type: "revise_answers",
-      value: { change_id: changeId, request_revision: requestRevision, answers: changedAnswers },
-    };
-    const summaryText =
-      "Please revise change " +
-      changeId +
-      " so the draft implements my attached answers, updating the design, Story, examples, and preserved behaviors as needed, then propose the revised change.";
-    return (
-      <Alert id={id} tabIndex={-1} variant="warning" role="region" aria-labelledby={id + "-label"}>
-        <DraftRevisionAidLoader
-          active={needsGuide && agentOptions === null && agentOptionsError === null}
-          onLoad={loadAgentOptions}
-        />
-        <p id={id + "-label"}>
-          Your selected answers differ from what this draft currently implements. Ask Guide to revise
-          the draft for your answers, then review its proposed revision here.
-        </p>
-        <div className="highbay-field-row">
-          <Button
-            id={id + "-send"}
-            variant={primarySend ? "primary" : "secondary"}
-            disabled={sessionState !== "active" || sending || guideInvalid || chorusDown}
-            onClick={() =>
-              submitTeamMessage("agree", {
-                to: "guide",
-                text: summaryText,
-                context,
-              })
-            }
-          >
-            {sending ? "Sending to Guide…" : "Revise draft for my answers"}
-          </Button>
-          <Button
-            id={id + "-compose"}
-            disabled={sessionState !== "active" || sending}
-            onClick={() => focusComposerForRole("guide", context, summaryText)}
-          >
-            Edit message first
-          </Button>
-        </div>
-      </Alert>
-    );
+    bumpCardWriteSeq(changeId);
+    await Promise.all([
+      fetchChangeCard(changeId, false),
+      loadBuildAndVerifications(changeId),
+      loadChanges(),
+      loadTeam(),
+    ]);
   }
 
-  // renderDraftWorkspace builds DraftChangeWorkspace for Moment 0 or + New change.
-  function renderDraftWorkspace(isFirstProjectChange: boolean, primaryActionId: string | null) {
-    const queueItems = isFirstProjectChange ? [] : waitingProposalItems(null);
-    return (
-      <DraftChangeWorkspace
-        isFirstProjectChange={isFirstProjectChange}
-        list={changeList}
-        loadingList={hasPending("list_changes", "")}
-        storyEvaluation={storyEvaluation}
-        snapshot={teamSnapshot}
-        teamLoading={hasPending("get_team", "")}
-        conversation={teamConversation}
-        sentMessageId={draftSentMessageId}
-        sendUncertain={describeSendUncertain}
-        sendError={describeSendError}
-        sending={hasPending("send_team_message", "describe")}
-        restartingGuide={hasPending("restart_team_role", "guide")}
-        disabled={sessionState !== "active"}
-        primarySubmit={primaryActionId === "highbay-describe-submit"}
-        primaryRestartGuide={primaryActionId === "highbay-draft-restart-guide"}
-        primaryReply={primaryActionId === "highbay-draft-reply"}
-        guideChoice={guideChoice}
-        agentOptions={agentOptions?.agents ?? null}
-        agentOptionsLoading={hasPending("list_team_agent_options", "")}
-        agentOptionsError={agentOptionsError}
-        draftText={describeText}
-        proposalsQueue={
-          queueItems.length > 0 ? (
-            <ProposalReviewQueue
-              items={queueItems}
-              disabled={sessionState !== "active"}
-              onOpenChange={(id) => openChange(id, "agree")}
-            />
-          ) : null
-        }
-        onDraftTextChange={(next) => {
-          describeText = next;
-          if (describeSendError !== null && !describeSendUncertain) {
-            describeSendError = null;
-          }
-          syncAllRegions();
-        }}
-        onGuideChoiceChange={(choice) => {
-          guideChoice = choice;
-          guideChoiceEdited = true;
-          syncAllRegions();
-        }}
-        onLoadAgentOptions={loadAgentOptions}
-        onRefreshAgentOptions={readAgentOptions}
-        onSubmit={() => {
-          if (describeText.trim() === "") return;
-          submitTeamMessage("describe", {
-            to: "guide",
-            text: describeText,
-            context: { type: "new_change", value: { scope: "separate_card" } },
-          });
-        }}
-        onReviewConversation={() => {
-          openConversationSurface();
-          syncAllRegions();
-          document.getElementById("highbay-conversation-title")?.focus();
-        }}
-        onReplyToGuide={(replySeq) => {
-          focusComposerForRole("guide", null, "", replySeq);
-        }}
-        onMessageGuide={() => {
-          focusComposerForRole("guide", null, "", null);
-        }}
-        onRestartGuide={() => restartTeamRole("guide")}
-        onResetRequest={() => {
-          draftSentMessageId = undefined;
-          describeSendUncertain = false;
-          describeSendError = null;
-          syncHistoryState("replace");
-          syncAllRegions();
-        }}
-        onWatchGuideTerminal={(invoker) => openRoleTerminal("guide", invoker)}
-      />
-    );
-  }
-
-  function verificationDetailsView(
-    displayedRun: VerificationStatusResult | null,
-    effectiveChangeId: string,
-    primaryActionId: string | null
+  async function handleRetryMerge(
+    changeId: string,
+    requestRevision: string,
+    candidateCommit: string,
+    reportDigest: string,
+    targetBranch: string,
   ) {
-    const build = knownTakingBuild(effectiveChangeId);
-    const onApproveStage = currentView.kind === "change" && currentView.stage === "approve";
-    const listedIds = lastLoadedListByChangeId.get(effectiveChangeId);
-    const listedRuns =
-      listedIds !== undefined
-        ? listedIds
-            .map((id) => runsById.get(id))
-            .filter((r): r is VerificationStatusResult => Boolean(r))
-        : null;
-    const loadedCard = editorsByChangeId.get(effectiveChangeId)?.card ?? getActiveEditor()?.card ?? null;
-    const current = changeList?.changes.find((item) => item.change_id === effectiveChangeId);
-    const runNeedsBuilderFix = !onApproveStage && displayedRunNeedsBuilderFix(displayedRun);
-
-    return (
-      <VerificationView
-        changeId={effectiveChangeId}
-        build={onApproveStage && build?.in_force === false ? null : build}
-        run={displayedRun}
-        inputsKnown={displayedRun !== null && runInputsKnown(displayedRun)}
-        review={
-          displayedRun !== null && displayedRun.run_id === selectedRunId
-            ? displayedApprovalReview()
-            : null
-        }
-        currentAgreementRevision={current?.status === "confirmed" ? current.request_revision : null}
-        listedRuns={listedRuns}
-        loadedCard={loadedCard}
-        checking={
-          displayedRun
-            ? hasPending("get_verification", displayedRun.run_id) ||
-              hasPending("review_verification", displayedRun.run_id)
-            : false
-        }
-        loadingList={hasPending("list_verifications", effectiveChangeId)}
-        loadingCard={
-          editorRequestsByChangeId.has(effectiveChangeId) || cardRefreshInFlight.has(effectiveChangeId)
-        }
-        requestError={displayedRun ? runRequestErrors.get(displayedRun.run_id) ?? null : null}
-        listError={listRequestErrors.get(effectiveChangeId) ?? null}
-        cardLoadError={effectiveChangeId ? cardLoadErrors.get(effectiveChangeId) ?? null : null}
-        primaryCheckStatus={!onApproveStage && primaryActionId === "highbay-cp4-check-status"}
-        primaryMessageBuilder={
-          !onApproveStage && primaryActionId === "highbay-cp4-message-builder"
-        }
-        onMessageBuilder={
-          runNeedsBuilderFix && displayedRun !== null
-            ? () =>
-                focusComposerForRole(
-                  "builder",
-                  null,
-                  "Verification run " +
-                    displayedRun.run_id.slice(0, 12) +
-                    " on candidate " +
-                    displayedRun.candidate_commit.slice(0, 12) +
-                    " did not pass. Please inspect the verification report and run another check."
-                )
-            : null
-        }
-        onCheckStatus={handleCheckVerificationStatus}
-        onLoadVerifications={() => handleListVerifications(effectiveChangeId)}
-        onSelectRun={handleSelectVerificationRun}
-        onOpenChangeCard={() => {
-          if (activeChangeId === effectiveChangeId && editorsByChangeId.has(effectiveChangeId)) {
-            handleLoadLatestCard();
-          } else {
-            openChange(effectiveChangeId);
-          }
-        }}
-        onReturnToChangeCard={handleReturnToChangeCard}
-      />
-    );
+    mergeError = null;
+    const outcome = await runTracked("merge:" + changeId, "merge_change", {
+      change_id: changeId,
+      request_revision: requestRevision,
+      candidate_commit: candidateCommit,
+      report_digest: reportDigest,
+      target_branch: targetBranch,
+    });
+    if (!outcome.ok) {
+      mergeError = outcome.message;
+      bumpCardWriteSeq(changeId);
+      await Promise.all([
+        fetchChangeCard(changeId, false),
+        loadBuildAndVerifications(changeId),
+        loadChanges(),
+      ]);
+      return;
+    }
+    bumpCardWriteSeq(changeId);
+    await Promise.all([
+      fetchChangeCard(changeId, false),
+      loadBuildAndVerifications(changeId),
+      loadChanges(),
+      loadTeam(),
+    ]);
   }
 
-  // syncViewRegion mounts the single active stage inside main#highbay-checkpoint-view[data-stage=...].
-  function syncViewRegion(primaryActionId: string | null = resolvePrimaryActionId().actionId) {
-    const hideForMobileSheet = isNarrowViewport() && mobileSurface !== "stage";
-    viewEl.hidden = hideForMobileSheet;
-    viewEl.inert = hideForMobileSheet;
-    if (currentView.kind === "change" && sessionState !== "starting" && sessionState !== "signed-out") {
-      const stageEd = editorsByChangeId.get(currentView.changeId) ?? null;
-      viewEl.dataset.changeId = currentView.changeId;
-      if (stageEd !== null) {
-        viewEl.dataset.requestRevision = stageEd.card.request_revision;
-      } else {
-        delete viewEl.dataset.requestRevision;
-      }
-    } else {
-      delete viewEl.dataset.changeId;
-      delete viewEl.dataset.requestRevision;
-    }
-
-    if (sessionState === "starting") {
-      viewEl.dataset.stage = "starting";
-      flushSync(() => {
-        viewRoot.render(null);
-      });
-      return;
-    }
-
-    if (sessionState === "signed-out") {
-      viewEl.dataset.stage = signedOutReason === "link-used" ? "link-used" : "signed-out";
-      flushSync(() => {
-        viewRoot.render(
-          <div id="highbay-result-view">
-            <SignedOutView reason={signedOutReason} message={signedOutMessage} />
-          </div>
-        );
-      });
-      return;
-    }
-
-    if (currentView.kind === "changes") {
-      viewEl.dataset.stage = "changes";
-      flushSync(() => {
-        viewRoot.render(
-          <div id="highbay-result-view">
-            <ChangeListView
-              list={changeList}
-              loading={hasPending("list_changes", "")}
-              error={listError}
-              openError={lastOpenAttempt !== null ? cardLoadErrors.get(lastOpenAttempt) ?? null : null}
-              openChangeId={activeChangeId}
-              dirtyChangeIds={dirtyChangeIds()}
-              loadingChangeIds={new Set(pendingOpenByChangeId.keys())}
-              disabled={sessionState !== "active"}
-              launchWorkspace={renderDraftWorkspace(true, primaryActionId)}
-              onNewChange={() => openNewChange()}
-              onOpen={(id) => openChange(id)}
-              onRetry={() => void loadChanges()}
-            />
-          </div>
-        );
-      });
-      return;
-    }
-
-    if (currentView.kind === "new") {
-      viewEl.dataset.stage = "new";
-      flushSync(() => {
-        viewRoot.render(
-          <div id="highbay-result-view">
-            {renderDraftWorkspace(false, primaryActionId)}
-          </div>
-        );
-      });
-      return;
-    }
-
-    if (currentView.kind === "story") {
-      viewEl.dataset.stage = "story";
-      const openCard = getActiveEditor()?.card ?? null;
-      flushSync(() => {
-        viewRoot.render(
-          <div
-            id="highbay-result-view"
-            data-change-id={openCard?.change_id}
-            data-request-revision={openCard?.request_revision}
-          >
-            <StoryStageView
-              card={openCard}
-              evaluation={storyEvaluation}
-              loading={hasPending("get_story_refresh", "")}
-              error={storyEvaluationError}
-              onRetry={readStoryEvaluation}
-              onAskAboutFlow={(storyName, flowKey) =>
-                focusComposerForRole("guide", {
-                  type: "story_flow",
-                  value: {
-                    ...(openCard !== null ? { change_id: openCard.change_id } : {}),
-                    story: storyName,
-                    ...(flowKey !== undefined ? { flow_key: flowKey } : {}),
-                  },
-                })
-              }
-            />
-          </div>
-        );
-      });
-      return;
-    }
-
-    if (currentView.kind === "team") {
-      viewEl.dataset.stage = "team";
-      flushSync(() => {
-        viewRoot.render(
-          <div id="highbay-result-view">
-            <TeamStageView
-              snapshot={teamSnapshot}
-              loading={hasPending("get_team", "")}
-              error={teamFactsError()}
-              starting={hasPending("start_team_agents", "")}
-              canStartWorkers={teamWorkersHaveWork()}
-              primaryStart={primaryActionId === "highbay-team-start"}
-              primaryRefresh={primaryActionId === "highbay-team-refresh"}
-              agentPicker={
-                teamWorkersHaveWork()
-                  ? workerPicker("highbay-team-agents", teamWorkerRoles())
-                  : workerRecommendations("highbay-team-agents")
-              }
-              agentsReady={workersReady(teamWorkerRoles())}
-              disabled={sessionState !== "active"}
-              interruptingRoles={pendingRoleOperations("interrupt_team_role")}
-              stoppingRoles={pendingRoleOperations("stop_team_role")}
-              restartingRoles={pendingRoleOperations("restart_team_role")}
-              openTerminalRole={openTerminalRole}
-              startReceipt={teamStartReceipt}
-              actionError={teamActionError}
-              onRefresh={readTeam}
-              onStartWorkers={startTeamWorkers}
-              onOpenTerminal={(role, invoker) => openRoleTerminal(role, invoker)}
-              onInterruptRole={interruptTeamRole}
-              onStopRole={stopTeamRole}
-              onRestartRole={restartTeamRole}
-              onMessageRole={(role) => focusComposerForRole(role)}
-              onFocusedControlRemoved={focusCurrentViewHeading}
-            />
-          </div>
-        );
-      });
-      return;
-    }
-
-    if (currentView.kind === "live") {
-      viewEl.dataset.stage = "live";
-      flushSync(() => {
-        viewRoot.render(
-          <div id="highbay-result-view">
-            <LiveTargetStageView
-              target={liveTarget}
-              targetLoading={hasPending("get_live_target", "")}
-              targetError={liveTargetError}
-              onRetryTarget={readLiveTarget}
-              stopping={hasPending("stop_live_target", "")}
-              stopOutcome={liveStopOutcome}
-              onStop={stopLiveTarget}
-              model={modelConnection}
-              modelLoading={hasPending("get_model_connection", "")}
-              modelError={modelConnectionError}
-              onRetryModel={readModelConnection}
-              applying={hasPending("configure_model", "")}
-              applyOutcome={modelApplyOutcome}
-              onApply={applyModel}
-              draft={modelDraft}
-              onDraft={updateModelDraft}
-              draftDirty={modelDraftDirty}
-              draftReset={modelDraftReset}
-              primaryApply={primaryActionId === "highbay-model-apply"}
-              onDiscardDraft={discardModelDraft}
-            />
-          </div>
-        );
-      });
-      return;
-    }
-
-    // currentView.kind === "change"
-    viewEl.dataset.stage = currentView.stage;
-    const ed = editorsByChangeId.get(currentView.changeId) ?? null;
-    const editorReq = getEditorRequest(currentView.changeId);
-
-    if (currentView.stage === "agree") {
-      if (ed === null) {
-        flushSync(() => {
-          viewRoot.render(
-            <Card className="highbay-card" role="status">
-              Reading Change Card…
-            </Card>
-          );
-        });
-        return;
-      }
-      const proposal = ed.card.proposed_revision;
-      const buildRevisionNotice = revisionBuildNotice(ed.card);
-      flushSync(() => {
-        viewRoot.render(
-          <div
-            id="highbay-cp1-editor"
-            data-change-id={ed.card.change_id}
-            data-request-revision={ed.card.request_revision}
-            tabIndex={-1}
-            aria-label="Change decisions"
-          >
-            {ed.incomingCard !== null ? (
-              <IncomingChangeCardView
-                incomingCard={ed.incomingCard}
-                onSwitch={() => {
-                  const currentEd = editorsByChangeId.get(ed.card.change_id);
-                  if (!currentEd?.incomingCard) return;
-                  if (editorRequestsByChangeId.has(ed.card.change_id)) {
-                    statusEl.textContent =
-                      "Wait for the pending CP1 Change Card request to finish before switching cards.";
-                    return;
-                  }
-                  const preserved = snapshotUnsavedDraft(currentEd);
-                  const prior = nextPriorCard(currentEd, currentEd.incomingCard);
-                  mountChangeCard(currentEd.incomingCard, preserved, prior, "agree", {
-                    forceActivate: true,
-                  });
-                }}
-              />
-            ) : null}
-            {proposal !== undefined ? (
-              <ProposedRevisionView
-                card={ed.card}
-                proposal={proposal}
-                answers={ed.proposalAnswers}
-                busy={editorReq !== null}
-                error={ed.proposalError}
-                revisionAid={draftRevisionAid(
-                  "highbay-proposal-revision-needed",
-                  ed.card.change_id,
-                  proposal.request_revision,
-                  answersNeedingRevision(proposal.ambiguities, ed.proposalAnswers),
-                  primaryActionId === "highbay-proposal-revision-needed-send"
-                )}
-                buildRevisionNotice={buildRevisionNotice}
-                primaryAdopt={primaryActionId === "highbay-proposal-adopt"}
-                onAnswer={(questionId, option) => {
-                  const currentEd = editorsByChangeId.get(ed.card.change_id);
-                  if (!currentEd || editorRequestsByChangeId.has(ed.card.change_id)) {
-                    return;
-                  }
-                  editorsByChangeId.set(ed.card.change_id, {
-                    ...currentEd,
-                    proposalAnswers: { ...currentEd.proposalAnswers, [questionId]: option },
-                  });
-                  syncAllRegions();
-                }}
-                onAdopt={handleAdopt}
-                onDecline={handleDecline}
-                onAskGuideToRevise={() =>
-                  focusComposerForRole("guide", {
-                    type: "refine_change",
-                    value: {
-                      change_id: ed.card.change_id,
-                      request_revision: proposal.request_revision,
-                    },
-                  })
-                }
-                onDiscardAnswers={() => {
-                  const currentEd = editorsByChangeId.get(ed.card.change_id);
-                  if (!currentEd || editorRequestsByChangeId.has(ed.card.change_id)) return;
-                  editorsByChangeId.set(ed.card.change_id, { ...currentEd, proposalAnswers: {} });
-                  syncAllRegions();
-                  focusResult("#highbay-proposal");
-                }}
-              />
-            ) : null}
-            <CP1EditorView
-              card={ed.card}
-              buildRevisionNotice={buildRevisionNotice}
-              proposalWaiting={proposal !== undefined}
-              primaryConfirm={primaryActionId === "highbay-confirm-submit"}
-              revisionAid={
-                proposal === undefined
-                  ? draftRevisionAid(
-                      "highbay-confirm-revision-needed",
-                      ed.card.change_id,
-                      ed.card.request_revision,
-                      answersNeedingRevision(ed.card.ambiguities, ed.draftAnswers),
-                      primaryActionId === "highbay-confirm-revision-needed-send"
-                    )
-                  : null
-              }
-              priorCard={ed.priorCard}
-              draftAnswers={ed.draftAnswers}
-              draftExamples={ed.draftExamples}
-              rpcInFlight={editorReq !== null}
-              loadingVerifications={hasPending("list_verifications", ed.card.change_id)}
-              preservedDraft={ed.preservedDraft}
-              formError={ed.formError?.message ?? null}
-              onSetAnswer={(ambId, opt) => {
-                const currentEd = editorsByChangeId.get(ed.card.change_id);
-                if (!currentEd || editorRequestsByChangeId.has(ed.card.change_id)) {
-                  return;
-                }
-                editorsByChangeId.set(ed.card.change_id, {
-                  ...currentEd,
-                  draftAnswers: { ...currentEd.draftAnswers, [ambId]: opt },
-                  formError: currentEd.formError?.source === "input" ? null : currentEd.formError,
-                });
-                syncAllRegions();
-              }}
-              onSetExampleField={(exId, field, value) => {
-                const currentEd = editorsByChangeId.get(ed.card.change_id);
-                if (!currentEd || editorRequestsByChangeId.has(ed.card.change_id)) {
-                  return;
-                }
-                editorsByChangeId.set(ed.card.change_id, {
-                  ...currentEd,
-                  draftExamples: currentEd.draftExamples.map((item) =>
-                    item.id === exId ? { ...item, [field]: value } : item
-                  ),
-                  formError: currentEd.formError?.source === "input" ? null : currentEd.formError,
-                });
-                syncAllRegions();
-              }}
-              onSubmitConfirm={handleConfirmSubmit}
-              onDiscardDraft={handleDiscardDraft}
-              onLoadLatestCard={ed.formError?.source === "input" ? null : handleLoadLatestCard}
-              onLoadVerifications={() => handleListVerifications(ed.card.change_id)}
-              onAskGuideToRevise={() =>
-                focusComposerForRole("guide", {
-                  type: "refine_change",
-                  value: {
-                    change_id: ed.card.change_id,
-                    request_revision: ed.card.request_revision,
-                  },
-                })
-              }
-              onContinueToBuild={() => {
-                showChangeEditor("build");
-                focusResult("#highbay-build-title");
-              }}
-              onOpenStory={() => openStory()}
-              onReviewApproval={openRecordedApproval}
-            />
-          </div>
-        );
-      });
-      return;
-    }
-
-    if (currentView.stage === "build") {
-      if (ed === null) {
-        flushSync(() => {
-          viewRoot.render(
-            <Card className="highbay-card" role="status">
-              Reading Change Card…
-            </Card>
-          );
-        });
-        return;
-      }
-      if (isResolvingDefaultStage(ed.card.change_id)) {
-        flushSync(() => {
-          viewRoot.render(
-            <div
-              id="highbay-result-view"
-              data-change-id={ed.card.change_id}
-              data-request-revision={ed.card.request_revision}
-            >
-              <Card
-                id="highbay-build-section"
-                data-state="unread"
-                className="highbay-card"
-                role="region"
-                aria-labelledby="highbay-build-title"
-                aria-busy="true"
-              >
-                <h3 id="highbay-build-title" tabIndex={-1}>
-                  Loading change status
-                </h3>
-                <p id="highbay-build-loading" role="status">
-                  Reading this change’s build and latest check…
-                </p>
-              </Card>
-            </div>
-          );
-        });
-        return;
-      }
-      const saved =
-        buildChangeId === ed.card.change_id && buildSnapshot?.state === "started"
-          ? buildSnapshot
-          : null;
-      const showPrerequisite =
-        ed.card.status !== "confirmed" &&
-        saved === null &&
-        !hasPending("get_build", ed.card.change_id) &&
-        buildReadError === null;
-      const latestCheck = latestVerificationFor(ed.card.change_id);
-      flushSync(() => {
-        viewRoot.render(
-          <div
-            id="highbay-result-view"
-            data-change-id={ed.card.change_id}
-            data-request-revision={ed.card.request_revision}
-          >
-            {showPrerequisite ? (
-              <StagePrerequisiteCard
-                stageTitle="Build"
-                explanation="Confirm the open questions and concrete examples in Agree before starting a build."
-                primaryGoAgree={primaryActionId === "highbay-prerequisite-go-agree"}
-                onGoAgree={handleReturnToChangeCard}
-              />
-            ) : (
-              <>
-                <BuildSectionView
-                  card={ed.card}
-                  currentRevision={
-                    changeList?.changes.find((item) => item.change_id === ed.card.change_id)
-                      ?.request_revision ??
-                    ed.incomingCard?.request_revision ??
-                    ed.card.request_revision
-                  }
-                  build={buildChangeId === ed.card.change_id ? buildSnapshot : null}
-                  draftedBeforeDrop={
-                    buildChangeId === ed.card.change_id ? buildDraftedBeforeDrop : null
-                  }
-                  loading={hasPending("get_build", ed.card.change_id)}
-                  error={buildReadError}
-                  actionError={buildStartError}
-                  starting={hasPending("start_build", ed.card.change_id)}
-                  dropping={Array.from(pendingCalls).some((call) => call.op === "drop_build")}
-                  openBuildRefusal={openBuildRefusal}
-                  disabled={sessionState !== "active" || editorReq !== null}
-                  dirty={isDraftDirty(ed.card, ed.draftAnswers, ed.draftExamples)}
-                  startReceipt={buildStartReceipt}
-                  findingTexts={buildFindings?.findings ?? null}
-                  findingsLoading={hasPending("get_test_findings", ed.card.change_id)}
-                  findingsError={findingsError}
-                  check={latestCheck}
-                  checkKnown={latestCheck !== null && runInputsKnown(latestCheck)}
-                  checkError={
-                    cardLoadErrors.get(ed.card.change_id) ??
-                    (latestCheck !== null ? runRequestErrors.get(latestCheck.run_id) ?? null : null)
-                  }
-                  approvalAvailable={
-                    approvalUnavailable === null && changeList?.approval_available === true
-                  }
-                  primaryBuildAction={primaryActionId === "highbay-build-start"}
-                  primaryReviewAction={primaryActionId === "highbay-build-review-check"}
-                  agentPicker={workerPicker("highbay-build-agents", buildWorkerRoles())}
-                  agentsReady={workersReady(buildWorkerRoles())}
-                  mergeAction={mergePanel(
-                    buildApprovalRun(ed.card),
-                    "highbay-build-merge-feedback",
-                    knownTakingBuild(ed.card.change_id)
-                  )}
-                  onRefresh={() => readBuild(ed.card.change_id)}
-                  onReadFindings={readBuildFindings}
-                  onBuild={startBuild}
-                  onPrepareBuild={prepareBuildConfirmation}
-                  onDrop={dropBuild}
-                  onOpenTeam={() => openTeam()}
-                  onOpenAgree={handleReturnToChangeCard}
-                  onOpenArchitecture={openArchitecture}
-                  onOpenLive={() => openLive()}
-                  onOpenChange={(id) => openChange(id)}
-                  onReviewCheck={() => {
-                    if (latestCheck !== null) reviewSavedCheck(latestCheck);
-                  }}
-                />
-                <ReadOnlyAgreementSummary
-                  card={ed.card}
-                  onOpenAgree={handleReturnToChangeCard}
-                  onReviewApproval={openRecordedApproval}
-                />
-              </>
-            )}
-          </div>
-        );
-      });
-      return;
-    }
-
-    if (currentView.stage === "arch") {
-      const card = ed ? ed.card : null;
-      const changeId = card ? card.change_id : currentView.changeId;
-      if (card !== null && card.status !== "confirmed") {
-        flushSync(() => {
-          viewRoot.render(
-            <div
-              id="highbay-result-view"
-              data-change-id={card.change_id}
-              data-request-revision={card.request_revision}
-            >
-              <StagePrerequisiteCard
-                stageTitle="Architecture"
-                explanation="Architecture previews the saved Goa design of an agreed revision. Confirm your intent in Agree first."
-                primaryGoAgree={primaryActionId === "highbay-prerequisite-go-agree"}
-                onGoAgree={handleReturnToChangeCard}
-              />
-            </div>
-          );
-        });
-        return;
-      }
-      const preview =
-        previewState !== null && previewState.change_id === changeId ? previewState : null;
-      const loading = hasPending("preview_architecture", changeId);
-      const error = previewErrors.get(changeId) ?? null;
-      flushSync(() => {
-        viewRoot.render(
-          <div
-            id="highbay-result-view"
-            data-change-id={preview?.change_id}
-            data-request-revision={preview?.request_revision}
-            data-design-digest={preview?.design_digest}
-          >
-            {preview ? (
-              <ArchitecturePreviewView
-                preview={preview}
-                loadedCard={card}
-                loadingCard={editorReq !== null}
-                cardLoadError={cardLoadErrors.get(preview.change_id) ?? null}
-                onOpenChangeCard={() => openChange(preview.change_id)}
-                onAskAboutElement={(elementId, elementName) =>
-                  focusComposerForRole("guide", {
-                    type: "architecture_element",
-                    value: {
-                      change_id: preview.change_id,
-                      element_id: elementId,
-                      element_name: elementName,
-                    },
-                  })
-                }
-              />
-            ) : null}
-            {loading ? (
-              <Card id="highbay-cp2-loading" className="highbay-card" role="status" aria-busy="true">
-                Evaluating the design. This can take a little while.
-              </Card>
-            ) : null}
-            {error !== null ? (
-              <Alert id="highbay-cp2-error" variant="destructive" role="alert">
-                <strong>Could not preview the architecture. </strong>
-                {error}
-              </Alert>
-            ) : null}
-            {card !== null ? (
-              <div className="highbay-field-row">
-                <Button
-                  id="highbay-cp2-refresh"
-                  disabled={loading}
-                  onClick={() => requestArchitecture(card)}
-                >
-                  {preview ? "Evaluate the design again" : "Evaluate the design"}
-                </Button>
-              </div>
-            ) : null}
-          </div>
-        );
-      });
-      return;
-    }
-
-    if (currentView.stage === "approve") {
-      const run = resolveDisplayedVerificationRun();
-      const recordCard = ed?.card;
-      const recordApproval = recordCard?.approval ?? recordCard?.unverified_approval?.approval;
-      const effectiveChangeId = selectedVerificationChangeId ?? currentView.changeId;
-      flushSync(() =>
-        viewRoot.render(
-          <div
-            id="highbay-result-view"
-            data-run-id={run?.run_id}
-            data-change-id={run?.change_id}
-            data-request-revision={run?.request_revision}
-          >
-            <ApprovalStage
-              rawDetails={verificationDetailsView(run, effectiveChangeId, primaryActionId)}
-              run={run}
-              newerCheck={run !== null && newerCheckFor(run) !== null}
-              review={displayedApprovalReview()}
-              fresh={run !== null && approvalReviewFresh(run)}
-              loading={run !== null && hasPending("review_verification", run.run_id)}
-              busy={editorReq !== null}
-              error={
-                run !== null
-                  ? runRequestErrors.get(run.run_id) ?? null
-                  : cardLoadErrors.get(effectiveChangeId) ?? null
-              }
-              historyLoading={hasPending("list_verifications", effectiveChangeId)}
-              historyError={listRequestErrors.get(effectiveChangeId) ?? null}
-              approvalError={run !== null ? approveErrors.get(run.run_id) ?? null : null}
-              unavailableReason={approvalUnavailable}
-              build={run !== null ? knownTakingBuild(run.change_id) : null}
-              unsaved={ed !== null && isEditorDirtyState(ed)}
-              mergeAction={mergePanel(run, "highbay-cp5-merge-feedback")}
-              savedRecord={
-                recordCard !== undefined &&
-                recordCard.change_id === effectiveChangeId &&
-                recordApproval !== undefined
-                  ? {
-                      approval: recordApproval,
-                      requestRevision: recordCard.request_revision,
-                      reason: recordCard.unverified_approval?.reason ?? null,
-                    }
-                  : null
-              }
-              onRefresh={() => {
-                if (run !== null) readApprovalReview(run.run_id, run.change_id);
-                else handleLoadLatestCard();
-              }}
-              onOpenProof={openProof}
-              onOpenAgreement={handleReturnToChangeCard}
-            />
-          </div>
-        )
-      );
-      return;
-    }
-
-    // currentView.stage === "verify"
-    const changeId = selectedVerificationChangeId || currentView.changeId;
-    const displayedRun = resolveDisplayedVerificationRun();
-    const effectiveChangeId = displayedRun ? displayedRun.change_id : changeId;
-    flushSync(() =>
-      viewRoot.render(
-        <div
-          id="highbay-result-view"
-          data-run-id={displayedRun?.run_id}
-          data-change-id={displayedRun ? displayedRun.change_id : changeId || undefined}
-          data-request-revision={displayedRun?.request_revision}
-        >
-          {verificationDetailsView(displayedRun, effectiveChangeId, primaryActionId)}
-        </div>
-      )
-    );
-  }
-
-  // buildStaleContextGuard checks whether composerDraft.context targets a
-  // superseded request_revision (e.g. R2 -> R3), holding Send until reviewed.
-  function buildStaleContextGuard(): {
-    staleHold: boolean;
-    banner: React.ReactNode;
-  } {
-    const ctx = composerDraft.context;
-    if (ctx === null || (ctx.type !== "refine_change" && ctx.type !== "revise_answers")) {
-      return { staleHold: false, banner: null };
-    }
-    const latest = latestRevisionTargetForChange(ctx.value.change_id);
-    if (latest === null || latest.revision === ctx.value.request_revision) {
-      return { staleHold: false, banner: null };
-    }
-
-    if (ctx.type === "refine_change") {
-      const updatedContext: ComposerContext = {
-        type: "refine_change",
-        value: { change_id: ctx.value.change_id, request_revision: latest.revision },
-      };
-      return {
-        staleHold: true,
-        banner: (
-          <Alert id="highbay-composer-stale-context" variant="warning" role="status">
-            <p>
-              Change <code>{ctx.value.change_id}</code> moved to revision{" "}
-              <code>{latest.revision.slice(0, 12)}</code> while you were writing.
-            </p>
-            <div className="highbay-field-row">
-              <Button
-                id="highbay-composer-update-send"
-                variant="secondary"
-                disabled={!canSendFromRailComposer(composerDraft)}
-                onClick={() => {
-                  composerDraft = { ...composerDraft, context: updatedContext };
-                  bumpScopeDraftGeneration(activeComposerScope);
-                  submitTeamMessage("rail", {
-                    to: composerDraft.to,
-                    text: composerDraft.text,
-                    ...(composerDraft.replyTo !== null ? { reply_to: composerDraft.replyTo } : {}),
-                    context: updatedContext,
-                  });
-                }}
-              >
-                Update target &amp; send
-              </Button>
-              <Button
-                id="highbay-composer-update-pill"
-                variant="ghost"
-                onClick={() => {
-                  composerDraft = { ...composerDraft, context: updatedContext };
-                  bumpScopeDraftGeneration(activeComposerScope);
-                  syncAllRegions();
-                }}
-              >
-                {"Target " + latest.revision.slice(0, 12)}
-              </Button>
-            </div>
-          </Alert>
-        ),
-      };
-    }
-
-    // ctx.type === "revise_answers": reconcile selected answers against latest.ambiguities
-    // by exact question text (never positional <changeId>-ambiguity-NN index alone) and
-    // omit choices the new revision's draft_option already satisfies.
-    const reconciled: Record<string, string> = {};
-    const sourceAmbiguities = knownAmbiguitiesByRevision.get(
-      ctx.value.change_id + ":" + ctx.value.request_revision
-    );
-    const chosenByQuestionText = new Map<string, string>();
-    if (sourceAmbiguities !== undefined) {
-      for (const srcQ of sourceAmbiguities) {
-        const chosen = ctx.value.answers[srcQ.id];
-        if (chosen !== undefined) {
-          chosenByQuestionText.set(srcQ.question, chosen);
-        }
-      }
-    }
-    if (latest.knownAmbiguities) {
-      for (const q of latest.ambiguities ?? []) {
-        const chosen =
-          sourceAmbiguities !== undefined
-            ? chosenByQuestionText.get(q.question)
-            : ctx.value.answers[q.id];
-        if (
-          chosen !== undefined &&
-          q.options.includes(chosen) &&
-          (q.draft_option !== undefined && q.draft_option !== chosen)
-        ) {
-          reconciled[q.id] = chosen;
-        }
-      }
-    }
-    const keptCount = Object.keys(reconciled).length;
-    const reconciledContext: ComposerContext = {
-      type: "revise_answers",
-      value: {
-        change_id: ctx.value.change_id,
-        request_revision: latest.revision,
-        answers: reconciled,
-      },
-    };
-    return {
-      staleHold: true,
-      banner: (
-        <Alert id="highbay-composer-stale-context" variant="warning" role="status">
-          <p id="highbay-composer-review-reconciled">
-            Revision <code>{latest.revision.slice(0, 12)}</code> arrived while composing.{" "}
-            {!latest.knownAmbiguities
-              ? "Open Agree to load the new revision's questions before sending."
-              : keptCount > 0
-              ? keptCount +
-                (keptCount === 1 ? " compatible answer was" : " compatible answers were") +
-                " kept; removed questions or options were dropped."
-              : "None of your earlier answer selections exist on the new revision."}
-          </p>
-          <div className="highbay-field-row">
-            {latest.knownAmbiguities && keptCount > 0 ? (
-              <Button
-                id="highbay-composer-send-reconciled"
-                variant="secondary"
-                disabled={!canSendFromRailComposer(composerDraft)}
-                onClick={() => {
-                  composerDraft = { ...composerDraft, context: reconciledContext };
-                  bumpScopeDraftGeneration(activeComposerScope);
-                  submitTeamMessage("rail", {
-                    to: composerDraft.to,
-                    text: composerDraft.text,
-                    ...(composerDraft.replyTo !== null ? { reply_to: composerDraft.replyTo } : {}),
-                    context: reconciledContext,
-                  });
-                }}
-              >
-                Send reconciled answers
-              </Button>
-            ) : null}
-            <Button
-              id="highbay-composer-open-agree"
-              variant="ghost"
-              onClick={() => {
-                if (latest.knownAmbiguities && keptCount > 0) {
-                  composerDraft = { ...composerDraft, context: reconciledContext };
-                } else {
-                  composerDraft = {
-                    ...composerDraft,
-                    text: stripSeededBoilerplate(composerDraft.text, composerDraft.seededText),
-                    context: null,
-                    seededText: undefined,
-                  };
-                }
-                bumpScopeDraftGeneration(activeComposerScope);
-                openChange(ctx.value.change_id, "agree");
-              }}
-            >
-              Review on Agree
-            </Button>
-          </div>
-        </Alert>
-      ),
-    };
-  }
-
-  function syncConversationRegion(primaryActionId: string | null = resolvePrimaryActionId().actionId) {
-    if (sessionState === "starting" || sessionState === "signed-out") {
-      conversationRegionEl.hidden = true;
-      columnsEl.dataset.rail = "hidden";
-      flushSync(() => conversationRoot.render(null));
-      return;
+  // Primary action arbitration: guarantees at most ONE variant="primary" button.
+  function resolvePrimaryAction(): { key: PrimaryActionKey; boardChangeId: string | null } {
+    if (sessionState !== "active") {
+      return { key: null, boardChangeId: null };
     }
     const narrow = isNarrowViewport();
-    const visibleInNarrow = mobileSurface === "conversation";
-    if (narrow && !visibleInNarrow) {
-      conversationRegionEl.hidden = true;
-      columnsEl.dataset.rail = "collapsed";
-      return;
+    if (!narrow && railMaximized) {
+      return { key: "rail_send", boardChangeId: null };
     }
-    conversationRegionEl.hidden = false;
-    const effectiveOpen = narrow ? true : conversationOpen;
-    columnsEl.dataset.rail = effectiveOpen ? "open" : "collapsed";
-    const messages = teamConversation?.messages ?? [];
-    if (effectiveOpen) {
-      seenMessageCount = messages.length;
+    if (narrow && mobileSurface === "architect") {
+      return { key: "rail_send", boardChangeId: null };
     }
-    const unreadCount = effectiveOpen ? 0 : Math.max(0, messages.length - seenMessageCount);
-    const staleGuard = buildStaleContextGuard();
+    if (narrow && mobileSurface === "agents") {
+      return { key: null, boardChangeId: null };
+    }
 
-    flushSync(() =>
-      conversationRoot.render(
-        <ConversationRail
-          open={effectiveOpen}
-          unreadCount={unreadCount}
-          primarySend={primaryActionId === "highbay-composer-send"}
-          staleHold={staleGuard.staleHold}
-          staleContextBanner={staleGuard.banner}
-          detachedNotice={composerDetachedNotice}
-          conversation={teamConversation}
-          snapshot={teamSnapshot}
-          teamLoading={hasPending("get_team", "")}
-          loading={hasPending("get_team_conversation", "")}
-          sending={isScopeSending(activeComposerScope)}
-          error={conversationError}
-          sendError={composerSendError}
-          disabled={sessionState !== "active"}
-          draft={composerDraft}
-          guideChoice={guideChoice}
-          agentOptions={agentOptions?.agents ?? null}
-          agentOptionsLoading={hasPending("list_team_agent_options", "")}
-          agentOptionsError={agentOptionsError}
-          openTerminalRole={isTerminalVisible() ? openTerminalRole : null}
-          onToggleOpen={() => {
-            if (isNarrowViewport()) {
-              const returnTo = mobileSurfaceInvoker;
-              mobileSurface = "stage";
-              mobileSurfaceInvoker = null;
-              syncHistoryState("replace");
-              syncAllRegions();
-              if (returnTo !== null && document.contains(returnTo)) {
-                returnTo.focus();
-              } else {
-                document.getElementById("highbay-mobile-conversation-toggle")?.focus();
-              }
-              return;
-            }
-            conversationOpen = !conversationOpen;
-            userCollapsedConversation = !conversationOpen;
-            if (conversationOpen) {
-              seenMessageCount = teamConversation?.messages.length ?? seenMessageCount;
-            }
-            syncAllRegions();
-          }}
-          onRefresh={readConversation}
-          onDraftChange={(patch) => {
-            const detachingContext =
-              patch.context === null && composerDraft.context !== null && patch.text === undefined;
-            const nextText = detachingContext
-              ? stripSeededBoilerplate(composerDraft.text, composerDraft.seededText)
-              : patch.text ?? composerDraft.text;
-            composerDraft = { ...composerDraft, ...patch, text: nextText };
-            bumpScopeDraftGeneration(activeComposerScope);
-            if (patch.text !== undefined || detachingContext) {
-              composerSendError = null;
-              composerDetachedNotice = null;
-            }
-            syncAllRegions();
-          }}
-          onSwitchRecipient={handleSwitchComposerRecipient}
-          onReplyToMessage={handleReplyToConversationMessage}
-          onGuideChoiceChange={(choice) => {
-            guideChoice = choice;
-            guideChoiceEdited = true;
-            syncAllRegions();
-          }}
-          onLoadAgentOptions={loadAgentOptions}
-          onRefreshAgentOptions={readAgentOptions}
-          onSend={() => {
-            if (composerDraft.text.trim() === "" || staleGuard.staleHold) return;
-            submitTeamMessage("rail", {
-              to: composerDraft.to,
-              text: composerDraft.text,
-              ...(composerDraft.replyTo !== null ? { reply_to: composerDraft.replyTo } : {}),
-              ...(composerDraft.context !== null ? { context: composerDraft.context } : {}),
-            });
-          }}
-          onOpenTerminal={(role, invoker) => openRoleTerminal(role, invoker)}
-        />
-      )
-    );
+    if (activeView === "new") {
+      return { key: "new_submit", boardChangeId: null };
+    }
+    if (activeView === "board") {
+      if (changeList === null || changeList.changes.length === 0) {
+        return { key: "welcome_submit", boardChangeId: null };
+      }
+      if (changeList.open_build !== undefined) {
+        const openLoaded = buildsByChangeId.get(changeList.open_build.change_id);
+        const openItem = changeList.changes.find(
+          (c) => c.change_id === changeList!.open_build!.change_id
+        );
+        if (
+          openLoaded !== undefined
+            ? openLoaded.build.state === "started" &&
+              openLoaded.build.taking.state === "passed"
+            : openItem?.latest_verification?.state === "passed" &&
+              openItem.latest_verification.inputs_current
+        ) {
+          return { key: "board_card", boardChangeId: changeList.open_build.change_id };
+        }
+      }
+      const needsAgree = changeList.changes.find((c) => c.status === "needs_confirmation");
+      if (needsAgree !== undefined) {
+        return { key: "board_card", boardChangeId: needsAgree.change_id };
+      }
+      return { key: "board_card", boardChangeId: "__new__" };
+    }
+
+    // activeView === "change"
+    const ed = activeChangeId !== null ? editorsByChangeId.get(activeChangeId) : undefined;
+    if (ed === undefined) {
+      return { key: null, boardChangeId: null };
+    }
+    const card = ed.card;
+    if (card.proposed_revision !== undefined) {
+      if (!ed.viewingProposal) {
+        return { key: null, boardChangeId: null };
+      }
+      const propErrors = questionErrorsByScope.get(questionScopeKey(card.change_id, true));
+      const propNeedsProcessing = (card.proposed_revision.ambiguities ?? []).some((q) => {
+        const v = ed.proposalAnswers[q.id] ?? "";
+        return v.trim() !== "" && answerNeedsProcessing(q, v);
+      });
+      if (
+        computeUpdatingQuestionIds(card.change_id, true).size > 0 ||
+        hasPendingQuestionSync(card.change_id, true) ||
+        hasUnresolvedQuestionChoice(ed.preservedDraft) ||
+        (propErrors !== undefined && propErrors.size > 0) ||
+        propNeedsProcessing ||
+        computeUnappliedCustomCount(
+          card.proposed_revision.ambiguities,
+          ed.proposalAnswers,
+          ed.proposalCustomAnswerInputs
+        ) > 0 ||
+        computeOpenQuestionCount(card.proposed_revision.ambiguities, ed.proposalAnswers) > 0 ||
+        !areExamplesComplete(ed.proposalExamples)
+      ) {
+        return { key: null, boardChangeId: null };
+      }
+      return { key: "adopt_proposal", boardChangeId: null };
+    }
+    const dirty = isDraftDirty(card, ed.draftAnswers, ed.draftExamples, ed.customAnswerInputs);
+    if (card.status === "needs_confirmation" || dirty) {
+      const cardErrors = questionErrorsByScope.get(questionScopeKey(card.change_id, false));
+      const cardNeedsProcessing = (card.ambiguities ?? []).some((q) => {
+        const v = ed.draftAnswers[q.id] ?? "";
+        return v.trim() !== "" && answerNeedsProcessing(q, v);
+      });
+      if (
+        computeUpdatingQuestionIds(card.change_id, false).size > 0 ||
+        hasPendingQuestionSync(card.change_id, false) ||
+        hasUnresolvedQuestionChoice(ed.preservedDraft) ||
+        (cardErrors !== undefined && cardErrors.size > 0) ||
+        cardNeedsProcessing ||
+        computeUnappliedCustomCount(card.ambiguities, ed.draftAnswers, ed.customAnswerInputs) >
+          0 ||
+        computeOpenQuestionCount(card.ambiguities, ed.draftAnswers) > 0 ||
+        !areExamplesComplete(ed.draftExamples)
+      ) {
+        return { key: null, boardChangeId: null };
+      }
+      return { key: "agree", boardChangeId: null };
+    }
+
+    if (resolveConfirmedMode(ed) === "building") {
+      const changeBuild = buildsByChangeId.get(card.change_id) ?? null;
+      const started = changeBuild?.build.state === "started" ? changeBuild.build : null;
+      if (started?.taking.state === "passed") {
+        const passedRunId = started.taking.run_id;
+        if (
+          !isApprovalObservationCurrent(card.change_id) ||
+          isReviewStale(passedRunId) ||
+          isBusy("review:" + passedRunId) ||
+          reviewErrorsByRunId.has(passedRunId)
+        ) {
+          return { key: null, boardChangeId: null };
+        }
+        const eligibleRev = reviewsByRunId.get(passedRunId);
+        const ownerState = eligibleRev?.review.approval.state;
+        if (ownerState === "recorded") {
+          return { key: "retry_merge", boardChangeId: null };
+        }
+        if (ownerState === "available") {
+          return { key: "approve_and_merge", boardChangeId: null };
+        }
+        return { key: null, boardChangeId: null };
+      }
+      if (started === null || started.taking.state === "dropped") {
+        if (changeBuild?.drafted_before_drop) {
+          return { key: "ask_refresh_drop", boardChangeId: null };
+        }
+        const inQueue =
+          changeList?.build_queue.some((q) => q.change_id === card.change_id) ?? false;
+        if (inQueue && changeList?.build_paused) {
+          return { key: "resume_builds", boardChangeId: null };
+        }
+        if (!inQueue) {
+          return { key: "queue_build", boardChangeId: null };
+        }
+      }
+    }
+    const curDraft = readComposerDraft();
+    if (curDraft.text.trim() !== "" || curDraft.attachments.length > 0) {
+      return { key: "rail_send", boardChangeId: null };
+    }
+    return { key: null, boardChangeId: null };
   }
 
-  // syncTerminalRegion keeps a single TerminalDrawer instance mounted across
-  // viewport width transitions so resizing never drops a WebSocket or mints a second ticket.
-  function syncTerminalRegion(primaryActionId: string | null = resolvePrimaryActionId().actionId) {
-    if (
-      sessionState === "starting" ||
-      sessionState === "signed-out" ||
-      openTerminalRole === null
-    ) {
-      terminalRegionEl.hidden = true;
-      flushSync(() => terminalRoot.render(null));
-      return;
-    }
-    const role = openTerminalRole;
-    const hideOnMobile = isNarrowViewport() && mobileSurface !== "terminal";
-    terminalRegionEl.hidden = hideOnMobile;
-    const roleState = teamSnapshot?.roles.find((r) => r.role === role) ?? null;
-    flushSync(() =>
-      terminalRoot.render(
-        <TerminalDrawer
-          role={role}
-          roleState={roleState}
-          observeMode={terminalObserveMode}
-          size={terminalSize}
-          primaryInteractive={primaryActionId === "highbay-terminal-interactive"}
-          primaryRestart={primaryActionId === "highbay-terminal-restart"}
-          disabled={sessionState !== "active"}
-          interrupting={hasPending("interrupt_team_role", role)}
-          stopping={hasPending("stop_team_role", role)}
-          restarting={hasPending("restart_team_role", role)}
-          restartSeq={terminalRestartSeq[role]}
-          actionError={terminalActionError}
-          onCreateTicket={createTerminalTicket}
-          onSwitchInteractive={() => {
-            terminalObserveMode = false;
-            syncAllRegions();
-          }}
-          onChangeSize={(next) => {
-            terminalSize = next;
-            syncAllRegions();
-          }}
-          onInterrupt={interruptTeamRole}
-          onStop={stopTeamRole}
-          onRestart={restartTeamRole}
-          onClose={closeRoleTerminal}
-        />
-      )
-    );
-  }
-
-  function syncSkipLink() {
-    if (skipEl === null) return;
-    if (isNarrowViewport() && mobileSurface === "conversation") {
-      skipEl.href = "#highbay-conversation-panel";
-    } else if (isNarrowViewport() && mobileSurface === "terminal") {
-      skipEl.href = "#highbay-terminal-drawer";
-    } else {
-      skipEl.href = "#highbay-checkpoint-view";
-    }
-  }
-
+  // Render synchronization across the static HTML slots
   function syncAllRegions() {
     if (syncingRegions) {
       syncAgain = true;
@@ -6883,1512 +3113,1299 @@ export function bootstrapViewsPage() {
     try {
       do {
         syncAgain = false;
-        if (mobileSurface === "terminal" && openTerminalRole === null) {
-          mobileSurface = "stage";
-        }
-        syncComposerScope();
-        statusEl.toggleAttribute("data-connection-warning", waitTroubleShown);
-        syncSkipLink();
-        const { attentionRole, actionId } = resolvePrimaryActionId();
-        syncNoticeRegion(attentionRole);
-        syncViewRegion(actionId);
-        syncConversationRegion(actionId);
-        syncTerminalRegion(actionId);
-        syncNavRegion(actionId);
-        syncTraceRegion();
-        syncOpenedCheckStatus();
-        statusEl.hidden =
-          currentView.kind === "change" &&
-          (currentView.stage === "approve" || currentView.stage === "build") &&
-          [
-            "Review the build and its next step. The agreed details stay available below.",
-            "Review the saved check before approving it.",
-            "Showing the saved verification result.",
-          ].includes(statusEl.textContent ?? "");
+        renderRegionsOnce();
       } while (syncAgain);
     } finally {
       syncingRegions = false;
     }
   }
 
-  function syncOpenedCheckStatus() {
-    const ed = getActiveEditor();
-    if (
-      sessionState !== "active" ||
-      currentView.kind !== "change" ||
-      (currentView.stage !== "agree" && currentView.stage !== "build") ||
-      ed?.card.status !== "confirmed" ||
-      editorRequestsByChangeId.has(ed.card.change_id) ||
-      buildStartError !== null ||
-      buildReadError !== null ||
-      listError !== null ||
-      waitTroubleShown ||
-      cardLoadErrors.has(ed.card.change_id) ||
-      (teamSnapshot?.roles.some((role) => role.state === "needs_you") ?? false) ||
-      isDraftDirty(ed.card, ed.draftAnswers, ed.draftExamples)
-    ) {
-      return;
+  function renderRegionsOnce() {
+    rootEl.dataset.mobileSurface = mobileSurface;
+    const isActive = sessionState === "active" || sessionState === "ended";
+    const sessionDisabled = sessionState !== "active";
+
+    const narrow = isNarrowViewport();
+    if (terminalRole !== "guide") {
+      const currentRoleState = teamSnapshot?.roles.find((r) => r.role === terminalRole);
+      const currentChip = describeRoleChip(
+        currentRoleState,
+        terminalRole,
+        changeList?.changes ?? []
+      );
+      if (!isStudioRoleRelevant(currentChip, changeList?.open_build !== undefined)) {
+        terminalRole = "guide";
+      }
     }
-    const run = latestVerificationFor(ed.card.change_id);
-    if (run === null || !runInputsKnown(run)) return;
-    let next: string;
-    if (!run.inputs_current) {
-      next =
-        "The saved check describes earlier inputs. The builder checks the current agreement and tests again before you approve.";
-    } else if (run.state.type === "running") {
-      next =
-        "Highbay is checking the builder’s code. Your next decision is approval after the check passes.";
-    } else if (run.state.type === "completed" && run.state.value.report.passed) {
-      next =
-        ed.card.approval?.report_digest === run.state.value.report.report_digest
-          ? "The check passed and your approval is recorded."
-          : "The check passed. Review the result.";
+    const showTerminal = isActive && (narrow ? mobileSurface === "agents" : terminalOpen);
+
+    navEl.hidden = !isActive;
+    columnsEl.dataset.rail = isActive
+      ? !narrow && railMaximized
+        ? "maximized"
+        : "open"
+      : "hidden";
+    if (railCustomWidth !== null && !railMaximized && !narrow && isActive) {
+      columnsEl.style.setProperty("--highbay-rail-user-w", `${railCustomWidth}px`);
     } else {
-      next = "The check needs the builder’s attention. Review its saved result.";
+      columnsEl.style.removeProperty("--highbay-rail-user-w");
     }
-    if (statusEl.textContent !== next) statusEl.textContent = next;
-  }
+    conversationRegionEl.hidden = !isActive;
+    terminalRegionEl.hidden = !showTerminal;
 
-  function loadTracePage(cursor?: string) {
-    if (hasPending("list_traces", "")) return;
-    traceError = null;
-    callServer(
-      "list_traces",
-      cursor ? { status: traceFilter, limit: 20, cursor } : { status: traceFilter, limit: 20 },
-      "",
-      (page) => {
-        tracePage = page;
-      },
-      (message) => {
-        traceError = message;
+    const { key: primaryKey, boardChangeId } = resolvePrimaryAction();
+
+    const visibleMessages = (teamConversation?.messages ?? []).filter(isUserVisibleTeamMessage);
+    const unreadCount =
+      teamConversation !== null
+        ? Math.max(0, visibleMessages.length - seenMessageCount)
+        : 0;
+
+    const openQuestionCounts: Record<string, number> = {};
+    for (const [id, ed] of editorsByChangeId.entries()) {
+      const useProp = ed.viewingProposal && ed.card.proposed_revision !== undefined;
+      openQuestionCounts[id] = useProp
+        ? computeOpenQuestionCount(ed.card.proposed_revision!.ambiguities, ed.proposalAnswers)
+        : computeOpenQuestionCount(ed.card.ambiguities, ed.draftAnswers);
+    }
+
+    flushSync(() => {
+      // 1. Header region
+      if (isActive) {
+        navRoot.render(
+          <WorkspaceHeader
+            projectName={projectName}
+            serverVersion={serverVersion}
+            activeView={activeView}
+            activeChangeId={activeChangeId}
+            mobileSurface={mobileSurface}
+            unreadChatCount={unreadCount}
+            changeList={changeList}
+            buildsByChangeId={buildsByChangeId}
+            teamSnapshot={teamSnapshot}
+            openTerminalRole={terminalOpen ? terminalRole : null}
+            terminalOpen={terminalOpen}
+            pauseBusy={isBusy("set_build_paused")}
+            disabled={sessionDisabled}
+            agentSettingsOpen={agentSettingsOpen}
+            agentOptions={agentOptions}
+            agentOptionsLoading={isBusy("agent_options")}
+            agentOptionsAttempted={agentOptionsAttempted}
+            agentOptionsError={agentOptionsError}
+            guideChoice={guideChoice}
+            workerChoices={workerChoices}
+            restartingRole={
+              ROLE_ORDER.find((r) => isBusy("restart:" + r)) ?? null
+            }
+            startingWorkers={isBusy("start_workers")}
+            dismissingNotice={isBusy("dismiss_notice")}
+            teamActionError={teamActionError}
+            supportOpen={supportOpen}
+            traces={traces}
+            tracesLoading={isBusy("traces")}
+            tracesError={tracesError}
+            onOpenBoard={() => openBoard("push")}
+            onOpenChange={(id) => openChange(id, "push")}
+            onOpenNewChange={() => openNewChange("push")}
+            onSelectMobileSurface={(next) => {
+              mobileSurface = next;
+              if (next === "architect" && teamConversation !== null) {
+                seenMessageCount = visibleMessages.length;
+              }
+              if (next === "agents") {
+                terminalOpen = true;
+              }
+              syncHistoryState("replace");
+              syncAllRegions();
+            }}
+            onToggleRoleTerminal={(role, invoker) => toggleRoleTerminal(role, invoker)}
+            onToggleBuildPaused={() => void handleToggleBuildPaused()}
+            onOpenAgentSettings={() => {
+              agentSettingsOpen = true;
+              teamActionError = null;
+              syncAllRegions();
+            }}
+            onCloseAgentSettings={() => {
+              agentSettingsOpen = false;
+              syncAllRegions();
+            }}
+            onLoadAgentOptions={handleLoadAgentOptions}
+            onRefreshAgentOptions={handleRefreshAgentOptions}
+            onDismissSingleFamilyNotice={() => {
+              void (async () => {
+                teamActionError = null;
+                const out = await runTracked("dismiss_notice", "dismiss_team_notice", {
+                  notice: "single_agent_family",
+                });
+                if (!out.ok) {
+                  teamActionError = out.message;
+                  syncAllRegions();
+                  return;
+                }
+                await loadTeam();
+              })();
+            }}
+            onGuideChoiceChange={(choice) => {
+              guideChoiceEdited = true;
+              guideChoice = choice;
+              syncAllRegions();
+            }}
+            onWorkerChoiceChange={(role, choice) => {
+              editedWorkerRoles.add(role);
+              workerChoices = { ...workerChoices, [role]: choice };
+              syncAllRegions();
+            }}
+            onRestartRoleWithChoice={(role, choice) => {
+              void (async () => {
+                teamActionError = null;
+                const outcome = await runTracked("restart:" + role, "restart_team_role", {
+                  role,
+                  ...(choice !== undefined ? { choice } : {}),
+                });
+                if (!outcome.ok) {
+                  teamActionError = outcome.message;
+                  syncAllRegions();
+                  return;
+                }
+                terminalRestartSeq[role]++;
+                await loadTeam();
+              })();
+            }}
+            onStartConfiguredWorkers={() => {
+              void (async () => {
+                teamActionError = null;
+                const choices = choicesForRoles(["builder", "test_writer"], workerChoices);
+                const outcome = await runTracked("start_workers", "start_team_agents", {
+                  choices,
+                });
+                if (!outcome.ok) {
+                  teamActionError = outcome.message;
+                  syncAllRegions();
+                  return;
+                }
+                agentSettingsOpen = false;
+                await loadTeam();
+              })();
+            }}
+            onOpenSupportInfo={() => {
+              supportOpen = true;
+              tracesError = null;
+              void (async () => {
+                const out = await runTracked("traces", "list_traces", {
+                  status: "all",
+                  limit: 20,
+                });
+                if (out.ok) {
+                  traces = out.result.spans;
+                } else {
+                  tracesError = out.message;
+                }
+                syncAllRegions();
+              })();
+              syncAllRegions();
+            }}
+            onCloseSupportInfo={() => {
+              supportOpen = false;
+              syncAllRegions();
+            }}
+            onRefreshTraces={() => {
+              void (async () => {
+                const out = await runTracked("traces", "list_traces", {
+                  status: "all",
+                  limit: 20,
+                });
+                if (out.ok) {
+                  traces = out.result.spans;
+                } else {
+                  tracesError = out.message;
+                }
+                syncAllRegions();
+              })();
+            }}
+          />
+        );
+      } else {
+        navRoot.render(null);
       }
-    );
-  }
 
-  function syncTraceRegion() {
-    if (sessionState === "starting" || sessionState === "signed-out") {
-      traceRegionEl.hidden = true;
-      flushSync(() => traceRoot.render(null));
-      return;
-    }
-    traceRegionEl.hidden = !traceOpen;
-    flushSync(() =>
-      traceRoot.render(
-        <TraceDrawer
-          open={traceOpen}
-          filter={traceFilter}
-          page={tracePage}
-          error={traceError}
-          busy={hasPending("list_traces", "")}
-          onToggle={() => {
-            traceOpen = !traceOpen;
-            if (traceOpen && tracePage === null) loadTracePage();
-            syncAllRegions();
-          }}
-          onFilter={(filter) => {
-            traceFilter = filter;
-            tracePage = null;
-            loadTracePage();
-          }}
-          onRefresh={() => loadTracePage()}
-          onOlder={() => loadTracePage(tracePage?.next_cursor)}
-        />
-      )
-    );
-  }
+      // 2. Global notices region (UpdateBanner, SessionEndedNotice, Deferred Link)
+      noticeRoot.render(
+        <>
+          {sessionState === "ended" ? (
+            <SessionEndedNotice unsavedLines={allUnsavedSummaryLines()} />
+          ) : null}
+          {listError !== null && sessionState === "active" ? (
+            <Alert id="highbay-change-list-error" variant="destructive" role="alert">
+              <div className="highbay-banner-row">
+                <span>{listError}</span>
+                <Button variant="secondary" onClick={() => void loadChanges()}>
+                  Retry
+                </Button>
+              </div>
+            </Alert>
+          ) : null}
+          {pendingLinkFragment !== null ? (
+            <Alert id="highbay-pending-link" variant="warning" role="status">
+              <div className="highbay-banner-row">
+                <span>
+                  You opened a new Highbay link while unsaved edits are on this page (each link
+                  expires two minutes after it was printed). Save or discard your edits first.
+                </span>
+                <div className="highbay-toolbar-actions">
+                  {hasUnsavedPageInput() ? (
+                    <Button
+                      id="highbay-discard-draft"
+                      variant="ghost"
+                      onClick={discardAllUnsavedInput}
+                    >
+                      Discard edits
+                    </Button>
+                  ) : null}
+                  <Button
+                    id="highbay-open-pending-link"
+                    variant="secondary"
+                    disabled={hasUnsavedPageInput()}
+                    onClick={() => {
+                      if (pendingLinkFragment !== null) {
+                        window.location.hash = pendingLinkFragment;
+                        window.location.reload();
+                      }
+                    }}
+                  >
+                    Open link
+                  </Button>
+                </div>
+              </div>
+            </Alert>
+          ) : null}
+          <UpdateBanner
+            available={updateStatus}
+            progress={updateProgress}
+            uiBuildChanged={uiBuildChanged}
+            hasUnsavedInput={hasUnsavedPageInput()}
+            disabled={sessionDisabled}
+            onInstall={() => {
+              if (updateStatus === null) {
+                return;
+              }
+              const target = updateStatus.latest_version;
+              updateProgress = { kind: "installing", targetVersion: target };
+              syncAllRegions();
+              void (async () => {
+                const out = await send("apply_update", { version: target });
+                if (!out.ok) {
+                  updateProgress = {
+                    kind: out.status === 409 ? "conflict" : "error",
+                    targetVersion: target,
+                    message: out.message,
+                  };
+                  syncAllRegions();
+                  return;
+                }
+                await waitForUpdatedServer(out.result.version);
+              })();
+            }}
+            onCheckRestart={(targetVersion) => {
+              void waitForUpdatedServer(targetVersion);
+            }}
+            onReload={() => window.location.reload()}
+          />
+        </>
+      );
 
-  function markRunReadPending(runId: string, order: number) {
-    runObservationOrder.set(runId, order);
-    runObservationGeneration.delete(runId);
-  }
-
-  function upsertRunSnapshot(
-    run: VerificationStatusResult,
-    generation: number,
-    order: number
-  ): VerificationStatusResult {
-    const existing = runsById.get(run.run_id);
-    const observed =
-      generation === verificationGeneration && order >= (runObservationOrder.get(run.run_id) ?? -1);
-    const evidence = existing && existing.state.type !== "running" ? existing : run;
-    const snapshot = {
-      ...evidence,
-      inputs_current: observed ? run.inputs_current : existing?.inputs_current ?? false,
-      candidate_binaries_dir: observed
-        ? run.candidate_binaries_dir
-        : existing?.candidate_binaries_dir,
-    };
-    runsById.set(run.run_id, snapshot);
-    if (observed) {
-      runObservationGeneration.set(run.run_id, generation);
-      runObservationOrder.set(run.run_id, order);
-      runRequestErrors.delete(run.run_id);
-    }
-    return snapshot;
-  }
-
-  function handleSelectVerificationRun(runId: string) {
-    const target = runsById.get(runId);
-    if (!target) {
-      return;
-    }
-    navigationSeq++;
-    if (hasPending("list_verifications", target.change_id)) {
-      selectionTouchedDuringList.set(target.change_id, true);
-    }
-    activeChangeId = target.change_id;
-    selectedVerificationChangeId = target.change_id;
-    selectedRunId = target.run_id;
-    const reviewing = currentView.kind === "change" && currentView.stage === "approve";
-    currentView = {
-      kind: "change",
-      changeId: target.change_id,
-      stage: reviewing ? "approve" : "verify",
-    };
-    statusEl.textContent = "Showing the saved verification result.";
-    if (reviewing || !runInputsKnown(target) || displayedApprovalReview() === null) {
-      readVerification(target.run_id, target.change_id);
-    }
-    syncHistoryState("push");
-    syncAllRegions();
-  }
-
-  function handleCheckVerificationStatus() {
-    const run = resolveDisplayedVerificationRun();
-    if (
-      currentView.kind === "change" &&
-      (currentView.stage === "verify" || currentView.stage === "approve") &&
-      run !== null
-    ) {
-      readVerification(run.run_id, run.change_id);
-    }
-  }
-
-  // settlePendingDefaultVerifyCheck clears pendingDefaultVerifyCheck once the
-  // exact awaited runId finishes its current-generation read, routing from
-  // Build to Verify/Approve when the originating navigation is still active.
-  function settlePendingDefaultVerifyCheck(changeId: string, runId: string, generation: number) {
-    const pending = pendingDefaultVerifyCheck.get(changeId);
-    if (
-      pending === undefined ||
-      pending.runId !== runId ||
-      generation !== verificationGeneration ||
-      runReadAgain.has(runId)
-    ) {
-      return;
-    }
-    pendingDefaultVerifyCheck.delete(changeId);
-    if (
-      navigationSeq === pending.openSeq &&
-      pendingDefaultBuildSeq.get(changeId) !== pending.openSeq &&
-      sessionState === "active" &&
-      currentView.kind === "change" &&
-      currentView.changeId === changeId &&
-      currentView.stage === "build"
-    ) {
-      const latestEd = editorsByChangeId.get(changeId);
-      const currentBuild = buildChangeId === changeId ? buildSnapshot : null;
-      if (latestEd !== undefined && currentBuild !== null) {
-        const nextStage = computeDefaultStageForConfirmed(latestEd, currentBuild);
-        if (nextStage !== "build") {
-          activateChangeStage(changeId, nextStage, "replace", mobileSurface);
+      // 3. Main Workspace Stage (main#highbay-checkpoint-view)
+      if (sessionState === "starting") {
+        viewEl.dataset.stage = "starting";
+        viewRoot.render(<p className="highbay-muted">Opening Highbay…</p>);
+      } else if (sessionState === "signed-out") {
+        viewEl.dataset.stage = "signed-out";
+        viewRoot.render(<SignedOutView reason={signedOutReason} message={signedOutMessage} />);
+      } else if (activeView === "new") {
+        viewEl.dataset.stage = "new";
+        viewRoot.render(
+          <DraftWorkspaceView
+            mode="new_change"
+            projectName={projectName}
+            changeList={changeList}
+            storyRefresh={storyRefresh}
+            teamSnapshot={teamSnapshot}
+            promptText={newChangePromptText}
+            sending={isBusy("send:new_change")}
+            sendError={newChangeSendError}
+            primarySubmit={primaryKey === "new_submit"}
+            guideChoice={guideChoice}
+            agentOptions={agentOptions}
+            agentOptionsLoading={isBusy("agent_options")}
+            agentOptionsAttempted={agentOptionsAttempted}
+            agentOptionsError={agentOptionsError}
+            disabled={sessionDisabled}
+            onPromptChange={(val) => {
+              newChangePromptText = val;
+              newChangeSendError = null;
+              awaitingCreatedChangeFromNew = false;
+              syncAllRegions();
+            }}
+            onSubmitPrompt={() =>
+              void handleSendToArchitect(
+                newChangePromptText,
+                { type: "new_change", value: { scope: "separate_card" } },
+                "new_change"
+              )
+            }
+            onCancelNewChange={
+              changeList !== null && changeList.changes.length > 0
+                ? () => openBoard("push")
+                : undefined
+            }
+            onOpenAgentSettings={() => {
+              agentSettingsOpen = true;
+              syncAllRegions();
+            }}
+            onLoadAgentOptions={handleLoadAgentOptions}
+            onRetryAgentOptions={handleRefreshAgentOptions}
+          />
+        );
+      } else if (activeView === "board") {
+        if (listError !== null && changeList === null) {
+          viewEl.dataset.stage = "error";
+          viewRoot.render(
+            <Alert variant="destructive" role="alert">
+              {listError}{" "}
+              <Button variant="secondary" onClick={() => void loadChanges()}>
+                Retry
+              </Button>
+            </Alert>
+          );
+        } else if (changeList === null) {
+          viewEl.dataset.stage = "loading";
+          viewRoot.render(<p className="highbay-muted">Loading project…</p>);
+        } else if (changeList.changes.length === 0) {
+          viewEl.dataset.stage = "welcome";
+          viewRoot.render(
+            <DraftWorkspaceView
+              mode="welcome"
+              projectName={projectName}
+              changeList={changeList}
+              storyRefresh={storyRefresh}
+              teamSnapshot={teamSnapshot}
+              promptText={welcomePromptText}
+              sending={isBusy("send:welcome")}
+              sendError={welcomeSendError}
+              primarySubmit={primaryKey === "welcome_submit"}
+              guideChoice={guideChoice}
+              agentOptions={agentOptions}
+              agentOptionsLoading={isBusy("agent_options")}
+              agentOptionsAttempted={agentOptionsAttempted}
+              agentOptionsError={agentOptionsError}
+              disabled={sessionDisabled}
+              onPromptChange={(val) => {
+                welcomePromptText = val;
+                welcomeSendError = null;
+                syncAllRegions();
+              }}
+              onSubmitPrompt={() =>
+                void handleSendToArchitect(welcomePromptText, null, "welcome")
+              }
+              onOpenAgentSettings={() => {
+                agentSettingsOpen = true;
+                syncAllRegions();
+              }}
+              onLoadAgentOptions={handleLoadAgentOptions}
+              onRetryAgentOptions={handleRefreshAgentOptions}
+            />
+          );
+        } else {
+          viewEl.dataset.stage = "board";
+          viewRoot.render(
+            <KanbanBoard
+              changeList={changeList}
+              buildsByChangeId={buildsByChangeId}
+              teamSnapshot={teamSnapshot}
+              openQuestionCounts={openQuestionCounts}
+              primaryChangeId={primaryKey === "board_card" ? boardChangeId : null}
+              queueBusy={isBusy("set_build_queue")}
+              pauseBusy={isBusy("set_build_paused")}
+              dropBusy={isBusy("drop_build")}
+              boardError={boardError}
+              disabled={sessionDisabled}
+              onOpenChange={(id) => openChange(id, "push")}
+              onOpenNewChange={() => openNewChange("push")}
+              onSetBuildQueue={(ids) => void handleSetBuildQueue(ids)}
+              onToggleBuildPaused={() => void handleToggleBuildPaused()}
+              onDropOpenBuild={(id, startedAt) => void handleDropBuild(id, startedAt)}
+              onOpenRoleTerminal={(role, invoker) => openRoleTerminal(role, invoker)}
+              onQuoteToArchitect={(text, ctx) => quoteToArchitect(text, ctx)}
+            />
+          );
         }
-      }
-    }
-  }
-
-  function readVerification(runID: string, changeId: string) {
-    if (isViewingSelectedRun(runID)) {
-      readApprovalReview(runID, changeId);
-      return;
-    }
-    if (sessionState !== "active") return;
-    if (hasPending("get_verification", runID)) {
-      runReadAgain.add(runID);
-      return;
-    }
-    runReadAgain.delete(runID);
-    const generation = verificationGeneration;
-    const order = ++verificationReadOrder;
-    markRunReadPending(runID, order);
-    const finish = () => {
-      const again = runReadAgain.delete(runID) || generation !== verificationGeneration;
-      if (
-        again &&
-        sessionState === "active" &&
-        (activeChangeId === changeId || selectedVerificationChangeId === changeId)
-      ) {
-        readVerification(runID, changeId);
-      }
-    };
-    runRequestErrors.delete(runID);
-    callServer(
-      "get_verification",
-      { run_id: runID },
-      runID,
-      (run) => {
-        if (run.run_id !== runID || run.change_id !== changeId) {
-          if (
-            generation === verificationGeneration &&
-            order >= (runObservationOrder.get(runID) ?? -1)
-          ) {
-            runRequestErrors.set(runID, "The server returned a different verification run.");
-          }
-          settlePendingDefaultVerifyCheck(changeId, runID, generation);
-          finish();
-          return;
-        }
-        upsertRunSnapshot(run, generation, order);
-        if (
-          generation === verificationGeneration &&
-          currentView.kind === "change" &&
-          currentView.stage === "verify" &&
-          selectedRunId === runID
-        ) {
-          statusEl.textContent = "Showing the saved verification result.";
-        }
-        settlePendingDefaultVerifyCheck(changeId, runID, generation);
-        finish();
-      },
-      (message, failure) => {
-        if (
-          pendingRestoredRunByChangeId.get(changeId) === runID &&
-          isMissingOrForbiddenFailure(failure)
-        ) {
-          pendingRestoredRunByChangeId.delete(changeId);
-          const fallback = lastLoadedListByChangeId.get(changeId)?.[0] ?? null;
-          if (selectedVerificationChangeId === changeId && selectedRunId === runID && fallback !== null) {
-            selectedRunId = fallback;
-            syncHistoryState("replace");
-          }
-        }
-        if (
-          generation === verificationGeneration &&
-          order >= (runObservationOrder.get(runID) ?? -1)
-        ) {
-          runRequestErrors.set(runID, message);
-          if (
-            currentView.kind === "change" &&
-            currentView.stage === "verify" &&
-            selectedRunId === runID
-          ) {
-            statusEl.textContent =
-              "Could not check verification status; the last result is preserved.";
-          }
-        }
-        settlePendingDefaultVerifyCheck(changeId, runID, generation);
-        finish();
-      }
-    );
-  }
-
-  function readApprovalReview(runId: string, changeId: string) {
-    if (sessionState !== "active") return;
-    if (hasPending("review_verification", runId)) {
-      runReadAgain.add(runId);
-      return;
-    }
-    runReadAgain.delete(runId);
-    const generation = verificationGeneration;
-    const order = ++verificationReadOrder;
-    markRunReadPending(runId, order);
-    runRequestErrors.delete(runId);
-    const finish = () => {
-      const again = runReadAgain.delete(runId) || generation !== verificationGeneration;
-      if (
-        again &&
-        sessionState === "active" &&
-        (isViewingSelectedRun(runId) || activeChangeId === changeId)
-      ) {
-        readApprovalReview(runId, changeId);
-      }
-    };
-    callServer(
-      "review_verification",
-      { run_id: runId },
-      runId,
-      (result) => {
-        if (result.run_id !== runId || result.change_id !== changeId) {
-          if (generation === verificationGeneration) {
-            runRequestErrors.set(runId, "The server returned a different verification run.");
-          }
-          settlePendingDefaultVerifyCheck(changeId, runId, generation);
-          finish();
-          return;
-        }
-        if (
-          result.review.approval.state === "available" &&
-          (result.state.type !== "completed" || !result.state.value.report.passed)
-        ) {
-          if (generation === verificationGeneration) {
-            runRequestErrors.set(
-              runId,
-              "The owner returned approval availability without a passed report. Refresh this result."
-            );
-          }
-          settlePendingDefaultVerifyCheck(changeId, runId, generation);
-          finish();
-          return;
-        }
-        upsertRunSnapshot(result, generation, order);
-        if (
-          generation === verificationGeneration &&
-          order >= (runObservationOrder.get(runId) ?? -1)
-        ) {
-          approvalUnavailable = null;
-          reviewsByRunId.set(runId, { generation, order, review: result.review });
-        }
-        settlePendingDefaultVerifyCheck(changeId, runId, generation);
-        finish();
-      },
-      (message, failure) => {
-        if (
-          pendingRestoredRunByChangeId.get(changeId) === runId &&
-          isMissingOrForbiddenFailure(failure)
-        ) {
-          pendingRestoredRunByChangeId.delete(changeId);
-          const fallback = lastLoadedListByChangeId.get(changeId)?.[0] ?? null;
-          if (selectedVerificationChangeId === changeId && selectedRunId === runId && fallback !== null) {
-            selectedRunId = fallback;
-            syncHistoryState("replace");
-          }
-        }
-        if (
-          generation === verificationGeneration &&
-          order >= (runObservationOrder.get(runId) ?? -1)
-        ) {
-          if (failure.status === 501 && selectedRunId === runId) {
-            approvalUnavailable = message;
-          }
-          runRequestErrors.set(runId, message);
-        }
-        settlePendingDefaultVerifyCheck(changeId, runId, generation);
-        finish();
-      }
-    );
-  }
-
-  function handleListVerifications(requestedChangeId: string) {
-    if (!requestedChangeId || hasPending("list_verifications", requestedChangeId)) {
-      return;
-    }
-    navigationSeq++;
-    mobileSurface = "stage";
-    const reviewing = currentView.kind === "change" && currentView.stage === "approve";
-    selectionTouchedDuringList.set(requestedChangeId, false);
-    listRequestErrors.delete(requestedChangeId);
-    const nextRunId =
-      selectedRunId !== null && runsById.get(selectedRunId)?.change_id !== requestedChangeId
-        ? lastLoadedListByChangeId.get(requestedChangeId)?.[0] ?? null
-        : selectedRunId;
-    activeChangeId = requestedChangeId;
-    selectedVerificationChangeId = requestedChangeId;
-    selectedRunId = nextRunId;
-    const stage: ChangeStageName = reviewing ? "approve" : "verify";
-    currentView = { kind: "change", changeId: requestedChangeId, stage };
-    statusEl.textContent = "Loading saved verification runs...";
-    syncHistoryState("push");
-    const generation = verificationGeneration;
-    const order = ++verificationReadOrder;
-    for (const run of runsById.values()) {
-      if (run.change_id === requestedChangeId) markRunReadPending(run.run_id, order);
-    }
-
-    callServer(
-      "list_verifications",
-      { change_id: requestedChangeId },
-      requestedChangeId,
-      (payload) => {
-        const touched = Boolean(selectionTouchedDuringList.get(requestedChangeId));
-        selectionTouchedDuringList.delete(requestedChangeId);
-        const mismatchErr = validateVerificationListPayload(payload, requestedChangeId);
-        if (mismatchErr !== null) {
-          listRequestErrors.set(requestedChangeId, mismatchErr);
-          if (
-            currentView.kind === "change" &&
-            (currentView.stage === "verify" || currentView.stage === "approve") &&
-            selectedVerificationChangeId === requestedChangeId
-          ) {
-            statusEl.textContent = "Could not load saved verification runs.";
-          }
-          return;
-        }
-        for (let i = 0; i < payload.runs.length; i++) {
-          upsertRunSnapshot(payload.runs[i], generation, order);
-        }
-        const loadedIds = payload.runs.map((r) => r.run_id);
-        lastLoadedListByChangeId.set(requestedChangeId, loadedIds);
-        listRequestErrors.delete(requestedChangeId);
-
-        if (
-          currentView.kind === "change" &&
-          (currentView.stage === "verify" || currentView.stage === "approve") &&
-          selectedVerificationChangeId === requestedChangeId
-        ) {
-          if (
-            touched &&
-            selectedRunId !== null &&
-            runsById.get(selectedRunId)?.change_id === requestedChangeId
-          ) {
-            // Preserve run explicitly selected during list read.
-          } else if (selectedRunId !== null && loadedIds.includes(selectedRunId)) {
-            // Preserve selected run when still in loaded list.
-          } else {
-            selectedRunId = loadedIds.length > 0 ? loadedIds[0] : null;
-          }
-          statusEl.textContent =
-            loadedIds.length > 0
-              ? "Showing saved verification runs for Change Card " + requestedChangeId + "."
-              : "No saved verification runs found for Change Card " + requestedChangeId + ".";
-          syncHistoryState("replace");
-        }
-        if (
-          selectedRunId !== null &&
-          (generation !== verificationGeneration || isViewingSelectedRun(selectedRunId))
-        ) {
-          readVerification(selectedRunId, requestedChangeId);
-        }
-      },
-      (message) => {
-        selectionTouchedDuringList.delete(requestedChangeId);
-        listRequestErrors.set(requestedChangeId, message);
-        if (
-          currentView.kind === "change" &&
-          (currentView.stage === "verify" || currentView.stage === "approve") &&
-          selectedVerificationChangeId === requestedChangeId
-        ) {
-          statusEl.textContent = "Could not load saved verification runs.";
-        }
-      }
-    );
-  }
-
-  function handleReturnToChangeCard() {
-    showChangeEditor("agree");
-  }
-
-  function handleReadFullSummary() {
-    showChangeEditor("agree");
-    const details = document.getElementById("highbay-agreement-details");
-    if (details instanceof HTMLDetailsElement) details.open = true;
-    focusResult("#highbay-agreement-summary");
-    document.getElementById("highbay-agreement-summary")?.scrollIntoView({ block: "start" });
-  }
-
-  function showChangeEditor(stage: "agree" | "build") {
-    const ed = getActiveEditor();
-    if (!ed) {
-      return;
-    }
-    navigationSeq++;
-    mobileSurface = "stage";
-    const card = ed.card;
-    currentView = { kind: "change", changeId: card.change_id, stage };
-    if (
-      buildChangeId !== card.change_id ||
-      (buildSnapshot === null && buildReadError === null && !hasPending("get_build", card.change_id))
-    ) {
-      readBuild(card.change_id);
-      refreshVerificationObservations(card.change_id);
-    }
-    statusEl.textContent = ed.incomingCard
-      ? "A newer Change Card arrived while you were editing; your unsaved draft is preserved."
-      : card.proposed_revision !== undefined
-      ? "Review the proposed revision, then choose whether to adopt or decline it."
-      : card.status === "confirmed"
-      ? card.approval
-        ? "Showing the recorded approval for these inputs."
-        : card.unverified_approval
-        ? "Showing the saved approval record (current promotion inputs could not be verified)."
-        : stage === "build"
-        ? "Review the build and its next step. The agreed details stay available below."
-        : "Review the current agreement."
-      : "Review the open questions and examples below, then confirm your intent.";
-    syncHistoryState("push");
-    syncAllRegions();
-  }
-
-  // computeDefaultStageForConfirmed chooses the truthful opening stage after
-  // get_change and get_build have settled, checking accepted_at >= started_at
-  // on the fetched run so an older build's failure is never misattributed and a
-  // newer current-build failure opens Verify ahead of an unmerged prior pass.
-  function computeDefaultStageForConfirmed(
-    ed: ActiveEditorState,
-    build: ChangeBuild["build"] | null
-  ): ChangeStageName {
-    if (
-      ed.card.status !== "confirmed" ||
-      ed.card.proposed_revision !== undefined ||
-      ed.incomingCard !== null ||
-      isEditorDirtyState(ed)
-    ) {
-      return "agree";
-    }
-    if (
-      build !== null &&
-      build.state === "started" &&
-      build.in_force &&
-      build.request_revision === ed.card.request_revision
-    ) {
-      if (build.taking.state === "merged") {
-        return "approve";
-      }
-      const latestRun = latestVerificationFor(ed.card.change_id);
-      if (
-        latestRun !== null &&
-        latestRun.inputs_current &&
-        runStartedInCurrentBuild(ed.card, build, latestRun) &&
-        (latestRun.state.type === "not_completed" ||
-          (latestRun.state.type === "completed" && !latestRun.state.value.report.passed))
-      ) {
-        return "verify";
-      }
-      if (
-        build.taking.state === "passed" &&
-        pendingDefaultVerifyCheck.get(ed.card.change_id)?.openSeq !== navigationSeq
-      ) {
-        return "approve";
-      }
-    }
-    return "build";
-  }
-
-  // activateChangeStage enters the chosen stage for an already-stored editor.
-  function activateChangeStage(
-    changeId: string,
-    stage: ChangeStageName,
-    historyMode: "push" | "replace",
-    targetMobileSurface: MobileSurface = "stage"
-  ) {
-    activeChangeId = changeId;
-    mobileSurface = targetMobileSurface;
-    const ed = editorsByChangeId.get(changeId);
-    const restoredRun = pendingRestoredRunByChangeId.get(changeId) ?? null;
-    if (stage === "approve") {
-      selectedVerificationChangeId = changeId;
-      const approval = ed?.card.approval ?? ed?.card.unverified_approval?.approval;
-      const savedRun =
-        ed !== undefined && approval !== undefined
-          ? savedApprovalEvidenceRun(ed.card, approval)
-          : null;
-      const currentSelectedForChange =
-        restoredRun ??
-        (selectedRunId !== null && runsById.get(selectedRunId)?.change_id === changeId
-          ? selectedRunId
-          : null);
-      const run = savedRun ?? latestVerificationFor(changeId);
-      selectedRunId = currentSelectedForChange ?? run?.run_id ?? null;
-      currentView = { kind: "change", changeId, stage: "approve" };
-      syncComposerScope();
-      statusEl.textContent = "Review the saved check before approving it.";
-      if (!lastLoadedListByChangeId.has(changeId)) {
-        refreshVerificationsInBackground(changeId);
-      }
-      if (selectedRunId !== null) {
-        readApprovalReview(selectedRunId, changeId);
-      }
-      syncHistoryState(historyMode);
-      syncAllRegions();
-      return;
-    }
-    if (stage === "verify") {
-      selectedVerificationChangeId = changeId;
-      const currentSelectedForChange =
-        restoredRun ??
-        (selectedRunId !== null && runsById.get(selectedRunId)?.change_id === changeId
-          ? selectedRunId
-          : null);
-      const run = latestVerificationFor(changeId);
-      selectedRunId =
-        currentSelectedForChange ??
-        run?.run_id ??
-        lastLoadedListByChangeId.get(changeId)?.[0] ??
-        null;
-      currentView = { kind: "change", changeId, stage: "verify" };
-      syncComposerScope();
-      statusEl.textContent =
-        selectedRunId !== null
-          ? "Showing the saved verification result."
-          : "Loading saved verification runs...";
-      if (!lastLoadedListByChangeId.has(changeId)) {
-        refreshVerificationsInBackground(changeId);
-      }
-      if (selectedRunId !== null) {
-        readVerification(selectedRunId, changeId);
-      }
-      syncHistoryState(historyMode);
-      syncAllRegions();
-      return;
-    }
-    if (stage === "arch") {
-      currentView = { kind: "change", changeId, stage: "arch" };
-      syncComposerScope();
-      if (ed !== undefined && ed.card.status === "confirmed") {
-        if (
-          previewState === null ||
-          previewState.change_id !== changeId ||
-          previewState.request_revision !== ed.card.request_revision
-        ) {
-          requestArchitecture(ed.card);
-        }
-      }
-      syncHistoryState(historyMode);
-      syncAllRegions();
-      return;
-    }
-    currentView = { kind: "change", changeId, stage };
-    syncComposerScope();
-    if (ed !== undefined) {
-      const card = ed.card;
-      statusEl.textContent = ed.incomingCard
-        ? "A newer Change Card arrived while you were editing; your unsaved draft is preserved."
-        : card.proposed_revision !== undefined
-        ? "Review the proposed revision, then choose whether to adopt or decline it."
-        : card.status === "confirmed"
-        ? card.approval
-          ? "Showing the recorded approval for these inputs."
-          : card.unverified_approval
-          ? "Showing the saved approval record (current promotion inputs could not be verified)."
-          : stage === "build"
-          ? "Review the build and its next step. The agreed details stay available below."
-          : "Review the current agreement."
-        : "Review the open questions and examples below, then confirm your intent.";
-    }
-    syncHistoryState(historyMode);
-    syncAllRegions();
-  }
-
-  // armPendingVerifyCheck records openSeq and runId when a confirmed card's latest
-  // listed verification failed/stopped and its current-generation run read is still pending.
-  function armPendingVerifyCheck(changeId: string, openSeq: number) {
-    const listedVer = changeList?.changes.find((c) => c.change_id === changeId)?.latest_verification;
-    if (
-      listedVer !== undefined &&
-      listedVer.inputs_current &&
-      (listedVer.state === "failed" || listedVer.state === "not_completed") &&
-      runObservationGeneration.get(listedVer.run_id) !== verificationGeneration
-    ) {
-      pendingDefaultVerifyCheck.set(changeId, { openSeq, runId: listedVer.run_id });
-    } else {
-      pendingDefaultVerifyCheck.delete(changeId);
-    }
-  }
-
-  // fetchChangeCard reads requestedChangeId once and consumes any queued
-  // pendingOpenByChangeId entry so background cache warms and explicit opens share one owner.
-  function fetchChangeCard(requestedChangeId: string) {
-    if (!requestedChangeId || editorRequestsByChangeId.has(requestedChangeId)) {
-      return;
-    }
-    callEditorServer(
-      "get_change",
-      { change_id: requestedChangeId },
-      requestedChangeId,
-      (loadedCard) => {
-        const pendingOpen = pendingOpenByChangeId.get(requestedChangeId);
-        pendingOpenByChangeId.delete(requestedChangeId);
-        if (loadedCard.change_id !== requestedChangeId) {
-          if (pendingOpen !== undefined) {
-            cardLoadErrors.set(
-              requestedChangeId,
-              "The server returned Change Card " +
-                loadedCard.change_id +
-                " instead of " +
-                requestedChangeId +
-                "."
-            );
-            if (navigationSeq === pendingOpen.openSeq) {
-              statusEl.textContent = "Could not load the requested Change Card.";
+      } else {
+        // Continuous Change Workspace (activeView === "change")
+        viewEl.dataset.stage = "change";
+        const ed = activeChangeId !== null ? editorsByChangeId.get(activeChangeId) : undefined;
+        const loadErr = activeChangeId !== null ? cardLoadErrors.get(activeChangeId) : undefined;
+        if (ed === undefined) {
+          viewRoot.render(
+            loadErr !== undefined ? (
+              <Alert id="highbay-change-open-error" variant="destructive" role="alert">
+                {loadErr}{" "}
+                {activeChangeId !== null ? (
+                  <Button
+                    id="highbay-retry-card-read"
+                    variant="secondary"
+                    disabled={activeChangeId !== null && isBusy("card:" + activeChangeId)}
+                    onClick={() => void fetchChangeCard(activeChangeId!, false)}
+                  >
+                    Retry
+                  </Button>
+                ) : null}
+              </Alert>
+            ) : (
+              <p className="highbay-muted">Loading change…</p>
+            )
+          );
+        } else {
+          const card = ed.card;
+          const activeRev =
+            ed.viewingProposal && card.proposed_revision !== undefined
+              ? card.proposed_revision.request_revision
+              : card.request_revision;
+          const archKey = card.change_id + ":" + activeRev;
+          const arch = architecturesByKey.get(archKey) ?? null;
+          const archErr = architectureErrorsByKey.get(archKey) ?? null;
+          const agreedArch =
+            architecturesByKey.get(card.change_id + ":" + card.request_revision) ?? null;
+          const changeBuild = buildsByChangeId.get(card.change_id) ?? null;
+          const startedBuild =
+            changeBuild?.build.state === "started" ? changeBuild.build : null;
+          const runs = verificationsByChangeId.get(card.change_id) ?? [];
+          const chosenRunId =
+            selectedRunByChangeId.get(card.change_id) ?? runs[0]?.run_id ?? null;
+          const latestCompleted =
+            runs[0]?.state.type === "completed" ? runs[0].state.value.report : null;
+          const reviewLoadingRunIds = new Set<string>();
+          const staleReviewRunIds = new Set<string>();
+          for (const run of runs) {
+            if (isBusy("review:" + run.run_id) || pendingReviewRefreshRuns.has(run.run_id)) {
+              reviewLoadingRunIds.add(run.run_id);
+            }
+            if (isReviewStale(run.run_id)) {
+              staleReviewRunIds.add(run.run_id);
             }
           }
-          return;
-        }
-        recordObservedCard(loadedCard);
-        cardLoadErrors.delete(requestedChangeId);
-        const newEd: ActiveEditorState = {
-          card: loadedCard,
-          priorCard: null,
-          incomingCard: null,
-          ...editorDraftFrom(loadedCard),
-          preservedDraft: null,
-          formError: null,
-        };
-        if (!editorsByChangeId.has(loadedCard.change_id)) {
-          editorsByChangeId.set(loadedCard.change_id, newEd);
-        }
-        if (pendingOpen === undefined) {
-          if (activeChangeId === null) {
-            activeChangeId = loadedCard.change_id;
+          if (startedBuild?.taking.state === "passed") {
+            const passedRunId = startedBuild.taking.run_id;
+            if (isBusy("review:" + passedRunId) || pendingReviewRefreshRuns.has(passedRunId)) {
+              reviewLoadingRunIds.add(passedRunId);
+            }
+            if (isReviewStale(passedRunId)) {
+              staleReviewRunIds.add(passedRunId);
+            }
           }
-          if (
-            activeChangeId === loadedCard.change_id &&
-            (buildChangeId !== loadedCard.change_id ||
-              (buildSnapshot === null &&
-                buildReadError === null &&
-                !hasPending("get_build", loadedCard.change_id)))
-          ) {
-            readBuild(loadedCard.change_id);
-            refreshVerificationObservations(loadedCard.change_id);
-          }
-          syncAllRegions();
-          return;
-        }
-        if (navigationSeq !== pendingOpen.openSeq) {
-          return;
-        }
-        const effectiveSeq = pendingOpen.openSeq;
-        const effectiveStage = pendingOpen.explicitStage;
-        const effectiveHistoryMode = pendingOpen.historyMode;
-        const effectiveMobileSurface = pendingOpen.mobileSurface;
-        activeChangeId = loadedCard.change_id;
-        if (
-          effectiveStage !== undefined ||
-          loadedCard.status !== "confirmed" ||
-          loadedCard.proposed_revision !== undefined
-        ) {
-          pendingDefaultBuildSeq.delete(loadedCard.change_id);
-          pendingDefaultVerifyCheck.delete(loadedCard.change_id);
-          const targetStage = effectiveStage ?? "agree";
-          readBuild(loadedCard.change_id);
-          refreshVerificationObservations(loadedCard.change_id);
-          activateChangeStage(
-            loadedCard.change_id,
-            targetStage,
-            effectiveHistoryMode,
-            effectiveMobileSurface
+
+          const onProposalScope = ed.viewingProposal && card.proposed_revision !== undefined;
+          const activeQuestionScope = questionScopeKey(card.change_id, onProposalScope);
+          const updatingQuestionIds = computeUpdatingQuestionIds(card.change_id, onProposalScope);
+          const questionErrorsById =
+            questionErrorsByScope.get(activeQuestionScope) ?? new Map<string, string>();
+
+          viewRoot.render(
+            <div
+              key={card.change_id}
+              className="highbay-change-workspace"
+              data-change-id={card.change_id}
+            >
+              {loadErr !== undefined ? (
+                <Alert id="highbay-change-open-error" variant="destructive" role="alert">
+                  <div className="highbay-banner-row">
+                    <span>{loadErr}</span>
+                    <Button
+                      id="highbay-retry-card-read"
+                      variant="secondary"
+                      disabled={sessionDisabled || isBusy("card:" + card.change_id)}
+                      onClick={() => void fetchChangeCard(card.change_id, false)}
+                    >
+                      Retry
+                    </Button>
+                  </div>
+                </Alert>
+              ) : null}
+              <PlanSections
+                card={card}
+                priorCard={ed.priorCard}
+                viewingProposal={ed.viewingProposal}
+                draftAnswers={ed.draftAnswers}
+                draftExamples={ed.draftExamples}
+                customAnswerInputs={ed.customAnswerInputs}
+                proposalAnswers={ed.proposalAnswers}
+                proposalExamples={ed.proposalExamples}
+                proposalCustomAnswerInputs={ed.proposalCustomAnswerInputs}
+                updatingQuestionIds={updatingQuestionIds}
+                questionSyncPending={hasPendingQuestionSync(card.change_id, onProposalScope)}
+                questionErrorsById={questionErrorsById}
+                proposalDirty={isProposalDraftDirty(ed)}
+                preservedDraft={ed.preservedDraft}
+                architecture={arch}
+                architectureLoading={isBusy("arch:" + archKey)}
+                architectureError={archErr}
+                latestReport={latestCompleted}
+                requiredTests={startedBuild?.required_tests ?? []}
+                coverageStatements={startedBuild?.coverage_statements ?? []}
+                changeList={changeList}
+                buildsByChangeId={buildsByChangeId}
+                primaryAction={
+                  primaryKey === "agree" || primaryKey === "adopt_proposal" ? primaryKey : null
+                }
+                confirmBusy={isBusy("confirm:" + card.change_id)}
+                declineBusy={isBusy("decline:" + card.change_id)}
+                confirmError={ed.confirmError}
+                disabled={sessionDisabled}
+                onSetViewingProposal={(next) => {
+                  const latest = editorsByChangeId.get(card.change_id);
+                  if (latest !== undefined) {
+                    editorsByChangeId.set(card.change_id, {
+                      ...latest,
+                      viewingProposal: next,
+                    });
+                    const nextRev =
+                      next && latest.card.proposed_revision !== undefined
+                        ? latest.card.proposed_revision.request_revision
+                        : latest.card.request_revision;
+                    const archDisclosure = document.getElementById(
+                      "highbay-architecture-disclosure"
+                    );
+                    if (
+                      archDisclosure instanceof HTMLDetailsElement &&
+                      archDisclosure.open &&
+                      !architecturesByKey.has(card.change_id + ":" + nextRev)
+                    ) {
+                      void loadArchitecture(card.change_id, nextRev);
+                    }
+                    syncAllRegions();
+                  }
+                }}
+                onSelectAnswer={(qId, option, immediate) => {
+                  selectQuestionAnswer(card.change_id, false, qId, option, immediate ?? false);
+                }}
+                onChangeCustomInput={(qId, value) => {
+                  updateCustomAnswerInput(card.change_id, false, qId, value);
+                }}
+                onRetryQuestionAnswer={(qId) => {
+                  retryQuestionAnswer(card.change_id, onProposalScope, qId);
+                }}
+                onChangeExamples={(nextExamples) => {
+                  const latest = editorsByChangeId.get(card.change_id);
+                  if (latest !== undefined) {
+                    editorsByChangeId.set(card.change_id, {
+                      ...latest,
+                      draftExamples: nextExamples,
+                      confirmError: null,
+                    });
+                    syncAllRegions();
+                  }
+                }}
+                onSelectProposalAnswer={(qId, option, immediate) => {
+                  selectQuestionAnswer(card.change_id, true, qId, option, immediate ?? false);
+                }}
+                onChangeProposalCustomInput={(qId, value) => {
+                  updateCustomAnswerInput(card.change_id, true, qId, value);
+                }}
+                onChangeProposalExamples={(nextExamples) => {
+                  const latest = editorsByChangeId.get(card.change_id);
+                  if (latest !== undefined) {
+                    editorsByChangeId.set(card.change_id, {
+                      ...latest,
+                      proposalExamples: nextExamples,
+                      confirmError: null,
+                    });
+                    syncAllRegions();
+                  }
+                }}
+                onRestorePreservedItem={(itemKey) => {
+                  restorePreservedItem(card.change_id, itemKey);
+                }}
+                onResetDraft={() => {
+                  clearQuestionScope(questionScopeKey(card.change_id, false));
+                  const latest = editorsByChangeId.get(card.change_id);
+                  if (latest !== undefined) {
+                    const isConfirmed = latest.card.status === "confirmed";
+                    const targetAnswers = isConfirmed
+                      ? confirmedAnswersForCard(latest.card)
+                      : serverAnswersForCard(latest.card);
+                    editorsByChangeId.set(card.change_id, {
+                      ...latest,
+                      draftAnswers: targetAnswers,
+                      draftExamples: latest.card.examples.map((ex) => ({ ...ex })),
+                      customAnswerInputs: {},
+                      confirmError: null,
+                    });
+                    if (isConfirmed) {
+                      const srvNow = serverAnswersForCard(latest.card);
+                      let needRevertSync = false;
+                      for (const q of latest.card.ambiguities ?? []) {
+                        const confVal = targetAnswers[q.id] ?? "";
+                        const srvVal = srvNow[q.id] ?? "";
+                        if (confVal !== "" && srvVal !== confVal) {
+                          selectQuestionAnswer(card.change_id, false, q.id, confVal, false);
+                          needRevertSync = true;
+                        }
+                      }
+                      if (needRevertSync) {
+                        void flushQuestionSync(card.change_id, false);
+                        return;
+                      }
+                    }
+                    syncAllRegions();
+                  }
+                }}
+                onResetProposalDraft={() => {
+                  clearQuestionScope(questionScopeKey(card.change_id, true));
+                  const latest = editorsByChangeId.get(card.change_id);
+                  if (latest !== undefined) {
+                    editorsByChangeId.set(card.change_id, {
+                      ...latest,
+                      proposalAnswers: serverAnswersForProposal(latest.card.proposed_revision),
+                      proposalExamples:
+                        latest.card.proposed_revision !== undefined
+                          ? latest.card.proposed_revision.examples.map((ex) => ({ ...ex }))
+                          : [],
+                      proposalCustomAnswerInputs: {},
+                      confirmError: null,
+                    });
+                    syncAllRegions();
+                  }
+                }}
+                onDismissPreservedDraft={() => {
+                  const latest = editorsByChangeId.get(card.change_id);
+                  if (latest !== undefined) {
+                    editorsByChangeId.set(card.change_id, {
+                      ...latest,
+                      preservedDraft: null,
+                    });
+                    syncAllRegions();
+                  }
+                }}
+                onDismissDiffHighlights={() => {
+                  const latest = editorsByChangeId.get(card.change_id);
+                  if (latest !== undefined) {
+                    editorsByChangeId.set(card.change_id, {
+                      ...latest,
+                      priorCard: null,
+                    });
+                    syncAllRegions();
+                  }
+                }}
+                onConfirmIntent={(targetRev, answers, examples) =>
+                  void handleConfirmIntent(card.change_id, targetRev, answers, examples)
+                }
+                onDeclineProposal={(proposalRev) =>
+                  void handleDeclineProposal(card.change_id, proposalRev)
+                }
+                onQuoteToArchitect={(text, ctx) => quoteToArchitect(text, ctx)}
+                onLoadArchitecture={(rev) => void loadArchitecture(card.change_id, rev)}
+                confirmedMode={resolveConfirmedMode(ed)}
+                onSelectConfirmedMode={(mode) => {
+                  confirmedModeByChangeId.set(card.change_id, mode);
+                  syncAllRegions();
+                }}
+                openArchitectureSeq={openArchitectureSeq}
+              >
+                <ResultsMergeSection
+                card={card}
+                changeList={changeList}
+                changeBuild={changeBuild}
+                testFindings={findingsByChangeId.get(card.change_id) ?? null}
+                findingsLoading={isBusy("findings:" + card.change_id)}
+                verifications={runs}
+                selectedRunId={chosenRunId}
+                reviewsByRunId={reviewsByRunId}
+                reviewLoadingRunIds={reviewLoadingRunIds}
+                staleReviewRunIds={staleReviewRunIds}
+                reviewErrorsByRunId={reviewErrorsByRunId}
+                architecture={agreedArch ?? arch}
+                liveTarget={liveTarget}
+                modelConnection={modelConnection}
+                teamSnapshot={teamSnapshot}
+                teamConversation={teamConversation}
+                primaryAction={
+                  primaryKey === "approve_and_merge" ||
+                  primaryKey === "retry_merge" ||
+                  primaryKey === "queue_build" ||
+                  primaryKey === "resume_builds" ||
+                  primaryKey === "ask_refresh_drop"
+                    ? primaryKey
+                    : null
+                }
+                queueBusy={
+                  isBusy("set_build_queue") ||
+                  isBusy("start_build:" + card.change_id) ||
+                  isBusy("start_workers")
+                }
+                pauseBusy={isBusy("set_build_paused")}
+                dropBusy={isBusy("drop_build")}
+                rebuildBusy={isBusy("rebuild:" + card.change_id)}
+                mergeBusy={isBusy("merge:" + card.change_id)}
+                liveTargetBusy={isBusy("stop_live")}
+                modelBusy={isBusy("configure_model")}
+                buildError={
+                  buildActionErrorsByChangeId.get(card.change_id) ??
+                  buildReadErrorsByChangeId.get(card.change_id) ??
+                  null
+                }
+                mergeError={mergeError}
+                liveTargetError={liveTargetError}
+                approvalObservationCurrent={isApprovalObservationCurrent(card.change_id)}
+                connectionOutage={waitOutage}
+                pendingApprovalRead={
+                  isBusy("list_changes") ||
+                  isBusy("card:" + card.change_id) ||
+                  isBusy("build:" + card.change_id)
+                }
+                disabled={sessionDisabled}
+                onDismissBuildError={
+                  buildActionErrorsByChangeId.has(card.change_id)
+                    ? () => {
+                        buildActionErrorsByChangeId.delete(card.change_id);
+                        syncAllRegions();
+                      }
+                    : undefined
+                }
+                onSetBuildQueue={(ids) => void handleSetBuildQueue(ids)}
+                onToggleBuildPaused={() => void handleToggleBuildPaused()}
+                onStartBuildNow={() => {
+                  void (async () => {
+                    buildActionErrorsByChangeId.delete(card.change_id);
+                    const choices = choicesForRoles(["builder", "test_writer"], workerChoices);
+                    const out = await runTracked("start_build:" + card.change_id, "start_build", {
+                      change_id: card.change_id,
+                      request_revision: card.request_revision,
+                      ...(Object.keys(choices).length > 0 ? { choices } : {}),
+                    });
+                    if (!out.ok) {
+                      buildActionErrorsByChangeId.set(card.change_id, out.message);
+                      syncAllRegions();
+                      return;
+                    }
+                    await Promise.all([
+                      loadChanges(),
+                      loadBuildAndVerifications(card.change_id),
+                      loadTeam(),
+                    ]);
+                  })();
+                }}
+                onRetryBuildSetup={(startedAt) => {
+                  void (async () => {
+                    buildActionErrorsByChangeId.delete(card.change_id);
+                    const choices = choicesForRoles(["builder", "test_writer"], workerChoices);
+                    const out = await runTracked("start_build:" + card.change_id, "start_build", {
+                      change_id: card.change_id,
+                      request_revision: card.request_revision,
+                      replaces: { change_id: card.change_id, started_at: startedAt },
+                      ...(Object.keys(choices).length > 0 ? { choices } : {}),
+                    });
+                    if (!out.ok) {
+                      buildActionErrorsByChangeId.set(card.change_id, out.message);
+                      syncAllRegions();
+                      return;
+                    }
+                    await Promise.all([
+                      loadChanges(),
+                      loadBuildAndVerifications(card.change_id),
+                      loadTeam(),
+                    ]);
+                  })();
+                }}
+                onRebuild={(startedAt) => {
+                  void (async () => {
+                    buildActionErrorsByChangeId.delete(card.change_id);
+                    const choices = choicesForRoles(["builder", "test_writer"], workerChoices);
+                    const out = await runTracked("rebuild:" + card.change_id, "start_build", {
+                      change_id: card.change_id,
+                      request_revision: card.request_revision,
+                      replaces: { change_id: card.change_id, started_at: startedAt },
+                      ...(Object.keys(choices).length > 0 ? { choices } : {}),
+                    });
+                    if (!out.ok) {
+                      buildActionErrorsByChangeId.set(card.change_id, out.message);
+                      syncAllRegions();
+                      await Promise.all([
+                        loadChanges(),
+                        loadBuildAndVerifications(card.change_id),
+                      ]);
+                      return;
+                    }
+                    await Promise.all([
+                      loadChanges(),
+                      loadBuildAndVerifications(card.change_id),
+                      loadTeam(),
+                    ]);
+                  })();
+                }}
+                onStartIdleWorkers={() => {
+                  void (async () => {
+                    buildActionErrorsByChangeId.delete(card.change_id);
+                    if (agentOptions === null) {
+                      await loadAgentOptions(false);
+                    }
+                    const choices = choicesForRoles(["builder", "test_writer"], workerChoices);
+                    const out = await runTracked("start_workers", "start_team_agents", {
+                      ...(Object.keys(choices).length > 0 ? { choices } : {}),
+                    });
+                    if (!out.ok) {
+                      buildActionErrorsByChangeId.set(card.change_id, out.message);
+                      syncAllRegions();
+                      return;
+                    }
+                    await loadTeam();
+                  })();
+                }}
+                onOpenAgentSettings={() => {
+                  agentSettingsOpen = true;
+                  teamActionError = null;
+                  syncAllRegions();
+                }}
+                onRefreshBuild={() => void loadBuildAndVerifications(card.change_id)}
+                onRefreshRunReview={(runId) => void loadRunReview(runId)}
+                onDropBuild={(startedAt) => void handleDropBuild(card.change_id, startedAt)}
+                onLoadTestFindings={() => {
+                  void (async () => {
+                    const out = await runTracked("findings:" + card.change_id, "get_test_findings", {
+                      change_id: card.change_id,
+                    });
+                    if (out.ok) {
+                      findingsByChangeId.set(card.change_id, out.result);
+                      syncAllRegions();
+                    }
+                  })();
+                }}
+                onSelectRunId={(runId) => {
+                  selectedRunByChangeId.set(card.change_id, runId);
+                  void loadRunReview(runId);
+                  syncAllRegions();
+                }}
+                onApproveAndMerge={(candidateCommit, reportDigest, targetBranch) =>
+                  void handleApproveAndMerge(
+                    card.change_id,
+                    card.request_revision,
+                    candidateCommit,
+                    reportDigest,
+                    targetBranch
+                  )
+                }
+                onRetryMerge={(candidateCommit, reportDigest, targetBranch) =>
+                  void handleRetryMerge(
+                    card.change_id,
+                    card.request_revision,
+                    candidateCommit,
+                    reportDigest,
+                    targetBranch
+                  )
+                }
+                onStopLiveTarget={() => {
+                  void (async () => {
+                    liveTargetError = null;
+                    const out = await runTracked("stop_live", "stop_live_target", {});
+                    if (!out.ok) {
+                      liveTargetError = out.message;
+                      syncAllRegions();
+                      return;
+                    }
+                    await loadLiveAndModel();
+                  })();
+                }}
+                onConfigureModel={(payload: ConfigureModelPayload) => {
+                  void (async () => {
+                    liveTargetError = null;
+                    const out = await runTracked("configure_model", "configure_model", payload);
+                    if (!out.ok) {
+                      liveTargetError = out.message;
+                      syncAllRegions();
+                      return;
+                    }
+                    await loadLiveAndModel();
+                  })();
+                }}
+                onOpenRoleTerminal={(role, invoker) => openRoleTerminal(role, invoker)}
+                onMessageRole={(role) => focusComposerForRole(role)}
+                onOpenPlanTab={(openArch) => {
+                  confirmedModeByChangeId.set(card.change_id, "plan");
+                  if (openArch) {
+                    openArchitectureSeq += 1;
+                  }
+                  syncAllRegions();
+                }}
+                onQuoteToArchitect={(text, ctx) => quoteToArchitect(text, ctx)}
+              />
+              </PlanSections>
+            </div>
           );
-          return;
-        }
-        pendingDefaultBuildSeq.set(loadedCard.change_id, effectiveSeq);
-        armPendingVerifyCheck(loadedCard.change_id, effectiveSeq);
-        refreshVerificationObservations(loadedCard.change_id);
-        activateChangeStage(
-          loadedCard.change_id,
-          "build",
-          effectiveHistoryMode,
-          effectiveMobileSurface
-        );
-        readBuild(loadedCard.change_id, (settled) => {
-          if (pendingDefaultBuildSeq.get(loadedCard.change_id) === effectiveSeq) {
-            pendingDefaultBuildSeq.delete(loadedCard.change_id);
-          }
-          if (navigationSeq !== effectiveSeq || sessionState !== "active") {
-            return;
-          }
-          if (pendingDefaultVerifyCheck.get(loadedCard.change_id)?.openSeq === effectiveSeq) {
-            syncAllRegions();
-            return;
-          }
-          const latestEd = editorsByChangeId.get(loadedCard.change_id) ?? newEd;
-          const targetStage = computeDefaultStageForConfirmed(latestEd, settled?.build ?? null);
-          if (targetStage !== "build") {
-            activateChangeStage(loadedCard.change_id, targetStage, "replace", mobileSurface);
-          } else {
-            syncAllRegions();
-          }
-        });
-      },
-      (message) => {
-        const pendingOpen = pendingOpenByChangeId.get(requestedChangeId);
-        pendingOpenByChangeId.delete(requestedChangeId);
-        if (pendingOpen !== undefined) {
-          cardLoadErrors.set(requestedChangeId, "Could not load Change Card: " + message);
-          if (navigationSeq === pendingOpen.openSeq) {
-            statusEl.textContent = "Could not load the requested Change Card.";
-          }
         }
       }
-    );
+
+      // 4. Docked Agent Terminal (section#highbay-terminal-region)
+      if (showTerminal) {
+        terminalRoot.render(
+          <TerminalDrawer
+            open={true}
+            activeRole={terminalRole}
+            autoFocus={terminalAutoFocused}
+            size={terminalSize}
+            customHeight={terminalCustomHeight}
+            hasOpenBuild={changeList?.open_build !== undefined}
+            teamSnapshot={teamSnapshot}
+            changes={changeList?.changes ?? []}
+            disabled={sessionDisabled}
+            restartingRole={ROLE_ORDER.find((r) => isBusy("restart:" + r)) ?? null}
+            restartSeqByRole={terminalRestartSeq}
+            actionError={terminalActionError}
+            onSelectRole={(role) => {
+              terminalRole = role;
+              terminalAutoFocused = true;
+              terminalActionError = null;
+              syncAllRegions();
+            }}
+            onConsumeAutoFocus={() => {
+              terminalAutoFocused = false;
+            }}
+            onCreateTicket={async (
+              role: StudioRole,
+              signal: AbortSignal,
+            ): Promise<TerminalTicketOutcome> => {
+              const out = await send("create_terminal_ticket", { role }, signal);
+              if (!out.ok) {
+                return { ok: false, message: out.message };
+              }
+              return { ok: true, ticket: out.result.ticket };
+            }}
+            onChangeSize={(next) => {
+              terminalSize = next;
+              syncAllRegions();
+            }}
+            onChangeCustomHeight={(next) => {
+              terminalCustomHeight = next;
+              syncAllRegions();
+            }}
+            onRestart={(role) => {
+              void (async () => {
+                terminalActionError = null;
+                const choice = role === "guide" ? guideChoice : workerChoices[role];
+                const out = await runTracked("restart:" + role, "restart_team_role", {
+                  role,
+                  ...(choice !== undefined ? { choice } : {}),
+                });
+                if (!out.ok) {
+                  terminalActionError = out.message;
+                  syncAllRegions();
+                  return;
+                }
+                terminalRestartSeq[role]++;
+                await loadTeam();
+              })();
+            }}
+            onClose={() => {
+              closeTerminalDrawer(true);
+            }}
+          />
+        );
+      } else {
+        terminalRoot.render(null);
+      }
+
+      // 5. Full-Height Architect Conversation Rail (aside#highbay-conversation-rail)
+      if (isActive) {
+        const scope = currentComposerScope();
+        const draft = readComposerDraft();
+        const ctxTarget = composerContextTarget(draft.context);
+        const latestRev =
+          ctxTarget !== null ? latestKnownCardRevision(ctxTarget.changeId) : null;
+        const staleHold =
+          ctxTarget !== null &&
+          latestRev !== null &&
+          ctxTarget.requestRevision !== latestRev;
+        const staleContextBanner =
+          staleHold && latestRev !== null ? (
+            <Alert id="highbay-composer-stale-context" variant="warning" role="status">
+              <div className="highbay-banner-row">
+                <span>The Architect updated this plan after you attached this context.</span>
+                <div className="highbay-toolbar-actions">
+                  <Button
+                    id="highbay-composer-update-context"
+                    variant="secondary"
+                    disabled={sessionDisabled}
+                    onClick={() => {
+                      const cur = readComposerDraft().context;
+                      if (cur?.type === "refine_change") {
+                        updateComposerDraft({
+                          context: {
+                            type: "refine_change",
+                            value: {
+                              ...cur.value,
+                              request_revision: latestRev,
+                            },
+                          },
+                        });
+                      } else if (cur?.type === "revise_answers") {
+                        updateComposerDraft({
+                          context: {
+                            type: "revise_answers",
+                            value: {
+                              ...cur.value,
+                              request_revision: latestRev,
+                            },
+                          },
+                        });
+                      }
+                    }}
+                  >
+                    Use latest plan
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    disabled={sessionDisabled}
+                    onClick={() => updateComposerDraft({ context: null, seededText: undefined })}
+                  >
+                    Remove context
+                  </Button>
+                </div>
+              </div>
+            </Alert>
+          ) : null;
+
+        const guideState = teamSnapshot?.roles.find((r) => r.role === "guide");
+        const architectWorking =
+          guideState?.state === "starting" || guideState?.state === "working";
+        const compactWelcomeIdle =
+          !narrow &&
+          activeView === "board" &&
+          changeList !== null &&
+          changeList.changes.length === 0 &&
+          visibleMessages.length === 0 &&
+          !architectWorking &&
+          draft.text.trim() === "" &&
+          draft.context === null &&
+          draft.attachments.length === 0;
+
+        const activeRailEditor =
+          activeView === "change" && activeChangeId !== null
+            ? editorsByChangeId.get(activeChangeId)
+            : undefined;
+        const activeRailCard = activeRailEditor?.card ?? null;
+        const activeRailRev =
+          activeRailEditor !== undefined
+            ? activeRailEditor.viewingProposal &&
+              activeRailEditor.card.proposed_revision !== undefined
+              ? activeRailEditor.card.proposed_revision.request_revision
+              : activeRailEditor.card.request_revision
+            : null;
+        const activeRailArch =
+          activeRailCard !== null && activeRailRev !== null
+            ? architecturesByKey.get(activeRailCard.change_id + ":" + activeRailRev) ?? null
+            : null;
+
+        conversationRoot.render(
+          <ConversationRail
+            visible={!narrow || mobileSurface === "architect"}
+            compactWelcomeIdle={compactWelcomeIdle}
+            maximized={!narrow && railMaximized}
+            customWidth={railCustomWidth}
+            primarySend={primaryKey === "rail_send"}
+            staleHold={staleHold}
+            staleContextBanner={staleContextBanner}
+            conversation={teamConversation}
+            snapshot={teamSnapshot}
+            changeList={changeList}
+            storyRefresh={storyRefresh}
+            changes={changeList?.changes ?? []}
+            activeCard={activeRailCard}
+            activeArchitecture={activeRailArch}
+            sessionSentPrompts={sessionSentPrompts}
+            awaitingSentMessageId={awaitingSentMessageId}
+            awaitingRecipient={awaitingSentRecipient}
+            teamLoading={isBusy("get_team")}
+            loading={isBusy("get_team_conversation")}
+            sending={isBusy("send:rail:" + scope)}
+            error={conversationError}
+            sendError={composerSendErrorsByScope.get(scope) ?? null}
+            disabled={sessionDisabled}
+            draft={draft}
+            guideChoice={guideChoice}
+            agentOptions={agentOptions}
+            agentOptionsLoading={isBusy("agent_options")}
+            agentOptionsAttempted={agentOptionsAttempted}
+            agentOptionsError={agentOptionsError}
+            onRefresh={() => void loadConversation()}
+            onDraftChange={(patch) => updateComposerDraft(patch)}
+            onToggleMaximize={() => {
+              railMaximized = !railMaximized;
+              syncAllRegions();
+            }}
+            onCustomWidthChange={(width) => {
+              railCustomWidth = width;
+              syncAllRegions();
+            }}
+            onOpenRoleTerminal={(role, invoker) => openRoleTerminal(role, invoker)}
+            onLoadAgentOptions={handleLoadAgentOptions}
+            onRetryAgentOptions={handleRefreshAgentOptions}
+            onOpenAgentSettings={() => {
+              agentSettingsOpen = true;
+              syncAllRegions();
+            }}
+            onSend={() =>
+              void handleSendToArchitect(
+                draft.text,
+                draft.context,
+                "rail",
+                draft.replyTo,
+                draft.attachments,
+                draft.to
+              )
+            }
+          />
+        );
+      } else {
+        conversationRoot.render(null);
+      }
+    });
   }
 
-  // openChange opens requestedChangeId in editorsByChangeId, preserving any
-  // unsaved drafts on other cards and awaiting get_build/get_verification before
-  // mounting a confirmed card's default stage so it never flashes then jumps.
-  function openChange(
-    requestedChangeId: string,
-    explicitStage?: ChangeStageName,
-    options?: {
-      historyMode?: "push" | "replace";
-      mobileSurface?: MobileSurface;
-      restoreRunId?: string;
+  async function waitForUpdatedServer(targetVersion: string) {
+    const normalizedTarget = targetVersion.startsWith("v") ? targetVersion : "v" + targetVersion;
+    updateProgress = { kind: "restarting", targetVersion: normalizedTarget };
+    syncAllRegions();
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 30000);
+    try {
+      while (!controller.signal.aborted && session !== null) {
+        const out = await send("get_browser_session", {}, controller.signal);
+        if (out.ok) {
+          const observed = out.result.version.startsWith("v")
+            ? out.result.version
+            : "v" + out.result.version;
+          if (observed === normalizedTarget) {
+            if (initialUiBuild !== null && out.result.ui_build !== initialUiBuild) {
+              uiBuildChanged = true;
+            }
+            serverVersion = out.result.version;
+            updateStatus = null;
+            updateProgress = { kind: "ready", version: normalizedTarget };
+            syncAllRegions();
+            void loadChanges();
+            return;
+          }
+        } else if (out.kind === "session") {
+          endSession();
+          return;
+        }
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 300));
+      }
+      if (session !== null) {
+        updateProgress = {
+          kind: "restart_failed",
+          targetVersion: normalizedTarget,
+          message: `Highbay ${normalizedTarget} is still restarting. Check again in a moment.`,
+        };
+        syncAllRegions();
+      }
+    } finally {
+      window.clearTimeout(timer);
     }
-  ) {
-    if (!requestedChangeId) {
-      return;
-    }
-    const initialHistoryMode = options?.historyMode ?? (handlingPopState ? "replace" : "push");
-    const targetMobileSurface = options?.mobileSurface ?? "stage";
-    if (options?.restoreRunId !== undefined) {
-      pendingRestoredRunByChangeId.set(requestedChangeId, options.restoreRunId);
-      selectedRunId = options.restoreRunId;
-      selectedVerificationChangeId = requestedChangeId;
+  }
+
+  async function start() {
+    const initialHistory = isHistoryStateShape(window.history.state)
+      ? window.history.state
+      : null;
+    const link = readLinkFromFragment(window.location.hash);
+    if (window.location.hash !== "") {
+      window.history.replaceState(
+        link !== null ? null : initialHistory,
+        "",
+        window.location.pathname + window.location.search
+      );
     }
 
-    const existing = editorsByChangeId.get(requestedChangeId);
-    if (existing !== undefined) {
-      const openSeq = ++navigationSeq;
-      activeChangeId = requestedChangeId;
-      refreshOpenCard(requestedChangeId);
-      if (explicitStage !== undefined) {
-        pendingDefaultBuildSeq.delete(requestedChangeId);
-        pendingDefaultVerifyCheck.delete(requestedChangeId);
-        readBuild(requestedChangeId);
-        refreshVerificationObservations(requestedChangeId);
-        activateChangeStage(
-          requestedChangeId,
-          explicitStage,
-          initialHistoryMode,
-          targetMobileSurface
-        );
+    if (link !== null) {
+      statusEl.textContent = "Opening Highbay…";
+      const out = await send("exchange_browser_link", { link });
+      if (!out.ok) {
+        signOut(out.status === 422 ? "link-used" : "link-failed", out.message);
         return;
       }
-      if (
-        existing.card.status !== "confirmed" ||
-        existing.card.proposed_revision !== undefined ||
-        existing.incomingCard !== null ||
-        isEditorDirtyState(existing)
-      ) {
-        pendingDefaultBuildSeq.delete(requestedChangeId);
-        pendingDefaultVerifyCheck.delete(requestedChangeId);
-        readBuild(requestedChangeId);
-        refreshVerificationObservations(requestedChangeId);
-        activateChangeStage(requestedChangeId, "agree", initialHistoryMode, targetMobileSurface);
+      session = out.result.session;
+      projectName = out.result.project_name;
+      serverVersion = out.result.version;
+      initialUiBuild = out.result.ui_build;
+      saveStoredSession(session);
+    } else {
+      const stored = readStoredSession();
+      if (stored === null) {
+        signOut("no-link", "");
         return;
       }
-      if (buildChangeId === requestedChangeId && buildSnapshot !== null && buildReadError === null) {
-        pendingDefaultBuildSeq.delete(requestedChangeId);
-        armPendingVerifyCheck(requestedChangeId, openSeq);
-        refreshVerificationObservations(requestedChangeId);
-        activateChangeStage(
-          requestedChangeId,
-          computeDefaultStageForConfirmed(existing, buildSnapshot),
-          initialHistoryMode,
-          targetMobileSurface
-        );
-        return;
-      }
-      pendingDefaultBuildSeq.set(requestedChangeId, openSeq);
-      armPendingVerifyCheck(requestedChangeId, openSeq);
-      refreshVerificationObservations(requestedChangeId);
-      activateChangeStage(requestedChangeId, "build", initialHistoryMode, targetMobileSurface);
-      readBuild(requestedChangeId, (settled) => {
-        if (pendingDefaultBuildSeq.get(requestedChangeId) === openSeq) {
-          pendingDefaultBuildSeq.delete(requestedChangeId);
-        }
-        if (navigationSeq !== openSeq || sessionState !== "active") {
-          return;
-        }
-        if (pendingDefaultVerifyCheck.get(requestedChangeId)?.openSeq === openSeq) {
-          syncAllRegions();
-          return;
-        }
-        const latestEd = editorsByChangeId.get(requestedChangeId) ?? existing;
-        const target = computeDefaultStageForConfirmed(latestEd, settled?.build ?? null);
-        if (target !== "build") {
-          activateChangeStage(requestedChangeId, target, "replace", mobileSurface);
+      session = stored;
+      const out = await send("get_browser_session", {});
+      if (!out.ok) {
+        session = null;
+        if (out.kind === "session") {
+          clearStoredSession(stored);
+          signOut("no-link", "");
         } else {
+          signOut("link-failed", out.message);
+        }
+        return;
+      }
+      session = out.result.session;
+      projectName = out.result.project_name;
+      serverVersion = out.result.version;
+      initialUiBuild = out.result.ui_build;
+    }
+
+    sessionState = "active";
+    rootEl.dataset.session = "active";
+    statusEl.textContent = "Highbay ready.";
+
+    if (/^v?\d+\.\d+\.\d+$/.test(serverVersion)) {
+      void send("get_update_status", {}).then((out) => {
+        if (out.ok && out.result.update_available) {
+          updateStatus = out.result;
           syncAllRegions();
         }
       });
-      return;
     }
 
-    const openSeq = ++navigationSeq;
-    lastOpenAttempt = requestedChangeId;
-    cardLoadErrors.delete(requestedChangeId);
-    statusEl.textContent = "Loading Change Card " + requestedChangeId + "...";
-    pendingOpenByChangeId.set(requestedChangeId, {
-      openSeq,
-      explicitStage,
-      historyMode: initialHistoryMode,
-      mobileSurface: targetMobileSurface,
-    });
-    fetchChangeCard(requestedChangeId);
-    syncAllRegions();
-  }
+    if (initialHistory !== null) {
+      userChoseInitialView = true;
+      activeView = initialHistory.view;
+      activeChangeId = initialHistory.changeId ?? null;
+      mobileSurface = initialHistory.mobileSurface ?? "workspace";
+    }
 
-  // applyHistoryViewState restores opaque navigation state on Back/Forward or reload
-  // strictly via replace mode without mutating Forward history or clobbering mobileSurface.
-  function applyHistoryViewState(state: HistoryViewState) {
-    handlingPopState = true;
-    try {
-      const rawSurface = state.mobileSurface ?? "stage";
-      const restoredSurface: MobileSurface =
-        rawSurface === "terminal" && openTerminalRole === null ? "stage" : rawSurface;
-      const isDraftView =
-        state.view === "new" ||
-        (state.view === "changes" && (changeList === null || changeList.changes.length === 0));
-      if (isDraftView) {
-        draftSentMessageId = state.newDraft?.sentMessageId;
-      }
-      switch (state.view) {
-        case "changes":
-          showChanges({ historyMode: "replace", mobileSurface: restoredSurface });
-          break;
-        case "new":
-          openNewChange({ historyMode: "replace", mobileSurface: restoredSurface });
-          break;
-        case "team":
-          openTeam({ historyMode: "replace", mobileSurface: restoredSurface });
-          break;
-        case "story":
-          if (
-            state.changeId !== undefined &&
-            (editorsByChangeId.has(state.changeId) ||
-              (changeList?.changes.some((c) => c.change_id === state.changeId) ?? false))
-          ) {
-            activeChangeId = state.changeId;
-            loadCardIntoCache(state.changeId);
-          }
-          openStory({ historyMode: "replace", mobileSurface: restoredSurface });
-          break;
-        case "live":
-          if (
-            state.changeId !== undefined &&
-            (editorsByChangeId.has(state.changeId) ||
-              (changeList?.changes.some((c) => c.change_id === state.changeId) ?? false))
-          ) {
-            activeChangeId = state.changeId;
-            loadCardIntoCache(state.changeId);
-          }
-          openLive({ historyMode: "replace", mobileSurface: restoredSurface });
-          break;
-        case "change":
-          if (state.changeId !== undefined) {
-            openChange(state.changeId, state.stage, {
-              historyMode: "replace",
-              mobileSurface: restoredSurface,
-              restoreRunId: state.runId,
-            });
-          } else {
-            showChanges({ historyMode: "replace", mobileSurface: restoredSurface });
-          }
-          break;
-      }
-    } finally {
-      handlingPopState = false;
-    }
-  }
-
-  function isViewingChangeOnAgree(changeId: string): boolean {
-    return (
-      activeChangeId === changeId &&
-      currentView.kind === "change" &&
-      currentView.changeId === changeId &&
-      currentView.stage === "agree"
-    );
-  }
-
-  function showFormError(
-    changeId: string,
-    message: string,
-    source: "input" | "request" = "request"
-  ) {
-    const ed = editorsByChangeId.get(changeId);
-    if (!ed) {
-      return;
-    }
-    editorsByChangeId.set(changeId, {
-      ...ed,
-      formError: { message, source },
-    });
-    if (isViewingChangeOnAgree(changeId)) {
-      statusEl.textContent =
-        source === "input" ? message : "Change Card request failed; unsaved edits preserved.";
-    }
-    syncAllRegions();
-  }
-
-  function focusResult(selector: string) {
-    const target = document.querySelector(selector);
-    if (target instanceof HTMLElement) {
-      target.focus();
-    }
-  }
-
-  function unansweredQuestions(editor: ActiveEditorState) {
-    return (editor.card.ambiguities ?? []).filter(
-      (question) =>
-        !Object.prototype.hasOwnProperty.call(editor.draftAnswers, question.id) ||
-        !editor.draftAnswers[question.id]
-    );
-  }
-
-  function focusDraftQuestion(questionId: string) {
-    Array.from(viewEl.querySelectorAll<HTMLButtonElement>("button[data-ambiguity-id]"))
-      .find((option) => option.dataset.ambiguityId === questionId)
-      ?.focus();
-  }
-
-  function firstIncompleteExample(editor: ActiveEditorState) {
-    for (const [index, example] of editor.draftExamples.entries()) {
-      const blank = !example.scenario.trim()
-        ? { field: "scenario", label: "a scenario" }
-        : !example.input_summary.trim()
-        ? { field: "input_summary", label: "an input" }
-        : !example.expected_outcome.trim()
-        ? { field: "expected_outcome", label: "an expected result" }
-        : null;
-      if (blank !== null) return { ...blank, exampleId: example.id, number: index + 1 };
-    }
-    return null;
-  }
-
-  function focusDraftExample(issue: { exampleId: string; field: string }) {
-    Array.from(viewEl.querySelectorAll<HTMLTextAreaElement>("textarea[data-example-id]"))
-      .find(
-        (field) =>
-          field.dataset.exampleId === issue.exampleId && field.dataset.field === issue.field
-      )
-      ?.focus();
-  }
-
-  function handleConfirmSubmit() {
-    const ed = getActiveEditor();
-    if (!ed || editorRequestsByChangeId.has(ed.card.change_id)) {
-      return;
-    }
-    if (answersNeedingRevision(ed.card.ambiguities, ed.draftAnswers).length > 0) {
-      focusResult("#highbay-confirm-revision-needed");
-      return;
-    }
-    const unanswered = unansweredQuestions(ed)[0];
-    if (unanswered !== undefined) {
-      showFormError(
-        ed.card.change_id,
-        "Choose an answer for “" + unanswered.question + "” before confirming.",
-        "input"
-      );
-      focusDraftQuestion(unanswered.id);
-      return;
-    }
-    const exampleIssue = firstIncompleteExample(ed);
-    if (exampleIssue !== null) {
-      showFormError(
-        ed.card.change_id,
-        "Enter " + exampleIssue.label + " for example " + exampleIssue.number + ".",
-        "input"
-      );
-      focusDraftExample(exampleIssue);
-      return;
-    }
-    editorsByChangeId.set(ed.card.change_id, {
-      ...ed,
-      formError: null,
-    });
-    statusEl.textContent = "Saving your confirmed answers and examples...";
-
-    const submittedCard = ed.card;
-    const originNavSeq = navigationSeq;
-    const submittedAnswers = { ...ed.draftAnswers };
-    const submittedExamples = ed.draftExamples.map((item) => ({
-      id: item.id,
-      scenario: item.scenario,
-      input_summary: item.input_summary,
-      expected_outcome: item.expected_outcome,
-      verification_kind: item.verification_kind,
-    }));
-
-    callEditorServer(
-      "confirm_intent",
-      {
-        change_id: submittedCard.change_id,
-        request_revision: submittedCard.request_revision,
-        answers: submittedAnswers,
-        examples: submittedExamples,
-      },
-      submittedCard.change_id,
-      (updatedCard) => {
-        const currentEd = editorsByChangeId.get(submittedCard.change_id) ?? null;
-        mountChangeCard(
-          updatedCard,
-          null,
-          nextPriorCard(currentEd, updatedCard),
-          "agree",
-          { originNavSeq }
-        );
-        if (navigationSeq === originNavSeq && isViewingChangeOnAgree(submittedCard.change_id)) {
-          focusResult("#highbay-cp1-editor");
-        }
-      },
-      (message, failure) => {
-        showFormError(submittedCard.change_id, message);
-        if (navigationSeq === originNavSeq && isViewingChangeOnAgree(submittedCard.change_id)) {
-          focusResult("#highbay-confirm-error");
-        }
-        if (failure.status === 0) {
-          refreshOpenCard(submittedCard.change_id);
-        }
-      }
-    );
-  }
-
-  // handleAdopt confirms the waiting proposal and subtracts fields already
-  // matching adopted.answers / adopted.examples before snapshotUnsavedDraft.
-  function handleAdopt() {
-    const ed = getActiveEditor();
-    if (!ed || editorRequestsByChangeId.has(ed.card.change_id)) {
-      return;
-    }
-    const card = ed.card;
-    const proposal = card.proposed_revision;
-    if (proposal === undefined) {
-      return;
-    }
-    if (answersNeedingRevision(proposal.ambiguities, ed.proposalAnswers).length > 0) {
-      focusResult("#highbay-proposal-revision-needed");
-      return;
-    }
-    const answers: Record<string, string> = {};
-    for (const question of proposal.ambiguities ?? []) {
-      answers[question.id] = ed.proposalAnswers[question.id];
-    }
-    const originNavSeq = navigationSeq;
-    statusEl.textContent = "Adopting the proposed revision...";
-    callEditorServer(
-      "confirm_intent",
-      {
-        change_id: card.change_id,
-        request_revision: proposal.request_revision,
-        answers,
-        examples: proposal.examples,
-      },
-      card.change_id,
-      (adopted) => {
-        const currentEd = editorsByChangeId.get(card.change_id) ?? null;
-        const preserved = currentEd ? snapshotUnsavedDraft(currentEd, adopted) : null;
-        mountChangeCard(adopted, preserved, nextPriorCard(currentEd, adopted), "agree", {
-          originNavSeq,
-        });
-        if (navigationSeq === originNavSeq && isViewingChangeOnAgree(card.change_id)) {
-          statusEl.textContent = "Adopted the proposed revision; it is now the agreed revision.";
-          focusResult("#highbay-cp1-editor");
-        }
-      },
-      (message, failure) => {
-        failProposal(message, failure, card.change_id, originNavSeq);
-      }
-    );
-  }
-
-  function handleDecline() {
-    const ed = getActiveEditor();
-    if (!ed || editorRequestsByChangeId.has(ed.card.change_id)) {
-      return;
-    }
-    const card = ed.card;
-    const proposal = card.proposed_revision;
-    if (proposal === undefined) {
-      return;
-    }
-    const originNavSeq = navigationSeq;
-    statusEl.textContent = "Declining the proposed revision...";
-    callEditorServer(
-      "decline_revision",
-      { change_id: card.change_id, request_revision: proposal.request_revision },
-      card.change_id,
-      (declined) => {
-        recordObservedCard(declined);
-        const currentEd = editorsByChangeId.get(card.change_id);
-        if (currentEd && currentEd.card.request_revision === declined.request_revision) {
-          editorsByChangeId.set(card.change_id, {
-            ...currentEd,
-            card: declined,
-            proposalAnswers: {},
-            proposalError: null,
-          });
-        } else {
-          mountChangeCard(
-            declined,
-            null,
-            nextPriorCard(currentEd ?? null, declined),
-            "agree",
-            { originNavSeq }
-          );
-        }
-        syncAllRegions();
-        if (navigationSeq === originNavSeq && isViewingChangeOnAgree(card.change_id)) {
-          statusEl.textContent =
-            "Declined the proposed revision; the agreed revision stays in force.";
-          focusResult("#highbay-cp1-editor");
-        }
-      },
-      (message, failure) => {
-        failProposal(message, failure, card.change_id, originNavSeq);
-      }
-    );
-  }
-
-  function failProposal(
-    message: string,
-    failure: Failure,
-    changeId: string,
-    originNavSeq?: number
-  ) {
-    const currentEd = editorsByChangeId.get(changeId);
-    if (currentEd) {
-      editorsByChangeId.set(changeId, { ...currentEd, proposalError: message });
-    }
-    const stillOnOriginAgree =
-      (originNavSeq === undefined || navigationSeq === originNavSeq) &&
-      isViewingChangeOnAgree(changeId);
-    if (stillOnOriginAgree) {
-      statusEl.textContent = "The proposed revision was not changed.";
-    }
-    syncAllRegions();
-    if (stillOnOriginAgree) {
-      focusResult("#highbay-proposal-error");
-    }
-    if (failure.status === 0 || failure.status === 409) {
-      refreshOpenCard(changeId);
-    }
-  }
-
-  function handleApprove(run: VerificationStatusResult) {
-    const current = runsById.get(run.run_id);
-    const review = displayedApprovalReview();
-    if (
-      current === undefined ||
-      current.run_id !== selectedRunId ||
-      editorRequestsByChangeId.has(current.change_id) ||
-      !approvalReviewFresh(current) ||
-      review?.approval.state !== "available" ||
-      current.state.type !== "completed"
-    ) {
-      return;
-    }
-    const report = current.state.value.report;
-    approveErrors.delete(current.run_id);
-    statusEl.textContent = "Recording approval of this result…";
-    callEditorServer(
-      "approve_merge",
-      {
-        change_id: current.change_id,
-        request_revision: current.request_revision,
-        candidate_commit: current.candidate_commit,
-        report_digest: report.report_digest,
-      },
-      current.change_id,
-      (approved) => {
-        if (editorsByChangeId.has(approved.change_id)) {
-          receiveLatestCard(approved);
-        }
-        const existingReview = reviewsByRunId.get(current.run_id);
-        if (existingReview !== undefined && approved.approval !== undefined) {
-          reviewsByRunId.set(current.run_id, {
-            ...existingReview,
-            review: {
-              ...existingReview.review,
-              approval: { ...approved.approval, state: "recorded" },
-            },
-          });
-        }
-        statusEl.textContent = "Approval recorded. Highbay did not merge or deploy anything.";
-        syncAllRegions();
-        if (
-          currentView.kind === "change" &&
-          currentView.stage === "approve" &&
-          selectedRunId === current.run_id
-        ) {
-          focusResult("#highbay-cp5-approval");
-        }
-      },
-      (message, failure) => {
-        approveErrors.set(current.run_id, message);
-        if (failure.status === 501) {
-          approvalUnavailable = message;
-          runObservationGeneration.delete(current.run_id);
-          const existingReview = reviewsByRunId.get(current.run_id);
-          if (existingReview !== undefined) {
-            reviewsByRunId.set(current.run_id, {
-              ...existingReview,
-              review: {
-                ...existingReview.review,
-                approval: { state: "blocked", reason: message },
-              },
-            });
-          }
-        }
-        statusEl.textContent = "Approval was not recorded.";
-        syncAllRegions();
-        if (
-          currentView.kind === "change" &&
-          currentView.stage === "approve" &&
-          selectedRunId === current.run_id
-        ) {
-          if (failure.status !== 501) readApprovalReview(current.run_id, current.change_id);
-          focusResult("#highbay-cp5-approve-error");
-        }
-        if (failure.status === 409) refreshOpenCard(current.change_id);
-      }
-    );
-  }
-
-  function handleDiscardDraft() {
-    const ed = getActiveEditor();
-    if (!ed || editorRequestsByChangeId.has(ed.card.change_id)) {
-      return;
-    }
-    const savedCard = ed.card;
-    editorsByChangeId.set(savedCard.change_id, {
-      card: savedCard,
-      priorCard: ed.priorCard,
-      incomingCard: ed.incomingCard,
-      ...editorDraftFrom(savedCard),
-      preservedDraft: null,
-      formError: null,
-    });
-    syncAllRegions();
-  }
-
-  function handleLoadLatestCard() {
-    const ed = getActiveEditor();
-    if (!ed || editorRequestsByChangeId.has(ed.card.change_id)) {
-      return;
-    }
-    const changeId = ed.card.change_id;
-    const originNavSeq = navigationSeq;
-    listRequestErrors.delete(changeId);
-    statusEl.textContent = "Loading the latest saved Change Card...";
-    callEditorServer(
-      "get_change",
-      { change_id: changeId },
-      changeId,
-      (latestCard) => {
-        if (latestCard.change_id !== changeId) {
-          const message = "The server returned a different Change Card.";
-          cardLoadErrors.set(changeId, message);
-          showFormError(changeId, message);
-          return;
-        }
-        recordObservedCard(latestCard);
-        cardLoadErrors.delete(changeId);
-        const currentEd = editorsByChangeId.get(changeId);
-        if (currentEd && latestCard.request_revision === currentEd.card.request_revision) {
-          editorsByChangeId.set(changeId, {
-            ...currentEd,
-            card: latestCard,
-            formError: null,
-          });
-          if (activeChangeId === changeId) {
-            statusEl.textContent = latestCard.approval
-              ? "Showing the recorded approval for these inputs."
-              : latestCard.unverified_approval
-              ? "Showing the saved approval record (current promotion inputs could not be verified)."
-              : "Showing the latest card without a current approval.";
-            refreshVerificationObservations(changeId);
-          }
-          syncAllRegions();
-          return;
-        }
-        const preserved = currentEd ? snapshotUnsavedDraft(currentEd) : null;
-        const prior = nextPriorCard(currentEd ?? null, latestCard);
-        mountChangeCard(latestCard, preserved, prior, "agree", { originNavSeq });
-      },
-      (message) => {
-        const error = "Could not load the current card and approval: " + message;
-        cardLoadErrors.set(changeId, error);
-        showFormError(changeId, error);
-      }
-    );
-  }
-
-  function mountChangeCard(
-    card: ChangeCardResult,
-    preservedDraft: PreservedDraft | null,
-    priorCard: ChangeCardResult | null = null,
-    explicitStage?: ChangeStageName,
-    options?: { forceActivate?: boolean; originNavSeq?: number }
-  ) {
-    recordObservedCard(card);
-    const existing = editorsByChangeId.get(card.change_id);
-    if (!existing || existing.card.request_revision !== card.request_revision) {
-      verificationGeneration++;
-    }
-    cardLoadErrors.delete(card.change_id);
-    const existingIncoming = existing?.incomingCard ?? null;
-    const keepIncoming =
-      existingIncoming !== null &&
-      existingIncoming.change_id === card.change_id &&
-      existingIncoming.request_revision !== card.request_revision
-        ? existingIncoming
-        : null;
-
-    const nextEd: ActiveEditorState = {
-      card,
-      priorCard,
-      incomingCard: keepIncoming,
-      ...editorDraftFrom(card),
-      preservedDraft,
-      formError: null,
-    };
-    editorsByChangeId.set(card.change_id, nextEd);
-    const shouldActivate =
-      options?.forceActivate === true ||
-      (options?.originNavSeq !== undefined &&
-        navigationSeq === options.originNavSeq &&
-        isViewingChangeOnAgree(card.change_id));
-    if (!shouldActivate) {
-      if (activeChangeId === card.change_id) {
-        readBuild(card.change_id);
-        refreshVerificationObservations(card.change_id);
-      }
-      syncAllRegions();
-      return;
-    }
-    activeChangeId = card.change_id;
-    const stage: ChangeStageName =
-      explicitStage ??
-      (card.status === "confirmed" && card.proposed_revision === undefined ? "build" : "agree");
-    currentView = { kind: "change", changeId: card.change_id, stage };
-    syncComposerScope();
-    statusEl.textContent =
-      card.proposed_revision !== undefined
-        ? "Review the proposed revision, then choose whether to adopt or decline it."
-        : card.status === "confirmed"
-        ? card.approval
-          ? "Showing the recorded approval for these inputs."
-          : card.unverified_approval
-          ? "Showing the saved approval record (current promotion inputs could not be verified)."
-          : stage === "build"
-          ? "Review the build and its next step. The agreed details stay available below."
-          : "Review the current agreement."
-        : "Review the open questions and examples below, then confirm your intent.";
-    readBuild(card.change_id);
-    refreshVerificationObservations(card.change_id);
+    await Promise.all([loadChanges(), loadTeam(), loadConversation()]);
     syncHistoryState("replace");
-    syncAllRegions();
   }
 
-  // Move focus programmatically on skip-link activation so exact /views URL and
-  // window.history.state are never mutated by native fragment navigation.
   if (skipEl !== null) {
     skipEl.addEventListener("click", (event) => {
       event.preventDefault();
-      if (isNarrowViewport() && mobileSurface === "conversation") {
-        (
-          document.getElementById("highbay-conversation-title") ??
-          document.getElementById("highbay-conversation-panel")
-        )?.focus();
+      if (
+        (isNarrowViewport() && mobileSurface === "architect") ||
+        (!isNarrowViewport() && railMaximized)
+      ) {
+        document.getElementById("highbay-conversation-title")?.focus();
         return;
       }
-      if (isNarrowViewport() && mobileSurface === "terminal") {
-        (
-          document.getElementById("highbay-terminal-title") ??
-          document.getElementById("highbay-terminal-drawer")
-        )?.focus();
+      if (isNarrowViewport() && mobileSurface === "agents") {
+        document.getElementById("highbay-terminal-drawer")?.focus();
         return;
       }
-      focusCurrentViewHeading();
+      viewEl.focus();
     });
   }
 
-  // Re-sync regions cleanly when crossing the 1080px responsive breakpoint.
   if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
     const narrowMql = window.matchMedia("(max-width: 1079px)");
     narrowMql.addEventListener("change", () => {
       if (!narrowMql.matches) {
-        mobileSurface = "stage";
+        mobileSurface = "workspace";
       }
       syncAllRegions();
     });
@@ -8396,18 +4413,15 @@ export function bootstrapViewsPage() {
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
-      verificationGeneration++;
       if (waitController !== null) {
         waitController.abort();
       }
-      syncAllRegions();
       return;
     }
-    probeUiBuildAfterReconnect();
-    if (activeChangeId !== null) {
-      refreshVerificationObservations(activeChangeId);
+    if (sessionState === "active") {
+      void probeSessionBuild();
+      startWaiting();
     }
-    startWaiting();
   });
 
   window.addEventListener("beforeunload", (event) => {
@@ -8417,43 +4431,44 @@ export function bootstrapViewsPage() {
     }
   });
 
-  // Navigating to /views#link=<fresh> fires popstate before hashchange:
-  // return immediately whenever a #link= fragment is present or session !== active,
-  // and never call pushState inside popstate.
   window.addEventListener("popstate", (event) => {
-    if (readLinkFromFragment(window.location.hash) !== null) {
+    if (readLinkFromFragment(window.location.hash) !== null || sessionState !== "active") {
       return;
     }
-    if (sessionState !== "active") {
-      if (window.location.hash === "") {
-        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    if (isHistoryStateShape(event.state)) {
+      handlingPopState = true;
+      try {
+        activeView = event.state.view;
+        activeChangeId = event.state.changeId ?? null;
+        mobileSurface = event.state.mobileSurface ?? "workspace";
+        if (activeView === "change" && activeChangeId !== null) {
+          void fetchChangeCard(activeChangeId, false);
+        }
+        syncAllRegions();
+      } finally {
+        handlingPopState = false;
       }
-      return;
-    }
-    if (isHistoryViewState(event.state)) {
-      applyHistoryViewState(event.state);
     }
   });
 
-  // Defer #link= when unsaved page input exists, preserving currentHistoryState(),
-  // active focus, and text selection.
   window.addEventListener("hashchange", () => {
     const fragment = window.location.hash;
-    if (readLinkFromFragment(fragment) === null) return;
+    if (readLinkFromFragment(fragment) === null) {
+      return;
+    }
     if (!hasUnsavedPageInput()) {
       window.location.reload();
       return;
     }
     window.history.replaceState(
-      currentHistoryState(),
+      { view: activeView, changeId: activeChangeId ?? undefined },
       "",
       window.location.pathname + window.location.search
     );
     pendingLinkFragment = fragment;
     statusEl.textContent =
-      "You opened a new Highbay link. Save or discard your edits, or wait for the save to finish, then choose Open link.";
-    syncNoticeRegion();
-    document.getElementById("highbay-pending-link")?.scrollIntoView({ block: "nearest" });
+      "You opened a new Highbay link. Save or discard your edits, then choose Open link.";
+    syncAllRegions();
   });
 
   syncAllRegions();

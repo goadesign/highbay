@@ -19,6 +19,7 @@ export interface AgentPolicyItem {
 
 export interface AmbiguityQuestion {
   draft_option?: string;
+  explanation?: string;
   id: string;
   options: string[];
   question: string;
@@ -43,6 +44,13 @@ export interface ApprovalItem {
   suite_commit: string;
   suite_id: string;
   test_source: ({ "source": "evaluator" } | { "commit": string; "notice": string; "source": "written_tests" });
+}
+
+export interface ApproveAndMergePayload {
+  candidate_commit: string;
+  report_digest: string;
+  request_revision: string;
+  target_branch: string;
 }
 
 export interface ApproveMergePayload {
@@ -120,7 +128,9 @@ export interface ChangeCardResult {
   approval?: ApprovalItem;
   change_id: string;
   confirmed_by?: string;
+  draft_answers?: Record<string, string>;
   examples: ExampleItem[];
+  pending_answers?: Record<string, string>;
   preserved_behaviors: string[];
   prompt: string;
   proposed_revision?: ProposedRevisionItem;
@@ -135,9 +145,13 @@ export interface ChangeCardResult {
 
 export interface ChangeList {
   approval_available: boolean;
+  build_paused: boolean;
+  build_queue: QueuedBuildItem[];
   changes: ChangeListItem[];
   draft_state?: "initialized" | "editing" | "evaluating_story" | "story_ready" | "story_failed";
   initializing_phase?: string;
+  open_build?: OpenBuildSummary;
+  target_branch?: string;
   version: string;
 }
 
@@ -228,13 +242,14 @@ export interface LiveTargetStatus {
   live_target: ({ "state": "none" } | { "candidate_commit": string; "since": string; "state": "starting" } | { "candidate_commit": string; "prompts": LivePromptItem[]; "started_at": string; "state": "running"; "url": string } | { "candidate_commit": string; "message": string; "state": "not_confirmed_stopped" } | { "candidate_commit": string; "ended_at": string; "message": string; "started_at": string; "state": "ended" });
 }
 
-export interface MergeChangeRequestBody {
+export interface MergeChangePayload {
   candidate_commit: string;
   report_digest: string;
   request_revision: string;
+  target_branch: string;
 }
 
-export interface MergeChangeResponseBody {
+export interface MergeChangeResult {
   branch: string;
   head_commit: string;
 }
@@ -258,6 +273,12 @@ export interface OpenBuildRefusal {
   change_id: string;
   message: string;
   name: string;
+}
+
+export interface OpenBuildSummary {
+  change_id: string;
+  request_revision: string;
+  started_at: string;
 }
 
 export interface OpenViewsResult {
@@ -289,7 +310,9 @@ export interface ProjectTeamRole {
 export interface ProposedRevisionItem {
   ambiguities?: AmbiguityQuestion[];
   changed_design_files: string[];
+  draft_answers?: Record<string, string>;
   examples: ExampleItem[];
+  pending_answers?: Record<string, string>;
   preserved_behaviors: string[];
   prompt: string;
   request_revision: string;
@@ -297,6 +320,12 @@ export interface ProposedRevisionItem {
   stories?: StorySummaryItem[];
   summary: string;
   ui_composition?: UICompositionItem;
+}
+
+export interface QueuedBuildItem {
+  change_id: string;
+  last_error?: string;
+  request_revision: string;
 }
 
 export interface RefineChangeContext {
@@ -335,6 +364,7 @@ export interface RoleAgentChoice {
 }
 
 export interface SendTeamMessagePayload {
+  attachments?: TeamMessageAttachment[];
   context?: ({ "type": "new_change"; "value": NewChangeContext } | { "type": "refine_change"; "value": RefineChangeContext } | { "type": "revise_answers"; "value": ReviseAnswersContext } | { "type": "architecture_element"; "value": ArchitectureElementContext } | { "type": "story_flow"; "value": StoryFlowContext });
   guide_choice?: RoleAgentChoice;
   reply_to?: number;
@@ -349,6 +379,14 @@ export interface ServerError {
   name: string;
   temporary: boolean;
   timeout: boolean;
+}
+
+export interface SetBuildPausedPayload {
+  paused: boolean;
+}
+
+export interface SetBuildQueuePayload {
+  change_ids: string[];
 }
 
 export interface StartBuildRequestBody {
@@ -459,7 +497,15 @@ export interface TeamMessage {
   text: string;
 }
 
+export interface TeamMessageAttachment {
+  data: string;
+  media_type: string;
+  name: string;
+}
+
 export interface TeamRoleState {
+  active_change_id?: string;
+  activity?: string;
   assignment: "unread" | "nothing_owed" | "no_work" | "unknown";
   attention: "none" | "permission" | "question" | "auth" | "silent" | "unknown";
   choice?: RoleAgentChoice;
@@ -467,6 +513,7 @@ export interface TeamRoleState {
   has_terminal: boolean;
   role: "guide" | "builder" | "test_writer";
   state: "not_started" | "ended" | "starting" | "needs_you" | "working" | "waiting" | "error" | "unknown";
+  terminal_managed: boolean;
 }
 
 export interface TeamSnapshot {
@@ -671,6 +718,10 @@ export type GetStoryRefreshRequest = Record<string, never>;
 
 export type OpenViewsRequest = Record<string, never>;
 
+export type SetBuildQueueRequest = SetBuildQueuePayload;
+
+export type SetBuildPausedRequest = SetBuildPausedPayload;
+
 export type StartBuildRequest = StartBuildRequestBody & { "change_id": string };
 
 export type DropBuildRequest = VerificationRunning & { "change_id": string };
@@ -691,14 +742,6 @@ export type SendTeamMessageRequest = SendTeamMessagePayload;
 
 export type StartTeamAgentsRequest = StartTeamAgentsRequestBody;
 
-export interface InterruptTeamRoleRequest {
-  "role": "guide" | "builder" | "test_writer";
-}
-
-export interface StopTeamRoleRequest {
-  "role": "guide" | "builder" | "test_writer";
-}
-
 export type RestartTeamRoleRequest = RestartTeamRoleRequestBody & { "role": "guide" | "builder" | "test_writer" };
 
 export interface CreateTerminalTicketRequest {
@@ -715,7 +758,9 @@ export type DeclineRevisionRequest = DeclineRevisionPayload;
 
 export type ApproveMergeRequest = ApproveMergePayload;
 
-export type MergeChangeRequest = MergeChangeRequestBody & { "change_id": string };
+export type MergeChangeRequest = MergeChangePayload & { "change_id": string };
+
+export type ApproveAndMergeRequest = ApproveAndMergePayload & { "change_id": string };
 
 export type PreviewArchitectureRequest = PreviewArchitecturePayload;
 
@@ -765,6 +810,8 @@ export interface Operations {
   get_change: { request: GetChangeRequest; result: ChangeCardResult; failure: ServerError };
   get_story_refresh: { request: GetStoryRefreshRequest; result: StoryRefreshResult; failure: ServerError };
   open_views: { request: OpenViewsRequest; result: OpenViewsResult; failure: ServerError };
+  set_build_queue: { request: SetBuildQueueRequest; result: ChangeList; failure: ServerError };
+  set_build_paused: { request: SetBuildPausedRequest; result: ChangeList; failure: ServerError };
   start_build: { request: StartBuildRequest; result: StartBuildResult; failure: ServerError | OpenBuildRefusal };
   drop_build: { request: DropBuildRequest; result: ChangeBuild; failure: ServerError | OpenBuildRefusal };
   get_build: { request: GetBuildRequest; result: ChangeBuild; failure: ServerError };
@@ -773,8 +820,6 @@ export interface Operations {
   get_team_conversation: { request: GetTeamConversationRequest; result: TeamConversation; failure: ServerError };
   send_team_message: { request: SendTeamMessageRequest; result: TeamMessage; failure: ServerError };
   start_team_agents: { request: StartTeamAgentsRequest; result: ProjectTeam; failure: ServerError };
-  interrupt_team_role: { request: InterruptTeamRoleRequest; result: undefined; failure: ServerError };
-  stop_team_role: { request: StopTeamRoleRequest; result: undefined; failure: ServerError };
   restart_team_role: { request: RestartTeamRoleRequest; result: undefined; failure: ServerError };
   create_terminal_ticket: { request: CreateTerminalTicketRequest; result: TerminalTicketResult; failure: ServerError };
   list_team_agent_options: { request: ListTeamAgentOptionsRequest; result: ListTeamAgentOptionsResponseBody; failure: ServerError };
@@ -782,7 +827,8 @@ export interface Operations {
   confirm_intent: { request: ConfirmIntentRequest; result: ChangeCardResult; failure: ServerError };
   decline_revision: { request: DeclineRevisionRequest; result: ChangeCardResult; failure: ServerError };
   approve_merge: { request: ApproveMergeRequest; result: ChangeCardResult; failure: ServerError };
-  merge_change: { request: MergeChangeRequest; result: MergeChangeResponseBody; failure: ServerError };
+  merge_change: { request: MergeChangeRequest; result: MergeChangeResult; failure: ServerError };
+  approve_and_merge: { request: ApproveAndMergeRequest; result: MergeChangeResult; failure: ServerError };
   preview_architecture: { request: PreviewArchitectureRequest; result: ArchitecturePreviewResult; failure: ServerError };
   list_verifications: { request: ListVerificationsRequest; result: VerificationListResult; failure: ServerError };
   get_verification: { request: GetVerificationRequest; result: VerificationStatusResult; failure: ServerError };
@@ -880,6 +926,14 @@ function encodeOpenViews(_request: OpenViewsRequest): EncodedRequest {
   return { path: "/views/open", body: undefined };
 }
 
+function encodeSetBuildQueue(request: SetBuildQueueRequest): EncodedRequest {
+  return { path: "/builds/queue", body: JSON.stringify(request) };
+}
+
+function encodeSetBuildPaused(request: SetBuildPausedRequest): EncodedRequest {
+  return { path: "/builds/paused", body: JSON.stringify(request) };
+}
+
 function encodeStartBuild(request: StartBuildRequest): EncodedRequest {
   const { change_id: _change_id, ...payload } = request;
   return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/build", body: JSON.stringify(payload) };
@@ -914,14 +968,6 @@ function encodeStartTeamAgents(request: StartTeamAgentsRequest): EncodedRequest 
   return { path: "/team/agents", body: JSON.stringify(request) };
 }
 
-function encodeInterruptTeamRole(request: InterruptTeamRoleRequest): EncodedRequest {
-  return { path: "/team/roles/" + encodeURIComponent(String(request.role)) + "/interrupt", body: undefined };
-}
-
-function encodeStopTeamRole(request: StopTeamRoleRequest): EncodedRequest {
-  return { path: "/team/roles/" + encodeURIComponent(String(request.role)) + "/stop", body: undefined };
-}
-
 function encodeRestartTeamRole(request: RestartTeamRoleRequest): EncodedRequest {
   const { role: _role, ...payload } = request;
   return { path: "/team/roles/" + encodeURIComponent(String(request.role)) + "/restart", body: JSON.stringify(payload) };
@@ -954,6 +1000,11 @@ function encodeApproveMerge(request: ApproveMergeRequest): EncodedRequest {
 function encodeMergeChange(request: MergeChangeRequest): EncodedRequest {
   const { change_id: _change_id, ...payload } = request;
   return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/merge", body: JSON.stringify(payload) };
+}
+
+function encodeApproveAndMerge(request: ApproveAndMergeRequest): EncodedRequest {
+  const { change_id: _change_id, ...payload } = request;
+  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/approve-and-merge", body: JSON.stringify(payload) };
 }
 
 function encodePreviewArchitecture(request: PreviewArchitectureRequest): EncodedRequest {
@@ -1055,6 +1106,14 @@ function decodeOpenViewsFailure(_status: number, value: unknown): value is Opera
   return isServerError(value);
 }
 
+function decodeSetBuildQueueFailure(_status: number, value: unknown): value is Operations["set_build_queue"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeSetBuildPausedFailure(_status: number, value: unknown): value is Operations["set_build_paused"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeStartBuildFailure(status: number, value: unknown): value is Operations["start_build"]["failure"] {
   return isServerError(value) ||
     (status === 409 && matchesSchema(value, {"$ref":"#/$defs/OpenBuildRefusal"}));
@@ -1089,14 +1148,6 @@ function decodeStartTeamAgentsFailure(_status: number, value: unknown): value is
   return isServerError(value);
 }
 
-function decodeInterruptTeamRoleFailure(_status: number, value: unknown): value is Operations["interrupt_team_role"]["failure"] {
-  return isServerError(value);
-}
-
-function decodeStopTeamRoleFailure(_status: number, value: unknown): value is Operations["stop_team_role"]["failure"] {
-  return isServerError(value);
-}
-
 function decodeRestartTeamRoleFailure(_status: number, value: unknown): value is Operations["restart_team_role"]["failure"] {
   return isServerError(value);
 }
@@ -1126,6 +1177,10 @@ function decodeApproveMergeFailure(_status: number, value: unknown): value is Op
 }
 
 function decodeMergeChangeFailure(_status: number, value: unknown): value is Operations["merge_change"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeApproveAndMergeFailure(_status: number, value: unknown): value is Operations["approve_and_merge"]["failure"] {
   return isServerError(value);
 }
 
@@ -1180,6 +1235,8 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   get_change: { method: "GET", success: 200, encode: encodeGetChange, decode: isChangeCardResult, decodeFailure: decodeGetChangeFailure },
   get_story_refresh: { method: "GET", success: 200, encode: encodeGetStoryRefresh, decode: isStoryRefreshResult, decodeFailure: decodeGetStoryRefreshFailure },
   open_views: { method: "POST", success: 200, encode: encodeOpenViews, decode: isOpenViewsResult, decodeFailure: decodeOpenViewsFailure },
+  set_build_queue: { method: "PUT", success: 200, encode: encodeSetBuildQueue, decode: isChangeList, decodeFailure: decodeSetBuildQueueFailure },
+  set_build_paused: { method: "PUT", success: 200, encode: encodeSetBuildPaused, decode: isChangeList, decodeFailure: decodeSetBuildPausedFailure },
   start_build: { method: "POST", success: 200, encode: encodeStartBuild, decode: isStartBuildResult, decodeFailure: decodeStartBuildFailure },
   drop_build: { method: "POST", success: 200, encode: encodeDropBuild, decode: isChangeBuild, decodeFailure: decodeDropBuildFailure },
   get_build: { method: "GET", success: 200, encode: encodeGetBuild, decode: isChangeBuild, decodeFailure: decodeGetBuildFailure },
@@ -1188,8 +1245,6 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   get_team_conversation: { method: "GET", success: 200, encode: encodeGetTeamConversation, decode: isTeamConversation, decodeFailure: decodeGetTeamConversationFailure },
   send_team_message: { method: "POST", success: 201, encode: encodeSendTeamMessage, decode: isTeamMessage, decodeFailure: decodeSendTeamMessageFailure },
   start_team_agents: { method: "POST", success: 200, encode: encodeStartTeamAgents, decode: isProjectTeam, decodeFailure: decodeStartTeamAgentsFailure },
-  interrupt_team_role: { method: "POST", success: 204, encode: encodeInterruptTeamRole, decode: isNoContent, decodeFailure: decodeInterruptTeamRoleFailure },
-  stop_team_role: { method: "POST", success: 204, encode: encodeStopTeamRole, decode: isNoContent, decodeFailure: decodeStopTeamRoleFailure },
   restart_team_role: { method: "POST", success: 204, encode: encodeRestartTeamRole, decode: isNoContent, decodeFailure: decodeRestartTeamRoleFailure },
   create_terminal_ticket: { method: "POST", success: 201, encode: encodeCreateTerminalTicket, decode: isTerminalTicketResult, decodeFailure: decodeCreateTerminalTicketFailure },
   list_team_agent_options: { method: "GET", success: 200, encode: encodeListTeamAgentOptions, decode: isListTeamAgentOptionsResponseBody, decodeFailure: decodeListTeamAgentOptionsFailure },
@@ -1197,7 +1252,8 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   confirm_intent: { method: "POST", success: 200, encode: encodeConfirmIntent, decode: isChangeCardResult, decodeFailure: decodeConfirmIntentFailure },
   decline_revision: { method: "POST", success: 200, encode: encodeDeclineRevision, decode: isChangeCardResult, decodeFailure: decodeDeclineRevisionFailure },
   approve_merge: { method: "POST", success: 200, encode: encodeApproveMerge, decode: isChangeCardResult, decodeFailure: decodeApproveMergeFailure },
-  merge_change: { method: "POST", success: 200, encode: encodeMergeChange, decode: isMergeChangeResponseBody, decodeFailure: decodeMergeChangeFailure },
+  merge_change: { method: "POST", success: 200, encode: encodeMergeChange, decode: isMergeChangeResult, decodeFailure: decodeMergeChangeFailure },
+  approve_and_merge: { method: "POST", success: 200, encode: encodeApproveAndMerge, decode: isMergeChangeResult, decodeFailure: decodeApproveAndMergeFailure },
   preview_architecture: { method: "POST", success: 200, encode: encodePreviewArchitecture, decode: isArchitecturePreviewResult, decodeFailure: decodePreviewArchitectureFailure },
   list_verifications: { method: "GET", success: 200, encode: encodeListVerifications, decode: isVerificationListResult, decodeFailure: decodeListVerificationsFailure },
   get_verification: { method: "GET", success: 200, encode: encodeGetVerification, decode: isVerificationStatusResult, decodeFailure: decodeGetVerificationFailure },
@@ -1278,6 +1334,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     ],
     "properties": {
       "draft_option": {
+        "type": "string"
+      },
+      "explanation": {
         "type": "string"
       },
       "id": {
@@ -1410,6 +1469,30 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             "additionalProperties": false
           }
         ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "ApproveAndMergePayload": {
+    "type": "object",
+    "required": [
+      "request_revision",
+      "candidate_commit",
+      "report_digest",
+      "target_branch"
+    ],
+    "properties": {
+      "candidate_commit": {
+        "type": "string"
+      },
+      "report_digest": {
+        "type": "string"
+      },
+      "request_revision": {
+        "type": "string"
+      },
+      "target_branch": {
+        "type": "string"
       }
     },
     "additionalProperties": false
@@ -1921,10 +2004,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "confirmed_by": {
         "type": "string"
       },
+      "draft_answers": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        }
+      },
       "examples": {
         "type": "array",
         "items": {
           "$ref": "#/$defs/ExampleItem"
+        }
+      },
+      "pending_answers": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
         }
       },
       "preserved_behaviors": {
@@ -1975,11 +2070,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "required": [
       "changes",
       "version",
-      "approval_available"
+      "approval_available",
+      "build_queue",
+      "build_paused"
     ],
     "properties": {
       "approval_available": {
         "type": "boolean"
+      },
+      "build_paused": {
+        "type": "boolean"
+      },
+      "build_queue": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/QueuedBuildItem"
+        }
       },
       "changes": {
         "type": "array",
@@ -1998,6 +2104,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         ]
       },
       "initializing_phase": {
+        "type": "string"
+      },
+      "open_build": {
+        "$ref": "#/$defs/OpenBuildSummary"
+      },
+      "target_branch": {
         "type": "string"
       },
       "version": {
@@ -2475,12 +2587,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "MergeChangeRequestBody": {
+  "MergeChangePayload": {
     "type": "object",
     "required": [
       "request_revision",
       "candidate_commit",
-      "report_digest"
+      "report_digest",
+      "target_branch"
     ],
     "properties": {
       "candidate_commit": {
@@ -2491,11 +2604,14 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "request_revision": {
         "type": "string"
+      },
+      "target_branch": {
+        "type": "string"
       }
     },
     "additionalProperties": false
   },
-  "MergeChangeResponseBody": {
+  "MergeChangeResult": {
     "type": "object",
     "required": [
       "branch",
@@ -2644,6 +2760,27 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "OpenBuildSummary": {
+    "type": "object",
+    "required": [
+      "change_id",
+      "request_revision",
+      "started_at"
+    ],
+    "properties": {
+      "change_id": {
+        "type": "string"
+      },
+      "request_revision": {
+        "type": "string"
+      },
+      "started_at": {
+        "type": "string",
+        "format": "date-time"
+      }
+    },
+    "additionalProperties": false
+  },
   "OpenViewsResult": {
     "type": "object",
     "required": [
@@ -2763,10 +2900,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "type": "string"
         }
       },
+      "draft_answers": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        }
+      },
       "examples": {
         "type": "array",
         "items": {
           "$ref": "#/$defs/ExampleItem"
+        }
+      },
+      "pending_answers": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
         }
       },
       "preserved_behaviors": {
@@ -2795,6 +2944,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "ui_composition": {
         "$ref": "#/$defs/UICompositionItem"
+      }
+    },
+    "additionalProperties": false
+  },
+  "QueuedBuildItem": {
+    "type": "object",
+    "required": [
+      "change_id",
+      "request_revision"
+    ],
+    "properties": {
+      "change_id": {
+        "type": "string"
+      },
+      "last_error": {
+        "type": "string"
+      },
+      "request_revision": {
+        "type": "string"
       }
     },
     "additionalProperties": false
@@ -2929,6 +3097,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "text"
     ],
     "properties": {
+      "attachments": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/TeamMessageAttachment"
+        }
+      },
       "context": {
         "type": "object",
         "anyOf": [
@@ -3079,6 +3253,33 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "timeout": {
         "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "SetBuildPausedPayload": {
+    "type": "object",
+    "required": [
+      "paused"
+    ],
+    "properties": {
+      "paused": {
+        "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "SetBuildQueuePayload": {
+    "type": "object",
+    "required": [
+      "change_ids"
+    ],
+    "properties": {
+      "change_ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
       }
     },
     "additionalProperties": false
@@ -3690,17 +3891,44 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "TeamMessageAttachment": {
+    "type": "object",
+    "required": [
+      "name",
+      "media_type",
+      "data"
+    ],
+    "properties": {
+      "data": {
+        "type": "string"
+      },
+      "media_type": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "TeamRoleState": {
     "type": "object",
     "required": [
       "role",
       "handle",
       "has_terminal",
+      "terminal_managed",
       "state",
       "attention",
       "assignment"
     ],
     "properties": {
+      "active_change_id": {
+        "type": "string"
+      },
+      "activity": {
+        "type": "string"
+      },
       "assignment": {
         "type": "string",
         "enum": [
@@ -3750,6 +3978,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "error",
           "unknown"
         ]
+      },
+      "terminal_managed": {
+        "type": "boolean"
       }
     },
     "additionalProperties": false
@@ -5373,9 +5604,9 @@ export function isLiveTargetStatus(value: unknown): value is LiveTargetStatus {
   return matchesSchema(value, { $ref: "#/$defs/LiveTargetStatus" });
 }
 
-// isMergeChangeResponseBody validates a parsed answer against the generated MergeChangeResponseBody schema.
-export function isMergeChangeResponseBody(value: unknown): value is MergeChangeResponseBody {
-  return matchesSchema(value, { $ref: "#/$defs/MergeChangeResponseBody" });
+// isMergeChangeResult validates a parsed answer against the generated MergeChangeResult schema.
+export function isMergeChangeResult(value: unknown): value is MergeChangeResult {
+  return matchesSchema(value, { $ref: "#/$defs/MergeChangeResult" });
 }
 
 // isModelConfigResult validates a parsed answer against the generated ModelConfigResult schema.

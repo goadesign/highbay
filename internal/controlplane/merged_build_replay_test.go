@@ -21,6 +21,7 @@ import (
 // and real Git history. The passed report is seeded, not executed verification;
 // GetBuild must recognize the actual merge before StartBuild accepts replay.
 func TestMergedBuildReplayStartsFresh(t *testing.T) {
+	t.Parallel()
 	for _, configured := range []bool{false, true} {
 		name := "written tests"
 		if configured {

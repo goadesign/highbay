@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -33,14 +34,22 @@ const (
 	workerStopTimeout = 45 * time.Second
 )
 
-// errMergeGitProcessActive means a Git hook may continue to use the working
-// tree after the Git command exits. In that case rollback is unconfirmed.
-var errMergeGitProcessActive = errors.New("Git still has running child processes")
+var (
+	// errMergeGitProcessActive means a Git hook may continue to use the working
+	// tree after the Git command exits. In that case rollback is unconfirmed.
+	errMergeGitProcessActive = errors.New("Git still has running child processes")
+	// errMergeOwnershipLost means another Git operation switched branches or
+	// moved the branch past the last tip Highbay verified, so a rollback would
+	// discard that operation's work.
+	errMergeOwnershipLost = errors.New("another Git operation changed the branch during the merge")
+)
 
 // MergeChange checks the exact live approval for the open build and merges its
-// candidate and any written tests. Both commits must reach the user's branch;
-// a failed write rolls back to the original HEAD before the copy turns release.
-// A branch that already contains the result needs only worker cleanup.
+// candidate and any written tests into target_branch. Both commits must reach
+// the user's branch; a failed write rolls back to the original HEAD before the
+// copy turns release. A branch that already contains the result needs only
+// worker cleanup. The page calls it to retry a merge that approve_and_merge
+// left blocked after saving the approval.
 func (c *ControlPlane) MergeChange(
 	ctx context.Context, p *genhighbay.MergeChangePayload,
 ) (*genhighbay.MergeChangeResult, error) {
@@ -49,11 +58,49 @@ func (c *ControlPlane) MergeChange(
 		return nil, err
 	}
 	principal, _ := PrincipalFromContext(ctx) // ownedTeam established the owner.
+	return c.mergeAndFinish(ctx, team, principal, p)
+}
+
+// ApproveAndMerge is the user's one final action on a passed result: it saves
+// the approval through ApproveMerge, then merges through the same path as
+// MergeChange. An approval refusal returns before anything is saved. Once the
+// approval is saved the merge no longer depends on the browser: it runs under
+// a context the request's cancellation cannot end, bounded by the merge's own
+// read and write timeouts. A refused merge leaves the approval saved and
+// returns the merge's refusal, which the page shows as approved with the merge
+// blocked and retries with MergeChange.
+func (c *ControlPlane) ApproveAndMerge(
+	ctx context.Context, p *genhighbay.ApproveAndMergePayload,
+) (*genhighbay.MergeChangeResult, error) {
+	team, err := c.ownedTeam(ctx)
+	if err != nil {
+		return nil, err
+	}
+	principal, _ := PrincipalFromContext(ctx) // ownedTeam established the owner.
+	if _, err := c.ApproveMerge(ctx, &genhighbay.ApproveMergePayload{
+		ChangeID: p.ChangeID, RequestRevision: p.RequestRevision,
+		CandidateCommit: p.CandidateCommit, ReportDigest: p.ReportDigest,
+	}); err != nil {
+		return nil, err
+	}
+	return c.mergeAndFinish(context.WithoutCancel(ctx), team, principal, &genhighbay.MergeChangePayload{
+		ChangeID: p.ChangeID, RequestRevision: p.RequestRevision,
+		CandidateCommit: p.CandidateCommit, ReportDigest: p.ReportDigest, TargetBranch: p.TargetBranch,
+	})
+}
+
+// mergeAndFinish merges the approved result, then stops the merged build's
+// workers once mergeApproved has released the locks the team's assignment
+// reads need.
+func (c *ControlPlane) mergeAndFinish(
+	ctx context.Context, team Team, principal Principal, p *genhighbay.MergeChangePayload,
+) (*genhighbay.MergeChangeResult, error) {
 	result, build, err := c.mergeApproved(ctx, principal, p)
 	if err != nil {
 		return nil, err
 	}
 	c.stopFinishedBuildWorkers(ctx, team, build)
+	c.wakeBuildQueue()
 	return result, nil
 }
 
@@ -130,7 +177,7 @@ func (c *ControlPlane) mergeApproved(
 		(selection.source == verify.TestsWritten) != writtenTests {
 		return nil, BuildIdentity{}, mergeNotApproved()
 	}
-	result, err := c.mergeIntoCurrentBranch(work, repo, verify.Plan{
+	result, err := c.mergeIntoCurrentBranch(work, repo, p.TargetBranch, verify.Plan{
 		CandidateCommit: card.Approval.CandidateCommit,
 		SuiteCommit:     selection.commit,
 		Tests:           selection.source,
@@ -171,28 +218,33 @@ func mergeNotApproved() error {
 }
 
 // mergeIntoCurrentBranch completes the Git transaction while the approved
-// inputs are held. An already-taken result needs a branch and head to return,
-// and does not need a clean worktree because the call makes no Git writes.
+// inputs are held. The checked-out branch must still be targetBranch, the
+// branch the user saw, before Git reads or writes anything else. An
+// already-taken result needs a branch and head to return, and does not need a
+// clean worktree because the call makes no Git writes.
 func (c *ControlPlane) mergeIntoCurrentBranch(
-	ctx context.Context, repo string, plan verify.Plan,
+	ctx context.Context, repo, targetBranch string, plan verify.Plan,
 ) (*genhighbay.MergeChangeResult, error) {
-	refOut, err := runGitRead(ctx, repo, "symbolic-ref", "-q", "HEAD")
-	var exit *exec.ExitError
-	if errors.As(err, &exit) && exit.ExitCode() == 1 {
-		return nil, genhighbay.MakeDetachedHead(errors.New("The project has a detached HEAD. Check out the branch that should receive the approved result."))
-	}
+	branch, attached, err := checkedOutBranch(ctx, repo)
 	if err != nil {
 		return nil, err
 	}
-	branch, local := strings.CutPrefix(strings.TrimSuffix(string(refOut), "\n"), "refs/heads/")
-	if !local || branch == "" {
-		return nil, genhighbay.MakeDetachedHead(errors.New("HEAD must point to a local branch before merging."))
+	if !attached {
+		return nil, genhighbay.MakeDetachedHead(errors.New("The project has a detached HEAD or no local branch checked out. Check out the branch that should receive the approved result."))
 	}
-	headOut, err := runGitRead(ctx, repo, "rev-parse", "--verify", "HEAD")
+	if branch != targetBranch {
+		return nil, genhighbay.MakeBranchChanged(fmt.Errorf(
+			"The project is on branch %q, not %q as shown when you chose to merge. Review the change again before merging.",
+			branch, targetBranch,
+		))
+	}
+	// Read the target branch's own tip rather than HEAD, so the receipt of an
+	// already-taken result, and every later check, names the target's commit.
+	tipOut, err := runGitRead(ctx, repo, "rev-parse", "--verify", "refs/heads/"+branch)
 	if err != nil {
 		return nil, err
 	}
-	origHEAD := strings.TrimSpace(string(headOut))
+	origHEAD := strings.TrimSpace(string(tipOut))
 	taken, err := runTaken(ctx, repo, origHEAD, verifyrun.Run{Request: verifyrun.Request{Plan: plan}})
 	if err != nil {
 		return nil, err
@@ -224,23 +276,153 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 	defer span.End()
 	write, cancel := context.WithTimeout(context.WithoutCancel(ctx), mergeWriteTimeout)
 	defer cancel()
+	// tip is the commit the branch must still be at when the next write
+	// starts: the original HEAD, then each merge's result.
+	tip := origHEAD
 	for i, commit := range commits {
 		if err := checkMergeOverwrites(write, repo, branch, commit); err != nil {
 			if i == 0 {
 				return nil, genhighbay.MakeMergeConflict(err)
 			}
-			return nil, rollbackMerge(ctx, span, repo, hooks, branch, origHEAD, err)
+			return nil, rollbackMerge(ctx, span, repo, hooks, branch, origHEAD, tip, err)
+		}
+		if err := checkMergeTip(write, repo, branch, tip); err != nil {
+			if i == 0 {
+				return nil, err
+			}
+			return nil, mergeInterrupted(span, branch, commits[0], err)
 		}
 		if _, err := runMergeGit(write, repo, hooks, branch, "merge", "--strategy=ort", "--no-edit", "--no-autostash", "--no-overwrite-ignore",
 			"--commit", "--no-squash", "--", commit); err != nil {
-			return nil, rollbackMerge(ctx, span, repo, hooks, branch, origHEAD, err)
+			return nil, rollbackMerge(ctx, span, repo, hooks, branch, origHEAD, tip, err)
+		}
+		if i < len(commits)-1 {
+			merged, err := mergedTip(write, repo, branch, tip, commit)
+			if err != nil {
+				return nil, mergeInterrupted(span, branch, commits[0], err)
+			}
+			tip = merged
 		}
 	}
-	headOut, err = runGitRead(write, repo, "rev-parse", "--verify", "HEAD")
+	// The receipt names the target branch's own tip, never HEAD: a hook may
+	// have switched branches after the last write. Success requires that tip
+	// to hold every approved commit.
+	landed, err := mergedTarget(write, repo, branch, commits)
 	if err != nil {
-		return nil, rollbackMerge(ctx, span, repo, hooks, branch, origHEAD, err)
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "confirm the merged branch")
+		return nil, genhighbay.MakeMergeConflict(fmt.Errorf(
+			"Highbay could not confirm that branch %q holds the approved result, and undid nothing. "+
+				"Another Git operation may have changed the project during the merge. Inspect the branch before merging again.\n%w",
+			branch, err,
+		))
 	}
-	return &genhighbay.MergeChangeResult{Branch: branch, HeadCommit: strings.TrimSpace(string(headOut))}, nil
+	return &genhighbay.MergeChangeResult{Branch: branch, HeadCommit: landed}, nil
+}
+
+// mergedTarget returns branch's tip once it holds every one of commits, and
+// an error naming the first commit it does not hold.
+func mergedTarget(ctx context.Context, repo, branch string, commits []string) (string, error) {
+	out, err := runGitRead(ctx, repo, "rev-parse", "--verify", "refs/heads/"+branch)
+	if err != nil {
+		return "", err
+	}
+	tip := strings.TrimSpace(string(out))
+	for _, commit := range commits {
+		_, err := runGitRead(ctx, repo, "merge-base", "--is-ancestor", commit, tip)
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && exit.ExitCode() == 1 {
+			return "", fmt.Errorf("branch %q at %s does not hold approved commit %s", branch, tip, commit)
+		}
+		if err != nil {
+			return "", err
+		}
+	}
+	return tip, nil
+}
+
+// checkedOutBranch names the local branch checked out in repo. attached is
+// false when HEAD is detached or names something other than a local branch.
+// The change list shows this branch as the merge target, and the merge checks
+// it again before any Git write.
+func checkedOutBranch(ctx context.Context, repo string) (branch string, attached bool, err error) {
+	refOut, err := runGitRead(ctx, repo, "symbolic-ref", "-q", "HEAD")
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 1 {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	branch, local := strings.CutPrefix(strings.TrimSuffix(string(refOut), "\n"), "refs/heads/")
+	return branch, local && branch != "", nil
+}
+
+// mergeInterrupted reports a merge that another Git process interrupted after
+// an earlier write: the branch was switched or its tip moved before the next
+// write. Rolling back would reset the branch over that process's work, so the
+// project is left exactly as the other process left it, and the refusal says
+// what was merged.
+func mergeInterrupted(span trace.Span, branch, candidate string, cause error) error {
+	span.RecordError(cause)
+	span.SetStatus(codes.Error, "another Git operation changed the project during the merge")
+	return genhighbay.MakeMergeConflict(fmt.Errorf(
+		"Highbay merged the approved candidate %s into %q, then another Git operation changed the project before the tests' merge. "+
+			"Highbay merged nothing more and undid nothing, so that operation's work is kept. Inspect the branch before merging again.\n%w",
+		candidate, branch, cause,
+	))
+}
+
+// mergedTip returns the branch tip after merging commit into before, and
+// refuses a tip that is not exactly that merge's result: a fast-forward to
+// commit, before itself when it already contained commit, or a merge commit
+// whose parents are before and commit. Anything else means another Git
+// operation, such as a hook, changed the branch during the write, so the next
+// write must not build on it.
+func mergedTip(ctx context.Context, repo, branch, before, commit string) (string, error) {
+	out, err := runGitRead(ctx, repo, "rev-list", "--parents", "-n", "1", "HEAD")
+	if err != nil {
+		return "", err
+	}
+	fields := strings.Fields(string(out))
+	if len(fields) == 0 {
+		return "", errors.New("git rev-list returned no HEAD commit")
+	}
+	head, parents := fields[0], fields[1:]
+	if head == commit || head == before || slices.Equal(parents, []string{before, commit}) {
+		return head, nil
+	}
+	return "", genhighbay.MakeWorkingCopyBusy(fmt.Errorf(
+		"Branch %q moved to %s during the merge of %s, so it no longer holds only Highbay's merge.", branch, head, commit,
+	))
+}
+
+// checkMergeTip runs immediately before each merge write: the project must
+// still have branch checked out at tip. Git offers no merge that names its
+// target branch, so this narrows the window in which another Git process could
+// redirect the write to the write itself; it cannot exclude a checkout that
+// runs concurrently with the write. A switched branch is branch_changed and
+// a moved tip is working_copy_busy, as another operation is using the project.
+func checkMergeTip(ctx context.Context, repo, branch, tip string) error {
+	current, attached, err := checkedOutBranch(ctx, repo)
+	if err != nil {
+		return err
+	}
+	if !attached || current != branch {
+		return genhighbay.MakeBranchChanged(fmt.Errorf(
+			"The project switched from branch %q while Highbay prepared the merge. Review the change again before merging.", branch,
+		))
+	}
+	out, err := runGitRead(ctx, repo, "rev-parse", "--verify", "HEAD")
+	if err != nil {
+		return err
+	}
+	if head := strings.TrimSpace(string(out)); head != tip {
+		return genhighbay.MakeWorkingCopyBusy(fmt.Errorf(
+			"Branch %q moved from %s to %s while Highbay prepared the merge. Try merging when the other Git operation finishes.", branch, tip, head,
+		))
+	}
+	return nil
 }
 
 // checkMergeGitSettings establishes which Git configuration may participate
@@ -655,13 +837,25 @@ func runMergeGit(ctx context.Context, repo, hooks, branch string, args ...string
 }
 
 // rollbackMerge restores the original branch tip and tracked files, and
-// distinguishes a Git refusal from one whose recovery also failed.
+// distinguishes a Git refusal from one whose recovery also failed. verified is
+// the last branch tip Highbay checked: when another Git operation moved the
+// branch past it or switched branches, rolling back would discard that
+// operation's work, so nothing is undone.
 func rollbackMerge(
-	ctx context.Context, span trace.Span, repo, hooks, branch, origHEAD string, mergeErr error,
+	ctx context.Context, span trace.Span, repo, hooks, branch, origHEAD, verified string, mergeErr error,
 ) error {
 	rollback, cancel := context.WithTimeout(context.WithoutCancel(ctx), mergeWriteTimeout)
 	defer cancel()
-	err := restoreMergeWorktree(rollback, repo, hooks, branch, origHEAD)
+	err := restoreMergeWorktree(rollback, repo, hooks, branch, origHEAD, verified)
+	if errors.Is(err, errMergeOwnershipLost) {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "another Git operation changed the project during the merge")
+		return genhighbay.MakeMergeConflict(fmt.Errorf(
+			"Merge failed, and another Git operation changed branch %q during it, so Highbay undid nothing and that operation's work is kept. "+
+				"Inspect the branch, index and working tree before merging again.\n%w",
+			branch, errors.Join(mergeErr, err),
+		))
+	}
 	if err != nil || errors.Is(mergeErr, errMergeGitProcessActive) {
 		span.RecordError(errors.New("git merge rollback failed"))
 		span.SetStatus(codes.Error, "original Git state could not be restored")
@@ -671,15 +865,24 @@ func rollbackMerge(
 	return genhighbay.MakeMergeConflict(fmt.Errorf("Git restored the branch and tracked files to %s after the merge failed. Inspect the Git output before retrying.\n%w", origHEAD, mergeErr))
 }
 
-// restoreMergeWorktree refuses to reset a different branch and checks that
+// restoreMergeWorktree resets only the branch Highbay was merging, and only
+// while its tip is still verified, the last tip Highbay checked; otherwise it
+// returns errMergeOwnershipLost without touching anything. It then checks that
 // reset restored both the original tip and the clean tracked tree.
-func restoreMergeWorktree(ctx context.Context, repo, hooks, branch, origHEAD string) error {
-	ref, err := runGitRead(ctx, repo, "symbolic-ref", "-q", "HEAD")
+func restoreMergeWorktree(ctx context.Context, repo, hooks, branch, origHEAD, verified string) error {
+	current, attached, err := checkedOutBranch(ctx, repo)
 	if err != nil {
 		return err
 	}
-	if strings.TrimSuffix(string(ref), "\n") != "refs/heads/"+branch {
-		return errors.New("the project switched to another branch during the merge")
+	if !attached || current != branch {
+		return fmt.Errorf("%w: the project switched from branch %q", errMergeOwnershipLost, branch)
+	}
+	tip, err := runGitRead(ctx, repo, "rev-parse", "--verify", "HEAD")
+	if err != nil {
+		return err
+	}
+	if moved := strings.TrimSpace(string(tip)); moved != verified {
+		return fmt.Errorf("%w: branch %q moved from %s to %s", errMergeOwnershipLost, branch, verified, moved)
 	}
 	if _, err := runMergeGit(ctx, repo, hooks, branch, "reset", "--merge", "--quiet", origHEAD); err != nil {
 		return err

@@ -69,6 +69,9 @@ type (
 		// prompt override method, one Story flow and four scenarios. The
 		// zero value creates the blank project.
 		Example bool
+		// OmitReadme skips the starter README when in-place publication
+		// already has one to preserve outside the starter commit.
+		OmitReadme bool
 		// OnPhase, when set, is called as each slow part of the preparation
 		// begins, with a short sentence for the user naming it: resolving a
 		// module's dependencies, generating its code, building and testing
@@ -439,14 +442,18 @@ func prepare(ctx context.Context, o Options, run Runner, gen Generator, commitRe
 	if err != nil {
 		return "", nil, "", err
 	}
-	if _, err := os.Lstat(target); err == nil {
-		return "", nil, "", fmt.Errorf(
-			"%s already exists; highbay init only creates a new directory (pass a new path such as -dir %s, or change to the parent directory and remove an empty directory first)",
-			target,
-			filepath.Join(target, d.Name),
-		)
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		return "", nil, "", fmt.Errorf("check %s: %w", target, err)
+	// Prepare returns only a staged tree. Its caller validates the actual
+	// publication destinations, which may be entries of an existing workspace.
+	if !commitRepo {
+		if _, err := os.Lstat(target); err == nil {
+			return "", nil, "", fmt.Errorf(
+				"%s already exists; highbay init only creates a new directory (pass a new path such as -dir %s, or change to the parent directory and remove an empty directory first)",
+				target,
+				filepath.Join(target, d.Name),
+			)
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return "", nil, "", fmt.Errorf("check %s: %w", target, err)
+		}
 	}
 	stage, err = newInitStage(target, o.WorkDir)
 	if err != nil {
@@ -461,7 +468,7 @@ func prepare(ctx context.Context, o Options, run Runner, gen Generator, commitRe
 	if o.Example {
 		v = exampleVariant
 	}
-	if err := build(ctx, staging, logs, d, v, run, gen, phase); err != nil {
+	if err := build(ctx, staging, logs, d, v, run, gen, phase, o.OmitReadme); err != nil {
 		var stuck *stuckError
 		if errors.As(err, &stuck) {
 			return "", nil, "", fmt.Errorf("%w; the staging directory %s is kept because processes may still use it", err, staging)
@@ -553,7 +560,10 @@ func newData(o Options) (data, error) {
 // service package the service module's generation named, the package the
 // test module's design declares too, and the test module's own generation
 // must name the same one.
-func build(ctx context.Context, root, logs string, d data, v variant, run Runner, gen Generator, phase func(string) error) error {
+func build(
+	ctx context.Context, root, logs string, d data, v variant, run Runner, gen Generator,
+	phase func(string) error, omitReadme bool,
+) error {
 	for _, m := range []moduleStep{
 		{dir: ".", templates: v.templates + "/candidate", path: d.Module, label: "service"},
 		{dir: SuiteDir, templates: v.templates + "/eval", path: d.Module + "/" + SuiteDir, requireHighbay: true, label: "test module"},
@@ -605,7 +615,10 @@ func build(ctx context.Context, root, logs string, d data, v variant, run Runner
 				"which its acceptance package was written with", pkg, d.Pkg)
 		}
 		d.Pkg = pkg
-		written := func(p string) bool { return !isDesignFile(p) && !(m.requireHighbay && isAcceptanceFile(p)) }
+		written := func(p string) bool {
+			return !isDesignFile(p) && !(m.requireHighbay && isAcceptanceFile(p)) &&
+				!(omitReadme && m.dir == "." && p == "README.md.tmpl")
+		}
 		if _, err := render(dir, m.templates, d, written); err != nil {
 			return err
 		}

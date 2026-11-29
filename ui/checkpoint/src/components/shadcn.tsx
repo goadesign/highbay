@@ -111,15 +111,14 @@ interface ChoiceGroupProps {
   label: string;
   options: readonly string[];
   selected: string;
-  matchingOption?: string;
   disabled?: boolean;
   onSelect: (option: string) => void;
   optionAttributes?: (option: string) => { [name: `data-${string}`]: string };
 }
 
 // ChoiceGroup gives one Tab stop to a set of exclusive choices. Arrow keys
-// move focus and select within the group, like a native single-choice field.
-export function ChoiceGroup({ label, options, selected, matchingOption, disabled, onSelect, optionAttributes }: ChoiceGroupProps) {
+// move focus within the group; Space, Enter, or Click selects an option.
+export function ChoiceGroup({ label, options, selected, disabled, onSelect, optionAttributes }: ChoiceGroupProps) {
   const selectedIndex = Math.max(0, options.indexOf(selected));
   function moveChoice(event: React.KeyboardEvent<HTMLDivElement>) {
     const direction = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1
@@ -131,13 +130,12 @@ export function ChoiceGroup({ label, options, selected, matchingOption, disabled
     event.preventDefault();
     const next = choices[(index + direction + choices.length) % choices.length];
     next.focus();
-    next.click();
   }
   return <div className="shadcn-choice-group" role="group" aria-label={label} onKeyDown={moveChoice}>
     {options.map((option, index) => <ChoiceOption key={option} {...optionAttributes?.(option)}
       selected={selected === option} tabIndex={index === selectedIndex ? 0 : -1}
       disabled={disabled} onClick={() => onSelect(option)}>
-      {option}{matchingOption === option ? <> <Badge variant="outline">Matches current draft</Badge></> : null}
+      {option}
     </ChoiceOption>)}
   </div>;
 }
@@ -146,7 +144,7 @@ export function ChoiceGroup({ label, options, selected, matchingOption, disabled
 function ChoiceOption({ selected, children, ...rest }: ButtonProps & { selected: boolean }) {
   return <Button {...rest} variant="pill" className="shadcn-choice-option" aria-pressed={selected}>
     <span className="shadcn-choice-indicator" aria-hidden="true" />
-    <span>{children}</span>
+    <span className="shadcn-choice-label">{children}</span>
   </Button>;
 }
 

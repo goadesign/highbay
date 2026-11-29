@@ -28,7 +28,7 @@ const (
 // runUp installs missing companions with the user's consent before registering
 // Highbay and starting the services. The dependency-only path is also used
 // when updating an installation whose services are already running.
-func runUp(args []string, stdout io.Writer) error {
+func (runtime projectRuntime) runUp(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("up", flag.ContinueOnError)
 	var yes bool
 	fs.BoolVar(&yes, "yes", false, "Install missing companion tools without asking")
@@ -39,17 +39,18 @@ func runUp(args []string, stdout io.Writer) error {
 	if fs.NArg() > 0 {
 		return fmt.Errorf("unexpected arguments %q", fs.Args())
 	}
-	return up(yes, stdout, depinstall.Ensure, processSetupEnvironment)
+	return runtime.up(yes, stdout, depinstall.Ensure, processSetupEnvironment, dialHerdrCore)
 }
 
 // up owns the order of installation, registration, and startup. ensure returns
 // the verified companion paths, and setup reads the installed MCP executable
 // and the user's configuration paths only if registration is needed.
-func up(
+func (runtime projectRuntime) up(
 	yes bool,
 	out io.Writer,
 	ensure func(context.Context, depinstall.Options) (depinstall.Tools, error),
 	setup func() (setupEnvironment, error),
+	dial func(context.Context, string, []string) (herdrDownClient, error),
 ) error {
 	noDeps := os.Getenv("HIGHBAY_NO_DEPS") == "1"
 	noStart := os.Getenv("HIGHBAY_NO_START") == "1"
@@ -115,8 +116,51 @@ func up(
 	if err := startUpCompanion(tools.Chorus, chorusEnv, out, "up"); err != nil {
 		return fmt.Errorf("start Chorus: %w", err)
 	}
+	if err := runtime.sweepStartupState(context.Background(), out, tools.HC, dial); err != nil {
+		if _, writeErr := fmt.Fprintf(out, "Could not finish cleaning up state for deleted projects: %v\n", err); writeErr != nil {
+			return errors.Join(err, writeErr)
+		}
+	}
 	_, err = fmt.Fprintln(out, "Highbay is ready. Run highbay in your project folder.")
 	return err
+}
+
+// sweepStartupState preserves projects whose managed local terminals are still
+// running. It only needs a census once this account has project state to sweep.
+func (runtime projectRuntime) sweepStartupState(
+	ctx context.Context, out io.Writer, program string,
+	dial func(context.Context, string, []string) (herdrDownClient, error),
+) error {
+	root, err := runtime.operatorRootCandidate("")
+	if err != nil {
+		return err
+	}
+	if _, err := os.Lstat(root); errors.Is(err, os.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+
+	dialCtx, cancel := context.WithTimeout(ctx, companionProbeTimeout)
+	client, err := dial(dialCtx, program, os.Environ())
+	cancel()
+	if err != nil {
+		return fmt.Errorf("connect to Herdr Core: %w", err)
+	}
+	terms, listErr := listLiveLocalHerdrTerminals(ctx, client)
+	if err := errors.Join(listErr, client.Close()); err != nil {
+		return err
+	}
+	liveProjects := make(map[string]bool)
+	for _, term := range terms {
+		if id := term.Labels["highbay_project"]; id != "" {
+			liveProjects[id] = true
+		}
+		if id := term.Labels["highbay.project"]; id != "" && term.Labels["highbay.managed"] == "true" {
+			liveProjects[id] = true
+		}
+	}
+	return sweepProjectState(ctx, out, root, liveProjects)
 }
 
 // upInstallDir resolves the directory used by the standalone installer.
@@ -210,16 +254,39 @@ func upCompanion(name, dir string) (string, error) {
 // startUpCompanion launches a shared service with no stdin and bounds waiting
 // for its output, including when a background service retains the output pipe.
 func startUpCompanion(exe string, env []string, out io.Writer, args ...string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), companionStartTimeout)
+	return runCompanion(context.Background(), exe, env, out, args...)
+}
+
+// runCompanion executes a companion lifecycle command under parent, bounding its
+// runtime by companionStartTimeout while honoring caller cancellation. When out
+// is io.Discard, stderr is retained so non-zero exit errors remain diagnostic.
+func runCompanion(parent context.Context, exe string, env []string, out io.Writer, args ...string) error {
+	if err := parent.Err(); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(parent, companionStartTimeout)
 	defer cancel()
 	command := exec.CommandContext(ctx, exe, args...)
 	command.WaitDelay = 2 * time.Second
 	command.Env = env
 	command.Stdout = out
-	command.Stderr = out
+	var discardedStderr strings.Builder
+	if out == io.Discard {
+		command.Stderr = &discardedStderr
+	} else {
+		command.Stderr = out
+	}
 	err := command.Run()
+	if parentErr := parent.Err(); parentErr != nil {
+		return parentErr
+	}
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		return fmt.Errorf("%s %s did not finish within %s", filepath.Base(exe), strings.Join(args, " "), companionStartTimeout)
+	}
+	if err != nil && out == io.Discard {
+		if msg := strings.TrimSpace(discardedStderr.String()); msg != "" {
+			return fmt.Errorf("%w: %s", err, msg)
+		}
 	}
 	return err
 }

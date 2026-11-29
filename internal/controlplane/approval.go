@@ -107,8 +107,7 @@ func (c *ControlPlane) ApproveMerge(
 		return nil, err
 	}
 	result := approved
-	result.ProposedRevision, err = proposedRevisionItem(record)
-	if err != nil {
+	if err := reportLatest(record, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil

@@ -19,6 +19,7 @@ import (
 // with and without the layout `highbay init` makes, including layouts an agent
 // could fake with links or special files, and checks each answer.
 func TestProjectTestSourceHasThreeAnswers(t *testing.T) {
+	t.Parallel()
 	goMod := "module example.com/shop\n\ngo 1.26\n"
 	testGoMod := "module example.com/shop/eval\n\ngo 1.26\n"
 	starter := map[string]string{"go.mod": goMod, "eval/go.mod": testGoMod}
@@ -111,6 +112,7 @@ func TestProjectTestSourceHasThreeAnswers(t *testing.T) {
 // TestProjectTestSourceFailsRatherThanAnswer checks the two failures that are
 // not answers: a workspace replaced after start and a context that ended.
 func TestProjectTestSourceFailsRatherThanAnswer(t *testing.T) {
+	t.Parallel()
 	starter := map[string]string{
 		"go.mod":      "module example.com/shop\n\ngo 1.26\n",
 		"eval/go.mod": "module example.com/shop/eval\n\ngo 1.26\n",

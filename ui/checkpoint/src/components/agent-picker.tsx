@@ -36,9 +36,9 @@ export interface RoleChoiceFieldsProps {
 
 // Human role names remain separate from the generated wire values.
 const roleLabels: Record<TeamRoleState["role"], string> = {
-  guide: "Guide",
+  guide: "Architect",
   builder: "Builder",
-  test_writer: "Test writer",
+  test_writer: "Tester",
 };
 
 // AgentPickerView requests discovery on mount through the stable page callback.
@@ -75,9 +75,9 @@ export function AgentPickerView({
       aria-busy={loading}
     >
       <div className="highbay-region-header">
-        <h3 id={idPrefix + "-title"}>Choose workers</h3>
+        <h3 id={idPrefix + "-title"}>Agent &amp; model</h3>
         <Button id={idPrefix + "-refresh"} disabled={disabled || loading} onClick={onRefresh}>
-          {error !== null ? "Retry agent discovery" : "Refresh installed agents"}
+          {error !== null ? "Retry discovery" : "Refresh installed"}
         </Button>
       </div>
       {error !== null ? (
@@ -140,7 +140,7 @@ export function RoleChoiceFields({
       <legend>{legend}</legend>
       <div className="highbay-field-row">
         <label className="highbay-field-label" htmlFor={idPrefix + "-client"}>
-          Coding agent
+          Agent
           <select
             id={idPrefix + "-client"}
             name={idPrefix + "-client"}

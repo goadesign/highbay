@@ -47,8 +47,6 @@ type Client struct {
 	GetTeamConversationEndpoint         goa.Endpoint
 	SendTeamMessageEndpoint             goa.Endpoint
 	StartTeamAgentsEndpoint             goa.Endpoint
-	InterruptTeamRoleEndpoint           goa.Endpoint
-	StopTeamRoleEndpoint                goa.Endpoint
 	RestartTeamRoleEndpoint             goa.Endpoint
 	CreateTerminalTicketEndpoint        goa.Endpoint
 	AttachRoleTerminalEndpoint          goa.Endpoint
@@ -56,6 +54,7 @@ type Client struct {
 	DismissTeamNoticeEndpoint           goa.Endpoint
 	OpenViewsEndpoint                   goa.Endpoint
 	MergeChangeEndpoint                 goa.Endpoint
+	ApproveAndMergeEndpoint             goa.Endpoint
 	ListChangesEndpoint                 goa.Endpoint
 	WaitForChangesEndpoint              goa.Endpoint
 	StartBuildEndpoint                  goa.Endpoint
@@ -69,11 +68,13 @@ type Client struct {
 	WaitForTestWriterAssignmentEndpoint goa.Endpoint
 	GetTestWriterAssignmentEndpoint     goa.Endpoint
 	ReportTestsFinishedEndpoint         goa.Endpoint
+	SetBuildQueueEndpoint               goa.Endpoint
+	SetBuildPausedEndpoint              goa.Endpoint
 	ReviewVerificationEndpoint          goa.Endpoint
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, interruptTeamRole, stopTeamRole, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, listChanges, waitForChanges, startBuild, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, reviewVerification goa.Endpoint) *Client {
+func NewClient(goldenPath, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, listChanges, waitForChanges, startBuild, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, setBuildQueue, setBuildPaused, reviewVerification goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                  goldenPath,
 		ProposeChangeEndpoint:               proposeChange,
@@ -107,8 +108,6 @@ func NewClient(goldenPath, proposeChange, reviseChange, confirmIntent, getChange
 		GetTeamConversationEndpoint:         getTeamConversation,
 		SendTeamMessageEndpoint:             sendTeamMessage,
 		StartTeamAgentsEndpoint:             startTeamAgents,
-		InterruptTeamRoleEndpoint:           interruptTeamRole,
-		StopTeamRoleEndpoint:                stopTeamRole,
 		RestartTeamRoleEndpoint:             restartTeamRole,
 		CreateTerminalTicketEndpoint:        createTerminalTicket,
 		AttachRoleTerminalEndpoint:          attachRoleTerminal,
@@ -116,6 +115,7 @@ func NewClient(goldenPath, proposeChange, reviseChange, confirmIntent, getChange
 		DismissTeamNoticeEndpoint:           dismissTeamNotice,
 		OpenViewsEndpoint:                   openViews,
 		MergeChangeEndpoint:                 mergeChange,
+		ApproveAndMergeEndpoint:             approveAndMerge,
 		ListChangesEndpoint:                 listChanges,
 		WaitForChangesEndpoint:              waitForChanges,
 		StartBuildEndpoint:                  startBuild,
@@ -129,6 +129,8 @@ func NewClient(goldenPath, proposeChange, reviseChange, confirmIntent, getChange
 		WaitForTestWriterAssignmentEndpoint: waitForTestWriterAssignment,
 		GetTestWriterAssignmentEndpoint:     getTestWriterAssignment,
 		ReportTestsFinishedEndpoint:         reportTestsFinished,
+		SetBuildQueueEndpoint:               setBuildQueue,
+		SetBuildPausedEndpoint:              setBuildPaused,
 		ReviewVerificationEndpoint:          reviewVerification,
 	}
 }
@@ -166,7 +168,7 @@ func (c *Client) ProposeChange(ctx context.Context, p *ProposeChangePayload) (re
 // ReviseChange may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
 //   - "conflict" (type *goa.ServiceError): request_revision does not name the latest revision (the waiting proposal's, when one waits); read the change with get_change.
-//   - "unprocessable" (type *goa.ServiceError): The request could not be accepted: change_id, request_revision, prompt or revision_note is blank, an ambiguity repeats an option, the analysis does not account for every example of the revision it revises exactly once, story_refresh_op_id does not name the owner's current succeeded refresh_story operation, or the project folder holds a go.mod and story_refresh_op_id is missing when the revision being revised has no design. The message says which; the card did not change.
+//   - "unprocessable" (type *goa.ServiceError): The request could not be accepted: change_id, request_revision, prompt or revision_note is blank, an ambiguity repeats an option, the analysis does not account for every example of the revision it revises exactly once, the analysis drops or does not implement an answer listed in pending_answers or keeps a question without accepting its answer listed in draft_answers, story_refresh_op_id does not name the owner's current succeeded refresh_story operation, or the project folder holds a go.mod and story_refresh_op_id is missing when the revision being revised has no design. The message says which; the card did not change.
 //   - "drafted_before_drop" (type *goa.ServiceError): A build was dropped after this refresh. Call refresh_story to remake and evaluate the draft.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
@@ -229,8 +231,8 @@ func (c *Client) DeclineRevision(ctx context.Context, p *DeclineRevisionPayload)
 // "highbay" service.
 // PreviewArchitecture may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
-//   - "conflict" (type *goa.ServiceError): The Change Card is not confirmed, its request_revision does not match, or the agreed revision records no architecture to show; confirm the card or read the current revision with get_change.
-//   - "unprocessable" (type *goa.ServiceError): The request or evaluated design did not meet Checkpoint 2 requirements; the message states which check failed.
+//   - "conflict" (type *goa.ServiceError): request_revision names neither the revision in force nor the proposed revision, for example a proposal that another proposal replaced; read the current revisions with get_change.
+//   - "unprocessable" (type *goa.ServiceError): The request or evaluated design did not meet Checkpoint 2 requirements, or the revision records no architecture to show; the message states which check failed.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) PreviewArchitecture(ctx context.Context, p *PreviewArchitecturePayload) (res *ArchitecturePreviewResult, err error) {
@@ -629,7 +631,9 @@ func (c *Client) GetTeamConversation(ctx context.Context) (res *TeamConversation
 // service.
 // SendTeamMessage may return the following errors:
 //   - "team_unavailable" (type *goa.ServiceError): Chorus or herdr-core could not accept the message or start the guide.
-//   - "unprocessable" (type *goa.ServiceError): The selected guide client is not installed, does not support the requested options, the target worker role is not registered yet, the message with its context exceeds Chorus's 4,000-character limit, or a Change Card authoring context (new_change, refine_change, or revise_answers) targets a recipient other than guide.
+//   - "not_found" (type *goa.ServiceError): A revise_answers context names a change_id with no Change Card.
+//   - "conflict" (type *goa.ServiceError): A revise_answers context names a request_revision that is not the change's latest revision (the waiting proposal's, when one waits), or another revision became the latest while the message was being posted, in which case the message was sent and no answer was recorded; read the change with get_change and choose again.
+//   - "unprocessable" (type *goa.ServiceError): Neither non-blank text nor an attachment was supplied, the selected guide client is not installed, does not support the requested options, the target worker role is not registered yet, the message with its context and attachment manifest exceeds Chorus's 4,000-character limit, a Change Card authoring context (new_change, refine_change, or revise_answers) targets a recipient other than guide, or a revise_answers context carries no answer or answers a question the revision does not ask.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) SendTeamMessage(ctx context.Context, p *SendTeamMessagePayload) (res *TeamMessage, err error) {
@@ -655,29 +659,6 @@ func (c *Client) StartTeamAgents(ctx context.Context, p *StartTeamAgentsPayload)
 		return
 	}
 	return ires.(*ProjectTeam), nil
-}
-
-// InterruptTeamRole calls the "interrupt_team_role" endpoint of the "highbay"
-// service.
-// InterruptTeamRole may return the following errors:
-//   - "role_not_running" (type *goa.ServiceError): The requested role has no running herdr-core terminal to interrupt.
-//   - "team_unavailable" (type *goa.ServiceError): herdr-core could not interrupt the terminal.
-//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
-//   - error: internal error
-func (c *Client) InterruptTeamRole(ctx context.Context, p *InterruptTeamRolePayload) (err error) {
-	_, err = c.InterruptTeamRoleEndpoint(ctx, p)
-	return
-}
-
-// StopTeamRole calls the "stop_team_role" endpoint of the "highbay" service.
-// StopTeamRole may return the following errors:
-//   - "role_not_running" (type *goa.ServiceError): The requested role has no managed herdr-core terminal.
-//   - "team_unavailable" (type *goa.ServiceError): herdr-core could not stop the terminal.
-//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
-//   - error: internal error
-func (c *Client) StopTeamRole(ctx context.Context, p *StopTeamRolePayload) (err error) {
-	_, err = c.StopTeamRoleEndpoint(ctx, p)
-	return
 }
 
 // RestartTeamRole calls the "restart_team_role" endpoint of the "highbay"
@@ -767,15 +748,43 @@ func (c *Client) OpenViews(ctx context.Context) (res *OpenViewsResult, err error
 // MergeChange may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The owned Change Card does not exist.
 //   - "not_approved" (type *goa.ServiceError): The current live approval, verification report or open build does not match this request.
+//   - "branch_changed" (type *goa.ServiceError): The project's checked-out branch is no longer target_branch when the merge starts or before one of its Git writes; the message names the branch. Review the change again before merging.
 //   - "detached_head" (type *goa.ServiceError): Check out a local branch before merging.
 //   - "dirty_worktree" (type *goa.ServiceError): Commit or remove tracked changes before merging; untracked files may remain.
-//   - "merge_conflict" (type *goa.ServiceError): Git could not merge the approved commits; the original tracked state was restored, or the error reports that restoration failed.
+//   - "merge_conflict" (type *goa.ServiceError): Git could not merge the approved commits; the original tracked state was restored, or the error reports that restoration failed. When another Git operation switched or moved the branch during the merge, nothing is undone, so that operation's work is kept, and the error says what was merged.
 //   - "working_copy_busy" (type *goa.ServiceError): A project operation currently owns a working-copy turn; try again when it finishes.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) MergeChange(ctx context.Context, p *MergeChangePayload) (res *MergeChangeResult, err error) {
 	var ires any
 	ires, err = c.MergeChangeEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*MergeChangeResult), nil
+}
+
+// ApproveAndMerge calls the "approve_and_merge" endpoint of the "highbay"
+// service.
+// ApproveAndMerge may return the following errors:
+//   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
+//   - "conflict" (type *goa.ServiceError): The Change Card is not confirmed, its request_revision does not match, or the accepted tests changed while approving; read the current revision with get_change.
+//   - "no_build" (type *goa.ServiceError): Without stored verification settings: the change's revision in force was not built with a test writer, so no tests are accepted for it.
+//   - "tests_not_accepted" (type *goa.ServiceError): Without stored verification settings: Highbay has not accepted the tests of the change's build. The message names the test writer's state and who acts.
+//   - "unprocessable" (type *goa.ServiceError): The verification report did not pass or does not match the Change Card, the chosen tests' commit, or (when promotion settings are configured) the promotion target's staged binary digests.
+//   - "not_implemented" (type *goa.ServiceError): This control plane has no verification configuration bound to it.
+//   - "build_branch_mismatch" (type *goa.ServiceError): The run's candidate is no longer on the build's branch, or that branch now holds another build's work: the builder verifies again, then the user approves that run.
+//   - "not_approved" (type *goa.ServiceError): The approval was saved, but the open build or approval changed before the merge; review the current result.
+//   - "branch_changed" (type *goa.ServiceError): The approval was saved, but the project's checked-out branch is no longer target_branch; the message names both.
+//   - "detached_head" (type *goa.ServiceError): The approval was saved, but the project has a detached HEAD; check out a local branch and merge again.
+//   - "dirty_worktree" (type *goa.ServiceError): The approval was saved, but tracked changes block the merge; commit or remove them and merge again.
+//   - "merge_conflict" (type *goa.ServiceError): The approval was saved, but Git could not merge the approved commits; the original tracked state was restored, or the error reports that restoration failed. When another Git operation switched or moved the branch during the merge, nothing is undone, so that operation's work is kept, and the error says what was merged.
+//   - "working_copy_busy" (type *goa.ServiceError): The approval was saved, but a project operation owns a working-copy turn; merge again when it finishes.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) ApproveAndMerge(ctx context.Context, p *ApproveAndMergePayload) (res *MergeChangeResult, err error) {
+	var ires any
+	ires, err = c.ApproveAndMergeEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
@@ -824,7 +833,7 @@ func (c *Client) WaitForChanges(ctx context.Context, p *WaitForChangesPayload) (
 //   - "design_changed_outside" (type *goa.ServiceError): A design file at the build's base commit is not a version the agreed revision was made from: it was changed outside Highbay; nothing was saved. The message names the file and the commit. When the change is uncommitted, commit the design change in the project folder first; then the guide calls update_draft, refresh_story and revise_change, and the user adopts the revision and builds.
 //   - "unavailable" (type *goa.ServiceError): The server is stopping or the start's time limit ended before saving; call again on a running server. Nothing was saved.
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
-//   - "conflict" (type *goa.ServiceError): The Change Card is not confirmed or request_revision is not its agreed revision (a waiting proposal's revision cannot be built), or the agreed revision records no design to build from; nothing changed.
+//   - "conflict" (type *goa.ServiceError): The Change Card is not confirmed, request_revision is not its agreed revision (a waiting proposal's revision cannot be built), the agreed revision records no design to build from, or replaces names a build that is no longer the current open build; nothing changed.
 //   - "unprocessable" (type *goa.ServiceError): The agreed Story has a finished flow whose key gives its required test an empty name, or two finished flows whose required tests would have the same name; revise the Story. Nothing changed.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
@@ -996,6 +1005,36 @@ func (c *Client) ReportTestsFinished(ctx context.Context, p *ReportTestsFinished
 		return
 	}
 	return ires.(*TestWriterAssignmentItem), nil
+}
+
+// SetBuildQueue calls the "set_build_queue" endpoint of the "highbay" service.
+// SetBuildQueue may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): The caller is not the project owner whose team builds the queue.
+//   - "not_found" (type *goa.ServiceError): No Change Card exists with one of the change_ids.
+//   - "conflict" (type *goa.ServiceError): One of the changes is not confirmed, so there is no agreed revision to build; the user agrees to it first.
+//   - "unprocessable" (type *goa.ServiceError): A change_id appears more than once.
+//   - error: internal error
+func (c *Client) SetBuildQueue(ctx context.Context, p *SetBuildQueuePayload) (res *ChangeList, err error) {
+	var ires any
+	ires, err = c.SetBuildQueueEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*ChangeList), nil
+}
+
+// SetBuildPaused calls the "set_build_paused" endpoint of the "highbay"
+// service.
+// SetBuildPaused may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): The caller is not the project owner whose team builds the queue.
+//   - error: internal error
+func (c *Client) SetBuildPaused(ctx context.Context, p *SetBuildPausedPayload) (res *ChangeList, err error) {
+	var ires any
+	ires, err = c.SetBuildPausedEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*ChangeList), nil
 }
 
 // ReviewVerification calls the "review_verification" endpoint of the "highbay"
