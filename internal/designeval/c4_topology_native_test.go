@@ -1,11 +1,12 @@
-// This native journey exercises the generated Temporal and model gateway
-// bindings and a gRPC external fake using the same evaluator command.
+// This native journey exercises the generated Temporal, model gateway, and
+// Pulse bindings with a gRPC external fake using the same evaluator command.
 package designeval
 
 import (
 	"context"
 	"errors"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -34,8 +35,8 @@ func (c4LiveModel) Stream(context.Context, *model.Request) (model.Streamer, erro
 
 // verifyGeneratedC4AgentEvaluator uses the native partition's existing
 // evaluator and exact tools. The two scenarios and Live share three binaries
-// and take about 40 seconds to generate, compile, and run with a warm cache.
-func verifyGeneratedC4AgentEvaluator(t *testing.T, evaluator *Evaluator, temporal string) {
+// and take about a minute to generate, compile, run, and drain a native pool.
+func verifyGeneratedC4AgentEvaluator(t *testing.T, evaluator *Evaluator, temporal, redis string) {
 	t.Helper()
 	server, err := gateway.NewServer(gateway.WithProvider(c4LiveModel{}))
 	require.NoError(t, err)
@@ -46,7 +47,7 @@ func verifyGeneratedC4AgentEvaluator(t *testing.T, evaluator *Evaluator, tempora
 	t.Cleanup(func() { assert.NoError(t, liveGateway.Close()) })
 
 	fixture := grpcAgentFixture()
-	fixture.env = []string{"PATH=" + filepath.Dir(temporal)}
+	fixture.env = []string{"PATH=" + strings.Join([]string{filepath.Dir(temporal), filepath.Dir(redis)}, string(os.PathListSeparator))}
 	fixture.liveEnv = append(fixture.env, "HIGHBAY_LIVE_MODEL_GATEWAY="+liveGateway.Address())
 	fixture.prepareLive = overrideGeneratedC4LivePrompt
 	verifyGeneratedC4Evaluator(t, evaluator, fixture)
@@ -66,11 +67,12 @@ func overrideGeneratedC4LivePrompt(t *testing.T, ctx context.Context, ready suit
 	assert.NotEmpty(t, saved.Version)
 }
 
-// grpcAgentFixture declares the same prompt ID in two agent-hosting commands.
-// The model returns scenario-specific evidence from both commands.
+// grpcAgentFixture gives both commands one prompt ID and one pool job key.
+// Each worker verifies its own model output and reaches its fake during Stop.
 func grpcAgentFixture() generatedC4Fixture {
-	return generatedC4Fixture{
-		design: generatedC4Design("grpc", "", `package design
+	fixture := generatedC4Fixture{
+		design: generatedC4Design("grpc", `
+   Uses(worker, "Starts incident jobs", func() { Dispatches("batch_jobs", "apply") })`, `package design
 import (
  . "goa.design/goa/v3/dsl"
  ai "goa.design/goa-ai/dsl"
@@ -89,6 +91,14 @@ var Alerts = Service("alerts", func() {
  Method("status", func() { Result(String); HTTP(func() { GET("/status"); Response(StatusOK) }) })
 })
 `),
+		poolDesign: `package design
+import (
+ "github.com/goadesign/highbay/story/pulse"
+ . "goa.design/goa/v3/dsl"
+)
+var BatchInput = Type("BatchInput", String)
+var _ = pulse.Pool("batch_jobs", func(){ pulse.Job("apply", BatchInput) })
+`,
 		external: `package design
 import . "goa.design/goa/v3/dsl"
 var Reading = Type("Reading", func(){
@@ -104,6 +114,7 @@ var _ = Service("metrics", func(){
 import (
  "context"
  genintake "example.com/design/gen/intake"
+ jobs "example.com/design/services/intake/clients/batch_jobs"
  "goa.design/goa-ai/runtime/agent/prompt"
  "goa.design/goa-ai/runtime/agent/model"
 )
@@ -113,29 +124,52 @@ func New(_ context.Context, deps Dependencies) (genintake.Service,func()error,er
 }
 type app struct{deps Dependencies}
 func (a *app) Open(ctx context.Context) (string,error) {
- peer,err:=a.deps.Alerts.Status(ctx)
- if err!=nil{return "",err}
  content,err:=a.deps.Runtime.PromptRegistry.Render(ctx,"incident.summary",prompt.Scope{},nil)
  if err!=nil{return "",err}
  client,ok:=a.deps.Runtime.ModelClient("default")
  if !ok{panic("the generated runtime did not register the default model")}
  reply,err:=client.Complete(ctx,&model.Request{Model:"stub",Messages:[]*model.Message{{Role:model.ConversationRoleUser,Parts:[]model.Part{model.TextPart{Text:content.Text}}}}})
  if err!=nil{return "",err}
- return reply.Content[0].Text()+"/"+peer,nil
+ result:=reply.Content[0].Text()
+ if err:=a.deps.BatchJobsDispatcher.DispatchApply(ctx,"same-job-key",jobs.BatchInput(result));err!=nil{return "",err}
+ peer,err:=a.deps.Alerts.Status(ctx)
+ return result+"/"+peer,err
 }
 `,
 		alerts: `package alerts
 import (
  "context"
+ "errors"
+ "fmt"
+ "sync/atomic"
  genalerts "example.com/design/gen/alerts"
+ jobs "example.com/design/services/alerts/clients/batch_jobs"
  "goa.design/goa-ai/runtime/agent/prompt"
  "goa.design/goa-ai/runtime/agent/model"
 )
 func New(_ context.Context, deps Dependencies) (genalerts.Service,func()error,error) {
  if err := deps.Runtime.PromptRegistry.Register(prompt.PromptSpec{ID:"incident.summary",Role:prompt.PromptRoleSystem,Template:"alerts"}); err!=nil {return nil,nil,err}
- return &app{deps},func()error{return nil},nil
+ service:=&app{deps:deps}
+ deps.BatchJobsRegisterWorker(service)
+ return service,func()error{
+  if service.started.Load() && !service.stopped.Load(){return errors.New("application released before its worker stopped")}
+  return nil
+ },nil
 }
-type app struct{deps Dependencies}
+type app struct{deps Dependencies; started,stopped atomic.Bool}
+func (a *app) StartApply(ctx context.Context,_ string,value jobs.BatchInput) error {
+ peer,err:=a.deps.Metrics.Read(ctx)
+ if err!=nil{return err}
+ if peer=="live"{peer="model"}
+ if expected:=peer+":intake"; string(value)!=expected{return fmt.Errorf("job input %q, want %q",value,expected)}
+ a.started.Store(true)
+ return nil
+}
+func (a *app) Stop(ctx context.Context,_ string) error {
+ if _,err:=a.deps.Metrics.Read(ctx);err!=nil{return err}
+ a.stopped.Store(true)
+ return nil
+}
 func (a *app) Status(ctx context.Context) (string,error) {
  peer,err:=a.deps.Metrics.Read(ctx)
  if err!=nil{return "",err}
@@ -201,6 +235,10 @@ func (h *Hooks) check(ctx context.Context, expected string) (_ eval.Result, retE
 `,
 		liveEvidence: "model:intake/model:only-alerts/live",
 	}
+	const modelPath = "diagram/model/model.go"
+	fixture.design[modelPath] = strings.Replace(fixture.design[modelPath], `Key("worker")`, `Key("worker")
+   Uses("Incidents/Intake", "Processes incident jobs", func(){ Processes("batch_jobs", "apply") })`, 1)
+	return fixture
 }
 
 // c4CompiledPulseService supplies the authored service package used to build

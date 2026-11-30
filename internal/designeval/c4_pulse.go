@@ -39,6 +39,10 @@ type (
 	}
 )
 
+// c4PulseCloseGraceSeconds allows one worker read (15 seconds), job release
+// (5 seconds), and pool sink read (1 second), with time to detach from Redis.
+const c4PulseCloseGraceSeconds = 22
+
 // planC4Pulse reserves the package and its types before rendering.
 func planC4Pulse(g *codegen.Generation, client *studioClient, resource c4PulseResource) (*c4Pulse, error) {
 	dir := path.Join("services", client.Caller, "clients", client.Package)
@@ -198,7 +202,7 @@ func (p *c4Pulse) renderPool(out *strings.Builder) []*codegen.File {
 			mockArguments: "ctx context.Context, id string", mockReturns: "error",
 		}
 		fmt.Fprintf(out, "%s(%s) %s\n}\n", stop.name, stop.arguments, stop.returns)
-		fmt.Fprintf(out, c4WorkerInit, nodeOptions.String())
+		fmt.Fprintf(out, c4WorkerInit, nodeOptions.String(), c4PulseCloseGraceSeconds)
 		fmt.Fprintln(out, "\nfunc (w *worker) Start(job *pool.Job) error {\nvar wire payloadEnvelope\nif err := json.Unmarshal(job.Payload, &wire); err != nil { return err }\nswitch wire.Kind {")
 		for i, job := range jobs {
 			fmt.Fprintf(out, "case %q:\nvar value %s\n", job, p.ref(job, ""))
@@ -370,13 +374,14 @@ type worker struct {
 
 // StartWorker registers a worker before returning. The caller owns its close.
 func StartWorker(ctx context.Context, db *redis.Client, namespace string, handler JobHandler) (func(context.Context) error, error) {
-	node, err := pool.AddNode(ctx, poolName(namespace), db%s)
+	// The sink also joins an idle Redis read during Close. Bound this wait
+	// independently of the worker heartbeat and pool recovery settings.
+	node, err := pool.AddNode(ctx, poolName(namespace), db, pool.WithJobSinkBlockDuration(time.Second)%s)
 	if err != nil {
 		return nil, err
 	}
 	if _, err := node.AddWorker(ctx, &worker{ctx:ctx, handler:handler}); err != nil {
-		// Pulse's pool read can occupy half the default 30-second worker TTL.
-		stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
+		stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), %d*time.Second)
 		defer cancel()
 		return nil, errors.Join(err, node.Close(stop))
 	}

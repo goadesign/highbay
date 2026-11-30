@@ -28,6 +28,7 @@ import (
 // generatedC4Fixture supplies authored code and expectations for one system run.
 type generatedC4Fixture struct {
 	design        map[string]string
+	poolDesign    string
 	external      string
 	metricsClient string
 	intake        string
@@ -40,9 +41,9 @@ type generatedC4Fixture struct {
 }
 
 // TestGeneratedC4Evaluator runs two concurrent scenarios and a separate live
-// copy against generated HTTP and MCP services and an HTTP fake without a Goa declaration. Both
-// scenarios and Live share the compiled binaries. The check takes about 30
-// seconds with a warm Go cache.
+// copy against generated HTTP and MCP services and an HTTP fake without a Goa
+// declaration. Both scenarios and Live share the compiled binaries. The check
+// takes about 30 seconds with a warm Go cache.
 func TestGeneratedC4Evaluator(t *testing.T) {
 	verifyGeneratedC4Evaluator(t, testEvaluator, httpMCPFixture())
 }
@@ -58,6 +59,12 @@ func verifyGeneratedC4Evaluator(t *testing.T, evaluator *Evaluator, fixture gene
 	authored := maps.Clone(fixture.design)
 	authored[metricsPath] = fixture.metricsClient
 	module := testmodule.Module(t, "example.com/design", "", authored)
+	if fixture.poolDesign != "" {
+		const story = "github.com/goadesign/highbay/story"
+		module["go.mod"] += "\nrequire " + story + " " + testmodule.HighbayVersion(t, story) + "\n"
+		module["design/pool.go"] = fixture.poolDesign
+		module = testmodule.Tidy(t, module)
+	}
 	delete(module, metricsPath)
 	manifests := map[string]string{"go.mod": module["go.mod"], "go.sum": module["go.sum"]}
 	delete(module, "go.mod")

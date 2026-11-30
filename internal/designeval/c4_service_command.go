@@ -387,14 +387,14 @@ closeDependencies = append(closeDependencies, redisClient.Close)
 `
 	}
 	if pool {
-		pulseInit += `pulseCleanup := func(release func(context.Context) error) func() error {
+		pulseInit += fmt.Sprintf(`pulseCleanup := func(release func(context.Context) error) func() error {
 	return func() error {
-		stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
+		stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), %d*time.Second)
 		defer cancel()
 		return release(stop)
 	}
 }
-`
+`, c4PulseCloseGraceSeconds)
 	}
 	c.Init, c.Prepare, c.Workers = pulseInit+init.String(), prepare.String(), workers.String()
 	return nil

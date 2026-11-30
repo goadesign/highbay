@@ -122,7 +122,10 @@ var _ = Design("Order system", func() {
 			t.Skip("the scheduled native integration installs Temporal on PATH")
 		}
 		require.NoError(t, temporalErr)
-		verifyGeneratedC4AgentEvaluator(t, evaluator, temporal)
+		if redisExecutable == "" {
+			t.Skip("the scheduled native integration installs Redis or Valkey 7+")
+		}
+		verifyGeneratedC4AgentEvaluator(t, evaluator, temporal, redisExecutable)
 	})
 
 	t.Run("staged suite generation reuses the generated contract", func(t *testing.T) {
