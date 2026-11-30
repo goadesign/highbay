@@ -10,7 +10,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"strconv"
 	"testing"
 	"time"
 
@@ -18,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/goadesign/highbay/verify/candidate"
+	"github.com/goadesign/highbay/verify/service"
 )
 
 const scenarioProbeMode = "HIGHBAY_SUITE_PROCESS_FIXTURE"
@@ -125,12 +125,12 @@ func assertScenarioPeer(t *testing.T, process *CandidateProcesses, id string) {
 // serveScenarioProbe takes the inherited descriptors exactly as a generated
 // candidate would. Its HTTP service reports the configured sibling address.
 func serveScenarioProbe() (retErr error) {
-	httpListener, err := openProbeListener(HTTPListener)
+	httpListener, err := service.Listen(os.Getenv(listenerEnv(HTTPListener)), "")
 	if err != nil {
 		return err
 	}
-	if os.Getenv(listenerEnv(GRPCListener)) != "" {
-		listener, err := openProbeListener(GRPCListener)
+	if inherited := os.Getenv(listenerEnv(GRPCListener)); inherited != "" {
+		listener, err := service.Listen(inherited, "")
 		if err != nil {
 			return errors.Join(err, httpListener.Close())
 		}
@@ -172,16 +172,4 @@ func serveProbePeer(listener net.Listener) {
 			fmt.Fprintln(os.Stderr, err)
 		}
 	}
-}
-
-// openProbeListener duplicates one inherited descriptor into a net.Listener
-// and closes the original child descriptor.
-func openProbeListener(kind ListenerKind) (net.Listener, error) {
-	fd, err := strconv.ParseUint(os.Getenv(listenerEnv(kind)), 10, 32)
-	if err != nil {
-		return nil, err
-	}
-	file := os.NewFile(uintptr(fd), string(kind))
-	listener, err := net.FileListener(file)
-	return listener, errors.Join(err, file.Close())
 }
