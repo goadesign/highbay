@@ -3,6 +3,7 @@ package controlplane
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -154,7 +155,7 @@ func (c *ControlPlane) mergeApproved(
 	if err := root.Close(); err != nil {
 		return nil, BuildIdentity{}, fmt.Errorf("close the project's bound workspace: %w", err)
 	}
-	repo, _, err := resolveStarterRepo(work, workspace)
+	repo, prefix, err := resolveStarterRepo(work, workspace)
 	if err != nil {
 		return nil, BuildIdentity{}, err
 	}
@@ -177,11 +178,11 @@ func (c *ControlPlane) mergeApproved(
 		(selection.source == verify.TestsWritten) != writtenTests {
 		return nil, BuildIdentity{}, mergeNotApproved()
 	}
-	result, err := c.mergeIntoCurrentBranch(work, repo, p.TargetBranch, verify.Plan{
+	result, err := c.mergeIntoCurrentBranch(work, repo, prefix, p.TargetBranch, verify.Plan{
 		CandidateCommit: card.Approval.CandidateCommit,
 		SuiteCommit:     selection.commit,
 		Tests:           selection.source,
-	})
+	}, now.file.ChangeID, cloneRawMessageMap(now.record.diagramLayouts))
 	if err != nil {
 		return nil, BuildIdentity{}, err
 	}
@@ -223,7 +224,11 @@ func mergeNotApproved() error {
 // already-taken result needs a branch and head to return, and does not need a
 // clean worktree because the call makes no Git writes.
 func (c *ControlPlane) mergeIntoCurrentBranch(
-	ctx context.Context, repo, targetBranch string, plan verify.Plan,
+	ctx context.Context,
+	repo, prefix, targetBranch string,
+	plan verify.Plan,
+	changeID string,
+	diagramLayouts map[string]json.RawMessage,
 ) (*genhighbay.MergeChangeResult, error) {
 	branch, attached, err := checkedOutBranch(ctx, repo)
 	if err != nil {
@@ -250,11 +255,20 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 		return nil, err
 	}
 	if taken {
-		return &genhighbay.MergeChangeResult{Branch: branch, HeadCommit: origHEAD}, nil
+		layoutMatched, matchErr := diagramLayoutMatchesCommit(ctx, repo, origHEAD, prefix, diagramLayouts)
+		if matchErr != nil {
+			return nil, matchErr
+		}
+		if layoutMatched {
+			return &genhighbay.MergeChangeResult{Branch: branch, HeadCommit: origHEAD}, nil
+		}
 	}
-	commits := []string{plan.CandidateCommit}
-	if plan.Tests == verify.TestsWritten {
-		commits = append(commits, plan.SuiteCommit)
+	var commits []string
+	if !taken {
+		commits = append(commits, plan.CandidateCommit)
+		if plan.Tests == verify.TestsWritten {
+			commits = append(commits, plan.SuiteCommit)
+		}
 	}
 	if err := checkMergeGitSettings(ctx, repo, append([]string{origHEAD}, commits...)); err != nil {
 		return nil, err
@@ -296,18 +310,50 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 			"--commit", "--no-squash", "--", commit); err != nil {
 			return nil, rollbackMerge(ctx, span, repo, hooks, branch, origHEAD, tip, err)
 		}
-		if i < len(commits)-1 {
-			merged, err := mergedTip(write, repo, branch, tip, commit)
-			if err != nil {
-				return nil, mergeInterrupted(span, branch, commits[0], err)
+		merged, err := mergedTip(write, repo, branch, tip, commit)
+		if err != nil {
+			return nil, mergeInterrupted(span, branch, commits[0], err)
+		}
+		tip = merged
+	}
+	if len(diagramLayouts) > 0 {
+		layoutCommit, changed, buildErr := buildMergedLayoutCommit(write, repo, tip, prefix, changeID, diagramLayouts)
+		if buildErr != nil {
+			if tip == origHEAD {
+				return nil, genhighbay.MakeMergeConflict(buildErr)
 			}
-			tip = merged
+			return nil, rollbackMerge(ctx, span, repo, hooks, branch, origHEAD, tip, buildErr)
+		}
+		if changed {
+			if err := checkMergeOverwrites(write, repo, branch, layoutCommit); err != nil {
+				if tip == origHEAD {
+					return nil, genhighbay.MakeMergeConflict(err)
+				}
+				return nil, rollbackMerge(ctx, span, repo, hooks, branch, origHEAD, tip, err)
+			}
+			if err := checkMergeTip(write, repo, branch, tip); err != nil {
+				if tip == origHEAD {
+					return nil, err
+				}
+				return nil, mergeInterrupted(span, branch, tip, err)
+			}
+			if _, err := runMergeGit(write, repo, hooks, branch, "merge", "--ff-only", "--", layoutCommit); err != nil {
+				return nil, rollbackMerge(ctx, span, repo, hooks, branch, origHEAD, tip, err)
+			}
+			commits = append(commits, layoutCommit)
 		}
 	}
-	// The receipt names the target branch's own tip, never HEAD: a hook may
+	requiredCommits := commits
+	if len(requiredCommits) == 0 {
+		requiredCommits = []string{plan.CandidateCommit}
+		if plan.Tests == verify.TestsWritten {
+			requiredCommits = append(requiredCommits, plan.SuiteCommit)
+		}
+	}
+	// The target branch's own tip, never HEAD, proves completion: a hook may
 	// have switched branches after the last write. Success requires that tip
 	// to hold every approved commit.
-	landed, err := mergedTarget(write, repo, branch, commits)
+	landed, err := mergedTarget(write, repo, branch, requiredCommits)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "confirm the merged branch")

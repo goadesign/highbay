@@ -5537,12 +5537,14 @@ func ValidateGetStudioSnapshotResultStudioAgreementBlockerItemTransport(value *G
 
 // GetStudioSnapshotResultStudioAgreementReadinessTransport stores JSON fields until they have been validated.
 type GetStudioSnapshotResultStudioAgreementReadinessTransport struct {
-	// ready when Agree & Build is enabled; skeptic_running when only Skeptic
-	// review is pending/running (Agree without review is enabled); blocked when
-	// non-waivable blockers remain.
+	// ready when blockers is empty (Agree & Build enabled); skeptic_running when
+	// blockers holds only skeptic_running (Agree without review enabled); blocked
+	// when any other blocker is present.
 	State *string `json:"state"`
-	// Ordered conditions blocking Agreement (or the single skeptic_running item
-	// when state is skeptic_running).
+	// Conditions ordered by priority: user choices first (decision, review_note),
+	// then evaluation state (evaluation_failed, evaluation_not_run), then team
+	// obligations (diagnostic, missing_specification, missing_flow_or_example),
+	// and skeptic_running last (only when no other blocker exists).
 	Blockers []*GetStudioSnapshotResultStudioAgreementBlockerItemTransport `json:"blockers"`
 }
 
@@ -6896,7 +6898,8 @@ type GetStudioSnapshotResultTransport struct {
 	SkepticStatus *string `json:"skeptic_status"`
 	// Server-owned Skeptic findings.
 	SkepticFindings []*GetStudioSnapshotResultSkepticFindingItemTransport `json:"skeptic_findings"`
-	// Server-evaluated Agreement gate readiness when subject_kind is proposal.
+	// Server-evaluated Agreement gate readiness, present if and only if
+	// subject_kind is proposal.
 	Agreement *GetStudioSnapshotResultStudioAgreementReadinessTransport `json:"agreement,omitempty"`
 	// Compiled Step-through TraceTicks across Flows, Branches, and Examples.
 	TraceTicks []*GetStudioSnapshotResultTraceTickItemTransport `json:"trace_ticks"`

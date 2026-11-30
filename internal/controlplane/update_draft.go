@@ -156,7 +156,7 @@ func (c *ControlPlane) planDraftUpdates(
 		version := updateFileVersion(design, file)
 		update := draftFileUpdate{pending: *pending}
 		if version == pending.Before && version != pending.Result {
-			outside, _, err := c.cards.loadDesignVersion(pending.OutsideVersion)
+			outside, _, err := c.cards.loadDesignVersionForPath(file, pending.OutsideVersion)
 			if err != nil {
 				return nil, err
 			}
@@ -251,7 +251,7 @@ func (c *ControlPlane) mergeDraftFile(
 	list madeFromRecord, history designHistory,
 ) (*draftFileUpdate, string, error) {
 	baseVersion := history.base(file, list)
-	base, _, err := c.cards.loadDesignVersion(baseVersion)
+	base, _, err := c.cards.loadDesignVersionForPath(file, baseVersion)
 	if err != nil {
 		return nil, "", err
 	}
@@ -294,7 +294,7 @@ func (c *ControlPlane) mergeDraftFile(
 func (c *ControlPlane) applyDraftUpdate(draft *os.Root, list *madeFromRecord, update draftFileUpdate) error {
 	if update.write {
 		if update.pending.OutsideVersion != absentDesignVersion {
-			version, err := c.cards.saveDesignVersion(update.outside)
+			version, err := c.cards.saveDesignVersionForPath(update.pending.File, update.outside)
 			if err != nil {
 				return err
 			}
@@ -473,6 +473,16 @@ func readDraftUpdateFiles(dir string, root *os.Root) (map[string]string, error) 
 	}
 	if files == nil {
 		files = map[string]string{}
+	}
+	authoredExtra, _, err := designeval.ReadSystemDesignFromRoot(root)
+	if err != nil {
+		return nil, err
+	}
+	for rel, content := range authoredExtra {
+		if strings.HasPrefix(rel, "design/") || !validProvenancePath(rel) {
+			continue
+		}
+		files[rel] = content
 	}
 	for _, name := range []string{"go.mod", "go.sum"} {
 		data, err := designeval.ReadRegularFile(root, name, maxLayoutFileBytes)

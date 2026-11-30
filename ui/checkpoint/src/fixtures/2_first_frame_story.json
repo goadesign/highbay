@@ -356,6 +356,21 @@
     "decision_answers": [],
     "skeptic_status": "running",
     "skeptic_findings": [],
+    "agreement": {
+      "state": "blocked",
+      "blockers": [
+        {
+          "kind": "decision",
+          "target_key": "rollback_gate",
+          "message": "decision \"rollback_gate\" (Should canary rollback require human responder confirmation during Sev-1?) has no recorded answer; choose an option before confirming Agreement"
+        },
+        {
+          "kind": "diagnostic",
+          "target_key": "intake",
+          "message": "4-layer system design still has unresolved diagnostic [unresolved_key]: Area \"alert_ingestion\" references container \"intake\", which is not yet declared in diagram/.; ask your Architect to resolve it and revise the change before confirming Agreement"
+        }
+      ]
+    },
     "trace_ticks": [
       {
         "flow_key": "auto_triage_and_rollback",

@@ -1134,7 +1134,7 @@ func (c *Client) SubmitDesignReview(ctx context.Context, p *SubmitDesignReviewPa
 // service.
 // SaveDiagramLayout may return the following errors:
 //   - "not_found" (type *goa.ServiceError): change_id was provided, but no Change Card exists with that ID.
-//   - "unprocessable" (type *goa.ServiceError): view_key or node coordinates are invalid.
+//   - "unprocessable" (type *goa.ServiceError): view_key or ViewLayout entries (coordinates, bend points, or deleted flags) are invalid.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) SaveDiagramLayout(ctx context.Context, p *SaveDiagramLayoutPayload) (res *SaveDiagramLayoutResult, err error) {

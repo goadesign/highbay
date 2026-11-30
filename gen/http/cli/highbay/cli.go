@@ -1160,8 +1160,8 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    answer-decision: Record the user's answer to one Studio Decision Pin bound to seen_revision. If a concurrent Architect revision changed that Decision's options since seen_revision, the answer is recorded as options_updated requiring reconfirmation; if the chosen option differs from draft_option or is custom text, Highbay notifies the Architect to revise the draft and verifies the option's structural deltas on the transition.`)
 	fmt.Fprintln(os.Stderr, `    dismiss-skeptic-finding: Record the user's explicit dismissal reason for one landed Skeptic needs_decision finding on the Change Card.`)
 	fmt.Fprintln(os.Stderr, `    submit-design-review: Record the read-only Skeptic's domain, failure-mode, and trust-boundary review findings for a Change Card revision, carrying findings forward by target_key if a newer draft revision landed concurrently.`)
-	fmt.Fprintln(os.Stderr, `    save-diagram-layout: Save C4 node coordinates for view_key into the Change Card's server-owned layout map (merged key-by-key at merge_change) or into baseline_layout.json when viewing repository HEAD.`)
-	fmt.Fprintln(os.Stderr, `    write-baseline-layout: Write saved repository HEAD node coordinates from baseline_layout.json into diagram/layout.json when the project working tree is clean.`)
+	fmt.Fprintln(os.Stderr, `    save-diagram-layout: Save C4 element coordinates, edge bend points, and deleted flags for view_key into the Change Card's server-owned layout map (merged key-by-key at merge_change) or into baseline_layout.json when viewing repository HEAD.`)
+	fmt.Fprintln(os.Stderr, `    write-baseline-layout: Write saved repository HEAD ViewLayout entries (coordinates, bend points, and deleted flags) from baseline_layout.json into diagram/layout.json when the project working tree is clean.`)
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Additional help:")
 	fmt.Fprintf(os.Stderr, "    %s highbay COMMAND --help\n", os.Args[0])
@@ -2262,7 +2262,7 @@ func highbaySaveDiagramLayoutUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Save C4 node coordinates for view_key into the Change Card's server-owned layout map (merged key-by-key at merge_change) or into baseline_layout.json when viewing repository HEAD.`)
+	fmt.Fprintln(os.Stderr, `Save C4 element coordinates, edge bend points, and deleted flags for view_key into the Change Card's server-owned layout map (merged key-by-key at merge_change) or into baseline_layout.json when viewing repository HEAD.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -2279,7 +2279,7 @@ func highbayWriteBaselineLayoutUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Write saved repository HEAD node coordinates from baseline_layout.json into diagram/layout.json when the project working tree is clean.`)
+	fmt.Fprintln(os.Stderr, `Write saved repository HEAD ViewLayout entries (coordinates, bend points, and deleted flags) from baseline_layout.json into diagram/layout.json when the project working tree is clean.`)
 
 	// Flags list
 

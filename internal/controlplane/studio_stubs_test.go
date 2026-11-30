@@ -1,6 +1,6 @@
-// This file tests the Wave 1.5 System Studio stub endpoints on *ControlPlane,
-// covering repository_head and Change Card snapshot reads plus declared
-// not_found, conflict, and unprocessable refusals.
+// This file tests System Studio snapshot reads and pre-Studio / staged-field
+// refusals on *ControlPlane, covering repository_head and Change Card snapshot
+// reads plus declared not_found, conflict, and unprocessable refusals.
 package controlplane
 
 import (
@@ -65,7 +65,7 @@ func TestStudioSnapshotAndStubRefusals(t *testing.T) {
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "conflict", svcErr.GoaErrorName())
 
-	// 4. Write stubs validate Change Card ownership and refuse cleanly until 2B-1.
+	// 4. Pre-Studio Change Card refusals and per-card layout persistence.
 	_, err = cp.AnswerDecision(user, &genhighbay.AnswerDecisionPayload{
 		ChangeID:        card.ChangeID,
 		RequestRevision: card.RequestRevision,
@@ -74,7 +74,7 @@ func TestStudioSnapshotAndStubRefusals(t *testing.T) {
 		Answer:          "opt1",
 	})
 	require.ErrorAs(t, err, &svcErr)
-	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
+	assert.Equal(t, "not_found", svcErr.GoaErrorName())
 
 	_, err = cp.DismissSkepticFinding(user, &genhighbay.DismissSkepticFindingPayload{
 		ChangeID:        card.ChangeID,
@@ -83,22 +83,23 @@ func TestStudioSnapshotAndStubRefusals(t *testing.T) {
 		Reason:          "accepted risk",
 	})
 	require.ErrorAs(t, err, &svcErr)
-	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
+	assert.Equal(t, "not_found", svcErr.GoaErrorName())
 
-	_, err = cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+	reviewRes, err := cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
 		ChangeID:         card.ChangeID,
 		ReviewedRevision: card.RequestRevision,
+		Findings:         []*genhighbay.SkepticFindingInput{},
 	})
-	require.ErrorAs(t, err, &svcErr)
-	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
+	require.NoError(t, err)
+	assert.Equal(t, "reviewed", reviewRes.SkepticStatus)
 
-	_, err = cp.SaveDiagramLayout(user, &genhighbay.SaveDiagramLayoutPayload{
+	savedLayout, err := cp.SaveDiagramLayout(user, &genhighbay.SaveDiagramLayoutPayload{
 		ChangeID:       &card.ChangeID,
 		ViewKey:        "containers",
-		ViewLayoutJSON: "{}",
+		ViewLayoutJSON: `{"intake":{"x":120,"y":240}}`,
 	})
-	require.ErrorAs(t, err, &svcErr)
-	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
+	require.NoError(t, err)
+	assert.Contains(t, savedLayout.LayoutJSON, `"containers"`)
 
 	_, err = cp.WriteBaselineLayout(user)
 	require.ErrorAs(t, err, &svcErr)

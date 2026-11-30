@@ -8570,22 +8570,22 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("agreement")},
 		JSONType:    "object",
-		Description: "Server-evaluated Agreement gate readiness when subject_kind is proposal.",
+		Description: "Server-evaluated Agreement gate readiness, present if and only if subject_kind is proposal.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("agreement"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "ready when Agree & Build is enabled; skeptic_running when only Skeptic review is pending/running (Agree without review is enabled); blocked when non-waivable blockers remain.",
+		Description: "ready when blockers is empty (Agree & Build enabled); skeptic_running when blockers holds only skeptic_running (Agree without review enabled); blocked when any other blocker is present.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("agreement"), tools.FixedField("blockers")},
 		JSONType:    "array",
-		Description: "Ordered conditions blocking Agreement (or the single skeptic_running item when state is skeptic_running).",
+		Description: "Conditions ordered by priority: user choices first (decision, review_note), then evaluation state (evaluation_failed, evaluation_not_run), then team obligations (diagnostic, missing_specification, missing_flow_or_example), and skeptic_running last (only when no other blocker exists).",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("agreement"), tools.FixedField("blockers"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Ordered conditions blocking Agreement (or the single skeptic_running item when state is skeptic_running).",
+		Description: "Conditions ordered by priority: user choices first (decision, review_note), then evaluation state (evaluation_failed, evaluation_not_run), then team obligations (diagnostic, missing_specification, missing_flow_or_example), and skeptic_running last (only when no other blocker exists).",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("agreement"), tools.FixedField("blockers"), tools.DynamicField{}, tools.FixedField("kind")},
@@ -35194,7 +35194,7 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 		case "agreement":
 			if err := validateGetStudioSnapshotResultStudioAgreementReadinessTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Server-evaluated Agreement gate readiness when subject_kind is proposal.",
+				typed[key], "Server-evaluated Agreement gate readiness, present if and only if subject_kind is proposal.",
 			); err != nil {
 				return err
 			}
@@ -35406,14 +35406,14 @@ func validateGetStudioSnapshotResultStudioAgreementReadinessTransportJSONValue(p
 		case "blockers":
 			if err := validateGetStudioSnapshotResultStudioAgreementReadinessTransportBlockersJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Ordered conditions blocking Agreement (or the single skeptic_running item when state is skeptic_running).",
+				typed[key], "Conditions ordered by priority: user choices first (decision, review_note), then evaluation state (evaluation_failed, evaluation_not_run), then team obligations (diagnostic, missing_specification, missing_flow_or_example), and skeptic_running last (only when no other blocker exists).",
 			); err != nil {
 				return err
 			}
 		case "state":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "ready when Agree & Build is enabled; skeptic_running when only Skeptic review is pending/running (Agree without review is enabled); blocked when non-waivable blockers remain.",
+				typed[key], "ready when blockers is empty (Agree & Build enabled); skeptic_running when blockers holds only skeptic_running (Agree without review enabled); blocked when any other blocker is present.",
 			); err != nil {
 				return err
 			}

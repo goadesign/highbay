@@ -312,6 +312,13 @@ func requiredHighbayTools(role string) []string {
 			"propose_change",
 			"revise_change",
 		}
+	case "skeptic":
+		return []string{
+			"list_changes",
+			"get_change",
+			"get_studio_snapshot",
+			"submit_design_review",
+		}
 	case "test_writer":
 		return []string{
 			"list_test_writer_assignments",

@@ -45,6 +45,14 @@ func (s *Server) StartAgents(ctx context.Context, requested map[string]*genhighb
 		}
 		wanted = append(wanted, s.guide(record, roles))
 	}
+	if skepticChoice, explicitSkeptic := requested["skeptic"]; explicitSkeptic {
+		if skepticChoice == nil {
+			return nil, invalidWorkerChoice()
+		}
+		wanted = append(wanted, s.skeptic(record, roles))
+	} else if assignments.SkepticHasWork {
+		wanted = append(wanted, s.skeptic(record, roles))
+	}
 	if assignments.BuildIdentity != nil && !assignments.Merged && !assignments.Dropped {
 		for _, role := range roles {
 			if workerRole(role.Role) && assignments.HasWork(role.Role) {
@@ -64,6 +72,34 @@ func (s *Server) StartAgents(ctx context.Context, requested map[string]*genhighb
 	}
 	record, roles = s.currentTeam()
 	return s.teamResult(record, roles, "The team's agents are starting. Follow them on the Highbay page."), nil
+}
+
+// EnsureSkeptic starts the project's read-only Skeptic role when missing,
+// resolving its saved or distinct-family default coding agent, and prompts
+// immediate Chorus notification when a Skeptic session is already listening.
+func (s *Server) EnsureSkeptic(ctx context.Context) error {
+	ctx, cancel := s.acceptedTeamContext(ctx)
+	defer cancel()
+	ctx, span := otel.Tracer("highbay/project").Start(ctx, "highbay.project.ensure_skeptic")
+	defer span.End()
+	s.team.Lock()
+	defer s.team.Unlock()
+	if s.team.closed || ctx.Err() != nil {
+		return userTeamError(teamUnavailable(ctx, "lifetime", "stopping"))
+	}
+	record, roles := s.currentTeam()
+	target := s.skeptic(record, roles)
+	choices, err := s.resolveChoices(ctx, []teamRole{target}, nil)
+	if err != nil {
+		return err
+	}
+	if err := s.startRoles(ctx, record, []teamRole{target}, choices, false); err != nil {
+		return err
+	}
+	if s.team.wakeAssignments != nil {
+		signalChange(s.team.wakeAssignments)
+	}
+	return nil
 }
 
 // StopWorkers ends the worker terminals of a build that was merged or
@@ -126,12 +162,17 @@ func (s *Server) RestartRole(ctx context.Context, role string, requested *genhig
 	}
 	record, roles := s.currentTeam()
 	var target teamRole
-	if role == "guide" {
+	switch role {
+	case "guide":
 		target = s.guide(record, roles)
-	} else if at := slices.IndexFunc(roles, func(registered teamRole) bool { return registered.Role == role }); at >= 0 {
-		target = roles[at]
-	} else {
-		return genhighbay.MakeRoleNotRunning(errors.New("that role is not part of this project's team yet; it joins when a build starts"))
+	case "skeptic":
+		target = s.skeptic(record, roles)
+	default:
+		if at := slices.IndexFunc(roles, func(registered teamRole) bool { return registered.Role == role }); at >= 0 {
+			target = roles[at]
+		} else {
+			return genhighbay.MakeRoleNotRunning(errors.New("that role is not part of this project's team yet; it joins when a build starts"))
+		}
 	}
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
 	if err != nil {
@@ -206,6 +247,22 @@ func sameBuild(a, b controlplane.BuildIdentity) bool {
 	return a.ChangeID == b.ChangeID && a.StartedAt.Equal(b.StartedAt)
 }
 
+// ensurePrivateSkepticFolder creates <root>/skeptic-<id>/.highbay-skeptic with
+// 0700 permissions and verifies both directories are private to this account.
+func ensurePrivateSkepticFolder(folder string) error {
+	parent := filepath.Dir(folder)
+	if err := os.MkdirAll(folder, 0o700); err != nil {
+		return &teamStateFailure{path: folder, dir: true, write: true, err: err}
+	}
+	if err := privateDirectory(parent); err != nil {
+		return &teamStateFailure{path: parent, dir: true, err: err}
+	}
+	if err := privateDirectory(folder); err != nil {
+		return &teamStateFailure{path: folder, dir: true, err: err}
+	}
+	return nil
+}
+
 // guide returns the registered guide, or the guide this project would
 // register: its handle is derived from the project, and it works in the
 // project folder.
@@ -214,6 +271,17 @@ func (s *Server) guide(record Record, roles []teamRole) teamRole {
 		return guide
 	}
 	return teamRole{Role: "guide", Handle: teamName("guide", record.ID), Folder: record.Directory}
+}
+
+// skeptic returns the registered skeptic, or the read-only skeptic this project
+// would register in its private skeptic-<id>/.highbay-skeptic folder outside
+// the Git workspace.
+func (s *Server) skeptic(record Record, roles []teamRole) teamRole {
+	handle := teamName("skeptic", record.ID)
+	if skeptic, found := skepticRole(roles); found {
+		handle = skeptic.Handle
+	}
+	return teamRole{Role: "skeptic", Handle: handle, Folder: s.state.SkepticDir()}
 }
 
 // startRoles starts a terminal for each wanted role that has no running
@@ -237,9 +305,9 @@ func (s *Server) startRoles(
 		running := slices.ContainsFunc(terminals, func(terminal hc.Terminal) bool {
 			return hc.RoleRunning(terminal, s.team.dependencies.Shell)
 		})
-		// A guide session outside herdr-core has no terminal; Chorus is
+		// A design role session outside herdr-core has no terminal; Chorus is
 		// the only place it shows.
-		running = running || role.Role == "guide" && len(terminals) == 0 && s.team.observed.guidePresent(s.now(), role.Handle)
+		running = running || (role.Role == "guide" || role.Role == "skeptic") && len(terminals) == 0 && s.team.observed.guidePresent(s.now(), role.Handle)
 		switch {
 		case running && role.Role == "guide" && refuseRunningGuide:
 			return guideAlreadyRunning()
@@ -258,9 +326,9 @@ func (s *Server) startRoles(
 	}
 	started := make(map[string]*genhighbay.RoleAgentChoice, len(missing))
 	for _, role := range missing {
-		if role.Role == "guide" {
+		if role.Role == "guide" || role.Role == "skeptic" {
 			if _, err := s.registerAgent(role.Handle, agentRecord{Role: role.Role, Folder: role.Folder}); err != nil {
-				return userTeamError(stateUnavailable(ctx, "register_guide", err))
+				return userTeamError(stateUnavailable(ctx, "register_"+role.Role, err))
 			}
 		}
 		started[role.Role] = choices[role.Role]
@@ -283,6 +351,11 @@ func (s *Server) startRoles(
 func (s *Server) startRole(
 	ctx context.Context, client TeamTerminals, record Record, role teamRole, choice *genhighbay.RoleAgentChoice,
 ) error {
+	if role.Role == "skeptic" {
+		if err := ensurePrivateSkepticFolder(role.Folder); err != nil {
+			return userTeamError(stateUnavailable(ctx, "skeptic_folder", err))
+		}
+	}
 	info, err := os.Stat(role.Folder)
 	if err != nil || !filepath.IsAbs(role.Folder) || !info.IsDir() {
 		return userTeamError(teamUnavailable(ctx, "role_folder", "role_folder"))
@@ -312,7 +385,11 @@ func (s *Server) startRole(
 		return userTeamError(teamUnavailable(ctx, "run_terminal", "hc"))
 	}
 	if role.Role == "guide" {
-		s.team.observed.guideBegan()
+		var clientFamily string
+		if choice != nil {
+			clientFamily = choice.Client
+		}
+		s.team.observed.guideBegan(clientFamily)
 	}
 	return nil
 }
@@ -402,6 +479,13 @@ func (s *Server) prepareWorkerTrust(
 	choices map[string]*genhighbay.RoleAgentChoice,
 	requireChorus bool,
 ) error {
+	for _, role := range roles {
+		if role.Role == "skeptic" {
+			if err := ensurePrivateSkepticFolder(role.Folder); err != nil {
+				return userTeamError(stateUnavailable(ctx, "skeptic_folder", err))
+			}
+		}
+	}
 	prepare := s.team.dependencies.PrepareWorkerTrust
 	if prepare == nil || len(roles) == 0 {
 		return nil

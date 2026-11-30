@@ -401,11 +401,11 @@ var StudioAgreementBlockerItem = Type("StudioAgreementBlockerItem", func() {
 
 // StudioAgreementReadiness reports the server's canonical Agreement gate verdict for a proposal revision.
 var StudioAgreementReadiness = Type("StudioAgreementReadiness", func() {
-	Description("Server-evaluated Agreement readiness for a proposed Studio revision so the browser never duplicates ConfirmIntent's gate rules.")
-	Attribute("state", String, "ready when Agree & Build is enabled; skeptic_running when only Skeptic review is pending/running (Agree without review is enabled); blocked when non-waivable blockers remain.", func() {
+	Description("Server-evaluated Agreement readiness for a proposed Studio revision so the browser never duplicates ConfirmIntent's gate rules. Invariant: state is ready iff blockers is empty; state is skeptic_running iff blockers holds a single skeptic_running item; state is blocked iff blockers holds at least one non-skeptic_running item.")
+	Attribute("state", String, "ready when blockers is empty (Agree & Build enabled); skeptic_running when blockers holds only skeptic_running (Agree without review enabled); blocked when any other blocker is present.", func() {
 		Enum("ready", "skeptic_running", "blocked")
 	})
-	Attribute("blockers", ArrayOf(StudioAgreementBlockerItem), "Ordered conditions blocking Agreement (or the single skeptic_running item when state is skeptic_running).")
+	Attribute("blockers", ArrayOf(StudioAgreementBlockerItem), "Conditions ordered by priority: user choices first (decision, review_note), then evaluation state (evaluation_failed, evaluation_not_run), then team obligations (diagnostic, missing_specification, missing_flow_or_example), and skeptic_running last (only when no other blocker exists).")
 	Required("state", "blockers")
 })
 
@@ -435,7 +435,7 @@ var StudioSnapshotResult = Type("StudioSnapshotResult", func() {
 		Enum("pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run")
 	})
 	Attribute("skeptic_findings", ArrayOf(SkepticFindingItem), "Server-owned Skeptic findings.")
-	Attribute("agreement", StudioAgreementReadiness, "Server-evaluated Agreement gate readiness when subject_kind is proposal.")
+	Attribute("agreement", StudioAgreementReadiness, "Server-evaluated Agreement gate readiness, present if and only if subject_kind is proposal.")
 	Attribute("trace_ticks", ArrayOf(TraceTickItem), "Compiled Step-through TraceTicks across Flows, Branches, and Examples.")
 	Attribute("service_contracts", ArrayOf(StudioServiceContractItem), "Per-service Contract Sheet summaries.")
 	Attribute("pulse_streams", ArrayOf(StudioPulseStreamItem), "Declared Pulse event streams.")
@@ -533,7 +533,7 @@ var SaveDiagramLayoutPayload = Type("SaveDiagramLayoutPayload", func() {
 
 // SaveDiagramLayoutResult returns the updated merged layout JSON.
 var SaveDiagramLayoutResult = Type("SaveDiagramLayoutResult", func() {
-	Description("Updated diagram layout JSON after saving node positions.")
+	Description("Updated diagram layout JSON after saving element coordinates, edge bend points, and deleted flags.")
 	Attribute("layout_json", String, "Serialized layout map keyed by viewKey -> elementKey.")
 	Attribute("baseline_layout_dirty", Boolean, "True when baseline_layout.json holds unwritten repository HEAD layout changes.")
 	Required("layout_json", "baseline_layout_dirty")
@@ -617,11 +617,11 @@ func studioMethods() {
 	})
 
 	Method("save_diagram_layout", func() {
-		Description("Save C4 node coordinates for view_key into the Change Card's server-owned layout map (merged key-by-key at merge_change) or into baseline_layout.json when viewing repository HEAD.")
+		Description("Save C4 element coordinates, edge bend points, and deleted flags for view_key into the Change Card's server-owned layout map (merged key-by-key at merge_change) or into baseline_layout.json when viewing repository HEAD.")
 		Payload(SaveDiagramLayoutPayload)
 		Result(SaveDiagramLayoutResult)
 		Error("not_found", ErrorResult, "change_id was provided, but no Change Card exists with that ID.")
-		Error("unprocessable", ErrorResult, "view_key or node coordinates are invalid.")
+		Error("unprocessable", ErrorResult, "view_key or ViewLayout entries (coordinates, bend points, or deleted flags) are invalid.")
 		HTTP(func() {
 			POST("/studio/layout")
 			Response(StatusOK)
@@ -631,7 +631,7 @@ func studioMethods() {
 	})
 
 	Method("write_baseline_layout", func() {
-		Description("Write saved repository HEAD node coordinates from baseline_layout.json into diagram/layout.json when the project working tree is clean.")
+		Description("Write saved repository HEAD ViewLayout entries (coordinates, bend points, and deleted flags) from baseline_layout.json into diagram/layout.json when the project working tree is clean.")
 		Result(WriteBaselineLayoutResult)
 		Error("dirty_worktree", ErrorResult, "Commit or stash tracked working-tree changes before writing diagram/layout.json.")
 		Error("unprocessable", ErrorResult, "No unwritten baseline layout changes exist or diagram/layout.json cannot be written.")

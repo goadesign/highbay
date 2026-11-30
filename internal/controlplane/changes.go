@@ -172,6 +172,7 @@ func (c *ControlPlane) changeList(ctx context.Context, span trace.Span, owner st
 		return strings.Compare(a.card.ChangeID, b.card.ChangeID)
 	})
 	buildVersions := make([]string, 0, len(records))
+	studioVersions := make([]string, 0, len(records))
 	var openBuild *genhighbay.OpenBuildSummary
 	items := make([]*genhighbay.ChangeListItem, 0, len(records))
 	for _, record := range records {
@@ -189,6 +190,13 @@ func (c *ControlPlane) changeList(ctx context.Context, span trace.Span, owner st
 		}
 		sum := sha256.Sum256(raw)
 		buildVersions = append(buildVersions, hex.EncodeToString(sum[:]))
+		studioVer, err := studioCardVersionDigest(record)
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "encode studio state")
+			return nil, errors.New("list changes: saved studio state could not be encoded")
+		}
+		studioVersions = append(studioVersions, studioVer)
 		if started, ok := build.Build.AsStarted(); ok && activeFound && saved.ChangeID == record.card.ChangeID {
 			if kind := started.Taking.Kind(); kind != genhighbay.BuildTakingKindMerged && kind != genhighbay.BuildTakingKindDropped {
 				openBuild = &genhighbay.OpenBuildSummary{
@@ -292,9 +300,17 @@ func (c *ControlPlane) changeList(ctx context.Context, span trace.Span, owner st
 			return nil, err
 		}
 	}
+	baselineLayoutVer, err := c.baselineLayoutVersionDigest()
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "read baseline layout")
+		return nil, errors.New("list changes: saved diagram layout could not be read")
+	}
 	raw, err := json.Marshal(struct {
 		Changes           []*genhighbay.ChangeListItem  `json:"changes"`
 		Builds            []string                      `json:"builds"`
+		Studio            []string                      `json:"studio,omitempty"`
+		BaselineLayout    string                        `json:"baseline_layout,omitempty"`
 		ApprovalAvailable bool                          `json:"approval_available"`
 		Team              *genhighbay.TeamSnapshot      `json:"team"`
 		Conversation      *genhighbay.TeamConversation  `json:"conversation"`
@@ -306,7 +322,7 @@ func (c *ControlPlane) changeList(ctx context.Context, span trace.Span, owner st
 		BuildQueue        []*genhighbay.QueuedBuildItem `json:"build_queue"`
 		BuildPaused       bool                          `json:"build_paused"`
 		OpenBuild         *genhighbay.OpenBuildSummary  `json:"open_build,omitempty"`
-	}{items, buildVersions, approvalAvailable, team, conversation, story, c.liveTargetVersion(), initializing, draftState, targetBranch,
+	}{items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, conversation, story, c.liveTargetVersion(), initializing, draftState, targetBranch,
 		buildQueue, queue.Paused, openBuild})
 	if err != nil {
 		err = fmt.Errorf("encode change list version: %w", err)

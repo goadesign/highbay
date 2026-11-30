@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 )
 
 // This file holds the Checkpoint 1 checks applied to the caller's analysis and
@@ -65,10 +66,8 @@ func (c *ControlPlane) ConfirmIntent(ctx context.Context, p *genhighbay.ConfirmI
 	if p == nil || strings.TrimSpace(p.ChangeID) == "" || strings.TrimSpace(p.RequestRevision) == "" {
 		return nil, genhighbay.MakeUnprocessable(errors.New("change_id and request_revision are required"))
 	}
-	if p.WaiveSkeptic {
-		return nil, genhighbay.MakeUnprocessable(errors.New("Skeptic review waiver is not yet enabled on this server"))
-	}
-	record, changed, err := c.confirm(principal, p)
+	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
+	record, changed, err := c.confirm(principal, p, wsDir, wsDev, wsIno)
 	if err != nil {
 		return nil, err
 	}
@@ -434,10 +433,15 @@ func cp1SafeFaultSummary(revise bool, stage cp1FaultStage) string {
 // c.mu, queues the agreed revision to build, so a later confirmation's pin
 // can never be replaced by an earlier one's. When the queue cannot be saved,
 // the confirmation is still saved and the error says so.
-func (c *ControlPlane) confirm(principal Principal, p *genhighbay.ConfirmIntentPayload) (storedChangeCard, bool, error) {
+func (c *ControlPlane) confirm(
+	principal Principal,
+	p *genhighbay.ConfirmIntentPayload,
+	wsDir string,
+	wsDev, wsIno uint64,
+) (storedChangeCard, bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	record, changed, err := c.confirmLocked(principal, p)
+	record, changed, err := c.confirmLocked(principal, p, wsDir, wsDev, wsIno)
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}
@@ -452,7 +456,12 @@ func (c *ControlPlane) confirm(principal Principal, p *genhighbay.ConfirmIntentP
 // confirmLocked applies a confirm_intent submission; callers hold c.mu. It returns the
 // saved change and true when the submission adopted the proposal or changed
 // the answers or examples, or the unchanged saved change and false.
-func (c *ControlPlane) confirmLocked(principal Principal, p *genhighbay.ConfirmIntentPayload) (storedChangeCard, bool, error) {
+func (c *ControlPlane) confirmLocked(
+	principal Principal,
+	p *genhighbay.ConfirmIntentPayload,
+	wsDir string,
+	wsDev, wsIno uint64,
+) (storedChangeCard, bool, error) {
 	record, ok, err := c.cards.load(p.ChangeID)
 	if err != nil {
 		return storedChangeCard{}, false, err
@@ -466,8 +475,19 @@ func (c *ControlPlane) confirmLocked(principal Principal, p *genhighbay.ConfirmI
 	// base is the revision these answers and examples confirm: the proposal
 	// when the request adopts it, otherwise the revision in force.
 	base := storedRevision{
-		card: record.card, designSource: record.designSource, stories: record.stories,
-		architecture: record.architecture, goMod: record.goMod, madeFrom: record.madeFrom,
+		card:                record.card,
+		designSource:        record.designSource,
+		designDeps:          record.designDeps,
+		stories:             record.stories,
+		architecture:        record.architecture,
+		systemEval:          record.systemEval,
+		goMod:               record.goMod,
+		madeFrom:            record.madeFrom,
+		skepticStatus:       record.skepticStatus,
+		skepticFindings:     record.skepticFindings,
+		decisionAnswers:     record.decisionAnswers,
+		pendingOptionChecks: maps.Clone(record.pendingOptionChecks),
+		verifiedTransitions: record.verifiedTransitions,
 	}
 	adopting := record.proposed != nil && record.proposed.card.RequestRevision == p.RequestRevision
 	switch {
@@ -483,7 +503,33 @@ func (c *ControlPlane) confirmLocked(principal Principal, p *genhighbay.ConfirmI
 		return storedChangeCard{}, false, genhighbay.MakeConflict(fmt.Errorf("request_revision mismatch for %q: got %q, want %q", p.ChangeID, p.RequestRevision, record.latest().card.RequestRevision))
 	}
 	existing := base.card
+	var effectiveBaseEval *designeval.SystemEvaluation
+	var effectiveBaseAuthored map[string]string
+	switch {
+	case adopting && record.systemEval != nil:
+		decoded, decErr := decodeDesignSource(record.designSource)
+		if decErr != nil {
+			return storedChangeCard{}, false, decErr
+		}
+		effectiveBaseEval = record.systemEval
+		effectiveBaseAuthored = decoded
+	case !adopting && record.card.Status != StatusConfirmed && record.baselineEval != nil:
+		decoded, decErr := decodeDesignSource(record.baselineDesignSource)
+		if decErr != nil {
+			return storedChangeCard{}, false, decErr
+		}
+		effectiveBaseEval = record.baselineEval
+		effectiveBaseAuthored = decoded
+	}
 
+	var opState, opDiag string
+	if adopting || record.card.Status != StatusConfirmed {
+		opState, opDiag = c.activeProposalOpStateLocked(principal.ID, p.ChangeID, wsDir, wsDev, wsIno)
+	}
+	effectiveSkepticStatus, err := validateStudioAgreementGate(base, effectiveBaseEval, effectiveBaseAuthored, opState, opDiag, p.WaiveSkeptic)
+	if err != nil {
+		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(err)
+	}
 	if err := validateAmbiguityAnswers(existing.Ambiguities, p.Answers); err != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(err)
 	}
@@ -507,7 +553,17 @@ func (c *ControlPlane) confirmLocked(principal Principal, p *genhighbay.ConfirmI
 		Stories:            storySummaryItemsOrNil(base.stories),
 		ConfirmedBy:        &confirmedBy,
 	}
-	rev, err := computeCanonicalRevision(confirmed, record.owner, base.designSource)
+	if effectiveSkepticStatus != "" {
+		s := effectiveSkepticStatus
+		confirmed.SkepticStatus = &s
+	}
+	if len(base.skepticFindings) > 0 || effectiveSkepticStatus != "" {
+		confirmed.SkepticFindings = cloneSkepticFindings(base.skepticFindings)
+		if confirmed.SkepticFindings == nil {
+			confirmed.SkepticFindings = []*genhighbay.SkepticFindingItem{}
+		}
+	}
+	rev, err := computeCanonicalRevisionWithDeps(confirmed, record.owner, base.designSource, base.designDeps)
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}
@@ -515,8 +571,15 @@ func (c *ControlPlane) confirmLocked(principal Principal, p *genhighbay.ConfirmI
 		// Same answers and examples on an already confirmed card. Agreeing
 		// to it again takes back a change to an answer the user had asked
 		// for and not yet received.
-		if record.answers != nil {
-			record.answers = nil
+		needSave := record.answers != nil
+		record.answers = nil
+		if effectiveSkepticStatus != "" && record.skepticStatus != effectiveSkepticStatus {
+			record.skepticStatus = effectiveSkepticStatus
+			s := effectiveSkepticStatus
+			record.card.SkepticStatus = &s
+			needSave = true
+		}
+		if needSave {
 			if err := c.cards.save(record); err != nil {
 				return storedChangeCard{}, false, err
 			}
@@ -524,16 +587,46 @@ func (c *ControlPlane) confirmLocked(principal Principal, p *genhighbay.ConfirmI
 		return record, false, nil
 	}
 	confirmed.RequestRevision = rev
+	revTargets := cloneRevisionTargets(record.revisionTargets)
+	revDecOpts := cloneRevisionTargets(record.revisionDecisionOptions)
+	if base.systemEval != nil {
+		if revTargets == nil {
+			revTargets = make(map[string]map[string]string, 1)
+		}
+		revTargets[rev] = allTargetFingerprints(base.systemEval)
+		if opts := decisionOptionsFingerprints(base.systemEval); len(opts) > 0 {
+			if revDecOpts == nil {
+				revDecOpts = make(map[string]map[string]string, 1)
+			}
+			revDecOpts[rev] = opts
+		}
+	}
+	var revOrder []string
+	if base.systemEval != nil || len(record.revisionOrder) > 0 {
+		revOrder = recordRevisionOrder(record.revisionOrder, rev)
+	}
 	// Adopting empties the proposal slot; the adopted revision carries no
 	// approval, since the user has approved no result of it.
 	saved := storedChangeCard{
-		card:         confirmed,
-		owner:        record.owner,
-		designSource: base.designSource,
-		stories:      cloneStorySummaries(base.stories),
-		architecture: base.architecture,
-		goMod:        base.goMod,
-		madeFrom:     base.madeFrom,
+		card:                    confirmed,
+		owner:                   record.owner,
+		designSource:            base.designSource,
+		designDeps:              maps.Clone(base.designDeps),
+		stories:                 cloneStorySummaries(base.stories),
+		architecture:            base.architecture,
+		systemEval:              base.systemEval,
+		goMod:                   base.goMod,
+		madeFrom:                base.madeFrom,
+		skepticStatus:           effectiveSkepticStatus,
+		skepticFindings:         cloneSkepticFindings(base.skepticFindings),
+		decisionAnswers:         cloneDecisionAnswers(base.decisionAnswers),
+		pendingOptionChecks:     maps.Clone(base.pendingOptionChecks),
+		verifiedTransitions:     slices.Clone(base.verifiedTransitions),
+		revisionTargets:         revTargets,
+		revisionDecisionOptions: revDecOpts,
+		revisionOrder:           revOrder,
+		draftSeq:                base.draftSeq,
+		diagramLayouts:          cloneRawMessageMap(record.diagramLayouts),
 	}
 	if err := c.cards.save(saved); err != nil {
 		return storedChangeCard{}, false, err
