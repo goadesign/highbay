@@ -93,7 +93,10 @@ export interface ModelElement {
 // for, how it is carried, and the two elements it joins. transport and
 // calls are the protocol and operations of a call; streams and pools are the
 // keys of the event streams and worker pools it publishes to, subscribes
-// to, hands jobs to or runs jobs from.
+// to, hands jobs to or runs jobs from. A relationship between two container
+// instances is the model's copy of the relationship between their
+// containers, which it names (linkedRelationshipId); it is carried the way
+// that relationship is.
 export interface ModelRelationship {
   readonly key: string;
   readonly description: string;
@@ -191,10 +194,18 @@ export function indexModel(modelJson: string): ModelIndex {
       add(node, "deployment");
     }
   }
+  // The relationships by ID, for the copies that name the one they copy.
+  const rawByID = new Map<string, Record<string, unknown>>();
+  for (const { raw } of pending) {
+    if (typeof raw.id === "string") {
+      rawByID.set(raw.id, raw);
+    }
+  }
   const relationships = new Map<string, ModelRelationship>();
   for (const { raw, source } of pending) {
     const destination = typeof raw.destinationId === "string" ? byID.get(raw.destinationId) : undefined;
     const key = text(raw.key) ?? text(raw.id);
+    const carried = (typeof raw.linkedRelationshipId === "string" ? rawByID.get(raw.linkedRelationshipId) : undefined) ?? raw;
     if (destination !== undefined && key !== undefined) {
       relationships.set(key, {
         key,
@@ -202,10 +213,10 @@ export function indexModel(modelJson: string): ModelIndex {
         technology: text(raw.technology),
         source,
         destination,
-        transport: text(raw.transport),
-        calls: list(raw.calls).filter((call): call is string => typeof call === "string"),
-        streams: resources(raw, ["publishes", "subscribes"], "stream"),
-        pools: resources(raw, ["dispatches", "processes"], "pool"),
+        transport: text(carried.transport),
+        calls: list(carried.calls).filter((call): call is string => typeof call === "string"),
+        streams: resources(carried, ["publishes", "subscribes"], "stream"),
+        pools: resources(carried, ["dispatches", "processes"], "pool"),
       });
     }
   }
@@ -218,6 +229,13 @@ export function indexModel(modelJson: string): ModelIndex {
       ),
     elements: () => [...elements.values()],
   };
+}
+
+// containerOf returns the key of the container an element stands for: the
+// container an instance runs, or the element itself. Generated clients and
+// service contracts name containers, never their instances.
+export function containerOf(element: ModelElement): string {
+  return element.instanceOf ?? element.key;
 }
 
 // carries reports whether a generated client is the one a relationship uses:
@@ -238,7 +256,7 @@ export function carries(relationship: ModelRelationship, client: StudioClientPac
     case "mcp":
       return (
         client.kind === relationship.transport &&
-        client.target_key === relationship.destination.key &&
+        client.target_key === containerOf(relationship.destination) &&
         client.operations.some((operation) => relationship.calls.includes(operation))
       );
   }
