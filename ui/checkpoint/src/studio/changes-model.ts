@@ -29,10 +29,12 @@ export interface ChangeGroups {
   readonly agreed: readonly ChangeRow[];
 }
 
-// changeGroups sorts the changes of the list. A change appears once: the
-// open build first, then the queue in its order, then by its status. A
-// change the queue or the open build names but the list does not is shown
-// by its ID.
+// changeGroups sorts the changes of the list: the open build, then every
+// change the queue holds, in its order, then the others by their status. A
+// change being built that is queued again (a newer revision of it waits)
+// appears in both, so the queue shows exactly what the server will build
+// next. A change the queue or the open build names but the list does not
+// is shown by its ID.
 export function changeGroups(list: ChangeList): ChangeGroups {
   const byId = new Map(list.changes.map((change) => [change.change_id, change]));
   const row = (changeId: string): ChangeRow => {
@@ -49,12 +51,16 @@ export function changeGroups(list: ChangeList): ChangeGroups {
   if (open !== undefined) {
     shown.add(open.change_id);
   }
-  const queued = list.build_queue
-    .filter((item) => !shown.has(item.change_id))
-    .map((item) => {
-      shown.add(item.change_id);
-      return item.last_error === undefined ? row(item.change_id) : { ...row(item.change_id), error: item.last_error };
-    });
+  const queued: ChangeRow[] = [];
+  const inQueue = new Set<string>();
+  for (const item of list.build_queue) {
+    if (inQueue.has(item.change_id)) {
+      continue;
+    }
+    inQueue.add(item.change_id);
+    shown.add(item.change_id);
+    queued.push(item.last_error === undefined ? row(item.change_id) : { ...row(item.change_id), error: item.last_error });
+  }
   const rest = list.changes.filter((change) => !shown.has(change.change_id));
   const of = (status: ChangeListItem["status"]) =>
     rest.filter((change) => change.status === status).map((change) => row(change.change_id));

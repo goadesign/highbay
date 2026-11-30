@@ -11,6 +11,7 @@
 // the press would be accepted.
 
 import type {
+  ApprovalItem,
   ChangeBuild,
   ChangeCardResult,
   ChangeList,
@@ -24,6 +25,9 @@ import type {
   TeamSnapshot,
 } from "../types";
 import { addresses, decisionSettled } from "./decisions";
+
+// StartedBuild is a change's build once it has started.
+export type StartedBuild = Extract<ChangeBuild["build"], { state: "started" }>;
 
 // StudioSubject is everything the server returned about what the Studio
 // shows. change and build are null when the Studio shows the repository
@@ -140,7 +144,7 @@ export function lifecycle(subject: StudioSubject): Lifecycle {
   if (studio.refresh_state === "failed") {
     return "evaluation_failed";
   }
-  if (change?.status === "confirmed") {
+  if (agreed(subject)) {
     return verifiedCommit(subject) === undefined && !merged(subject) ? "building" : "verified";
   }
   if (studio.service_contracts.length === 0) {
@@ -197,8 +201,8 @@ export function specProgress(studio: StudioSnapshotResult): { done: number; tota
 // buildProgress returns how far the build of the subject is, or undefined
 // when no build is under way or it is not divided by service.
 export function buildProgress(subject: StudioSubject): BuildProgress | undefined {
-  const build = subject.build?.build;
-  if (build === undefined || build.state !== "started" || build.slices === undefined || build.slices.length === 0) {
+  const build = agreedBuild(subject);
+  if (build === undefined || build.slices === undefined || build.slices.length === 0) {
     return undefined;
   }
   return {
@@ -229,8 +233,8 @@ export function status(subject: StudioSubject): Status {
   if (change === null) {
     return { kind: "none" };
   }
-  if (change.status === "confirmed") {
-    return buildStatus(subject, change);
+  if (agreed(subject)) {
+    return buildStatus(subject);
   }
   const left = decisionsLeft(studio);
   if (left > 0) {
@@ -263,6 +267,10 @@ export function status(subject: StudioSubject): Status {
 // verification it is "Approve & Merge"; when the approval is recorded and
 // the merge did not go through with it, "Merge".
 export function primaryAction(subject: StudioSubject): PrimaryAction {
+  // A revision proposed for an agreed change is adopted from its banner.
+  if (proposedRevision(subject)) {
+    return { kind: "none" };
+  }
   const current = status(subject);
   switch (current.kind) {
     case "none":
@@ -299,14 +307,63 @@ export function subjectBadge(subject: StudioSubject): SubjectBadge {
           detail: "This design is read from the repository. No verification has checked it yet.",
         };
   }
-  if (change.status !== "confirmed") {
+  if (proposedRevision(subject)) {
+    return {
+      tone: "accent",
+      label: "Proposed revision",
+      detail: "A revision the Architect proposed while the change is built. Nothing changes until you adopt it.",
+    };
+  }
+  if (!agreed(subject)) {
     return { tone: "accent", label: "Proposal", detail: "A proposed change. Nothing is built until you agree." };
   }
-  const commit = change.approval?.candidate_commit ?? verifiedCommit(subject);
+  const approval = coveringApproval(subject);
+  const commit = approval?.candidate_commit ?? verifiedCommit(subject);
   if (commit === undefined && !merged(subject)) {
     return { tone: "accent", label: "Building", detail: "You agreed to this change. The team is building it." };
   }
-  return checkedBadge(commit, change.approval?.environment);
+  return checkedBadge(commit, approval?.environment);
+}
+
+// agreed reports whether the Studio shows the agreed revision of a change:
+// the server describes the snapshot as the confirmed revision. A revision
+// proposed for an agreed change is not agreed until the user adopts it.
+export function agreed(subject: StudioSubject): boolean {
+  return subject.change !== null && subject.studio.subject_kind === "confirmed";
+}
+
+// proposedRevision reports whether the Studio shows a revision proposed for
+// a change the user already agreed to, while its agreed revision is built.
+export function proposedRevision(subject: StudioSubject): boolean {
+  return subject.change?.status === "confirmed" && subject.studio.subject_kind === "proposal";
+}
+
+// agreedBuild returns the build of the agreed revision on screen: the
+// started build of a confirmed subject, while it is in force. A build of an
+// earlier agreed revision is not this revision's build.
+export function agreedBuild(subject: StudioSubject): StartedBuild | undefined {
+  const build = subject.build?.build;
+  return agreed(subject) && build !== undefined && build.state === "started" && build.in_force ? build : undefined;
+}
+
+// coveringApproval returns the approval the Change Card records when it is
+// the approval of the agreed build's result: the candidate that passed, or
+// the result that was merged. An approval of an earlier candidate does not
+// cover a newer one.
+export function coveringApproval(subject: StudioSubject): ApprovalItem | undefined {
+  const approval = subject.change?.approval;
+  const build = agreedBuild(subject);
+  if (approval === undefined || build === undefined) {
+    return undefined;
+  }
+  switch (build.taking.state) {
+    case "merged":
+      return approval;
+    case "passed":
+      return build.taking.candidate_commit === approval.candidate_commit ? approval : undefined;
+    default:
+      return undefined;
+  }
 }
 
 // teamSize returns how many agents are on the project's team.
@@ -316,9 +373,9 @@ export function teamSize(team: TeamSnapshot): number {
 
 // buildStatus returns the status of a change the user agreed to, from the
 // state of its build and what became of its result.
-function buildStatus(subject: StudioSubject, change: ChangeCardResult): Status {
-  const build = subject.build?.build;
-  if (build === undefined || build.state === "not_started") {
+function buildStatus(subject: StudioSubject): Status {
+  const build = agreedBuild(subject);
+  if (build === undefined) {
     return { kind: "queued" };
   }
   switch (build.taking.state) {
@@ -331,7 +388,7 @@ function buildStatus(subject: StudioSubject, change: ChangeCardResult): Status {
     case "merged":
       return { kind: "merged" };
     case "passed":
-      return change.approval === undefined ? { kind: "verified" } : { kind: "approved" };
+      return coveringApproval(subject) === undefined ? { kind: "verified" } : { kind: "approved" };
   }
 }
 
@@ -348,18 +405,14 @@ function skepticAtWork(studio: StudioSnapshotResult): boolean {
 
 // merged reports whether the result of the subject's build was merged.
 function merged(subject: StudioSubject): boolean {
-  const build = subject.build?.build;
-  return build !== undefined && build.state === "started" && build.taking.state === "merged";
+  return agreedBuild(subject)?.taking.state === "merged";
 }
 
 // verifiedCommit returns the commit a passed verification checked and that
 // awaits its merge, when there is one.
 function verifiedCommit(subject: StudioSubject): string | undefined {
-  const build = subject.build?.build;
-  if (build === undefined || build.state !== "started" || build.taking.state !== "passed") {
-    return undefined;
-  }
-  return build.taking.candidate_commit;
+  const taking = agreedBuild(subject)?.taking;
+  return taking?.state === "passed" ? taking.candidate_commit : undefined;
 }
 
 // checkedBadge labels a verified result "Checked · <short commit>

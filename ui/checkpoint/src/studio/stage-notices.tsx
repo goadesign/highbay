@@ -4,11 +4,11 @@
 // draft does not evaluate and the views show the previous design, and what
 // the evaluation reported.
 
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import type { StudioDesignDiagnosticItem } from "../types";
 import { Alert, Button } from "../components/shadcn";
 import { type ServiceBuild, serviceBuilds, sliceBadge, testerFindings, testerWords } from "./build-overlays";
-import type { Status, StudioSubject } from "./studio-model";
+import { type Status, type StudioSubject, agreedBuild } from "./studio-model";
 import { plural } from "./words";
 
 // StageNotices shows, above the views, what the user must know before
@@ -24,9 +24,9 @@ export function StageNotices({
 }: {
   subject: StudioSubject;
   current: Status;
-  // onTryLive opens the Try Live drawer; without it the banner offers no
-  // way to it.
-  onTryLive?: () => void;
+  // onTryLive opens the Try Live drawer from the button the user pressed;
+  // without it the banner offers no way to it.
+  onTryLive?: (button: HTMLElement) => void;
   // revision holds the handlers of the Proposed Revision banner.
   revision: RevisionHandlers;
 }) {
@@ -38,8 +38,11 @@ export function StageNotices({
     </>
   );
   if (current.kind === "errors") {
+    // The revision banner stays: from a proposed revision whose draft does
+    // not evaluate, the user can still go back to the build or decline it.
     return (
       <div className="studio-notices">
+        <RevisionBanner subject={subject} handlers={revision} />
         <Alert variant="destructive" className="studio-notice" role="alert">
           <p className="studio-notice-text">
             <strong>You are looking at the previous design.</strong> The newest draft has{" "}
@@ -84,6 +87,7 @@ export interface RevisionHandlers {
 function RevisionBanner({ subject, handlers }: { subject: StudioSubject; handlers: RevisionHandlers }) {
   const [sending, setSending] = useState<string | undefined>(undefined);
   const [failure, setFailure] = useState<string | undefined>(undefined);
+  const waitId = useId();
   const change = subject.change;
   const proposal = change?.proposed_revision;
   if (change === null || proposal === undefined) {
@@ -91,6 +95,9 @@ function RevisionBanner({ subject, handlers }: { subject: StudioSubject; handler
   }
   const reviewing = subject.studio.request_revision === proposal.request_revision;
   const agreeable = subject.studio.agreement?.state === "ready";
+  // Why the proposal cannot be adopted yet: the first thing the server says
+  // stands in the way.
+  const waitingFor = subject.studio.agreement?.blockers[0]?.message ?? "The proposal cannot be agreed yet.";
   // send runs one request and records how it went.
   const send = async (name: string, request: (revision: string) => Promise<void> | void) => {
     setSending(name);
@@ -115,6 +122,11 @@ function RevisionBanner({ subject, handlers }: { subject: StudioSubject; handler
       {files > 0 && (
         <p className="studio-change-detail">It changes {plural(files, "design file", "design files")}.</p>
       )}
+      {reviewing && handlers.onAdopt !== undefined && !agreeable && (
+        <p id={waitId} className="studio-change-detail studio-revision-wait">
+          Before adopting it: {waitingFor}
+        </p>
+      )}
       {sending !== undefined && <p className="studio-change-detail">{sending}…</p>}
       {failure !== undefined && (
         <p className="studio-change-error" role="alert">
@@ -131,7 +143,7 @@ function RevisionBanner({ subject, handlers }: { subject: StudioSubject; handler
           <Button
             className="studio-revision-adopt"
             aria-disabled={!agreeable || sending !== undefined}
-            title={agreeable ? undefined : "Settle what the bar says first."}
+            aria-describedby={agreeable ? undefined : waitId}
             onClick={() => {
               const adopt = handlers.onAdopt;
               if (agreeable && sending === undefined && adopt !== undefined) {
@@ -167,11 +179,11 @@ function RevisionBanner({ subject, handlers }: { subject: StudioSubject; handler
   );
 }
 
-// building reports whether the subject has a build that is under way or has
-// passed and is not merged or dropped.
+// building reports whether the agreed revision on screen has a build that
+// is under way or has passed and is not merged or dropped.
 function building(subject: StudioSubject): boolean {
-  const build = subject.build?.build;
-  return build !== undefined && build.state === "started" && (build.taking.state === "building" || build.taking.state === "passed");
+  const taking = agreedBuild(subject)?.taking;
+  return taking?.state === "building" || taking?.state === "passed";
 }
 
 // BuildBanner says, while a change is built or once its build passed, how
@@ -180,7 +192,7 @@ function building(subject: StudioSubject): boolean {
 // tests stand, and which services need attention (a slice returned with
 // findings, or a Builder that needs the user). It offers to try the build
 // live. It shows nothing when no build is under way or passed.
-function BuildBanner({ subject, onTryLive }: { subject: StudioSubject; onTryLive?: () => void }) {
+function BuildBanner({ subject, onTryLive }: { subject: StudioSubject; onTryLive?: (button: HTMLElement) => void }) {
   const slices = serviceBuilds(subject);
   const build = subject.build?.build;
   if (build === undefined || build.state !== "started" || !building(subject)) {
@@ -206,7 +218,7 @@ function BuildBanner({ subject, onTryLive }: { subject: StudioSubject; onTryLive
           {tester === undefined ? "" : " · " + tester}
         </p>
         {onTryLive !== undefined && (
-          <Button className="studio-try-live" onClick={onTryLive}>
+          <Button className="studio-try-live" onClick={(event) => onTryLive(event.currentTarget)}>
             Try it live
           </Button>
         )}

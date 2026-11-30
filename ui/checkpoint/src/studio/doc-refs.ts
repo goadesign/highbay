@@ -112,9 +112,9 @@ const REF_KINDS: ReadonlySet<string> = new Set(["service", "method", "event", "c
 // target made of letters, digits and "._-/", without trailing ".", "-" or
 // "/". An "@" inside a bare web address is part of the address. The server
 // reads the document as Markdown, so underscores that close emphasis, as in
-// _@service:orders_, are not part of the target it lists: a target the
-// server did not list as written is looked up again without its trailing
-// underscores. A reference the server did not list for the document stays
+// _@service:orders_, are not part of the target it lists: outside code, a
+// target the server did not list as written is looked up again without its
+// trailing underscores. A reference the server did not list for the document stays
 // text.
 export function docParts(text: string, refs: readonly StudioDesignDocRefItem[], inCode = false): DocPart[] {
   const listed = new Map(refs.map((ref) => [refToken(ref), ref]));
@@ -142,7 +142,7 @@ export function docParts(text: string, refs: readonly StudioDesignDocRefItem[], 
     const target = found[2].replace(/[.\-/]+$/, "");
     const ref =
       listed.get("@" + found[1] + ":" + target) ??
-      listed.get("@" + found[1] + ":" + target.replace(/_+$/, "").replace(/[.\-/]+$/, ""));
+      (inCode ? undefined : listed.get("@" + found[1] + ":" + target.replace(/_+$/, "").replace(/[.\-/]+$/, "")));
     if (ref === undefined) {
       continue;
     }

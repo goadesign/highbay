@@ -1,13 +1,23 @@
 // evidence-sheet.tsx renders the Verification Evidence sheet of the Studio:
 // how the verification of the passed build ended, each scenario with its
-// checks, what the approval of the change records (the commits verified,
-// the report digest, and the SHA-256 digest of each service binary), and
+// checks, what the run verified before anyone approved it (the candidate,
+// the tests and where they come from, the report digest, the binaries, the
+// stories it was checked against), what the approval of the change records
+// (the commits verified, the report digest, and the SHA-256 digest of each
+// service binary) or an approval saved but not verified on this read, and
 // the one request that lands the change: approve and merge, or merge an
 // approval already recorded. The sheet hands that request to the page; it
 // changes nothing itself.
 
 import React, { useEffect, useId, useRef, useState } from "react";
-import type { ApprovalItem, ApproveAndMergePayload, MergeChangePayload, VerificationScenario } from "../types";
+import type {
+  ApprovalItem,
+  ApproveAndMergePayload,
+  BuilderVerificationReport,
+  MergeChangePayload,
+  VerificationReviewResult,
+  VerificationScenario,
+} from "../types";
 import { Button } from "../components/shadcn";
 import { OUTCOME_WORDS, evidenceOf, verdictWords } from "./evidence-model";
 import type { StudioSubject } from "./studio-model";
@@ -32,7 +42,7 @@ export function EvidenceSheet({ subject, onClose, onApproveAndMerge, onMerge }: 
   useEffect(() => {
     sheet.current?.focus();
   }, []);
-  const { run, report, approval, offer } = evidenceOf(subject);
+  const { run, report, approval, unverified, offer } = evidenceOf(subject);
   const handler = offer.kind === "approve_and_merge" ? onApproveAndMerge : offer.kind === "merge" ? onMerge : undefined;
 
   // land sends the offered request and records how it went.
@@ -83,7 +93,11 @@ export function EvidenceSheet({ subject, onClose, onApproveAndMerge, onMerge }: 
           </ul>
         </div>
       )}
-      {approval !== null && <Approval approval={approval} />}
+      {run !== null && approval === null && <Verified run={run} report={report} />}
+      {approval !== null && <Approval title="Approval on record" approval={approval} />}
+      {unverified !== null && (
+        <Approval title="Approval saved but not verified on this read" approval={unverified.approval} note={unverified.reason} />
+      )}
       <div className="studio-evidence-action">
         {offer.kind === "none" ? (
           <p className="studio-change-detail">{offer.reason}</p>
@@ -120,8 +134,8 @@ function Scenario({ scenario }: { scenario: VerificationScenario }) {
       {scenario.error !== undefined && <span className="studio-change-error">{scenario.error}</span>}
       {checks.length > 0 && (
         <ul className="studio-evidence-checks">
-          {checks.map((check) => (
-            <li key={check.name} data-passed={check.passed ? "true" : "false"}>
+          {checks.map((check, index) => (
+            <li key={check.name + ":" + index} data-passed={check.passed ? "true" : "false"}>
               {(check.passed ? "Passed: " : "Failed: ") + check.name}
               {check.diagnostic !== undefined && <span className="studio-change-detail"> — {check.diagnostic}</span>}
             </li>
@@ -132,10 +146,79 @@ function Scenario({ scenario }: { scenario: VerificationScenario }) {
   );
 }
 
+// Verified shows what a run verified before anyone approved it: the
+// candidate commit, the tests and where they come from, the digest of its
+// report, where its binaries are, and, when the server recorded them, the
+// stories, required tests and coverage of the build it checked.
+function Verified({ run, report }: { run: VerificationReviewResult; report: BuilderVerificationReport | null }) {
+  const context = run.review.story_context;
+  return (
+    <div className="studio-live-part">
+      <h3 className="studio-change-group-title">What was verified</h3>
+      <dl className="studio-evidence-facts">
+        <dt>Candidate commit</dt>
+        <dd className="studio-evidence-digest">{run.candidate_commit}</dd>
+        <dt>Tests</dt>
+        <dd>
+          {run.test_source.source === "evaluator"
+            ? "The evaluator suite at " + run.suite_commit
+            : "The written tests at " + run.test_source.commit}
+          {run.test_source.source === "written_tests" && (
+            <span className="studio-change-detail studio-evidence-notice"> · {run.test_source.notice}</span>
+          )}
+        </dd>
+        {report !== null && (
+          <>
+            <dt>Report digest</dt>
+            <dd className="studio-evidence-digest">{report.report_digest}</dd>
+          </>
+        )}
+        {run.candidate_binaries_dir !== undefined && (
+          <>
+            <dt>Binaries</dt>
+            <dd className="studio-evidence-digest">{run.candidate_binaries_dir}</dd>
+          </>
+        )}
+        {context.state === "recorded" && (
+          <>
+            <dt>Build</dt>
+            <dd>
+              Build {context.build_number}, started {context.build_started_at}
+            </dd>
+            <dt>Stories</dt>
+            <dd>{context.stories.length === 0 ? "None" : context.stories.map((story) => story.name).join(", ")}</dd>
+            <dt>Required tests</dt>
+            <dd>
+              {context.mapping.state === "mapped"
+                ? plural(context.mapping.required_tests.length, "required test", "required tests") + " mapped to the stories"
+                : "The evaluator's tests are not mapped to stories"}
+            </dd>
+            {context.test_coverage.state === "recorded" && (
+              <>
+                <dt>Coverage</dt>
+                <dd>
+                  <ul className="studio-evidence-checks">
+                    {context.test_coverage.coverage_statements.map((statement, index) => (
+                      <li key={statement.scenario + ":" + index}>
+                        {statement.scenario}: {statement.explanation}
+                      </li>
+                    ))}
+                  </ul>
+                </dd>
+              </>
+            )}
+          </>
+        )}
+      </dl>
+    </div>
+  );
+}
+
 // Approval shows what an approval of the change records: who approved it
 // and where it ran, the candidate and test commits, the digest of the
 // report approved, and the SHA-256 digest of each service binary built.
-function Approval({ approval }: { approval: ApprovalItem }) {
+// note says why an approval saved on the Change Card is not verified.
+function Approval({ title, approval, note }: { title: string; approval: ApprovalItem; note?: string }) {
   const binaries = Object.entries(approval.artifacts).sort(([a], [b]) => a.localeCompare(b));
   const tests =
     approval.test_source.source === "evaluator"
@@ -143,7 +226,8 @@ function Approval({ approval }: { approval: ApprovalItem }) {
       : "the written tests at " + approval.test_source.commit;
   return (
     <div className="studio-live-part">
-      <h3 className="studio-change-group-title">Approval on record</h3>
+      <h3 className="studio-change-group-title">{title}</h3>
+      {note !== undefined && <p className="studio-change-error">{note}</p>}
       <dl className="studio-evidence-facts">
         <dt>Approved by</dt>
         <dd>{approval.approved_by}</dd>

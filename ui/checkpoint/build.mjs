@@ -10,10 +10,9 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import vm from "node:vm";
-import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import * as esbuild from "esbuild";
+import { verifyStudioFixtures } from "./studio_fixtures.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "../..");
@@ -794,118 +793,13 @@ export function verifyVendoredModelViewer(viewerDir = vendorViewerDir, goMod = g
   }
 }
 
-// verifyStudioFixtures checks every JSON file in ui/checkpoint/src/fixtures/
-// against the generated closed Zod validators in ui/checkpoint/src/types.ts:
-// a recorded fixture (<name>.json) part by part, and a workspace file
-// (<name>.workspace.json) part by part, each beside its recorded fixture.
-async function verifyStudioFixtures() {
-  if (!fs.existsSync(goModPath)) {
-    return;
-  }
-  const fixturesDir = path.join(__dirname, "src/fixtures");
-  if (!fs.existsSync(fixturesDir)) {
-    return;
-  }
-  const jsonFiles = fs.readdirSync(fixturesDir).filter((f) => f.endsWith(".json")).sort();
-  if (jsonFiles.length === 0) {
-    return;
-  }
-  const typesBundle = await esbuild.build({
-    entryPoints: [typesTsPath],
-    bundle: true,
-    write: false,
-    platform: "node",
-    format: "cjs",
-    target: ["node20"],
-  });
-  const req = createRequire(import.meta.url);
-  const mod = { exports: {} };
-  vm.runInNewContext(
-    "(function(exports, require, module) { " + typesBundle.outputFiles[0].text + "\n})",
-    {
-      console,
-      process,
-      Buffer,
-      TextEncoder,
-      TextDecoder,
-      URL,
-      Set,
-      Map,
-      WeakMap,
-      WeakSet,
-      Symbol,
-      Promise,
-      Object,
-      Array,
-      String,
-      Number,
-      Boolean,
-      RegExp,
-      Error,
-      TypeError,
-      Math,
-      Date,
-      JSON,
-    }
-  )(mod.exports, req, mod);
-
-  const {
-    isStudioSnapshotResult,
-    isChangeCardResult,
-    isChangeBuild,
-    isTeamSnapshot,
-    isChangeList,
-    isLiveTargetStatus,
-    isVerificationReviewResult,
-    isTestFindings,
-    isModelConnection,
-  } = mod.exports;
-  for (const file of jsonFiles) {
-    const parsed = JSON.parse(fs.readFileSync(path.join(fixturesDir, file), "utf8"));
-    if (file.endsWith(".workspace.json")) {
-      if (!jsonFiles.includes(file.replace(/\.workspace\.json$/, ".json"))) {
-        throw new Error(`Fixture ${file} has no recorded fixture beside it`);
-      }
-      const parts = [
-        ["changes", isChangeList, false],
-        ["live", isLiveTargetStatus, true],
-        ["verification", isVerificationReviewResult, true],
-        ["findings", isTestFindings, true],
-        ["model", isModelConnection, true],
-      ];
-      const extra = Object.keys(parsed).filter((key) => !parts.some(([name]) => name === key));
-      if (extra.length > 0) {
-        throw new Error(`Fixture ${file} has unknown parts: ${extra.join(", ")}`);
-      }
-      for (const [name, valid, nullable] of parts) {
-        if (!(name in parsed) || (parsed[name] === null ? !nullable : !valid(parsed[name]))) {
-          throw new Error(`Fixture ${file} failed ${name} validation`);
-        }
-      }
-      continue;
-    }
-    if (!isStudioSnapshotResult(parsed.studio)) {
-      throw new Error(`Fixture ${file} failed isStudioSnapshotResult validation`);
-    }
-    if (parsed.change !== null && !isChangeCardResult(parsed.change)) {
-      throw new Error(`Fixture ${file} failed isChangeCardResult validation`);
-    }
-    if (parsed.build !== null && !isChangeBuild(parsed.build)) {
-      throw new Error(`Fixture ${file} failed isChangeBuild validation`);
-    }
-    if (!isTeamSnapshot(parsed.team)) {
-      throw new Error(`Fixture ${file} failed isTeamSnapshot validation`);
-    }
-  }
-}
-
 async function buildArtifacts() {
   verifyVendoredModelViewer();
   const generatedTypesTs = generateTypesModule(JSON.parse(fs.readFileSync(openApiPath, "utf8")));
   if (!checkOnly) {
     fs.writeFileSync(typesTsPath, generatedTypesTs, "utf8");
   }
-  await verifyStudioFixtures();
+  await verifyStudioFixtures({ goModPath, typesTsPath, fixturesDir: path.join(__dirname, "src/fixtures") });
 
   const xtermCssPath = path.join(__dirname, "node_modules/@xterm/xterm/css/xterm.css");
   const xtermCss = fs.existsSync(xtermCssPath) ? fs.readFileSync(xtermCssPath, "utf8").trim() + "\n" : "";

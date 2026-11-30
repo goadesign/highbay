@@ -58,6 +58,9 @@ import { plural } from "./words";
 // StudioView names one of the three views of the stage.
 export type StudioView = "flows" | "system" | "doc";
 
+// Drawer names a drawer the frame opens over the stage.
+type Drawer = "workstreams" | "live" | "evidence";
+
 // StudioSurface names the one surface shown at a time on a small screen.
 export type StudioSurface = "design" | "team" | "terminals";
 
@@ -202,8 +205,14 @@ export function StudioFrame({
     setPlaces((current) => ({ ...current, ...change }));
   }, []);
   const [split, setSplit] = useState(false);
-  // drawer is the drawer open over the stage, if one is.
-  const [drawer, setDrawer] = useState<"workstreams" | "live" | "evidence" | null>(null);
+  // opened is the drawer open over the stage, if one is, with the subject it
+  // opened on and the button that opened it, which gets the keyboard back
+  // when it closes. The evidence sheet belongs to its subject: it is closed
+  // once another subject is on screen.
+  const [opened, setOpened] = useState<{ readonly name: Drawer; readonly subjectId: string; readonly opener: HTMLElement } | null>(
+    null
+  );
+  const drawer = opened === null || (opened.name === "evidence" && opened.subjectId !== subjectId) ? null : opened.name;
   const evidenceId = useId();
   const tryLiveId = useId();
   const workstreamsButton = useRef<HTMLButtonElement>(null);
@@ -232,6 +241,25 @@ export function StudioFrame({
     setView(next);
     setSplit(false);
   }, []);
+
+  // openDrawer opens a drawer over the stage, showing the Design surface on
+  // a small screen, and remembers the button that opened it.
+  const openDrawer = (name: Drawer, opener: HTMLElement) => {
+    setSurface("design");
+    setOpened({ name, subjectId, opener });
+  };
+
+  // closeDrawer closes the drawer and gives the keyboard back to the button
+  // that opened it, or to the Workstreams button once that one is gone.
+  const closeDrawer = () => {
+    const opener = opened?.opener;
+    setOpened(null);
+    if (opener !== undefined && opener.isConnected) {
+      opener.focus();
+    } else {
+      workstreamsButton.current?.focus();
+    }
+  };
 
   // toggleSplit turns Split on or off. Turning it on collapses the rail when
   // that is what makes room for two views side by side.
@@ -360,9 +388,9 @@ export function StudioFrame({
             className="studio-workstreams"
             aria-label={change === null ? "Workstreams" : "Workstreams. This change: " + change.summary}
             aria-expanded={drawer === "workstreams"}
-            aria-controls={workstreamsId}
+            aria-controls={drawer === "workstreams" ? workstreamsId : undefined}
             title={change === null ? undefined : change.summary}
-            onClick={() => setDrawer(drawer === "workstreams" ? null : "workstreams")}
+            onClick={(event) => (drawer === "workstreams" ? closeDrawer() : openDrawer("workstreams", event.currentTarget))}
           >
             <span className="studio-workstreams-label">
               {change === null ? "Workstreams" : changeShortTitle(change.summary, change.change_id, 40)}
@@ -392,10 +420,10 @@ export function StudioFrame({
             action={action}
             current={current}
             describedBy={statusId}
-            onPress={(pressed) => {
+            onPress={(pressed, button) => {
               // Landing a change opens its evidence; the sheet sends the request.
               if (pressed.kind === "approve_and_merge" || pressed.kind === "merge") {
-                setDrawer("evidence");
+                openDrawer("evidence", button);
               } else {
                 onPrimaryAction?.(pressed);
               }
@@ -423,15 +451,12 @@ export function StudioFrame({
               <Workstreams
                 changes={subject.workspace?.changes ?? null}
                 currentChangeId={change?.change_id ?? null}
-                onClose={() => {
-                  setDrawer(null);
-                  workstreamsButton.current?.focus();
-                }}
+                onClose={closeDrawer}
                 onOpenChange={
                   onOpenChange === undefined
                     ? undefined
                     : (changeId) => {
-                        setDrawer(null);
+                        setOpened(null);
                         onOpenChange(changeId);
                       }
                 }
@@ -439,7 +464,7 @@ export function StudioFrame({
                   onNewChange === undefined
                     ? undefined
                     : () => {
-                        setDrawer(null);
+                        setOpened(null);
                         onNewChange();
                       }
                 }
@@ -453,10 +478,7 @@ export function StudioFrame({
             <div id={evidenceId} className="studio-drawer-slot">
               <EvidenceSheet
                 subject={subject}
-                onClose={() => {
-                  setDrawer(null);
-                  document.querySelector<HTMLElement>(".studio-primary")?.focus();
-                }}
+                onClose={closeDrawer}
                 onApproveAndMerge={onApproveAndMerge}
                 onMerge={onMerge}
               />
@@ -467,10 +489,7 @@ export function StudioFrame({
               <TryLive
                 live={subject.workspace?.live ?? null}
                 model={subject.workspace?.model ?? null}
-                onClose={() => {
-                  setDrawer(null);
-                  stageRef.current?.querySelector<HTMLElement>(".studio-try-live")?.focus();
-                }}
+                onClose={closeDrawer}
                 onStopLiveTarget={onStopLiveTarget}
                 onConfigureModel={onConfigureModel}
                 onAskBuilder={onAskBuilder}
@@ -480,7 +499,7 @@ export function StudioFrame({
           <StageNotices
             subject={subject}
             current={current}
-            onTryLive={() => setDrawer("live")}
+            onTryLive={(button) => openDrawer("live", button)}
             revision={{ onReview: onReviewRevision, onAdopt: onAdoptRevision, onDecline: onDeclineRevision }}
           />
           {welcome ? (
@@ -735,7 +754,7 @@ function PrimaryButton({
   action: PrimaryAction;
   current: Status;
   describedBy: string;
-  onPress?: (action: PrimaryAction) => void;
+  onPress?: (action: PrimaryAction, button: HTMLElement) => void;
 }) {
   if (action.kind === "none") {
     return null;
@@ -749,9 +768,9 @@ function PrimaryButton({
       aria-disabled={waiting}
       aria-describedby={waiting ? describedBy : undefined}
       title={waiting ? waitingReason(current) : undefined}
-      onClick={() => {
+      onClick={(event) => {
         if (!waiting) {
-          onPress?.(action);
+          onPress?.(action, event.currentTarget);
         }
       }}
     >

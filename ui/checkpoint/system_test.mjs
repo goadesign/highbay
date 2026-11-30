@@ -268,6 +268,9 @@ test("a document's text is cut at the references the server found in it, read as
     "_",
   ]);
   assert.deepEqual(cut("Run @flow:triage_."), ["Run ", "@flow:triage_", "."]);
+  // Code has no emphasis: what the server did not list as written stays
+  // text there.
+  assert.deepEqual(cut("@service:intake_", true), ["@service:intake_"]);
   // A longer name is another target, not this one cut short.
   assert.deepEqual(cut("See @service:intake-worker and @service:intakes."), ["See @service:intake-worker and @service:intakes."]);
   // An escaped "@", an e-mail address or a path, and a web address are text.

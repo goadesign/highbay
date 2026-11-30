@@ -1,15 +1,19 @@
 // checks-drawer.tsx renders the Checks drawer at the bottom of the Team rail:
 // one line counting what the last evaluation of the design reported and the
 // Skeptic's review notes, which opens on what each one says. A review note
-// that needs the user's decision and that no decision settles offers to be
-// dismissed with a reason, which the page records (dismiss_skeptic_finding).
+// that needs the user's decision and that no decision settles offers, on a
+// proposal, to be dismissed with a reason, which the page records
+// (dismiss_skeptic_finding).
 
 import React, { useId, useState } from "react";
 import type { SkepticFindingItem, StudioDesignDiagnosticItem } from "../types";
 import { Button } from "../components/shadcn";
-import { addresses } from "./decisions";
+import { addresses, decisionSettled } from "./decisions";
 import type { StudioSubject } from "./studio-model";
 import { plural } from "./words";
+
+// MAX_REASON is the longest reason the server records for a dismissal.
+const MAX_REASON = 600;
 
 // DIAGNOSTIC_WORDS names what each kind of evaluation report is about.
 const DIAGNOSTIC_WORDS: Readonly<Record<StudioDesignDiagnosticItem["code"], string>> = {
@@ -88,15 +92,19 @@ function ReviewNote({
   const [reason, setReason] = useState("");
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string | undefined>(undefined);
-  const settledBy = subject.studio.decisions.find((decision) => addresses(decision, finding));
-  const awaiting = finding.status === "needs_decision" && finding.dismissed_reason === undefined && settledBy === undefined;
+  // The decision that addresses the note, and whether the user settled it.
+  const linked = subject.studio.decisions.find((decision) => addresses(decision, finding));
+  const settled = linked !== undefined && decisionSettled(subject.studio, linked.key);
+  const awaiting = finding.status === "needs_decision" && finding.dismissed_reason === undefined && !settled;
+  // A note is dismissed on a proposal: what is agreed is not reopened.
+  const dismissable = awaiting && subject.studio.subject_kind === "proposal" && onDismiss !== undefined;
   const where =
     finding.dismissed_reason !== undefined
       ? "Dismissed: " + finding.dismissed_reason
       : finding.status === "model_reviewed"
         ? "Noted by the Skeptic"
-        : settledBy !== undefined
-          ? "Settled by the decision: " + settledBy.prompt
+        : linked !== undefined
+          ? (settled ? "Settled by the decision: " : "Awaiting the decision: ") + linked.prompt
           : "Needs your decision";
 
   // dismiss hands the page the note and the reason.
@@ -126,12 +134,12 @@ function ReviewNote({
           The note was not dismissed: {failure}
         </span>
       )}
-      {awaiting && onDismiss !== undefined && !dismissing && (
+      {dismissable && !dismissing && (
         <Button variant="ghost" className="studio-check-dismiss" onClick={() => setDismissing(true)}>
           Dismiss with reason
         </Button>
       )}
-      {awaiting && onDismiss !== undefined && dismissing && (
+      {dismissable && dismissing && (
         <form
           className="studio-check-form"
           onSubmit={(event) => {
@@ -146,6 +154,7 @@ function ReviewNote({
             id={reasonId}
             className="highbay-input studio-check-reason"
             rows={2}
+            maxLength={MAX_REASON}
             value={reason}
             onChange={(event) => setReason(event.target.value)}
           />

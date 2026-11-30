@@ -433,6 +433,12 @@ async function previewOption(tab, expected, split) {
 //     scenarios and service binaries it lists, the request it offers and
 //     hands the page, and whether Escape gives the keyboard back to the
 //     bar) and with no approval yet (the request it offers and hands);
+//   - review: the fixes of the 2C-3 review: whether a stop-build
+//     confirmation survives another build becoming the open one, whether
+//     a refused prompt-draft request keeps the user's draft, which of an
+//     unanswered decision's review notes wait and can be dismissed on a
+//     proposal and on an agreed change, and whether Workstreams opened
+//     from the Team surface of a small window is shown;
 //   - checks: the Checks drawer when a decision settles the review note
 //     (how many notes wait for the user, how many can be dismissed, and
 //     what the note says of its decision), and when no decision settles it:
@@ -491,6 +497,7 @@ async function stageChecks(tab, page, fixtureText) {
     checks: {},
     revision: {},
     evidence: {},
+    review: {},
     errors: [],
   };
   const collect = async () => facts.errors.push(...(await evaluate(tab, "window.studioProto.errors.slice()")));
@@ -629,6 +636,16 @@ async function stageChecks(tab, page, fixtureText) {
   await settle();
   facts.drawer.closed = await evaluate(tab, "document.querySelector('.studio-workstreams-drawer') === null");
   facts.drawer.keyboard_back = await evaluate(tab, "document.activeElement === document.querySelector('.studio-workstreams')");
+  // A confirmation to stop one build does not stop the next one: another
+  // build becomes the open one while the user is asked.
+  await fresh(building);
+  await click(".studio-workstreams");
+  await click(".studio-stop-ask");
+  const restarted = fixture("7_building_slices");
+  restarted.workspace.changes.open_build.started_at = "2026-11-29T23:00:00Z";
+  await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(JSON.stringify(restarted)) + ")");
+  await settle();
+  facts.review.stop_confirm_kept = await evaluate(tab, "document.querySelector('.studio-stop-build') !== null");
   await collect();
 
   // The Try Live drawer, with no live target and with one running.
@@ -669,6 +686,20 @@ async function stageChecks(tab, page, fixtureText) {
   );
   await settle();
   facts.live.keyboard_back = await evaluate(tab, "document.activeElement === document.querySelector('.studio-try-live')");
+  // A request the page refuses keeps the draft the user wrote.
+  await click(".studio-try-live");
+  await evaluate(tab, "window.studioProto.hold = true");
+  await evaluate(
+    tab,
+    "(() => { const field = document.querySelector('.studio-live-draft-words'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, 'Answer in one sentence');" +
+      " field.dispatchEvent(new Event('input', { bubbles: true })); })()"
+  );
+  await settle();
+  await click(".studio-live-draft-send");
+  await evaluate(tab, "window.studioProto.settle('The Builder is not running')");
+  await settle();
+  await evaluate(tab, "window.studioProto.hold = false");
+  facts.review.refused_draft = await evaluate(tab, "document.querySelector('.studio-live-draft-words').value");
   await collect();
 
   // The Checks drawer, with a review note a decision settles.
@@ -679,6 +710,26 @@ async function stageChecks(tab, page, fixtureText) {
     dismissable: await evaluate(tab, "document.querySelectorAll('.studio-check-dismiss').length"),
     state: await evaluate(tab, "document.querySelector('[data-finding-id=\"finding_01\"] .studio-check-state').textContent"),
   };
+
+  // A review note whose decision is not answered yet waits for it; it can
+  // be dismissed on a proposal, not once the change is agreed.
+  const unanswered = fixture("6_ready_to_agree");
+  unanswered.studio.decision_answers = [];
+  const noteOf = async (subject) => {
+    await fresh(subject);
+    await click(".studio-checks-summary");
+    return {
+      awaiting: await evaluate(tab, "document.querySelectorAll('.studio-check-state[data-awaiting=\"true\"]').length"),
+      dismissable: await evaluate(tab, "document.querySelectorAll('.studio-check-dismiss').length"),
+      state: await evaluate(tab, "document.querySelector('[data-finding-id=\"finding_01\"] .studio-check-state').textContent"),
+    };
+  };
+  facts.review.awaiting_proposal = await noteOf(unanswered);
+  const agreedNotes = structuredClone(unanswered);
+  agreedNotes.studio.subject_kind = "confirmed";
+  agreedNotes.change.status = "confirmed";
+  facts.review.awaiting_agreed = await noteOf(agreedNotes);
+  await collect();
 
   // The Checks drawer, with a review note no decision settles.
   const unsettled = fixture("6_ready_to_agree");
@@ -728,6 +779,11 @@ async function stageChecks(tab, page, fixtureText) {
   await evaluate(tab, "document.querySelector('.studio-evidence').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
   await settle();
   facts.evidence.keyboard_back = await evaluate(tab, "document.activeElement === document.querySelector('.studio-primary')");
+  // The sheet belongs to its change: another change on screen closes it.
+  await click(".studio-primary");
+  await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(JSON.stringify(fixture("7_building_slices"))) + ")");
+  await settle();
+  facts.evidence.closed_on_another_change = await evaluate(tab, "document.querySelector('.studio-evidence') === null");
   const unapproved = fixture("8_verified_day2_diff");
   delete unapproved.change.approval;
   unapproved.workspace.verification.review.approval = { state: "available" };
@@ -735,6 +791,8 @@ async function stageChecks(tab, page, fixtureText) {
   facts.evidence.unapproved_bar = await evaluate(tab, "document.querySelector('.studio-primary').textContent");
   await click(".studio-primary");
   facts.evidence.unapproved_offered = await evaluate(tab, "document.querySelector('.studio-evidence-land').textContent");
+  facts.evidence.unapproved_parts = await evaluate(tab, "[...document.querySelectorAll('.studio-evidence h3')].map((title) => title.textContent)");
+  facts.evidence.unapproved_notice = await evaluate(tab, "(document.querySelector('.studio-evidence-notice') || { textContent: '' }).textContent");
   await click(".studio-evidence-land");
   facts.evidence.handed = [...merged, ...(await evaluate(tab, landing))];
   await collect();
@@ -770,16 +828,41 @@ async function stageChecks(tab, page, fixtureText) {
   blocked.studio.agreement = { state: "blocked", blockers: [{ kind: "decision", message: "Answer the rollback decision" }] };
   await fresh(blocked);
   facts.revision.blocked = await evaluate(tab, offered);
+  facts.revision.waiting = await evaluate(tab, "(document.querySelector('.studio-revision-wait') || { textContent: '' }).textContent");
+  facts.revision.adopt_described = await evaluate(
+    tab,
+    "(() => { const id = document.querySelector('.studio-revision-adopt').getAttribute('aria-describedby'); const said = id === null ? null : document.getElementById(id); return said === null ? '' : said.textContent; })()"
+  );
+  facts.revision.bar_button = await evaluate(tab, "document.querySelector('.studio-primary') !== null");
+  facts.revision.badge = await evaluate(tab, "document.querySelector('.studio-subject').textContent");
+  facts.revision.build_banner = await evaluate(tab, "document.querySelector('.studio-build-banner') !== null");
   await click(".studio-revision-adopt");
   facts.revision.blocked_handed = await evaluate(tab, "window.studioProto.actions.filter((action) => action.startsWith('adopt:')).length");
   await fresh(reviewing);
   facts.revision.reviewing = await evaluate(tab, offered);
   await click(".studio-revision-adopt");
   await click(".studio-revision-back");
-  facts.revision.handed = [
-    ...inForce,
-    ...(await evaluate(tab, "window.studioProto.actions.filter((action) => /^(review|adopt|decline):/.test(action))")),
-  ];
+  // A proposal whose draft does not evaluate can still be left or declined.
+  const failing = structuredClone(reviewing);
+  failing.studio.refresh_state = "failed";
+  failing.studio.diagnostics = [{ code: "compile_error", message: "design/stories/incidents.go:12: undefined: Page" }];
+  const beforeFailing = await evaluate(tab, "window.studioProto.actions.filter((action) => /^(review|adopt|decline):/.test(action))");
+  await fresh(failing);
+  facts.revision.on_errors = await evaluate(tab, offered);
+  facts.revision.handed = [...inForce, ...beforeFailing];
+  await collect();
+
+  // On a small window, Workstreams opened from the Team surface is shown.
+  await setViewport(tab, 900, 900, false);
+  await fresh(building);
+  await evaluate(tab, "[...document.querySelectorAll('.studio-surface-tab')].find((tab) => tab.textContent.startsWith('Team')).click()");
+  await settle();
+  await click(".studio-workstreams");
+  facts.review.narrow_drawer_shown = await evaluate(
+    tab,
+    "(() => { const drawer = document.querySelector('.studio-workstreams-drawer'); return drawer !== null && drawer.getClientRects().length > 0; })()"
+  );
+  await setViewport(tab, 1440, 900, false);
   await collect();
 
   // An option whose only change has no place on the diagram.

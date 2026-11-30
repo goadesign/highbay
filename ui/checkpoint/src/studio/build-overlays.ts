@@ -6,9 +6,9 @@
 // reads the build as the server returned it and invents no state. Nothing
 // here draws.
 
-import type { TeamRoleState, TestWriterProgress } from "../types";
+import type { BuilderSliceProgressItem, TeamRoleState, TestWriterProgress } from "../types";
 import type { Badge } from "../vendor/model-viewer/model-viewer.js";
-import type { StudioSubject } from "./studio-model";
+import { type StudioSubject, agreedBuild } from "./studio-model";
 
 // SliceState names where a service's slice stands: waiting for its Builder
 // (queued), being built (building), built and checked (checked), or
@@ -27,7 +27,7 @@ export interface ServiceBuild {
 }
 
 // SLICE_STATES maps the server's slice states onto the Studio's words.
-const SLICE_STATES: Readonly<Record<"queued" | "active" | "checked" | "needs_changes", SliceState>> = {
+const SLICE_STATES: Readonly<Record<BuilderSliceProgressItem["state"], SliceState>> = {
   queued: "queued",
   active: "building",
   checked: "checked",
@@ -35,18 +35,25 @@ const SLICE_STATES: Readonly<Record<"queued" | "active" | "checked" | "needs_cha
 };
 
 // serviceBuilds returns where each service's slice stands, in the order of
-// the build, while a build divided by service is under way or has passed.
-// It is empty otherwise.
+// the build, while the agreed revision's build, divided by service, is under
+// way or has passed. It is empty otherwise, and once the build is merged or
+// dropped.
 export function serviceBuilds(subject: StudioSubject): ServiceBuild[] {
-  const build = subject.build?.build;
-  if (build === undefined || build.state !== "started" || build.slices === undefined) {
+  const build = agreedBuild(subject);
+  if (build === undefined || build.slices === undefined || (build.taking.state !== "building" && build.taking.state !== "passed")) {
     return [];
   }
+  const builders = subject.team.roles.filter((role) => role.role === "builder");
   return build.slices.map((slice) => ({
     serviceKey: slice.service_key,
     state: SLICE_STATES[slice.state],
     findings: slice.finding_count,
-    builder: subject.team.roles.find((role) => role.role === "builder" && role.service_key === slice.service_key)?.state,
+    // The Builder working on the slice: the worker the server names, which
+    // may build more than one service, else the Builder of the service.
+    builder: (
+      builders.find((role) => slice.worker_handle !== undefined && role.handle === slice.worker_handle) ??
+      builders.find((role) => role.service_key === slice.service_key)
+    )?.state,
   }));
 }
 
@@ -109,18 +116,18 @@ export function testerWords(tests: TestWriterProgress["tests"]): string | undefi
 // the same check time and as many findings. Otherwise, and while the tests
 // need no changes, it returns none.
 export function testerFindings(subject: StudioSubject): readonly string[] {
-  const build = subject.build;
+  const build = agreedBuild(subject);
   const findings = subject.workspace?.findings ?? null;
-  if (build === null || build.build.state !== "started" || findings === null) {
+  if (build === undefined || findings === null) {
     return [];
   }
-  const { request_revision, started_at, test_writer } = build.build;
+  const { request_revision, started_at, test_writer } = build;
   const tests = test_writer.tests;
   if (tests.state !== "needs_changes") {
     return [];
   }
   const current =
-    findings.change_id === build.change_id &&
+    findings.change_id === subject.build?.change_id &&
     findings.request_revision === request_revision &&
     findings.started_at === started_at &&
     findings.report === test_writer.report &&

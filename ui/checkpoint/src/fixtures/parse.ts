@@ -65,11 +65,18 @@ export function parseStudioFixture(name: string, raw: unknown): StudioLifecycleF
   };
 }
 
+// WORKSPACE_PARTS are the parts of a fixture's workspace.
+const WORKSPACE_PARTS: ReadonlySet<string> = new Set(["changes", "live", "verification", "findings", "model"]);
+
 // parseWorkspace returns raw as a workspace, or throws naming the part that
-// does not match the contract.
+// does not match the contract or that the workspace does not have.
 function parseWorkspace(name: string, raw: unknown): StudioWorkspace {
   if (!isPlainObject(raw)) {
     throw new Error(`Invalid Studio fixture ${name}: workspace must be an object or null`);
+  }
+  const unknown = Object.keys(raw).filter((key) => !WORKSPACE_PARTS.has(key));
+  if (unknown.length > 0) {
+    throw new Error(`Invalid Studio fixture ${name}: workspace has unknown parts ${unknown.join(", ")}`);
   }
   const { changes, live, verification, findings, model } = raw;
   if (!isChangeList(changes)) {

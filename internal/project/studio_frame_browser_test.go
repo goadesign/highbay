@@ -20,7 +20,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -50,97 +49,6 @@ type (
 		Changes studioFrameChanges `json:"changes"`
 		// Stage is what the stage kept and passed between its views.
 		Stage studioFrameStage `json:"stage"`
-	}
-
-	// studioFrameStage reports what the stage keeps and passes between its
-	// views (studio_view_checks.cjs stageChecks): the user's own answer and
-	// the walk's moment after a visit to the System view; how many
-	// elements the diagram beside a walk highlights during it and after it
-	// stops; whether the System view offers to write the repository's
-	// arrangement when it is written and when it is not, and how many times
-	// the page was handed the request; how many proposals a held preview
-	// still draws once its decision is answered; whether an option whose
-	// only change has no place on the diagram offers to show it; for a
-	// change being built, its services and those checked, what the build
-	// banner says and how many marks the bands and the diagram carry; what
-	// the Workstreams drawer listed and handed to the page; and what failed
-	// on the page.
-	studioFrameStage struct {
-		Kept struct {
-			Own                string `json:"own"`
-			Position           string `json:"position"`
-			AfterAnotherChange struct {
-				Own      string `json:"own"`
-				Position string `json:"position"`
-			} `json:"after_another_change"`
-		} `json:"kept"`
-		Highlighted struct {
-			During int `json:"during"`
-			After  int `json:"after"`
-		} `json:"highlighted"`
-		Layout struct {
-			OfferedWhenWritten   bool `json:"offered_when_written"`
-			OfferedWhenUnwritten bool `json:"offered_when_unwritten"`
-			Handed               int  `json:"handed"`
-		} `json:"layout"`
-		Released   int  `json:"released"`
-		Unshowable bool `json:"unshowable"`
-		Drawer     struct {
-			TookKeyboard bool           `json:"took_keyboard"`
-			Groups       map[string]int `json:"groups"`
-			Handed       []string       `json:"handed"`
-			Closed       bool           `json:"closed"`
-			KeyboardBack bool           `json:"keyboard_back"`
-		} `json:"drawer"`
-		Evidence struct {
-			Bar               string   `json:"bar"`
-			Verdict           string   `json:"verdict"`
-			Scenarios         int      `json:"scenarios"`
-			Binaries          int      `json:"binaries"`
-			Offered           string   `json:"offered"`
-			BarHanded         int      `json:"bar_handed"`
-			KeyboardBack      bool     `json:"keyboard_back"`
-			UnapprovedBar     string   `json:"unapproved_bar"`
-			UnapprovedOffered string   `json:"unapproved_offered"`
-			Handed            []string `json:"handed"`
-		} `json:"evidence"`
-		Revision struct {
-			InForce       []string `json:"in_force"`
-			Blocked       []string `json:"blocked"`
-			BlockedHanded int      `json:"blocked_handed"`
-			Reviewing     []string `json:"reviewing"`
-			Handed        []string `json:"handed"`
-		} `json:"revision"`
-		Checks struct {
-			Settled struct {
-				Awaiting    int    `json:"awaiting"`
-				Dismissable int    `json:"dismissable"`
-				State       string `json:"state"`
-			} `json:"settled"`
-			StartsClosed     bool     `json:"starts_closed"`
-			Listed           int      `json:"listed"`
-			ExpectedListed   int      `json:"expected_listed"`
-			Awaiting         int      `json:"awaiting"`
-			ExpectedAwaiting int      `json:"expected_awaiting"`
-			Handed           []string `json:"handed"`
-			ExpectedHanded   []string `json:"expected_handed"`
-		} `json:"checks"`
-		Live struct {
-			Banner       string   `json:"banner"`
-			Services     int      `json:"services"`
-			Handed       []string `json:"handed"`
-			KeyboardBack bool     `json:"keyboard_back"`
-		} `json:"live"`
-		Build struct {
-			Services      int      `json:"services"`
-			Checked       int      `json:"checked"`
-			Banner        string   `json:"banner"`
-			BandMarks     int      `json:"band_marks"`
-			DiagramBadges int      `json:"diagram_badges"`
-			Findings      []string `json:"findings"`
-			OlderFindings []string `json:"older_findings"`
-		} `json:"build"`
-		Errors []string `json:"errors"`
 	}
 
 	// studioFrameChanges reports the frame against a design that changes
@@ -825,101 +733,7 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 	// another, and passes the walk, the preview and the repository's
 	// arrangement between them.
 	t.Run("what the stage keeps and passes between views", func(t *testing.T) {
-		stage := facts.Stage
-		assert.Empty(t, stage.Errors, "the page reported errors")
-		assert.Equal(t, "Ask the release manager", stage.Kept.Own, "the answer being written after a visit to the diagram")
-		assert.True(t, strings.HasPrefix(stage.Kept.Position, "Moment 3 of "), "the walk after a visit to the diagram: %q", stage.Kept.Position)
-		// Another change starts its views afresh.
-		assert.Empty(t, stage.Kept.AfterAnotherChange.Own, "the answer being written stays with another change")
-		assert.Empty(t, stage.Kept.AfterAnotherChange.Position, "the walk stays with another change")
-		assert.Positive(t, stage.Highlighted.During, "the diagram beside a walk highlights nothing")
-		assert.Zero(t, stage.Highlighted.After, "the diagram stays highlighted after the walk stops")
-		assert.False(t, stage.Layout.OfferedWhenWritten, "writing the layout is offered when it is written")
-		assert.True(t, stage.Layout.OfferedWhenUnwritten, "writing the layout is not offered when it is not written")
-		assert.Equal(t, 1, stage.Layout.Handed, "requests to write the layout handed to the page")
-		assert.Zero(t, stage.Released, "a held preview stays once its decision is answered")
-		assert.False(t, stage.Unshowable, "an option that draws nothing offers to show it on the diagram")
-		// The Workstreams drawer lists each change once in its group and hands
-		// the page the queue in its new order, the pause, and the build to
-		// stop, named by when it started.
-		assert.True(t, stage.Drawer.TookKeyboard, "the Workstreams drawer does not take the keyboard")
-		assert.Equal(t, map[string]int{
-			"Being built":                1,
-			"Queued to build":            2,
-			"Waiting for your agreement": 1,
-			"Agreed":                     1,
-		}, stage.Drawer.Groups)
-		assert.Equal(t, []string{
-			"queue:chg-pager-escalation,chg-runbook-links",
-			"paused:true",
-			"drop:chg-incidents:2026-11-29T22:00:00Z",
-		}, stage.Drawer.Handed)
-		assert.True(t, stage.Drawer.Closed, "Escape leaves the Workstreams drawer open")
-		assert.True(t, stage.Drawer.KeyboardBack, "the keyboard does not go back to the Workstreams button")
-		// The bar's Merge and Approve & Merge open the evidence of the passed
-		// build; the sheet hands the page the request with its fields.
-		land := func(kind, digest string) string {
-			return kind + `:{"request_revision":"` + strings.Repeat("4", 64) + `","candidate_commit":"` +
-				strings.Repeat("b", 40) + `","report_digest":"` + strings.Repeat(digest, 64) + `","target_branch":"main"}`
-		}
-		assert.Equal(t, "Merge…", stage.Evidence.Bar)
-		assert.Equal(t, "Verified: 2 of 2 required scenarios passed in sim.", stage.Evidence.Verdict)
-		assert.Equal(t, 2, stage.Evidence.Scenarios, "scenarios in the evidence")
-		assert.Equal(t, 3, stage.Evidence.Binaries, "service binaries in the evidence")
-		assert.Equal(t, "Merge into main", stage.Evidence.Offered)
-		assert.Zero(t, stage.Evidence.BarHanded, "the bar hands the page a merge without its evidence")
-		assert.True(t, stage.Evidence.KeyboardBack, "the keyboard does not go back to the bar")
-		assert.Equal(t, "Approve & Merge…", stage.Evidence.UnapprovedBar)
-		assert.Equal(t, "Approve and merge into main", stage.Evidence.UnapprovedOffered)
-		assert.Equal(t, []string{land("merge", "d"), land("approve-merge", "d")}, stage.Evidence.Handed)
-		// A revision proposed while the change is built is reviewed or
-		// declined from the revision in force, and adopted, declined or left
-		// from the proposal.
-		proposed := strings.Repeat("9", 64)
-		inForce := strings.Repeat("3", 64)
-		assert.Equal(t, []string{"Review the revision", "Decline it"}, stage.Revision.InForce)
-		assert.Equal(t, []string{"Adopt it (disabled)", "Decline it", "Back to the build"}, stage.Revision.Blocked)
-		assert.Zero(t, stage.Revision.BlockedHanded, "Adopt hands the page a proposal that cannot be agreed")
-		assert.Equal(t, []string{"Adopt it", "Decline it", "Back to the build"}, stage.Revision.Reviewing)
-		assert.Equal(t, []string{
-			"review:" + proposed,
-			"decline:" + proposed,
-			"adopt:" + proposed,
-			"review:" + inForce,
-		}, stage.Revision.Handed)
-		// A review note a decision settles neither waits for the user nor
-		// offers a dismissal, and names its decision.
-		assert.Zero(t, stage.Checks.Settled.Awaiting, "a settled review note waits for the user")
-		assert.Zero(t, stage.Checks.Settled.Dismissable, "a settled review note can be dismissed")
-		assert.Contains(t, stage.Checks.Settled.State, "Settled by the decision: ")
-		// The Checks drawer starts closed, lists every check, marks the note
-		// that waits for the user, and hands the page its dismissal.
-		assert.True(t, stage.Checks.StartsClosed, "the Checks drawer starts open")
-		assert.Equal(t, stage.Checks.ExpectedListed, stage.Checks.Listed, "checks listed")
-		require.Positive(t, stage.Checks.ExpectedAwaiting, "the fixture has no review note waiting for the user")
-		assert.Equal(t, stage.Checks.ExpectedAwaiting, stage.Checks.Awaiting, "review notes waiting for the user")
-		assert.Equal(t, stage.Checks.ExpectedHanded, stage.Checks.Handed, "dismissals handed to the page")
-		// The Try Live drawer asks the Builder to start a target when none
-		// runs; with one running it lists its services and hands the page a
-		// stop, a prompt draft for one service and another model.
-		assert.Contains(t, stage.Live.Banner, "1 of 1 service built and checked")
-		assert.Equal(t, 2, stage.Live.Services, "services of the running live target")
-		assert.Equal(t, []string{
-			"builder::Please start the live target for this build so I can try it.",
-			"stop-live",
-			"builder:commander:Please try this prompt draft on the live target: Answer in two sentences",
-			`model:{"provider":"anthropic","model_name":"claude-sonnet-5-5"}`,
-		}, stage.Live.Handed)
-		assert.True(t, stage.Live.KeyboardBack, "the keyboard does not go back to Try it live")
-		// A change being built marks each service with its slice.
-		require.Positive(t, stage.Build.Services, "the building fixture has no slice")
-		assert.Contains(t, stage.Build.Banner, fmt.Sprintf("%d of %d services built and checked", stage.Build.Checked, stage.Build.Services))
-		assert.Equal(t, stage.Build.Services, stage.Build.BandMarks, "bands of the Flows canvas marked with their slice")
-		assert.Equal(t, stage.Build.Services, stage.Build.DiagramBadges, "services of the diagram marked with their slice")
-		// The banner lists the findings of the latest check of the Tester's
-		// tests, never an older check's.
-		assert.Equal(t, []string{"rollback_confirmed asserts nothing"}, stage.Build.Findings)
-		assert.Empty(t, stage.Build.OlderFindings, "the banner lists the findings of an older check")
+		checkStudioFrameStage(t, facts.Stage)
 	})
 
 	// The page mounts each snapshot of the server over the last one: what

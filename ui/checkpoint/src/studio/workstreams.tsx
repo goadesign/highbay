@@ -46,8 +46,9 @@ export function Workstreams({
   // sending names the request under way; failure is why the last one failed.
   const [sending, setSending] = useState<string | undefined>(undefined);
   const [failure, setFailure] = useState<string | undefined>(undefined);
-  // stopping is true while the user confirms stopping the build.
-  const [stopping, setStopping] = useState(false);
+  // stopping names the build the user is asked to confirm stopping; the
+  // confirmation applies to that build only.
+  const [stopping, setStopping] = useState<{ readonly changeId: string; readonly startedAt: string } | null>(null);
   useEffect(() => {
     drawer.current?.focus();
   }, []);
@@ -130,28 +131,36 @@ export function Workstreams({
             <Group title="Being built">
               {row(
                 groups.building,
-                onDropBuild === undefined ? undefined : stopping ? (
+                onDropBuild === undefined ? undefined : stopping !== null &&
+                  stopping.changeId === groups.building.changeId &&
+                  stopping.startedAt === groups.building.startedAt ? (
                   <span className="studio-stop-confirm" role="group" aria-label="Stop the build?">
-                    <span>Highbay stops building this change and starts the next one in the queue.</span>
+                    <span>{stopWords(changes)}</span>
                     <Button
                       className="studio-stop-build"
                       disabled={sending !== undefined}
                       onClick={() => {
-                        const building = groups.building;
-                        setStopping(false);
-                        if (building !== undefined) {
-                          void send("Stopping the build", () => onDropBuild(building.changeId, building.startedAt));
-                        }
+                        setStopping(null);
+                        void send("Stopping the build", () => onDropBuild(stopping.changeId, stopping.startedAt));
                       }}
                     >
                       Stop the build
                     </Button>
-                    <Button variant="ghost" onClick={() => setStopping(false)}>
+                    <Button variant="ghost" onClick={() => setStopping(null)}>
                       Keep building
                     </Button>
                   </span>
                 ) : (
-                  <Button className="studio-stop-ask" variant="ghost" onClick={() => setStopping(true)}>
+                  <Button
+                    className="studio-stop-ask"
+                    variant="ghost"
+                    onClick={() => {
+                      const building = groups.building;
+                      if (building !== undefined) {
+                        setStopping({ changeId: building.changeId, startedAt: building.startedAt });
+                      }
+                    }}
+                  >
                     Stop build…
                   </Button>
                 )
@@ -161,6 +170,11 @@ export function Workstreams({
           {(groups.queued.length > 0 || changes?.build_paused === true) && (
             <Group
               title={changes?.build_paused === true ? "Queued to build · paused" : "Queued to build"}
+              empty={
+                groups.queued.length === 0
+                  ? "Nothing is queued. Changes you agree to wait here until you resume the queue."
+                  : undefined
+              }
               action={
                 onSetBuildPaused === undefined || changes === null ? undefined : (
                   <Button
@@ -216,15 +230,38 @@ export function Workstreams({
   );
 }
 
-// Group is one titled list of the drawer, with an action beside its title.
-function Group({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+// Group is one titled list of the drawer, with an action beside its title
+// and, when the list is empty, a sentence saying what that means.
+function Group({
+  title,
+  action,
+  empty,
+  children,
+}: {
+  title: string;
+  action?: React.ReactNode;
+  empty?: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="studio-change-group">
       <div className="studio-change-group-head">
         <h3 className="studio-change-group-title">{title}</h3>
         {action}
       </div>
-      <ul className="studio-changes">{children}</ul>
+      {empty === undefined ? <ul className="studio-changes">{children}</ul> : <p className="studio-empty">{empty}</p>}
     </div>
   );
+}
+
+// stopWords says what stopping the build does: the next queued change
+// starts, unless the queue is empty or paused.
+function stopWords(changes: ChangeList | null): string {
+  if ((changes?.build_queue.length ?? 0) === 0) {
+    return "Highbay stops building this change. Nothing else is queued, so no other build starts.";
+  }
+  if (changes?.build_paused === true) {
+    return "Highbay stops building this change. The queue is paused, so the next change starts when you resume it.";
+  }
+  return "Highbay stops building this change and starts the next one in the queue.";
 }

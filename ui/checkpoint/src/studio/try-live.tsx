@@ -10,6 +10,9 @@ import type { ConfigureModelPayload, LiveTargetStatus, ModelConnection } from ".
 import { Button } from "../components/shadcn";
 import { liveWords, modelWords } from "./live-model";
 
+// Provider is a model provider the agents can call directly.
+type Provider = NonNullable<ConfigureModelPayload["provider"]>;
+
 // TryLiveProps gives the drawer the live target, the model, and the page's
 // handlers. A handler may return a promise: the drawer says the request is
 // being sent until it settles, and says the reason when it is rejected.
@@ -33,13 +36,29 @@ export function TryLive({ live, model, onClose, onStopLiveTarget, onConfigureMod
   const [sending, setSending] = useState<string | undefined>(undefined);
   const [failure, setFailure] = useState<string | undefined>(undefined);
   const [sent, setSent] = useState<string | undefined>(undefined);
-  // The model form: a provider and model name, or a gateway address.
-  const [mode, setMode] = useState<"direct" | "gateway">(model?.connection.kind === "gateway" ? "gateway" : "direct");
-  const [provider, setProvider] = useState<"anthropic" | "openai">(
-    model?.connection.kind === "direct" ? model.connection.provider : "anthropic"
-  );
-  const [modelName, setModelName] = useState(model?.connection.kind === "direct" ? model.connection.model_name : "");
-  const [gateway, setGateway] = useState(model?.connection.kind === "gateway" ? model.connection.gateway_addr : "");
+  // The model form: a provider and model name, or a gateway address. It
+  // starts from the model in use and follows it, when the page has it only
+  // later, until the user edits it.
+  const connection = model?.connection;
+  const [mode, setMode] = useState<"direct" | "gateway">(connection?.kind === "gateway" ? "gateway" : "direct");
+  const [provider, setProvider] = useState<Provider>(connection?.kind === "direct" ? connection.provider : "anthropic");
+  const [modelName, setModelName] = useState(connection?.kind === "direct" ? connection.model_name : "");
+  const [gateway, setGateway] = useState(connection?.kind === "gateway" ? connection.gateway_addr : "");
+  const [edited, setEdited] = useState(false);
+  useEffect(() => {
+    if (edited || model === null) {
+      return;
+    }
+    const { connection } = model;
+    setMode(connection.kind === "gateway" ? "gateway" : "direct");
+    if (connection.kind === "direct") {
+      setProvider(connection.provider);
+      setModelName(connection.model_name);
+    }
+    if (connection.kind === "gateway") {
+      setGateway(connection.gateway_addr);
+    }
+  }, [model, edited]);
   // The request for a prompt draft, and the service it is about.
   const [draft, setDraft] = useState("");
   const [draftService, setDraftService] = useState("");
@@ -47,16 +66,25 @@ export function TryLive({ live, model, onClose, onStopLiveTarget, onConfigureMod
     drawer.current?.focus();
   }, []);
 
-  // send runs one request and records how it went.
-  const send = async (name: string, request: () => Promise<void> | void, done?: string) => {
+  // choose switches the model form between a provider and a gateway.
+  const choose = (next: "direct" | "gateway") => {
+    setEdited(true);
+    setMode(next);
+  };
+
+  // send runs one request, records how it went, and reports whether the
+  // request went through.
+  const send = async (name: string, request: () => Promise<void> | void, done?: string): Promise<boolean> => {
     setSending(name);
     setFailure(undefined);
     setSent(undefined);
     try {
       await request();
       setSent(done);
+      return true;
     } catch (problem) {
       setFailure(problem instanceof Error ? problem.message : String(problem));
+      return false;
     } finally {
       setSending(undefined);
     }
@@ -171,7 +199,12 @@ export function TryLive({ live, model, onClose, onStopLiveTarget, onConfigureMod
                     draftService === "" ? undefined : draftService
                   ),
                 "The Builder was asked to try the prompt draft."
-              ).then(() => setDraft(""));
+              ).then((sentDraft) => {
+                // The draft stays when the request did not go through.
+                if (sentDraft) {
+                  setDraft("");
+                }
+              });
             }
           }}
         >
@@ -226,10 +259,10 @@ export function TryLive({ live, model, onClose, onStopLiveTarget, onConfigureMod
             }}
           >
             <div className="studio-change-actions" role="group" aria-label="How the agents reach the model">
-              <Button variant="pill" aria-pressed={mode === "direct"} onClick={() => setMode("direct")}>
+              <Button variant="pill" aria-pressed={mode === "direct"} onClick={() => choose("direct")}>
                 A provider
               </Button>
-              <Button variant="pill" aria-pressed={mode === "gateway"} onClick={() => setMode("gateway")}>
+              <Button variant="pill" aria-pressed={mode === "gateway"} onClick={() => choose("gateway")}>
                 A model gateway
               </Button>
             </div>
@@ -240,7 +273,10 @@ export function TryLive({ live, model, onClose, onStopLiveTarget, onConfigureMod
                   <select
                     className="highbay-input"
                     value={provider}
-                    onChange={(event) => setProvider(event.target.value === "openai" ? "openai" : "anthropic")}
+                    onChange={(event) => {
+                      setEdited(true);
+                      setProvider(event.target.value === "openai" ? "openai" : "anthropic");
+                    }}
                   >
                     <option value="anthropic">Anthropic</option>
                     <option value="openai">OpenAI</option>
@@ -251,7 +287,10 @@ export function TryLive({ live, model, onClose, onStopLiveTarget, onConfigureMod
                   <input
                     className="highbay-input studio-live-model-name"
                     value={modelName}
-                    onChange={(event) => setModelName(event.target.value)}
+                    onChange={(event) => {
+                      setEdited(true);
+                      setModelName(event.target.value);
+                    }}
                   />
                 </label>
               </>
@@ -261,7 +300,10 @@ export function TryLive({ live, model, onClose, onStopLiveTarget, onConfigureMod
                 <input
                   className="highbay-input studio-live-gateway"
                   value={gateway}
-                  onChange={(event) => setGateway(event.target.value)}
+                  onChange={(event) => {
+                    setEdited(true);
+                    setGateway(event.target.value);
+                  }}
                 />
               </label>
             )}

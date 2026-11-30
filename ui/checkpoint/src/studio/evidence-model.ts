@@ -1,22 +1,32 @@
 // evidence-model.ts decides what the Verification Evidence sheet shows for
-// the change on the stage (the verification run of the build that passed
-// its checks, and the approval the Change Card records) and the request
-// the sheet sends to land the change. Which request follows the bar's
+// the change on the stage (the verification run of the agreed build that
+// passed its checks, the approval of its candidate the Change Card records,
+// or the approval it saved but could not verify) and the request the sheet
+// sends to land the change. Which request follows the bar's
 // status: a verified build is approved and merged, an approved one merged.
 // The sheet supplies the fields of that request, or says why it cannot be
 // sent yet; the server checks every field again.
 
-import type { ApprovalItem, BuilderVerificationReport, VerificationReviewResult, VerificationScenario } from "../types";
-import { status, type StudioSubject } from "./studio-model";
+import type {
+  ApprovalItem,
+  ApproveAndMergePayload,
+  BuilderVerificationReport,
+  UnverifiedApprovalItem,
+  VerificationReviewResult,
+  VerificationScenario,
+} from "../types";
+import { type StudioSubject, agreedBuild, coveringApproval, status } from "./studio-model";
 import { plural } from "./words";
 
 // Evidence is what the sheet shows: the run of the passed build when it is
-// loaded, its report when the run completed, the approval the Change Card
-// records, and the request offered to land the change.
+// loaded, its report when the run completed, the approval of the passed
+// candidate the Change Card records, the approval it saved but could not
+// verify on this read, and the request offered to land the change.
 export interface Evidence {
   readonly run: VerificationReviewResult | null;
   readonly report: BuilderVerificationReport | null;
   readonly approval: ApprovalItem | null;
+  readonly unverified: UnverifiedApprovalItem | null;
   readonly offer: MergeOffer;
 }
 
@@ -32,24 +42,21 @@ export type MergeOffer =
 // MergeRequest holds the fields approve_and_merge and merge_change share:
 // the revision agreed, the candidate commit that passed, the digest of the
 // report approved, and the branch the change merges into.
-export interface MergeRequest {
-  readonly request_revision: string;
-  readonly candidate_commit: string;
-  readonly report_digest: string;
-  readonly target_branch: string;
-}
+export type MergeRequest = Readonly<ApproveAndMergePayload>;
 
 // evidenceOf gathers the evidence of the subject's change. The run counts
 // only when it verified the build that passed.
 export function evidenceOf(subject: StudioSubject): Evidence {
   const { change } = subject;
-  const build = subject.build?.build;
-  const passed = build !== undefined && build.state === "started" && build.taking.state === "passed" ? build.taking : null;
+  const taking = agreedBuild(subject)?.taking;
+  const passed = taking?.state === "passed" ? taking : null;
   const review = subject.workspace?.verification ?? null;
   const run = passed !== null && review !== null && review.run_id === passed.run_id ? review : null;
   const report = run !== null && run.state.type === "completed" ? run.state.value.report : null;
-  const approval = change?.approval ?? null;
-  const none = (reason: string): Evidence => ({ run, report, approval, offer: { kind: "none", reason } });
+  const approval = coveringApproval(subject) ?? null;
+  const unverified = change?.unverified_approval ?? null;
+  const shown = { run, report, approval, unverified };
+  const none = (reason: string): Evidence => ({ ...shown, offer: { kind: "none", reason } });
 
   const current = status(subject);
   if (current.kind === "merged") {
@@ -68,11 +75,9 @@ export function evidenceOf(subject: StudioSubject): Evidence {
     report_digest: digest,
     target_branch: target,
   });
-  // Approved: the merge of the approval on record is still to do.
+  // Approved: the merge of the approval of this candidate is still to do.
   if (approval !== null) {
-    return approval.candidate_commit === passed.candidate_commit
-      ? { run, report, approval, offer: { kind: "merge", request: request(approval.report_digest) } }
-      : none("The approval on record is for another commit: verify this build again.");
+    return { ...shown, offer: { kind: "merge", request: request(approval.report_digest) } };
   }
   // Verified: the user approves the report of this build's run.
   if (run === null) {
@@ -94,7 +99,7 @@ export function evidenceOf(subject: StudioSubject): Evidence {
   if (report === null) {
     return none("The verification has not completed.");
   }
-  return { run, report, approval, offer: { kind: "approve_and_merge", request: request(report.report_digest) } };
+  return { ...shown, offer: { kind: "approve_and_merge", request: request(report.report_digest) } };
 }
 
 // OUTCOME_WORDS names how each scenario of a run ended.
