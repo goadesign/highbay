@@ -1,0 +1,80 @@
+{
+  "changes": {
+    "approval_available": false,
+    "build_paused": false,
+    "build_queue": [
+      {
+        "change_id": "chg-runbook-links",
+        "request_revision": "5555555555555555555555555555555555555555555555555555555555555555"
+      },
+      {
+        "change_id": "chg-pager-escalation",
+        "request_revision": "6666666666666666666666666666666666666666666666666666666666666666",
+        "last_error": "The build could not start: the base branch moved. It starts again once the queue reaches it."
+      }
+    ],
+    "changes": [
+      {
+        "change_id": "chg-incidents",
+        "request_revision": "3333333333333333333333333333333333333333333333333333333333333333",
+        "saved_at": "2026-11-29T21:58:00Z",
+        "status": "confirmed",
+        "summary": "Correlate alert webhooks with parallel deploy-diff and trace-anomaly workers and gate canary rollbacks on responder confirmation."
+      },
+      {
+        "change_id": "chg-runbook-links",
+        "request_revision": "5555555555555555555555555555555555555555555555555555555555555555",
+        "saved_at": "2026-11-29T21:40:00Z",
+        "status": "confirmed",
+        "summary": "Link each incident to the runbook of its service"
+      },
+      {
+        "change_id": "chg-pager-escalation",
+        "request_revision": "6666666666666666666666666666666666666666666666666666666666666666",
+        "saved_at": "2026-11-29T21:35:00Z",
+        "status": "confirmed",
+        "summary": "Escalate to the secondary on-call after ten minutes"
+      },
+      {
+        "change_id": "chg-status-page",
+        "request_revision": "7777777777777777777777777777777777777777777777777777777777777777",
+        "saved_at": "2026-11-29T21:20:00Z",
+        "status": "needs_confirmation",
+        "summary": "Publish incident updates to the public status page"
+      },
+      {
+        "change_id": "chg-slo-burn",
+        "request_revision": "8888888888888888888888888888888888888888888888888888888888888888",
+        "saved_at": "2026-11-28T17:05:00Z",
+        "status": "confirmed",
+        "summary": "Open incidents from SLO burn-rate alerts",
+        "latest_verification": {
+          "run_id": "run-slo-burn-001",
+          "state": "passed",
+          "inputs_current": true
+        }
+      }
+    ],
+    "open_build": {
+      "change_id": "chg-incidents",
+      "request_revision": "3333333333333333333333333333333333333333333333333333333333333333",
+      "started_at": "2026-11-29T22:00:00Z"
+    },
+    "target_branch": "main",
+    "version": "v-7"
+  },
+  "live": {
+    "live_target": {
+      "state": "none"
+    }
+  },
+  "verification": null,
+  "findings": null,
+  "model": {
+    "connection": {
+      "kind": "direct",
+      "provider": "anthropic",
+      "model_name": "claude-sonnet-5-5"
+    }
+  }
+}

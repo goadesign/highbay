@@ -78,7 +78,20 @@ const studioProto: StudioProto = {
           subject={subject}
           projectName="incidents"
           onPrimaryAction={(action) => actions.push("primary:" + action.kind)}
-          onOpenWorkstreams={() => actions.push("workstreams")}
+          onOpenChange={(changeId) => actions.push("open:" + changeId)}
+          onNewChange={() => actions.push("new-change")}
+          onSetBuildQueue={(changeIds) => handed("queue:" + changeIds.join(","))}
+          onSetBuildPaused={(paused) => handed("paused:" + paused)}
+          onDropBuild={(changeId, startedAt) => handed("drop:" + changeId + ":" + startedAt)}
+          onStopLiveTarget={() => handed("stop-live")}
+          onConfigureModel={(payload) => handed("model:" + JSON.stringify(payload))}
+          onAskBuilder={(text, serviceKey) => handed("builder:" + (serviceKey ?? "") + ":" + text)}
+          onDismissFinding={(finding, reason) => handed("dismiss:" + finding.id + ":" + reason)}
+          onApproveAndMerge={(payload) => handed("approve-merge:" + JSON.stringify(payload))}
+          onMerge={(payload) => handed("merge:" + JSON.stringify(payload))}
+          onReviewRevision={(revision) => actions.push("review:" + revision)}
+          onAdoptRevision={(revision) => handed("adopt:" + revision)}
+          onDeclineRevision={(revision) => handed("decline:" + revision)}
           onStartChange={(goal) => actions.push("start:" + goal)}
           onAnswerDecision={(decision, answer) => handed("answer:" + decision.key + ":" + answer)}
           onGesture={(gesture) =>

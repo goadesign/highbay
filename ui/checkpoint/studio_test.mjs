@@ -34,6 +34,11 @@ function load(entry) {
 
 const model = load("src/studio/studio-model.ts");
 const layout = load("src/studio/stage-layout.ts");
+const builds = load("src/studio/build-overlays.ts");
+const changesModel = load("src/studio/changes-model.ts");
+const liveModel = load("src/studio/live-model.ts");
+const evidence = load("src/studio/evidence-model.ts");
+const { parseStudioFixture } = load("src/fixtures/parse.ts");
 const { STUDIO_FIXTURES } = load("src/fixtures/index.ts");
 
 // fixture returns a copy of the named fixture that a test may change.
@@ -380,4 +385,333 @@ test("the Studio sources use the generated types as they are", () => {
       }
     }
   }
+});
+
+test("while a change is built, each service carries where its slice stands", () => {
+  const subject = fixture("7_building_slices");
+  assert.deepEqual(builds.serviceBuilds(subject), [
+    { serviceKey: "intake", state: "checked", findings: 0, builder: "waiting" },
+    { serviceKey: "correlator", state: "building", findings: 0, builder: "working" },
+    { serviceKey: "commander", state: "building", findings: 0, builder: "working" },
+  ]);
+  // The marks are keyed by the name of each service on the diagram.
+  assert.deepEqual(
+    [...builds.buildMarks(subject)].map(([key, mark]) => [key, mark.label, mark.tone]),
+    [
+      ["intake", "Checked", "success"],
+      ["correlator", "Building", "accent"],
+      ["commander", "Building", "accent"],
+    ]
+  );
+  // A slice returned with findings, and a Builder that needs the user.
+  const slices = subject.build.build.slices;
+  slices[1].state = "needs_changes";
+  slices[1].finding_count = 2;
+  subject.team.roles.find((role) => role.service_key === "commander").state = "needs_you";
+  assert.deepEqual(
+    [...builds.buildMarks(subject).values()].map((mark) => [mark.label, mark.tone]),
+    [
+      ["Checked", "success"],
+      ["2 findings", "danger"],
+      ["Builder needs you", "warning"],
+    ]
+  );
+  slices[0].state = "queued";
+  assert.deepEqual(builds.sliceBadge(builds.serviceBuilds(subject)[0]), { label: "Queued", tone: "neutral", detail: "Builder: waiting" });
+  // A slice whose service has no Builder in the team says nothing of one.
+  subject.team.roles = subject.team.roles.filter((role) => role.service_key !== "intake");
+  assert.equal(builds.sliceBadge(builds.serviceBuilds(subject)[0]).detail, undefined);
+  // No build under way, or one not divided by service: nothing to mark.
+  for (const name of ["6_ready_to_agree", "1_empty_welcome"]) {
+    assert.deepEqual(builds.serviceBuilds(fixture(name)), [], name);
+    assert.equal(builds.buildMarks(fixture(name)).size, 0, name);
+  }
+});
+
+test("the Tester's tests are said in plain words, and not at all when the build uses none", () => {
+  const words = (tests) => builds.testerWords(tests);
+  assert.equal(words({ state: "not_used" }), undefined);
+  assert.equal(words({ state: "assigned" }), "The Tester is writing the tests");
+  assert.equal(words({ state: "reported" }), "The Tester's tests are being checked");
+  assert.equal(words({ state: "needs_changes", checked_at: "", finding_count: 1 }), "The Tester's tests have 1 finding");
+  assert.equal(words({ state: "needs_changes", checked_at: "", finding_count: 3 }), "The Tester's tests have 3 findings");
+  assert.equal(words({ state: "accepted", checked_at: "", commit: "", not_judged: "" }), "The Tester's tests are accepted");
+  assert.equal(
+    words({ state: "could_not_run", checked_at: "", reason: "the module does not build", step: "build" }),
+    "The Tester's tests could not be checked: the module does not build"
+  );
+});
+
+test("the Workstreams drawer groups the changes: built, queued in order, waiting, agreed", () => {
+  const { workspace } = fixture("7_building_slices");
+  const groups = changesModel.changeGroups(workspace.changes);
+  assert.deepEqual(
+    [groups.building?.changeId, groups.building?.startedAt],
+    ["chg-incidents", "2026-11-29T22:00:00Z"]
+  );
+  assert.deepEqual(groups.queued.map((row) => [row.changeId, row.error !== undefined]), [
+    ["chg-runbook-links", false],
+    ["chg-pager-escalation", true],
+  ]);
+  assert.deepEqual(groups.waiting.map((row) => row.changeId), ["chg-status-page"]);
+  assert.deepEqual(groups.agreed.map((row) => [row.changeId, row.verification]), [["chg-slo-burn", "Verified"]]);
+  // The change being built, queued again, is in the queue at its place, so
+  // the queue shows what the server builds next; a change the queue names
+  // twice appears once; an outdated verification says so.
+  const list = structuredClone(workspace.changes);
+  list.build_queue.unshift({ change_id: "chg-incidents", request_revision: "3".repeat(64) });
+  list.build_queue.push({ change_id: "chg-runbook-links", request_revision: "5".repeat(64) });
+  list.changes.find((change) => change.change_id === "chg-slo-burn").latest_verification.inputs_current = false;
+  const again = changesModel.changeGroups(list);
+  assert.equal(again.building?.changeId, "chg-incidents");
+  assert.deepEqual(again.queued.map((row) => row.changeId), ["chg-incidents", "chg-runbook-links", "chg-pager-escalation"]);
+  assert.equal(again.agreed[0].verification, "Verified (outdated)");
+  // No open build, and a queue naming a change the list lacks.
+  delete list.open_build;
+  list.build_queue = [{ change_id: "chg-gone", request_revision: "9".repeat(64) }];
+  const bare = changesModel.changeGroups(list);
+  assert.equal(bare.building, undefined);
+  assert.deepEqual(bare.queued.map((row) => [row.changeId, row.summary]), [["chg-gone", "chg-gone"]]);
+});
+
+test("a queued change moves one place at a time and not past the ends", () => {
+  const queue = ["a", "b", "c"];
+  assert.deepEqual(changesModel.moved(queue, 1, -1), ["b", "a", "c"]);
+  assert.deepEqual(changesModel.moved(queue, 1, 1), ["a", "c", "b"]);
+  assert.equal(changesModel.moved(queue, 0, -1), undefined);
+  assert.equal(changesModel.moved(queue, 2, 1), undefined);
+  assert.equal(changesModel.moved(queue, -1, 1), undefined);
+  assert.deepEqual(queue, ["a", "b", "c"], "the queue given is left as it is");
+});
+
+test("a fixture's workspace is checked against the contract", () => {
+  assert.equal(fixture("6_ready_to_agree").workspace, null);
+  assert.ok(fixture("7_building_slices").workspace.changes.build_queue.length > 0);
+  // A workspace with a part it does not have is refused.
+  const extra = fixture("7_building_slices");
+  extra.workspace.traces = null;
+  assert.throws(() => parseStudioFixture("extra", extra), /workspace has unknown parts traces/);
+  assert.doesNotThrow(() => parseStudioFixture("seven", fixture("7_building_slices")));
+});
+
+test("a revision proposed for an agreed change is reviewed, not built", () => {
+  const subject = fixture("7_building_slices");
+  subject.studio.subject_kind = "proposal";
+  assert.equal(model.proposedRevision(subject), true);
+  assert.equal(model.agreed(subject), false);
+  // The bar says where the proposal stands and leaves adopting it to its
+  // banner; the build of the agreed revision is not drawn on it.
+  assert.deepEqual(model.primaryAction(subject), { kind: "none" });
+  assert.equal(model.subjectBadge(subject).label, "Proposed revision");
+  assert.notEqual(model.lifecycle(subject), "building");
+  assert.ok(!["queued", "building", "verified", "approved", "merged", "dropped"].includes(model.status(subject).kind));
+  assert.deepEqual(builds.serviceBuilds(subject), []);
+  assert.equal(builds.buildMarks(subject).size, 0);
+  // The agreed revision of the same change is built.
+  const agreedRevision = fixture("7_building_slices");
+  assert.equal(model.proposedRevision(agreedRevision), false);
+  assert.equal(model.status(agreedRevision).kind, "building");
+});
+
+test("slices are drawn while the agreed build is under way or passed, each with its worker", () => {
+  for (const taking of [{ state: "dropped", kept_branches: [] }, { state: "merged" }]) {
+    const subject = fixture("7_building_slices");
+    subject.build.build.taking = taking;
+    assert.deepEqual(builds.serviceBuilds(subject), [], taking.state);
+  }
+  // One Builder building two services is found by the worker the server
+  // names, not by a service key it does not carry.
+  const shared = fixture("7_building_slices");
+  const [intake, correlator] = shared.build.build.slices;
+  intake.worker_handle = "builder-shared";
+  correlator.worker_handle = "builder-shared";
+  const template = shared.team.roles.find((role) => role.role === "builder");
+  shared.team.roles = [
+    ...shared.team.roles.filter((role) => role.service_key !== "intake" && role.service_key !== "correlator"),
+    { ...template, handle: "builder-shared", service_key: undefined, state: "needs_you" },
+  ];
+  const states = builds.serviceBuilds(shared).map((slice) => [slice.serviceKey, slice.builder]);
+  assert.deepEqual(states.slice(0, 2), [
+    ["intake", "needs_you"],
+    ["correlator", "needs_you"],
+  ]);
+});
+
+test("the Tester's findings are shown only for the started build's latest check", () => {
+  const withFindings = () => {
+    const subject = fixture("7_building_slices");
+    const build = subject.build.build;
+    build.test_writer.tests = { state: "needs_changes", checked_at: "2026-11-29T22:05:00Z", finding_count: 2 };
+    subject.workspace.findings = {
+      change_id: subject.build.change_id,
+      request_revision: build.request_revision,
+      started_at: build.started_at,
+      report: build.test_writer.report,
+      checked_at: "2026-11-29T22:05:00Z",
+      findings: ["rollback_confirmed asserts nothing", "page_secondary is not declared"],
+    };
+    return subject;
+  };
+  assert.deepEqual(builds.testerFindings(withFindings()), ["rollback_confirmed asserts nothing", "page_secondary is not declared"]);
+  // Findings of another change, revision, build, report or check, or not
+  // all of them, are not this check's.
+  const stale = [
+    (subject) => (subject.workspace.findings.change_id = "chg-other"),
+    (subject) => (subject.workspace.findings.request_revision = "9".repeat(64)),
+    (subject) => (subject.workspace.findings.started_at = "2026-11-29T21:00:00Z"),
+    (subject) => (subject.workspace.findings.report = 7),
+    (subject) => (subject.workspace.findings.checked_at = "2026-11-29T22:04:00Z"),
+    (subject) => subject.workspace.findings.findings.pop(),
+    (subject) => (subject.build.build.test_writer.tests = { state: "reported" }),
+  ];
+  for (const [index, change] of stale.entries()) {
+    const subject = withFindings();
+    change(subject);
+    assert.deepEqual(builds.testerFindings(subject), [], String(index));
+  }
+  assert.deepEqual(builds.testerFindings(fixture("7_building_slices")), []);
+});
+
+test("the live target and the model are said in plain words", () => {
+  const commit = "b".repeat(40);
+  const live = (target) => liveModel.liveWords({ live_target: target });
+  assert.equal(live({ state: "none" }), "No live target is running.");
+  assert.equal(live({ state: "starting", candidate_commit: commit, since: "" }), "The Builder is starting the live target for commit bbbbbbb.");
+  assert.equal(
+    live({ state: "running", candidate_commit: commit, started_at: "", url: "http://127.0.0.1:18080", prompts: [] }),
+    "The live target for commit bbbbbbb is running at http://127.0.0.1:18080."
+  );
+  assert.equal(live({ state: "not_confirmed_stopped", candidate_commit: commit, message: "no answer" }), "The live target may still be running: no answer");
+  assert.equal(live({ state: "ended", candidate_commit: commit, started_at: "", ended_at: "", message: "stopped" }), "The live target ended: stopped");
+  const model = (connection) => liveModel.modelWords({ connection });
+  assert.equal(liveModel.modelWords(null), "The model is not known yet.");
+  assert.equal(model({ kind: "none" }), "No model is set: the agents of the live target cannot answer.");
+  assert.equal(model({ kind: "direct", provider: "anthropic", model_name: "claude-sonnet-5-5" }), "Anthropic · claude-sonnet-5-5");
+  assert.equal(model({ kind: "direct", provider: "openai", model_name: "gpt-x" }), "OpenAI · gpt-x");
+  assert.equal(model({ kind: "gateway", gateway_addr: "localhost:8090" }), "Model gateway at localhost:8090");
+});
+
+// verifiedRun returns a completed verification run of fixture 8's passed
+// build whose two scenarios passed, as review_verification returns it.
+function verifiedRun() {
+  return {
+    run_id: "run-incidents-002",
+    change_id: "chg-day2-span-filter",
+    request_revision: "4".repeat(64),
+    candidate_commit: "b".repeat(40),
+    suite_commit: "c".repeat(40),
+    accepted_at: "2026-11-29T22:20:00Z",
+    inputs_current: true,
+    test_source: { source: "evaluator" },
+    review: { approval: { state: "available" }, story_context: { state: "not_recorded" } },
+    state: {
+      type: "completed",
+      value: {
+        environment: "sim",
+        suite_id: "incidents",
+        report: {
+          passed: true,
+          suite_failed: false,
+          report_digest: "e".repeat(64),
+          counts: { passed: 2, failed: 0, not_run: 0, harness_error: 0, required: 2 },
+          scenarios: [
+            { id: "filters_spans", outcome: "passed", checks: [{ name: "only error spans", passed: true }] },
+            { id: "keeps_order", outcome: "passed" },
+          ],
+        },
+      },
+    },
+  };
+}
+
+test("the evidence sheet offers the request the bar's status calls for", () => {
+  const merge = (digest) => ({
+    kind: "merge",
+    request: { request_revision: "4".repeat(64), candidate_commit: "b".repeat(40), report_digest: digest, target_branch: "main" },
+  });
+  const reason = (subject) => {
+    const { offer } = evidence.evidenceOf(subject);
+    assert.equal(offer.kind, "none");
+    return offer.reason;
+  };
+
+  // Approved: the approval on record is merged, without the run loaded.
+  const approved = fixture("8_verified_day2_diff");
+  assert.deepEqual(evidence.evidenceOf(approved).offer, merge("d".repeat(64)));
+  assert.equal(evidence.evidenceOf(approved).approval.approved_by, "responder@example.com");
+  // An approval of an earlier candidate does not cover the one that passed:
+  // the newer candidate is approved and merged, and the old approval is
+  // not shown as its evidence.
+  const elsewhere = fixture("8_verified_day2_diff");
+  elsewhere.change.approval.candidate_commit = "a".repeat(40);
+  elsewhere.workspace.verification.review.approval = { state: "available" };
+  assert.equal(model.status(elsewhere).kind, "verified");
+  assert.deepEqual(evidence.evidenceOf(elsewhere).offer, { kind: "approve_and_merge", request: merge("d".repeat(64)).request });
+  assert.equal(evidence.evidenceOf(elsewhere).approval, null);
+  // A build of an earlier agreed revision is not this revision's build.
+  const earlier = fixture("8_verified_day2_diff");
+  earlier.build.build.in_force = false;
+  assert.equal(model.status(earlier).kind, "queued");
+  assert.match(reason(earlier), /not passed/);
+
+  // Verified: the user approves the report of the passed build's run.
+  const verified = () => {
+    const subject = fixture("8_verified_day2_diff");
+    delete subject.change.approval;
+    subject.workspace.verification = verifiedRun();
+    return subject;
+  };
+  const ready = verified();
+  const shown = evidence.evidenceOf(ready);
+  assert.deepEqual(shown.offer, { kind: "approve_and_merge", request: { ...merge("e".repeat(64)).request } });
+  assert.equal(shown.report.scenarios.length, 2);
+  assert.equal(shown.approval, null);
+
+  // Each reason the approval waits.
+  const unloaded = verified();
+  unloaded.workspace.verification = null;
+  assert.match(reason(unloaded), /not loaded/);
+  const otherRun = verified();
+  otherRun.workspace.verification.run_id = "run-incidents-001";
+  assert.match(reason(otherRun), /not loaded/);
+  assert.equal(evidence.evidenceOf(otherRun).run, null);
+  const outdated = verified();
+  outdated.workspace.verification.inputs_current = false;
+  assert.match(reason(outdated), /verify the build again/);
+  const blocked = verified();
+  blocked.workspace.verification.review.approval = { state: "blocked", reason: "Only the project owner approves." };
+  assert.equal(reason(blocked), "Only the project owner approves.");
+  const unavailable = verified();
+  unavailable.workspace.changes.approval_available = false;
+  assert.match(reason(unavailable), /does not record approvals/);
+  const running = verified();
+  running.workspace.verification.state = { type: "running", value: { started_at: "2026-11-29T22:20:00Z" } };
+  assert.match(reason(running), /not completed/);
+  const noBranch = verified();
+  delete noBranch.workspace.changes.target_branch;
+  assert.match(reason(noBranch), /No branch/);
+
+  // Before the build passes, and once it is merged.
+  const building = verified();
+  building.build.build.taking = { state: "building" };
+  assert.match(reason(building), /not passed/);
+  const merged = fixture("8_verified_day2_diff");
+  merged.build.build.taking = { state: "merged" };
+  assert.equal(reason(merged), "The change is merged.");
+});
+
+test("the verdict of a run is said in plain words", () => {
+  const run = verifiedRun();
+  assert.equal(evidence.verdictWords(run), "Verified: 2 of 2 required scenarios passed in sim.");
+  run.inputs_current = false;
+  run.state.value.report.passed = false;
+  run.state.value.report.counts.passed = 1;
+  assert.equal(evidence.verdictWords(run), "Verification failed: 1 of 2 required scenarios passed in sim (outdated).");
+  run.inputs_current = true;
+  run.state.value.report.suite_failed = true;
+  assert.equal(evidence.verdictWords(run), "The test suite itself failed in sim.");
+  run.state = { type: "not_completed", value: { kind: "execution_failed", stage: "build", summary: "go build failed" } };
+  assert.equal(evidence.verdictWords(run), "The verification did not complete at its build step: go build failed");
+  run.state = { type: "running", value: { started_at: "2026-11-29T22:20:00Z" } };
+  assert.equal(evidence.verdictWords(run), "Being verified since 2026-11-29T22:20:00Z.");
 });

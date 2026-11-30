@@ -652,11 +652,18 @@ async function main() {
   // Beside the fixtures as they are, one moment the set does not have: a
   // review note that needs a decision and points to no decision of the
   // design. It awaits the user by itself, with no decision row to show.
-  const runs = fixtures.map((file) => ({
-    name: path.basename(file, ".json"),
-    text: fs.readFileSync(path.join(pageSource, "src/fixtures", file), "utf8"),
-    viewports: VIEWPORTS,
-  }));
+  // A fixture is its recorded file joined with its workspace file, under
+  // "workspace", or with null when it has none: as fixtures/index.ts joins
+  // them.
+  const runs = fixtures
+    .filter((file) => !file.endsWith(".workspace.json"))
+    .map((file) => {
+      const name = path.basename(file, ".json");
+      const workspace = path.join(pageSource, "src/fixtures", name + ".workspace.json");
+      const recorded = JSON.parse(fs.readFileSync(path.join(pageSource, "src/fixtures", file), "utf8"));
+      recorded.workspace = fs.existsSync(workspace) ? JSON.parse(fs.readFileSync(workspace, "utf8")) : null;
+      return { name, text: JSON.stringify(recorded), viewports: VIEWPORTS };
+    });
   const ready = JSON.parse(runs.find((run) => run.name === "6_ready_to_agree").text);
   for (const finding of ready.studio.skeptic_findings) {
     delete finding.addressed_by_decision_key;

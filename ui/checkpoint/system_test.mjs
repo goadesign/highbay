@@ -236,6 +236,7 @@ test("a document's text is cut at the references the server found in it, read as
     ref("service", "intake_api"),
     ref("method", "intake.ingest_alert"),
     ref("event", "incident_events.incident.opened"),
+    ref("flow", "triage_"),
   ];
   const cut = (text, inCode = false) =>
     docs.docParts(text, listed, inCode).map((part) => (typeof part === "string" ? part : docs.refToken(part)));
@@ -257,6 +258,19 @@ test("a document's text is cut at the references the server found in it, read as
     "@event:incident_events.incident.opened",
     "-",
   ]);
+  // Underscores that close emphasis end the target; a name the server
+  // listed with a trailing underscore keeps it.
+  assert.deepEqual(cut("_@service:intake_ and _see @service:intake_api_"), [
+    "_",
+    "@service:intake",
+    "_ and _see ",
+    "@service:intake_api",
+    "_",
+  ]);
+  assert.deepEqual(cut("Run @flow:triage_."), ["Run ", "@flow:triage_", "."]);
+  // Code has no emphasis: what the server did not list as written stays
+  // text there.
+  assert.deepEqual(cut("@service:intake_", true), ["@service:intake_"]);
   // A longer name is another target, not this one cut short.
   assert.deepEqual(cut("See @service:intake-worker and @service:intakes."), ["See @service:intake-worker and @service:intakes."]);
   // An escaped "@", an e-mail address or a path, and a web address are text.
@@ -415,6 +429,42 @@ test("a deployment's nodes and container instances are elements of the model", (
   // An instance is named after the container it runs and points to it.
   assert.equal(index.element("ci1")?.name, "Incident Intake");
   assert.equal(index.element("ci1")?.instanceOf, "intake");
+});
+
+test("a relationship between container instances uses the clients of the relationship it copies", () => {
+  const studio = STUDIO_FIXTURES["6_ready_to_agree"].studio;
+  const model = JSON.parse(studio.model_json);
+  const containers = model.model.softwareSystems.flatMap((item) => item.containers ?? []);
+  const commander = containers.find((item) => item.key === "commander");
+  const correlator = containers.find((item) => item.key === "correlator");
+  const linked = commander.relationships.find((item) => item.key === "read_correlation");
+  // The model copies the relationship onto the instances with its
+  // description and technology, and names the one it copies.
+  const copy = { id: "rci", destinationId: "ci-correlator", description: linked.description, technology: linked.technology, linkedRelationshipId: linked.id };
+  model.model.deploymentNodes = [
+    {
+      id: "dn1",
+      key: "production",
+      name: "Production",
+      environment: "Production",
+      containerInstances: [
+        { id: "ci-commander", containerId: commander.id, instanceId: 1, environment: "Production", relationships: [copy] },
+        { id: "ci-correlator", containerId: correlator.id, instanceId: 1, environment: "Production" },
+      ],
+    },
+  ];
+  const index = system.indexModel(JSON.stringify(model));
+  const original = index.relationship("read_correlation");
+  const instances = index.relationship("rci");
+  assert.equal(instances.transport, original.transport);
+  assert.deepEqual(instances.calls, original.calls);
+  assert.equal(system.containerOf(instances.source), "commander");
+  assert.equal(system.containerOf(instances.destination), "correlator");
+  assert.equal(system.containerOf(original.source), "commander");
+  const caller = studio.service_contracts.find((contract) => contract.service_key === "commander");
+  const used = (relationship) => caller.clients.filter((client) => system.carries(relationship, client)).map((client) => client.package_name);
+  assert.deepEqual(used(instances), used(original));
+  assert.equal(used(instances).length, 1);
 });
 
 test("a walk highlights the services and relationships of the steps happening", () => {

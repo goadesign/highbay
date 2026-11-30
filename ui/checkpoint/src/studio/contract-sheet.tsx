@@ -10,7 +10,7 @@ import React, { useEffect, useMemo, useRef } from "react";
 import type { StudioClientPackageItem, StudioMethodSummaryItem, StudioServiceContractItem, StudioSnapshotResult } from "../types";
 import { Badge, Button } from "../components/shadcn";
 import { type StudioPlace, docOfSymbol } from "./doc-refs";
-import { type ModelElement, type ModelRelationship, carries, indexModel } from "./system-model";
+import { type ModelElement, type ModelRelationship, carries, containerOf, indexModel } from "./system-model";
 
 // METHOD_KIND_LABELS names how a method is served.
 const METHOD_KIND_LABELS: Readonly<Record<StudioMethodSummaryItem["kind"], string>> = {
@@ -200,7 +200,9 @@ function ServiceContract({
 // Relationship renders what one relationship carries, and the clients the
 // calling service uses for it when some are generated.
 function Relationship({ relationship, studio }: { relationship: ModelRelationship; studio: StudioSnapshotResult }) {
-  const caller = studio.service_contracts.find((item) => (item.container_key ?? item.service_key) === relationship.source.key);
+  const caller = studio.service_contracts.find(
+    (item) => (item.container_key ?? item.service_key) === containerOf(relationship.source)
+  );
   const clients = (caller?.clients ?? []).filter((client) => carries(relationship, client));
   return (
     <>

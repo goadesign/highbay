@@ -20,7 +20,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -50,39 +49,6 @@ type (
 		Changes studioFrameChanges `json:"changes"`
 		// Stage is what the stage kept and passed between its views.
 		Stage studioFrameStage `json:"stage"`
-	}
-
-	// studioFrameStage reports what the stage keeps and passes between its
-	// views (studio_view_checks.cjs stageChecks): the user's own answer and
-	// the walk's moment after a visit to the System view; how many
-	// elements the diagram beside a walk highlights during it and after it
-	// stops; whether the System view offers to write the repository's
-	// arrangement when it is written and when it is not, and how many times
-	// the page was handed the request; how many proposals a held preview
-	// still draws once its decision is answered; whether an option whose
-	// only change has no place on the diagram offers to show it; and what
-	// failed on the page.
-	studioFrameStage struct {
-		Kept struct {
-			Own                string `json:"own"`
-			Position           string `json:"position"`
-			AfterAnotherChange struct {
-				Own      string `json:"own"`
-				Position string `json:"position"`
-			} `json:"after_another_change"`
-		} `json:"kept"`
-		Highlighted struct {
-			During int `json:"during"`
-			After  int `json:"after"`
-		} `json:"highlighted"`
-		Layout struct {
-			OfferedWhenWritten   bool `json:"offered_when_written"`
-			OfferedWhenUnwritten bool `json:"offered_when_unwritten"`
-			Handed               int  `json:"handed"`
-		} `json:"layout"`
-		Released   int      `json:"released"`
-		Unshowable bool     `json:"unshowable"`
-		Errors     []string `json:"errors"`
 	}
 
 	// studioFrameChanges reports the frame against a design that changes
@@ -767,20 +733,7 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 	// another, and passes the walk, the preview and the repository's
 	// arrangement between them.
 	t.Run("what the stage keeps and passes between views", func(t *testing.T) {
-		stage := facts.Stage
-		assert.Empty(t, stage.Errors, "the page reported errors")
-		assert.Equal(t, "Ask the release manager", stage.Kept.Own, "the answer being written after a visit to the diagram")
-		assert.True(t, strings.HasPrefix(stage.Kept.Position, "Moment 3 of "), "the walk after a visit to the diagram: %q", stage.Kept.Position)
-		// Another change starts its views afresh.
-		assert.Empty(t, stage.Kept.AfterAnotherChange.Own, "the answer being written stays with another change")
-		assert.Empty(t, stage.Kept.AfterAnotherChange.Position, "the walk stays with another change")
-		assert.Positive(t, stage.Highlighted.During, "the diagram beside a walk highlights nothing")
-		assert.Zero(t, stage.Highlighted.After, "the diagram stays highlighted after the walk stops")
-		assert.False(t, stage.Layout.OfferedWhenWritten, "writing the layout is offered when it is written")
-		assert.True(t, stage.Layout.OfferedWhenUnwritten, "writing the layout is not offered when it is not written")
-		assert.Equal(t, 1, stage.Layout.Handed, "requests to write the layout handed to the page")
-		assert.Zero(t, stage.Released, "a held preview stays once its decision is answered")
-		assert.False(t, stage.Unshowable, "an option that draws nothing offers to show it on the diagram")
+		checkStudioFrameStage(t, facts.Stage)
 	})
 
 	// The page mounts each snapshot of the server over the last one: what
