@@ -22,6 +22,15 @@ export function unsentDrafts(): readonly UnsentDraft[] {
   return [...drafts.values()];
 }
 
+// forgetUnsentDrafts stops holding the words the Studio's parts hold, when
+// the user chose to discard them (to open a new link): the page no longer
+// lists them or warns about them. A part that changes its words again holds
+// them again.
+export function forgetUnsentDrafts(): void {
+  drafts.clear();
+  window.removeEventListener("beforeunload", warnBeforeLeaving);
+}
+
 // warnBeforeLeaving asks the browser to confirm leaving the page while any
 // part of the Studio holds words not sent.
 function warnBeforeLeaving(event: BeforeUnloadEvent): void {
