@@ -18,6 +18,10 @@ import (
 
 // Client lists the prompts service endpoint HTTP clients.
 type Client struct {
+	// ListPrompts Doer is the HTTP client used to make requests to the
+	// list_prompts endpoint.
+	ListPromptsDoer goahttp.Doer
+
 	// OverridePrompt Doer is the HTTP client used to make requests to the
 	// override_prompt endpoint.
 	OverridePromptDoer goahttp.Doer
@@ -42,12 +46,37 @@ func NewClient(
 	restoreBody bool,
 ) *Client {
 	return &Client{
+		ListPromptsDoer:     doer,
 		OverridePromptDoer:  doer,
 		RestoreResponseBody: restoreBody,
 		scheme:              scheme,
 		host:                host,
 		decoder:             dec,
 		encoder:             enc,
+	}
+}
+
+// ListPrompts returns an endpoint that makes HTTP requests to the prompts
+// service list_prompts server.
+func (c *Client) ListPrompts() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeListPromptsRequest(c.encoder)
+		decodeResponse = DecodeListPromptsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListPromptsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListPromptsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("prompts", "list_prompts", err)
+		}
+		return decodeResponse(resp)
 	}
 }
 

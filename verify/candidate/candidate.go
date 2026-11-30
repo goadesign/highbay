@@ -27,6 +27,7 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/goadesign/highbay/internal/abspath"
 	"goa.design/goa-ai/eval"
@@ -237,20 +238,18 @@ func (a Artifact) Evidence(name string) eval.Artifact {
 // the caller's process group: a caller that must stop them owns that group, as
 // a verification run's supervisor does.
 func Exec(ctx context.Context, a Artifact, spec Spec) (*Process, error) {
-	cmd, logFile, err := prepare(ctx, a, spec)
-	if err != nil {
-		return nil, err
+	return execCandidate(ctx, a, spec, 0)
+}
+
+// ExecGracefully verifies and starts a candidate like Exec. When ctx ends,
+// it sends SIGTERM and lets the candidate release its dependencies for up to
+// grace before killing it. The caller waits for the returned process before
+// removing its state directory or stopping its dependencies.
+func ExecGracefully(ctx context.Context, a Artifact, spec Spec, grace time.Duration) (*Process, error) {
+	if grace <= 0 {
+		return nil, errors.New("candidate shutdown grace must be positive")
 	}
-	cmd.Stdout, cmd.Stderr = logFile, logFile
-	if err := cmd.Start(); err != nil {
-		return nil, errors.Join(fmt.Errorf("start candidate %s: %w", a.path, err), logFile.Close())
-	}
-	p := &Process{cmd: cmd, logFile: logFile.Name(), done: make(chan struct{})}
-	go func() {
-		p.waitErr = errors.Join(cmd.Wait(), logFile.Close())
-		close(p.done)
-	}()
-	return p, nil
+	return execCandidate(ctx, a, spec, grace)
 }
 
 // Run runs the artifact to completion as described by spec, with its standard
@@ -486,6 +485,35 @@ func (b *limitedBuffer) Write(p []byte) (int, error) {
 		return 0, ErrOutputTooLarge
 	}
 	return b.buf.Write(p)
+}
+
+// execCandidate starts the admitted artifact and reaps it exactly once.
+func execCandidate(ctx context.Context, a Artifact, spec Spec, grace time.Duration) (*Process, error) {
+	cmd, logFile, err := prepare(ctx, a, spec)
+	if err != nil {
+		return nil, err
+	}
+	if grace > 0 {
+		cmd.Cancel = func() error {
+			if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+				return err
+			}
+			// exec.Cmd preserves a successful exit when Cancel returns this
+			// sentinel. The child reports any failure to stop in its exit status.
+			return os.ErrProcessDone
+		}
+		cmd.WaitDelay = grace
+	}
+	cmd.Stdout, cmd.Stderr = logFile, logFile
+	if err := cmd.Start(); err != nil {
+		return nil, errors.Join(fmt.Errorf("start candidate %s: %w", a.path, err), logFile.Close())
+	}
+	p := &Process{cmd: cmd, logFile: logFile.Name(), done: make(chan struct{})}
+	go func() {
+		p.waitErr = errors.Join(cmd.Wait(), logFile.Close())
+		close(p.done)
+	}()
+	return p, nil
 }
 
 // prepare verifies the artifact, resolves spec's state directory and log file,

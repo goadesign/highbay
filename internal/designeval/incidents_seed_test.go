@@ -282,6 +282,27 @@ var _ = Story("Early intake draft", func() {
 		assert.Contains(t, result.Bindings.EdgeKeys[CallEdgeLookupKey("oncall_engineer", "intake", "stream_timeline")], "watch_timeline")
 		assert.Equal(t, sysEval.Structural, result.Structural)
 		assert.Empty(t, AffectedServices(sysEval, result, authored, draft))
+
+		// The Model container's key can differ from the exact Goa service name.
+		draft[path] = replaceFixture(t, draft[path], `Key("intake")`, `Key("gateway")`)
+		const storyPath = "design/stories/incidents.go"
+		draft[storyPath] = replaceFixture(t, draft[storyPath], `InContainer("intake")`, `InContainer("gateway")`)
+		result, err = testEvaluator.EvaluateSystem(t.Context(), draft, manifests)
+		require.NoError(t, err)
+		assert.Empty(t, result.Diagnostics)
+		assert.Contains(t, result.Bindings.EdgeKeys[CallEdgeLookupKey("oncall_engineer", "gateway", "stream_timeline")], "watch_timeline")
+	})
+
+	t.Run("visual person arrow with a transport must match the mounted service", func(t *testing.T) {
+		draft := maps.Clone(authored)
+		const path = "diagram/model/model.go"
+		draft[path] = replaceFixture(t, draft[path], "Key(\"watch_timeline\")\n\t\t\tTransport(\"http\")", "Key(\"watch_timeline\")\n\t\t\tTransport(\"grpc\")")
+		result, err := testEvaluator.EvaluateSystem(t.Context(), draft, manifests)
+		require.NoError(t, err)
+		assert.True(t, slices.ContainsFunc(result.Diagnostics, func(item *genhighbay.StudioDesignDiagnosticItem) bool {
+			return item.Code == "unresolved_key" && studioValue(item.TargetKey) == "watch_timeline"
+		}), "the visual relationship explicitly names a transport that does not serve this operation")
+		assert.NotContains(t, result.Bindings.EdgeKeys[CallEdgeLookupKey("oncall_engineer", "intake", "stream_timeline")], "watch_timeline")
 	})
 
 	t.Run("Calls to a visual endpoint needs a contract", func(t *testing.T) {

@@ -17,6 +17,22 @@ import (
 	goa "goa.design/goa/v3/pkg"
 )
 
+// BuildListPromptsPayload builds the payload for the prompts list_prompts
+// endpoint from CLI flags.
+func BuildListPromptsPayload(promptsListPromptsKey *string) (*prompts.ListPromptsPayload, error) {
+	var key string
+	{
+		if promptsListPromptsKey == nil {
+			return nil, fmt.Errorf("missing required flag --key")
+		}
+		key = *promptsListPromptsKey
+	}
+	v := &prompts.ListPromptsPayload{}
+	v.Key = key
+
+	return v, nil
+}
+
 // BuildOverridePromptPayload builds the payload for the prompts
 // override_prompt endpoint from CLI flags.
 func BuildOverridePromptPayload(promptsOverridePromptBody *string, promptsOverridePromptPromptID *string, promptsOverridePromptKey *string) (*prompts.OverridePromptPayload, error) {

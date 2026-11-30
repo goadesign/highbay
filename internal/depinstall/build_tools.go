@@ -37,7 +37,7 @@ type (
 const (
 	// Protobuf resolves to a directory suitable for the generator's PATH.
 	Protobuf BuildTool = "protobuf"
-	// Temporal resolves to the executable passed to the SDK as ExistingPath.
+	// Temporal resolves to the native executable for the evaluation server.
 	Temporal BuildTool = "temporal"
 	// Redis resolves an operator-installed Redis or Valkey 7 or later.
 	Redis BuildTool = "redis"

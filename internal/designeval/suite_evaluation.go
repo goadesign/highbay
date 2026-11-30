@@ -11,6 +11,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -110,6 +111,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -122,10 +124,13 @@ import (
 	"goa.design/goa/v3/codegen"
 	"goa.design/goa/v3/codegen/generator"
 	"goa.design/goa/v3/eval"
+	{{SUITE_TOPOLOGY_IMPORTS}}
 )
 
 func main() {
 	output := flag.String("sources", "", "Path for the generated suite files")
+	module := flag.String("module", "", "Staged evaluator module")
+	protobuf := flag.Bool("protobuf", false, "Pinned protobuf tools are available")
 	flag.String("cmd", "", "Command line recorded in generated file headers")
 	flag.Parse()
 	if err := eval.RunDSL(); err != nil {
@@ -141,16 +146,40 @@ func main() {
 	if err != nil {
 		fail(err)
 	}
+	{{SUITE_TOPOLOGY_SETUP}}
 	generator.RegisterPluginLast("highbay-suite-output", "gen", func() generator.Plugin {
-		return generator.Plugin{Generate: retainSuiteOutputs}
+		return generator.Plugin{Generate: {{SUITE_OUTPUT}}}
 	})
-	// CompleteSources checks for finalizers on the retained files before
-	// rendering. A suite does not compile the parent system's protobufs.
-	sources, err := generator.CompleteSources({{GEN_IMPORT}}, roots)
+	sources, err := renderSuiteSources({{GEN_IMPORT}}, roots, *module, *protobuf, {{SUITE_PROTOBUF}})
 	if err != nil {
 		fail(err)
 	}
 	writeGeneratedSources(*output, sources)
+}
+
+func renderSuiteSources(genpkg string, roots []eval.Root, module string, protobuf, needsProtobuf bool) (map[string][]byte, error) {
+	if !needsProtobuf {
+		return generator.CompleteSources(genpkg, roots)
+	}
+	if !protobuf {
+		os.Exit({{PROTOBUF_REQUIRED_EXIT}})
+	}
+	{{SUITE_VALIDATE_PROTOBUF}}
+	if err := os.Chdir(module); err != nil { return nil, err }
+	// Only the suite's new outputs count as generation results. The module is
+	// the compiler's staged copy and the retained plan excludes base protobufs.
+	if err := os.RemoveAll("gen"); err != nil { return nil, err }
+	if _, err := generator.Generate(".", "gen", false); err != nil { return nil, err }
+	result := make(map[string][]byte)
+	err := fs.WalkDir(os.DirFS("."), "gen", func(name string, item fs.DirEntry, err error) error {
+		if err != nil || item.IsDir() { return err }
+		if !item.Type().IsRegular() { return fmt.Errorf("generated suite file %q is not regular", name) }
+		data, err := os.ReadFile(name)
+		if err != nil { return err }
+		result[name] = data
+		return nil
+	})
+	return result, err
 }
 
 func retainSuiteOutputs(_ *generator.Plan, files []*codegen.File) ([]*codegen.File, error) {
@@ -159,6 +188,35 @@ func retainSuiteOutputs(_ *generator.Plan, files []*codegen.File) ([]*codegen.Fi
 	}), nil
 }
 ` + generatedOutputSource
+
+// suiteTopologySetup links the system design staged in the suite closure.
+// The suite's own Goa services may define fakes but only C4 service-backed
+// containers from the system project can become candidate processes.
+const suiteTopologySetup = `
+	var topology *c4Topology
+	var generation *c4Generation
+	if model := evaluatedStudioModel(); model != nil {
+		{{SUITE_PULSE}}
+		generation, err = newC4Generation(goaexpr.Root, model.Model, {{SUITE_RESOURCES}})
+		if err != nil { fail(err) }
+		topology, err = buildC4Topology(generation, model.Model)
+		if err != nil { fail(err) }
+	}
+`
+
+// suiteTopologyOutput emits the launcher and command after filtering away
+// the system's generated outputs. Each was already pinned in the suite base.
+const suiteTopologyOutput = `func(plan *generator.Plan, files []*codegen.File) ([]*codegen.File, error) {
+			if topology == nil || len(topology.services) == 0 { return retainSuiteOutputs(plan, files) }
+			fakes, err := planC4EvalExternals(plan, generation)
+			if err != nil { return nil, err }
+			files = retainC4EvalExternals(files, fakes)
+			launcher, liveOptions, err := topology.evalTopologyFile(generation, fakes)
+			if err != nil { return nil, err }
+			command, err := c4SuiteCommandFile(plan.Generation().GenPkg(), evalexpr.Root.Suites[0].Name, topology.temporal, liveOptions)
+			if err != nil { return nil, err }
+			return append(files, launcher, command), nil
+		}`
 
 // EvaluateSuite checks the saved system contract and evaluates the suite's DSL
 // in a separate module. It returns the observed scenario declarations and the
@@ -179,8 +237,8 @@ func (e *Evaluator) EvaluateSuite(
 					return []string{"-out", filepath.Join(stateDir, "suite.json")}
 				},
 			},
-			func(stateDir string) error {
-				return readSuiteResult(stateDir, &result)
+			func(output programOutput) error {
+				return readSuiteResult(output.stateDir, &result)
 			})
 		result.DesignDeps = deps
 		return err
@@ -198,26 +256,36 @@ func (e *Evaluator) EvaluateSuite(
 func (e *Evaluator) GenerateSuite(
 	ctx context.Context, base ContractFilesClosure, files map[string]string,
 ) (map[string][]byte, error) {
+	isC4Base := false
+	for name := range base.Files {
+		if strings.HasPrefix(name, "services/") {
+			isC4Base = true
+			break
+		}
+	}
 	var result map[string][]byte
 	err := e.admitted(ctx, func(ctx context.Context, workDir string) error {
 		_, err := runProgram(ctx, files, workDir, e.buildCacheDir,
-			func(map[string]bool) map[string]string {
-				return map[string]string{"main.go": suiteGenerationSource}
+			func(loaded map[string]bool) map[string]string {
+				return suiteGenerationProgram(isC4Base && loaded[harnessModelModule], loaded[harnessStoryModule])
 			},
 			programExecution{
+				isGeneration:        true,
 				requireSystemMatrix: true,
 				suiteBase:           &base,
+				resolveProtobuf:     e.protobufResolver,
 				args: func(stateDir string) []string {
 					return []string{"-sources", filepath.Join(stateDir, "sources.json"), "--cmd=$ highbay gen"}
 				},
 			},
-			func(stateDir string) error {
-				files, err := readSources(stateDir)
+			func(output programOutput) error {
+				files, err := readSources(output.stateDir)
 				if err != nil {
 					return err
 				}
 				for name := range files {
-					if !IsContractClosurePath(name) || !strings.HasPrefix(name, "gen/evals/") {
+					if !IsContractClosurePath(name) || !(strings.HasPrefix(name, "gen/evals/") ||
+						isC4Base && strings.HasPrefix(name, "gen/")) {
 						return fmt.Errorf("suite generator returned unexpected output %q", name)
 					}
 				}
@@ -227,6 +295,43 @@ func (e *Evaluator) GenerateSuite(
 		return err
 	})
 	return result, err
+}
+
+// suiteGenerationProgram extends the standalone Goa generator only for C4
+// systems. Loading the same embedded selection code keeps the two entry
+// points consistent even though the evaluator is a distinct Go module.
+func suiteGenerationProgram(c4, pulse bool) map[string]string {
+	imports, setup, output := "", "", "retainSuiteOutputs"
+	native, validate := "false", ""
+	program := make(map[string]string)
+	if c4 {
+		program = generateProgram(false, studioGeneration{model: true, clients: true, pulse: pulse})
+		imports, output = `_ "goa.design/goa-ai/codegen/mcp"
+	goaexpr "goa.design/goa/v3/expr"`, suiteTopologyOutput
+		native = "needsExternalProtobuf(generation)"
+		validate = `
+	if _, found := goaexpr.Root.API.Meta["protoc:cmd"]; found {
+		return nil, fmt.Errorf("Highbay runs pinned protobuf tools. Remove protoc:cmd from the eval API")
+	}
+	for _, service := range goaexpr.Root.API.GRPC.Services {
+		if _, found := service.ServiceExpr.Meta["protoc:cmd"]; found {
+			return nil, fmt.Errorf("Highbay runs pinned protobuf tools. Remove protoc:cmd from service %q", service.ServiceExpr.Name)
+		}
+	}`
+		prepare, resources := "", "nil"
+		if pulse {
+			prepare = `resources, pulseErr := pulseResourceAttributes(); if pulseErr != nil { fail(pulseErr) }`
+			resources = "resources"
+		}
+		setup = strings.NewReplacer("{{SUITE_PULSE}}", prepare, "{{SUITE_RESOURCES}}", resources).
+			Replace(suiteTopologySetup)
+	}
+	program["main.go"] = strings.NewReplacer(
+		"{{SUITE_TOPOLOGY_IMPORTS}}", imports, "{{SUITE_TOPOLOGY_SETUP}}", setup, "{{SUITE_OUTPUT}}", output,
+		"{{SUITE_PROTOBUF}}", native, "{{SUITE_VALIDATE_PROTOBUF}}", validate,
+		"{{PROTOBUF_REQUIRED_EXIT}}", strconv.Itoa(protobufRequiredExit),
+	).Replace(suiteGenerationSource)
+	return program
 }
 
 // readSuiteResult admits only a bounded regular result from the suite program.

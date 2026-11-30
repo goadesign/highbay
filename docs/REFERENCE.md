@@ -639,6 +639,7 @@ requirements so you can run `go mod tidy`.
 
 | The module | What generation also writes |
 | --- | --- |
+| Declares a Model design in `diagram/` | `diagram/design.json` for the C4 views. A system with service designs also gets the typed clients declared by C4 relationships under `services/<caller>/clients/<package>/` and `gen/highbay_imports.json`, which records each service's generated import paths. Each client has private request and result types and a `mocks/` package. A client for an external system starts with an editable `client.go`. Later runs read those interfaces and update the mock. |
 | Declares agents | `AGENTS_QUICKSTART.md`, Goa-AI's guide to the design's agents and tools. Highbay replaces its parts that name commands to run with steps that use Highbay's operations, and replaces its evaluation section when the design declares no evaluation suite. |
 | Is a Highbay test module: its path is `<service module>/eval`, its design declares exactly one evaluation suite, and it has an `acceptance` package | The program `gen/cmd/<service>-evals/main.go`, built from the generated tests and the `acceptance` package's `Name`, `Hooks`, `New`, `Live` and `LiveThroughGateway`. A missing scenario method then fails to compile. Every run declares the environment `scripted-model`. `AGENTS_QUICKSTART.md` gains a section naming those five names. |
 
@@ -647,6 +648,36 @@ For gRPC designs it uses the pinned protobuf compiler and Go plugins to
 produce `.pb.go` files in addition to `.proto` files. Install these tools
 ahead of a project-server operation with `highbay up -protobuf -yes`.
 HTTP and MCP generation can run without protobuf tools.
+An HTTP relationship can call typed unary and server-sent event endpoints.
+Multipart and raw-body endpoints require a caller-specific codec. Studio
+flags relationships that select these endpoints, and `highbay gen` refuses
+to generate their clients. External mock generation needs the `Client`
+declaration and the names used in its signatures. A Builder can update the
+adapter implementation after generation exposes the new service contract.
+
+For each service-backed C4 container, Highbay writes
+`services/<service>/cmd/<service>/main.go` and
+`services/<service>/dependencies_gen.go`. The Builder implements
+`New(ctx, Dependencies)` in the service package. The factory receives the
+clients selected by the design and returns the service and its cleanup
+function. The generated command starts the selected transports and mounts
+`/livez` and `/readyz`. It takes the reserved listener descriptors when
+started by verification.
+
+In a C4 test module, the generated `gen/topology` package starts an isolated
+copy of the services for each scenario. The test writer supplies fake handlers
+for outbound external relationships through `topology.ScenarioOptions`.
+Goa services in `eval/design/externals.go` give those fakes typed service
+interfaces. Without an authored fake service, the same option takes an
+`http.Handler` or a function that registers services with a
+`grpc.ServiceRegistrar`, depending on the relationship's transport.
+When a C4 MCP client calls a service whose MCP URL contains a required path
+parameter, the options also carry that parameter. For example, a call to
+Alerts at `/organizations/{organization}/mcp` uses
+`ScenarioOptions.AlertsMCPOrganization`. Startup rejects a missing value.
+The test writer supplies the same options for the interactive copy through
+`acceptance.LiveOptions()` when the design needs these inputs.
+
 `generate_code` writes the same files. A Highbay test module's Story table,
 `design/story_tests.go`, is a source file of its design, so regenerating the
 module keeps the tests the table requires (see
@@ -2592,10 +2623,16 @@ project's team.
 
 ## Live target prompt contract
 
-A live target serves one operation for `draft_override`. Highbay calls it with
-a client it generates from [`design/targetprompt`](../design/targetprompt/design.go);
-the target declares the same method in its own Goa design and implements it:
+A live target exposes its prompt registry through the operations in
+[`design/targetprompt`](../design/targetprompt/design.go). The evaluator
+discovers registered prompts after the target is ready. Highbay uses the
+registry to route `draft_override` to the service that owns the prompt.
 
+- `GET /prompts` with header `X-Live-Target-Key: <key>` answers `200` with
+  `{"prompt_ids": ["triage.system"]}`. Return `{"prompt_ids": []}` if the
+  service has no registered prompts. Services without agents can omit the
+  prompt endpoint. The generated evaluator requires discovery to succeed for
+  each agent service. The same prompt ID can occur in more than one service.
 - `PUT /prompts/{prompt_id}` with body `{"template": "<Go text/template>"}`
   and header `X-Live-Target-Key: <key>` answers `200` with
   `{"prompt_id": "...", "version": "..."}`. The version is an opaque,

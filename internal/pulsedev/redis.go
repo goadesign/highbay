@@ -38,10 +38,13 @@ const startAttempts = 3
 var errExitedBeforeReady = errors.New("Pulse Redis exited before becoming ready")
 
 // Start launches an explicitly resolved Redis or Valkey executable with
-// persistence disabled. ctx owns the process lifetime. Readiness uses the
-// password of this process, so a competing endpoint on the chosen port
-// cannot accidentally satisfy the probe.
+// persistence disabled. ctx bounds startup. The caller closes the returned
+// server after its clients exit. Readiness verifies the unique password so a
+// competing endpoint on the chosen port cannot satisfy the probe.
 func Start(ctx context.Context, executable, dir string) (server *Server, retErr error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if !filepath.IsAbs(executable) || !filepath.IsAbs(dir) {
 		return nil, errors.New("Pulse Redis executable and run directory must be absolute")
 	}
@@ -92,8 +95,7 @@ func (s *Server) ClientOptions() redis.Options {
 	return redis.Options{Addr: s.address, Password: s.password, Protocol: 2}
 }
 
-// Close stops and reaps this operation's process. It is safe after the run
-// context has already stopped Redis.
+// Close stops and reaps the server. It is safe to call more than once.
 func (s *Server) Close() error {
 	if err := s.process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
 		return fmt.Errorf("stop Pulse Redis: %w", err)
@@ -122,7 +124,7 @@ func startOnLoopback(ctx context.Context, executable, dir string, log *os.File) 
 	}
 	password := rand.Text()
 	config := fmt.Sprintf("bind 127.0.0.1\nport %d\nsave \"\"\nappendonly no\nrequirepass %s\n", port, password)
-	cmd := exec.CommandContext(ctx, executable, "-")
+	cmd := exec.Command(executable, "-")
 	cmd.Dir = dir
 	cmd.Env = []string{"HOME=" + dir, "TMPDIR=" + dir}
 	cmd.Stdin = strings.NewReader(config)

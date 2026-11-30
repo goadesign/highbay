@@ -78,8 +78,8 @@ func TestRunReportsASuiteThatCannotBeBuilt(t *testing.T) {
 	tmp := t.TempDir()
 	t.Setenv("TMPDIR", tmp)
 	c := testCommand(false)
-	c.Suite = func(map[string]candidate.Artifact) (eval.Suite, error) {
-		return eval.Suite{}, errors.New("no simulator")
+	c.Suite = func(context.Context, map[string]candidate.Artifact) (eval.Suite, func() error, error) {
+		return eval.Suite{}, nil, errors.New("no simulator")
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -101,11 +101,11 @@ func TestRunFailsWhenTheArtifactStoreCannotBeRemoved(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, os.Chmod(tmp, 0o700)) })
 	c := testCommand(false)
 	build := c.Suite
-	c.Suite = func(pinned map[string]candidate.Artifact) (eval.Suite, error) {
+	c.Suite = func(ctx context.Context, pinned map[string]candidate.Artifact) (eval.Suite, func() error, error) {
 		// The store already exists inside tmp; a read-only tmp keeps it from
 		// being removed after the scenarios ran.
 		require.NoError(t, os.Chmod(tmp, 0o500))
-		return build(pinned)
+		return build(ctx, pinned)
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -117,9 +117,37 @@ func TestRunFailsWhenTheArtifactStoreCannotBeRemoved(t *testing.T) {
 	assert.True(t, report.Passed)
 }
 
+// TestRunStopsTheSuiteBeforeUnpinning checks that suite cleanup owns the run
+// lifetime and can turn a passing scenario report into a failed run.
+func TestRunStopsTheSuiteBeforeUnpinning(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "app")
+	require.NoError(t, os.WriteFile(bin, []byte("app binary"), 0o700))
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	c := testCommand(false)
+	build := c.Suite
+	c.Suite = func(ctx context.Context, pinned map[string]candidate.Artifact) (eval.Suite, func() error, error) {
+		suite, closeSuite, err := build(ctx, pinned)
+		return suite, func() error {
+			entries, err := os.ReadDir(tmp)
+			assert.NoError(t, err)
+			assert.Len(t, entries, 1, "candidate artifacts are still pinned during runtime cleanup")
+			return errors.Join(closeSuite(), errors.New("simulator cleanup failed"))
+		}, err
+	}
+	var stdout, stderr bytes.Buffer
+	code := runCommand(t.Context(), []string{"--artifact", "app=" + bin}, &stdout, &stderr, c)
+	assert.Equal(t, ExitError, code)
+	assert.Contains(t, stderr.String(), "simulator cleanup failed")
+	var report eval.Report
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &report))
+	assert.True(t, report.Passed)
+	assertEmptyDir(t, tmp)
+}
+
 func TestRunDescribesTheSuiteWithoutBinaries(t *testing.T) {
 	c := testCommand(false)
-	c.Suite = func(map[string]candidate.Artifact) (eval.Suite, error) {
+	c.Suite = func(context.Context, map[string]candidate.Artifact) (eval.Suite, func() error, error) {
 		panic("--describe must not build the runtime suite")
 	}
 	var stdout, stderr bytes.Buffer
@@ -148,7 +176,7 @@ func testCommand(failing bool) Command {
 				{ID: "hidden", Tags: []string{"holdout"}},
 			}}, nil
 		},
-		Suite: func(pinned map[string]candidate.Artifact) (eval.Suite, error) {
+		Suite: func(_ context.Context, pinned map[string]candidate.Artifact) (eval.Suite, func() error, error) {
 			scenario := func(id, tag string, passed bool) eval.Scenario {
 				return eval.Scenario{ID: id, Tags: []string{tag}, Timeout: time.Minute, Run: func(context.Context) (eval.Result, error) {
 					return eval.Result{
@@ -160,7 +188,7 @@ func testCommand(failing bool) Command {
 			return eval.Suite{ID: "starter", Scenarios: []eval.Scenario{
 				scenario("smoke", "smoke", true),
 				scenario("hidden", "holdout", !failing),
-			}}, nil
+			}}, func() error { return nil }, nil
 		},
 	}
 }

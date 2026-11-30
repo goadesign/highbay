@@ -3,7 +3,6 @@ package suite
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -23,6 +22,7 @@ type liveConfig struct {
 	// url, startErr, stopErr and endErr become the fakeLive fields of the
 	// same names.
 	url                       string
+	services                  map[string]LiveService
 	startErr, stopErr, endErr error
 }
 
@@ -31,6 +31,8 @@ type liveConfig struct {
 type fakeLive struct {
 	// url is the origin the fake target reports.
 	url string
+	// services reports the available prompts for each ready service.
+	services map[string]LiveService
 	// startErr makes Live fail before the target listens.
 	startErr error
 	// stopErr is what Done delivers after a requested stop.
@@ -62,18 +64,20 @@ func (f *fakeLive) live(ctx context.Context, pinned map[string]candidate.Artifac
 			done <- f.endErr
 		}
 	}()
-	return LiveTarget{URL: f.url, Done: done}, nil
+	return LiveTarget{URL: f.url, Services: f.services, Done: done}, nil
 }
 
 func TestLiveFollowsTheSuiteCommandContract(t *testing.T) {
 	bin := filepath.Join(t.TempDir(), "app")
 	require.NoError(t, os.WriteFile(bin, []byte("app binary"), 0o700))
 	artifact := "--artifact=app=" + bin
+	worker := "--artifact=worker=" + bin
 
 	cases := []struct {
 		name       string
 		args       []string
 		key        string
+		binaries   []string
 		noLive     bool
 		fake       liveConfig
 		stopAfter  bool
@@ -84,6 +88,15 @@ func TestLiveFollowsTheSuiteCommandContract(t *testing.T) {
 	}{
 		{name: "stopped on request", args: []string{"--live", artifact}, key: "k1", fake: liveConfig{url: "http://127.0.0.1:4100"},
 			stopAfter: true, wantCode: ExitPassed, wantReady: true},
+		{name: "services may share a prompt ID", args: []string{"--live", artifact, worker}, key: "k1", binaries: []string{"app", "worker"},
+			fake: liveConfig{url: "http://127.0.0.1:4100", services: map[string]LiveService{
+				"app":    {URL: "http://127.0.0.1:4100", PromptIDs: []string{"triage.system"}},
+				"worker": {URL: "http://127.0.0.1:4101", PromptIDs: []string{"triage.system"}},
+			}}, stopAfter: true, wantCode: ExitPassed, wantReady: true},
+		{name: "missing candidate service stops the target", args: []string{"--live", artifact, worker}, key: "k1", binaries: []string{"app", "worker"},
+			fake: liveConfig{url: "http://127.0.0.1:4100", services: map[string]LiveService{
+				"app": {URL: "http://127.0.0.1:4100", PromptIDs: []string{}},
+			}}, wantCode: ExitError, wantStderr: "live readiness must report each candidate service"},
 		{name: "target ends on its own", args: []string{"--live", artifact}, key: "k1", fake: liveConfig{url: "http://127.0.0.1:4100", endErr: errors.New("candidate exited: status 3")},
 			endOnOwn: true, wantCode: ExitError, wantReady: true, wantStderr: "live target ended: candidate exited: status 3"},
 		{name: "unclean stop", args: []string{"--live", artifact}, key: "k1", fake: liveConfig{url: "http://127.0.0.1:4100", stopErr: errors.New("gateway did not stop")},
@@ -109,9 +122,12 @@ func TestLiveFollowsTheSuiteCommandContract(t *testing.T) {
 			t.Setenv("TMPDIR", tmp)
 			t.Setenv(LiveKeyEnv, tc.key)
 			defer assertEmptyDir(t, tmp)
-			fake := &fakeLive{url: tc.fake.url, startErr: tc.fake.startErr, stopErr: tc.fake.stopErr,
+			fake := &fakeLive{url: tc.fake.url, services: tc.fake.services, startErr: tc.fake.startErr, stopErr: tc.fake.stopErr,
 				endErr: tc.fake.endErr, end: make(chan struct{})}
 			c := testCommand(false)
+			if tc.binaries != nil {
+				c.Binaries = tc.binaries
+			}
 			if !tc.noLive {
 				c.Live = fake.live
 			}
@@ -123,9 +139,10 @@ func TestLiveFollowsTheSuiteCommandContract(t *testing.T) {
 			go func() { codes <- runCommand(ctx, tc.args, stdout, &stderr, c) }()
 			if tc.wantReady {
 				require.Eventually(t, func() bool { return strings.Contains(stdout.String(), "\n") }, 5*time.Second, 10*time.Millisecond)
-				var ready liveReady
-				require.NoError(t, json.Unmarshal([]byte(stdout.String()), &ready))
+				ready, err := DecodeLiveReady([]byte(stdout.String()))
+				require.NoError(t, err)
 				assert.Equal(t, tc.fake.url, ready.URL)
+				assert.Equal(t, tc.fake.services, ready.Services)
 				fake.mu.Lock()
 				assert.Equal(t, tc.key, fake.key, "Live receives the key from the environment")
 				assert.Contains(t, fake.pinned, "app")
