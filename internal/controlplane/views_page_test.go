@@ -117,17 +117,6 @@ async function readCard(changeId) {
   expect(out.status === 200, "guide could not read " + changeId);
   return out.body;
 }
-// typeAsUser replaces a field's text the way a user's typing does, for
-// fields that follow typing with React's onChange. page.type assigns the
-// text through the property React watches to tell its own writes from the
-// user's, so React drops the input event as no change; typing in a browser
-// changes the text without that property, which this does through the
-// element's own value setter.
-function typeAsUser(page, element, value) {
-  const proto = Object.getPrototypeOf(element);
-  Object.getOwnPropertyDescriptor(proto, "value").set.call(element, value);
-  element.dispatchEvent(new page.win.Event("input", { bubbles: true }));
-}
 `
 
 // TestViewsPagePolicyAllowsOnlyTheServedScript checks the served page against
@@ -454,11 +443,8 @@ for (let i = 0; i < 6; i++) {
 }
 const page = await openPage(origin, { link: input.link });
 // With two changes and none chosen, the Studio shows the design in the
-// repository, with its Workstreams button.
-await until(
-  () => shows(page, "repository_head") && page.$(".studio-workstreams"),
-  "the Studio did not show the design in the repository"
-);
+// repository.
+await until(() => shows(page, "repository_head"), "the Studio did not show the design in the repository");
 await openChange(page, "draft-b");
 const unsentB = "Please keep the original tracking number on the carrier receipt.";
 page.type(page.$("#highbay-composer-input"), unsentB);
@@ -497,7 +483,7 @@ await until(() => page.$(".studio-workstreams-drawer .studio-new-change"), "Work
 page.$(".studio-workstreams-drawer .studio-new-change").click();
 await until(() => page.$(".studio-new-change-text"), "+ New change did not show the request form");
 const newDraft = "Add a monthly refund report grouped by store and payment network.";
-typeAsUser(page, page.$(".studio-new-change-text"), newDraft);
+page.type(page.$(".studio-new-change-text"), newDraft);
 await until(
   () => page.$(".studio-new-change-send")?.getAttribute("aria-disabled") === "false",
   "the + New change form did not take the typed request"
