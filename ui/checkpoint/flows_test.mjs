@@ -1,0 +1,184 @@
+// These tests check where the Flows canvas places the steps of a flow, and
+// what editing a flow may and may not move. They run the TypeScript module
+// of src/layout as the page bundles it.
+import assert from "node:assert/strict";
+import path from "node:path";
+import test from "node:test";
+import vm from "node:vm";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { buildSync } from "esbuild";
+
+const dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// load bundles one TypeScript entry of the page with everything it imports
+// and returns its exports.
+function load(entry) {
+  const bundle = buildSync({
+    entryPoints: [path.join(dirname, entry)],
+    bundle: true,
+    write: false,
+    platform: "node",
+    format: "cjs",
+    target: ["node20"],
+  });
+  const module = { exports: {} };
+  const wrapper = vm.runInThisContext(
+    "(function (exports, require, module) {" + bundle.outputFiles[0].text + "\n})",
+    { filename: entry }
+  );
+  wrapper(module.exports, createRequire(import.meta.url), module);
+  return module.exports;
+}
+
+const layout = load("src/layout/flows-layout.ts");
+const { STUDIO_FIXTURES } = load("src/fixtures/index.ts");
+
+// incident returns the steps, areas and services of the incident flow of the
+// fixtures, as copies a test may change.
+function incident() {
+  const studio = structuredClone(STUDIO_FIXTURES["6_ready_to_agree"].studio);
+  return {
+    steps: studio.flows[0].steps,
+    areas: studio.areas,
+    containers: studio.service_contracts.map((contract) => contract.container_key ?? contract.service_key),
+  };
+}
+
+// place lays the flow out and returns its cards by step key.
+function place({ steps, areas, containers }) {
+  const result = layout.layoutFlow(steps, areas, containers);
+  return { result, cards: new Map(result.cards.map((card) => [card.key, card])) };
+}
+
+// inBand returns where the card sits from the top of its band.
+function inBand(result, card) {
+  return card.y - result.bands.find((band) => band.key === card.band).y;
+}
+
+test("a step sits one column after the last step it follows, in the lane of its area", () => {
+  const { result, cards } = place(incident());
+  const where = (key) => {
+    const card = cards.get(key);
+    return [card.column, card.band, card.lane, card.row];
+  };
+  assert.deepEqual(where("webhook_arrives"), [0, "intake", "alert_ingestion", 0]);
+  assert.deepEqual(where("incident_opened"), [1, "intake", "alert_ingestion", 0]);
+  assert.deepEqual(where("jobs_dispatched"), [2, "correlator", "signal_correlation", 0]);
+  // Two workers follow the same step: one column, one above the other.
+  assert.deepEqual(where("diff_deploy_worker"), [3, "correlator", "signal_correlation", 0]);
+  assert.deepEqual(where("scan_traces_worker"), [3, "correlator", "signal_correlation", 1]);
+  // The step that follows both waits for the later of the two.
+  assert.deepEqual(where("bundle_published"), [4, "correlator", "signal_correlation", 0]);
+  assert.deepEqual(where("agent_triages"), [5, "commander", "autonomous_mitigation", 0]);
+  // The outcome and the branch that replaces it follow the same step.
+  assert.deepEqual(where("execute_rollback"), [6, "commander", "autonomous_mitigation", 0]);
+  assert.deepEqual(where("rollback_rejected"), [6, "commander", "autonomous_mitigation", 1]);
+
+  // Bands from top to bottom: Unassigned, then the services as listed.
+  assert.deepEqual(result.bands.map((band) => band.key), ["", "intake", "correlator", "commander"]);
+  assert.deepEqual(result.lanes.map((lane) => [lane.band, lane.key]), [
+    ["", ""],
+    ["intake", "alert_ingestion"],
+    ["correlator", "signal_correlation"],
+    ["commander", "autonomous_mitigation"],
+  ]);
+  // A lane is as high as the most steps it holds in one column.
+  const lane = (key) => result.lanes.find((item) => item.key === key).height;
+  assert.equal(lane("alert_ingestion"), 2 * layout.LANE_PADDING + layout.CARD_HEIGHT);
+  assert.equal(lane("signal_correlation"), 2 * layout.LANE_PADDING + 2 * layout.CARD_HEIGHT + layout.ROW_GAP);
+
+  // Cards do not overlap and stay inside their lane and the canvas.
+  for (const a of result.cards) {
+    const own = result.lanes.find((item) => item.key === a.lane && item.band === a.band);
+    assert.ok(a.y >= own.y && a.y + a.height <= own.y + own.height, a.key + " is outside its lane");
+    assert.ok(a.x >= layout.GUTTER && a.x + a.width <= result.width, a.key + " is outside the canvas");
+    for (const b of result.cards) {
+      const apart = a.key === b.key || a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+      assert.ok(apart, a.key + " overlaps " + b.key);
+    }
+  }
+  assert.equal(result.edges.length, 9, "one line per step followed");
+  assert.deepEqual(result.edges.filter((edge) => edge.to === "bundle_published").map((edge) => edge.from), [
+    "diff_deploy_worker",
+    "scan_traces_worker",
+  ]);
+});
+
+test("steps that belong to no area sit in the Unassigned band at the top", () => {
+  const flow = incident();
+  delete flow.steps[1].area_key;
+  flow.steps[2].area_key = "an_area_the_design_does_not_have";
+  const { result, cards } = place(flow);
+  for (const key of ["incident_opened", "jobs_dispatched"]) {
+    assert.deepEqual([cards.get(key).band, cards.get(key).lane], ["", ""], key);
+  }
+  assert.equal(result.bands[0].key, "");
+  assert.ok(cards.get("incident_opened").y < cards.get("webhook_arrives").y);
+});
+
+test("an area gets its band even when its service is not listed, after the listed ones", () => {
+  const flow = incident();
+  flow.areas.push({ key: "billing", title: "Billing", owned_state: [] });
+  flow.areas.push({ key: "audit", title: "Audit", owned_state: [], container_key: "ledger" });
+  const { result } = place(flow);
+  assert.deepEqual(result.bands.map((band) => band.key), ["", "intake", "correlator", "commander", "billing", "ledger"]);
+  assert.deepEqual(result.lanes.slice(-2).map((lane) => [lane.band, lane.key]), [
+    ["billing", "billing"],
+    ["ledger", "audit"],
+  ]);
+});
+
+test("changing what a step follows moves no card in an earlier column", () => {
+  const before = place(incident());
+  const flow = incident();
+  // The triage now also waits for the first worker directly: same column.
+  // The bundle no longer waits for the trace scan: it moves one column...
+  flow.steps.find((step) => step.key === "bundle_published").after = ["jobs_dispatched"];
+  const after = place(flow);
+  assert.equal(after.cards.get("bundle_published").column, 3);
+  for (const [key, card] of before.cards) {
+    if (card.column < 3) {
+      assert.deepEqual(after.cards.get(key), card, key + " moved");
+    }
+  }
+});
+
+test("adding a step moves no card inside another band, and no band above its own", () => {
+  const before = place(incident());
+  const flow = incident();
+  // A third worker in the correlator, beside the two others.
+  flow.steps.push({ ...flow.steps.find((step) => step.key === "scan_traces_worker"), key: "scan_logs_worker" });
+  const after = place(flow);
+  assert.deepEqual([after.cards.get("scan_logs_worker").column, after.cards.get("scan_logs_worker").row], [3, 2]);
+  const grown = layout.CARD_HEIGHT + layout.ROW_GAP;
+  for (const [key, card] of before.cards) {
+    const now = after.cards.get(key);
+    assert.equal(now.x, card.x, key + " moved sideways");
+    assert.equal(inBand(after.result, now), inBand(before.result, card), key + " moved inside its band");
+    // The bands above keep their place; the band below moves down one row.
+    assert.equal(now.y, card.band === "commander" ? card.y + grown : card.y, key);
+  }
+});
+
+test("a flow that loops, or names a step it does not have, still places every step", () => {
+  const { cards } = place({
+    steps: [
+      { key: "a", after: ["c", "missing"] },
+      { key: "b", after: ["a"] },
+      { key: "c", after: ["b"] },
+    ],
+    areas: [],
+    containers: [],
+  });
+  assert.deepEqual([...cards.keys()], ["a", "b", "c"]);
+  assert.deepEqual([cards.get("a").column, cards.get("b").column, cards.get("c").column], [0, 1, 2]);
+});
+
+test("a flow without steps has its bands and nothing else", () => {
+  const flow = incident();
+  const { result } = place({ ...flow, steps: [] });
+  assert.equal(result.cards.length, 0);
+  assert.equal(result.bands.length, 4);
+  assert.ok(result.height > 0);
+});
