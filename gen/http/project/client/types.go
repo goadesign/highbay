@@ -632,6 +632,8 @@ type ApplyUpdateUnprocessableResponseBody struct {
 type ProjectTeamRoleResponseBody struct {
 	// Trusted role.
 	Role *string `form:"role,omitempty" json:"role,omitempty" xml:"role,omitempty"`
+	// Scoped service key when this role is a service-slice builder.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 	// Stable Chorus handle and Highbay actor identity.
 	Handle *string `form:"handle,omitempty" json:"handle,omitempty" xml:"handle,omitempty"`
 	// True when this role is backed by a live or owned herdr-core (hc) terminal.
@@ -645,6 +647,9 @@ type ProjectTeamRoleResponseBody struct {
 type TeamRoleStateResponseBody struct {
 	// Registered role.
 	Role *string `form:"role,omitempty" json:"role,omitempty" xml:"role,omitempty"`
+	// Assigned service slice key when a multi-service builder worker is bound to
+	// one service.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 	// Registered Chorus handle.
 	Handle *string `form:"handle,omitempty" json:"handle,omitempty" xml:"handle,omitempty"`
 	// True when this role has a managed or attached herdr-core terminal that can
@@ -2096,8 +2101,8 @@ func ValidateProjectTeamRoleResponseBody(body *ProjectTeamRoleResponseBody) (err
 		err = goa.MergeErrors(err, goa.MissingFieldError("running", "body"))
 	}
 	if body.Role != nil {
-		if !(*body.Role == "guide" || *body.Role == "builder" || *body.Role == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"guide", "builder", "test_writer"}))
+		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer"}))
 		}
 	}
 	return
@@ -2119,8 +2124,8 @@ func validateProjectTeamRoleResponseBody(body *ProjectTeamRoleResponseBody, path
 		err = goa.MergeErrors(err, goa.MissingFieldError("running", path))
 	}
 	if body.Role != nil {
-		if !(*body.Role == "guide" || *body.Role == "builder" || *body.Role == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".role", *body.Role, []any{"guide", "builder", "test_writer"}))
+		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer"}))
 		}
 	}
 	return
@@ -2151,8 +2156,13 @@ func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err err
 		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
 	}
 	if body.Role != nil {
-		if !(*body.Role == "guide" || *body.Role == "builder" || *body.Role == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"guide", "builder", "test_writer"}))
+		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer"}))
+		}
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
 		}
 	}
 	if body.State != nil {
@@ -2203,8 +2213,13 @@ func validateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody, path str
 		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", path))
 	}
 	if body.Role != nil {
-		if !(*body.Role == "guide" || *body.Role == "builder" || *body.Role == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".role", *body.Role, []any{"guide", "builder", "test_writer"}))
+		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer"}))
+		}
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
 		}
 	}
 	if body.State != nil {

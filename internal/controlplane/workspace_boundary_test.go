@@ -35,6 +35,21 @@ type (
 		// message is the human-readable phase summary.
 		message string
 	}
+
+	// mcpResultFrame is the JSON-RPC tools/call response of an MCP request.
+	mcpResultFrame struct {
+		// ID is the JSON-RPC request ID the frame answers.
+		ID json.RawMessage `json:"id"`
+		// Result is the tool call outcome.
+		Result struct {
+			Content []struct {
+				Type string `json:"type"`
+				Text string `json:"text"`
+			} `json:"content"`
+			StructuredContent json.RawMessage `json:"structuredContent"`
+			IsError           bool            `json:"isError"`
+		} `json:"result"`
+	}
 )
 
 // TestBoundControlPlaneDefaultEvaluatorAndGeneratorIgnoreWorkspaceTMPDIRAndCleanOwnWork

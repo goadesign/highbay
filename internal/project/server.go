@@ -168,7 +168,8 @@ func (s *Server) Authenticate(r *http.Request) (controlplane.Principal, error) {
 		// A ticket signs one request only: the upgrade that opens its own
 		// role's terminal from the project's page.
 		grant, ok := s.team.tickets.grant(r.URL.Query().Get("ticket"), s.now())
-		if !ok || r.URL.Path != genhighbayserver.AttachRoleTerminalHighbayPath(grant.role) ||
+		if !ok || r.URL.Query().Get("service_key") != "" ||
+			r.URL.Path != genhighbayserver.AttachRoleTerminalHighbayPath(grant.role) ||
 			r.Header.Get("Origin") != s.state.Origin() {
 			return controlplane.Principal{}, errors.New("the terminal ticket is used, expired or not from the project's page")
 		}

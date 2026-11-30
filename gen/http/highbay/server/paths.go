@@ -288,3 +288,33 @@ func SetBuildPausedHighbayPath() string {
 func ReviewVerificationHighbayPath(runID string) string {
 	return fmt.Sprintf("/verifications/%v/review", runID)
 }
+
+// GetStudioSnapshotHighbayPath returns the URL path to the highbay service get_studio_snapshot HTTP endpoint.
+func GetStudioSnapshotHighbayPath() string {
+	return "/studio/snapshot"
+}
+
+// AnswerDecisionHighbayPath returns the URL path to the highbay service answer_decision HTTP endpoint.
+func AnswerDecisionHighbayPath(changeID string) string {
+	return fmt.Sprintf("/changes/%v/decisions/answer", changeID)
+}
+
+// DismissSkepticFindingHighbayPath returns the URL path to the highbay service dismiss_skeptic_finding HTTP endpoint.
+func DismissSkepticFindingHighbayPath(changeID string) string {
+	return fmt.Sprintf("/changes/%v/skeptic-findings/dismiss", changeID)
+}
+
+// SubmitDesignReviewHighbayPath returns the URL path to the highbay service submit_design_review HTTP endpoint.
+func SubmitDesignReviewHighbayPath(changeID string) string {
+	return fmt.Sprintf("/changes/%v/design-review", changeID)
+}
+
+// SaveDiagramLayoutHighbayPath returns the URL path to the highbay service save_diagram_layout HTTP endpoint.
+func SaveDiagramLayoutHighbayPath() string {
+	return "/studio/layout"
+}
+
+// WriteBaselineLayoutHighbayPath returns the URL path to the highbay service write_baseline_layout HTTP endpoint.
+func WriteBaselineLayoutHighbayPath() string {
+	return "/studio/layout/write"
+}

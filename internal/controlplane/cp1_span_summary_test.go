@@ -51,7 +51,7 @@ type (
 // duplicate change_id, and storage read and save faults, and checks each
 // span's highbay.public_summary text, its status (error only for storage
 // faults), and that no span attribute or event, and no saved diagnostic,
-// contains the caller's prompt, analysis text, ui_composition, design source,
+// contains the caller's prompt, analysis text, design source,
 // bearer token or host paths. Exported exception events of storage faults are
 // the operator's full error evidence and may name the cards directory.
 func TestCP1SpanSummariesAreCodeAuthoredAndExcludeRequestContent(t *testing.T) {
@@ -66,7 +66,6 @@ func TestCP1SpanSummariesAreCodeAuthoredAndExcludeRequestContent(t *testing.T) {
 	cardsDir := t.TempDir()
 	cp := newControlPlane(t, Options{CardsDir: cardsDir, WorkspaceDir: wsDir, TracerProvider: tp})
 
-	program := "root = DecisionWorkspace(\"private-ui-program-secret\", [])"
 	secretAnalysis := func() *genhighbay.CP1Analysis {
 		return &genhighbay.CP1Analysis{
 			Summary: "private-analysis-summary-secret",
@@ -78,7 +77,6 @@ func TestCP1SpanSummariesAreCodeAuthoredAndExcludeRequestContent(t *testing.T) {
 				ExpectedOutcome: "private-outcome-secret", VerificationKind: "deterministic",
 			}},
 			PreservedBehaviors: []string{"private-preserved-secret"},
-			UIComposition:      &program,
 		}
 	}
 	secretRevision := func(priorID string) *genhighbay.CP1RevisionAnalysis {
@@ -91,7 +89,6 @@ func TestCP1SpanSummariesAreCodeAuthoredAndExcludeRequestContent(t *testing.T) {
 			}},
 			RemovedExampleIds:  []string{},
 			PreservedBehaviors: []string{"private-preserved-secret"},
-			UIComposition:      &program,
 		}
 	}
 	propose := func(changeID string, analysis *genhighbay.CP1Analysis) (*genhighbay.ChangeCardResult, error) {

@@ -120,6 +120,10 @@ func GenerationDiagnostic(err error) string {
 			"In the folder that holds that go.mod, run: go get " + harnessStoryModule + "@" + story.version +
 			", then try again."
 	}
+	var upgrade *moduleUpgradeError
+	if errors.As(err, &upgrade) {
+		message += "\n" + upgrade.Error()
+	}
 	var output *commandOutputError
 	if errors.As(err, &output) && output.output != "" {
 		message += "\nOutput:\n" + output.paths.forCaller(output.output)
@@ -144,6 +148,9 @@ func FailedOnModule(err error) bool {
 		return false
 	}
 	if validation := (*snapshotValidationError)(nil); errors.As(err, &validation) {
+		return true
+	}
+	if upgrade := (*moduleUpgradeError)(nil); errors.As(err, &upgrade) {
 		return true
 	}
 	operation := (*phaseError)(nil)

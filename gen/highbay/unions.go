@@ -1584,6 +1584,7 @@ type Context struct {
 	reviseAnswers       *ReviseAnswersContext
 	architectureElement *ArchitectureElementContext
 	storyFlow           *StoryFlowContext
+	studioKey           *StudioKeyContext
 }
 
 // ContextKind records which Context branch is selected.
@@ -1600,6 +1601,8 @@ const (
 	ContextKindArchitectureElement ContextKind = "architecture_element"
 	// ContextKindStoryFlow identifies the story_flow branch.
 	ContextKindStoryFlow ContextKind = "story_flow"
+	// ContextKindStudioKey identifies the studio_key branch.
+	ContextKindStudioKey ContextKind = "studio_key"
 )
 
 // Kind returns the selected branch.
@@ -1727,6 +1730,30 @@ func (u *Context) SetStoryFlow(v *StoryFlowContext) {
 	}
 }
 
+// NewContextStudioKey constructs Context with the studio_key branch set.
+func NewContextStudioKey(v *StudioKeyContext) Context {
+	return Context{
+		kind:      ContextKindStudioKey,
+		studioKey: v,
+	}
+}
+
+// AsStudioKey returns the value when the studio_key branch is selected.
+func (u Context) AsStudioKey() (_ *StudioKeyContext, ok bool) {
+	if u.kind != ContextKindStudioKey {
+		return
+	}
+	return u.studioKey, true
+}
+
+// SetStudioKey selects the studio_key branch and stores v.
+func (u *Context) SetStudioKey(v *StudioKeyContext) {
+	*u = Context{
+		kind:      ContextKindStudioKey,
+		studioKey: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u Context) Validate() error {
 	_, err := u.Value()
@@ -1744,6 +1771,7 @@ func (u Context) Value() (any, error) {
 			string(ContextKindReviseAnswers),
 			string(ContextKindArchitectureElement),
 			string(ContextKindStoryFlow),
+			string(ContextKindStudioKey),
 		})
 	case ContextKindNewChange:
 		if u.newChange == nil {
@@ -1770,6 +1798,11 @@ func (u Context) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "Context")
 		}
 		return u.storyFlow, nil
+	case ContextKindStudioKey:
+		if u.studioKey == nil {
+			return nil, goa.MissingFieldError("value", "Context")
+		}
+		return u.studioKey, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(ContextKindNewChange),
@@ -1777,6 +1810,7 @@ func (u Context) Value() (any, error) {
 			string(ContextKindReviseAnswers),
 			string(ContextKindArchitectureElement),
 			string(ContextKindStoryFlow),
+			string(ContextKindStudioKey),
 		})
 	}
 }
@@ -1842,6 +1876,12 @@ func (u *Context) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetStoryFlow(v)
+	case string(ContextKindStudioKey):
+		var v *StudioKeyContext
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStudioKey(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "Context")
@@ -1852,6 +1892,7 @@ func (u *Context) UnmarshalJSON(data []byte) error {
 			string(ContextKindReviseAnswers),
 			string(ContextKindArchitectureElement),
 			string(ContextKindStoryFlow),
+			string(ContextKindStudioKey),
 		})
 	}
 	return nil

@@ -55,9 +55,9 @@ type (
 		Prompt string
 		// RevisionNote says what a revise_change revision changed and why; nil
 		// on a card propose_change made and on revisions saved before notes
-		// were recorded, which keeps their files unchanged. Like
-		// UIComposition, it is saved with the revision but is not part of
-		// RequestRevision, so revisions with the same content keep one digest.
+		// were recorded, which keeps their files unchanged. It is saved with
+		// the revision but is not part of RequestRevision, so revisions with
+		// the same content keep one digest.
 		RevisionNote *string `json:",omitempty"`
 		// Summary is the plain-English summary of requested behavior.
 		Summary string
@@ -73,8 +73,6 @@ type (
 		ConfirmedBy *string
 		// RequestRevision is the SHA-256 digest of the canonical versioned card.
 		RequestRevision string
-		// UIComposition is the optional OpenUI Lang decision view for this revision.
-		UIComposition *genhighbay.UICompositionItem
 		// Approval is the recorded Checkpoint 5 promotion approval for this revision.
 		Approval *savedApproval
 	}
@@ -364,7 +362,6 @@ func decodeRevision(
 		Stories:            storySummaryItemsOrNil(stories),
 		ConfirmedBy:        saved.ConfirmedBy,
 		RequestRevision:    saved.RequestRevision,
-		UIComposition:      saved.UIComposition,
 		Approval:           approvalItemOf(saved.Approval),
 	}
 	if card.Status != StatusNeedsConfirmation && card.Status != StatusConfirmed {
@@ -474,7 +471,6 @@ func savedCardOf(card *genhighbay.ChangeCardResult) *savedCard {
 		PreservedBehaviors: card.PreservedBehaviors,
 		ConfirmedBy:        card.ConfirmedBy,
 		RequestRevision:    card.RequestRevision,
-		UIComposition:      card.UIComposition,
 		Approval:           savedApprovalOf(card.Approval),
 	}
 }

@@ -5,7 +5,7 @@ go 1.27.3
 require (
 	github.com/anthropics/anthropic-sdk-go v1.84.0
 	github.com/goadesign/chorus v1.2.0
-	github.com/goadesign/highbay/story v0.0.0-20261125231720-7e4be2233e61
+	github.com/goadesign/highbay/story v0.0.0-20261129213426-ab9461376076
 	github.com/google/uuid v1.6.0
 	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674
 	github.com/openai/openai-go/v3 v3.108.0
@@ -21,7 +21,7 @@ require (
 	go.opentelemetry.io/proto/otlp v1.11.1
 	goa.design/goa-ai v0.90.1-0.20261111075239-0114fb9d40d3
 	goa.design/goa/v3 v3.36.1-0.20261127003656-164e9345c403
-	goa.design/model v1.16.12-0.20261127050201-b0d6898e1c22
+	goa.design/model v1.16.12-0.20261129233805-4fa27e55571b
 	goa.design/pulse v1.11.1
 	golang.org/x/mod v0.43.0
 	golang.org/x/sys v0.50.0

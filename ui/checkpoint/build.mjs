@@ -1,12 +1,11 @@
 // build.mjs derives ui/checkpoint/src/types.ts from the Goa-generated HTTP
 // contract (gen/http/openapi3.json): the request types, route table and
 // result types and validators for the operations available to the views page.
-// It then compiles the views page (React + OpenUI + shadcn/ui) into
+// It then compiles the views page (React + shadcn/ui + vendored ModelViewer) into
 // internal/controlplane/checkpoint.html, which the Highbay server serves at
-// /views, writes the SHA-256 digest of the page's one inline script to
+// /views, and writes the SHA-256 digest of the page's one inline script to
 // internal/controlplane/views_page_script_gen.go for the page's security
-// policy, and exports the OpenUI catalog prompt to
-// internal/goldenpath/decision_catalog.md.
+// policy.
 
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -23,8 +22,9 @@ const checkOnly = process.argv.includes("--check");
 const typesTsPath = path.join(__dirname, "src/types.ts");
 const checkpointHtmlPath = path.join(repoRoot, "internal/controlplane/checkpoint.html");
 const scriptHashPath = path.join(repoRoot, "internal/controlplane/views_page_script_gen.go");
-const decisionCatalogPath = path.join(repoRoot, "internal/goldenpath/decision_catalog.md");
 const openApiPath = path.join(repoRoot, "gen/http/openapi3.json");
+const goModPath = path.join(repoRoot, "go.mod");
+const vendorViewerDir = path.join(__dirname, "src/vendor/model-viewer");
 
 // PAGE_OPERATIONS lists, by OpenAPI operationId (service#method), every HTTP
 // operation the views page can send. Only these get a generated request type,
@@ -67,6 +67,11 @@ const PAGE_OPERATIONS = [
   "highbay#stop_live_target",
   "highbay#get_model_connection",
   "highbay#configure_model",
+  "highbay#get_studio_snapshot",
+  "highbay#answer_decision",
+  "highbay#dismiss_skeptic_finding",
+  "highbay#save_diagram_layout",
+  "highbay#write_baseline_layout",
 ];
 
 // WEBSOCKET_OPERATIONS lists every bidirectional WebSocket upgrade operation
@@ -170,7 +175,10 @@ function compactSchema(node, at, refs) {
       out.format = "date-time";
     } else if (node.type === "string" && node.format === "binary") {
       // Goa emits format: "binary" for dsl.Bytes, serialized as base64 strings in JSON frames.
-    } else if (!(node.type === "integer" && (node.format === "int64" || node.format === "int32"))) {
+    } else if (
+      !(node.type === "integer" && (node.format === "int64" || node.format === "int32")) &&
+      !(node.type === "number" && (node.format === "double" || node.format === "float"))
+    ) {
       throw new Error(`Unsupported format ${JSON.stringify(node.format)} at ${at}`);
     }
   }
@@ -740,25 +748,126 @@ export function is${name}(value: unknown): value is ${name} {
 `;
 }
 
-const stubCiInfoPlugin = {
-  name: "stub-ci-info",
-  setup(build) {
-    build.onResolve({ filter: /^ci-info$/ }, () => ({
-      path: "ci-info",
-      namespace: "stub-ci-info",
-    }));
-    build.onLoad({ filter: /.*/, namespace: "stub-ci-info" }, () => ({
-      contents: "export const id = null; export const isCI = false;",
-      loader: "js",
-    }));
-  },
-};
+// verifyVendoredModelViewer checks that when ui/checkpoint/src/vendor/model-viewer
+// is present, its manifest.json matches go.mod's goa.design/model version and
+// model-viewer.js SHA-256, and LICENSE.elk.txt accompanies it with EPL-2.0 text.
+function verifyVendoredModelViewer() {
+  const manifestPath = path.join(vendorViewerDir, "manifest.json");
+  if (!fs.existsSync(manifestPath)) {
+    return;
+  }
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  const viewerJsPath = path.join(vendorViewerDir, "model-viewer.js");
+  const licensePath = path.join(vendorViewerDir, "LICENSE.elk.txt");
+  if (!fs.existsSync(viewerJsPath)) {
+    throw new Error("missing ui/checkpoint/src/vendor/model-viewer/model-viewer.js");
+  }
+  if (!fs.existsSync(licensePath)) {
+    throw new Error("missing ui/checkpoint/src/vendor/model-viewer/LICENSE.elk.txt");
+  }
+  const licenseText = fs.readFileSync(licensePath, "utf8");
+  if (!licenseText.includes("Eclipse Public License")) {
+    throw new Error("LICENSE.elk.txt does not contain Eclipse Public License attribution");
+  }
+  const actualSha = crypto
+    .createHash("sha256")
+    .update(fs.readFileSync(viewerJsPath))
+    .digest("hex");
+  if (manifest.sha256 !== actualSha) {
+    throw new Error(
+      `model-viewer.js sha256 (${actualSha}) does not match manifest.json (${manifest.sha256})`
+    );
+  }
+  if (fs.existsSync(goModPath)) {
+    const goModText = fs.readFileSync(goModPath, "utf8");
+    const modelMatch = goModText.match(/^\s*goa\.design\/model\s+(\S+)/m);
+    const manifestVersion = manifest.modelVersion;
+    if (modelMatch && manifestVersion !== modelMatch[1]) {
+      throw new Error(
+        `model-viewer manifest.json modelVersion (${manifestVersion}) does not match go.mod goa.design/model (${modelMatch[1]})`
+      );
+    }
+  }
+}
+
+// verifyStudioFixtures checks every JSON file in ui/checkpoint/src/fixtures/
+// against the generated closed Zod validators in ui/checkpoint/src/types.ts.
+async function verifyStudioFixtures() {
+  if (!fs.existsSync(goModPath)) {
+    return;
+  }
+  const fixturesDir = path.join(__dirname, "src/fixtures");
+  if (!fs.existsSync(fixturesDir)) {
+    return;
+  }
+  const jsonFiles = fs.readdirSync(fixturesDir).filter((f) => f.endsWith(".json")).sort();
+  if (jsonFiles.length === 0) {
+    return;
+  }
+  const typesBundle = await esbuild.build({
+    entryPoints: [typesTsPath],
+    bundle: true,
+    write: false,
+    platform: "node",
+    format: "cjs",
+    target: ["node20"],
+  });
+  const req = createRequire(import.meta.url);
+  const mod = { exports: {} };
+  vm.runInNewContext(
+    "(function(exports, require, module) { " + typesBundle.outputFiles[0].text + "\n})",
+    {
+      console,
+      process,
+      Buffer,
+      TextEncoder,
+      TextDecoder,
+      URL,
+      Set,
+      Map,
+      WeakMap,
+      WeakSet,
+      Symbol,
+      Promise,
+      Object,
+      Array,
+      String,
+      Number,
+      Boolean,
+      RegExp,
+      Error,
+      TypeError,
+      Math,
+      Date,
+      JSON,
+    }
+  )(mod.exports, req, mod);
+
+  const { isStudioSnapshotResult, isChangeCardResult, isChangeBuild, isTeamSnapshot } = mod.exports;
+  for (const file of jsonFiles) {
+    const parsed = JSON.parse(fs.readFileSync(path.join(fixturesDir, file), "utf8"));
+    if (!isStudioSnapshotResult(parsed.studio)) {
+      throw new Error(`Fixture ${file} failed isStudioSnapshotResult validation`);
+    }
+    if (parsed.change !== null && !isChangeCardResult(parsed.change)) {
+      throw new Error(`Fixture ${file} failed isChangeCardResult validation`);
+    }
+    if (parsed.build !== null && !isChangeBuild(parsed.build)) {
+      throw new Error(`Fixture ${file} failed isChangeBuild validation`);
+    }
+    if (!isTeamSnapshot(parsed.team)) {
+      throw new Error(`Fixture ${file} failed isTeamSnapshot validation`);
+    }
+  }
+}
 
 async function buildArtifacts() {
+  verifyVendoredModelViewer();
   const generatedTypesTs = generateTypesModule(JSON.parse(fs.readFileSync(openApiPath, "utf8")));
   if (!checkOnly) {
     fs.writeFileSync(typesTsPath, generatedTypesTs, "utf8");
   }
+  await verifyStudioFixtures();
 
   const xtermCssPath = path.join(__dirname, "node_modules/@xterm/xterm/css/xterm.css");
   const xtermCss = fs.existsSync(xtermCssPath) ? fs.readFileSync(xtermCssPath, "utf8").trim() + "\n" : "";
@@ -772,11 +881,10 @@ async function buildArtifacts() {
     format: "iife",
     target: ["es2020"],
     minify: true,
-    legalComments: "none",
+    legalComments: "inline",
     define: {
       "process.env.NODE_ENV": '"production"',
     },
-    plugins: [stubCiInfoPlugin],
   });
 
   const rawJs = appBundle.outputFiles[0].text.trim();
@@ -837,66 +945,12 @@ ${stylesCss}
 </html>
 `;
 
-  const catalogBundle = await esbuild.build({
-    entryPoints: [path.join(__dirname, "src/openui/library.tsx")],
-    bundle: true,
-    write: false,
-    platform: "node",
-    format: "cjs",
-    target: ["node20"],
-    define: {
-      "process.env.NODE_ENV": '"production"',
-    },
-    plugins: [stubCiInfoPlugin],
-  });
-
-  const cjsCode = catalogBundle.outputFiles[0].text;
-  const req = createRequire(import.meta.url);
-  const mod = { exports: {} };
-  const wrapper = vm.runInNewContext(
-    "(function(exports, require, module, __filename, __dirname) { " + cjsCode + "\n})",
-    {
-      console,
-      process: { env: { NODE_ENV: "production", OPENUI_TELEMETRY_DISABLED: "1" } },
-      Buffer,
-      TextEncoder,
-      TextDecoder,
-      URL,
-      Set,
-      Map,
-      WeakMap,
-      WeakSet,
-      Symbol,
-      Promise,
-      Object,
-      Array,
-      String,
-      Number,
-      Boolean,
-      RegExp,
-      Error,
-      TypeError,
-      Math,
-      Date,
-      JSON,
-      setTimeout,
-      clearTimeout,
-      setInterval,
-      clearInterval,
-    }
-  );
-  wrapper(mod.exports, req, mod, "library.cjs", __dirname);
-  const catalogMarkdown = mod.exports.generateDecisionCatalogMarkdown().trim() + "\n";
-
   if (checkOnly) {
     const existingTypes = fs.existsSync(typesTsPath)
       ? fs.readFileSync(typesTsPath, "utf8")
       : "";
     const existingHtml = fs.existsSync(checkpointHtmlPath)
       ? fs.readFileSync(checkpointHtmlPath, "utf8")
-      : "";
-    const existingCatalog = fs.existsSync(decisionCatalogPath)
-      ? fs.readFileSync(decisionCatalogPath, "utf8")
       : "";
     const existingScriptHash = fs.existsSync(scriptHashPath)
       ? fs.readFileSync(scriptHashPath, "utf8")
@@ -913,21 +967,15 @@ ${stylesCss}
       console.error("ERROR: internal/controlplane/views_page_script_gen.go is out of date with checkpoint.html.");
       process.exit(1);
     }
-    if (existingCatalog !== catalogMarkdown) {
-      console.error("ERROR: internal/goldenpath/decision_catalog.md is out of date with ui/checkpoint/src/openui/library.tsx.");
-      process.exit(1);
-    }
-    console.log("OK: types.ts, checkpoint.html, views_page_script_gen.go, and decision_catalog.md are up to date.");
+    console.log("OK: types.ts, checkpoint.html, and views_page_script_gen.go are up to date.");
     return;
   }
 
   fs.mkdirSync(path.dirname(checkpointHtmlPath), { recursive: true });
-  fs.mkdirSync(path.dirname(decisionCatalogPath), { recursive: true });
   fs.writeFileSync(checkpointHtmlPath, html, "utf8");
   fs.writeFileSync(scriptHashPath, scriptHashGo, "utf8");
-  fs.writeFileSync(decisionCatalogPath, catalogMarkdown, "utf8");
   console.log(
-    `Built types.ts (${Buffer.byteLength(generatedTypesTs)} bytes), checkpoint.html (${Buffer.byteLength(html)} bytes), views_page_script_gen.go, and decision_catalog.md (${Buffer.byteLength(catalogMarkdown)} bytes).`
+    `Built types.ts (${Buffer.byteLength(generatedTypesTs)} bytes), checkpoint.html (${Buffer.byteLength(html)} bytes), and views_page_script_gen.go.`
   );
 }
 

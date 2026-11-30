@@ -197,15 +197,6 @@ var ModelConfigResult = Type("ModelConfigResult", func() {
 	})
 })
 
-// UICompositionItem is an optional caller-authored decision view for one
-// Change Card revision.
-var UICompositionItem = Type("UICompositionItem", func() {
-	Description("Caller-authored OpenUI Lang decision view for exactly one Change Card revision. It is presentation only: it is never hashed into request_revision, confirm_intent never reads it, and it describes the card only while composed_for_revision equals the card's request_revision.")
-	Attribute("program", String, "OpenUI Lang program from the analysis's ui_composition, exactly as the caller sent it. The server does not check it; the views page validates it and shows its error state, with the rest of the card still usable, when the program is not a valid composition.")
-	Attribute("composed_for_revision", String, "request_revision of the Change Card this program was composed for.")
-	Required("program", "composed_for_revision")
-})
-
 // ApprovalItem records a passed CP5 promotion check for one Change Card
 // revision.
 var ApprovalItem = Type("ApprovalItem", func() {
@@ -249,7 +240,10 @@ var ProposedRevisionItem = Type("ProposedRevisionItem", func() {
 	Attribute("preserved_behaviors", ArrayOf(String), "Existing contract invariants preserved by this change.")
 	Attribute("stories", ArrayOf(StorySummaryItem), "Evaluated domain Stories of this revision in declaration order; omitted when it has none. Included in its request_revision.")
 	Attribute("request_revision", String, "SHA-256 digest of this proposed revision: confirm_intent adopts it, decline_revision declines it, and revise_change replaces it when given this value.")
-	Attribute("ui_composition", UICompositionItem, "Decision view the guide composed for this revision in its analysis, when it sent one.")
+	Attribute("skeptic_status", String, "Skeptic review state for this proposed revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.", func() {
+		Enum("pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run")
+	})
+	Attribute("skeptic_findings", ArrayOf(SkepticFindingItem), "Findings submitted by the Skeptic for this revision or carried forward by target key.")
 	Attribute("draft_answers", MapOf(String, String), "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Present only while this proposal is the change's latest revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.")
 	Attribute("pending_answers", MapOf(String, String), "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Present only while this proposal is the change's latest revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.")
 	Attribute("changed_design_files", ArrayOf(String), "Paths of the design/*.go files that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.")
@@ -274,7 +268,10 @@ var ChangeCardResult = Type("ChangeCardResult", func() {
 	Attribute("stories", ArrayOf(StorySummaryItem), "Evaluated domain Stories adopted from refresh_story for this Change Card revision in declaration order; omitted when the card has no Stories. Included in request_revision.")
 	Attribute("confirmed_by", String, "User who confirmed the Change Card.")
 	Attribute("request_revision", String, "SHA-256 digest of the canonical versioned Change Card.")
-	Attribute("ui_composition", UICompositionItem, "Decision view the caller composed for this revision in its analysis, when it sent one. A confirm_intent that changes answers or examples returns the new revision without it.")
+	Attribute("skeptic_status", String, "Skeptic review state for this revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.", func() {
+		Enum("pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run")
+	})
+	Attribute("skeptic_findings", ArrayOf(SkepticFindingItem), "Findings submitted by the Skeptic for this revision or carried forward by target key.")
 	Attribute("approval", ApprovalItem, "Checkpoint 5 approval of this revision, present while suite_commit is still the tests' commit chosen for this revision and (when a promotion target is configured) the promotion target's current binary digests still equal artifacts on this read. It is absent before approve_merge succeeds, whenever the chosen tests' commit or the staged binary digests have changed since, and whenever a configured promotion target's staged binaries cannot be verified (see unverified_approval). It is never hashed into request_revision.")
 	Attribute("unverified_approval", UnverifiedApprovalItem, "Saved Checkpoint 5 approval of this revision when suite_commit still matches the chosen tests' commit and promotion settings are configured, but the staged binaries could not be verified on this read. At most one of approval or unverified_approval is set. It is never saved to disk or hashed into request_revision.")
 	Attribute("draft_answers", MapOf(String, String), "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.")
@@ -290,6 +287,9 @@ var ConfirmIntentPayload = Type("ConfirmIntentPayload", func() {
 	Attribute("request_revision", String, "Reviewed CP1 request_revision digest being confirmed.")
 	Attribute("answers", MapOf(String, String), "Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide first (send_team_message with a revise_answers context); the user confirms the revision that implements it.")
 	Attribute("examples", ArrayOf(ExampleItem), "The complete confirmed example table, including examples you edited or added. Keep an existing example's id when you edit it, and give an example you add a new, unique, non-blank id; ids are saved as sent.")
+	Attribute("waive_skeptic", Boolean, "When true, Agree without review waives an unstarted or still-running Skeptic pass and records skeptic_status as waived_while_running; already-landed needs_decision findings are never waived.", func() {
+		Default(false)
+	})
 	Required("change_id", "request_revision", "answers", "examples")
 })
 
@@ -425,6 +425,9 @@ var DraftOverridePayload = Type("DraftOverridePayload", func() {
 	Attribute("target_kind", String, "Override target kind (prompt_template or compiled_rule).", func() {
 		Enum("prompt_template", "compiled_rule")
 	})
+	Attribute("service_key", String, "Target service key when multiple services in a multi-binary live target expose prompt endpoints.", func() {
+		MinLength(1)
+	})
 	Attribute("prompt_id", String, "Registered prompt identifier when target_kind is prompt_template.")
 	Attribute("new_content", String, "Updated prompt template text or rule expression.")
 	Required("target_kind", "new_content")
@@ -483,20 +486,33 @@ var LiveTargetStarting = Type("LiveTargetStarting", func() {
 
 // LivePromptItem is one prompt whose draft a running live target accepted.
 var LivePromptItem = Type("LivePromptItem", func() {
-	Description("A prompt whose text the live target replaced with an accepted draft, and the version now in force. There is one entry per prompt: a later draft of the same prompt replaces it. The text itself is never returned.")
+	Description("A prompt whose text the live target replaced with an accepted draft, and the version now in force. There is one entry per (service_key, prompt_id): a later draft of the same prompt replaces it. The text itself is never returned.")
+	Attribute("service_key", String, "Service key owning this prompt in a multi-service live target.", func() {
+		MinLength(1)
+	})
 	Attribute("prompt_id", String, "Registered prompt identifier.")
 	Attribute("version", String, "Version of the text in force, as the live target returned it.")
 	Attribute("accepted_at", String, "When the live target first accepted the version in force. A later draft that the target answers with the same version, such as the same text sent again, keeps this time.", func() { Format(FormatDateTime) })
 	Required("prompt_id", "version", "accepted_at")
 })
 
+// LiveServiceTarget describes one running service process inside a multi-binary live target.
+var LiveServiceTarget = Type("LiveServiceTarget", func() {
+	Description("Loopback endpoint and discovered prompt IDs of one running service inside a live target.")
+	Attribute("service_key", String, "Service key declared in the system design.", func() { MinLength(1) })
+	Attribute("url", String, "Loopback origin of this service.")
+	Attribute("available_prompts", ArrayOf(String), "Registered prompt IDs advertised by GET /prompts on this service.")
+	Required("service_key", "url", "available_prompts")
+})
+
 // RunningLiveTarget is a live target that is running.
 var RunningLiveTarget = Type("RunningLiveTarget", func() {
 	Description("A running live target.")
 	Attribute("candidate_commit", String, "The commit it was built from.")
-	Attribute("url", String, "The origin it listens on, as its evaluator suite reported it.")
+	Attribute("url", String, "The primary edge origin it listens on, as its evaluator suite reported it.")
 	Attribute("started_at", String, "When it became ready.", func() { Format(FormatDateTime) })
-	Attribute("prompts", ArrayOf(LivePromptItem), "One entry per prompt whose draft it accepted, sorted by prompt_id; empty when none.")
+	Attribute("prompts", ArrayOf(LivePromptItem), "One entry per prompt whose draft it accepted, sorted by service_key and prompt_id; empty when none.")
+	Attribute("services", ArrayOf(LiveServiceTarget), "Per-service loopback origins and discovered prompt registries for multi-service live targets.")
 	Required("candidate_commit", "url", "started_at", "prompts")
 })
 
@@ -764,7 +780,7 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("golden_path", func() {
-		Description("Serve the Highbay Golden Path architecture playbook for Goa-AI agentic platforms, followed by the decision component catalog for the optional ui_composition of a propose_change or revise_change analysis.")
+		Description("Serve the Highbay Golden Path architecture playbook for Goa-AI multi-service agentic platforms.")
 		Result(String)
 		Resource("golden_path", "highbay://golden-path", "text/markdown")
 		HTTP(func() {
@@ -1168,6 +1184,7 @@ var _ = Service("highbay", func() {
 	buildMethods()
 	buildQueueMethods()
 	verificationReviewMethod()
+	studioMethods()
 })
 
 // builderCopyRefusals declares a builder tool's open-build and working-copy refusals.

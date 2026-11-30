@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|start-team-agents|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|open-views|merge-change|approve-and-merge|list-changes|wait-for-changes|start-build|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|set-build-queue|set-build-paused|review-verification)",
+		"highbay (golden-path|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|start-team-agents|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|open-views|merge-change|approve-and-merge|list-changes|wait-for-changes|start-build|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|set-build-queue|set-build-paused|review-verification|get-studio-snapshot|answer-decision|dismiss-skeptic-finding|submit-design-review|save-diagram-layout|write-baseline-layout)",
 	}
 }
 
@@ -182,19 +182,22 @@ func ParseEndpoint(
 		highbayStartTeamAgentsFlags    = flag.NewFlagSet("start-team-agents", flag.ExitOnError)
 		highbayStartTeamAgentsBodyFlag = new(cliStringFlag)
 
-		highbayRestartTeamRoleFlags    = flag.NewFlagSet("restart-team-role", flag.ExitOnError)
-		highbayRestartTeamRoleBodyFlag = new(cliStringFlag)
-		highbayRestartTeamRoleRoleFlag = new(cliStringFlag)
+		highbayRestartTeamRoleFlags          = flag.NewFlagSet("restart-team-role", flag.ExitOnError)
+		highbayRestartTeamRoleBodyFlag       = new(cliStringFlag)
+		highbayRestartTeamRoleRoleFlag       = new(cliStringFlag)
+		highbayRestartTeamRoleServiceKeyFlag = new(cliStringFlag)
 
-		highbayCreateTerminalTicketFlags    = flag.NewFlagSet("create-terminal-ticket", flag.ExitOnError)
-		highbayCreateTerminalTicketRoleFlag = new(cliStringFlag)
+		highbayCreateTerminalTicketFlags          = flag.NewFlagSet("create-terminal-ticket", flag.ExitOnError)
+		highbayCreateTerminalTicketRoleFlag       = new(cliStringFlag)
+		highbayCreateTerminalTicketServiceKeyFlag = new(cliStringFlag)
 
-		highbayAttachRoleTerminalFlags       = flag.NewFlagSet("attach-role-terminal", flag.ExitOnError)
-		highbayAttachRoleTerminalRoleFlag    = new(cliStringFlag)
-		highbayAttachRoleTerminalTicketFlag  = new(cliStringFlag)
-		highbayAttachRoleTerminalColsFlag    = highbayAttachRoleTerminalFlags.String("cols", "100", "")
-		highbayAttachRoleTerminalRowsFlag    = highbayAttachRoleTerminalFlags.String("rows", "30", "")
-		highbayAttachRoleTerminalObserveFlag = highbayAttachRoleTerminalFlags.String("observe", "false", "")
+		highbayAttachRoleTerminalFlags          = flag.NewFlagSet("attach-role-terminal", flag.ExitOnError)
+		highbayAttachRoleTerminalRoleFlag       = new(cliStringFlag)
+		highbayAttachRoleTerminalServiceKeyFlag = new(cliStringFlag)
+		highbayAttachRoleTerminalTicketFlag     = new(cliStringFlag)
+		highbayAttachRoleTerminalColsFlag       = highbayAttachRoleTerminalFlags.String("cols", "100", "")
+		highbayAttachRoleTerminalRowsFlag       = highbayAttachRoleTerminalFlags.String("rows", "30", "")
+		highbayAttachRoleTerminalObserveFlag    = highbayAttachRoleTerminalFlags.String("observe", "false", "")
 
 		highbayListTeamAgentOptionsFlags = flag.NewFlagSet("list-team-agent-options", flag.ExitOnError)
 
@@ -258,6 +261,27 @@ func ParseEndpoint(
 
 		highbayReviewVerificationFlags     = flag.NewFlagSet("review-verification", flag.ExitOnError)
 		highbayReviewVerificationRunIDFlag = new(cliStringFlag)
+
+		highbayGetStudioSnapshotFlags               = flag.NewFlagSet("get-studio-snapshot", flag.ExitOnError)
+		highbayGetStudioSnapshotChangeIDFlag        = new(cliStringFlag)
+		highbayGetStudioSnapshotRequestRevisionFlag = new(cliStringFlag)
+
+		highbayAnswerDecisionFlags        = flag.NewFlagSet("answer-decision", flag.ExitOnError)
+		highbayAnswerDecisionBodyFlag     = new(cliStringFlag)
+		highbayAnswerDecisionChangeIDFlag = new(cliStringFlag)
+
+		highbayDismissSkepticFindingFlags        = flag.NewFlagSet("dismiss-skeptic-finding", flag.ExitOnError)
+		highbayDismissSkepticFindingBodyFlag     = new(cliStringFlag)
+		highbayDismissSkepticFindingChangeIDFlag = new(cliStringFlag)
+
+		highbaySubmitDesignReviewFlags        = flag.NewFlagSet("submit-design-review", flag.ExitOnError)
+		highbaySubmitDesignReviewBodyFlag     = new(cliStringFlag)
+		highbaySubmitDesignReviewChangeIDFlag = new(cliStringFlag)
+
+		highbaySaveDiagramLayoutFlags    = flag.NewFlagSet("save-diagram-layout", flag.ExitOnError)
+		highbaySaveDiagramLayoutBodyFlag = new(cliStringFlag)
+
+		highbayWriteBaselineLayoutFlags = flag.NewFlagSet("write-baseline-layout", flag.ExitOnError)
 	)
 	projectAttachGuideFlags.Var(projectAttachGuideBodyFlag, "body", "")
 	projectExchangeBrowserLinkFlags.Var(projectExchangeBrowserLinkBodyFlag, "body", "")
@@ -286,8 +310,11 @@ func ParseEndpoint(
 	highbayStartTeamAgentsFlags.Var(highbayStartTeamAgentsBodyFlag, "body", "")
 	highbayRestartTeamRoleFlags.Var(highbayRestartTeamRoleBodyFlag, "body", "")
 	highbayRestartTeamRoleFlags.Var(highbayRestartTeamRoleRoleFlag, "role", "Registered role whose managed herdr-core terminal is being restarted.")
+	highbayRestartTeamRoleFlags.Var(highbayRestartTeamRoleServiceKeyFlag, "service-key", "")
 	highbayCreateTerminalTicketFlags.Var(highbayCreateTerminalTicketRoleFlag, "role", "Registered role whose terminal is opening.")
+	highbayCreateTerminalTicketFlags.Var(highbayCreateTerminalTicketServiceKeyFlag, "service-key", "")
 	highbayAttachRoleTerminalFlags.Var(highbayAttachRoleTerminalRoleFlag, "role", "Registered role whose herdr-core terminal is being attached.")
+	highbayAttachRoleTerminalFlags.Var(highbayAttachRoleTerminalServiceKeyFlag, "service-key", "")
 	highbayAttachRoleTerminalFlags.Var(highbayAttachRoleTerminalTicketFlag, "ticket", "")
 	highbayDismissTeamNoticeFlags.Var(highbayDismissTeamNoticeBodyFlag, "body", "")
 	highbayMergeChangeFlags.Var(highbayMergeChangeBodyFlag, "body", "")
@@ -310,6 +337,15 @@ func ParseEndpoint(
 	highbaySetBuildQueueFlags.Var(highbaySetBuildQueueBodyFlag, "body", "")
 	highbaySetBuildPausedFlags.Var(highbaySetBuildPausedBodyFlag, "body", "")
 	highbayReviewVerificationFlags.Var(highbayReviewVerificationRunIDFlag, "run-id", "Verification run identifier returned by verify_change.")
+	highbayGetStudioSnapshotFlags.Var(highbayGetStudioSnapshotChangeIDFlag, "change-id", "")
+	highbayGetStudioSnapshotFlags.Var(highbayGetStudioSnapshotRequestRevisionFlag, "request-revision", "")
+	highbayAnswerDecisionFlags.Var(highbayAnswerDecisionBodyFlag, "body", "")
+	highbayAnswerDecisionFlags.Var(highbayAnswerDecisionChangeIDFlag, "change-id", "Change Card identifier.")
+	highbayDismissSkepticFindingFlags.Var(highbayDismissSkepticFindingBodyFlag, "body", "")
+	highbayDismissSkepticFindingFlags.Var(highbayDismissSkepticFindingChangeIDFlag, "change-id", "Change Card identifier.")
+	highbaySubmitDesignReviewFlags.Var(highbaySubmitDesignReviewBodyFlag, "body", "")
+	highbaySubmitDesignReviewFlags.Var(highbaySubmitDesignReviewChangeIDFlag, "change-id", "Reviewed Change Card identifier.")
+	highbaySaveDiagramLayoutFlags.Var(highbaySaveDiagramLayoutBodyFlag, "body", "")
 
 	projectFlags.Usage = projectUsage
 	projectIdentityFlags.Usage = projectIdentityUsage
@@ -380,6 +416,12 @@ func ParseEndpoint(
 	highbaySetBuildQueueFlags.Usage = highbaySetBuildQueueUsage
 	highbaySetBuildPausedFlags.Usage = highbaySetBuildPausedUsage
 	highbayReviewVerificationFlags.Usage = highbayReviewVerificationUsage
+	highbayGetStudioSnapshotFlags.Usage = highbayGetStudioSnapshotUsage
+	highbayAnswerDecisionFlags.Usage = highbayAnswerDecisionUsage
+	highbayDismissSkepticFindingFlags.Usage = highbayDismissSkepticFindingUsage
+	highbaySubmitDesignReviewFlags.Usage = highbaySubmitDesignReviewUsage
+	highbaySaveDiagramLayoutFlags.Usage = highbaySaveDiagramLayoutUsage
+	highbayWriteBaselineLayoutFlags.Usage = highbayWriteBaselineLayoutUsage
 
 	if err := flag.CommandLine.Parse(os.Args[1:]); err != nil {
 		return nil, nil, err
@@ -619,6 +661,24 @@ func ParseEndpoint(
 			case "review-verification":
 				epf = highbayReviewVerificationFlags
 
+			case "get-studio-snapshot":
+				epf = highbayGetStudioSnapshotFlags
+
+			case "answer-decision":
+				epf = highbayAnswerDecisionFlags
+
+			case "dismiss-skeptic-finding":
+				epf = highbayDismissSkepticFindingFlags
+
+			case "submit-design-review":
+				epf = highbaySubmitDesignReviewFlags
+
+			case "save-diagram-layout":
+				epf = highbaySaveDiagramLayoutFlags
+
+			case "write-baseline-layout":
+				epf = highbayWriteBaselineLayoutFlags
+
 			}
 
 		}
@@ -758,13 +818,13 @@ func ParseEndpoint(
 				data, err = highbayc.BuildStartTeamAgentsPayload(highbayStartTeamAgentsBodyFlag.value)
 			case "restart-team-role":
 				endpoint = c.RestartTeamRole()
-				data, err = highbayc.BuildRestartTeamRolePayload(highbayRestartTeamRoleBodyFlag.value, highbayRestartTeamRoleRoleFlag.value)
+				data, err = highbayc.BuildRestartTeamRolePayload(highbayRestartTeamRoleBodyFlag.value, highbayRestartTeamRoleRoleFlag.value, highbayRestartTeamRoleServiceKeyFlag.value)
 			case "create-terminal-ticket":
 				endpoint = c.CreateTerminalTicket()
-				data, err = highbayc.BuildCreateTerminalTicketPayload(highbayCreateTerminalTicketRoleFlag.value)
+				data, err = highbayc.BuildCreateTerminalTicketPayload(highbayCreateTerminalTicketRoleFlag.value, highbayCreateTerminalTicketServiceKeyFlag.value)
 			case "attach-role-terminal":
 				endpoint = c.AttachRoleTerminal()
-				data, err = highbayc.BuildAttachRoleTerminalPayload(highbayAttachRoleTerminalRoleFlag.value, highbayAttachRoleTerminalTicketFlag.value, *highbayAttachRoleTerminalColsFlag, *highbayAttachRoleTerminalRowsFlag, *highbayAttachRoleTerminalObserveFlag)
+				data, err = highbayc.BuildAttachRoleTerminalPayload(highbayAttachRoleTerminalRoleFlag.value, highbayAttachRoleTerminalServiceKeyFlag.value, highbayAttachRoleTerminalTicketFlag.value, *highbayAttachRoleTerminalColsFlag, *highbayAttachRoleTerminalRowsFlag, *highbayAttachRoleTerminalObserveFlag)
 			case "list-team-agent-options":
 				endpoint = c.ListTeamAgentOptions()
 			case "dismiss-team-notice":
@@ -823,6 +883,23 @@ func ParseEndpoint(
 			case "review-verification":
 				endpoint = c.ReviewVerification()
 				data, err = highbayc.BuildReviewVerificationPayload(highbayReviewVerificationRunIDFlag.value)
+			case "get-studio-snapshot":
+				endpoint = c.GetStudioSnapshot()
+				data, err = highbayc.BuildGetStudioSnapshotPayload(highbayGetStudioSnapshotChangeIDFlag.value, highbayGetStudioSnapshotRequestRevisionFlag.value)
+			case "answer-decision":
+				endpoint = c.AnswerDecision()
+				data, err = highbayc.BuildAnswerDecisionPayload(highbayAnswerDecisionBodyFlag.value, highbayAnswerDecisionChangeIDFlag.value)
+			case "dismiss-skeptic-finding":
+				endpoint = c.DismissSkepticFinding()
+				data, err = highbayc.BuildDismissSkepticFindingPayload(highbayDismissSkepticFindingBodyFlag.value, highbayDismissSkepticFindingChangeIDFlag.value)
+			case "submit-design-review":
+				endpoint = c.SubmitDesignReview()
+				data, err = highbayc.BuildSubmitDesignReviewPayload(highbaySubmitDesignReviewBodyFlag.value, highbaySubmitDesignReviewChangeIDFlag.value)
+			case "save-diagram-layout":
+				endpoint = c.SaveDiagramLayout()
+				data, err = highbayc.BuildSaveDiagramLayoutPayload(highbaySaveDiagramLayoutBodyFlag.value)
+			case "write-baseline-layout":
+				endpoint = c.WriteBaselineLayout()
 			}
 		}
 	}
@@ -1023,7 +1100,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `Owns Highbay's software factory lifecycle across Checkpoint 1 intent and Story Change Cards, Checkpoint 2 C4 architecture and guardrail previews, Checkpoint 3 live target prompt overrides, Checkpoint 4 verification runs, Checkpoint 5 promotion approvals and merges, and the browser workspace's team conversation and terminal controls.`)
 	fmt.Fprintf(os.Stderr, "Usage:\n    %s [globalflags] highbay COMMAND [flags]\n\n", os.Args[0])
 	fmt.Fprintln(os.Stderr, "COMMAND:")
-	fmt.Fprintln(os.Stderr, `    golden-path: Serve the Highbay Golden Path architecture playbook for Goa-AI agentic platforms, followed by the decision component catalog for the optional ui_composition of a propose_change or revise_change analysis.`)
+	fmt.Fprintln(os.Stderr, `    golden-path: Serve the Highbay Golden Path architecture playbook for Goa-AI multi-service agentic platforms.`)
 	fmt.Fprintln(os.Stderr, `    propose-change: Save a new Checkpoint 1 Change Card from a feature request and the caller's analysis of it. Highbay checks the analysis's structure and cross-field rules, gives ambiguities the IDs <change_id>-ambiguity-NN and examples the IDs check_01, check_02, ... in list order, binds the card to the authenticated owner, and computes request_revision. With story_refresh_op_id, Highbay saves what that succeeded refresh_story operation evaluated: the draft's design, Stories, architecture, go.mod and made-from list; it reads no file. A project with a go.mod requires story_refresh_op_id for a new card; with neither a go.mod nor an op_id, the card records no design. An op_id whose refresh read the draft before the user dropped a build is refused with drafted_before_drop. Every card waits for user confirmation, including a card without ambiguities. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct.`)
 	fmt.Fprintln(os.Stderr, `    revise-change: Save the next revision of an existing Checkpoint 1 Change Card from the change's complete feature request as it now stands, a note saying what this revision changes and why, and the guide's analysis. Only the guide revises a change; only the user confirms or adopts a revision, with confirm_intent on the views page. The request is bound to the latest revision: the proposed revision's request_revision when one waits, otherwise the card's. On a card that was never confirmed, the new revision replaces it. On a confirmed card, the new revision is saved as the proposed revision beside the confirmed one, replacing any earlier proposal, and the confirmed revision stays in force with its answers, confirmation, approval, Stories and design source until the user adopts the proposal with confirm_intent or declines it. The analysis accounts for every example of the revision it revises exactly once, keeping or editing it through prior_id or dropping it through removed_example_ids. Highbay keeps the IDs of kept examples, gives new examples the lowest check_NN ID neither card uses, adopts the evaluated draft's design, Stories, architecture, go.mod and made-from list when story_refresh_op_id is given, without reading any file, or keeps every snapshot field of the revision it revises when it is omitted, even with zero Stories, and saves the new revision in needs_confirmation status for the user's review. A question whose text is unchanged keeps its ID, and a new question gets the lowest <change_id>-ambiguity-NN number neither revision uses. The answers the user chose on the revised revision bind the new one, or the request is refused: it must keep each question listed in pending_answers and name the answer as its draft_option, and on every question it keeps it must still accept the answer listed in draft_answers. The user's recorded answers, and the confirmed answers of an agreed revision, then carry over, as draft_answers, to every question whose text is unchanged and whose options and draft_option still accept them; a question that gains an option other than an answer the user was waiting for stays open, so the user answers it again. The new revision has no confirmed answers, confirmed_by or approval: earlier decisions otherwise carry over only where the analysis restates them in its summary, examples or preserved behaviors. The result is the change as get_change returns it. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct. A project with a go.mod refuses an omitted op_id when the revision being revised has no design. A refresh from before the user dropped a build is refused with drafted_before_drop.`)
 	fmt.Fprintln(os.Stderr, `    confirm-intent: Confirm or refine a Checkpoint 1 Change Card with the complete ambiguity answers and example table, or adopt the revision the guide proposed beside a confirmed card. Only the user's browser session calls it, from the views page; the guide revises with revise_change and never confirms. Naming the proposed revision's request_revision adopts it: its questions are answered, it becomes the confirmed revision in force under a new request_revision with no approval, and the proposal is gone. While a proposal waits, refining the confirmed revision is refused: adopt or decline the proposal first. Otherwise the request names the card's request_revision: changed answers or examples produce a new request_revision; unchanged ones return the card as it is, with a saved approval returned in approval only while its suite_commit is still the tests' commit chosen for this revision and either no promotion target is configured or its binary digests still match the promotion target's current binaries, or in unverified_approval when a promotion target is configured and cannot measure the candidate's binaries. A decision that no option expresses goes to the guide, which records it with revise_change; the user then confirms the resulting revision. The same holds for an option the draft does not implement: when a question names its draft_option, any other answer is refused until the guide has revised the change so the design, Story, examples and preserved behaviors implement it. Every confirmation drops the answers recorded on the change (draft_answers and pending_answers), including one that changes nothing on an agreed card. Confirming also queues the change to build at its agreed revision (see set_build_queue), unless the open build already built or is building that revision; when the queue cannot be saved, the confirmation is still saved and the error says so.`)
@@ -1079,6 +1156,12 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    set-build-queue: The user replaces the build queue's order on the views page. Highbay builds one change at a time: when no open build holds the queue and the queue is not paused, it starts the first queued change without a last_error at its pinned agreed revision, as start_build does. Confirming a change adds it to the end of the queue, or updates its pinned revision in place, and starting it removes it. Each listed change keeps its pinned revision, or pins its agreed revision when it was not queued; every listed change's last_error is cleared so the queue tries it again. Returns the change list, whose build_queue shows the result.`)
 	fmt.Fprintln(os.Stderr, `    set-build-paused: The user pauses or resumes the build queue on the views page. While paused, Highbay starts no queued change automatically; the open build and its agents keep working unless the user drops the build. Resuming lets the queue start its next change at once when no open build holds it. Returns the change list, whose build_paused shows the result.`)
 	fmt.Fprintln(os.Stderr, `    review-verification: Read one saved run for the authenticated user before approval: its existing builder-safe result, the Story recorded at acceptance and exact required-test mapping when known, and the owner's current approval observation. This read records no approval and changes no workflow state. Agents use get_verification instead.`)
+	fmt.Fprintln(os.Stderr, `    get-studio-snapshot: Return the 4-layer System Studio snapshot for repository HEAD (when change_id is omitted) or for a Change Card revision (in force or proposed).`)
+	fmt.Fprintln(os.Stderr, `    answer-decision: Record the user's answer to one Studio Decision Pin bound to seen_revision. If a concurrent Architect revision changed that Decision's options since seen_revision, the answer is recorded as options_updated requiring reconfirmation; if the chosen option differs from draft_option or is custom text, Highbay notifies the Architect to revise the draft and verifies the option's structural deltas on the transition.`)
+	fmt.Fprintln(os.Stderr, `    dismiss-skeptic-finding: Record the user's explicit dismissal reason for one landed Skeptic needs_decision finding on the Change Card.`)
+	fmt.Fprintln(os.Stderr, `    submit-design-review: Record the read-only Skeptic's domain, failure-mode, and trust-boundary review findings for a Change Card revision, carrying findings forward by target_key if a newer draft revision landed concurrently.`)
+	fmt.Fprintln(os.Stderr, `    save-diagram-layout: Save C4 node coordinates for view_key into the Change Card's server-owned layout map (merged key-by-key at merge_change) or into baseline_layout.json when viewing repository HEAD.`)
+	fmt.Fprintln(os.Stderr, `    write-baseline-layout: Write saved repository HEAD node coordinates from baseline_layout.json into diagram/layout.json when the project working tree is clean.`)
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Additional help:")
 	fmt.Fprintf(os.Stderr, "    %s highbay COMMAND --help\n", os.Args[0])
@@ -1090,7 +1173,7 @@ func highbayGoldenPathUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Serve the Highbay Golden Path architecture playbook for Goa-AI agentic platforms, followed by the decision component catalog for the optional ui_composition of a propose_change or revise_change analysis.`)
+	fmt.Fprintln(os.Stderr, `Serve the Highbay Golden Path architecture playbook for Goa-AI multi-service agentic platforms.`)
 
 	// Flags list
 
@@ -1114,7 +1197,7 @@ func highbayProposeChangeUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay propose-change --body '{\n      \"analysis\": {\n         \"ambiguities\": [\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            }\n         ],\n         \"examples\": [\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            }\n         ],\n         \"preserved_behaviors\": [\n            \"\U000daec5\",\n            \"\U00035e8c\",\n            \"\U000b1fe7\",\n            \"\U000a1062\"\n         ],\n         \"summary\": \"𘑧\",\n         \"ui_composition\": \"Sed maiores quas amet enim voluptatum.\"\n      },\n      \"change_id\": \"Omnis nesciunt vero aut.\",\n      \"prompt\": \"Deserunt pariatur distinctio occaecati aliquam.\",\n      \"story_refresh_op_id\": \"Est debitis enim reiciendis quisquam eos.\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay propose-change --body '{\n      \"analysis\": {\n         \"ambiguities\": [\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            }\n         ],\n         \"examples\": [\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            }\n         ],\n         \"preserved_behaviors\": [\n            \"\U000daec5\",\n            \"\U00035e8c\",\n            \"\U000b1fe7\",\n            \"\U000a1062\"\n         ],\n         \"summary\": \"𘑧\"\n      },\n      \"change_id\": \"Omnis nesciunt vero aut.\",\n      \"prompt\": \"Deserunt pariatur distinctio occaecati aliquam.\",\n      \"story_refresh_op_id\": \"Est debitis enim reiciendis quisquam eos.\"\n   }'")
 }
 
 func highbayReviseChangeUsage() {
@@ -1132,7 +1215,7 @@ func highbayReviseChangeUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay revise-change --body '{\n      \"analysis\": {\n         \"ambiguities\": [\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            }\n         ],\n         \"examples\": [\n            {\n               \"expected_outcome\": \"\U00010dd9\",\n               \"input_summary\": \"\U00090c97\",\n               \"prior_id\": \"p\",\n               \"scenario\": \"\U0007cc86\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U00010dd9\",\n               \"input_summary\": \"\U00090c97\",\n               \"prior_id\": \"p\",\n               \"scenario\": \"\U0007cc86\",\n               \"verification_kind\": \"model_judged\"\n            }\n         ],\n         \"preserved_behaviors\": [\n            \"\U0003e8fb\",\n            \"\U0005bd4d\",\n            \"\U000ae368\"\n         ],\n         \"removed_example_ids\": [\n            \"xi\",\n            \"ug\"\n         ],\n         \"summary\": \"\U00055e1a\",\n         \"ui_composition\": \"Aliquid ea quia tempora.\"\n      },\n      \"change_id\": \"Ad sed sit consectetur exercitationem.\",\n      \"prompt\": \"Recusandae voluptatem.\",\n      \"request_revision\": \"Dolores consequatur dicta minus.\",\n      \"revision_note\": \"Qui commodi voluptatem est sed neque.\",\n      \"story_refresh_op_id\": \"Sint laborum neque dolor sit qui.\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay revise-change --body '{\n      \"analysis\": {\n         \"ambiguities\": [\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            }\n         ],\n         \"examples\": [\n            {\n               \"expected_outcome\": \"\U00010dd9\",\n               \"input_summary\": \"\U00090c97\",\n               \"prior_id\": \"p\",\n               \"scenario\": \"\U0007cc86\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U00010dd9\",\n               \"input_summary\": \"\U00090c97\",\n               \"prior_id\": \"p\",\n               \"scenario\": \"\U0007cc86\",\n               \"verification_kind\": \"model_judged\"\n            }\n         ],\n         \"preserved_behaviors\": [\n            \"\U0003e8fb\",\n            \"\U0005bd4d\",\n            \"\U000ae368\"\n         ],\n         \"removed_example_ids\": [\n            \"xi\",\n            \"ug\"\n         ],\n         \"summary\": \"\U00055e1a\"\n      },\n      \"change_id\": \"Ad sed sit consectetur exercitationem.\",\n      \"prompt\": \"Recusandae voluptatem.\",\n      \"request_revision\": \"Dolores consequatur dicta minus.\",\n      \"revision_note\": \"Qui commodi voluptatem est sed neque.\",\n      \"story_refresh_op_id\": \"Sint laborum neque dolor sit qui.\"\n   }'")
 }
 
 func highbayConfirmIntentUsage() {
@@ -1150,7 +1233,7 @@ func highbayConfirmIntentUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay confirm-intent --body '{\n      \"answers\": {\n         \"Facilis placeat quas.\": \"Nostrum repellendus suscipit inventore reprehenderit explicabo.\",\n         \"Itaque aut.\": \"Quo ipsum ipsum odit.\"\n      },\n      \"change_id\": \"Non et dicta.\",\n      \"examples\": [\n         {\n            \"expected_outcome\": \"Excepturi at deleniti quia.\",\n            \"id\": \"Facilis minima.\",\n            \"input_summary\": \"Amet voluptate asperiores.\",\n            \"scenario\": \"Praesentium et harum sed.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"Excepturi at deleniti quia.\",\n            \"id\": \"Facilis minima.\",\n            \"input_summary\": \"Amet voluptate asperiores.\",\n            \"scenario\": \"Praesentium et harum sed.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"Excepturi at deleniti quia.\",\n            \"id\": \"Facilis minima.\",\n            \"input_summary\": \"Amet voluptate asperiores.\",\n            \"scenario\": \"Praesentium et harum sed.\",\n            \"verification_kind\": \"deterministic\"\n         }\n      ],\n      \"request_revision\": \"Et quod praesentium.\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay confirm-intent --body '{\n      \"answers\": {\n         \"Facilis placeat quas.\": \"Nostrum repellendus suscipit inventore reprehenderit explicabo.\",\n         \"Itaque aut.\": \"Quo ipsum ipsum odit.\"\n      },\n      \"change_id\": \"Non et dicta.\",\n      \"examples\": [\n         {\n            \"expected_outcome\": \"Excepturi at deleniti quia.\",\n            \"id\": \"Facilis minima.\",\n            \"input_summary\": \"Amet voluptate asperiores.\",\n            \"scenario\": \"Praesentium et harum sed.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"Excepturi at deleniti quia.\",\n            \"id\": \"Facilis minima.\",\n            \"input_summary\": \"Amet voluptate asperiores.\",\n            \"scenario\": \"Praesentium et harum sed.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"Excepturi at deleniti quia.\",\n            \"id\": \"Facilis minima.\",\n            \"input_summary\": \"Amet voluptate asperiores.\",\n            \"scenario\": \"Praesentium et harum sed.\",\n            \"verification_kind\": \"deterministic\"\n         }\n      ],\n      \"request_revision\": \"Et quod praesentium.\",\n      \"waive_skeptic\": false\n   }'")
 }
 
 func highbayGetChangeUsage() {
@@ -1222,7 +1305,7 @@ func highbayDraftOverrideUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay draft-override --body '{\n      \"new_content\": \"Debitis dolorum.\",\n      \"prompt_id\": \"Occaecati praesentium fuga nulla explicabo cupiditate.\",\n      \"target_kind\": \"compiled_rule\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay draft-override --body '{\n      \"new_content\": \"Debitis dolorum.\",\n      \"prompt_id\": \"Occaecati praesentium fuga nulla explicabo cupiditate.\",\n      \"service_key\": \"b\",\n      \"target_kind\": \"compiled_rule\"\n   }'")
 }
 
 func highbayStartLiveTargetUsage() {
@@ -1622,7 +1705,7 @@ func highbaySendTeamMessageUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay send-team-message --body '{\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"context\": {\n         \"type\": \"refine_change\",\n         \"value\": {\n            \"change_id\": \"0sb\",\n            \"request_revision\": \"9h4\"\n         }\n      },\n      \"guide_choice\": {\n         \"client\": \"gemini\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"reply_to\": 8303348737552024948,\n      \"text\": \"n9i\",\n      \"to\": \"team\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay send-team-message --body '{\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"context\": {\n         \"type\": \"refine_change\",\n         \"value\": {\n            \"change_id\": \"0sb\",\n            \"request_revision\": \"9h4\"\n         }\n      },\n      \"guide_choice\": {\n         \"client\": \"gemini\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"reply_to\": 8303348737552024948,\n      \"service_key\": \"pya\",\n      \"text\": \"n9i\",\n      \"to\": \"skeptic\"\n   }'")
 }
 
 func highbayStartTeamAgentsUsage() {
@@ -1640,7 +1723,7 @@ func highbayStartTeamAgentsUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay start-team-agents --body '{\n      \"choices\": {\n         \"test_writer\": {\n            \"client\": \"gemini\",\n            \"model\": \"Et voluptates occaecati consequatur eos.\",\n            \"program\": \"f\",\n            \"thinking\": \"Sapiente vero ut impedit.\",\n            \"yolo\": true\n         }\n      }\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay start-team-agents --body '{\n      \"choices\": {\n         \"guide\": {\n            \"client\": \"gemini\",\n            \"model\": \"Et voluptates occaecati consequatur eos.\",\n            \"program\": \"f\",\n            \"thinking\": \"Sapiente vero ut impedit.\",\n            \"yolo\": true\n         }\n      }\n   }'")
 }
 
 func highbayRestartTeamRoleUsage() {
@@ -1648,6 +1731,7 @@ func highbayRestartTeamRoleUsage() {
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay restart-team-role", os.Args[0])
 	fmt.Fprint(os.Stderr, " -body JSON")
 	fmt.Fprint(os.Stderr, " -role STRING")
+	fmt.Fprint(os.Stderr, " -service-key STRING")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -1657,16 +1741,18 @@ func highbayRestartTeamRoleUsage() {
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
 	fmt.Fprintln(os.Stderr, `    -role STRING: Registered role whose managed herdr-core terminal is being restarted.`)
+	fmt.Fprintln(os.Stderr, `    -service-key STRING: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay restart-team-role --body '{\n      \"choice\": {\n         \"client\": \"gemini\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      }\n   }' --role \"guide\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay restart-team-role --body '{\n      \"choice\": {\n         \"client\": \"gemini\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      }\n   }' --role \"skeptic\" --service-key \"vml\"")
 }
 
 func highbayCreateTerminalTicketUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay create-terminal-ticket", os.Args[0])
 	fmt.Fprint(os.Stderr, " -role STRING")
+	fmt.Fprint(os.Stderr, " -service-key STRING")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -1675,16 +1761,18 @@ func highbayCreateTerminalTicketUsage() {
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -role STRING: Registered role whose terminal is opening.`)
+	fmt.Fprintln(os.Stderr, `    -service-key STRING: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay create-terminal-ticket --role \"test_writer\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay create-terminal-ticket --role \"test_writer\" --service-key \"ia2\"")
 }
 
 func highbayAttachRoleTerminalUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay attach-role-terminal", os.Args[0])
 	fmt.Fprint(os.Stderr, " -role STRING")
+	fmt.Fprint(os.Stderr, " -service-key STRING")
 	fmt.Fprint(os.Stderr, " -ticket STRING")
 	fmt.Fprint(os.Stderr, " -cols INT")
 	fmt.Fprint(os.Stderr, " -rows INT")
@@ -1697,6 +1785,7 @@ func highbayAttachRoleTerminalUsage() {
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -role STRING: Registered role whose herdr-core terminal is being attached.`)
+	fmt.Fprintln(os.Stderr, `    -service-key STRING: `)
 	fmt.Fprintln(os.Stderr, `    -ticket STRING: `)
 	fmt.Fprintln(os.Stderr, `    -cols INT: `)
 	fmt.Fprintln(os.Stderr, `    -rows INT: `)
@@ -1704,7 +1793,7 @@ func highbayAttachRoleTerminalUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay attach-role-terminal --role \"guide\" --ticket \"e7j\" --cols 195 --rows 130 --observe false")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay attach-role-terminal --role \"test_writer\" --service-key \"wrz\" --ticket \"e7j\" --cols 195 --rows 130 --observe false")
 }
 
 func highbayListTeamAgentOptionsUsage() {
@@ -2083,4 +2172,118 @@ func highbayReviewVerificationUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay review-verification --run-id \"Sed consequuntur quibusdam consequatur eos.\"")
+}
+
+func highbayGetStudioSnapshotUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-studio-snapshot", os.Args[0])
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprint(os.Stderr, " -request-revision STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Return the 4-layer System Studio snapshot for repository HEAD (when change_id is omitted) or for a Change Card revision (in force or proposed).`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: `)
+	fmt.Fprintln(os.Stderr, `    -request-revision STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-studio-snapshot --change-id \"Delectus et cupiditate.\" --request-revision \"Labore nesciunt dolor incidunt autem provident.\"")
+}
+
+func highbayAnswerDecisionUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay answer-decision", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Record the user's answer to one Studio Decision Pin bound to seen_revision. If a concurrent Architect revision changed that Decision's options since seen_revision, the answer is recorded as options_updated requiring reconfirmation; if the chosen option differs from draft_option or is custom text, Highbay notifies the Architect to revise the draft and verifies the option's structural deltas on the transition.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: Change Card identifier.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay answer-decision --body '{\n      \"answer\": \"\U000b49b8\",\n      \"decision_key\": \"2dr\",\n      \"request_revision\": \"ee6056cae025eee97d87715c2fad747ba179a58d483a9982df42f7b3c1a56c87\",\n      \"seen_revision\": \"6a7576893d52c4d96bd3638030820a8ab324ad1164a84f888676e069e3bd3f51\"\n   }' --change-id \"h\"")
+}
+
+func highbayDismissSkepticFindingUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay dismiss-skeptic-finding", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Record the user's explicit dismissal reason for one landed Skeptic needs_decision finding on the Change Card.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: Change Card identifier.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay dismiss-skeptic-finding --body '{\n      \"finding_id\": \"e\",\n      \"reason\": \"pjl\",\n      \"request_revision\": \"57aac3c78b2a84bda6d8f8dbdb40022df4c59cb90301c25050a95eeab7bfa0bc\"\n   }' --change-id \"byr\"")
+}
+
+func highbaySubmitDesignReviewUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay submit-design-review", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Record the read-only Skeptic's domain, failure-mode, and trust-boundary review findings for a Change Card revision, carrying findings forward by target_key if a newer draft revision landed concurrently.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: Reviewed Change Card identifier.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay submit-design-review --body '{\n      \"findings\": [\n         {\n            \"skeptic_view\": \"f2f\",\n            \"status\": \"model_reviewed\",\n            \"target_key\": \"\U0008e6f7\",\n            \"title\": \"hcc\"\n         },\n         {\n            \"skeptic_view\": \"f2f\",\n            \"status\": \"model_reviewed\",\n            \"target_key\": \"\U0008e6f7\",\n            \"title\": \"hcc\"\n         },\n         {\n            \"skeptic_view\": \"f2f\",\n            \"status\": \"model_reviewed\",\n            \"target_key\": \"\U0008e6f7\",\n            \"title\": \"hcc\"\n         }\n      ],\n      \"reviewed_revision\": \"994fdf746705645fe42f047bb03e44a33140e381a51f9c9a341962e0210e1e9b\"\n   }' --change-id \"mp\"")
+}
+
+func highbaySaveDiagramLayoutUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay save-diagram-layout", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Save C4 node coordinates for view_key into the Change Card's server-owned layout map (merged key-by-key at merge_change) or into baseline_layout.json when viewing repository HEAD.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay save-diagram-layout --body '{\n      \"change_id\": \"Voluptas quod quis laborum praesentium repellat qui.\",\n      \"view_key\": \"o\",\n      \"view_layout_json\": \"ldl\"\n   }'")
+}
+
+func highbayWriteBaselineLayoutUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay write-baseline-layout", os.Args[0])
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Write saved repository HEAD node coordinates from baseline_layout.json into diagram/layout.json when the project working tree is clean.`)
+
+	// Flags list
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay write-baseline-layout")
 }

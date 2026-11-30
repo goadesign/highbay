@@ -65,6 +65,9 @@ func (c *ControlPlane) ConfirmIntent(ctx context.Context, p *genhighbay.ConfirmI
 	if p == nil || strings.TrimSpace(p.ChangeID) == "" || strings.TrimSpace(p.RequestRevision) == "" {
 		return nil, genhighbay.MakeUnprocessable(errors.New("change_id and request_revision are required"))
 	}
+	if p.WaiveSkeptic {
+		return nil, genhighbay.MakeUnprocessable(errors.New("Skeptic review waiver is not yet enabled on this server"))
+	}
 	record, changed, err := c.confirm(principal, p)
 	if err != nil {
 		return nil, err
@@ -488,10 +491,8 @@ func (c *ControlPlane) confirmLocked(principal Principal, p *genhighbay.ConfirmI
 	if err != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(fmt.Errorf("invalid confirmed examples: %w", err))
 	}
-	// confirmed carries no ui_composition: a composition describes only the
-	// revision it was composed for, and changed answers or examples produce a
-	// new revision. An unchanged submission returns existing, composition
-	// included, below.
+	// Changed answers or examples produce a new revision; an unchanged
+	// submission returns existing below.
 	confirmedBy := principal.ID
 	confirmed := &genhighbay.ChangeCardResult{
 		ChangeID:           existing.ChangeID,

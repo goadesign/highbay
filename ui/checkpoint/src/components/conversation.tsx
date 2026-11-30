@@ -231,6 +231,12 @@ export function describeComposerContext(
         "Journey: " +
         (ctx.value.flow_key !== undefined ? humanizeSlug(ctx.value.flow_key) : ctx.value.story)
       );
+    case "studio_key":
+      return (
+        humanizeSlug(ctx.value.target_kind) +
+        ": " +
+        humanizeSlug(ctx.value.target_key)
+      );
   }
 }
 
@@ -1849,6 +1855,8 @@ function recipientLabel(to: ComposerRecipient): string {
   switch (to) {
     case "guide":
       return "Architect";
+    case "skeptic":
+      return "Skeptic";
     case "builder":
       return "Builder";
     case "test_writer":
@@ -1862,6 +1870,8 @@ function recipientPlaceholder(to: ComposerRecipient): string {
   switch (to) {
     case "guide":
       return "Ask or steer the Architect… (Enter to send, ↑ for history)";
+    case "skeptic":
+      return "Message Skeptic… (Enter to send, ↑ for history)";
     case "builder":
       return "Message Builder… (Enter to send, ↑ for history)";
     case "test_writer":
@@ -1926,6 +1936,8 @@ function senderInitial(role: TeamMessage["sender_role"]): string {
       return "Y";
     case "guide":
       return "A";
+    case "skeptic":
+      return "S";
     case "builder":
       return "B";
     case "test_writer":

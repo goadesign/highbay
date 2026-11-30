@@ -373,7 +373,7 @@ var _ = Story("Order Lookup", func() {
 		require.NoError(t, os.MkdirAll(logDir, 0o750))
 		require.NoError(t, stageSnapshot(filepath.Join(buildDir, "target"), goaFiles))
 		gocmd := goCommand{bin: filepath.Join(tc.goroot, "bin", "go")}
-		selectedGoa, err := prepareHarnessModule(ctx, gocmd, buildDir, logDir, target, evalMod, evaluateProgram)
+		selectedGoa, err := prepareHarnessModule(ctx, gocmd, buildDir, logDir, target, evalMod, evaluateProgram, false)
 		require.NoError(t, err)
 		assert.Equal(t, preCompleteSourcesGoa, selectedGoa.Version)
 		_, storyErr := os.Stat(filepath.Join(buildDir, "story.go"))

@@ -34,9 +34,10 @@ import (
 type (
 	// programExecution supplies a harness's arguments and execution requirements.
 	programExecution struct {
-		args            func(stateDir string) []string
-		isGeneration    bool
-		resolveProtobuf func(context.Context) (string, error)
+		args                func(stateDir string) []string
+		isGeneration        bool
+		requireSystemMatrix bool
+		resolveProtobuf     func(context.Context) (string, error)
 	}
 
 	// Result holds the canonical declarations, C4 topology, agent policies,
@@ -505,11 +506,22 @@ func readSources(stateDir string) (_ map[string][]byte, err error) {
 func evaluate(
 	ctx context.Context, files map[string]string, workDir, buildCacheDir string,
 ) (Result, error) {
+	return evaluateWithMatrix(ctx, files, workDir, buildCacheDir, false)
+}
+
+// evaluateWithMatrix runs evaluate and optionally enforces the 4-layer System
+// Studio minimum module matrix and generator API probe before compilation.
+func evaluateWithMatrix(
+	ctx context.Context, files map[string]string, workDir, buildCacheDir string, requireSystemMatrix bool,
+) (Result, error) {
 	var res Result
 	_, err := runProgram(ctx, files, workDir, buildCacheDir, evaluateProgram,
-		programExecution{args: func(stateDir string) []string {
-			return []string{"-out", filepath.Join(stateDir, "evaluated.json")}
-		}},
+		programExecution{
+			requireSystemMatrix: requireSystemMatrix,
+			args: func(stateDir string) []string {
+				return []string{"-out", filepath.Join(stateDir, "evaluated.json")}
+			},
+		},
 		func(stateDir string) error {
 			rawJSON, err := os.ReadFile(filepath.Join(stateDir, "evaluated.json"))
 			if err != nil {
@@ -589,7 +601,9 @@ func runProgram(
 	}
 	gocmd := goCommand{bin: filepath.Join(tc.goroot, "bin", "go")}
 	phase = phaseLoadModules
-	goa, err = prepareHarnessModule(ctx, gocmd, buildDir, logDir, target, evalMod, program)
+	goa, err = prepareHarnessModule(
+		ctx, gocmd, buildDir, logDir, target, evalMod, program, execution.requireSystemMatrix,
+	)
 	if err != nil {
 		// A load that was canceled or timed out says nothing about the
 		// module's requirements.

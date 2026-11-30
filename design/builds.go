@@ -144,12 +144,37 @@ var BuildDropped = Type("BuildDropped", func() {
 	Required("kept_branches")
 })
 
+// BuilderSliceProgressItem reports one per-service implementation slice in an adaptive multi-service build.
+var BuilderSliceProgressItem = Type("BuilderSliceProgressItem", func() {
+	Description("Observed assignment, immutable base_generation, check verdict, and branch state of one service slice in a build.")
+	Attribute("service_key", String, "Service key under services/<service_key>/ owned by this slice.", func() { MinLength(1) })
+	Attribute("state", String, "Slice lifecycle state: queued, active, checked, or needs_changes.", func() {
+		Enum("queued", "active", "checked", "needs_changes")
+	})
+	Attribute("worker_handle", String, "Chorus handle of the Builder worker currently owning or having completed this slice.")
+	Attribute("branch", String, "Git branch where this slice commits its work.")
+	Attribute("base_generation", Int, "Immutable numbered base commit generation (highbay/base-<n>-g<k>) this slice is bound to.", func() {
+		Minimum(0)
+	})
+	Attribute("slice_commit", String, "Verified commit ID of this slice when state is checked.", func() {
+		Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")
+	})
+	Attribute("last_check_passed", Boolean, "Whether the latest completed check_project on this slice passed.")
+	Attribute("last_check_at", String, "Timestamp when the latest check_project on this slice completed.", func() { Format(FormatDateTime) })
+	Attribute("finding_count", Int, "Number of repair or check findings currently open on this slice.", func() { Minimum(0) })
+	Required("service_key", "state", "base_generation", "finding_count")
+})
+
 // StartedBuild is a change's build as the user started it.
 var StartedBuild = Type("StartedBuild", func() {
 	Description("The usable build the user started for a change, with the builder's assignment and the test writer's progress when one is used. A build started with only the builder remains usable while stored verification settings supply its tests.")
 	Attribute("request_revision", String, "Change Card revision the user built.")
 	Attribute("started_at", String, "When the user started this build.", func() { Format(FormatDateTime) })
 	Attribute("in_force", Boolean, "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; the assignments stay on the earlier revision until the user builds again.")
+	Attribute("base_generation", Int, "Current immutable numbered base generation (highbay/base-<n>-g<k>) of this build.", func() {
+		Minimum(0)
+	})
+	Attribute("slices", ArrayOf(BuilderSliceProgressItem), "Per-service Builder slice states for multi-service builds; empty for Tester-only flow/example builds.")
 	Attribute("builder", BuilderProgress, "The builder's assignment.")
 	Attribute("test_writer", TestWriterProgress, "The test writer's assignment.")
 	Attribute("required_test_count", Int, "Number of finished flows in the agreed Story. Zero means no test of this change's Story was required.", func() { Minimum(0) })

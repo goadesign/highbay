@@ -26,11 +26,6 @@ func saveProposedCardFixture(
 	}
 	card.RequestRevision, err = computeCanonicalRevision(card, owner, "")
 	require.NoError(t, err)
-	if analysis.UIComposition != nil {
-		card.UIComposition = &genhighbay.UICompositionItem{
-			Program: *analysis.UIComposition, ComposedForRevision: card.RequestRevision,
-		}
-	}
 	cp.mu.Lock()
 	defer cp.mu.Unlock()
 	_, exists, err := cp.cards.load(changeID)

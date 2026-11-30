@@ -1,9 +1,6 @@
-// Package cp1draft provides the single-owner React Context for the active
+// Package cp1draft provides the single-owner helpers for the active
 // Checkpoint 1 Change Card editor draft (answers and confirmation examples).
-// Both the authored shadcn CP1 inspector and all OpenUI decision components
-// read and mutate this single draft store by canonical item ID.
 
-import React, { createContext, useContext } from "react";
 import {
   AmbiguityQuestion,
   ChangeCardResult,
@@ -42,32 +39,6 @@ export function hasUnresolvedQuestionChoice(preservedDraft: PreservedDraft | nul
     preservedDraft !== null &&
     preservedDraft.items.some((item) => item.questionChoice !== undefined)
   );
-}
-
-export interface CP1DraftContextValue {
-  card: ChangeCardResult;
-  draftAnswers: Record<string, string>;
-  draftExamples: ExampleItem[];
-  rpcInFlight: boolean;
-  localExamplesEdited: boolean;
-  setAnswer: (ambiguityId: string, option: string) => void;
-  updatingQuestionIds?: ReadonlySet<string>;
-  questionSyncPending?: boolean;
-  questionErrorsById?: ReadonlyMap<string, string>;
-  customAnswerInputs?: Readonly<Record<string, string>>;
-  expandedInfoIds?: Readonly<Record<string, boolean>>;
-  onToggleQuestionInfo?: (ambiguityId: string, forceOpen?: boolean) => void;
-  onCustomInputChange?: (ambiguityId: string, value: string | undefined) => void;
-  onApplyCustomAnswer?: (ambiguityId: string) => void;
-  onRetryQuestionAnswer?: (ambiguityId: string) => void;
-}
-
-export const CP1DraftContext = createContext<CP1DraftContextValue | null>(null);
-
-// useCP1Draft returns the active CP1DraftContextValue or null if rendered
-// outside an active CP1 editor (such as during a standalone partial preview).
-export function useCP1Draft(): CP1DraftContextValue | null {
-  return useContext(CP1DraftContext);
 }
 
 // normalizeCustomChoice maps custom input text onto an existing option when

@@ -36,9 +36,9 @@ export function proposeWorkerChoices(
   savedChoices: Readonly<Record<string, RoleAgentChoice>>,
 ): WorkerChoices {
   const choices: WorkerChoices = {};
-  // Builder selection precedes test-writer selection even if the caller's role
-  // order differs, so a second family is preferred consistently.
-  for (const role of ["builder", "test_writer"] satisfies WorkerRole[]) {
+  // Builder selection precedes test-writer selection, and skeptic prefers a
+  // second family distinct from the guide so adversarial reviews stay independent.
+  for (const role of ["skeptic", "builder", "test_writer"] satisfies WorkerRole[]) {
     if (!roles.includes(role)) {
       continue;
     }
@@ -48,8 +48,13 @@ export function proposeWorkerChoices(
       continue;
     }
     const preferred = role === "builder" ? "codex" : "claude";
-    const builderFamily = role === "test_writer" ? choices.builder?.client : undefined;
-    const distinct = options.filter((option) => option.client !== builderFamily);
+    const avoidFamily =
+      role === "test_writer"
+        ? choices.builder?.client
+        : role === "skeptic"
+        ? savedChoices.guide?.client
+        : undefined;
+    const distinct = options.filter((option) => option.client !== avoidFamily);
     const candidates = distinct.length > 0 ? distinct : options;
     const option = candidates.find((candidate) => candidate.client === preferred) ?? candidates[0];
     if (option !== undefined) {

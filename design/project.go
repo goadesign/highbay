@@ -21,7 +21,8 @@ var ProjectIdentity = Type("ProjectIdentity", func() {
 // ProjectTeamRole is the observed state of one server-owned role.
 var ProjectTeamRole = Type("ProjectTeamRole", func() {
 	Description("Observed identity and terminal liveness of one registered project role.")
-	Attribute("role", String, "Trusted role.", func() { Enum("guide", "builder", "test_writer") })
+	Attribute("role", String, "Trusted role.", func() { Enum("guide", "skeptic", "builder", "test_writer") })
+	Attribute("service_key", String, "Scoped service key when this role is a service-slice builder.")
 	Attribute("handle", String, "Stable Chorus handle and Highbay actor identity.")
 	Attribute("has_terminal", Boolean, "True when this role is backed by a live or owned herdr-core (hc) terminal.")
 	Attribute("running", Boolean, "True when the role has a live hc agent terminal or active external Chorus presence.")

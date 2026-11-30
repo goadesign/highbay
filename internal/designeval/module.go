@@ -90,7 +90,7 @@ const (
 // its replacement if any, so a failed build can name it.
 func prepareHarnessModule(
 	ctx context.Context, gocmd goCommand, buildDir, logDir string,
-	target, evalMod *modfile.File, program harnessProgram,
+	target, evalMod *modfile.File, program harnessProgram, requireSystemMatrix bool,
 ) (listedModule, error) {
 	targetDir := filepath.Join(buildDir, "target")
 	loaded, err := gocmd.designModules(ctx, targetDir, filepath.Join(logDir, "target-load.log"))
@@ -186,6 +186,11 @@ func prepareHarnessModule(
 	}
 	if err := sameVersions(loaded, targetModules, harnessModules); err != nil {
 		return listedModule{}, err
+	}
+	if requireSystemMatrix {
+		if err := CheckSystemModuleCompatibility(ctx, gocmd, buildDir, logDir, evalMod, harnessModules); err != nil {
+			return listedModule{}, err
+		}
 	}
 	return harnessModules[harnessGoaModule], nil
 }

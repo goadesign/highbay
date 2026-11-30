@@ -1,0 +1,182 @@
+// This file tests authored contract path classification, ContractFilesClosure
+// boundaries, symlink-safe ReadSystemDesignFromRoot walking, and AffectedServices
+// derivation (Plan §1.3 & §3.2).
+package designeval
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+)
+
+func TestSystemContractPathClassification(t *testing.T) {
+	t.Parallel()
+
+	authoredCases := []struct {
+		path string
+		want bool
+	}{
+		{"design/design.go", true},
+		{"design/events.go", true},
+		{"design/stories/incidents.go", true},
+		{"services/intake/design/design.go", true},
+		{"diagram/model/model.go", true},
+		{"diagram/views.go", true},
+		{"docs/design/index.md", true},
+		{"docs/design/intake.md", true},
+		{"docs/design/decisions/rollback_gate.md", true},
+		{"docs/design.md", true},
+		{"diagram/design.json", false},
+		{"diagram/layout.json", false},
+		{"diagram/arch.svg", false},
+		{"gen/highbay_manifest.json", false},
+		{"services/intake/service.go", false},
+		{"services/intake/design/design_test.go", false},
+		{"design/code_gen.go", false},
+		{"go.mod", false},
+		{"docs/other/readme.md", false},
+	}
+	for _, tc := range authoredCases {
+		assert.Equal(t, tc.want, IsAuthoredDesignPath(tc.path), "IsAuthoredDesignPath(%q)", tc.path)
+	}
+
+	closureCases := []struct {
+		path string
+		want bool
+	}{
+		{"design/design.go", true},
+		{"services/intake/design/design.go", true},
+		{"diagram/model/model.go", true},
+		{"diagram/design.json", true},
+		{"gen/intake/service.go", true},
+		{"diagram/layout.json", false},
+		{"docs/design/index.md", false},
+		{"services/intake/service.go", false},
+		{"go.mod", false},
+	}
+	for _, tc := range closureCases {
+		assert.Equal(t, tc.want, IsContractClosurePath(tc.path), "IsContractClosurePath(%q)", tc.path)
+	}
+}
+
+func TestReadSystemDesignFromRootRejectsFileAndDirectorySymlinks(t *testing.T) {
+	t.Parallel()
+
+	// 1. File symlink inside design/ is rejected.
+	dir1 := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(dir1, "design"), 0o750))
+	require.NoError(t, os.WriteFile(filepath.Join(dir1, "outside.go"), []byte("package design\n"), 0o600))
+	require.NoError(t, os.Symlink(filepath.Join(dir1, "outside.go"), filepath.Join(dir1, "design", "link.go")))
+	r1, err := os.OpenRoot(dir1)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, r1.Close()) })
+	_, _, err = ReadSystemDesignFromRoot(r1)
+	require.ErrorContains(t, err, "cannot be a symlink")
+
+	// 2. Directory symlink at services/intake/design is rejected.
+	dir2 := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(dir2, "services", "intake"), 0o750))
+	require.NoError(t, os.MkdirAll(filepath.Join(dir2, "real-design"), 0o750))
+	require.NoError(t, os.Symlink(filepath.Join(dir2, "real-design"), filepath.Join(dir2, "services", "intake", "design")))
+	r2, err := os.OpenRoot(dir2)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, r2.Close()) })
+	_, _, err = ReadSystemDesignFromRoot(r2)
+	require.ErrorContains(t, err, "cannot be a symlink")
+}
+
+func TestAffectedServicesHandlesUnboundContainersDocsAndExamples(t *testing.T) {
+	t.Parallel()
+
+	intakeCtr := "intake"
+	correlatorCtr := "correlator"
+	triageArea := "triage"
+
+	baseFlow := func(expectVal string) *genhighbay.StudioFlowItem {
+		return &genhighbay.StudioFlowItem{
+			Key:      "mitigate",
+			Title:    "Mitigate",
+			Complete: true,
+			Steps: []*genhighbay.StudioFlowStepItem{
+				{
+					Key:        "open",
+					Kind:       "trigger",
+					Summary:    "Open",
+					AreaKey:    &triageArea,
+					Calls:      []*genhighbay.StudioFlowCallItem{{ServiceKey: "intake", Operation: "ingest_alert"}},
+					After:      []string{},
+					Publishes:  []*genhighbay.StudioFlowStreamEventItem{},
+					Dispatches: []*genhighbay.StudioFlowPoolJobItem{},
+					Processes:  []*genhighbay.StudioFlowPoolJobItem{},
+				},
+			},
+			Branches:  []*genhighbay.StudioFlowBranchItem{},
+			Decisions: []*genhighbay.StudioDecisionItem{},
+			Examples: []*genhighbay.StudioFlowExampleItem{
+				{
+					Key:              "ex1",
+					Title:            "Ex1",
+					Input:            "in",
+					StepValues:       map[string]string{},
+					Expect:           expectVal,
+					VerificationKind: "deterministic",
+				},
+			},
+		}
+	}
+
+	makeEval := func(expectVal string, unboundDraftSvc bool) *SystemEvaluation {
+		contracts := []*genhighbay.StudioServiceContractItem{
+			{
+				ServiceKey:   "intake",
+				ContainerKey: &intakeCtr,
+				Title:        "Intake",
+				Transports:   []string{"http"},
+				AreaKeys:     []string{triageArea},
+			},
+			{
+				ServiceKey:   "correlator",
+				ContainerKey: &correlatorCtr,
+				Title:        "Correlator",
+				Transports:   []string{"grpc", "pulse"},
+				AreaKeys:     []string{},
+			},
+		}
+		if unboundDraftSvc {
+			contracts = append(contracts, &genhighbay.StudioServiceContractItem{
+				ServiceKey: "draft_svc",
+				Title:      "Draft Svc",
+				Transports: []string{"grpc"},
+			})
+		}
+		return &SystemEvaluation{
+			ServiceContracts: contracts,
+			Flows:            []*genhighbay.StudioFlowItem{baseFlow(expectVal)},
+		}
+	}
+
+	before := makeEval("202 Accepted", false)
+	beforeFiles := map[string]string{
+		"docs/design/correlator.md": "# Correlator v1\n",
+	}
+
+	// Identical before/after derives 0 affected services.
+	assert.Empty(t, AffectedServices(before, makeEval("202 Accepted", false), beforeFiles, beforeFiles))
+
+	// Example update touching intake's hosted Area marks only intake.
+	assert.Equal(t, []string{"intake"}, AffectedServices(before, makeEval("200 OK", false), beforeFiles, beforeFiles))
+
+	// Updating docs/design/correlator.md marks only correlator.
+	afterDocFiles := map[string]string{
+		"docs/design/correlator.md": "# Correlator v2\n",
+	}
+	assert.Equal(t, []string{"correlator"}, AffectedServices(before, makeEval("202 Accepted", false), beforeFiles, afterDocFiles))
+
+	// Adding an unbound draft service (ContainerKey == nil) does not panic and marks draft_svc.
+	assert.Equal(t, []string{"draft_svc"}, AffectedServices(before, makeEval("202 Accepted", true), beforeFiles, beforeFiles))
+}

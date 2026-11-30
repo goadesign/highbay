@@ -37,6 +37,7 @@ export interface RoleChoiceFieldsProps {
 // Human role names remain separate from the generated wire values.
 const roleLabels: Record<TeamRoleState["role"], string> = {
   guide: "Architect",
+  skeptic: "Skeptic",
   builder: "Builder",
   test_writer: "Tester",
 };

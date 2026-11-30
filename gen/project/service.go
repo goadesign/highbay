@@ -209,6 +209,8 @@ type ProjectTeam struct {
 type ProjectTeamRole struct {
 	// Trusted role.
 	Role string
+	// Scoped service key when this role is a service-slice builder.
+	ServiceKey *string
 	// Stable Chorus handle and Highbay actor identity.
 	Handle string
 	// True when this role is backed by a live or owned herdr-core (hc) terminal.
@@ -238,6 +240,9 @@ type RoleAgentChoice struct {
 type TeamRoleState struct {
 	// Registered role.
 	Role string
+	// Assigned service slice key when a multi-service builder worker is bound to
+	// one service.
+	ServiceKey *string
 	// Registered Chorus handle.
 	Handle string
 	// True when this role has a managed or attached herdr-core terminal that can
@@ -542,6 +547,8 @@ func validatejsonProjectStatusTransport(value *jsonProjectStatusTransport) (err 
 type jsonProjectTeamRoleTransport struct {
 	// Trusted role.
 	Role *string `json:"role"`
+	// Scoped service key when this role is a service-slice builder.
+	ServiceKey *string `json:"service_key,omitempty"`
 	// Stable Chorus handle and Highbay actor identity.
 	Handle *string `json:"handle"`
 	// True when this role is backed by a live or owned herdr-core (hc) terminal.
@@ -569,8 +576,8 @@ func validatejsonProjectTeamRoleTransport(value *jsonProjectTeamRoleTransport) (
 		err = goa.MergeErrors(err, goa.MissingFieldError("running", "body"))
 	}
 	if value.Role != nil {
-		if !(*value.Role == "guide" || *value.Role == "builder" || *value.Role == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *value.Role, []any{"guide", "builder", "test_writer"}))
+		if !(*value.Role == "guide" || *value.Role == "skeptic" || *value.Role == "builder" || *value.Role == "test_writer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *value.Role, []any{"guide", "skeptic", "builder", "test_writer"}))
 		}
 	}
 	return err
@@ -666,6 +673,9 @@ func validatejsonRoleAgentChoiceTransport(value *jsonRoleAgentChoiceTransport) (
 type jsonTeamRoleStateTransport struct {
 	// Registered role.
 	Role *string `json:"role"`
+	// Assigned service slice key when a multi-service builder worker is bound to
+	// one service.
+	ServiceKey *string `json:"service_key,omitempty"`
 	// Registered Chorus handle.
 	Handle *string `json:"handle"`
 	// True when this role has a managed or attached herdr-core terminal that can
@@ -720,8 +730,13 @@ func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err 
 		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
 	}
 	if value.Role != nil {
-		if !(*value.Role == "guide" || *value.Role == "builder" || *value.Role == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *value.Role, []any{"guide", "builder", "test_writer"}))
+		if !(*value.Role == "guide" || *value.Role == "skeptic" || *value.Role == "builder" || *value.Role == "test_writer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *value.Role, []any{"guide", "skeptic", "builder", "test_writer"}))
+		}
+	}
+	if value.ServiceKey != nil {
+		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
 		}
 	}
 	if value.State != nil {
@@ -902,8 +917,13 @@ func validateProjectStatusOriginal(value *ProjectStatus) (err error) {
 
 // validateTeamRoleStateOriginal checks the original typed value before JSON conversion.
 func validateTeamRoleStateOriginal(value *TeamRoleState) (err error) {
-	if !(value.Role == "guide" || value.Role == "builder" || value.Role == "test_writer") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.role", value.Role, []any{"guide", "builder", "test_writer"}))
+	if !(value.Role == "guide" || value.Role == "skeptic" || value.Role == "builder" || value.Role == "test_writer") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.role", value.Role, []any{"guide", "skeptic", "builder", "test_writer"}))
+	}
+	if value.ServiceKey != nil {
+		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
+		}
 	}
 	if !(value.State == "not_started" || value.State == "ended" || value.State == "starting" || value.State == "needs_you" || value.State == "working" || value.State == "waiting" || value.State == "error" || value.State == "unknown") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"not_started", "ended", "starting", "needs_you", "working", "waiting", "error", "unknown"}))
@@ -957,8 +977,8 @@ func validateProjectTeamOriginal(value *ProjectTeam) (err error) {
 
 // validateProjectTeamRoleOriginal checks the original typed value before JSON conversion.
 func validateProjectTeamRoleOriginal(value *ProjectTeamRole) (err error) {
-	if !(value.Role == "guide" || value.Role == "builder" || value.Role == "test_writer") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.role", value.Role, []any{"guide", "builder", "test_writer"}))
+	if !(value.Role == "guide" || value.Role == "skeptic" || value.Role == "builder" || value.Role == "test_writer") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.role", value.Role, []any{"guide", "skeptic", "builder", "test_writer"}))
 	}
 	return err
 }
@@ -1510,6 +1530,7 @@ func EncodeProjectTeamRole(in *ProjectTeamRole) ([]byte, error) {
 	{
 		body = &jsonProjectTeamRoleTransport{
 			Role:        &in.Role,
+			ServiceKey:  in.ServiceKey,
 			Handle:      &in.Handle,
 			HasTerminal: &in.HasTerminal,
 			Running:     &in.Running,
@@ -1544,6 +1565,7 @@ func ValidateProjectTeamRoleValue(in *ProjectTeamRole) error {
 	{
 		body = &jsonProjectTeamRoleTransport{
 			Role:        &in.Role,
+			ServiceKey:  in.ServiceKey,
 			Handle:      &in.Handle,
 			HasTerminal: &in.HasTerminal,
 			Running:     &in.Running,
@@ -1582,6 +1604,7 @@ func DecodeProjectTeamRole(data []byte) (out *ProjectTeamRole, err error) {
 	{
 		out = &ProjectTeamRole{
 			Role:        *body.Role,
+			ServiceKey:  body.ServiceKey,
 			Handle:      *body.Handle,
 			HasTerminal: *body.HasTerminal,
 			Running:     *body.Running,
@@ -1697,6 +1720,7 @@ func EncodeTeamRoleState(in *TeamRoleState) ([]byte, error) {
 	{
 		body = &jsonTeamRoleStateTransport{
 			Role:            &in.Role,
+			ServiceKey:      in.ServiceKey,
 			Handle:          &in.Handle,
 			HasTerminal:     &in.HasTerminal,
 			TerminalManaged: &in.TerminalManaged,
@@ -1739,6 +1763,7 @@ func ValidateTeamRoleStateValue(in *TeamRoleState) error {
 	{
 		body = &jsonTeamRoleStateTransport{
 			Role:            &in.Role,
+			ServiceKey:      in.ServiceKey,
 			Handle:          &in.Handle,
 			HasTerminal:     &in.HasTerminal,
 			TerminalManaged: &in.TerminalManaged,
@@ -1785,6 +1810,7 @@ func DecodeTeamRoleState(data []byte) (out *TeamRoleState, err error) {
 	{
 		out = &TeamRoleState{
 			Role:            *body.Role,
+			ServiceKey:      body.ServiceKey,
 			Handle:          *body.Handle,
 			HasTerminal:     *body.HasTerminal,
 			TerminalManaged: *body.TerminalManaged,
@@ -1988,6 +2014,7 @@ func DecodeUpdateStatusResult(data []byte) (out *UpdateStatusResult, err error) 
 func decodeProjectTeamRoleTransportToProjectTeamRole(v *jsonProjectTeamRoleTransport) *ProjectTeamRole {
 	res := &ProjectTeamRole{
 		Role:        *v.Role,
+		ServiceKey:  v.ServiceKey,
 		Handle:      *v.Handle,
 		HasTerminal: *v.HasTerminal,
 		Running:     *v.Running,
@@ -2011,6 +2038,7 @@ func decodeRoleAgentChoiceTransportToRoleAgentChoice(v *jsonRoleAgentChoiceTrans
 func decodeTeamRoleStateTransportToTeamRoleState(v *jsonTeamRoleStateTransport) *TeamRoleState {
 	res := &TeamRoleState{
 		Role:            *v.Role,
+		ServiceKey:      v.ServiceKey,
 		Handle:          *v.Handle,
 		HasTerminal:     *v.HasTerminal,
 		TerminalManaged: *v.TerminalManaged,
@@ -2030,6 +2058,7 @@ func decodeTeamRoleStateTransportToTeamRoleState(v *jsonTeamRoleStateTransport) 
 func encodeProjectTeamRoleToProjectTeamRoleTransport(v *ProjectTeamRole) *jsonProjectTeamRoleTransport {
 	res := &jsonProjectTeamRoleTransport{
 		Role:        &v.Role,
+		ServiceKey:  v.ServiceKey,
 		Handle:      &v.Handle,
 		HasTerminal: &v.HasTerminal,
 		Running:     &v.Running,
@@ -2053,6 +2082,7 @@ func encodeRoleAgentChoiceToRoleAgentChoiceTransport(v *RoleAgentChoice) *jsonRo
 func encodeTeamRoleStateToTeamRoleStateTransport(v *TeamRoleState) *jsonTeamRoleStateTransport {
 	res := &jsonTeamRoleStateTransport{
 		Role:            &v.Role,
+		ServiceKey:      v.ServiceKey,
 		Handle:          &v.Handle,
 		HasTerminal:     &v.HasTerminal,
 		TerminalManaged: &v.TerminalManaged,
@@ -2452,6 +2482,13 @@ func validateProjectStatusJSONValue3(path string, value any, description string)
 			); err != nil {
 				return err
 			}
+		case "service_key":
+			if err := validateApplyUpdateResultJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Assigned service slice key when a multi-service builder worker is bound to one service.",
+			); err != nil {
+				return err
+			}
 		case "state":
 			if err := validateApplyUpdateResultJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -2476,6 +2513,7 @@ func validateProjectStatusJSONValue3(path string, value any, description string)
 				"handle",
 				"has_terminal",
 				"role",
+				"service_key",
 				"state",
 				"terminal_managed",
 			})
@@ -2695,12 +2733,20 @@ func validateProjectTeamJSONValue3(path string, value any, description string) e
 			); err != nil {
 				return err
 			}
+		case "service_key":
+			if err := validateApplyUpdateResultJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Scoped service key when this role is a service-slice builder.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"handle",
 				"has_terminal",
 				"role",
 				"running",
+				"service_key",
 			})
 		}
 	}
@@ -3171,6 +3217,11 @@ func checkProjectStatusTeamRoleStateValue(in *TeamRoleState, field string, activ
 		if !utf8.ValidString(string(in.Role)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "role", false))
 		}
+		if in.ServiceKey != nil {
+			if !utf8.ValidString(string(*in.ServiceKey)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "service_key", false))
+			}
+		}
 		if !utf8.ValidString(string(in.Handle)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "handle", false))
 		}
@@ -3284,6 +3335,11 @@ func checkProjectTeamProjectTeamRoleValue(in *ProjectTeamRole, field string, act
 	if in != nil {
 		if !utf8.ValidString(string(in.Role)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "role", false))
+		}
+		if in.ServiceKey != nil {
+			if !utf8.ValidString(string(*in.ServiceKey)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "service_key", false))
+			}
 		}
 		if !utf8.ValidString(string(in.Handle)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "handle", false))

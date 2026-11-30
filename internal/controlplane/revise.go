@@ -139,12 +139,6 @@ func (c *ControlPlane) ReviseChange(
 		return nil, err
 	}
 	revised.RequestRevision = rev
-	if p.Analysis.UIComposition != nil {
-		revised.UIComposition = &genhighbay.UICompositionItem{
-			Program:             *p.Analysis.UIComposition,
-			ComposedForRevision: rev,
-		}
-	}
 
 	// Phase 3: save under the write lock only if no other request changed the
 	// change since Phase 1.
@@ -393,7 +387,6 @@ func proposedRevisionItem(record storedChangeCard) (*genhighbay.ProposedRevision
 		PreservedBehaviors: card.PreservedBehaviors,
 		Stories:            card.Stories,
 		RequestRevision:    card.RequestRevision,
-		UIComposition:      card.UIComposition,
 		DraftAnswers:       draftAnswers,
 		PendingAnswers:     pendingAnswers,
 		ChangedDesignFiles: changed,
