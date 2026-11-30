@@ -228,7 +228,7 @@ await nativeStage("report-2", 2, "accepted", () => report(2),
   () => shownBuild("accepted", 2) && page.text(".studio-build-banner").includes("The Tester's tests are accepted"));
 const accepted = shownBuild("accepted", 2);
 expect(/^[a-f0-9]{40,64}$/.test(accepted.test_writer.tests.commit) && !accepted.builder.read && !accepted.test_writer.read, "acceptance did not record a commit and new unread assignments: " + JSON.stringify(accepted));
-await until(() => page.text(".studio-tester-not-judged") === accepted.test_writer.tests.not_judged, "the page overstated what acceptance proves");
+await until(() => page.text(".studio-tester-not-judged p") === accepted.test_writer.tests.not_judged, "the page overstated what acceptance proves");
 expect(accepted.test_writer.tests.not_judged.includes("did not judge what they assert"), "the server's acceptance did not say what it did not judge");
 expect(!page.$(".studio-tester-findings"), "the superseded finding stayed beside acceptance");
 await version("accepted");
