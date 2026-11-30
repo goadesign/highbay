@@ -5949,6 +5949,21 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/StudioSnapshotResult'
                             example:
+                                agreement:
+                                    blockers:
+                                        - kind: missing_flow_or_example
+                                          message: t4x
+                                          target_key: Delectus dicta excepturi quas molestiae veniam.
+                                        - kind: missing_flow_or_example
+                                          message: t4x
+                                          target_key: Delectus dicta excepturi quas molestiae veniam.
+                                        - kind: missing_flow_or_example
+                                          message: t4x
+                                          target_key: Delectus dicta excepturi quas molestiae veniam.
+                                        - kind: missing_flow_or_example
+                                          message: t4x
+                                          target_key: Delectus dicta excepturi quas molestiae veniam.
+                                    state: blocked
                                 areas:
                                     - container_key: Quis alias corrupti.
                                       description: Soluta ducimus pariatur et.
@@ -6117,20 +6132,22 @@ paths:
                                         At impedit nihil in molestias.: Deserunt harum id vitae est.
                                         Corrupti delectus rerum voluptas beatae.: Rerum magni numquam sunt.
                                         Maiores voluptate doloribus sunt ducimus.: Sunt labore.
-                                diagnostic_banner: Occaecati aut accusantium illum sit sit minima.
                                 diagnostics:
                                     - code: missing_service_doc
                                       file: Reiciendis molestias vitae qui ipsum omnis dignissimos.
+                                      flow_key: 3ro
                                       line: 8946358437192059606
                                       message: "0"
                                       target_key: Praesentium magnam et fugiat qui fugit.
                                     - code: missing_service_doc
                                       file: Reiciendis molestias vitae qui ipsum omnis dignissimos.
+                                      flow_key: 3ro
                                       line: 8946358437192059606
                                       message: "0"
                                       target_key: Praesentium magnam et fugiat qui fugit.
                                     - code: missing_service_doc
                                       file: Reiciendis molestias vitae qui ipsum omnis dignissimos.
+                                      flow_key: 3ro
                                       line: 8946358437192059606
                                       message: "0"
                                       target_key: Praesentium magnam et fugiat qui fugit.
@@ -26238,6 +26255,21 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/StudioSnapshotResult'
                             example:
+                                agreement:
+                                    blockers:
+                                        - kind: missing_flow_or_example
+                                          message: t4x
+                                          target_key: Delectus dicta excepturi quas molestiae veniam.
+                                        - kind: missing_flow_or_example
+                                          message: t4x
+                                          target_key: Delectus dicta excepturi quas molestiae veniam.
+                                        - kind: missing_flow_or_example
+                                          message: t4x
+                                          target_key: Delectus dicta excepturi quas molestiae veniam.
+                                        - kind: missing_flow_or_example
+                                          message: t4x
+                                          target_key: Delectus dicta excepturi quas molestiae veniam.
+                                    state: blocked
                                 areas:
                                     - container_key: Quis alias corrupti.
                                       description: Soluta ducimus pariatur et.
@@ -26403,25 +26435,28 @@ paths:
                                         At impedit nihil in molestias.: Deserunt harum id vitae est.
                                         Corrupti delectus rerum voluptas beatae.: Rerum magni numquam sunt.
                                         Maiores voluptate doloribus sunt ducimus.: Sunt labore.
-                                diagnostic_banner: Perferendis illo sequi porro.
                                 diagnostics:
                                     - code: missing_service_doc
                                       file: Reiciendis molestias vitae qui ipsum omnis dignissimos.
+                                      flow_key: 3ro
                                       line: 8946358437192059606
                                       message: "0"
                                       target_key: Praesentium magnam et fugiat qui fugit.
                                     - code: missing_service_doc
                                       file: Reiciendis molestias vitae qui ipsum omnis dignissimos.
+                                      flow_key: 3ro
                                       line: 8946358437192059606
                                       message: "0"
                                       target_key: Praesentium magnam et fugiat qui fugit.
                                     - code: missing_service_doc
                                       file: Reiciendis molestias vitae qui ipsum omnis dignissimos.
+                                      flow_key: 3ro
                                       line: 8946358437192059606
                                       message: "0"
                                       target_key: Praesentium magnam et fugiat qui fugit.
                                     - code: missing_service_doc
                                       file: Reiciendis molestias vitae qui ipsum omnis dignissimos.
+                                      flow_key: 3ro
                                       line: 8946358437192059606
                                       message: "0"
                                       target_key: Praesentium magnam et fugiat qui fugit.
@@ -42885,9 +42920,10 @@ components:
                     minLength: 1
                 view_layout_json:
                     type: string
-                    description: JSON-serialized SavedLayout object for view_key as reported by ModelViewer onSaveLayout.
+                    description: JSON-serialized ViewLayout object for view_key (element coordinates, edge bend points, and deleted flags) as reported by ModelViewer onSaveLayout.
                     example: ldl
                     minLength: 2
+                    maxLength: 1048576
             description: Request body for save_diagram_layout.
             example:
                 change_id: Voluptas quod quis laborum praesentium repellat qui.
@@ -46687,6 +46723,87 @@ components:
                 - name
                 - actors
                 - flows
+        StudioAgreementBlockerItem:
+            type: object
+            properties:
+                kind:
+                    type: string
+                    description: Blocker category.
+                    example: missing_flow_or_example
+                    enum:
+                        - evaluation_not_run
+                        - evaluation_failed
+                        - diagnostic
+                        - missing_specification
+                        - missing_flow_or_example
+                        - decision
+                        - review_note
+                        - skeptic_running
+                message:
+                    type: string
+                    description: Plain-English explanation of what needs attention before Agreement.
+                    example: t4x
+                    minLength: 1
+                target_key:
+                    type: string
+                    description: Decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.
+                    example: Delectus dicta excepturi quas molestiae veniam.
+            description: One server-evaluated condition blocking Agreement (or awaiting an in-progress Skeptic pass) on a proposed Studio revision.
+            example:
+                kind: missing_flow_or_example
+                message: t4x
+                target_key: Delectus dicta excepturi quas molestiae veniam.
+            required:
+                - kind
+                - message
+        StudioAgreementReadiness:
+            type: object
+            properties:
+                blockers:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/StudioAgreementBlockerItem'
+                    description: Ordered conditions blocking Agreement (or the single skeptic_running item when state is skeptic_running).
+                    example:
+                        - kind: missing_flow_or_example
+                          message: t4x
+                          target_key: Delectus dicta excepturi quas molestiae veniam.
+                        - kind: missing_flow_or_example
+                          message: t4x
+                          target_key: Delectus dicta excepturi quas molestiae veniam.
+                        - kind: missing_flow_or_example
+                          message: t4x
+                          target_key: Delectus dicta excepturi quas molestiae veniam.
+                        - kind: missing_flow_or_example
+                          message: t4x
+                          target_key: Delectus dicta excepturi quas molestiae veniam.
+                state:
+                    type: string
+                    description: ready when Agree & Build is enabled; skeptic_running when only Skeptic review is pending/running (Agree without review is enabled); blocked when non-waivable blockers remain.
+                    example: blocked
+                    enum:
+                        - ready
+                        - skeptic_running
+                        - blocked
+            description: Server-evaluated Agreement readiness for a proposed Studio revision so the browser never duplicates ConfirmIntent's gate rules.
+            example:
+                blockers:
+                    - kind: missing_flow_or_example
+                      message: t4x
+                      target_key: Delectus dicta excepturi quas molestiae veniam.
+                    - kind: missing_flow_or_example
+                      message: t4x
+                      target_key: Delectus dicta excepturi quas molestiae veniam.
+                    - kind: missing_flow_or_example
+                      message: t4x
+                      target_key: Delectus dicta excepturi quas molestiae veniam.
+                    - kind: missing_flow_or_example
+                      message: t4x
+                      target_key: Delectus dicta excepturi quas molestiae veniam.
+                state: blocked
+            required:
+                - state
+                - blockers
         StudioAreaItem:
             type: object
             properties:
@@ -47005,6 +47122,11 @@ components:
                     type: string
                     description: Repository-relative file path when known.
                     example: Reiciendis molestias vitae qui ipsum omnis dignissimos.
+                flow_key:
+                    type: string
+                    description: Enclosing Story Flow key when the diagnostic belongs to a Flow step or flow-scoped binding.
+                    example: 3ro
+                    minLength: 1
                 line:
                     type: integer
                     description: 1-based line number when known.
@@ -47024,6 +47146,7 @@ components:
             example:
                 code: missing_service_doc
                 file: Reiciendis molestias vitae qui ipsum omnis dignissimos.
+                flow_key: 3ro
                 line: 8946358437192059606
                 message: "0"
                 target_key: Praesentium magnam et fugiat qui fugit.
@@ -48825,6 +48948,8 @@ components:
         StudioSnapshotResult:
             type: object
             properties:
+                agreement:
+                    $ref: '#/components/schemas/StudioAgreementReadiness'
                 areas:
                     type: array
                     items:
@@ -48979,10 +49104,6 @@ components:
                           step_key: At impedit dolor eos.
                 design_docs:
                     $ref: '#/components/schemas/StudioDesignDocsItem'
-                diagnostic_banner:
-                    type: string
-                    description: 1-click error summary when refresh_state is failed or succeeded_with_diagnostics.
-                    example: Perferendis illo sequi porro.
                 diagnostics:
                     type: array
                     items:
@@ -48991,21 +49112,25 @@ components:
                     example:
                         - code: missing_service_doc
                           file: Reiciendis molestias vitae qui ipsum omnis dignissimos.
+                          flow_key: 3ro
                           line: 8946358437192059606
                           message: "0"
                           target_key: Praesentium magnam et fugiat qui fugit.
                         - code: missing_service_doc
                           file: Reiciendis molestias vitae qui ipsum omnis dignissimos.
+                          flow_key: 3ro
                           line: 8946358437192059606
                           message: "0"
                           target_key: Praesentium magnam et fugiat qui fugit.
                         - code: missing_service_doc
                           file: Reiciendis molestias vitae qui ipsum omnis dignissimos.
+                          flow_key: 3ro
                           line: 8946358437192059606
                           message: "0"
                           target_key: Praesentium magnam et fugiat qui fugit.
                         - code: missing_service_doc
                           file: Reiciendis molestias vitae qui ipsum omnis dignissimos.
+                          flow_key: 3ro
                           line: 8946358437192059606
                           message: "0"
                           target_key: Praesentium magnam et fugiat qui fugit.
@@ -50466,6 +50591,21 @@ components:
                           tick_index: 5958901753687258857
             description: Complete 4-layer System Studio snapshot for repository HEAD, an active Change Card revision, or a waiting proposed revision.
             example:
+                agreement:
+                    blockers:
+                        - kind: missing_flow_or_example
+                          message: t4x
+                          target_key: Delectus dicta excepturi quas molestiae veniam.
+                        - kind: missing_flow_or_example
+                          message: t4x
+                          target_key: Delectus dicta excepturi quas molestiae veniam.
+                        - kind: missing_flow_or_example
+                          message: t4x
+                          target_key: Delectus dicta excepturi quas molestiae veniam.
+                        - kind: missing_flow_or_example
+                          message: t4x
+                          target_key: Delectus dicta excepturi quas molestiae veniam.
+                    state: blocked
                 areas:
                     - container_key: Quis alias corrupti.
                       description: Soluta ducimus pariatur et.
@@ -50631,25 +50771,28 @@ components:
                         At impedit nihil in molestias.: Deserunt harum id vitae est.
                         Corrupti delectus rerum voluptas beatae.: Rerum magni numquam sunt.
                         Maiores voluptate doloribus sunt ducimus.: Sunt labore.
-                diagnostic_banner: Perferendis illo sequi porro.
                 diagnostics:
                     - code: missing_service_doc
                       file: Reiciendis molestias vitae qui ipsum omnis dignissimos.
+                      flow_key: 3ro
                       line: 8946358437192059606
                       message: "0"
                       target_key: Praesentium magnam et fugiat qui fugit.
                     - code: missing_service_doc
                       file: Reiciendis molestias vitae qui ipsum omnis dignissimos.
+                      flow_key: 3ro
                       line: 8946358437192059606
                       message: "0"
                       target_key: Praesentium magnam et fugiat qui fugit.
                     - code: missing_service_doc
                       file: Reiciendis molestias vitae qui ipsum omnis dignissimos.
+                      flow_key: 3ro
                       line: 8946358437192059606
                       message: "0"
                       target_key: Praesentium magnam et fugiat qui fugit.
                     - code: missing_service_doc
                       file: Reiciendis molestias vitae qui ipsum omnis dignissimos.
+                      flow_key: 3ro
                       line: 8946358437192059606
                       message: "0"
                       target_key: Praesentium magnam et fugiat qui fugit.

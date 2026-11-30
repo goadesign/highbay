@@ -1752,6 +1752,9 @@ func BuildSaveDiagramLayoutPayload(highbaySaveDiagramLayoutBody *string) (*highb
 		if utf8.RuneCountInString(body.ViewLayoutJSON) < 2 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.view_layout_json", body.ViewLayoutJSON, utf8.RuneCountInString(body.ViewLayoutJSON), 2, true))
 		}
+		if utf8.RuneCountInString(body.ViewLayoutJSON) > 1048576 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.view_layout_json", body.ViewLayoutJSON, utf8.RuneCountInString(body.ViewLayoutJSON), 1048576, false))
+		}
 		if err != nil {
 			return nil, err
 		}

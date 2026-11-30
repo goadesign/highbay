@@ -405,8 +405,8 @@ type SaveDiagramLayoutRequestBody struct {
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 	// C4 view key.
 	ViewKey *string `form:"view_key,omitempty" json:"view_key,omitempty" xml:"view_key,omitempty"`
-	// JSON-serialized SavedLayout object for view_key as reported by ModelViewer
-	// onSaveLayout.
+	// JSON-serialized ViewLayout object for view_key (element coordinates, edge
+	// bend points, and deleted flags) as reported by ModelViewer onSaveLayout.
 	ViewLayoutJSON *string `form:"view_layout_json,omitempty" json:"view_layout_json,omitempty" xml:"view_layout_json,omitempty"`
 }
 
@@ -1819,9 +1819,6 @@ type GetStudioSnapshotResponseBody struct {
 	// True when the latest draft evaluation failed and the canvas retains the last
 	// valid twin.
 	Stale bool `form:"stale" json:"stale" xml:"stale"`
-	// 1-click error summary when refresh_state is failed or
-	// succeeded_with_diagnostics.
-	DiagnosticBanner *string `form:"diagnostic_banner,omitempty" json:"diagnostic_banner,omitempty" xml:"diagnostic_banner,omitempty"`
 	// Structured 4-layer evaluation diagnostics.
 	Diagnostics []*StudioDesignDiagnosticItemResponseBody `form:"diagnostics" json:"diagnostics" xml:"diagnostics"`
 	// Generated goa.design/model JSON string consumed directly by ModelViewer.
@@ -1843,6 +1840,8 @@ type GetStudioSnapshotResponseBody struct {
 	SkepticStatus string `form:"skeptic_status" json:"skeptic_status" xml:"skeptic_status"`
 	// Server-owned Skeptic findings.
 	SkepticFindings []*SkepticFindingItemResponseBody `form:"skeptic_findings" json:"skeptic_findings" xml:"skeptic_findings"`
+	// Server-evaluated Agreement gate readiness when subject_kind is proposal.
+	Agreement *StudioAgreementReadinessResponseBody `form:"agreement,omitempty" json:"agreement,omitempty" xml:"agreement,omitempty"`
 	// Compiled Step-through TraceTicks across Flows, Branches, and Examples.
 	TraceTicks []*TraceTickItemResponseBody `form:"trace_ticks" json:"trace_ticks" xml:"trace_ticks"`
 	// Per-service Contract Sheet summaries.
@@ -1874,9 +1873,6 @@ type AnswerDecisionResponseBody struct {
 	// True when the latest draft evaluation failed and the canvas retains the last
 	// valid twin.
 	Stale bool `form:"stale" json:"stale" xml:"stale"`
-	// 1-click error summary when refresh_state is failed or
-	// succeeded_with_diagnostics.
-	DiagnosticBanner *string `form:"diagnostic_banner,omitempty" json:"diagnostic_banner,omitempty" xml:"diagnostic_banner,omitempty"`
 	// Structured 4-layer evaluation diagnostics.
 	Diagnostics []*StudioDesignDiagnosticItemResponseBody `form:"diagnostics" json:"diagnostics" xml:"diagnostics"`
 	// Generated goa.design/model JSON string consumed directly by ModelViewer.
@@ -1898,6 +1894,8 @@ type AnswerDecisionResponseBody struct {
 	SkepticStatus string `form:"skeptic_status" json:"skeptic_status" xml:"skeptic_status"`
 	// Server-owned Skeptic findings.
 	SkepticFindings []*SkepticFindingItemResponseBody `form:"skeptic_findings" json:"skeptic_findings" xml:"skeptic_findings"`
+	// Server-evaluated Agreement gate readiness when subject_kind is proposal.
+	Agreement *StudioAgreementReadinessResponseBody `form:"agreement,omitempty" json:"agreement,omitempty" xml:"agreement,omitempty"`
 	// Compiled Step-through TraceTicks across Flows, Branches, and Examples.
 	TraceTicks []*TraceTickItemResponseBody `form:"trace_ticks" json:"trace_ticks" xml:"trace_ticks"`
 	// Per-service Contract Sheet summaries.
@@ -7716,6 +7714,9 @@ type StudioDesignDiagnosticItemResponseBody struct {
 	File *string `form:"file,omitempty" json:"file,omitempty" xml:"file,omitempty"`
 	// 1-based line number when known.
 	Line *int `form:"line,omitempty" json:"line,omitempty" xml:"line,omitempty"`
+	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
+	// flow-scoped binding.
+	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
 	// Referenced service, edge, decision, or @symbol key.
 	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
 	// Plain-English explanation and fix guidance.
@@ -7925,6 +7926,30 @@ type DecisionAnswerStateItemResponseBody struct {
 	// Later Decision key or gesture description that modified those keys after
 	// verified_at_revision.
 	SupersededBy *string `form:"superseded_by,omitempty" json:"superseded_by,omitempty" xml:"superseded_by,omitempty"`
+}
+
+// StudioAgreementReadinessResponseBody is used to define fields on response
+// body types.
+type StudioAgreementReadinessResponseBody struct {
+	// ready when Agree & Build is enabled; skeptic_running when only Skeptic
+	// review is pending/running (Agree without review is enabled); blocked when
+	// non-waivable blockers remain.
+	State string `form:"state" json:"state" xml:"state"`
+	// Ordered conditions blocking Agreement (or the single skeptic_running item
+	// when state is skeptic_running).
+	Blockers []*StudioAgreementBlockerItemResponseBody `form:"blockers" json:"blockers" xml:"blockers"`
+}
+
+// StudioAgreementBlockerItemResponseBody is used to define fields on response
+// body types.
+type StudioAgreementBlockerItemResponseBody struct {
+	// Blocker category.
+	Kind string `form:"kind" json:"kind" xml:"kind"`
+	// Decision key, Skeptic finding ID, service key, or diagnostic target key when
+	// applicable.
+	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
+	// Plain-English explanation of what needs attention before Agreement.
+	Message string `form:"message" json:"message" xml:"message"`
 }
 
 // TraceTickItemResponseBody is used to define fields on response body types.
@@ -14519,7 +14544,6 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshotResult) *GetStu
 		HeadVerified:        res.HeadVerified,
 		RefreshState:        res.RefreshState,
 		Stale:               res.Stale,
-		DiagnosticBanner:    res.DiagnosticBanner,
 		ModelJSON:           res.ModelJSON,
 		LayoutJSON:          res.LayoutJSON,
 		BaselineLayoutDirty: res.BaselineLayoutDirty,
@@ -14596,6 +14620,9 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshotResult) *GetStu
 		}
 	} else {
 		body.SkepticFindings = []*SkepticFindingItemResponseBody{}
+	}
+	if res.Agreement != nil {
+		body.Agreement = marshalHighbayStudioAgreementReadinessToStudioAgreementReadinessResponseBody(res.Agreement)
 	}
 	if res.TraceTicks != nil {
 		body.TraceTicks = make([]*TraceTickItemResponseBody, len(res.TraceTicks))
@@ -14662,7 +14689,6 @@ func NewAnswerDecisionResponseBody(res *highbay.StudioSnapshotResult) *AnswerDec
 		HeadVerified:        res.HeadVerified,
 		RefreshState:        res.RefreshState,
 		Stale:               res.Stale,
-		DiagnosticBanner:    res.DiagnosticBanner,
 		ModelJSON:           res.ModelJSON,
 		LayoutJSON:          res.LayoutJSON,
 		BaselineLayoutDirty: res.BaselineLayoutDirty,
@@ -14739,6 +14765,9 @@ func NewAnswerDecisionResponseBody(res *highbay.StudioSnapshotResult) *AnswerDec
 		}
 	} else {
 		body.SkepticFindings = []*SkepticFindingItemResponseBody{}
+	}
+	if res.Agreement != nil {
+		body.Agreement = marshalHighbayStudioAgreementReadinessToStudioAgreementReadinessResponseBody(res.Agreement)
 	}
 	if res.TraceTicks != nil {
 		body.TraceTicks = make([]*TraceTickItemResponseBody, len(res.TraceTicks))
@@ -19885,6 +19914,9 @@ func ValidateSaveDiagramLayoutRequestBody(body *SaveDiagramLayoutRequestBody) (e
 	if body.ViewLayoutJSON != nil {
 		if utf8.RuneCountInString(*body.ViewLayoutJSON) < 2 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.view_layout_json", *body.ViewLayoutJSON, utf8.RuneCountInString(*body.ViewLayoutJSON), 2, true))
+		}
+		if utf8.RuneCountInString(*body.ViewLayoutJSON) > 1048576 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.view_layout_json", *body.ViewLayoutJSON, utf8.RuneCountInString(*body.ViewLayoutJSON), 1048576, false))
 		}
 	}
 	return
