@@ -826,7 +826,14 @@ async function runStudioLayoutAndTerminalScenario(dt, input, facts) {
         rail_height: railRect ? Math.round(railRect.height) : 0,
         feed_height: feedRect ? Math.round(feedRect.height) : 0,
         feed_share: railRect && railRect.height > 0 && feedRect ? feedRect.height / railRect.height : 0,
-        primary_button_count: primaryButtons
+        primary_button_count: primaryButtons,
+        composer_right: Math.round(document.getElementById("highbay-composer-form")?.getBoundingClientRect().right ?? 0),
+        rail_right: Math.round(document.querySelector(".studio-rail")?.getBoundingClientRect().right ?? 0),
+        terminal_beside_name: (() => {
+          const name = document.querySelector('.studio-role[data-role="guide"] .studio-role-name');
+          const button = document.querySelector('.studio-role[data-role="guide"] .studio-role-terminal');
+          return name !== null && button !== null && Math.abs(name.getBoundingClientRect().top - button.getBoundingClientRect().top) < 12;
+        })()
       };
     })()`
   );

@@ -1589,10 +1589,12 @@ summary:focus-visible {
   pointer-events: none;
 }
 
-/* Bottom Auto-Growing Composer Card */
+/* Bottom Auto-Growing Composer Card. The dock's one column is as wide as
+   the conversation and no wider, so the composer fits a narrow rail. */
 .highbay-composer-dock {
   flex: 0 0 auto;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.35rem;
   padding: 0.35rem 0.75rem 0.65rem;
   background: var(--card);
@@ -4091,11 +4093,11 @@ button.studio-doc-ref:focus-visible {
   font-weight: 700;
 }
 
-/* Every agent takes the same two lines: who and in what state, then what it
-   is doing, in full. */
+/* Every agent takes the same two lines: who and in what state (with the
+   button to its terminal when it has one), then what it is doing, in full. */
 .studio-role {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   column-gap: 0.5rem;
 }

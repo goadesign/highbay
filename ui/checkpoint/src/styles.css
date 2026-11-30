@@ -1294,10 +1294,12 @@ summary:focus-visible {
   pointer-events: none;
 }
 
-/* Bottom Auto-Growing Composer Card */
+/* Bottom Auto-Growing Composer Card. The dock's one column is as wide as
+   the conversation and no wider, so the composer fits a narrow rail. */
 .highbay-composer-dock {
   flex: 0 0 auto;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.35rem;
   padding: 0.35rem 0.75rem 0.65rem;
   background: var(--card);

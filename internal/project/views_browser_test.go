@@ -90,6 +90,13 @@ type (
 			FeedHeight                       int     `json:"feed_height"`
 			FeedShare                        float64 `json:"feed_share"`
 			PrimaryButtonCount               int     `json:"primary_button_count"`
+			// ComposerRight and RailRight are the right edges of the
+			// conversation's composer and of the rail that holds it;
+			// TerminalBesideName is whether the Architect's Terminal button
+			// sits on the line of its name in the Team rail.
+			ComposerRight      int  `json:"composer_right"`
+			RailRight          int  `json:"rail_right"`
+			TerminalBesideName bool `json:"terminal_beside_name"`
 		} `json:"desktop"`
 		Phone struct {
 			DocumentScrollWidth  int  `json:"document_scroll_width"`
@@ -581,6 +588,11 @@ func checkOnboardingAndStudioInBrowser(t *testing.T) {
 		"Architect message log must own >= 60%% of conversation rail height (feed=%d, rail=%d)",
 		facts.Studio.Desktop.FeedHeight, facts.Studio.Desktop.RailHeight)
 	assert.LessOrEqual(t, facts.Studio.Desktop.PrimaryButtonCount, 1, "at most one primary CTA button per screen")
+	assert.Positive(t, facts.Studio.Desktop.ComposerRight, "the conversation's composer was not found")
+	assert.LessOrEqual(t, facts.Studio.Desktop.ComposerRight, facts.Studio.Desktop.RailRight,
+		"the conversation's composer runs past the right edge of the Studio's rail")
+	assert.True(t, facts.Studio.Desktop.TerminalBesideName,
+		"the Architect's Terminal button is not on the line of its name in the Team rail")
 
 	assert.LessOrEqual(t, facts.Studio.Phone.DocumentScrollWidth, facts.Studio.Phone.ViewportWidth)
 	assert.GreaterOrEqual(t, facts.Studio.Phone.MinTabHeight, 44, "mobile surface tabs must have >= 44px touch targets")
