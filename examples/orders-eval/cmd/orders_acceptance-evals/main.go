@@ -39,13 +39,12 @@ func declare() (eval.Suite, error) {
 
 // newSuite returns the acceptance suite running the pinned orders API and
 // refund worker.
-func newSuite(_ context.Context, pinned map[string]candidate.Artifact) (eval.Suite, func() error, error) {
+func newSuite(pinned map[string]candidate.Artifact) (eval.Suite, error) {
 	env, err := harness.NewEnv(pinned["orders"], pinned["orders-worker"])
 	if err != nil {
-		return eval.Suite{}, nil, err
+		return eval.Suite{}, err
 	}
-	declared, err := genevals.New(acceptance.New(env), genevals.Inputs{})
-	return declared, func() error { return nil }, err
+	return genevals.New(acceptance.New(env), genevals.Inputs{})
 }
 
 // live starts the pinned orders API and refund worker as a live copy whose

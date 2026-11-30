@@ -71,12 +71,15 @@ type (
 		// and its scenarios' IDs and tags are read; its scenarios never run,
 		// so it needs no binaries and builds no runtime state.
 		Declare func() (eval.Suite, error)
-		// Suite starts the run's shared resources and returns the generated
-		// suite for the given pinned binaries. A successful call transfers
-		// ownership through close, which stops those resources before the pins
-		// are removed. On failure Suite releases anything it started. The
-		// verifier matches scenario identity and holdout tags against Declare.
-		Suite func(ctx context.Context, pinned map[string]candidate.Artifact) (eval.Suite, func() error, error)
+		// Suite returns the generated suite whose scenarios run the given
+		// pinned binaries. The verifier matches scenario identity and holdout
+		// tags against Declare. Set either Suite or Setup for verification.
+		Suite func(pinned map[string]candidate.Artifact) (eval.Suite, error)
+		// Setup starts resources shared by the run and returns the generated
+		// suite. Success transfers ownership through a required close function,
+		// which runs before the pins are removed. On failure Setup releases
+		// anything it started.
+		Setup func(ctx context.Context, pinned map[string]candidate.Artifact) (eval.Suite, func() error, error)
 		// Live, when set, starts the given pinned binaries the way a scenario
 		// does, for interactive use, and returns once the candidate is
 		// listening. key is the credential the candidate must require on its
@@ -245,6 +248,9 @@ func writeDeclaration(w io.Writer, c Command) error {
 // run pins the artifacts into a temporary store, builds the suite and runs
 // the selected scenarios. The store is removed before run returns.
 func run(ctx context.Context, c Command, artifacts, scenarios, tags []string) (_ *eval.Report, err error) {
+	if (c.Suite == nil) == (c.Setup == nil) {
+		return nil, errors.New("a verification command must set exactly one of Suite or Setup")
+	}
 	paths, err := parseArtifacts(artifacts, c.Binaries)
 	if err != nil {
 		return nil, err
@@ -265,14 +271,23 @@ func run(ctx context.Context, c Command, artifacts, scenarios, tags []string) (_
 		}
 		pinned[name] = a
 	}
-	s, closeSuite, err := c.Suite(ctx, pinned)
-	if err != nil {
-		return nil, err
+	var s eval.Suite
+	if c.Setup != nil {
+		var closeSuite func() error
+		s, closeSuite, err = c.Setup(ctx, pinned)
+		if err != nil {
+			return nil, err
+		}
+		if closeSuite == nil {
+			return nil, errors.New("the suite setup returned no runtime close function")
+		}
+		defer func() { err = errors.Join(err, closeSuite()) }()
+	} else {
+		s, err = c.Suite(pinned)
+		if err != nil {
+			return nil, err
+		}
 	}
-	if closeSuite == nil {
-		return nil, errors.New("the suite returned no runtime close function")
-	}
-	defer func() { err = errors.Join(err, closeSuite()) }()
 	runner, err := eval.NewRunner(nil, eval.RunnerConfig{MaxConcurrency: c.MaxConcurrency})
 	if err != nil {
 		return nil, err

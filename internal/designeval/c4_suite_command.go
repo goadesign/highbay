@@ -23,7 +23,7 @@ func main() {
 		Declare: func() (eval.Suite, error) {
 			return genevals.New(&acceptance.Hooks{}, genevals.Inputs{})
 		},
-		Suite: func(ctx context.Context, pinned map[string]candidate.Artifact) (eval.Suite, func() error, error) {
+		Setup: func(ctx context.Context, pinned map[string]candidate.Artifact) (eval.Suite, func() error, error) {
 			harness, err := gentopology.New(ctx, pinned)
 			if err != nil { return eval.Suite{}, nil, err }
 			declared, err := genevals.New(acceptance.New(harness), genevals.Inputs{})
