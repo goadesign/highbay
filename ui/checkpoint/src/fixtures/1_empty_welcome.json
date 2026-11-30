@@ -13,7 +13,7 @@
     "flows": [],
     "decisions": [],
     "decision_answers": [],
-    "skeptic_status": "pending",
+    "skeptic_status": "did_not_run",
     "skeptic_findings": [],
     "trace_ticks": [],
     "service_contracts": [],

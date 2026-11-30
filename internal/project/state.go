@@ -74,6 +74,10 @@ type (
 )
 
 const (
+	// SkepticFolder names the isolated working directory inside the private
+	// skeptic-<id> sibling folder so highbay stdio identifies CallerSkeptic
+	// deterministically and never runs inside the project's Git workspace.
+	SkepticFolder = ".highbay-skeptic"
 	// freePortAttempts bounds how many free ports Initialize asks the kernel for while each
 	// offer is a port another project saved. The kernel offers ports across its ephemeral
 	// range, so even many saved ports rarely take a second try; the bound only ends the loop.
@@ -82,6 +86,10 @@ const (
 	// user-uploaded conversation attachments separately from State.Dir credentials and
 	// outside the project's Git workspace.
 	projectAttachmentsPrefix = "attachments-"
+	// projectSkepticPrefix names the private sibling folder under root where the
+	// read-only Skeptic coding agent runs outside both State.Dir credentials and
+	// the project's Git workspace.
+	projectSkepticPrefix = "skeptic-"
 )
 
 var (
@@ -99,6 +107,11 @@ func Discover(root, directory string) (*State, error) {
 	physical, err := abspath.Stored(directory)
 	if err != nil {
 		return nil, err
+	}
+	if st, found, skepticErr := discoverSkepticState(root, physical); skepticErr != nil {
+		return nil, skepticErr
+	} else if found {
+		return st, nil
 	}
 	for candidate := physical; ; candidate = filepath.Dir(candidate) {
 		dir := projectDirectory(root, candidate)
@@ -366,6 +379,16 @@ func (s *State) AttachmentsDir() string {
 	return filepath.Join(filepath.Dir(s.Dir), projectAttachmentsPrefix+s.Record.ID)
 }
 
+// SkepticDir returns the isolated working directory under the project state root
+// where the read-only Skeptic role runs outside both credentials and the Git workspace.
+func (s *State) SkepticDir() string {
+	parent := filepath.Dir(s.Dir)
+	if stored, err := abspath.Stored(parent); err == nil {
+		parent = stored
+	}
+	return filepath.Join(parent, projectSkepticPrefix+s.Record.ID, SkepticFolder)
+}
+
 // AgentFile names a private credential whose contents never belong in an argument or label.
 func (s *State) AgentFile(id string) string { return filepath.Join(s.Dir, "agents", id) }
 
@@ -575,6 +598,41 @@ func projectDirectory(root, directory string) string {
 	return filepath.Join(root, "project-"+hex.EncodeToString(sum[:]))
 }
 
+// discoverSkepticState resolves a working folder inside <root>/skeptic-<id>/
+// back to its owning project State without scanning unrelated filesystem trees.
+func discoverSkepticState(root, physical string) (*State, bool, error) {
+	rootStored, err := abspath.Stored(root)
+	if err != nil {
+		return nil, false, nil
+	}
+	within, err := abspath.Within(rootStored, physical)
+	if err != nil || !within {
+		return nil, false, nil
+	}
+	rel, err := filepath.Rel(rootStored, physical)
+	if err != nil {
+		return nil, false, nil
+	}
+	firstSeg, _, _ := strings.Cut(filepath.ToSlash(rel), "/")
+	id, ok := strings.CutPrefix(firstSeg, projectSkepticPrefix)
+	if !ok || len(id) != 64 {
+		return nil, false, nil
+	}
+	if _, hexErr := hex.DecodeString(id); hexErr != nil {
+		return nil, false, nil
+	}
+	states, errs := InspectProjects(rootStored)
+	for _, st := range states {
+		if st.Record.ID == id {
+			return st, true, nil
+		}
+	}
+	if len(errs) > 0 {
+		return nil, false, errs[0]
+	}
+	return &State{}, true, nil
+}
+
 // validateRecord rejects missing or changed durable identity instead of silently creating another store.
 func validateRecord(r Record, directory string) error {
 	if len(r.ID) != 64 || r.Owner == "" || r.Directory != directory || r.Port < 1 || r.Port > 65535 || r.Agents == nil {
@@ -723,8 +781,8 @@ func validateAgent(actor string, agent agentRecord) error {
 	if !validTeamName(actor) {
 		return errors.New("agent handle must be a Chorus identifier of at most 32 characters")
 	}
-	if agent.Role != "guide" && agent.Role != "builder" && agent.Role != "test_writer" {
-		return errors.New("agent role must be guide, builder or test_writer")
+	if agent.Role != "guide" && agent.Role != "skeptic" && agent.Role != "builder" && agent.Role != "test_writer" {
+		return errors.New("agent role must be guide, skeptic, builder or test_writer")
 	}
 	if !filepath.IsAbs(agent.Folder) || filepath.Clean(agent.Folder) != agent.Folder || strings.ContainsRune(agent.Folder, 0) {
 		return errors.New("agent folder must be an absolute clean directory path")

@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"golang.org/x/sys/unix"
@@ -277,6 +278,12 @@ func (s *cardStore) saveMadeFrom(saved madeFromRecord) error {
 // loadDesignVersion returns absence only for none. A named digest is required
 // to load, be canonical Go text and match its file name; corruption is not absence.
 func (s *cardStore) loadDesignVersion(version string) (text string, present bool, retErr error) {
+	return s.loadDesignVersionForPath("design/version.go", version)
+}
+
+// loadDesignVersionForPath loads the content-addressed text for file at version,
+// verifying canonical form (gofmt for .go, LF-normalized UTF-8 for .md) and digest.
+func (s *cardStore) loadDesignVersionForPath(file, version string) (text string, present bool, retErr error) {
 	if s.lock == nil {
 		return "", false, errCardsClosed
 	}
@@ -291,26 +298,35 @@ func (s *cardStore) loadDesignVersion(version string) (text string, present bool
 		return "", false, fmt.Errorf("open design versions: %w", err)
 	}
 	defer func() { retErr = errors.Join(retErr, dir.Close()) }()
-	text, err = readDesignVersionFile(dir, version)
+	text, err = readDesignVersionFile(dir, file, version)
 	if err != nil {
 		return "", false, err
 	}
 	return text, true, nil
 }
 
-// saveDesignVersion durably writes canonical text before a provenance list can
+// saveDesignVersion durably writes canonical Go text before a provenance list can
 // name its digest. Existing valid text is reused; corrupt text is never repaired
 // implicitly. Callers serialize this write with draftMu.
 func (s *cardStore) saveDesignVersion(text string) (version string, retErr error) {
+	return s.saveDesignVersionForPath("design/version.go", text)
+}
+
+// saveDesignVersionForPath durably writes canonical authored text (Go or Markdown)
+// for file before a provenance list names its digest.
+func (s *cardStore) saveDesignVersionForPath(file, text string) (version string, retErr error) {
 	if s.lock == nil {
 		return "", errCardsClosed
 	}
-	canonical, err := designversion.Canonical("design/version.go", text)
+	canonical, err := designversion.Canonical(file, text)
 	if err != nil {
 		return "", err
 	}
 	if canonical != text {
-		return "", errors.New("design version text is not in gofmt form")
+		if strings.HasSuffix(file, ".md") {
+			return "", errors.New("design version text is not in canonical LF form")
+		}
+		return "", errors.New("design version text is not in canonical gofmt form")
 	}
 	version = designversion.Digest(text)
 	dir, err := s.openDesignVersions(true)
@@ -318,7 +334,7 @@ func (s *cardStore) saveDesignVersion(text string) (version string, retErr error
 		return "", fmt.Errorf("open design versions: %w", err)
 	}
 	defer func() { retErr = errors.Join(retErr, dir.Close()) }()
-	if _, err := readDesignVersionFile(dir, version); err == nil {
+	if _, err := readDesignVersionFile(dir, file, version); err == nil {
 		return version, nil
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return "", err
@@ -391,7 +407,7 @@ func openRegularStaging(dir int, name string) (*os.File, error) {
 
 // readDesignVersionFile validates only the requested immutable blob. Nonblocking
 // open permits rejecting a planted FIFO/device without waiting for its writer.
-func readDesignVersionFile(dir *os.File, version string) (string, error) {
+func readDesignVersionFile(dir *os.File, file, version string) (string, error) {
 	fd, err := unix.Openat(int(dir.Fd()), version, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
 	if err != nil {
 		return "", fmt.Errorf("read design version %s: %w", version, err)
@@ -406,7 +422,7 @@ func readDesignVersionFile(dir *os.File, version string) (string, error) {
 		return "", fmt.Errorf("read design version %s: %w", version, err)
 	}
 	text := string(data)
-	canonical, err := designversion.Canonical("design/version.go", text)
+	canonical, err := designversion.Canonical(file, text)
 	if err != nil {
 		return "", err
 	}
@@ -421,10 +437,9 @@ func validDesignVersion(version string) bool {
 	return version == absentDesignVersion || cardFileDigestPattern.MatchString(version)
 }
 
-// validProvenancePath accepts only files the design walk can include.
+// validProvenancePath accepts only files the 4-layer design walk can include.
 func validProvenancePath(file string) bool {
-	if !fs.ValidPath(file) || !strings.HasPrefix(file, "design/") ||
-		!strings.HasSuffix(file, ".go") || strings.HasSuffix(file, "_test.go") {
+	if !designeval.IsAuthoredDesignPath(file) {
 		return false
 	}
 	for _, dir := range strings.Split(path.Dir(file), "/") {

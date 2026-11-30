@@ -238,16 +238,16 @@ test("a walk of a flow is the ticks of one example on one branch, in order", () 
   // The server may send ticks in any order, and several walks at once.
   studio.trace_ticks.reverse();
   studio.trace_ticks.push(
-    { flow_key: "auto_triage_and_rollback", example_key: "sev1_checkout_canary", branch_label: "responder_rejects_rollback", tick_index: 1, steps: [{ step_key: "rollback_rejected", c4_edge_keys: [], unbound: false }] },
-    { flow_key: "auto_triage_and_rollback", example_key: "sev1_checkout_canary", branch_label: "responder_rejects_rollback", tick_index: 0, steps: [{ step_key: "webhook_arrives", c4_edge_keys: [], unbound: false }] },
     { flow_key: "another_flow", tick_index: 0, steps: [{ step_key: "elsewhere", c4_edge_keys: [], unbound: false }] }
   );
   const runs = walk.traceRuns(studio, "auto_triage_and_rollback");
   assert.deepEqual(
     runs.map((run) => [run.exampleKey, run.branchLabel, run.ticks.map((tick) => tick.tick_index)]),
     [
-      ["sev1_checkout_canary", undefined, [0, 1, 2, 3, 4]],
-      ["sev1_checkout_canary", "responder_rejects_rollback", [0, 1]],
+      ["sev1_checkout_canary", "responder_rejects_rollback", [0, 1, 2, 3, 4, 5, 6]],
+      ["sev1_checkout_canary", undefined, [0, 1, 2, 3, 4, 5, 6]],
+      [undefined, "responder_rejects_rollback", [0, 1, 2, 3, 4, 5, 6]],
+      [undefined, undefined, [0, 1, 2, 3, 4, 5, 6]],
     ]
   );
   assert.deepEqual(walk.traceRuns(studio, "a_flow_without_ticks"), []);
@@ -255,22 +255,22 @@ test("a walk of a flow is the ticks of one example on one branch, in order", () 
 
 test("the walks of an example come first, and a walk without one has no example", () => {
   const studio = structuredClone(STUDIO_FIXTURES["6_ready_to_agree"].studio);
-  // The server sends the walk without an example first, with an empty
-  // example key and an empty branch label.
-  const cue = (key) => ({ step_key: key, c4_edge_keys: [], unbound: false });
-  studio.trace_ticks.unshift(
-    { flow_key: "auto_triage_and_rollback", example_key: "", branch_label: "", tick_index: 0, steps: [cue("webhook_arrives")] },
-    { flow_key: "auto_triage_and_rollback", example_key: "", branch_label: "", tick_index: 1, steps: [cue("incident_opened")] }
+  // Recorded server fixtures emit structural walks without an example before
+  // example walks; explicit empty strings normalize identically to omitted keys.
+  studio.trace_ticks = studio.trace_ticks.map((tick) =>
+    tick.example_key === undefined ? { ...tick, example_key: "", branch_label: tick.branch_label ?? "" } : tick
   );
   const runs = walk.traceRuns(studio, "auto_triage_and_rollback");
   assert.deepEqual(
     runs.map((run) => [run.exampleKey, run.branchLabel, run.ticks.length]),
     [
-      ["sev1_checkout_canary", undefined, 5],
-      [undefined, undefined, 2],
+      ["sev1_checkout_canary", undefined, 7],
+      ["sev1_checkout_canary", "responder_rejects_rollback", 7],
+      [undefined, undefined, 7],
+      [undefined, "responder_rejects_rollback", 7],
     ]
   );
-  assert.equal(new Set(runs.map((run) => run.id)).size, 2, "each walk has its own id");
+  assert.equal(new Set(runs.map((run) => run.id)).size, 4, "each walk has its own id");
 });
 
 test("a walk under way survives a design that changed under it", () => {
@@ -292,16 +292,18 @@ test("a walk under way survives a design that changed under it", () => {
 test("stepping through a walk says what happened, what happens and what is to come", () => {
   const studio = STUDIO_FIXTURES["6_ready_to_agree"].studio;
   const [run] = walk.traceRuns(studio, "auto_triage_and_rollback");
-  // At the third tick the two workers run together.
-  assert.deepEqual(Object.fromEntries(walk.stepMoments(run, 2)), {
+  // At the fourth tick (index 3) the two workers run together.
+  assert.deepEqual(Object.fromEntries(walk.stepMoments(run, 3)), {
     webhook_arrives: "done",
     incident_opened: "done",
+    jobs_dispatched: "done",
     diff_deploy_worker: "now",
     scan_traces_worker: "now",
+    bundle_published: "later",
     agent_triages: "later",
     execute_rollback: "later",
   });
-  assert.deepEqual(walk.cuesAt(run, 2).map((cue) => cue.step_key), ["diff_deploy_worker", "scan_traces_worker"]);
+  assert.deepEqual(walk.cuesAt(run, 3).map((cue) => cue.step_key), ["diff_deploy_worker", "scan_traces_worker"]);
   // The first tick shows what the example sends in.
   assert.match(walk.cuesAt(run, 0)[0].value_summary, /^POST \/webhooks\/alerts/);
   assert.deepEqual(walk.cuesAt(run, 99), []);

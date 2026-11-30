@@ -33,9 +33,13 @@ type (
 	refreshedSnapshot struct {
 		// designSource is the canonical encoded design actually evaluated.
 		designSource string
+		// designDeps maps each loaded design module to "<version_or_replace>#<sum>".
+		designDeps map[string]string
 		// stories and architecture are the evaluation's domain and preview facts.
 		stories      []designeval.StorySummary
 		architecture *savedArchitecture
+		// systemEval holds the evaluated 4-layer SystemEvaluation when evaluated.
+		systemEval *designeval.SystemEvaluation
 		// goMod is the evaluated draft's module text.
 		goMod string
 		// madeFrom is the provenance read alongside that exact evaluated draft.
@@ -66,6 +70,8 @@ type (
 		OpID string `json:"op_id"`
 		// State is the operation's state.
 		State string `json:"state"`
+		// EvalOutcome distinguishes succeeded vs succeeded_with_diagnostics vs failed.
+		EvalOutcome string `json:"eval_outcome,omitempty"`
 		// SnapshotDigest identifies the evaluated workspace snapshot.
 		SnapshotDigest string `json:"snapshot_digest"`
 	}
@@ -78,6 +84,8 @@ type (
 		// state is storyRefreshStateRunning, storyRefreshStateSucceeded, or
 		// storyRefreshStateFailed.
 		state string
+		// evalOutcome records SystemEvaluation.Outcome when 4-layer evaluation ran.
+		evalOutcome string
 		// snapshotDigest is designeval.SnapshotDigest(files) for the evaluated snapshot.
 		snapshotDigest string
 		// stories holds the evaluated Story summaries when state is
@@ -85,10 +93,14 @@ type (
 		stories []designeval.StorySummary
 		// designSource is the canonical encoded design actually evaluated.
 		designSource string
+		// designDeps maps each loaded design module to "<version_or_replace>#<sum>".
+		designDeps map[string]string
 		// goMod is the evaluated draft module, retained for revision adoption.
 		goMod string
 		// architecture holds the successful evaluation's preview facts.
 		architecture *savedArchitecture
+		// systemEval retains the evaluated 4-layer SystemEvaluation.
+		systemEval *designeval.SystemEvaluation
 		// listWrite identifies every persisted list change, including take recovery.
 		listWrite uint64
 		// madeFrom is the immutable list read alongside the evaluated draft.
@@ -256,6 +268,7 @@ func (c *ControlPlane) storyEvaluation(
 	return storyEvaluationVersion{
 		OpID:           op.id,
 		State:          op.state,
+		EvalOutcome:    op.evalOutcome,
 		SnapshotDigest: op.snapshotDigest,
 	}, op.matchesProvenance(provenance, madeFromFound)
 }
@@ -274,7 +287,36 @@ func (c *ControlPlane) runStoryRefresh(
 	defer c.storyRefreshOps.Done()
 	defer cancel()
 
-	res, err := c.evaluator.Evaluate(evalCtx, files)
+	spanCtx, span := c.tracer("highbay/controlplane").Start(evalCtx, "highbay.controlplane.run_story_refresh")
+	defer span.End()
+
+	started := time.Now()
+	useFourLayer := isFourLayerSystemSnapshot(files)
+
+	var (
+		res     designeval.Result
+		sysEval *designeval.SystemEvaluation
+		err     error
+	)
+	if useFourLayer {
+		authored, manifests := splitAuthoredAndManifests(files)
+		sysEval, err = c.evaluator.EvaluateSystem(spanCtx, authored, manifests)
+		if sysEval != nil {
+			res = sysEval.Result
+		}
+	} else {
+		res, err = c.evaluator.Evaluate(spanCtx, files)
+	}
+	durationMS := time.Since(started).Milliseconds()
+	frame := "frame_2"
+	if sysEval != nil && sysEval.ModelJSON == "" && len(sysEval.ServiceContracts) == 0 {
+		frame = "frame_1"
+	}
+	span.SetAttributes(
+		attribute.String("highbay.refresh.frame", frame),
+		attribute.Int64("highbay.refresh.duration_ms", durationMS),
+		attribute.Bool("highbay.refresh.four_layer", useFourLayer),
+	)
 	timedOut := errors.Is(context.Cause(evalCtx), context.DeadlineExceeded) ||
 		errors.Is(err, context.DeadlineExceeded)
 
@@ -290,11 +332,28 @@ func (c *ControlPlane) runStoryRefresh(
 	op.cancel = nil
 	if err != nil {
 		op.state = storyRefreshStateFailed
+		op.evalOutcome = designeval.OutcomeFailed
 		op.stories = nil
+		op.systemEval = sysEval
 		op.diagnostic = storyRefreshDiagnostic(err, timeout, timedOut)
 		return
 	}
+	if sysEval != nil && sysEval.Outcome == designeval.OutcomeFailed {
+		op.state = storyRefreshStateFailed
+		op.evalOutcome = designeval.OutcomeFailed
+		op.stories = nil
+		op.systemEval = sysEval
+		op.diagnostic = firstSystemDiagnosticMessage(sysEval)
+		return
+	}
 	op.state = storyRefreshStateSucceeded
+	if sysEval != nil {
+		op.evalOutcome = sysEval.Outcome
+		op.systemEval = sysEval
+		op.designDeps = maps.Clone(sysEval.DesignDeps)
+	} else {
+		op.evalOutcome = designeval.OutcomeSucceeded
+	}
 	op.stories = cloneStorySummaries(res.Stories)
 	op.architecture = &savedArchitecture{
 		DesignDigest: op.snapshotDigest, SystemName: res.SystemName,
@@ -357,9 +416,67 @@ func (c *ControlPlane) adoptStoryRefresh(
 		))
 	}
 	return refreshedSnapshot{
-		designSource: op.designSource, stories: cloneStorySummaries(op.stories),
-		architecture: op.architecture, goMod: op.goMod, madeFrom: cloneMadeFromSnapshot(op.madeFrom),
+		designSource: op.designSource,
+		designDeps:   maps.Clone(op.designDeps),
+		stories:      cloneStorySummaries(op.stories),
+		architecture: op.architecture,
+		systemEval:   op.systemEval,
+		goMod:        op.goMod,
+		madeFrom:     cloneMadeFromSnapshot(op.madeFrom),
 	}, nil
+}
+
+// isFourLayerSystemSnapshot reports whether files declares 4-layer System Studio
+// artifacts (services/*/design, diagram/, docs/design/, design/stories/,
+// design/events.go, or causal Story/Pulse expressions).
+func isFourLayerSystemSnapshot(files map[string]string) bool {
+	for rel, content := range files {
+		switch {
+		case strings.HasPrefix(rel, "services/"),
+			strings.HasPrefix(rel, "diagram/"),
+			strings.HasPrefix(rel, "docs/"),
+			strings.HasPrefix(rel, "design/stories/"),
+			rel == "design/events.go":
+			return true
+		case strings.HasPrefix(rel, "design/") && strings.HasSuffix(rel, ".go"):
+			if strings.Contains(content, "story/pulse") ||
+				strings.Contains(content, "Area(") ||
+				strings.Contains(content, "Trigger(") ||
+				strings.Contains(content, "Decision(") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// splitAuthoredAndManifests separates ReadDraft's combined snapshot into
+// authored 4-layer files and root Go module manifests.
+func splitAuthoredAndManifests(files map[string]string) (authored, manifests map[string]string) {
+	authored = make(map[string]string)
+	manifests = make(map[string]string, 2)
+	for rel, content := range files {
+		switch {
+		case rel == "go.mod" || rel == "go.sum":
+			manifests[rel] = content
+		case validProvenancePath(rel):
+			authored[rel] = content
+		}
+	}
+	return authored, manifests
+}
+
+// firstSystemDiagnosticMessage returns the first diagnostic message from a
+// failed 4-layer SystemEvaluation, or a generic fallback.
+func firstSystemDiagnosticMessage(sysEval *designeval.SystemEvaluation) string {
+	if sysEval != nil {
+		for _, d := range sysEval.Diagnostics {
+			if d != nil && strings.TrimSpace(d.Message) != "" {
+				return d.Message
+			}
+		}
+	}
+	return "System design evaluation failed."
 }
 
 // requireRefreshForModule keeps pre-initialization intent available but never
