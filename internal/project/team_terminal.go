@@ -146,9 +146,9 @@ func (s *Server) AttachTerminal(
 	}
 	_, roles := s.currentTeam()
 	target := teamRole{Role: p.Role, Handle: grant.handle, ServiceKey: serviceKey}
-	if serviceKey != "" && target.Handle == "" {
+	if serviceKey != "" {
 		resolved, found := s.resolveBuilderForService(ctx, roles, serviceKey)
-		if !found {
+		if !found || grant.handle == "" || resolved.Handle != grant.handle {
 			return terminalUnavailable()
 		}
 		target = resolved

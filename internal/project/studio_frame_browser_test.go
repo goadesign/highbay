@@ -49,6 +49,19 @@ type (
 		Changes studioFrameChanges `json:"changes"`
 		// Stage is what the stage kept and passed between its views.
 		Stage studioFrameStage `json:"stage"`
+		// Builds is what the Studio offered for agreed changes that nothing
+		// builds or whose build cannot go on by itself.
+		Builds studioFrameBuilds `json:"builds"`
+		// Card is the overview of the Change Card above the views.
+		Card studioFrameCard `json:"card"`
+		// Start is how the Studio starts work: the first goal, a new change,
+		// queuing an agreed change, and the open build once it passed.
+		Start studioFrameStart `json:"start"`
+		// Evidence is the runs of the Verification Evidence sheet.
+		Evidence studioFrameEvidence `json:"evidence"`
+		// Drafts is the words the user writes: a question about a service,
+		// and the warning before leaving with words not sent.
+		Drafts studioFrameDrafts `json:"drafts"`
 	}
 
 	// studioFrameChanges reports the frame against a design that changes
@@ -734,6 +747,36 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 	// arrangement between them.
 	t.Run("what the stage keeps and passes between views", func(t *testing.T) {
 		checkStudioFrameStage(t, facts.Stage)
+	})
+
+	// An agreed change that nothing builds, or whose build cannot go on by
+	// itself, offers what gets its build going.
+	t.Run("what gets an agreed change's build going", func(t *testing.T) {
+		checkStudioFrameBuilds(t, facts.Builds)
+	})
+
+	// The Change Card's own words stay one line away, and its questions of
+	// the earlier format keep the change from being agreed, saying why.
+	t.Run("the Change Card above the views", func(t *testing.T) {
+		checkStudioFrameCard(t, facts.Card)
+	})
+
+	// Work starts from the welcome stage and the Workstreams drawer, and a
+	// refused request keeps what the user wrote.
+	t.Run("how work starts", func(t *testing.T) {
+		checkStudioFrameStart(t, facts.Start)
+	})
+
+	// The evidence sheet shows any run of the change, keeps approving bound
+	// to the passed one, and reads the evidence again on request.
+	t.Run("the runs of the evidence sheet", func(t *testing.T) {
+		checkStudioFrameEvidence(t, facts.Evidence)
+	})
+
+	// What the user writes reaches the Architect or is kept, and the page
+	// warns before leaving while it is not sent.
+	t.Run("words the user writes", func(t *testing.T) {
+		checkStudioFrameDrafts(t, facts.Drafts)
 	})
 
 	// The page mounts each snapshot of the server over the last one: what

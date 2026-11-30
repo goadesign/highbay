@@ -10,6 +10,7 @@ import type { StudioFlowItem, StudioFlowStepItem, StudioSnapshotResult } from ".
 import { Button } from "../components/shadcn";
 import { type StudioGesture, addStepAfter, askAbout, crossing, deleteStep, moveStep, renameStep, splitArea } from "./gestures";
 import { stepName } from "./steps";
+import { useUnsentDraft } from "./unsent";
 
 // Change names one of the changes the panel offers.
 type Change = "add" | "reword" | "delete" | "move" | "split" | "ask";
@@ -35,6 +36,10 @@ export function StepActions({ studio, flow, step, onSend, onClose }: StepActions
   const otherAreas = studio.areas.filter((item) => item.key !== step.area_key);
   const target = studio.areas.find((item) => item.key === areaKey);
   const crosses = target === undefined ? undefined : crossing(studio, step, target.key);
+  // Words written for a change and not sent yet; a rewording that keeps the
+  // step's wording says nothing new.
+  const written = words.trim() !== "" && !(change === "reword" && words.trim() === step.summary);
+  useUnsentDraft(change !== undefined && written);
 
   // The panel opens on the keyboard: its first choice takes it.
   useEffect(() => {

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	genchorus "github.com/goadesign/chorus/gen/view"
@@ -98,7 +99,7 @@ type (
 		sync.Mutex
 		dependencies TeamDependencies
 		// assignments reads which worker roles currently have work on the open build.
-		assignments controlplane.AssignmentReader
+		assignments atomic.Pointer[controlplane.AssignmentReader]
 		// lastStopped is the successfully drained generation, held under the team lock.
 		lastStopped controlplane.BuildIdentity
 		// closed forbids new work once shutdown has begun.
@@ -139,9 +140,11 @@ var errAssignmentsUnavailable = errors.New("team assignments could not be read")
 // before the server listens so StartAgents and StopWorkers know which worker
 // roles currently have work on the open build.
 func (s *Server) BindAssignments(assignments controlplane.AssignmentReader) {
-	s.team.Lock()
-	defer s.team.Unlock()
-	s.team.assignments = assignments
+	if assignments == nil {
+		s.team.assignments.Store(nil)
+		return
+	}
+	s.team.assignments.Store(&assignments)
 }
 
 // registeredTeamRoles lists the saved roles in guide, skeptic, builder,
@@ -276,10 +279,11 @@ func teamUnavailable(ctx context.Context, step, cause string) error {
 // readAssignments calls the bound assignment reader, treating an unbound reader
 // and a failed read identically. Unknown assignments never authorize worker effects.
 func (s *Server) readAssignments(ctx context.Context) (controlplane.TeamAssignments, error) {
-	if s.team.assignments == nil {
+	reader := s.team.assignments.Load()
+	if reader == nil || *reader == nil {
 		return controlplane.TeamAssignments{}, errAssignmentsUnavailable
 	}
-	assignments, err := s.team.assignments(ctx)
+	assignments, err := (*reader)(ctx)
 	if err != nil {
 		return controlplane.TeamAssignments{}, errAssignmentsUnavailable
 	}

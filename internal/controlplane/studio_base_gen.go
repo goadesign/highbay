@@ -21,8 +21,6 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/propagation"
 	goa "goa.design/goa/v3/pkg"
-	"golang.org/x/mod/modfile"
-	"golang.org/x/mod/semver"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
@@ -194,77 +192,6 @@ func readContractClosureFromDir(modDir string) (map[string]string, error) {
 	return closure, err
 }
 
-// restoreCopyManifestsFromCommit restores go.mod and go.sum in folder to their
-// exact contents in commit.
-func restoreCopyManifestsFromCommit(ctx context.Context, repo, prefix, commit, folder string) error {
-	for _, name := range []string{"go.mod", "go.sum"} {
-		target := filepath.Join(folder, name)
-		raw, err := runGitRead(ctx, repo, "cat-file", "blob", commit+":"+prefix+name)
-		if err != nil {
-			if rmErr := os.Remove(target); rmErr != nil && !errors.Is(rmErr, fs.ErrNotExist) {
-				return rmErr
-			}
-			continue
-		}
-		if writeErr := os.WriteFile(target, raw, 0o600); writeErr != nil {
-			return writeErr
-		}
-	}
-	return nil
-}
-
-// verifyPreservedGoModRequirements ensures an additive Studio slice
-// update_dependencies transition never drops or downgrades existing module
-// requirements or replaces present at prevBaseCommit (for example, runtime
-// libraries added earlier by sibling service slices).
-func verifyPreservedGoModRequirements(prevGoMod []byte, nextGoMod string) error {
-	prevFile, err := modfile.ParseLax("go.mod", prevGoMod, nil)
-	if err != nil {
-		return fmt.Errorf("parse previous base go.mod: %w", err)
-	}
-	nextFile, err := modfile.ParseLax("go.mod", []byte(nextGoMod), nil)
-	if err != nil {
-		return genhighbay.MakeUnprocessable(fmt.Errorf("parse updated go.mod: %w", err))
-	}
-	nextReq := make(map[string]string, len(nextFile.Require))
-	for _, r := range nextFile.Require {
-		if existing, ok := nextReq[r.Mod.Path]; !ok || semver.Compare(r.Mod.Version, existing) > 0 {
-			nextReq[r.Mod.Path] = r.Mod.Version
-		}
-	}
-	for _, r := range prevFile.Require {
-		got, ok := nextReq[r.Mod.Path]
-		if !ok {
-			return genhighbay.MakeUnprocessable(fmt.Errorf(
-				"update_dependencies on a Studio slice copy may only add runtime dependencies and cannot remove existing requirement %s %s (which may be used by sibling services); restored previous go.mod and go.sum",
-				r.Mod.Path, r.Mod.Version,
-			))
-		}
-		if semver.IsValid(r.Mod.Version) && semver.IsValid(got) && semver.Compare(got, r.Mod.Version) < 0 {
-			return genhighbay.MakeUnprocessable(fmt.Errorf(
-				"update_dependencies on a Studio slice copy cannot downgrade existing requirement %s from %s to %s; restored previous go.mod and go.sum",
-				r.Mod.Path, r.Mod.Version, got,
-			))
-		}
-	}
-	nextReplace := make(map[string]string, len(nextFile.Replace))
-	for _, rep := range nextFile.Replace {
-		key := rep.Old.Path + "@" + rep.Old.Version
-		nextReplace[key] = rep.New.Path + "@" + rep.New.Version
-	}
-	for _, rep := range prevFile.Replace {
-		key := rep.Old.Path + "@" + rep.Old.Version
-		want := rep.New.Path + "@" + rep.New.Version
-		if nextReplace[key] != want {
-			return genhighbay.MakeUnprocessable(fmt.Errorf(
-				"update_dependencies on a Studio slice copy cannot alter existing replace directive for %s; restored previous go.mod and go.sum",
-				rep.Old.Path,
-			))
-		}
-	}
-	return nil
-}
-
 // syncOrUpdateSliceBranch moves refs/heads/<sliceBranch> from oldCommit to
 // newCommit without corrupting any checked-out worktree currently holding
 // sliceBranch. Returns true when refs/heads/<sliceBranch> points to newCommit
@@ -348,43 +275,51 @@ func builderRoleForWorktree(workspace, wtPath string) (testwriter.Role, bool) {
 // recorded in PendingBaseGen on startup after checkWorkDir is initialized and
 // before worker supervision starts.
 func (c *ControlPlane) reconcilePendingBaseGeneration(ctx context.Context) error {
+	workspace := c.currentWorkspaceDir()
 	c.baseGenMu.Lock()
 	defer c.baseGenMu.Unlock()
 
-	c.mu.RLock()
-	saved, found, err := c.cards.loadOpenBuild()
-	c.mu.RUnlock()
-	if err != nil || !found || !saved.StudioBuild || saved.PendingBaseGen == nil {
-		return err
-	}
 	timeout := layoutReadTimeout
 	if c.checkTimeout > 0 {
 		timeout = max(timeout, c.checkTimeout+time.Minute)
 	}
 	work, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	workspace, _, _ := c.currentWorkspaceTarget()
-	repo, prefix, err := resolveStarterRepo(work, workspace)
+	return c.resumePendingBaseGeneration(work, workspace)
+}
+
+// resumePendingBaseGeneration replays a saved transition before new dependency
+// work begins. The caller holds baseGenMu and binds the workspace.
+func (c *ControlPlane) resumePendingBaseGeneration(ctx context.Context, workspace string) error {
+	c.mu.RLock()
+	saved, found, err := c.cards.loadOpenBuild()
+	if err == nil && found && saved.StudioBuild && saved.PendingBaseGen != nil {
+		found, err = c.activeBuildFound(saved, found)
+	}
+	c.mu.RUnlock()
+	if err != nil || !found || !saved.StudioBuild || saved.PendingBaseGen == nil {
+		return err
+	}
+	repo, prefix, err := resolveStarterRepo(ctx, workspace)
 	if err != nil {
 		return err
 	}
-	_, _, err = c.completePendingBaseGeneration(work, workspace, repo, prefix, saved, -1, "", "")
+	_, _, err = c.completePendingBaseGeneration(ctx, workspace, repo, prefix, saved, -1, "")
 	return err
 }
 
-// finishStudioDependencyUpdate validates and commits highbay/base-<n>-g<k+1>
-// when update_dependencies modified root go.mod or go.sum in a Studio slice copy.
-// Callers (runCheckHelper) hold c.baseGenMu across readiness, go mod tidy, and
-// this publication step so concurrent slot dependency updates never overwrite
-// each other.
+// finishStudioDependencyUpdate validates the helper's proposed root manifests
+// and records them in the shared base before moving any clean Builder copy.
+// The caller holds baseGenMu from readiness through this step so each proposal
+// extends the same base generation from which it was resolved.
 func (c *ControlPlane) finishStudioDependencyUpdate(
 	ctx context.Context,
 	ready builderReadyCopy,
 	res *genhighbay.UpdateDependenciesResult,
+	newManifests map[string]string,
 ) error {
-	if !ready.build.file.StudioBuild || res == nil ||
-		(!slices.Contains(res.FilesWritten, "go.mod") && !slices.Contains(res.FilesWritten, "go.sum")) {
-		return nil
+	if !ready.build.file.StudioBuild || ready.sliceServiceKey == "" {
+		return errors.New("the check helper proposed Studio base manifests outside a Studio slice")
 	}
 
 	c.mu.RLock()
@@ -394,52 +329,30 @@ func (c *ControlPlane) finishStudioDependencyUpdate(
 		return err
 	}
 	if !found || saved.AttemptID != ready.build.file.AttemptID {
-		return nil
+		return genhighbay.MakeConflict(errors.New("The build changed while update_dependencies ran. Read the current assignment before retrying."))
 	}
 	_, prefix, err := resolveStarterRepo(ctx, c.activeWorkspaceDir)
 	if err != nil {
 		return err
 	}
-	// If an earlier live transition left PendingBaseGen on disk, reconcile it
-	// cleanly and ask the caller to retry against the recovered generation.
-	if saved.PendingBaseGen != nil {
-		if _, _, recErr := c.completePendingBaseGeneration(ctx, c.activeWorkspaceDir, ready.repo, prefix, saved, -1, "", ""); recErr != nil {
-			return recErr
-		}
-		restoreErr := restoreCopyManifestsFromCommit(ctx, ready.repo, prefix, ready.build.file.CurrentBaseCommit(), ready.folder)
-		return errors.Join(genhighbay.MakeConflict(errors.New(
-			"An interrupted base_generation update was recovered; call update_dependencies again against the latest base generation.",
-		)), restoreErr)
-	}
-
-	startGen := ready.build.file.BaseGeneration
-	if saved.BaseGeneration != startGen {
-		restoreErr := restoreCopyManifestsFromCommit(ctx, ready.repo, prefix, ready.build.file.BaseCommits[startGen], ready.folder)
-		return errors.Join(genhighbay.MakeConflict(errors.New(
-			"Another base_generation transition completed while update_dependencies ran; call update_dependencies again against the latest go.mod.",
-		)), restoreErr)
-	}
-
-	newGoModBytes, err := os.ReadFile(filepath.Join(ready.folder, "go.mod"))
-	if err != nil {
-		return fmt.Errorf("read updated go.mod: %w", err)
-	}
-	newGoSumBytes, err := os.ReadFile(filepath.Join(ready.folder, "go.sum"))
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("read updated go.sum: %w", err)
-	}
-	newManifests := map[string]string{"go.mod": string(newGoModBytes)}
-	if len(newGoSumBytes) > 0 {
-		newManifests["go.sum"] = string(newGoSumBytes)
+	if saved.BaseGeneration != ready.build.file.BaseGeneration || saved.PendingBaseGen != nil {
+		return genhighbay.MakeConflict(errors.New(
+			"The shared Studio base changed while update_dependencies ran. Read the current assignment before retrying.",
+		))
 	}
 
 	prevGen := saved.BaseGeneration
 	prevBaseCommit := saved.BaseCommits[prevGen]
 
 	// Verify that DesignDeps and ContractFilesClosure remain byte-for-byte invariant.
-	if err := c.verifyBaseManifestInvariants(ctx, ready.repo, prefix, prevBaseCommit, saved, newManifests); err != nil {
-		restoreErr := restoreCopyManifestsFromCommit(ctx, ready.repo, prefix, prevBaseCommit, ready.folder)
-		return errors.Join(err, restoreErr)
+	changed, err := c.verifyBaseManifestInvariants(ctx, ready.repo, prefix, prevBaseCommit, saved, newManifests)
+	if err != nil {
+		return err
+	}
+	if len(changed) == 0 {
+		status := " The shared Studio base already contains these manifests."
+		res.Message = strings.TrimSpace(clipText(res.Message, maxCheckMessageBytes-len(status))) + status
+		return nil
 	}
 
 	nextGen := prevGen + 1
@@ -451,10 +364,21 @@ func (c *ControlPlane) finishStudioDependencyUpdate(
 	}
 	if !curFound || current.AttemptID != saved.AttemptID || current.BaseGeneration != prevGen || current.PendingBaseGen != nil {
 		c.mu.Unlock()
-		restoreErr := restoreCopyManifestsFromCommit(ctx, ready.repo, prefix, prevBaseCommit, ready.folder)
-		return errors.Join(genhighbay.MakeConflict(errors.New(
+		return genhighbay.MakeConflict(errors.New(
 			"Another base_generation transition completed concurrently; call update_dependencies again.",
-		)), restoreErr)
+		))
+	}
+	active, activeErr := c.activeBuildFound(current, curFound)
+	if activeErr != nil || !active {
+		c.mu.Unlock()
+		if activeErr != nil {
+			return activeErr
+		}
+		return genhighbay.MakeNoBuild(errors.New("The user dropped this Studio build. Stop work on the dropped build."))
+	}
+	if err := ctx.Err(); err != nil {
+		c.mu.Unlock()
+		return err
 	}
 	current.PendingBaseGen = &pendingBaseGeneration{
 		Generation: nextGen,
@@ -467,72 +391,91 @@ func (c *ControlPlane) finishStudioDependencyUpdate(
 	}
 	c.mu.Unlock()
 
+	// Recording the transition accepts it. Finish under the server's time
+	// limit and retain the record for recovery if the server stops.
+	work, cancel := c.checkDeadline(context.WithoutCancel(ctx))
+	defer cancel()
 	nextBaseCommit, callerRebased, err := c.completePendingBaseGeneration(
-		ctx, c.activeWorkspaceDir, ready.repo, prefix, current, ready.slot, ready.sliceServiceKey, ready.folder,
+		work, c.activeWorkspaceDir, ready.repo, prefix, current, ready.slot, ready.sliceServiceKey,
 	)
 	if err != nil {
 		return err
 	}
 	nextBranch := testwriter.BaseBranch(saved.Number, nextGen)
+	var status string
 	if callerRebased {
-		res.Message = strings.TrimSpace(res.Message) + fmt.Sprintf(
-			" Advanced Studio base generation to %s (%s).",
-			nextBranch, nextBaseCommit[:12],
+		res.FilesWritten = append(res.FilesWritten, changed...)
+		slices.Sort(res.FilesWritten)
+		status = fmt.Sprintf(
+			" Advanced Studio base generation to %s (%s) and updated %s in your working copy.",
+			nextBranch, nextBaseCommit[:12], strings.Join(changed, ", "),
 		)
 	} else {
-		res.Message = strings.TrimSpace(res.Message) + fmt.Sprintf(
-			" Advanced Studio base generation to %s (%s), but your working copy could not rebase automatically because uncommitted edits or rebase conflicts remain. Commit your changes under services/%s/ and call check_project or get_builder_assignment so Highbay rebases your slice onto %s.",
-			nextBranch, nextBaseCommit[:12], ready.sliceServiceKey, nextBranch,
+		status = fmt.Sprintf(
+			" Advanced Studio base generation to %s (%s), but your working copy could not rebase automatically. Review git status, commit your intended changes under services/%s/, and set aside any other edits before calling check_project or get_builder_assignment again.",
+			nextBranch, nextBaseCommit[:12], ready.sliceServiceKey,
 		)
 	}
+	res.Message = strings.TrimSpace(clipText(res.Message, maxCheckMessageBytes-len(status))) + status
 	return nil
 }
 
-// completePendingBaseGeneration finishes current.PendingBaseGen idempotently:
-// it creates (or verifies an existing identical) immutable highbay/base-<n>-g<k+1>
-// ref, optionally rebases callerSlot when clean, transplants and re-checks all
-// previously checked slices inside the containerized check helper, commits the
-// build state transition, and re-assembles highbay/build-<n> outside c.mu when
-// every slice remains checked.
+// completePendingBaseGeneration publishes the saved base, computes updated
+// proofs for checked slices, then installs the results. A canceled proof
+// pass leaves the saved transition available to replay.
 func (c *ControlPlane) completePendingBaseGeneration(
 	ctx context.Context,
 	workspace, repo, prefix string,
 	current buildFile,
 	callerSlot int,
-	callerSliceServiceKey, callerFolder string,
+	callerSliceServiceKey string,
 ) (nextBaseCommit string, callerRebased bool, err error) {
 	pending := *current.PendingBaseGen
 	prevGen := current.BaseGeneration
 	prevBaseCommit := current.BaseCommits[prevGen]
 	nextGen := pending.Generation
 
-	nextBaseCommit, err = c.commitManifestBaseGeneration(
-		ctx, repo, prefix, prevBaseCommit, current.Number, nextGen, pending.GoMod, pending.GoSum,
-	)
+	nextBaseCommit, err = c.publishPendingStudioBase(ctx, repo, prefix, current.AttemptID, nextGen)
 	if err != nil {
-		// If the immutable g<k+1> ref was never created, clear PendingBaseGen so
-		// future dependency updates are not left blocked by a failed commit.
-		if !copyBranchExists(ctx, repo, testwriter.BaseBranch(current.Number, nextGen)) {
-			c.clearPendingBaseGeneration(current.AttemptID, nextGen)
+		return "", false, err
+	}
+
+	// Resolve and test each transplant before taking the state lock for Git
+	// publication. The user can drop the build during these checks.
+	transplanted := make(map[string]transplantedSliceOutcome)
+	for _, sl := range current.Slices {
+		if err := ctx.Err(); err != nil {
+			return "", false, err
 		}
+		if sl.State == "checked" {
+			transplanted[sl.ServiceKey] = c.transplantAndRecheckSlice(
+				ctx, repo, prefix, nextGen, prevBaseCommit, nextBaseCommit, sl,
+			)
+		}
+	}
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	latest, err := c.currentPendingStudioBase(current.AttemptID, nextGen)
+	if err != nil {
+		return "", false, err
+	}
+	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
+	defer cancel()
+	if err := work.Err(); err != nil {
 		return "", false, err
 	}
 
 	rebasedCallerSlot := -1
 	if callerSlot >= 0 && callerSliceServiceKey != "" {
-		// Restore go.mod/go.sum in caller's worktree to prevBaseCommit so a clean
-		// slice branch rebases onto nextBaseCommit without uncommitted manifest diffs.
-		if err := restoreCopyManifestsFromCommit(ctx, repo, prefix, prevBaseCommit, callerFolder); err != nil {
-			return "", false, err
-		}
 		role := testwriter.BuilderSlotRole(callerSlot)
 		sliceBranch := testwriter.SliceBranch(current.Number, callerSliceServiceKey)
-		wc, hasCopy, openErr := testwriter.OpenCopy(ctx, workspace, role)
+		wc, hasCopy, openErr := testwriter.OpenCopy(work, workspace, role)
 		if openErr != nil {
 			return "", false, openErr
 		}
 		if hasCopy {
-			outcome, _, _, rebaseErr := wc.RebaseSliceOntoBase(ctx, role, sliceBranch, prevBaseCommit, nextBaseCommit)
+			outcome, _, _, rebaseErr := wc.RebaseSliceOntoBase(work, role, sliceBranch, prevBaseCommit, nextBaseCommit)
 			if rebaseErr != nil {
 				return "", false, rebaseErr
 			}
@@ -542,143 +485,47 @@ func (c *ControlPlane) completePendingBaseGeneration(
 			}
 		}
 	}
-
-	// Transplant already-"checked" slices onto nextBaseCommit and re-verify their slice builds.
-	transplanted := make(map[string]transplantedSliceOutcome)
-	for _, sl := range current.Slices {
-		if sl.State != "checked" {
-			continue
+	for _, sl := range latest.Slices {
+		if err := work.Err(); err != nil {
+			return "", false, err
 		}
-		outcome := c.transplantAndRecheckSlice(
-			ctx, workspace, repo, prefix, current.Number, current.AttemptID, nextGen, prevBaseCommit, nextBaseCommit, sl,
-		)
-		transplanted[sl.ServiceKey] = outcome
+		if outcome := transplanted[sl.ServiceKey]; sl.State == "checked" && outcome.sliceCommit != "" {
+			branch := testwriter.SliceBranch(latest.Number, sl.ServiceKey)
+			transplanted[sl.ServiceKey] = publishTransplantedStudioSlice(
+				work, workspace, repo, nextBaseCommit, branch, latest.AttemptID, nextGen, sl, outcome,
+			)
+		}
 	}
-
-	c.mu.Lock()
-	latest, latFound, loadErr := c.cards.loadOpenBuild()
-	if loadErr != nil {
-		c.mu.Unlock()
-		return "", false, loadErr
-	}
-	if !latFound || latest.AttemptID != current.AttemptID ||
-		latest.PendingBaseGen == nil || latest.PendingBaseGen.Generation != nextGen {
-		c.mu.Unlock()
-		return nextBaseCommit, callerRebased, nil
+	if err := work.Err(); err != nil {
+		return "", false, err
 	}
 	applyCommittedBaseGeneration(&latest, prevGen, nextGen, nextBaseCommit, pending.GoMod, rebasedCallerSlot, transplanted)
-	needAssemble := allSlicesCheckedAt(latest)
-	saveErr := c.cards.saveOpenBuild(latest)
-	c.mu.Unlock()
-	if saveErr != nil {
-		return "", false, saveErr
-	}
-
-	if needAssemble {
-		assembled, asmErr := assembleStudioCandidate(ctx, repo, latest)
+	if allSlicesCheckedAt(latest) {
+		assembled, asmErr := assembleStudioCandidate(work, repo, latest)
 		if asmErr != nil {
 			return "", false, fmt.Errorf("assemble Studio candidate after advancing to g%d: %w", nextGen, asmErr)
 		}
-		c.mu.Lock()
-		reloaded, relFound, relErr := c.cards.loadOpenBuild()
-		if relErr != nil {
-			c.mu.Unlock()
-			return "", false, relErr
-		}
-		if relFound && reloaded.AttemptID == current.AttemptID && reloaded.BaseGeneration == nextGen && reloaded.PendingBaseGen == nil && allSlicesCheckedAt(reloaded) {
-			reloaded.AssembledCommit = assembled
-			if err := c.cards.saveOpenBuild(reloaded); err != nil {
-				c.mu.Unlock()
-				return "", false, err
-			}
-		}
-		c.mu.Unlock()
+		latest.AssembledCommit = assembled
+	}
+	if err := c.cards.saveOpenBuild(latest); err != nil {
+		return "", false, err
 	}
 	return nextBaseCommit, callerRebased, nil
 }
 
-// clearPendingBaseGeneration clears an uncommitted PendingBaseGen record when
-// commitManifestBaseGeneration failed before creating the g<k+1> ref.
-func (c *ControlPlane) clearPendingBaseGeneration(attemptID string, nextGen int) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	saved, found, err := c.cards.loadOpenBuild()
-	if err != nil || !found || saved.AttemptID != attemptID ||
-		saved.PendingBaseGen == nil || saved.PendingBaseGen.Generation != nextGen {
-		return
-	}
-	saved.PendingBaseGen = nil
-	if saveErr := c.cards.saveOpenBuild(saved); saveErr != nil {
-		otel.Handle(saveErr)
-	}
-}
-
-// transplantAndRecheckSlice transplants sl.SliceCommit onto nextBaseCommit,
-// verifies slice ownership and containerized go test on the immutable commit
-// object, and updates refs/heads/highbay/build-<n>-<svc> without corrupting any
-// checked-out worktree.
-func (c *ControlPlane) transplantAndRecheckSlice(
-	ctx context.Context,
-	workspace, repo, prefix string,
-	buildNumber int,
-	attemptID string,
-	nextGen int,
-	prevBaseCommit, nextBaseCommit string,
-	sl sliceAssignment,
-) transplantedSliceOutcome {
-	newCommit, conflict, err := testwriter.TransplantOntoBase(ctx, repo, prevBaseCommit, nextBaseCommit, sl.SliceCommit)
-	if err != nil || conflict {
-		msg := "Transplant onto updated base_generation conflicted; rebase and re-run check_project."
-		if err != nil {
-			msg = fmt.Sprintf("Transplant onto updated base_generation failed: %v", err)
-		}
-		return transplantedSliceOutcome{passed: false, finding: msg}
-	}
-	sliceBranch := testwriter.SliceBranch(buildNumber, sl.ServiceKey)
-	_, disallowed, treeDigest, err := testwriter.CheckSliceOwnedPaths(ctx, repo, prefix, nextBaseCommit, newCommit, sl.ServiceKey)
-	if err != nil || len(disallowed) > 0 {
-		updated, syncErr := syncOrUpdateSliceBranch(ctx, workspace, repo, sliceBranch, sl.SliceCommit, newCommit)
-		if syncErr != nil {
-			otel.Handle(syncErr)
-		}
-		return transplantedSliceOutcome{
-			passed:        false,
-			branchUpdated: updated,
-			finding:       "Transplanted slice violated owned path rules.",
-		}
-	}
-	if err := c.verifyExportedSliceTest(ctx, repo, prefix, newCommit, sl.ServiceKey); err != nil {
-		updated, syncErr := syncOrUpdateSliceBranch(ctx, workspace, repo, sliceBranch, sl.SliceCommit, newCommit)
-		if syncErr != nil {
-			otel.Handle(syncErr)
-		}
-		return transplantedSliceOutcome{
-			passed:        false,
-			branchUpdated: updated,
-			finding:       fmt.Sprintf("Slice %s failed go test under base_generation g%d: %v", sl.ServiceKey, nextGen, err),
-		}
-	}
-	updated, syncErr := syncOrUpdateSliceBranch(ctx, workspace, repo, sliceBranch, sl.SliceCommit, newCommit)
-	if syncErr != nil {
-		otel.Handle(syncErr)
-	}
-	return transplantedSliceOutcome{
-		passed:        true,
-		branchUpdated: updated,
-		sliceCommit:   newCommit,
-		treeDigest:    treeDigest,
-		proofDigest:   computeSliceProofDigest(attemptID, nextGen, sl.ServiceKey, newCommit, treeDigest, "transplant"),
-	}
-}
-
 // verifyExportedSliceTest exports sliceCommit into a scratch tree and runs the
-// containerized check helper scoped to serviceKey so transplanted checked
-// slices never execute agent-written tests outside Highbay's check boundary.
+// containerized check helper scoped to serviceKey (with baseCommit's immutable
+// import inventory and go.mod) so transplanted checked slices pass both
+// importguard and containerized tests under the new base generation.
 func (c *ControlPlane) verifyExportedSliceTest(
-	ctx context.Context, repo, prefix, sliceCommit, serviceKey string,
+	ctx context.Context, repo, prefix, baseCommit, sliceCommit, serviceKey string,
 ) (retErr error) {
 	if c.checker == nil || c.checkWorkDir == "" {
 		return errors.New("check_project is not configured on this server")
+	}
+	invBytes, goModBytes, err := readStudioBaseCheckInputs(ctx, repo, prefix, baseCommit, serviceKey)
+	if err != nil {
+		return err
 	}
 	stageDir, err := os.MkdirTemp(c.cards.dir, "studio-recheck-*")
 	if err != nil {
@@ -709,19 +556,21 @@ func (c *ControlPlane) verifyExportedSliceTest(
 		return err
 	}
 	spec := checkHelperSpec{
-		Tool:            checkToolProject,
-		OpID:            op.id,
-		Dir:             op.dir,
-		GrantRoot:       op.grantRoot,
-		WorkspaceRel:    op.workspaceRel,
-		WorkspaceDev:    op.workspaceID.dev,
-		WorkspaceIno:    op.workspaceID.ino,
-		GoProxyEnv:      c.goProxyEnv,
-		ModuleCacheDir:  c.checkModuleCacheDir,
-		CheckTimeout:    c.checkTimeout,
-		StoredEvaluator: c.storedEvaluator(),
-		SliceServiceKey: serviceKey,
-		TraceContext:    map[string]string{},
+		Tool:                  checkToolProject,
+		OpID:                  op.id,
+		Dir:                   op.dir,
+		GrantRoot:             op.grantRoot,
+		WorkspaceRel:          op.workspaceRel,
+		WorkspaceDev:          op.workspaceID.dev,
+		WorkspaceIno:          op.workspaceID.ino,
+		GoProxyEnv:            c.goProxyEnv,
+		ModuleCacheDir:        c.checkModuleCacheDir,
+		CheckTimeout:          c.checkTimeout,
+		StoredEvaluator:       c.storedEvaluator(),
+		SliceServiceKey:       serviceKey,
+		StudioImportInventory: invBytes,
+		StudioBaseGoMod:       goModBytes,
+		TraceContext:          map[string]string{},
 	}
 	propagation.TraceContext{}.Inject(ctx, propagation.MapCarrier(spec.TraceContext))
 	result, err := c.startCheckHelper(ctx, spec, lock, op)
@@ -738,38 +587,38 @@ func (c *ControlPlane) verifyExportedSliceTest(
 	return nil
 }
 
-// verifyBaseManifestInvariants checks that updating root {go.mod, go.sum}
-// preserves the agreed DesignDeps and ContractFilesClosure byte-for-byte.
+// verifyBaseManifestInvariants identifies changed root manifests and checks
+// that they preserve the agreed design dependencies and generated contracts.
 func (c *ControlPlane) verifyBaseManifestInvariants(
 	ctx context.Context,
 	repo, prefix, prevBaseCommit string,
 	saved buildFile,
 	newManifests map[string]string,
-) error {
+) ([]string, error) {
 	agreedDesign, err := decodeDesignSource(saved.DesignSource)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	evalAfter, err := c.evaluator.EvaluateSystem(ctx, agreedDesign, newManifests)
 	if err != nil {
-		return genhighbay.MakeUnprocessable(fmt.Errorf(
+		return nil, genhighbay.MakeUnprocessable(fmt.Errorf(
 			"updated dependencies failed 4-layer design evaluation: %w", err,
 		))
 	}
 	if evalAfter.Outcome == designeval.OutcomeFailed {
-		return genhighbay.MakeUnprocessable(errors.New(
-			"updated dependencies introduced 4-layer design compile errors; restored previous go.mod and go.sum",
+		return nil, genhighbay.MakeUnprocessable(errors.New(
+			"updated dependencies introduced 4-layer design compile errors",
 		))
 	}
 	if !maps.Equal(evalAfter.DesignDeps, saved.DesignDeps) {
-		return genhighbay.MakeUnprocessable(errors.New(
-			"update_dependencies may add runtime libraries only and cannot alter design/framework module versions (DesignDeps changed); restored previous go.mod and go.sum. Ask the Architect to revise the Change Card if design dependencies must change",
+		return nil, genhighbay.MakeUnprocessable(errors.New(
+			"update_dependencies may add runtime libraries only and cannot alter design/framework module versions (DesignDeps changed). Ask the Architect to revise the Change Card if design dependencies must change",
 		))
 	}
 
 	stageDir, err := os.MkdirTemp(c.cards.dir, "studio-closure-*")
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() {
 		if rmErr := os.RemoveAll(stageDir); rmErr != nil {
@@ -778,36 +627,51 @@ func (c *ControlPlane) verifyBaseManifestInvariants(
 	}()
 	treeDir := filepath.Join(stageDir, "tree")
 	if err := os.MkdirAll(treeDir, 0o700); err != nil {
-		return err
+		return nil, err
 	}
 	if err := exportCommitToDir(ctx, repo, prevBaseCommit, filepath.Join(stageDir, "closure.index"), treeDir); err != nil {
-		return err
+		return nil, err
 	}
 	modDir := filepath.Join(treeDir, filepath.FromSlash(prefix))
-	prevGoModBytes, err := os.ReadFile(filepath.Join(modDir, "go.mod"))
-	if err != nil {
-		return fmt.Errorf("read previous base go.mod: %w", err)
+	var changed []string
+	for _, name := range []string{"go.mod", "go.sum"} {
+		before, beforeOK, err := readNoFollow(modDir, name)
+		if err != nil {
+			return nil, fmt.Errorf("read previous base %s: %w", name, err)
+		}
+		after, afterOK := newManifests[name]
+		if name == "go.mod" {
+			if !beforeOK {
+				return nil, errors.New("the previous Studio base has no go.mod")
+			}
+			if err := verifyPreservedGoModRequirements(before, after); err != nil {
+				return nil, err
+			}
+		}
+		if beforeOK != afterOK || string(before) != after {
+			changed = append(changed, name)
+		}
 	}
-	if err := verifyPreservedGoModRequirements(prevGoModBytes, newManifests["go.mod"]); err != nil {
-		return err
+	if len(changed) == 0 {
+		return nil, nil
 	}
 	prevClosure, err := readContractClosureFromDir(modDir)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err := os.WriteFile(filepath.Join(modDir, "go.mod"), []byte(newManifests["go.mod"]), 0o600); err != nil {
-		return err
+		return nil, err
 	}
 	if sum, ok := newManifests["go.sum"]; ok {
 		if err := os.WriteFile(filepath.Join(modDir, "go.sum"), []byte(sum), 0o600); err != nil {
-			return err
+			return nil, err
 		}
 	} else if rmErr := os.Remove(filepath.Join(modDir, "go.sum")); rmErr != nil && !errors.Is(rmErr, fs.ErrNotExist) {
-		return rmErr
+		return nil, rmErr
 	}
 	modRoot, err := os.OpenRoot(modDir)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() {
 		if closeErr := modRoot.Close(); closeErr != nil {
@@ -816,25 +680,25 @@ func (c *ControlPlane) verifyBaseManifestInvariants(
 	}()
 	snapFiles, err := designeval.ReadModuleSnapshotFromRoot(modDir, modRoot)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	generated, err := c.evaluator.Generate(ctx, snapFiles)
 	if err != nil {
-		return genhighbay.MakeUnprocessable(fmt.Errorf("regenerate contracts under updated manifests: %w", err))
+		return nil, genhighbay.MakeUnprocessable(fmt.Errorf("regenerate contracts under updated manifests: %w", err))
 	}
 	if _, err := genpublish.Publish(ctx, modRoot, generated); err != nil {
-		return err
+		return nil, err
 	}
 	nextClosure, err := readContractClosureFromDir(modDir)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !maps.Equal(prevClosure, nextClosure) {
-		return genhighbay.MakeUnprocessable(errors.New(
-			"updated dependencies altered generated ContractFilesClosure bytes; restored previous go.mod and go.sum",
+		return nil, genhighbay.MakeUnprocessable(errors.New(
+			"updated dependencies altered generated ContractFilesClosure bytes",
 		))
 	}
-	return nil
+	return changed, nil
 }
 
 // commitManifestBaseGeneration idempotently creates immutable

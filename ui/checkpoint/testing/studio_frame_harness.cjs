@@ -16,6 +16,11 @@ const { pathToFileURL } = require("node:url");
 const esbuild = require("esbuild");
 const { DevTools, openTab, navigate, evaluate, setViewport, captureScreenshot } = require("./browser_harness.cjs");
 const { expectedSystem, systemView, expectedDoc, designDoc, expectedPreview, previewOption, stageChecks } = require("./studio_view_checks.cjs");
+const { buildChecks } = require("./studio_build_checks.cjs");
+const { cardChecks } = require("./studio_card_checks.cjs");
+const { startChecks } = require("./studio_start_checks.cjs");
+const { evidenceChecks } = require("./studio_evidence_checks.cjs");
+const { draftChecks } = require("./studio_draft_checks.cjs");
 
 const pageSource = path.resolve(__dirname, "..");
 
@@ -224,7 +229,10 @@ const KEYBOARD =
           .then(settled)
           .then(() => {
             // The item is on screen: its top shows inside the pane that
-            // scrolls it, and so does its bottom when it fits the pane.
+            // scrolls it, and so does its bottom when it fits the pane. A
+            // scroll offset is a whole pixel, so an item aligned to a pane
+            // that starts at a fractional offset (below a line of text
+            // above the views) may sit up to one pixel off.
             const active = document.activeElement;
             const open = active !== null && active.matches('.studio-decision[data-open="true"]');
             const box = active.getBoundingClientRect();
@@ -232,7 +240,7 @@ const KEYBOARD =
             const shown = Math.max(0, pane.top);
             const end = Math.min(window.innerHeight, pane.bottom);
             facts.decisions_link_focuses_open_item =
-              open && box.height > 0 && box.top >= shown - 0.5 && box.top < end && (box.height > end - shown || box.bottom <= end + 0.5);
+              open && box.height > 0 && box.top >= shown - 1 && box.top < end && (box.height > end - shown || box.bottom <= end + 1);
           });
       })
       .then(() => {
@@ -681,6 +689,11 @@ async function main() {
   const cases = [];
   let changed;
   let stage;
+  let builds;
+  let card;
+  let start;
+  let evidence;
+  let drafts;
   try {
     const tab = await openTab(dt);
     // The page follows the system's color scheme: fix it, so that what is
@@ -806,10 +819,15 @@ async function main() {
     }
     changed = await changes(tab, page, (name) => runs.find((run) => run.name === name).text);
     stage = await stageChecks(tab, page, (name) => runs.find((run) => run.name === name).text);
+    builds = await buildChecks(tab, page, (name) => runs.find((run) => run.name === name).text);
+    card = await cardChecks(tab, page, (name) => runs.find((run) => run.name === name).text);
+    start = await startChecks(tab, page, (name) => runs.find((run) => run.name === name).text);
+    evidence = await evidenceChecks(tab, page, (name) => runs.find((run) => run.name === name).text);
+    drafts = await draftChecks(tab, page, (name) => runs.find((run) => run.name === name).text);
   } finally {
     dt.close();
   }
-  process.stdout.write(JSON.stringify({ cases, changes: changed, stage }));
+  process.stdout.write(JSON.stringify({ cases, changes: changed, stage, builds, card, start, evidence, drafts }));
 }
 
 main().catch((err) => {

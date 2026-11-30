@@ -88,18 +88,26 @@ type (
 		// SliceServiceKey scopes check_project package targets to services/<key>/
 		// and shared non-service packages when checking a Studio service slice.
 		SliceServiceKey string `json:"slice_service_key,omitempty"`
+		// StudioImportInventory carries the immutable gen/highbay_imports.json
+		// bytes read from the Studio build's active base generation commit.
+		StudioImportInventory []byte `json:"studio_import_inventory,omitempty"`
+		// StudioBaseGoMod carries the immutable go.mod bytes from the Studio
+		// build's active base generation commit.
+		StudioBaseGoMod []byte `json:"studio_base_go_mod,omitempty"`
 		// TraceContext carries the W3C trace context of serve's request span,
 		// so the helper's spans are its children.
 		TraceContext map[string]string `json:"trace_context"`
 	}
 
-	// checkHelperResult is the line a check helper writes on stdout. Exactly
-	// one field is set: the tool's result, or the error the caller gets.
+	// checkHelperResult carries the tool's result or caller-facing error.
+	// Studio dependency updates may also propose manifests for serve to commit.
 	checkHelperResult struct {
 		// Check is check_project's result.
 		Check *genhighbay.CheckProjectResult `json:"check,omitempty"`
 		// Update is update_dependencies' result.
 		Update *genhighbay.UpdateDependenciesResult `json:"update,omitempty"`
+		// StudioManifests holds a changed root manifest pair from private scratch.
+		StudioManifests map[string]string `json:"studio_manifests,omitempty"`
 		// Error is the operation's caller-facing error.
 		Error *checkHelperError `json:"error,omitempty"`
 	}
@@ -208,7 +216,7 @@ func RunCheckHelper(runner *candidate.ContainerRunner, tp trace.TracerProvider, 
 	case checkToolProject:
 		result.Check, err = op.checkProject(ctx)
 	case checkToolDependencies:
-		result.Update, err = op.updateDependencies(ctx)
+		result, err = op.updateDependencies(ctx)
 	}
 	if err != nil {
 		result = checkHelperResult{Error: newCheckHelperError(err)}
@@ -287,19 +295,21 @@ func openCheckHelperOperation(spec checkHelperSpec, runner *candidate.ContainerR
 		return nil, nil, fmt.Errorf("descriptor %d is not the verified workspace", checkHelperWorkspaceFD)
 	}
 	op := &checkOperation{
-		id:              spec.OpID,
-		dir:             spec.Dir,
-		grantRoot:       spec.GrantRoot,
-		grantFD:         checkHelperGrantFD,
-		workspaceFD:     checkHelperWorkspaceFD,
-		workspaceID:     fileID{dev: spec.WorkspaceDev, ino: spec.WorkspaceIno},
-		workspaceRel:    spec.WorkspaceRel,
-		checker:         runner,
-		checkTimeout:    spec.CheckTimeout,
-		goProxyEnv:      spec.GoProxyEnv,
-		moduleCacheDir:  spec.ModuleCacheDir,
-		storedEvaluator: spec.StoredEvaluator,
-		sliceServiceKey: spec.SliceServiceKey,
+		id:                    spec.OpID,
+		dir:                   spec.Dir,
+		grantRoot:             spec.GrantRoot,
+		grantFD:               checkHelperGrantFD,
+		workspaceFD:           checkHelperWorkspaceFD,
+		workspaceID:           fileID{dev: spec.WorkspaceDev, ino: spec.WorkspaceIno},
+		workspaceRel:          spec.WorkspaceRel,
+		checker:               runner,
+		checkTimeout:          spec.CheckTimeout,
+		goProxyEnv:            spec.GoProxyEnv,
+		moduleCacheDir:        spec.ModuleCacheDir,
+		storedEvaluator:       spec.StoredEvaluator,
+		sliceServiceKey:       spec.SliceServiceKey,
+		studioImportInventory: spec.StudioImportInventory,
+		studioBaseGoMod:       spec.StudioBaseGoMod,
 	}
 	return op, os.NewFile(checkHelperDirFD, spec.Dir), nil
 }
@@ -322,14 +332,22 @@ func decodeCheckHelperResult(raw []byte, tool string) (checkHelperResult, error)
 		return checkHelperResult{}, fmt.Errorf("decode the check result: %w", err)
 	}
 	switch {
-	case r.Error != nil && r.Check == nil && r.Update == nil && r.Error.Message != "":
+	case r.Error != nil && r.Check == nil && r.Update == nil && r.StudioManifests == nil && r.Error.Message != "":
 		return r, nil
-	case r.Check != nil && r.Update == nil && r.Error == nil && tool == checkToolProject:
+	case r.Check != nil && r.Update == nil && r.Error == nil && r.StudioManifests == nil && tool == checkToolProject:
 		return r, genhighbay.ValidateCheckProjectResultValue(r.Check)
 	case r.Update != nil && r.Check == nil && r.Error == nil && tool == checkToolDependencies:
+		for name := range r.StudioManifests {
+			if name != "go.mod" && name != "go.sum" {
+				return checkHelperResult{}, errors.New("the Studio dependency proposal contains an unexpected file")
+			}
+		}
+		if r.StudioManifests != nil && r.StudioManifests["go.mod"] == "" {
+			return checkHelperResult{}, errors.New("the Studio dependency proposal has no go.mod")
+		}
 		return r, genhighbay.ValidateUpdateDependenciesResultValue(r.Update)
 	}
-	return checkHelperResult{}, fmt.Errorf("the check result %s is not one %s result or error", raw, tool)
+	return checkHelperResult{}, fmt.Errorf("the check helper did not return one %s result or error", tool)
 }
 
 // newCheckHelperError carries err to serve, keeping a named service error's
@@ -383,6 +401,12 @@ func (c *ControlPlane) runCheckHelper(ctx context.Context, tool string) (res che
 		if openFound && open.StudioBuild {
 			c.baseGenMu.Lock()
 			defer c.baseGenMu.Unlock()
+			work, cancel := c.checkDeadline(context.WithoutCancel(ctx))
+			resumeErr := c.resumePendingBaseGeneration(work, wsDir)
+			cancel()
+			if resumeErr != nil {
+				return checkHelperResult{}, resumeErr
+			}
 		}
 	}
 	ready, err := c.builderCopyReadyForSlot(ctx, wsDir, tool, slot)
@@ -440,6 +464,10 @@ func (c *ControlPlane) runCheckHelper(ctx context.Context, tool string) (res che
 		SliceServiceKey: ready.sliceServiceKey,
 		TraceContext:    map[string]string{},
 	}
+	if sliceSnap != nil {
+		spec.StudioImportInventory = sliceSnap.importInventory
+		spec.StudioBaseGoMod = sliceSnap.baseGoMod
+	}
 	propagation.TraceContext{}.Inject(ctx, propagation.MapCarrier(spec.TraceContext))
 	result, err := c.startCheckHelper(ctx, spec, lock, op)
 	if err == nil && result.Check != nil {
@@ -449,8 +477,8 @@ func (c *ControlPlane) runCheckHelper(ctx context.Context, tool string) (res che
 			return checkHelperResult{}, recErr
 		}
 	}
-	if err == nil && result.Update != nil {
-		if baseErr := c.finishStudioDependencyUpdate(ctx, ready, result.Update); baseErr != nil {
+	if err == nil && result.StudioManifests != nil {
+		if baseErr := c.finishStudioDependencyUpdate(ctx, ready, result.Update, result.StudioManifests); baseErr != nil {
 			return checkHelperResult{}, baseErr
 		}
 	}
@@ -590,6 +618,8 @@ func (s checkHelperSpec) validate() error {
 		return fmt.Errorf("check helper workspace %q is not inside the grant", s.WorkspaceRel)
 	case s.CheckTimeout <= 0:
 		return fmt.Errorf("check helper timeout %s must be positive", s.CheckTimeout)
+	case s.Tool == checkToolProject && s.SliceServiceKey != "" && (len(s.StudioImportInventory) == 0 || len(s.StudioBaseGoMod) == 0):
+		return errors.New("Studio slice check helper requires base import inventory and base go.mod")
 	}
 	if s.ModuleCacheDir != "" {
 		return validateCheckModuleCacheDir(s.ModuleCacheDir, s.GrantRoot, filepath.Dir(s.Dir))

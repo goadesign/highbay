@@ -5,12 +5,106 @@ package testwriter
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// TestSliceAdvanceRecoversOnlyItsOwnChanges exercises real Git when the ref
+// command fails after the worktree update, including a late editor or index
+// change and a ref write that completed before the command returned an error.
+func TestSliceAdvanceRecoversOnlyItsOwnChanges(t *testing.T) {
+	const manifest = "module example.test/slices\n\ngo 1.27.3\n"
+	const nextManifest = manifest + "// next base\n"
+	const savedEdit = "// saved during rebase\n"
+	const service = "services/s1/service.go"
+	for _, tc := range []struct {
+		name, edit, wantMod string
+		staged, refWritten  bool
+	}{
+		{name: "clean rollback", wantMod: manifest},
+		{name: "unrelated edit survives rollback", edit: service, wantMod: manifest},
+		{name: "manifest edit refuses rollback", edit: "go.mod", wantMod: nextManifest + savedEdit},
+		{name: "staged edit refuses rollback", edit: "go.mod", staged: true, wantMod: nextManifest + savedEdit},
+		{name: "confirmed ref succeeds", refWritten: true, wantMod: nextManifest},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			realGit, err := exec.LookPath("git")
+			require.NoError(t, err)
+			repo, _ := newProject(t, map[string]string{"go.mod": manifest, service: "package s1\n"})
+			oldHead := runGit(t, repo, "rev-parse", "HEAD")
+			writeFiles(t, repo, map[string]string{"go.mod": nextManifest})
+			runGit(t, repo, "add", "go.mod")
+			runGit(t, repo, "commit", "-m", "Advance base")
+			newTip := runGit(t, repo, "rev-parse", "HEAD")
+			role := BuilderSlotRole(1)
+			branch := SliceBranch(1, "s1")
+			copy, err := MakeCopy(t.Context(), repo, role, branch, oldHead)
+			require.NoError(t, err)
+
+			shim := t.TempDir()
+			require.NoError(t, os.WriteFile(filepath.Join(shim, "git"), []byte(`#!/bin/sh
+for arg in "$@"; do
+    if [ "$arg" = update-ref ]; then
+        if [ -n "$HIGHBAY_TEST_SLICE_EDIT" ]; then
+            test -f "$HIGHBAY_TEST_SLICE_EDIT" || exit 1
+            printf '%s\n' '// saved during rebase' >> "$HIGHBAY_TEST_SLICE_EDIT" || exit 1
+        fi
+        if [ "$HIGHBAY_TEST_SLICE_STAGE" = true ]; then
+            "$HIGHBAY_TEST_SLICE_GIT" -C "$HIGHBAY_TEST_SLICE_COPY" add -- go.mod || exit 1
+        fi
+        if [ "$HIGHBAY_TEST_SLICE_COMMIT_REF" = true ]; then
+            "$HIGHBAY_TEST_SLICE_GIT" "$@" || exit 1
+        fi
+        exit 71
+    fi
+done
+exec "$HIGHBAY_TEST_SLICE_GIT" "$@"
+`), 0o700))
+			t.Setenv("HIGHBAY_TEST_SLICE_GIT", realGit)
+			t.Setenv("HIGHBAY_TEST_SLICE_COPY", copy.Project())
+			t.Setenv("HIGHBAY_TEST_SLICE_EDIT", "")
+			if tc.edit != "" {
+				t.Setenv("HIGHBAY_TEST_SLICE_EDIT", filepath.Join(copy.Project(), tc.edit))
+			}
+			t.Setenv("HIGHBAY_TEST_SLICE_STAGE", "false")
+			if tc.staged {
+				t.Setenv("HIGHBAY_TEST_SLICE_STAGE", "true")
+			}
+			t.Setenv("HIGHBAY_TEST_SLICE_COMMIT_REF", "false")
+			if tc.refWritten {
+				t.Setenv("HIGHBAY_TEST_SLICE_COMMIT_REF", "true")
+			}
+			t.Setenv("PATH", shim+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+			advanced, err := copy.AdvanceCleanSliceToCommit(t.Context(), role, branch, oldHead, newTip)
+			wantHead := oldHead
+			if tc.refWritten {
+				assert.NoError(t, err)
+				wantHead = newTip
+			} else {
+				assert.Error(t, err)
+				assert.Equal(t, 71, exitCode(err), "the fixture reached its simulated ref error")
+			}
+			assert.Equal(t, tc.refWritten, advanced)
+			assert.Equal(t, wantHead, runGit(t, copy.Project(), "rev-parse", "HEAD"))
+			raw, err := os.ReadFile(filepath.Join(copy.Project(), "go.mod"))
+			require.NoError(t, err)
+			assert.Equal(t, tc.wantMod, string(raw))
+			if tc.edit == service {
+				raw, err := os.ReadFile(filepath.Join(copy.Project(), service))
+				require.NoError(t, err)
+				assert.Equal(t, "package s1\n"+savedEdit, string(raw))
+			}
+			if tc.staged {
+				assert.Contains(t, runGit(t, copy.Project(), "show", ":go.mod"), "// saved during rebase")
+			}
+		})
+	}
+}
 
 // TestParseBaseAndSliceBranchesAndNextNumber verifies canonical parsing of
 // highbay/base-<n>-g<gen> and highbay/build-<n>-<service_key> branches and that

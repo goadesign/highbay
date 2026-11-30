@@ -1,14 +1,16 @@
 // workstreams.tsx renders the Workstreams drawer of the Studio: every change
 // of the project, grouped as changes-model.ts groups them, with what the
-// user can do from here: open a change, start a new one, reorder or pause
-// the build queue, take a change out of the queue, and stop the build under
-// way after saying what stopping does. The drawer hands each request to the
-// page; it changes nothing itself.
+// user can do from here: open a change, ask the Architect for a new one,
+// reorder or pause the build queue, queue an agreed change or take one out
+// of the queue, and stop the build under way after saying what stopping
+// does. The drawer hands each request to the page; it changes nothing
+// itself.
 
 import React, { useEffect, useId, useRef, useState } from "react";
-import type { ChangeList } from "../types";
+import type { ChangeBuild, ChangeList } from "../types";
 import { Button } from "../components/shadcn";
 import { type ChangeRow, changeGroups, moved } from "./changes-model";
+import { NewChangeForm } from "./new-change";
 
 // WorkstreamsProps gives the drawer the project's changes, the change on
 // screen, and the page's handlers. A handler may return a promise: the
@@ -17,12 +19,24 @@ import { type ChangeRow, changeGroups, moved } from "./changes-model";
 export interface WorkstreamsProps {
   // changes is the project's list of changes, null until the page has it.
   changes: ChangeList | null;
+  // openBuild is the open build as the server returned it, null while the
+  // page does not have it.
+  openBuild: ChangeBuild | null;
   // currentChangeId is the change the Studio shows, null for the design in
   // the repository.
   currentChangeId: string | null;
   onClose: () => void;
   onOpenChange?: (changeId: string) => void;
-  onNewChange?: () => void;
+  // onNewChange sends the Architect the user's request for a new change and
+  // resolves to whether it was taken.
+  onNewChange?: (request: string) => Promise<boolean>;
+  // newChangeDraft is the request the user is writing, kept by the frame so
+  // that it survives closing the drawer; onNewChangeDraft keeps the edits.
+  // newChangeSending and newChangeFailure say how the last request went.
+  newChangeDraft: string;
+  onNewChangeDraft: (text: string) => void;
+  newChangeSending: boolean;
+  newChangeFailure?: string;
   // onSetBuildQueue receives the queue in its new order.
   onSetBuildQueue?: (changeIds: string[]) => Promise<void> | void;
   onSetBuildPaused?: (paused: boolean) => Promise<void> | void;
@@ -33,10 +47,15 @@ export interface WorkstreamsProps {
 // Workstreams renders the drawer.
 export function Workstreams({
   changes,
+  openBuild,
   currentChangeId,
   onClose,
   onOpenChange,
   onNewChange,
+  newChangeDraft,
+  onNewChangeDraft,
+  newChangeSending,
+  newChangeFailure,
   onSetBuildQueue,
   onSetBuildPaused,
   onDropBuild,
@@ -49,6 +68,9 @@ export function Workstreams({
   // stopping names the build the user is asked to confirm stopping; the
   // confirmation applies to that build only.
   const [stopping, setStopping] = useState<{ readonly changeId: string; readonly startedAt: string } | null>(null);
+  // composing is true while the form of a new change is open; it opens
+  // again with the drawer while a request is being written.
+  const [composing, setComposing] = useState(newChangeDraft !== "" || newChangeSending);
   useEffect(() => {
     drawer.current?.focus();
   }, []);
@@ -66,8 +88,9 @@ export function Workstreams({
     }
   };
 
-  const groups = changes === null ? undefined : changeGroups(changes);
-  const queue = changes?.build_queue.map((item) => item.change_id) ?? [];
+  const groups = changes === null ? undefined : changeGroups(changes, openBuild);
+  // queue is the build queue as the drawer lists it, each change once.
+  const queue = groups?.queued.map((change) => change.changeId) ?? [];
   // row renders one change, with the actions given.
   const row = (change: ChangeRow, actions?: React.ReactNode) => (
     <li key={change.changeId} className="studio-change" data-change-id={change.changeId}>
@@ -104,8 +127,8 @@ export function Workstreams({
         <h2 id={titleId} className="studio-drawer-title">
           Changes
         </h2>
-        {onNewChange !== undefined && (
-          <Button className="studio-new-change" onClick={onNewChange}>
+        {onNewChange !== undefined && !composing && (
+          <Button className="studio-new-change" onClick={() => setComposing(true)}>
             + New change
           </Button>
         )}
@@ -123,12 +146,29 @@ export function Workstreams({
           That did not go through: {failure}
         </p>
       )}
+      {composing && onNewChange !== undefined && (
+        <NewChangeForm
+          draft={newChangeDraft}
+          onDraft={onNewChangeDraft}
+          sending={newChangeSending}
+          failure={newChangeFailure}
+          onSend={async (request) => {
+            if (await onNewChange(request)) {
+              setComposing(false);
+            }
+          }}
+          onCancel={() => {
+            onNewChangeDraft("");
+            setComposing(false);
+          }}
+        />
+      )}
       {groups === undefined ? (
         <p className="studio-empty">The list of changes is not loaded yet.</p>
       ) : (
         <>
           {groups.building !== undefined && (
-            <Group title="Being built">
+            <Group title={groups.building.passed ? "Passed · ready to merge" : "Being built"}>
               {row(
                 groups.building,
                 onDropBuild === undefined ? undefined : stopping !== null &&
@@ -223,7 +263,26 @@ export function Workstreams({
             </Group>
           )}
           {groups.waiting.length > 0 && <Group title="Waiting for your agreement">{groups.waiting.map((change) => row(change))}</Group>}
-          {groups.agreed.length > 0 && <Group title="Agreed">{groups.agreed.map((change) => row(change))}</Group>}
+          {groups.agreed.length > 0 && (
+            <Group title="Agreed · not queued">
+              {groups.agreed.map((change) =>
+                row(
+                  change,
+                  onSetBuildQueue === undefined ? undefined : (
+                    <Button
+                      variant="ghost"
+                      className="studio-queue-in"
+                      aria-label={"Queue build: " + change.summary}
+                      disabled={sending !== undefined}
+                      onClick={() => void send("Queuing it", () => onSetBuildQueue([...queue, change.changeId]))}
+                    >
+                      Queue build
+                    </Button>
+                  )
+                )
+              )}
+            </Group>
+          )}
         </>
       )}
     </section>

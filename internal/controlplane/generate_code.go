@@ -3,12 +3,12 @@
 package controlplane
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -21,16 +21,20 @@ import (
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/goadesign/highbay/internal/genpublish"
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/shquote"
 )
 
 // GenerateCode writes the open build's agreed design in the builder's copy,
-// compiles an isolated design snapshot, and publishes the generated files.
-// It holds the workspace lock, builder turn and root handles through publication
-// and cleanup, so a new assignment cannot move the copy while it still writes.
-// The publisher exchanges gen atomically. A failure publishing files outside
-// gen after that exchange needs a retry. This operation compiles only the
-// design and leaves application build and tests to check_project.
+// compiles an isolated design snapshot, and publishes the generated files. On a
+// Studio slice copy, contracts and gen/ are immutable on the build base, so
+// GenerateCode reads the base commit's gen/highbay_imports.json and refreshes
+// only the assigned service's external client mocks
+// (services/<svc>/clients/<ext>/mocks/mock_gen.go) without touching design/,
+// gen/, or sibling services. It holds the workspace lock, builder turn and root
+// handles through publication and cleanup, so a new assignment cannot move the
+// copy while it still writes. This operation leaves application build and tests
+// to check_project.
 func (c *ControlPlane) GenerateCode(
 	ctx context.Context, p *genhighbay.GenerateCodePayload,
 ) (res *genhighbay.GenerateCodeResult, retErr error) {
@@ -85,7 +89,7 @@ func (c *ControlPlane) GenerateCode(
 				retErr = failGenerateFault(span, "closing the module directory failed", errors.Join(retErr, closeErr))
 			} else {
 				span.RecordError(closeErr)
-				res.Warnings = append(res.Warnings, "gen/ was updated; closing a module directory failed; inspect the server trace for details")
+				res.Warnings = append(res.Warnings, "generated files were updated; closing a module directory failed; inspect the server trace for details")
 			}
 		}
 	}()
@@ -106,6 +110,15 @@ func (c *ControlPlane) GenerateCode(
 		return nil, genhighbay.MakeUnprocessable(fmt.Errorf("open the builder's module: %w", err))
 	}
 	roots = append(roots, workspace)
+	if ready.build.file.StudioBuild {
+		if ready.sliceServiceKey == "" {
+			return nil, genhighbay.MakeConflict(errors.New(
+				"generate_code on a Studio build requires an active service slice assignment; call get_builder_assignment first.",
+			))
+		}
+		baseCommit := ready.build.file.BaseCommits[ready.build.file.BaseGeneration]
+		return c.generateStudioSliceExternalMocks(genCtx, span, workspace, moduleDir, ready.sliceServiceKey, baseCommit, target)
+	}
 	module := workspace
 	var agreed map[string]string
 	if target == "eval" {
@@ -155,11 +168,6 @@ func (c *ControlPlane) GenerateCode(
 	}
 	if err := c.serverCtx.Err(); err != nil {
 		return nil, failGenerateFault(span, "code generation was canceled; call again on a running server", err)
-	}
-	if ready.build.file.StudioBuild && ready.sliceServiceKey != "" {
-		if guardErr := verifyStudioSliceGenerationGuard(moduleDir, ready.sliceServiceKey, generated); guardErr != nil {
-			return nil, guardErr
-		}
 	}
 	published, err := genpublish.Publish(genCtx, module, generated)
 	if err != nil {
@@ -281,58 +289,6 @@ func buildGenerationModules(
 		shquote.Quote(folder), strings.Join(steps, "\n")))
 }
 
-// verifyStudioSliceGenerationGuard refuses any generate_code publication on a
-// Studio slice copy that would add, alter, or delete ContractFilesClosure files
-// or files outside services/<serviceKey>/clients/<ext>/mocks/mock_gen.go.
-func verifyStudioSliceGenerationGuard(moduleDir, serviceKey string, generated map[string][]byte) error {
-	prevClosure, err := readContractClosureFromDir(moduleDir)
-	if err != nil {
-		return err
-	}
-	clientPrefix := "services/" + serviceKey + "/clients/"
-	for p, content := range generated {
-		slash := filepath.ToSlash(p)
-		if strings.HasPrefix(slash, clientPrefix) && strings.HasSuffix(slash, "/mocks/mock_gen.go") {
-			pkg := strings.TrimSuffix(strings.TrimPrefix(slash, clientPrefix), "/mocks/mock_gen.go")
-			if pkg != "" && !strings.Contains(pkg, "/") {
-				clientDir := filepath.Join(moduleDir, "services", serviceKey, "clients", pkg)
-				internal := false
-				for _, genName := range []string{"client_gen.go", "stream_gen.go", "pool_gen.go"} {
-					if _, statErr := os.Stat(filepath.Join(clientDir, genName)); statErr == nil {
-						internal = true
-						break
-					}
-				}
-				if !internal {
-					if info, statErr := os.Lstat(filepath.Join(clientDir, "client.go")); statErr == nil && info.Mode().IsRegular() {
-						continue
-					}
-				}
-			}
-		}
-		existing, rErr := os.ReadFile(filepath.Join(moduleDir, filepath.FromSlash(slash)))
-		if rErr != nil || !bytes.Equal(existing, content) {
-			return genhighbay.MakeUnprocessable(fmt.Errorf(
-				"generate_code on Studio slice %q cannot alter generated contract or sibling file %s; only external client mocks under services/%s/clients/<ext>/mocks/mock_gen.go may change during a slice build",
-				serviceKey, slash, serviceKey,
-			))
-		}
-	}
-	for closurePath := range prevClosure {
-		if _, ok := generated[closurePath]; !ok {
-			if _, statErr := os.Stat(filepath.Join(moduleDir, filepath.FromSlash(closurePath))); statErr == nil {
-				if strings.HasPrefix(closurePath, "gen/") {
-					return genhighbay.MakeUnprocessable(fmt.Errorf(
-						"generate_code on Studio slice %q would delete ContractFilesClosure file %s; revise the Change Card if contracts must change",
-						serviceKey, closurePath,
-					))
-				}
-			}
-		}
-	}
-	return nil
-}
-
 // failGenerateFault records an operation's raw failure on its span and returns
 // the owner-selected recovery message as a server fault. The caller chooses
 // which diagnostic details to include.
@@ -340,4 +296,147 @@ func failGenerateFault(span trace.Span, message string, err error) error {
 	span.RecordError(err)
 	span.SetStatus(codes.Error, message)
 	return goa.Fault("%s", message)
+}
+
+// generateStudioSliceExternalMocks refreshes only the assigned service's
+// generated external client mocks (services/<svc>/clients/<ext>/mocks/mock_gen.go)
+// using the immutable gen/highbay_imports.json inventory and go.mod/go.sum
+// recorded on the Studio build's current base generation commit. It reads the
+// slice through the held *os.Root, compiles inside designeval's isolated
+// snapshot environment (CGO_ENABLED=0, GOENV=off, GOWORK=off), and never
+// touches design/, gen/, or sibling service files.
+func (c *ControlPlane) generateStudioSliceExternalMocks(
+	ctx context.Context,
+	span trace.Span,
+	module *os.Root,
+	moduleDir, serviceKey, baseCommit, target string,
+) (*genhighbay.GenerateCodeResult, error) {
+	if baseCommit == "" {
+		return nil, genhighbay.MakeConflict(errors.New(
+			"The open Studio build has no base generation commit; start the build again from the views page.",
+		))
+	}
+	if err := reportProgress(ctx, 0, 3, "Reading the Studio base import inventory"); err != nil {
+		return nil, failGenerateFault(span, "could not report code-generation progress; call again", err)
+	}
+	repo, prefix, err := resolveStarterRepo(ctx, c.activeWorkspaceDir)
+	if err != nil {
+		return nil, failGenerateFault(span, "could not inspect the project repository for Studio mock generation", err)
+	}
+	invPath := prefix + importguard.InventoryPath
+	rawInv, found, err := readGitBlob(ctx, repo, baseCommit, invPath)
+	if err != nil {
+		return nil, failGenerateFault(span, "could not read the Studio base import inventory", err)
+	}
+	if !found {
+		return nil, genhighbay.MakeConflict(fmt.Errorf(
+			"Studio build base %s has no %s; start the build again from the views page",
+			baseCommit, invPath,
+		))
+	}
+	inv, err := importguard.ParseInventory(rawInv)
+	if err != nil {
+		return nil, failGenerateFault(span, "the Studio base import inventory is invalid", err)
+	}
+	svcInv, ok := inv[serviceKey]
+	if !ok {
+		return nil, genhighbay.MakeUnprocessable(fmt.Errorf(
+			"Studio build base %s does not list service %q in %s",
+			baseCommit, serviceKey, invPath,
+		))
+	}
+	if len(svcInv.ExternalClients) == 0 {
+		res := &genhighbay.GenerateCodeResult{
+			Target: target, FilesWritten: []string{}, Warnings: []string{},
+		}
+		if err := reportProgress(ctx, 3, 3, "Service "+serviceKey+" declares no external clients; no mocks to update"); err != nil {
+			span.RecordError(err)
+			res.Warnings = append(res.Warnings, "the final progress notification could not be delivered")
+		}
+		return res, nil
+	}
+	files, err := designeval.ReadModuleSnapshotFromRoot(moduleDir, module)
+	if err != nil {
+		span.AddEvent("generation_refused", trace.WithAttributes(attribute.String("reason", "invalid_slice_snapshot")))
+		return nil, genhighbay.MakeUnprocessable(fmt.Errorf("could not read the local %s slice: %w", serviceKey, err))
+	}
+	// Pin root go.mod and go.sum to the immutable base generation so an
+	// unapproved local edit (such as a local replace directive) cannot escape
+	// the slice or alter dependencies during mock generation.
+	baseGoMod, hasMod, err := readGitBlob(ctx, repo, baseCommit, prefix+"go.mod")
+	if err != nil {
+		return nil, failGenerateFault(span, "could not read the Studio base go.mod", err)
+	}
+	if !hasMod {
+		return nil, genhighbay.MakeConflict(fmt.Errorf(
+			"Studio build base %s has no %sgo.mod; start the build again from the views page",
+			baseCommit, prefix,
+		))
+	}
+	files["go.mod"] = string(baseGoMod)
+	baseGoSum, hasSum, err := readGitBlob(ctx, repo, baseCommit, prefix+"go.sum")
+	if err != nil {
+		return nil, failGenerateFault(span, "could not read the Studio base go.sum", err)
+	}
+	if hasSum {
+		files["go.sum"] = string(baseGoSum)
+	} else {
+		delete(files, "go.sum")
+	}
+
+	if err := reportProgress(ctx, 1, 3, "Generating external client mocks for "+serviceKey); err != nil {
+		return nil, failGenerateFault(span, "could not report code-generation progress; call again", err)
+	}
+	singleInv := importguard.Inventory{serviceKey: svcInv}
+	mocks, err := c.evaluator.GenerateExternalMocks(ctx, files, singleInv)
+	if err != nil {
+		if c.serverCtx.Err() != nil || ctx.Err() != nil {
+			return nil, failGenerateFault(span, "code generation was canceled; call again on a running server", err)
+		}
+		diag := designeval.GenerationDiagnostic(err)
+		if designeval.FailedOnModule(err) {
+			return nil, genhighbay.MakeUnprocessable(errors.New(diag))
+		}
+		return nil, failGenerateFault(span, diag+"\nCorrect any reported local design or dependency problem, or ask the server operator to address compiler setup, storage, or dependency access. Then call generate_code again on the same server.", err)
+	}
+	allowed := make(map[string]bool, len(svcInv.ExternalClients))
+	for _, ext := range svcInv.ExternalClients {
+		allowed[path.Join("services", serviceKey, "clients", ext, "mocks/mock_gen.go")] = true
+	}
+	for p := range mocks {
+		if !allowed[p] {
+			return nil, failGenerateFault(span, "generated mock path fell outside the assigned service's external clients", fmt.Errorf("unexpected mock path %q for service %q", p, serviceKey))
+		}
+	}
+	if err := reportProgress(ctx, 2, 3, "Publishing external client mocks"); err != nil {
+		return nil, failGenerateFault(span, "could not report code-generation progress; call again", err)
+	}
+	if err := c.serverCtx.Err(); err != nil {
+		return nil, failGenerateFault(span, "code generation was canceled; call again on a running server", err)
+	}
+	published, err := genpublish.PublishExternalMocks(ctx, module, mocks)
+	if err != nil {
+		if errors.Is(err, genpublish.ErrHandwrittenOutput) || errors.Is(err, genpublish.ErrInvalidOutputTarget) {
+			return nil, genhighbay.MakeUnprocessable(err)
+		}
+		return nil, failGenerateFault(span, "external mock publication did not finish; inspect the server trace, then call generate_code again", err)
+	}
+	res := &genhighbay.GenerateCodeResult{
+		Target: target, FilesWritten: published.WrittenFiles, Warnings: published.Warnings,
+	}
+	if len(res.FilesWritten) == 0 {
+		res.FilesWritten = []string{}
+	}
+	if len(res.Warnings) == 0 {
+		res.Warnings = []string{}
+	}
+	span.AddEvent("external_mocks_published", trace.WithAttributes(
+		attribute.String("highbay.service_key", serviceKey),
+		attribute.Int("files_written", len(res.FilesWritten)),
+	))
+	if err := reportProgress(ctx, 3, 3, "External client mocks updated; run check_project to verify your service slice"); err != nil {
+		span.RecordError(err)
+		res.Warnings = append(res.Warnings, "external mocks were updated; the final progress notification could not be delivered")
+	}
+	return res, nil
 }

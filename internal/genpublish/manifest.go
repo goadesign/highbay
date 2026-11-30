@@ -41,6 +41,15 @@ const (
 	legacySuite    = "\n---\n\n## The test program Highbay builds\n\nHighbay writes this test module's program, "
 )
 
+// ErrHandwrittenOutput reports that a target generated output path exists
+// without Highbay's generated provenance header and cannot be overwritten.
+var ErrHandwrittenOutput = errors.New("handwritten output")
+
+// ErrInvalidOutputTarget reports that a target generated output path or one of
+// its parent directories is obstructed by a non-regular entry (directory, FIFO,
+// symlink, or non-directory parent).
+var ErrInvalidOutputTarget = errors.New("invalid output target")
+
 // errNonregularSideOutput distinguishes missing generation provenance from I/O faults.
 var errNonregularSideOutput = errors.New("not a regular file")
 
@@ -221,16 +230,19 @@ func writeManifest(root *os.Root, name string, names []string) error {
 	return writeSideFile(root, name, append(content, '\n'))
 }
 
-// checkSideOutput rejects overwriting a handwritten output path.
+// checkSideOutput rejects overwriting a handwritten or obstructed output path.
 func checkSideOutput(root *os.Root, name string) error {
 	data, err := readSideFile(root, name, 4096)
 	if errors.Is(err, fs.ErrNotExist) || err == nil && generatedMarker(name, data) {
 		return nil
 	}
 	if err != nil {
+		if errors.Is(err, errNonregularSideOutput) || errors.Is(err, unix.ENOTDIR) || errors.Is(err, unix.ELOOP) {
+			return fmt.Errorf("%w: cannot publish generated path %s: %w", ErrInvalidOutputTarget, name, err)
+		}
 		return fmt.Errorf("read existing generated path %s: %w", name, err)
 	}
-	return fmt.Errorf("refusing to overwrite %s without Highbay generation provenance", name)
+	return fmt.Errorf("%w: refusing to overwrite %s without Highbay generation provenance", ErrHandwrittenOutput, name)
 }
 
 // generatedMarker recognizes current output and legacy generated quickstarts.

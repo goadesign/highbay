@@ -1,8 +1,10 @@
 // gestures.ts words the changes a user asks for directly on a step of a
 // flow: add a step after it, rename it, delete it, move it to another area,
-// give its area a service of its own, or ask the Architect about it. The
-// Studio does not edit the design; it hands the Architect an instruction
-// that names the step or area by key, and the Architect changes the design.
+// give its area a service of its own, or ask the Architect about it; and the
+// questions a user asks about a service or a relationship of the system's
+// diagram. The Studio does not edit the design; it hands the Architect an
+// instruction that names its target by key, and the Architect changes the
+// design.
 
 import type { StudioAreaItem, StudioFlowStepItem, StudioKeyContext, StudioSnapshotResult } from "../types";
 import { stepName } from "./steps";
@@ -11,17 +13,29 @@ import { stepName } from "./steps";
 export type GestureKind = NonNullable<StudioKeyContext["gesture"]>;
 
 // StudioGesture is one instruction for the Architect: what is asked, about
-// which step or area of which flow, and the words that say it.
-export interface StudioGesture {
-  readonly flowKey: string;
-  readonly targetKind: "step" | "area";
-  // targetKey names the target. A step is named by the key of its flow, a
-  // slash and its own key ("checkout/charge_card"), because the key of a
-  // step is unique only inside its flow; an area is named by its key.
-  readonly targetKey: string;
-  readonly gesture: GestureKind;
-  readonly text: string;
-}
+// which target, and the words that say it. A step or an area is asked about
+// within a flow; a service (a container of the system's diagram) or a
+// relationship is asked about on the diagram, where the only gesture is a
+// question.
+export type StudioGesture =
+  | {
+      readonly flowKey: string;
+      readonly targetKind: "step" | "area";
+      // targetKey names the target. A step is named by the key of its flow,
+      // a slash and its own key ("checkout/charge_card"), because the key of
+      // a step is unique only inside its flow; an area is named by its key.
+      readonly targetKey: string;
+      readonly gesture: GestureKind;
+      readonly text: string;
+    }
+  | {
+      readonly targetKind: "container" | "relationship";
+      // targetKey is the key of the container or relationship on the
+      // diagram.
+      readonly targetKey: string;
+      readonly gesture: "ask_architect";
+      readonly text: string;
+    };
 
 // Crossing names the two services a step would move between.
 export interface Crossing {
@@ -125,6 +139,18 @@ export function splitArea(flowKey: string, area: StudioAreaItem): StudioGesture 
     gesture: "split_area_to_service",
     text: "Give the area “" + area.title + "” a service of its own.",
   };
+}
+
+// askAboutDiagram sends the Architect the user's own question about a
+// service or a relationship of the system's diagram, which the words name
+// by what the sheet calls it.
+export function askAboutDiagram(
+  targetKind: "container" | "relationship",
+  targetKey: string,
+  name: string,
+  question: string
+): StudioGesture {
+  return { targetKind, targetKey, gesture: "ask_architect", text: "About " + name + ": " + question };
 }
 
 // askAbout sends the Architect the user's own words about a step.

@@ -151,7 +151,7 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 		"Being built":                1,
 		"Queued to build":            2,
 		"Waiting for your agreement": 1,
-		"Agreed":                     1,
+		"Agreed · not queued":        1,
 	}, stage.Drawer.Groups)
 	assert.Equal(t, []string{
 		"queue:chg-pager-escalation,chg-runbook-links",

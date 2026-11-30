@@ -79,8 +79,8 @@ type (
 		TestWriterOnly bool `json:"test_writer_only,omitempty"`
 	}
 
-	// pendingBaseGeneration persists an in-flight base_generation transition so a
-	// crash between manifest publication and open-build commit recovers cleanly.
+	// pendingBaseGeneration records validated manifests before Git publication
+	// so startup can finish moving the open build to the new base.
 	pendingBaseGeneration struct {
 		// Generation is the target k+1 base generation number.
 		Generation int `json:"generation"`

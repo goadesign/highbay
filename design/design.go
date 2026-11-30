@@ -159,7 +159,7 @@ var CheckOutputPage = Type("CheckOutputPage", func() {
 
 // UpdateDependenciesResult reports the manifests written by update_dependencies.
 var UpdateDependenciesResult = Type("UpdateDependenciesResult", func() {
-	Description("Go module manifests rewritten in the working folder after go mod tidy ran in a protected copy.")
+	Description("Go module manifests written to the working folder after dependency resolution in a protected copy. For a Studio slice, the shared root manifests appear here once the working copy has moved to the new base.")
 	Attribute("op_id", String, "Operation identifier; pass it to read_check_output to read the full output.")
 	Attribute("files_written", ArrayOf(String), "Working-folder-relative go.mod, go.sum and go.work.sum files whose bytes changed and were written.")
 	Attribute("message", String, "At most 16 KiB: what was updated, and Go's message for any module that could not be.")
@@ -1145,13 +1145,13 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("update_dependencies", func() {
-		Description("Run go mod tidy for every Go module of the builder's working folder, its own working copy of the project (without stored verification settings, leaving out the starter test module whose tests the test writer writes, and saying so) in a protected copy inside Linux containers, then write only the changed go.mod, go.sum and go.work.sum files back to the working folder through verified handles. A symlinked manifest or one edited during the call is refused for that module. It reads only the builder's working copy, never the project folder. It refuses as generate_code does when no build is open, the build was dropped, the assignment was not read since the build started, or the copy is off its branch.")
+		Description("Resolve Go dependencies in a protected copy of the builder's working folder inside Linux containers. For a Studio service slice, add root requirements and checksums, validate them against the agreed design, and record them in the shared base before moving a clean working copy. For other modules, run go mod tidy and write changed manifests through verified handles. Without stored verification settings, leave out the starter test module that belongs to the test writer. Refuses as generate_code does when the build or assignment is unavailable or the copy is off its branch.")
 		Result(UpdateDependenciesResult)
 		builderCopyRefusals()
 		Error("unprocessable", ErrorResult, "The working folder contains no Go module.")
 		Error("not_implemented", ErrorResult, "This control plane has no check runner configured.")
 		Error("unavailable", ErrorResult, "No local Docker engine is usable: docker is missing, the engine does not answer or is not local, or the Go image cannot be pulled.")
-		Tool("update_dependencies", "Add missing requirements and checksums for your working folder's Go modules (go mod tidy; without stored verification settings, leaving out the starter test module whose tests the test writer writes, and saying so) and write the changed go.mod, go.sum and go.work.sum. No input. Call it when check_project reports a missing go.sum or go.work.sum entry or a needed go.mod update, then call check_project again. It reads only the builder's working copy, never the project folder. It refuses as generate_code does when no build is open, the build was dropped, the assignment was not read since the build started, or the copy is off its branch.")
+		Tool("update_dependencies", "Resolve missing Go requirements or checksums reported by check_project for your working folder. No input. On a Studio slice, Highbay validates root changes and advances the shared base. The message tells you whether your working copy moved to the new base. If it still has edits, commit your service changes before calling check_project again. Other modules use go mod tidy and write changed manifests to your working folder. Without stored verification settings, the starter test module belongs to the test writer and is left out. The tool requires an open build and a current assignment.")
 		HTTP(func() {
 			POST("/workspace/dependencies")
 			Response(StatusOK)

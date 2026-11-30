@@ -16550,7 +16550,7 @@ var updateDependenciesPayloadFields = []tools.FieldMetadata{
 var updateDependenciesResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "Go module manifests rewritten in the working folder after go mod tidy ran in a protected copy.",
+		Description: "Go module manifests written to the working folder after dependency resolution in a protected copy. For a Studio slice, the shared root manifests appear here once the working copy has moved to the new base.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("op_id")},

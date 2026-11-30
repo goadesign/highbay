@@ -355,6 +355,13 @@ Go's recorded download checks do not rehash extracted cached source. The
 read-only test mount preserves the dependency write boundary; it does not
 confine other same-user host processes.
 
+For Studio service slices, the check helper returns the proposed root
+manifests to the control plane. The control plane verifies that they
+preserve the agreed design and generated contracts, records the transition,
+then commits a new immutable shared base. It moves a clean slice working
+copy after publication. If the command's Git outcome is uncertain, the
+saved transition lets recovery verify or finish the same commit.
+
 ### Project state cleanup
 
 The project state owner records the first observed absence in a private
