@@ -54,7 +54,8 @@ func Publish(
 	ctx context.Context, root *os.Root, generated map[string][]byte,
 ) (result Result, err error) {
 	for p := range generated {
-		if !sideOutput(p) && (!fs.ValidPath(p) || !strings.HasPrefix(p, "gen/") || p == ownedManifest) {
+		if !sideOutput(p) && !externalScaffold(p) &&
+			(!fs.ValidPath(p) || !strings.HasPrefix(p, "gen/") || p == ownedManifest) {
 			return result, fmt.Errorf("refusing to write %q: outside Highbay's generated paths", p)
 		}
 	}
@@ -95,6 +96,13 @@ func Publish(
 	}
 	if err := ctx.Err(); err != nil {
 		return result, err
+	}
+	for _, name := range slices.Sorted(maps.Keys(generated)) {
+		if externalScaffold(name) {
+			if err := publishSideFile(root, name, generated[name], noReplace); err != nil {
+				return result, fmt.Errorf("create external scaffold %s: %w; rerun generation to read the existing client", name, err)
+			}
+		}
 	}
 	if err := side.prepare(root); err != nil {
 		return result, err

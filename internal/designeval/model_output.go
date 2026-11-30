@@ -14,11 +14,19 @@ import (
 )
 
 func marshalStudioModel() (json.RawMessage, error) {
+	design := evaluatedStudioModel()
+	if design == nil {
+		return nil, nil
+	}
+	return json.Marshal(design)
+}
+
+func evaluatedStudioModel() *mdl.Design {
 	design := modelexpr.Root
 	model := design.Model
 	if design.Name == "" && len(model.Systems) == 0 && len(model.People) == 0 && len(model.DeploymentNodes) == 0 {
-		return nil, nil
+		return nil
 	}
-	return json.Marshal(mdl.ModelizeDesign(design))
+	return mdl.ModelizeDesign(design)
 }
 `

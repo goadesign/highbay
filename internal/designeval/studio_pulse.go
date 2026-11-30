@@ -3,7 +3,6 @@ package designeval
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -32,87 +31,68 @@ func (c *studioCompiler) readPulse(layer evaluatedStoryLayer) {
 	}
 }
 
-// bindPulseRelation expands a stream or pool declaration onto the referenced
-// contracts and saves the resulting client inventory under its owning service.
+// bindPulseRelation resolves Model's typed Pulse relationships and records
+// each operation in its owning service's summary and Story trace.
 func (c *studioCompiler) bindPulseRelation(from studioNode, edge *mdl.Relationship, edgeKey string) bool {
 	owner := c.services[from.service]
 	if owner == nil {
 		return false
 	}
+	uses := pulseUses(edge)
 	override := edge.Properties["clientPackage"]
-	for _, links := range []struct {
-		published bool
-		bindings  []*mdl.StreamTopics
-	}{{true, edge.Publishes}, {false, edge.Subscribes}} {
-		for _, link := range links.bindings {
-			stream := c.streams[link.Stream]
-			if stream == nil {
-				c.diagnostic("unresolved_key", edgeKey,
-					fmt.Sprintf("Model relationship %q names undeclared Pulse stream %q.", edgeKey, link.Stream))
-				continue
+	for _, use := range uses {
+		var declared map[string]string
+		var resource string
+		if use.kind == "pulse_stream" {
+			resource = "Pulse stream"
+			if stream := c.streams[use.key]; stream != nil {
+				declared = stream.Topics
 			}
-			topics := c.pulseOperations(edgeKey, stream.Key, link.Topics, stream.Topics)
-			for _, topic := range topics {
-				item := &genhighbay.StudioFlowStreamEventItem{StreamKey: stream.Key, Topic: topic}
-				if links.published {
-					c.addEdge(StreamEdgeLookupKey(from.key, stream.Key, topic), edgeKey)
-					owner.Publishes = append(owner.Publishes, item)
-				} else {
-					owner.Subscribes = append(owner.Subscribes, item)
-				}
-			}
-			if len(topics) > 0 {
-				c.addClient(from.service, stream.Key, "pulse_stream", "pulse_stream", override, stream.Key, topics)
+		} else {
+			resource = "worker pool"
+			if pool := c.pools[use.key]; pool != nil {
+				declared = pool.Jobs
 			}
 		}
-	}
-	for _, links := range []struct {
-		verb     string
-		bindings []*mdl.PoolJobs
-	}{{"disp", edge.Dispatches}, {"proc", edge.Processes}} {
-		for _, link := range links.bindings {
-			pool := c.pools[link.Pool]
-			if pool == nil {
-				c.diagnostic("unresolved_key", edgeKey,
-					fmt.Sprintf("Model relationship %q names undeclared worker pool %q.", edgeKey, link.Pool))
-				continue
-			}
-			jobs := c.pulseOperations(edgeKey, pool.Key, link.Jobs, pool.Jobs)
-			for _, job := range jobs {
-				c.addEdge(PoolEdgeLookupKey(links.verb, from.key, pool.Key, job), edgeKey)
-				item := &genhighbay.StudioFlowPoolJobItem{PoolKey: pool.Key, JobType: job}
-				if links.verb == "disp" {
-					owner.Dispatches = append(owner.Dispatches, item)
-				} else {
-					owner.Processes = append(owner.Processes, item)
-				}
-			}
-			if len(jobs) > 0 {
-				c.addClient(from.service, pool.Key, "pulse_pool", "pulse_pool", override, pool.Key, jobs)
-			}
+		if declared == nil {
+			c.diagnostic("unresolved_key", edgeKey,
+				fmt.Sprintf("Model relationship %q names undeclared %s %q.", edgeKey, resource, use.key))
+			continue
+		}
+		ops, missing := resolvePulseOperations(use.operations, declared)
+		for _, name := range missing {
+			c.diagnostic("unresolved_key", edgeKey,
+				fmt.Sprintf("Model relationship %q refers to %q, which is not declared on Pulse contract %q.", edgeKey, name, use.key))
+		}
+		for _, op := range ops {
+			c.recordPulseAction(owner, from.key, edgeKey, use, op)
+		}
+		if len(ops) > 0 {
+			c.addClient(from.service, use.key, use.kind, use.kind, override, use.key, use.action, ops)
 		}
 	}
 	if len(owner.Publishes)+len(owner.Subscribes)+len(owner.Dispatches)+len(owner.Processes) > 0 &&
 		!slices.Contains(owner.Transports, "pulse") {
 		owner.Transports = append(owner.Transports, "pulse")
 	}
-	return len(edge.Publishes)+len(edge.Subscribes)+len(edge.Dispatches)+len(edge.Processes) > 0
+	return len(uses) > 0
 }
 
-// pulseOperations applies the Model contract that an empty topic or job list
-// covers every declaration and reports each miss in an explicit list.
-func (c *studioCompiler) pulseOperations(edge, key string, selected []string, declared map[string]string) []string {
-	if len(selected) == 0 {
-		return slices.Sorted(maps.Keys(declared))
+// recordPulseAction attaches the typed operation to its Model edge and owner.
+func (c *studioCompiler) recordPulseAction(
+	owner *genhighbay.StudioServiceContractItem, from, edge string, use studioPulseUse, op string,
+) {
+	switch use.action {
+	case "publish":
+		c.addEdge(StreamEdgeLookupKey(from, use.key, op), edge)
+		owner.Publishes = append(owner.Publishes, &genhighbay.StudioFlowStreamEventItem{StreamKey: use.key, Topic: op})
+	case "subscribe":
+		owner.Subscribes = append(owner.Subscribes, &genhighbay.StudioFlowStreamEventItem{StreamKey: use.key, Topic: op})
+	case "disp":
+		c.addEdge(PoolEdgeLookupKey(use.action, from, use.key, op), edge)
+		owner.Dispatches = append(owner.Dispatches, &genhighbay.StudioFlowPoolJobItem{PoolKey: use.key, JobType: op})
+	case "proc":
+		c.addEdge(PoolEdgeLookupKey(use.action, from, use.key, op), edge)
+		owner.Processes = append(owner.Processes, &genhighbay.StudioFlowPoolJobItem{PoolKey: use.key, JobType: op})
 	}
-	var found []string
-	for _, name := range selected {
-		if _, ok := declared[name]; ok {
-			found = append(found, name)
-		} else {
-			c.diagnostic("unresolved_key", edge,
-				fmt.Sprintf("Model relationship %q refers to %q, which is not declared on Pulse contract %q.", edge, name, key))
-		}
-	}
-	return found
 }

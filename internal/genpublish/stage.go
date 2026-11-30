@@ -253,7 +253,7 @@ func (s *genStage) write(root *os.Root, generated map[string][]byte) error {
 		return err
 	}
 	for _, p := range slices.Sorted(maps.Keys(generated)) {
-		if sideOutput(p) {
+		if !strings.HasPrefix(p, "gen/") {
 			continue
 		}
 		if err := s.dir.MkdirAll(path.Dir(p), 0o755); err != nil {

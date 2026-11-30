@@ -1,0 +1,262 @@
+// These tests type-check small Go modules with realistic Studio package
+// boundaries, including breaches that otherwise build successfully.
+package importguard
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// TestCheckGeneratedBoundaries verifies the import inventory against ordinary
+// service code and the Go types visible to callers of its isolated client.
+func TestCheckGeneratedBoundaries(t *testing.T) {
+	const manifest = `module example.org/incident
+
+go 1.24
+
+require goa.design/pulse v0.0.0
+
+replace goa.design/pulse => ./pulse-fixture
+`
+	files := map[string]string{
+		"go.mod":                               manifest,
+		"go.sum":                               "",
+		"design/shared/types.go":               "package shared\n",
+		"diagram/model/model.go":               "package model\n",
+		"pulse-fixture/go.mod":                 "module goa.design/pulse\n\ngo 1.24\n",
+		"pulse-fixture/streaming/stream.go":    "package streaming\n",
+		"gen/intake/service.go":                "package intake\n",
+		"gen/intake/completions/types.go":      "package completions\n",
+		"gen/mcp_intake/mcp.go":                "package mcpintake\n",
+		"gen/shared/state.go":                  "package shared\n",
+		"gen/jsonrpc/correlator/client/rpc.go": "package client\ntype Reply struct{ ID string }\n",
+		"services/correlator/service.go":       "package correlator\n",
+		"services/correlator/design/design.go": "package design\n",
+		"services/intake/design/design.go": `package design
+import (
+	_ "example.org/incident/design/shared"
+	_ "example.org/incident/services/correlator/design"
+)
+`,
+		"services/intake/service.go": `package intake
+
+import (
+	_ "example.org/incident/gen/intake"
+	_ "example.org/incident/gen/intake/completions"
+	_ "example.org/incident/gen/shared"
+	_ "example.org/incident/services/intake/clients/correlator"
+)
+`,
+		"services/intake/clients/correlator/client_gen.go": `package correlator
+
+import genrpc "example.org/incident/gen/jsonrpc/correlator/client"
+
+type Reply struct{ ID string }
+
+func convert(value genrpc.Reply) Reply { return Reply{ID: value.ID} }
+`,
+		"services/intake/cmd/intake/main.go": `package main
+
+import (
+	_ "example.org/incident/gen/jsonrpc/correlator/client"
+	_ "goa.design/pulse/streaming"
+)
+
+func main() {}
+`,
+	}
+	inventory, err := ParseInventory([]byte(`{
+		"intake": {"service_package": "gen/intake", "generated": ["gen/shared"], "clients": ["correlator"]},
+		"correlator": {"service_package": "gen/correlator", "generated": [], "clients": []}
+	}`))
+	require.NoError(t, err)
+	dir := t.TempDir()
+	for name, content := range files {
+		writeFixture(t, dir, name, content)
+	}
+	findings, err := Check(t.Context(), dir, inventory)
+	require.NoError(t, err)
+	assert.Empty(t, findings)
+
+	writeFixture(t, dir, "services/intake/leak.go", `package intake
+
+import (
+	_ "example.org/incident/gen/jsonrpc/correlator/client"
+	_ "example.org/incident/gen/mcp_intake"
+	_ "example.org/incident/services/correlator"
+	_ "example.org/incident/services/correlator/design"
+	_ "example.org/incident/services/intake/design"
+	_ "goa.design/pulse/streaming"
+)
+`)
+	writeFixture(t, dir, "services/intake/design/leak.go", `package design
+import _ "example.org/incident/services/correlator"
+`)
+	writeFixture(t, dir, "services/intake/clients/undeclared/client.go", "package undeclared\n")
+	writeFixture(t, dir, "services/intake/cmd/intake/leak.go", `package main
+import _ "example.org/incident/diagram/model"
+`)
+	inventory["correlator"] = Service{Clients: []string{"missing"}}
+	writeFixture(t, dir, "services/intake/clients/correlator/leak_gen.go", `package correlator
+
+import (
+	_ "example.org/incident/design/shared"
+	genrpc "example.org/incident/gen/jsonrpc/correlator/client"
+)
+
+type Alias = genrpc.Reply
+type embedded struct{ genrpc.Reply }
+type box[T any] struct{}
+type Generic = box[genrpc.Reply]
+type LocalState struct{ last genrpc.Reply }
+
+func Callback() func() (*embedded, error) { return nil }
+`)
+	findings, err = Check(t.Context(), dir, inventory)
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []Finding{
+		{Package: "services/correlator/clients/missing", Message: "declared client package is missing"},
+		{Package: "services/intake", File: "services/intake/leak.go", Message: "imports generated package example.org/incident/gen/jsonrpc/correlator/client outside this service's contract. Use a declared client"},
+		{Package: "services/intake", File: "services/intake/leak.go", Message: "imports generated package example.org/incident/gen/mcp_intake outside this service's contract. Use a declared client"},
+		{Package: "services/intake", File: "services/intake/leak.go", Message: "imports example.org/incident/services/correlator from another service. Call it through services/intake/clients"},
+		{Package: "services/intake", File: "services/intake/leak.go", Message: "imports example.org/incident/services/correlator/design from another service. Call it through services/intake/clients"},
+		{Package: "services/intake", File: "services/intake/leak.go", Message: "imports authored design package example.org/incident/services/intake/design. Runtime code uses the generated contract"},
+		{Package: "services/intake/design", File: "services/intake/design/leak.go", Message: "imports example.org/incident/services/correlator from another service. Call it through services/intake/clients"},
+		{Package: "services/intake", File: "services/intake/leak.go", Message: "imports goa.design/pulse/streaming directly. Use the service's generated Pulse client"},
+		{Package: "services/intake/clients/correlator", Symbol: "Alias", Message: "exposes generated type example.org/incident/gen/jsonrpc/correlator/client.Reply. Define the client-facing type in this package"},
+		{Package: "services/intake/clients/correlator", Symbol: "Callback", Message: "exposes generated type example.org/incident/gen/jsonrpc/correlator/client.Reply. Define the client-facing type in this package"},
+		{Package: "services/intake/clients/correlator", Symbol: "Generic", Message: "exposes generated type example.org/incident/gen/jsonrpc/correlator/client.Reply. Define the client-facing type in this package"},
+		{Package: "services/intake/clients/correlator", File: "services/intake/clients/correlator/leak_gen.go", Message: "imports authored design package example.org/incident/design/shared. Runtime code uses the generated contract"},
+		{Package: "services/intake/clients/undeclared", File: "services/intake/clients/undeclared/client.go", Message: "client package \"undeclared\" has no declared C4 relationship"},
+		{Package: "services/intake/cmd/intake", File: "services/intake/cmd/intake/leak.go", Message: "imports authored design package example.org/incident/diagram/model. Runtime code uses the generated contract"},
+	}, findings)
+	for _, name := range []string{"go.mod", "go.sum", "services/intake/service.go"} {
+		actual, err := os.ReadFile(filepath.Join(dir, name))
+		require.NoError(t, err)
+		assert.Equal(t, files[name], string(actual), "Check leaves %s unchanged", name)
+	}
+}
+
+// TestCheckAllServiceSource includes imports that Go skips in a normal build
+// and packages which a handwritten file could use to bypass the service boundary.
+func TestCheckAllServiceSource(t *testing.T) {
+	const module = "example.org/incident"
+	dir := t.TempDir()
+	for name, text := range map[string]string{
+		"go.mod":                                           "module " + module + "\n\ngo 1.24\n",
+		"bridge/bridge.go":                                 "package bridge\nimport _ \"" + module + "/services/correlator\"\n",
+		"services/correlator/service.go":                   "package correlator\n",
+		"gen/jsonrpc/correlator/client/rpc.go":             "package client\n",
+		"services/intake/service.go":                       "package intake\nimport _ \"" + module + "/bridge\"\n",
+		"services/intake/service_test.go":                  "package intake_test\nimport _ \"" + module + "/services/correlator\"\n",
+		"services/intake/leak_plan9.go":                    "package intake\nimport _ \"" + module + "/gen/jsonrpc/correlator/client\"\n",
+		"services/intake/tagged/production.go":             "//go:build production\n\npackage tagged\nimport _ \"" + module + "/services/correlator\"\n",
+		"services/intake/cmd/logic/wiring.go":              "package logic\nimport _ \"" + module + "/gen/jsonrpc/correlator/client\"\n",
+		"services/intake/cmd/intake/business.go":           "package business\nimport _ \"" + module + "/gen/jsonrpc/correlator/client\"\n",
+		"services/intake/clients/correlator/client_gen.go": "package correlator\n",
+		"services/intake/clients/correlator/local.go":      "package correlator\n",
+		"services/intake/clients/correlator/raw/raw.go":    "package raw\n",
+		"services/intake/clients/group.go":                 "package clients\n",
+		"services/intake/clients/external/client.go":       "package external\nimport _ \"net/http\"\ntype Client interface{}\n",
+	} {
+		writeFixture(t, dir, name, text)
+	}
+	const ext = "services/intake/clients/external"
+	inventory := Inventory{
+		"intake":     {Clients: []string{"correlator", "external"}, ExternalClients: []string{"external"}},
+		"correlator": {},
+	}
+	mocks, err := ExternalMocks(t.Context(), dir, os.Environ(), inventory)
+	require.NoError(t, err)
+	mock := ext + "/mocks/mock_gen.go"
+	writeFixture(t, dir, mock, string(mocks[mock]))
+	writeFixture(t, dir, ext+"/mocks/helper.go", "package mocks\n")
+	writeFixture(t, dir, ext+"/peer.go", "package external\nimport _ \""+module+"/gen/jsonrpc/correlator/client\"\n")
+	findings, err := Check(t.Context(), dir, inventory)
+	require.NoError(t, err)
+	for _, part := range []string{
+		"bridge", "service_test.go", "leak_plan9.go", "production.go", "local.go", "clients/group.go",
+		"clients/correlator/raw", "external/peer.go", "external/mocks/helper.go",
+		"cmd/intake/business.go", "cmd/logic/wiring.go",
+	} {
+		assert.Condition(t, func() bool {
+			for _, finding := range findings {
+				if strings.Contains(finding.File+" "+finding.Message, part) {
+					return true
+				}
+			}
+			return false
+		}, "missing source finding for %s in %+v", part, findings)
+	}
+}
+
+// writeFixture writes one source file to the test's temporary module.
+func writeFixture(t *testing.T, dir, name, content string) {
+	t.Helper()
+	file := filepath.Join(dir, filepath.FromSlash(name))
+	require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o750))
+	require.NoError(t, os.WriteFile(file, []byte(content), 0o600))
+}
+
+// TestCheckExternalClientMock verifies the current interface's mock and
+// preserves an edited mock so the caller can review the reported difference.
+func TestCheckExternalClientMock(t *testing.T) {
+	const clientPath = "services/intake/clients/control"
+	const source = `package control
+
+import "context"
+
+type Result struct{ Release string }
+type RollbackControl interface {
+	Rollback(ctx context.Context, payload ...Result) (*Result, error)
+}
+type Client interface {
+	RollbackControl
+}
+`
+	dir := t.TempDir()
+	writeFixture(t, dir, "go.mod", "module example.org/incident\n\ngo 1.24\n")
+	writeFixture(t, dir, clientPath+"/client.go", source)
+	mockPath := clientPath + "/mocks/mock_gen.go"
+	inventory := Inventory{
+		"intake": {Generated: []string{}, Clients: []string{"control"}, ExternalClients: []string{"control"}},
+	}
+	mocks, err := ExternalMocks(t.Context(), dir, os.Environ(), inventory)
+	require.NoError(t, err)
+	mock := mocks[mockPath]
+	writeFixture(t, dir, mockPath, string(mock))
+	findings, err := Check(t.Context(), dir, inventory)
+	require.NoError(t, err)
+	assert.Empty(t, findings)
+
+	edited := append(mock, []byte("\n// Local comment.\n")...)
+	writeFixture(t, dir, mockPath, string(edited))
+	findings, err = Check(t.Context(), dir, inventory)
+	require.NoError(t, err)
+	require.Len(t, findings, 1)
+	assert.Equal(t, clientPath, findings[0].Package)
+	assert.Contains(t, findings[0].Message, "external client mock is outdated")
+	got, err := os.ReadFile(filepath.Join(dir, mockPath))
+	require.NoError(t, err)
+	assert.Equal(t, edited, got)
+}
+
+// TestExternalMockRefusesHiddenType rejects a legal package-internal
+// signature that a mock in another package cannot implement.
+func TestExternalMockRefusesHiddenType(t *testing.T) {
+	dir := t.TempDir()
+	writeFixture(t, dir, "go.mod", "module example.org/incident\n\ngo 1.24\n")
+	writeFixture(t, dir, "services/intake/clients/control/client.go", `package control
+type result struct{ Release string }
+type Client interface { Rollback() result }
+`)
+	_, err := ExternalMocks(t.Context(), dir, os.Environ(), Inventory{
+		"intake": {Generated: []string{}, Clients: []string{"control"}, ExternalClients: []string{"control"}},
+	})
+	assert.ErrorContains(t, err, `"result" cannot be used from mocks`)
+}

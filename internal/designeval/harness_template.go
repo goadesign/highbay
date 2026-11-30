@@ -665,6 +665,7 @@ func evaluateProgram(loaded map[string]bool, studio bool) map[string]string {
 	files := map[string]string{"main.go": mainSrc}
 	if studio {
 		files["studio_goa.go"] = studioGoaSource
+		files["c4_http_contract.go"] = strings.Replace(c4HTTPContractSource, "\npackage designeval\n", "\npackage main\n", 1)
 	}
 	if loaded[harnessModelModule] {
 		files["model.go"] = harnessModelFile
