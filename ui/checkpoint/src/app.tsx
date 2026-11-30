@@ -669,9 +669,9 @@ export function bootstrapViewsPage() {
     }
   }
 
-  // loadChanges reads the project's list of changes. A new change, or a
-  // newer revision of one, ends the wait for the Architect's reply to the
-  // user's message: the Architect may answer by drafting or revising a
+  // loadChanges reads the project's list of changes. A change, or a
+  // revision of one, that the Architect saved ends the wait for its reply to
+  // the user's message: the Architect may answer by drafting or revising a
   // Change Card without a message. It opens a change the Architect just
   // drafted when the user asked for one (and is not writing another
   // request), and opens the only change of a project when the user has
@@ -697,16 +697,21 @@ export function bootstrapViewsPage() {
     studioReads += 1;
 
     const newlyCreated = changeList.changes.find((c) => !previous.has(c.change_id));
-    // A revision is new when the change's newest one (the proposal waiting,
-    // or the revision in force) is neither revision the page knew; adopting
-    // or declining a proposal only moves between revisions it knew.
-    const newlyRevised = changeList.changes.some((c) => {
+    // The Architect saves a revision in place while the change still needs
+    // the user's agreement, and as a proposal beside an agreed change. The
+    // user's own Agree (of the change, or of a proposal) and Decline change
+    // revisions too, but leave the change agreed with no proposal.
+    const revisedByArchitect = changeList.changes.some((c) => {
       const before = previous.get(c.change_id);
-      const newest = c.proposed_revision ?? c.request_revision;
-      return before !== undefined && newest !== before.request_revision && newest !== before.proposed_revision;
+      if (before === undefined) {
+        return false;
+      }
+      return c.proposed_revision !== undefined
+        ? c.proposed_revision !== before.proposed_revision
+        : c.status === "needs_confirmation" && c.request_revision !== before.request_revision;
     });
     if (
-      (newlyCreated !== undefined || newlyRevised) &&
+      (newlyCreated !== undefined || revisedByArchitect) &&
       awaitingSentMessageId !== null &&
       (awaitingSentRecipient === "guide" || awaitingSentRecipient === "team" || awaitingSentRecipient === null)
     ) {
