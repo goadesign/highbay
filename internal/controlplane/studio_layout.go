@@ -80,6 +80,9 @@ var (
 	// writeMergedDiagramLayoutToRoot immediately after the directory-FD pre-check
 	// and before swapping an existing diagram/layout.json.
 	testBeforeExchangeBaselineLayout func()
+	// testBeforeRollbackExchange is an optional test hook invoked inside
+	// rollbackExchangedLayoutFile immediately before its restoration swap.
+	testBeforeRollbackExchange func()
 )
 
 // SaveDiagramLayout validates and persists a C4 ViewLayout JSON object for
@@ -305,11 +308,13 @@ func (c *ControlPlane) WriteBaselineLayout(ctx context.Context) (*genhighbay.Wri
 		return nil, genhighbay.MakeUnprocessable(errors.New("no unwritten baseline diagram layout changes exist"))
 	}
 
-	if err := writeMergedDiagramLayoutToRoot(project, expectedTarget, existingLayout, baseline); err != nil {
+	if preservedPath, err := writeMergedDiagramLayoutToRoot(project, expectedTarget, existingLayout, baseline); err != nil {
 		if errors.Is(err, errDiagramLayoutConflict) {
-			return nil, genhighbay.MakeDirtyWorktree(errors.New(
-				"diagram/layout.json changed in the working tree while writing baseline layout; commit, stash, or remove working-tree edits and retry",
-			))
+			msg := "diagram/layout.json changed in the working tree while writing baseline layout; commit, stash, or remove working-tree edits and retry"
+			if preservedPath != "" {
+				msg = fmt.Sprintf("diagram/layout.json changed concurrently while writing baseline layout (concurrent edit preserved at %s); reconcile working-tree edits and retry", preservedPath)
+			}
+			return nil, genhighbay.MakeDirtyWorktree(errors.New(msg))
 		}
 		return nil, genhighbay.MakeUnprocessable(err)
 	}
@@ -625,32 +630,28 @@ func readLayoutNamedFileFromDirFD(dirFD int, name string) (dev, ino uint64, raw 
 // publishes diagram/layout.json inside project, using renameat.NoReplace when
 // initially absent and renameat.Exchange when replacing an existing tracked
 // file so any concurrent edit in the pre-swap window is preserved intact.
-func writeMergedDiagramLayoutToRoot(
-	project *os.Root,
-	expected expectedDiagramLayoutTarget,
-	existing, overrides map[string]json.RawMessage,
-) (retErr error) {
+func writeMergedDiagramLayoutToRoot(project *os.Root, expected expectedDiagramLayoutTarget, existing, overrides map[string]json.RawMessage) (preservedPath string, retErr error) {
 	formatted, err := marshalPrettyMergedLayout(existing, overrides)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if info, statErr := project.Lstat("diagram"); statErr != nil {
 		if !errors.Is(statErr, fs.ErrNotExist) {
-			return fmt.Errorf("stat diagram directory: %w", statErr)
+			return "", fmt.Errorf("stat diagram directory: %w", statErr)
 		}
 		if expected.exists {
-			return errDiagramLayoutConflict
+			return "", errDiagramLayoutConflict
 		}
 		if mkErr := project.Mkdir("diagram", 0o755); mkErr != nil {
-			return fmt.Errorf("create diagram directory: %w", mkErr)
+			return "", fmt.Errorf("create diagram directory: %w", mkErr)
 		}
 	} else if !info.IsDir() {
-		return errors.New("diagram must be a regular directory, not a file or symbolic link")
+		return "", errors.New("diagram must be a regular directory, not a file or symbolic link")
 	}
 
 	dirFD, closeDir, err := openDiagramDirFD(project)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer func() {
 		retErr = errors.Join(retErr, closeDir())
@@ -659,7 +660,7 @@ func writeMergedDiagramLayoutToRoot(
 	tmpName := diagramLayoutTempPrefix + newOperationID() + ".tmp"
 	tmpFD, err := unix.Openat(dirFD, tmpName, unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0o644)
 	if err != nil {
-		return fmt.Errorf("stage %s: %w", diagramLayoutPath, err)
+		return "", fmt.Errorf("stage %s: %w", diagramLayoutPath, err)
 	}
 	f := os.NewFile(uintptr(tmpFD), tmpName)
 	_, writeErr := f.Write(formatted)
@@ -668,7 +669,7 @@ func writeMergedDiagramLayoutToRoot(
 	statStagedErr := unix.Fstat(int(f.Fd()), &stagedStat)
 	closeErr := f.Close()
 	if err := errors.Join(writeErr, syncErr, statStagedErr, closeErr); err != nil {
-		return errors.Join(fmt.Errorf("write %s: %w", diagramLayoutPath, err), unlinkIfExistsAt(dirFD, tmpName))
+		return "", errors.Join(fmt.Errorf("write %s: %w", diagramLayoutPath, err), unlinkIfExistsAt(dirFD, tmpName))
 	}
 	staged := expectedDiagramLayoutTarget{exists: true, dev: uint64(stagedStat.Dev), ino: stagedStat.Ino, raw: formatted}
 
@@ -676,17 +677,17 @@ func writeMergedDiagramLayoutToRoot(
 		if err := renameat.NoReplace(dirFD, tmpName, dirFD, "layout.json"); err != nil {
 			cleanupErr := unlinkIfExistsAt(dirFD, tmpName)
 			if errors.Is(err, fs.ErrExist) || errors.Is(err, unix.EEXIST) {
-				return errors.Join(errDiagramLayoutConflict, cleanupErr)
+				return "", errors.Join(errDiagramLayoutConflict, cleanupErr)
 			}
-			return errors.Join(fmt.Errorf("publish %s: %w", diagramLayoutPath, err), cleanupErr)
+			return "", errors.Join(fmt.Errorf("publish %s: %w", diagramLayoutPath, err), cleanupErr)
 		}
 	} else {
 		dev, ino, curRaw, checkErr := readLayoutNamedFileFromDirFD(dirFD, "layout.json")
 		if checkErr != nil {
-			return errors.Join(checkErr, unlinkIfExistsAt(dirFD, tmpName))
+			return "", errors.Join(checkErr, unlinkIfExistsAt(dirFD, tmpName))
 		}
 		if dev != expected.dev || ino != expected.ino || !bytes.Equal(curRaw, expected.raw) {
-			return errors.Join(errDiagramLayoutConflict, unlinkIfExistsAt(dirFD, tmpName))
+			return "", errors.Join(errDiagramLayoutConflict, unlinkIfExistsAt(dirFD, tmpName))
 		}
 		if hook := testBeforeExchangeBaselineLayout; hook != nil {
 			hook()
@@ -694,44 +695,57 @@ func writeMergedDiagramLayoutToRoot(
 		if err := renameat.Exchange(dirFD, tmpName, dirFD, "layout.json"); err != nil {
 			cleanupErr := unlinkIfExistsAt(dirFD, tmpName)
 			if errors.Is(err, fs.ErrNotExist) || errors.Is(err, unix.ENOENT) {
-				return errors.Join(errDiagramLayoutConflict, cleanupErr)
+				return "", errors.Join(errDiagramLayoutConflict, cleanupErr)
 			}
-			return errors.Join(fmt.Errorf("publish %s: %w", diagramLayoutPath, err), cleanupErr)
+			return "", errors.Join(fmt.Errorf("publish %s: %w", diagramLayoutPath, err), cleanupErr)
 		}
 		if !layoutEntryMatches(dirFD, tmpName, expected) {
-			return errors.Join(errDiagramLayoutConflict, rollbackExchangedLayoutFile(dirFD, tmpName, staged))
+			preserved, rbErr := rollbackExchangedLayoutFile(dirFD, tmpName, staged)
+			return preserved, errors.Join(errDiagramLayoutConflict, rbErr)
 		}
 		if err := unlinkIfExistsAt(dirFD, tmpName); err != nil {
-			return fmt.Errorf("remove displaced %s: %w", diagramLayoutPath, err)
+			return "", fmt.Errorf("remove displaced %s: %w", diagramLayoutPath, err)
 		}
 	}
 	if err := unix.Fsync(dirFD); err != nil {
-		return fmt.Errorf("sync diagram directory: %w", err)
+		return "", fmt.Errorf("sync diagram directory: %w", err)
 	}
-	return nil
+	return "", nil
 }
 
-// rollbackExchangedLayoutFile swaps a concurrently modified entry at tmpName
-// back onto "layout.json" when "layout.json" still holds our untouched staged
-// file, preserving any newer third-party write or unlink and removing tmpName.
-func rollbackExchangedLayoutFile(dirFD int, tmpName string, staged expectedDiagramLayoutTarget) error {
-	if layoutEntryMatches(dirFD, "layout.json", staged) {
-		if err := renameat.Exchange(dirFD, tmpName, dirFD, "layout.json"); err != nil {
-			if errors.Is(err, fs.ErrNotExist) || errors.Is(err, unix.ENOENT) {
-				return unlinkIfExistsAt(dirFD, tmpName)
-			}
-			return errors.Join(err, unlinkIfExistsAt(dirFD, tmpName))
-		}
-		if !layoutEntryMatches(dirFD, tmpName, staged) {
-			if swapErr := renameat.Exchange(dirFD, tmpName, dirFD, "layout.json"); swapErr != nil {
-				if errors.Is(swapErr, fs.ErrNotExist) || errors.Is(swapErr, unix.ENOENT) {
-					return unlinkIfExistsAt(dirFD, tmpName)
-				}
-				return errors.Join(swapErr, unlinkIfExistsAt(dirFD, tmpName))
-			}
-		}
+// rollbackExchangedLayoutFile attempts a single restoration swap when
+// "layout.json" still holds our untouched staged file, unlinks tmpName only
+// when it provably holds our staged file (or superseded pre-swap state), and
+// otherwise renames tmpName to a visible diagram/layout.json.conflict-<id>
+// path so concurrent editor bytes are never unlinked.
+func rollbackExchangedLayoutFile(dirFD int, tmpName string, staged expectedDiagramLayoutTarget) (string, error) {
+	if !layoutEntryMatches(dirFD, "layout.json", staged) {
+		return "", unlinkIfExistsAt(dirFD, tmpName)
 	}
-	return unlinkIfExistsAt(dirFD, tmpName)
+	if hook := testBeforeRollbackExchange; hook != nil {
+		hook()
+	}
+	if err := renameat.Exchange(dirFD, tmpName, dirFD, "layout.json"); err != nil {
+		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, unix.ENOENT) {
+			return "", unlinkIfExistsAt(dirFD, tmpName)
+		}
+		return preserveDisplacedLayoutFile(dirFD, tmpName), err
+	}
+	if layoutEntryMatches(dirFD, tmpName, staged) {
+		return "", unlinkIfExistsAt(dirFD, tmpName)
+	}
+	return preserveDisplacedLayoutFile(dirFD, tmpName), nil
+}
+
+// preserveDisplacedLayoutFile renames tmpName inside dirFD to a non-hidden
+// recoverable filename without overwriting any existing entry, returning its
+// repository-relative path so no concurrent editor write is ever deleted.
+func preserveDisplacedLayoutFile(dirFD int, tmpName string) string {
+	conflictName := "layout.json.conflict-" + newOperationID()[:12]
+	if renameat.NoReplace(dirFD, tmpName, dirFD, conflictName) == nil {
+		return "diagram/" + conflictName
+	}
+	return "diagram/" + tmpName
 }
 
 // layoutEntryMatches reports whether name in dirFD is still the regular file
@@ -783,11 +797,7 @@ func diagramLayoutMatchesCommit(ctx context.Context, repo, commit, prefix string
 // buildMergedLayoutCommit synthesizes a Git commit object parented at
 // parentCommit that merges overrides by view_key into diagram/layout.json
 // without touching the working tree until git merge fast-forwards onto it.
-func buildMergedLayoutCommit(
-	ctx context.Context,
-	repo, parentCommit, prefix, changeID string,
-	overrides map[string]json.RawMessage,
-) (commitOID string, changed bool, retErr error) {
+func buildMergedLayoutCommit(ctx context.Context, repo, parentCommit, prefix, changeID string, overrides map[string]json.RawMessage) (commitOID string, changed bool, retErr error) {
 	if len(overrides) == 0 {
 		return "", false, nil
 	}
@@ -957,10 +967,7 @@ func (c *ControlPlane) clearBaselineLayoutLocked() error {
 // readCommittedOrWorkspaceDiagramLayout reads diagram/layout.json from the
 // bound workspace os.Root when present (so freshly written baseline layouts are
 // immediately visible before git commit), falling back to commit when absent.
-func (c *ControlPlane) readCommittedOrWorkspaceDiagramLayout(
-	ctx context.Context,
-	wsDir, repo, prefix, commit string,
-) (layout map[string]json.RawMessage, retErr error) {
+func (c *ControlPlane) readCommittedOrWorkspaceDiagramLayout(ctx context.Context, wsDir, repo, prefix, commit string) (layout map[string]json.RawMessage, retErr error) {
 	_, wsDev, wsIno := c.currentWorkspaceTarget()
 	if wsDir != "" {
 		_, project, err := openModuleRootWithIdentity(wsDir, wsDev, wsIno)
@@ -968,26 +975,23 @@ func (c *ControlPlane) readCommittedOrWorkspaceDiagramLayout(
 			return nil, err
 		}
 		diskLayout, readErr := readDiagramLayoutFromRoot(project)
-		closeErr := project.Close()
-		if err := errors.Join(readErr, closeErr); err != nil {
+		if err := errors.Join(readErr, project.Close()); err != nil {
 			return nil, err
 		}
 		if diskLayout != nil {
 			return diskLayout, nil
 		}
 	}
-	if commit != "" {
-		raw, found, err := readGitBlob(ctx, repo, commit, prefix+diagramLayoutPath)
-		if err != nil {
-			return nil, err
-		}
-		if found {
-			parsed, parseErr := decodeStrictRawObject(raw)
-			if parseErr != nil {
-				return nil, fmt.Errorf("parse committed %s: %w", diagramLayoutPath, parseErr)
-			}
-			return parsed, nil
-		}
+	if commit == "" {
+		return nil, nil
 	}
-	return nil, nil
+	raw, found, err := readGitBlob(ctx, repo, commit, prefix+diagramLayoutPath)
+	if err != nil || !found {
+		return nil, err
+	}
+	parsed, err := decodeStrictRawObject(raw)
+	if err != nil {
+		return nil, fmt.Errorf("parse committed %s: %w", diagramLayoutPath, err)
+	}
+	return parsed, nil
 }

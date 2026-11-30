@@ -331,6 +331,7 @@ func TestWriteBaselineLayoutConcurrentAndUntrackedSafety(t *testing.T) {
 	t.Cleanup(func() {
 		testBeforePublishBaselineLayout = nil
 		testBeforeExchangeBaselineLayout = nil
+		testBeforeRollbackExchange = nil
 		require.NoError(t, cp.Close())
 	})
 	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
@@ -440,7 +441,48 @@ func TestWriteBaselineLayoutConcurrentAndUntrackedSafety(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, dirEntries, 1)
 
-	// 6. Restoring clean committed content allows WriteBaselineLayout to publish cleanly.
+	// 6. Multi-write race across initial swap and rollback swap: U1 lands before
+	// initial Exchange and U2 lands immediately before rollback Exchange. Single
+	// restoration places U1 at diagram/layout.json, preserves U2 at a named
+	// diagram/layout.json.conflict-* path without unlinking any editor bytes,
+	// and surfaces that preserved path in dirty_worktree.
+	require.NoError(t, os.WriteFile(layoutFile, []byte(trackedClean), 0o600))
+	raceU1 := "{\n  \"containers\": {\n    \"intake\": {\"x\": 601, \"y\": 601}\n  }\n}\n"
+	raceU2 := "{\n  \"containers\": {\n    \"intake\": {\"x\": 602, \"y\": 602}\n  }\n}\n"
+	testBeforeExchangeBaselineLayout = func() {
+		assert.NoError(t, os.WriteFile(layoutFile, []byte(raceU1), 0o600))
+	}
+	testBeforeRollbackExchange = func() {
+		tmp := layoutFile + ".u2-tmp"
+		if assert.NoError(t, os.WriteFile(tmp, []byte(raceU2), 0o600)) {
+			assert.NoError(t, os.Rename(tmp, layoutFile))
+		}
+	}
+	_, err = cp.WriteBaselineLayout(userCtx)
+	testBeforeExchangeBaselineLayout = nil
+	testBeforeRollbackExchange = nil
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "dirty_worktree", svcErr.GoaErrorName())
+	assert.Contains(t, svcErr.Error(), "diagram/layout.json.conflict-")
+	raw, err = os.ReadFile(layoutFile)
+	require.NoError(t, err)
+	assert.Equal(t, raceU1, string(raw))
+	dirEntries, err = os.ReadDir(filepath.Dir(layoutFile))
+	require.NoError(t, err)
+	var preservedName string
+	for _, entry := range dirEntries {
+		if strings.HasPrefix(entry.Name(), "layout.json.conflict-") {
+			preservedName = entry.Name()
+		}
+	}
+	require.NotEmpty(t, preservedName)
+	assert.Contains(t, svcErr.Error(), "diagram/"+preservedName)
+	preservedRaw, err := os.ReadFile(filepath.Join(filepath.Dir(layoutFile), preservedName))
+	require.NoError(t, err)
+	assert.Equal(t, raceU2, string(preservedRaw))
+	require.NoError(t, os.Remove(filepath.Join(filepath.Dir(layoutFile), preservedName)))
+
+	// 7. Restoring clean committed content allows WriteBaselineLayout to publish cleanly.
 	require.NoError(t, os.WriteFile(layoutFile, []byte(trackedClean), 0o600))
 	written, err := cp.WriteBaselineLayout(userCtx)
 	require.NoError(t, err)
@@ -491,7 +533,9 @@ func TestRollbackExchangedLayoutFileInterleavings(t *testing.T) {
 		u2 := `{"containers":{"intake":{"x":222,"y":222}}}` + "\n"
 		require.NoError(t, os.WriteFile(layoutPath, []byte(u2), 0o600))
 
-		require.NoError(t, rollbackExchangedLayoutFile(dirFD, tmpName, staged))
+		preserved, err := rollbackExchangedLayoutFile(dirFD, tmpName, staged)
+		require.NoError(t, err)
+		assert.Empty(t, preserved)
 		got, err := os.ReadFile(layoutPath)
 		require.NoError(t, err)
 		assert.Equal(t, u2, string(got))
@@ -509,7 +553,9 @@ func TestRollbackExchangedLayoutFileInterleavings(t *testing.T) {
 		require.NoError(t, os.WriteFile(editorTmp, []byte(u2), 0o600))
 		require.NoError(t, os.Rename(editorTmp, layoutPath))
 
-		require.NoError(t, rollbackExchangedLayoutFile(dirFD, tmpName, staged))
+		preserved, err := rollbackExchangedLayoutFile(dirFD, tmpName, staged)
+		require.NoError(t, err)
+		assert.Empty(t, preserved)
 		got, err := os.ReadFile(layoutPath)
 		require.NoError(t, err)
 		assert.Equal(t, u2, string(got))
@@ -524,8 +570,10 @@ func TestRollbackExchangedLayoutFileInterleavings(t *testing.T) {
 		layoutPath := filepath.Join(dir, "diagram", "layout.json")
 		require.NoError(t, os.Remove(layoutPath))
 
-		require.NoError(t, rollbackExchangedLayoutFile(dirFD, tmpName, staged))
-		_, err := os.Stat(layoutPath)
+		preserved, err := rollbackExchangedLayoutFile(dirFD, tmpName, staged)
+		require.NoError(t, err)
+		assert.Empty(t, preserved)
+		_, err = os.Stat(layoutPath)
 		assert.ErrorIs(t, err, fs.ErrNotExist)
 		entries, err := os.ReadDir(filepath.Join(dir, "diagram"))
 		require.NoError(t, err)
