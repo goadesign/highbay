@@ -131,13 +131,12 @@ func verifyGeneratedC4Evaluator(t *testing.T, evaluator *Evaluator, fixture gene
 	_, err = genpublish.Publish(t.Context(), project, candidateCode)
 	require.NoError(t, err)
 	tidyC4Fixture(t, stagedSystem, build.Env)
-	for _, name := range []string{"intake", "alerts"} {
-		candidateBuild := exec.CommandContext(t.Context(), "go", "build", "-mod=readonly", "-o", filepath.Join(dir, name), "./services/"+name+"/cmd/"+name)
-		candidateBuild.Dir = stagedSystem
-		candidateBuild.Env = build.Env
-		out, err := candidateBuild.CombinedOutput()
-		require.NoError(t, err, "%s", out)
-	}
+	// Compile the shared dependency graph once for both commands.
+	candidateBuild := exec.CommandContext(t.Context(), "go", "build", "-mod=readonly", "-o", dir,
+		"./services/intake/cmd/intake", "./services/alerts/cmd/alerts")
+	candidateBuild.Dir, candidateBuild.Env = stagedSystem, build.Env
+	out, err = candidateBuild.CombinedOutput()
+	require.NoError(t, err, "%s", out)
 	args := []string{"--artifact", "intake=" + filepath.Join(dir, "intake"), "--artifact", "alerts=" + filepath.Join(dir, "alerts")}
 	run := exec.CommandContext(t.Context(), binary, args...)
 	run.Env = fixture.env
