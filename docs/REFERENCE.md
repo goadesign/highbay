@@ -649,11 +649,23 @@ produce `.pb.go` files in addition to `.proto` files. Install these tools
 ahead of a project-server operation with `highbay up -protobuf -yes`.
 HTTP and MCP generation can run without protobuf tools.
 An HTTP relationship can call typed unary and server-sent event endpoints.
+When a method declares both unary and streaming results, the relationship's
+client opens the stream.
 Multipart and raw-body endpoints require a caller-specific codec. Studio
 flags relationships that select these endpoints, and `highbay gen` refuses
-to generate their clients. External mock generation needs the `Client`
-declaration and the names used in its signatures. A Builder can update the
-adapter implementation after generation exposes the new service contract.
+to generate their clients.
+External mock generation needs the `Client` declaration and the names used
+in its signatures. A Builder can update the adapter implementation after
+generation exposes the new service contract.
+
+An MCP relationship's typed methods accept only the fields sent as tool
+arguments. Pass URL values to the generated client's `New` constructor. Those
+values apply to every call made by that client. Send credentials through the
+HTTP client. A tool that lets the service select a result view returns a typed
+value for each declared view. Use `Toolset()` to start, observe, and complete a
+tool declared with `TaskExchange`. Also use `Toolset()` from the first call when
+the tool can request more input. A typed method returns an error if the tool
+requests more input during the call.
 
 For each service-backed C4 container, Highbay writes
 `services/<service>/cmd/<service>/main.go` and
@@ -3036,11 +3048,11 @@ with the root requirements currently in this repository, run:
 
 ```sh
 GOWORK=off go -C internal/project/testdata/story-fixture mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261125231720-7e4be2233e61 -require=goa.design/goa/v3@v3.36.1-0.20261127003656-164e9345c403 </dev/null
-GOWORK=off go -C internal/project/testdata/story-evaluator mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261125231720-7e4be2233e61 -require=goa.design/goa/v3@v3.36.1-0.20261127003656-164e9345c403 -require=goa.design/goa-ai@v0.90.1-0.20261111075239-0114fb9d40d3 </dev/null
-GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod edit -require=goa.design/goa/v3@v3.36.1-0.20261127003656-164e9345c403 -require=goa.design/goa-ai@v0.90.1-0.20261111075239-0114fb9d40d3 </dev/null
+GOWORK=off go -C internal/project/testdata/story-evaluator mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261125231720-7e4be2233e61 -require=goa.design/goa/v3@v3.36.1-0.20261127003656-164e9345c403 -require=goa.design/goa-ai@v0.90.1-0.20261130065755-5c966801c82a </dev/null
+GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod edit -require=goa.design/goa/v3@v3.36.1-0.20261127003656-164e9345c403 -require=goa.design/goa-ai@v0.90.1-0.20261130065755-5c966801c82a </dev/null
 GOWORK=off go -C internal/project/testdata/story-fixture mod download all </dev/null
 GOWORK=off go -C internal/project/testdata/story-evaluator mod download all </dev/null
-GOWORK=off go -C internal/testmodule/testdata/goa-goaai-evaluator mod edit -require=goa.design/goa/v3@v3.36.1-0.20261127003656-164e9345c403 -require=goa.design/goa-ai@v0.90.1-0.20261111075239-0114fb9d40d3 </dev/null
+GOWORK=off go -C internal/testmodule/testdata/goa-goaai-evaluator mod edit -require=goa.design/goa/v3@v3.36.1-0.20261127003656-164e9345c403 -require=goa.design/goa-ai@v0.90.1-0.20261130065755-5c966801c82a </dev/null
 GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod download all </dev/null
 GOWORK=off go -C internal/testmodule/testdata/goa-goaai-evaluator mod download all </dev/null
 ```

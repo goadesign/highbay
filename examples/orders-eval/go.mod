@@ -6,7 +6,7 @@ require (
 	github.com/goadesign/highbay v0.0.0
 	github.com/golang-jwt/jwt/v5 v5.3.1
 	github.com/stretchr/testify v1.12.1
-	goa.design/goa-ai v0.90.1-0.20261111075239-0114fb9d40d3
+	goa.design/goa-ai v0.90.1-0.20261130065755-5c966801c82a
 	goa.design/goa/v3 v3.36.1-0.20261127003656-164e9345c403
 	google.golang.org/grpc v1.85.0
 )

@@ -6,6 +6,7 @@ import (
 	"path"
 	"strings"
 
+	codegenmcp "goa.design/goa-ai/codegen/mcp"
 	mcpexpr "goa.design/goa-ai/expr/mcp"
 	"goa.design/goa/v3/codegen"
 	"goa.design/goa/v3/codegen/generator"
@@ -23,9 +24,16 @@ type (
 		dir    string
 		// types and tools retain the domain shapes and exact selected operations.
 		types *c4Types
-		tools []*mcpexpr.ToolExpr
+		tools []c4MCPTool
 		// routeFields follow the authored path order used by Goa-AI's NewCaller.
 		routeFields []string
+	}
+
+	// c4MCPTool retains the argument and result shapes selected by Goa-AI.
+	c4MCPTool struct {
+		name              string              // MCP tool identity
+		arguments, result *expr.AttributeExpr // public wire arguments and structured result
+		taskExchange      bool                // expose the task lifecycle through Toolset
 	}
 )
 
@@ -63,12 +71,21 @@ func planC4MCP(
 		if found == nil {
 			return nil, fmt.Errorf("unknown MCP tool %s.%s", service.Name, name)
 		}
-		for _, shape := range []*expr.AttributeExpr{found.Method.Payload, found.Method.Result} {
-			if err := types.plan(shape); err != nil {
+		shape, err := codegenmcp.ToolContract(found)
+		if err != nil {
+			return nil, err
+		}
+		out.tools = append(out.tools, c4MCPTool{
+			name: found.Name, arguments: shape.Arguments, result: shape.StructuredResult, taskExchange: shape.TaskExchange,
+		})
+		if shape.TaskExchange {
+			continue
+		}
+		for _, attribute := range []*expr.AttributeExpr{shape.Arguments, shape.StructuredResult} {
+			if err := types.plan(attribute); err != nil {
 				return nil, err
 			}
 		}
-		out.tools = append(out.tools, found)
 	}
 	return out, nil
 }
@@ -124,6 +141,9 @@ import (
 	fmt.Fprintln(&out, "\n// Client calls the MCP tools declared on the C4 relationship.\ntype Client interface {")
 	methods := make([]c4MethodSignature, 0, len(m.tools)+1)
 	for _, tool := range m.tools {
+		if tool.taskExchange {
+			continue
+		}
 		row := m.renderMethod(&body, tool)
 		methods = append(methods, row)
 		fmt.Fprintf(&out, "%s(%s) %s\n", row.name, row.arguments, row.returns)
@@ -148,7 +168,7 @@ import (
 	fmt.Fprintln(&out, "\n// Toolset returns the caller accepted by Goa-AI's generated MCP executor.\nfunc (c *client) Toolset() mcpruntime.Caller { return c.caller }")
 	fmt.Fprintln(&out, "\nfunc (c *restrictedCaller) CallTool(ctx context.Context, call mcpruntime.CallRequest) (mcpruntime.CallResponse, error) {\nswitch call.Tool {")
 	for _, tool := range m.tools {
-		fmt.Fprintf(&out, "case %q:\nreturn c.Caller.CallTool(ctx, call)\n", tool.Name)
+		fmt.Fprintf(&out, "case %q:\nreturn c.Caller.CallTool(ctx, call)\n", tool.name)
 	}
 	out.WriteString("default:\nreturn mcpruntime.CallResponse{}, fmt.Errorf(\"MCP tool %q is outside this C4 relationship\", call.Tool)\n}\n}\n")
 	out.WriteString(body.String())
@@ -163,46 +183,44 @@ import (
 // renderMethod leaves the exact tool name and the method's typed values in the
 // generated package. JSON encoding here handles only domain arguments/results;
 // the Goa-AI client owns routing, capabilities, replies, and continuations.
-func (m *c4MCP) renderMethod(out *strings.Builder, tool *mcpexpr.ToolExpr) c4MethodSignature {
-	method := tool.Method
+func (m *c4MCP) renderMethod(out *strings.Builder, tool c4MCPTool) c4MethodSignature {
 	row := c4MethodSignature{
-		name: codegen.Goify(tool.Name, true), arguments: "ctx context.Context", values: "ctx",
+		name: codegen.Goify(tool.name, true), arguments: "ctx context.Context", values: "ctx",
 		mockArguments: "ctx context.Context", returns: "error", mockReturns: "error",
 	}
 	localRef := func(a *expr.AttributeExpr, pkg string) string {
 		return m.types.pkg.Scope().GoFullTypeRef(m.types.graph.Copy(a), pkg)
 	}
-	if c4HasType(method.Payload) {
-		row.arguments += ", input " + localRef(method.Payload, "")
-		row.mockArguments += ", input " + localRef(method.Payload, "owner")
+	if c4HasType(tool.arguments) {
+		row.arguments += ", input " + localRef(tool.arguments, "")
+		row.mockArguments += ", input " + localRef(tool.arguments, "owner")
 		row.values += ", input"
 	}
 	var result, zero string
-	if c4HasType(method.Result) {
-		result = localRef(method.Result, "")
+	if c4HasType(tool.result) {
+		result = localRef(tool.result, "")
 		row.returns = "(" + result + ", error)"
-		row.mockReturns = "(" + localRef(method.Result, "owner") + ", error)"
+		row.mockReturns = "(" + localRef(tool.result, "owner") + ", error)"
 		zero = "zero, "
 	}
 	fmt.Fprintf(out, "\nfunc (c *client) %s(%s) %s {\n", row.name, row.arguments, row.returns)
 	if result != "" {
 		fmt.Fprintf(out, "var zero %s\n", result)
 	}
-	if c4HasType(method.Payload) {
+	if c4HasType(tool.arguments) {
 		fmt.Fprintln(out, "payload, err := json.Marshal(input)")
 		fmt.Fprintf(out, "if err != nil { return %serr }\n", zero)
 	} else {
 		fmt.Fprintln(out, "payload := []byte(\"{}\")")
 	}
-	fmt.Fprintf(out, "reply, err := c.caller.CallTool(ctx, mcpruntime.CallRequest{Tool:%q, Payload:payload})\n", tool.Name)
-	fmt.Fprintf(out, "if err != nil { return %sfmt.Errorf(%q, err) }\n", zero, tool.Name+": %w")
-	fmt.Fprintf(out, "if reply.IsError { return %serrors.New(%q) }\n", zero, "MCP tool "+tool.Name+" returned an error")
-	fmt.Fprintf(out, "if reply.Task != nil || reply.InputRequired != nil { return %serrors.New(%q) }\n", zero, "MCP tool "+tool.Name+" requires continuation through the agent toolset")
+	fmt.Fprintf(out, "reply, err := c.caller.CallTool(ctx, mcpruntime.CallRequest{Tool:%q, Payload:payload})\n", tool.name)
+	fmt.Fprintf(out, "if err != nil { return %sfmt.Errorf(%q, err) }\n", zero, tool.name+": %w")
+	fmt.Fprintf(out, "if reply.Task != nil || reply.InputRequired != nil { return %serrors.New(%q) }\n", zero, "MCP tool "+tool.name+" requires continuation through Toolset()")
 	if result == "" {
 		fmt.Fprintln(out, "return nil\n}")
 	} else {
 		fmt.Fprintf(out, "var value %s\n", result)
-		fmt.Fprintf(out, "if err := json.Unmarshal(reply.StructuredContent, &value); err != nil { return zero, fmt.Errorf(%q, err) }\n", "decode "+tool.Name+" result: %w")
+		fmt.Fprintf(out, "if err := json.Unmarshal(reply.StructuredContent, &value); err != nil { return zero, fmt.Errorf(%q, err) }\n", "decode "+tool.name+" result: %w")
 		fmt.Fprintln(out, "return value, nil\n}")
 	}
 	return row
