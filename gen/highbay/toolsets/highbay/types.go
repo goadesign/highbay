@@ -609,9 +609,6 @@ type (
 		// True when the latest draft evaluation failed and the canvas retains the last
 		// valid twin.
 		Stale bool
-		// 1-click error summary when refresh_state is failed or
-		// succeeded_with_diagnostics.
-		DiagnosticBanner *string
 		// Structured 4-layer evaluation diagnostics.
 		Diagnostics []*StudioDesignDiagnosticItem
 		// Generated goa.design/model JSON string consumed directly by ModelViewer.
@@ -633,6 +630,8 @@ type (
 		SkepticStatus string
 		// Server-owned Skeptic findings.
 		SkepticFindings []*SkepticFindingItem
+		// Server-evaluated Agreement gate readiness when subject_kind is proposal.
+		Agreement *StudioAgreementReadiness
 		// Compiled Step-through TraceTicks across Flows, Branches, and Examples.
 		TraceTicks []*TraceTickItem
 		// Per-service Contract Sheet summaries.
@@ -2176,6 +2175,26 @@ type (
 		// Timeline paths declared in the Story in declaration order.
 		Flows []*StoryFlowItem
 	}
+	// StudioAgreementBlockerItem is a nested type used by the generated JSON contract.
+	StudioAgreementBlockerItem = struct {
+		// Blocker category.
+		Kind string
+		// Decision key, Skeptic finding ID, service key, or diagnostic target key when
+		// applicable.
+		TargetKey *string
+		// Plain-English explanation of what needs attention before Agreement.
+		Message string
+	}
+	// StudioAgreementReadiness is a nested type used by the generated JSON contract.
+	StudioAgreementReadiness = struct {
+		// ready when Agree & Build is enabled; skeptic_running when only Skeptic
+		// review is pending/running (Agree without review is enabled); blocked when
+		// non-waivable blockers remain.
+		State string
+		// Ordered conditions blocking Agreement (or the single skeptic_running item
+		// when state is skeptic_running).
+		Blockers []*StudioAgreementBlockerItem
+	}
 	// StudioAreaItem is a nested type used by the generated JSON contract.
 	StudioAreaItem = struct {
 		// Stable Area identifier.
@@ -2244,6 +2263,9 @@ type (
 		File *string
 		// 1-based line number when known.
 		Line *int
+		// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
+		// flow-scoped binding.
+		FlowKey *string
 		// Referenced service, edge, decision, or @symbol key.
 		TargetKey *string
 		// Plain-English explanation and fix guidance.

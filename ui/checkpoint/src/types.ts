@@ -548,6 +548,17 @@ export interface StorySummaryItem {
   name: string;
 }
 
+export interface StudioAgreementBlockerItem {
+  kind: "evaluation_not_run" | "evaluation_failed" | "diagnostic" | "missing_specification" | "missing_flow_or_example" | "decision" | "review_note" | "skeptic_running";
+  message: string;
+  target_key?: string;
+}
+
+export interface StudioAgreementReadiness {
+  blockers: StudioAgreementBlockerItem[];
+  state: "ready" | "skeptic_running" | "blocked";
+}
+
 export interface StudioAreaItem {
   container_key?: string;
   description?: string;
@@ -586,6 +597,7 @@ export interface StudioDecisionOptionItem {
 export interface StudioDesignDiagnosticItem {
   code: "compile_error" | "unresolved_key" | "missing_c4_edge" | "option_mismatch" | "missing_doc_anchor" | "missing_service_doc";
   file?: string;
+  flow_key?: string;
   line?: number;
   message: string;
   target_key?: string;
@@ -733,13 +745,13 @@ export interface StudioServiceContractItem {
 }
 
 export interface StudioSnapshotResult {
+  agreement?: StudioAgreementReadiness;
   areas: StudioAreaItem[];
   baseline_layout_dirty: boolean;
   change_id?: string;
   decision_answers: DecisionAnswerStateItem[];
   decisions: StudioDecisionItem[];
   design_docs: StudioDesignDocsItem;
-  diagnostic_banner?: string;
   diagnostics: StudioDesignDiagnosticItem[];
   flows: StudioFlowItem[];
   head_commit?: string;
@@ -4514,6 +4526,59 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "StudioAgreementBlockerItem": {
+    "type": "object",
+    "required": [
+      "kind",
+      "message"
+    ],
+    "properties": {
+      "kind": {
+        "type": "string",
+        "enum": [
+          "evaluation_not_run",
+          "evaluation_failed",
+          "diagnostic",
+          "missing_specification",
+          "missing_flow_or_example",
+          "decision",
+          "review_note",
+          "skeptic_running"
+        ]
+      },
+      "message": {
+        "type": "string"
+      },
+      "target_key": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "StudioAgreementReadiness": {
+    "type": "object",
+    "required": [
+      "state",
+      "blockers"
+    ],
+    "properties": {
+      "blockers": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StudioAgreementBlockerItem"
+        }
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "ready",
+          "skeptic_running",
+          "blocked"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "StudioAreaItem": {
     "type": "object",
     "required": [
@@ -4671,6 +4736,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         ]
       },
       "file": {
+        "type": "string"
+      },
+      "flow_key": {
         "type": "string"
       },
       "line": {
@@ -5350,6 +5418,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "design_docs"
     ],
     "properties": {
+      "agreement": {
+        "$ref": "#/$defs/StudioAgreementReadiness"
+      },
       "areas": {
         "type": "array",
         "items": {
@@ -5376,9 +5447,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "design_docs": {
         "$ref": "#/$defs/StudioDesignDocsItem"
-      },
-      "diagnostic_banner": {
-        "type": "string"
       },
       "diagnostics": {
         "type": "array",

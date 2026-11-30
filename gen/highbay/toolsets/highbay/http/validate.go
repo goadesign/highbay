@@ -856,6 +856,11 @@ func ValidateGetStudioSnapshotResultTransport(body *GetStudioSnapshotResultTrans
 			}
 		}
 	}
+	if body.Agreement != nil {
+		if err2 := ValidateStudioAgreementReadinessTransport(body.Agreement); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	for _, e := range body.TraceTicks {
 		if e != nil {
 			if err2 := ValidateTraceTickItemTransport(e); err2 != nil {
@@ -3485,6 +3490,50 @@ func ValidateStorySummaryItemTransport(body *StorySummaryItemTransport) (err err
 	return
 }
 
+// ValidateStudioAgreementBlockerItemTransport runs the validations defined on StudioAgreementBlockerItemTransport.
+func ValidateStudioAgreementBlockerItemTransport(body *StudioAgreementBlockerItemTransport) (err error) {
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Kind != nil {
+		if !(*body.Kind == "evaluation_not_run" || *body.Kind == "evaluation_failed" || *body.Kind == "diagnostic" || *body.Kind == "missing_specification" || *body.Kind == "missing_flow_or_example" || *body.Kind == "decision" || *body.Kind == "review_note" || *body.Kind == "skeptic_running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"evaluation_not_run", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "skeptic_running"}))
+		}
+	}
+	if body.Message != nil {
+		if utf8.RuneCountInString(*body.Message) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.message", *body.Message, utf8.RuneCountInString(*body.Message), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateStudioAgreementReadinessTransport runs the validations defined on StudioAgreementReadinessTransport.
+func ValidateStudioAgreementReadinessTransport(body *StudioAgreementReadinessTransport) (err error) {
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.Blockers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("blockers", "body"))
+	}
+	if body.State != nil {
+		if !(*body.State == "ready" || *body.State == "skeptic_running" || *body.State == "blocked") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"ready", "skeptic_running", "blocked"}))
+		}
+	}
+	for _, e := range body.Blockers {
+		if e != nil {
+			if err2 := ValidateStudioAgreementBlockerItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
 // ValidateStudioAreaItemTransport runs the validations defined on StudioAreaItemTransport.
 func ValidateStudioAreaItemTransport(body *StudioAreaItemTransport) (err error) {
 	if body.Key == nil {
@@ -3636,6 +3685,11 @@ func ValidateStudioDesignDiagnosticItemTransport(body *StudioDesignDiagnosticIte
 	if body.Line != nil {
 		if *body.Line < 1 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.line", *body.Line, 1, true))
+		}
+	}
+	if body.FlowKey != nil {
+		if utf8.RuneCountInString(*body.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *body.FlowKey, utf8.RuneCountInString(*body.FlowKey), 1, true))
 		}
 	}
 	if body.Message != nil {

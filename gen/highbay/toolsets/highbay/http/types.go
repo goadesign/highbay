@@ -693,9 +693,6 @@ type (
 		// True when the latest draft evaluation failed and the canvas retains the last
 		// valid twin.
 		Stale *bool `json:"stale"`
-		// 1-click error summary when refresh_state is failed or
-		// succeeded_with_diagnostics.
-		DiagnosticBanner *string `json:"diagnostic_banner,omitempty"`
 		// Structured 4-layer evaluation diagnostics.
 		Diagnostics []*StudioDesignDiagnosticItemTransport `json:"diagnostics"`
 		// Generated goa.design/model JSON string consumed directly by ModelViewer.
@@ -717,6 +714,8 @@ type (
 		SkepticStatus *string `json:"skeptic_status"`
 		// Server-owned Skeptic findings.
 		SkepticFindings []*SkepticFindingItemTransport `json:"skeptic_findings"`
+		// Server-evaluated Agreement gate readiness when subject_kind is proposal.
+		Agreement *StudioAgreementReadinessTransport `json:"agreement,omitempty"`
 		// Compiled Step-through TraceTicks across Flows, Branches, and Examples.
 		TraceTicks []*TraceTickItemTransport `json:"trace_ticks"`
 		// Per-service Contract Sheet summaries.
@@ -2569,6 +2568,32 @@ type (
 		// Timeline paths declared in the Story in declaration order.
 		Flows []*StoryFlowItemTransport `json:"flows"`
 	}
+	// StudioAgreementBlockerItemTransport is the internal JSON transport type for StudioAgreementBlockerItemTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StudioAgreementBlockerItemTransport struct {
+		// Blocker category.
+		Kind *string `json:"kind"`
+		// Decision key, Skeptic finding ID, service key, or diagnostic target key when
+		// applicable.
+		TargetKey *string `json:"target_key,omitempty"`
+		// Plain-English explanation of what needs attention before Agreement.
+		Message *string `json:"message"`
+	}
+	// StudioAgreementReadinessTransport is the internal JSON transport type for StudioAgreementReadinessTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StudioAgreementReadinessTransport struct {
+		// ready when Agree & Build is enabled; skeptic_running when only Skeptic
+		// review is pending/running (Agree without review is enabled); blocked when
+		// non-waivable blockers remain.
+		State *string `json:"state"`
+		// Ordered conditions blocking Agreement (or the single skeptic_running item
+		// when state is skeptic_running).
+		Blockers []*StudioAgreementBlockerItemTransport `json:"blockers"`
+	}
 	// StudioAreaItemTransport is the internal JSON transport type for StudioAreaItemTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -2652,6 +2677,9 @@ type (
 		File *string `json:"file,omitempty"`
 		// 1-based line number when known.
 		Line *int `json:"line,omitempty"`
+		// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
+		// flow-scoped binding.
+		FlowKey *string `json:"flow_key,omitempty"`
 		// Referenced service, edge, decision, or @symbol key.
 		TargetKey *string `json:"target_key,omitempty"`
 		// Plain-English explanation and fix guidance.

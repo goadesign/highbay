@@ -2526,8 +2526,8 @@ type SaveDiagramLayoutPayload struct {
 	ChangeID *string
 	// C4 view key.
 	ViewKey string
-	// JSON-serialized SavedLayout object for view_key as reported by ModelViewer
-	// onSaveLayout.
+	// JSON-serialized ViewLayout object for view_key (element coordinates, edge
+	// bend points, and deleted flags) as reported by ModelViewer onSaveLayout.
 	ViewLayoutJSON string
 }
 
@@ -2834,6 +2834,30 @@ type StorySummaryItem struct {
 	Flows []*StoryFlowItem
 }
 
+// One server-evaluated condition blocking Agreement (or awaiting an
+// in-progress Skeptic pass) on a proposed Studio revision.
+type StudioAgreementBlockerItem struct {
+	// Blocker category.
+	Kind string
+	// Decision key, Skeptic finding ID, service key, or diagnostic target key when
+	// applicable.
+	TargetKey *string
+	// Plain-English explanation of what needs attention before Agreement.
+	Message string
+}
+
+// Server-evaluated Agreement readiness for a proposed Studio revision so the
+// browser never duplicates ConfirmIntent's gate rules.
+type StudioAgreementReadiness struct {
+	// ready when Agree & Build is enabled; skeptic_running when only Skeptic
+	// review is pending/running (Agree without review is enabled); blocked when
+	// non-waivable blockers remain.
+	State string
+	// Ordered conditions blocking Agreement (or the single skeptic_running item
+	// when state is skeptic_running).
+	Blockers []*StudioAgreementBlockerItem
+}
+
 // Domain responsibility Area grouping causal Flow steps, optionally placed
 // inside a C4 service container.
 type StudioAreaItem struct {
@@ -2910,6 +2934,9 @@ type StudioDesignDiagnosticItem struct {
 	File *string
 	// 1-based line number when known.
 	Line *int
+	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
+	// flow-scoped binding.
+	FlowKey *string
 	// Referenced service, edge, decision, or @symbol key.
 	TargetKey *string
 	// Plain-English explanation and fix guidance.
@@ -3201,9 +3228,6 @@ type StudioSnapshotResult struct {
 	// True when the latest draft evaluation failed and the canvas retains the last
 	// valid twin.
 	Stale bool
-	// 1-click error summary when refresh_state is failed or
-	// succeeded_with_diagnostics.
-	DiagnosticBanner *string
 	// Structured 4-layer evaluation diagnostics.
 	Diagnostics []*StudioDesignDiagnosticItem
 	// Generated goa.design/model JSON string consumed directly by ModelViewer.
@@ -3225,6 +3249,8 @@ type StudioSnapshotResult struct {
 	SkepticStatus string
 	// Server-owned Skeptic findings.
 	SkepticFindings []*SkepticFindingItem
+	// Server-evaluated Agreement gate readiness when subject_kind is proposal.
+	Agreement *StudioAgreementReadiness
 	// Compiled Step-through TraceTicks across Flows, Branches, and Examples.
 	TraceTicks []*TraceTickItem
 	// Per-service Contract Sheet summaries.
@@ -8645,8 +8671,8 @@ type jsonSaveDiagramLayoutPayloadTransport struct {
 	ChangeID *string `json:"change_id,omitempty"`
 	// C4 view key.
 	ViewKey *string `json:"view_key"`
-	// JSON-serialized SavedLayout object for view_key as reported by ModelViewer
-	// onSaveLayout.
+	// JSON-serialized ViewLayout object for view_key (element coordinates, edge
+	// bend points, and deleted flags) as reported by ModelViewer onSaveLayout.
 	ViewLayoutJSON *string `json:"view_layout_json"`
 }
 
@@ -8669,6 +8695,9 @@ func validatejsonSaveDiagramLayoutPayloadTransport(value *jsonSaveDiagramLayoutP
 	if value.ViewLayoutJSON != nil {
 		if utf8.RuneCountInString(*value.ViewLayoutJSON) < 2 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.view_layout_json", *value.ViewLayoutJSON, utf8.RuneCountInString(*value.ViewLayoutJSON), 2, true))
+		}
+		if utf8.RuneCountInString(*value.ViewLayoutJSON) > 1048576 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.view_layout_json", *value.ViewLayoutJSON, utf8.RuneCountInString(*value.ViewLayoutJSON), 1048576, false))
 		}
 	}
 	return err
@@ -9571,6 +9600,78 @@ func validatejsonStorySummaryItemTransport(value *jsonStorySummaryItemTransport)
 	return err
 }
 
+// jsonStudioAgreementBlockerItemTransport stores JSON fields until they have been validated.
+type jsonStudioAgreementBlockerItemTransport struct {
+	// Blocker category.
+	Kind *string `json:"kind"`
+	// Decision key, Skeptic finding ID, service key, or diagnostic target key when
+	// applicable.
+	TargetKey *string `json:"target_key,omitempty"`
+	// Plain-English explanation of what needs attention before Agreement.
+	Message *string `json:"message"`
+}
+
+// validatejsonStudioAgreementBlockerItemTransport checks decoded JSON before it becomes a service value.
+func validatejsonStudioAgreementBlockerItemTransport(value *jsonStudioAgreementBlockerItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if value.Kind != nil {
+		if !(*value.Kind == "evaluation_not_run" || *value.Kind == "evaluation_failed" || *value.Kind == "diagnostic" || *value.Kind == "missing_specification" || *value.Kind == "missing_flow_or_example" || *value.Kind == "decision" || *value.Kind == "review_note" || *value.Kind == "skeptic_running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"evaluation_not_run", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "skeptic_running"}))
+		}
+	}
+	if value.Message != nil {
+		if utf8.RuneCountInString(*value.Message) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.message", *value.Message, utf8.RuneCountInString(*value.Message), 1, true))
+		}
+	}
+	return err
+}
+
+// jsonStudioAgreementReadinessTransport stores JSON fields until they have been validated.
+type jsonStudioAgreementReadinessTransport struct {
+	// ready when Agree & Build is enabled; skeptic_running when only Skeptic
+	// review is pending/running (Agree without review is enabled); blocked when
+	// non-waivable blockers remain.
+	State *string `json:"state"`
+	// Ordered conditions blocking Agreement (or the single skeptic_running item
+	// when state is skeptic_running).
+	Blockers []*jsonStudioAgreementBlockerItemTransport `json:"blockers"`
+}
+
+// validatejsonStudioAgreementReadinessTransport checks decoded JSON before it becomes a service value.
+func validatejsonStudioAgreementReadinessTransport(value *jsonStudioAgreementReadinessTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.Blockers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("blockers", "body"))
+	}
+	if value.State != nil {
+		if !(*value.State == "ready" || *value.State == "skeptic_running" || *value.State == "blocked") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"ready", "skeptic_running", "blocked"}))
+		}
+	}
+	for _, e := range value.Blockers {
+		if e != nil {
+			if err2 := validatejsonStudioAgreementBlockerItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // jsonStudioAreaItemTransport stores JSON fields until they have been validated.
 type jsonStudioAreaItemTransport struct {
 	// Stable Area identifier.
@@ -9790,6 +9891,9 @@ type jsonStudioDesignDiagnosticItemTransport struct {
 	File *string `json:"file,omitempty"`
 	// 1-based line number when known.
 	Line *studioDesignDiagnosticItemIntTransport `json:"line,omitempty"`
+	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
+	// flow-scoped binding.
+	FlowKey *string `json:"flow_key,omitempty"`
 	// Referenced service, edge, decision, or @symbol key.
 	TargetKey *string `json:"target_key,omitempty"`
 	// Plain-English explanation and fix guidance.
@@ -9815,6 +9919,11 @@ func validatejsonStudioDesignDiagnosticItemTransport(value *jsonStudioDesignDiag
 	if value.Line != nil {
 		if int(*value.Line) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.line", int(*value.Line), 1, true))
+		}
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
 		}
 	}
 	if value.Message != nil {
@@ -10722,9 +10831,6 @@ type jsonStudioSnapshotResultTransport struct {
 	// True when the latest draft evaluation failed and the canvas retains the last
 	// valid twin.
 	Stale *bool `json:"stale"`
-	// 1-click error summary when refresh_state is failed or
-	// succeeded_with_diagnostics.
-	DiagnosticBanner *string `json:"diagnostic_banner,omitempty"`
 	// Structured 4-layer evaluation diagnostics.
 	Diagnostics []*jsonStudioDesignDiagnosticItemTransport `json:"diagnostics"`
 	// Generated goa.design/model JSON string consumed directly by ModelViewer.
@@ -10746,6 +10852,8 @@ type jsonStudioSnapshotResultTransport struct {
 	SkepticStatus *string `json:"skeptic_status"`
 	// Server-owned Skeptic findings.
 	SkepticFindings []*jsonSkepticFindingItemTransport `json:"skeptic_findings"`
+	// Server-evaluated Agreement gate readiness when subject_kind is proposal.
+	Agreement *jsonStudioAgreementReadinessTransport `json:"agreement,omitempty"`
 	// Compiled Step-through TraceTicks across Flows, Branches, and Examples.
 	TraceTicks []*jsonTraceTickItemTransport `json:"trace_ticks"`
 	// Per-service Contract Sheet summaries.
@@ -10875,6 +10983,11 @@ func validatejsonStudioSnapshotResultTransport(value *jsonStudioSnapshotResultTr
 			if err2 := validatejsonSkepticFindingItemTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.Agreement != nil {
+		if err2 := validatejsonStudioAgreementReadinessTransport(value.Agreement); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	for _, e := range value.TraceTicks {
@@ -15194,6 +15307,9 @@ func validateSaveDiagramLayoutPayloadOriginal(value *SaveDiagramLayoutPayload) (
 	if utf8.RuneCountInString(value.ViewLayoutJSON) < 2 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.view_layout_json", value.ViewLayoutJSON, utf8.RuneCountInString(value.ViewLayoutJSON), 2, true))
 	}
+	if utf8.RuneCountInString(value.ViewLayoutJSON) > 1048576 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.view_layout_json", value.ViewLayoutJSON, utf8.RuneCountInString(value.ViewLayoutJSON), 1048576, false))
+	}
 	return err
 }
 
@@ -15442,6 +15558,35 @@ func validateStoryRefreshResultOriginal(value *StoryRefreshResult) (err error) {
 	return err
 }
 
+// validateStudioAgreementBlockerItemOriginal checks the original typed value before JSON conversion.
+func validateStudioAgreementBlockerItemOriginal(value *StudioAgreementBlockerItem) (err error) {
+	if !(value.Kind == "evaluation_not_run" || value.Kind == "evaluation_failed" || value.Kind == "diagnostic" || value.Kind == "missing_specification" || value.Kind == "missing_flow_or_example" || value.Kind == "decision" || value.Kind == "review_note" || value.Kind == "skeptic_running") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"evaluation_not_run", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "skeptic_running"}))
+	}
+	if utf8.RuneCountInString(value.Message) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.message", value.Message, utf8.RuneCountInString(value.Message), 1, true))
+	}
+	return err
+}
+
+// validateStudioAgreementReadinessOriginal checks the original typed value before JSON conversion.
+func validateStudioAgreementReadinessOriginal(value *StudioAgreementReadiness) (err error) {
+	if value.Blockers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("blockers", "value"))
+	}
+	if !(value.State == "ready" || value.State == "skeptic_running" || value.State == "blocked") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"ready", "skeptic_running", "blocked"}))
+	}
+	for _, e := range value.Blockers {
+		if e != nil {
+			if err2 := validateStudioAgreementBlockerItemOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // validateStudioAreaItemOriginal checks the original typed value before JSON conversion.
 func validateStudioAreaItemOriginal(value *StudioAreaItem) (err error) {
 	if value.OwnedState == nil {
@@ -15547,6 +15692,11 @@ func validateStudioDesignDiagnosticItemOriginal(value *StudioDesignDiagnosticIte
 	if value.Line != nil {
 		if *value.Line < 1 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("value.line", *value.Line, 1, true))
+		}
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
 		}
 	}
 	if utf8.RuneCountInString(value.Message) < 1 {
@@ -15989,6 +16139,11 @@ func validateStudioSnapshotResultOriginal(value *StudioSnapshotResult) (err erro
 			if err2 := validateSkepticFindingItemOriginal(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.Agreement != nil {
+		if err2 := validateStudioAgreementReadinessOriginal(value.Agreement); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	for _, e := range value.TraceTicks {
@@ -33968,6 +34123,202 @@ func DecodeStorySummaryItem(data []byte) (out *StorySummaryItem, err error) {
 	return out, nil
 }
 
+// EncodeStudioAgreementBlockerItem turns a service value into JSON using the field names in the Goa design.
+func EncodeStudioAgreementBlockerItem(in *StudioAgreementBlockerItem) ([]byte, error) {
+	if err := checkStudioAgreementBlockerItemValue(in); err != nil {
+		return nil, fmt.Errorf("encode StudioAgreementBlockerItem JSON: %w", err)
+	}
+	if err := validateStudioAgreementBlockerItemOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate StudioAgreementBlockerItem value: %w", err)
+	}
+	var body *jsonStudioAgreementBlockerItemTransport
+	{
+		body = &jsonStudioAgreementBlockerItemTransport{
+			Kind:      &in.Kind,
+			TargetKey: in.TargetKey,
+			Message:   &in.Message,
+		}
+	}
+	if err := validatejsonStudioAgreementBlockerItemTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StudioAgreementBlockerItem JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode StudioAgreementBlockerItem JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateStudioAgreementBlockerItemValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateStudioAgreementBlockerItemValue(in *StudioAgreementBlockerItem) error {
+	if err := checkStudioAgreementBlockerItemValue(in); err != nil {
+		return fmt.Errorf("validate StudioAgreementBlockerItem value: %w", err)
+	}
+	if err := validateStudioAgreementBlockerItemOriginal(in); err != nil {
+		return fmt.Errorf("validate StudioAgreementBlockerItem value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "StudioAgreementBlockerItem")
+	}
+
+	var body *jsonStudioAgreementBlockerItemTransport
+	{
+		body = &jsonStudioAgreementBlockerItemTransport{
+			Kind:      &in.Kind,
+			TargetKey: in.TargetKey,
+			Message:   &in.Message,
+		}
+	}
+	if err := validatejsonStudioAgreementBlockerItemTransport(body); err != nil {
+		return fmt.Errorf("validate StudioAgreementBlockerItem value: %w", err)
+	}
+	return nil
+}
+
+// DecodeStudioAgreementBlockerItem checks JSON field names from the Goa design and returns a service value.
+func DecodeStudioAgreementBlockerItem(data []byte) (out *StudioAgreementBlockerItem, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode StudioAgreementBlockerItem JSON: %w", err)
+	}
+	if err := validateStudioAgreementBlockerItemJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StudioAgreementBlockerItem JSON: %w", err)
+	}
+	var body *jsonStudioAgreementBlockerItemTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StudioAgreementBlockerItem JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StudioAgreementBlockerItem JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StudioAgreementBlockerItem JSON after first value: %w", err)
+	}
+	if err := validatejsonStudioAgreementBlockerItemTransport(body); err != nil {
+		return out, fmt.Errorf("validate StudioAgreementBlockerItem JSON: %w", err)
+	}
+	{
+		out = &StudioAgreementBlockerItem{
+			Kind:      *body.Kind,
+			TargetKey: body.TargetKey,
+			Message:   *body.Message,
+		}
+	}
+	return out, nil
+}
+
+// EncodeStudioAgreementReadiness turns a service value into JSON using the field names in the Goa design.
+func EncodeStudioAgreementReadiness(in *StudioAgreementReadiness) ([]byte, error) {
+	if err := checkStudioAgreementReadinessValue(in); err != nil {
+		return nil, fmt.Errorf("encode StudioAgreementReadiness JSON: %w", err)
+	}
+	if err := validateStudioAgreementReadinessOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate StudioAgreementReadiness value: %w", err)
+	}
+	var body *jsonStudioAgreementReadinessTransport
+	{
+		body = &jsonStudioAgreementReadinessTransport{
+			State: &in.State,
+		}
+		body.Blockers = make([]*jsonStudioAgreementBlockerItemTransport, len(in.Blockers))
+		for i, val := range in.Blockers {
+			if val == nil {
+				body.Blockers[i] = nil
+				continue
+			}
+			body.Blockers[i] = encodeStudioAgreementBlockerItemToStudioAgreementBlockerItemTransport(val)
+		}
+	}
+	if err := validatejsonStudioAgreementReadinessTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StudioAgreementReadiness JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode StudioAgreementReadiness JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateStudioAgreementReadinessValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateStudioAgreementReadinessValue(in *StudioAgreementReadiness) error {
+	if err := checkStudioAgreementReadinessValue(in); err != nil {
+		return fmt.Errorf("validate StudioAgreementReadiness value: %w", err)
+	}
+	if err := validateStudioAgreementReadinessOriginal(in); err != nil {
+		return fmt.Errorf("validate StudioAgreementReadiness value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "StudioAgreementReadiness")
+	}
+
+	var body *jsonStudioAgreementReadinessTransport
+	{
+		body = &jsonStudioAgreementReadinessTransport{
+			State: &in.State,
+		}
+		body.Blockers = make([]*jsonStudioAgreementBlockerItemTransport, len(in.Blockers))
+		for i, val := range in.Blockers {
+			if val == nil {
+				body.Blockers[i] = nil
+				continue
+			}
+			body.Blockers[i] = encodeStudioAgreementBlockerItemToStudioAgreementBlockerItemTransport(val)
+		}
+	}
+	if err := validatejsonStudioAgreementReadinessTransport(body); err != nil {
+		return fmt.Errorf("validate StudioAgreementReadiness value: %w", err)
+	}
+	return nil
+}
+
+// DecodeStudioAgreementReadiness checks JSON field names from the Goa design and returns a service value.
+func DecodeStudioAgreementReadiness(data []byte) (out *StudioAgreementReadiness, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode StudioAgreementReadiness JSON: %w", err)
+	}
+	if err := validateStudioAgreementReadinessJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StudioAgreementReadiness JSON: %w", err)
+	}
+	var body *jsonStudioAgreementReadinessTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StudioAgreementReadiness JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StudioAgreementReadiness JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StudioAgreementReadiness JSON after first value: %w", err)
+	}
+	if err := validatejsonStudioAgreementReadinessTransport(body); err != nil {
+		return out, fmt.Errorf("validate StudioAgreementReadiness JSON: %w", err)
+	}
+	{
+		out = &StudioAgreementReadiness{
+			State: *body.State,
+		}
+		out.Blockers = make([]*StudioAgreementBlockerItem, len(body.Blockers))
+		for i, val := range body.Blockers {
+			if val == nil {
+				out.Blockers[i] = nil
+				continue
+			}
+			out.Blockers[i] = decodeStudioAgreementBlockerItemTransportToStudioAgreementBlockerItem(val)
+		}
+	}
+	return out, nil
+}
+
 // EncodeStudioAreaItem turns a service value into JSON using the field names in the Goa design.
 func EncodeStudioAreaItem(in *StudioAreaItem) ([]byte, error) {
 	if err := checkStudioAreaItemValue(in); err != nil {
@@ -34430,6 +34781,7 @@ func EncodeStudioDesignDiagnosticItem(in *StudioDesignDiagnosticItem) ([]byte, e
 		body = &jsonStudioDesignDiagnosticItemTransport{
 			Code:      &in.Code,
 			File:      in.File,
+			FlowKey:   in.FlowKey,
 			TargetKey: in.TargetKey,
 			Message:   &in.Message,
 		}
@@ -34468,6 +34820,7 @@ func ValidateStudioDesignDiagnosticItemValue(in *StudioDesignDiagnosticItem) err
 		body = &jsonStudioDesignDiagnosticItemTransport{
 			Code:      &in.Code,
 			File:      in.File,
+			FlowKey:   in.FlowKey,
 			TargetKey: in.TargetKey,
 			Message:   &in.Message,
 		}
@@ -34510,6 +34863,7 @@ func DecodeStudioDesignDiagnosticItem(data []byte) (out *StudioDesignDiagnosticI
 		out = &StudioDesignDiagnosticItem{
 			Code:      *body.Code,
 			File:      body.File,
+			FlowKey:   body.FlowKey,
 			TargetKey: body.TargetKey,
 			Message:   *body.Message,
 		}
@@ -36558,7 +36912,6 @@ func EncodeStudioSnapshotResult(in *StudioSnapshotResult) ([]byte, error) {
 			HeadVerified:        &in.HeadVerified,
 			RefreshState:        &in.RefreshState,
 			Stale:               &in.Stale,
-			DiagnosticBanner:    in.DiagnosticBanner,
 			ModelJSON:           &in.ModelJSON,
 			LayoutJSON:          &in.LayoutJSON,
 			BaselineLayoutDirty: &in.BaselineLayoutDirty,
@@ -36611,6 +36964,9 @@ func EncodeStudioSnapshotResult(in *StudioSnapshotResult) ([]byte, error) {
 				continue
 			}
 			body.SkepticFindings[i] = encodeSkepticFindingItemToSkepticFindingItemTransport(val)
+		}
+		if in.Agreement != nil {
+			body.Agreement = encodeStudioAgreementReadinessToStudioAgreementReadinessTransport(in.Agreement)
 		}
 		body.TraceTicks = make([]*jsonTraceTickItemTransport, len(in.TraceTicks))
 		for i, val := range in.TraceTicks {
@@ -36681,7 +37037,6 @@ func ValidateStudioSnapshotResultValue(in *StudioSnapshotResult) error {
 			HeadVerified:        &in.HeadVerified,
 			RefreshState:        &in.RefreshState,
 			Stale:               &in.Stale,
-			DiagnosticBanner:    in.DiagnosticBanner,
 			ModelJSON:           &in.ModelJSON,
 			LayoutJSON:          &in.LayoutJSON,
 			BaselineLayoutDirty: &in.BaselineLayoutDirty,
@@ -36734,6 +37089,9 @@ func ValidateStudioSnapshotResultValue(in *StudioSnapshotResult) error {
 				continue
 			}
 			body.SkepticFindings[i] = encodeSkepticFindingItemToSkepticFindingItemTransport(val)
+		}
+		if in.Agreement != nil {
+			body.Agreement = encodeStudioAgreementReadinessToStudioAgreementReadinessTransport(in.Agreement)
 		}
 		body.TraceTicks = make([]*jsonTraceTickItemTransport, len(in.TraceTicks))
 		for i, val := range in.TraceTicks {
@@ -36808,7 +37166,6 @@ func DecodeStudioSnapshotResult(data []byte) (out *StudioSnapshotResult, err err
 			HeadVerified:        *body.HeadVerified,
 			RefreshState:        *body.RefreshState,
 			Stale:               *body.Stale,
-			DiagnosticBanner:    body.DiagnosticBanner,
 			ModelJSON:           *body.ModelJSON,
 			LayoutJSON:          *body.LayoutJSON,
 			BaselineLayoutDirty: *body.BaselineLayoutDirty,
@@ -36861,6 +37218,9 @@ func DecodeStudioSnapshotResult(data []byte) (out *StudioSnapshotResult, err err
 				continue
 			}
 			out.SkepticFindings[i] = decodeSkepticFindingItemTransportToSkepticFindingItem(val)
+		}
+		if body.Agreement != nil {
+			out.Agreement = decodeStudioAgreementReadinessTransportToStudioAgreementReadiness(body.Agreement)
 		}
 		out.TraceTicks = make([]*TraceTickItem, len(body.TraceTicks))
 		for i, val := range body.TraceTicks {
@@ -44030,6 +44390,32 @@ func decodeStorySummaryItemTransportToStorySummaryItem(v *jsonStorySummaryItemTr
 	return res
 }
 
+func decodeStudioAgreementBlockerItemTransportToStudioAgreementBlockerItem(v *jsonStudioAgreementBlockerItemTransport) *StudioAgreementBlockerItem {
+	res := &StudioAgreementBlockerItem{
+		Kind:      *v.Kind,
+		TargetKey: v.TargetKey,
+		Message:   *v.Message,
+	}
+
+	return res
+}
+
+func decodeStudioAgreementReadinessTransportToStudioAgreementReadiness(v *jsonStudioAgreementReadinessTransport) *StudioAgreementReadiness {
+	res := &StudioAgreementReadiness{
+		State: *v.State,
+	}
+	res.Blockers = make([]*StudioAgreementBlockerItem, len(v.Blockers))
+	for i, val := range v.Blockers {
+		if val == nil {
+			res.Blockers[i] = nil
+			continue
+		}
+		res.Blockers[i] = decodeStudioAgreementBlockerItemTransportToStudioAgreementBlockerItem(val)
+	}
+
+	return res
+}
+
 func decodeStudioAreaItemTransportToStudioAreaItem(v *jsonStudioAreaItemTransport) *StudioAreaItem {
 	res := &StudioAreaItem{
 		Key:          *v.Key,
@@ -44105,6 +44491,7 @@ func decodeStudioDesignDiagnosticItemTransportToStudioDesignDiagnosticItem(v *js
 	res := &StudioDesignDiagnosticItem{
 		Code:      *v.Code,
 		File:      v.File,
+		FlowKey:   v.FlowKey,
 		TargetKey: v.TargetKey,
 		Message:   *v.Message,
 	}
@@ -46515,6 +46902,32 @@ func encodeStorySummaryItemToStorySummaryItemTransport(v *StorySummaryItem) *jso
 	return res
 }
 
+func encodeStudioAgreementBlockerItemToStudioAgreementBlockerItemTransport(v *StudioAgreementBlockerItem) *jsonStudioAgreementBlockerItemTransport {
+	res := &jsonStudioAgreementBlockerItemTransport{
+		Kind:      &v.Kind,
+		TargetKey: v.TargetKey,
+		Message:   &v.Message,
+	}
+
+	return res
+}
+
+func encodeStudioAgreementReadinessToStudioAgreementReadinessTransport(v *StudioAgreementReadiness) *jsonStudioAgreementReadinessTransport {
+	res := &jsonStudioAgreementReadinessTransport{
+		State: &v.State,
+	}
+	res.Blockers = make([]*jsonStudioAgreementBlockerItemTransport, len(v.Blockers))
+	for i, val := range v.Blockers {
+		if val == nil {
+			res.Blockers[i] = nil
+			continue
+		}
+		res.Blockers[i] = encodeStudioAgreementBlockerItemToStudioAgreementBlockerItemTransport(val)
+	}
+
+	return res
+}
+
 func encodeStudioAreaItemToStudioAreaItemTransport(v *StudioAreaItem) *jsonStudioAreaItemTransport {
 	res := &jsonStudioAreaItemTransport{
 		Key:          &v.Key,
@@ -46590,6 +47003,7 @@ func encodeStudioDesignDiagnosticItemToStudioDesignDiagnosticItemTransport(v *St
 	res := &jsonStudioDesignDiagnosticItemTransport{
 		Code:      &v.Code,
 		File:      v.File,
+		FlowKey:   v.FlowKey,
 		TargetKey: v.TargetKey,
 		Message:   &v.Message,
 	}
@@ -57461,7 +57875,7 @@ func validateSaveDiagramLayoutPayloadJSONValue(path string, value any, descripti
 		case "view_layout_json":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "JSON-serialized SavedLayout object for view_key as reported by ModelViewer onSaveLayout.",
+				typed[key], "JSON-serialized ViewLayout object for view_key (element coordinates, edge bend points, and deleted flags) as reported by ModelViewer onSaveLayout.",
 			); err != nil {
 				return err
 			}
@@ -58295,6 +58709,129 @@ func validateStoryRefreshResultJSONValue2(path string, value any, description st
 	return nil
 }
 
+// validateStudioAgreementBlockerItemJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioAgreementBlockerItemJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "kind":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Blocker category.",
+			); err != nil {
+				return err
+			}
+		case "message":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Plain-English explanation of what needs attention before Agreement.",
+			); err != nil {
+				return err
+			}
+		case "target_key":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"kind",
+				"message",
+				"target_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validateStudioAgreementReadinessJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioAgreementReadinessJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "blockers":
+			if err := validateStudioAgreementReadinessJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Ordered conditions blocking Agreement (or the single skeptic_running item when state is skeptic_running).",
+			); err != nil {
+				return err
+			}
+		case "state":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "ready when Agree & Build is enabled; skeptic_running when only Skeptic review is pending/running (Agree without review is enabled); blocked when non-waivable blockers remain.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"blockers",
+				"state",
+			})
+		}
+	}
+	return nil
+}
+
+// validateStudioAgreementReadinessJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioAgreementReadinessJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioAgreementBlockerItemJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // validateStudioAreaItemJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStudioAreaItemJSONValue(path string, value any, description string) error {
 	field := path
@@ -58811,6 +59348,13 @@ func validateStudioDesignDiagnosticItemJSONValue(path string, value any, descrip
 			); err != nil {
 				return err
 			}
+		case "flow_key":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Enclosing Story Flow key when the diagnostic belongs to a Flow step or flow-scoped binding.",
+			); err != nil {
+				return err
+			}
 		case "line":
 			if err := validateAgentPolicyItemJSONValue4(
 				generatedJSONChildPath(path, key, false),
@@ -58836,6 +59380,7 @@ func validateStudioDesignDiagnosticItemJSONValue(path string, value any, descrip
 			return unknownJSONFieldError(path, key, []string{
 				"code",
 				"file",
+				"flow_key",
 				"line",
 				"message",
 				"target_key",
@@ -60731,6 +61276,13 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "agreement":
+			if err := validateStudioAgreementReadinessJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Server-evaluated Agreement gate readiness when subject_kind is proposal.",
+			); err != nil {
+				return err
+			}
 		case "areas":
 			if err := validateStudioSnapshotResultJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -60770,13 +61322,6 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 			if err := validateStudioDesignDocsItemJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Modular docs/design/ specifications and read-only Go design source tree.",
-			); err != nil {
-				return err
-			}
-		case "diagnostic_banner":
-			if err := validateAgentPolicyItemJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "1-click error summary when refresh_state is failed or succeeded_with_diagnostics.",
 			); err != nil {
 				return err
 			}
@@ -60894,13 +61439,13 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"agreement",
 				"areas",
 				"baseline_layout_dirty",
 				"change_id",
 				"decision_answers",
 				"decisions",
 				"design_docs",
-				"diagnostic_banner",
 				"diagnostics",
 				"flows",
 				"head_commit",
@@ -69934,6 +70479,81 @@ func checkStorySummaryItemValue(in *StorySummaryItem) error {
 	return nil
 }
 
+// checkStudioAgreementBlockerItemValue checks text and cycles before conversion.
+func checkStudioAgreementBlockerItemValue(in *StudioAgreementBlockerItem) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkStudioAgreementBlockerItemStudioAgreementBlockerItemValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkStudioAgreementBlockerItemStudioAgreementBlockerItemValue checks one generated value on the active path.
+func checkStudioAgreementBlockerItemStudioAgreementBlockerItemValue(in *StudioAgreementBlockerItem, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Kind)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "kind", false))
+		}
+		if in.TargetKey != nil {
+			if !utf8.ValidString(string(*in.TargetKey)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "target_key", false))
+			}
+		}
+		if !utf8.ValidString(string(in.Message)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "message", false))
+		}
+	}
+	return nil
+}
+
+// checkStudioAgreementReadinessValue checks text and cycles before conversion.
+func checkStudioAgreementReadinessValue(in *StudioAgreementReadiness) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkStudioAgreementReadinessStudioAgreementReadinessValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkStudioAgreementReadinessStudioAgreementReadinessValue checks one generated value on the active path.
+func checkStudioAgreementReadinessStudioAgreementReadinessValue(in *StudioAgreementReadiness, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.State)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "state", false))
+		}
+		for index1, item1 := range in.Blockers {
+			_ = index1
+			_ = item1
+			if err := checkStudioAgreementBlockerItemStudioAgreementBlockerItemValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "blockers", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // checkStudioAreaItemValue checks text and cycles before conversion.
 func checkStudioAreaItemValue(in *StudioAreaItem) error {
 	if in == nil {
@@ -70208,6 +70828,11 @@ func checkStudioDesignDiagnosticItemStudioDesignDiagnosticItemValue(in *StudioDe
 		if in.File != nil {
 			if !utf8.ValidString(string(*in.File)) {
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "file", false))
+			}
+		}
+		if in.FlowKey != nil {
+			if !utf8.ValidString(string(*in.FlowKey)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "flow_key", false))
 			}
 		}
 		if in.TargetKey != nil {
@@ -71043,11 +71668,6 @@ func checkStudioSnapshotResultStudioSnapshotResultValue(in *StudioSnapshotResult
 		if !utf8.ValidString(string(in.RefreshState)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "refresh_state", false))
 		}
-		if in.DiagnosticBanner != nil {
-			if !utf8.ValidString(string(*in.DiagnosticBanner)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "diagnostic_banner", false))
-			}
-		}
 		for index1, item1 := range in.Diagnostics {
 			_ = index1
 			_ = item1
@@ -71098,6 +71718,9 @@ func checkStudioSnapshotResultStudioSnapshotResultValue(in *StudioSnapshotResult
 			if err := checkChangeCardResultSkepticFindingItemValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "skeptic_findings", false), strconv.Itoa(index1), true), active); err != nil {
 				return err
 			}
+		}
+		if err := checkStudioAgreementReadinessStudioAgreementReadinessValue(in.Agreement, generatedJSONChildPath(field, "agreement", false), active); err != nil {
+			return err
 		}
 		for index1, item1 := range in.TraceTicks {
 			_ = index1

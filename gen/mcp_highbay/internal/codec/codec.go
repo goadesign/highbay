@@ -5500,6 +5500,78 @@ func ValidateGetStudioSnapshotResultSkepticFindingItemTransport(value *GetStudio
 	return err
 }
 
+// GetStudioSnapshotResultStudioAgreementBlockerItemTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultStudioAgreementBlockerItemTransport struct {
+	// Blocker category.
+	Kind *string `json:"kind"`
+	// Decision key, Skeptic finding ID, service key, or diagnostic target key when
+	// applicable.
+	TargetKey *string `json:"target_key,omitempty"`
+	// Plain-English explanation of what needs attention before Agreement.
+	Message *string `json:"message"`
+}
+
+// ValidateGetStudioSnapshotResultStudioAgreementBlockerItemTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultStudioAgreementBlockerItemTransport(value *GetStudioSnapshotResultStudioAgreementBlockerItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if value.Kind != nil {
+		if !(*value.Kind == "evaluation_not_run" || *value.Kind == "evaluation_failed" || *value.Kind == "diagnostic" || *value.Kind == "missing_specification" || *value.Kind == "missing_flow_or_example" || *value.Kind == "decision" || *value.Kind == "review_note" || *value.Kind == "skeptic_running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"evaluation_not_run", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "skeptic_running"}))
+		}
+	}
+	if value.Message != nil {
+		if utf8.RuneCountInString(*value.Message) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.message", *value.Message, utf8.RuneCountInString(*value.Message), 1, true))
+		}
+	}
+	return err
+}
+
+// GetStudioSnapshotResultStudioAgreementReadinessTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultStudioAgreementReadinessTransport struct {
+	// ready when Agree & Build is enabled; skeptic_running when only Skeptic
+	// review is pending/running (Agree without review is enabled); blocked when
+	// non-waivable blockers remain.
+	State *string `json:"state"`
+	// Ordered conditions blocking Agreement (or the single skeptic_running item
+	// when state is skeptic_running).
+	Blockers []*GetStudioSnapshotResultStudioAgreementBlockerItemTransport `json:"blockers"`
+}
+
+// ValidateGetStudioSnapshotResultStudioAgreementReadinessTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultStudioAgreementReadinessTransport(value *GetStudioSnapshotResultStudioAgreementReadinessTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.Blockers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("blockers", "body"))
+	}
+	if value.State != nil {
+		if !(*value.State == "ready" || *value.State == "skeptic_running" || *value.State == "blocked") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"ready", "skeptic_running", "blocked"}))
+		}
+	}
+	for _, e := range value.Blockers {
+		if e != nil {
+			if err2 := ValidateGetStudioSnapshotResultStudioAgreementBlockerItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // GetStudioSnapshotResultStudioAreaItemTransport stores JSON fields until they have been validated.
 type GetStudioSnapshotResultStudioAreaItemTransport struct {
 	// Stable Area identifier.
@@ -5719,6 +5791,9 @@ type GetStudioSnapshotResultStudioDesignDiagnosticItemTransport struct {
 	File *string `json:"file,omitempty"`
 	// 1-based line number when known.
 	Line *int `json:"line,omitempty"`
+	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
+	// flow-scoped binding.
+	FlowKey *string `json:"flow_key,omitempty"`
 	// Referenced service, edge, decision, or @symbol key.
 	TargetKey *string `json:"target_key,omitempty"`
 	// Plain-English explanation and fix guidance.
@@ -5744,6 +5819,11 @@ func ValidateGetStudioSnapshotResultStudioDesignDiagnosticItemTransport(value *G
 	if value.Line != nil {
 		if *value.Line < 1 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.line", *value.Line, 1, true))
+		}
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
 		}
 	}
 	if value.Message != nil {
@@ -6795,9 +6875,6 @@ type GetStudioSnapshotResultTransport struct {
 	// True when the latest draft evaluation failed and the canvas retains the last
 	// valid twin.
 	Stale *bool `json:"stale"`
-	// 1-click error summary when refresh_state is failed or
-	// succeeded_with_diagnostics.
-	DiagnosticBanner *string `json:"diagnostic_banner,omitempty"`
 	// Structured 4-layer evaluation diagnostics.
 	Diagnostics []*GetStudioSnapshotResultStudioDesignDiagnosticItemTransport `json:"diagnostics"`
 	// Generated goa.design/model JSON string consumed directly by ModelViewer.
@@ -6819,6 +6896,8 @@ type GetStudioSnapshotResultTransport struct {
 	SkepticStatus *string `json:"skeptic_status"`
 	// Server-owned Skeptic findings.
 	SkepticFindings []*GetStudioSnapshotResultSkepticFindingItemTransport `json:"skeptic_findings"`
+	// Server-evaluated Agreement gate readiness when subject_kind is proposal.
+	Agreement *GetStudioSnapshotResultStudioAgreementReadinessTransport `json:"agreement,omitempty"`
 	// Compiled Step-through TraceTicks across Flows, Branches, and Examples.
 	TraceTicks []*GetStudioSnapshotResultTraceTickItemTransport `json:"trace_ticks"`
 	// Per-service Contract Sheet summaries.
@@ -6948,6 +7027,11 @@ func ValidateGetStudioSnapshotResultTransport(value *GetStudioSnapshotResultTran
 			if err2 := ValidateGetStudioSnapshotResultSkepticFindingItemTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.Agreement != nil {
+		if err2 := ValidateGetStudioSnapshotResultStudioAgreementReadinessTransport(value.Agreement); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	for _, e := range value.TraceTicks {
@@ -20763,7 +20847,6 @@ func EncodeGetStudioSnapshotResult(in *highbay.StudioSnapshotResult) ([]byte, er
 			HeadVerified:        &in.HeadVerified,
 			RefreshState:        &in.RefreshState,
 			Stale:               &in.Stale,
-			DiagnosticBanner:    in.DiagnosticBanner,
 			ModelJSON:           &in.ModelJSON,
 			LayoutJSON:          &in.LayoutJSON,
 			BaselineLayoutDirty: &in.BaselineLayoutDirty,
@@ -20816,6 +20899,9 @@ func EncodeGetStudioSnapshotResult(in *highbay.StudioSnapshotResult) ([]byte, er
 				continue
 			}
 			body.SkepticFindings[i] = encodeSkepticFindingItemToGetStudioSnapshotResultSkepticFindingItemTransport(val)
+		}
+		if in.Agreement != nil {
+			body.Agreement = encodeStudioAgreementReadinessToGetStudioSnapshotResultStudioAgreementReadinessTransport(in.Agreement)
 		}
 		body.TraceTicks = make([]*GetStudioSnapshotResultTraceTickItemTransport, len(in.TraceTicks))
 		for i, val := range in.TraceTicks {
@@ -26894,6 +26980,32 @@ func encodeStorySummaryItemToReviseChangeResultStorySummaryItemTransport2(v *hig
 	return res
 }
 
+func encodeStudioAgreementBlockerItemToGetStudioSnapshotResultStudioAgreementBlockerItemTransport(v *highbay.StudioAgreementBlockerItem) *GetStudioSnapshotResultStudioAgreementBlockerItemTransport {
+	res := &GetStudioSnapshotResultStudioAgreementBlockerItemTransport{
+		Kind:      &v.Kind,
+		TargetKey: v.TargetKey,
+		Message:   &v.Message,
+	}
+
+	return res
+}
+
+func encodeStudioAgreementReadinessToGetStudioSnapshotResultStudioAgreementReadinessTransport(v *highbay.StudioAgreementReadiness) *GetStudioSnapshotResultStudioAgreementReadinessTransport {
+	res := &GetStudioSnapshotResultStudioAgreementReadinessTransport{
+		State: &v.State,
+	}
+	res.Blockers = make([]*GetStudioSnapshotResultStudioAgreementBlockerItemTransport, len(v.Blockers))
+	for i, val := range v.Blockers {
+		if val == nil {
+			res.Blockers[i] = nil
+			continue
+		}
+		res.Blockers[i] = encodeStudioAgreementBlockerItemToGetStudioSnapshotResultStudioAgreementBlockerItemTransport(val)
+	}
+
+	return res
+}
+
 func encodeStudioAreaItemToGetStudioSnapshotResultStudioAreaItemTransport(v *highbay.StudioAreaItem) *GetStudioSnapshotResultStudioAreaItemTransport {
 	res := &GetStudioSnapshotResultStudioAreaItemTransport{
 		Key:          &v.Key,
@@ -27010,6 +27122,7 @@ func encodeStudioDesignDiagnosticItemToGetStudioSnapshotResultStudioDesignDiagno
 		Code:      &v.Code,
 		File:      v.File,
 		Line:      v.Line,
+		FlowKey:   v.FlowKey,
 		TargetKey: v.TargetKey,
 		Message:   &v.Message,
 	}
