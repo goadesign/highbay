@@ -850,9 +850,9 @@
         "stale_target": false
       }
     ],
-    "confirmed_by": "raphael@goa.design",
+    "confirmed_by": "responder@example.com",
     "approval": {
-      "approved_by": "raphael@goa.design",
+      "approved_by": "responder@example.com",
       "report_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
       "candidate_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
       "suite_id": "incidents",

@@ -1,0 +1,265 @@
+//go:build browser && (darwin || linux)
+
+// This file checks the Studio frame in a real Chromium-family browser, on a
+// test page that is not part of the views page. For each of the eight
+// lifecycle fixtures at each of the five window sizes the Studio is designed
+// for, it checks what only a browser can tell: that parsing a snapshot and
+// drawing the frame takes under 200ms, that the frame can be used without a
+// pointer, that it fills the window and
+// nothing overflows sideways or is cut, that the bar is 48px high where the
+// stage and the rail are side by side, and that Split gives each view at
+// least 600px, collapsing the rail when that is what it takes, and stacks
+// the views when the user reopens the rail.
+package project
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+type (
+	// studioFrameInput configures one studio_frame_harness.cjs run.
+	studioFrameInput struct {
+		// DevTools is the browser's DevTools WebSocket address.
+		DevTools string `json:"devtools"`
+		// OutDir is where the harness builds the test page.
+		OutDir string `json:"out_dir"`
+		// CaptureDirectory, when set, receives one screenshot per case.
+		CaptureDirectory string `json:"capture_directory,omitempty"`
+		// ColorScheme is the color scheme the page is drawn in, "light"
+		// or "dark"; light when empty.
+		ColorScheme string `json:"color_scheme,omitempty"`
+	}
+
+	// studioFrameFacts mirrors studio_frame_harness.cjs stdout.
+	studioFrameFacts struct {
+		Cases []studioFrameCase `json:"cases"`
+	}
+
+	// studioFrameCase is what the browser drew for one fixture at one
+	// window size.
+	studioFrameCase struct {
+		Fixture string `json:"fixture"`
+		Width   int    `json:"width"`
+		Height  int    `json:"height"`
+		// ParseMS and MountMS are the time spent checking the fixture
+		// against the contract and drawing the frame.
+		ParseMS float64 `json:"parse_ms"`
+		MountMS float64 `json:"mount_ms"`
+		// Lifecycle and Surfaces are what the frame says it shows.
+		Lifecycle string `json:"lifecycle"`
+		Surfaces  string `json:"surfaces"`
+		// BarHeight is the height of the Studio bar; BarOverflowX is how
+		// far its content exceeds it sideways.
+		BarHeight    float64 `json:"bar_height"`
+		BarOverflowX float64 `json:"bar_overflow_x"`
+		// StudioHeight and ViewportHeight tell whether the frame fills
+		// the window; OverflowX is how far the page exceeds it sideways.
+		StudioHeight   float64 `json:"studio_height"`
+		ViewportHeight float64 `json:"viewport_height"`
+		OverflowX      float64 `json:"overflow_x"`
+		// PrimaryButtons counts the primary buttons on screen.
+		PrimaryButtons int `json:"primary_buttons"`
+		// PrimaryCut and ViewsCut are how far the primary button and the
+		// view tabs reach past what shows them.
+		PrimaryCut float64 `json:"primary_cut"`
+		ViewsCut   float64 `json:"views_cut"`
+		// HasSplit tells whether the Split toggle is offered.
+		HasSplit bool `json:"has_split"`
+		// Errors lists what failed on the page.
+		Errors []string `json:"errors"`
+		// Keyboard is where the keyboard ended up when the frame was used
+		// without a pointer.
+		Keyboard studioFrameKeyboard `json:"keyboard"`
+		// AfterSplit is the stage once Split was pressed, when offered.
+		AfterSplit *studioFrameSplit `json:"after_split,omitempty"`
+	}
+
+	// studioFrameKeyboard reports what using the frame without a pointer
+	// did. A field is absent when the frame does not offer what it checks.
+	studioFrameKeyboard struct {
+		// PaneTakesFocus tells whether a view pane, which scrolls, can
+		// take the keyboard.
+		PaneTakesFocus *bool `json:"pane_takes_focus,omitempty"`
+		// ArrowMovesTab tells whether the right arrow on a view tab
+		// showed the next view and moved the keyboard to its tab.
+		ArrowMovesTab *bool `json:"arrow_moves_tab,omitempty"`
+		// DecisionsLinkFocusesOpenItem tells whether pressing the count
+		// of decisions left moved the keyboard to an open item on screen.
+		DecisionsLinkFocusesOpenItem *bool `json:"decisions_link_focuses_open_item,omitempty"`
+		// RailReopenKeepsFocus tells whether reopening the collapsed
+		// rail from its strip left the keyboard on the Team pill.
+		RailReopenKeepsFocus *bool `json:"rail_reopen_keeps_focus,omitempty"`
+	}
+
+	// studioFrameSplit is how the stage divides with Split on.
+	studioFrameSplit struct {
+		Split         string  `json:"split"`
+		Rail          string  `json:"rail"`
+		Panes         int     `json:"panes"`
+		NarrowestPane float64 `json:"narrowest_pane"`
+		ShortestPane  float64 `json:"shortest_pane"`
+		// WithRailReopened is the stage once the user reopened a rail
+		// that Split had collapsed.
+		WithRailReopened *studioFrameSplit `json:"with_rail_reopened,omitempty"`
+	}
+)
+
+const (
+	// studioFrameCaptureEnv names the folder that receives one screenshot
+	// per fixture and window size, for people who review how the frame
+	// looks.
+	studioFrameCaptureEnv = "HIGHBAY_TEST_STUDIO_CAPTURE_DIR"
+
+	// studioFrameSchemeEnv chooses the color scheme of the run, "light" or
+	// "dark", for people who review the captures of both. Light when unset.
+	studioFrameSchemeEnv = "HIGHBAY_TEST_STUDIO_COLOR_SCHEME"
+)
+
+// TestStudioFrameInARealBrowser draws the Studio frame for every lifecycle
+// fixture at every supported window size and checks time, size and layout.
+func TestStudioFrameInARealBrowser(t *testing.T) {
+	executable := findBrowser(t)
+	node, err := exec.LookPath("node")
+	if err != nil {
+		missingPageTool(t, "node is required to drive the browser through its DevTools protocol")
+	}
+	skipWithoutNodeWebSocket(t, node)
+	harness, err := filepath.Abs("../../ui/checkpoint/testing/studio_frame_harness.cjs")
+	require.NoError(t, err)
+	// The harness builds the test page with the page's own tools.
+	if _, err := os.Stat("../../ui/checkpoint/node_modules/esbuild"); err != nil {
+		missingPageTool(t, "the page's build tools are not installed: run `npm ci --prefix ui/checkpoint`")
+	}
+
+	browser := startBrowser(t, executable, t.TempDir())
+	facts := driveStudioFrame(t, node, harness, studioFrameInput{
+		DevTools:         browser.devtools,
+		OutDir:           t.TempDir(),
+		CaptureDirectory: os.Getenv(studioFrameCaptureEnv),
+		ColorScheme:      os.Getenv(studioFrameSchemeEnv),
+	})
+
+	// want is, per fixture, where the frame says the work stands, how many
+	// primary buttons it shows (one before agreement, on the welcome
+	// screen, and for the merge still to do; none while building), and
+	// whether something awaits the user's decision. The last entry is the
+	// harness's own moment: a review note that needs a decision and points
+	// to none.
+	want := map[string]struct {
+		lifecycle string
+		primary   int
+		decisions bool
+	}{
+		"1_empty_welcome":                {"welcome", 1, false},
+		"2_first_frame_story":            {"first_frame", 1, true},
+		"3_eval_failed_stale":            {"evaluation_failed", 1, false},
+		"4_open_decisions_skeptic":       {"open_decisions", 1, true},
+		"5_writing_service_specs":        {"writing_specs", 1, false},
+		"6_ready_to_agree":               {"ready", 1, false},
+		"7_building_slices":              {"building", 0, false},
+		"8_verified_day2_diff":           {"verified", 1, false},
+		"6_review_note_without_decision": {"open_decisions", 1, true},
+	}
+	require.Len(t, facts.Cases, 8*5+2, "eight fixtures at five window sizes, and the review note at two")
+	for _, c := range facts.Cases {
+		t.Run(fmt.Sprintf("%s at %dx%d", c.Fixture, c.Width, c.Height), func(t *testing.T) {
+			expected, known := want[c.Fixture]
+			require.True(t, known, "an unexpected fixture")
+			assert.Empty(t, c.Errors, "the page reported errors")
+			assert.Equal(t, expected.lifecycle, c.Lifecycle)
+			assert.Equal(t, expected.primary, c.PrimaryButtons, "primary buttons on screen")
+			assert.Less(t, c.ParseMS+c.MountMS, 200.0, "parsing took %.1fms and drawing %.1fms", c.ParseMS, c.MountMS)
+			assert.InDelta(t, c.ViewportHeight, c.StudioHeight, 0.5, "the frame fills the window")
+			assert.LessOrEqual(t, c.OverflowX, 0.0, "the page scrolls sideways")
+			assert.LessOrEqual(t, c.BarOverflowX, 0.0, "the bar's content does not fit")
+			assert.LessOrEqual(t, c.PrimaryCut, 0.0, "the primary button is cut")
+			assert.LessOrEqual(t, c.ViewsCut, 0.0, "the view tabs are cut")
+
+			// Without a pointer: a pane takes the keyboard, the arrows
+			// move between views, and the count of decisions left leads
+			// to an open item on screen.
+			if expected.lifecycle != "welcome" {
+				if assert.NotNil(t, c.Keyboard.PaneTakesFocus) {
+					assert.True(t, *c.Keyboard.PaneTakesFocus, "a view pane cannot take the keyboard")
+				}
+				if assert.NotNil(t, c.Keyboard.ArrowMovesTab) {
+					assert.True(t, *c.Keyboard.ArrowMovesTab, "the right arrow does not move to the next view")
+				}
+			}
+			if expected.decisions {
+				if assert.NotNil(t, c.Keyboard.DecisionsLinkFocusesOpenItem, "no count of decisions left is offered") {
+					assert.True(t, *c.Keyboard.DecisionsLinkFocusesOpenItem,
+						"the count of decisions left does not lead to an open item on screen")
+				}
+			} else {
+				assert.Nil(t, c.Keyboard.DecisionsLinkFocusesOpenItem, "a count of decisions left is offered")
+			}
+
+			if c.Width < 1080 {
+				assert.Equal(t, "single", c.Surfaces)
+				assert.False(t, c.HasSplit, "Split is offered where one surface shows at a time")
+				return
+			}
+			assert.Equal(t, "all", c.Surfaces)
+			assert.InDelta(t, 48, c.BarHeight, 0.5, "the bar is 48px high")
+			if assert.NotNil(t, c.Keyboard.RailReopenKeepsFocus) {
+				assert.True(t, *c.Keyboard.RailReopenKeepsFocus, "reopening the rail drops the keyboard")
+			}
+			if c.Lifecycle == "welcome" {
+				assert.False(t, c.HasSplit, "Split is offered before there is a design")
+				return
+			}
+			require.NotNil(t, c.AfterSplit, "Split is not offered")
+			// Split shows two views side by side, 600px each or more. The
+			// rail takes 31% of the window up to 520px, so only the 1720px
+			// window has room with the rail open; narrower ones collapse
+			// the rail, and stack the views if the user reopens it.
+			assert.Equal(t, 2, c.AfterSplit.Panes)
+			assert.Equal(t, "side", c.AfterSplit.Split)
+			assert.GreaterOrEqual(t, c.AfterSplit.NarrowestPane, 600.0, "each view side by side")
+			if c.Width >= 1720 {
+				assert.Equal(t, "open", c.AfterSplit.Rail)
+				assert.Nil(t, c.AfterSplit.WithRailReopened)
+				return
+			}
+			assert.Equal(t, "collapsed", c.AfterSplit.Rail)
+			if assert.NotNil(t, c.AfterSplit.WithRailReopened, "the rail was not reopened") {
+				assert.Equal(t, "stacked", c.AfterSplit.WithRailReopened.Split)
+				assert.Greater(t, c.AfterSplit.WithRailReopened.ShortestPane, 100.0, "each stacked view")
+			}
+		})
+	}
+}
+
+// driveStudioFrame runs the harness on input and returns what it observed.
+func driveStudioFrame(t *testing.T, node, harness string, input studioFrameInput) studioFrameFacts {
+	t.Helper()
+	raw, err := json.Marshal(input)
+	require.NoError(t, err)
+	inputPath := filepath.Join(t.TempDir(), "input.json")
+	require.NoError(t, os.WriteFile(inputPath, raw, 0o600))
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, node, harness, inputPath)
+	cmd.Env = append(os.Environ(), "CI=true")
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	require.NoError(t, err, "the Studio frame harness failed:\n%s\nobserved so far: %s", stderr.String(), out)
+	var facts studioFrameFacts
+	decoder := json.NewDecoder(bytes.NewReader(out))
+	decoder.DisallowUnknownFields()
+	require.NoError(t, decoder.Decode(&facts), "the Studio frame harness's observations: %s", out)
+	return facts
+}

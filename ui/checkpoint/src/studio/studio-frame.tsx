@@ -1,0 +1,713 @@
+// studio-frame.tsx renders the Studio: one screen-high workspace for a
+// system's design. A 48px bar names the system and what is being looked at,
+// offers the views (Flows, System (C4), Design Doc), says in one line where
+// the work stands, and carries the single button that moves it forward.
+// Under it the stage shows the chosen view, or Flows and the system together
+// with Split, and a rail beside it shows the team. Below 1080px the Studio
+// shows one surface at a time: Design, Team or Terminals.
+//
+// The frame owns only what the user chose on this screen (view, Split, rail,
+// surface). Everything it says about the work comes from studio-model.ts.
+
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { StudioDesignDiagnosticItem, TeamRoleState } from "../types";
+import { ROLE_TITLES, changeShortTitle, describeRoleChip } from "../components/role-labels";
+import { Alert, Badge, Button } from "../components/shadcn";
+import { splitCollapsesRail, stageLayout } from "./stage-layout";
+import {
+  type PrimaryAction,
+  type Status,
+  type StudioSubject,
+  lifecycle,
+  primaryAction,
+  status,
+  subjectBadge,
+  teamSize,
+} from "./studio-model";
+import { DesignDocOutline, FlowsOutline, SystemOutline } from "./studio-outlines";
+
+// StudioView names one of the three views of the stage.
+export type StudioView = "flows" | "system" | "doc";
+
+// StudioSurface names the one surface shown at a time on a small screen.
+export type StudioSurface = "design" | "team" | "terminals";
+
+// VIEW_TITLES names the views in the order of their tabs.
+const VIEW_TITLES: ReadonlyArray<readonly [StudioView, string]> = [
+  ["flows", "Flows"],
+  ["system", "System (C4)"],
+  ["doc", "Design Doc"],
+];
+
+// SURFACES lists the small-screen surfaces in the order of their tabs.
+const SURFACES: readonly StudioSurface[] = ["design", "team", "terminals"];
+
+// SPLIT_VIEWS are the two views Split shows together.
+const SPLIT_VIEWS: readonly StudioView[] = ["flows", "system"];
+
+// StudioFrameProps gives the frame the subject to show and the handlers of
+// the actions it offers.
+export interface StudioFrameProps {
+  // subject is what the server returned about the design or Change Card.
+  subject: StudioSubject;
+  // projectName titles the Studio until the design names its system.
+  projectName: string;
+  // onPrimaryAction runs when the user presses the bar's single button.
+  onPrimaryAction?: (action: PrimaryAction) => void;
+  // onOpenWorkstreams runs when the user asks for the list of changes.
+  onOpenWorkstreams?: () => void;
+  // onStartChange runs when the user submits the first goal of a project.
+  onStartChange?: (goal: string) => void;
+}
+
+// StudioFrame renders the Studio for one subject.
+export function StudioFrame({ subject, projectName, onPrimaryAction, onOpenWorkstreams, onStartChange }: StudioFrameProps) {
+  const [view, setView] = useState<StudioView>("flows");
+  const [split, setSplit] = useState(false);
+  const [railOpen, setRailOpen] = useState(true);
+  const [surface, setSurface] = useState<StudioSurface>("design");
+  const stageRef = useRef<HTMLElement>(null);
+  const teamPillRef = useRef<HTMLButtonElement>(null);
+  const viewportWidth = useViewportWidth();
+  const stageWidth = useElementWidth(stageRef);
+  const arrangement = stageLayout(viewportWidth, stageWidth, split);
+  const railId = useId();
+  const statusId = useId();
+
+  const state = lifecycle(subject);
+  const current = status(subject);
+  const action = primaryAction(subject);
+  const badge = subjectBadge(subject);
+  const title = useMemo(() => systemName(subject.studio.model_json) ?? projectName, [subject.studio.model_json, projectName]);
+  const single = arrangement.surfaces === "single";
+  const welcome = state === "welcome";
+  const splitOn = arrangement.split !== "off";
+
+  // selectView shows one view alone: choosing a tab ends Split.
+  const selectView = useCallback((next: StudioView) => {
+    setView(next);
+    setSplit(false);
+  }, []);
+
+  // toggleSplit turns Split on or off. Turning it on collapses the rail when
+  // that is what makes room for two views side by side.
+  const toggleSplit = () => {
+    if (!split && splitCollapsesRail(viewportWidth, stageWidth)) {
+      setRailOpen(false);
+    }
+    setSplit(!split);
+  };
+
+  // showDecisions opens the Flows view on the first decision awaiting the
+  // user and moves the keyboard to it.
+  const showDecisions = useCallback(() => {
+    setView("flows");
+    setSplit(false);
+    setSurface("design");
+    requestAnimationFrame(() => {
+      const first = stageRef.current?.querySelector<HTMLElement>('.studio-decision[data-open="true"]');
+      if (first) {
+        first.tabIndex = -1;
+        first.scrollIntoView({ block: "center" });
+        first.focus();
+      }
+    });
+  }, []);
+
+  const panes: readonly StudioView[] = splitOn ? SPLIT_VIEWS : [view];
+  const change = subject.change;
+
+  return (
+    <div
+      className="studio"
+      data-lifecycle={state}
+      data-surfaces={arrangement.surfaces}
+      data-split={arrangement.split}
+      data-rail={railOpen ? "open" : "collapsed"}
+      data-surface={single ? surface : undefined}
+    >
+      <header className="studio-bar" aria-label="Studio">
+        <div className="studio-bar-identity">
+          <h1 className="studio-title" title={title}>
+            {title}
+          </h1>
+          {/* A project with nothing designed has no subject to label yet. */}
+          {!welcome && (
+            <Badge className="studio-subject" variant={badge.tone === "neutral" ? "outline" : badge.tone} title={badge.detail}>
+              {badge.label}
+            </Badge>
+          )}
+        </div>
+        {!welcome && (
+          <Button
+            className="studio-workstreams"
+            aria-label={change === null ? "Workstreams" : "Workstreams. This change: " + change.summary}
+            title={change === null ? undefined : change.summary}
+            onClick={onOpenWorkstreams}
+          >
+            <span className="studio-workstreams-label">
+              {change === null ? "Workstreams" : changeShortTitle(change.summary, change.change_id, 40)}
+            </span>
+            <span aria-hidden="true">▾</span>
+          </Button>
+        )}
+        {!welcome && (
+          <div className="studio-views">
+            <ViewTabs view={view} splitOn={splitOn} onSelect={selectView} />
+            {!single && (
+              <Button
+                className="studio-split"
+                variant="pill"
+                aria-pressed={split}
+                title="Show Flows and System (C4) together"
+                onClick={toggleSplit}
+              >
+                Split
+              </Button>
+            )}
+          </div>
+        )}
+        <div className="studio-bar-end">
+          <StatusText id={statusId} current={current} onShowDecisions={showDecisions} />
+          <PrimaryButton action={action} current={current} describedBy={statusId} onPress={onPrimaryAction} />
+          {!single && (
+            <Button
+              ref={teamPillRef}
+              className="studio-team-pill"
+              variant="pill"
+              aria-expanded={railOpen}
+              aria-controls={railId}
+              onClick={() => setRailOpen((open) => !open)}
+            >
+              Team ({teamSize(subject.team)})
+            </Button>
+          )}
+        </div>
+      </header>
+
+      <div className="studio-body">
+        <main className="studio-stage" ref={stageRef} aria-label="Design" hidden={single && surface !== "design"}>
+          <StageNotices subject={subject} current={current} />
+          {welcome ? (
+            <Welcome onStartChange={onStartChange} />
+          ) : (
+            <div className="studio-panes">
+              {panes.map((pane) => (
+                <ViewPane key={pane} view={pane} subject={subject} labelled={splitOn} />
+              ))}
+            </div>
+          )}
+        </main>
+        <aside id={railId} className="studio-rail" aria-label="Team" hidden={single && surface === "design"}>
+          {single || railOpen ? (
+            <TeamPanel subject={subject} terminalsOnly={single && surface === "terminals"} />
+          ) : (
+            <TeamStrip
+              roles={subject.team.roles}
+              onOpen={() => {
+                // The strip goes away with the press: the keyboard moves
+                // to the pill, which now controls the open rail.
+                setRailOpen(true);
+                teamPillRef.current?.focus();
+              }}
+            />
+          )}
+        </aside>
+      </div>
+
+      {/* A project with nothing designed shows its one question and nothing else. */}
+      {single && !welcome && (
+        <nav className="studio-surfaces" aria-label="Surfaces">
+          {SURFACES.map((name) => (
+            <button
+              key={name}
+              type="button"
+              className="studio-surface-tab"
+              aria-current={surface === name ? "page" : undefined}
+              onClick={() => setSurface(name)}
+            >
+              {surfaceLabel(name, teamSize(subject.team))}
+            </button>
+          ))}
+        </nav>
+      )}
+    </div>
+  );
+}
+
+// surfaceLabel names a small-screen surface; the team's says how many agents
+// it has.
+function surfaceLabel(surface: StudioSurface, team: number): string {
+  switch (surface) {
+    case "design":
+      return "Design";
+    case "team":
+      return "Team (" + team + ")";
+    case "terminals":
+      return "Terminals";
+  }
+}
+
+// ViewTabs renders the three view tabs. The arrow keys move between them,
+// as in any tab list. With Split on, Flows and the system are both shown and
+// both marked; choosing any tab shows that view alone.
+function ViewTabs({ view, splitOn, onSelect }: { view: StudioView; splitOn: boolean; onSelect: (view: StudioView) => void }) {
+  const tabs = useRef<Array<HTMLButtonElement | null>>([]);
+  const onKeyDown = (event: React.KeyboardEvent, index: number) => {
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (step === 0) {
+      return;
+    }
+    event.preventDefault();
+    const next = (index + step + VIEW_TITLES.length) % VIEW_TITLES.length;
+    onSelect(VIEW_TITLES[next][0]);
+    tabs.current[next]?.focus();
+  };
+  return (
+    <div className="studio-tabs" role="tablist" aria-label="Views" aria-multiselectable={splitOn}>
+      {VIEW_TITLES.map(([name, label], index) => {
+        const shown = splitOn ? SPLIT_VIEWS.includes(name) : view === name;
+        return (
+          <button
+            key={name}
+            ref={(element) => {
+              tabs.current[index] = element;
+            }}
+            type="button"
+            role="tab"
+            id={"studio-tab-" + name}
+            className="studio-tab"
+            aria-selected={shown}
+            aria-controls={shown ? "studio-pane-" + name : undefined}
+            tabIndex={view === name ? 0 : -1}
+            onClick={() => onSelect(name)}
+            onKeyDown={(event) => onKeyDown(event, index)}
+          >
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// StatusText says in one line where the work stands. Decisions awaiting the
+// user are a button that takes them to the first one.
+function StatusText({ id, current, onShowDecisions }: { id: string; current: Status; onShowDecisions: () => void }) {
+  if (current.kind === "none") {
+    return null;
+  }
+  if (current.kind === "decisions") {
+    return (
+      <button
+        type="button"
+        id={id}
+        className="studio-status studio-status-link"
+        data-status="decisions"
+        onClick={onShowDecisions}
+      >
+        {plural(current.left, "Decision", "Decisions")} left <span aria-hidden="true">→</span>
+      </button>
+    );
+  }
+  const label = statusLabel(current);
+  return (
+    <span id={id} className="studio-status" role="status" data-status={current.kind} title={label}>
+      {label}
+    </span>
+  );
+}
+
+// statusLabel words a status that is not a count of decisions.
+function statusLabel(current: Exclude<Status, { kind: "none" } | { kind: "decisions" }>): string {
+  switch (current.kind) {
+    case "errors":
+      return current.architectWorking
+        ? "Architect is fixing " + plural(current.errors, "error", "errors") + "…"
+        : "Draft has " + plural(current.errors, "error", "errors");
+    case "not_evaluated":
+      return "Not evaluated yet";
+    case "updating":
+      return "Updating…";
+    case "drafting_services":
+      return "Drafting services…";
+    case "writing_specs":
+      return "Writing service specifications (" + current.done + "/" + current.total + ")…";
+    case "issues":
+      return current.architectWorking
+        ? "Architect is fixing " + plural(current.count, "issue", "issues") + "…"
+        : plural(current.count, "issue", "issues") + " to fix";
+    case "skeptic_reviewing":
+      return "Skeptic reviewing…";
+    case "ready":
+      return "✓ Ready";
+    case "queued":
+      return "Waiting to build";
+    case "building":
+      return current.progress === undefined
+        ? "Building…"
+        : "Building · " + current.progress.checked + " of " + plural(current.progress.total, "service", "services") + " checked…";
+    case "dropped":
+      return "Build dropped";
+    case "verified":
+      return "✓ Verified";
+    case "approved":
+      return "✓ Approved · not merged yet";
+    case "merged":
+      return "✓ Merged";
+  }
+}
+
+// waitingReason says, for the primary button, why agreeing is not possible
+// yet.
+function waitingReason(current: Status): string {
+  switch (current.kind) {
+    case "errors":
+      return "The newest draft must evaluate first.";
+    case "not_evaluated":
+      return "The draft has not been evaluated yet.";
+    case "updating":
+      return "Wait for the update to finish.";
+    case "decisions":
+      return "Answer " + plural(current.left, "decision", "decisions") + " first.";
+    case "drafting_services":
+      return "The services are still being drafted.";
+    case "writing_specs":
+      return "The service specifications are still being written.";
+    case "issues":
+      return "The evaluation reported " + plural(current.count, "issue", "issues") + " to fix first.";
+    default:
+      return "";
+  }
+}
+
+// primaryLabel names the bar's single button.
+function primaryLabel(action: Exclude<PrimaryAction, { kind: "none" }>): string {
+  switch (action.kind) {
+    case "agree_and_build":
+      return "Agree & Build";
+    case "agree_without_review":
+      return "Agree without review";
+    case "approve_and_merge":
+      return "Approve & Merge";
+    case "merge":
+      return "Merge";
+  }
+}
+
+// PrimaryButton renders the bar's single button, or nothing when no action
+// moves the work forward. While agreeing is not possible yet the button
+// stays in its place, drawn as an outline, and says why when focused or
+// pointed at.
+function PrimaryButton({
+  action,
+  current,
+  describedBy,
+  onPress,
+}: {
+  action: PrimaryAction;
+  current: Status;
+  describedBy: string;
+  onPress?: (action: PrimaryAction) => void;
+}) {
+  if (action.kind === "none") {
+    return null;
+  }
+  const label = primaryLabel(action);
+  const waiting = action.kind === "agree_and_build" && !action.enabled;
+  return (
+    <Button
+      className="studio-primary"
+      variant="primary"
+      aria-disabled={waiting}
+      aria-describedby={waiting ? describedBy : undefined}
+      title={waiting ? waitingReason(current) : undefined}
+      onClick={() => {
+        if (!waiting) {
+          onPress?.(action);
+        }
+      }}
+    >
+      {label}
+    </Button>
+  );
+}
+
+// StageNotices shows, above the views, what the user must know before
+// reading them. When the newest draft does not evaluate it says that the
+// design on screen is the previous one and who repairs the draft, with the
+// errors one click away. Otherwise it offers the issues the last evaluation
+// reported, if any, as one quiet line.
+function StageNotices({ subject, current }: { subject: StudioSubject; current: Status }) {
+  const diagnostics = subject.studio.diagnostics;
+  if (current.kind === "errors") {
+    return (
+      <div className="studio-notices">
+        <Alert variant="destructive" className="studio-notice" role="alert">
+          <p className="studio-notice-text">
+            <strong>You are looking at the previous design.</strong> The newest draft has{" "}
+            {plural(current.errors, "error", "errors")}
+            {current.architectWorking ? "; the Architect is fixing it." : ". Ask the Architect to fix it."}
+          </p>
+          <DiagnosticList diagnostics={diagnostics} singular="error" pluralNoun="errors" />
+        </Alert>
+      </div>
+    );
+  }
+  if (diagnostics.length === 0) {
+    return null;
+  }
+  return (
+    <div className="studio-notices">
+      <DiagnosticList diagnostics={diagnostics} singular="issue" pluralNoun="issues" />
+    </div>
+  );
+}
+
+// DiagnosticList lists what an evaluation reported behind a one-line summary.
+function DiagnosticList({
+  diagnostics,
+  singular,
+  pluralNoun,
+}: {
+  diagnostics: readonly StudioDesignDiagnosticItem[];
+  singular: string;
+  pluralNoun: string;
+}) {
+  if (diagnostics.length === 0) {
+    return null;
+  }
+  return (
+    <details className="studio-notice-details">
+      <summary>{plural(diagnostics.length, singular, pluralNoun)}</summary>
+      <ul>
+        {diagnostics.map((diagnostic, index) => (
+          <li key={index}>{diagnosticText(diagnostic)}</li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+// diagnosticText words one evaluation diagnostic with the place it points to.
+function diagnosticText(diagnostic: StudioDesignDiagnosticItem): string {
+  const place =
+    diagnostic.file === undefined ? "" : diagnostic.file + (diagnostic.line === undefined ? "" : ":" + diagnostic.line) + " — ";
+  return place + diagnostic.message;
+}
+
+// ViewPane renders one view of the stage as a tab panel.
+function ViewPane({ view, subject, labelled }: { view: StudioView; subject: StudioSubject; labelled: boolean }) {
+  const label = VIEW_TITLES.find(([name]) => name === view)?.[1] ?? "";
+  return (
+    <section
+      className="studio-pane"
+      role="tabpanel"
+      id={"studio-pane-" + view}
+      aria-labelledby={"studio-tab-" + view}
+      data-view={view}
+      // A pane scrolls, so the keyboard must be able to reach it even when
+      // nothing inside it takes focus.
+      tabIndex={0}
+    >
+      {labelled && <h2 className="studio-pane-title">{label}</h2>}
+      {view === "flows" && <FlowsOutline studio={subject.studio} />}
+      {view === "system" && <SystemOutline studio={subject.studio} />}
+      {view === "doc" && <DesignDocOutline studio={subject.studio} />}
+    </section>
+  );
+}
+
+// Welcome is the stage of a project with no design yet: one question, one
+// field to answer it, and what answering commits to.
+function Welcome({ onStartChange }: { onStartChange?: (goal: string) => void }) {
+  const [goal, setGoal] = useState("");
+  const fieldId = useId();
+  const hintId = useId();
+  const trimmed = goal.trim();
+  return (
+    <form
+      className="studio-welcome"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (trimmed !== "") {
+          onStartChange?.(trimmed);
+        }
+      }}
+    >
+      <h2 className="studio-welcome-title">What should this system do?</h2>
+      <label className="studio-welcome-label" htmlFor={fieldId}>
+        Describe the first thing it must do, in your own words. The Architect turns it into flows and services you
+        review here.
+      </label>
+      <textarea
+        id={fieldId}
+        className="highbay-input studio-welcome-goal"
+        rows={5}
+        value={goal}
+        aria-describedby={hintId}
+        onChange={(event) => setGoal(event.target.value)}
+      />
+      <p id={hintId} className="studio-welcome-hint">
+        For example: “When a paging alert arrives, open an incident, find the likely cause, and propose a rollback.”
+        Nothing is built until you agree to the design.
+      </p>
+      <Button variant="primary" type="submit" disabled={trimmed === ""}>
+        Start designing
+      </Button>
+    </form>
+  );
+}
+
+// TeamPanel lists the agents of the team with what each is doing, and under
+// them one line that counts what the last evaluation and the review
+// reported. With terminalsOnly it lists only the agents that have a terminal.
+function TeamPanel({ subject, terminalsOnly }: { subject: StudioSubject; terminalsOnly: boolean }) {
+  const roles = subject.team.roles.filter((role) => !terminalsOnly || role.has_terminal);
+  const { studio } = subject;
+  const failed = studio.refresh_state === "failed";
+  const checks: string[] = [];
+  if (studio.diagnostics.length > 0) {
+    checks.push(plural(studio.diagnostics.length, failed ? "error" : "issue", failed ? "errors" : "issues"));
+  }
+  if (studio.skeptic_findings.length > 0) {
+    checks.push(plural(studio.skeptic_findings.length, "review note", "review notes"));
+  }
+  return (
+    <div className="studio-team">
+      <h2 className="studio-team-title">{terminalsOnly ? "Terminals" : "Team"}</h2>
+      {roles.length === 0 ? (
+        <p className="studio-empty">
+          {terminalsOnly ? "No agent has a terminal yet. One opens when an agent starts." : "No agent has joined yet."}
+        </p>
+      ) : (
+        <ul className="studio-roles">
+          {roles.map((role) => (
+            <RoleLine key={role.handle} role={role} />
+          ))}
+        </ul>
+      )}
+      {!terminalsOnly && checks.length > 0 && (
+        <p className="studio-checks" data-checks="collapsed">
+          Checks: {checks.join(" · ")}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// AgentStatus is how one agent's state is shown: one word, a tone for its
+// dot, and what it is doing or last did.
+interface AgentStatus {
+  word: string;
+  tone: "idle" | "working" | "attention" | "error";
+  detail?: string;
+}
+
+// agentStatus words the state of an agent. The word never says "Ready":
+// that is what the bar says of the design.
+function agentStatus(role: TeamRoleState): AgentStatus {
+  switch (role.state) {
+    case "working":
+      return { word: "Working", tone: "working", detail: role.activity };
+    case "starting":
+      return { word: "Starting", tone: "working", detail: role.activity };
+    case "needs_you":
+      return { word: "Needs you", tone: "attention", detail: describeRoleChip(role, role.role, []).statusLabel };
+    case "error":
+      return { word: "Stopped with an error", tone: "error", detail: role.activity };
+    case "ended":
+      return { word: "Stopped", tone: "idle" };
+    case "not_started":
+      return { word: "Not started", tone: "idle" };
+    case "waiting":
+      return { word: "Idle", tone: "idle", detail: role.activity };
+    case "unknown":
+      return { word: "Status unavailable", tone: "idle" };
+  }
+}
+
+// RoleLine shows one agent: its role (and the service it builds) and its
+// state on one line, and what it is doing or last did on the next.
+function RoleLine({ role }: { role: TeamRoleState }) {
+  const shown = agentStatus(role);
+  return (
+    <li className="studio-role" data-tone={shown.tone}>
+      <span className="studio-role-dot" aria-hidden="true" />
+      <span className="studio-role-name">{roleName(role)}</span>
+      <span className="studio-role-status">{shown.word}</span>
+      {shown.detail !== undefined && <span className="studio-role-activity">{shown.detail}</span>}
+    </li>
+  );
+}
+
+// TeamStrip is the collapsed rail: one dot per agent, and a button that opens
+// the rail.
+function TeamStrip({ roles, onOpen }: { roles: readonly TeamRoleState[]; onOpen: () => void }) {
+  return (
+    <button type="button" className="studio-team-strip" aria-label={"Show the team (" + roles.length + ")"} onClick={onOpen}>
+      {roles.map((role) => (
+        <span key={role.handle} className="studio-role-initial" data-tone={agentStatus(role).tone} title={roleName(role)}>
+          {ROLE_TITLES[role.role].charAt(0)}
+        </span>
+      ))}
+    </button>
+  );
+}
+
+// roleName names an agent by its role, and by its service when it builds one.
+function roleName(role: TeamRoleState): string {
+  const title = ROLE_TITLES[role.role];
+  return role.service_key === undefined ? title : title + " (" + role.service_key + ")";
+}
+
+// plural words a count with its noun.
+function plural(n: number, singular: string, pluralNoun: string): string {
+  return n + " " + (n === 1 ? singular : pluralNoun);
+}
+
+// systemName returns the name the design gives its system, read from the
+// model the server generated, or undefined when there is no model yet.
+function systemName(modelJson: string): string | undefined {
+  if (modelJson === "") {
+    return undefined;
+  }
+  try {
+    const model: unknown = JSON.parse(modelJson);
+    if (typeof model === "object" && model !== null && "name" in model && typeof model.name === "string" && model.name !== "") {
+      return model.name;
+    }
+  } catch {
+    // A model that does not parse has no name to show; the views report it.
+  }
+  return undefined;
+}
+
+// useViewportWidth returns the width of the window, kept current as it is
+// resized.
+function useViewportWidth(): number {
+  const [width, setWidth] = useState(() => window.innerWidth);
+  useEffect(() => {
+    const update = () => setWidth(window.innerWidth);
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+  return width;
+}
+
+// useElementWidth returns the width of the element, kept current as it is
+// resized. It is 0 until the element is laid out.
+function useElementWidth(ref: React.RefObject<HTMLElement | null>): number {
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) {
+      return;
+    }
+    setWidth(element.clientWidth);
+    const observer = new ResizeObserver(() => setWidth(element.clientWidth));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref]);
+  return width;
+}
