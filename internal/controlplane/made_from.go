@@ -323,7 +323,10 @@ func (s *cardStore) saveDesignVersionForPath(file, text string) (version string,
 		return "", err
 	}
 	if canonical != text {
-		return "", errors.New("design version text is not in canonical form")
+		if strings.HasSuffix(file, ".md") {
+			return "", errors.New("design version text is not in canonical LF form")
+		}
+		return "", errors.New("design version text is not in canonical gofmt form")
 	}
 	version = designversion.Digest(text)
 	dir, err := s.openDesignVersions(true)
