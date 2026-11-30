@@ -824,7 +824,9 @@ export function ConversationRail(props: ConversationRailProps) {
             if (dragPointerIdRef.current !== event.pointerId) {
               return;
             }
-            const gridEl = document.getElementById("highbay-workspace-columns");
+            // The rail is a column of the Studio's body; its width is measured
+            // from that body's edge.
+            const gridEl = event.currentTarget.closest(".studio-body");
             const rect = gridEl?.getBoundingClientRect();
             const rightEdge = rect !== undefined ? rect.right : window.innerWidth || 1280;
             const rtl =
