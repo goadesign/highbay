@@ -1,13 +1,15 @@
 // stage-notices.tsx shows, above the views of the stage, what the user must
 // know before reading them: a revision the Architect proposed while the
-// change is built, how far the build of the change is, that the newest
-// draft does not evaluate and the views show the previous design, and what
-// the evaluation reported.
+// change is built, what stands between an agreed change and its build, how
+// far the build of the change is, that the newest draft does not evaluate
+// and the views show the previous design, and what the evaluation reported.
 
 import React, { useId, useState } from "react";
 import type { StudioDesignDiagnosticItem } from "../types";
 import { Alert, Button } from "../components/shadcn";
+import { type BuildHandlers, BuildSetupNotice, BuildStartNotice, RestartBuild } from "./build-notices";
 import { type ServiceBuild, serviceBuilds, sliceBadge, testerFindings, testerWords } from "./build-overlays";
+import { runsOf } from "./evidence-model";
 import { type Status, type StudioSubject, agreedBuild } from "./studio-model";
 import { plural } from "./words";
 
@@ -20,23 +22,23 @@ export function StageNotices({
   subject,
   current,
   onTryLive,
+  onShowEvidence,
   revision,
+  build,
 }: {
   subject: StudioSubject;
   current: Status;
   // onTryLive opens the Try Live drawer from the button the user pressed;
-  // without it the banner offers no way to it.
+  // without it the banner offers no way to it. onShowEvidence opens the
+  // Verification Evidence sheet the same way.
   onTryLive?: (button: HTMLElement) => void;
+  onShowEvidence?: (button: HTMLElement) => void;
   // revision holds the handlers of the Proposed Revision banner.
   revision: RevisionHandlers;
+  // build holds the handlers of the build notices.
+  build: BuildHandlers;
 }) {
   const diagnostics = subject.studio.diagnostics;
-  const banner = (
-    <>
-      <RevisionBanner subject={subject} handlers={revision} />
-      <BuildBanner subject={subject} onTryLive={onTryLive} />
-    </>
-  );
   if (current.kind === "errors") {
     // The revision banner stays: from a proposed revision whose draft does
     // not evaluate, the user can still go back to the build or decline it.
@@ -54,12 +56,28 @@ export function StageNotices({
       </div>
     );
   }
-  if (diagnostics.length === 0 && !building(subject) && subject.change?.proposed_revision === undefined) {
+  const waiting = current.kind === "queued" || current.kind === "held" || current.kind === "refresh";
+  const merged = current.kind === "merged" && build.onStartBuild !== undefined;
+  if (
+    diagnostics.length === 0 &&
+    !building(subject) &&
+    !waiting &&
+    !merged &&
+    subject.change?.proposed_revision === undefined
+  ) {
     return null;
   }
   return (
     <div className="studio-notices">
-      {banner}
+      <RevisionBanner subject={subject} handlers={revision} />
+      <BuildStartNotice subject={subject} current={current} handlers={build} />
+      <BuildBanner subject={subject} onTryLive={onTryLive} onShowEvidence={onShowEvidence} handlers={build} />
+      {merged && (
+        <div className="studio-build-banner" role="status">
+          <p className="studio-build-summary">This change is merged.</p>
+          <RestartBuild subject={subject} onStartBuild={build.onStartBuild} />
+        </div>
+      )}
       <DiagnosticList diagnostics={diagnostics} singular="issue" pluralNoun="issues" />
     </div>
   );
@@ -94,10 +112,18 @@ function RevisionBanner({ subject, handlers }: { subject: StudioSubject; handler
     return null;
   }
   const reviewing = subject.studio.request_revision === proposal.request_revision;
-  const agreeable = subject.studio.agreement?.state === "ready";
-  // Why the proposal cannot be adopted yet: the first thing the server says
-  // stands in the way.
-  const waitingFor = subject.studio.agreement?.blockers[0]?.message ?? "The proposal cannot be agreed yet.";
+  // Questions of the earlier card format are not answered in the Studio, so
+  // a proposal that has them cannot be adopted here.
+  const questions = proposal.ambiguities?.length ?? 0;
+  const agreeable = subject.studio.agreement?.state === "ready" && questions === 0;
+  // Why the proposal cannot be adopted yet: its questions of the earlier
+  // card format, or the first thing the server says stands in the way.
+  const waitingFor =
+    questions > 0
+      ? "the Architect must turn its " +
+        plural(questions, "question", "questions") +
+        " in the earlier card format into decisions."
+      : (subject.studio.agreement?.blockers[0]?.message ?? "The proposal cannot be agreed yet.");
   // send runs one request and records how it went.
   const send = async (name: string, request: (revision: string) => Promise<void> | void) => {
     setSending(name);
@@ -191,8 +217,20 @@ function building(subject: StudioSubject): boolean {
 // is divided by service, whether it passed otherwise, where the Tester's
 // tests stand, and which services need attention (a slice returned with
 // findings, or a Builder that needs the user). It offers to try the build
-// live. It shows nothing when no build is under way or passed.
-function BuildBanner({ subject, onTryLive }: { subject: StudioSubject; onTryLive?: (button: HTMLElement) => void }) {
+// live, to see the evidence of its verification runs once there is any, to
+// start again a build that cannot go on by itself, and to restart the
+// build. It shows nothing when no build is under way or passed.
+function BuildBanner({
+  subject,
+  onTryLive,
+  onShowEvidence,
+  handlers,
+}: {
+  subject: StudioSubject;
+  onTryLive?: (button: HTMLElement) => void;
+  onShowEvidence?: (button: HTMLElement) => void;
+  handlers: BuildHandlers;
+}) {
   const slices = serviceBuilds(subject);
   const build = subject.build?.build;
   if (build === undefined || build.state !== "started" || !building(subject)) {
@@ -217,11 +255,18 @@ function BuildBanner({ subject, onTryLive }: { subject: StudioSubject; onTryLive
           {progress}
           {tester === undefined ? "" : " · " + tester}
         </p>
-        {onTryLive !== undefined && (
-          <Button className="studio-try-live" onClick={(event) => onTryLive(event.currentTarget)}>
-            Try it live
-          </Button>
-        )}
+        <span className="studio-change-actions">
+          {onShowEvidence !== undefined && runsOf(subject).length > 0 && (
+            <Button variant="ghost" className="studio-show-evidence" onClick={(event) => onShowEvidence(event.currentTarget)}>
+              Verification evidence
+            </Button>
+          )}
+          {onTryLive !== undefined && (
+            <Button className="studio-try-live" onClick={(event) => onTryLive(event.currentTarget)}>
+              Try it live
+            </Button>
+          )}
+        </span>
       </div>
       {findings.length > 0 && (
         <details className="studio-notice-details studio-tester-findings">
@@ -246,6 +291,8 @@ function BuildBanner({ subject, onTryLive }: { subject: StudioSubject; onTryLive
           })}
         </ul>
       )}
+      <BuildSetupNotice subject={subject} handlers={handlers} />
+      <RestartBuild subject={subject} onStartBuild={handlers.onStartBuild} />
     </div>
   );
 }

@@ -74,6 +74,8 @@ export async function verifyStudioFixtures({ goModPath, typesTsPath, fixturesDir
     isVerificationReviewResult,
     isTestFindings,
     isModelConnection,
+    isStoryRefreshResult,
+    isVerificationListResult,
   } = mod.exports;
   for (const file of jsonFiles) {
     const parsed = JSON.parse(fs.readFileSync(path.join(fixturesDir, file), "utf8"));
@@ -87,6 +89,9 @@ export async function verifyStudioFixtures({ goModPath, typesTsPath, fixturesDir
         ["verification", isVerificationReviewResult, true],
         ["findings", isTestFindings, true],
         ["model", isModelConnection, true],
+        ["openBuild", isChangeBuild, true],
+        ["storyRefresh", isStoryRefreshResult, true],
+        ["runs", isVerificationListResult, true],
       ];
       const extra = Object.keys(parsed).filter((key) => !parts.some(([name]) => name === key));
       if (extra.length > 0) {

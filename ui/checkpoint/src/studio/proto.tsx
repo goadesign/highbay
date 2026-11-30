@@ -77,22 +77,26 @@ const studioProto: StudioProto = {
         <StudioFrame
           subject={subject}
           projectName="incidents"
-          onPrimaryAction={(action) => actions.push("primary:" + action.kind)}
+          onPrimaryAction={(action) => handed("primary:" + action.kind)}
           onOpenChange={(changeId) => actions.push("open:" + changeId)}
-          onNewChange={() => actions.push("new-change")}
+          onNewChange={(request) => handed("new-change:" + request)}
           onSetBuildQueue={(changeIds) => handed("queue:" + changeIds.join(","))}
           onSetBuildPaused={(paused) => handed("paused:" + paused)}
           onDropBuild={(changeId, startedAt) => handed("drop:" + changeId + ":" + startedAt)}
           onStopLiveTarget={() => handed("stop-live")}
           onConfigureModel={(payload) => handed("model:" + JSON.stringify(payload))}
           onAskBuilder={(text, serviceKey) => handed("builder:" + (serviceKey ?? "") + ":" + text)}
+          onStartBuild={(request) => handed("start-build:" + JSON.stringify(request))}
+          onStartWorkers={() => handed("start-workers")}
+          onAskArchitect={(text, context) => handed("architect:" + JSON.stringify(context) + ":" + text)}
           onDismissFinding={(finding, reason) => handed("dismiss:" + finding.id + ":" + reason)}
           onApproveAndMerge={(payload) => handed("approve-merge:" + JSON.stringify(payload))}
           onMerge={(payload) => handed("merge:" + JSON.stringify(payload))}
+          onRefreshEvidence={() => handed("refresh-evidence")}
           onReviewRevision={(revision) => actions.push("review:" + revision)}
           onAdoptRevision={(revision) => handed("adopt:" + revision)}
           onDeclineRevision={(revision) => handed("decline:" + revision)}
-          onStartChange={(goal) => actions.push("start:" + goal)}
+          onStartChange={(goal) => handed("start:" + goal)}
           onAnswerDecision={(decision, answer) => handed("answer:" + decision.key + ":" + answer)}
           onGesture={(gesture) =>
             handed(["gesture", gesture.gesture, gesture.targetKind, gesture.targetKey, gesture.text].join(":"))

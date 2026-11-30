@@ -15,6 +15,7 @@ import type { StudioDecisionOptionItem, StudioSnapshotResult } from "../types";
 import { Button } from "../components/shadcn";
 import { type Badge, ModelViewer, type ModelViewerHandle, type ViewLayout } from "../vendor/model-viewer/model-viewer.js";
 import { ContractSheet } from "./contract-sheet";
+import type { StudioGesture } from "./gestures";
 import { deltaText } from "./decisions";
 import { optionPreview } from "./option-preview";
 import type { StudioPlace } from "./doc-refs";
@@ -38,6 +39,9 @@ export interface SystemViewProps {
   // to stop it with onStopPreview.
   preview: { option: StudioDecisionOptionItem; held: boolean } | null;
   onStopPreview: () => void;
+  // onGesture sends the Architect the user's question about a service or a
+  // relationship, asked from the sheet.
+  onGesture?: (gesture: StudioGesture) => Promise<void> | void;
   // onSaveLayout receives the key of the view and its arrangement as JSON
   // text, each time the user changes it.
   onSaveLayout?: (viewKey: string, viewLayoutJson: string) => void;
@@ -70,6 +74,7 @@ export function SystemView({
   highlighted,
   marks,
   onWriteBaselineLayout,
+  onGesture,
 }: SystemViewProps) {
   const badges = useMemo(() => Object.fromEntries(marks), [marks]);
   const views = useMemo(() => modelViews(studio.model_json), [studio.model_json]);
@@ -227,6 +232,7 @@ export function SystemView({
               takeKeyboard={selectedKey !== onDiagram}
               onClose={closeSheet}
               onGo={onGo}
+              onGesture={onGesture}
             />
           )}
         </div>

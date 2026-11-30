@@ -5,32 +5,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import vm from "node:vm";
-import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { buildSync } from "esbuild";
+import { fixture, load } from "./testing/studio_modules.mjs";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
-
-// load bundles one TypeScript entry of the page with everything it imports
-// and returns its exports.
-function load(entry) {
-  const bundle = buildSync({
-    entryPoints: [path.join(dirname, entry)],
-    bundle: true,
-    write: false,
-    platform: "node",
-    format: "cjs",
-    target: ["node20"],
-  });
-  const module = { exports: {} };
-  const wrapper = vm.runInThisContext(
-    "(function (exports, require, module) {" + bundle.outputFiles[0].text + "\n})",
-    { filename: entry }
-  );
-  wrapper(module.exports, createRequire(import.meta.url), module);
-  return module.exports;
-}
 
 const model = load("src/studio/studio-model.ts");
 const layout = load("src/studio/stage-layout.ts");
@@ -39,12 +17,6 @@ const changesModel = load("src/studio/changes-model.ts");
 const liveModel = load("src/studio/live-model.ts");
 const evidence = load("src/studio/evidence-model.ts");
 const { parseStudioFixture } = load("src/fixtures/parse.ts");
-const { STUDIO_FIXTURES } = load("src/fixtures/index.ts");
-
-// fixture returns a copy of the named fixture that a test may change.
-function fixture(name) {
-  return structuredClone(STUDIO_FIXTURES[name]);
-}
 
 test("the bar says where each lifecycle fixture stands", () => {
   const cases = [
@@ -246,9 +218,11 @@ test("the status follows a build to its end", () => {
       state === "passed" ? passed : state === "dropped" ? { state, kept_branches: [] } : { state };
     return subject;
   };
-  // Queued: the user agreed and no build has started.
+  // Queued: the user agreed and no build has started. Without the build
+  // queue the page cannot say more.
   const queued = fixture("7_building_slices");
   queued.build.build = { state: "not_started" };
+  queued.workspace = null;
   assert.equal(model.lifecycle(queued), "building");
   assert.deepEqual(model.status(queued), { kind: "queued" });
   assert.deepEqual(model.primaryAction(queued), { kind: "none" });
@@ -276,9 +250,10 @@ test("the status follows a build to its end", () => {
   assert.equal(model.lifecycle(merged), "verified");
   assert.equal(model.subjectBadge(merged).label, "Checked");
 
-  // Dropped.
+  // Dropped, without the build queue.
   const dropped = taking("dropped");
   delete dropped.change.approval;
+  dropped.workspace = null;
   assert.equal(model.lifecycle(dropped), "building");
   assert.deepEqual(model.status(dropped), { kind: "dropped" });
   assert.deepEqual(model.primaryAction(dropped), { kind: "none" });
@@ -444,10 +419,10 @@ test("the Tester's tests are said in plain words, and not at all when the build 
 
 test("the Workstreams drawer groups the changes: built, queued in order, waiting, agreed", () => {
   const { workspace } = fixture("7_building_slices");
-  const groups = changesModel.changeGroups(workspace.changes);
+  const groups = changesModel.changeGroups(workspace.changes, workspace.openBuild);
   assert.deepEqual(
-    [groups.building?.changeId, groups.building?.startedAt],
-    ["chg-incidents", "2026-11-29T22:00:00Z"]
+    [groups.building?.changeId, groups.building?.startedAt, groups.building?.passed],
+    ["chg-incidents", "2026-11-29T22:00:00Z", false]
   );
   assert.deepEqual(groups.queued.map((row) => [row.changeId, row.error !== undefined]), [
     ["chg-runbook-links", false],
@@ -462,14 +437,14 @@ test("the Workstreams drawer groups the changes: built, queued in order, waiting
   list.build_queue.unshift({ change_id: "chg-incidents", request_revision: "3".repeat(64) });
   list.build_queue.push({ change_id: "chg-runbook-links", request_revision: "5".repeat(64) });
   list.changes.find((change) => change.change_id === "chg-slo-burn").latest_verification.inputs_current = false;
-  const again = changesModel.changeGroups(list);
+  const again = changesModel.changeGroups(list, null);
   assert.equal(again.building?.changeId, "chg-incidents");
   assert.deepEqual(again.queued.map((row) => row.changeId), ["chg-incidents", "chg-runbook-links", "chg-pager-escalation"]);
   assert.equal(again.agreed[0].verification, "Verified (outdated)");
   // No open build, and a queue naming a change the list lacks.
   delete list.open_build;
   list.build_queue = [{ change_id: "chg-gone", request_revision: "9".repeat(64) }];
-  const bare = changesModel.changeGroups(list);
+  const bare = changesModel.changeGroups(list, null);
   assert.equal(bare.building, undefined);
   assert.deepEqual(bare.queued.map((row) => [row.changeId, row.summary]), [["chg-gone", "chg-gone"]]);
 });
@@ -492,6 +467,16 @@ test("a fixture's workspace is checked against the contract", () => {
   extra.workspace.traces = null;
   assert.throws(() => parseStudioFixture("extra", extra), /workspace has unknown parts traces/);
   assert.doesNotThrow(() => parseStudioFixture("seven", fixture("7_building_slices")));
+  // The open build and the draft's evaluation are checked like every part.
+  const build = fixture("7_building_slices");
+  build.workspace.openBuild = { change_id: "chg-incidents" };
+  assert.throws(() => parseStudioFixture("build", build), /workspace.openBuild failed schema validation/);
+  const refresh = fixture("7_building_slices");
+  refresh.workspace.storyRefresh = { state: "drafting" };
+  assert.throws(() => parseStudioFixture("refresh", refresh), /workspace.storyRefresh failed schema validation/);
+  const drafted = fixture("7_building_slices");
+  drafted.workspace.storyRefresh = { state: "running", message: "Evaluating the draft.", draft_folder: ".highbay-draft", stories: [] };
+  assert.doesNotThrow(() => parseStudioFixture("drafted", drafted));
 });
 
 test("a revision proposed for an agreed change is reviewed, not built", () => {
@@ -651,7 +636,7 @@ test("the evidence sheet offers the request the bar's status calls for", () => {
   // A build of an earlier agreed revision is not this revision's build.
   const earlier = fixture("8_verified_day2_diff");
   earlier.build.build.in_force = false;
-  assert.equal(model.status(earlier).kind, "queued");
+  assert.equal(model.status(earlier).kind, "held");
   assert.match(reason(earlier), /not passed/);
 
   // Verified: the user approves the report of the passed build's run.

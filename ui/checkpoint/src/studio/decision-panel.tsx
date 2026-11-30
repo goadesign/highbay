@@ -22,6 +22,7 @@ import type { DecisionAnswerStateItem, StudioDecisionItem, StudioDecisionOptionI
 import { Badge, Button } from "../components/shadcn";
 import { type Picked, addresses, answerState, decisionSettled, deltaText, pickedFrom, replacedBy } from "./decisions";
 import { optionPreview } from "./option-preview";
+import { useUnsentDraft } from "./unsent";
 
 // DecisionPanelProps gives the panel the decision, the snapshot it belongs
 // to, and what to do with an answer.
@@ -61,6 +62,8 @@ export function DecisionPanel({ decision, studio, onAnswer, onPreview, onRelease
   const answer = picked.own ? picked.words.trim() : picked.choice ?? "";
   const note = studio.skeptic_findings.find((finding) => addresses(decision, finding));
   const asking = !settled || changing;
+  // An answer picked or written here and not taken by the server yet.
+  useUnsentDraft(asking && edited !== undefined && answer !== "");
   // A decision that takes no answer here previews nothing.
   const answering = asking && sending === undefined;
   useEffect(() => {
