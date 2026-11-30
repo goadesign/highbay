@@ -7,6 +7,32 @@ import test from "node:test";
 import { fixture, load } from "./testing/studio_modules.mjs";
 
 const requests = load("src/studio-page/requests.ts");
+const { loadSubject } = load("src/studio-page/load.ts");
+
+// fakeServer answers each operation from the fixture as the server would,
+// records what was sent, and refuses the operations named in refuse.
+function fakeServer(subject, refuse = []) {
+  const sent = [];
+  const answers = {
+    get_studio_snapshot: subject.studio,
+    get_change: subject.change,
+    get_build: subject.build,
+    list_verifications: subject.workspace?.runs,
+    review_verification: subject.workspace?.verification,
+    get_test_findings: subject.workspace?.findings,
+    get_live_target: subject.workspace?.live,
+    get_model_connection: subject.workspace?.model,
+    get_story_refresh: subject.workspace?.storyRefresh,
+  };
+  const send = async (op, request) => {
+    sent.push([op, request]);
+    if (refuse.includes(op)) {
+      return { ok: false, kind: "server", status: 409, message: op + " refused" };
+    }
+    return { ok: true, result: answers[op] ?? null };
+  };
+  return { send, sent };
+}
 
 // choice is an agent the user may choose for a role.
 const choice = { client: "claude", program: "claude", yolo: false };
@@ -145,4 +171,83 @@ test("builds, landing and layouts carry exactly what the route takes", () => {
     view_key: "containers",
     view_layout_json: "{}",
   });
+});
+
+test("the design in the repository reads its snapshot and the first draft's evaluation", async () => {
+  const head = fixture("1_empty_welcome");
+  const server = fakeServer(head);
+  const loaded = await loadSubject(server.send, { changeId: null }, null, head.team);
+  assert.ok(loaded.ok);
+  assert.deepEqual(server.sent.map(([op]) => op).sort(), ["get_story_refresh", "get_studio_snapshot"]);
+  assert.equal(loaded.subject.change, null);
+  assert.equal(loaded.subject.workspace, null, "no list of changes yet");
+});
+
+test("a proposal reads only its snapshot and card", async () => {
+  const ready = fixture("6_ready_to_agree");
+  const server = fakeServer(ready);
+  const changes = fixture("7_building_slices").workspace.changes;
+  delete changes.open_build;
+  const loaded = await loadSubject(server.send, { changeId: ready.change.change_id }, changes, ready.team);
+  assert.ok(loaded.ok);
+  assert.deepEqual(server.sent.map(([op]) => op).sort(), ["get_change", "get_studio_snapshot"]);
+  assert.equal(loaded.subject.build, null);
+  assert.deepEqual(loaded.subject.workspace.changes, changes);
+});
+
+test("an agreed change reads its build, runs, the passed run's review, the live target and the model", async () => {
+  const verified = fixture("8_verified_day2_diff");
+  const server = fakeServer(verified);
+  const changeId = verified.change.change_id;
+  const loaded = await loadSubject(server.send, { changeId }, verified.workspace.changes, verified.team);
+  assert.ok(loaded.ok);
+  const sent = Object.fromEntries(server.sent);
+  assert.deepEqual(Object.keys(sent).sort(), [
+    "get_build",
+    "get_change",
+    "get_live_target",
+    "get_model_connection",
+    "get_studio_snapshot",
+    "list_verifications",
+    "review_verification",
+  ]);
+  assert.deepEqual(sent.review_verification, { run_id: verified.build.build.taking.run_id });
+  const workspace = loaded.subject.workspace;
+  assert.equal(workspace.openBuild, loaded.subject.build, "the open build is this change's own");
+  assert.deepEqual(workspace.runs, verified.workspace.runs);
+  assert.deepEqual(workspace.verification, verified.workspace.verification);
+});
+
+test("the open build of another change is read for the Workstreams drawer", async () => {
+  const verified = fixture("8_verified_day2_diff");
+  const changes = structuredClone(verified.workspace.changes);
+  changes.open_build = { ...changes.open_build, change_id: "chg-status-page" };
+  const server = fakeServer(verified);
+  const loaded = await loadSubject(server.send, { changeId: verified.change.change_id }, changes, verified.team);
+  assert.ok(loaded.ok);
+  assert.deepEqual(
+    server.sent.filter(([op]) => op === "get_build").map(([, request]) => request.change_id),
+    [verified.change.change_id, "chg-status-page"]
+  );
+});
+
+test("the snapshot and the card are required; every other part is left out when refused", async () => {
+  const verified = fixture("8_verified_day2_diff");
+  const changeId = verified.change.change_id;
+  for (const op of ["get_studio_snapshot", "get_change"]) {
+    const loaded = await loadSubject(fakeServer(verified, [op]).send, { changeId }, verified.workspace.changes, verified.team);
+    assert.equal(loaded.ok, false, op);
+    assert.equal(loaded.message, op + " refused");
+  }
+  const loaded = await loadSubject(
+    fakeServer(verified, ["review_verification", "list_verifications", "get_live_target"]).send,
+    { changeId },
+    verified.workspace.changes,
+    verified.team
+  );
+  assert.ok(loaded.ok);
+  assert.equal(loaded.subject.workspace.verification, null);
+  assert.equal(loaded.subject.workspace.runs, null);
+  assert.equal(loaded.subject.workspace.live, null);
+  assert.notEqual(loaded.subject.workspace.model, null);
 });
