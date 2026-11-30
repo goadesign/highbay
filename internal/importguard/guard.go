@@ -66,7 +66,8 @@ func checkPackages(
 		return nil, fmt.Errorf("open checked module: %w", err)
 	}
 	defer func() { retErr = errors.Join(retErr, root.Close()) }()
-	findings, err := checkServiceSources(root, inventory)
+	symlinks := newSymlinkChecker(ctx, root)
+	findings, err := checkServiceSources(root, symlinks, inventory)
 	if err != nil {
 		return nil, err
 	}
@@ -83,7 +84,7 @@ func checkPackages(
 		service := inventory[key]
 		for _, client := range service.Clients {
 			clientRel := path.Join("services", key, "clients", client)
-			hasGo, err := dirHasGoFilesInRoot(root, clientRel)
+			hasGo, err := dirHasGoFilesInRoot(root, symlinks, clientRel)
 			if err != nil {
 				return nil, err
 			}
@@ -155,7 +156,7 @@ func checkPackages(
 				continue
 			}
 			mockRel := path.Join(clientRel, "mocks")
-			hasGo, err := dirHasGoFilesInRoot(root, mockRel)
+			hasGo, err := dirHasGoFilesInRoot(root, symlinks, mockRel)
 			if err != nil {
 				return nil, err
 			}
@@ -195,7 +196,7 @@ func checkPackages(
 
 // dirHasGoFilesInRoot reports whether rel is an existing directory inside root
 // containing at least one non-ignored, non-test .go file directly under rel.
-func dirHasGoFilesInRoot(root *os.Root, rel string) (bool, error) {
+func dirHasGoFilesInRoot(root *os.Root, symlinks *symlinkChecker, rel string) (bool, error) {
 	info, err := root.Lstat(rel)
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
@@ -216,7 +217,7 @@ func dirHasGoFilesInRoot(root *os.Root, rel string) (bool, error) {
 	found := false
 	for _, entry := range entries {
 		if entry.Type()&fs.ModeSymlink != 0 {
-			if err := ValidateSymlink(root, path.Join(rel, entry.Name())); err != nil {
+			if err := symlinks.validate(path.Join(rel, entry.Name())); err != nil {
 				return false, err
 			}
 			continue

@@ -614,7 +614,7 @@ func (c *ControlPlane) saveFailedSliceCheck(attemptID string, slot int, svc stri
 // It verifies that root go.mod is present as a regular file byte-equal to the
 // Studio base generation's go.mod, refuses nested non-eval Go modules, refuses
 // go.work/go.work.sum workspace files, and validates every symbolic link under
-// modRoot via importguard.ValidateSymlink so pre-existing relative in-root
+// modRoot via importguard.CheckSymlinks so pre-existing relative in-root
 // fixture or dotfile links continue to work while out-of-root links, loops,
 // and symlinked Go inputs cannot poison containers or leak host files.
 func (op *checkOperation) preflightStudioSliceRoot(
@@ -627,7 +627,7 @@ func (op *checkOperation) preflightStudioSliceRoot(
 	fail := func(msg string) (moduleOutcome, bool, error) {
 		fmt.Fprintf(op.out, "==> importguard .: checking Studio slice root invariants for service %s\n", op.sliceServiceKey)
 		start := op.out.size()
-		fmt.Fprintln(op.out, msg)
+		fmt.Fprintln(op.out, scrubCheckGuardText(msg, modRoot, op.dir))
 		end := op.out.size()
 		fmt.Fprintln(op.out, "<== importguard .: exit 1")
 		return moduleOutcome{dir: ".", step: "importguard", exitCode: 1, start: start, end: end}, false, nil
@@ -655,21 +655,23 @@ func (op *checkOperation) preflightStudioSliceRoot(
 		return fail("go.mod: differs from the Studio base generation. Revert direct go.mod edits or use update_dependencies before checking again.")
 	}
 
-	var symlinkErr error
+	if err := importguard.CheckSymlinks(ctx, root); err != nil {
+		if ctx.Err() != nil {
+			return moduleOutcome{}, false, fmt.Errorf("check exceeded check timeout (%s) or was canceled during Studio preflight: %w", op.checkTimeout, err)
+		}
+		return fail(fmt.Sprintf("%s. Remove or replace the symbolic link before checking again.", err.Error()))
+	}
+
 	var goWorkPath string
 	walkErr := fs.WalkDir(root.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
 		if err != nil {
 			return err
 		}
-		if entry.IsDir() && entry.Name() == ".git" {
+		if entry.IsDir() && strings.EqualFold(entry.Name(), ".git") {
 			return fs.SkipDir
-		}
-		if entry.Type()&fs.ModeSymlink != 0 {
-			if err := importguard.ValidateSymlink(root, name); err != nil {
-				symlinkErr = err
-				return fs.SkipAll
-			}
-			return nil
 		}
 		if !entry.IsDir() && (strings.EqualFold(entry.Name(), "go.work") || strings.EqualFold(entry.Name(), "go.work.sum")) {
 			goWorkPath = name
@@ -678,10 +680,10 @@ func (op *checkOperation) preflightStudioSliceRoot(
 		return nil
 	})
 	if walkErr != nil {
-		return moduleOutcome{}, false, fmt.Errorf("inspect copied Studio snapshot for symbolic links and go.work: %w", walkErr)
-	}
-	if symlinkErr != nil {
-		return fail(fmt.Sprintf("%s. Remove or replace the symbolic link before checking again.", symlinkErr.Error()))
+		if ctx.Err() != nil {
+			return moduleOutcome{}, false, fmt.Errorf("check exceeded check timeout (%s) or was canceled during Studio preflight: %w", op.checkTimeout, walkErr)
+		}
+		return moduleOutcome{}, false, fmt.Errorf("inspect copied Studio snapshot for go.work: %w", walkErr)
 	}
 	if goWorkPath != "" {
 		return fail(fmt.Sprintf("%s: Go workspace files are not allowed inside a Studio build. Remove %s before checking again.", goWorkPath, goWorkPath))
@@ -693,7 +695,8 @@ func (op *checkOperation) preflightStudioSliceRoot(
 // and external client mocks on modRoot inside the check helper's private copy
 // (the exact working-tree or immutable exported commit snapshot that go test
 // runs against). Preflight has already verified base go.mod equality and
-// absence of symlinks across modRoot, and this check never writes to modRoot.
+// validated symbolic links via importguard.CheckSymlinks, and this check never
+// writes to modRoot.
 func (op *checkOperation) checkStudioImportGuard(
 	ctx context.Context, modRoot string,
 ) (moduleOutcome, bool, error) {

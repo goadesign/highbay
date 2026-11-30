@@ -379,8 +379,8 @@ func readCheckOperationOwner(dir, id string) (checkOwner, bool, error) {
 
 // checkProject runs check_project's operation inside the check helper: it
 // prepares the operation, enforces Studio slice root preflight (base go.mod,
-// no nested modules, no go.work, no symlinks) and read-only importguard checks
-// on Studio builds, leaves out the starter test module eval when the project's
+// no nested modules, no go.work, validated in-root non-Go symlinks) and read-only
+// importguard checks on Studio builds, leaves out the starter test module eval when the project's
 // tests belong to the test writer, runs go list -deps -test then go test for
 // every remaining module (with GOWORK=off on Studio slices), and finishes the
 // operation directory. Errors are the caller-facing errors, already joined

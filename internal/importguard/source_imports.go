@@ -19,7 +19,7 @@ import (
 
 // checkServiceSources reads every package source below services/. Test data
 // and vendored packages keep Go's ordinary package-discovery semantics.
-func checkServiceSources(root *os.Root, inventory Inventory) ([]Finding, error) {
+func checkServiceSources(root *os.Root, symlinks *symlinkChecker, inventory Inventory) ([]Finding, error) {
 	if info, err := root.Lstat("go.mod"); err == nil && info.Mode()&fs.ModeSymlink != 0 {
 		return nil, errors.New("checked go.mod is a symbolic link")
 	}
@@ -49,7 +49,7 @@ func checkServiceSources(root *os.Root, inventory Inventory) ([]Finding, error) 
 			return nil
 		}
 		if entry.Type()&fs.ModeSymlink != 0 {
-			return ValidateSymlink(root, name)
+			return symlinks.validate(name)
 		}
 		if strings.HasSuffix(name, ".go") && !isSkippedPackageName(entry.Name()) {
 			issues, err := checkServiceSource(root, module, name, inventory)
@@ -130,7 +130,8 @@ func checkImport(imported, module, key, local string, service Service, wiring bo
 			return fmt.Sprintf("imports %s from another service. Call it through services/%s/clients", imported, key)
 		case !isDesign(local) && (authored || isService && isDesign(importedLocal)):
 			return fmt.Sprintf("imports authored design package %s. Runtime code uses the generated contract", imported)
-		case isService && slices.ContainsFunc(strings.Split(importedLocal, "/"), isSkippedPackageName):
+		case (isService && slices.ContainsFunc(strings.Split(importedLocal, "/"), isSkippedPackageName)) ||
+			(authored && slices.ContainsFunc(strings.Split(dependency, "/"), isSkippedPackageName)):
 			return fmt.Sprintf("imports %s from a directory intended for fixtures or ignored source", imported)
 		case isService || authored:
 			return ""

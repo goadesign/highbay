@@ -3,6 +3,7 @@
 package importguard
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -193,14 +194,6 @@ func TestCheckAllServiceSource(t *testing.T) {
 			return false
 		}, "missing source finding for %s in %+v", part, findings)
 	}
-}
-
-// writeFixture writes one source file to the test's temporary module.
-func writeFixture(t *testing.T, dir, name, content string) {
-	t.Helper()
-	file := filepath.Join(dir, filepath.FromSlash(name))
-	require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o750))
-	require.NoError(t, os.WriteFile(file, []byte(content), 0o600))
 }
 
 // TestCheckExternalClientMock verifies the current interface's mock and
@@ -432,13 +425,15 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	root, openErr := os.OpenRoot(symLateFileDir)
 	require.NoError(t, openErr)
 	defer func() { assert.NoError(t, root.Close()) }()
-	_, err = dirHasGoFilesInRoot(root, "services/alpha/clients/ledger")
+	_, err = dirHasGoFilesInRoot(root, newSymlinkChecker(t.Context(), root), "services/alpha/clients/ledger")
 	require.ErrorContains(t, err, "symbolic link")
 
 	// Pre-existing relative in-root fixture links inside services/ and client
 	// directories and dotfile skill directory links stay allowed, while in-root
-	// .go links, Go-directory links, out-of-root non-Go links, absolute links,
-	// and symlink loops are rejected.
+	// .go/.sx links, dot-prefixed Go-directory links, nested escapes, dangling
+	// parent bounces, .git targets, reserved Go directories, out-of-root links
+	// (with identical errors so no host existence oracle leaks), absolute links,
+	// symlink loops, and canceled contexts are rejected.
 	compatDir := t.TempDir()
 	writeFixture(t, compatDir, "go.mod", "module example.org/incident\n\ngo 1.24\n")
 	writeFixture(t, compatDir, "services/alpha/service.go", "package alpha\n")
@@ -453,29 +448,114 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	compatRoot, err := os.OpenRoot(compatDir)
 	require.NoError(t, err)
 	defer func() { assert.NoError(t, compatRoot.Close()) }()
-	assert.NoError(t, ValidateSymlink(compatRoot, "services/alpha/fixture_link.txt"))
-	assert.NoError(t, ValidateSymlink(compatRoot, "services/alpha/clients/ledger/sample_link.json"))
-	assert.NoError(t, ValidateSymlink(compatRoot, ".claude/skills/demo"))
+	require.NoError(t, CheckSymlinks(t.Context(), compatRoot))
 	compatFindings, err := CheckService(t.Context(), compatDir, os.Environ(), Inventory{
 		"alpha": {ServicePackage: "gen/alpha", Generated: []string{}, Clients: []string{"ledger"}},
 	}, "alpha")
 	require.NoError(t, err)
 	assert.Empty(t, compatFindings)
 
-	// In-root .go link, Go-exposing dir link, out-of-root non-Go link, absolute
-	// link, and loop link must all fail ValidateSymlink.
+	// Defense-in-depth: design/ and diagram/ imports with leading-dot segments
+	// are rejected by source_imports.go.
+	dotDesignDir := t.TempDir()
+	writeFixture(t, dotDesignDir, "go.mod", "module example.org/incident\n\ngo 1.24\n")
+	writeFixture(t, dotDesignDir, "services/alpha/design/design.go", "package design\nimport _ \"example.org/incident/design/.evil\"\n")
+	dotFindings, err := CheckService(t.Context(), dotDesignDir, os.Environ(), Inventory{
+		"alpha": {ServicePackage: "gen/alpha", Generated: []string{}, Clients: []string{}},
+	}, "alpha")
+	require.NoError(t, err)
+	require.Len(t, dotFindings, 1)
+	assert.Contains(t, dotFindings[0].Message, "ignored source")
+
+	// Rejected symlink categories inside compatRoot.
 	writeFixture(t, compatDir, "services/beta/service.go", "package beta\n")
+	checker := newSymlinkChecker(t.Context(), compatRoot)
+
+	// In-root .go and .sx build-input symlinks.
 	require.NoError(t, os.Symlink("service.go", filepath.Join(compatDir, "services/alpha/dup.go")))
-	require.ErrorContains(t, ValidateSymlink(compatRoot, "services/alpha/dup.go"), "symbolic link")
+	require.ErrorContains(t, checker.validate("services/alpha/dup.go"), "symbolic link")
+	require.NoError(t, os.Remove(filepath.Join(compatDir, "services/alpha/dup.go")))
+
+	require.NoError(t, os.Symlink("fixture_target.txt", filepath.Join(compatDir, "services/alpha/asm.sx")))
+	require.ErrorContains(t, checker.validate("services/alpha/asm.sx"), "symbolic link")
+	require.NoError(t, os.Remove(filepath.Join(compatDir, "services/alpha/asm.sx")))
+
+	// Non-dot and dot-prefixed directory symlinks exposing Go sources (HIGH-1).
 	require.NoError(t, os.Symlink("../beta", filepath.Join(compatDir, "services/alpha/beta_alias")))
-	require.ErrorContains(t, ValidateSymlink(compatRoot, "services/alpha/beta_alias"), "symbolic link")
+	require.ErrorContains(t, checker.validate("services/alpha/beta_alias"), "symbolic link")
+	require.NoError(t, os.Remove(filepath.Join(compatDir, "services/alpha/beta_alias")))
+
+	require.NoError(t, os.MkdirAll(filepath.Join(compatDir, "design"), 0o750))
+	require.NoError(t, os.Symlink("../services/beta", filepath.Join(compatDir, "design/.evil")))
+	require.ErrorContains(t, checker.validate("design/.evil"), "symbolic link")
+	require.NoError(t, os.Remove(filepath.Join(compatDir, "design/.evil")))
+
+	// Nested out-of-root escape inside a dotfile skill directory (HIGH-1).
+	writeFixture(t, compatDir, ".agents/skills/bad/SKILL.md", "# Bad\n")
+	require.NoError(t, os.Symlink(outside, filepath.Join(compatDir, ".agents/skills/bad/escape.txt")))
+	require.NoError(t, os.Symlink("../../.agents/skills/bad", filepath.Join(compatDir, ".claude/skills/bad")))
+	require.ErrorContains(t, checker.validate(".claude/skills/bad"), "symbolic link")
+	require.NoError(t, os.Remove(filepath.Join(compatDir, ".claude/skills/bad")))
+	require.NoError(t, os.RemoveAll(filepath.Join(compatDir, ".agents/skills/bad")))
+
+	// Out-of-root links yield the same escape error regardless of whether the
+	// host target is an existing file or nonexistent path (no host oracle, HIGH-2).
 	require.NoError(t, os.Symlink(outside, filepath.Join(compatDir, "services/alpha/abs.txt")))
-	require.ErrorContains(t, ValidateSymlink(compatRoot, "services/alpha/abs.txt"), "symbolic link")
+	require.ErrorContains(t, checker.validate("services/alpha/abs.txt"), "symbolic link")
+	require.NoError(t, os.Remove(filepath.Join(compatDir, "services/alpha/abs.txt")))
+
 	relOutside, err := filepath.Rel(filepath.Join(compatDir, "services/alpha"), outside)
 	require.NoError(t, err)
-	require.NoError(t, os.Symlink(relOutside, filepath.Join(compatDir, "services/alpha/rel_escape.txt")))
-	require.ErrorContains(t, ValidateSymlink(compatRoot, "services/alpha/rel_escape.txt"), "symbolic link")
+	require.NoError(t, os.Symlink(relOutside+"/child", filepath.Join(compatDir, "services/alpha/probe_existing.txt")))
+	require.NoError(t, os.Symlink("../../../../../../nonexistent_highbay_probe/child", filepath.Join(compatDir, "services/alpha/probe_missing.txt")))
+	errExisting := checker.validate("services/alpha/probe_existing.txt")
+	errMissing := checker.validate("services/alpha/probe_missing.txt")
+	require.ErrorContains(t, errExisting, "escapes the module root")
+	require.ErrorContains(t, errMissing, "escapes the module root")
+	_, existingSuffix, ok := strings.Cut(errExisting.Error(), ": ")
+	require.True(t, ok)
+	_, missingSuffix, ok := strings.Cut(errMissing.Error(), ": ")
+	require.True(t, ok)
+	assert.Equal(t, existingSuffix, missingSuffix, "escaping symlinks must not leak host file existence or type")
+	require.NoError(t, os.Remove(filepath.Join(compatDir, "services/alpha/probe_existing.txt")))
+	require.NoError(t, os.Remove(filepath.Join(compatDir, "services/alpha/probe_missing.txt")))
+
+	// Dangling bouncing symlink past root and back (HIGH-2).
+	require.NoError(t, os.Symlink("missing/../../../../src/services/alpha/fixture_target.txt", filepath.Join(compatDir, "services/alpha/bounce.txt")))
+	require.ErrorContains(t, checker.validate("services/alpha/bounce.txt"), "symbolic link")
+	require.NoError(t, os.Remove(filepath.Join(compatDir, "services/alpha/bounce.txt")))
+
+	// Symlink targeting .git and dangling symlink at reserved client/cmd paths (MEDIUM-4).
+	require.NoError(t, os.MkdirAll(filepath.Join(compatDir, ".git"), 0o750))
+	require.NoError(t, os.Symlink("../../.git", filepath.Join(compatDir, "services/alpha/repo")))
+	require.ErrorContains(t, checker.validate("services/alpha/repo"), ".git")
+	require.NoError(t, os.Remove(filepath.Join(compatDir, "services/alpha/repo")))
+	require.NoError(t, os.RemoveAll(filepath.Join(compatDir, ".git")))
+
+	require.NoError(t, os.Symlink("missing_dir", filepath.Join(compatDir, "services/alpha/cmd")))
+	require.ErrorContains(t, checker.validate("services/alpha/cmd"), "symbolic link")
+	require.NoError(t, os.Remove(filepath.Join(compatDir, "services/alpha/cmd")))
+
+	require.NoError(t, os.Symlink("missing_dir", filepath.Join(compatDir, "services/alpha/clients/ledger/mocks")))
+	require.ErrorContains(t, checker.validate("services/alpha/clients/ledger/mocks"), "symbolic link")
+	require.NoError(t, os.Remove(filepath.Join(compatDir, "services/alpha/clients/ledger/mocks")))
+
+	// Symlink loop and canceled context.
 	require.NoError(t, os.Symlink("loop_b", filepath.Join(compatDir, "services/alpha/loop_a")))
 	require.NoError(t, os.Symlink("loop_a", filepath.Join(compatDir, "services/alpha/loop_b")))
-	require.ErrorContains(t, ValidateSymlink(compatRoot, "services/alpha/loop_a"), "symbolic link")
+	require.ErrorContains(t, checker.validate("services/alpha/loop_a"), "loop")
+	require.NoError(t, os.Remove(filepath.Join(compatDir, "services/alpha/loop_a")))
+	require.NoError(t, os.Remove(filepath.Join(compatDir, "services/alpha/loop_b")))
+
+	canceledCtx, cancel := context.WithCancel(t.Context())
+	cancel()
+	require.ErrorIs(t, CheckSymlinks(canceledCtx, compatRoot), context.Canceled)
+}
+
+// writeFixture writes one source file to the test's temporary module.
+func writeFixture(t *testing.T, dir, name, content string) {
+	t.Helper()
+	file := filepath.Join(dir, filepath.FromSlash(name))
+	require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o750))
+	require.NoError(t, os.WriteFile(file, []byte(content), 0o600))
 }
