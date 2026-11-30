@@ -103,4 +103,51 @@ func TestStudioSnapshotAndStubRefusals(t *testing.T) {
 	_, err = cp.WriteBaselineLayout(user)
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
+
+	// 5. Staged optional fields on existing live handlers refuse without side effects.
+	svcKey := "correlator"
+	_, err = cp.SendTeamMessage(user, &genhighbay.SendTeamMessagePayload{
+		To:         "builder",
+		ServiceKey: &svcKey,
+		Text:       "Check correlator",
+	})
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
+
+	err = cp.RestartTeamRole(user, &genhighbay.RestartTeamRolePayload{
+		Role:       "builder",
+		ServiceKey: &svcKey,
+	})
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "role_not_running", svcErr.GoaErrorName())
+
+	_, err = cp.CreateTerminalTicket(user, &genhighbay.CreateTerminalTicketPayload{
+		Role:       "builder",
+		ServiceKey: &svcKey,
+	})
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "terminal_unavailable", svcErr.GoaErrorName())
+
+	promptID := "triage"
+	_, err = cp.DraftOverride(user, &genhighbay.DraftOverridePayload{
+		TargetKind: TargetKindPromptTemplate,
+		ServiceKey: &svcKey,
+		PromptID:   &promptID,
+		NewContent: "updated prompt",
+	})
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "prompt_not_found", svcErr.GoaErrorName())
+
+	_, err = cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID:        card.ChangeID,
+		RequestRevision: card.RequestRevision,
+		Answers:         map[string]string{},
+		Examples:        card.Examples,
+		WaiveSkeptic:    true,
+	})
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
+	unchanged, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, StatusNeedsConfirmation, unchanged.Status)
 }

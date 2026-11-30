@@ -1112,6 +1112,9 @@ func (c *ControlPlane) DraftOverride(ctx context.Context, p *genhighbay.DraftOve
 			Message:         "Compiled Go business rule cannot be overridden in prompt.Store; requires Go rebuild and CP4 verification.",
 		}, nil
 	case TargetKindPromptTemplate:
+		if p.ServiceKey != nil {
+			return nil, genhighbay.MakePromptNotFound(errors.New("multi-service live target prompt routing is not yet enabled on this server; nothing changed"))
+		}
 		if p.PromptID == nil || strings.TrimSpace(*p.PromptID) == "" {
 			return nil, errors.New("prompt_id is required when target_kind is prompt_template")
 		}

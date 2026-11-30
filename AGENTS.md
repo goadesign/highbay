@@ -273,7 +273,6 @@ evidence.
   - `ui/checkpoint/src/types.ts`
   - `internal/controlplane/checkpoint.html`
   - `internal/controlplane/views_page_script_gen.go`
-  - `internal/goldenpath/decision_catalog.md`
 
   Regenerate with the module-pinned generator (closing stdin):
 

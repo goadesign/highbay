@@ -178,10 +178,14 @@ func validateMessageTarget(p *genhighbay.SendTeamMessagePayload, roles []teamRol
 	if strings.TrimSpace(p.Text) == "" && len(p.Attachments) == 0 {
 		return genhighbay.MakeUnprocessable(errors.New("Write a message or attach a file before sending."))
 	}
+	if p.ServiceKey != nil {
+		return genhighbay.MakeUnprocessable(errors.New("that service-scoped builder role is not part of this project's team yet; it joins when a multi-service build starts"))
+	}
 	_, isNew := p.Context.AsNewChange()
 	_, isRefine := p.Context.AsRefineChange()
 	_, isAnswers := p.Context.AsReviseAnswers()
-	if (isNew || isRefine || isAnswers) && p.To != "guide" {
+	_, isStudioKey := p.Context.AsStudioKey()
+	if (isNew || isRefine || isAnswers || isStudioKey) && p.To != "guide" {
 		return genhighbay.MakeUnprocessable(errors.New("Send change authoring messages to the Architect."))
 	}
 	if p.To != "team" && p.To != "guide" {
@@ -265,6 +269,18 @@ func messageContext(context genhighbay.Context, answers []controlplane.Requested
 		}
 		if flow.ChangeID != nil {
 			text.WriteString(", change `" + *flow.ChangeID + "`")
+		}
+	}
+	if studioKey, ok := context.AsStudioKey(); ok {
+		text.WriteString("\n\n**Studio target:** " + studioKey.TargetKind + " `" + studioKey.TargetKey + "`")
+		if studioKey.Gesture != nil {
+			text.WriteString(", gesture `" + *studioKey.Gesture + "`")
+		}
+		if studioKey.ChangeID != nil {
+			text.WriteString(", change `" + *studioKey.ChangeID + "`")
+		}
+		if studioKey.RequestRevision != nil {
+			text.WriteString(", request revision `" + *studioKey.RequestRevision + "`")
 		}
 	}
 	return text.String()

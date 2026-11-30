@@ -781,7 +781,7 @@ function verifyVendoredModelViewer() {
   if (fs.existsSync(goModPath)) {
     const goModText = fs.readFileSync(goModPath, "utf8");
     const modelMatch = goModText.match(/^\s*goa\.design\/model\s+(\S+)/m);
-    const manifestVersion = manifest.modelVersion ?? manifest.model_version;
+    const manifestVersion = manifest.modelVersion;
     if (modelMatch && manifestVersion !== modelMatch[1]) {
       throw new Error(
         `model-viewer manifest.json modelVersion (${manifestVersion}) does not match go.mod goa.design/model (${modelMatch[1]})`

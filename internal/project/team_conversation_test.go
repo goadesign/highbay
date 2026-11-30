@@ -128,6 +128,24 @@ func TestMessageText(t *testing.T) {
 			)},
 			want: "Edge case note.\n\n**About this Story:** Refunds, flow `over-limit`, change `refunds`",
 		},
+		{
+			name: "a Studio canvas gesture sent to the Architect",
+			payload: func() genhighbay.SendTeamMessagePayload {
+				rev, gesture := "rev-3", "split_area_to_service"
+				return genhighbay.SendTeamMessagePayload{
+					To:   "guide",
+					Text: "Extract correlator into its own service.",
+					Context: genhighbay.NewContextStudioKey(&genhighbay.StudioKeyContext{
+						ChangeID:        &change,
+						RequestRevision: &rev,
+						TargetKind:      "area",
+						TargetKey:       "correlator",
+						Gesture:         &gesture,
+					}),
+				}
+			}(),
+			want: "@guide-1 Extract correlator into its own service.\n\n**Studio target:** area `correlator`, gesture `split_area_to_service`, change `refunds`, request revision `rev-3`",
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			got, err := messageText(&test.payload, guide, roles, test.answers, nil)
@@ -162,6 +180,21 @@ func TestMessageText(t *testing.T) {
 				&genhighbay.ReviseAnswersContext{ChangeID: "refunds", RequestRevision: "rev-1", Answers: map[string]string{"q1": "A"}},
 			)},
 			want: "Send change authoring messages to the Architect.",
+		},
+		{
+			name: "studio_key context sent to builder",
+			payload: genhighbay.SendTeamMessagePayload{To: "builder", Text: "Split area", Context: genhighbay.NewContextStudioKey(
+				&genhighbay.StudioKeyContext{TargetKind: "area", TargetKey: "correlator"},
+			)},
+			want: "Send change authoring messages to the Architect.",
+		},
+		{
+			name: "service_key sent before multi-service build workers are registered",
+			payload: func() genhighbay.SendTeamMessagePayload {
+				svc := "correlator"
+				return genhighbay.SendTeamMessagePayload{To: "builder", ServiceKey: &svc, Text: "Fix slice"}
+			}(),
+			want: "not part of this project's team yet",
 		},
 		{
 			name:    "one character past what Chorus stores",
