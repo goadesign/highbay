@@ -133,7 +133,7 @@ function AskAboutIt({ name, onAsk }: { name: string; onAsk: (question: string) =
   const [sent, setSent] = useState(false);
   const [failure, setFailure] = useState<string | undefined>(undefined);
   const asked = question.trim();
-  useUnsentDraft(asked !== "");
+  useUnsentDraft("Question about " + name, question);
   const send = async () => {
     setSending(true);
     setSent(false);

@@ -11,7 +11,17 @@
 // the selection again.
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import type { ChangeList, OperationName, Operations, RoleAgentChoice, TeamRoleState, TeamSnapshot } from "../types";
+import type {
+  ChangeCardResult,
+  ChangeList,
+  OperationName,
+  Operations,
+  RoleAgentChoice,
+  SendTeamMessageRequest,
+  TeamMessage,
+  TeamRoleState,
+  TeamSnapshot,
+} from "../types";
 import { StudioFrame } from "../studio/studio-frame";
 import type { PrimaryAction, StudioSubject } from "../studio/studio-model";
 import { type Loaded, loadSubject } from "./load";
@@ -58,6 +68,16 @@ export interface StudioPageProps {
   rail?: React.ReactNode;
   menu?: React.ReactNode;
   onOpenTerminal?: (role: TeamRoleState, invoker: HTMLElement) => void;
+  railWidth?: number | null;
+  railMaximized?: boolean;
+  // onMessageSent tells the page of a message the Studio sent to an agent,
+  // and whether it asks the Architect for a new change (a first goal or a
+  // new change), so that the page follows the reply and opens the change
+  // once it is drafted.
+  onMessageSent?: (message: TeamMessage, request: SendTeamMessageRequest, asksForChange: boolean) => void;
+  // onShown tells the page which Change Card the Studio shows, null for the
+  // design in the repository, each time it is read.
+  onShown?: (change: ChangeCardResult | null) => void;
 }
 
 // StudioPage renders the Studio for the selection, or says why it cannot.
@@ -93,6 +113,11 @@ export function StudioPage(props: StudioPageProps) {
     void read();
   }, [read, version]);
   useEffect(() => () => reads.current?.abort(), []);
+  const { onShown } = props;
+  const shownChange = loaded !== null && loaded.read.ok ? loaded.read.subject.change : null;
+  useEffect(() => {
+    onShown?.(shownChange);
+  }, [onShown, shownChange]);
 
   if (loaded === null || loaded.key !== key) {
     return (
@@ -131,6 +156,11 @@ export function StudioPage(props: StudioPageProps) {
     void read();
     return outcome.result;
   };
+  // message sends a message to an agent, and tells the page it was sent.
+  const message = async (request: SendTeamMessageRequest, asksForChange: boolean) => {
+    const sent = await run("send_team_message", request);
+    props.onMessageSent?.(sent, request, asksForChange);
+  };
   // need returns the request a handler needs, or rejects saying why the
   // Studio cannot send it.
   const need = <T,>(request: T | undefined, why: string): T => {
@@ -153,15 +183,17 @@ export function StudioPage(props: StudioPageProps) {
         rail={props.rail}
         menu={props.menu}
         onOpenTerminal={props.onOpenTerminal}
+        railWidth={props.railWidth}
+        railMaximized={props.railMaximized}
         onPrimaryAction={async (action: PrimaryAction) => {
           await run("confirm_intent", need(agreeRequest(subject, action), "There is no change to agree to."));
         }}
         onOpenChange={(id) => onSelect({ changeId: id })}
         onNewChange={async (request) => {
-          await run("send_team_message", newChangeMessage(request, guideChoice));
+          await message(newChangeMessage(request, guideChoice), true);
         }}
         onStartChange={async (goal) => {
-          await run("send_team_message", startMessage(goal, guideChoice));
+          await message(startMessage(goal, guideChoice), true);
         }}
         onSetBuildQueue={async (ids) => {
           await run("set_build_queue", { change_ids: ids });
@@ -179,7 +211,7 @@ export function StudioPage(props: StudioPageProps) {
           await run("configure_model", payload);
         }}
         onAskBuilder={async (text, serviceKey) => {
-          await run("send_team_message", builderMessage(text, serviceKey));
+          await message(builderMessage(text, serviceKey), false);
         }}
         onStartBuild={async (request) => {
           await run("start_build", startBuildRequest(request, workerChoices));
@@ -188,7 +220,7 @@ export function StudioPage(props: StudioPageProps) {
           await run("start_team_agents", Object.keys(workerChoices).length === 0 ? {} : { choices: { ...workerChoices } });
         }}
         onAskArchitect={async (text, context) => {
-          await run("send_team_message", architectMessage(text, context));
+          await message(architectMessage(text, context), false);
         }}
         onDismissFinding={async (finding, reason) => {
           await run("dismiss_skeptic_finding", need(dismissRequest(subject, finding, reason), "There is no change to note it on."));
@@ -224,7 +256,7 @@ export function StudioPage(props: StudioPageProps) {
           );
         }}
         onGesture={async (gesture) => {
-          await run("send_team_message", gestureMessage(subject, gesture));
+          await message(gestureMessage(subject, gesture), false);
         }}
         onSaveLayout={(viewKey, viewLayoutJson) => {
           void (async () => {

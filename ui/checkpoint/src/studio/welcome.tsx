@@ -26,7 +26,7 @@ export function Welcome({
   const fieldId = useId();
   const hintId = useId();
   const trimmed = goal.trim();
-  useUnsentDraft(trimmed !== "");
+  useUnsentDraft("First goal", goal);
   const send = async () => {
     setSending(true);
     setFailure(undefined);

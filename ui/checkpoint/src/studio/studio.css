@@ -1946,8 +1946,14 @@ button.studio-doc-ref:focus-visible {
 
 /* ---------- One surface at a time (below 1080px) ---------- */
 
-.studio[data-surfaces="single"] .studio-body {
+.studio[data-surfaces="single"] .studio-body,
+.studio[data-rail="maximized"] .studio-body {
   grid-template-columns: minmax(0, 1fr);
+}
+
+/* A maximized rail takes the whole width; the stage waits behind it. */
+.studio[data-rail="maximized"] .studio-stage {
+  display: none;
 }
 
 .studio[data-surfaces="single"] .studio-rail {

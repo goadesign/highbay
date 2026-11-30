@@ -39,7 +39,7 @@ export function StepActions({ studio, flow, step, onSend, onClose }: StepActions
   // Words written for a change and not sent yet; a rewording that keeps the
   // step's wording says nothing new.
   const written = words.trim() !== "" && !(change === "reword" && words.trim() === step.summary);
-  useUnsentDraft(change !== undefined && written);
+  useUnsentDraft("Change asked on “" + stepName(step) + "”", change !== undefined && written ? words : "");
 
   // The panel opens on the keyboard: its first choice takes it.
   useEffect(() => {

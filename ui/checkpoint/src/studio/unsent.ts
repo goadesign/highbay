@@ -1,38 +1,54 @@
-// unsent.ts warns the user before they leave or reload the page while words
-// they wrote in the Studio are not sent yet: a first goal, a new change, an
-// answer to a decision, a change asked for on a step, a question about the
-// system's diagram. The browser asks whether to leave; nothing is saved.
+// unsent.ts keeps track of the words the user wrote in the Studio and did
+// not send yet: a first goal, a new change, an answer to a decision, a
+// change asked for on a step, a question about the system's diagram. While
+// any part holds such words, the browser asks before the page is left or
+// reloaded, and the page can list them (when the session ends, so that the
+// user can copy them) or hold a new link until they are dealt with.
 
 import { useEffect } from "react";
 
-// unsentDrafts counts the parts of the Studio that hold words not sent.
-let unsentDrafts = 0;
+// UnsentDraft is words written and not sent, with what they are.
+export interface UnsentDraft {
+  readonly label: string;
+  readonly words: string;
+}
+
+// drafts holds each part's unsent words by the part's own key.
+const drafts = new Map<symbol, UnsentDraft>();
+
+// unsentDrafts lists the words the user wrote in the Studio and did not
+// send, in the order the parts started holding them.
+export function unsentDrafts(): readonly UnsentDraft[] {
+  return [...drafts.values()];
+}
 
 // warnBeforeLeaving asks the browser to confirm leaving the page while any
 // part of the Studio holds words not sent.
 function warnBeforeLeaving(event: BeforeUnloadEvent): void {
-  if (unsentDrafts > 0) {
+  if (drafts.size > 0) {
     event.preventDefault();
   }
 }
 
-// useUnsentDraft counts the calling part of the Studio as holding words not
-// sent while unsent is true. The browser warns before leaving the page as
-// long as one part does.
-export function useUnsentDraft(unsent: boolean): void {
+// useUnsentDraft records the calling part's words, named by label, while
+// they are not blank; the browser warns before leaving the page as long as
+// one part holds words.
+export function useUnsentDraft(label: string, words: string): void {
+  const unsent = words.trim() !== "";
   useEffect(() => {
     if (!unsent) {
       return;
     }
-    unsentDrafts += 1;
-    if (unsentDrafts === 1) {
+    const key = Symbol(label);
+    drafts.set(key, { label, words: words.trim() });
+    if (drafts.size === 1) {
       window.addEventListener("beforeunload", warnBeforeLeaving);
     }
     return () => {
-      unsentDrafts -= 1;
-      if (unsentDrafts === 0) {
+      drafts.delete(key);
+      if (drafts.size === 0) {
         window.removeEventListener("beforeunload", warnBeforeLeaving);
       }
     };
-  }, [unsent]);
+  }, [unsent, label, words]);
 }

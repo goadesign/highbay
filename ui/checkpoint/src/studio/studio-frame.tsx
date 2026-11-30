@@ -166,6 +166,11 @@ export interface StudioFrameProps {
   rail?: React.ReactNode;
   menu?: React.ReactNode;
   onOpenTerminal?: (role: TeamRoleState, invoker: HTMLElement) => void;
+  // railWidth is the width in pixels the user gave the rail, null for the
+  // Studio's own. railMaximized gives the rail the whole width of a wide
+  // screen, as the conversation asks when the user maximizes it.
+  railWidth?: number | null;
+  railMaximized?: boolean;
   // onWriteBaselineLayout runs when the user asks to write the arrangement
   // of the repository's diagram to diagram/layout.json. The System view
   // offers it only for the design in the repository with an arrangement
@@ -205,6 +210,8 @@ export function StudioFrame({
   rail,
   menu,
   onOpenTerminal,
+  railWidth = null,
+  railMaximized = false,
 }: StudioFrameProps) {
   const [view, setView] = useState<StudioView>("flows");
   const subjectId = subject.change?.change_id ?? "repository_head";
@@ -239,6 +246,19 @@ export function StudioFrame({
   const [railOpen, setRailOpen] = useState(true);
   const [surface, setSurface] = useState<StudioSurface>("design");
   const stageRef = useRef<HTMLElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
+  // The width the user gave the rail replaces the Studio's own.
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (frame === null) {
+      return;
+    }
+    if (railWidth === null) {
+      frame.style.removeProperty("--studio-rail-width");
+    } else {
+      frame.style.setProperty("--studio-rail-width", railWidth + "px");
+    }
+  }, [railWidth]);
   const teamPillRef = useRef<HTMLButtonElement>(null);
   const viewportWidth = useViewportWidth();
   const stageWidth = useElementWidth(stageRef);
@@ -251,7 +271,7 @@ export function StudioFrame({
   // newChangeDraft is the request for a new change the user is writing in
   // the Workstreams drawer, kept while the drawer is closed.
   const [newChangeDraft, setNewChangeDraft] = useState("");
-  useUnsentDraft(newChangeDraft.trim() !== "");
+  useUnsentDraft("New change request", newChangeDraft);
   const [refused, setRefused] = useState<{ readonly subjectId: string; readonly message: string } | null>(null);
 
   const state = lifecycle(subject);
@@ -444,7 +464,8 @@ export function StudioFrame({
       data-lifecycle={state}
       data-surfaces={arrangement.surfaces}
       data-split={arrangement.split}
-      data-rail={railOpen ? "open" : "collapsed"}
+      ref={frameRef}
+      data-rail={railMaximized && !single ? "maximized" : railOpen ? "open" : "collapsed"}
       data-surface={single ? surface : undefined}
     >
       <header className="studio-bar" aria-label="Studio">
@@ -613,7 +634,7 @@ export function StudioFrame({
           )}
         </main>
         <aside id={railId} className="studio-rail" aria-label="Team" hidden={single && surface === "design"}>
-          {single || railOpen ? (
+          {single || railOpen || railMaximized ? (
             <>
               {rail !== undefined && !(single && surface === "terminals") && (
                 <div className="studio-rail-conversation">{rail}</div>
