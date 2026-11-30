@@ -166,9 +166,17 @@ function AskAboutIt({ name, onAsk }: { name: string; onAsk: (question: string) =
         className="highbay-input studio-contract-question"
         rows={3}
         value={question}
+        readOnly={sending}
         onChange={(event) => {
           setQuestion(event.target.value);
           setSent(false);
+        }}
+        onKeyDown={(event) => {
+          // Cmd+Enter or Ctrl+Enter sends, as in the composer.
+          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+            event.preventDefault();
+            event.currentTarget.form?.requestSubmit();
+          }
         }}
       />
       {sending && (

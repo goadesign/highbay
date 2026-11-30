@@ -11,15 +11,18 @@ const { navigate, evaluate, setViewport } = require("./browser_harness.cjs");
 // startChecks mounts the welcome fixture (1_empty_welcome), the building
 // fixture (7_building_slices) and the verified one (8_verified_day2_diff)
 // at a 1440x900 window, and reports:
-//   - welcome: what the stage said while the first goal was sent, why it
+//   - welcome: what the stage said while the first goal was sent (and
+//     whether the goal could be edited meanwhile), why it
 //     was refused and whether the goal was kept, whether the field was
 //     cleared once the goal was taken, and what the page was handed; and,
 //     with the first draft's check failed, the progress line and whether
 //     the check's details are offered;
 //   - new_change: whether the request being written survives closing the
-//     drawer, what the form said while it was sent and refused, whether the
-//     form closed once it was taken, whether Cancel discards the request,
-//     and what the page was handed;
+//     drawer, what the form said while it was sent (also after closing and
+//     opening the drawer, whether the request could be edited, and how many
+//     were sent after a second press) and refused, whether the form closed
+//     once it was taken, whether Cancel discards the request, and what the
+//     page was handed;
 //   - queue: the drawer's Queue build on an agreed change, and what the
 //     page was handed;
 //   - passed: the drawer's groups once the open build passed;
@@ -83,6 +86,7 @@ async function startChecks(tab, page, fixtureText) {
   await type(".studio-welcome-goal", goal);
   await submit(".studio-welcome button[type=submit]");
   facts.welcome.while_sent = await text(".studio-welcome-sending");
+  facts.welcome.readonly_while_sent = await evaluate(tab, "document.querySelector('.studio-welcome-goal').readOnly");
   await reply("the Architect is not running");
   facts.welcome.refused = await text(".studio-welcome [role=alert]");
   facts.welcome.kept = await value(".studio-welcome-goal");
@@ -121,6 +125,17 @@ async function startChecks(tab, page, fixtureText) {
   await hold();
   await submit(".studio-new-change-send");
   facts.new_change.while_sent = await text(".studio-new-change-sending");
+  // Closing and opening the drawer while the request is sent keeps saying
+  // so, keeps the request as it was sent, and sends it no second time.
+  await escape(".studio-workstreams-drawer");
+  await click(".studio-workstreams");
+  facts.new_change.sending_after_reopen = await text(".studio-new-change-sending");
+  facts.new_change.readonly_while_sent = await evaluate(tab, "document.querySelector('.studio-new-change-text').readOnly");
+  await submit(".studio-new-change-send");
+  facts.new_change.sent_while_sending = await evaluate(
+    tab,
+    "window.studioProto.actions.filter((action) => action.startsWith('new-change:')).length"
+  );
   await reply("the Architect is busy");
   facts.new_change.refused = await text(".studio-new-change-form [role=alert]");
   facts.new_change.kept = await value(".studio-new-change-text");

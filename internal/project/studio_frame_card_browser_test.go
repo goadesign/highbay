@@ -42,7 +42,15 @@ type studioFrameCard struct {
 	Proposal struct {
 		AdoptDisabled string `json:"adopt_disabled"`
 		Wait          string `json:"wait"`
+		OverviewOpen  bool   `json:"overview_open"`
+		Questions     int    `json:"questions"`
 	} `json:"proposal"`
+	// Agreed is an agreed card that kept a question of its agreed revision.
+	Agreed struct {
+		OverviewOpen         bool `json:"overview_open"`
+		Questions            int  `json:"questions"`
+		OverviewOpenOnReview bool `json:"overview_open_on_review"`
+	} `json:"agreed"`
 	// Errors lists what failed on the page meanwhile.
 	Errors []string `json:"errors"`
 }
@@ -73,4 +81,10 @@ func checkStudioFrameCard(t *testing.T, c studioFrameCard) {
 
 	assert.Equal(t, "true", c.Proposal.AdoptDisabled)
 	assert.Contains(t, c.Proposal.Wait, "1 question in the earlier card format")
+	assert.True(t, c.Proposal.OverviewOpen, "the reviewed proposal's overview opens on its question")
+	assert.Equal(t, 1, c.Proposal.Questions)
+
+	assert.False(t, c.Agreed.OverviewOpen, "an agreed card has no question left to settle")
+	assert.Zero(t, c.Agreed.Questions)
+	assert.True(t, c.Agreed.OverviewOpenOnReview, "reviewing the proposal kept the agreed revision's closed overview")
 }

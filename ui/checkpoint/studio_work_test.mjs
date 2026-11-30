@@ -51,7 +51,8 @@ test("an agreed change that nothing builds says what gets its build going", () =
   assert.deepEqual(model.primaryAction(paused), { kind: "resume_builds" });
 
   // The queue tried and failed to start it: the reason is kept, and the
-  // queue retries by itself, so the button has nothing to do.
+  // queue skips it until it is moved or agreed again. The notice offers the
+  // retry; the bar has nothing to do.
   const failed = waiting();
   queue(failed).unshift({ ...entry(failed), last_error: "the base branch moved" });
   assert.deepEqual(model.status(failed).place, {
@@ -96,6 +97,7 @@ test("the card's questions of the earlier format keep the change from being agre
   const asked = fixture("6_ready_to_agree");
   asked.change.ambiguities = [{ id: "q1", question: "Page the on-call lead?", options: ["Yes", "No"] }];
   assert.deepEqual(model.status(asked), { kind: "card_questions", count: 1 });
+  assert.equal(model.lifecycle(asked), "open_decisions", "not ready while card questions remain");
   assert.deepEqual(model.primaryAction(asked), { kind: "agree_and_build", enabled: false });
   // Decisions of the design are said first: they are answered here.
   const both = fixture("4_open_decisions_skeptic");

@@ -8,6 +8,7 @@
 package project
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -36,7 +37,14 @@ type studioFrameDrafts struct {
 		NewChangeDrawerClosed bool `json:"new_change_drawer_closed"`
 		NewChangeCancelled    bool `json:"new_change_cancelled"`
 		AnswerWritten         bool `json:"answer_written"`
+		StepWritten           bool `json:"step_written"`
 	} `json:"unsent"`
+	// Relationship is a question about a relationship picked on the diagram.
+	Relationship struct {
+		AskedAbout string   `json:"asked_about"`
+		Key        string   `json:"key"`
+		Handed     []string `json:"handed"`
+	} `json:"relationship"`
 	// Errors lists what failed on the page meanwhile.
 	Errors []string `json:"errors"`
 }
@@ -67,4 +75,13 @@ func checkStudioFrameDrafts(t *testing.T, d studioFrameDrafts) {
 	assert.True(t, u.NewChangeDrawerClosed, "a new change kept with the drawer closed")
 	assert.False(t, u.NewChangeCancelled, "a cancelled new change")
 	assert.True(t, u.AnswerWritten, "an answer in the user's own words")
+	assert.True(t, u.StepWritten, "a change asked on a step")
+
+	r := d.Relationship
+	assert.Contains(t, r.AskedAbout, "Ask the Architect about the relationship")
+	if assert.NotEmpty(t, r.Key, "no relationship was picked on the diagram") && assert.Len(t, r.Handed, 1) {
+		prefix := "gesture:ask_architect:relationship:" + r.Key + ":About the relationship "
+		assert.True(t, strings.HasPrefix(r.Handed[0], prefix), r.Handed[0])
+		assert.True(t, strings.HasSuffix(r.Handed[0], ": Why is this call synchronous?"), r.Handed[0])
+	}
 }

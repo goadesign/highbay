@@ -233,14 +233,43 @@ export function StudioFrame({
   const arrangement = stageLayout(viewportWidth, stageWidth, split);
   const railId = useId();
   const statusId = useId();
-  // pressing is true while the request of the bar's button runs; refused
-  // holds why the last one did not go through, for the subject it was about.
-  const [pressing, setPressing] = useState(false);
+  // pressing names the subject whose bar request is running; refused holds
+  // why the last one did not go through, for the subject it was about. Both
+  // belong to their subject: another subject's button is never busy with
+  // it, and a refusal is dropped once another subject is on screen.
+  const [pressing, setPressing] = useState<string | null>(null);
   // newChangeDraft is the request for a new change the user is writing in
   // the Workstreams drawer, kept while the drawer is closed.
   const [newChangeDraft, setNewChangeDraft] = useState("");
   useUnsentDraft(newChangeDraft.trim() !== "");
+  // newChangeSending and newChangeFailure are how the last request for a
+  // new change went. The frame keeps them, so that closing and opening the
+  // drawer again neither forgets a request under way nor sends it twice.
+  const [newChangeSending, setNewChangeSending] = useState(false);
+  const [newChangeFailure, setNewChangeFailure] = useState<string | undefined>(undefined);
+  // sendNewChange sends the request for a new change and reports whether
+  // it was taken. The draft is cleared only if it is still what was sent.
+  const sendNewChange = async (request: string): Promise<boolean> => {
+    if (onNewChange === undefined || newChangeSending) {
+      return false;
+    }
+    setNewChangeSending(true);
+    setNewChangeFailure(undefined);
+    try {
+      await onNewChange(request);
+      setNewChangeDraft((draft) => (draft.trim() === request ? "" : draft));
+      return true;
+    } catch (problem) {
+      setNewChangeFailure(problem instanceof Error ? problem.message : String(problem));
+      return false;
+    } finally {
+      setNewChangeSending(false);
+    }
+  };
   const [refused, setRefused] = useState<{ readonly subjectId: string; readonly message: string } | null>(null);
+  if (refused !== null && refused.subjectId !== subjectId) {
+    setRefused(null);
+  }
 
   const state = lifecycle(subject);
   const current = status(subject);
@@ -309,11 +338,11 @@ export function StudioFrame({
       return;
     }
     const request = barRequest(pressed);
-    if (request === undefined || pressing) {
+    if (request === undefined || pressing === subjectId) {
       return;
     }
     const pressedOn = subjectId;
-    setPressing(true);
+    setPressing(pressedOn);
     setRefused(null);
     void (async () => {
       try {
@@ -321,7 +350,7 @@ export function StudioFrame({
       } catch (problem) {
         setRefused({ subjectId: pressedOn, message: problem instanceof Error ? problem.message : String(problem) });
       } finally {
-        setPressing(false);
+        setPressing((running) => (running === pressedOn ? null : running));
       }
     })();
   };
@@ -481,7 +510,7 @@ export function StudioFrame({
         )}
         <div className="studio-bar-end">
           <StatusText id={statusId} current={current} onShowDecisions={showDecisions} />
-          <PrimaryButton action={action} current={current} describedBy={statusId} busy={pressing} onPress={pressBar} />
+          <PrimaryButton action={action} current={current} describedBy={statusId} busy={pressing === subjectId} onPress={pressBar} />
           {!single && (
             <Button
               ref={teamPillRef}
@@ -514,9 +543,11 @@ export function StudioFrame({
                         onOpenChange(changeId);
                       }
                 }
-                onNewChange={onNewChange}
+                onNewChange={onNewChange === undefined ? undefined : sendNewChange}
                 newChangeDraft={newChangeDraft}
                 onNewChangeDraft={setNewChangeDraft}
+                newChangeSending={newChangeSending}
+                newChangeFailure={newChangeFailure}
                 onSetBuildQueue={onSetBuildQueue}
                 onSetBuildPaused={onSetBuildPaused}
                 onDropBuild={onDropBuild}
@@ -547,13 +578,16 @@ export function StudioFrame({
               />
             </div>
           )}
-          {!welcome && <ChangeOverview key={subjectId} subject={subject} />}
+          {!welcome && (
+            <ChangeOverview key={subjectId + "/" + (subject.studio.request_revision ?? "")} subject={subject} />
+          )}
           {refused !== null && refused.subjectId === subjectId && (
             <p className="studio-change-error studio-bar-refused" role="alert">
               That did not go through: {refused.message}
             </p>
           )}
           <StageNotices
+            key={subjectId}
             subject={subject}
             current={current}
             onTryLive={(button) => openDrawer("live", button)}

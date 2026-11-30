@@ -18,24 +18,28 @@ import (
 // drawer's groups once the open build passed (Passed).
 type studioFrameStart struct {
 	Welcome struct {
-		WhileSent      string   `json:"while_sent"`
-		Refused        string   `json:"refused"`
-		Kept           string   `json:"kept"`
-		AfterTaken     string   `json:"after_taken"`
-		Handed         []string `json:"handed"`
-		Expected       []string `json:"expected"`
-		Progress       string   `json:"progress"`
-		DetailsOffered bool     `json:"details_offered"`
+		WhileSent         string   `json:"while_sent"`
+		ReadonlyWhileSent bool     `json:"readonly_while_sent"`
+		Refused           string   `json:"refused"`
+		Kept              string   `json:"kept"`
+		AfterTaken        string   `json:"after_taken"`
+		Handed            []string `json:"handed"`
+		Expected          []string `json:"expected"`
+		Progress          string   `json:"progress"`
+		DetailsOffered    bool     `json:"details_offered"`
 	} `json:"welcome"`
 	NewChange struct {
-		KeptAcrossClose string   `json:"kept_across_close"`
-		WhileSent       string   `json:"while_sent"`
-		Refused         string   `json:"refused"`
-		Kept            string   `json:"kept"`
-		FormAfterTaken  bool     `json:"form_after_taken"`
-		Handed          []string `json:"handed"`
-		Expected        []string `json:"expected"`
-		AfterCancel     string   `json:"after_cancel"`
+		KeptAcrossClose    string   `json:"kept_across_close"`
+		WhileSent          string   `json:"while_sent"`
+		SendingAfterReopen string   `json:"sending_after_reopen"`
+		ReadonlyWhileSent  bool     `json:"readonly_while_sent"`
+		SentWhileSending   int      `json:"sent_while_sending"`
+		Refused            string   `json:"refused"`
+		Kept               string   `json:"kept"`
+		FormAfterTaken     bool     `json:"form_after_taken"`
+		Handed             []string `json:"handed"`
+		Expected           []string `json:"expected"`
+		AfterCancel        string   `json:"after_cancel"`
 	} `json:"new_change"`
 	Queue struct {
 		Agreed   []string `json:"agreed"`
@@ -60,6 +64,7 @@ func checkStudioFrameStart(t *testing.T, s studioFrameStart) {
 
 	const goal = "Open an incident for each paging alert"
 	assert.Equal(t, "Sending to the Architect…", s.Welcome.WhileSent)
+	assert.True(t, s.Welcome.ReadonlyWhileSent, "the goal could be edited while it was sent")
 	assert.Equal(t, "That did not go through: the Architect is not running", s.Welcome.Refused)
 	assert.Equal(t, goal, s.Welcome.Kept, "a refused goal is kept")
 	assert.Empty(t, s.Welcome.AfterTaken, "a taken goal is cleared")
@@ -70,6 +75,9 @@ func checkStudioFrameStart(t *testing.T, s studioFrameStart) {
 	const request = "Page the secondary on-call when nobody acknowledges"
 	assert.Equal(t, request, s.NewChange.KeptAcrossClose, "closing the drawer lost the request")
 	assert.Equal(t, "Sending to the Architect…", s.NewChange.WhileSent)
+	assert.Equal(t, "Sending to the Architect…", s.NewChange.SendingAfterReopen, "the drawer forgot the request under way")
+	assert.True(t, s.NewChange.ReadonlyWhileSent, "the request could be edited while it was sent")
+	assert.Equal(t, 1, s.NewChange.SentWhileSending, "the request was sent twice")
 	assert.Equal(t, "That did not go through: the Architect is busy", s.NewChange.Refused)
 	assert.Equal(t, request, s.NewChange.Kept, "a refused request is kept")
 	assert.False(t, s.NewChange.FormAfterTaken, "the form stays open once its request was taken")

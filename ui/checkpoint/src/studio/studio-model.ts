@@ -74,7 +74,9 @@ export interface StudioWorkspace {
 //   first_frame        the flows of the change exist, its services do not yet
 //   evaluation_failed  the latest draft does not evaluate; the last valid
 //                      design stays on screen
-//   open_decisions     the design evaluates and questions await the user
+//   open_decisions     the design evaluates and questions await the user:
+//                      decisions of the design, or questions of the
+//                      earlier card format
 //   writing_specs      every question is answered; service specifications
 //                      are still being written
 //   updating           the draft is being evaluated, or the evaluation
@@ -205,7 +207,9 @@ export function lifecycle(subject: StudioSubject): Lifecycle {
   if (studio.service_contracts.length === 0) {
     return "first_frame";
   }
-  if (decisionsLeft(studio) > 0) {
+  // Questions of the earlier card format await the user too, though the
+  // Architect answers them by turning them into decisions.
+  if (decisionsLeft(studio) > 0 || (cardRevision(subject)?.ambiguities?.length ?? 0) > 0) {
     return "open_decisions";
   }
   const specs = specProgress(studio);
@@ -341,7 +345,9 @@ export function primaryAction(subject: StudioSubject): PrimaryAction {
     case "merged":
       return { kind: "none" };
     case "queued":
-      // A queue that is not paused starts the build by itself.
+      // A queue that is not paused starts the build in turn. A change it
+      // could not start is skipped until it is moved or agreed again; its
+      // notice offers to retry now.
       return current.place?.paused === true ? { kind: "resume_builds" } : { kind: "none" };
     case "held":
       return { kind: "queue_build" };

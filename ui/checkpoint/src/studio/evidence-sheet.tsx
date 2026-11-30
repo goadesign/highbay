@@ -157,9 +157,10 @@ export function EvidenceSheet({
           <p className="studio-change-detail">{offer.reason}</p>
         ) : (
           <>
-            {shown !== null && (
+            {shown !== null && handler !== undefined && (
               <p className="studio-change-detail studio-evidence-bound">
-                Approving applies to the passed build's run, not to the run shown.
+                {offer.kind === "merge" ? "Merging" : "Approving"} applies to the passed build's run, not to the run
+                shown.
               </p>
             )}
             {handler !== undefined && (

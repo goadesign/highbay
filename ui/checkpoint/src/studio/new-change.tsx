@@ -3,51 +3,39 @@
 // changes already planned or built. The Architect drafts it as a Change
 // Card of its own, which the drawer lists once it is saved.
 
-import React, { useId, useState } from "react";
+import React, { useId } from "react";
 import { Button } from "../components/shadcn";
 
 // NewChangeForm asks for the new change. draft is the request being
 // written, kept by the frame so that it survives closing the drawer; onDraft
-// keeps each edit. onSend sends it and may return a promise: while it runs
-// the form says so, a rejection keeps the request and says why, and once it
-// is taken the draft is cleared and onSent closes the form.
+// keeps each edit. onSend sends it; while it runs (sending) the request
+// cannot be edited, cancelled or sent again, and failure says why the last
+// one was refused, with the request kept. The frame clears the draft once
+// the request is taken.
 export function NewChangeForm({
   draft,
   onDraft,
+  sending,
+  failure,
   onSend,
-  onSent,
   onCancel,
 }: {
   draft: string;
   onDraft: (text: string) => void;
+  sending: boolean;
+  failure?: string;
   onSend: (request: string) => Promise<void> | void;
-  onSent: () => void;
   onCancel: () => void;
 }) {
   const fieldId = useId();
-  const [sending, setSending] = useState(false);
-  const [failure, setFailure] = useState<string | undefined>(undefined);
   const request = draft.trim();
-  const send = async () => {
-    setSending(true);
-    setFailure(undefined);
-    try {
-      await onSend(request);
-      onDraft("");
-      onSent();
-    } catch (problem) {
-      setFailure(problem instanceof Error ? problem.message : String(problem));
-    } finally {
-      setSending(false);
-    }
-  };
   return (
     <form
       className="studio-new-change-form"
       onSubmit={(event) => {
         event.preventDefault();
         if (request !== "" && !sending) {
-          void send();
+          void onSend(request);
         }
       }}
     >
@@ -60,6 +48,7 @@ export function NewChangeForm({
         className="highbay-input studio-new-change-text"
         rows={4}
         value={draft}
+        readOnly={sending}
         onChange={(event) => onDraft(event.target.value)}
         onKeyDown={(event) => {
           // Cmd+Enter or Ctrl+Enter sends, as in the composer.
@@ -74,7 +63,7 @@ export function NewChangeForm({
           Sending to the Architect…
         </p>
       )}
-      {failure !== undefined && (
+      {failure !== undefined && !sending && (
         <p className="studio-change-error" role="alert">
           That did not go through: {failure}
         </p>
@@ -83,7 +72,7 @@ export function NewChangeForm({
         <Button type="submit" className="studio-new-change-send" aria-disabled={request === "" || sending}>
           Send to the Architect
         </Button>
-        <Button variant="ghost" onClick={onCancel}>
+        <Button variant="ghost" className="studio-new-change-cancel" disabled={sending} onClick={onCancel}>
           Cancel
         </Button>
       </div>

@@ -16,13 +16,16 @@ const { navigate, evaluate, setViewport } = require("./browser_harness.cjs");
 //   - held: the change agreed and not in the build queue while another
 //     change's build is open (no Build now), then with no build open;
 //   - paused: first in a paused queue;
-//   - failed: first in the queue, which could not start it;
+//   - failed: first in the queue, which could not start it (whether it
+//     offers to retry while another build is open, and with none open);
 //   - refresh: a plan drafted before an earlier build was stopped;
 //   - incomplete and stopped: a build under way whose setup did not finish,
 //     and whose Builder ended (whether it offered to start the agents);
 //   - restart: restarting a build under way, whether the confirmation
 //     closes once another build is open, and what a merged change offers;
 //   - refused: what the bar says when the page refuses its request;
+//   - scoped: that a change's notice request, restart question, bar request
+//     and refusal stay with that change when another is shown;
 //   - errors: what failed on the page meanwhile.
 async function buildChecks(tab, page, fixtureText) {
   const settle = () => evaluate(tab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
@@ -45,7 +48,18 @@ async function buildChecks(tab, page, fixtureText) {
   const present = (selector) => evaluate(tab, "document.querySelector(" + JSON.stringify(selector) + ") !== null");
   const handed = () => evaluate(tab, "window.studioProto.actions.slice()");
   const fixture = (name) => JSON.parse(fixtureText(name));
-  const facts = { held: {}, paused: {}, failed: {}, refresh: {}, incomplete: {}, stopped: {}, restart: {}, refused: {}, errors: [] };
+  const facts = {
+    held: {},
+    paused: {},
+    failed: {},
+    refresh: {},
+    incomplete: {},
+    stopped: {},
+    restart: {},
+    refused: {},
+    scoped: {},
+    errors: [],
+  };
   const collect = async () => facts.errors.push(...(await evaluate(tab, "window.studioProto.errors.slice()")));
   // bar reads the bar's status line and button.
   const bar = async () => ({ status: await text(".studio-status"), button: await text(".studio-primary") });
@@ -100,8 +114,12 @@ async function buildChecks(tab, page, fixtureText) {
   // First in a queue that could not start it: the notice says why and
   // offers to retry now or to ask the Architect.
   const error = "the base branch moved";
-  const failed = waiting();
-  failed.workspace.changes.build_queue.unshift({ ...entry, last_error: error });
+  const failedWhileOpen = waiting();
+  failedWhileOpen.workspace.changes.build_queue.unshift({ ...entry, last_error: error });
+  await fresh(failedWhileOpen);
+  facts.failed.retry_while_open = await present(".studio-build-retry");
+  const failed = structuredClone(failedWhileOpen);
+  delete failed.workspace.changes.open_build;
   await fresh(failed);
   facts.failed.bar = await bar();
   facts.failed.notice = await text(".studio-build-start");
@@ -166,6 +184,9 @@ async function buildChecks(tab, page, fixtureText) {
   rebuilt.build.build.started_at = "2026-11-29T23:00:00Z";
   await mount(rebuilt);
   facts.restart.asked_after_another_build = await present(".studio-restart-send");
+  // The question asked on the first build does not come back with it.
+  await mount(building);
+  facts.restart.asked_after_build_returned = await present(".studio-restart-send");
   await fresh(building);
   await click(".studio-restart-ask");
   await click(".studio-restart-send");
@@ -187,6 +208,54 @@ async function buildChecks(tab, page, fixtureText) {
   await settle();
   facts.refused.said = await text(".studio-bar-refused");
   facts.refused.busy_after = await evaluate(tab, "document.querySelector('.studio-primary').getAttribute('aria-busy')");
+  await collect();
+
+  // What one change's bar and notices are doing stays with that change.
+  // other is the same moment of another change, as the page mounts it when
+  // the user opens that change.
+  const other = (subject) => {
+    const copy = structuredClone(subject);
+    copy.change.change_id = "chg-other";
+    copy.studio.change_id = "chg-other";
+    if (copy.build !== null) {
+      copy.build.change_id = "chg-other";
+    }
+    return copy;
+  };
+  const settleHeld = () =>
+    evaluate(tab, "(() => { try { window.studioProto.settle(); } catch { /* nothing held */ } })()");
+  // A notice's request under way on one change does not hold the other's.
+  await fresh(incomplete);
+  await evaluate(tab, "window.studioProto.hold = true");
+  await click(".studio-retry-setup");
+  await mount(other(incomplete));
+  facts.scoped.notice_held_on_other = await evaluate(
+    tab,
+    "(document.querySelector('.studio-retry-setup') || { disabled: true }).disabled"
+  );
+  await settleHeld();
+  // A restart asked on one change is not asked again after a visit to
+  // another.
+  await fresh(building);
+  await click(".studio-restart-ask");
+  await mount(other(building));
+  await mount(building);
+  facts.scoped.restart_asked_after_return = await present(".studio-restart-send");
+  // The bar's request under way on one change does not hold the other's
+  // button, and its refusal is gone once another change was shown.
+  const held = waiting();
+  await fresh(held);
+  await evaluate(tab, "window.studioProto.hold = true");
+  await click(".studio-primary");
+  await mount(other(held));
+  facts.scoped.bar_busy_on_other = await evaluate(tab, "document.querySelector('.studio-primary').getAttribute('aria-busy')");
+  await mount(held);
+  await evaluate(tab, "window.studioProto.settle('the build queue is locked')");
+  await settle();
+  facts.scoped.refused_shown = await present(".studio-bar-refused");
+  await mount(other(held));
+  await mount(held);
+  facts.scoped.refused_after_return = await present(".studio-bar-refused");
   await collect();
   return facts;
 }
