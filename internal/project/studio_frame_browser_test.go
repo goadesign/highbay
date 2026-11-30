@@ -92,6 +92,18 @@ type (
 			Closed       bool           `json:"closed"`
 			KeyboardBack bool           `json:"keyboard_back"`
 		} `json:"drawer"`
+		Evidence struct {
+			Bar               string   `json:"bar"`
+			Verdict           string   `json:"verdict"`
+			Scenarios         int      `json:"scenarios"`
+			Binaries          int      `json:"binaries"`
+			Offered           string   `json:"offered"`
+			BarHanded         int      `json:"bar_handed"`
+			KeyboardBack      bool     `json:"keyboard_back"`
+			UnapprovedBar     string   `json:"unapproved_bar"`
+			UnapprovedOffered string   `json:"unapproved_offered"`
+			Handed            []string `json:"handed"`
+		} `json:"evidence"`
 		Revision struct {
 			InForce       []string `json:"in_force"`
 			Blocked       []string `json:"blocked"`
@@ -842,6 +854,22 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 		}, stage.Drawer.Handed)
 		assert.True(t, stage.Drawer.Closed, "Escape leaves the Workstreams drawer open")
 		assert.True(t, stage.Drawer.KeyboardBack, "the keyboard does not go back to the Workstreams button")
+		// The bar's Merge and Approve & Merge open the evidence of the passed
+		// build; the sheet hands the page the request with its fields.
+		land := func(kind, digest string) string {
+			return kind + `:{"request_revision":"` + strings.Repeat("4", 64) + `","candidate_commit":"` +
+				strings.Repeat("b", 40) + `","report_digest":"` + strings.Repeat(digest, 64) + `","target_branch":"main"}`
+		}
+		assert.Equal(t, "Merge…", stage.Evidence.Bar)
+		assert.Equal(t, "Verified: 2 of 2 required scenarios passed in sim.", stage.Evidence.Verdict)
+		assert.Equal(t, 2, stage.Evidence.Scenarios, "scenarios in the evidence")
+		assert.Equal(t, 3, stage.Evidence.Binaries, "service binaries in the evidence")
+		assert.Equal(t, "Merge into main", stage.Evidence.Offered)
+		assert.Zero(t, stage.Evidence.BarHanded, "the bar hands the page a merge without its evidence")
+		assert.True(t, stage.Evidence.KeyboardBack, "the keyboard does not go back to the bar")
+		assert.Equal(t, "Approve & Merge…", stage.Evidence.UnapprovedBar)
+		assert.Equal(t, "Approve and merge into main", stage.Evidence.UnapprovedOffered)
+		assert.Equal(t, []string{land("merge", "d"), land("approve-merge", "d")}, stage.Evidence.Handed)
 		// A revision proposed while the change is built is reviewed or
 		// declined from the revision in force, and adopted, declined or left
 		// from the proposal.

@@ -16,7 +16,14 @@
 // studio-model.ts.
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import type { ConfigureModelPayload, SkepticFindingItem, StudioDecisionItem, StudioDecisionOptionItem } from "../types";
+import type {
+  ApproveAndMergePayload,
+  ConfigureModelPayload,
+  MergeChangePayload,
+  SkepticFindingItem,
+  StudioDecisionItem,
+  StudioDecisionOptionItem,
+} from "../types";
 import { changeShortTitle } from "../components/role-labels";
 import { Badge, Button } from "../components/shadcn";
 import { splitCollapsesRail, stageLayout } from "./stage-layout";
@@ -41,6 +48,7 @@ import { buildMarks } from "./build-overlays";
 import { StageNotices } from "./stage-notices";
 import { type FlowWalk, walkHighlights } from "./step-through";
 import { TeamPanel, TeamStrip } from "./studio-team";
+import { EvidenceSheet } from "./evidence-sheet";
 import { TryLive } from "./try-live";
 import { Workstreams } from "./workstreams";
 import { SystemView } from "./system-view";
@@ -122,6 +130,12 @@ export interface StudioFrameProps {
   onDismissFinding?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
   // onReviewRevision, onAdoptRevision and onDeclineRevision run the requests
   // of the Proposed Revision banner; see RevisionHandlers.
+  // onApproveAndMerge and onMerge run the request of the Verification
+  // Evidence sheet, which the bar's Approve & Merge and Merge open: approve
+  // the passed build's report and merge it, or merge the approval on
+  // record. They may return a promise; a rejection's message is shown.
+  onApproveAndMerge?: (payload: ApproveAndMergePayload) => Promise<void> | void;
+  onMerge?: (payload: MergeChangePayload) => Promise<void> | void;
   onReviewRevision?: (revision: string) => void;
   onAdoptRevision?: (revision: string) => Promise<void> | void;
   onDeclineRevision?: (revision: string) => Promise<void> | void;
@@ -163,6 +177,8 @@ export function StudioFrame({
   onConfigureModel,
   onAskBuilder,
   onDismissFinding,
+  onApproveAndMerge,
+  onMerge,
   onReviewRevision,
   onAdoptRevision,
   onDeclineRevision,
@@ -187,7 +203,8 @@ export function StudioFrame({
   }, []);
   const [split, setSplit] = useState(false);
   // drawer is the drawer open over the stage, if one is.
-  const [drawer, setDrawer] = useState<"workstreams" | "live" | null>(null);
+  const [drawer, setDrawer] = useState<"workstreams" | "live" | "evidence" | null>(null);
+  const evidenceId = useId();
   const tryLiveId = useId();
   const workstreamsButton = useRef<HTMLButtonElement>(null);
   const workstreamsId = useId();
@@ -371,7 +388,19 @@ export function StudioFrame({
         )}
         <div className="studio-bar-end">
           <StatusText id={statusId} current={current} onShowDecisions={showDecisions} />
-          <PrimaryButton action={action} current={current} describedBy={statusId} onPress={onPrimaryAction} />
+          <PrimaryButton
+            action={action}
+            current={current}
+            describedBy={statusId}
+            onPress={(pressed) => {
+              // Landing a change opens its evidence; the sheet sends the request.
+              if (pressed.kind === "approve_and_merge" || pressed.kind === "merge") {
+                setDrawer("evidence");
+              } else {
+                onPrimaryAction?.(pressed);
+              }
+            }}
+          />
           {!single && (
             <Button
               ref={teamPillRef}
@@ -417,6 +446,19 @@ export function StudioFrame({
                 onSetBuildQueue={onSetBuildQueue}
                 onSetBuildPaused={onSetBuildPaused}
                 onDropBuild={onDropBuild}
+              />
+            </div>
+          )}
+          {drawer === "evidence" && (
+            <div id={evidenceId} className="studio-drawer-slot">
+              <EvidenceSheet
+                subject={subject}
+                onClose={() => {
+                  setDrawer(null);
+                  document.querySelector<HTMLElement>(".studio-primary")?.focus();
+                }}
+                onApproveAndMerge={onApproveAndMerge}
+                onMerge={onMerge}
               />
             </div>
           )}
@@ -674,9 +716,9 @@ function primaryLabel(action: Exclude<PrimaryAction, { kind: "none" }>): string 
     case "agree_without_review":
       return "Agree without review";
     case "approve_and_merge":
-      return "Approve & Merge";
+      return "Approve & Merge…";
     case "merge":
-      return "Merge";
+      return "Merge…";
   }
 }
 

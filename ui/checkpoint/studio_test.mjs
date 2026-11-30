@@ -37,6 +37,7 @@ const layout = load("src/studio/stage-layout.ts");
 const builds = load("src/studio/build-overlays.ts");
 const changesModel = load("src/studio/changes-model.ts");
 const liveModel = load("src/studio/live-model.ts");
+const evidence = load("src/studio/evidence-model.ts");
 const { STUDIO_FIXTURES } = load("src/fixtures/index.ts");
 
 // fixture returns a copy of the named fixture that a test may change.
@@ -500,4 +501,118 @@ test("the live target and the model are said in plain words", () => {
   assert.equal(model({ kind: "direct", provider: "anthropic", model_name: "claude-sonnet-5-5" }), "Anthropic · claude-sonnet-5-5");
   assert.equal(model({ kind: "direct", provider: "openai", model_name: "gpt-x" }), "OpenAI · gpt-x");
   assert.equal(model({ kind: "gateway", gateway_addr: "localhost:8090" }), "Model gateway at localhost:8090");
+});
+
+// verifiedRun returns a completed verification run of fixture 8's passed
+// build whose two scenarios passed, as review_verification returns it.
+function verifiedRun() {
+  return {
+    run_id: "run-incidents-002",
+    change_id: "chg-day2-span-filter",
+    request_revision: "4".repeat(64),
+    candidate_commit: "b".repeat(40),
+    suite_commit: "c".repeat(40),
+    accepted_at: "2026-11-29T22:20:00Z",
+    inputs_current: true,
+    test_source: { source: "evaluator" },
+    review: { approval: { state: "available" }, story_context: { state: "not_recorded" } },
+    state: {
+      type: "completed",
+      value: {
+        environment: "sim",
+        suite_id: "incidents",
+        report: {
+          passed: true,
+          suite_failed: false,
+          report_digest: "e".repeat(64),
+          counts: { passed: 2, failed: 0, not_run: 0, harness_error: 0, required: 2 },
+          scenarios: [
+            { id: "filters_spans", outcome: "passed", checks: [{ name: "only error spans", passed: true }] },
+            { id: "keeps_order", outcome: "passed" },
+          ],
+        },
+      },
+    },
+  };
+}
+
+test("the evidence sheet offers the request the bar's status calls for", () => {
+  const merge = (digest) => ({
+    kind: "merge",
+    request: { request_revision: "4".repeat(64), candidate_commit: "b".repeat(40), report_digest: digest, target_branch: "main" },
+  });
+  const reason = (subject) => {
+    const { offer } = evidence.evidenceOf(subject);
+    assert.equal(offer.kind, "none");
+    return offer.reason;
+  };
+
+  // Approved: the approval on record is merged, without the run loaded.
+  const approved = fixture("8_verified_day2_diff");
+  assert.deepEqual(evidence.evidenceOf(approved).offer, merge("d".repeat(64)));
+  assert.equal(evidence.evidenceOf(approved).approval.approved_by, "responder@example.com");
+  const elsewhere = fixture("8_verified_day2_diff");
+  elsewhere.change.approval.candidate_commit = "a".repeat(40);
+  assert.match(reason(elsewhere), /another commit/);
+
+  // Verified: the user approves the report of the passed build's run.
+  const verified = () => {
+    const subject = fixture("8_verified_day2_diff");
+    delete subject.change.approval;
+    subject.workspace.verification = verifiedRun();
+    return subject;
+  };
+  const ready = verified();
+  const shown = evidence.evidenceOf(ready);
+  assert.deepEqual(shown.offer, { kind: "approve_and_merge", request: { ...merge("e".repeat(64)).request } });
+  assert.equal(shown.report.scenarios.length, 2);
+  assert.equal(shown.approval, null);
+
+  // Each reason the approval waits.
+  const unloaded = verified();
+  unloaded.workspace.verification = null;
+  assert.match(reason(unloaded), /not loaded/);
+  const otherRun = verified();
+  otherRun.workspace.verification.run_id = "run-incidents-001";
+  assert.match(reason(otherRun), /not loaded/);
+  assert.equal(evidence.evidenceOf(otherRun).run, null);
+  const outdated = verified();
+  outdated.workspace.verification.inputs_current = false;
+  assert.match(reason(outdated), /verify the build again/);
+  const blocked = verified();
+  blocked.workspace.verification.review.approval = { state: "blocked", reason: "Only the project owner approves." };
+  assert.equal(reason(blocked), "Only the project owner approves.");
+  const unavailable = verified();
+  unavailable.workspace.changes.approval_available = false;
+  assert.match(reason(unavailable), /does not record approvals/);
+  const running = verified();
+  running.workspace.verification.state = { type: "running", value: { started_at: "2026-11-29T22:20:00Z" } };
+  assert.match(reason(running), /not completed/);
+  const noBranch = verified();
+  delete noBranch.workspace.changes.target_branch;
+  assert.match(reason(noBranch), /No branch/);
+
+  // Before the build passes, and once it is merged.
+  const building = verified();
+  building.build.build.taking = { state: "building" };
+  assert.match(reason(building), /not passed/);
+  const merged = fixture("8_verified_day2_diff");
+  merged.build.build.taking = { state: "merged" };
+  assert.equal(reason(merged), "The change is merged.");
+});
+
+test("the verdict of a run is said in plain words", () => {
+  const run = verifiedRun();
+  assert.equal(evidence.verdictWords(run), "Verified: 2 of 2 required scenarios passed in sim.");
+  run.inputs_current = false;
+  run.state.value.report.passed = false;
+  run.state.value.report.counts.passed = 1;
+  assert.equal(evidence.verdictWords(run), "Verification failed: 1 of 2 required scenarios passed in sim (outdated).");
+  run.inputs_current = true;
+  run.state.value.report.suite_failed = true;
+  assert.equal(evidence.verdictWords(run), "The test suite itself failed in sim.");
+  run.state = { type: "not_completed", value: { kind: "execution_failed", stage: "build", summary: "go build failed" } };
+  assert.equal(evidence.verdictWords(run), "The verification did not complete at its build step: go build failed");
+  run.state = { type: "running", value: { started_at: "2026-11-29T22:20:00Z" } };
+  assert.equal(evidence.verdictWords(run), "Being verified since 2026-11-29T22:20:00Z.");
 });

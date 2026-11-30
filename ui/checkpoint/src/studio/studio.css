@@ -1417,6 +1417,48 @@ button.studio-doc-ref:focus-visible {
   font-size: 0.875rem;
 }
 
+/* The Verification Evidence sheet. */
+.studio-evidence-verdict {
+  margin: 0;
+  font-weight: 600;
+}
+
+.studio-evidence-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.2rem 0.75rem;
+  margin: 0;
+}
+
+.studio-evidence-facts dt {
+  color: var(--muted-foreground);
+}
+
+.studio-evidence-facts dd {
+  margin: 0;
+}
+
+.studio-evidence-digest {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.studio-evidence-checks {
+  margin: 0.2rem 0 0;
+  padding-left: 1.1rem;
+}
+
+.studio-evidence-checks [data-passed="false"] {
+  color: var(--destructive);
+}
+
+.studio-evidence-action {
+  display: grid;
+  gap: 0.4rem;
+  justify-items: start;
+}
+
 .studio-revision-banner {
   display: grid;
   gap: 0.3rem;

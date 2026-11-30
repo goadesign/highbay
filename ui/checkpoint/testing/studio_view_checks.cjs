@@ -428,6 +428,11 @@ async function previewOption(tab, expected, split) {
 //     it lists, and what the page was handed when the user stopped it,
 //     asked for a prompt draft on one service and chose another model), and
 //     whether Escape gave the keyboard back to "Try it live";
+//   - evidence: the Verification Evidence sheet the bar opens, on the
+//     verified fixture with its approval on record (the verdict, how many
+//     scenarios and service binaries it lists, the request it offers and
+//     hands the page, and whether Escape gives the keyboard back to the
+//     bar) and with no approval yet (the request it offers and hands);
 //   - checks: the Checks drawer when a decision settles the review note
 //     (how many notes wait for the user, how many can be dismissed, and
 //     what the note says of its decision), and when no decision settles it:
@@ -483,6 +488,7 @@ async function stageChecks(tab, page, fixtureText) {
     live: {},
     checks: {},
     revision: {},
+    evidence: {},
     errors: [],
   };
   const collect = async () => facts.errors.push(...(await evaluate(tab, "window.studioProto.errors.slice()")));
@@ -683,6 +689,33 @@ async function stageChecks(tab, page, fixtureText) {
     .filter((finding) => finding.status === "needs_decision")
     .slice(0, 1)
     .map((finding) => "dismiss:" + finding.id + ":The deploy controller has its own gate");
+  await collect();
+
+  // The Verification Evidence sheet, with the approval on record and
+  // before it.
+  const landing = "window.studioProto.actions.filter((action) => /^(approve-merge|merge):/.test(action))";
+  await fresh(fixture("8_verified_day2_diff"));
+  facts.evidence.bar = await evaluate(tab, "document.querySelector('.studio-primary').textContent");
+  await click(".studio-primary");
+  facts.evidence.verdict = await evaluate(tab, "document.querySelector('.studio-evidence-verdict').textContent");
+  facts.evidence.scenarios = await evaluate(tab, "document.querySelectorAll('.studio-evidence .studio-change').length");
+  facts.evidence.binaries = await evaluate(tab, "document.querySelectorAll('.studio-evidence-binaries dt').length");
+  facts.evidence.offered = await evaluate(tab, "document.querySelector('.studio-evidence-land').textContent");
+  facts.evidence.bar_handed = await evaluate(tab, "window.studioProto.actions.filter((action) => action.startsWith('primary:')).length");
+  await click(".studio-evidence-land");
+  const merged = await evaluate(tab, landing);
+  await evaluate(tab, "document.querySelector('.studio-evidence').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
+  await settle();
+  facts.evidence.keyboard_back = await evaluate(tab, "document.activeElement === document.querySelector('.studio-primary')");
+  const unapproved = fixture("8_verified_day2_diff");
+  delete unapproved.change.approval;
+  unapproved.workspace.verification.review.approval = { state: "available" };
+  await fresh(unapproved);
+  facts.evidence.unapproved_bar = await evaluate(tab, "document.querySelector('.studio-primary').textContent");
+  await click(".studio-primary");
+  facts.evidence.unapproved_offered = await evaluate(tab, "document.querySelector('.studio-evidence-land').textContent");
+  await click(".studio-evidence-land");
+  facts.evidence.handed = [...merged, ...(await evaluate(tab, landing))];
   await collect();
 
   // A revision proposed while the change is built.

@@ -87,6 +87,8 @@ const studioProto: StudioProto = {
           onConfigureModel={(payload) => handed("model:" + JSON.stringify(payload))}
           onAskBuilder={(text, serviceKey) => handed("builder:" + (serviceKey ?? "") + ":" + text)}
           onDismissFinding={(finding, reason) => handed("dismiss:" + finding.id + ":" + reason)}
+          onApproveAndMerge={(payload) => handed("approve-merge:" + JSON.stringify(payload))}
+          onMerge={(payload) => handed("merge:" + JSON.stringify(payload))}
           onReviewRevision={(revision) => actions.push("review:" + revision)}
           onAdoptRevision={(revision) => handed("adopt:" + revision)}
           onDeclineRevision={(revision) => handed("decline:" + revision)}
