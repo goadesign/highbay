@@ -137,7 +137,7 @@ var _ = Design("Studio", func() {
 	root, err := os.OpenRoot(dir)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, root.Close()) })
-	_, err = genpublish.Publish(t.Context(), root, output)
+	_, err = genpublish.Publish(t.Context(), root, c4ClientTestOutputs(output))
 	require.NoError(t, err)
 	require.NoError(t, root.WriteFile("services/gateway/service.go", []byte(`package gateway
 import _ "example.com/studio/gen/gateway/completions"
@@ -161,7 +161,7 @@ type Client interface { Recent(redis.Options) (Statement, error) }
 	assert.NotContains(t, repeated, authored)
 	const ledgerMock = "services/gateway/clients/ledger/mocks/mock_gen.go"
 	assert.Contains(t, string(repeated[ledgerMock]), "Recent(arg0 redis.Options) (owner.Statement, error)")
-	_, err = genpublish.Publish(t.Context(), root, repeated)
+	_, err = genpublish.Publish(t.Context(), root, c4ClientTestOutputs(repeated))
 	require.NoError(t, err)
 	edited, err := root.ReadFile(authored)
 	require.NoError(t, err)
@@ -215,6 +215,19 @@ type Client interface { Recent(redis.Options) (Statement, error) }
 			assert.True(t, diagnosed, "%+v", got.Diagnostics)
 		})
 	}
+}
+
+// c4ClientTestOutputs stages the generated contracts and wrappers consumed by
+// these client tests. The composition test supplies real business factories
+// and builds the generated candidate commands on its own module.
+func c4ClientTestOutputs(sources map[string][]byte) map[string][]byte {
+	files := make(map[string][]byte, len(sources))
+	for name, data := range sources {
+		if !strings.HasPrefix(name, "services/") || strings.Contains(name, "/clients/") {
+			files[name] = data
+		}
+	}
+	return files
 }
 
 // c4HTTPConsumer runs the isolated wire client where business code calls it.

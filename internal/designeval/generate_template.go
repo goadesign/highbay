@@ -26,7 +26,7 @@ type studioGeneration struct {
 
 // c4GeneratorFiles are compiled using the target's own Goa and Model versions.
 //
-//go:embed c4_errors.go c4_external.go c4_generate.go c4_mcp.go c4_mocks.go c4_pulse.go c4_rpc.go c4_types.go c4_union_json.go studio_nodes.go studio_clients.go studio_pulse_links.go
+//go:embed c4_errors.go c4_external.go c4_generate.go c4_mcp.go c4_mocks.go c4_pulse.go c4_rpc.go c4_types.go c4_union_json.go c4_topology.go c4_eval_topology.go c4_eval_externals.go c4_suite_command.go c4_service_command.go studio_nodes.go studio_clients.go studio_pulse_links.go
 var c4GeneratorFiles embed.FS
 
 // c4HTTPContractSource is also compiled into the Studio evaluation program.

@@ -651,6 +651,16 @@ HTTP and MCP generation can run without protobuf tools.
 An HTTP relationship can call typed unary and server-sent event endpoints.
 Multipart and raw-body endpoints require a caller-specific codec, so Studio
 reports any client relationship that selects them.
+
+For each service-backed C4 container, Highbay writes
+`services/<service>/cmd/<service>/main.go` and
+`services/<service>/dependencies_gen.go`. The Builder implements
+`New(ctx, Dependencies)` in the service package. The factory receives the
+clients selected by the design and returns the service and its cleanup
+function. The generated command starts the selected transports and mounts
+`/livez` and `/readyz`. It takes the reserved listener descriptors when
+started by verification.
+
 `generate_code` writes the same files. A Highbay test module's Story table,
 `design/story_tests.go`, is a source file of its design, so regenerating the
 module keeps the tests the table requires (see

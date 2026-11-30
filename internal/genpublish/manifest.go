@@ -156,8 +156,16 @@ func sideOutput(name string) bool {
 		return true
 	}
 	parts := strings.Split(name, "/")
-	if (len(parts) != 5 && len(parts) != 6) || !fs.ValidPath(name) ||
-		parts[0] != "services" || parts[2] != "clients" {
+	if len(parts) < 3 || !fs.ValidPath(name) || parts[0] != "services" {
+		return false
+	}
+	if len(parts) == 3 {
+		return parts[2] == "dependencies_gen.go"
+	}
+	if parts[2] == "cmd" {
+		return len(parts) == 5 && parts[1] == parts[3] && parts[4] == "main.go"
+	}
+	if (len(parts) != 5 && len(parts) != 6) || parts[2] != "clients" {
 		return false
 	}
 	if len(parts) == 6 {

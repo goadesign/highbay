@@ -21,6 +21,8 @@ type (
 	c4Generation struct {
 		// root owns the selected service contract and generated transport.
 		root *expr.RootExpr
+		// model identifies the authored topology before Goa adds protocol services.
+		model *mdl.Model
 		// clients lists the caller-owned client packages from Model.
 		clients studioClients
 		// targets maps Model's client-facing keys to exact Goa service names.
@@ -45,7 +47,7 @@ func newC4Generation(
 	root *expr.RootExpr, model *mdl.Model, resources map[string]c4PulseResource,
 ) (*c4Generation, error) {
 	g := &c4Generation{
-		root: root, clients: make(studioClients),
+		root: root, model: model, clients: make(studioClients),
 		targets:   make(map[string]*expr.ServiceExpr),
 		resources: resources,
 		services:  make(map[string]*expr.ServiceExpr),
@@ -178,6 +180,15 @@ func (g *c4Generation) render(plan *generator.Plan, files []*codegen.File) ([]*c
 		}
 		files = append(files, output...)
 	}
+	topology, err := buildC4Topology(g, g.model)
+	if err != nil {
+		return nil, err
+	}
+	commands, err := g.serviceCommandFiles(plan, topology)
+	if err != nil {
+		return nil, err
+	}
+	files = append(files, commands...)
 	files = append(files, c4Source(importguard.InventoryPath, inventory))
 	return files, nil
 }

@@ -226,7 +226,7 @@ func verifyIncidentClients(t *testing.T, evaluator *Evaluator, redisExecutable s
 	target, err := os.OpenRoot(dir)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, target.Close()) })
-	_, err = genpublish.Publish(t.Context(), target, output)
+	_, err = genpublish.Publish(t.Context(), target, c4ClientTestOutputs(output))
 	require.NoError(t, err)
 
 	require.NoError(t, target.Mkdir("proof", 0o750))
