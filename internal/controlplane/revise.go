@@ -161,6 +161,9 @@ func (c *ControlPlane) ReviseChange(
 	if err != nil {
 		return nil, err
 	}
+	if updated, ok := c.triggerSkepticIfReady(ctx, principal.ID, p.ChangeID); ok {
+		return updated, nil
+	}
 	return c.changeResult(ctx, saved)
 }
 
@@ -259,7 +262,7 @@ func (c *ControlPlane) saveRevision(
 	p *genhighbay.ReviseChangePayload,
 	next storedRevision,
 ) (storedChangeCard, error) {
-	if p.StoryRefreshOpID != nil {
+	if p.StoryRefreshOpID != nil && next.madeFrom != nil {
 		c.draftMu.Lock()
 		defer c.draftMu.Unlock()
 	}
@@ -293,7 +296,7 @@ func (c *ControlPlane) saveRevision(
 		next.architecture, next.systemEval, next.goMod, next.madeFrom = latest.architecture, latest.systemEval, latest.goMod, latest.madeFrom
 		next.card.Stories = storySummaryItemsOrNil(next.stories)
 	}
-	if p.StoryRefreshOpID != nil {
+	if p.StoryRefreshOpID != nil && next.madeFrom != nil {
 		if err := c.recordRefreshedSnapshot(span, refreshedSnapshot{
 			designSource: next.designSource, designDeps: next.designDeps, stories: next.stories,
 			architecture: next.architecture, systemEval: next.systemEval,
@@ -309,6 +312,13 @@ func (c *ControlPlane) saveRevision(
 		return storedChangeCard{}, genhighbay.MakeUnprocessable(fmt.Errorf("invalid analysis: %w", err))
 	}
 	applyRevisionStudioTransitions(priorRev, &next, p.StoryRefreshOpID != nil)
+	revTargets := cloneRevisionTargets(current.revisionTargets)
+	if next.systemEval != nil {
+		if revTargets == nil {
+			revTargets = make(map[string]map[string]string, 1)
+		}
+		revTargets[next.card.RequestRevision] = allTargetFingerprints(next.systemEval)
+	}
 	carried := carriedAnswers(revisedFrom, current.answers, next.card)
 	saved := storedChangeCard{
 		card:                next.card,
@@ -324,6 +334,7 @@ func (c *ControlPlane) saveRevision(
 		skepticFindings:     next.skepticFindings,
 		decisionAnswers:     next.decisionAnswers,
 		verifiedTransitions: next.verifiedTransitions,
+		revisionTargets:     revTargets,
 		diagramLayouts:      cloneRawMessageMap(current.diagramLayouts),
 		answers:             carried,
 	}
@@ -331,6 +342,7 @@ func (c *ControlPlane) saveRevision(
 	if current.card.Status == StatusConfirmed {
 		saved = current
 		saved.proposed = &next
+		saved.revisionTargets = revTargets
 		saved.answers = carried
 		summary = "Proposed a revision beside the confirmed Change Card (needs the user's adoption)."
 	}

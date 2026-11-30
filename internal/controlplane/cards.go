@@ -132,6 +132,9 @@ type (
 		DecisionAnswers []*genhighbay.DecisionAnswerStateItem `json:"decision_answers,omitempty"`
 		// VerifiedTransitions holds chronological verified Decision transitions.
 		VerifiedTransitions []designeval.VerifiedDecisionTransition `json:"verified_transitions,omitempty"`
+		// RevisionTargets maps each 4-layer request_revision saved on this card to
+		// its target_key -> fingerprint map for Skeptic carry-forward.
+		RevisionTargets map[string]map[string]string `json:"revision_targets,omitempty"`
 		// DiagramLayouts maps C4 view_key to saved ViewLayout JSON objects.
 		DiagramLayouts map[string]json.RawMessage `json:"diagram_layouts,omitempty"`
 		// SavedAt is when save last wrote the file. It sits outside Card so
@@ -323,6 +326,7 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 		skepticFindings:     cloneSkepticFindings(f.SkepticFindings),
 		decisionAnswers:     cloneDecisionAnswers(f.DecisionAnswers),
 		verifiedTransitions: slices.Clone(f.VerifiedTransitions),
+		revisionTargets:     cloneRevisionTargets(f.RevisionTargets),
 		diagramLayouts:      cloneRawMessageMap(f.DiagramLayouts),
 		savedAt:             f.SavedAt,
 	}
@@ -477,6 +481,7 @@ func (s *cardStore) save(record storedChangeCard) error {
 		SkepticFindings:     cloneSkepticFindings(record.skepticFindings),
 		DecisionAnswers:     cloneDecisionAnswers(record.decisionAnswers),
 		VerifiedTransitions: slices.Clone(record.verifiedTransitions),
+		RevisionTargets:     cloneRevisionTargets(record.revisionTargets),
 		DiagramLayouts:      cloneRawMessageMap(record.diagramLayouts),
 		SavedAt:             time.Now().UTC(),
 	}

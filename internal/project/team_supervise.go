@@ -50,10 +50,12 @@ func (s *Server) Supervise(ctx context.Context, assignments controlplane.Assignm
 	return nil
 }
 
-// assignmentNotice is the fixed text that tells a worker to read its
-// assignment. The guide has none.
+// assignmentNotice is the fixed text that tells a role to read its pending
+// review or build assignment. The guide has none.
 func assignmentNotice(role string) string {
 	switch role {
+	case "skeptic":
+		return "Highbay: a Studio design revision is ready for independent Skeptic review. Use list_changes, get_change, and get_studio_snapshot to inspect the pending revision, then call submit_design_review. Highbay reads no replies."
 	case "builder":
 		return "Highbay: you have an unread assignment. Use list_builder_assignments and get_builder_assignment to read it. Highbay reads no replies."
 	case "test_writer":

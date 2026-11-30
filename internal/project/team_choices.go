@@ -94,6 +94,15 @@ func (s *Server) resolveChoices(
 	saved := s.state.Record.SavedChoices
 	s.state.mu.Unlock()
 	choices := make(map[string]*genhighbay.RoleAgentChoice, len(roster))
+	seed := make(map[string]*genhighbay.RoleAgentChoice, len(roster)+2)
+	if guideSaved, ok := saved["guide"]; ok && guideSaved.Client != "" {
+		g := genhighbay.RoleAgentChoice(guideSaved)
+		seed["guide"] = &g
+	}
+	if builderSaved, ok := saved["builder"]; ok && builderSaved.Client != "" {
+		b := genhighbay.RoleAgentChoice(builderSaved)
+		seed["builder"] = &b
+	}
 	for _, role := range roster {
 		selected, explicit := requested[role.Role]
 		if !explicit {
@@ -101,13 +110,14 @@ func (s *Server) resolveChoices(
 			if installedChoice(&preference, options) {
 				selected = &preference
 			} else {
-				selected = defaultChoice(role.Role, options, choices)
+				selected = defaultChoice(role.Role, options, seed)
 			}
 		}
 		if selected == nil {
 			return nil, genhighbay.MakeTeamUnavailable(errors.New("install a supported coding agent, then start the agents again"))
 		}
 		choices[role.Role] = selected
+		seed[role.Role] = selected
 	}
 	return choices, nil
 }
@@ -174,13 +184,19 @@ func installedChoice(choice *genhighbay.RoleAgentChoice, options []*genhighbay.I
 }
 
 // defaultChoice prefers separate families when available and reuses the sole
-// installed agent for both worker roles.
+// installed agent when only one family is installed.
 func defaultChoice(
 	role string, options []*genhighbay.InstalledAgentOption, selected map[string]*genhighbay.RoleAgentChoice,
 ) *genhighbay.RoleAgentChoice {
 	preferred := "codex"
 	var already string
-	if role == "test_writer" {
+	switch role {
+	case "skeptic":
+		preferred = "claude"
+		if guide := selected["guide"]; guide != nil {
+			already = guide.Client
+		}
+	case "test_writer":
 		preferred = "claude"
 		if builder := selected["builder"]; builder != nil {
 			already = builder.Client
@@ -252,9 +268,9 @@ func workerRole(role string) bool {
 	return role == "builder" || role == "test_writer"
 }
 
-// choiceRole handles the optional explicit guide choice and both worker roles.
+// choiceRole handles optional explicit design roles (guide, skeptic) and both worker roles.
 func choiceRole(role string) bool {
-	return workerRole(role) || role == "guide"
+	return workerRole(role) || role == "guide" || role == "skeptic"
 }
 
 // knownNotice closes the persisted dismissal set.

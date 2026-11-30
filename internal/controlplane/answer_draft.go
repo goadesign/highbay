@@ -57,6 +57,16 @@ type (
 // revision, on the proposal when one waits and on out otherwise. A saved
 // design source that does not decode is an error.
 func reportLatest(record storedChangeCard, out *genhighbay.ChangeCardResult) error {
+	if record.skepticStatus != "" {
+		s := record.skepticStatus
+		out.SkepticStatus = &s
+	}
+	if len(record.skepticFindings) > 0 || record.skepticStatus != "" {
+		out.SkepticFindings = cloneSkepticFindings(record.skepticFindings)
+		if out.SkepticFindings == nil {
+			out.SkepticFindings = []*genhighbay.SkepticFindingItem{}
+		}
+	}
 	if record.proposed == nil {
 		out.DraftAnswers, out.PendingAnswers = record.answers.views(out.Ambiguities)
 		return nil

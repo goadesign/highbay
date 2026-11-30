@@ -223,8 +223,8 @@ func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) 
 				state.State = "error"
 			}
 		}
-	case role.Role == "guide" && o.present(now, role.Handle):
-		// A guide session outside herdr-core is known only through Chorus.
+	case (role.Role == "guide" || role.Role == "skeptic") && o.present(now, role.Handle):
+		// A design role session outside herdr-core is known only through Chorus.
 		state.State = "working"
 		if o.watching(role.Handle) {
 			state.State = "waiting"
@@ -304,12 +304,13 @@ func (o *teamObservation) applyRoleActivity(state *genhighbay.TeamRoleState) {
 	}
 }
 
-// clearGuideActivityIfWaiting prevents an idle managed guide's last step
-// carrying into its next turn. o.mu is held by terminal observation writers.
+// clearGuideActivityIfWaiting prevents an idle managed guide or skeptic's last
+// step carrying into its next turn. o.mu is held by terminal observation writers.
 func (o *teamObservation) clearGuideActivityIfWaiting(terminal hc.Terminal) {
-	if terminal.Labels[labelRole] == "guide" && terminal.Status != nil &&
+	role := terminal.Labels[labelRole]
+	if (role == "guide" || role == "skeptic") && terminal.Status != nil &&
 		(terminal.Status.State == "idle" || terminal.Status.State == "done") {
-		delete(o.activity, "guide")
+		delete(o.activity, role)
 	}
 }
 

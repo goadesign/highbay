@@ -111,78 +111,45 @@ func (c *ControlPlane) AnswerDecision(
 		attribute.String("highbay.decision_key", p.DecisionKey),
 	)
 
-	// Serialize message delivery to the Architect with answer persistence so the
-	// card records pending_architect answers in the exact order guide receives them.
+	// Serialize answer persistence with message delivery to the Architect:
+	// persist the revision-bound Decision answer under c.mu BEFORE sending any
+	// team message so a concurrent revision can never leave a delivered
+	// instruction whose answer failed checkLatestRevision.
 	c.answerSends.Lock()
 	defer c.answerSends.Unlock()
-
-	c.mu.RLock()
-	record, exists, err := c.cards.load(p.ChangeID)
-	c.mu.RUnlock()
-	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "load change card")
-		return nil, err
-	}
-	if !exists {
-		return nil, genhighbay.MakeNotFound(fmt.Errorf("unknown change_id %q", p.ChangeID))
-	}
-	if record.owner != principal.ID {
-		return nil, genhighbay.MakeForbidden(fmt.Errorf("principal %q is not the owner of change_id %q", principal.ID, p.ChangeID))
-	}
-	if err := checkLatestRevision(record, p.RequestRevision); err != nil {
-		return nil, err
-	}
-	latest := record.latest()
-	if latest.systemEval == nil {
-		return nil, genhighbay.MakeNotFound(fmt.Errorf("change_id %q has no evaluated 4-layer Studio decisions", p.ChangeID))
-	}
-	decision := findDecision(latest.systemEval.Decisions, p.DecisionKey)
-	if decision == nil {
-		return nil, genhighbay.MakeNotFound(fmt.Errorf("unknown decision_key %q on change_id %q", p.DecisionKey, p.ChangeID))
-	}
-
-	status, verifiedAt, notifyArchitect := classifyDecisionAnswer(record, latest, decision, p.SeenRevision, p.Answer)
-	if notifyArchitect {
-		gesture := "ask_architect"
-		rev := latest.card.RequestRevision
-		msgText := fmt.Sprintf(
-			"Decision %q (%s): apply answer %q in the 4-layer draft, run refresh_story, and call revise_change.",
-			decision.Key, decision.Prompt, p.Answer,
-		)
-		var ctxUnion genhighbay.Context
-		ctxUnion.SetStudioKey(&genhighbay.StudioKeyContext{
-			ChangeID:        &p.ChangeID,
-			RequestRevision: &rev,
-			TargetKind:      "decision",
-			TargetKey:       decision.Key,
-			Gesture:         &gesture,
-		})
-		if _, err := postTeamMessage(ctx, team, &genhighbay.SendTeamMessagePayload{
-			To:      "guide",
-			Text:    msgText,
-			Context: ctxUnion,
-		}, nil); err != nil {
-			return nil, err
-		}
-	}
 
 	c.mu.Lock()
 	current, exists, err := c.cards.load(p.ChangeID)
 	if err != nil {
 		c.mu.Unlock()
 		span.RecordError(err)
-		span.SetStatus(codes.Error, "reload change card")
+		span.SetStatus(codes.Error, "load change card")
 		return nil, err
 	}
 	if !exists {
 		c.mu.Unlock()
 		return nil, genhighbay.MakeNotFound(fmt.Errorf("unknown change_id %q", p.ChangeID))
 	}
+	if current.owner != principal.ID {
+		c.mu.Unlock()
+		return nil, genhighbay.MakeForbidden(fmt.Errorf("principal %q is not the owner of change_id %q", principal.ID, p.ChangeID))
+	}
 	if err := checkLatestRevision(current, p.RequestRevision); err != nil {
 		c.mu.Unlock()
 		return nil, err
 	}
+	latest := current.latest()
+	if latest.systemEval == nil {
+		c.mu.Unlock()
+		return nil, genhighbay.MakeNotFound(fmt.Errorf("change_id %q has no evaluated 4-layer Studio decisions", p.ChangeID))
+	}
+	decision := findDecision(latest.systemEval.Decisions, p.DecisionKey)
+	if decision == nil {
+		c.mu.Unlock()
+		return nil, genhighbay.MakeNotFound(fmt.Errorf("unknown decision_key %q on change_id %q", p.DecisionKey, p.ChangeID))
+	}
+
+	status, verifiedAt, notifyArchitect := classifyDecisionAnswer(current, latest, decision, p.SeenRevision, p.Answer)
 	item := &genhighbay.DecisionAnswerStateItem{
 		DecisionKey:        p.DecisionKey,
 		Answer:             p.Answer,
@@ -201,8 +168,33 @@ func (c *ControlPlane) AnswerDecision(
 		span.SetStatus(codes.Error, "save decision answer")
 		return nil, err
 	}
-	latestRev := current.latest().card.RequestRevision
+	latestRev := latest.card.RequestRevision
+	decisionPrompt := decision.Prompt
+	decisionKey := decision.Key
 	c.mu.Unlock()
+
+	if notifyArchitect {
+		gesture := "ask_architect"
+		msgText := fmt.Sprintf(
+			"Decision %q (%s): apply answer %q in the 4-layer draft, run refresh_story, and call revise_change.",
+			decisionKey, decisionPrompt, p.Answer,
+		)
+		var ctxUnion genhighbay.Context
+		ctxUnion.SetStudioKey(&genhighbay.StudioKeyContext{
+			ChangeID:        &p.ChangeID,
+			RequestRevision: &latestRev,
+			TargetKind:      "decision",
+			TargetKey:       decisionKey,
+			Gesture:         &gesture,
+		})
+		if _, err := postTeamMessage(ctx, team, &genhighbay.SendTeamMessagePayload{
+			To:      "guide",
+			Text:    msgText,
+			Context: ctxUnion,
+		}, nil); err != nil {
+			return nil, err
+		}
+	}
 
 	return c.GetStudioSnapshot(ctx, &genhighbay.GetStudioSnapshotPayload{
 		ChangeID:        &p.ChangeID,
@@ -263,22 +255,44 @@ func (c *ControlPlane) SubmitDesignReview(
 	latestRev := latest.card.RequestRevision
 	isExactLatest := p.ReviewedRevision == latestRev
 
-	var reviewedEval *designeval.SystemEvaluation
-	switch {
-	case isExactLatest:
-		reviewedEval = latest.systemEval
-	case p.ReviewedRevision == record.card.RequestRevision:
-		reviewedEval = record.systemEval
+	beforeTargets, hasBeforeTargets := record.revisionTargets[p.ReviewedRevision]
+	knownRevision := hasBeforeTargets
+	if !knownRevision {
+		switch {
+		case isExactLatest:
+			knownRevision = true
+			if latest.systemEval != nil {
+				beforeTargets = allTargetFingerprints(latest.systemEval)
+				hasBeforeTargets = true
+			}
+		case p.ReviewedRevision == record.card.RequestRevision:
+			knownRevision = true
+			if record.systemEval != nil {
+				beforeTargets = allTargetFingerprints(record.systemEval)
+				hasBeforeTargets = true
+			}
+		}
+	}
+	if !knownRevision {
+		return nil, genhighbay.MakeUnprocessable(fmt.Errorf(
+			"reviewed_revision %q does not belong to change_id %q",
+			p.ReviewedRevision, p.ChangeID,
+		))
 	}
 
-	mergedFindings := mergeSubmittedSkepticFindings(
+	afterTargets := allTargetFingerprints(latest.systemEval)
+	mergedFindings, err := mergeSubmittedSkepticFindings(
 		latest.skepticFindings,
 		p.Findings,
 		p.ReviewedRevision,
-		reviewedEval,
-		latest.systemEval,
+		beforeTargets,
+		afterTargets,
+		hasBeforeTargets,
 		isExactLatest,
 	)
+	if err != nil {
+		return nil, genhighbay.MakeUnprocessable(err)
+	}
 	if latest.systemEval != nil {
 		linkSkepticFindingsToDecisions(mergedFindings, latest.systemEval.Decisions)
 	}
@@ -517,12 +531,19 @@ func applyRevisionStudioTransitions(prior storedRevision, next *storedRevision, 
 
 // validateStudioAgreementGate enforces the 4-layer System Studio Agreement
 // rules before ConfirmIntent adopts or confirms base: zero evaluation errors or
-// diagnostics, at least one finished Flow when Flows exist, every declared
-// Decision confirmed (or superseded by a later confirmed Decision), every
-// non-stale landed Skeptic needs_decision finding dismissed or addressed by a
-// confirmed Decision, and Skeptic review either finished or explicitly waived
-// while pending/running.
-func validateStudioAgreementGate(base storedRevision, waiveSkeptic bool) (string, error) {
+// diagnostics on declared Services, Containers, Docs, and finished Flows,
+// at least one new/modified finished Flow (or a new/modified Example on an
+// existing finished Flow exercising each changed Day-2 service), every
+// Decision on finished Flows confirmed (or superseded by a later confirmed
+// Decision), every non-stale landed Skeptic needs_decision finding dismissed or
+// addressed by a confirmed Decision, and Skeptic review either finished or
+// explicitly waived while pending/running.
+func validateStudioAgreementGate(
+	base storedRevision,
+	baselineEval *designeval.SystemEvaluation,
+	baselineAuthored map[string]string,
+	waiveSkeptic bool,
+) (string, error) {
 	if base.systemEval == nil {
 		if waiveSkeptic {
 			return "", errors.New("waive_skeptic applies only to 4-layer System Studio revisions with a pending or running Skeptic review")
@@ -533,25 +554,28 @@ func validateStudioAgreementGate(base storedRevision, waiveSkeptic bool) (string
 	if base.systemEval.Outcome == designeval.OutcomeFailed {
 		return "", errors.New("4-layer system design evaluation failed; fix the design compilation errors and run refresh_story before confirming Agreement")
 	}
-	if len(base.systemEval.Diagnostics) > 0 {
-		first := base.systemEval.Diagnostics[0]
+
+	unfinishedFlows := uniqueUnfinishedFlowKeys(base.systemEval.Flows)
+	var blockingDiags []*genhighbay.StudioDesignDiagnosticItem
+	for _, d := range base.systemEval.Diagnostics {
+		if d == nil {
+			continue
+		}
+		if isExemptUnfinishedFlowDiagnostic(d, unfinishedFlows) {
+			continue
+		}
+		blockingDiags = append(blockingDiags, d)
+	}
+	if len(blockingDiags) > 0 {
+		first := blockingDiags[0]
 		return "", fmt.Errorf(
 			"4-layer system design still has %d unresolved diagnostic(s) (first [%s]: %s); ask your Architect to resolve them and revise the change before confirming Agreement",
-			len(base.systemEval.Diagnostics), first.Code, first.Message,
+			len(blockingDiags), first.Code, first.Message,
 		)
 	}
 
-	if len(base.systemEval.Flows) > 0 {
-		hasCompleteFlow := false
-		for _, flow := range base.systemEval.Flows {
-			if flow != nil && flow.Complete {
-				hasCompleteFlow = true
-				break
-			}
-		}
-		if !hasCompleteFlow {
-			return "", errors.New("at least one Studio Flow must reach a complete outcome before confirming Agreement")
-		}
+	if err := checkStudioFlowOrExampleChange(baselineEval, baselineAuthored, base.systemEval, base.designSource); err != nil {
+		return "", err
 	}
 
 	answersByKey := make(map[string]*genhighbay.DecisionAnswerStateItem, len(base.decisionAnswers))
@@ -561,22 +585,18 @@ func validateStudioAgreementGate(base storedRevision, waiveSkeptic bool) (string
 		}
 	}
 	for _, dec := range base.systemEval.Decisions {
-		if dec == nil {
+		if dec == nil || (dec.FlowKey != "" && unfinishedFlows[dec.FlowKey]) {
 			continue
 		}
 		ans := answersByKey[dec.Key]
 		if ans == nil {
 			return "", fmt.Errorf("decision %q (%s) has no recorded answer; choose an option before confirming Agreement", dec.Key, dec.Prompt)
 		}
-		switch ans.Status {
-		case decisionStatusConfirmed:
+		if isDecisionResolvedForAgreement(ans, answersByKey) {
 			continue
+		}
+		switch ans.Status {
 		case decisionStatusSuperseded:
-			if ans.SupersededBy != nil && *ans.SupersededBy != "intervening_edit" {
-				if superseder := answersByKey[*ans.SupersededBy]; superseder != nil && superseder.Status == decisionStatusConfirmed {
-					continue
-				}
-			}
 			return "", fmt.Errorf("decision %q was superseded (%s) and must be reconfirmed before confirming Agreement", dec.Key, cmp.Or(derefStr(ans.SupersededBy), "updated draft"))
 		case decisionStatusOptionsUpdated:
 			return "", fmt.Errorf("decision %q options changed since your answer was recorded; reconfirm your choice before confirming Agreement", dec.Key)
@@ -595,10 +615,8 @@ func validateStudioAgreementGate(base storedRevision, waiveSkeptic bool) (string
 		if f.DismissedReason != nil && strings.TrimSpace(*f.DismissedReason) != "" {
 			continue
 		}
-		if f.AddressedByDecisionKey != nil {
-			if ans := answersByKey[*f.AddressedByDecisionKey]; ans != nil && ans.Status == decisionStatusConfirmed {
-				continue
-			}
+		if f.AddressedByDecisionKey != nil && isDecisionResolvedForAgreement(answersByKey[*f.AddressedByDecisionKey], answersByKey) {
+			continue
 		}
 		return "", fmt.Errorf(
 			"Skeptic finding %q (%s) requires resolution: answer its linked Decision or dismiss it with a reason before confirming Agreement (Agree without review never waives landed findings)",
@@ -623,6 +641,18 @@ func validateStudioAgreementGate(base storedRevision, waiveSkeptic bool) (string
 	default:
 		return "", fmt.Errorf("unknown skeptic_status %q", status)
 	}
+}
+
+// isExemptUnfinishedFlowDiagnostic reports whether d is an unbound Story draft
+// note scoped to an unfinished Flow (exempt from blocking Agreement on finished Flows).
+func isExemptUnfinishedFlowDiagnostic(
+	d *genhighbay.StudioDesignDiagnosticItem,
+	unfinishedFlows map[string]bool,
+) bool {
+	if d.Code != "unresolved_key" && d.Code != "missing_c4_edge" {
+		return false
+	}
+	return d.TargetKey != nil && unfinishedFlows[*d.TargetKey]
 }
 
 // studioCardVersionDigest hashes the Studio-specific fields of record for

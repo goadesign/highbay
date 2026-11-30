@@ -251,6 +251,9 @@ type (
 		decisionAnswers []*genhighbay.DecisionAnswerStateItem
 		// verifiedTransitions holds chronological verified Decision transitions for supersession checks.
 		verifiedTransitions []designeval.VerifiedDecisionTransition
+		// revisionTargets maps each 4-layer request_revision saved on this card to
+		// its target_key -> SHA-256 fingerprint map for Skeptic carry-forward.
+		revisionTargets map[string]map[string]string
 		// diagramLayouts holds saved C4 ViewLayout JSON objects keyed by view_key,
 		// merged into diagram/layout.json at MergeChange.
 		diagramLayouts map[string]json.RawMessage
@@ -947,47 +950,66 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	}
 	card.RequestRevision = rev
 
+	unlockLocks := func() {
+		c.mu.Unlock()
+		if snapshot.madeFrom != nil {
+			c.draftMu.Unlock()
+		}
+	}
 	if snapshot.madeFrom != nil {
 		c.draftMu.Lock()
-		defer c.draftMu.Unlock()
 	}
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	_, exists, err := c.cards.load(p.ChangeID)
 	if err != nil {
+		unlockLocks()
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1SafeFaultSummary(false, cp1FaultStorageRead)))
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "load cp1 change card")
 		return nil, err
 	}
 	if exists {
+		unlockLocks()
 		span.SetAttributes(attribute.String("highbay.public_summary", "Change Card ID already exists (this request did not overwrite the existing Change Card); call get_change or choose a new change_id."))
 		return nil, genhighbay.MakeConflict(fmt.Errorf("change_id %q already exists", p.ChangeID))
 	}
 	if snapshot.madeFrom != nil {
 		if err := c.recordRefreshedSnapshot(span, snapshot); err != nil {
+			unlockLocks()
 			return nil, err
 		}
 	}
+	var revTargets map[string]map[string]string
+	if snapshot.systemEval != nil {
+		revTargets = map[string]map[string]string{
+			rev: allTargetFingerprints(snapshot.systemEval),
+		}
+	}
 	if err := c.cards.save(storedChangeCard{
-		card:          card,
-		owner:         principal.ID,
-		designSource:  snapshot.designSource,
-		designDeps:    snapshot.designDeps,
-		stories:       snapshot.stories,
-		architecture:  snapshot.architecture,
-		systemEval:    snapshot.systemEval,
-		goMod:         snapshot.goMod,
-		madeFrom:      snapshot.madeFrom,
-		skepticStatus: skepticStatus,
+		card:            card,
+		owner:           principal.ID,
+		designSource:    snapshot.designSource,
+		designDeps:      snapshot.designDeps,
+		stories:         snapshot.stories,
+		architecture:    snapshot.architecture,
+		systemEval:      snapshot.systemEval,
+		goMod:           snapshot.goMod,
+		madeFrom:        snapshot.madeFrom,
+		skepticStatus:   skepticStatus,
+		revisionTargets: revTargets,
 	}); err != nil {
+		unlockLocks()
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1SafeFaultSummary(false, cp1FaultStorageSave)))
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "save cp1 change card")
 		return nil, err
 	}
 	c.suppressDraftDropNote(snapshot.madeFrom)
+	unlockLocks()
 	span.SetAttributes(attribute.String("highbay.public_summary", fmt.Sprintf("Proposed Change Card (%s).", status)))
+	if updated, ok := c.triggerSkepticIfReady(ctx, principal.ID, p.ChangeID); ok {
+		return updated, nil
+	}
 	return card, nil
 }
 

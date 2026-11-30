@@ -723,8 +723,8 @@ func validateAgent(actor string, agent agentRecord) error {
 	if !validTeamName(actor) {
 		return errors.New("agent handle must be a Chorus identifier of at most 32 characters")
 	}
-	if agent.Role != "guide" && agent.Role != "builder" && agent.Role != "test_writer" {
-		return errors.New("agent role must be guide, builder or test_writer")
+	if agent.Role != "guide" && agent.Role != "skeptic" && agent.Role != "builder" && agent.Role != "test_writer" {
+		return errors.New("agent role must be guide, skeptic, builder or test_writer")
 	}
 	if !filepath.IsAbs(agent.Folder) || filepath.Clean(agent.Folder) != agent.Folder || strings.ContainsRune(agent.Folder, 0) {
 		return errors.New("agent folder must be an absolute clean directory path")

@@ -31,6 +31,7 @@ func observeChorus(t *testing.T, server *Server, fakes *teamFakes) {
 // kind of page context.
 func TestMessageText(t *testing.T) {
 	guide := teamRole{Role: "guide", Handle: "guide-1"}
+	skeptic := teamRole{Role: "skeptic", Handle: "skeptic-1"}
 	roles := []teamRole{guide, {Role: "builder", Handle: "builder-1"}}
 	change, flow := "refunds", "over-limit"
 	for _, test := range []struct {
@@ -43,6 +44,7 @@ func TestMessageText(t *testing.T) {
 	}{
 		{name: "the whole team", payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "Status?"}, want: "Status?"},
 		{name: "the guide", payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Build refunds"}, want: "@guide-1 Build refunds"},
+		{name: "the skeptic", payload: genhighbay.SendTeamMessagePayload{To: "skeptic", Text: "Check deploy confirmation"}, want: "@skeptic-1 Check deploy confirmation"},
 		{name: "a worker", payload: genhighbay.SendTeamMessagePayload{To: "builder", Text: "Why two commits?"}, want: "@builder-1 Why two commits?"},
 		{
 			name: "a separate new Change Card",
@@ -148,7 +150,7 @@ func TestMessageText(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			got, err := messageText(&test.payload, guide, roles, test.answers, nil)
+			got, err := messageText(&test.payload, guide, skeptic, roles, test.answers, nil)
 			require.NoError(t, err)
 			assert.Equal(t, test.want, got)
 		})
@@ -207,13 +209,20 @@ func TestMessageText(t *testing.T) {
 			want:    "too long",
 		},
 		{
+			name: "studio_key context sent to skeptic",
+			payload: genhighbay.SendTeamMessagePayload{To: "skeptic", Text: "Split area", Context: genhighbay.NewContextStudioKey(
+				&genhighbay.StudioKeyContext{TargetKind: "area", TargetKey: "correlator"},
+			)},
+			want: "Send change authoring messages to the Architect.",
+		},
+		{
 			name:    "a mention that takes the text past what Chorus stores",
 			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: strings.Repeat("a", chorusTextLimit)},
 			want:    "too long",
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := messageText(&test.payload, guide, roles, nil, nil)
+			_, err := messageText(&test.payload, guide, skeptic, roles, nil, nil)
 			assert.Equal(t, "unprocessable", errorName(err))
 			assert.ErrorContains(t, err, test.want)
 		})
@@ -223,7 +232,7 @@ func TestMessageText(t *testing.T) {
 	// characters is as long as one of single-byte characters.
 	for _, character := range []string{"a", "é", "語"} {
 		t.Run("exactly what Chorus stores, of "+character, func(t *testing.T) {
-			got, err := messageText(&genhighbay.SendTeamMessagePayload{To: "team", Text: strings.Repeat(character, chorusTextLimit)}, guide, roles, nil, nil)
+			got, err := messageText(&genhighbay.SendTeamMessagePayload{To: "team", Text: strings.Repeat(character, chorusTextLimit)}, guide, skeptic, roles, nil, nil)
 			require.NoError(t, err)
 			assert.Equal(t, strings.Repeat(character, chorusTextLimit), got)
 		})

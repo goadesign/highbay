@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	genchorus "github.com/goadesign/chorus/gen/view"
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/controlplane"
@@ -467,5 +468,84 @@ func TestAttachGuide(t *testing.T) {
 		var unavailable *genproject.TeamUnavailable
 		require.ErrorAs(t, err, &unavailable)
 		assert.Equal(t, "stopping", unavailable.Cause)
+	})
+}
+
+// TestEnsureSkepticAndDistinctFamilySelection verifies that EnsureSkeptic
+// registers the read-only skeptic in the project folder, prefers a distinct
+// client family from the saved guide choice (falling back to the sole installed
+// family when only one exists), wakes @skeptic in Chorus on pending Studio
+// reviews, and starts a missing skeptic when messaged directly.
+func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
+	t.Run("prefers distinct family from saved guide even when guide uses claude", func(t *testing.T) {
+		server, fakes := teamServer(t)
+		fixtureAssignments(server, false)
+
+		_, err := server.StartAgents(userContext(server.state), map[string]*genhighbay.RoleAgentChoice{
+			"guide": {Client: "claude", Program: "/bin/claude"},
+		})
+		require.NoError(t, err)
+		require.Len(t, fakes.core.runs, 1)
+
+		require.NoError(t, server.EnsureSkeptic(t.Context()))
+		require.Len(t, fakes.core.runs, 2)
+		skepticRun := fakes.core.runs[1]
+		skepticHandle := teamName("skeptic", server.state.Record.ID)
+		assert.Equal(t, "skeptic", skepticRun.Labels[labelRole])
+		assert.Equal(t, server.state.Record.Directory, skepticRun.Cwd)
+		assert.Equal(t, "/bin/codex", skepticRun.Argv[0], "skeptic must choose codex when guide already uses claude")
+		assert.Equal(t, agentRecord{Role: "skeptic", Folder: server.state.Record.Directory}, server.state.Record.Agents[skepticHandle])
+		assert.Equal(t, roleChoice{Client: "codex", Program: "/bin/codex"}, server.state.Record.SavedChoices["skeptic"])
+
+		// Repeated EnsureSkeptic leaves the running skeptic untouched.
+		require.NoError(t, server.EnsureSkeptic(t.Context()))
+		assert.Len(t, fakes.core.runs, 2)
+	})
+
+	t.Run("falls back to sole installed family and posts unread review notice in Chorus", func(t *testing.T) {
+		server, fakes := teamServer(t)
+		server.team.dependencies.DiscoverAgents = func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
+			return []*genhighbay.InstalledAgentOption{
+				{Client: "codex", Program: "/bin/codex", ModelSupported: true},
+			}, nil
+		}
+		server.BindAssignments(func(context.Context) (controlplane.TeamAssignments, error) {
+			return controlplane.TeamAssignments{
+				SkepticHasWork: true,
+				Unread:         []controlplane.AssignmentGeneration{{Role: "skeptic", Generation: "rev-skeptic-1"}},
+			}, nil
+		})
+
+		require.NoError(t, server.EnsureSkeptic(t.Context()))
+		require.Len(t, fakes.core.runs, 1)
+		assert.Equal(t, "/bin/codex", fakes.core.runs[0].Argv[0])
+
+		record, _ := server.currentTeam()
+		skepticHandle := teamName("skeptic", record.ID)
+		channel := "#" + record.Team
+		fakes.chorus.set(func(view *genchorus.SwarmView) {
+			view.Agents = []*genchorus.Agent{{Handle: skepticHandle, Channels: []string{channel}}}
+		})
+		observeChorus(t, server, fakes)
+		server.refreshAssignments(t.Context(), server.team.assignments)
+
+		posts := fakes.chorus.posted()
+		require.Len(t, posts, 1)
+		assert.Contains(t, posts[0].Text, "@"+skepticHandle+" Highbay: a Studio design revision is ready for independent Skeptic review.")
+		assert.Contains(t, posts[0].Text, "submit_design_review")
+	})
+
+	t.Run("messaging @skeptic starts a missing skeptic and delivers the mention", func(t *testing.T) {
+		server, fakes := teamServer(t)
+		fixtureAssignments(server, false)
+
+		msg, err := server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
+			To:   "skeptic",
+			Text: "Double-check rollback confirmation timeout.",
+		}, nil)
+		require.NoError(t, err)
+		require.Len(t, fakes.core.runs, 1)
+		assert.Equal(t, "skeptic", fakes.core.runs[0].Labels[labelRole])
+		assert.Contains(t, msg.Text, "@"+teamName("skeptic", server.state.Record.ID)+" Double-check rollback confirmation timeout.")
 	})
 }

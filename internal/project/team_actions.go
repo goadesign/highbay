@@ -141,6 +141,16 @@ func guideRole(roles []teamRole) (teamRole, bool) {
 	return teamRole{}, false
 }
 
+// skepticRole selects the registered skeptic.
+func skepticRole(roles []teamRole) (teamRole, bool) {
+	for _, role := range roles {
+		if role.Role == "skeptic" {
+			return role, true
+		}
+	}
+	return teamRole{}, false
+}
+
 // userTeamError sanitizes a team failure before the control plane chooses its
 // user-facing transport. A typed team failure becomes the page's step for its
 // cause and stays its error's cause, so a build start can give its own step

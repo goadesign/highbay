@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 )
 
 // This file holds the Checkpoint 1 checks applied to the caller's analysis and
@@ -65,7 +66,11 @@ func (c *ControlPlane) ConfirmIntent(ctx context.Context, p *genhighbay.ConfirmI
 	if p == nil || strings.TrimSpace(p.ChangeID) == "" || strings.TrimSpace(p.RequestRevision) == "" {
 		return nil, genhighbay.MakeUnprocessable(errors.New("change_id and request_revision are required"))
 	}
-	record, changed, err := c.confirm(principal, p)
+	baselineCommit, baselineEval, baselineAuthored, err := c.resolveAgreementBaseline(ctx, principal.ID, p.ChangeID, p.RequestRevision)
+	if err != nil {
+		return nil, err
+	}
+	record, changed, err := c.confirm(principal, p, baselineCommit, baselineEval, baselineAuthored)
 	if err != nil {
 		return nil, err
 	}
@@ -431,10 +436,16 @@ func cp1SafeFaultSummary(revise bool, stage cp1FaultStage) string {
 // c.mu, queues the agreed revision to build, so a later confirmation's pin
 // can never be replaced by an earlier one's. When the queue cannot be saved,
 // the confirmation is still saved and the error says so.
-func (c *ControlPlane) confirm(principal Principal, p *genhighbay.ConfirmIntentPayload) (storedChangeCard, bool, error) {
+func (c *ControlPlane) confirm(
+	principal Principal,
+	p *genhighbay.ConfirmIntentPayload,
+	baselineCommit string,
+	baselineEval *designeval.SystemEvaluation,
+	baselineAuthored map[string]string,
+) (storedChangeCard, bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	record, changed, err := c.confirmLocked(principal, p)
+	record, changed, err := c.confirmLocked(principal, p, baselineCommit, baselineEval, baselineAuthored)
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}
@@ -449,7 +460,13 @@ func (c *ControlPlane) confirm(principal Principal, p *genhighbay.ConfirmIntentP
 // confirmLocked applies a confirm_intent submission; callers hold c.mu. It returns the
 // saved change and true when the submission adopted the proposal or changed
 // the answers or examples, or the unchanged saved change and false.
-func (c *ControlPlane) confirmLocked(principal Principal, p *genhighbay.ConfirmIntentPayload) (storedChangeCard, bool, error) {
+func (c *ControlPlane) confirmLocked(
+	principal Principal,
+	p *genhighbay.ConfirmIntentPayload,
+	baselineCommit string,
+	baselineEval *designeval.SystemEvaluation,
+	baselineAuthored map[string]string,
+) (storedChangeCard, bool, error) {
 	record, ok, err := c.cards.load(p.ChangeID)
 	if err != nil {
 		return storedChangeCard{}, false, err
@@ -490,8 +507,23 @@ func (c *ControlPlane) confirmLocked(principal Principal, p *genhighbay.ConfirmI
 		return storedChangeCard{}, false, genhighbay.MakeConflict(fmt.Errorf("request_revision mismatch for %q: got %q, want %q", p.ChangeID, p.RequestRevision, record.latest().card.RequestRevision))
 	}
 	existing := base.card
+	var effectiveBaseEval *designeval.SystemEvaluation
+	var effectiveBaseAuthored map[string]string
+	switch {
+	case adopting && record.systemEval != nil:
+		decoded, decErr := decodeDesignSource(record.designSource)
+		if decErr != nil {
+			return storedChangeCard{}, false, decErr
+		}
+		effectiveBaseEval = record.systemEval
+		effectiveBaseAuthored = decoded
+	case !adopting && record.card.Status != StatusConfirmed &&
+		baselineCommit != "" && base.madeFrom != nil && base.madeFrom.Start.ProjectCommit == baselineCommit:
+		effectiveBaseEval = baselineEval
+		effectiveBaseAuthored = baselineAuthored
+	}
 
-	effectiveSkepticStatus, err := validateStudioAgreementGate(base, p.WaiveSkeptic)
+	effectiveSkepticStatus, err := validateStudioAgreementGate(base, effectiveBaseEval, effectiveBaseAuthored, p.WaiveSkeptic)
 	if err != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(err)
 	}
@@ -552,6 +584,13 @@ func (c *ControlPlane) confirmLocked(principal Principal, p *genhighbay.ConfirmI
 		return record, false, nil
 	}
 	confirmed.RequestRevision = rev
+	revTargets := cloneRevisionTargets(record.revisionTargets)
+	if base.systemEval != nil {
+		if revTargets == nil {
+			revTargets = make(map[string]map[string]string, 1)
+		}
+		revTargets[rev] = allTargetFingerprints(base.systemEval)
+	}
 	// Adopting empties the proposal slot; the adopted revision carries no
 	// approval, since the user has approved no result of it.
 	saved := storedChangeCard{
@@ -568,6 +607,7 @@ func (c *ControlPlane) confirmLocked(principal Principal, p *genhighbay.ConfirmI
 		skepticFindings:     cloneSkepticFindings(base.skepticFindings),
 		decisionAnswers:     cloneDecisionAnswers(base.decisionAnswers),
 		verifiedTransitions: slices.Clone(base.verifiedTransitions),
+		revisionTargets:     revTargets,
 		diagramLayouts:      cloneRawMessageMap(record.diagramLayouts),
 	}
 	if err := c.cards.save(saved); err != nil {
