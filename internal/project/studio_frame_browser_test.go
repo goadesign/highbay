@@ -90,8 +90,37 @@ type (
 		// Keyboard is where the keyboard ended up when the frame was used
 		// without a pointer.
 		Keyboard studioFrameKeyboard `json:"keyboard"`
+		// Walk is what "Step through" did, and ExpectedWalk what the
+		// fixture's first walk holds.
+		Walk         studioFrameWalk         `json:"walk"`
+		ExpectedWalk studioFrameExpectedWalk `json:"expected_walk"`
 		// AfterSplit is the stage once Split was pressed, when offered.
 		AfterSplit *studioFrameSplit `json:"after_split,omitempty"`
+	}
+
+	// studioFrameWalk reports a walk of the flow on screen: whether it was
+	// offered, the steps marked as happening at its first two moments,
+	// what it says at the first, how many moments it has, whether the step
+	// happening was brought into view, and whether stopping cleared the
+	// marks.
+	studioFrameWalk struct {
+		Offered         bool     `json:"offered"`
+		First           []string `json:"first"`
+		Second          []string `json:"second"`
+		Says            string   `json:"says"`
+		Moments         int      `json:"moments"`
+		HappeningInView bool     `json:"happening_in_view"`
+		Stopped         bool     `json:"stopped"`
+	}
+
+	// studioFrameExpectedWalk is the first walk of a fixture's first flow:
+	// the steps of its first two moments, what its first step shows, and
+	// how many moments it has.
+	studioFrameExpectedWalk struct {
+		First   []string `json:"first"`
+		Second  []string `json:"second"`
+		Moments int      `json:"moments"`
+		Value   string   `json:"value"`
 	}
 
 	// studioFrameKeyboard reports what using the frame without a pointer
@@ -213,6 +242,20 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 				assert.Zero(t, c.OverlappingSteps, "steps drawn over each other")
 				if c.ExpectedSteps > 1 && assert.NotNil(t, c.Keyboard.ArrowMovesStep) {
 					assert.True(t, *c.Keyboard.ArrowMovesStep, "the right arrow does not move along the flow")
+				}
+				// Stepping through marks the steps of each moment as the
+				// fixture records them, says what the first one shows,
+				// keeps the step happening in view, and clears on stop.
+				if c.ExpectedWalk.Moments > 0 {
+					assert.True(t, c.Walk.Offered, "Step through is not offered")
+					assert.Equal(t, c.ExpectedWalk.Moments, c.Walk.Moments, "moments of the walk")
+					assert.ElementsMatch(t, c.ExpectedWalk.First, c.Walk.First, "steps happening at the first moment")
+					assert.ElementsMatch(t, c.ExpectedWalk.Second, c.Walk.Second, "steps happening at the second moment")
+					assert.Contains(t, c.Walk.Says, c.ExpectedWalk.Value, "what the first step shows")
+					assert.True(t, c.Walk.HappeningInView, "the step happening is out of view")
+					assert.True(t, c.Walk.Stopped, "stopping leaves steps marked")
+				} else {
+					assert.False(t, c.Walk.Offered, "Step through is offered without a walk")
 				}
 				if assert.NotNil(t, c.Keyboard.PaneTakesFocus) {
 					assert.True(t, *c.Keyboard.PaneTakesFocus, "a view pane cannot take the keyboard")

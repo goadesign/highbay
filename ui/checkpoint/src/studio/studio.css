@@ -327,9 +327,16 @@
 
 /* ---------- Outlines ---------- */
 
+/* One column as wide as the pane and no wider: the canvas scrolls inside
+   it instead of widening it. */
 .studio-flows {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
+  min-width: 0;
+}
+
+.studio-flow {
   min-width: 0;
 }
 
@@ -472,13 +479,94 @@
   content: "Answer: ";
 }
 
+/* ---------- Step through ---------- */
+
+.studio-walk {
+  display: grid;
+  gap: 0.4rem;
+  max-width: var(--studio-measure);
+  margin-top: 0.75rem;
+}
+
+.studio-walk-none {
+  margin: 0.75rem 0 0;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+
+.studio-walk-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.studio-walk-run {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.studio-walk-position {
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-walk-slider {
+  flex: 1 1 8rem;
+  min-width: 6rem;
+}
+
+.studio-walk-example {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+
+.studio-walk-says {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0.5rem 0.6rem;
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--accent-soft);
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.studio-walk-value {
+  display: block;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+}
+
+/* During a walk the steps happening stand out, and those to come or
+   outside the walk step back. */
+.studio-step[data-walk="now"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.studio-step[data-walk="later"],
+.studio-step[data-walk="outside"] {
+  border-style: dashed;
+  border-left-style: solid;
+  background: transparent;
+  color: var(--muted-foreground);
+}
+
 /* ---------- Flows canvas ----------
    With room for it the list of steps is drawn as a canvas: each step at the
    box the layout gives it, over the bands of the services, the lanes of
    their areas and the lines between steps. The list stays a list. */
 
-.studio-flow-canvas {
+.studio-flow-scroll {
   margin-top: 0.75rem;
+  overflow-x: auto;
 }
 
 .studio-flow-canvas[data-drawn="false"] {
@@ -555,17 +643,42 @@
   border-top: 1px dashed var(--border);
 }
 
+/* The gutter lies over the canvas and lets the pointer through. Each of
+   its rows spans the canvas at the height of a lane and holds one cell that
+   stays at the left edge while the canvas scrolls sideways. */
+.studio-flow-gutter {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.studio-gutter-row {
+  position: absolute;
+  right: 0;
+  left: 0;
+}
+
+.studio-gutter-cell {
+  position: sticky;
+  left: 0;
+  display: grid;
+  align-content: start;
+  gap: 0.15rem;
+  box-sizing: border-box;
+  width: 10.25rem;
+  height: 100%;
+  padding: 0.4rem 0.5rem 0.4rem 0.6rem;
+  border-radius: var(--radius) 0 0 var(--radius);
+  background: var(--surface);
+}
+
 .studio-band-title,
 .studio-lane-title {
-  position: absolute;
-  left: 0.6rem;
-  width: 9.5rem;
   overflow: hidden;
   line-height: 1.25;
 }
 
 .studio-band-title {
-  top: 0.4rem;
   font-size: 0.8rem;
   font-weight: 700;
   text-overflow: ellipsis;
@@ -574,7 +687,6 @@
 
 /* A lane's name takes up to three lines beside its cards. */
 .studio-lane-title {
-  top: 1.7rem;
   display: -webkit-box;
   color: var(--muted-foreground);
   font-size: 0.75rem;

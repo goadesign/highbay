@@ -193,6 +193,69 @@ const KEYBOARD =
   }.toString() +
   ")()";
 
+// WALK starts "Step through" on the flow on screen, goes one moment
+// forward, and stops. It reports the steps marked as happening at the first
+// two moments, what the walk says at the first, how many moments it has,
+// whether the step happening is brought into view, and whether stopping
+// clears the marks.
+const WALK =
+  "(" +
+  function walk() {
+    const settled = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const happening = () =>
+      [...document.querySelectorAll('li.studio-step[data-walk="now"]')].map((step) => step.dataset.stepKey);
+    const start = document.querySelector(".studio-walk-start");
+    if (!start) {
+      return { offered: false };
+    }
+    start.click();
+    return settled().then(() => {
+      const facts = {
+        offered: true,
+        first: happening(),
+        says: document.querySelector(".studio-walk-says").textContent,
+        moments: Number(document.querySelector(".studio-walk-slider").max) + 1,
+      };
+      document.querySelector(".studio-walk-next").click();
+      return settled()
+        .then(settled)
+        .then(() => {
+          facts.second = happening();
+          const step = document.querySelector('li.studio-step[data-walk="now"]');
+          const pane = step.closest(".studio-pane").getBoundingClientRect();
+          const box = step.getBoundingClientRect();
+          // In view: its top left corner is inside the pane.
+          facts.happening_in_view = box.left >= pane.left && box.left < pane.right && box.top >= pane.top && box.top < pane.bottom;
+          document.querySelector(".studio-walk-stop").click();
+          return settled();
+        })
+        .then(() => {
+          facts.stopped = document.querySelector("li.studio-step[data-walk]") === null;
+          return facts;
+        });
+    });
+  }.toString() +
+  ")()";
+
+// expectedWalk returns, from a fixture, what the first walk of its first
+// flow holds: the steps of its first two moments, what its first step shows,
+// and how many moments it has.
+function expectedWalk(studio) {
+  const flow = studio.flows[0];
+  if (!flow) {
+    return { first: [], second: [], moments: 0, value: "" };
+  }
+  const ticks = studio.trace_ticks.filter((tick) => tick.flow_key === flow.key);
+  if (ticks.length === 0) {
+    return { first: [], second: [], moments: 0, value: "" };
+  }
+  const run = ticks
+    .filter((tick) => tick.example_key === ticks[0].example_key && tick.branch_label === ticks[0].branch_label)
+    .sort((a, b) => a.tick_index - b.tick_index);
+  const keys = (tick) => (tick ? tick.steps.map((cue) => cue.step_key) : []);
+  return { first: keys(run[0]), second: keys(run[1]), moments: run.length, value: run[0].steps[0].value_summary || "" };
+}
+
 // SPLIT presses Split and reads how the stage divides once the browser has
 // laid it out again. When Split collapsed the rail to fit two views side by
 // side, it then reopens the rail and reads how the stage divides with it.
@@ -280,6 +343,19 @@ async function main() {
         };
         observed.keyboard = await evaluate(tab, KEYBOARD);
         // Each check starts from the frame as first drawn.
+        await navigate(tab, page);
+        await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+        observed.expected_walk = expectedWalk(JSON.parse(text).studio);
+        observed.walk = await evaluate(tab, WALK);
+        if (input.capture_directory && observed.walk.offered) {
+          // A walk at its third moment, for people who review how it looks.
+          const settle = "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))";
+          for (const control of [".studio-walk-start", ".studio-walk-next", ".studio-walk-next"]) {
+            await evaluate(tab, "document.querySelector(" + JSON.stringify(control) + ").click()");
+            await evaluate(tab, settle);
+          }
+          await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_walk.png"));
+        }
         await navigate(tab, page);
         await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
         if (drawn.has_split) {

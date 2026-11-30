@@ -12,8 +12,12 @@
 //
 // What awaits the user comes first, above the steps: the decisions of the
 // flow, and the review notes that need a decision and point to none.
+//
+// "Step through" walks the flow with one of its examples: at each moment it
+// marks the steps that happened, the ones happening and the ones to come,
+// and says what the steps happening see or produce.
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import type {
   SkepticFindingItem,
   StudioDecisionItem,
@@ -21,8 +25,9 @@ import type {
   StudioFlowStepItem,
   StudioSnapshotResult,
 } from "../types";
-import { Badge } from "../components/shadcn";
+import { Badge, Button } from "../components/shadcn";
 import { type CardBox, type FlowLayout, edgePath, layoutFlow } from "../layout/flows-layout";
+import { type TraceRun, cuesAt, stepMoments, traceRuns } from "./step-through";
 import { decisionAnswer, openDecisions, unsettledReviewNotes } from "./studio-model";
 import { useElementWidth } from "./use-element-width";
 
@@ -36,6 +41,13 @@ const STEP_KIND_LABELS: Readonly<Record<StudioFlowStepItem["kind"], string>> = {
   happens: "What happens",
   reaction: "Reaction",
 };
+
+// Stepping is where a walk of the flow stands: which walk, and which of its
+// moments, counted from 0.
+interface Stepping {
+  run: number;
+  position: number;
+}
 
 // FlowsViewProps gives the view the snapshot to read.
 export interface FlowsViewProps {
@@ -87,7 +99,19 @@ export function FlowsView({ studio }: FlowsViewProps) {
 // a canvas when drawn is true and as a plain list otherwise.
 function Flow({ flow, studio, drawn }: { flow: StudioFlowItem; studio: StudioSnapshotResult; drawn: boolean }) {
   const [current, setCurrent] = useState<string | undefined>(flow.steps[0]?.key);
+  const [stepping, setStepping] = useState<Stepping | null>(null);
   const items = useRef(new Map<string, HTMLLIElement>());
+  const runs = useMemo(() => traceRuns(studio, flow.key), [studio, flow.key]);
+  const run = stepping === null ? undefined : runs[stepping.run];
+  const moments = run === undefined || stepping === null ? undefined : stepMoments(run, stepping.position);
+  // Each moment of a walk brings the first step happening into view: the
+  // canvas is often wider than its pane.
+  const happening = run === undefined || stepping === null ? undefined : cuesAt(run, stepping.position)[0]?.step_key;
+  useEffect(() => {
+    if (happening !== undefined) {
+      items.current.get(happening)?.scrollIntoView({ block: "nearest", inline: "center" });
+    }
+  }, [happening, stepping]);
   const layout = useMemo(
     () =>
       layoutFlow(
@@ -156,12 +180,16 @@ function Flow({ flow, studio, drawn }: { flow: StudioFlowItem; studio: StudioSna
           ))}
         </div>
       )}
+      <StepThrough flow={flow} runs={runs} stepping={stepping} onChange={setStepping} />
+      {/* The canvas scrolls sideways on its own, so that the title, the
+          decisions and the walk's controls stay where they are. */}
+      <div className="studio-flow-scroll">
       <div
         className="studio-flow-canvas"
         data-drawn={drawn ? "true" : "false"}
         style={drawn ? { width: layout.width, height: layout.height } : undefined}
       >
-        {drawn && <Backdrop layout={layout} studio={studio} />}
+        {drawn && <Backdrop layout={layout} />}
         <ol className="studio-steps">
           {flow.steps.map((step, index) => (
             <li
@@ -176,6 +204,8 @@ function Flow({ flow, studio, drawn }: { flow: StudioFlowItem; studio: StudioSna
               className="studio-step"
               data-kind={step.kind}
               data-step-key={step.key}
+              data-walk={moments === undefined ? undefined : moments.get(step.key) ?? "outside"}
+              aria-current={moments?.get(step.key) === "now" ? "step" : undefined}
               style={drawn ? cardStyle(cards.get(step.key)) : undefined}
               tabIndex={step.key === current ? 0 : -1}
               onFocus={() => setCurrent(step.key)}
@@ -202,9 +232,113 @@ function Flow({ flow, studio, drawn }: { flow: StudioFlowItem; studio: StudioSna
             </li>
           ))}
         </ol>
+        {drawn && <Gutter layout={layout} studio={studio} />}
+      </div>
       </div>
     </section>
   );
+}
+
+// StepThrough offers to walk the flow with one of its examples and, once
+// started, the controls of the walk: which example, one moment back or
+// forward, any moment by the slider, and stop. Under them it says what the
+// steps happening see or produce, and says it again to a screen reader at
+// each moment.
+function StepThrough({
+  flow,
+  runs,
+  stepping,
+  onChange,
+}: {
+  flow: StudioFlowItem;
+  runs: readonly TraceRun[];
+  stepping: Stepping | null;
+  onChange: (stepping: Stepping | null) => void;
+}) {
+  const sliderId = useId();
+  if (runs.length === 0) {
+    return <p className="studio-walk-none">This flow has no example to step through yet.</p>;
+  }
+  if (stepping === null) {
+    return (
+      <div className="studio-walk">
+        <Button className="studio-walk-start" onClick={() => onChange({ run: 0, position: 0 })}>
+          <span aria-hidden="true">▶</span> Step through
+        </Button>
+      </div>
+    );
+  }
+  const run = runs[stepping.run];
+  const last = run.ticks.length - 1;
+  const summaries = new Map(flow.steps.map((step) => [step.key, step.summary]));
+  return (
+    <div className="studio-walk" role="group" aria-label="Step through">
+      <div className="studio-walk-controls">
+        {runs.length > 1 && (
+          <label className="studio-walk-run">
+            Example
+            <select
+              className="highbay-input"
+              value={stepping.run}
+              onChange={(event) => onChange({ run: Number(event.target.value), position: 0 })}
+            >
+              {runs.map((item, index) => (
+                <option key={index} value={index}>
+                  {runTitle(flow, item)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <Button
+          className="studio-walk-back"
+          disabled={stepping.position === 0}
+          onClick={() => onChange({ ...stepping, position: stepping.position - 1 })}
+        >
+          Back
+        </Button>
+        <label className="studio-walk-position" htmlFor={sliderId}>
+          Moment {stepping.position + 1} of {run.ticks.length}
+        </label>
+        <input
+          id={sliderId}
+          className="studio-walk-slider"
+          type="range"
+          min={0}
+          max={last}
+          step={1}
+          value={stepping.position}
+          aria-valuetext={"Moment " + (stepping.position + 1) + " of " + run.ticks.length}
+          onChange={(event) => onChange({ ...stepping, position: Number(event.target.value) })}
+        />
+        <Button
+          className="studio-walk-next"
+          disabled={stepping.position === last}
+          onClick={() => onChange({ ...stepping, position: stepping.position + 1 })}
+        >
+          Next
+        </Button>
+        <Button className="studio-walk-stop" variant="ghost" onClick={() => onChange(null)}>
+          Stop
+        </Button>
+      </div>
+      {runs.length === 1 && <p className="studio-walk-example">{runTitle(flow, run)}</p>}
+      <ul className="studio-walk-says" aria-live="polite">
+        {cuesAt(run, stepping.position).map((cue) => (
+          <li key={cue.step_key}>
+            <strong>{summaries.get(cue.step_key) ?? cue.step_key}</strong>
+            {cue.value_summary !== undefined && <span className="studio-walk-value">{cue.value_summary}</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// runTitle names a walk by its example, and by its branch when it takes one.
+function runTitle(flow: StudioFlowItem, run: TraceRun): string {
+  const example = flow.examples.find((item) => item.key === run.exampleKey)?.title ?? run.exampleKey ?? "Without an example";
+  return run.branchLabel === undefined ? example : example + " — branch " + run.branchLabel;
 }
 
 // cardStyle places a step at its box on the canvas.
@@ -213,21 +347,15 @@ function cardStyle(card: CardBox | undefined): React.CSSProperties | undefined {
 }
 
 // Backdrop draws what lies behind the steps on the canvas: the band of each
-// service, the lane of each area with its name, and the lines from each step
-// to those that follow it. It adds nothing a reader of the list lacks, so it
-// is hidden from assistive technology.
-function Backdrop({ layout, studio }: { layout: FlowLayout; studio: StudioSnapshotResult }) {
-  const serviceTitles = new Map(
-    studio.service_contracts.map((contract) => [contract.container_key ?? contract.service_key, contract.title])
-  );
-  const areaTitles = new Map(studio.areas.map((area) => [area.key, area.title]));
+// service, the lane of each area, and the lines from each step to those
+// that follow it. It adds nothing a reader of the list lacks, so it is
+// hidden from assistive technology.
+function Backdrop({ layout }: { layout: FlowLayout }) {
   const cards = new Map(layout.cards.map((card) => [card.key, card]));
   return (
     <div className="studio-flow-backdrop" aria-hidden="true">
       {layout.bands.map((band) => (
-        <div key={band.key} className="studio-band" data-band={band.key} style={{ top: band.y, height: band.height }}>
-          <span className="studio-band-title">{band.key === "" ? "Unassigned" : serviceTitles.get(band.key) ?? band.key}</span>
-        </div>
+        <div key={band.key} className="studio-band" data-band={band.key} style={{ top: band.y, height: band.height }} />
       ))}
       {layout.lanes.map((lane) => (
         <div
@@ -235,10 +363,7 @@ function Backdrop({ layout, studio }: { layout: FlowLayout; studio: StudioSnapsh
           className="studio-lane"
           data-lane={lane.key}
           style={{ top: lane.y, height: lane.height }}
-        >
-          {/* A band with one lane named after it needs no second name. */}
-          {lane.key !== lane.band && <span className="studio-lane-title">{areaTitles.get(lane.key) ?? lane.key}</span>}
-        </div>
+        />
       ))}
       <svg className="studio-flow-edges" width={layout.width} height={layout.height}>
         {layout.edges.map((edge) => {
@@ -249,6 +374,36 @@ function Backdrop({ layout, studio }: { layout: FlowLayout; studio: StudioSnapsh
           );
         })}
       </svg>
+    </div>
+  );
+}
+
+// Gutter names the bands and lanes of the canvas at its left edge, and stays
+// there while the canvas scrolls sideways, so that a step far along the flow
+// still shows whose it is. The list names the area of each step itself, so
+// the gutter is hidden from assistive technology.
+function Gutter({ layout, studio }: { layout: FlowLayout; studio: StudioSnapshotResult }) {
+  const serviceTitles = new Map(
+    studio.service_contracts.map((contract) => [contract.container_key ?? contract.service_key, contract.title])
+  );
+  const areaTitles = new Map(studio.areas.map((area) => [area.key, area.title]));
+  const firstLanes = new Set(layout.bands.map((band) => layout.lanes.find((lane) => lane.band === band.key)));
+  return (
+    <div className="studio-flow-gutter" aria-hidden="true">
+      {layout.lanes.map((lane) => (
+        <div key={lane.band + "/" + lane.key} className="studio-gutter-row" style={{ top: lane.y, height: lane.height }}>
+          <div className="studio-gutter-cell">
+            {/* A band is named once, on its first lane. */}
+            {firstLanes.has(lane) && (
+              <span className="studio-band-title">
+                {lane.band === "" ? "Unassigned" : serviceTitles.get(lane.band) ?? lane.band}
+              </span>
+            )}
+            {/* A band with one lane named after it needs no second name. */}
+            {lane.key !== lane.band && <span className="studio-lane-title">{areaTitles.get(lane.key) ?? lane.key}</span>}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
