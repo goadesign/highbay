@@ -649,8 +649,12 @@ produce `.pb.go` files in addition to `.proto` files. Install these tools
 ahead of a project-server operation with `highbay up -protobuf -yes`.
 HTTP and MCP generation can run without protobuf tools.
 An HTTP relationship can call typed unary and server-sent event endpoints.
-Multipart and raw-body endpoints require a caller-specific codec, so Studio
-reports any client relationship that selects them.
+Multipart and raw-body endpoints require a caller-specific codec. Studio
+flags relationships that select these endpoints, and `highbay gen` refuses
+to generate their clients.
+External mock generation needs the `Client` declaration and the names used
+in its signatures. A Builder can update the adapter implementation after
+generation exposes the new service contract.
 `generate_code` writes the same files. A Highbay test module's Story table,
 `design/story_tests.go`, is a source file of its design, so regenerating the
 module keeps the tests the table requires (see

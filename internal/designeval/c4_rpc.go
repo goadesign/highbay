@@ -160,6 +160,10 @@ func (r *c4RPC) render(plan *generator.Plan) ([]*codegen.File, error) {
 			methodInit[endpoint.Method.Name] = endpoint.EndpointInit
 			if endpoint.SSE != nil {
 				sse[endpoint.Method.Name] = true
+				if endpoint.HasMixedResults {
+					// Goa gives the split SSE initializer the Stream suffix.
+					methodInit[endpoint.Method.Name] += "Stream"
+				}
 			}
 			if endpoint.ClientWebSocket != nil {
 				options = "scheme, host, &httpClient, goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil"

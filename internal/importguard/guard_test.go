@@ -215,6 +215,7 @@ type Result struct{ Release string }
 type RollbackControl interface {
 	Rollback(ctx context.Context, payload ...Result) (*Result, error)
 }
+
 type Client interface {
 	RollbackControl
 }
@@ -244,6 +245,49 @@ type Client interface {
 	got, err := os.ReadFile(filepath.Join(dir, mockPath))
 	require.NoError(t, err)
 	assert.Equal(t, edited, got)
+}
+
+// TestExternalMockGenerationOnlyRequiresTheClientContract exercises the
+// staged source view, which has the new generated service types and has
+// never copied the candidate's embedded asset.
+func TestExternalMockGenerationOnlyRequiresTheClientContract(t *testing.T) {
+	const client = "services/intake/clients/control/"
+	const newGateway = "example.org/incident/gen/gateway"
+	dir := t.TempDir()
+	for name, content := range map[string]string{
+		"go.mod":                 "module example.org/incident\n\ngo 1.24\n",
+		"gen/gateway/service.go": "package gateway\ntype StartPayload struct{}\n",
+		client + "client.go":     "package control\ntype Client interface{ Lookup([labelSize]byte) Result }\n",
+		client + "types.go":      "package control\nconst labelSize = 12\ntype Result struct{ Release string }\n",
+		client + "adapter.go": `package control
+
+import (
+	_ "embed"
+	gengateway "` + newGateway + `"
+)
+
+//go:embed ca.pem
+var bundle []byte
+
+func describe(*gengateway.OpenPayload) string { return "old" }
+`,
+	} {
+		writeFixture(t, dir, name, content)
+	}
+	inventory := Inventory{"intake": {Clients: []string{"control"}, ExternalClients: []string{"control"}}}
+	mocks, err := ExternalMocks(t.Context(), dir, os.Environ(), inventory)
+	require.NoError(t, err)
+	assert.Contains(t, string(mocks[client+"mocks/mock_gen.go"]), "Lookup(arg0 [12]byte) owner.Result")
+
+	writeFixture(t, dir, client+"types.go", `package control
+
+import gengateway "`+newGateway+`"
+
+const labelSize = 12
+type Result struct{ Removed *gengateway.OpenPayload }
+`)
+	_, err = ExternalMocks(t.Context(), dir, os.Environ(), inventory)
+	assert.ErrorContains(t, err, "undefined: gengateway.OpenPayload")
 }
 
 // TestExternalMockRefusesHiddenType rejects a legal package-internal

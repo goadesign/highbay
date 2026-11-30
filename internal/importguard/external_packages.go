@@ -12,9 +12,10 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-// ExternalMocks reads the authored external client packages in the staged
-// module and returns their generated files. The caller owns publication. env
-// supplies the staged target's Go toolchain and dependency settings.
+// ExternalMocks reads the Client declarations in the staged module and
+// returns their generated mocks. An unrelated implementation error does
+// not block generation. env supplies the staged Go toolchain and module
+// settings. The caller owns publication.
 func ExternalMocks(ctx context.Context, dir string, env []string, inventory Inventory) (map[string][]byte, error) {
 	var patterns []string
 	for key, service := range inventory {
@@ -27,19 +28,22 @@ func ExternalMocks(ctx context.Context, dir string, env []string, inventory Inve
 		return result, nil
 	}
 	slices.Sort(patterns)
-	loaded, err := loadGoPackages(ctx, dir, env, patterns...)
+	config := goPackageConfig(ctx, dir, env)
+	config.Mode = packages.NeedName | packages.NeedFiles | packages.NeedModule | packages.NeedTypesSizes
+	loaded, err := packages.Load(config, patterns...)
 	if err != nil {
 		return nil, fmt.Errorf("load external client packages: %w", err)
 	}
 	for _, pkg := range loaded {
-		if len(pkg.Errors) > 0 {
-			return nil, fmt.Errorf("load external package %s: %w", pkg.PkgPath, pkg.Errors[0])
-		}
 		if pkg.Module == nil || !pkg.Module.Main {
 			return nil, fmt.Errorf("external client package %s must belong to the staged module", pkg.PkgPath)
 		}
 		rel := strings.TrimPrefix(pkg.PkgPath, pkg.Module.Path+"/")
-		mock, err := ExternalMock(pkg.Types)
+		signature, err := externalSignaturePackage(ctx, dir, env, pkg)
+		if err != nil {
+			return nil, fmt.Errorf("read external client %s: %w", rel, err)
+		}
+		mock, err := ExternalMock(signature)
 		if err != nil {
 			return nil, fmt.Errorf("generate external client %s: %w", rel, err)
 		}
@@ -56,11 +60,17 @@ func ExternalMocks(ctx context.Context, dir string, env []string, inventory Inve
 // loadGoPackages uses one explicit, read-only module view for Go's checked
 // package and type identities. A workspace cannot override their ownership.
 func loadGoPackages(ctx context.Context, dir string, env []string, patterns ...string) ([]*packages.Package, error) {
-	return packages.Load(&packages.Config{
+	config := goPackageConfig(ctx, dir, env)
+	config.Mode = packages.NeedName | packages.NeedTypes | packages.NeedModule
+	return packages.Load(config, patterns...)
+}
+
+// goPackageConfig keeps discovery and type inspection on the same module.
+func goPackageConfig(ctx context.Context, dir string, env []string) *packages.Config {
+	return &packages.Config{
 		Context:    ctx,
 		Dir:        dir,
-		Mode:       packages.NeedName | packages.NeedTypes | packages.NeedModule,
 		Env:        append(slices.Clone(env), "GOWORK=off", "GOPACKAGESDRIVER=off", "GOTOOLCHAIN=local", "GOFLAGS="),
 		BuildFlags: []string{"-mod=readonly"},
-	}, patterns...)
+	}
 }
