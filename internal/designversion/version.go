@@ -22,16 +22,18 @@ import (
 	"go/format"
 	"go/parser"
 	"go/token"
+	"strings"
 )
 
-// Canonical returns src, the text of the Go source file at path, as gofmt
-// prints it: the form in which a version of a design file is compared, saved
-// and written. A text already in that form comes back unchanged. src must be
-// a whole source file, starting with its package clause; a text Go cannot
-// parse as one is refused with the parser's scanner.ErrorList, whose message
-// names path, line and column, such as "design/types.go:3:1: expected
-// declaration, found '<<'". path only names the file in that error.
+// Canonical returns src, the text of the authored design file at path, in its
+// canonical form: gofmt output for Go source files, or LF-normalized UTF-8 for
+// Markdown specifications under docs/design/. A Go file that cannot parse as a
+// whole source file starting with its package clause is refused with the
+// parser's scanner.ErrorList naming path, line, and column.
 func Canonical(path, src string) (string, error) {
+	if strings.HasSuffix(path, ".md") {
+		return strings.ReplaceAll(src, "\r\n", "\n"), nil
+	}
 	_, text, err := parseCanonical(token.NewFileSet(), path, src)
 	return text, err
 }

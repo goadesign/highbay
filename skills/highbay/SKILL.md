@@ -127,10 +127,56 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
 - When the design needs a module, run `GOWORK=off go get` and
   `GOWORK=off go mod tidy` in the draft.
 - To see how Highbay reads your draft, call `refresh_story` and read the result
-  with `get_story_refresh`. To discard unsaved edits, delete the draft and
+  with `get_story_refresh`, or inspect the evaluated 4-layer System Studio twin
+  with `get_studio_snapshot`. To discard unsaved edits, delete the draft and
   refresh.
+- In a 4-layer System Studio project, author all four mutually verified layers
+  in `.highbay-draft`:
+  1. **Causal Flows & Decision Pins (`design/stories/`):** Model domain flows
+     and open product/boundary choices with `Decision(key, prompt, func() { ... })`.
+     Mark the option your current draft implements with `NoStructuralChange()`,
+     declare explicit structural `Option` deltas (`AddsContainer`, `AddsCall`,
+     `AddsStream`, `AddsConfirmation`, `MovesArea`, etc.) on alternative options
+     so Highbay previews and verifies transitions mechanically, use
+     `DraftOption(label)` only for exploratory ideas, and link any resolved
+     Skeptic `needs_decision` finding with `AddressesFinding("finding_NN")`.
+  2. **C4 System & Container Model (`diagram/model/`):** Declare explicit
+     `Key("<key>")` on every `SoftwareSystem`, `Container(<svcDesign>.<Service>, ...)`,
+     `Person`, and `Uses(...)` relationship, plus `Transport("grpc" | "http" | "mcp")`
+     and `Calls(...)` (or `Publishes`/`Dispatches`/`Processes` for Pulse) and
+     optional `Prop("clientPackage", "<pkg>")` so isolated client wrappers generate cleanly.
+  3. **Service, Goa-AI, MCP & Pulse Contracts (`design/` and `services/<svc>/design/`):**
+     Keep typed boundaries, `BoundedResult`, and `Confirmation` rules in sync
+     with the Story and C4 model.
+  4. **Modular System Design Doc (`docs/design/`):** Anchor narrative guarantees
+     and invariants with `@symbol` references verified by `refresh_story`.
+- When the user selects a `Decision` option on the Studio page that requires a
+  draft change, Highbay sends you a `Studio target: decision` message; update
+  the 4-layer draft so it satisfies the declared `Option` delta, run
+  `refresh_story`, and submit `revise_change`. Highbay also runs an independent
+  read-only `skeptic` review on complete Studio drafts (`list_changes`,
+  `get_change`, `get_studio_snapshot`, `submit_design_review`).
 - If the builder reports that a hook reformatted a design file, run the same
   formatter in the draft, refresh and revise.
+
+## Skeptic role
+
+When Highbay launches or attaches your session in the read-only `skeptic` role:
+
+1. Inspect the active Change Card and its evaluated 4-layer System Studio twin
+   with `list_changes`, `get_change`, and `get_studio_snapshot` (never modify
+   files in the workspace or `.highbay-draft`).
+2. Examine domain failure modes, partial-outage behavior, idempotency, state
+   ownership, and external/agent trust boundaries across all four layers.
+3. Submit structured findings for the exact `request_revision` you inspected via
+   `submit_design_review`:
+   - Every `target_key` must name an existing `Flow`, `Step` (or `<flow>.<step>`),
+     `Area`, `Container`, `Service`, `Stream`, `Pool`, or C4 `Uses` relationship key.
+   - Use `status: "needs_decision"` when a concrete failure scenario or tradeoff
+     requires a human product/boundary choice (or explicit dismissal) before
+     Agreement, and `status: "model_reviewed"` for examined areas that hold up.
+   - Never claim compiler verification—the 4-layer Studio compiler owns
+     structural and schema verification.
 
 ## Follow the build
 

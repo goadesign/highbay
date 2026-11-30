@@ -50,6 +50,9 @@ type (
 			ctx context.Context, p *genhighbay.SendTeamMessagePayload, answers []RequestedAnswer,
 		) (*genhighbay.TeamMessage, error)
 		StartAgents(context.Context, map[string]*genhighbay.RoleAgentChoice) (*genhighbay.ProjectTeam, error)
+		// EnsureSkeptic starts the project's read-only Skeptic role when missing
+		// so a pending 4-layer Studio revision can be reviewed independently.
+		EnsureSkeptic(context.Context) error
 		// RestartRole ends the terminal Highbay started for role, if any,
 		// and starts the role again with choice, else its saved choice, else
 		// an installed default. It refuses a role that runs in a session
@@ -123,6 +126,8 @@ type (
 		// that could not produce a report. LatestRunPassed is false for that failure.
 		LatestCompletedRunID string
 		LatestRunPassed      bool
+		// SkepticHasWork reports whether the read-only Skeptic currently owes a Studio design review.
+		SkepticHasWork bool
 		// BuilderHasWork reports whether the builder currently has work on the open build.
 		BuilderHasWork bool
 		// TestWriterHasWork reports whether the test writer currently has work on the open build.
@@ -168,10 +173,12 @@ const (
 	PolicyConfigUnusable PolicyRefusalKind = "config_unusable"
 )
 
-// HasWork reports whether the named worker role ("builder" or "test_writer")
-// currently has work on the open build.
+// HasWork reports whether the named team role ("skeptic", "builder", or
+// "test_writer") currently has pending work.
 func (a TeamAssignments) HasWork(role string) bool {
 	switch role {
+	case "skeptic":
+		return a.SkepticHasWork
 	case "builder":
 		return a.BuilderHasWork
 	case "test_writer":
@@ -543,10 +550,45 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 	result := TeamAssignments{
 		Unread: make([]AssignmentGeneration, 0, 2),
 	}
+	type pendingSkepticItem struct {
+		Change, Revision string
+	}
+	var (
+		skepticWork    bool
+		skepticPending []pendingSkepticItem
+	)
 	// Dropped builds no longer appear in work lists, but their exact identity
 	// must remain visible to lifecycle cleanup until a later build replaces it.
 	c.mu.RLock()
-	saved, found, loadErr := c.cards.loadOpenBuild()
+	allCards, loadErr := c.cards.all()
+	if loadErr == nil {
+		for _, rec := range allCards {
+			if rec.owner != c.team.Owner {
+				continue
+			}
+			if rec.proposed == nil && rec.card.Status != StatusNeedsConfirmation {
+				continue
+			}
+			latest := rec.latest()
+			if !isCompleteStudioDraft(latest.systemEval) {
+				continue
+			}
+			if latest.skepticStatus == skepticStatusPending || latest.skepticStatus == skepticStatusRunning {
+				skepticWork = true
+			}
+			if latest.skepticStatus == skepticStatusPending {
+				skepticPending = append(skepticPending, pendingSkepticItem{
+					Change:   rec.card.ChangeID,
+					Revision: latest.card.RequestRevision,
+				})
+			}
+		}
+	}
+	var saved buildFile
+	var found bool
+	if loadErr == nil {
+		saved, found, loadErr = c.cards.loadOpenBuild()
+	}
 	if loadErr == nil && found {
 		var record storedChangeCard
 		var exists bool
@@ -636,6 +678,16 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			result.BuilderHasWork = false
 			result.TestWriterHasWork = false
 			result.Unread = nil
+		}
+	}
+	if skepticWork {
+		result.SkepticHasWork = true
+		if len(skepticPending) > 0 {
+			generation, err := assignmentGeneration(skepticPending)
+			if err != nil {
+				return TeamAssignments{}, err
+			}
+			result.Unread = append(result.Unread, AssignmentGeneration{Role: "skeptic", Generation: generation})
 		}
 	}
 	return result, nil

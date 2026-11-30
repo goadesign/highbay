@@ -199,3 +199,53 @@ func writeFiles(t *testing.T, dir string, files map[string]string) {
 		require.NoError(t, os.WriteFile(full, []byte(text), 0o600))
 	}
 }
+
+// TestReadDraftReadsFourLayerSystemPathsAndValidatesHeldImports verifies that
+// ReadDraft includes services/<svc>/design/*.go, diagram/**/*.go, and
+// docs/design/*.md (with LF normalization), permits intra-module imports of
+// held service design and diagram packages, rejects imports of non-design
+// service packages, and skips Markdown files in MissingModules.
+func TestReadDraftReadsFourLayerSystemPathsAndValidatesHeldImports(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		"go.mod":                             "module example.com/shop\n\ngo 1.27.3\n\nrequire goa.design/goa/v3 v3.36.0\n",
+		"design/design.go":                   "package design\n\nimport (\n\t_ \"example.com/shop/diagram/model\"\n\t_ \"example.com/shop/services/intake/design\"\n\t_ \"goa.design/goa/v3/dsl\"\n)\n",
+		"services/intake/design/design.go":   "package design\n\nvar Intake = 1\n",
+		"services/intake/service.go":         "package intake\n",
+		"diagram/model/model.go":             "package model\n\nvar System = 1\n",
+		"diagram/layout.json":                "{}",
+		"docs/design/index.md":               "# System Overview\r\n\r\nSee @service:intake.\r\n",
+		"docs/HOW_IT_WORKS.md":               "# Ignored outside docs/design\n",
+		"services/intake/design/vendor/v.go": "not Go",
+	})
+
+	got, err := readDraft(t, dir)
+	require.NoError(t, err)
+	assert.Contains(t, got, "services/intake/design/design.go")
+	assert.Contains(t, got, "diagram/model/model.go")
+	assert.Equal(t, "# System Overview\n\nSee @service:intake.\n", got["docs/design/index.md"])
+	assert.NotContains(t, got, "services/intake/service.go")
+	assert.NotContains(t, got, "diagram/layout.json")
+	assert.NotContains(t, got, "docs/HOW_IT_WORKS.md")
+
+	saved, err := Requirements(got["go.mod"])
+	require.NoError(t, err)
+	builder, err := Requirements("module example.com/shop\n\ngo 1.27.3\n")
+	require.NoError(t, err)
+	missing, findings, err := MissingModules(got, saved, builder)
+	require.NoError(t, err)
+	require.Len(t, missing, 1)
+	assert.Equal(t, "goa.design/goa/v3", missing[0].Path)
+	assert.Empty(t, findings)
+
+	// Importing a non-design package under services/<svc>/internal is refused.
+	badDir := t.TempDir()
+	writeFiles(t, badDir, map[string]string{
+		"go.mod":                           draftGoMod,
+		"services/intake/internal/x/x.go":  "package x\n",
+		"services/intake/design/design.go": "package design\n\nimport _ \"example.com/shop/services/intake/internal/x\"\n",
+	})
+	_, err = readDraft(t, badDir)
+	require.Error(t, err)
+	assert.ErrorContains(t, err, "which the draft does not hold")
+}

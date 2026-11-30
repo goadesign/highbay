@@ -226,13 +226,16 @@ func TestStrictAgentRecord(t *testing.T) {
 func TestFirstMessagesNameOnlyAllowedOperations(t *testing.T) {
 	names := regexp.MustCompile(`\b[a-z]+(?:_[a-z]+)+\b`)
 	files := regexp.MustCompile(`\S+\.go\b`)
-	for _, role := range []string{"guide", "builder", "test_writer"} {
+	for _, role := range []string{"guide", "skeptic", "builder", "test_writer"} {
 		message := roleInstructions(role)
 		assert.True(t, controlplane.OperationAllowed(controlplane.CallerKind(role), "golden_path"))
 		for _, operation := range names.FindAllString(files.ReplaceAllString(message, ""), -1) {
 			// Assignment/report fields name data, not calls. All remaining
 			// snake-case words must remain permitted operations for this role.
 			if role == "guide" && (operation == "draft_option" || operation == "draft_answers" || operation == "pending_answers" || operation == "worked_example") {
+				continue
+			}
+			if role == "skeptic" && (operation == "reviewed_revision" || operation == "target_key" || operation == "skeptic_view" || operation == "needs_decision" || operation == "model_reviewed") {
 				continue
 			}
 			if role == "builder" && (operation == "working_folder" || operation == "gowork_off" || operation == "since_version") {
@@ -272,7 +275,7 @@ func TestTheTestWriterMayRegenerateItsTestModule(t *testing.T) {
 	} {
 		assert.Contains(t, message, sentence)
 	}
-	for _, role := range []string{"guide", "builder", "test_writer"} {
+	for _, role := range []string{"guide", "skeptic", "builder", "test_writer"} {
 		message := roleInstructions(role)
 		assert.NotContains(t, message, "regenerating drops", role)
 		assert.NotContains(t, message, "never regenerate", role)
@@ -308,6 +311,13 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"when one is in the project folder, tell the user what to correct there and wait",
 			"run the same formatter in the draft, refresh and revise",
 		}},
+		{"skeptic", []string{
+			"You are the independent read-only Skeptic reviewing evaluated 4-layer System Studio revisions",
+			"Never edit, create, or delete any file, never touch .highbay-draft, and never run git mutations.",
+			"get_studio_snapshot",
+			"submit_design_review",
+			"never claim compiler verification",
+		}},
 		{"builder", []string{
 			"Read each new assignment with get_builder_assignment before any other work",
 			"Then run git status: implementation files you authored or generated for this build are expected current work.",
@@ -337,7 +347,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			for _, text := range tc.required {
 				assert.Contains(t, message, text)
 			}
-			if tc.role == "guide" {
+			if tc.role == "guide" || tc.role == "skeptic" {
 				return
 			}
 			assert.NotContains(t, message, "a file it lists was left by earlier work")
@@ -357,7 +367,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 // and how a managed terminal wakes, and for a worker that Highbay tells it about
 // an unread assignment.
 func TestFirstMessageNamesTheConversation(t *testing.T) {
-	for _, role := range []string{"guide", "builder", "test_writer"} {
+	for _, role := range []string{"guide", "skeptic", "builder", "test_writer"} {
 		t.Run(role, func(t *testing.T) {
 			message := roleFirstMessage(teamRole{Role: role, Handle: role + "-0123456789ab"}, "refunds-0123456789ab")
 			assert.True(t, strings.HasPrefix(message, "Use the Chorus tools. Join swarm 'refunds-0123456789ab', "+

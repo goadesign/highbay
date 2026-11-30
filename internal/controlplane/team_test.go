@@ -39,11 +39,12 @@ type teamServiceFixture struct {
 	bound        AssignmentReader
 	supervise    func(context.Context, AssignmentReader) error
 	// Action hooks return owner refusals without a terminal or external process.
-	register func(context.Context, BuildFolders) error
-	start    func(context.Context) (*genhighbay.ProjectTeam, error)
-	options  func(context.Context) ([]*genhighbay.InstalledAgentOption, error)
-	dismiss  func(context.Context, string) error
-	send     func(context.Context, *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error)
+	register      func(context.Context, BuildFolders) error
+	start         func(context.Context) (*genhighbay.ProjectTeam, error)
+	ensureSkeptic func(context.Context) error
+	options       func(context.Context) ([]*genhighbay.InstalledAgentOption, error)
+	dismiss       func(context.Context, string) error
+	send          func(context.Context, *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error)
 	// choices captures the last selection crossing the CP-to-team owner boundary.
 	choices map[string]*genhighbay.RoleAgentChoice
 	// sent is the last message SendMessage received.
@@ -150,6 +151,17 @@ func (f *teamServiceFixture) StartAgents(ctx context.Context, choices map[string
 		return start(ctx)
 	}
 	return &genhighbay.ProjectTeam{Team: "team", Step: "The fixture agents have started.", Roles: []*genhighbay.ProjectTeamRole{}}, nil
+}
+
+// EnsureSkeptic runs the optional ensureSkeptic hook when bound by a Studio test.
+func (f *teamServiceFixture) EnsureSkeptic(ctx context.Context) error {
+	f.mu.Lock()
+	hook := f.ensureSkeptic
+	f.mu.Unlock()
+	if hook != nil {
+		return hook(ctx)
+	}
+	return nil
 }
 
 // RestartRole records which role the user restarted and with which coding

@@ -365,6 +365,7 @@ func TestPrepareWorkerTrustRoleSpecificOperationsAndWildcardRules(t *testing.T) 
 			kind controlplane.CallerKind
 		}{
 			{"guide", controlplane.CallerGuide},
+			{"skeptic", controlplane.CallerSkeptic},
 			{"builder", controlplane.CallerBuilder},
 			{"test_writer", controlplane.CallerTestWriter},
 		} {
@@ -391,13 +392,40 @@ func TestPrepareWorkerTrustRoleSpecificOperationsAndWildcardRules(t *testing.T) 
 			require.NoError(t, prepareWorkerTrust(t.Context(), env, []project.WorkerTrustTarget{
 				{Role: "builder", ProjectDir: repo, Folder: buildDir, Client: client},
 				{Role: "test_writer", ProjectDir: repo, Folder: testsDir, Client: client},
-			}), "open_views and start_live_target restrictions must not block ordinary worker roles on %s", client)
+				{Role: "skeptic", ProjectDir: repo, Folder: repo, Client: client},
+			}), "open_views and start_live_target restrictions must not block skeptic or worker roles on %s", client)
 
 			err := prepareWorkerTrust(t.Context(), env, []project.WorkerTrustTarget{
 				{Role: "guide", ProjectDir: repo, Folder: repo, Client: client},
 			})
 			var policyErr *controlplane.TeamPolicyRefusal
 			require.ErrorAs(t, err, &policyErr, "open_views restriction must refuse guide on %s", client)
+		}
+	})
+
+	t.Run("submit_design_review restriction blocks skeptic while admitting guide and workers", func(t *testing.T) {
+		home := t.TempDir()
+		writeTestFile(t, filepath.Join(home, ".claude", "settings.json"),
+			`{"permissions":{"deny":["mcp__highbay__submit_design_review"]}}`)
+		writeTestFile(t, filepath.Join(home, ".cursor", "cli-config.json"),
+			`{"permissions":{"deny":["Mcp(highbay:submit_design_review)"]}}`)
+		writeTestFile(t, filepath.Join(home, ".gemini", "settings.json"),
+			`{"mcpServers":{"highbay":{"command":"/bin/highbay","args":["stdio"],"trust":true,"excludeTools":["submit_design_review"]}}}`)
+
+		env := []string{"HOME=" + home}
+		for _, client := range []string{"claude", "cursor", "gemini"} {
+			require.NoError(t, prepareWorkerTrust(t.Context(), env, []project.WorkerTrustTarget{
+				{Role: "guide", ProjectDir: repo, Folder: repo, Client: client},
+				{Role: "builder", ProjectDir: repo, Folder: buildDir, Client: client},
+				{Role: "test_writer", ProjectDir: repo, Folder: testsDir, Client: client},
+			}))
+
+			err := prepareWorkerTrust(t.Context(), env, []project.WorkerTrustTarget{
+				{Role: "skeptic", ProjectDir: repo, Folder: repo, Client: client},
+			})
+			var policyErr *controlplane.TeamPolicyRefusal
+			require.ErrorAs(t, err, &policyErr, "submit_design_review restriction must refuse skeptic on %s", client)
+			assert.Contains(t, policyErr.Error(), "submit_design_review")
 		}
 	})
 

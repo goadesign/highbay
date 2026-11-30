@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -108,16 +109,53 @@ type (
 		Owner string `json:"owner"`
 		// DesignSource is the Goa design source inspected at CP1.
 		DesignSource string `json:"design_source"`
+		// DesignDeps maps each loaded design module to "<version_or_replace>#<sum>",
+		// included in request_revision when non-empty.
+		DesignDeps map[string]string `json:"design_deps,omitempty"`
 		// Stories holds the evaluated domain Stories adopted for this card
 		// revision in declaration order.
 		Stories []designeval.StorySummary `json:"stories"`
 		// Architecture is the evaluated topology, absent together with GoMod
 		// and MadeFrom on cards written before snapshot metadata was recorded.
 		Architecture *savedArchitecture `json:"architecture,omitempty"`
+		// SystemEval holds the evaluated 4-layer SystemEvaluation snapshot.
+		SystemEval *designeval.SystemEvaluation `json:"system_eval,omitempty"`
 		// GoMod is the module text evaluated with this revision.
 		GoMod string `json:"go_mod,omitempty"`
 		// MadeFrom keeps the revision's own provenance, independent of later drops.
 		MadeFrom *madeFromSnapshot `json:"made_from,omitempty"`
+		// BaselineDesignSource holds the committed 4-layer DesignSource at
+		// MadeFrom.Start.ProjectCommit for initial unconfirmed Day-2 cards.
+		BaselineDesignSource string `json:"baseline_design_source,omitempty"`
+		// BaselineEval holds the evaluated 4-layer SystemEvaluation at
+		// MadeFrom.Start.ProjectCommit for initial unconfirmed Day-2 cards.
+		BaselineEval *designeval.SystemEvaluation `json:"baseline_eval,omitempty"`
+		// SkepticStatus records the Skeptic review state of the revision in force.
+		SkepticStatus string `json:"skeptic_status,omitempty"`
+		// SkepticFindings holds the server-owned Skeptic findings on the revision in force.
+		SkepticFindings []*genhighbay.SkepticFindingItem `json:"skeptic_findings,omitempty"`
+		// DeferredSkepticFindings holds late Skeptic findings arriving post-Agreement
+		// while Proposed == nil, attached to the next Proposed Revision.
+		DeferredSkepticFindings []*genhighbay.SkepticFindingItem `json:"deferred_skeptic_findings,omitempty"`
+		// DecisionAnswers holds the revision-bound Studio Decision answers on the revision in force.
+		DecisionAnswers []*genhighbay.DecisionAnswerStateItem `json:"decision_answers,omitempty"`
+		// PendingOptionChecks maps decision_key to pre-answer Option expectations.
+		PendingOptionChecks map[string]pendingDecisionOptionCheck `json:"pending_option_checks,omitempty"`
+		// VerifiedTransitions holds chronological verified Decision transitions.
+		VerifiedTransitions []designeval.VerifiedDecisionTransition `json:"verified_transitions,omitempty"`
+		// RevisionTargets maps each 4-layer request_revision saved on this card to
+		// its target_key -> fingerprint map for Skeptic carry-forward.
+		RevisionTargets map[string]map[string]string `json:"revision_targets,omitempty"`
+		// RevisionDecisionOptions maps each 4-layer request_revision saved on this
+		// card to decision_key -> Prompt+Options digest for seen_revision checks.
+		RevisionDecisionOptions map[string]map[string]string `json:"revision_decision_options,omitempty"`
+		// RevisionOrder records saved request_revisions in chronological order.
+		RevisionOrder []string `json:"revision_order,omitempty"`
+		// DraftSeq is the monotonic Architect draft sequence assigned when this
+		// revision was proposed or revised from .highbay-draft.
+		DraftSeq uint64 `json:"draft_seq,omitempty"`
+		// DiagramLayouts maps C4 view_key to saved ViewLayout JSON objects.
+		DiagramLayouts map[string]json.RawMessage `json:"diagram_layouts,omitempty"`
 		// SavedAt is when save last wrote the file. It sits outside Card so
 		// request_revision never covers it: saving the same content again
 		// keeps the revision and moves only this time.
@@ -147,15 +185,32 @@ type (
 		Card *savedCard `json:"card"`
 		// DesignSource is the Goa design source the proposal was made from.
 		DesignSource string `json:"design_source"`
+		// DesignDeps maps each loaded design module to "<version_or_replace>#<sum>".
+		DesignDeps map[string]string `json:"design_deps,omitempty"`
 		// Stories holds the proposal's evaluated domain Stories.
 		Stories []designeval.StorySummary `json:"stories"`
 		// Architecture is the evaluated topology, absent together with GoMod
 		// and MadeFrom on cards written before snapshot metadata was recorded.
 		Architecture *savedArchitecture `json:"architecture,omitempty"`
+		// SystemEval holds the proposal's evaluated 4-layer SystemEvaluation snapshot.
+		SystemEval *designeval.SystemEvaluation `json:"system_eval,omitempty"`
 		// GoMod is the module text evaluated with this revision.
 		GoMod string `json:"go_mod,omitempty"`
 		// MadeFrom keeps the revision's own provenance, independent of later drops.
 		MadeFrom *madeFromSnapshot `json:"made_from,omitempty"`
+		// SkepticStatus records the Skeptic review state of this proposed revision.
+		SkepticStatus string `json:"skeptic_status,omitempty"`
+		// SkepticFindings holds the server-owned Skeptic findings on this proposed revision.
+		SkepticFindings []*genhighbay.SkepticFindingItem `json:"skeptic_findings,omitempty"`
+		// DecisionAnswers holds the revision-bound Studio Decision answers on this proposed revision.
+		DecisionAnswers []*genhighbay.DecisionAnswerStateItem `json:"decision_answers,omitempty"`
+		// PendingOptionChecks maps decision_key to pre-answer Option expectations.
+		PendingOptionChecks map[string]pendingDecisionOptionCheck `json:"pending_option_checks,omitempty"`
+		// VerifiedTransitions holds chronological verified Decision transitions up to this proposal.
+		VerifiedTransitions []designeval.VerifiedDecisionTransition `json:"verified_transitions,omitempty"`
+		// DraftSeq is the monotonic Architect draft sequence assigned when this
+		// proposal was revised from .highbay-draft.
+		DraftSeq uint64 `json:"draft_seq,omitempty"`
 	}
 )
 
@@ -268,7 +323,10 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 	if hex.EncodeToString(sum[:])+".json" != fileName {
 		return storedChangeCard{}, fmt.Errorf("change card file for %q does not hold that card", label)
 	}
-	card, stories, err := decodeRevision(label, f.Owner, f.Card, f.DesignSource, f.Stories)
+	card, stories, err := decodeRevision(
+		label, f.Owner, f.Card, f.DesignSource, f.DesignDeps, f.Stories,
+		f.SkepticStatus, f.SkepticFindings,
+	)
 	if err != nil {
 		return storedChangeCard{}, err
 	}
@@ -279,27 +337,45 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 		return storedChangeCard{}, fmt.Errorf("change card %q has no saved time", label)
 	}
 	record := storedChangeCard{
-		card:         card,
-		owner:        f.Owner,
-		designSource: f.DesignSource,
-		stories:      stories,
-		architecture: f.Architecture,
-		goMod:        f.GoMod,
-		madeFrom:     f.MadeFrom,
-		savedAt:      f.SavedAt,
+		card:                    card,
+		owner:                   f.Owner,
+		designSource:            f.DesignSource,
+		designDeps:              maps.Clone(f.DesignDeps),
+		stories:                 stories,
+		architecture:            f.Architecture,
+		systemEval:              f.SystemEval,
+		goMod:                   f.GoMod,
+		madeFrom:                f.MadeFrom,
+		baselineDesignSource:    f.BaselineDesignSource,
+		baselineEval:            f.BaselineEval,
+		skepticStatus:           f.SkepticStatus,
+		skepticFindings:         cloneSkepticFindings(f.SkepticFindings),
+		deferredSkepticFindings: cloneSkepticFindings(f.DeferredSkepticFindings),
+		decisionAnswers:         cloneDecisionAnswers(f.DecisionAnswers),
+		pendingOptionChecks:     maps.Clone(f.PendingOptionChecks),
+		verifiedTransitions:     slices.Clone(f.VerifiedTransitions),
+		revisionTargets:         cloneRevisionTargets(f.RevisionTargets),
+		revisionDecisionOptions: cloneRevisionTargets(f.RevisionDecisionOptions),
+		revisionOrder:           slices.Clone(f.RevisionOrder),
+		draftSeq:                f.DraftSeq,
+		diagramLayouts:          cloneRawMessageMap(f.DiagramLayouts),
+		savedAt:                 f.SavedAt,
 	}
 	if f.Proposed == nil {
 		return withSavedAnswerDraft(label, record, f.AnswerDraft)
 	}
 	// A proposal waits only beside an agreed revision, and is itself an
-	// unconfirmed revision of the same change with nothing recorded on it.
+	// unconfirmed revision of the same change with no confirmed_by or approval.
 	if card.Status != StatusConfirmed {
 		return storedChangeCard{}, fmt.Errorf("change card %q has a proposed revision beside an unconfirmed one", label)
 	}
 	if f.Proposed.Card == nil || f.Proposed.Card.ChangeID != card.ChangeID {
 		return storedChangeCard{}, fmt.Errorf("change card %q has a proposed revision of another change", label)
 	}
-	proposal, proposalStories, err := decodeRevision(label, f.Owner, f.Proposed.Card, f.Proposed.DesignSource, f.Proposed.Stories)
+	proposal, proposalStories, err := decodeRevision(
+		label, f.Owner, f.Proposed.Card, f.Proposed.DesignSource, f.Proposed.DesignDeps,
+		f.Proposed.Stories, f.Proposed.SkepticStatus, f.Proposed.SkepticFindings,
+	)
 	if err != nil {
 		return storedChangeCard{}, fmt.Errorf("proposed revision: %w", err)
 	}
@@ -311,8 +387,20 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 		return storedChangeCard{}, fmt.Errorf("proposed revision metadata: %w", err)
 	}
 	record.proposed = &storedRevision{
-		card: proposal, designSource: f.Proposed.DesignSource, stories: proposalStories,
-		architecture: f.Proposed.Architecture, goMod: f.Proposed.GoMod, madeFrom: f.Proposed.MadeFrom,
+		card:                proposal,
+		designSource:        f.Proposed.DesignSource,
+		designDeps:          maps.Clone(f.Proposed.DesignDeps),
+		stories:             proposalStories,
+		architecture:        f.Proposed.Architecture,
+		systemEval:          f.Proposed.SystemEval,
+		goMod:               f.Proposed.GoMod,
+		madeFrom:            f.Proposed.MadeFrom,
+		skepticStatus:       f.Proposed.SkepticStatus,
+		skepticFindings:     cloneSkepticFindings(f.Proposed.SkepticFindings),
+		decisionAnswers:     cloneDecisionAnswers(f.Proposed.DecisionAnswers),
+		pendingOptionChecks: maps.Clone(f.Proposed.PendingOptionChecks),
+		verifiedTransitions: slices.Clone(f.Proposed.VerifiedTransitions),
+		draftSeq:            f.Proposed.DraftSeq,
 	}
 	return withSavedAnswerDraft(label, record, f.AnswerDraft)
 }
@@ -341,12 +429,15 @@ func withSavedAnswerDraft(
 
 // decodeRevision turns one saved revision into its Change Card and Stories,
 // checking its status and that it matches its own request_revision, which is
-// the digest of its content, owner and design source.
+// the digest of its content, owner, design source, and any transitive DesignDeps.
 func decodeRevision(
 	label, owner string,
 	saved *savedCard,
 	designSource string,
+	designDeps map[string]string,
 	savedStories []designeval.StorySummary,
+	skepticStatus string,
+	skepticFindings []*genhighbay.SkepticFindingItem,
 ) (*genhighbay.ChangeCardResult, []designeval.StorySummary, error) {
 	stories := cloneStorySummaries(savedStories)
 	card := &genhighbay.ChangeCardResult{
@@ -364,10 +455,20 @@ func decodeRevision(
 		RequestRevision:    saved.RequestRevision,
 		Approval:           approvalItemOf(saved.Approval),
 	}
+	if skepticStatus != "" {
+		s := skepticStatus
+		card.SkepticStatus = &s
+	}
+	if len(skepticFindings) > 0 || skepticStatus != "" {
+		card.SkepticFindings = cloneSkepticFindings(skepticFindings)
+		if card.SkepticFindings == nil {
+			card.SkepticFindings = []*genhighbay.SkepticFindingItem{}
+		}
+	}
 	if card.Status != StatusNeedsConfirmation && card.Status != StatusConfirmed {
 		return nil, nil, fmt.Errorf("change card %q has unknown status %q", label, card.Status)
 	}
-	rev, err := computeCanonicalRevision(card, owner, designSource)
+	rev, err := computeCanonicalRevisionWithDeps(card, owner, designSource, designDeps)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -400,23 +501,46 @@ func (s *cardStore) save(record storedChangeCard) error {
 		}
 	}
 	file := cardFile{
-		Card:         savedCardOf(record.card),
-		Owner:        record.owner,
-		DesignSource: record.designSource,
-		Stories:      persistedStories(record.card, record.stories),
-		Architecture: record.architecture,
-		GoMod:        record.goMod,
-		MadeFrom:     record.madeFrom,
-		SavedAt:      time.Now().UTC(),
+		Card:                    savedCardOf(record.card),
+		Owner:                   record.owner,
+		DesignSource:            record.designSource,
+		DesignDeps:              maps.Clone(record.designDeps),
+		Stories:                 persistedStories(record.card, record.stories),
+		Architecture:            record.architecture,
+		SystemEval:              record.systemEval,
+		GoMod:                   record.goMod,
+		MadeFrom:                record.madeFrom,
+		BaselineDesignSource:    record.baselineDesignSource,
+		BaselineEval:            record.baselineEval,
+		SkepticStatus:           record.skepticStatus,
+		SkepticFindings:         cloneSkepticFindings(record.skepticFindings),
+		DeferredSkepticFindings: cloneSkepticFindings(record.deferredSkepticFindings),
+		DecisionAnswers:         cloneDecisionAnswers(record.decisionAnswers),
+		PendingOptionChecks:     maps.Clone(record.pendingOptionChecks),
+		VerifiedTransitions:     slices.Clone(record.verifiedTransitions),
+		RevisionTargets:         cloneRevisionTargets(record.revisionTargets),
+		RevisionDecisionOptions: cloneRevisionTargets(record.revisionDecisionOptions),
+		RevisionOrder:           slices.Clone(record.revisionOrder),
+		DraftSeq:                record.draftSeq,
+		DiagramLayouts:          cloneRawMessageMap(record.diagramLayouts),
+		SavedAt:                 time.Now().UTC(),
 	}
 	if p := record.proposed; p != nil {
 		file.Proposed = &proposedFile{
-			Card:         savedCardOf(p.card),
-			DesignSource: p.designSource,
-			Stories:      persistedStories(p.card, p.stories),
-			Architecture: p.architecture,
-			GoMod:        p.goMod,
-			MadeFrom:     p.madeFrom,
+			Card:                savedCardOf(p.card),
+			DesignSource:        p.designSource,
+			DesignDeps:          maps.Clone(p.designDeps),
+			Stories:             persistedStories(p.card, p.stories),
+			Architecture:        p.architecture,
+			SystemEval:          p.systemEval,
+			GoMod:               p.goMod,
+			MadeFrom:            p.madeFrom,
+			SkepticStatus:       p.skepticStatus,
+			SkepticFindings:     cloneSkepticFindings(p.skepticFindings),
+			DecisionAnswers:     cloneDecisionAnswers(p.decisionAnswers),
+			PendingOptionChecks: maps.Clone(p.pendingOptionChecks),
+			VerifiedTransitions: slices.Clone(p.verifiedTransitions),
+			DraftSeq:            p.draftSeq,
 		}
 	}
 	if a := record.answers; a != nil {

@@ -43,9 +43,13 @@ func (s *Server) ReadTeam(ctx context.Context) (*genhighbay.TeamSnapshot, error)
 		result.SavedChoices[role] = &choice
 	}
 	now := s.now()
+	guideClient := s.team.observed.attachedGuideClient()
 	for _, role := range roles {
 		state := s.team.observed.roleState(now, role, s.team.dependencies.Shell)
 		state.Choice = result.SavedChoices[role.Role]
+		if role.Role == "guide" && guideClient != "" && (state.Choice == nil || state.Choice.Client != guideClient) {
+			state.Choice = &genhighbay.RoleAgentChoice{Client: guideClient}
+		}
 		result.Roles = append(result.Roles, state)
 	}
 	return result, nil
@@ -135,6 +139,16 @@ func activeTeamState(state string) bool {
 func guideRole(roles []teamRole) (teamRole, bool) {
 	for _, role := range roles {
 		if role.Role == "guide" {
+			return role, true
+		}
+	}
+	return teamRole{}, false
+}
+
+// skepticRole selects the registered skeptic.
+func skepticRole(roles []teamRole) (teamRole, bool) {
+	for _, role := range roles {
+		if role.Role == "skeptic" {
 			return role, true
 		}
 	}

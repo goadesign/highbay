@@ -654,12 +654,13 @@ type Service interface {
 	// review findings for a Change Card revision, carrying findings forward by
 	// target_key if a newer draft revision landed concurrently.
 	SubmitDesignReview(context.Context, *SubmitDesignReviewPayload) (res *SubmitDesignReviewResult, err error)
-	// Save C4 node coordinates for view_key into the Change Card's server-owned
-	// layout map (merged key-by-key at merge_change) or into baseline_layout.json
-	// when viewing repository HEAD.
+	// Save C4 element coordinates, edge bend points, and deleted flags for
+	// view_key into the Change Card's server-owned layout map (merged key-by-key
+	// at merge_change) or into baseline_layout.json when viewing repository HEAD.
 	SaveDiagramLayout(context.Context, *SaveDiagramLayoutPayload) (res *SaveDiagramLayoutResult, err error)
-	// Write saved repository HEAD node coordinates from baseline_layout.json into
-	// diagram/layout.json when the project working tree is clean.
+	// Write saved repository HEAD ViewLayout entries (coordinates, bend points,
+	// and deleted flags) from baseline_layout.json into diagram/layout.json when
+	// the project working tree is clean.
 	WriteBaselineLayout(context.Context) (res *WriteBaselineLayoutResult, err error)
 }
 
@@ -2847,14 +2848,19 @@ type StudioAgreementBlockerItem struct {
 }
 
 // Server-evaluated Agreement readiness for a proposed Studio revision so the
-// browser never duplicates ConfirmIntent's gate rules.
+// browser never duplicates ConfirmIntent's gate rules. Invariant: state is
+// ready iff blockers is empty; state is skeptic_running iff blockers holds a
+// single skeptic_running item; state is blocked iff blockers holds at least
+// one non-skeptic_running item.
 type StudioAgreementReadiness struct {
-	// ready when Agree & Build is enabled; skeptic_running when only Skeptic
-	// review is pending/running (Agree without review is enabled); blocked when
-	// non-waivable blockers remain.
+	// ready when blockers is empty (Agree & Build enabled); skeptic_running when
+	// blockers holds only skeptic_running (Agree without review enabled); blocked
+	// when any other blocker is present.
 	State string
-	// Ordered conditions blocking Agreement (or the single skeptic_running item
-	// when state is skeptic_running).
+	// Conditions ordered by priority: user choices first (decision, review_note),
+	// then evaluation state (evaluation_failed, evaluation_not_run), then team
+	// obligations (diagnostic, missing_specification, missing_flow_or_example),
+	// and skeptic_running last (only when no other blocker exists).
 	Blockers []*StudioAgreementBlockerItem
 }
 
@@ -3249,7 +3255,8 @@ type StudioSnapshotResult struct {
 	SkepticStatus string
 	// Server-owned Skeptic findings.
 	SkepticFindings []*SkepticFindingItem
-	// Server-evaluated Agreement gate readiness when subject_kind is proposal.
+	// Server-evaluated Agreement gate readiness, present if and only if
+	// subject_kind is proposal.
 	Agreement *StudioAgreementReadiness
 	// Compiled Step-through TraceTicks across Flows, Branches, and Examples.
 	TraceTicks []*TraceTickItem
@@ -9637,12 +9644,14 @@ func validatejsonStudioAgreementBlockerItemTransport(value *jsonStudioAgreementB
 
 // jsonStudioAgreementReadinessTransport stores JSON fields until they have been validated.
 type jsonStudioAgreementReadinessTransport struct {
-	// ready when Agree & Build is enabled; skeptic_running when only Skeptic
-	// review is pending/running (Agree without review is enabled); blocked when
-	// non-waivable blockers remain.
+	// ready when blockers is empty (Agree & Build enabled); skeptic_running when
+	// blockers holds only skeptic_running (Agree without review enabled); blocked
+	// when any other blocker is present.
 	State *string `json:"state"`
-	// Ordered conditions blocking Agreement (or the single skeptic_running item
-	// when state is skeptic_running).
+	// Conditions ordered by priority: user choices first (decision, review_note),
+	// then evaluation state (evaluation_failed, evaluation_not_run), then team
+	// obligations (diagnostic, missing_specification, missing_flow_or_example),
+	// and skeptic_running last (only when no other blocker exists).
 	Blockers []*jsonStudioAgreementBlockerItemTransport `json:"blockers"`
 }
 
@@ -10852,7 +10861,8 @@ type jsonStudioSnapshotResultTransport struct {
 	SkepticStatus *string `json:"skeptic_status"`
 	// Server-owned Skeptic findings.
 	SkepticFindings []*jsonSkepticFindingItemTransport `json:"skeptic_findings"`
-	// Server-evaluated Agreement gate readiness when subject_kind is proposal.
+	// Server-evaluated Agreement gate readiness, present if and only if
+	// subject_kind is proposal.
 	Agreement *jsonStudioAgreementReadinessTransport `json:"agreement,omitempty"`
 	// Compiled Step-through TraceTicks across Flows, Branches, and Examples.
 	TraceTicks []*jsonTraceTickItemTransport `json:"trace_ticks"`
@@ -58784,14 +58794,14 @@ func validateStudioAgreementReadinessJSONValue(path string, value any, descripti
 		case "blockers":
 			if err := validateStudioAgreementReadinessJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Ordered conditions blocking Agreement (or the single skeptic_running item when state is skeptic_running).",
+				typed[key], "Conditions ordered by priority: user choices first (decision, review_note), then evaluation state (evaluation_failed, evaluation_not_run), then team obligations (diagnostic, missing_specification, missing_flow_or_example), and skeptic_running last (only when no other blocker exists).",
 			); err != nil {
 				return err
 			}
 		case "state":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "ready when Agree & Build is enabled; skeptic_running when only Skeptic review is pending/running (Agree without review is enabled); blocked when non-waivable blockers remain.",
+				typed[key], "ready when blockers is empty (Agree & Build enabled); skeptic_running when blockers holds only skeptic_running (Agree without review enabled); blocked when any other blocker is present.",
 			); err != nil {
 				return err
 			}
@@ -61279,7 +61289,7 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 		case "agreement":
 			if err := validateStudioAgreementReadinessJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Server-evaluated Agreement gate readiness when subject_kind is proposal.",
+				typed[key], "Server-evaluated Agreement gate readiness, present if and only if subject_kind is proposal.",
 			); err != nil {
 				return err
 			}

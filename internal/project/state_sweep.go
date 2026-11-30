@@ -400,6 +400,9 @@ func removeRetiredProject(root *os.Root, name string) (done bool, err error) {
 		if err := removeProjectAttachments(root, projectAttachmentsPrefix+id); err != nil {
 			return false, err
 		}
+		if err := removeProjectAttachments(root, projectSkepticPrefix+id); err != nil {
+			return false, err
+		}
 	}
 	if err := retired.Remove(missingSinceFile); err != nil {
 		return false, err

@@ -87,6 +87,9 @@ func MissingModules(
 	needed := map[string]string{}
 	fset := token.NewFileSet()
 	for _, name := range slices.Sorted(maps.Keys(design)) {
+		if !strings.HasSuffix(name, ".go") {
+			continue
+		}
 		file, err := parser.ParseFile(fset, name, design[name], parser.ImportsOnly|parser.SkipObjectResolution)
 		if err != nil {
 			return nil, nil, err
