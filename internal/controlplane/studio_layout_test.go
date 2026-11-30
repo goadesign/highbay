@@ -17,6 +17,7 @@ import (
 	goa "goa.design/goa/v3/pkg"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/testmodule"
 )
 
@@ -223,8 +224,34 @@ func TestStudioFixturesConformToGeneratedHTTPDecoders(t *testing.T) {
 			require.NoError(t, json.Unmarshal(raw, &env))
 			assert.NotEmpty(t, env.Name)
 
-			_, err = genhighbay.DecodeStudioSnapshotResult(env.Studio)
+			studio, err := genhighbay.DecodeStudioSnapshotResult(env.Studio)
 			require.NoError(t, err, "studio snapshot decoder")
+			if studio.SubjectKind == "proposal" {
+				require.NotNil(t, studio.Agreement, "proposal fixtures must include server Agreement readiness")
+				expected := computeStudioAgreementReadiness(
+					storedRevision{
+						systemEval: &designeval.SystemEvaluation{
+							Outcome:          studio.RefreshState,
+							Areas:            studio.Areas,
+							Flows:            studio.Flows,
+							Decisions:        studio.Decisions,
+							ServiceContracts: studio.ServiceContracts,
+							Diagnostics:      studio.Diagnostics,
+						},
+						skepticStatus:   studio.SkepticStatus,
+						skepticFindings: studio.SkepticFindings,
+						decisionAnswers: studio.DecisionAnswers,
+					},
+					nil,
+					nil,
+					studio.RefreshState,
+					studio.Diagnostics,
+					studio.SkepticStatus,
+				)
+				assert.Equal(t, expected, studio.Agreement, "fixture agreement readiness must match server computation")
+			} else {
+				assert.Nil(t, studio.Agreement, "non-proposal fixtures must omit agreement readiness")
+			}
 			if string(bytes.TrimSpace(env.Change)) != "null" {
 				_, err = genhighbay.DecodeChangeCardResult(env.Change)
 				require.NoError(t, err, "get_change decoder")

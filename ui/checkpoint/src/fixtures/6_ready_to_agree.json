@@ -379,6 +379,10 @@
         "stale_target": false
       }
     ],
+    "agreement": {
+      "state": "ready",
+      "blockers": []
+    },
     "trace_ticks": [
       {
         "flow_key": "auto_triage_and_rollback",

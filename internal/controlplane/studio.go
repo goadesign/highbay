@@ -551,31 +551,57 @@ func validateStudioAgreementGate(
 		return base.skepticStatus, nil
 	}
 
-	if base.systemEval.Outcome == designeval.OutcomeFailed {
-		return "", errors.New("4-layer system design evaluation failed; fix the design compilation errors and run refresh_story before confirming Agreement")
+	status := cmp.Or(base.skepticStatus, skepticStatusPending)
+	switch status {
+	case skepticStatusReviewed, skepticStatusSameModelFamily, skepticStatusDidNotRun,
+		skepticStatusWaivedWhileRunning, skepticStatusPending, skepticStatusRunning:
+	default:
+		return "", fmt.Errorf("unknown skeptic_status %q", status)
 	}
 
-	unfinishedFlows := uniqueUnfinishedFlowKeys(base.systemEval.Flows)
-	var blockingDiags []*genhighbay.StudioDesignDiagnosticItem
-	for _, d := range base.systemEval.Diagnostics {
-		if d == nil {
-			continue
+	readiness := computeStudioAgreementReadiness(
+		base,
+		baselineEval,
+		baselineAuthored,
+		cmp.Or(base.systemEval.Outcome, storyRefreshStateSucceeded),
+		base.systemEval.Diagnostics,
+		status,
+	)
+	switch readiness.State {
+	case "blocked":
+		return "", errors.New(readiness.Blockers[0].Message)
+	case "skeptic_running":
+		if !waiveSkeptic {
+			return "", errors.New(readiness.Blockers[0].Message)
 		}
-		if isExemptUnfinishedFlowDiagnostic(d, unfinishedFlows) {
-			continue
+		return skepticStatusWaivedWhileRunning, nil
+	case "ready":
+		if waiveSkeptic && status != skepticStatusWaivedWhileRunning {
+			return "", fmt.Errorf("Skeptic review already finished (%s); waive_skeptic applies only while Skeptic review is pending or running", status)
 		}
-		blockingDiags = append(blockingDiags, d)
+		return status, nil
+	default:
+		return "", fmt.Errorf("unexpected StudioAgreementReadiness state %q", readiness.State)
 	}
-	if len(blockingDiags) > 0 {
-		first := blockingDiags[0]
-		return "", fmt.Errorf(
-			"4-layer system design still has %d unresolved diagnostic(s) (first [%s]: %s); ask your Architect to resolve them and revise the change before confirming Agreement",
-			len(blockingDiags), first.Code, first.Message,
-		)
-	}
+}
 
-	if err := checkStudioFlowOrExampleChange(baselineEval, baselineAuthored, base.systemEval, base.designSource); err != nil {
-		return "", err
+// computeStudioAgreementReadiness computes the canonical StudioAgreementReadiness
+// for a proposed revision, ordering blockers by priority: user choices first
+// (decision, review_note), then evaluation state (evaluation_failed,
+// evaluation_not_run), then team obligations (diagnostic, missing_specification,
+// missing_flow_or_example), and skeptic_running last only when no other blocker exists.
+func computeStudioAgreementReadiness(
+	base storedRevision,
+	baselineEval *designeval.SystemEvaluation,
+	baselineAuthored map[string]string,
+	refreshState string,
+	allDiagnostics []*genhighbay.StudioDesignDiagnosticItem,
+	skepticStatus string,
+) *genhighbay.StudioAgreementReadiness {
+	blockers := []*genhighbay.StudioAgreementBlockerItem{}
+	var unfinishedFlows map[string]bool
+	if base.systemEval != nil {
+		unfinishedFlows = uniqueUnfinishedFlowKeys(base.systemEval.Flows)
 	}
 
 	answersByKey := make(map[string]*genhighbay.DecisionAnswerStateItem, len(base.decisionAnswers))
@@ -584,31 +610,51 @@ func validateStudioAgreementGate(
 			answersByKey[ans.DecisionKey] = ans
 		}
 	}
-	for _, dec := range base.systemEval.Decisions {
-		if dec == nil || (dec.FlowKey != "" && unfinishedFlows[dec.FlowKey]) {
-			continue
-		}
-		ans := answersByKey[dec.Key]
-		if ans == nil {
-			return "", fmt.Errorf("decision %q (%s) has no recorded answer; choose an option before confirming Agreement", dec.Key, dec.Prompt)
-		}
-		if isDecisionResolvedForAgreement(ans, answersByKey) {
-			continue
-		}
-		switch ans.Status {
-		case decisionStatusSuperseded:
-			return "", fmt.Errorf("decision %q was superseded (%s) and must be reconfirmed before confirming Agreement", dec.Key, cmp.Or(derefStr(ans.SupersededBy), "updated draft"))
-		case decisionStatusOptionsUpdated:
-			return "", fmt.Errorf("decision %q options changed since your answer was recorded; reconfirm your choice before confirming Agreement", dec.Key)
-		case decisionStatusDraft:
-			return "", fmt.Errorf("decision %q selected exploratory draft option %q; ask your Architect to model its concrete contract/C4 effect and revise the change before confirming Agreement", dec.Key, ans.Answer)
-		default:
-			return "", fmt.Errorf("decision %q answer %q is still waiting on the Architect (%s); revise and verify the draft before confirming Agreement", dec.Key, ans.Answer, ans.Status)
+
+	// 1. User decisions on finished Flows.
+	if base.systemEval != nil {
+		for _, dec := range base.systemEval.Decisions {
+			if dec == nil || (dec.FlowKey != "" && unfinishedFlows[dec.FlowKey]) {
+				continue
+			}
+			decKey := dec.Key
+			ans := answersByKey[decKey]
+			if ans == nil {
+				blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
+					Kind:      "decision",
+					TargetKey: &decKey,
+					Message:   fmt.Sprintf("decision %q (%s) has no recorded answer; choose an option before confirming Agreement", dec.Key, dec.Prompt),
+				})
+				continue
+			}
+			if isDecisionResolvedForAgreement(ans, answersByKey) {
+				continue
+			}
+			var msg string
+			switch ans.Status {
+			case decisionStatusSuperseded:
+				msg = fmt.Sprintf("decision %q was superseded (%s) and must be reconfirmed before confirming Agreement", dec.Key, cmp.Or(derefStr(ans.SupersededBy), "updated draft"))
+			case decisionStatusOptionsUpdated:
+				msg = fmt.Sprintf("decision %q options changed since your answer was recorded; reconfirm your choice before confirming Agreement", dec.Key)
+			case decisionStatusDraft:
+				msg = fmt.Sprintf("decision %q selected exploratory draft option %q; ask your Architect to model its concrete contract/C4 effect and revise the change before confirming Agreement", dec.Key, ans.Answer)
+			default:
+				msg = fmt.Sprintf("decision %q answer %q is still waiting on the Architect (%s); revise and verify the draft before confirming Agreement", dec.Key, ans.Answer, ans.Status)
+			}
+			blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
+				Kind:      "decision",
+				TargetKey: &decKey,
+				Message:   msg,
+			})
 		}
 	}
 
-	// Landed non-stale needs_decision findings are NEVER waived by waive_skeptic.
-	for _, f := range base.skepticFindings {
+	// 2. Landed non-stale Skeptic needs_decision review notes (never waived by waive_skeptic).
+	findings := cloneSkepticFindings(base.skepticFindings)
+	if base.systemEval != nil {
+		linkSkepticFindingsToDecisions(findings, base.systemEval.Decisions)
+	}
+	for _, f := range findings {
 		if f == nil || f.Status != "needs_decision" || f.StaleTarget {
 			continue
 		}
@@ -618,33 +664,125 @@ func validateStudioAgreementGate(
 		if f.AddressedByDecisionKey != nil && isDecisionResolvedForAgreement(answersByKey[*f.AddressedByDecisionKey], answersByKey) {
 			continue
 		}
-		return "", fmt.Errorf(
-			"Skeptic finding %q (%s) requires resolution: answer its linked Decision or dismiss it with a reason before confirming Agreement (Agree without review never waives landed findings)",
-			f.ID, f.Title,
-		)
+		fid := f.ID
+		blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
+			Kind:      "review_note",
+			TargetKey: &fid,
+			Message: fmt.Sprintf(
+				"Skeptic finding %q (%s) requires resolution: answer its linked Decision or dismiss it with a reason before confirming Agreement (Agree without review never waives landed findings)",
+				f.ID, f.Title,
+			),
+		})
 	}
 
-	status := cmp.Or(base.skepticStatus, skepticStatusPending)
-	switch status {
-	case skepticStatusReviewed, skepticStatusSameModelFamily, skepticStatusDidNotRun:
-		if waiveSkeptic {
-			return "", fmt.Errorf("Skeptic review already finished (%s); waive_skeptic applies only while Skeptic review is pending or running", status)
+	// 3 & 4. Evaluation failed or not yet completed.
+	evalFailed := refreshState == storyRefreshStateFailed ||
+		(base.systemEval != nil && base.systemEval.Outcome == designeval.OutcomeFailed)
+	evalNotRun := !evalFailed &&
+		(refreshState == storyRefreshStateNone || refreshState == storyRefreshStateRunning)
+	switch {
+	case evalFailed:
+		msg := "4-layer system design evaluation failed; fix the design compilation errors and run refresh_story before confirming Agreement"
+		for _, d := range allDiagnostics {
+			if d != nil && d.Code == "compile_error" && d.Message != "" {
+				msg = fmt.Sprintf("4-layer system design evaluation failed: %s", d.Message)
+				break
+			}
 		}
-		return status, nil
-	case skepticStatusWaivedWhileRunning:
-		return status, nil
-	case skepticStatusPending, skepticStatusRunning:
-		if !waiveSkeptic {
-			return "", errors.New("Skeptic review is still pending or running; wait for submit_design_review or set waive_skeptic=true (Agree without review)")
+		blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
+			Kind:    "evaluation_failed",
+			Message: msg,
+		})
+	case evalNotRun:
+		msg := "4-layer system design has not been evaluated yet; run refresh_story before confirming Agreement"
+		if refreshState == storyRefreshStateRunning {
+			msg = "4-layer system design evaluation is currently running; wait for it to finish before confirming Agreement"
 		}
-		return skepticStatusWaivedWhileRunning, nil
-	default:
-		return "", fmt.Errorf("unknown skeptic_status %q", status)
+		blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
+			Kind:    "evaluation_not_run",
+			Message: msg,
+		})
+	}
+
+	// 5 & 6. Non-exempt 4-layer diagnostics and missing service specifications.
+	if base.systemEval != nil && !evalFailed && !evalNotRun {
+		var diagBlockers, specBlockers []*genhighbay.StudioDesignDiagnosticItem
+		for _, d := range allDiagnostics {
+			if d == nil || d.Code == "compile_error" || isExemptUnfinishedFlowDiagnostic(d, unfinishedFlows) {
+				continue
+			}
+			if d.Code == "missing_service_doc" {
+				specBlockers = append(specBlockers, d)
+			} else {
+				diagBlockers = append(diagBlockers, d)
+			}
+		}
+		for _, d := range diagBlockers {
+			var target *string
+			if d.TargetKey != nil {
+				t := *d.TargetKey
+				target = &t
+			}
+			blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
+				Kind:      "diagnostic",
+				TargetKey: target,
+				Message: fmt.Sprintf(
+					"4-layer system design still has unresolved diagnostic [%s]: %s; ask your Architect to resolve it and revise the change before confirming Agreement",
+					d.Code, d.Message,
+				),
+			})
+		}
+		for _, d := range specBlockers {
+			var target *string
+			if d.TargetKey != nil {
+				t := *d.TargetKey
+				target = &t
+			}
+			blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
+				Kind:      "missing_specification",
+				TargetKey: target,
+				Message:   d.Message,
+			})
+		}
+
+		// 7. Finished Flow / Day-2 service Example requirement.
+		if err := checkStudioFlowOrExampleChange(baselineEval, baselineAuthored, base.systemEval, base.designSource); err != nil {
+			blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
+				Kind:    "missing_flow_or_example",
+				Message: err.Error(),
+			})
+		}
+	}
+
+	if len(blockers) > 0 {
+		return &genhighbay.StudioAgreementReadiness{
+			State:    "blocked",
+			Blockers: blockers,
+		}
+	}
+
+	// 8. Skeptic review running (only when nothing else blocks Agreement).
+	if base.systemEval != nil && (skepticStatus == skepticStatusPending || skepticStatus == skepticStatusRunning) {
+		return &genhighbay.StudioAgreementReadiness{
+			State: "skeptic_running",
+			Blockers: []*genhighbay.StudioAgreementBlockerItem{
+				{
+					Kind:    "skeptic_running",
+					Message: "Skeptic review is still pending or running; wait for submit_design_review or set waive_skeptic=true (Agree without review)",
+				},
+			},
+		}
+	}
+
+	return &genhighbay.StudioAgreementReadiness{
+		State:    "ready",
+		Blockers: []*genhighbay.StudioAgreementBlockerItem{},
 	}
 }
 
 // isExemptUnfinishedFlowDiagnostic reports whether d is an unbound Story draft
-// note scoped to an unfinished Flow (exempt from blocking Agreement on finished Flows).
+// note scoped via flow_key to an unfinished Flow (exempt from blocking
+// Agreement on finished Flows without colliding with service/C4 target_keys).
 func isExemptUnfinishedFlowDiagnostic(
 	d *genhighbay.StudioDesignDiagnosticItem,
 	unfinishedFlows map[string]bool,
@@ -652,7 +790,7 @@ func isExemptUnfinishedFlowDiagnostic(
 	if d.Code != "unresolved_key" && d.Code != "missing_c4_edge" {
 		return false
 	}
-	return d.TargetKey != nil && unfinishedFlows[*d.TargetKey]
+	return d.FlowKey != nil && unfinishedFlows[*d.FlowKey]
 }
 
 // studioCardVersionDigest hashes the Studio-specific fields of record for

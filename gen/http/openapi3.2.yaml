@@ -26104,7 +26104,7 @@ paths:
             tags:
                 - highbay
             summary: save_diagram_layout highbay
-            description: Save C4 node coordinates for view_key into the Change Card's server-owned layout map (merged key-by-key at merge_change) or into baseline_layout.json when viewing repository HEAD.
+            description: Save C4 element coordinates, edge bend points, and deleted flags for view_key into the Change Card's server-owned layout map (merged key-by-key at merge_change) or into baseline_layout.json when viewing repository HEAD.
             operationId: highbay#save_diagram_layout
             requestBody:
                 description: Request body for save_diagram_layout.
@@ -26154,7 +26154,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "422":
-                    description: 'unprocessable: view_key or node coordinates are invalid.'
+                    description: 'unprocessable: view_key or ViewLayout entries (coordinates, bend points, or deleted flags) are invalid.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -26171,7 +26171,7 @@ paths:
             tags:
                 - highbay
             summary: write_baseline_layout highbay
-            description: Write saved repository HEAD node coordinates from baseline_layout.json into diagram/layout.json when the project working tree is clean.
+            description: Write saved repository HEAD ViewLayout entries (coordinates, bend points, and deleted flags) from baseline_layout.json into diagram/layout.json when the project working tree is clean.
             operationId: highbay#write_baseline_layout
             responses:
                 "200":
@@ -42950,7 +42950,7 @@ components:
                     type: string
                     description: Serialized layout map keyed by viewKey -> elementKey.
                     example: Dolores sit qui adipisci.
-            description: Updated diagram layout JSON after saving node positions.
+            description: Updated diagram layout JSON after saving element coordinates, edge bend points, and deleted flags.
             example:
                 baseline_layout_dirty: true
                 layout_json: Dolores sit qui adipisci.
@@ -46766,7 +46766,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/StudioAgreementBlockerItem'
-                    description: Ordered conditions blocking Agreement (or the single skeptic_running item when state is skeptic_running).
+                    description: 'Conditions ordered by priority: user choices first (decision, review_note), then evaluation state (evaluation_failed, evaluation_not_run), then team obligations (diagnostic, missing_specification, missing_flow_or_example), and skeptic_running last (only when no other blocker exists).'
                     example:
                         - kind: missing_flow_or_example
                           message: t4x
@@ -46782,13 +46782,13 @@ components:
                           target_key: Delectus dicta excepturi quas molestiae veniam.
                 state:
                     type: string
-                    description: ready when Agree & Build is enabled; skeptic_running when only Skeptic review is pending/running (Agree without review is enabled); blocked when non-waivable blockers remain.
+                    description: ready when blockers is empty (Agree & Build enabled); skeptic_running when blockers holds only skeptic_running (Agree without review enabled); blocked when any other blocker is present.
                     example: blocked
                     enum:
                         - ready
                         - skeptic_running
                         - blocked
-            description: Server-evaluated Agreement readiness for a proposed Studio revision so the browser never duplicates ConfirmIntent's gate rules.
+            description: 'Server-evaluated Agreement readiness for a proposed Studio revision so the browser never duplicates ConfirmIntent''s gate rules. Invariant: state is ready iff blockers is empty; state is skeptic_running iff blockers holds a single skeptic_running item; state is blocked iff blockers holds at least one non-skeptic_running item.'
             example:
                 blockers:
                     - kind: missing_flow_or_example

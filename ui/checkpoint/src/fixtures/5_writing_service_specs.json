@@ -386,6 +386,16 @@
         "stale_target": false
       }
     ],
+    "agreement": {
+      "state": "blocked",
+      "blockers": [
+        {
+          "kind": "missing_specification",
+          "target_key": "commander",
+          "message": "Service \"commander\" requires a non-empty specification at docs/design/commander.md."
+        }
+      ]
+    },
     "trace_ticks": [
       {
         "flow_key": "auto_triage_and_rollback",

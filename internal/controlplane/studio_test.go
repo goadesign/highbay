@@ -152,14 +152,18 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	assert.Equal(t, card3.RequestRevision, *ansConfirmed.VerifiedAtRevision)
 
 	// 6. When a subsequent Story refresh fails to compile, GetStudioSnapshot
-	// retains the last valid twin marked stale=true with a diagnostic banner.
+	// retains the last valid twin marked stale=true with structured compile_error diagnostics and blocked Agreement.
 	seedFailedStudioRefreshOp(t, cp, studioOwner, "44444444444444444444444444444444", "services/commander/design/design.go:18: undefined: InvalidType")
 	snapStale, err := cp.GetStudioSnapshot(skepticCtx, &genhighbay.GetStudioSnapshotPayload{ChangeID: &card3.ChangeID})
 	require.NoError(t, err)
 	assert.True(t, snapStale.Stale)
 	assert.Equal(t, "failed", snapStale.RefreshState)
-	require.NotNil(t, snapStale.DiagnosticBanner)
-	assert.Contains(t, *snapStale.DiagnosticBanner, "undefined: InvalidType")
+	require.NotEmpty(t, snapStale.Diagnostics)
+	assert.Contains(t, snapStale.Diagnostics[0].Message, "undefined: InvalidType")
+	require.NotNil(t, snapStale.Agreement)
+	assert.Equal(t, "blocked", snapStale.Agreement.State)
+	require.NotEmpty(t, snapStale.Agreement.Blockers)
+	assert.Equal(t, "evaluation_failed", snapStale.Agreement.Blockers[0].Kind)
 	assert.NotEmpty(t, snapStale.Flows, "last valid 4-layer twin must remain visible while stale")
 
 	// 7. A manual intervening edit that removes audit_sink marks rollback_gate superseded,
@@ -487,6 +491,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	after.Diagnostics = []*genhighbay.StudioDesignDiagnosticItem{
 		{
 			Code:      "unresolved_key",
+			FlowKey:   &escalateKey,
 			TargetKey: &escalateKey,
 			Message:   `Step "draft_step" in flow "escalate" needs a declared Model Container.`,
 		},
@@ -631,6 +636,20 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, revised.ProposedRevision)
 
+	snapWithExample, err := cp.GetStudioSnapshot(userCtx, &genhighbay.GetStudioSnapshotPayload{ChangeID: &revised.ChangeID})
+	require.NoError(t, err)
+	require.NotNil(t, snapWithExample.Agreement)
+	assert.Equal(t, "skeptic_running", snapWithExample.Agreement.State)
+	require.Len(t, snapWithExample.Agreement.Blockers, 1)
+	assert.Equal(t, "skeptic_running", snapWithExample.Agreement.Blockers[0].Kind)
+
+	// Service/C4 diagnostics whose target_key happens to share an unfinished Flow's name (FlowKey == nil) are NEVER exempt!
+	assert.False(t, isExemptUnfinishedFlowDiagnostic(&genhighbay.StudioDesignDiagnosticItem{
+		Code:      "unresolved_key",
+		TargetKey: &escalateKey,
+		Message:   `Model relationship calls escalate.notify, which is not mounted.`,
+	}, map[string]bool{escalateKey: true}))
+
 	agreedDay2, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        revised.ChangeID,
 		RequestRevision: revised.ProposedRevision.RequestRevision,
@@ -640,6 +659,11 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Equal(t, StatusConfirmed, agreedDay2.Status)
+
+	snapConfirmed, err := cp.GetStudioSnapshot(userCtx, &genhighbay.GetStudioSnapshotPayload{ChangeID: &agreedDay2.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, "confirmed", snapConfirmed.SubjectKind)
+	assert.Nil(t, snapConfirmed.Agreement, "agreement readiness must be omitted when subject_kind != proposal")
 }
 
 // seedStudioRefreshOp records a succeeded in-memory storyRefreshOp carrying sysEval.

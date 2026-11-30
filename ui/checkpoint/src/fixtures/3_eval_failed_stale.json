@@ -378,6 +378,25 @@
         "stale_target": false
       }
     ],
+    "agreement": {
+      "state": "blocked",
+      "blockers": [
+        {
+          "kind": "decision",
+          "target_key": "rollback_gate",
+          "message": "decision \"rollback_gate\" (Should canary rollback require human responder confirmation during Sev-1?) has no recorded answer; choose an option before confirming Agreement"
+        },
+        {
+          "kind": "review_note",
+          "target_key": "finding_01",
+          "message": "Skeptic finding \"finding_01\" (Unconfirmed Sev-1 rollback risks cascading outage during telemetry bursts) requires resolution: answer its linked Decision or dismiss it with a reason before confirming Agreement (Agree without review never waives landed findings)"
+        },
+        {
+          "kind": "evaluation_failed",
+          "message": "4-layer system design evaluation failed: undefined: intakedesign.MissingToolset in Agent(\"incident-commander\")"
+        }
+      ]
+    },
     "trace_ticks": [
       {
         "flow_key": "auto_triage_and_rollback",

@@ -49,7 +49,6 @@ func buildStudioSnapshotFromEval(
 	sysEval *designeval.SystemEvaluation,
 	refreshState string,
 	stale bool,
-	diagnosticBanner *string,
 	extraDiags []*genhighbay.StudioDesignDiagnosticItem,
 	layoutJSON string,
 	baselineDirty bool,
@@ -63,7 +62,6 @@ func buildStudioSnapshotFromEval(
 		HeadVerified:        false,
 		RefreshState:        refreshState,
 		Stale:               stale,
-		DiagnosticBanner:    diagnosticBanner,
 		Diagnostics:         []*genhighbay.StudioDesignDiagnosticItem{},
 		ModelJSON:           "",
 		LayoutJSON:          cmp.Or(layoutJSON, "{}"),
@@ -101,12 +99,6 @@ func buildStudioSnapshotFromEval(
 		res.Diagnostics = append(res.Diagnostics, sysEval.Diagnostics...)
 	}
 	linkSkepticFindingsToDecisions(res.SkepticFindings, res.Decisions)
-	if res.DiagnosticBanner == nil &&
-		(res.RefreshState == designeval.OutcomeSucceededWithDiagnostics || res.RefreshState == storyRefreshStateFailed) &&
-		len(res.Diagnostics) > 0 {
-		msg := res.Diagnostics[0].Message
-		res.DiagnosticBanner = &msg
-	}
 	return res
 }
 
@@ -227,7 +219,7 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 			return nil, err
 		}
 		return buildStudioSnapshotFromEval(
-			"repository_head", nil, storyRefreshStateNone, false, nil, nil,
+			"repository_head", nil, storyRefreshStateNone, false, nil,
 			layoutStr, baselineDirty, skepticStatusDidNotRun, nil, nil, nil,
 		), nil
 	}
@@ -248,7 +240,7 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 
 	if commit == "" {
 		return buildStudioSnapshotFromEval(
-			"repository_head", nil, storyRefreshStateNone, false, nil, nil,
+			"repository_head", nil, storyRefreshStateNone, false, nil,
 			layoutJSON, baselineDirty, skepticStatusDidNotRun, nil, nil, nil,
 		), nil
 	}
@@ -262,7 +254,7 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 	if err != nil {
 		diagMsg := err.Error()
 		res := buildStudioSnapshotFromEval(
-			"repository_head", nil, storyRefreshStateFailed, false, &diagMsg,
+			"repository_head", nil, storyRefreshStateFailed, false,
 			[]*genhighbay.StudioDesignDiagnosticItem{{Code: "compile_error", Message: diagMsg}},
 			layoutJSON, baselineDirty, skepticStatusDidNotRun, nil, nil, nil,
 		)
@@ -282,7 +274,6 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 		sysEval      *designeval.SystemEvaluation
 		refreshState = storyRefreshStateNone
 		extraDiags   []*genhighbay.StudioDesignDiagnosticItem
-		banner       *string
 	)
 	if hasGo {
 		goModBytes, hasMod, err := readGitBlob(ctx, repo, commit, prefix+"go.mod")
@@ -302,7 +293,6 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 			if evalErr != nil {
 				msg := designeval.GenerationDiagnostic(evalErr)
 				refreshState = storyRefreshStateFailed
-				banner = &msg
 				extraDiags = []*genhighbay.StudioDesignDiagnosticItem{{
 					Code:    "compile_error",
 					Message: msg,
@@ -321,7 +311,7 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 
 	fallbackDocs := studioDesignDocsFromAuthored(authored)
 	res := buildStudioSnapshotFromEval(
-		"repository_head", sysEval, refreshState, false, banner, extraDiags,
+		"repository_head", sysEval, refreshState, false, extraDiags,
 		layoutJSON, baselineDirty, skepticStatusDidNotRun, nil, nil, fallbackDocs,
 	)
 	res.HeadCommit = &commit
@@ -427,10 +417,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	}
 
 	stale := false
-	var (
-		banner     *string
-		extraDiags []*genhighbay.StudioDesignDiagnosticItem
-	)
+	var extraDiags []*genhighbay.StudioDesignDiagnosticItem
 	if isLatest && subjectKind == "proposal" {
 		if opState, opDiag := c.currentWorkspaceStoryOpState(principal.ID); opState != "" {
 			switch opState {
@@ -440,11 +427,9 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 				refreshState = storyRefreshStateFailed
 				stale = targetRev.systemEval != nil || targetRev.designSource != ""
 				if opDiag != "" {
-					msg := opDiag
-					banner = &msg
 					extraDiags = append(extraDiags, &genhighbay.StudioDesignDiagnosticItem{
 						Code:    "compile_error",
-						Message: msg,
+						Message: opDiag,
 					})
 				}
 			}
@@ -471,7 +456,6 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		targetRev.systemEval,
 		refreshState,
 		stale,
-		banner,
 		extraDiags,
 		layoutJSON,
 		false,
@@ -480,6 +464,26 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		targetRev.decisionAnswers,
 		fallbackDocs,
 	)
+	if subjectKind == "proposal" {
+		var baselineEval *designeval.SystemEvaluation
+		var baselineAuthored map[string]string
+		if record.proposed != nil && targetRev.card.RequestRevision == record.proposed.card.RequestRevision && record.systemEval != nil {
+			decoded, decErr := decodeDesignSource(record.designSource)
+			if decErr != nil {
+				return nil, decErr
+			}
+			baselineEval = record.systemEval
+			baselineAuthored = decoded
+		}
+		res.Agreement = computeStudioAgreementReadiness(
+			targetRev,
+			baselineEval,
+			baselineAuthored,
+			refreshState,
+			res.Diagnostics,
+			skepticStatus,
+		)
+	}
 	cid := targetRev.card.ChangeID
 	rev := targetRev.card.RequestRevision
 	res.ChangeID = &cid
