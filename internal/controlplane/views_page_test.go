@@ -116,6 +116,17 @@ async function readCard(changeId) {
   expect(out.status === 200, "guide could not read " + changeId);
   return out.body;
 }
+// typeAsUser replaces a field's text the way a user's typing does, for
+// fields that follow typing with React's onChange. page.type assigns the
+// text through the property React watches to tell its own writes from the
+// user's, so React drops the input event as no change; typing in a browser
+// changes the text without that property, which this does through the
+// element's own value setter.
+function typeAsUser(page, element, value) {
+  const proto = Object.getPrototypeOf(element);
+  Object.getOwnPropertyDescriptor(proto, "value").set.call(element, value);
+  element.dispatchEvent(new page.win.Event("input", { bubbles: true }));
+}
 `
 
 // TestViewsPagePolicyAllowsOnlyTheServedScript checks the served page against
@@ -141,14 +152,18 @@ page.close();
 
 // TestViewsPageWaitsBeforeReadingAFailedListAgain makes the server announce a
 // change and then refuse the list read that follows: the page shows the error,
-// backs off rather than polling in a tight loop, and recovers cleanly.
+// backs off rather than polling in a tight loop, and recovers cleanly, with
+// the Studio opening the project's only change.
 func TestViewsPageWaitsBeforeReadingAFailedListAgain(t *testing.T) {
 	t.Parallel()
 	cp := pageControlPlane(t, Options{})
 	ps := startPageServer(t, cp)
 	runPageScript(t, ps, nil, viewsPageScriptHelpers+`
 const page = await openPage(origin, { link: input.link });
-await until(() => page.$("#highbay-draft-workspace"), "empty project did not show welcome");
+await until(
+  () => shows(page, "repository_head") && page.$(".studio-welcome"),
+  "the empty project did not show the Studio's welcome"
+);
 await control(origin, "reply", {
   key: "GET /changes",
   status: 500,
@@ -170,11 +185,7 @@ expect(
   page.sent("GET", "/changes").length === reads,
   "the page asked for the list again immediately: " + (page.sent("GET", "/changes").length - reads) + " extra reads"
 );
-await until(
-  () => page.$(".highbay-change-workspace")?.dataset.changeId === "chg-first",
-  "the list did not recover after retry wait",
-  8000
-);
+await until(() => shows(page, "chg-first"), "the list did not recover after retry wait", 8000);
 expect(!page.$("#highbay-change-list-error"), "the list error stayed visible after recovery");
 await until(
   () => page.status() === "This page is up to date with the Highbay server again.",
@@ -185,8 +196,10 @@ page.close();
 }
 
 // TestViewsPageIdleAddsNothingToDiagnostics keeps a page open with nothing
-// changing across several waiting reads and checks that list_traces history
-// does not grow while exported OpenTelemetry spans remain intact.
+// changing across several waiting reads and checks that the page reads
+// neither the list nor the change the Studio shows again, and that
+// list_traces history does not grow while exported OpenTelemetry spans
+// remain intact.
 func TestViewsPageIdleAddsNothingToDiagnostics(t *testing.T) {
 	exporter := tracetest.NewInMemoryExporter()
 	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
@@ -197,11 +210,11 @@ func TestViewsPageIdleAddsNothingToDiagnostics(t *testing.T) {
 	ps := startPageServer(t, cp)
 	runPageScript(t, ps, nil, viewsPageScriptHelpers+`
 const page = await openPage(origin, { link: input.link });
-await until(
-  () => page.$(".highbay-change-workspace")?.dataset.changeId === "chg-idle",
-  "the change did not open"
-);
+await until(() => shows(page, "chg-idle"), "the Studio did not open the project's only change");
 await until(() => page.sent("GET", "/change-updates").length >= 1, "the page did not open wait_for_changes");
+// The Studio reads the change it shows with get_change and its Studio
+// snapshot; an idle page asks for neither again.
+const snapshots = page.sent("GET", "/studio/snapshot").length;
 const history = async () => {
   const out = await api(origin, "GET", "/traces?status=all&limit=100", undefined, input.guide);
   expect(out.status === 200, "diagnostics could not be read: " + JSON.stringify(out));
@@ -218,8 +231,10 @@ expect(
 );
 expect(!after.some((span) => span.name.includes("wait_for_changes")), "a waiting read entered diagnostics history");
 expect(
-  page.sent("GET", "/changes").length === 1 && page.sent("GET", "/changes/chg-idle").length === 1,
-  "an idle page re-read the list or open card"
+  page.sent("GET", "/changes").length === 1 &&
+    page.sent("GET", "/changes/chg-idle").length === 1 &&
+    page.sent("GET", "/studio/snapshot").length === snapshots,
+  "an idle page re-read the list or the change the Studio shows"
 );
 page.setHidden(true);
 const hiddenWaits = page.sent("GET", "/change-updates").length;
@@ -255,10 +270,7 @@ const history = async () => {
 const answered = (page, path) => page.sent("GET", path).filter((r) => r.status === 200).length;
 let card = await propose("chg-refresh", "Route refunds to a manager.", "Auto-approved");
 const page = await openPage(origin, { link: input.link });
-await until(
-  () => page.$(".highbay-change-workspace")?.dataset.changeId === "chg-refresh",
-  "the change did not open"
-);
+await until(() => shows(page, "chg-refresh"), "the Studio did not open the project's only change");
 await until(() => page.sent("GET", "/change-updates").length >= 1, "the page did not open wait_for_changes");
 const before = new Set((await history()).map((span) => span.span_id));
 const lists = answered(page, "/changes");
@@ -267,8 +279,10 @@ for (const outcome of ["Manager approval", "Manager approval within a day", "Man
   const reads = answered(page, "/changes/chg-refresh");
   card = await revise(card, "Route refunds over $50 to a manager.", outcome);
   await until(
-    () => answered(page, "/changes/chg-refresh") > reads && page.text("#highbay-examples-section").includes(outcome),
-    "the page did not refresh the revised change"
+    () =>
+      answered(page, "/changes/chg-refresh") > reads &&
+      page.text('.studio[data-subject="chg-refresh"] .studio-overview-examples').includes(outcome),
+    "the Studio did not show the revised change"
   );
 }
 for (const id of ["chg-other-1", "chg-other-2"]) {
@@ -298,9 +312,10 @@ page.close();
 	assert.GreaterOrEqual(t, exported["highbay.request.get_change"], 4)
 }
 
-// TestViewsPageZeroPlumbingLeaksAndModals verifies that the Architect rail and
-// Studio bar never leak Chorus @handles, #channels, or terminal dimensions, and
-// that Choose agent / model and Support info open in modal <dialog>s.
+// TestViewsPageZeroPlumbingLeaksAndModals verifies that the conversation with
+// the Architect, the Studio's bar and its Team rail never leak Chorus
+// @handles, #channels, or terminal dimensions, and that Support info opens in
+// a modal <dialog> from the Studio bar's menu.
 func TestViewsPageZeroPlumbingLeaksAndModals(t *testing.T) {
 	cp := pageControlPlane(t, Options{})
 	ps := startPageServer(t, cp)
@@ -381,6 +396,12 @@ await until(
   () => page.text("#highbay-conversation-panel").includes("Ready to plan Orders in this project with Builder and Tester."),
   "Architect rail did not render humanized conversation: " + page.text("#highbay-conversation-panel")
 );
+// The Studio, not the frame it keeps while reading, must be on screen, so
+// that its bar and Team rail (which names each agent) are checked too.
+await until(
+  () => shows(page, "repository_head") && page.$('.studio-role[data-role="builder"]'),
+  "the Studio's Team rail did not list the Builder"
+);
 const fullText = Array.from(page.doc.body.children)
   .filter((el) => el.tagName !== "SCRIPT")
   .map((el) => el.textContent || "")
@@ -408,8 +429,9 @@ page.close();
 // TestViewsPagePreservesScopedComposerAndNewRequestDrafts verifies that:
 //  1. Completing an in-flight Architect send from change A never clears unsent
 //     composer text typed on change B while A's request was in flight.
-//  2. Typing an unsent request on "+ New" is preserved without navigation when
-//     another session proposes an unrelated Change Card.
+//  2. An unsent request typed in the Workstreams drawer's "+ New change" form
+//     is kept, and the Studio stays on the change it shows, when another
+//     session proposes an unrelated Change Card.
 func TestViewsPagePreservesScopedComposerAndNewRequestDrafts(t *testing.T) {
 	ps := startPageServer(t, pageControlPlane(t, Options{}))
 	runPageScript(t, ps, nil, viewsPageScriptHelpers+`
@@ -430,17 +452,18 @@ for (let i = 0; i < 6; i++) {
   });
 }
 const page = await openPage(origin, { link: input.link });
-await until(() => page.$("#highbay-open-change-draft-b"), "board did not show draft B");
-page.$("#highbay-open-change-draft-b").click();
-await until(() => page.$(".highbay-change-workspace")?.dataset.changeId === "draft-b", "draft B did not open");
+// With two changes and none chosen, the Studio shows the design in the
+// repository, with its Workstreams button.
+await until(
+  () => shows(page, "repository_head") && page.$(".studio-workstreams"),
+  "the Studio did not show the design in the repository"
+);
+await openChange(page, "draft-b");
 const unsentB = "Please keep the original tracking number on the carrier receipt.";
 page.type(page.$("#highbay-composer-input"), unsentB);
 expect(page.beforeUnload(), "typing on B did not arm the draft warning");
 
-page.$("#highbay-nav-changes").click();
-await until(() => page.$("#highbay-open-change-draft-a"), "board did not show draft A");
-page.$("#highbay-open-change-draft-a").click();
-await until(() => page.$(".highbay-change-workspace")?.dataset.changeId === "draft-a", "draft A did not open");
+await openChange(page, "draft-a");
 const sentA = "Clarify whether a manager can refund part of an order.";
 page.type(page.$("#highbay-composer-input"), sentA);
 await until(() => !page.$("#highbay-composer-send").disabled, "Architect send was disabled on A");
@@ -454,8 +477,7 @@ await control(origin, "reply", {
 page.$("#highbay-composer-send").click();
 await until(() => page.sent("POST", "/team/messages").length === 1, "A did not send its message");
 
-page.$("#highbay-tab-change-draft-b").click();
-await until(() => page.$(".highbay-change-workspace")?.dataset.changeId === "draft-b", "B did not open while A was sending");
+await openChange(page, "draft-b");
 expect(page.$("#highbay-composer-input")?.value === unsentB, "B lost its draft before A completed");
 
 const reads = page.sent("GET", "/changes").length;
@@ -463,29 +485,41 @@ await control(origin, "release", { key: "POST /team/messages" });
 await until(() => page.sent("GET", "/changes").length > reads, "A did not finish its successful send");
 expect(page.$("#highbay-composer-input").value === unsentB, "A's completed send erased B's separate unsent draft");
 
-page.$("#highbay-tab-change-draft-a").click();
-await until(() => page.$(".highbay-change-workspace")?.dataset.changeId === "draft-a", "A did not reopen");
+await openChange(page, "draft-a");
 await until(() => !page.$("#highbay-composer-input").disabled, "A composer stayed disabled after send settled");
 expect(page.$("#highbay-composer-input").value === "", "A's submitted text remained in its composer");
 
-// Now open + New, type an unsent request, and verify an unrelated card created elsewhere does not wipe it.
-page.$("#highbay-new-change").click();
-await until(() => page.$("#highbay-welcome-input"), "+ New did not show the request composer");
+// Now open + New change in Workstreams, type an unsent request, and verify an
+// unrelated card created elsewhere neither wipes it nor moves the Studio.
+page.$(".studio-workstreams").click();
+await until(() => page.$(".studio-workstreams-drawer .studio-new-change"), "Workstreams did not offer + New change");
+page.$(".studio-workstreams-drawer .studio-new-change").click();
+await until(() => page.$(".studio-new-change-text"), "+ New change did not show the request form");
 const newDraft = "Add a monthly refund report grouped by store and payment network.";
-page.type(page.$("#highbay-welcome-input"), newDraft);
+typeAsUser(page, page.$(".studio-new-change-text"), newDraft);
+await until(
+  () => page.$(".studio-new-change-send")?.getAttribute("aria-disabled") === "false",
+  "the + New change form did not take the typed request"
+);
 const listReads = page.sent("GET", "/changes").length;
 await propose("saved-by-other-session", "Fix spelling in the receipt footer.", "Footer updated");
 await until(() => page.sent("GET", "/changes").length > listReads, "page did not read newly saved card");
 await sleep(120);
-expect(page.$("#highbay-welcome-input")?.value === newDraft, "unrelated card navigated away from unsent + New draft");
+expect(
+  page.$(".studio-new-change-text")?.value === newDraft &&
+    shows(page, "draft-a") &&
+    page.$("#highbay-checkpoint-view").dataset.subject === "draft-a",
+  "an unrelated card navigated away from the unsent + New change request: " +
+    JSON.stringify({ request: page.$(".studio-new-change-text")?.value, subject: page.$(".studio[data-subject]")?.dataset.subject })
+);
 page.close();
 `)
 }
 
 // TestViewsPageHoldsStaleRevisionBoundComposerContext verifies that when a
-// revision-bound context (refine_change) becomes outdated because the Architect
-// saved a newer revision, Send is held disabled until the user chooses Use
-// latest plan.
+// revision-bound context (refine_change, attached from the composer's
+// + Attach menu) becomes outdated because the Architect saved a newer
+// revision, Send is held disabled until the user chooses Use latest plan.
 func TestViewsPageHoldsStaleRevisionBoundComposerContext(t *testing.T) {
 	ps := startPageServer(t, pageControlPlane(t, Options{}))
 	runPageScript(t, ps, nil, viewsPageScriptHelpers+`
@@ -505,13 +539,11 @@ for (let i = 0; i < 5; i++) {
   });
 }
 const page = await openPage(origin, { link: input.link });
-await until(() => page.$(".highbay-change-workspace")?.dataset.changeId === "context-check", "card did not open");
-expect(!page.text("#highbay-questions-section").includes("None of these"), "obsolete None of these link remained");
-const quote = Array.from(page.$$("#highbay-examples-section button")).find((el) =>
-  el.textContent.includes("Change…")
-);
-expect(quote, "example did not offer scoped Change… button");
-quote.click();
+await until(() => shows(page, "context-check"), "the Studio did not open the project's only change");
+page.$("#highbay-composer-attach-btn").click();
+const changeContext = '#highbay-composer-attach-menu [data-context-key="change:context-check"]';
+await until(() => page.$(changeContext), "+ Attach did not offer the shown change's revision-bound context");
+page.$(changeContext).click();
 await until(() => page.$("#highbay-composer-context-chip"), "composer did not attach revision context");
 const typed = "Use a different threshold for in-person refunds in the existing plan.";
 page.type(page.$("#highbay-composer-input"), typed);
@@ -547,8 +579,9 @@ page.close();
 }
 
 // TestViewsPageTerminalFocusViewOnlyAndSplitRestart verifies:
-//  1. T3: Opening the Architect terminal while !has_terminal never steals focus
-//     out of the composer when has_terminal later flips to true.
+//  1. T3: The Team rail's Terminal button opens and closes the Architect's
+//     terminal drawer, and a Builder that starts needing the user later never
+//     steals focus out of the composer when the drawer switches to it.
 //  2. T7 & T4: User-attached terminals (terminal_managed=false) attach with
 //     observe=true and render View only without toolbar process controls;
 //     restarting Builder from Choose agent / model in Split view does not
@@ -556,8 +589,9 @@ page.close();
 func TestViewsPageTerminalFocusViewOnlyAndSplitRestart(t *testing.T) {
 	ps := startPageServer(t, pageControlPlane(t, Options{}))
 	runPageScript(t, ps, nil, viewsPageScriptHelpers+`
-// T3: Start with Architect !has_terminal, open Architect terminal chip, focus composer,
-// then transition Architect to has_terminal=true and verify composer keeps focus.
+// T3: The Architect runs in the user's own editor session, a terminal the
+// page only watches. Open it from the Team rail, focus the composer, then
+// have the Builder start needing the user and verify the composer keeps focus.
 await control(origin, "reply", {
   key: "GET /team",
   status: 200,
@@ -566,12 +600,21 @@ await control(origin, "reply", {
     channel: "#term-team",
     chorus_status: "connected",
     roles: [
-      { role: "guide", handle: "guide-t", has_terminal: false, terminal_managed: false, state: "waiting", attention: "none", assignment: "no_work" },
+      { role: "guide", handle: "guide-t", has_terminal: true, terminal_managed: false, state: "waiting", attention: "none", assignment: "no_work" },
     ],
     saved_choices: {},
     dismissed_notices: [],
   },
 });
+for (const role of ["guide", "builder", "test_writer"]) {
+  for (let i = 0; i < 4; i++) {
+    await control(origin, "reply", {
+      key: "POST /team/roles/" + role + "/terminal-ticket",
+      status: 201,
+      body: { ticket: "ticket-" + role + "-000000" + i, expires_at: "2026-11-28T12:00:00Z" },
+    });
+  }
+}
 const page = await openPage(origin, { link: input.link });
 const wsUrls = [];
 page.win.WebSocket = class MockWebSocket {
@@ -586,19 +629,25 @@ page.win.WebSocket = class MockWebSocket {
   close() {}
 };
 
-await until(() => page.$("#highbay-header-role-guide"), "Architect header chip did not render");
-expect(!page.$("#highbay-rail-terminal-guide"), "Architect rail header rendered duplicate Terminal button");
-page.$("#highbay-header-role-guide").click();
-await until(() => page.$("#highbay-terminal-drawer"), "clicking Architect chip did not open terminal drawer");
+const guideTerminal = () => page.$('.studio-role[data-role="guide"] .studio-role-terminal');
+await until(guideTerminal, "the Team rail did not offer the Architect's terminal");
+expect(
+  !page.$$("#highbay-conversation-panel button").some((b) =>
+    /terminal/i.test(b.textContent + " " + (b.getAttribute("aria-label") || ""))
+  ),
+  "the conversation rail rendered a Terminal button beside the Team rail's"
+);
+guideTerminal().click();
+await until(() => page.$("#highbay-terminal-drawer"), "the Architect's Team rail Terminal button did not open the terminal drawer");
 expect(
   !page.$("#highbay-terminal-tab-builder") && !page.$("#highbay-terminal-tab-test_writer"),
   "unassigned Builder/Tester tabs rendered in terminal toolbar before any build"
 );
-// Clicking the already-selected Studio Bar agent pill toggles the terminal closed, then back open.
-page.$("#highbay-header-role-guide").click();
-await until(() => !page.$("#highbay-terminal-drawer"), "clicking active Architect chip did not toggle terminal drawer closed");
-page.$("#highbay-header-role-guide").click();
-await until(() => page.$("#highbay-terminal-drawer"), "clicking Architect chip again did not reopen terminal drawer");
+// Pressing the open terminal's Team rail button toggles the drawer closed, then back open.
+guideTerminal().click();
+await until(() => !page.$("#highbay-terminal-drawer"), "pressing the open Architect terminal's button did not close the drawer");
+guideTerminal().click();
+await until(() => page.$("#highbay-terminal-drawer"), "pressing the Architect's Terminal button again did not reopen the drawer");
 const sash = page.$("#highbay-terminal-resize");
 expect(
   sash?.getAttribute("role") === "separator" &&
@@ -652,7 +701,7 @@ composer.focus();
 page.type(composer, "Drafting while Architect terminal starts");
 expect(page.doc.activeElement === composer, "composer did not hold focus");
 
-// Now Architect gets an attached terminal + Builder managed (needs_you) + Tester managed; verify composer keeps focus (T3).
+// Now Builder (managed) needs the user and Tester (managed) works; verify composer keeps focus (T3).
 for (let i = 0; i < 2; i++) {
   await control(origin, "reply", {
     key: "GET /team",
@@ -683,15 +732,6 @@ await control(origin, "reply", {
     ],
   },
 });
-for (const role of ["guide", "builder", "test_writer"]) {
-  for (let i = 0; i < 3; i++) {
-    await control(origin, "reply", {
-      key: "POST /team/roles/" + role + "/terminal-ticket",
-      status: 201,
-      body: { ticket: "ticket-" + role + "-000000" + i, expires_at: "2026-11-28T12:00:00Z" },
-    });
-  }
-}
 await propose("trigger-team-reload", "Trigger team reload.", "Reloaded");
 await until(
   () =>
@@ -717,11 +757,13 @@ expect(
 
 // T7: Switch to user-attached Architect (terminal_managed=false): attaches with observe=true, shows View only,
 // and keeps process controls absent from the toolbar.
+const guideTicketsBeforeSwitch = page.sent("POST", "/team/roles/guide/terminal-ticket").length;
+const socketsBeforeSwitch = wsUrls.length;
 page.$("#highbay-terminal-tab-guide").click();
 await until(
   () =>
-    page.sent("POST", "/team/roles/guide/terminal-ticket").length >= 1 &&
-    wsUrls.some((u) => u.includes("/team/roles/guide/terminal") && u.includes("observe=true")),
+    page.sent("POST", "/team/roles/guide/terminal-ticket").length > guideTicketsBeforeSwitch &&
+    wsUrls.slice(socketsBeforeSwitch).some((u) => u.includes("/team/roles/guide/terminal") && u.includes("observe=true")),
   "user-attached terminal did not connect with observe=true: " + JSON.stringify(wsUrls)
 );
 expect(
@@ -766,8 +808,9 @@ expect(
   page.sent("POST", "/team/roles/test_writer/terminal-ticket").length === secondaryTicketsBeforeRestart,
   "restarting Builder in Split view unexpectedly re-mounted secondary Tester terminal pane"
 );
-// Close settings modal, then drop worker terminals with no open build: terminalRole normalizes back to guide
-// so Architect Studio Bar pill reflects open drawer and dead Builder/Tester tabs disappear together.
+// Close settings modal, then drop worker terminals with no open build: terminalRole normalizes back to guide,
+// so the drawer shows the Architect, dead Builder/Tester tabs disappear together, and the Architect's Team
+// rail Terminal button treats the open drawer as the Architect's (pressing it closes the drawer).
 Array.from(page.$$("#highbay-agent-settings-dialog button")).find((b) => b.textContent.trim() === "Done").click();
 for (let i = 0; i < 4; i++) {
   await control(origin, "reply", {
@@ -791,19 +834,25 @@ await propose("trigger-post-build-cleanup", "Trigger team cleanup.", "Cleaned");
 await until(
   () =>
     page.$("#highbay-terminal-drawer")?.dataset.role === "guide" &&
-    page.$("#highbay-header-role-guide")?.getAttribute("aria-pressed") === "true" &&
     !page.$("#highbay-terminal-tab-builder"),
   "ending idle worker terminals without open_build did not normalize terminalRole back to guide"
+);
+guideTerminal().click();
+await until(
+  () => !page.$("#highbay-terminal-drawer"),
+  "the Architect's Terminal button did not treat the normalized drawer as the Architect's"
 );
 page.close();
 `)
 }
 
-// TestViewsPageConversationUX verifies the rethought Studio conversation experience:
-// Moment-0 composer visibility, Maximize/Split view toggle + Escape + keyboard resize
-// without extra localStorage keys, ArrowUp/ArrowDown shell-style history preserving
-// the unsent live edit, + Attach menu (context + file upload with empty text),
-// path-scrubbed attachment pills, live wave-dots activity row, and GFM rendering.
+// TestViewsPageConversationUX verifies the conversation with the Architect in
+// the Studio's rail: composer visibility beside the Studio's welcome,
+// Maximize/Split view toggle + Escape + keyboard resize without extra
+// localStorage keys, ArrowUp/ArrowDown shell-style history preserving the
+// unsent live edit, + Attach menu (context + file upload with empty text),
+// path-scrubbed attachment pills, live wave-dots activity row, and GFM
+// rendering.
 func TestViewsPageConversationUX(t *testing.T) {
 	t.Parallel()
 	team := &teamServiceFixture{
@@ -895,16 +944,28 @@ func TestViewsPageConversationUX(t *testing.T) {
 
 	runPageScript(t, ps, nil, viewsPageScriptHelpers+`
 const page = await openPage(origin, { link: input.link });
+// jsdom reports a 1024px window, under the width from which the Studio shows
+// its stage and rail side by side; the rail's width and Maximize act on that
+// wide layout, so the window reports a desktop width before the Studio
+// first renders.
+page.win.innerWidth = 1440;
+page.win.dispatchEvent(new page.win.Event("resize"));
 
-// 1. Moment-0 welcome view keeps #highbay-composer-form visible and unsquished while keeping <= 1 primary button.
+// 1. The Studio's welcome keeps #highbay-composer-form visible beside it while keeping <= 1 primary button.
 await until(
-  () => page.state() === "welcome" && page.$("#highbay-composer-form") && page.$("#highbay-composer-input"),
-  "Moment-0 welcome view hid or omitted #highbay-composer-form"
+  () =>
+    page.state() === "studio" &&
+    shows(page, "repository_head") &&
+    page.$(".studio-welcome") &&
+    page.$("#highbay-composer-form") &&
+    page.$("#highbay-composer-input"),
+  "the Studio's welcome hid or omitted #highbay-composer-form"
 );
+const studio = () => page.$(".studio[data-subject]");
+expect(studio().dataset.surfaces === "all", "the Studio did not show its stage and rail side by side");
 expect(
-  page.$$("button.shadcn-btn-primary").length === 1 &&
-    page.$("#highbay-welcome-submit")?.classList.contains("shadcn-btn-primary"),
-  "Moment-0 did not keep Plan with Architect as sole primary button"
+  page.$$("button.shadcn-btn-primary").length === 1 && page.$(".studio-welcome button.shadcn-btn-primary"),
+  "the welcome did not keep Start designing as the sole primary button"
 );
 
 // 2. Resizer keyboard adjustment + Maximize / Split view + Escape without extra localStorage keys.
@@ -912,13 +973,13 @@ const resizer = page.$("#highbay-conversation-resizer");
 expect(resizer && resizer.getAttribute("role") === "separator", "conversation resizer separator missing");
 resizer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
 await until(
-  () => page.$("#highbay-workspace-columns").style.getPropertyValue("--highbay-rail-user-w") !== "",
-  "ArrowLeft on conversation resizer did not widen --highbay-rail-user-w"
+  () => studio().style.getPropertyValue("--studio-rail-width") !== "",
+  "ArrowLeft on conversation resizer did not widen --studio-rail-width"
 );
 resizer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
 await until(
-  () => page.$("#highbay-workspace-columns").style.getPropertyValue("--highbay-rail-user-w") === "",
-  "Enter on conversation resizer did not reset --highbay-rail-user-w"
+  () => studio().style.getPropertyValue("--studio-rail-width") === "",
+  "Enter on conversation resizer did not reset --studio-rail-width"
 );
 
 const maxBtn = page.$("#highbay-conversation-maximize");
@@ -926,9 +987,9 @@ expect(maxBtn && maxBtn.getAttribute("aria-pressed") === "false", "Maximize butt
 maxBtn.click();
 await until(
   () =>
-    page.$("#highbay-workspace-columns").dataset.rail === "maximized" &&
+    studio().dataset.rail === "maximized" &&
     page.$("#highbay-conversation-maximize").getAttribute("aria-pressed") === "true",
-  "clicking Maximize did not switch workspace grid to data-rail=maximized"
+  "clicking Maximize did not switch the Studio to data-rail=maximized"
 );
 expect(
   page.$$("button.shadcn-btn-primary").length <= 1,
@@ -937,7 +998,7 @@ expect(
 page.doc.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
 await until(
   () =>
-    page.$("#highbay-workspace-columns").dataset.rail === "open" &&
+    studio().dataset.rail === "open" &&
     page.$("#highbay-conversation-maximize").getAttribute("aria-pressed") === "false",
   "Escape did not restore Split view from maximized chat"
 );
@@ -948,10 +1009,7 @@ expect(
 
 // 3. Propose a Change Card (auto-opens on 0 -> 1 transition), seed two user prompts, and verify ArrowUp/ArrowDown draft-preserving history.
 await propose("chg-chat", "Build refund approvals with audit notes.", "Refund approved");
-await until(
-  () => page.$(".highbay-change-workspace")?.dataset.changeId === "chg-chat",
-  "chg-chat workspace did not auto-open"
-);
+await until(() => shows(page, "chg-chat"), "the Studio did not open chg-chat on its own");
 
 const sendPrompt = async (promptText) => {
   const before = page.sent("POST", "/team/messages").length;
@@ -1037,18 +1095,25 @@ page.type(inputEl, "");
 // When the Architect answers by revising the Change Card directly without a chat message,
 // the Preparing reply activity indicator clears immediately (#254).
 const chatCardBeforeRevise = await readCard("chg-chat");
-await revise(chatCardBeforeRevise, "Build refund approvals with audit notes and retry backoff.", "Refund approved");
+await revise(chatCardBeforeRevise, "Retry refund approvals with backoff.", "Refund approved");
 await until(
   () => !page.$("#highbay-conversation-activity"),
   "Preparing reply stayed stuck after Architect revised the Change Card directly"
 );
 
 // 4. + Attach menu attaches plan context + file upload with empty text, scrubs paths, and updates live activity.
+// The Studio reads the revised change after the list announces it. A user
+// attaches the revision on screen, so the change is attached once + Attach
+// offers the revision the Studio shows; an earlier one would rightly be held
+// as outdated.
 page.$("#highbay-composer-attach-btn").click();
 await until(() => page.$("#highbay-composer-attach-menu"), "clicking + Attach did not open menu");
-const changeCtxBtn = page.$('#highbay-composer-attach-menu [data-context-key="change:chg-chat"]');
-expect(changeCtxBtn, "+ Attach menu omitted current Change context option");
-changeCtxBtn.click();
+const changeCtx = '#highbay-composer-attach-menu [data-context-key="change:chg-chat"]';
+await until(
+  () => page.text(changeCtx).includes("Retry refund approvals with backoff"),
+  "+ Attach menu omitted the current revision of the shown change: " + page.text("#highbay-composer-attach-menu")
+);
+page.$(changeCtx).click();
 await until(
   () => !page.$("#highbay-composer-attach-menu") && page.$("#highbay-composer-context-chip"),
   "selecting Change context did not close menu and render context chip"
