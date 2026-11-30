@@ -1,26 +1,12 @@
 // role-labels.ts maps internal team wire identifiers ("guide", "builder",
-// "test_writer") and Change Card records into plain-English Studio labels,
-// short scannable titles, and deterministic 5-column Kanban placements without
-// exposing internal handles, channels, or revision digests.
+// "test_writer") and Change Card records into plain-English Studio labels and
+// short scannable titles without exposing internal handles, channels, or
+// revision digests.
 
-import type {
-  ChangeBuild,
-  ChangeList,
-  ChangeListItem,
-  TeamMessage,
-  TeamRoleState,
-} from "../types";
+import type { ChangeListItem, TeamMessage, TeamRoleState } from "../types";
 
 // StudioRole is one of the three collaborative agent roles in Highbay Studio.
 export type StudioRole = TeamRoleState["role"];
-
-// KanbanColumn identifies one of the five user-task columns on the Studio board.
-export type KanbanColumn =
-  | "planning"
-  | "up_next"
-  | "building"
-  | "ready_to_merge"
-  | "merged";
 
 // ROLE_TITLES maps internal wire role keys to Highbay Studio role names.
 export const ROLE_TITLES: Readonly<Record<StudioRole, string>> = {
@@ -30,7 +16,7 @@ export const ROLE_TITLES: Readonly<Record<StudioRole, string>> = {
   test_writer: "Tester",
 };
 
-// ROLE_ORDER lists the Studio roles in display order across header chips and tabs.
+// ROLE_ORDER lists the Studio roles in the order the page shows them.
 export const ROLE_ORDER: readonly StudioRole[] = ["guide", "skeptic", "builder", "test_writer"];
 
 // SENDER_TITLES maps conversation message sender roles to plain-English names.
@@ -42,15 +28,6 @@ export const SENDER_TITLES: Readonly<Record<TeamMessage["sender_role"], string>>
   test_writer: "Tester",
   service: "Highbay",
   peer: "Teammate",
-};
-
-// KANBAN_COLUMN_TITLES names the five Studio board columns in workflow order.
-export const KANBAN_COLUMN_TITLES: Readonly<Record<KanbanColumn, string>> = {
-  planning: "Planning",
-  up_next: "Up next",
-  building: "Building",
-  ready_to_merge: "Ready to merge",
-  merged: "Merged",
 };
 
 // RoleChipPresentation describes a role's status dot, label, and live activity.
@@ -93,36 +70,6 @@ export function changeShortTitle(summary: string, fallbackId: string, maxChars =
   return (lastSpace >= 24 ? cut.slice(0, lastSpace) : cut).trimEnd() + "…";
 }
 
-// summaryRemainder returns the portion of summary not already shown in title so
-// headings and Kanban cards do not repeat the opening sentence immediately below.
-export function summaryRemainder(
-  summary: string,
-  title: string,
-  compactCard = false,
-): string {
-  const normalized = summary.replace(/\s+/g, " ").trim();
-  const cleanTitle = title.trim();
-  if (normalized === "" || normalized.replace(/[.!?]+$/, "") === cleanTitle.replace(/[.!?]+$/, "")) {
-    return "";
-  }
-  if (!cleanTitle.endsWith("…") && normalized.startsWith(cleanTitle)) {
-    return normalized
-      .slice(cleanTitle.length)
-      .replace(/^[.!?—–;:]+\s*/, "")
-      .trim();
-  }
-  if (compactCard && cleanTitle.endsWith("…")) {
-    const prefix = cleanTitle.slice(0, -1).trim();
-    if (prefix !== "" && normalized.startsWith(prefix)) {
-      return normalized
-        .slice(prefix.length)
-        .replace(/^[,;:—–-]?\s*/, "")
-        .trim();
-    }
-  }
-  return normalized;
-}
-
 // isUserVisibleTeamMessage omits internal Highbay service wakeup pings directed
 // at Builder/Tester (sender_role === "service") from the Architect chat rail.
 export function isUserVisibleTeamMessage(msg: TeamMessage): boolean {
@@ -130,7 +77,7 @@ export function isUserVisibleTeamMessage(msg: TeamMessage): boolean {
 }
 
 // findChangeTitle resolves active_change_id against known Change Cards.
-export function findChangeTitle(
+function findChangeTitle(
   changeId: string | undefined,
   changes: readonly ChangeListItem[],
 ): string | null {
@@ -293,34 +240,4 @@ export function isStudioRoleRelevant(
     chip.hasTerminal ||
     (chip.role !== "skeptic" && hasOpenBuild)
   );
-}
-
-// classifyKanbanColumn places each ChangeListItem into exactly one of the five
-// user-facing Kanban columns based on the server's open build, priority queue,
-// and started-build taking state. A change is classified as "merged" only when
-// its build taking state is "merged".
-export function classifyKanbanColumn(
-  item: ChangeListItem,
-  list: ChangeList,
-  buildsByChangeId?: ReadonlyMap<string, ChangeBuild>,
-): KanbanColumn {
-  const open = list.open_build;
-  const loadedBuild = buildsByChangeId?.get(item.change_id);
-  const started = loadedBuild?.build.state === "started" ? loadedBuild.build : null;
-
-  if (open !== undefined && open.change_id === item.change_id) {
-    const passed =
-      started !== null
-        ? started.taking.state === "passed"
-        : item.latest_verification?.state === "passed" &&
-          item.latest_verification.inputs_current;
-    return passed ? "ready_to_merge" : "building";
-  }
-  if (list.build_queue.some((queued) => queued.change_id === item.change_id)) {
-    return "up_next";
-  }
-  if (started?.taking.state === "merged") {
-    return "merged";
-  }
-  return "planning";
 }
