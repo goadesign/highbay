@@ -9,11 +9,16 @@
 // The form mirrors the answer the server holds until the user picks or types
 // something; from then on it keeps what the user entered, whatever the
 // server sends, until that answer is taken.
+//
+// Pointing at an option, or moving the keyboard to it, asks the page to
+// preview its changes on the system's diagram; "Show on the diagram" asks it
+// to keep the preview and show the diagram.
 
-import React, { useId, useState } from "react";
-import type { DecisionAnswerStateItem, StudioDecisionItem, StudioSnapshotResult } from "../types";
+import React, { useId, useMemo, useState } from "react";
+import type { DecisionAnswerStateItem, StudioDecisionItem, StudioDecisionOptionItem, StudioSnapshotResult } from "../types";
 import { Badge, Button } from "../components/shadcn";
 import { type Picked, addresses, answerState, decisionSettled, deltaText, pickedFrom, replacedBy } from "./decisions";
+import { modelViews } from "./system-model";
 
 // DecisionPanelProps gives the panel the decision, the snapshot it belongs
 // to, and what to do with an answer.
@@ -27,11 +32,16 @@ export interface DecisionPanelProps {
   // reason when the server refused or could not be reached. The panel then
   // says the reason and keeps what the user entered.
   onAnswer?: (decision: StudioDecisionItem, answer: string) => Promise<void> | void;
+  // onPreview receives the option whose changes to preview, null when the
+  // user leaves it, and hold true when the user asks to keep the preview.
+  onPreview?: (decision: StudioDecisionItem, option: StudioDecisionOptionItem | null, hold: boolean) => void;
 }
 
 // DecisionPanel renders one decision.
-export function DecisionPanel({ decision, studio, onAnswer }: DecisionPanelProps) {
+export function DecisionPanel({ decision, studio, onAnswer, onPreview }: DecisionPanelProps) {
   const name = useId();
+  // An option can be shown on the system's diagram only once there is one.
+  const hasDiagram = useMemo(() => modelViews(studio.model_json).length > 0, [studio.model_json]);
   const state = answerState(studio, decision.key);
   const settled = decisionSettled(studio, decision.key);
   const [changing, setChanging] = useState(false);
@@ -113,33 +123,53 @@ export function DecisionPanel({ decision, studio, onAnswer }: DecisionPanelProps
           <fieldset className="studio-decision-options" disabled={state?.status === "pending_architect"}>
             <legend className="highbay-visually-hidden">{decision.prompt}</legend>
             {decision.options.map((option) => (
-              <label key={option.label} className="studio-decision-option">
-                <input
-                  type="radio"
-                  name={name}
-                  value={option.label}
-                  checked={!picked.own && picked.choice === option.label}
-                  onChange={() => setEdited({ ...picked, choice: option.label, own: false })}
-                />
-                <span className="studio-decision-option-text">
-                  <span className="studio-decision-option-label">
-                    {option.label}
-                    {option.draft && (
-                      <Badge variant="outline" title="The Architect has not drawn this option into the design yet.">
-                        Not drawn yet
-                      </Badge>
-                    )}
+              <div
+                key={option.label}
+                className="studio-decision-choice"
+                data-option={option.label}
+                onMouseEnter={() => onPreview?.(decision, option, false)}
+                onMouseLeave={() => onPreview?.(decision, null, false)}
+              >
+                <label className="studio-decision-option">
+                  <input
+                    type="radio"
+                    name={name}
+                    value={option.label}
+                    checked={!picked.own && picked.choice === option.label}
+                    onChange={() => setEdited({ ...picked, choice: option.label, own: false })}
+                    onFocus={() => onPreview?.(decision, option, false)}
+                    onBlur={() => onPreview?.(decision, null, false)}
+                  />
+                  <span className="studio-decision-option-text">
+                    <span className="studio-decision-option-label">
+                      {option.label}
+                      {option.draft && (
+                        <Badge variant="outline" title="The Architect has not drawn this option into the design yet.">
+                          Not drawn yet
+                        </Badge>
+                      )}
+                    </span>
+                    {option.summary !== undefined && <span className="studio-decision-option-summary">{option.summary}</span>}
+                    <span className="studio-decision-option-changes">
+                      {option.deltas.length === 0
+                        ? option.no_structural_change
+                          ? "Changes nothing in the structure of the system."
+                          : null
+                        : option.deltas.map((delta) => deltaText(delta)).join(" · ")}
+                    </span>
                   </span>
-                  {option.summary !== undefined && <span className="studio-decision-option-summary">{option.summary}</span>}
-                  <span className="studio-decision-option-changes">
-                    {option.deltas.length === 0
-                      ? option.no_structural_change
-                        ? "Changes nothing in the structure of the system."
-                        : null
-                      : option.deltas.map((delta) => deltaText(delta)).join(" · ")}
-                  </span>
-                </span>
-              </label>
+                </label>
+                {option.deltas.length > 0 && onPreview !== undefined && hasDiagram && (
+                  <Button
+                    className="studio-decision-show"
+                    variant="ghost"
+                    aria-label={"Show on the diagram: " + option.label}
+                    onClick={() => onPreview(decision, option, true)}
+                  >
+                    Show on the diagram
+                  </Button>
+                )}
+              </div>
             ))}
             <label className="studio-decision-option">
               <input type="radio" name={name} checked={picked.own} onChange={() => setEdited({ ...picked, own: true })} />

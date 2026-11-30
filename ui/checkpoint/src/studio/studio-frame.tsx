@@ -10,7 +10,7 @@
 // surface). Everything it says about the work comes from studio-model.ts.
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import type { StudioDecisionItem, StudioDesignDiagnosticItem, TeamRoleState } from "../types";
+import type { StudioDecisionItem, StudioDecisionOptionItem, StudioDesignDiagnosticItem, TeamRoleState } from "../types";
 import { ROLE_TITLES, changeShortTitle, describeRoleChip } from "../components/role-labels";
 import { Alert, Badge, Button } from "../components/shadcn";
 import { splitCollapsesRail, stageLayout } from "./stage-layout";
@@ -28,7 +28,8 @@ import {
 } from "./studio-model";
 import { FlowsView } from "./flows-view";
 import type { StudioGesture } from "./gestures";
-import { DesignDocOutline } from "./studio-outlines";
+import { DesignDocView } from "./design-doc-view";
+import type { StudioPlace } from "./doc-refs";
 import { SystemView } from "./system-view";
 import { useElementWidth } from "./use-element-width";
 
@@ -96,6 +97,15 @@ export function StudioFrame({
   const [view, setView] = useState<StudioView>("flows");
   // flowKey is the flow the Flows view shows; the first flow while undefined.
   const [flowKey, setFlowKey] = useState<string | undefined>(undefined);
+  // selectedKey is what is selected on the system's diagram, and docPath the
+  // file the Design Doc view shows; the first document while undefined.
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [docPath, setDocPath] = useState<string | undefined>(undefined);
+  // preview is the option of a decision whose changes the system's diagram
+  // shows. Pointing at an option or moving the keyboard to it shows it while
+  // it lasts; "Show on the diagram" holds it until the user stops it or holds
+  // another.
+  const [preview, setPreview] = useState<{ option: StudioDecisionOptionItem; held: boolean } | null>(null);
   const [split, setSplit] = useState(false);
   const [railOpen, setRailOpen] = useState(true);
   const [surface, setSurface] = useState<StudioSurface>("design");
@@ -147,11 +157,56 @@ export function StudioFrame({
       const first = stageRef.current?.querySelector<HTMLElement>('.studio-decision[data-open="true"]');
       if (first) {
         first.tabIndex = -1;
-        first.scrollIntoView({ block: "center" });
+        // The top of the item, where its question is, even when the item is
+        // taller than the pane.
+        first.scrollIntoView({ block: "start" });
         first.focus();
       }
     });
   }, [subject.studio]);
+
+  // go shows a place one view asks for in another: a flow, an element of
+  // the diagram, a document. Split shows Flows and the diagram together, so
+  // only a document turns it off.
+  const go = useCallback((place: StudioPlace) => {
+    switch (place.view) {
+      case "flows":
+        setFlowKey(place.flowKey);
+        break;
+      case "system":
+        setSelectedKey(place.selectedKey);
+        break;
+      case "doc":
+        setDocPath(place.path);
+        setSplit(false);
+        break;
+    }
+    setView(place.view);
+    setSurface("design");
+  }, []);
+
+  // previewOption shows or clears the preview of an option. A held preview
+  // stays while the user points at other options, and holding one shows
+  // the diagram.
+  const previewOption = useCallback(
+    (_decision: StudioDecisionItem, option: StudioDecisionOptionItem | null, hold: boolean) => {
+      setPreview((current) => {
+        if (hold && option !== null) {
+          return { option, held: true };
+        }
+        if (current?.held === true) {
+          return current;
+        }
+        return option === null ? null : { option, held: false };
+      });
+      if (hold) {
+        setView("system");
+        setSurface("design");
+      }
+    },
+    []
+  );
+  const stopPreview = useCallback(() => setPreview(null), []);
 
   const panes: readonly StudioView[] = splitOn ? SPLIT_VIEWS : [view];
   const change = subject.change;
@@ -239,6 +294,14 @@ export function StudioFrame({
                   labelled={splitOn}
                   flowKey={flowKey}
                   onChooseFlow={setFlowKey}
+                  selectedKey={selectedKey}
+                  onSelect={setSelectedKey}
+                  docPath={docPath}
+                  onChooseDoc={setDocPath}
+                  onGo={go}
+                  preview={preview}
+                  onPreviewOption={previewOption}
+                  onStopPreview={stopPreview}
                   onAnswerDecision={onAnswerDecision}
                   onGesture={onGesture}
                   onSaveLayout={onSaveLayout}
@@ -553,6 +616,14 @@ function ViewPane({
   labelled,
   flowKey,
   onChooseFlow,
+  selectedKey,
+  onSelect,
+  docPath,
+  onChooseDoc,
+  onGo,
+  preview,
+  onPreviewOption,
+  onStopPreview,
   onAnswerDecision,
   onGesture,
   onSaveLayout,
@@ -563,6 +634,14 @@ function ViewPane({
   labelled: boolean;
   flowKey: string | undefined;
   onChooseFlow: (flowKey: string) => void;
+  selectedKey: string | null;
+  onSelect: (key: string | null) => void;
+  docPath: string | undefined;
+  onChooseDoc: (path: string) => void;
+  onGo: (place: StudioPlace) => void;
+  preview: { option: StudioDecisionOptionItem; held: boolean } | null;
+  onPreviewOption: (decision: StudioDecisionItem, option: StudioDecisionOptionItem | null, hold: boolean) => void;
+  onStopPreview: () => void;
   onAnswerDecision?: (decision: StudioDecisionItem, answer: string) => Promise<void> | void;
   onGesture?: (gesture: StudioGesture) => Promise<void> | void;
   onSaveLayout?: (viewKey: string, viewLayoutJson: string) => void;
@@ -587,13 +666,25 @@ function ViewPane({
           flowKey={flowKey}
           onChooseFlow={onChooseFlow}
           onAnswerDecision={onAnswerDecision}
+          onPreviewOption={onPreviewOption}
           onGesture={onGesture}
         />
       )}
       {view === "system" && (
-        <SystemView studio={subject.studio} onSaveLayout={onSaveLayout} onExportSvg={onExportSvg} />
+        <SystemView
+          studio={subject.studio}
+          selectedKey={selectedKey}
+          onSelect={onSelect}
+          onGo={onGo}
+          preview={preview}
+          onStopPreview={onStopPreview}
+          onSaveLayout={onSaveLayout}
+          onExportSvg={onExportSvg}
+        />
       )}
-      {view === "doc" && <DesignDocOutline studio={subject.studio} />}
+      {view === "doc" && (
+        <DesignDocView studio={subject.studio} path={docPath} onChoosePath={onChooseDoc} onGo={onGo} />
+      )}
     </section>
   );
 }

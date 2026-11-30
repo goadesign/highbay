@@ -183,6 +183,15 @@ type (
 		// window sizes where the view is not checked.
 		System         *studioFrameSystem         `json:"system,omitempty"`
 		ExpectedSystem *studioFrameExpectedSystem `json:"expected_system,omitempty"`
+		// Preview is what previewing an option's changes on the diagram
+		// did, and ExpectedPreview the option the fixture offers. Preview is
+		// absent where System is, or when no option offers changes.
+		Preview         *studioFramePreview         `json:"preview,omitempty"`
+		ExpectedPreview *studioFrameExpectedPreview `json:"expected_preview,omitempty"`
+		// Doc is what the Design Doc view showed and did, and ExpectedDoc
+		// what the fixture gives it. Both are absent where System is.
+		Doc         *studioFrameDoc         `json:"doc,omitempty"`
+		ExpectedDoc *studioFrameExpectedDoc `json:"expected_doc,omitempty"`
 		// Walk is what "Step through" did, and ExpectedWalk what the
 		// fixture's first walk holds.
 		Walk         studioFrameWalk         `json:"walk"`
@@ -279,6 +288,79 @@ type (
 			Key   string `json:"key"`
 			Title string `json:"title"`
 		} `json:"first_service"`
+	}
+
+	// studioFramePreview reports the preview of an option's changes on the
+	// system's diagram. Offered tells whether the option offers "Show on
+	// the diagram". Pressing it: SystemShown tells whether the System view
+	// came forward, Held is how many proposals the diagram drew and Says
+	// what the view said; AfterStop is how many are left after "Stop
+	// showing". With Split on, HeldAfterLeaving is how many proposals a held
+	// preview kept once the keyboard moved onto the option and away, Focused
+	// is how many the diagram drew while the keyboard was on the option
+	// after the preview was stopped, and AfterBlur how many were left once
+	// it moved away; all three are -1 where Split is not offered.
+	studioFramePreview struct {
+		Offered          bool   `json:"offered"`
+		SystemShown      bool   `json:"system_shown"`
+		Held             int    `json:"held"`
+		Says             string `json:"says"`
+		AfterStop        int    `json:"after_stop"`
+		HeldAfterLeaving int    `json:"held_after_leaving"`
+		Focused          int    `json:"focused"`
+		AfterBlur        int    `json:"after_blur"`
+	}
+
+	// studioFrameExpectedPreview is the option a fixture offers for the
+	// preview check, "" when none, how many proposals its changes add, and
+	// whether the design has a diagram to show them on.
+	studioFrameExpectedPreview struct {
+		Option    string `json:"option"`
+		Proposals int    `json:"proposals"`
+		Diagram   bool   `json:"diagram"`
+	}
+
+	// studioFrameDoc reports the Design Doc view: the file it shows first,
+	// whether it draws it as a document and with how many real headings,
+	// how many references are buttons, and whether it says there is no
+	// document. It then reports where the view led: the flow shown after a
+	// reference to a flow, what the sheet of the diagram showed and whether
+	// it held the keyboard after a reference to a service, the file shown
+	// after "Read in the design doc" on a method of the sheet, and the
+	// source file opened from the picker with the length of its text.
+	studioFrameDoc struct {
+		Path             string `json:"path"`
+		Document         bool   `json:"document"`
+		Headings         int    `json:"headings"`
+		Refs             int    `json:"refs"`
+		SaysNone         bool   `json:"says_none"`
+		Flow             string `json:"flow"`
+		SheetKey         string `json:"sheet_key"`
+		SheetHasKeyboard bool   `json:"sheet_has_keyboard"`
+		MethodDoc        string `json:"method_doc"`
+		SourcePath       string `json:"source_path"`
+		SourceLength     int    `json:"source_length"`
+	}
+
+	// studioFrameExpectedDoc is what a fixture gives the Design Doc view:
+	// the first file it can open ("" when none) and whether it is a
+	// document; for that document, the number of references the server
+	// lists, the first service a reference names (by its key on the diagram
+	// and as written) and the title of the first flow one names; the first
+	// source file; and the first method a document mentions, with the key
+	// of its service and that document.
+	studioFrameExpectedDoc struct {
+		First         string `json:"first"`
+		IsDocument    bool   `json:"is_document"`
+		Refs          int    `json:"refs"`
+		ServiceKey    string `json:"service_key"`
+		ServiceTarget string `json:"service_target"`
+		FlowTitle     string `json:"flow_title"`
+		Source        string `json:"source"`
+		Method        struct {
+			ServiceKey string `json:"service_key"`
+			Doc        string `json:"doc"`
+		} `json:"method"`
 	}
 
 	// studioFrameWalk reports a walk of the flow on screen: whether it was
@@ -520,6 +602,60 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 						assert.Equal(t, c.ExpectedSystem.FirstService.Title, c.System.ListTitle)
 						assert.True(t, c.System.ListKeyboardOnSheet, "the keyboard did not move to the sheet opened from the list")
 						assert.True(t, c.System.ListKeyboardReturned, "Escape on the sheet did not give the keyboard back to the list")
+					}
+				}
+				// An option of a decision previews its changes on the
+				// diagram: held by "Show on the diagram" until stopped, and
+				// with Split on, while the keyboard is on the option.
+				// Without a diagram, nothing is offered.
+				if c.ExpectedPreview != nil && c.ExpectedPreview.Option != "" && !c.ExpectedPreview.Diagram &&
+					assert.NotNil(t, c.Preview) {
+					assert.False(t, c.Preview.Offered, "an option offers to show its changes without a diagram")
+				}
+				if c.ExpectedPreview != nil && c.ExpectedPreview.Option != "" && c.ExpectedPreview.Diagram &&
+					assert.NotNil(t, c.Preview) {
+					want, got := c.ExpectedPreview, c.Preview
+					assert.True(t, got.Offered, "the option does not offer to show its changes")
+					assert.True(t, got.SystemShown, "showing an option on the diagram does not show the diagram")
+					assert.GreaterOrEqual(t, got.Held, max(1, want.Proposals), "proposals drawn for the option")
+					assert.Contains(t, got.Says, want.Option, "the view does not say which option it shows")
+					assert.Zero(t, got.AfterStop, "proposals left after Stop showing")
+					if c.HasSplit {
+						assert.GreaterOrEqual(t, got.HeldAfterLeaving, max(1, want.Proposals), "a held preview cleared when the keyboard left the option")
+						assert.GreaterOrEqual(t, got.Focused, max(1, want.Proposals), "proposals drawn while the keyboard is on the option")
+						assert.Zero(t, got.AfterBlur, "proposals left once the keyboard leaves the option")
+					}
+				}
+				// The Design Doc view opens on the first document, drawn
+				// with headings and with its references as buttons. A
+				// reference to a flow shows the flow; one to a service
+				// opens its sheet on the diagram with the keyboard on it;
+				// a method of the sheet leads back to the document that
+				// mentions it; a source file opens with its text.
+				if c.Width != 1440 && c.Width != 375 {
+					assert.Nil(t, c.Doc)
+				} else if assert.NotNil(t, c.Doc) && assert.NotNil(t, c.ExpectedDoc) {
+					want, got := c.ExpectedDoc, c.Doc
+					assert.Equal(t, want.First, got.Path, "the file shown first")
+					assert.Equal(t, want.First == "", got.SaysNone, "saying there is no document")
+					if want.IsDocument {
+						assert.True(t, got.Document, "the document is not drawn as one")
+						assert.Positive(t, got.Headings, "the document has no real heading")
+					}
+					if want.FlowTitle != "" {
+						assert.Positive(t, got.Refs, "no reference is a button")
+						assert.Contains(t, got.Flow, want.FlowTitle, "the flow a reference leads to")
+					}
+					if want.ServiceKey != "" {
+						assert.Equal(t, want.ServiceKey, got.SheetKey, "the service a reference leads to")
+						assert.True(t, got.SheetHasKeyboard, "the sheet opened from a document does not take the keyboard")
+					}
+					if want.Method.Doc != "" {
+						assert.Equal(t, want.Method.Doc, got.MethodDoc, "the document a method of the sheet leads to")
+					}
+					if want.Source != "" {
+						assert.Equal(t, want.Source, got.SourcePath, "the source file opened")
+						assert.Positive(t, got.SourceLength, "the source file shows no text")
 					}
 				}
 				// Stepping through marks the steps of each moment as the

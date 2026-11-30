@@ -37,6 +37,8 @@ const decisions = load("src/studio/decisions.ts");
 const gestures = load("src/studio/gestures.ts");
 const steps = load("src/studio/steps.ts");
 const system = load("src/studio/system-model.ts");
+const docs = load("src/studio/doc-refs.ts");
+const previews = load("src/studio/option-preview.ts");
 const { STUDIO_FIXTURES } = load("src/fixtures/index.ts");
 
 // incident returns the steps, areas and services of the incident flow of the
@@ -516,9 +518,16 @@ test("a key of the diagram names an element or a relationship of the model", () 
     kind: "container",
     description: "HTTP/SSE webhook gateway and bounded telemetry MCP server.",
     technology: "Go and Goa v3",
+    parent: "incident_platform",
   });
+  // People and systems belong to no other element.
   assert.equal(index.element("oncall_engineer")?.kind, "person");
+  assert.equal(index.element("oncall_engineer")?.parent, undefined);
   assert.equal(index.element("deploy_controller")?.kind, "system");
+  assert.equal(index.element("deploy_controller")?.parent, undefined);
+  // The relationships from one element to another, by their keys.
+  assert.deepEqual(index.between("commander", "correlator").map((relationship) => relationship.key), ["read_correlation"]);
+  assert.deepEqual(index.between("correlator", "commander"), []);
   // A relationship is found by its key and names both of its ends.
   const published = index.relationship("pub_incident_opened");
   assert.equal(published?.description, "Publishes incident.opened");
@@ -542,4 +551,152 @@ test("a key of the diagram names an element or a relationship of the model", () 
     assert.equal(system.indexModel(text).element("intake"), undefined, text);
     assert.equal(system.indexModel(text).relationship("pub_incident_opened"), undefined, text);
   }
+});
+
+test("the Design Doc view lists the documents of the design, then its source files", () => {
+  const studio = structuredClone(STUDIO_FIXTURES["6_ready_to_agree"].studio);
+  const entries = docs.docEntries(studio);
+  assert.deepEqual(entries.map((entry) => [entry.group, entry.path, entry.title, entry.pending]), [
+    ["overview", "docs/design/index.md", "System design", false],
+    ["services", "docs/design/intake.md", "Incident Intake", false],
+    ["services", "docs/design/correlator.md", "Signal Correlator", false],
+    ["services", "docs/design/commander.md", "Incident Commander", false],
+    ["decisions", "docs/design/decisions/rollback_gate.md", studio.decisions[0].prompt, false],
+    ["source", "design/design.go", "design/design.go", false],
+    ["source", "design/events.go", "design/events.go", false],
+    ["source", "design/stories/incidents.go", "design/stories/incidents.go", false],
+    ["source", "diagram/model/model.go", "diagram/model/model.go", false],
+  ]);
+  assert.equal(docs.defaultDoc(entries), "docs/design/index.md");
+
+  // A service whose specification is not written is listed and cannot be
+  // opened; without an index the first written document opens.
+  const writing = STUDIO_FIXTURES["5_writing_service_specs"].studio;
+  const pending = docs.docEntries(writing).filter((entry) => entry.pending);
+  assert.ok(pending.length > 0, "the fixture has a specification still to write");
+  assert.ok(pending.every((entry) => entry.group === "services"));
+  studio.design_docs.files = studio.design_docs.files.filter((file) => file !== "docs/design/index.md");
+  studio.design_docs.files = studio.design_docs.files.filter((file) => file !== "docs/design/intake.md");
+  const without = docs.docEntries(studio);
+  assert.deepEqual([without[0].path, without[0].pending], ["docs/design/intake.md", true]);
+  assert.equal(docs.defaultDoc(without), "docs/design/correlator.md");
+  // A document that is neither the index, a service's nor a decision's is
+  // still listed.
+  studio.design_docs.files.push("docs/design/glossary.md");
+  assert.ok(docs.docEntries(studio).some((entry) => entry.group === "other" && entry.path === "docs/design/glossary.md"));
+  // Nothing written and no source: nothing to open.
+  assert.equal(docs.defaultDoc(docs.docEntries(STUDIO_FIXTURES["1_empty_welcome"].studio)), undefined);
+});
+
+test("a document's text is cut at the references the server found in it", () => {
+  const ref = (kind, target) => ({ file: "docs/design/index.md", line: 1, kind, target });
+  const refs = [ref("service", "intake"), ref("service", "intake_api"), ref("method", "intake.ingest_alert")];
+  const parts = docs.docParts("Via @method:intake.ingest_alert, @service:intake_api and @service:intake. Not @service:intakes.", refs);
+  assert.deepEqual(
+    parts.map((part) => (typeof part === "string" ? part : docs.refToken(part))),
+    ["Via ", "@method:intake.ingest_alert", ", ", "@service:intake_api", " and ", "@service:intake", ". Not @service:intakes."]
+  );
+  // What the server did not list stays text, whatever it looks like.
+  assert.deepEqual(docs.docParts("See @flow:checkout and mail ops@example.com.", refs), ["See @flow:checkout and mail ops@example.com."]);
+  assert.deepEqual(docs.docParts("", refs), []);
+  assert.deepEqual(docs.docParts("@service:intake", refs).map((part) => typeof part), ["object"]);
+});
+
+test("a reference leads to what it names in the design", () => {
+  const studio = STUDIO_FIXTURES["6_ready_to_agree"].studio;
+  const resolve = (kind, target) => docs.resolveRef(studio, { kind, target });
+  const onDiagram = (key) => ({ view: "system", selectedKey: key });
+  assert.deepEqual(resolve("service", "intake"), { label: "Incident Intake", place: onDiagram("intake") });
+  assert.deepEqual(resolve("method", "intake.ingest_alert"), { label: "intake.ingest_alert", place: onDiagram("intake") });
+  assert.deepEqual(resolve("client", "commander.correlator"), { label: "commander.correlator", place: onDiagram("commander") });
+  // An event leads to the service that publishes it.
+  assert.deepEqual(resolve("event", "incident_events.incident.opened"), { label: "incident.opened", place: onDiagram("intake") });
+  assert.deepEqual(resolve("flow", "auto_triage_and_rollback"), {
+    label: studio.flows[0].title,
+    place: { view: "flows", flowKey: "auto_triage_and_rollback" },
+  });
+  // What the design does not have keeps its name and leads nowhere.
+  for (const [kind, target] of [
+    ["service", "billing"],
+    ["method", "intake.no_such_method"],
+    ["method", "billing.charge"],
+    ["client", "commander.billing"],
+    ["event", "incident_events.no.such.topic"],
+    ["flow", "checkout"],
+  ]) {
+    assert.equal(resolve(kind, target).place, undefined, kind + ":" + target);
+  }
+  // The document that mentions a symbol.
+  assert.equal(docs.docOfSymbol(studio, "@method:intake.ingest_alert"), "docs/design/index.md");
+  assert.equal(docs.docOfSymbol(studio, "@method:intake.no_such_method"), undefined);
+});
+
+test("an option's changes are drawn on the system's diagram as proposals and marks", () => {
+  const studio = STUDIO_FIXTURES["6_ready_to_agree"].studio;
+  const preview = (...deltas) => previews.optionPreview(studio, deltas);
+
+  // The fixture's option adds a call from the commander to the deploy
+  // controller: a proposed relationship between the two.
+  const [, auto] = studio.decisions[0].options;
+  assert.deepEqual(previews.optionPreview(studio, auto.deltas), {
+    proposed: {
+      elements: [],
+      relationships: [
+        {
+          key: "proposed/commander/deploy_controller/auto_rollback_canary",
+          sourceKey: "commander",
+          destinationKey: "deploy_controller",
+          description: "auto_rollback_canary",
+          technology: "HTTP",
+        },
+      ],
+    },
+    diffMarks: {},
+    unshown: [],
+  });
+
+  // A new service goes into the system of the design and can be called at
+  // once; a new outside system stays outside.
+  const ledger = preview(
+    { op: "adds_container", target: "ledger", container_kind: "store", summary: "Keeps rollbacks" },
+    { op: "adds_container", target: "pager", container_kind: "external" },
+    { op: "adds_call", target: "commander", detail: "ledger", transport: "grpc" }
+  );
+  assert.deepEqual(ledger.proposed.elements, [
+    { key: "ledger", name: "ledger", kind: "Store", description: "Keeps rollbacks", parentKey: "incident_platform" },
+    { key: "pager", name: "pager", kind: "External system", description: undefined, parentKey: undefined },
+  ]);
+  assert.deepEqual(ledger.proposed.relationships.map((call) => [call.sourceKey, call.destinationKey, call.technology]), [
+    ["commander", "ledger", "gRPC"],
+  ]);
+
+  // Changes and removals mark what is there; a moved area changes both
+  // services.
+  assert.deepEqual(
+    preview(
+      { op: "changes_container", target: "intake" },
+      { op: "removes_call", target: "commander", detail: "correlator" },
+      { op: "changes_call", target: "intake", detail: "correlator" },
+      { op: "moves_area", target: "signal_correlation", detail: "commander" }
+    ).diffMarks,
+    { intake: "changed", read_correlation: "removed", pub_incident_opened: "changed", correlator: "changed", commander: "changed" }
+  );
+  assert.deepEqual(preview({ op: "removes_container", target: "correlator" }).diffMarks, { correlator: "removed" });
+
+  // What the diagram has no place for is listed apart: a stream, an
+  // approval on a step, and anything naming what the model does not have.
+  const unshown = [
+    { op: "adds_stream", target: "incident_events", detail: "incident.paged" },
+    { op: "adds_confirmation", target: "execute_rollback" },
+    { op: "changes_container", target: "billing" },
+    { op: "adds_call", target: "commander", detail: "billing" },
+    { op: "adds_call", target: "commander" },
+    { op: "removes_call", target: "intake", detail: "commander" },
+    { op: "adds_container", target: "intake" },
+    { op: "moves_area", target: "no_such_area", detail: "no_such_service" },
+  ];
+  const nothing = preview(...unshown);
+  assert.deepEqual(nothing.unshown, unshown);
+  assert.deepEqual(nothing.proposed, { elements: [], relationships: [] });
+  assert.deepEqual(nothing.diffMarks, {});
 });

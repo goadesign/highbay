@@ -25,6 +25,7 @@ import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import type {
   SkepticFindingItem,
   StudioDecisionItem,
+  StudioDecisionOptionItem,
   StudioFlowItem,
   StudioFlowStepItem,
   StudioSnapshotResult,
@@ -64,6 +65,9 @@ export interface FlowsViewProps {
   // of its options, or the user's own words. See DecisionPanelProps for
   // what the promise it may return means.
   onAnswerDecision?: (decision: StudioDecisionItem, answer: string) => Promise<void> | void;
+  // onPreviewOption receives the option of a decision whose changes to
+  // preview on the system's diagram; see DecisionPanelProps.onPreview.
+  onPreviewOption?: (decision: StudioDecisionItem, option: StudioDecisionOptionItem | null, hold: boolean) => void;
   // onGesture receives a change the user asks for on a step or its area.
   // When it returns a promise that is rejected, the view says the change
   // was not sent and why, and the step no longer awaits the Architect.
@@ -73,7 +77,14 @@ export interface FlowsViewProps {
 
 // FlowsView shows one flow of the design, chosen among its flows, under what
 // awaits the user.
-export function FlowsView({ studio, flowKey, onChooseFlow, onAnswerDecision, onGesture }: FlowsViewProps) {
+export function FlowsView({
+  studio,
+  flowKey,
+  onChooseFlow,
+  onAnswerDecision,
+  onPreviewOption,
+  onGesture,
+}: FlowsViewProps) {
   const viewRef = useRef<HTMLDivElement>(null);
   const width = useElementWidth(viewRef);
   const notes = unsettledReviewNotes(studio);
@@ -113,6 +124,7 @@ export function FlowsView({ studio, flowKey, onChooseFlow, onAnswerDecision, onG
           studio={studio}
           drawn={width >= CANVAS_FROM}
           onAnswerDecision={onAnswerDecision}
+          onPreviewOption={onPreviewOption}
           onGesture={onGesture}
         />
       )}
@@ -130,12 +142,14 @@ function Flow({
   studio,
   drawn,
   onAnswerDecision,
+  onPreviewOption,
   onGesture,
 }: {
   flow: StudioFlowItem;
   studio: StudioSnapshotResult;
   drawn: boolean;
   onAnswerDecision?: (decision: StudioDecisionItem, answer: string) => Promise<void> | void;
+  onPreviewOption?: (decision: StudioDecisionItem, option: StudioDecisionOptionItem | null, hold: boolean) => void;
   onGesture?: (gesture: StudioGesture) => Promise<void> | void;
 }) {
   // focused is the step the keyboard was last on. The Tab key enters the
@@ -243,7 +257,13 @@ function Flow({
       {flow.decisions.length > 0 && (
         <div className="studio-flow-decisions">
           {flow.decisions.map((decision) => (
-            <DecisionPanel key={decision.key} decision={decision} studio={studio} onAnswer={onAnswerDecision} />
+            <DecisionPanel
+              key={decision.key}
+              decision={decision}
+              studio={studio}
+              onAnswer={onAnswerDecision}
+              onPreview={onPreviewOption}
+            />
           ))}
         </div>
       )}

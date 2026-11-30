@@ -15,6 +15,7 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const esbuild = require("esbuild");
 const { DevTools, openTab, navigate, evaluate, setViewport, captureScreenshot } = require("./browser_harness.cjs");
+const { expectedSystem, systemView, expectedDoc, designDoc, expectedPreview, previewOption } = require("./studio_view_checks.cjs");
 
 const pageSource = path.resolve(__dirname, "..");
 
@@ -222,10 +223,16 @@ const KEYBOARD =
         return settled()
           .then(settled)
           .then(() => {
+            // The item is on screen: its top shows inside the pane that
+            // scrolls it, and so does its bottom when it fits the pane.
             const active = document.activeElement;
             const open = active !== null && active.matches('.studio-decision[data-open="true"]');
             const box = active.getBoundingClientRect();
-            facts.decisions_link_focuses_open_item = open && box.height > 0 && box.top >= 0 && box.bottom <= window.innerHeight;
+            const pane = active.closest(".studio-pane").getBoundingClientRect();
+            const shown = Math.max(0, pane.top);
+            const end = Math.min(window.innerHeight, pane.bottom);
+            facts.decisions_link_focuses_open_item =
+              open && box.height > 0 && box.top >= shown - 0.5 && box.top < end && (box.height > end - shown || box.bottom <= end + 0.5);
           });
       })
       .then(() => {
@@ -426,170 +433,6 @@ function expectedGesture(studio) {
   return step
     ? "gesture:rename:step:" + flow.key + "/" + step.key + ":Reword the step \u201c" + step.summary + "\u201d as: New wording"
     : "";
-}
-
-// expectedSystem returns, from a fixture, the view the System (C4) view
-// shows first (the first container view, else the first view the model
-// declares), how many elements it draws and their keys, and the first
-// service of the list under the diagram: the key that names it on the
-// diagram and its title. A fixture without a model has no view; one without
-// a service has an empty first service.
-function expectedSystem(studio) {
-  const contract = studio.service_contracts[0];
-  const first_service = contract ? { key: contract.container_key || contract.service_key, title: contract.title } : { key: "", title: "" };
-  const none = { view: "", nodes: 0, element_keys: [], first_service };
-  if (studio.model_json === "") {
-    return none;
-  }
-  const model = JSON.parse(studio.model_json);
-  const views = model.views || {};
-  const lists = ["systemLandscapeViews", "systemContextViews", "containerViews", "componentViews", "dynamicViews", "deploymentViews"];
-  const first = (views.containerViews || [])[0] || lists.flatMap((list) => views[list] || [])[0];
-  if (!first) {
-    return none;
-  }
-  // keys maps the ID of every element of the model to the name the viewer
-  // uses for it: its key, or its ID when it has none.
-  const keys = new Map();
-  const walk = (element) => {
-    keys.set(element.id, element.key || element.id);
-    for (const child of [...(element.containers || []), ...(element.components || [])]) {
-      walk(child);
-    }
-  };
-  [...(model.model.people || []), ...(model.model.softwareSystems || [])].forEach(walk);
-  const elements = first.elements || [];
-  return { view: first.key, nodes: elements.length, element_keys: elements.map((element) => keys.get(element.id) || element.id), first_service };
-}
-
-// systemView opens the System (C4) view and uses it: it waits for the
-// diagram, lays it out again, exports it, and drags its first element with
-// the pointer. A fixture's own arrangement may break the rules of a saved
-// diagram (a label over an element), which the viewer refuses to export, so
-// the export is checked on the automatic layout. It reports how many
-// elements were drawn, how many arrangements the page was handed after the
-// reset and after the drag, whether it was handed the exported diagram
-// (problem is what the view said when it was not), and whether the list of
-// services is offered under the diagram. It then opens the sheet of what
-// the design says of a selection both ways: by clicking an element of the
-// diagram (clicked_key and clicked_title are what the sheet shows, and
-// closed_by_escape whether Escape on the diagram closed it), and from the
-// first service of the list (list_key and list_title, whether the keyboard
-// moved to the sheet, and whether Escape gave it back to the list).
-// whileSheetOpen runs while the sheet opened from the list is on screen.
-async function systemView(tab, expected, whileSheetOpen) {
-  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  const saved =
-    "window.studioProto.actions.filter((action) => action.startsWith(" + JSON.stringify("layout:" + expected.view + ":{") + ")).length";
-  // waitFor polls an expression of the page until it is true or the given
-  // time passed: 10s for what the diagram computes, less for what a click
-  // or a key shows at once.
-  const waitFor = async (expression, ms = 10000) => {
-    const deadline = Date.now() + ms;
-    while (!(await evaluate(tab, expression)) && Date.now() < deadline) {
-      await pause(50);
-    }
-  };
-  await evaluate(tab, 'document.getElementById("studio-tab-system").click()');
-  const count = 'document.querySelectorAll(".studio-system-viewer g.node").length';
-  if (expected.nodes > 0) {
-    await waitFor(count + " >= " + expected.nodes);
-  }
-  const facts = {
-    nodes: await evaluate(tab, count),
-    saved_after_reset: 0,
-    saved_after_drag: 0,
-    exported: false,
-    problem: "",
-    list_offered: false,
-    clicked_key: "",
-    clicked_title: "",
-    closed_by_escape: false,
-    list_key: "",
-    list_title: "",
-    list_keyboard_on_sheet: false,
-    list_keyboard_returned: false,
-  };
-  if (facts.nodes === 0) {
-    return facts;
-  }
-  await evaluate(tab, 'document.querySelector(".studio-system-reset").click()');
-  await waitFor(saved + " >= 1");
-  facts.saved_after_reset = await evaluate(tab, saved);
-  await evaluate(tab, 'document.querySelector(".studio-system-export").click()');
-  // The view may have changed size with what it said: let it settle before
-  // reading where an element is.
-  await pause(250);
-  const from = await evaluate(
-    tab,
-    "(() => { const box = document.querySelector('.studio-system-viewer g.node').getBoundingClientRect();" +
-      " return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; })()"
-  );
-  const mouse = (type, x, y) =>
-    tab.dt.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 }, tab.sessionId);
-  await mouse("mousePressed", from.x, from.y);
-  for (let step = 1; step <= 6; step++) {
-    await mouse("mouseMoved", from.x + step * 4, from.y + step * 4);
-  }
-  await mouse("mouseReleased", from.x + 24, from.y + 24);
-  await waitFor(saved + " > " + facts.saved_after_reset);
-
-  // The sheet, opened by a click on the element where the drag left it and
-  // closed by Escape on the diagram.
-  const sheet =
-    "(() => { const sheet = document.querySelector('.studio-contract-sheet'); const title = sheet && sheet.querySelector('.studio-contract-title');" +
-    " return { key: sheet ? sheet.dataset.selectedKey : '', title: title ? title.textContent : '', focused: sheet !== null && document.activeElement === sheet }; })()";
-  const escape = async () => {
-    for (const type of ["keyDown", "keyUp"]) {
-      await tab.dt.send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
-    }
-  };
-  await mouse("mousePressed", from.x + 24, from.y + 24);
-  await mouse("mouseReleased", from.x + 24, from.y + 24);
-  await waitFor("document.querySelector('.studio-contract-sheet') !== null", 2000);
-  const clicked = await evaluate(tab, sheet);
-  await escape();
-  await waitFor("document.querySelector('.studio-contract-sheet') === null", 2000);
-  const closed_by_escape = await evaluate(tab, "document.querySelector('.studio-contract-sheet') === null");
-
-  // The sheet, opened from the first service of the list and closed by
-  // Escape on the sheet.
-  const fromList = { list_key: "", list_title: "", list_keyboard_on_sheet: false, list_keyboard_returned: false };
-  if (expected.first_service.key !== "") {
-    await evaluate(
-      tab,
-      "(() => { document.querySelector('.studio-system-list').open = true;" +
-        " const open = document.querySelector('.studio-service-open'); if (open) { open.focus(); open.click(); } })()"
-    );
-    await waitFor("document.querySelector('.studio-contract-sheet') !== null", 2000);
-    const listed = await evaluate(tab, sheet);
-    await whileSheetOpen();
-    await escape();
-    await waitFor("document.querySelector('.studio-contract-sheet') === null", 2000);
-    fromList.list_key = listed.key;
-    fromList.list_title = listed.title;
-    fromList.list_keyboard_on_sheet = listed.focused;
-    fromList.list_keyboard_returned = await evaluate(
-      tab,
-      "document.querySelector('.studio-contract-sheet') === null && document.activeElement === document.querySelector('.studio-service-open')"
-    );
-  }
-  return {
-    ...facts,
-    clicked_key: clicked.key,
-    clicked_title: clicked.title,
-    closed_by_escape,
-    ...fromList,
-    ...(await evaluate(
-      tab,
-      "(() => { const actions = window.studioProto.actions; const problem = document.querySelector('.studio-system-problem');" +
-        " return { saved_after_drag: " +
-        saved +
-        ", exported: actions.some((action) => action.startsWith(" +
-        JSON.stringify("export:" + expected.view + ":") +
-        ")), problem: problem ? problem.textContent : '', list_offered: document.querySelector('.studio-system-list summary') !== null }; })()"
-    )),
-  };
 }
 
 // expectedAnswer returns, from a fixture, what answering the first open
@@ -899,6 +742,24 @@ async function main() {
             await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_system.png"));
           }
           observed.errors = await evaluate(tab, "window.studioProto.errors.slice()");
+          await navigate(tab, page);
+          await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+          // The Design Doc view, at the same two windows.
+          observed.expected_doc = expectedDoc(JSON.parse(text).studio);
+          observed.doc = await designDoc(tab, observed.expected_doc, async () => {
+            if (input.capture_directory) {
+              await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_doc.png"));
+            }
+          });
+          observed.errors.push(...(await evaluate(tab, "window.studioProto.errors.slice()")));
+          // The preview of an option's changes on the diagram.
+          await navigate(tab, page);
+          await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+          observed.expected_preview = expectedPreview(JSON.parse(text).studio);
+          if (observed.expected_preview.option !== "") {
+            observed.preview = await previewOption(tab, observed.expected_preview, drawn.has_split);
+            observed.errors.push(...(await evaluate(tab, "window.studioProto.errors.slice()")));
+          }
           await navigate(tab, page);
           await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
         }

@@ -1,8 +1,6 @@
-// studio-outlines.tsx renders, as text, what the Studio stage shows for the
-// System (C4) and Design Doc views: the services of the design with what
-// each one owns and exposes, and its design documents. These outlines are
-// the keyboard and screen-reader reading of the design; the System (C4)
-// view draws the diagram above the first.
+// studio-outlines.tsx renders, as text, the services of the design with what
+// each one owns and exposes. It is the keyboard and screen-reader reading of
+// the system's diagram, which the System (C4) view draws above it.
 
 import React from "react";
 import type { StudioServiceContractItem, StudioSnapshotResult } from "../types";
@@ -107,34 +105,4 @@ function count(facts: string[], n: number, singular: string, plural: string): vo
   if (n > 0) {
     facts.push(n + " " + (n === 1 ? singular : plural));
   }
-}
-
-// DesignDocOutline lists the design documents of the system: the index, one
-// specification per service, and one record per decision. A service without
-// its specification is listed as pending.
-export function DesignDocOutline({ studio }: OutlineProps) {
-  const docs = studio.design_docs;
-  const pending = studio.service_contracts.filter((contract) => contract.doc_file === undefined);
-  if (docs.files.length === 0 && pending.length === 0) {
-    return (
-      <p className="studio-empty">
-        No design document is written yet. The Architect writes one per service once the services are drafted.
-      </p>
-    );
-  }
-  return (
-    <ul className="studio-docs">
-      {docs.files.map((file) => (
-        <li key={file} className="studio-doc">
-          <code>{file}</code>
-        </li>
-      ))}
-      {pending.map((contract) => (
-        <li key={contract.service_key} className="studio-doc" data-pending="true">
-          <code>{"docs/design/" + contract.service_key + ".md"}</code>
-          <Badge variant="outline">Being written</Badge>
-        </li>
-      ))}
-    </ul>
-  );
 }

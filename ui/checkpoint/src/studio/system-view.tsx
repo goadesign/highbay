@@ -5,20 +5,39 @@
 // which saves it. Selecting a service or a relationship opens a sheet over
 // the right side of the diagram that says what the design holds for it.
 // Under the diagram the services are also listed as text, for the keyboard
-// and for screen readers; a service of the list opens the same sheet.
+// and for screen readers; a service of the list opens the same sheet. While
+// the user considers an option of a decision, the diagram previews its
+// changes: what it adds drawn as proposals, what it changes or removes
+// marked.
 
 import React, { useMemo, useRef, useState } from "react";
-import type { StudioSnapshotResult } from "../types";
+import type { StudioDecisionOptionItem, StudioSnapshotResult } from "../types";
 import { Button } from "../components/shadcn";
 import { ModelViewer, type ModelViewerHandle, type ViewLayout } from "../vendor/model-viewer/model-viewer.js";
 import { ContractSheet } from "./contract-sheet";
+import { deltaText } from "./decisions";
+import { optionPreview } from "./option-preview";
+import type { StudioPlace } from "./doc-refs";
 import { SystemOutline } from "./studio-outlines";
 import { defaultView, modelViews } from "./system-model";
 
-// SystemViewProps gives the view the snapshot to draw and what to do with a
-// new arrangement or an exported diagram.
+// SystemViewProps gives the view the snapshot to draw, what is selected, and
+// what to do with a selection, a new arrangement or an exported diagram.
 export interface SystemViewProps {
   studio: StudioSnapshotResult;
+  // selectedKey is the key of the selected element or relationship, null
+  // when nothing is. The sheet shows what the design says of it.
+  selectedKey: string | null;
+  // onSelect receives the key the user selects, null when the user clears
+  // the selection.
+  onSelect: (key: string | null) => void;
+  // onGo receives a place in another view the user asks for from the sheet.
+  onGo: (place: StudioPlace) => void;
+  // preview is the option of a decision whose changes the diagram shows, or
+  // null. held is true when the user asked to keep it: the view then offers
+  // to stop it with onStopPreview.
+  preview: { option: StudioDecisionOptionItem; held: boolean } | null;
+  onStopPreview: () => void;
   // onSaveLayout receives the key of the view and its arrangement as JSON
   // text, each time the user changes it.
   onSaveLayout?: (viewKey: string, viewLayoutJson: string) => void;
@@ -26,19 +45,32 @@ export interface SystemViewProps {
   onExportSvg?: (viewKey: string, svg: string) => void;
 }
 
-// Selection is what the sheet shows: the key of the selected element or
-// relationship, and the button of the list it was opened from. opener is
-// null when the user selected it on the diagram.
-interface Selection {
-  readonly key: string;
-  readonly opener: HTMLElement | null;
-}
-
 // SystemView renders the diagram of one view of the design's system.
-export function SystemView({ studio, onSaveLayout, onExportSvg }: SystemViewProps) {
+export function SystemView({
+  studio,
+  selectedKey,
+  onSelect,
+  onGo,
+  preview,
+  onStopPreview,
+  onSaveLayout,
+  onExportSvg,
+}: SystemViewProps) {
   const views = useMemo(() => modelViews(studio.model_json), [studio.model_json]);
+  const previewOption = preview?.option;
+  const drawn = useMemo(
+    () => (previewOption === undefined ? undefined : optionPreview(studio, previewOption.deltas)),
+    [studio, previewOption]
+  );
   const [chosen, setChosen] = useState<string | undefined>(undefined);
-  const [selection, setSelection] = useState<Selection | null>(null);
+  // onDiagram is the key the user selected on the diagram itself. A
+  // selection made anywhere else (the list under the diagram, a reference
+  // in a document) moves the keyboard to the sheet; one made on the diagram
+  // leaves it there, where the arrow keys move on to the next element.
+  const [onDiagram, setOnDiagram] = useState<string | null>(null);
+  // opener is the button of the list the sheet was opened from, to give the
+  // keyboard back to when the sheet closes.
+  const opener = useRef<HTMLElement | null>(null);
   const [problem, setProblem] = useState<string | undefined>(undefined);
   const viewer = useRef<ModelViewerHandle>(null);
   const diagram = useRef<HTMLDivElement>(null);
@@ -66,8 +98,9 @@ export function SystemView({ studio, onSaveLayout, onExportSvg }: SystemViewProp
   // closeSheet clears the selection and gives the keyboard back to where
   // the sheet was opened from: the button of the list, or the diagram.
   const closeSheet = () => {
-    const back = selection?.opener ?? diagram.current?.firstElementChild;
-    setSelection(null);
+    const back = opener.current ?? diagram.current?.firstElementChild;
+    opener.current = null;
+    onSelect(null);
     if (back instanceof HTMLElement) {
       back.focus();
     }
@@ -103,6 +136,22 @@ export function SystemView({ studio, onSaveLayout, onExportSvg }: SystemViewProp
             The diagram cannot be exported as arranged: {problem}
           </p>
         )}
+        {/* Said again to a screen reader whenever the option changes. */}
+        <div className="studio-system-preview" role="status">
+          {preview !== null && drawn !== undefined && (
+            <>
+              <span>
+                Showing <q>{preview.option.label}</q> on the diagram: dashed is proposed.
+                {drawn.unshown.length > 0 && " Not drawn: " + drawn.unshown.map((delta) => deltaText(delta)).join(" · ") + "."}
+              </span>
+              {preview.held && (
+                <Button className="studio-system-preview-stop" variant="ghost" onClick={onStopPreview}>
+                  Stop showing
+                </Button>
+              )}
+            </>
+          )}
+        </div>
         <div className="studio-system-stage">
           <div className="studio-system-viewer" data-view-key={viewKey} ref={diagram}>
             <ModelViewer
@@ -112,24 +161,38 @@ export function SystemView({ studio, onSaveLayout, onExportSvg }: SystemViewProp
               viewKey={viewKey}
               // The page's policy allows no image from another site.
               icons={false}
-              selectedKey={selection?.key ?? null}
-              onSelect={(key: string | null) => setSelection(key === null ? null : { key, opener: null })}
+              proposed={drawn?.proposed}
+              diffMarks={drawn?.diffMarks}
+              selectedKey={selectedKey}
+              onSelect={(key: string | null) => {
+                opener.current = null;
+                setOnDiagram(key);
+                onSelect(key);
+              }}
               onSaveLayout={(key: string, layout: ViewLayout) => onSaveLayout?.(key, JSON.stringify(layout))}
             />
           </div>
-          {selection !== null && (
+          {selectedKey !== null && (
             <ContractSheet
               studio={studio}
-              selectedKey={selection.key}
-              takeKeyboard={selection.opener !== null}
+              selectedKey={selectedKey}
+              takeKeyboard={selectedKey !== onDiagram}
               onClose={closeSheet}
+              onGo={onGo}
             />
           )}
         </div>
       </div>
       <details className="studio-system-list">
         <summary>Services as a list</summary>
-        <SystemOutline studio={studio} onOpen={(key, opener) => setSelection({ key, opener })} />
+        <SystemOutline
+          studio={studio}
+          onOpen={(key, button) => {
+            opener.current = button;
+            setOnDiagram(null);
+            onSelect(key);
+          }}
+        />
       </details>
     </div>
   );

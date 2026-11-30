@@ -537,6 +537,25 @@
   border: 0;
 }
 
+/* An option and the button that shows its changes on the diagram. The
+   button sits beside the option, under it when the row has no room. */
+.studio-decision-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+.studio-decision-choice > .studio-decision-option {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.studio-decision-show {
+  flex: 0 0 auto;
+  font-weight: 400;
+}
+
 /* An option is one target: the whole row chooses it. */
 .studio-decision-option {
   display: grid;
@@ -1056,6 +1075,19 @@
   font-weight: 600;
 }
 
+/* What the diagram previews, under the bar; empty takes no room. */
+.studio-system-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  font-size: 0.875rem;
+}
+
+.studio-system-preview:empty {
+  display: none;
+}
+
 .studio-system-problem {
   margin: 0;
   color: var(--destructive);
@@ -1202,7 +1234,6 @@
 }
 
 .studio-services,
-.studio-docs,
 .studio-roles {
   display: grid;
   gap: 0.6rem;
@@ -1229,12 +1260,135 @@
   gap: 0.4rem;
 }
 
-.studio-doc {
+/* ---------- Design Doc ----------
+   A document is prose, held to a readable width; a source file is shown as
+   written and scrolls sideways. A reference to something of the design is
+   a button inside the sentence. */
+
+.studio-doc-view {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.studio-doc-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.studio-doc-picker {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.studio-doc-path {
+  color: var(--muted-foreground);
+  font-weight: 400;
   overflow-wrap: anywhere;
+}
+
+.studio-doc-page {
+  max-width: var(--studio-measure);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+/* Headings of a document, larger than the headings of a chat message. */
+.studio-doc-page .highbay-md-heading {
+  margin: 1rem 0 0.35rem;
+  line-height: 1.3;
+}
+
+.studio-doc-page .highbay-md-h1 {
+  margin-top: 0;
+  font-size: 1.25rem;
+}
+
+.studio-doc-page .highbay-md-h2 {
+  font-size: 1.1rem;
+}
+
+.studio-doc-page .highbay-md-h3,
+.studio-doc-page .highbay-md-h4 {
+  font-size: 1rem;
+}
+
+.studio-doc-ref {
+  display: inline;
+  padding: 0.05rem 0.4rem;
+  border: 1px solid var(--control-border);
+  border-radius: 9999px;
+  background: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  line-height: inherit;
+  white-space: nowrap;
+}
+
+button.studio-doc-ref {
+  cursor: pointer;
+}
+
+button.studio-doc-ref:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+button.studio-doc-ref:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* A reference to something the design does not have. */
+.studio-doc-ref[data-unresolved="true"] {
+  border-style: dashed;
+  color: var(--muted-foreground);
+}
+
+.studio-doc-ref-kind {
+  color: var(--muted-foreground);
+  font-size: 0.72em;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.studio-doc-source {
+  margin: 0;
+  padding: 0.75rem;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  tab-size: 4;
+}
+
+/* The file is one block of code, not a line of inline code after another. */
+.studio-doc-source code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+}
+
+.studio-doc-source:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* The way from a method of the sheet to the document that mentions it. */
+.studio-contract-doc {
+  display: block;
+  margin-top: 0.15rem;
+  padding-left: 0;
 }
 
 /* ---------- Welcome ---------- */

@@ -9,6 +9,7 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import type { StudioClientPackageItem, StudioMethodSummaryItem, StudioServiceContractItem, StudioSnapshotResult } from "../types";
 import { Badge, Button } from "../components/shadcn";
+import { type StudioPlace, docOfSymbol } from "./doc-refs";
 import { type ModelElement, type ModelRelationship, indexModel } from "./system-model";
 
 // METHOD_KIND_LABELS names how a method is served.
@@ -42,11 +43,14 @@ export interface ContractSheetProps {
   // the arrow keys move on to the next element.
   takeKeyboard: boolean;
   onClose: () => void;
+  // onGo receives the place the user asks for: the document that describes
+  // a method of the service.
+  onGo: (place: StudioPlace) => void;
 }
 
 // ContractSheet renders the sheet for the selected element or relationship,
 // or nothing when the key names neither.
-export function ContractSheet({ studio, selectedKey, takeKeyboard, onClose }: ContractSheetProps) {
+export function ContractSheet({ studio, selectedKey, takeKeyboard, onClose, onGo }: ContractSheetProps) {
   const index = useMemo(() => indexModel(studio.model_json), [studio.model_json]);
   const sheet = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -83,7 +87,7 @@ export function ContractSheet({ studio, selectedKey, takeKeyboard, onClose }: Co
           Close
         </Button>
       </div>
-      {contract !== undefined && <ServiceContract contract={contract} studio={studio} />}
+      {contract !== undefined && <ServiceContract contract={contract} studio={studio} onGo={onGo} />}
       {relationship !== undefined && <Relationship relationship={relationship} studio={studio} />}
       {element !== undefined && <Element element={element} />}
     </section>
@@ -91,7 +95,15 @@ export function ContractSheet({ studio, selectedKey, takeKeyboard, onClose }: Co
 }
 
 // ServiceContract renders the contract of one service, under its title.
-function ServiceContract({ contract, studio }: { contract: StudioServiceContractItem; studio: StudioSnapshotResult }) {
+function ServiceContract({
+  contract,
+  studio,
+  onGo,
+}: {
+  contract: StudioServiceContractItem;
+  studio: StudioSnapshotResult;
+  onGo: (place: StudioPlace) => void;
+}) {
   const areas = contract.area_keys.map((key) => studio.areas.find((area) => area.key === key)?.title ?? key);
   return (
     <>
@@ -102,16 +114,7 @@ function ServiceContract({ contract, studio }: { contract: StudioServiceContract
       {contract.methods.length > 0 && (
         <Part title="Methods">
           {contract.methods.map((method) => (
-            <li key={method.name}>
-              <span className="studio-contract-name">{method.name}</span> <Badge variant="outline">{METHOD_KIND_LABELS[method.kind]}</Badge>
-              {method.description !== undefined && <span className="studio-contract-text">{method.description}</span>}
-              {(method.payload_summary !== undefined || method.result_summary !== undefined) && (
-                <code className="studio-contract-shape">
-                  {method.payload_summary ?? "()"} → {method.result_summary ?? "()"}
-                </code>
-              )}
-              {method.errors.length > 0 && <span className="studio-contract-text">Errors: {method.errors.join(", ")}</span>}
-            </li>
+            <MethodLine key={method.name} method={method} studio={studio} onGo={onGo} />
           ))}
         </Part>
       )}
@@ -214,6 +217,38 @@ function Element({ element }: { element: ModelElement }) {
       <Fact name="Kind" values={[element.technology === undefined ? kinds[element.kind] : kinds[element.kind] + " · " + element.technology]} />
       {element.description !== undefined && <p className="studio-contract-text">{element.description}</p>}
     </>
+  );
+}
+
+// MethodLine shows one method of a service: how it is served, what it takes
+// and returns, the errors it declares, and a way to the design document
+// that mentions it when one does.
+function MethodLine({
+  method,
+  studio,
+  onGo,
+}: {
+  method: StudioMethodSummaryItem;
+  studio: StudioSnapshotResult;
+  onGo: (place: StudioPlace) => void;
+}) {
+  const doc = docOfSymbol(studio, method.doc_symbol);
+  return (
+    <li data-method={method.name}>
+      <span className="studio-contract-name">{method.name}</span> <Badge variant="outline">{METHOD_KIND_LABELS[method.kind]}</Badge>
+      {method.description !== undefined && <span className="studio-contract-text">{method.description}</span>}
+      {(method.payload_summary !== undefined || method.result_summary !== undefined) && (
+        <code className="studio-contract-shape">
+          {method.payload_summary ?? "()"} → {method.result_summary ?? "()"}
+        </code>
+      )}
+      {method.errors.length > 0 && <span className="studio-contract-text">Errors: {method.errors.join(", ")}</span>}
+      {doc !== undefined && (
+        <Button className="studio-contract-doc" variant="ghost" onClick={() => onGo({ view: "doc", path: doc })}>
+          Read in the design doc
+        </Button>
+      )}
+    </li>
   );
 }
 

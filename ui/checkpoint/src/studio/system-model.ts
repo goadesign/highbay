@@ -77,6 +77,9 @@ export interface ModelElement {
   readonly kind: "person" | "system" | "container" | "component";
   readonly description?: string;
   readonly technology?: string;
+  // parent is the key of the element that holds this one: the system of a
+  // container, the container of a component. People and systems have none.
+  readonly parent?: string;
 }
 
 // ModelRelationship is what the model says of one relationship: what it is
@@ -94,6 +97,9 @@ export interface ModelRelationship {
 export interface ModelIndex {
   element(key: string): ModelElement | undefined;
   relationship(key: string): ModelRelationship | undefined;
+  // between lists the relationships from one element to another, by the
+  // keys of both, in the order the model declares them.
+  between(sourceKey: string, destinationKey: string): ModelRelationship[];
 }
 
 // indexModel reads the elements and relationships of the model. Text that is
@@ -103,7 +109,12 @@ export function indexModel(modelJson: string): ModelIndex {
   const byID = new Map<string, ModelElement>();
   const pending: Array<{ raw: Record<string, unknown>; source: ModelElement }> = [];
   // add records one element with its relationships, then its children.
-  const add = (raw: unknown, kind: ModelElement["kind"], children: ReadonlyArray<readonly [string, ModelElement["kind"]]>) => {
+  const add = (
+    raw: unknown,
+    kind: ModelElement["kind"],
+    children: ReadonlyArray<readonly [string, ModelElement["kind"]]>,
+    parent?: string
+  ) => {
     if (!isPlainObject(raw) || typeof raw.id !== "string") {
       return;
     }
@@ -113,6 +124,7 @@ export function indexModel(modelJson: string): ModelIndex {
       kind,
       description: text(raw.description),
       technology: text(raw.technology),
+      parent,
     };
     elements.set(element.key, element);
     byID.set(raw.id, element);
@@ -123,7 +135,7 @@ export function indexModel(modelJson: string): ModelIndex {
     }
     for (const [field, childKind] of children) {
       for (const child of list(raw[field])) {
-        add(child, childKind, childKind === "container" ? [["components", "component"]] : []);
+        add(child, childKind, childKind === "container" ? [["components", "component"]] : [], element.key);
       }
     }
   };
@@ -158,6 +170,10 @@ export function indexModel(modelJson: string): ModelIndex {
   return {
     element: (key) => elements.get(key),
     relationship: (key) => relationships.get(key),
+    between: (sourceKey, destinationKey) =>
+      [...relationships.values()].filter(
+        (relationship) => relationship.source.key === sourceKey && relationship.destination.key === destinationKey
+      ),
   };
 }
 
