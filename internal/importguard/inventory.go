@@ -22,7 +22,9 @@ type (
 	// Service identifies the generated imports and dedicated clients owned by
 	// one service. Only paths named by generation are admitted.
 	Service struct {
-		// Generated contains module-relative import paths such as gen/intake.
+		// ServicePackage is the service-owned generation root, such as gen/intake.
+		ServicePackage string `json:"service_package"`
+		// Generated contains exact shared-type packages used by the service.
 		Generated []string `json:"generated"`
 		// Clients contains package names directly beneath services/<key>/clients.
 		Clients []string `json:"clients"`
@@ -64,6 +66,10 @@ func ParseInventory(data []byte) (Inventory, error) {
 		if name == "." || !fs.ValidPath(name) || strings.Contains(name, "/") ||
 			svc.Generated == nil || svc.Clients == nil {
 			return nil, fmt.Errorf("%s has invalid package ownership for service %q", InventoryPath, name)
+		}
+		owner, ok := strings.CutPrefix(svc.ServicePackage, "gen/")
+		if !ok || owner == "." || !fs.ValidPath(owner) || strings.Contains(owner, "/") {
+			return nil, fmt.Errorf("%s has invalid generated service package %q for service %q", InventoryPath, svc.ServicePackage, name)
 		}
 		for _, path := range svc.Generated {
 			if !fs.ValidPath(path) || (path != "gen" && !strings.HasPrefix(path, "gen/")) {

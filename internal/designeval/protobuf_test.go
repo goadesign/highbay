@@ -250,6 +250,10 @@ func verifyIncidentClients(t *testing.T, evaluator *Evaluator, redisExecutable s
 
 	inventory, err := importguard.ParseInventory(output[importguard.InventoryPath])
 	require.NoError(t, err)
+	for _, name := range []string{"intake", "correlator", "commander"} {
+		assert.Equal(t, "gen/"+name, inventory[name].ServicePackage)
+		assert.NotContains(t, inventory[name].Generated, "gen/mcp_intake")
+	}
 	findings, err := importguard.Check(t.Context(), dir, inventory)
 	require.NoError(t, err)
 	assert.Empty(t, findings)

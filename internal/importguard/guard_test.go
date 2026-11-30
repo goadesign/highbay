@@ -31,6 +31,8 @@ replace goa.design/pulse => ./pulse-fixture
 		"pulse-fixture/go.mod":                 "module goa.design/pulse\n\ngo 1.24\n",
 		"pulse-fixture/streaming/stream.go":    "package streaming\n",
 		"gen/intake/service.go":                "package intake\n",
+		"gen/intake/completions/types.go":      "package completions\n",
+		"gen/mcp_intake/mcp.go":                "package mcpintake\n",
 		"gen/shared/state.go":                  "package shared\n",
 		"gen/jsonrpc/correlator/client/rpc.go": "package client\ntype Reply struct{ ID string }\n",
 		"services/correlator/service.go":       "package correlator\n",
@@ -45,6 +47,7 @@ import (
 
 import (
 	_ "example.org/incident/gen/intake"
+	_ "example.org/incident/gen/intake/completions"
 	_ "example.org/incident/gen/shared"
 	_ "example.org/incident/services/intake/clients/correlator"
 )
@@ -68,8 +71,8 @@ func main() {}
 `,
 	}
 	inventory, err := ParseInventory([]byte(`{
-		"intake": {"generated": ["gen/intake", "gen/shared"], "clients": ["correlator"]},
-		"correlator": {"generated": [], "clients": []}
+		"intake": {"service_package": "gen/intake", "generated": ["gen/shared"], "clients": ["correlator"]},
+		"correlator": {"service_package": "gen/correlator", "generated": [], "clients": []}
 	}`))
 	require.NoError(t, err)
 	dir := t.TempDir()
@@ -84,6 +87,7 @@ func main() {}
 
 import (
 	_ "example.org/incident/gen/jsonrpc/correlator/client"
+	_ "example.org/incident/gen/mcp_intake"
 	_ "example.org/incident/services/correlator"
 	_ "example.org/incident/services/correlator/design"
 	_ "example.org/incident/services/intake/design"
@@ -118,6 +122,7 @@ func Callback() func() (*embedded, error) { return nil }
 	assert.ElementsMatch(t, []Finding{
 		{Package: "services/correlator/clients/missing", Message: "declared client package is missing"},
 		{Package: "services/intake", File: "services/intake/leak.go", Message: "imports generated package example.org/incident/gen/jsonrpc/correlator/client outside this service's contract. Use a declared client"},
+		{Package: "services/intake", File: "services/intake/leak.go", Message: "imports generated package example.org/incident/gen/mcp_intake outside this service's contract. Use a declared client"},
 		{Package: "services/intake", File: "services/intake/leak.go", Message: "imports example.org/incident/services/correlator from another service. Call it through services/intake/clients"},
 		{Package: "services/intake", File: "services/intake/leak.go", Message: "imports example.org/incident/services/correlator/design from another service. Call it through services/intake/clients"},
 		{Package: "services/intake", File: "services/intake/leak.go", Message: "imports authored design package example.org/incident/services/intake/design. Runtime code uses the generated contract"},
@@ -151,6 +156,8 @@ func TestCheckAllServiceSource(t *testing.T) {
 		"services/intake/service_test.go":                  "package intake_test\nimport _ \"" + module + "/services/correlator\"\n",
 		"services/intake/leak_plan9.go":                    "package intake\nimport _ \"" + module + "/gen/jsonrpc/correlator/client\"\n",
 		"services/intake/tagged/production.go":             "//go:build production\n\npackage tagged\nimport _ \"" + module + "/services/correlator\"\n",
+		"services/intake/cmd/logic/wiring.go":              "package logic\nimport _ \"" + module + "/gen/jsonrpc/correlator/client\"\n",
+		"services/intake/cmd/intake/business.go":           "package business\nimport _ \"" + module + "/gen/jsonrpc/correlator/client\"\n",
 		"services/intake/clients/correlator/client_gen.go": "package correlator\n",
 		"services/intake/clients/correlator/local.go":      "package correlator\n",
 		"services/intake/clients/correlator/raw/raw.go":    "package raw\n",
@@ -175,6 +182,7 @@ func TestCheckAllServiceSource(t *testing.T) {
 	for _, part := range []string{
 		"bridge", "service_test.go", "leak_plan9.go", "production.go", "local.go", "clients/group.go",
 		"clients/correlator/raw", "external/peer.go", "external/mocks/helper.go",
+		"cmd/intake/business.go", "cmd/logic/wiring.go",
 	} {
 		assert.Condition(t, func() bool {
 			for _, finding := range findings {

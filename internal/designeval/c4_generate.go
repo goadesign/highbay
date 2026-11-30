@@ -153,7 +153,7 @@ func (g *c4Generation) plan(plan *generator.Plan) error {
 
 // render adds linked client files and their read-only package inventory.
 func (g *c4Generation) render(plan *generator.Plan, files []*codegen.File) ([]*codegen.File, error) {
-	inventory, err := g.inventory(plan, files)
+	inventory, err := g.inventory(plan)
 	if err != nil {
 		return nil, err
 	}
@@ -182,45 +182,37 @@ func (g *c4Generation) render(plan *generator.Plan, files []*codegen.File) ([]*c
 	return files, nil
 }
 
-// inventory selects ordinary service, owned tool and agent, and referenced
-// shared type packages using the same generation that emitted the files.
-func (g *c4Generation) inventory(plan *generator.Plan, files []*codegen.File) (string, error) {
+// inventory records each service's own package tree and explicit shared type
+// placements. A generator's copy of a method type grants no import rights.
+func (g *c4Generation) inventory(plan *generator.Plan) (string, error) {
 	generation := plan.Generation()
-	module := path.Dir(generation.GenPkg()) + "/"
 	serviceData := plan.Service(g.root).Services()
-	serviceRoots := make(map[string]bool, len(g.services))
-	for name := range g.services {
-		serviceRoots[path.Join("gen", serviceData.Services[name].PathName)] = true
+	serviceRoots := make(map[string]bool, len(serviceData.Services))
+	for _, service := range serviceData.Services {
+		serviceRoots[service.PathName] = true
 	}
 	packages := make(map[expr.UserType][]string)
 	for original, declared := range generation.UserTypes() {
-		if strings.HasPrefix(declared.PackagePath(), generation.GenPkg()+"/") {
-			packages[original] = append(packages[original], strings.TrimPrefix(declared.PackagePath(), module))
+		if _, explicit := original.Attribute().Meta.Last("struct:pkg:path"); !explicit {
+			continue
+		}
+		if relative, ok := strings.CutPrefix(declared.PackagePath(), generation.GenPkg()+"/"); ok {
+			prefix, _, _ := strings.Cut(relative, "/")
+			if !serviceRoots[prefix] && prefix != "http" && prefix != "grpc" && prefix != "jsonrpc" &&
+				!strings.HasPrefix(prefix, "mcp_") {
+				packages[original] = append(packages[original], "gen/"+relative)
+			}
 		}
 	}
 
 	inventory := make(importguard.Inventory, len(g.services))
 	for name, service := range g.services {
 		root := path.Join("gen", serviceData.Services[name].PathName)
-		allowed := map[string]bool{root: true}
-		for _, file := range files {
-			if file == nil {
-				continue
-			}
-			dir := path.Dir(file.Path)
-			for _, section := range []string{"agents", "agent", "toolsets", "views"} {
-				owner := path.Join(root, section)
-				if strings.HasSuffix(file.Path, ".go") && (dir == owner || strings.HasPrefix(dir, owner+"/")) {
-					allowed[dir] = true
-				}
-			}
-		}
+		allowed := make(map[string]bool)
 		visit := func(a *expr.AttributeExpr) error {
 			if typ, ok := a.Type.(expr.UserType); ok {
 				for _, pkg := range packages[typ.Origin()] {
-					if pkg == root || !serviceRoots[pkg] {
-						allowed[pkg] = true
-					}
+					allowed[pkg] = true
 				}
 			}
 			return nil
@@ -246,7 +238,10 @@ func (g *c4Generation) inventory(plan *generator.Plan, files []*codegen.File) (s
 		}
 		slices.Sort(clients)
 		slices.Sort(external)
-		inventory[name] = importguard.Service{Generated: slices.Sorted(maps.Keys(allowed)), Clients: clients, ExternalClients: external}
+		inventory[name] = importguard.Service{
+			ServicePackage: root, Generated: append([]string{}, slices.Sorted(maps.Keys(allowed))...),
+			Clients: clients, ExternalClients: external,
+		}
 	}
 	payload, err := json.MarshalIndent(inventory, "", "  ")
 	return string(payload) + "\n", err

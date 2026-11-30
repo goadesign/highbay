@@ -73,7 +73,7 @@ func checkServiceSource(root *os.Root, module, name string, inventory Inventory)
 	if local == "clients" {
 		return []Finding{issue("client source must belong to a declared client package")}, nil
 	}
-	wiring := local == "cmd/"+key
+	wiring := false
 	if client, isClient := clientName(local); isClient {
 		clientRoot := "clients/" + client
 		switch {
@@ -98,6 +98,7 @@ func checkServiceSource(root *os.Root, module, name string, inventory Inventory)
 	if err != nil {
 		return nil, fmt.Errorf("read source imports: %w", err)
 	}
+	wiring = wiring || local == "cmd/"+key && file.Name.Name == "main"
 	var findings []Finding
 	for _, spec := range file.Imports {
 		imported, err := strconv.Unquote(spec.Path.Value)
@@ -128,7 +129,8 @@ func checkImport(imported, module, key, local string, service Service, wiring bo
 		case isService || authored:
 			return ""
 		case dependency == "gen" || strings.HasPrefix(dependency, "gen/"):
-			if wiring || slices.Contains(service.Generated, dependency) {
+			if wiring || dependency == service.ServicePackage ||
+				strings.HasPrefix(dependency, service.ServicePackage+"/") || slices.Contains(service.Generated, dependency) {
 				return ""
 			}
 			return fmt.Sprintf("imports generated package %s outside this service's contract. Use a declared client", imported)

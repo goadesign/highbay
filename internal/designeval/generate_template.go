@@ -29,6 +29,11 @@ type studioGeneration struct {
 //go:embed c4_errors.go c4_external.go c4_generate.go c4_mcp.go c4_mocks.go c4_pulse.go c4_rpc.go c4_types.go c4_union_json.go studio_nodes.go studio_clients.go studio_pulse_links.go
 var c4GeneratorFiles embed.FS
 
+// c4HTTPContractSource is also compiled into the Studio evaluation program.
+//
+//go:embed c4_http_contract.go
+var c4HTTPContractSource string
+
 // generateMainTemplate evaluates the staged design and runs the target's Goa
 // generator inside its module. Goa returns the planned outputs. Protobuf
 // finalizers also write files beside the planned .proto output, so the
@@ -267,6 +272,7 @@ func generateProgram(acceptance bool, studio studioGeneration) map[string]string
 		files["model_output.go"] = modelOutputSource
 	}
 	if studio.clients {
+		files["c4_http_contract.go"] = asMain("c4_http_contract.go", c4HTTPContractSource)
 		entries, err := c4GeneratorFiles.ReadDir(".")
 		if err != nil {
 			panic(err)

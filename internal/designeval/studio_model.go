@@ -126,9 +126,9 @@ func (c *studioCompiler) bindCall(from, target studioNode, transport, operation,
 				fmt.Sprintf("Model relationship %q calls %s.%s, which is not mounted over %q.", edgeKey, target.service, operation, transport))
 			return false
 		}
-		if from.service != "" && method.HTTPClientUnsupported {
+		if from.service != "" && method.HTTPClientBlocker != "" {
 			c.diagnostic("missing_c4_edge", edgeKey,
-				fmt.Sprintf("HTTP client relationship %q calls %s.%s, which streams without Server-Sent Events. Use SSE for server streaming or gRPC.", edgeKey, target.service, operation))
+				fmt.Sprintf("HTTP client relationship %q calls %s.%s, which %s.", edgeKey, target.service, operation, method.HTTPClientBlocker))
 			return false
 		}
 		sig = fingerprint(c.out.Declarations["Service:"+target.service+"/Method:"+method.GoaMethod])

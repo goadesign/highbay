@@ -31,8 +31,13 @@ import (
 var _ = API("Studio", func() {})
 `,
 		"services/gateway/design/design.go": `package design
-import . "goa.design/goa/v3/dsl"
+import (
+	. "goa.design/goa/v3/dsl"
+	. "goa.design/goa-ai/dsl"
+)
+var Draft = Type("Draft", func() { Attribute("title", String); Required("title") })
 var Gateway = Service("gateway", func() {
+	Completion("draft", "Draft a title", func() { Return(Draft) })
 	Method("open", func() { HTTP(func() { GET("/") }) })
 })
 `,
@@ -119,6 +124,7 @@ var _ = Design("Studio", func() {
 	inventory, err := importguard.ParseInventory(output[importguard.InventoryPath])
 	require.NoError(t, err)
 	assert.Equal(t, []string{"correlator", "ledger"}, inventory["gateway"].Clients)
+	assert.Equal(t, "gen/gateway", inventory["gateway"].ServicePackage)
 	assert.Contains(t, inventory["correlator"].Generated, "gen/shared")
 	assert.NotContains(t, inventory["gateway"].Generated, "gen/shared")
 
@@ -133,6 +139,9 @@ var _ = Design("Studio", func() {
 	t.Cleanup(func() { assert.NoError(t, root.Close()) })
 	_, err = genpublish.Publish(t.Context(), root, output)
 	require.NoError(t, err)
+	require.NoError(t, root.WriteFile("services/gateway/service.go", []byte(`package gateway
+import _ "example.com/studio/gen/gateway/completions"
+`), 0o600))
 
 	const authored = "services/gateway/clients/ledger/client.go"
 	const editedClient = `package ledger
@@ -168,6 +177,44 @@ type Client interface { Recent(redis.Options) (Statement, error) }
 	findings, err := importguard.Check(t.Context(), dir, inventory)
 	require.NoError(t, err)
 	assert.Empty(t, findings)
+
+	// The same module also accepts these endpoints outside C4. An edge that
+	// calls one must fail before Highbay emits a client with the wrong codec.
+	for _, tc := range []struct{ name, method, reason string }{
+		{"multipart", `
+	Payload(func() { Attribute("query", String) })
+	HTTP(func() { POST("/lookup"); MultipartRequest() })`, "uses a multipart request"},
+		{"raw request", `
+	Payload(func() { Attribute("query", String); Required("query") })
+	HTTP(func() { POST("/lookup/{query}"); SkipRequestBodyEncodeDecode() })`, "uses a raw request body"},
+		{"raw response", `
+	HTTP(func() { GET("/lookup"); SkipResponseBodyEncodeDecode(); Response(StatusOK) })`, "uses a raw response body"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const target = "services/correlator/design/design.go"
+			source := files[target]
+			start := strings.Index(source, `Method("lookup", func() {`)
+			end := strings.Index(source, `Method("timeline", func() {`)
+			fixture := testmodule.WithFile(files, target, source[:start]+`Method("lookup", func() {`+tc.method+`
+	})
+	`+source[end:])
+			_, err := testEvaluator.Generate(t.Context(), fixture)
+			require.ErrorContains(t, err, "correlator.lookup "+tc.reason)
+			manifests := map[string]string{
+				"go.mod": fixture["go.mod"], "go.sum": fixture["go.sum"],
+			}
+			delete(fixture, "go.mod")
+			delete(fixture, "go.sum")
+			got, err := testEvaluator.EvaluateSystem(t.Context(), fixture, manifests)
+			require.NoError(t, err)
+			assert.Equal(t, OutcomeSucceededWithDiagnostics, got.Outcome)
+			var diagnosed bool
+			for _, diagnostic := range got.Diagnostics {
+				diagnosed = diagnosed || diagnostic.Code == "missing_c4_edge" && strings.Contains(diagnostic.Message, tc.reason)
+			}
+			assert.True(t, diagnosed, "%+v", got.Diagnostics)
+		})
+	}
 }
 
 // c4HTTPConsumer runs the isolated wire client where business code calls it.

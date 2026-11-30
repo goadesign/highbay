@@ -27,7 +27,7 @@ type (
 		Description, PayloadSummary, ResultSummary *string
 		Errors []string
 		GoaMethod string
-		HTTPClientUnsupported bool
+		HTTPClientBlocker string
 	}
 )
 
@@ -52,9 +52,7 @@ func snapshotStudioServices(api *goaexpr.APIExpr) []studioService {
 					}
 					view.addTransport("http")
 					view.addMethod(method, method.Name, method.Description, kind)
-					if method.IsStreaming() && !endpoint.UsesSSE() {
-						view.Methods[len(view.Methods)-1].HTTPClientUnsupported = true
-					}
+					view.Methods[len(view.Methods)-1].HTTPClientBlocker = c4HTTPClientBlocker(endpoint)
 				}
 			}
 			if grpc != nil && grpc.Endpoint(method.Name) != nil {

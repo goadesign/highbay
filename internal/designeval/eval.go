@@ -112,9 +112,8 @@ type (
 		genhighbay.StudioMethodSummaryItem
 		// GoaMethod names the declaration behind the displayed operation.
 		GoaMethod string
-		// HTTPClientUnsupported leaves a mounted WebSocket visible while refusing
-		// to generate an HTTP client for it.
-		HTTPClientUnsupported bool
+		// HTTPClientBlocker explains which mounted contract the C4 wrapper cannot call.
+		HTTPClientBlocker string
 	}
 
 	// evaluatedStoryLayer carries the evaluated Story and Pulse rows. Empty

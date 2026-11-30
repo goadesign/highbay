@@ -78,12 +78,12 @@ func planC4RPC(
 		}
 		switch client.Kind {
 		case "http":
-			svc := root.API.HTTP.Service(target.Name)
-			if svc == nil || svc.Endpoint(name) == nil {
+			service := root.API.HTTP.Service(target.Name)
+			if service == nil || service.Endpoint(name) == nil {
 				return nil, fmt.Errorf("%s.%s is not mounted over HTTP", target.Name, name)
 			}
-			if method.IsStreaming() && !svc.Endpoint(name).UsesSSE() {
-				return nil, fmt.Errorf("%s.%s uses HTTP streaming without SSE", target.Name, name)
+			if reason := c4HTTPClientBlocker(service.Endpoint(name)); reason != "" {
+				return nil, fmt.Errorf("%s.%s %s", target.Name, name, reason)
 			}
 		case "grpc":
 			svc := root.API.GRPC.Service(target.Name)

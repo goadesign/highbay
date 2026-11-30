@@ -639,7 +639,7 @@ requirements so you can run `go mod tidy`.
 
 | The module | What generation also writes |
 | --- | --- |
-| Declares a multi-service C4 design in `diagram/` | `diagram/design.json` and the typed clients declared by C4 relationships under `services/<caller>/clients/<package>/`. Each client has its own request and result types and a `mocks/` package. A client for an external system starts with an editable `client.go`. Later runs read those interfaces and update the mock. |
+| Declares a Model design in `diagram/` | `diagram/design.json` for the C4 views. A system with service designs also gets the typed clients declared by C4 relationships under `services/<caller>/clients/<package>/` and `gen/highbay_imports.json`, which records each service's generated import paths. Each client has private request and result types and a `mocks/` package. A client for an external system starts with an editable `client.go`. Later runs read those interfaces and update the mock. |
 | Declares agents | `AGENTS_QUICKSTART.md`, Goa-AI's guide to the design's agents and tools. Highbay replaces its parts that name commands to run with steps that use Highbay's operations, and replaces its evaluation section when the design declares no evaluation suite. |
 | Is a Highbay test module: its path is `<service module>/eval`, its design declares exactly one evaluation suite, and it has an `acceptance` package | The program `gen/cmd/<service>-evals/main.go`, built from the generated tests and the `acceptance` package's `Name`, `Hooks`, `New`, `Live` and `LiveThroughGateway`. A missing scenario method then fails to compile. Every run declares the environment `scripted-model`. `AGENTS_QUICKSTART.md` gains a section naming those five names. |
 
@@ -648,6 +648,9 @@ For gRPC designs it uses the pinned protobuf compiler and Go plugins to
 produce `.pb.go` files in addition to `.proto` files. Install these tools
 ahead of a project-server operation with `highbay up -protobuf -yes`.
 HTTP and MCP generation can run without protobuf tools.
+An HTTP relationship can call typed unary and server-sent event endpoints.
+Multipart and raw-body endpoints require a caller-specific codec, so Studio
+reports any client relationship that selects them.
 `generate_code` writes the same files. A Highbay test module's Story table,
 `design/story_tests.go`, is a source file of its design, so regenerating the
 module keeps the tests the table requires (see
