@@ -43,6 +43,15 @@ export interface SystemViewProps {
   onSaveLayout?: (viewKey: string, viewLayoutJson: string) => void;
   // onExportSvg receives the key of the view and its diagram as SVG text.
   onExportSvg?: (viewKey: string, svg: string) => void;
+  // highlighted lists the elements and relationships to emphasize, by key:
+  // those of the steps happening in the walk under way.
+  highlighted: ReadonlySet<string>;
+  // onWriteBaselineLayout writes the arrangement of the repository's
+  // diagram to diagram/layout.json. The view offers it for the design in the
+  // repository while that arrangement is not written. When it returns a
+  // promise the view says it is writing until it settles, and says the
+  // reason when it is rejected.
+  onWriteBaselineLayout?: () => Promise<void> | void;
 }
 
 // SystemView renders the diagram of one view of the design's system.
@@ -55,6 +64,8 @@ export function SystemView({
   onStopPreview,
   onSaveLayout,
   onExportSvg,
+  highlighted,
+  onWriteBaselineLayout,
 }: SystemViewProps) {
   const views = useMemo(() => modelViews(studio.model_json), [studio.model_json]);
   const previewOption = preview?.option;
@@ -72,6 +83,10 @@ export function SystemView({
   // keyboard back to when the sheet closes.
   const opener = useRef<HTMLElement | null>(null);
   const [problem, setProblem] = useState<string | undefined>(undefined);
+  // writing is true while the arrangement is being written; unwritten is
+  // why the last attempt failed.
+  const [writing, setWriting] = useState(false);
+  const [unwritten, setUnwritten] = useState<string | undefined>(undefined);
   const viewer = useRef<ModelViewerHandle>(null);
   const diagram = useRef<HTMLDivElement>(null);
   const viewKey = views.some((view) => view.key === chosen) ? chosen : defaultView(views);
@@ -95,10 +110,26 @@ export function SystemView({
     }
   };
 
+  // writeLayout writes the arrangement of the repository's diagram.
+  const writeLayout = async () => {
+    setWriting(true);
+    setUnwritten(undefined);
+    try {
+      await onWriteBaselineLayout?.();
+    } catch (failure) {
+      setUnwritten(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setWriting(false);
+    }
+  };
+  const offerWrite =
+    onWriteBaselineLayout !== undefined && studio.subject_kind === "repository_head" && studio.baseline_layout_dirty;
+
   // closeSheet clears the selection and gives the keyboard back to where
-  // the sheet was opened from: the button of the list, or the diagram.
+  // the sheet was opened from: the button of the list while it shows, or
+  // the diagram.
   const closeSheet = () => {
-    const back = opener.current ?? diagram.current?.firstElementChild;
+    const back = opener.current?.checkVisibility() === true ? opener.current : diagram.current?.firstElementChild;
     opener.current = null;
     onSelect(null);
     if (back instanceof HTMLElement) {
@@ -130,7 +161,17 @@ export function SystemView({
           <Button className="studio-system-export" onClick={exportSvg}>
             Export SVG
           </Button>
+          {offerWrite && (
+            <Button className="studio-system-write" disabled={writing} onClick={() => void writeLayout()}>
+              {writing ? "Writing the layout…" : "Write layout to diagram/layout.json"}
+            </Button>
+          )}
         </div>
+        {unwritten !== undefined && (
+          <p className="studio-system-problem" role="alert">
+            The layout was not written: {unwritten}
+          </p>
+        )}
         {problem !== undefined && (
           <p className="studio-system-problem" role="alert">
             The diagram cannot be exported as arranged: {problem}
@@ -163,6 +204,7 @@ export function SystemView({
               icons={false}
               proposed={drawn?.proposed}
               diffMarks={drawn?.diffMarks}
+              highlightedKeys={highlighted}
               selectedKey={selectedKey}
               onSelect={(key: string | null) => {
                 opener.current = null;

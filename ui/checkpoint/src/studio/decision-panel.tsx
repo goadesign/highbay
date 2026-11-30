@@ -11,14 +11,17 @@
 // server sends, until that answer is taken.
 //
 // Pointing at an option, or moving the keyboard to it, asks the page to
-// preview its changes on the system's diagram; "Show on the diagram" asks it
-// to keep the preview and show the diagram.
+// preview its changes on the system's diagram until the pointer and the
+// keyboard have both left it; "Show on the diagram" asks it to keep the
+// preview and show the diagram. Once the decision no longer takes an answer
+// (it is settled, or the answer is being sent) the page is told to drop
+// any preview of it.
 
-import React, { useId, useMemo, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 import type { DecisionAnswerStateItem, StudioDecisionItem, StudioDecisionOptionItem, StudioSnapshotResult } from "../types";
 import { Badge, Button } from "../components/shadcn";
 import { type Picked, addresses, answerState, decisionSettled, deltaText, pickedFrom, replacedBy } from "./decisions";
-import { modelViews } from "./system-model";
+import { optionPreview } from "./option-preview";
 
 // DecisionPanelProps gives the panel the decision, the snapshot it belongs
 // to, and what to do with an answer.
@@ -35,13 +38,14 @@ export interface DecisionPanelProps {
   // onPreview receives the option whose changes to preview, null when the
   // user leaves it, and hold true when the user asks to keep the preview.
   onPreview?: (decision: StudioDecisionItem, option: StudioDecisionOptionItem | null, hold: boolean) => void;
+  // onRelease receives the decision when it stops taking an answer here:
+  // the page drops any preview of its options, held or not.
+  onRelease?: (decision: StudioDecisionItem) => void;
 }
 
 // DecisionPanel renders one decision.
-export function DecisionPanel({ decision, studio, onAnswer, onPreview }: DecisionPanelProps) {
+export function DecisionPanel({ decision, studio, onAnswer, onPreview, onRelease }: DecisionPanelProps) {
   const name = useId();
-  // An option can be shown on the system's diagram only once there is one.
-  const hasDiagram = useMemo(() => modelViews(studio.model_json).length > 0, [studio.model_json]);
   const state = answerState(studio, decision.key);
   const settled = decisionSettled(studio, decision.key);
   const [changing, setChanging] = useState(false);
@@ -57,6 +61,13 @@ export function DecisionPanel({ decision, studio, onAnswer, onPreview }: Decisio
   const answer = picked.own ? picked.words.trim() : picked.choice ?? "";
   const note = studio.skeptic_findings.find((finding) => addresses(decision, finding));
   const asking = !settled || changing;
+  // A decision that takes no answer here previews nothing.
+  const answering = asking && sending === undefined;
+  useEffect(() => {
+    if (!answering) {
+      onRelease?.(decision);
+    }
+  }, [answering, decision, onRelease]);
   // An answer given before the options changed, or replaced since without
   // settling the decision, has to be given again, even when it is the same.
   const reanswering =
@@ -128,7 +139,12 @@ export function DecisionPanel({ decision, studio, onAnswer, onPreview }: Decisio
                 className="studio-decision-choice"
                 data-option={option.label}
                 onMouseEnter={() => onPreview?.(decision, option, false)}
-                onMouseLeave={() => onPreview?.(decision, null, false)}
+                // The preview lasts while the keyboard is still on the option.
+                onMouseLeave={(event) => {
+                  if (!event.currentTarget.contains(document.activeElement)) {
+                    onPreview?.(decision, null, false);
+                  }
+                }}
               >
                 <label className="studio-decision-option">
                   <input
@@ -138,7 +154,12 @@ export function DecisionPanel({ decision, studio, onAnswer, onPreview }: Decisio
                     checked={!picked.own && picked.choice === option.label}
                     onChange={() => setEdited({ ...picked, choice: option.label, own: false })}
                     onFocus={() => onPreview?.(decision, option, false)}
-                    onBlur={() => onPreview?.(decision, null, false)}
+                    // ...and while the pointer is still on it.
+                    onBlur={(event) => {
+                      if (!event.currentTarget.closest(".studio-decision-choice")?.matches(":hover")) {
+                        onPreview?.(decision, null, false);
+                      }
+                    }}
                   />
                   <span className="studio-decision-option-text">
                     <span className="studio-decision-option-label">
@@ -159,7 +180,7 @@ export function DecisionPanel({ decision, studio, onAnswer, onPreview }: Decisio
                     </span>
                   </span>
                 </label>
-                {option.deltas.length > 0 && onPreview !== undefined && hasDiagram && (
+                {onPreview !== undefined && drawsOnDiagram(studio, option) && (
                   <Button
                     className="studio-decision-show"
                     variant="ghost"
@@ -220,6 +241,18 @@ export function DecisionPanel({ decision, studio, onAnswer, onPreview }: Decisio
         </p>
       )}
     </div>
+  );
+}
+
+// drawsOnDiagram reports whether the system's diagram has something to show
+// for the option: a service or call it adds, or one it changes or removes.
+function drawsOnDiagram(studio: StudioSnapshotResult, option: StudioDecisionOptionItem): boolean {
+  if (option.deltas.length === 0) {
+    return false;
+  }
+  const preview = optionPreview(studio, option.deltas);
+  return (
+    preview.proposed.elements.length + preview.proposed.relationships.length + Object.keys(preview.diffMarks).length > 0
   );
 }
 

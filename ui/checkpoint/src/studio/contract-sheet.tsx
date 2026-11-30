@@ -10,7 +10,7 @@ import React, { useEffect, useMemo, useRef } from "react";
 import type { StudioClientPackageItem, StudioMethodSummaryItem, StudioServiceContractItem, StudioSnapshotResult } from "../types";
 import { Badge, Button } from "../components/shadcn";
 import { type StudioPlace, docOfSymbol } from "./doc-refs";
-import { type ModelElement, type ModelRelationship, indexModel } from "./system-model";
+import { type ModelElement, type ModelRelationship, carries, indexModel } from "./system-model";
 
 // METHOD_KIND_LABELS names how a method is served.
 const METHOD_KIND_LABELS: Readonly<Record<StudioMethodSummaryItem["kind"], string>> = {
@@ -58,7 +58,10 @@ export function ContractSheet({ studio, selectedKey, takeKeyboard, onClose, onGo
       sheet.current?.focus();
     }
   }, [takeKeyboard, selectedKey]);
-  const contract = studio.service_contracts.find((item) => (item.container_key ?? item.service_key) === selectedKey);
+  // An instance of a container in a deployment shows the container's
+  // contract.
+  const target = index.element(selectedKey)?.instanceOf ?? selectedKey;
+  const contract = studio.service_contracts.find((item) => (item.container_key ?? item.service_key) === target);
   const relationship = contract === undefined ? index.relationship(selectedKey) : undefined;
   const element = contract === undefined && relationship === undefined ? index.element(selectedKey) : undefined;
   if (contract === undefined && relationship === undefined && element === undefined) {
@@ -108,7 +111,17 @@ function ServiceContract({
   return (
     <>
       {contract.description !== undefined && <p className="studio-contract-text">{contract.description}</p>}
-      {contract.doc_file === undefined && <Badge variant="outline">Specification pending</Badge>}
+      {contract.doc_file === undefined ? (
+        <Badge variant="outline">Specification pending</Badge>
+      ) : (
+        <Button
+          className="studio-contract-spec"
+          variant="ghost"
+          onClick={() => contract.doc_file !== undefined && onGo({ view: "doc", path: contract.doc_file })}
+        >
+          Read the specification
+        </Button>
+      )}
       {contract.owned_state.length > 0 && <Fact name="Owns" values={contract.owned_state} />}
       {areas.length > 0 && <Fact name="Areas" values={areas} />}
       {contract.methods.length > 0 && (
@@ -185,16 +198,16 @@ function ServiceContract({
 }
 
 // Relationship renders what one relationship carries, and the clients the
-// calling service uses to reach the other end when some are generated.
+// calling service uses for it when some are generated.
 function Relationship({ relationship, studio }: { relationship: ModelRelationship; studio: StudioSnapshotResult }) {
   const caller = studio.service_contracts.find((item) => (item.container_key ?? item.service_key) === relationship.source.key);
-  const clients = (caller?.clients ?? []).filter((client) => client.target_key === relationship.destination.key);
+  const clients = (caller?.clients ?? []).filter((client) => carries(relationship, client));
   return (
     <>
       {relationship.description !== "" && <p className="studio-contract-text">{relationship.description}</p>}
       {relationship.technology !== undefined && <Fact name="Carried by" values={[relationship.technology]} />}
       {clients.length > 0 && (
-        <Part title={"Clients used to reach " + relationship.destination.name}>
+        <Part title="Clients used for it">
           {clients.map((client) => (
             <ClientLine key={client.package_name} client={client} />
           ))}
@@ -208,9 +221,12 @@ function Relationship({ relationship, studio }: { relationship: ModelRelationshi
 function Element({ element }: { element: ModelElement }) {
   const kinds: Readonly<Record<ModelElement["kind"], string>> = {
     person: "Person",
-    system: "Software system",
+    system: element.external ? "Outside system" : "Software system",
     container: "Container",
     component: "Component",
+    deployment: "Deployment node",
+    infrastructure: "Infrastructure node",
+    instance: "Container instance",
   };
   return (
     <>

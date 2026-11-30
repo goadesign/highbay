@@ -15,7 +15,7 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const esbuild = require("esbuild");
 const { DevTools, openTab, navigate, evaluate, setViewport, captureScreenshot } = require("./browser_harness.cjs");
-const { expectedSystem, systemView, expectedDoc, designDoc, expectedPreview, previewOption } = require("./studio_view_checks.cjs");
+const { expectedSystem, systemView, expectedDoc, designDoc, expectedPreview, previewOption, stageChecks } = require("./studio_view_checks.cjs");
 
 const pageSource = path.resolve(__dirname, "..");
 
@@ -167,7 +167,7 @@ const KEYBOARD =
   function keyboard() {
     const settled = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const facts = {};
-    const pane = document.querySelector(".studio-pane");
+    const pane = document.querySelector(".studio-pane:not([hidden])");
     if (pane) {
       pane.focus();
       facts.pane_takes_focus = document.activeElement === pane;
@@ -450,9 +450,11 @@ function expectedAnswer(studio) {
   return open ? "answer:" + open.key + ":" + open.options[0].label : "";
 }
 
-// expectedWalk returns, from a fixture, what the first walk of its first
-// flow holds: the steps of its first two moments, what its first step shows,
-// and how many moments it has.
+// expectedWalk returns, from a fixture, what the walk "Step through" starts
+// on holds: the steps of its first two moments, what its first step shows,
+// and how many moments it has. That walk is the first walk of an example the
+// snapshot mentions, or the first walk without one when no walk has an
+// example, as in step-through.ts.
 function expectedWalk(studio) {
   const flow = studio.flows[0];
   if (!flow) {
@@ -462,8 +464,10 @@ function expectedWalk(studio) {
   if (ticks.length === 0) {
     return { first: [], second: [], moments: 0, value: "" };
   }
+  const lead = ticks.find((tick) => (tick.example_key || "") !== "") || ticks[0];
+  const same = (a, b) => (a || "") === (b || "");
   const run = ticks
-    .filter((tick) => tick.example_key === ticks[0].example_key && tick.branch_label === ticks[0].branch_label)
+    .filter((tick) => same(tick.example_key, lead.example_key) && same(tick.branch_label, lead.branch_label))
     .sort((a, b) => a.tick_index - b.tick_index);
   const keys = (tick) => (tick ? tick.steps.map((cue) => cue.step_key) : []);
   return { first: keys(run[0]), second: keys(run[1]), moments: run.length, value: run[0].steps[0].value_summary || "" };
@@ -478,7 +482,7 @@ const SPLIT =
     const studio = document.querySelector(".studio");
     const settled = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const stage = () => {
-      const panes = [...document.querySelectorAll(".studio-pane")].map((pane) => pane.getBoundingClientRect());
+      const panes = [...document.querySelectorAll(".studio-pane:not([hidden])")].map((pane) => pane.getBoundingClientRect());
       return {
         split: studio.dataset.split,
         rail: studio.dataset.rail,
@@ -669,6 +673,7 @@ async function main() {
   const dt = await DevTools.connect(input.devtools);
   const cases = [];
   let changed;
+  let stage;
   try {
     const tab = await openTab(dt);
     // The page follows the system's color scheme: fix it, so that what is
@@ -793,10 +798,11 @@ async function main() {
       }
     }
     changed = await changes(tab, page, (name) => runs.find((run) => run.name === name).text);
+    stage = await stageChecks(tab, page, (name) => runs.find((run) => run.name === name).text);
   } finally {
     dt.close();
   }
-  process.stdout.write(JSON.stringify({ cases, changes: changed }));
+  process.stdout.write(JSON.stringify({ cases, changes: changed, stage }));
 }
 
 main().catch((err) => {

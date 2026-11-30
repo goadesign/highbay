@@ -28,11 +28,13 @@ export type StudioPlace =
   | { readonly view: "system"; readonly selectedKey: string }
   | { readonly view: "doc"; readonly path: string };
 
-// ResolvedRef is what a reference names: the words that show it, and the
-// place it leads to. place is undefined when the design has nothing by that
-// name.
+// ResolvedRef is what a reference names: the words that show it, whether
+// the design has something by that name (known), and the place it leads to.
+// A known reference may lead nowhere: an event no service of the design
+// publishes, subscribes to, hands over or runs.
 export interface ResolvedRef {
   readonly label: string;
+  readonly known: boolean;
   readonly place?: StudioPlace;
 }
 
@@ -99,27 +101,50 @@ export function refToken(ref: Pick<StudioDesignDocRefItem, "kind" | "target">): 
   return "@" + ref.kind + ":" + ref.target;
 }
 
+// REF_KINDS are the kinds of reference a document can make.
+const REF_KINDS: ReadonlySet<string> = new Set(["service", "method", "event", "client", "flow"]);
+
 // docParts cuts a run of a document's text at the references the server
-// found in that document. A reference is matched as written; where one is
-// the beginning of another ("@service:intake" and "@service:intake_api")
-// the longer one is tried first, and a match must not continue into a
-// longer name.
-export function docParts(text: string, refs: readonly StudioDesignDocRefItem[]): DocPart[] {
-  const byToken = new Map(refs.map((ref) => [refToken(ref), ref]));
-  const tokens = [...byToken.keys()].sort((a, b) => b.length - a.length);
+// found in that document. It reads a reference the way the server's scanner
+// does (internal/designeval/designdoc): an "@" that is not escaped by a
+// backslash (outside code) and does not follow a letter, a digit or one of
+// ".+-/:@" (as in an e-mail address or a path), then a kind, a colon and a
+// target made of letters, digits and "._-/", without trailing ".", "-" or
+// "/". An "@" inside a bare web address is part of the address. A reference
+// the server did not list for the document stays text.
+export function docParts(text: string, refs: readonly StudioDesignDocRefItem[], inCode = false): DocPart[] {
+  const listed = new Map(refs.map((ref) => [refToken(ref), ref]));
+  // Bare web addresses, which the server's Markdown reads as links.
+  const addresses = [...text.matchAll(/(?:https?:\/\/|www\.)[^\s<]*/g)].map((match) => [
+    match.index,
+    match.index + match[0].length,
+  ]);
   const parts: DocPart[] = [];
   let plain = 0;
   for (let at = text.indexOf("@"); at !== -1; at = text.indexOf("@", at + 1)) {
-    const token = tokens.find((candidate) => text.startsWith(candidate, at) && !/[A-Za-z0-9_]/.test(text.charAt(at + candidate.length)));
-    const ref = token === undefined ? undefined : byToken.get(token);
-    if (token === undefined || ref === undefined) {
+    if (addresses.some(([start, end]) => at > start && at < end)) {
+      continue;
+    }
+    if (!inCode && escaped(text, at)) {
+      continue;
+    }
+    if (at > 0 && /[A-Za-z0-9.+\-/:@]/.test(text.charAt(at - 1))) {
+      continue;
+    }
+    const found = /^([a-z]+):([A-Za-z0-9][A-Za-z0-9._\-/]*)/.exec(text.slice(at + 1));
+    if (found === null || !REF_KINDS.has(found[1])) {
+      continue;
+    }
+    const target = found[2].replace(/[.\-/]+$/, "");
+    const ref = listed.get("@" + found[1] + ":" + target);
+    if (ref === undefined) {
       continue;
     }
     if (at > plain) {
       parts.push(text.slice(plain, at));
     }
     parts.push(ref);
-    plain = at + token.length;
+    plain = at + 1 + found[1].length + 1 + target.length;
     at = plain - 1;
   }
   if (plain < text.length) {
@@ -128,49 +153,78 @@ export function docParts(text: string, refs: readonly StudioDesignDocRefItem[]):
   return parts;
 }
 
-// resolveRef says what a reference names in the design and where it leads:
-// a service, the service of a method, the calling service of a client and
-// the first service that publishes an event lead to that service in the
-// System (C4) view; a flow leads to the Flows view. A reference to something
-// the design does not have keeps its target as its words and leads nowhere.
-export function resolveRef(studio: StudioSnapshotResult, ref: Pick<StudioDesignDocRefItem, "kind" | "target">): ResolvedRef {
+// escaped reports whether the character at the given index follows an odd
+// number of backslashes.
+function escaped(text: string, at: number): boolean {
+  let slashes = 0;
+  for (let i = at - 1; i >= 0 && text.charAt(i) === "\\"; i--) {
+    slashes++;
+  }
+  return slashes % 2 === 1;
+}
+
+// resolveRef says what a reference names in the design and where it leads,
+// by the names the server checks references against
+// (internal/designeval/studio_docs.go): a service, a method of a service, a
+// client of a service, an event (a topic of an event stream or a job of a
+// worker pool), and a flow. A service, a method and a client lead to their
+// service on the system's diagram; an event to the first service that
+// publishes, subscribes to, hands over or runs it; a flow to the Flows
+// view.
+export function resolveRef(
+  studio: StudioSnapshotResult,
+  ref: Pick<StudioDesignDocRefItem, "kind" | "target">
+): ResolvedRef {
   const service = (key: string) => studio.service_contracts.find((contract) => contract.service_key === key);
   const at = (key: string): StudioPlace | undefined => {
     const contract = service(key);
     return contract === undefined ? undefined : { view: "system", selectedKey: contract.container_key ?? contract.service_key };
   };
+  const known = (label: string, place: StudioPlace | undefined) => ({ label, known: true, place });
+  const unknown = { label: ref.target, known: false };
   // owner is the part of a target before its first dot, rest what follows.
   const dot = ref.target.indexOf(".");
   const owner = dot === -1 ? ref.target : ref.target.slice(0, dot);
   const rest = dot === -1 ? "" : ref.target.slice(dot + 1);
   switch (ref.kind) {
-    case "service":
-      return { label: service(ref.target)?.title ?? ref.target, place: at(ref.target) };
+    case "service": {
+      const contract = service(ref.target);
+      return contract === undefined ? unknown : known(contract.title, at(ref.target));
+    }
     case "method":
-      return {
-        label: ref.target,
-        place: service(owner)?.methods.some((method) => method.name === rest) === true ? at(owner) : undefined,
-      };
+      return service(owner)?.methods.some((method) => method.name === rest) === true ? known(ref.target, at(owner)) : unknown;
     case "client":
-      return {
-        label: ref.target,
-        place: service(owner)?.clients.some((client) => client.package_name === rest) === true ? at(owner) : undefined,
-      };
+      return service(owner)?.clients.some((client) => client.package_name === rest) === true
+        ? known(ref.target, at(owner))
+        : unknown;
     case "event": {
-      const publisher = studio.service_contracts.find((contract) =>
-        contract.publishes.some((event) => event.stream_key === owner && event.topic === rest)
+      const stream = studio.pulse_streams.some((item) => item.key === owner && rest in item.topics);
+      const pool = studio.pulse_pools.some((item) => item.key === owner && rest in item.jobs);
+      if (!stream && !pool) {
+        return unknown;
+      }
+      const user = studio.service_contracts.find((contract) =>
+        stream
+          ? [...contract.publishes, ...contract.subscribes].some((use) => use.stream_key === owner && use.topic === rest)
+          : [...contract.dispatches, ...contract.processes].some((use) => use.pool_key === owner && use.job_type === rest)
       );
-      return { label: rest === "" ? ref.target : rest, place: publisher === undefined ? undefined : at(publisher.service_key) };
+      return known(rest, user === undefined ? undefined : at(user.service_key));
     }
     case "flow": {
       const flow = studio.flows.find((item) => item.key === ref.target);
-      return { label: flow?.title ?? ref.target, place: flow === undefined ? undefined : { view: "flows", flowKey: flow.key } };
+      return flow === undefined ? unknown : known(flow.title, { view: "flows", flowKey: flow.key });
     }
   }
 }
 
-// docOfSymbol returns the path of the first document that mentions the
-// symbol ("@method:intake.ingest_alert"), or undefined when none does.
+// docOfSymbol returns the document that mentions the symbol
+// ("@method:intake.ingest_alert"): the specification of the service it
+// belongs to when that mentions it, otherwise the first document that
+// does, or undefined when none does.
 export function docOfSymbol(studio: StudioSnapshotResult, symbol: string): string | undefined {
-  return studio.design_docs.refs.find((ref) => refToken(ref) === symbol)?.file;
+  const mentions = studio.design_docs.refs.filter((ref) => refToken(ref) === symbol);
+  const target = symbol.slice(symbol.indexOf(":") + 1);
+  const dot = target.indexOf(".");
+  const own = studio.design_docs.service_docs[dot === -1 ? target : target.slice(0, dot)];
+  return (mentions.find((ref) => ref.file === own) ?? mentions[0])?.file;
 }

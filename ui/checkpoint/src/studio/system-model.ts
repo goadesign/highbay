@@ -5,7 +5,7 @@
 // goa.design/model; the diagram itself is drawn from that text by the model
 // viewer. Nothing here draws.
 
-import { isPlainObject } from "../types";
+import { type StudioClientPackageItem, isPlainObject } from "../types";
 
 // ModelViewKind names the kind of a C4 view.
 export type ModelViewKind = "landscape" | "context" | "containers" | "components" | "dynamic" | "deployment";
@@ -70,26 +70,40 @@ export function defaultView(views: readonly ModelView[]): string | undefined {
 }
 
 // ModelElement is what the model says of one element: a person, a software
-// system, a container (a service or a store) or a component.
+// system, a container (a service or a store) or a component; or, in a
+// deployment, a deployment node, an infrastructure node, or an instance of a
+// container.
 export interface ModelElement {
   readonly key: string;
   readonly name: string;
-  readonly kind: "person" | "system" | "container" | "component";
+  readonly kind: "person" | "system" | "container" | "component" | "deployment" | "infrastructure" | "instance";
   readonly description?: string;
   readonly technology?: string;
   // parent is the key of the element that holds this one: the system of a
-  // container, the container of a component. People and systems have none.
+  // container, the container of a component, the deployment node of what is
+  // deployed on it. People, systems and top deployment nodes have none.
   readonly parent?: string;
+  // external is true for a software system outside the one being designed.
+  readonly external: boolean;
+  // instanceOf is the key of the container an instance runs.
+  readonly instanceOf?: string;
 }
 
 // ModelRelationship is what the model says of one relationship: what it is
-// for, how it is carried, and the two elements it joins.
+// for, how it is carried, and the two elements it joins. transport and
+// calls are the protocol and operations of a call; streams and pools are the
+// keys of the event streams and worker pools it publishes to, subscribes
+// to, hands jobs to or runs jobs from.
 export interface ModelRelationship {
   readonly key: string;
   readonly description: string;
   readonly technology?: string;
   readonly source: ModelElement;
   readonly destination: ModelElement;
+  readonly transport?: string;
+  readonly calls: readonly string[];
+  readonly streams: readonly string[];
+  readonly pools: readonly string[];
 }
 
 // ModelIndex finds the elements and relationships of a model by the name
@@ -100,7 +114,28 @@ export interface ModelIndex {
   // between lists the relationships from one element to another, by the
   // keys of both, in the order the model declares them.
   between(sourceKey: string, destinationKey: string): ModelRelationship[];
+  // elements lists every element, in the order the model declares them.
+  elements(): ModelElement[];
 }
+
+// Children names, for one kind of element, the fields that list the
+// elements it holds and their kind.
+type Children = ReadonlyArray<readonly [string, ModelElement["kind"]]>;
+
+// CHILDREN gives the elements each kind holds.
+const CHILDREN: Readonly<Record<ModelElement["kind"], Children>> = {
+  person: [],
+  system: [["containers", "container"]],
+  container: [["components", "component"]],
+  component: [],
+  deployment: [
+    ["children", "deployment"],
+    ["infrastructureNodes", "infrastructure"],
+    ["containerInstances", "instance"],
+  ],
+  infrastructure: [],
+  instance: [],
+};
 
 // indexModel reads the elements and relationships of the model. Text that is
 // not a model gives an index that finds nothing.
@@ -108,23 +143,23 @@ export function indexModel(modelJson: string): ModelIndex {
   const elements = new Map<string, ModelElement>();
   const byID = new Map<string, ModelElement>();
   const pending: Array<{ raw: Record<string, unknown>; source: ModelElement }> = [];
-  // add records one element with its relationships, then its children.
-  const add = (
-    raw: unknown,
-    kind: ModelElement["kind"],
-    children: ReadonlyArray<readonly [string, ModelElement["kind"]]>,
-    parent?: string
-  ) => {
+  // add records one element with its relationships, then its children. An
+  // instance takes the name of the container it runs, which is recorded
+  // before any deployment.
+  const add = (raw: unknown, kind: ModelElement["kind"], parent?: string) => {
     if (!isPlainObject(raw) || typeof raw.id !== "string") {
       return;
     }
+    const container = kind === "instance" && typeof raw.containerId === "string" ? byID.get(raw.containerId) : undefined;
     const element: ModelElement = {
       key: text(raw.key) ?? raw.id,
-      name: text(raw.name) ?? raw.id,
+      name: text(raw.name) ?? container?.name ?? raw.id,
       kind,
-      description: text(raw.description),
-      technology: text(raw.technology),
+      description: text(raw.description) ?? container?.description,
+      technology: text(raw.technology) ?? container?.technology,
       parent,
+      external: kind === "system" && raw.location === "External",
+      instanceOf: container?.key,
     };
     elements.set(element.key, element);
     byID.set(raw.id, element);
@@ -133,9 +168,9 @@ export function indexModel(modelJson: string): ModelIndex {
         pending.push({ raw: relationship, source: element });
       }
     }
-    for (const [field, childKind] of children) {
+    for (const [field, childKind] of CHILDREN[kind]) {
       for (const child of list(raw[field])) {
-        add(child, childKind, childKind === "container" ? [["components", "component"]] : [], element.key);
+        add(child, childKind, element.key);
       }
     }
   };
@@ -147,10 +182,13 @@ export function indexModel(modelJson: string): ModelIndex {
   }
   if (isPlainObject(model) && isPlainObject(model.model)) {
     for (const person of list(model.model.people)) {
-      add(person, "person", []);
+      add(person, "person");
     }
     for (const system of list(model.model.softwareSystems)) {
-      add(system, "system", [["containers", "container"]]);
+      add(system, "system");
+    }
+    for (const node of list(model.model.deploymentNodes)) {
+      add(node, "deployment");
     }
   }
   const relationships = new Map<string, ModelRelationship>();
@@ -164,6 +202,10 @@ export function indexModel(modelJson: string): ModelIndex {
         technology: text(raw.technology),
         source,
         destination,
+        transport: text(raw.transport),
+        calls: list(raw.calls).filter((call): call is string => typeof call === "string"),
+        streams: resources(raw, ["publishes", "subscribes"], "stream"),
+        pools: resources(raw, ["dispatches", "processes"], "pool"),
       });
     }
   }
@@ -174,7 +216,49 @@ export function indexModel(modelJson: string): ModelIndex {
       [...relationships.values()].filter(
         (relationship) => relationship.source.key === sourceKey && relationship.destination.key === destinationKey
       ),
+    elements: () => [...elements.values()],
   };
+}
+
+// carries reports whether a generated client is the one a relationship uses:
+// a stream or pool client for an event stream or worker pool the
+// relationship names; a call client of the relationship's protocol to its
+// destination that wraps one of its operations; or the client of the
+// outside system the relationship reaches.
+export function carries(relationship: ModelRelationship, client: StudioClientPackageItem): boolean {
+  switch (client.kind) {
+    case "pulse_stream":
+      return relationship.streams.includes(client.target_key);
+    case "pulse_pool":
+      return relationship.pools.includes(client.target_key);
+    case "external":
+      return relationship.destination.external && client.target_key === relationship.destination.key;
+    case "grpc":
+    case "http":
+    case "mcp":
+      return (
+        client.kind === relationship.transport &&
+        client.target_key === relationship.destination.key &&
+        client.operations.some((operation) => relationship.calls.includes(operation))
+      );
+  }
+}
+
+// resources returns the keys a relationship names in the given fields, each
+// a list of objects that name a resource in the field resource: the streams
+// of "publishes" and "subscribes", the pools of "dispatches" and
+// "processes".
+function resources(raw: Record<string, unknown>, fields: readonly string[], resource: string): string[] {
+  const keys: string[] = [];
+  for (const field of fields) {
+    for (const use of list(raw[field])) {
+      const key = isPlainObject(use) ? text(use[resource]) : undefined;
+      if (key !== undefined && !keys.includes(key)) {
+        keys.push(key);
+      }
+    }
+  }
+  return keys;
 }
 
 // text returns value when it is a non-empty string.

@@ -6,7 +6,7 @@
 // the browser test in internal/project asserts on what they return.
 "use strict";
 
-const { evaluate } = require("./browser_harness.cjs");
+const { evaluate, navigate, setViewport } = require("./browser_harness.cjs");
 
 // expectedSystem returns, from a fixture, the view the System (C4) view
 // shows first (the first container view, else the first view the model
@@ -401,4 +401,146 @@ async function previewOption(tab, expected, split) {
   return facts;
 }
 
-module.exports = { expectedSystem, systemView, expectedDoc, designDoc, expectedPreview, previewOption };
+// stageChecks checks what the stage keeps and passes between views, at a
+// 1440x900 window. It mounts each subject on a fresh page and reports:
+//   - kept: the user's own answer to a decision and the moment of a walk,
+//     read back after showing the System view and coming back to Flows;
+//     then, once another change is mounted over it, the answer and the
+//     walk the new change's views start with;
+//   - highlighted: how many elements and relationships the diagram beside
+//     the Flows view highlights at the first moment of a walk, and after
+//     the walk stops;
+//   - layout: whether the System view offers to write the arrangement of the
+//     repository's diagram when it is not written, and when it is, and what
+//     the page was handed when the user pressed it;
+//   - released: how many proposals the diagram draws for a held preview
+//     once the decision is answered;
+//   - unshowable: whether an option whose only change is a person's approval
+//     on a step offers to show it on the diagram;
+//   - errors: what failed on the page meanwhile.
+async function stageChecks(tab, page, fixtureText) {
+  const settle = () => evaluate(tab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
+  const fresh = async (subject) => {
+    await navigate(tab, page);
+    await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(JSON.stringify(subject)) + ")");
+    await settle();
+  };
+  const click = async (selector) => {
+    await evaluate(tab, "document.querySelector(" + JSON.stringify(selector) + ").click()");
+    await settle();
+  };
+  const waitFor = async (expression, ms = 10000) => {
+    const deadline = Date.now() + ms;
+    while (!(await evaluate(tab, expression)) && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  };
+  const type = (selector, value) =>
+    evaluate(
+      tab,
+      "(() => { const field = document.querySelector(" +
+        JSON.stringify(selector) +
+        "); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, " +
+        JSON.stringify(value) +
+        "); field.dispatchEvent(new Event('input', { bubbles: true })); })()"
+    );
+  const fixture = (name) => JSON.parse(fixtureText(name));
+  const nodes = "document.querySelectorAll('.studio-system-viewer g.node').length";
+  const proposals = "document.querySelectorAll('.studio-system-viewer .mdl-proposed').length";
+  const facts = { kept: {}, highlighted: {}, layout: {}, released: -1, unshowable: true, errors: [] };
+  const collect = async () => facts.errors.push(...(await evaluate(tab, "window.studioProto.errors.slice()")));
+  await setViewport(tab, 1440, 900, false);
+
+  // What the user started in Flows is there after a visit to the diagram.
+  await fresh(fixture("4_open_decisions_skeptic"));
+  await type(".studio-decision-own", "Ask the release manager");
+  for (const control of [".studio-walk-start", ".studio-walk-next", ".studio-walk-next"]) {
+    await click(control);
+  }
+  await click("#studio-tab-system");
+  await click("#studio-tab-flows");
+  const kept =
+    "(() => { const own = document.querySelector('.studio-decision-own'); const position = document.querySelector('.studio-walk-position');" +
+    " return { own: own ? own.value : '', position: position ? position.textContent : '' }; })()";
+  facts.kept = await evaluate(tab, kept);
+  // Another change, mounted over the first as the page does when the user
+  // opens it.
+  const other = fixture("4_open_decisions_skeptic");
+  other.change.change_id = other.change.change_id + "_other";
+  await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(JSON.stringify(other)) + ")");
+  await settle();
+  facts.kept.after_another_change = await evaluate(tab, kept);
+  await collect();
+
+  // The diagram beside a walk highlights the services and calls of the
+  // steps happening.
+  await fresh(fixture("6_ready_to_agree"));
+  await click(".studio-split");
+  await waitFor(nodes + " > 0");
+  await click(".studio-walk-start");
+  await waitFor("document.querySelectorAll('.studio-system-viewer .mdl-highlighted').length > 0", 3000);
+  facts.highlighted.during = await evaluate(tab, "document.querySelectorAll('.studio-system-viewer .mdl-highlighted').length");
+  await click(".studio-walk-stop");
+  await waitFor("document.querySelectorAll('.studio-system-viewer .mdl-highlighted').length === 0", 3000);
+  facts.highlighted.after = await evaluate(tab, "document.querySelectorAll('.studio-system-viewer .mdl-highlighted').length");
+  await collect();
+
+  // The design in the repository, with an arrangement not written yet, and
+  // once written.
+  const repository = (dirty) => {
+    const subject = fixture("6_ready_to_agree");
+    subject.change = null;
+    subject.build = null;
+    subject.studio.subject_kind = "repository_head";
+    subject.studio.baseline_layout_dirty = dirty;
+    delete subject.studio.change_id;
+    delete subject.studio.request_revision;
+    delete subject.studio.agreement;
+    return subject;
+  };
+  const writeOffered = "document.querySelector('.studio-system-write') !== null";
+  await fresh(repository(false));
+  await click("#studio-tab-system");
+  await waitFor(nodes + " > 0");
+  facts.layout.offered_when_written = await evaluate(tab, writeOffered);
+  await fresh(repository(true));
+  await click("#studio-tab-system");
+  await waitFor(nodes + " > 0");
+  facts.layout.offered_when_unwritten = await evaluate(tab, writeOffered);
+  if (facts.layout.offered_when_unwritten) {
+    await click(".studio-system-write");
+  }
+  facts.layout.handed = await evaluate(tab, "window.studioProto.actions.filter((action) => action === 'write-layout').length");
+  await collect();
+
+  // A held preview ends once the decision it belongs to is answered.
+  const open = fixture("4_open_decisions_skeptic");
+  const preview = expectedPreview(open.studio);
+  if (preview.option !== "") {
+    await fresh(open);
+    const choice = ".studio-decision-choice[data-option=" + JSON.stringify(preview.option) + "]";
+    await click(choice + " .studio-decision-show");
+    await waitFor(proposals + " > 0");
+    await click("#studio-tab-flows");
+    await click(choice + " input[type=radio]");
+    await click(".studio-decision-answer-button");
+    await click("#studio-tab-system");
+    await waitFor(proposals + " === 0", 3000);
+    facts.released = await evaluate(tab, proposals);
+  }
+  await collect();
+
+  // An option whose only change has no place on the diagram.
+  const approval = fixture("4_open_decisions_skeptic");
+  for (const decision of [...approval.studio.decisions, ...approval.studio.flows.flatMap((flow) => flow.decisions)]) {
+    for (const option of decision.options) {
+      option.deltas = [{ op: "adds_confirmation", target: "execute_rollback" }];
+    }
+  }
+  await fresh(approval);
+  facts.unshowable = await evaluate(tab, "document.querySelector('.studio-decision-show') !== null");
+  await collect();
+  return facts;
+}
+
+module.exports = { expectedSystem, systemView, expectedDoc, designDoc, expectedPreview, previewOption, stageChecks };

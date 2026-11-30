@@ -6,8 +6,14 @@
 // with Split, and a rail beside it shows the team. Below 1080px the Studio
 // shows one surface at a time: Design, Team or Terminals.
 //
-// The frame owns only what the user chose on this screen (view, Split, rail,
-// surface). Everything it says about the work comes from studio-model.ts.
+// The frame owns only what the user chose on this screen: the view, Split,
+// the rail, the surface, and, for the subject on screen, where each view
+// stands (the flow, the walk, the selection on the diagram, the document,
+// the option previewed). A view stays on the page once it has been shown, so
+// what the user started in it (an answer being written, a zoomed diagram)
+// is still there when they come back. Showing another subject starts every
+// view afresh. Everything the frame says about the work comes from
+// studio-model.ts.
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { StudioDecisionItem, StudioDecisionOptionItem, StudioDesignDiagnosticItem, TeamRoleState } from "../types";
@@ -30,6 +36,7 @@ import { FlowsView } from "./flows-view";
 import type { StudioGesture } from "./gestures";
 import { DesignDocView } from "./design-doc-view";
 import type { StudioPlace } from "./doc-refs";
+import { type FlowWalk, walkHighlights } from "./step-through";
 import { SystemView } from "./system-view";
 import { useElementWidth } from "./use-element-width";
 
@@ -51,6 +58,29 @@ const SURFACES: readonly StudioSurface[] = ["design", "team", "terminals"];
 
 // SPLIT_VIEWS are the two views Split shows together.
 const SPLIT_VIEWS: readonly StudioView[] = ["flows", "system"];
+
+// Preview is the option of a decision whose changes the system's diagram
+// shows, named by the decision's key, the option's label and its changes as
+// the snapshot held them. held is true when the user asked to keep it.
+interface Preview {
+  readonly decisionKey: string;
+  readonly optionLabel: string;
+  readonly deltas: string;
+  readonly held: boolean;
+}
+
+// ViewPlaces is where each view stands for one subject, named by subjectId:
+// the change's ID, or "repository_head" for the design in the repository.
+// visited lists the views shown so far, which stay on the page.
+interface ViewPlaces {
+  readonly subjectId: string;
+  readonly flowKey?: string;
+  readonly walk: FlowWalk | null;
+  readonly selectedKey: string | null;
+  readonly docPath?: string;
+  readonly preview: Preview | null;
+  readonly visited: ReadonlySet<StudioView>;
+}
 
 // StudioFrameProps gives the frame the subject to show and the handlers of
 // the actions it offers.
@@ -80,6 +110,11 @@ export interface StudioFrameProps {
   onSaveLayout?: (viewKey: string, viewLayoutJson: string) => void;
   // onExportSvg runs when the user exports a view of the system's diagram.
   onExportSvg?: (viewKey: string, svg: string) => void;
+  // onWriteBaselineLayout runs when the user asks to write the arrangement
+  // of the repository's diagram to diagram/layout.json. The System view
+  // offers it only for the design in the repository with an arrangement
+  // not written yet. A rejection's message is shown to the user.
+  onWriteBaselineLayout?: () => Promise<void> | void;
 }
 
 // StudioFrame renders the Studio for one subject.
@@ -93,19 +128,20 @@ export function StudioFrame({
   onGesture,
   onSaveLayout,
   onExportSvg,
+  onWriteBaselineLayout,
 }: StudioFrameProps) {
   const [view, setView] = useState<StudioView>("flows");
-  // flowKey is the flow the Flows view shows; the first flow while undefined.
-  const [flowKey, setFlowKey] = useState<string | undefined>(undefined);
-  // selectedKey is what is selected on the system's diagram, and docPath the
-  // file the Design Doc view shows; the first document while undefined.
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const [docPath, setDocPath] = useState<string | undefined>(undefined);
-  // preview is the option of a decision whose changes the system's diagram
-  // shows. Pointing at an option or moving the keyboard to it shows it while
-  // it lasts; "Show on the diagram" holds it until the user stops it or holds
-  // another.
-  const [preview, setPreview] = useState<{ option: StudioDecisionOptionItem; held: boolean } | null>(null);
+  const subjectId = subject.change?.change_id ?? "repository_head";
+  // places holds where each view stands for the subject on screen. A new
+  // subject starts from nothing: the first flow and document, no walk, no
+  // selection and no preview.
+  const [places, setPlaces] = useState<ViewPlaces>(() => freshPlaces(subjectId));
+  if (places.subjectId !== subjectId) {
+    setPlaces(freshPlaces(subjectId));
+  }
+  const place = useCallback((change: Partial<Omit<ViewPlaces, "subjectId">>) => {
+    setPlaces((current) => ({ ...current, ...change }));
+  }, []);
   const [split, setSplit] = useState(false);
   const [railOpen, setRailOpen] = useState(true);
   const [surface, setSurface] = useState<StudioSurface>("design");
@@ -148,7 +184,7 @@ export function StudioFrame({
   const showDecisions = useCallback(() => {
     const decision = openDecisions(subject.studio)[0];
     if (unsettledReviewNotes(subject.studio).length === 0 && decision !== undefined) {
-      setFlowKey(decision.flow_key);
+      place({ flowKey: decision.flow_key });
     }
     setView("flows");
     setSplit(false);
@@ -163,41 +199,46 @@ export function StudioFrame({
         first.focus();
       }
     });
-  }, [subject.studio]);
+  }, [subject.studio, place]);
 
   // go shows a place one view asks for in another: a flow, an element of
   // the diagram, a document. Split shows Flows and the diagram together, so
   // only a document turns it off.
-  const go = useCallback((place: StudioPlace) => {
-    switch (place.view) {
-      case "flows":
-        setFlowKey(place.flowKey);
-        break;
-      case "system":
-        setSelectedKey(place.selectedKey);
-        break;
-      case "doc":
-        setDocPath(place.path);
-        setSplit(false);
-        break;
-    }
-    setView(place.view);
-    setSurface("design");
-  }, []);
+  const go = useCallback(
+    (to: StudioPlace) => {
+      switch (to.view) {
+        case "flows":
+          place({ flowKey: to.flowKey });
+          break;
+        case "system":
+          place({ selectedKey: to.selectedKey });
+          break;
+        case "doc":
+          place({ docPath: to.path });
+          setSplit(false);
+          break;
+      }
+      setView(to.view);
+      setSurface("design");
+    },
+    [place]
+  );
 
   // previewOption shows or clears the preview of an option. A held preview
   // stays while the user points at other options, and holding one shows
   // the diagram.
   const previewOption = useCallback(
-    (_decision: StudioDecisionItem, option: StudioDecisionOptionItem | null, hold: boolean) => {
-      setPreview((current) => {
-        if (hold && option !== null) {
-          return { option, held: true };
-        }
-        if (current?.held === true) {
-          return current;
-        }
-        return option === null ? null : { option, held: false };
+    (decision: StudioDecisionItem, option: StudioDecisionOptionItem | null, hold: boolean) => {
+      setPlaces((current) => {
+        const next =
+          hold && option !== null
+            ? { decisionKey: decision.key, optionLabel: option.label, deltas: JSON.stringify(option.deltas), held: true }
+            : current.preview?.held === true
+              ? current.preview
+              : option === null
+                ? null
+                : { decisionKey: decision.key, optionLabel: option.label, deltas: JSON.stringify(option.deltas), held: false };
+        return next === current.preview ? current : { ...current, preview: next };
       });
       if (hold) {
         setView("system");
@@ -206,9 +247,23 @@ export function StudioFrame({
     },
     []
   );
-  const stopPreview = useCallback(() => setPreview(null), []);
+  // releasePreview drops the preview of a decision whose answer is no longer
+  // being given: settled, being sent, or gone.
+  const releasePreview = useCallback((decision: StudioDecisionItem) => {
+    setPlaces((current) =>
+      current.preview?.decisionKey === decision.key ? { ...current, preview: null } : current
+    );
+  }, []);
+  const stopPreview = useCallback(() => place({ preview: null }), [place]);
+  // The preview shown is the one kept only while its option is still offered
+  // with the same changes.
+  const previewed = useMemo(() => shownPreview(subject, places.preview), [subject, places.preview]);
+  const highlighted = useMemo(() => walkHighlights(subject.studio, places.walk), [subject.studio, places.walk]);
 
   const panes: readonly StudioView[] = splitOn ? SPLIT_VIEWS : [view];
+  if (panes.some((pane) => !places.visited.has(pane))) {
+    setPlaces({ ...places, visited: new Set([...places.visited, ...panes]) });
+  }
   const change = subject.change;
 
   return (
@@ -286,26 +341,34 @@ export function StudioFrame({
             <Welcome onStartChange={onStartChange} />
           ) : (
             <div className="studio-panes">
-              {panes.map((pane) => (
+              {/* Every view shown so far stays on the page, hidden when not
+                  shown; a new subject starts them afresh. */}
+              {VIEW_TITLES.filter(([name]) => panes.includes(name) || places.visited.has(name)).map(([name]) => (
                 <ViewPane
-                  key={pane}
-                  view={pane}
+                  key={subjectId + "/" + name}
+                  view={name}
+                  shown={panes.includes(name)}
                   subject={subject}
                   labelled={splitOn}
-                  flowKey={flowKey}
-                  onChooseFlow={setFlowKey}
-                  selectedKey={selectedKey}
-                  onSelect={setSelectedKey}
-                  docPath={docPath}
-                  onChooseDoc={setDocPath}
+                  flowKey={places.flowKey}
+                  onChooseFlow={(flowKey) => place({ flowKey })}
+                  walk={places.walk}
+                  onWalk={(walk) => place({ walk })}
+                  highlighted={highlighted}
+                  selectedKey={places.selectedKey}
+                  onSelect={(selectedKey) => place({ selectedKey })}
+                  docPath={places.docPath}
+                  onChooseDoc={(docPath) => place({ docPath })}
                   onGo={go}
-                  preview={preview}
+                  preview={previewed}
                   onPreviewOption={previewOption}
+                  onReleasePreview={releasePreview}
                   onStopPreview={stopPreview}
                   onAnswerDecision={onAnswerDecision}
                   onGesture={onGesture}
                   onSaveLayout={onSaveLayout}
                   onExportSvg={onExportSvg}
+                  onWriteBaselineLayout={onWriteBaselineLayout}
                 />
               ))}
             </div>
@@ -609,13 +672,18 @@ function diagnosticText(diagnostic: StudioDesignDiagnosticItem): string {
   return place + diagnostic.message;
 }
 
-// ViewPane renders one view of the stage as a tab panel.
+// ViewPane renders one view of the stage as a tab panel, hidden while the
+// view is not shown.
 function ViewPane({
   view,
+  shown,
   subject,
   labelled,
   flowKey,
   onChooseFlow,
+  walk,
+  onWalk,
+  highlighted,
   selectedKey,
   onSelect,
   docPath,
@@ -623,17 +691,23 @@ function ViewPane({
   onGo,
   preview,
   onPreviewOption,
+  onReleasePreview,
   onStopPreview,
   onAnswerDecision,
   onGesture,
   onSaveLayout,
   onExportSvg,
+  onWriteBaselineLayout,
 }: {
   view: StudioView;
+  shown: boolean;
   subject: StudioSubject;
   labelled: boolean;
   flowKey: string | undefined;
   onChooseFlow: (flowKey: string) => void;
+  walk: FlowWalk | null;
+  onWalk: (walk: FlowWalk | null) => void;
+  highlighted: ReadonlySet<string>;
   selectedKey: string | null;
   onSelect: (key: string | null) => void;
   docPath: string | undefined;
@@ -641,11 +715,13 @@ function ViewPane({
   onGo: (place: StudioPlace) => void;
   preview: { option: StudioDecisionOptionItem; held: boolean } | null;
   onPreviewOption: (decision: StudioDecisionItem, option: StudioDecisionOptionItem | null, hold: boolean) => void;
+  onReleasePreview: (decision: StudioDecisionItem) => void;
   onStopPreview: () => void;
   onAnswerDecision?: (decision: StudioDecisionItem, answer: string) => Promise<void> | void;
   onGesture?: (gesture: StudioGesture) => Promise<void> | void;
   onSaveLayout?: (viewKey: string, viewLayoutJson: string) => void;
   onExportSvg?: (viewKey: string, svg: string) => void;
+  onWriteBaselineLayout?: () => Promise<void> | void;
 }) {
   const label = VIEW_TITLES.find(([name]) => name === view)?.[1] ?? "";
   return (
@@ -655,6 +731,7 @@ function ViewPane({
       id={"studio-pane-" + view}
       aria-labelledby={"studio-tab-" + view}
       data-view={view}
+      hidden={!shown}
       // A pane scrolls, so the keyboard must be able to reach it even when
       // nothing inside it takes focus.
       tabIndex={0}
@@ -665,8 +742,11 @@ function ViewPane({
           studio={subject.studio}
           flowKey={flowKey}
           onChooseFlow={onChooseFlow}
+          walk={walk}
+          onWalk={onWalk}
           onAnswerDecision={onAnswerDecision}
           onPreviewOption={onPreviewOption}
+          onReleasePreview={onReleasePreview}
           onGesture={onGesture}
         />
       )}
@@ -676,10 +756,12 @@ function ViewPane({
           selectedKey={selectedKey}
           onSelect={onSelect}
           onGo={onGo}
+          highlighted={highlighted}
           preview={preview}
           onStopPreview={onStopPreview}
           onSaveLayout={onSaveLayout}
           onExportSvg={onExportSvg}
+          onWriteBaselineLayout={onWriteBaselineLayout}
         />
       )}
       {view === "doc" && (
@@ -687,6 +769,31 @@ function ViewPane({
       )}
     </section>
   );
+}
+
+// freshPlaces is where the views of a subject stand before the user moves:
+// the first flow and document, nothing walked, selected or previewed, and
+// no view shown yet.
+function freshPlaces(subjectId: string): ViewPlaces {
+  return { subjectId, walk: null, selectedKey: null, preview: null, visited: new Set() };
+}
+
+// shownPreview returns the option a preview shows while the subject still
+// offers it: a flow of the snapshot still has the decision, as the Flows
+// view shows it, and its option of that label has the same changes.
+// Otherwise there is nothing to show.
+function shownPreview(
+  subject: StudioSubject,
+  preview: Preview | null
+): { option: StudioDecisionOptionItem; held: boolean } | null {
+  if (preview === null) {
+    return null;
+  }
+  const option = subject.studio.flows
+    .flatMap((flow) => flow.decisions)
+    .find((decision) => decision.key === preview.decisionKey)
+    ?.options.find((item) => item.label === preview.optionLabel);
+  return option === undefined || JSON.stringify(option.deltas) !== preview.deltas ? null : { option, held: preview.held };
 }
 
 // Welcome is the stage of a project with no design yet: one question, one

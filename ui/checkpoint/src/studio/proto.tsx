@@ -86,6 +86,7 @@ const studioProto: StudioProto = {
           }
           onSaveLayout={(viewKey, viewLayoutJson) => actions.push("layout:" + viewKey + ":" + viewLayoutJson)}
           onExportSvg={(viewKey, svg) => actions.push("export:" + viewKey + ":" + svg.length)}
+          onWriteBaselineLayout={() => handed("write-layout")}
         />
       );
     });

@@ -79,7 +79,9 @@ export function DesignDocView({ studio, path, onChoosePath, onGo }: DesignDocVie
           {renderMessageMarkdown(markdown, {
             // The pane may carry a title of its own at the second level.
             headingLevel: 3,
-            text: (text, key) => <DocText key={key} text={text} refs={refs} studio={studio} onGo={onGo} />,
+            text: (text, key, inCode) => (
+              <DocText key={key} text={text} inCode={inCode} refs={refs} studio={studio} onGo={onGo} />
+            ),
           })}
         </article>
       ) : (
@@ -93,29 +95,33 @@ export function DesignDocView({ studio, path, onChoosePath, onGo }: DesignDocVie
   );
 }
 
-// DocText renders a run of a document's text with its references as buttons.
+// DocText renders a run of a document's text with its references as
+// buttons. inCode is true for the text of inline code.
 function DocText({
   text,
+  inCode,
   refs,
   studio,
   onGo,
 }: {
   text: string;
+  inCode: boolean;
   refs: readonly StudioDesignDocRefItem[];
   studio: StudioSnapshotResult;
   onGo: (place: StudioPlace) => void;
 }) {
   return (
     <>
-      {docParts(text, refs).map((part, index) =>
+      {docParts(text, refs, inCode).map((part, index) =>
         typeof part === "string" ? part : <DocRef key={index} reference={part} studio={studio} onGo={onGo} />
       )}
     </>
   );
 }
 
-// DocRef renders one reference: a button that leads to what it names, or
-// plain marked text when the design has nothing by that name.
+// DocRef renders one reference: a button that leads to what it names; marked
+// text when what it names leads nowhere; or marked text flagged as unknown
+// when the design has nothing by that name.
 function DocRef({
   reference,
   studio,
@@ -125,8 +131,15 @@ function DocRef({
   studio: StudioSnapshotResult;
   onGo: (place: StudioPlace) => void;
 }) {
-  const { label, place } = resolveRef(studio, reference);
+  const { label, known, place } = resolveRef(studio, reference);
   const kind = REF_KIND_LABELS[reference.kind];
+  if (known && place === undefined) {
+    return (
+      <span className="studio-doc-ref" data-ref-kind={reference.kind} data-ref-target={reference.target}>
+        <span className="studio-doc-ref-kind">{kind}</span> {label}
+      </span>
+    );
+  }
   if (place === undefined) {
     return (
       <span

@@ -2701,11 +2701,12 @@ function MarkdownCodeBlock({ language, code }: { language: string; code: string 
 
 // MarkdownOptions adapts renderMessageMarkdown to a document.
 export interface MarkdownOptions {
-  // text renders a run of plain text in place of the text itself: a document
-  // view uses it to turn the references it knows into links. key is unique
-  // among the runs of one line. Text inside bold and link labels is not
-  // handed to it.
-  text?: (text: string, key: string) => React.ReactNode;
+  // text renders a run of text in place of the text itself: a document view
+  // uses it to turn the references it knows into links. It receives the
+  // plain text between inline marks, the text of bold marks and link
+  // labels, and the text of inline code with inCode true. key is unique
+  // among the runs of one line.
+  text?: (text: string, key: string, inCode: boolean) => React.ReactNode;
   // headingLevel makes "#" headings real headings, "#" being this level (3
   // for <h3>) and each further "#" one level down, as far as <h6>. Without
   // it a heading is a bold paragraph, as in a message.
@@ -2934,10 +2935,15 @@ function MarkdownHeading({ level, className, children }: { level: number; classN
 }
 
 // renderInline renders the inline marks of one line: code, bold and links.
-// With plain, each run of plain text between them is rendered by plain.
-function renderInline(line: string, plain?: (text: string, key: string) => React.ReactNode): React.ReactNode[] {
+// With plain, every run of text, inside the marks or between them, is
+// rendered by plain.
+function renderInline(
+  line: string,
+  plain?: (text: string, key: string, inCode: boolean) => React.ReactNode
+): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
-  const text = (run: string, at: number): React.ReactNode => (plain === undefined ? run : plain(run, "t-" + at));
+  const text = (run: string, at: number, inCode = false): React.ReactNode =>
+    plain === undefined ? run : plain(run, "t-" + at, inCode);
   const tokenPattern =
     /(`[^`]+`|\*\*[^*]+\*\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\))/g;
   let lastIndex = 0;
@@ -2951,11 +2957,11 @@ function renderInline(line: string, plain?: (text: string, key: string) => React
     if (token.startsWith("`") && token.endsWith("`")) {
       nodes.push(
         <code key={"c-" + match.index} className="highbay-md-inline-code">
-          {token.slice(1, -1)}
+          {text(token.slice(1, -1), match.index, true)}
         </code>
       );
     } else if (token.startsWith("**") && token.endsWith("**")) {
-      nodes.push(<strong key={"b-" + match.index}>{token.slice(2, -2)}</strong>);
+      nodes.push(<strong key={"b-" + match.index}>{text(token.slice(2, -2), match.index)}</strong>);
     } else if (match[2] !== undefined && match[3] !== undefined) {
       nodes.push(
         <a
@@ -2965,7 +2971,7 @@ function renderInline(line: string, plain?: (text: string, key: string) => React
           rel="noopener noreferrer"
           className="highbay-md-link"
         >
-          {match[2]}
+          {text(match[2], match.index)}
         </a>
       );
     } else {

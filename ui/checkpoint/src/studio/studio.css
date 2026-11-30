@@ -1161,6 +1161,11 @@
 }
 
 /* A service of the list that opens its contract reads as its title. */
+.studio-service-open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .studio-service-open {
   padding: 0.2rem 0;
   border: 0;
@@ -1319,6 +1324,8 @@
   font-size: 1rem;
 }
 
+/* A reference reads as part of its sentence: a long one wraps with it,
+   each line keeping the chip's edges. */
 .studio-doc-ref {
   display: inline;
   padding: 0.05rem 0.4rem;
@@ -1328,7 +1335,10 @@
   color: var(--foreground);
   font: inherit;
   line-height: inherit;
-  white-space: nowrap;
+  text-align: left;
+  overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 button.studio-doc-ref {
