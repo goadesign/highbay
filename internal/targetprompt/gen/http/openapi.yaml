@@ -1,7 +1,7 @@
 swagger: "2.0"
 info:
-    title: CP3 live target prompt operation
-    description: The operation a CP3 live target serves so Highbay can replace a registered prompt's text while it runs.
+    title: Live target prompts
+    description: The operations a live target serves so Highbay can discover registered prompts and replace their text while it runs.
     version: 1.0.0
 host: localhost:80
 consumes:
@@ -13,6 +13,28 @@ produces:
     - application/xml
     - application/gob
 paths:
+    /prompts:
+        get:
+            tags:
+                - prompts
+            summary: list_prompts prompts
+            description: List the prompt IDs registered by this live target so the evaluator can route prompt edits to it. Returns an empty list when this service has no registered prompts.
+            operationId: prompts#list_prompts
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/PromptsListPromptsResponseBody'
+                        required:
+                            - prompt_ids
+                "401":
+                    description: 'unauthorized: Unauthorized response.'
+                    schema:
+                        type: string
+            schemes:
+                - http
+            security:
+                - live_key_header_X-Live-Target-Key: []
     /prompts/{prompt_id}:
         put:
             tags:
@@ -73,6 +95,26 @@ paths:
             security:
                 - live_key_header_X-Live-Target-Key: []
 definitions:
+    PromptsListPromptsResponseBody:
+        title: PromptsListPromptsResponseBody
+        type: object
+        properties:
+            prompt_ids:
+                type: array
+                items:
+                    type: string
+                    example: by
+                    minLength: 1
+                description: IDs of prompts this process can edit.
+                example:
+                    - by
+                    - "2"
+        example:
+            prompt_ids:
+                - by
+                - "2"
+        required:
+            - prompt_ids
     PromptsOverridePromptInvalidPromptResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object

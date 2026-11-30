@@ -2592,10 +2592,15 @@ project's team.
 
 ## Live target prompt contract
 
-A live target serves one operation for `draft_override`. Highbay calls it with
-a client it generates from [`design/targetprompt`](../design/targetprompt/design.go);
-the target declares the same method in its own Goa design and implements it:
+A live target exposes its prompt registry through the operations in
+[`design/targetprompt`](../design/targetprompt/design.go). The evaluator
+discovers registered prompts after the target is ready. Highbay uses the
+registry to route `draft_override` to the service that owns the prompt.
 
+- `GET /prompts` with header `X-Live-Target-Key: <key>` answers `200` with
+  `{"prompt_ids": ["triage.system"]}`. Return `{"prompt_ids": []}` if the
+  service has no registered prompts. A service with no prompt endpoint can
+  answer `404`. The same prompt ID can occur in more than one service.
 - `PUT /prompts/{prompt_id}` with body `{"template": "<Go text/template>"}`
   and header `X-Live-Target-Key: <key>` answers `200` with
   `{"prompt_id": "...", "version": "..."}`. The version is an opaque,
