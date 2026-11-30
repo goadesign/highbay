@@ -567,8 +567,10 @@ page.close();
 
 // TestViewsPageTerminalFocusViewOnlyAndSplitRestart verifies:
 //  1. T3: The Team rail's Terminal button opens and closes the Architect's
-//     terminal drawer, and a Builder that starts needing the user later never
-//     steals focus out of the composer when the drawer switches to it.
+//     terminal drawer and reports whether the drawer shows that terminal
+//     (aria-expanded, aria-controls), and a Builder that starts needing the
+//     user later never steals focus out of the composer when the drawer
+//     switches to it, its own button then reporting the drawer.
 //  2. T7 & T4: User-attached terminals (terminal_managed=false) attach with
 //     observe=true and render View only without toolbar process controls;
 //     restarting Builder from Choose agent / model in Split view does not
@@ -624,17 +626,33 @@ expect(
   ),
   "the conversation rail rendered a Terminal button beside the Team rail's"
 );
+// A role's Terminal button says whether the drawer shows that role's
+// terminal, and names the drawer only while it does.
+const reportsOpen = (button) =>
+  button?.getAttribute("aria-expanded") === "true" && button.getAttribute("aria-controls") === "highbay-terminal-drawer";
+const reportsClosed = (button) =>
+  button?.getAttribute("aria-expanded") === "false" && !button.hasAttribute("aria-controls");
+expect(reportsClosed(guideTerminal()), "the Architect's Terminal button reported a drawer that is not open");
 guideTerminal().click();
-await until(() => page.$("#highbay-terminal-drawer"), "the Architect's Team rail Terminal button did not open the terminal drawer");
+await until(
+  () => page.$("#highbay-terminal-drawer") && reportsOpen(guideTerminal()),
+  "the Architect's Team rail Terminal button did not open the terminal drawer and report it open"
+);
 expect(
   !page.$("#highbay-terminal-tab-builder") && !page.$("#highbay-terminal-tab-test_writer"),
   "unassigned Builder/Tester tabs rendered in terminal toolbar before any build"
 );
 // Pressing the open terminal's Team rail button toggles the drawer closed, then back open.
 guideTerminal().click();
-await until(() => !page.$("#highbay-terminal-drawer"), "pressing the open Architect terminal's button did not close the drawer");
+await until(
+  () => !page.$("#highbay-terminal-drawer") && reportsClosed(guideTerminal()),
+  "pressing the open Architect terminal's button did not close the drawer and report it closed"
+);
 guideTerminal().click();
-await until(() => page.$("#highbay-terminal-drawer"), "pressing the Architect's Terminal button again did not reopen the drawer");
+await until(
+  () => page.$("#highbay-terminal-drawer") && reportsOpen(guideTerminal()),
+  "pressing the Architect's Terminal button again did not reopen the drawer and report it open"
+);
 const sash = page.$("#highbay-terminal-resize");
 expect(
   sash?.getAttribute("role") === "separator" &&
@@ -730,6 +748,10 @@ expect(
   page.doc.activeElement === composer,
   "needs_you terminal transition stole focus from composer into terminal"
 );
+await until(
+  () => reportsClosed(guideTerminal()) && reportsOpen(page.$('.studio-role[data-role="builder"] .studio-role-terminal')),
+  "the Team rail's Terminal buttons did not follow the drawer from the Architect to the Builder"
+);
 expect(
   page.$("#highbay-terminal-needs-input-builder") &&
     page.text("#highbay-terminal-needs-input-builder").includes("Waiting for your input"),
@@ -824,9 +846,13 @@ await until(
     !page.$("#highbay-terminal-tab-builder"),
   "ending idle worker terminals without open_build did not normalize terminalRole back to guide"
 );
+await until(
+  () => reportsOpen(guideTerminal()),
+  "the Architect's Terminal button did not report the normalized drawer as the Architect's"
+);
 guideTerminal().click();
 await until(
-  () => !page.$("#highbay-terminal-drawer"),
+  () => !page.$("#highbay-terminal-drawer") && reportsClosed(guideTerminal()),
   "the Architect's Terminal button did not treat the normalized drawer as the Architect's"
 );
 page.close();
