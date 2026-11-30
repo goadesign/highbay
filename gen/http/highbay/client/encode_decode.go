@@ -11139,6 +11139,7 @@ func unmarshalStudioDesignDiagnosticItemResponseBodyToHighbayStudioDesignDiagnos
 		Code:      *v.Code,
 		File:      v.File,
 		Line:      v.Line,
+		FlowKey:   v.FlowKey,
 		TargetKey: v.TargetKey,
 		Message:   *v.Message,
 	}
@@ -11415,6 +11416,38 @@ func unmarshalDecisionAnswerStateItemResponseBodyToHighbayDecisionAnswerStateIte
 		VerifiedAtRevision: v.VerifiedAtRevision,
 		Status:             *v.Status,
 		SupersededBy:       v.SupersededBy,
+	}
+
+	return res
+}
+
+// unmarshalStudioAgreementReadinessResponseBodyToHighbayStudioAgreementReadiness
+// builds a value of type *highbay.StudioAgreementReadiness from a value of
+// type *StudioAgreementReadinessResponseBody.
+func unmarshalStudioAgreementReadinessResponseBodyToHighbayStudioAgreementReadiness(v *StudioAgreementReadinessResponseBody) *highbay.StudioAgreementReadiness {
+	res := &highbay.StudioAgreementReadiness{
+		State: *v.State,
+	}
+	res.Blockers = make([]*highbay.StudioAgreementBlockerItem, len(v.Blockers))
+	for i, val := range v.Blockers {
+		if val == nil {
+			res.Blockers[i] = nil
+			continue
+		}
+		res.Blockers[i] = unmarshalStudioAgreementBlockerItemResponseBodyToHighbayStudioAgreementBlockerItem(val)
+	}
+
+	return res
+}
+
+// unmarshalStudioAgreementBlockerItemResponseBodyToHighbayStudioAgreementBlockerItem
+// builds a value of type *highbay.StudioAgreementBlockerItem from a value of
+// type *StudioAgreementBlockerItemResponseBody.
+func unmarshalStudioAgreementBlockerItemResponseBodyToHighbayStudioAgreementBlockerItem(v *StudioAgreementBlockerItemResponseBody) *highbay.StudioAgreementBlockerItem {
+	res := &highbay.StudioAgreementBlockerItem{
+		Kind:      *v.Kind,
+		TargetKey: v.TargetKey,
+		Message:   *v.Message,
 	}
 
 	return res

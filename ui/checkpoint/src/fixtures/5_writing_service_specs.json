@@ -7,7 +7,6 @@
     "head_verified": false,
     "refresh_state": "succeeded_with_diagnostics",
     "stale": false,
-    "diagnostic_banner": "Writing service specifications (2/3 complete — docs/design/commander.md pending)",
     "diagnostics": [
       {
         "code": "missing_service_doc",

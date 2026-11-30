@@ -748,17 +748,21 @@ export function is${name}(value: unknown): value is ${name} {
 `;
 }
 
-// verifyVendoredModelViewer checks that when ui/checkpoint/src/vendor/model-viewer
-// is present, its manifest.json matches go.mod's goa.design/model version and
-// model-viewer.js SHA-256, and LICENSE.elk.txt accompanies it with EPL-2.0 text.
-function verifyVendoredModelViewer() {
-  const manifestPath = path.join(vendorViewerDir, "manifest.json");
+// verifyVendoredModelViewer checks the model viewer vendored in
+// ui/checkpoint/src/vendor/model-viewer: its manifest.json must be there and
+// match go.mod's goa.design/model version and the SHA-256 of model-viewer.js,
+// and LICENSE.elk.txt must accompany it with the EPL-2.0 text. viewerDir and
+// goMod name the folder and the go.mod to check; tests point them elsewhere.
+export function verifyVendoredModelViewer(viewerDir = vendorViewerDir, goMod = goModPath) {
+  const manifestPath = path.join(viewerDir, "manifest.json");
   if (!fs.existsSync(manifestPath)) {
-    return;
+    // Without its manifest nothing ties the vendored viewer to the model
+    // version in go.mod: the check would pass on any copy.
+    throw new Error("missing ui/checkpoint/src/vendor/model-viewer/manifest.json");
   }
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-  const viewerJsPath = path.join(vendorViewerDir, "model-viewer.js");
-  const licensePath = path.join(vendorViewerDir, "LICENSE.elk.txt");
+  const viewerJsPath = path.join(viewerDir, "model-viewer.js");
+  const licensePath = path.join(viewerDir, "LICENSE.elk.txt");
   if (!fs.existsSync(viewerJsPath)) {
     throw new Error("missing ui/checkpoint/src/vendor/model-viewer/model-viewer.js");
   }
@@ -778,8 +782,8 @@ function verifyVendoredModelViewer() {
       `model-viewer.js sha256 (${actualSha}) does not match manifest.json (${manifest.sha256})`
     );
   }
-  if (fs.existsSync(goModPath)) {
-    const goModText = fs.readFileSync(goModPath, "utf8");
+  if (fs.existsSync(goMod)) {
+    const goModText = fs.readFileSync(goMod, "utf8");
     const modelMatch = goModText.match(/^\s*goa\.design\/model\s+(\S+)/m);
     const manifestVersion = manifest.modelVersion;
     if (modelMatch && manifestVersion !== modelMatch[1]) {

@@ -7,7 +7,6 @@
     "head_verified": false,
     "refresh_state": "succeeded_with_diagnostics",
     "stale": false,
-    "diagnostic_banner": "Frame 1 Story ready — C4 containers and Goa service contracts are being drafted.",
     "diagnostics": [
       {
         "code": "unresolved_key",

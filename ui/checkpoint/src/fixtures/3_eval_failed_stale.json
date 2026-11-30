@@ -7,7 +7,6 @@
     "head_verified": false,
     "refresh_state": "failed",
     "stale": true,
-    "diagnostic_banner": "Stale — draft has 1 compiler error in services/commander/design/design.go:42",
     "diagnostics": [
       {
         "code": "compile_error",

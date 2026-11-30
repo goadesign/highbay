@@ -7878,11 +7878,6 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Description: "True when the latest draft evaluation failed and the canvas retains the last valid twin.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostic_banner")},
-		JSONType:    "string",
-		Description: "1-click error summary when refresh_state is failed or succeeded_with_diagnostics.",
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics")},
 		JSONType:    "array",
 		Description: "Structured 4-layer evaluation diagnostics.",
@@ -7906,6 +7901,11 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("line")},
 		JSONType:    "integer",
 		Description: "1-based line number when known.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("flow_key")},
+		JSONType:    "string",
+		Description: "Enclosing Story Flow key when the diagnostic belongs to a Flow step or flow-scoped binding.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("target_key")},
@@ -8566,6 +8566,41 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
 		JSONType:    "boolean",
 		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("agreement")},
+		JSONType:    "object",
+		Description: "Server-evaluated Agreement gate readiness when subject_kind is proposal.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("agreement"), tools.FixedField("state")},
+		JSONType:    "string",
+		Description: "ready when Agree & Build is enabled; skeptic_running when only Skeptic review is pending/running (Agree without review is enabled); blocked when non-waivable blockers remain.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("agreement"), tools.FixedField("blockers")},
+		JSONType:    "array",
+		Description: "Ordered conditions blocking Agreement (or the single skeptic_running item when state is skeptic_running).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("agreement"), tools.FixedField("blockers"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Ordered conditions blocking Agreement (or the single skeptic_running item when state is skeptic_running).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("agreement"), tools.FixedField("blockers"), tools.DynamicField{}, tools.FixedField("kind")},
+		JSONType:    "string",
+		Description: "Blocker category.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("agreement"), tools.FixedField("blockers"), tools.DynamicField{}, tools.FixedField("target_key")},
+		JSONType:    "string",
+		Description: "Decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("agreement"), tools.FixedField("blockers"), tools.DynamicField{}, tools.FixedField("message")},
+		JSONType:    "string",
+		Description: "Plain-English explanation of what needs attention before Agreement.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("trace_ticks")},
@@ -22922,7 +22957,6 @@ func MarshalGetStudioSnapshotResult(v *GetStudioSnapshotResult) ([]byte, error) 
 		HeadVerified:        &in.HeadVerified,
 		RefreshState:        &in.RefreshState,
 		Stale:               &in.Stale,
-		DiagnosticBanner:    in.DiagnosticBanner,
 		ModelJSON:           &in.ModelJSON,
 		LayoutJSON:          &in.LayoutJSON,
 		BaselineLayoutDirty: &in.BaselineLayoutDirty,
@@ -22975,6 +23009,9 @@ func MarshalGetStudioSnapshotResult(v *GetStudioSnapshotResult) ([]byte, error) 
 			continue
 		}
 		out.SkepticFindings[i] = encodeSkepticFindingItemToSkepticFindingItemTransport(val)
+	}
+	if in.Agreement != nil {
+		out.Agreement = encodeStudioAgreementReadinessToStudioAgreementReadinessTransport(in.Agreement)
 	}
 	out.TraceTicks = make([]*toolhttp.TraceTickItemTransport, len(in.TraceTicks))
 	for i, val := range in.TraceTicks {
@@ -23040,7 +23077,6 @@ func UnmarshalGetStudioSnapshotResult(data []byte) (*GetStudioSnapshotResult, er
 		HeadVerified:        *in.HeadVerified,
 		RefreshState:        *in.RefreshState,
 		Stale:               *in.Stale,
-		DiagnosticBanner:    in.DiagnosticBanner,
 		ModelJSON:           *in.ModelJSON,
 		LayoutJSON:          *in.LayoutJSON,
 		BaselineLayoutDirty: *in.BaselineLayoutDirty,
@@ -23093,6 +23129,9 @@ func UnmarshalGetStudioSnapshotResult(data []byte) (*GetStudioSnapshotResult, er
 			continue
 		}
 		out.SkepticFindings[i] = decodeSkepticFindingItemTransportToSkepticFindingItem(val)
+	}
+	if in.Agreement != nil {
+		out.Agreement = decodeStudioAgreementReadinessTransportToStudioAgreementReadiness(in.Agreement)
 	}
 	out.TraceTicks = make([]*TraceTickItem, len(in.TraceTicks))
 	for i, val := range in.TraceTicks {
@@ -35152,6 +35191,13 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "agreement":
+			if err := validateGetStudioSnapshotResultStudioAgreementReadinessTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Server-evaluated Agreement gate readiness when subject_kind is proposal.",
+			); err != nil {
+				return err
+			}
 		case "areas":
 			if err := validateGetStudioSnapshotResultRootAreasJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -35191,13 +35237,6 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 			if err := validateGetStudioSnapshotResultStudioDesignDocsItemTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Modular docs/design/ specifications and read-only Go design source tree.",
-			); err != nil {
-				return err
-			}
-		case "diagnostic_banner":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "1-click error summary when refresh_state is failed or succeeded_with_diagnostics.",
 			); err != nil {
 				return err
 			}
@@ -35315,13 +35354,13 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"agreement",
 				"areas",
 				"baseline_layout_dirty",
 				"change_id",
 				"decision_answers",
 				"decisions",
 				"design_docs",
-				"diagnostic_banner",
 				"diagnostics",
 				"flows",
 				"head_commit",
@@ -35338,6 +35377,126 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 				"stale",
 				"subject_kind",
 				"trace_ticks",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioAgreementReadinessTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioAgreementReadinessTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "blockers":
+			if err := validateGetStudioSnapshotResultStudioAgreementReadinessTransportBlockersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Ordered conditions blocking Agreement (or the single skeptic_running item when state is skeptic_running).",
+			); err != nil {
+				return err
+			}
+		case "state":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "ready when Agree & Build is enabled; skeptic_running when only Skeptic review is pending/running (Agree without review is enabled); blocked when non-waivable blockers remain.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"blockers",
+				"state",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioAgreementReadinessTransportBlockersJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioAgreementReadinessTransportBlockersJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioAgreementBlockerItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioAgreementBlockerItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioAgreementBlockerItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "kind":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Blocker category.",
+			); err != nil {
+				return err
+			}
+		case "message":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Plain-English explanation of what needs attention before Agreement.",
+			); err != nil {
+				return err
+			}
+		case "target_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"kind",
+				"message",
+				"target_key",
 			})
 		}
 	}
@@ -36070,6 +36229,13 @@ func validateGetStudioSnapshotResultStudioDesignDiagnosticItemTransportJSONValue
 			); err != nil {
 				return err
 			}
+		case "flow_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Enclosing Story Flow key when the diagnostic belongs to a Flow step or flow-scoped binding.",
+			); err != nil {
+				return err
+			}
 		case "line":
 			if err := validateIntJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -36095,6 +36261,7 @@ func validateGetStudioSnapshotResultStudioDesignDiagnosticItemTransportJSONValue
 			return unknownJSONFieldError(path, key, []string{
 				"code",
 				"file",
+				"flow_key",
 				"line",
 				"message",
 				"target_key",
@@ -39269,6 +39436,7 @@ func decodeStudioDesignDiagnosticItemTransportToStudioDesignDiagnosticItem(v *to
 		Code:      *v.Code,
 		File:      v.File,
 		Line:      v.Line,
+		FlowKey:   v.FlowKey,
 		TargetKey: v.TargetKey,
 		Message:   *v.Message,
 	}
@@ -39497,6 +39665,30 @@ func decodeDecisionAnswerStateItemTransportToDecisionAnswerStateItem(v *toolhttp
 		VerifiedAtRevision: v.VerifiedAtRevision,
 		Status:             *v.Status,
 		SupersededBy:       v.SupersededBy,
+	}
+
+	return res
+}
+func decodeStudioAgreementReadinessTransportToStudioAgreementReadiness(v *toolhttp.StudioAgreementReadinessTransport) *StudioAgreementReadiness {
+	res := &StudioAgreementReadiness{
+		State: *v.State,
+	}
+	res.Blockers = make([]*StudioAgreementBlockerItem, len(v.Blockers))
+	for i, val := range v.Blockers {
+		if val == nil {
+			res.Blockers[i] = nil
+			continue
+		}
+		res.Blockers[i] = decodeStudioAgreementBlockerItemTransportToStudioAgreementBlockerItem(val)
+	}
+
+	return res
+}
+func decodeStudioAgreementBlockerItemTransportToStudioAgreementBlockerItem(v *toolhttp.StudioAgreementBlockerItemTransport) *StudioAgreementBlockerItem {
+	res := &StudioAgreementBlockerItem{
+		Kind:      *v.Kind,
+		TargetKey: v.TargetKey,
+		Message:   *v.Message,
 	}
 
 	return res
@@ -39794,6 +39986,7 @@ func encodeStudioDesignDiagnosticItemToStudioDesignDiagnosticItemTransport(v *St
 		Code:      &v.Code,
 		File:      v.File,
 		Line:      v.Line,
+		FlowKey:   v.FlowKey,
 		TargetKey: v.TargetKey,
 		Message:   &v.Message,
 	}
@@ -40022,6 +40215,30 @@ func encodeDecisionAnswerStateItemToDecisionAnswerStateItemTransport(v *Decision
 		VerifiedAtRevision: v.VerifiedAtRevision,
 		Status:             &v.Status,
 		SupersededBy:       v.SupersededBy,
+	}
+
+	return res
+}
+func encodeStudioAgreementReadinessToStudioAgreementReadinessTransport(v *StudioAgreementReadiness) *toolhttp.StudioAgreementReadinessTransport {
+	res := &toolhttp.StudioAgreementReadinessTransport{
+		State: &v.State,
+	}
+	res.Blockers = make([]*toolhttp.StudioAgreementBlockerItemTransport, len(v.Blockers))
+	for i, val := range v.Blockers {
+		if val == nil {
+			res.Blockers[i] = nil
+			continue
+		}
+		res.Blockers[i] = encodeStudioAgreementBlockerItemToStudioAgreementBlockerItemTransport(val)
+	}
+
+	return res
+}
+func encodeStudioAgreementBlockerItemToStudioAgreementBlockerItemTransport(v *StudioAgreementBlockerItem) *toolhttp.StudioAgreementBlockerItemTransport {
+	res := &toolhttp.StudioAgreementBlockerItemTransport{
+		Kind:      &v.Kind,
+		TargetKey: v.TargetKey,
+		Message:   &v.Message,
 	}
 
 	return res

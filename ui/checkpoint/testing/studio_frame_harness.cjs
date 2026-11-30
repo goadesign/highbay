@@ -1,0 +1,274 @@
+// studio_frame_harness.cjs opens the Studio test page in a real
+// Chromium-family browser for internal/project/studio_frame_browser_test.go
+// (build tag `browser`). It builds the page from ui/checkpoint/src/studio,
+// then, for every lifecycle fixture at every viewport the Studio supports,
+// loads the page, hands it the fixture as the server would send it, and
+// reports what the browser drew: how long parsing and drawing took, whether
+// anything overflows, how the stage is arranged, and what Split does.
+//
+// The page is a test page: it is built here, into the caller's folder, and
+// is never part of checkpoint.html.
+"use strict";
+
+const fs = require("node:fs");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+const esbuild = require("esbuild");
+const { DevTools, openTab, navigate, evaluate, setViewport, captureScreenshot } = require("./browser_harness.cjs");
+
+const pageSource = path.resolve(__dirname, "..");
+
+// VIEWPORTS lists the window sizes the Studio is designed for, widest first.
+const VIEWPORTS = [
+  [1720, 1000],
+  [1440, 900],
+  [1280, 820],
+  [960, 800],
+  [375, 812],
+];
+
+// buildPage writes the Studio test page to directory and returns its path.
+// The page carries the views page's styles and the Studio's, and one script.
+async function buildPage(directory) {
+  const bundle = await esbuild.build({
+    entryPoints: [path.join(pageSource, "src/studio/proto.tsx")],
+    bundle: true,
+    write: false,
+    platform: "browser",
+    format: "iife",
+    target: ["es2020"],
+    minify: true,
+    define: { "process.env.NODE_ENV": '"production"' },
+  });
+  const styles = ["src/styles.css", "src/studio/studio.css"]
+    .map((file) => fs.readFileSync(path.join(pageSource, file), "utf8"))
+    .join("\n");
+  const script = bundle.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Highbay Studio (test page)</title>
+  <style>
+${styles}
+html, body { margin: 0; }
+  </style>
+</head>
+<body>
+  <div id="studio-root"></div>
+  <script>
+${script}
+  </script>
+</body>
+</html>
+`;
+  const file = path.join(directory, "studio.html");
+  fs.writeFileSync(file, html);
+  return file;
+}
+
+// DRAWN reads what the browser drew for the mounted fixture.
+const DRAWN =
+  "(" +
+  function drawn() {
+    const studio = document.querySelector(".studio");
+    const bar = document.querySelector(".studio-bar");
+    return {
+      lifecycle: studio.dataset.lifecycle,
+      surfaces: studio.dataset.surfaces,
+      bar_height: bar.getBoundingClientRect().height,
+      bar_overflow_x: bar.scrollWidth - bar.clientWidth,
+      studio_height: studio.getBoundingClientRect().height,
+      viewport_height: window.innerHeight,
+      overflow_x: document.documentElement.scrollWidth - window.innerWidth,
+      primary_buttons: document.querySelectorAll('[data-primary-action="true"]').length,
+      // How far the primary button and the view tabs reach past what
+      // shows them: more than zero means part of them is cut.
+      primary_cut: [...document.querySelectorAll(".studio-primary")].reduce((cut, button) => {
+        const box = button.getBoundingClientRect();
+        return Math.max(cut, box.right - window.innerWidth, -box.left);
+      }, 0),
+      views_cut: [...document.querySelectorAll(".studio-views")].reduce(
+        (cut, views) => Math.max(cut, views.scrollWidth - views.clientWidth),
+        0
+      ),
+      has_split: document.querySelector(".studio-split") !== null,
+      errors: window.studioProto.errors.slice(),
+    };
+  }.toString() +
+  ")()";
+
+// KEYBOARD uses the frame as someone without a pointer would and reports
+// where the keyboard ends up: on a pane (which scrolls, so it must take
+// focus), on the next tab after the right arrow, on the open item after
+// pressing the count of decisions left, and on the Team pill after the
+// collapsed rail was reopened from its strip.
+const KEYBOARD =
+  "(" +
+  function keyboard() {
+    const settled = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const facts = {};
+    const pane = document.querySelector(".studio-pane");
+    if (pane) {
+      pane.focus();
+      facts.pane_takes_focus = document.activeElement === pane;
+    }
+    const firstTab = document.querySelector(".studio-tab");
+    if (firstTab) {
+      firstTab.focus();
+      firstTab.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    }
+    return settled()
+      .then(() => {
+        const tabs = [...document.querySelectorAll(".studio-tab")];
+        if (tabs.length > 1) {
+          facts.arrow_moves_tab = tabs[1].getAttribute("aria-selected") === "true" && document.activeElement === tabs[1];
+          tabs[1].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+        }
+        return settled();
+      })
+      .then(() => {
+        const link = document.querySelector(".studio-status-link");
+        if (!link) {
+          return undefined;
+        }
+        link.click();
+        return settled()
+          .then(settled)
+          .then(() => {
+            const active = document.activeElement;
+            const open = active !== null && active.matches('.studio-decision[data-open="true"]');
+            const box = active.getBoundingClientRect();
+            facts.decisions_link_focuses_open_item = open && box.height > 0 && box.top >= 0 && box.bottom <= window.innerHeight;
+          });
+      })
+      .then(() => {
+        const pill = document.querySelector(".studio-team-pill");
+        if (!pill) {
+          return facts;
+        }
+        pill.click();
+        return settled()
+          .then(() => {
+            const strip = document.querySelector(".studio-team-strip");
+            strip.focus();
+            strip.click();
+            return settled();
+          })
+          .then(() => {
+            facts.rail_reopen_keeps_focus =
+              document.querySelector(".studio").dataset.rail === "open" &&
+              document.activeElement === document.querySelector(".studio-team-pill");
+            return facts;
+          });
+      });
+  }.toString() +
+  ")()";
+
+// SPLIT presses Split and reads how the stage divides once the browser has
+// laid it out again. When Split collapsed the rail to fit two views side by
+// side, it then reopens the rail and reads how the stage divides with it.
+const SPLIT =
+  "(" +
+  function split() {
+    const studio = document.querySelector(".studio");
+    const settled = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const stage = () => {
+      const panes = [...document.querySelectorAll(".studio-pane")].map((pane) => pane.getBoundingClientRect());
+      return {
+        split: studio.dataset.split,
+        rail: studio.dataset.rail,
+        panes: panes.length,
+        narrowest_pane: Math.min(...panes.map((pane) => pane.width)),
+        shortest_pane: Math.min(...panes.map((pane) => pane.height)),
+      };
+    };
+    document.querySelector(".studio-split").click();
+    return settled().then(() => {
+      const after = stage();
+      if (after.rail !== "collapsed") {
+        return after;
+      }
+      document.querySelector(".studio-team-pill").click();
+      return settled().then(() => ({ ...after, with_rail_reopened: stage() }));
+    });
+  }.toString() +
+  ")()";
+
+async function main() {
+  const input = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+  const page = pathToFileURL(await buildPage(input.out_dir)).href;
+  const fixtures = fs
+    .readdirSync(path.join(pageSource, "src/fixtures"))
+    .filter((file) => file.endsWith(".json"))
+    .sort();
+  // Beside the fixtures as they are, one moment the set does not have: a
+  // review note that needs a decision and points to no decision of the
+  // design. It awaits the user by itself, with no decision row to show.
+  const runs = fixtures.map((file) => ({
+    name: path.basename(file, ".json"),
+    text: fs.readFileSync(path.join(pageSource, "src/fixtures", file), "utf8"),
+    viewports: VIEWPORTS,
+  }));
+  const ready = JSON.parse(runs.find((run) => run.name === "6_ready_to_agree").text);
+  for (const finding of ready.studio.skeptic_findings) {
+    delete finding.addressed_by_decision_key;
+  }
+  runs.push({
+    name: "6_review_note_without_decision",
+    text: JSON.stringify(ready),
+    viewports: VIEWPORTS.filter(([width]) => width === 1440 || width === 375),
+  });
+
+  const dt = await DevTools.connect(input.devtools);
+  const cases = [];
+  try {
+    const tab = await openTab(dt);
+    // The page follows the system's color scheme: fix it, so that what is
+    // drawn and captured does not depend on the machine.
+    await dt.send(
+      "Emulation.setEmulatedMedia",
+      { features: [{ name: "prefers-color-scheme", value: input.color_scheme || "light" }] },
+      tab.sessionId
+    );
+    for (const { name, text, viewports } of runs) {
+      for (const [width, height] of viewports) {
+        await setViewport(tab, width, height, width < 500);
+        await navigate(tab, page);
+        const timing = await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+        const drawn = await evaluate(tab, DRAWN);
+        if (input.capture_directory) {
+          await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + ".png"));
+        }
+        const observed = { fixture: name, width, height, ...timing, ...drawn };
+        observed.keyboard = await evaluate(tab, KEYBOARD);
+        // Each check starts from the frame as first drawn.
+        await navigate(tab, page);
+        await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+        if (drawn.has_split) {
+          // Captured first, with Split on as the user gets it; the check
+          // then reopens the rail.
+          if (input.capture_directory) {
+            await evaluate(tab, 'document.querySelector(".studio-split").click()');
+            await evaluate(tab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
+            await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_split.png"));
+            await navigate(tab, page);
+            await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+          }
+          observed.after_split = await evaluate(tab, SPLIT);
+        }
+        cases.push(observed);
+      }
+    }
+  } finally {
+    dt.close();
+  }
+  process.stdout.write(JSON.stringify({ cases }));
+}
+
+main().catch((err) => {
+  console.error((err && err.stack) || err);
+  process.exit(1);
+});
