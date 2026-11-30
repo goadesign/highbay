@@ -51,6 +51,7 @@ const studioProto: StudioProto = {
           onPrimaryAction={(action) => actions.push("primary:" + action.kind)}
           onOpenWorkstreams={() => actions.push("workstreams")}
           onStartChange={(goal) => actions.push("start:" + goal)}
+          onAnswerDecision={(decision, answer) => actions.push("answer:" + decision.key + ":" + answer)}
         />
       );
     });

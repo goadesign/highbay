@@ -27,8 +27,9 @@ import type {
 } from "../types";
 import { Badge, Button } from "../components/shadcn";
 import { type CardBox, type FlowLayout, edgePath, layoutFlow } from "../layout/flows-layout";
+import { DecisionPanel } from "./decision-panel";
 import { type TraceRun, cuesAt, stepMoments, traceRuns } from "./step-through";
-import { decisionAnswer, openDecisions, unsettledReviewNotes } from "./studio-model";
+import { openDecisions, unsettledReviewNotes } from "./studio-model";
 import { useElementWidth } from "./use-element-width";
 
 // CANVAS_FROM is the width from which the steps are drawn as a canvas. Under
@@ -49,14 +50,18 @@ interface Stepping {
   position: number;
 }
 
-// FlowsViewProps gives the view the snapshot to read.
+// FlowsViewProps gives the view the snapshot to read and what to do when the
+// user answers a decision.
 export interface FlowsViewProps {
   studio: StudioSnapshotResult;
+  // onAnswerDecision receives the decision and the answer: the label of one
+  // of its options, or the user's own words.
+  onAnswerDecision?: (decision: StudioDecisionItem, answer: string) => void;
 }
 
 // FlowsView shows one flow of the design, chosen among its flows, under what
 // awaits the user.
-export function FlowsView({ studio }: FlowsViewProps) {
+export function FlowsView({ studio, onAnswerDecision }: FlowsViewProps) {
   const [chosen, setChosen] = useState<string | undefined>(undefined);
   const viewRef = useRef<HTMLDivElement>(null);
   const width = useElementWidth(viewRef);
@@ -90,14 +95,26 @@ export function FlowsView({ studio }: FlowsViewProps) {
           </select>
         </label>
       )}
-      {flow !== undefined && <Flow key={flow.key} flow={flow} studio={studio} drawn={width >= CANVAS_FROM} />}
+      {flow !== undefined && (
+        <Flow key={flow.key} flow={flow} studio={studio} drawn={width >= CANVAS_FROM} onAnswerDecision={onAnswerDecision} />
+      )}
     </div>
   );
 }
 
 // Flow renders one flow: its title, its decisions, then its steps, drawn as
 // a canvas when drawn is true and as a plain list otherwise.
-function Flow({ flow, studio, drawn }: { flow: StudioFlowItem; studio: StudioSnapshotResult; drawn: boolean }) {
+function Flow({
+  flow,
+  studio,
+  drawn,
+  onAnswerDecision,
+}: {
+  flow: StudioFlowItem;
+  studio: StudioSnapshotResult;
+  drawn: boolean;
+  onAnswerDecision?: (decision: StudioDecisionItem, answer: string) => void;
+}) {
   const [current, setCurrent] = useState<string | undefined>(flow.steps[0]?.key);
   const [stepping, setStepping] = useState<Stepping | null>(null);
   const items = useRef(new Map<string, HTMLLIElement>());
@@ -171,12 +188,7 @@ function Flow({ flow, studio, drawn }: { flow: StudioFlowItem; studio: StudioSna
       {flow.decisions.length > 0 && (
         <div className="studio-flow-decisions">
           {flow.decisions.map((decision) => (
-            <DecisionLine
-              key={decision.key}
-              decision={decision}
-              open={open.has(decision.key)}
-              answer={decisionAnswer(studio, decision.key)}
-            />
+            <DecisionPanel key={decision.key} decision={decision} studio={studio} onAnswer={onAnswerDecision} />
           ))}
         </div>
       )}
@@ -404,18 +416,6 @@ function Gutter({ layout, studio }: { layout: FlowLayout; studio: StudioSnapshot
           </div>
         </div>
       ))}
-    </div>
-  );
-}
-
-// DecisionLine shows one decision of a flow: the question, and either that
-// it awaits the user or the answer the user confirmed.
-function DecisionLine({ decision, open, answer }: { decision: StudioDecisionItem; open: boolean; answer?: string }) {
-  return (
-    <div className="studio-decision" data-decision-key={decision.key} data-open={open ? "true" : "false"}>
-      <Badge variant={open ? "warning" : "success"}>{open ? "Decision needed" : "Decided"}</Badge>
-      <span className="studio-decision-prompt">{decision.prompt}</span>
-      {answer !== undefined && <span className="studio-decision-answer">{answer}</span>}
     </div>
   );
 }

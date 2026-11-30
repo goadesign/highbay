@@ -460,14 +460,108 @@
 }
 
 .studio-decision-answer,
-.studio-decision-detail {
+.studio-decision-detail,
+.studio-decision-view,
+.studio-decision-status,
+.studio-decision-form {
   flex-basis: 100%;
-  color: var(--muted-foreground);
+  margin: 0;
   font-weight: 400;
+}
+
+.studio-decision-answer,
+.studio-decision-detail {
+  color: var(--muted-foreground);
+}
+
+.studio-decision-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.studio-decision-status {
+  font-style: italic;
+}
+
+.studio-decision-form {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.studio-decision-options {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* An option is one target: the whole row chooses it. */
+.studio-decision-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.5rem;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--card);
+  color: var(--foreground);
+  cursor: pointer;
+}
+
+.studio-decision-option:has(input:checked) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.studio-decision-option input[type="radio"] {
+  margin-top: 0.25rem;
+}
+
+.studio-decision-option-text {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.studio-decision-option-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+
+.studio-decision-option-summary,
+.studio-decision-option-changes {
+  color: var(--muted-foreground);
+}
+
+.studio-decision-option-changes:empty {
+  display: none;
+}
+
+.studio-decision-own {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.studio-decision-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .studio-decision[data-open="true"] .studio-decision-detail {
   color: inherit;
+}
+
+/* An open decision holds its options: its own text is of normal weight. */
+.studio-decision[data-open="true"] .studio-decision-prompt {
+  font-weight: 650;
 }
 
 .studio-review-notes {
@@ -486,6 +580,10 @@
   gap: 0.4rem;
   max-width: var(--studio-measure);
   margin-top: 0.75rem;
+}
+
+.studio-walk-start {
+  justify-self: start;
 }
 
 .studio-walk-none {

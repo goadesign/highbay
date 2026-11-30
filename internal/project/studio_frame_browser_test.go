@@ -90,12 +90,27 @@ type (
 		// Keyboard is where the keyboard ended up when the frame was used
 		// without a pointer.
 		Keyboard studioFrameKeyboard `json:"keyboard"`
+		// Answer is what answering the first open decision did, and
+		// ExpectedAnswer what the page should have been handed ("" when
+		// no decision awaits the user).
+		Answer         studioFrameAnswer `json:"answer"`
+		ExpectedAnswer string            `json:"expected_answer"`
 		// Walk is what "Step through" did, and ExpectedWalk what the
 		// fixture's first walk holds.
 		Walk         studioFrameWalk         `json:"walk"`
 		ExpectedWalk studioFrameExpectedWalk `json:"expected_walk"`
 		// AfterSplit is the stage once Split was pressed, when offered.
 		AfterSplit *studioFrameSplit `json:"after_split,omitempty"`
+	}
+
+	// studioFrameAnswer reports answering a decision: whether one was
+	// offered, whether the Answer button waited for a choice, what the page
+	// was handed, and what the decision then says.
+	studioFrameAnswer struct {
+		Offered         bool   `json:"offered"`
+		WaitedForChoice bool   `json:"waited_for_choice"`
+		Action          string `json:"action"`
+		Says            string `json:"says"`
 	}
 
 	// studioFrameWalk reports a walk of the flow on screen: whether it was
@@ -242,6 +257,17 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 				assert.Zero(t, c.OverlappingSteps, "steps drawn over each other")
 				if c.ExpectedSteps > 1 && assert.NotNil(t, c.Keyboard.ArrowMovesStep) {
 					assert.True(t, *c.Keyboard.ArrowMovesStep, "the right arrow does not move along the flow")
+				}
+				// A decision that awaits the user is answered in place: the
+				// button waits for a choice, the page is handed the option
+				// chosen, and the decision says the answer is on its way.
+				if c.ExpectedAnswer != "" {
+					assert.True(t, c.Answer.Offered, "the open decision offers no answer")
+					assert.True(t, c.Answer.WaitedForChoice, "Answer can be pressed before a choice")
+					assert.Equal(t, c.ExpectedAnswer, c.Answer.Action, "what the page was handed")
+					assert.Contains(t, c.Answer.Says, "Sending your answer")
+				} else {
+					assert.False(t, c.Answer.Offered, "an answer is offered where no decision is open")
 				}
 				// Stepping through marks the steps of each moment as the
 				// fixture records them, says what the first one shows,

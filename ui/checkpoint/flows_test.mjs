@@ -33,6 +33,7 @@ function load(entry) {
 
 const layout = load("src/layout/flows-layout.ts");
 const walk = load("src/studio/step-through.ts");
+const decisions = load("src/studio/decisions.ts");
 const { STUDIO_FIXTURES } = load("src/fixtures/index.ts");
 
 // incident returns the steps, areas and services of the incident flow of the
@@ -223,4 +224,33 @@ test("stepping through a walk says what happened, what happens and what is to co
   assert.deepEqual(walk.cuesAt(run, 99), []);
   // A step the walk never reaches has no moment.
   assert.equal(walk.stepMoments(run, 0).has("rollback_rejected"), false);
+});
+
+test("an option says in words what it changes in the system", () => {
+  const cases = [
+    [{ op: "adds_call", target: "commander", detail: "deploy_controller", transport: "http", operation: "auto_rollback_canary" },
+      "Adds a call from commander to deploy_controller (http auto_rollback_canary)"],
+    [{ op: "removes_call", target: "intake", detail: "correlator" }, "Removes the call from intake to correlator"],
+    [{ op: "changes_call", target: "intake" }, "Changes the call from intake"],
+    [{ op: "adds_container", target: "ledger", container_kind: "store" }, "Adds store ledger"],
+    [{ op: "adds_container", target: "ledger" }, "Adds ledger"],
+    [{ op: "changes_container", target: "intake" }, "Changes intake"],
+    [{ op: "removes_container", target: "intake" }, "Removes intake"],
+    [{ op: "adds_stream", target: "incident_events" }, "Adds the event stream incident_events"],
+    [{ op: "adds_confirmation", target: "execute_rollback" }, "Adds a person's approval on execute_rollback"],
+    [{ op: "moves_area", target: "signal_correlation", detail: "commander" }, "Moves the area signal_correlation to commander"],
+    // The Architect's own words win.
+    [{ op: "adds_call", target: "commander", summary: "Direct canary rollback call" }, "Direct canary rollback call"],
+  ];
+  for (const [delta, want] of cases) {
+    assert.equal(decisions.deltaText(delta), want);
+  }
+});
+
+test("the answer to a decision is what the server holds for it, whatever its status", () => {
+  const studio = structuredClone(STUDIO_FIXTURES["6_ready_to_agree"].studio);
+  assert.equal(decisions.answerState(studio, "rollback_gate").status, "confirmed");
+  studio.decision_answers[0].status = "pending_architect";
+  assert.equal(decisions.answerState(studio, "rollback_gate").status, "pending_architect");
+  assert.equal(decisions.answerState(studio, "another_decision"), undefined);
 });

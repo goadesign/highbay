@@ -128,11 +128,9 @@ test("a review still running is the only thing agreeing may waive", () => {
 
 test("a decision counts as open until its answer is confirmed", () => {
   const subject = fixture("6_ready_to_agree");
-  assert.equal(model.decisionAnswer(subject.studio, "rollback_gate"), subject.studio.decision_answers[0].answer);
   for (const status of ["draft", "pending_architect", "options_updated", "superseded"]) {
     subject.studio.decision_answers[0].status = status;
     assert.deepEqual(model.status(subject), { kind: "decisions", left: 1 }, status);
-    assert.equal(model.decisionAnswer(subject.studio, "rollback_gate"), undefined, status);
   }
   subject.studio.decision_answers = [];
   assert.equal(model.lifecycle(subject), "open_decisions");

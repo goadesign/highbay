@@ -145,13 +145,6 @@ export function openDecisions(studio: StudioSnapshotResult): StudioDecisionItem[
   return studio.decisions.filter((decision) => !confirmed.has(decision.key));
 }
 
-// decisionAnswer returns the confirmed answer of the decision with the given
-// key, or undefined while the decision is open.
-export function decisionAnswer(studio: StudioSnapshotResult, decisionKey: string): string | undefined {
-  return studio.decision_answers.find((answer) => answer.decision_key === decisionKey && answer.status === "confirmed")
-    ?.answer;
-}
-
 // unsettledReviewNotes returns the review notes that need a decision and
 // have none: not dismissed with a reason, and not addressed by a decision of
 // the design. A note addressed by a decision is settled with that decision.

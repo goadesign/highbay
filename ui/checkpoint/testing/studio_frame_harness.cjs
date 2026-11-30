@@ -237,6 +237,49 @@ const WALK =
   }.toString() +
   ")()";
 
+// ANSWER answers the first decision that awaits the user: it chooses the
+// first option and presses Answer. It reports whether the button waited for
+// a choice, what the page was handed, and what the decision then says.
+const ANSWER =
+  "(" +
+  function answer() {
+    const settled = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const panel = document.querySelector('.studio-decision[data-decision-key][data-open="true"]');
+    if (!panel) {
+      return { offered: false };
+    }
+    const button = panel.querySelector(".studio-decision-answer-button");
+    const waitedForChoice = button.disabled;
+    panel.querySelector('input[type="radio"]').click();
+    return settled()
+      .then(() => {
+        button.click();
+        return settled();
+      })
+      .then(() => ({
+        offered: true,
+        waited_for_choice: waitedForChoice,
+        action: window.studioProto.actions.find((action) => action.startsWith("answer:")) || "",
+        says: (panel.querySelector('[role="status"]') || { textContent: "" }).textContent,
+      }));
+  }.toString() +
+  ")()";
+
+// expectedAnswer returns, from a fixture, what answering the first open
+// decision of its first flow with its first option hands to the page, or ""
+// when no decision awaits the user.
+function expectedAnswer(studio) {
+  const flow = studio.flows[0];
+  if (!flow) {
+    return "";
+  }
+  const confirmed = new Set(
+    studio.decision_answers.filter((answer) => answer.status === "confirmed").map((answer) => answer.decision_key)
+  );
+  const open = flow.decisions.find((decision) => !confirmed.has(decision.key));
+  return open ? "answer:" + open.key + ":" + open.options[0].label : "";
+}
+
 // expectedWalk returns, from a fixture, what the first walk of its first
 // flow holds: the steps of its first two moments, what its first step shows,
 // and how many moments it has.
@@ -343,6 +386,10 @@ async function main() {
         };
         observed.keyboard = await evaluate(tab, KEYBOARD);
         // Each check starts from the frame as first drawn.
+        await navigate(tab, page);
+        await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+        observed.expected_answer = expectedAnswer(JSON.parse(text).studio);
+        observed.answer = await evaluate(tab, ANSWER);
         await navigate(tab, page);
         await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
         observed.expected_walk = expectedWalk(JSON.parse(text).studio);

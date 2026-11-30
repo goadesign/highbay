@@ -10,7 +10,7 @@
 // surface). Everything it says about the work comes from studio-model.ts.
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import type { StudioDesignDiagnosticItem, TeamRoleState } from "../types";
+import type { StudioDecisionItem, StudioDesignDiagnosticItem, TeamRoleState } from "../types";
 import { ROLE_TITLES, changeShortTitle, describeRoleChip } from "../components/role-labels";
 import { Alert, Badge, Button } from "../components/shadcn";
 import { splitCollapsesRail, stageLayout } from "./stage-layout";
@@ -60,10 +60,20 @@ export interface StudioFrameProps {
   onOpenWorkstreams?: () => void;
   // onStartChange runs when the user submits the first goal of a project.
   onStartChange?: (goal: string) => void;
+  // onAnswerDecision runs when the user answers a decision of the design,
+  // with the label of the option chosen or the user's own words.
+  onAnswerDecision?: (decision: StudioDecisionItem, answer: string) => void;
 }
 
 // StudioFrame renders the Studio for one subject.
-export function StudioFrame({ subject, projectName, onPrimaryAction, onOpenWorkstreams, onStartChange }: StudioFrameProps) {
+export function StudioFrame({
+  subject,
+  projectName,
+  onPrimaryAction,
+  onOpenWorkstreams,
+  onStartChange,
+  onAnswerDecision,
+}: StudioFrameProps) {
   const [view, setView] = useState<StudioView>("flows");
   const [split, setSplit] = useState(false);
   const [railOpen, setRailOpen] = useState(true);
@@ -195,7 +205,13 @@ export function StudioFrame({ subject, projectName, onPrimaryAction, onOpenWorks
           ) : (
             <div className="studio-panes">
               {panes.map((pane) => (
-                <ViewPane key={pane} view={pane} subject={subject} labelled={splitOn} />
+                <ViewPane
+                  key={pane}
+                  view={pane}
+                  subject={subject}
+                  labelled={splitOn}
+                  onAnswerDecision={onAnswerDecision}
+                />
               ))}
             </div>
           )}
@@ -499,7 +515,17 @@ function diagnosticText(diagnostic: StudioDesignDiagnosticItem): string {
 }
 
 // ViewPane renders one view of the stage as a tab panel.
-function ViewPane({ view, subject, labelled }: { view: StudioView; subject: StudioSubject; labelled: boolean }) {
+function ViewPane({
+  view,
+  subject,
+  labelled,
+  onAnswerDecision,
+}: {
+  view: StudioView;
+  subject: StudioSubject;
+  labelled: boolean;
+  onAnswerDecision?: (decision: StudioDecisionItem, answer: string) => void;
+}) {
   const label = VIEW_TITLES.find(([name]) => name === view)?.[1] ?? "";
   return (
     <section
@@ -513,7 +539,7 @@ function ViewPane({ view, subject, labelled }: { view: StudioView; subject: Stud
       tabIndex={0}
     >
       {labelled && <h2 className="studio-pane-title">{label}</h2>}
-      {view === "flows" && <FlowsView studio={subject.studio} />}
+      {view === "flows" && <FlowsView studio={subject.studio} onAnswerDecision={onAnswerDecision} />}
       {view === "system" && <SystemOutline studio={subject.studio} />}
       {view === "doc" && <DesignDocOutline studio={subject.studio} />}
     </section>
