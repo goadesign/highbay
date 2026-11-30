@@ -19,7 +19,7 @@ const { navigate, evaluate, setViewport } = require("./browser_harness.cjs");
 //   - failed: first in the queue, which could not start it;
 //   - refresh: a plan drafted before an earlier build was stopped;
 //   - incomplete and stopped: a build under way whose setup did not finish,
-//     and whose Builder ended;
+//     and whose Builder ended (whether it offered to start the agents);
 //   - restart: restarting a build under way, whether the confirmation
 //     closes once another build is open, and what a merged change offers;
 //   - refused: what the bar says when the page refuses its request;
@@ -34,8 +34,10 @@ async function buildChecks(tab, page, fixtureText) {
     await navigate(tab, page);
     await mount(subject);
   };
+  // click presses the element if the page shows it; a missing one is
+  // reported by what the page was handed, not by a failed script.
   const click = async (selector) => {
-    await evaluate(tab, "document.querySelector(" + JSON.stringify(selector) + ").click()");
+    await evaluate(tab, "(document.querySelector(" + JSON.stringify(selector) + ") || { click() {} }).click()");
     await settle();
   };
   const text = (selector) =>
@@ -148,6 +150,7 @@ async function buildChecks(tab, page, fixtureText) {
   stopped.team.roles.find((role) => role.role === "builder").state = "ended";
   await fresh(stopped);
   facts.stopped.notice = await text(".studio-build-setup");
+  facts.stopped.offered = await present(".studio-start-workers");
   await click(".studio-start-workers");
   facts.stopped.handed = await handed();
   facts.stopped.expected = ["start-workers"];

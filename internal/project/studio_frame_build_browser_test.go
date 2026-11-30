@@ -51,8 +51,12 @@ type (
 			Handed       []string `json:"handed"`
 			Expected     []string `json:"expected"`
 		} `json:"incomplete"`
-		// Stopped is a build under way whose Builder ended.
-		Stopped studioFrameBuildCase `json:"stopped"`
+		// Stopped is a build under way whose Builder ended; Offered is
+		// whether it offered to start the agents.
+		Stopped struct {
+			studioFrameBuildCase
+			Offered bool `json:"offered"`
+		} `json:"stopped"`
 		// Restart is restarting a build under way: what the button said,
 		// whether the confirmation showed, and whether it stayed once
 		// another build was open; what the page was handed; and what a
@@ -137,6 +141,7 @@ func checkStudioFrameBuilds(t *testing.T, b studioFrameBuilds) {
 	assert.NotEmpty(t, b.Incomplete.Expected)
 	assert.Equal(t, b.Incomplete.Expected, b.Incomplete.Handed, "retry build setup")
 	assert.Contains(t, b.Stopped.Notice, "agents are stopped")
+	assert.True(t, b.Stopped.Offered, "Start the agents is not offered")
 	assert.Equal(t, b.Stopped.Expected, b.Stopped.Handed, "start the agents")
 
 	// Restarting asks first, for that build only.
