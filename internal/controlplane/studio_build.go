@@ -135,19 +135,42 @@ func ensureInitialServiceStub(moduleDir, serviceKey string, generated map[string
 		}
 	}
 	pkgName := studioGoPackageName(serviceKey, generated["services/"+serviceKey+"/dependencies_gen.go"])
+	genImport := studioGenServiceImport(generated["services/"+serviceKey+"/cmd/"+serviceKey+"/main.go"])
 	var stub string
-	if _, hasDeps := generated["services/"+serviceKey+"/dependencies_gen.go"]; hasDeps {
+	switch {
+	case genImport != "" && generated["services/"+serviceKey+"/dependencies_gen.go"] != nil:
+		stub = fmt.Sprintf(
+			"// Package %s implements the %s service.\npackage %s\n\nimport (\n\t\"context\"\n\n\tgenservice %q\n)\n\n// Service implements the %s domain handlers.\ntype Service struct {\n\tgenservice.Service\n}\n\n// New constructs the %s service with its generated dependencies.\nfunc New(_ context.Context, _ Dependencies) (genservice.Service, func() error, error) {\n\treturn &Service{}, func() error { return nil }, nil\n}\n",
+			pkgName, serviceKey, pkgName, genImport, serviceKey, serviceKey,
+		)
+	case generated["services/"+serviceKey+"/dependencies_gen.go"] != nil:
 		stub = fmt.Sprintf(
 			"// Package %s implements the %s service.\npackage %s\n\nimport \"context\"\n\n// Service implements the %s domain handlers.\ntype Service struct{}\n\n// New constructs the %s service with its generated dependencies.\nfunc New(_ context.Context, _ Dependencies) (*Service, func() error, error) {\n\treturn &Service{}, func() error { return nil }, nil\n}\n",
 			pkgName, serviceKey, pkgName, serviceKey, serviceKey,
 		)
-	} else {
+	default:
 		stub = fmt.Sprintf(
 			"// Package %s implements the %s service.\npackage %s\n\n// Service implements the %s domain handlers.\ntype Service struct{}\n",
 			pkgName, serviceKey, pkgName, serviceKey,
 		)
 	}
 	return os.WriteFile(filepath.Join(svcDir, "service.go"), []byte(stub), 0o600)
+}
+
+// studioGenServiceImport extracts the generated service package import path from
+// services/<svc>/cmd/<svc>/main.go when the composition root wires Goa endpoints.
+func studioGenServiceImport(cmdMain []byte) string {
+	for _, line := range strings.Split(string(cmdMain), "\n") {
+		rest, ok := strings.CutPrefix(strings.TrimSpace(line), "genservice ")
+		if !ok {
+			continue
+		}
+		rest = strings.TrimSpace(rest)
+		if len(rest) >= 2 && rest[0] == '"' && rest[len(rest)-1] == '"' {
+			return rest[1 : len(rest)-1]
+		}
+	}
+	return ""
 }
 
 // studioGoPackageName extracts the package name from dependencies_gen.go when

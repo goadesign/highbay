@@ -11,15 +11,17 @@ import (
 	"io/fs"
 	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
+	"golang.org/x/sys/unix"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/internal/testwriter"
@@ -464,12 +466,15 @@ func (c *ControlPlane) transplantAndRecheckSlice(
 	}
 }
 
-// verifyExportedSliceTest exports sliceCommit into a scratch directory and runs
-// GOWORK=off go test ./services/<serviceKey>/... so transplanted checked slices
-// are mechanically re-verified against highbay/base-<n>-g<k+1>.
+// verifyExportedSliceTest exports sliceCommit into a scratch tree and runs the
+// containerized check helper scoped to serviceKey so transplanted checked
+// slices never execute agent-written tests outside Highbay's check boundary.
 func (c *ControlPlane) verifyExportedSliceTest(
 	ctx context.Context, repo, prefix, sliceCommit, serviceKey string,
-) error {
+) (retErr error) {
+	if c.checker == nil || c.checkWorkDir == "" {
+		return errors.New("check_project is not configured on this server")
+	}
 	stageDir, err := os.MkdirTemp(c.cards.dir, "studio-recheck-*")
 	if err != nil {
 		return err
@@ -486,17 +491,63 @@ func (c *ControlPlane) verifyExportedSliceTest(
 	if err := exportCommitToDir(ctx, repo, sliceCommit, filepath.Join(stageDir, "recheck.index"), treeDir); err != nil {
 		return err
 	}
-	modDir := filepath.Join(treeDir, filepath.FromSlash(prefix))
-	cmd := exec.CommandContext(ctx, "go", "test", "-count=1", "./services/"+serviceKey+"/...")
-	cmd.Dir = modDir
-	env := append(os.Environ(), "GOTOOLCHAIN=local", "GOWORK=off", "GOFLAGS=")
-	if c.buildCacheDir != "" {
-		env = append(env, "GOCACHE="+c.buildCacheDir)
-	}
-	cmd.Env = env
-	out, err := cmd.CombinedOutput()
+
+	op := &checkOperation{id: newOperationID(), grantFD: -1, workspaceFD: -1}
+	defer func() { retErr = errors.Join(retErr, op.closeLive()) }()
+	op.grantFD, err = unix.Openat(unix.AT_FDCWD, treeDir, openDirFlags, 0)
 	if err != nil {
-		return fmt.Errorf("%w: %s", err, clipText(strings.TrimSpace(string(out)), 512))
+		return fmt.Errorf("open exported slice tree: %w", err)
+	}
+	rel := strings.Trim(filepath.ToSlash(prefix), "/")
+	if rel == "" {
+		rel = "."
+	}
+	op.workspaceRel = rel
+	op.workspaceFD, err = openDirAt(op.grantFD, op.workspaceRel)
+	if err != nil {
+		return fmt.Errorf("open exported slice module: %w", err)
+	}
+	var st unix.Stat_t
+	if err := unix.Fstat(op.workspaceFD, &st); err != nil {
+		return err
+	}
+	op.workspaceID = fileID{dev: uint64(st.Dev), ino: st.Ino}
+	op.grantRoot, err = abspath.FDPath(op.grantFD)
+	if err != nil {
+		return err
+	}
+
+	op.dir = filepath.Join(c.checkWorkDir, op.id)
+	lock, err := lockNewOperationDir(op.dir)
+	if err != nil {
+		return err
+	}
+	spec := checkHelperSpec{
+		Tool:            checkToolProject,
+		OpID:            op.id,
+		Dir:             op.dir,
+		GrantRoot:       op.grantRoot,
+		WorkspaceRel:    op.workspaceRel,
+		WorkspaceDev:    op.workspaceID.dev,
+		WorkspaceIno:    op.workspaceID.ino,
+		GoProxyEnv:      c.goProxyEnv,
+		ModuleCacheDir:  c.checkModuleCacheDir,
+		CheckTimeout:    c.checkTimeout,
+		StoredEvaluator: c.storedEvaluator(),
+		SliceServiceKey: serviceKey,
+		TraceContext:    map[string]string{},
+	}
+	propagation.TraceContext{}.Inject(ctx, propagation.MapCarrier(spec.TraceContext))
+	result, err := c.startCheckHelper(ctx, spec, lock, op)
+	if err != nil {
+		return err
+	}
+	if result.Check == nil || !result.Check.Passed {
+		msg := "slice check failed"
+		if result.Check != nil && result.Check.Message != "" {
+			msg = clipText(strings.TrimSpace(result.Check.Message), 512)
+		}
+		return errors.New(msg)
 	}
 	return nil
 }
