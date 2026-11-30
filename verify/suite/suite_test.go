@@ -78,8 +78,8 @@ func TestRunReportsASuiteThatCannotBeBuilt(t *testing.T) {
 	tmp := t.TempDir()
 	t.Setenv("TMPDIR", tmp)
 	c := testCommand(false)
-	c.Suite = func(context.Context, map[string]candidate.Artifact) (eval.Suite, func() error, error) {
-		return eval.Suite{}, nil, errors.New("no simulator")
+	c.Suite = func(map[string]candidate.Artifact) (eval.Suite, error) {
+		return eval.Suite{}, errors.New("no simulator")
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -87,6 +87,54 @@ func TestRunReportsASuiteThatCannotBeBuilt(t *testing.T) {
 	assert.Equal(t, ExitError, code)
 	assert.Empty(t, stdout.String())
 	assert.Contains(t, stderr.String(), "no simulator")
+	assertEmptyDir(t, tmp)
+}
+
+// TestRunRequiresOneSuiteFactory checks invalid commands before either factory
+// can take ownership of the candidate binaries.
+func TestRunRequiresOneSuiteFactory(t *testing.T) {
+	for _, test := range []struct {
+		name      string
+		withSetup bool
+	}{
+		{name: "both factories", withSetup: true},
+		{name: "neither factory"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			c := testCommand(false)
+			if test.withSetup {
+				c.Setup = func(context.Context, map[string]candidate.Artifact) (eval.Suite, func() error, error) {
+					panic("an ambiguous command must not start either factory")
+				}
+			} else {
+				c.Suite = nil
+			}
+			var stdout, stderr bytes.Buffer
+			code := runCommand(t.Context(), nil, &stdout, &stderr, c)
+			assert.Equal(t, ExitError, code)
+			assert.Contains(t, stderr.String(), "must set exactly one of Suite or Setup")
+			assert.Empty(t, stdout.String())
+		})
+	}
+}
+
+// TestRunRequiresManagedCleanup checks that a setup can only transfer the
+// run's resources when it supplies the action that releases them.
+func TestRunRequiresManagedCleanup(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "app")
+	require.NoError(t, os.WriteFile(bin, []byte("app binary"), 0o700))
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	c := testCommand(false)
+	c.Suite = nil
+	c.Setup = func(context.Context, map[string]candidate.Artifact) (eval.Suite, func() error, error) {
+		return eval.Suite{}, nil, nil
+	}
+	var stdout, stderr bytes.Buffer
+	code := runCommand(t.Context(), []string{"--artifact", "app=" + bin}, &stdout, &stderr, c)
+	assert.Equal(t, ExitError, code)
+	assert.Contains(t, stderr.String(), "returned no runtime close function")
+	assert.Empty(t, stdout.String())
 	assertEmptyDir(t, tmp)
 }
 
@@ -101,11 +149,11 @@ func TestRunFailsWhenTheArtifactStoreCannotBeRemoved(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, os.Chmod(tmp, 0o700)) })
 	c := testCommand(false)
 	build := c.Suite
-	c.Suite = func(ctx context.Context, pinned map[string]candidate.Artifact) (eval.Suite, func() error, error) {
+	c.Suite = func(pinned map[string]candidate.Artifact) (eval.Suite, error) {
 		// The store already exists inside tmp; a read-only tmp keeps it from
 		// being removed after the scenarios ran.
 		require.NoError(t, os.Chmod(tmp, 0o500))
-		return build(ctx, pinned)
+		return build(pinned)
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -126,13 +174,14 @@ func TestRunStopsTheSuiteBeforeUnpinning(t *testing.T) {
 	t.Setenv("TMPDIR", tmp)
 	c := testCommand(false)
 	build := c.Suite
-	c.Suite = func(ctx context.Context, pinned map[string]candidate.Artifact) (eval.Suite, func() error, error) {
-		suite, closeSuite, err := build(ctx, pinned)
-		return suite, func() error {
+	c.Suite = nil
+	c.Setup = func(_ context.Context, pinned map[string]candidate.Artifact) (eval.Suite, func() error, error) {
+		s, err := build(pinned)
+		return s, func() error {
 			entries, err := os.ReadDir(tmp)
 			assert.NoError(t, err)
 			assert.Len(t, entries, 1, "candidate artifacts are still pinned during runtime cleanup")
-			return errors.Join(closeSuite(), errors.New("simulator cleanup failed"))
+			return errors.New("simulator cleanup failed")
 		}, err
 	}
 	var stdout, stderr bytes.Buffer
@@ -147,7 +196,8 @@ func TestRunStopsTheSuiteBeforeUnpinning(t *testing.T) {
 
 func TestRunDescribesTheSuiteWithoutBinaries(t *testing.T) {
 	c := testCommand(false)
-	c.Suite = func(context.Context, map[string]candidate.Artifact) (eval.Suite, func() error, error) {
+	c.Suite = nil
+	c.Setup = func(context.Context, map[string]candidate.Artifact) (eval.Suite, func() error, error) {
 		panic("--describe must not build the runtime suite")
 	}
 	var stdout, stderr bytes.Buffer
@@ -176,7 +226,7 @@ func testCommand(failing bool) Command {
 				{ID: "hidden", Tags: []string{"holdout"}},
 			}}, nil
 		},
-		Suite: func(_ context.Context, pinned map[string]candidate.Artifact) (eval.Suite, func() error, error) {
+		Suite: func(pinned map[string]candidate.Artifact) (eval.Suite, error) {
 			scenario := func(id, tag string, passed bool) eval.Scenario {
 				return eval.Scenario{ID: id, Tags: []string{tag}, Timeout: time.Minute, Run: func(context.Context) (eval.Result, error) {
 					return eval.Result{
@@ -188,7 +238,7 @@ func testCommand(failing bool) Command {
 			return eval.Suite{ID: "starter", Scenarios: []eval.Scenario{
 				scenario("smoke", "smoke", true),
 				scenario("hidden", "holdout", !failing),
-			}}, func() error { return nil }, nil
+			}}, nil
 		},
 	}
 }
