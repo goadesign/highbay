@@ -334,7 +334,8 @@ page.close();
 		cp.changesWait, cp.changesPoll = 400*time.Millisecond, 20*time.Millisecond
 		user := asCaller(pageOwner, CallerUser)
 		card := buildableChange(t, cp, "verdict")
-		fixtureOpenBuild(t, cp, card, buildRolesBuilderAndTestWriter)
+		_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision})
+		require.NoError(t, err)
 		ps := startPageServer(t, cp)
 		ps.act("queue-siblings", func() {
 			refinedExamples := []*genhighbay.ExampleItem{{
@@ -370,6 +371,11 @@ const moveUp = () => page.$('.studio-workstreams-drawer .studio-change[data-chan
 await until(
   () => moveUp() && !moveUp().disabled && page.$('.studio-workstreams-drawer .studio-change[data-change-id="verdict"] .studio-queue-out'),
   "Workstreams did not list the queue with the updated revision of the change being built"
+);
+const listed = JSON.parse(page.sent("GET", "/changes").filter((r) => r.answer).at(-1).answer);
+expect(
+  listed.open_build?.change_id === "verdict" && listed.build_queue.some((item) => item.change_id === "verdict"),
+  "the change being built was not also queued: " + JSON.stringify({ open: listed.open_build, queue: listed.build_queue })
 );
 moveUp().click();
 await until(() => page.sent("PUT", "/builds/queue").length === 1, "reordering the queue did not send PUT /builds/queue");
