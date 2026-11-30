@@ -338,13 +338,20 @@ func (s *Server) teamResult(record Record, roles []teamRole, step string) *genhi
 }
 
 // resolveBuilderForService selects the registered Builder worker currently
-// assigned to serviceKey, consulting live assignment slice bindings first and
-// falling back to the persisted initial ServiceKey when assignments are unset.
+// assigned to serviceKey. When a live assignment reader is bound, its
+// WorkerSlices map is authoritative (empty or error fails closed so stale
+// assignments never authorize terminal or restart actions). Only when no live
+// assignment reader is configured does it fall back to observed or initial
+// persisted role bindings.
 func (s *Server) resolveBuilderForService(ctx context.Context, roles []teamRole, serviceKey string) (teamRole, bool) {
 	if serviceKey == "" {
 		return teamRole{}, false
 	}
-	if assignments, err := s.readAssignments(ctx); err == nil && len(assignments.WorkerSlices) > 0 {
+	if reader := s.team.assignments.Load(); reader != nil && *reader != nil {
+		assignments, err := (*reader)(ctx)
+		if err != nil {
+			return teamRole{}, false
+		}
 		for _, role := range roles {
 			if role.Role == "builder" && assignments.WorkerSlices[role.Handle] == serviceKey {
 				role.ServiceKey = serviceKey
@@ -353,7 +360,7 @@ func (s *Server) resolveBuilderForService(ctx context.Context, roles []teamRole,
 		}
 		return teamRole{}, false
 	}
-	if slices, known := s.team.observed.workerSlices(); known && len(slices) > 0 {
+	if slices, known := s.team.observed.workerSlices(); known {
 		for _, role := range roles {
 			if role.Role == "builder" && slices[role.Handle] == serviceKey {
 				role.ServiceKey = serviceKey

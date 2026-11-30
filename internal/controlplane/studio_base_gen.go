@@ -21,8 +21,6 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/propagation"
 	goa "goa.design/goa/v3/pkg"
-	"golang.org/x/mod/modfile"
-	"golang.org/x/mod/semver"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
@@ -192,58 +190,6 @@ func readContractClosureFromDir(modDir string) (map[string]string, error) {
 		return nil
 	})
 	return closure, err
-}
-
-// verifyPreservedGoModRequirements ensures an additive Studio slice
-// update_dependencies transition never drops or downgrades existing module
-// requirements or replaces present at prevBaseCommit (for example, runtime
-// libraries added earlier by sibling service slices).
-func verifyPreservedGoModRequirements(prevGoMod []byte, nextGoMod string) error {
-	prevFile, err := modfile.ParseLax("go.mod", prevGoMod, nil)
-	if err != nil {
-		return fmt.Errorf("parse previous base go.mod: %w", err)
-	}
-	nextFile, err := modfile.ParseLax("go.mod", []byte(nextGoMod), nil)
-	if err != nil {
-		return genhighbay.MakeUnprocessable(fmt.Errorf("parse updated go.mod: %w", err))
-	}
-	nextReq := make(map[string]string, len(nextFile.Require))
-	for _, r := range nextFile.Require {
-		if existing, ok := nextReq[r.Mod.Path]; !ok || semver.Compare(r.Mod.Version, existing) > 0 {
-			nextReq[r.Mod.Path] = r.Mod.Version
-		}
-	}
-	for _, r := range prevFile.Require {
-		got, ok := nextReq[r.Mod.Path]
-		if !ok {
-			return genhighbay.MakeUnprocessable(fmt.Errorf(
-				"update_dependencies on a Studio slice copy may only add runtime dependencies and cannot remove existing requirement %s %s (which may be used by sibling services)",
-				r.Mod.Path, r.Mod.Version,
-			))
-		}
-		if semver.IsValid(r.Mod.Version) && semver.IsValid(got) && semver.Compare(got, r.Mod.Version) < 0 {
-			return genhighbay.MakeUnprocessable(fmt.Errorf(
-				"update_dependencies on a Studio slice copy cannot downgrade existing requirement %s from %s to %s",
-				r.Mod.Path, r.Mod.Version, got,
-			))
-		}
-	}
-	nextReplace := make(map[string]string, len(nextFile.Replace))
-	for _, rep := range nextFile.Replace {
-		key := rep.Old.Path + "@" + rep.Old.Version
-		nextReplace[key] = rep.New.Path + "@" + rep.New.Version
-	}
-	for _, rep := range prevFile.Replace {
-		key := rep.Old.Path + "@" + rep.Old.Version
-		want := rep.New.Path + "@" + rep.New.Version
-		if nextReplace[key] != want {
-			return genhighbay.MakeUnprocessable(fmt.Errorf(
-				"update_dependencies on a Studio slice copy cannot alter existing replace directive for %s",
-				rep.Old.Path,
-			))
-		}
-	}
-	return nil
 }
 
 // syncOrUpdateSliceBranch moves refs/heads/<sliceBranch> from oldCommit to

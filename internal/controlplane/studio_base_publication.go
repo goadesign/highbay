@@ -5,14 +5,207 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"go/version"
+	"maps"
 	"slices"
 	"strings"
 
 	"go.opentelemetry.io/otel"
+	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/semver"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
+
+// verifyPreservedGoModRequirements ensures an additive Studio slice
+// update_dependencies transition preserves the module path, go version (no
+// downgrades), toolchain, godebug, exclude, retract, tool, ignore, and exact
+// replace directives (forbidding added, removed, altered, or duplicated
+// replaces), and never drops or downgrades existing module requirements.
+func verifyPreservedGoModRequirements(prevGoMod []byte, nextGoMod string) error {
+	prevFile, err := modfile.Parse("go.mod", prevGoMod, nil)
+	if err != nil {
+		return fmt.Errorf("parse previous base go.mod: %w", err)
+	}
+	nextFile, err := modfile.Parse("go.mod", []byte(nextGoMod), nil)
+	if err != nil {
+		return genhighbay.MakeUnprocessable(fmt.Errorf("parse updated go.mod: %w", err))
+	}
+	if prevFile.Module != nil && (nextFile.Module == nil || nextFile.Module.Mod.Path != prevFile.Module.Mod.Path) {
+		return genhighbay.MakeUnprocessable(errors.New(
+			"update_dependencies on a Studio slice copy cannot change the module path",
+		))
+	}
+	if prevFile.Go != nil {
+		if nextFile.Go == nil {
+			return genhighbay.MakeUnprocessable(errors.New(
+				"update_dependencies on a Studio slice copy cannot remove the go version directive",
+			))
+		}
+		if compareGoVersions(nextFile.Go.Version, prevFile.Go.Version) < 0 {
+			return genhighbay.MakeUnprocessable(fmt.Errorf(
+				"update_dependencies on a Studio slice copy cannot downgrade go version from %s to %s",
+				prevFile.Go.Version, nextFile.Go.Version,
+			))
+		}
+	}
+	prevToolchain := ""
+	if prevFile.Toolchain != nil {
+		prevToolchain = prevFile.Toolchain.Name
+	}
+	nextToolchain := ""
+	if nextFile.Toolchain != nil {
+		nextToolchain = nextFile.Toolchain.Name
+	}
+	if nextToolchain != prevToolchain {
+		return genhighbay.MakeUnprocessable(errors.New(
+			"update_dependencies on a Studio slice copy cannot change the toolchain directive",
+		))
+	}
+	if err := verifyExactGoModDirectives(prevFile, nextFile); err != nil {
+		return err
+	}
+	nextReq := make(map[string]string, len(nextFile.Require))
+	for _, r := range nextFile.Require {
+		if existing, ok := nextReq[r.Mod.Path]; !ok || semver.Compare(r.Mod.Version, existing) > 0 {
+			nextReq[r.Mod.Path] = r.Mod.Version
+		}
+	}
+	for _, r := range prevFile.Require {
+		got, ok := nextReq[r.Mod.Path]
+		if !ok {
+			return genhighbay.MakeUnprocessable(fmt.Errorf(
+				"update_dependencies on a Studio slice copy may only add runtime dependencies and cannot remove existing requirement %s %s (which may be used by sibling services)",
+				r.Mod.Path, r.Mod.Version,
+			))
+		}
+		if semver.IsValid(r.Mod.Version) && semver.IsValid(got) && semver.Compare(got, r.Mod.Version) < 0 {
+			return genhighbay.MakeUnprocessable(fmt.Errorf(
+				"update_dependencies on a Studio slice copy cannot downgrade existing requirement %s from %s to %s",
+				r.Mod.Path, r.Mod.Version, got,
+			))
+		}
+	}
+	prevReplace := make(map[string]string, len(prevFile.Replace))
+	for _, rep := range prevFile.Replace {
+		key := rep.Old.Path + "@" + rep.Old.Version
+		prevReplace[key] = rep.New.Path + "@" + rep.New.Version
+	}
+	nextReplace := make(map[string]string, len(nextFile.Replace))
+	for _, rep := range nextFile.Replace {
+		key := rep.Old.Path + "@" + rep.Old.Version
+		if _, dup := nextReplace[key]; dup {
+			return genhighbay.MakeUnprocessable(fmt.Errorf(
+				"update_dependencies on a Studio slice copy cannot declare duplicate replace directive for %s",
+				rep.Old.Path,
+			))
+		}
+		nextReplace[key] = rep.New.Path + "@" + rep.New.Version
+	}
+	if len(nextReplace) != len(prevReplace) {
+		for _, rep := range nextFile.Replace {
+			key := rep.Old.Path + "@" + rep.Old.Version
+			if _, existed := prevReplace[key]; !existed {
+				return genhighbay.MakeUnprocessable(fmt.Errorf(
+					"update_dependencies on a Studio slice copy cannot add replace directive for %s",
+					rep.Old.Path,
+				))
+			}
+		}
+	}
+	for _, rep := range prevFile.Replace {
+		key := rep.Old.Path + "@" + rep.Old.Version
+		want := rep.New.Path + "@" + rep.New.Version
+		if nextReplace[key] != want {
+			return genhighbay.MakeUnprocessable(fmt.Errorf(
+				"update_dependencies on a Studio slice copy cannot alter existing replace directive for %s",
+				rep.Old.Path,
+			))
+		}
+	}
+	return nil
+}
+
+// compareGoVersions compares two go.mod Go version strings ("1.24", "1.24rc1",
+// "1.27.3") using stdlib go/version ordering.
+func compareGoVersions(a, b string) int {
+	ga := "go" + strings.TrimPrefix(a, "go")
+	gb := "go" + strings.TrimPrefix(b, "go")
+	return version.Compare(ga, gb)
+}
+
+// verifyExactGoModDirectives ensures godebug, exclude, retract, tool, and
+// ignore directives in nextFile match prevFile exactly so additive slice
+// updates cannot affect sibling services through non-require directives.
+func verifyExactGoModDirectives(prevFile, nextFile *modfile.File) error {
+	prevDebug := make(map[string]int, len(prevFile.Godebug))
+	for _, g := range prevFile.Godebug {
+		prevDebug[g.Key+"="+g.Value]++
+	}
+	nextDebug := make(map[string]int, len(nextFile.Godebug))
+	for _, g := range nextFile.Godebug {
+		nextDebug[g.Key+"="+g.Value]++
+	}
+	if !maps.Equal(prevDebug, nextDebug) {
+		return genhighbay.MakeUnprocessable(errors.New(
+			"update_dependencies on a Studio slice copy cannot alter godebug directives",
+		))
+	}
+	prevExcl := make(map[string]int, len(prevFile.Exclude))
+	for _, e := range prevFile.Exclude {
+		prevExcl[e.Mod.Path+"@"+e.Mod.Version]++
+	}
+	nextExcl := make(map[string]int, len(nextFile.Exclude))
+	for _, e := range nextFile.Exclude {
+		nextExcl[e.Mod.Path+"@"+e.Mod.Version]++
+	}
+	if !maps.Equal(prevExcl, nextExcl) {
+		return genhighbay.MakeUnprocessable(errors.New(
+			"update_dependencies on a Studio slice copy cannot alter exclude directives",
+		))
+	}
+	prevRetr := make(map[string]int, len(prevFile.Retract))
+	for _, r := range prevFile.Retract {
+		prevRetr[r.Low+".."+r.High]++
+	}
+	nextRetr := make(map[string]int, len(nextFile.Retract))
+	for _, r := range nextFile.Retract {
+		nextRetr[r.Low+".."+r.High]++
+	}
+	if !maps.Equal(prevRetr, nextRetr) {
+		return genhighbay.MakeUnprocessable(errors.New(
+			"update_dependencies on a Studio slice copy cannot alter retract directives",
+		))
+	}
+	prevTool := make(map[string]int, len(prevFile.Tool))
+	for _, t := range prevFile.Tool {
+		prevTool[t.Path]++
+	}
+	nextTool := make(map[string]int, len(nextFile.Tool))
+	for _, t := range nextFile.Tool {
+		nextTool[t.Path]++
+	}
+	if !maps.Equal(prevTool, nextTool) {
+		return genhighbay.MakeUnprocessable(errors.New(
+			"update_dependencies on a Studio slice copy cannot alter tool directives",
+		))
+	}
+	prevIgnore := make(map[string]int, len(prevFile.Ignore))
+	for _, ig := range prevFile.Ignore {
+		prevIgnore[ig.Path]++
+	}
+	nextIgnore := make(map[string]int, len(nextFile.Ignore))
+	for _, ig := range nextFile.Ignore {
+		nextIgnore[ig.Path]++
+	}
+	if !maps.Equal(prevIgnore, nextIgnore) {
+		return genhighbay.MakeUnprocessable(errors.New(
+			"update_dependencies on a Studio slice copy cannot alter ignore directives",
+		))
+	}
+	return nil
+}
 
 // publishPendingStudioBase serializes the immutable ref write with DropBuild,
 // which records the refs that exist when the build is dropped.

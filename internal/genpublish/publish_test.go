@@ -251,3 +251,76 @@ func TestPublishExternalClientScaffoldOnlyCreates(t *testing.T) {
 	assert.Equal(t, edited, after[client])
 	assert.NotContains(t, after, mock)
 }
+
+// TestPublishExternalMocks verifies that PublishExternalMocks updates only
+// generated services/<svc>/clients/<ext>/mocks/mock_gen.go files without
+// touching gen/ or gen/highbay_manifest.json, rejects non-mock paths, and
+// refuses to overwrite a handwritten mock lacking Highbay provenance.
+func TestPublishExternalMocks(t *testing.T) {
+	dir, root := moduleRoot(t)
+	const mock = "services/orders/clients/payments/mocks/mock_gen.go"
+	initial := maps.Clone(generatedFiles)
+	initial[mock] = []byte("package mocks\n\n// v1\n")
+	_, err := Publish(t.Context(), root, initial)
+	require.NoError(t, err)
+	beforeAll := files(t, dir, ".")
+
+	// 1. Updating a generated mock leaves gen/ and gen/highbay_manifest.json untouched.
+	res, err := PublishExternalMocks(t.Context(), root, map[string][]byte{
+		mock: []byte("package mocks\n\n// v2\n"),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, []string{mock}, res.WrittenFiles)
+	afterAll := files(t, dir, ".")
+	assert.Equal(t, goMarker+"package mocks\n\n// v2\n", afterAll[mock])
+	assert.Equal(t, beforeAll[ownedManifest], afterAll[ownedManifest])
+	assert.Equal(t, beforeAll["gen/service.go"], afterAll["gen/service.go"])
+
+	// 2. Non-mock paths are rejected before touching disk.
+	_, err = PublishExternalMocks(t.Context(), root, map[string][]byte{
+		"gen/service.go": []byte("package gen\n"),
+	})
+	require.ErrorContains(t, err, "outside generated external client mock paths")
+	_, err = PublishExternalMocks(t.Context(), root, map[string][]byte{
+		"services/orders/clients/payments/client.go": []byte("package payments\n"),
+	})
+	require.ErrorContains(t, err, "outside generated external client mock paths")
+
+	// 3. Handwritten mock lacking Highbay provenance marker is refused.
+	require.NoError(t, root.WriteFile(mock, []byte("package mocks\n\n// handwritten\n"), 0o600))
+	_, err = PublishExternalMocks(t.Context(), root, map[string][]byte{
+		mock: []byte("package mocks\n\n// v3\n"),
+	})
+	require.ErrorIs(t, err, ErrHandwrittenOutput)
+	require.ErrorContains(t, err, "without Highbay generation provenance")
+	assert.Equal(t, "package mocks\n\n// handwritten\n", files(t, dir, ".")[mock])
+
+	// 4. Symlink and directory obstructions at destination mock are refused with
+	// ErrInvalidOutputTarget without touching targets.
+	outside := filepath.Join(t.TempDir(), "secret.go")
+	require.NoError(t, os.WriteFile(outside, []byte(goMarker+"package secret\n"), 0o600))
+	require.NoError(t, root.Remove(mock))
+	require.NoError(t, os.Symlink(outside, filepath.Join(dir, filepath.FromSlash(mock))))
+	_, err = PublishExternalMocks(t.Context(), root, map[string][]byte{
+		mock: []byte("package mocks\n\n// symlink-overwrite\n"),
+	})
+	require.ErrorIs(t, err, ErrInvalidOutputTarget)
+	outsideAfter, readErr := os.ReadFile(outside)
+	require.NoError(t, readErr)
+	assert.Equal(t, goMarker+"package secret\n", string(outsideAfter))
+	require.NoError(t, root.Remove(mock))
+	require.NoError(t, root.Mkdir(mock, 0o700))
+	_, err = PublishExternalMocks(t.Context(), root, map[string][]byte{
+		mock: []byte("package mocks\n\n// dir-overwrite\n"),
+	})
+	require.ErrorIs(t, err, ErrInvalidOutputTarget)
+
+	// 5. Empty map returns cleanly; canceled context is refused even on empty map.
+	emptyRes, err := PublishExternalMocks(t.Context(), root, map[string][]byte{})
+	require.NoError(t, err)
+	assert.Empty(t, emptyRes.WrittenFiles)
+	canceledCtx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err = PublishExternalMocks(canceledCtx, root, map[string][]byte{})
+	require.ErrorIs(t, err, context.Canceled)
+}

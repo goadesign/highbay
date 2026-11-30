@@ -671,7 +671,7 @@ func TestStudioFixturesConformToGeneratedHTTPDecoders(t *testing.T) {
 	require.NoError(t, err)
 	var jsonNames []string
 	for _, entry := range entries {
-		if filepath.Ext(entry.Name()) == ".json" {
+		if filepath.Ext(entry.Name()) == ".json" && !strings.HasSuffix(entry.Name(), ".workspace.json") {
 			jsonNames = append(jsonNames, entry.Name())
 		}
 	}
