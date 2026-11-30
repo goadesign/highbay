@@ -83,6 +83,9 @@ type (
 		// verification settings, so check_project and update_dependencies
 		// include eval/.
 		StoredEvaluator bool `json:"stored_evaluator,omitempty"`
+		// SliceServiceKey scopes check_project package targets to services/<key>/
+		// and shared non-service packages when checking a Studio service slice.
+		SliceServiceKey string `json:"slice_service_key,omitempty"`
 		// TraceContext carries the W3C trace context of serve's request span,
 		// so the helper's spans are its children.
 		TraceContext map[string]string `json:"trace_context"`
@@ -294,6 +297,7 @@ func openCheckHelperOperation(spec checkHelperSpec, runner *candidate.ContainerR
 		goProxyEnv:      spec.GoProxyEnv,
 		moduleCacheDir:  spec.ModuleCacheDir,
 		storedEvaluator: spec.StoredEvaluator,
+		sliceServiceKey: spec.SliceServiceKey,
 	}
 	return op, os.NewFile(checkHelperDirFD, spec.Dir), nil
 }
@@ -349,19 +353,25 @@ func (e *engineUnavailableError) Unwrap() error { return e.ServiceError }
 // service error unchanged. Source copying and manifest publication stay in the
 // builder's copy rather than the user's project.
 func (c *ControlPlane) runCheckHelper(ctx context.Context, tool string) (res checkHelperResult, retErr error) {
+	principal, ok := PrincipalFromContext(ctx)
+	if !ok {
+		return checkHelperResult{}, errors.New("authenticated principal is required")
+	}
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
 	wsDir := c.activeWorkspaceDir
 	if err := ctx.Err(); err != nil {
 		return checkHelperResult{}, err
 	}
-	select {
-	case c.builderCopyTurn <- struct{}{}:
-	default:
-		return checkHelperResult{}, genhighbay.MakeWorkingCopyBusy(fmt.Errorf("The builder's working copy is in use; call %s again when the current operation finishes.", tool))
+	slot, releaseTurn, turnErr := c.acquireBuilderCallerTurn(
+		principal,
+		fmt.Sprintf("The builder's working copy is in use; call %s again when the current operation finishes.", tool),
+	)
+	if turnErr != nil {
+		return checkHelperResult{}, turnErr
 	}
-	defer func() { <-c.builderCopyTurn }()
-	ready, err := c.builderCopyReady(ctx, wsDir, tool)
+	defer releaseTurn()
+	ready, err := c.builderCopyReadyForSlot(ctx, wsDir, tool, slot)
 	if err != nil {
 		return checkHelperResult{}, err
 	}
@@ -393,6 +403,7 @@ func (c *ControlPlane) runCheckHelper(ctx context.Context, tool string) (res che
 		ModuleCacheDir:  c.checkModuleCacheDir,
 		CheckTimeout:    c.checkTimeout,
 		StoredEvaluator: c.storedEvaluator(),
+		SliceServiceKey: ready.sliceServiceKey,
 		TraceContext:    map[string]string{},
 	}
 	propagation.TraceContext{}.Inject(ctx, propagation.MapCarrier(spec.TraceContext))
@@ -400,7 +411,12 @@ func (c *ControlPlane) runCheckHelper(ctx context.Context, tool string) (res che
 	if err == nil && result.Check != nil {
 		// The verdict belongs to the build whose copy was just checked, and
 		// is saved before the copy's turn passes to another check.
-		c.recordBuilderCheck(ctx, ready.build.file.StartedAt, result.Check.Passed)
+		c.recordStudioSliceCheck(ctx, ready, result.Check)
+	}
+	if err == nil && result.Update != nil {
+		if baseErr := c.finishStudioDependencyUpdate(ctx, ready, result.Update); baseErr != nil {
+			return checkHelperResult{}, baseErr
+		}
 	}
 	return result, err
 }

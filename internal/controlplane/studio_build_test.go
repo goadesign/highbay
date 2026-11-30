@@ -1,0 +1,899 @@
+// This file tests 4-layer System Studio build lifecycle invariants:
+// immutable highbay/base-<n>-g0 synthesis, 1-worker (|S| == 1..2) sequential
+// slice pulls, min(|S|, 4) (|S| >= 3) parallel Builder worker slots, working-tree
+// vs. commit slice checks and path ownership, g0 -> g1 UpdateDependencies with
+// dirty-tree protection, checked-slice transplantation, DesignDeps invariance
+// refusal, PendingBaseGen startup crash recovery, and |S| == 0 Tester-only builds.
+package controlplane
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	goa "goa.design/goa/v3/pkg"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/designversion"
+	"github.com/goadesign/highbay/internal/testmodule"
+	"github.com/goadesign/highbay/internal/testwriter"
+	"github.com/goadesign/highbay/verify/candidate"
+)
+
+type (
+	// sharedStudioBuildSeed caches a tidied minimal multi-service 4-layer Studio
+	// starter module and its evaluated SystemEvaluation so Studio build tests run
+	// real Git + EvaluateSystem + Generate without repeating network/tidy cost.
+	sharedStudioBuildSeed struct {
+		// once guards one-time construction.
+		once sync.Once
+		// err records any setup failure.
+		err error
+		// entries holds the initial starter repository tree (go.mod, go.sum, eval/go.mod, eval/go.sum).
+		entries []cachedFixtureTreeEntry
+		// goMod and goSum hold the tidied root manifests.
+		goMod, goSum string
+		// twoSvcFiles and twoSvcEval hold a 2-service (alpha, beta) Studio design.
+		twoSvcFiles map[string]string
+		twoSvcEval  *designeval.SystemEvaluation
+		twoSvcDeps  map[string]string
+		// fiveSvcFiles and fiveSvcEval hold a 5-service (s1..s5) Studio design.
+		fiveSvcFiles map[string]string
+		fiveSvcEval  *designeval.SystemEvaluation
+		fiveSvcDeps  map[string]string
+	}
+
+	// studioTeamTracker wraps teamServiceFixture to record registered BuildFolders and populate handles.
+	studioTeamTracker struct {
+		*teamServiceFixture
+		// mu guards registered.
+		mu sync.Mutex
+		// registered holds the latest BuildFolders passed to RegisterBuildRoles.
+		registered BuildFolders
+	}
+)
+
+var studioBuildSeed sharedStudioBuildSeed
+
+// TestStudioBuildTwoServicesSequentialAndOwnership verifies that |S| == 2
+// registers 1 sequential Builder worker (.highbay-build) + Tester (.highbay-tests),
+// enforces slice path ownership, distinguishes uncommitted working-tree checks
+// from committed slice proofs, pulls the queued second slice automatically, and
+// assembles highbay/build-<n>.
+func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
+	installFakeDocker(t)
+	daemon := newFakeDockerDaemon(t)
+	t.Setenv("DOCKER_HOST", daemon.hostURI)
+
+	repo, team, cp := newStudioBuildHarness(t)
+	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
+
+	twoFiles, twoEval, twoDeps, goMod := studioTwoServiceDesign(t)
+	card := confirmStudioChange(t, cp, "chg-two-svc", head, twoFiles, goMod, twoDeps, twoEval)
+
+	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
+	startRes, err := cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+		ChangeID:        card.ChangeID,
+		RequestRevision: card.RequestRevision,
+	})
+	require.NoError(t, err)
+	require.NotNil(t, startRes.Build.BaseGeneration)
+	assert.Equal(t, 0, *startRes.Build.BaseGeneration)
+	require.Len(t, startRes.Build.Slices, 2)
+	assert.Equal(t, "alpha", startRes.Build.Slices[0].ServiceKey)
+	assert.Equal(t, "active", startRes.Build.Slices[0].State)
+	assert.Equal(t, "beta", startRes.Build.Slices[1].ServiceKey)
+	assert.Equal(t, "queued", startRes.Build.Slices[1].State)
+
+	// Verify 1 Builder worker (slot 0) + Tester were registered.
+	var sliceRegs SliceBuilders
+	require.IsType(t, SliceBuilders{}, team.lastRegisteredFolders())
+	sliceRegs = team.lastRegisteredFolders().(SliceBuilders)
+	require.Len(t, sliceRegs.Builders, 1)
+	assert.Equal(t, 0, sliceRegs.Builders[0].Slot)
+	assert.NotEmpty(t, sliceRegs.TestWriterFolder)
+
+	// Verify highbay/base-1-g0 exists and Tester copy starts on g0.
+	g0 := strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testwriter.BaseBranch(1, 0)))
+	assert.NotEqual(t, head, g0)
+	testsCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "tester", Kind: CallerTestWriter})
+	twAssign, err := cp.GetTestWriterAssignment(testsCtx, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, g0, strings.TrimSpace(productionBuildGit(t, twAssign.WorkingFolder, "rev-parse", "HEAD")))
+
+	builderCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "builder", Kind: CallerBuilder})
+	assign1, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	require.NotNil(t, assign1.ServiceKey)
+	assert.Equal(t, "alpha", *assign1.ServiceKey)
+	assert.Equal(t, testwriter.SliceBranch(1, "alpha"), *assign1.SliceBranch)
+	assert.Equal(t, 0, *assign1.BaseGeneration)
+	assert.Nil(t, assign1.AssembledCommit)
+
+	// 1. Disallowed working-tree edit (cmd/alpha/main.go) fails CheckProject!
+	mainPath := filepath.Join(assign1.WorkingFolder, "services", "alpha", "cmd", "alpha", "main.go")
+	origMain, mainReadErr := os.ReadFile(mainPath)
+	hadMain := mainReadErr == nil
+	require.NoError(t, os.MkdirAll(filepath.Dir(mainPath), 0o700))
+	require.NoError(t, os.WriteFile(mainPath, append(origMain, []byte("package main\n// mutated\n")...), 0o600))
+	badCheck, err := cp.CheckProject(builderCtx)
+	require.NoError(t, err)
+	assert.False(t, badCheck.Passed)
+	assert.Contains(t, badCheck.Message, "Slice ownership check failed")
+	assert.Contains(t, badCheck.Message, "services/alpha/cmd/alpha/main.go")
+	if hadMain {
+		require.NoError(t, os.WriteFile(mainPath, origMain, 0o600))
+	} else {
+		require.NoError(t, os.RemoveAll(filepath.Join(assign1.WorkingFolder, "services", "alpha", "cmd")))
+	}
+
+	// 2. Valid uncommitted edit in services/alpha/handler.go passes working-tree check
+	// without sealing SliceCommit yet.
+	alphaHandler := filepath.Join(assign1.WorkingFolder, "services", "alpha", "handler.go")
+	require.NoError(t, os.WriteFile(alphaHandler, []byte("package alpha\n\nconst Ready = true\n"), 0o600))
+	wtCheck, err := cp.CheckProject(builderCtx)
+	require.NoError(t, err)
+	assert.True(t, wtCheck.Passed)
+	assert.Contains(t, wtCheck.Message, "uncommitted file(s) remain")
+
+	// Verify slice target scoping passed ./services/alpha/... (never ./services/beta/...).
+	lastArgs := daemon.lastTestArgs()
+	assert.Contains(t, lastArgs, "./services/alpha/...")
+	assert.NotContains(t, lastArgs, "./...")
+
+	// 3. Commit on highbay/build-1-alpha and call CheckProject -> seals alpha and claims queued beta!
+	productionBuildGit(t, assign1.WorkingFolder, "add", "services/alpha/handler.go")
+	productionBuildGit(t, assign1.WorkingFolder, "commit", "-m", "Implement alpha")
+	sealedAlpha, err := cp.CheckProject(builderCtx)
+	require.NoError(t, err)
+	assert.True(t, sealedAlpha.Passed)
+	assert.Contains(t, sealedAlpha.Message, `Assigned next queued slice "beta"`)
+
+	// 4. GetBuilderAssignment switches .highbay-build to highbay/build-1-beta.
+	assign2, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	require.NotNil(t, assign2.ServiceKey)
+	assert.Equal(t, "beta", *assign2.ServiceKey)
+	assert.Equal(t, testwriter.SliceBranch(1, "beta"), *assign2.SliceBranch)
+
+	betaHandler := filepath.Join(assign2.WorkingFolder, "services", "beta", "handler.go")
+	require.NoError(t, os.WriteFile(betaHandler, []byte("package beta\n\nconst Ready = true\n"), 0o600))
+	productionBuildGit(t, assign2.WorkingFolder, "add", "services/beta/handler.go")
+	productionBuildGit(t, assign2.WorkingFolder, "commit", "-m", "Implement beta")
+
+	sealedBeta, err := cp.CheckProject(builderCtx)
+	require.NoError(t, err)
+	assert.True(t, sealedBeta.Passed)
+	assert.Contains(t, sealedBeta.Message, "assembled candidate commit")
+
+	finalAssign, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	require.NotNil(t, finalAssign.AssembledCommit)
+	assembled := *finalAssign.AssembledCommit
+	assert.Equal(t, assembled, strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testwriter.BuilderRole.Branch(1))))
+	assert.Contains(t, productionBuildGit(t, repo, "show", assembled+":services/alpha/handler.go"), "const Ready = true")
+	assert.Contains(t, productionBuildGit(t, repo, "show", assembled+":services/beta/handler.go"), "const Ready = true")
+}
+
+// TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery verifies:
+//   - |S| == 5 spawns min(|S|, 4) = 4 parallel Builder workers (.highbay-build-1..4)
+//     with s5 queued and pulled automatically by the first finishing worker;
+//   - g0 -> g1 UpdateDependencies: transplants already-"checked" s1 onto g1,
+//     rebases clean active caller s3 onto g1, leaves dirty active s2 worktree
+//     untouched with CopyOffBranch recovery prose until committed, and rejects
+//     DesignDeps-changing manifest edits;
+//   - PendingBaseGen startup crash recovery reconciles highbay/base-<n>-g<k+1>.
+func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
+	installFakeDocker(t)
+	var tidyMutate func(workDir string)
+	daemon := newFakeDockerDaemon(t)
+	daemon.onStart = func(c *recordedContainer) (string, string, int) {
+		if len(c.Args) >= 2 && c.Args[0] == "mod" && c.Args[1] == "tidy" && tidyMutate != nil {
+			for _, m := range c.Mounts {
+				if !m.ReadOnly && m.Target != containerModCache {
+					tidyMutate(m.Source)
+				}
+			}
+		}
+		return "", "", 0
+	}
+	t.Setenv("DOCKER_HOST", daemon.hostURI)
+
+	repo, team, cp := newStudioBuildHarness(t)
+	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	fiveFiles, fiveEval, fiveDeps, goMod := studioFiveServiceDesign(t)
+	card := confirmStudioChange(t, cp, "chg-five-svc", head, fiveFiles, goMod, fiveDeps, fiveEval)
+
+	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
+	startRes, err := cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+		ChangeID:        card.ChangeID,
+		RequestRevision: card.RequestRevision,
+	})
+	require.NoError(t, err)
+	require.Len(t, startRes.Build.Slices, 5)
+
+	sliceRegs, ok := team.lastRegisteredFolders().(SliceBuilders)
+	require.True(t, ok)
+	require.Len(t, sliceRegs.Builders, 4, "|S| == 5 must register min(5, 4) == 4 parallel Builder slots")
+	for i := 0; i < 4; i++ {
+		assert.Equal(t, i+1, sliceRegs.Builders[i].Slot)
+		assert.Equal(t, "active", startRes.Build.Slices[i].State)
+	}
+	assert.Equal(t, "queued", startRes.Build.Slices[4].State)
+
+	bCtx := func(slot int) context.Context {
+		return WithPrincipal(t.Context(), Principal{
+			ID:       studioOwner,
+			CallerID: fmt.Sprintf("builder-%d", slot),
+			Kind:     CallerBuilder,
+		})
+	}
+
+	// All 4 parallel slots join their initial slice branches (s1..s4).
+	assigns := make([]*genhighbay.BuilderAssignment, 5)
+	for slot := 1; slot <= 4; slot++ {
+		a, aErr := cp.GetBuilderAssignment(bCtx(slot), &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+		require.NoError(t, aErr)
+		assigns[slot] = a
+		assert.Equal(t, fmt.Sprintf("s%d", slot), *a.ServiceKey)
+	}
+
+	// Slot 1 finishes s1 -> automatically claims queued s5!
+	commitSliceWork(t, assigns[1].WorkingFolder, "s1", "v1")
+	chk1, err := cp.CheckProject(bCtx(1))
+	require.NoError(t, err)
+	assert.True(t, chk1.Passed)
+	assert.Contains(t, chk1.Message, `Assigned next queued slice "s5"`)
+
+	assignS5, err := cp.GetBuilderAssignment(bCtx(1), &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, "s5", *assignS5.ServiceKey)
+
+	// Slot 2 has uncommitted dirty work in .highbay-build-2!
+	dirtyFile := filepath.Join(assigns[2].WorkingFolder, "services", "s2", "dirty.go")
+	require.NoError(t, os.WriteFile(dirtyFile, []byte("package s2\n// uncommitted work\n"), 0o600))
+
+	// 1. Slot 3 attempts UpdateDependencies that alters DesignDeps (goa.design/model version) -> REFUSED & restored!
+	tidyMutate = func(srcDir string) {
+		modFile := filepath.Join(srcDir, "go.mod")
+		raw, rErr := os.ReadFile(modFile)
+		if rErr == nil {
+			mutated := strings.Replace(string(raw), "goa.design/model ", "goa.design/model v0.0.0-invalid ", 1)
+			require.NoError(t, os.WriteFile(modFile, []byte(mutated), 0o600))
+		}
+	}
+	_, err = cp.UpdateDependencies(bCtx(3))
+	require.Error(t, err, "manifest altering DesignDeps must be rejected")
+	liveModAfterReject, err := os.ReadFile(filepath.Join(assigns[3].WorkingFolder, "go.mod"))
+	require.NoError(t, err)
+	assert.NotContains(t, string(liveModAfterReject), "v0.0.0-invalid", "rejected manifest must be restored to g0")
+
+	// 2. Slot 3 runs valid UpdateDependencies (tidying go.mod comment/formatting without changing DesignDeps) -> advances g0 -> g1!
+	tidyMutate = func(srcDir string) {
+		modFile := filepath.Join(srcDir, "go.mod")
+		raw, rErr := os.ReadFile(modFile)
+		if rErr == nil {
+			require.NoError(t, os.WriteFile(modFile, append(raw, []byte("\n// runtime tidy g1\n")...), 0o600))
+		}
+	}
+	updRes, err := cp.UpdateDependencies(bCtx(3))
+	tidyMutate = nil
+	require.NoError(t, err)
+	assert.Contains(t, updRes.FilesWritten, "go.mod")
+
+	buildAfterG1, err := cp.GetBuild(userCtx, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	startedG1, ok := buildAfterG1.Build.AsStarted()
+	require.True(t, ok)
+	require.NotNil(t, startedG1.BaseGeneration)
+	assert.Equal(t, 1, *startedG1.BaseGeneration)
+	g1 := strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testwriter.BaseBranch(1, 1)))
+	assert.Equal(t, "checked", startedG1.Slices[0].State, "checked s1 must be transplanted and re-verified onto g1")
+	assert.Equal(t, 1, startedG1.Slices[0].BaseGeneration)
+
+	// 3. Slot 2 (dirty .highbay-build-2) calls CheckProject -> refused with CopyOffBranch, dirty file untouched!
+	_, err = cp.CheckProject(bCtx(2))
+	var offBranch *genhighbay.CopyOffBranch
+	require.ErrorAs(t, err, &offBranch)
+	assert.Contains(t, offBranch.Message, "Highbay left your working copy untouched")
+	stillDirty, err := os.ReadFile(dirtyFile)
+	require.NoError(t, err)
+	assert.Equal(t, "package s2\n// uncommitted work\n", string(stillDirty))
+
+	// Slot 2 commits dirty.go, then CheckProject rebases s2 onto g1 and seals s2!
+	productionBuildGit(t, assigns[2].WorkingFolder, "add", "services/s2/dirty.go")
+	productionBuildGit(t, assigns[2].WorkingFolder, "commit", "-m", "Implement s2")
+	chk2, err := cp.CheckProject(bCtx(2))
+	require.NoError(t, err)
+	assert.True(t, chk2.Passed)
+
+	// Finish s3, s4, and s5 across slots 3, 4, and 1 -> candidate assembled on g1!
+	commitSliceWork(t, assigns[3].WorkingFolder, "s3", "v1")
+	chk3, err := cp.CheckProject(bCtx(3))
+	require.NoError(t, err)
+	assert.True(t, chk3.Passed)
+
+	// Non-verifier finished slots (slot 2 and slot 3) report zero remaining assignments while s4/s5 run.
+	list2, err := cp.ListBuilderAssignments(bCtx(2))
+	require.NoError(t, err)
+	assert.Empty(t, list2.Assignments)
+
+	commitSliceWork(t, assigns[4].WorkingFolder, "s4", "v1")
+	chk4, err := cp.CheckProject(bCtx(4))
+	require.NoError(t, err)
+	assert.True(t, chk4.Passed)
+
+	commitSliceWork(t, assignS5.WorkingFolder, "s5", "v1")
+	chk5, err := cp.CheckProject(bCtx(1))
+	require.NoError(t, err)
+	assert.True(t, chk5.Passed)
+	assert.Contains(t, chk5.Message, "assembled candidate commit")
+
+	finalS1, err := cp.GetBuilderAssignment(bCtx(1), &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	require.NotNil(t, finalS1.AssembledCommit)
+	anc, err := buildCommitInHistory(t.Context(), repo, g1, *finalS1.AssembledCommit)
+	require.NoError(t, err)
+	assert.True(t, anc, "assembled candidate commit must descend from g1")
+
+	// 4. Simulate interrupted PendingBaseGen (g2) before server crash and verify startup reconciliation.
+	cardsDir := cp.cards.dir
+	cp.mu.Lock()
+	saved, found, err := cp.cards.loadOpenBuild()
+	require.NoError(t, err)
+	require.True(t, found)
+	saved.PendingBaseGen = &pendingBaseGeneration{
+		Generation: 2,
+		GoMod:      saved.GoMod + "// recovered g2\n",
+	}
+	require.NoError(t, cp.cards.saveOpenBuild(saved))
+	cp.mu.Unlock()
+	require.NoError(t, cp.Close())
+
+	reopened, err := New(Options{
+		CardsDir:      cardsDir,
+		WorkspaceDir:  repo,
+		Team:          &TeamBinding{Owner: studioOwner, Service: team},
+		Checker:       candidate.NewContainerRunner(),
+		CheckHelper:   testCheckHelper(t),
+		CheckTimeout:  3 * time.Minute,
+		BuildCacheDir: os.Getenv("HIGHBAY_TEST_BUILD_CACHE"),
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, reopened.Close()) })
+
+	reconciledBuild, err := reopened.GetBuild(userCtx, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	startedG2, ok := reconciledBuild.Build.AsStarted()
+	require.True(t, ok)
+	require.NotNil(t, startedG2.BaseGeneration)
+	assert.Equal(t, 2, *startedG2.BaseGeneration)
+	assert.NotEmpty(t, strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testwriter.BaseBranch(1, 2))))
+}
+
+// TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal verifies:
+// - Day-2 1-service Small Change (docs/design/alpha.md + Example) derives S = ["alpha"] (|S| == 1);
+// - Flow/Example-only change (|S| == 0) starts a TestWriterOnly build with 0 Builders and AssembledCommit == g0;
+// - Unchanged Studio design + flows/examples refuses StartBuild cleanly.
+func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
+	t.Parallel()
+
+	repo, team, cp := newStudioBuildHarness(t)
+	starterHead := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	twoFiles, twoEval, twoDeps, goMod := studioTwoServiceDesign(t)
+	baseManifests := map[string]string{"go.mod": goMod, "go.sum": studioBuildSeed.goSum}
+
+	// Confirm zeroCard while repo is still at starterHead, then commit twoFiles
+	// directly onto repo HEAD so StartBuild sees zero diff from HEAD!
+	zeroCard := confirmStudioChange(t, cp, "chg-zero-diff", starterHead, twoFiles, goMod, twoDeps, twoEval)
+
+	for rel, content := range twoFiles {
+		full := filepath.Join(repo, filepath.FromSlash(rel))
+		require.NoError(t, os.MkdirAll(filepath.Dir(full), 0o700))
+		require.NoError(t, os.WriteFile(full, []byte(content), 0o600))
+	}
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.mod"), []byte(goMod), 0o600))
+	productionBuildGit(t, repo, "add", ".")
+	productionBuildGit(t, repo, "commit", "-m", "Commit Day-1 two-service baseline")
+	day1Head := productionBuildGit(t, repo, "rev-parse", "HEAD")
+
+	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
+
+	// 1. Zero-diff Studio card relative to current HEAD refuses StartBuild cleanly!
+	_, err := cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+		ChangeID:        zeroCard.ChangeID,
+		RequestRevision: zeroCard.RequestRevision,
+	})
+	var svcErr *goa.ServiceError
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
+	assert.Contains(t, err.Error(), "No service contracts, specifications, flows, or examples changed")
+
+	// 2. |S| == 0 Flow-step refinement (no service contract, doc, or service-bound Example change) starts a TestWriterOnly build!
+	flowOnlyFiles := maps.Clone(twoFiles)
+	flowOnlyFiles["design/stories/flows.go"] = strings.Replace(
+		flowOnlyFiles["design/stories/flows.go"],
+		`Happens("ping_recorded", "Ping outcome recorded", func() {`,
+		`Happens("ping_audited", "External E2E audit check", func() {
+			After("call_ping")
+			InArea("area_alpha")
+		})
+		Happens("ping_recorded", "Ping outcome recorded", func() {`,
+		1,
+	)
+	flowOnlyEval, err := cp.evaluator.EvaluateSystem(t.Context(), flowOnlyFiles, baseManifests)
+	require.NoError(t, err)
+	assert.Empty(t, designeval.AffectedServices(twoEval, flowOnlyEval, twoFiles, flowOnlyFiles))
+	flowCard := confirmStudioChange(t, cp, "chg-flow-only", day1Head, flowOnlyFiles, goMod, twoDeps, flowOnlyEval)
+
+	twRes, err := cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+		ChangeID:        flowCard.ChangeID,
+		RequestRevision: flowCard.RequestRevision,
+	})
+	require.NoError(t, err)
+	assert.Empty(t, twRes.Build.Slices, "Tester-only build must have zero Builder slices")
+	require.IsType(t, TestWriterOnly{}, team.lastRegisteredFolders())
+
+	builderCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "builder", Kind: CallerBuilder})
+	bList, err := cp.ListBuilderAssignments(builderCtx)
+	require.NoError(t, err)
+	assert.Empty(t, bList.Assignments, "Tester-only build must expose zero Builder assignments")
+
+	testsCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "tester", Kind: CallerTestWriter})
+	twList, err := cp.ListTestWriterAssignments(testsCtx)
+	require.NoError(t, err)
+	require.Len(t, twList.Assignments, 1)
+
+	// Drop Tester-only build so we can start the 1-service Day-2 Small Change build.
+	_, err = cp.DropBuild(userCtx, &genhighbay.DropBuildPayload{
+		ChangeID:  flowCard.ChangeID,
+		StartedAt: twRes.Build.StartedAt,
+	})
+	require.NoError(t, err)
+
+	// 3. Day-2 Small Change updating docs/design/alpha.md + alpha's Example derives S = ["alpha"] (|S| == 1)!
+	smallFiles := maps.Clone(flowOnlyFiles)
+	smallFiles["docs/design/alpha.md"] = smallFiles["docs/design/alpha.md"] + "\nEnforces strict idempotency window.\n"
+	smallFiles["design/stories/flows.go"] = strings.Replace(
+		smallFiles["design/stories/flows.go"],
+		`Expect("Alpha recorded item")`,
+		`Expect("Alpha recorded item with updated assertion")`,
+		1,
+	)
+	smallEval, err := cp.evaluator.EvaluateSystem(t.Context(), smallFiles, baseManifests)
+	require.NoError(t, err)
+	smallCard := confirmStudioChange(t, cp, "chg-small-alpha", day1Head, smallFiles, goMod, twoDeps, smallEval)
+
+	smallRes, err := cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+		ChangeID:        smallCard.ChangeID,
+		RequestRevision: smallCard.RequestRevision,
+	})
+	require.NoError(t, err)
+	require.Len(t, smallRes.Build.Slices, 1)
+	assert.Equal(t, "alpha", smallRes.Build.Slices[0].ServiceKey)
+	assert.Equal(t, "active", smallRes.Build.Slices[0].State)
+}
+
+// initStudioBuildSeed prepares the shared minimal multi-service Studio module once.
+func initStudioBuildSeed(t *testing.T) {
+	t.Helper()
+	studioBuildSeed.once.Do(func() {
+		tmpDir, err := os.MkdirTemp("", "highbay-studio-build-seed-*")
+		if err != nil {
+			studioBuildSeed.err = err
+			return
+		}
+		defer func() {
+			if rmErr := os.RemoveAll(tmpDir); rmErr != nil && studioBuildSeed.err == nil {
+				studioBuildSeed.err = rmErr
+			}
+		}()
+
+		twoFiles := buildMinimalStudioDesign([]string{"alpha", "beta"})
+		fiveFiles := buildMinimalStudioDesign([]string{"s1", "s2", "s3", "s4", "s5"})
+
+		modInput := maps.Clone(fiveFiles)
+		modInput["go.mod"] = "module example.com/studiobuild\n\ngo 1.24\n\nrequire (\n" +
+			"\tgithub.com/goadesign/highbay/story " + testmodule.HighbayVersion(t, "github.com/goadesign/highbay/story") + "\n" +
+			"\tgithub.com/kr/text " + testmodule.KRTextVersion + "\n" +
+			"\tgoa.design/goa-ai " + testmodule.HighbayVersion(t, "goa.design/goa-ai") + "\n" +
+			"\tgoa.design/goa/v3 " + testmodule.HighbayVersion(t, "goa.design/goa/v3") + "\n" +
+			"\tgoa.design/model " + testmodule.HighbayVersion(t, "goa.design/model") + "\n" +
+			")\n"
+		tidied := testmodule.Tidy(t, modInput)
+		studioBuildSeed.goMod = tidied["go.mod"]
+		studioBuildSeed.goSum = tidied["go.sum"]
+
+		evalGoMod := "module example.com/studiobuild/eval\n\ngo 1.24\n\nrequire (\n" +
+			"\tgithub.com/kr/text " + testmodule.KRTextVersion + "\n" +
+			"\tgoa.design/goa-ai " + testmodule.HighbayVersion(t, "goa.design/goa-ai") + "\n" +
+			"\tgoa.design/goa/v3 " + testmodule.HighbayVersion(t, "goa.design/goa/v3") + "\n" +
+			")\n"
+		evalTidied := testmodule.Tidy(t, map[string]string{
+			"go.mod":           evalGoMod,
+			"design/design.go": "package design\n\nimport (\n\t_ \"goa.design/goa-ai/dsl\"\n\t. \"goa.design/goa/v3/dsl\"\n)\n\nvar _ = API(\"studiobuild_eval\", func() {})\n",
+		})
+
+		starterFiles := map[string]string{
+			"go.mod":                studioBuildSeed.goMod,
+			"go.sum":                studioBuildSeed.goSum,
+			"eval/go.mod":           evalTidied["go.mod"],
+			"eval/go.sum":           evalTidied["go.sum"],
+			"eval/design/design.go": "package design\n",
+		}
+		for rel, content := range starterFiles {
+			full := filepath.Join(tmpDir, filepath.FromSlash(rel))
+			if mkErr := os.MkdirAll(filepath.Dir(full), 0o700); mkErr != nil {
+				studioBuildSeed.err = mkErr
+				return
+			}
+			if wErr := os.WriteFile(full, []byte(content), 0o600); wErr != nil {
+				studioBuildSeed.err = wErr
+				return
+			}
+		}
+		productionBuildGit(t, tmpDir, "init", "-b", "main")
+		productionBuildGit(t, tmpDir, "add", ".")
+		productionBuildGit(t, tmpDir, "commit", "-m", "Initial starter layout")
+		studioBuildSeed.entries, studioBuildSeed.err = snapshotFixtureTree(tmpDir)
+		if studioBuildSeed.err != nil {
+			return
+		}
+
+		cacheDir := os.Getenv("HIGHBAY_TEST_BUILD_CACHE")
+		if cacheDir == "" {
+			cacheDir = filepath.Join(tmpDir, "cache")
+		}
+		ev, evErr := designeval.NewEvaluatorWithCache(tmpDir, cacheDir)
+		if evErr != nil {
+			studioBuildSeed.err = evErr
+			return
+		}
+		manifests := map[string]string{"go.mod": studioBuildSeed.goMod, "go.sum": studioBuildSeed.goSum}
+		studioBuildSeed.twoSvcFiles = twoFiles
+		studioBuildSeed.twoSvcEval, studioBuildSeed.err = ev.EvaluateSystem(context.Background(), twoFiles, manifests)
+		if studioBuildSeed.err != nil {
+			return
+		}
+		studioBuildSeed.twoSvcDeps = maps.Clone(studioBuildSeed.twoSvcEval.DesignDeps)
+		studioBuildSeed.fiveSvcFiles = fiveFiles
+		studioBuildSeed.fiveSvcEval, studioBuildSeed.err = ev.EvaluateSystem(context.Background(), fiveFiles, manifests)
+		if studioBuildSeed.err != nil {
+			return
+		}
+		studioBuildSeed.fiveSvcDeps = maps.Clone(studioBuildSeed.fiveSvcEval.DesignDeps)
+	})
+	require.NoError(t, studioBuildSeed.err)
+}
+
+// buildMinimalStudioDesign builds a complete, valid 4-layer Studio file map for services.
+func buildMinimalStudioDesign(services []string) map[string]string {
+	files := make(map[string]string)
+	var rootImports strings.Builder
+	var indexDoc strings.Builder
+	var modelImports strings.Builder
+	var modelContainers strings.Builder
+	var storyAreas strings.Builder
+
+	indexDoc.WriteString("# System Overview\n\n")
+	for _, svc := range services {
+		fmt.Fprintf(&rootImports, "\t_ \"example.com/studiobuild/services/%s/design\"\n", svc)
+		fmt.Fprintf(&indexDoc, "- @service:%s handles %s requests via @method:%s.ping.\n", svc, svc, svc)
+		fmt.Fprintf(&modelImports, "\t%sdesign \"example.com/studiobuild/services/%s/design\"\n", svc, svc)
+		fmt.Fprintf(&modelContainers, "\t\t_ = Container(%sdesign.ServiceDef, %q, func() {\n\t\t\tKey(%q)\n\t\t})\n", svc, "Service "+svc, svc)
+		fmt.Fprintf(&storyAreas, "\tArea(\"area_%s\", \"Area %s\", func() {\n\t\tInContainer(%q)\n\t})\n", svc, svc, svc)
+
+		files["services/"+svc+"/design/design.go"] = fmt.Sprintf(`package design
+
+import . "goa.design/goa/v3/dsl"
+
+var ServiceDef = Service(%q, func() {
+	Description("Service %s.")
+	Method("ping", func() {
+		Payload(String)
+		Result(String)
+		HTTP(func() {
+			POST("/%s/ping")
+			Response(StatusOK)
+		})
+	})
+})
+`, svc, svc, svc)
+		files["docs/design/"+svc+".md"] = fmt.Sprintf("# Service %s\n\n@service:%s implements @method:%s.ping.\n", svc, svc, svc)
+	}
+
+	files["design/design.go"] = fmt.Sprintf(`package design
+
+import (
+	_ "example.com/studiobuild/design/stories"
+	_ "example.com/studiobuild/diagram/model"
+%s	. "goa.design/goa/v3/dsl"
+)
+
+var _ = API("studiobuild", func() {
+	Title("Studio Build System")
+})
+`, rootImports.String())
+
+	files["docs/design/index.md"] = indexDoc.String()
+
+	files["diagram/model/model.go"] = fmt.Sprintf(`package model
+
+import (
+%s	. "goa.design/model/dsl"
+)
+
+var _ = Design("Studio Build System", "Multi-service test system.", func() {
+	Sys := SoftwareSystem("Studio Build System", "Test system.", func() {
+		Key("studiobuild")
+%s	})
+	Person("Caller", "External API caller.", func() {
+		Key("caller")
+		Uses("Studio Build System/Service %s", "Sends ping", "HTTPS", func() {
+			Key("call_ping_edge")
+			Transport("http")
+			Calls("ping")
+		})
+	})
+	Views(func() {
+		ContainerView(Sys, "containers", "Containers.", func() {
+			AddAll()
+		})
+	})
+})
+`, modelImports.String(), modelContainers.String(), services[0])
+
+	first := services[0]
+	files["design/stories/flows.go"] = fmt.Sprintf(`package stories
+
+import . "github.com/goadesign/highbay/story/dsl"
+
+var _ = Story("Core Flow", func() {
+	Actor("caller", "Caller", func() {
+		Description("External API caller.")
+	})
+%s
+	Flow("ping_flow", "Ping first service", func() {
+		Trigger("call_ping", "caller", "Caller sends ping", func() {
+			InArea("area_%s")
+			Calls(%q, "ping")
+		})
+		Happens("ping_recorded", "Ping outcome recorded", func() {
+			After("call_ping")
+			InArea("area_%s")
+			AsOutcome()
+		})
+		Example("basic_ping", "Ping succeeds", func() {
+			Input("hello")
+			Expect("Alpha recorded item")
+			Kind("deterministic")
+		})
+	})
+})
+`, storyAreas.String(), first, first, first)
+
+	return files
+}
+
+// studioTwoServiceDesign returns cloned 2-service Studio seed artifacts.
+func studioTwoServiceDesign(t *testing.T) (map[string]string, *designeval.SystemEvaluation, map[string]string, string) {
+	t.Helper()
+	initStudioBuildSeed(t)
+	return maps.Clone(studioBuildSeed.twoSvcFiles), studioBuildSeed.twoSvcEval, maps.Clone(studioBuildSeed.twoSvcDeps), studioBuildSeed.goMod
+}
+
+// studioFiveServiceDesign returns cloned 5-service Studio seed artifacts.
+func studioFiveServiceDesign(t *testing.T) (map[string]string, *designeval.SystemEvaluation, map[string]string, string) {
+	t.Helper()
+	initStudioBuildSeed(t)
+	return maps.Clone(studioBuildSeed.fiveSvcFiles), studioBuildSeed.fiveSvcEval, maps.Clone(studioBuildSeed.fiveSvcDeps), studioBuildSeed.goMod
+}
+
+// newStudioBuildHarness creates a fresh Git workspace and ControlPlane for Studio build tests.
+func newStudioBuildHarness(t *testing.T) (string, *studioTeamTracker, *ControlPlane) {
+	t.Helper()
+	initStudioBuildSeed(t)
+	baseDir := realTempDir(t)
+	repo := filepath.Join(baseDir, "repo")
+	require.NoError(t, materializeFixtureTree(repo, studioBuildSeed.entries))
+	// Configure neutral local Git author so testwriter.CheckIdentity succeeds.
+	productionBuildGit(t, repo, "config", "user.name", "Responder")
+	productionBuildGit(t, repo, "config", "user.email", studioOwner)
+
+	baseFixture := &teamServiceFixture{}
+	tracker := &studioTeamTracker{teamServiceFixture: baseFixture}
+	baseFixture.register = func(_ context.Context, folders BuildFolders) error {
+		tracker.mu.Lock()
+		tracker.registered = folders
+		tracker.mu.Unlock()
+
+		baseFixture.mu.Lock()
+		defer baseFixture.mu.Unlock()
+		var roles []*genhighbay.TeamRoleState
+		switch f := folders.(type) {
+		case SliceBuilders:
+			for _, b := range f.Builders {
+				handle := "builder"
+				if b.Slot > 0 {
+					handle = fmt.Sprintf("builder-%d", b.Slot)
+				}
+				svc := b.ServiceKey
+				roles = append(roles, &genhighbay.TeamRoleState{
+					Role:       "builder",
+					Handle:     handle,
+					ServiceKey: &svc,
+				})
+			}
+			if f.TestWriterFolder != "" {
+				roles = append(roles, &genhighbay.TeamRoleState{Role: "test_writer", Handle: "tester"})
+			}
+		case TestWriterOnly:
+			roles = append(roles, &genhighbay.TeamRoleState{Role: "test_writer", Handle: "tester"})
+		}
+		baseFixture.snapshot.Roles = roles
+		return nil
+	}
+
+	opts := Options{
+		CardsDir:      filepath.Join(baseDir, "cards"),
+		WorkspaceDir:  repo,
+		Team:          &TeamBinding{Owner: studioOwner, Service: tracker},
+		Checker:       candidate.NewContainerRunner(),
+		CheckHelper:   testCheckHelper(t),
+		CheckTimeout:  3 * time.Minute,
+		BuildCacheDir: os.Getenv("HIGHBAY_TEST_BUILD_CACHE"),
+	}
+	cp, err := New(opts)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, cp.Close()) })
+	pauseCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
+	_, err = cp.SetBuildPaused(pauseCtx, &genhighbay.SetBuildPausedPayload{Paused: true})
+	require.NoError(t, err)
+	return repo, tracker, cp
+}
+
+// confirmStudioChange seeds a StoryRefreshOp with authored design + SystemEvaluation,
+// proposes a Change Card, and confirms it ready for StartBuild.
+func confirmStudioChange(
+	t *testing.T,
+	cp *ControlPlane,
+	changeID, baseCommit string,
+	authored map[string]string,
+	goMod string,
+	designDeps map[string]string,
+	sysEval *designeval.SystemEvaluation,
+) *genhighbay.ChangeCardResult {
+	t.Helper()
+	encoded, err := designSourceFromModuleSnapshot(authored)
+	require.NoError(t, err)
+	sum := sha256.Sum256([]byte(encoded))
+	digest := hex.EncodeToString(sum[:])
+
+	wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
+	_, committed, err := committedDraftDesign(t.Context(), wsDir)
+	require.NoError(t, err)
+
+	cp.mu.Lock()
+	prov, provExists, provErr := cp.cards.loadMadeFrom()
+	require.NoError(t, provErr)
+	if !provExists || prov.Start.ProjectCommit != baseCommit || len(prov.Entries) == 0 {
+		prov.Write++
+		original := map[string]string{}
+		entries := map[string][]madeFromVersion{}
+		for file, text := range committed {
+			canonical, cErr := designversion.Canonical(file, text)
+			require.NoError(t, cErr)
+			ver, sErr := cp.cards.saveDesignVersionForPath(file, canonical)
+			require.NoError(t, sErr)
+			original[file] = ver
+			entries[file] = []madeFromVersion{{Version: ver, Entered: prov.Write}}
+		}
+		prov.Start = madeFromStart{
+			Write:          prov.Write,
+			ProjectCommit:  baseCommit,
+			FolderVersions: original,
+			Dropped:        prov.Start.Dropped,
+		}
+		prov.Entries = entries
+		prov.Taken = nil
+		prov.Pending = nil
+		require.NoError(t, cp.cards.saveMadeFrom(prov))
+	}
+	snapMadeFrom := cloneMadeFromSnapshot(&madeFromSnapshot{
+		Start:   prov.Start,
+		Entries: prov.Entries,
+	})
+	cp.mu.Unlock()
+
+	opID := strings.ReplaceAll(changeID, "-", "")
+	if len(opID) < 32 {
+		opID = (opID + strings.Repeat("a", 32))[:32]
+	} else {
+		opID = opID[:32]
+	}
+	key := storyRefreshKey{
+		owner:        studioOwner,
+		workspaceDir: wsDir,
+		workspaceDev: wsDev,
+		workspaceIno: wsIno,
+	}
+	cp.storyRefreshMu.Lock()
+	if cp.storyRefreshes == nil {
+		cp.storyRefreshes = make(map[storyRefreshKey]*storyRefreshOp)
+	}
+	cp.storyRefreshes[key] = &storyRefreshOp{
+		id:             opID,
+		state:          storyRefreshStateSucceeded,
+		evalOutcome:    sysEval.Outcome,
+		snapshotDigest: digest,
+		stories:        sysEval.Stories,
+		architecture:   &savedArchitecture{DesignDigest: digest, SystemName: "Studio Build System"},
+		systemEval:     sysEval,
+		designSource:   encoded,
+		designDeps:     maps.Clone(designDeps),
+		goMod:          goMod,
+		madeFrom:       snapMadeFrom,
+	}
+	cp.storyRefreshMu.Unlock()
+
+	guideCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "guide-1", Kind: CallerGuide})
+	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
+
+	card, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+		ChangeID:         changeID,
+		Prompt:           "Build " + changeID,
+		StoryRefreshOpID: &opID,
+		Analysis:         studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+
+	confirmed, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+		ChangeID:        changeID,
+		RequestRevision: card.RequestRevision,
+		Answers:         map[string]string{},
+		Examples:        card.Examples,
+		WaiveSkeptic:    true,
+	})
+	require.NoError(t, err)
+	return confirmed
+}
+
+// commitSliceWork writes and commits a handwritten file inside services/<svc>/ in folder.
+func commitSliceWork(t *testing.T, folder, svc, tag string) {
+	t.Helper()
+	rel := filepath.Join("services", svc, "impl_"+tag+".go")
+	full := filepath.Join(folder, rel)
+	require.NoError(t, os.WriteFile(full, []byte(fmt.Sprintf("package %s\n\nconst Tag_%s = %q\n", svc, tag, tag)), 0o600))
+	productionBuildGit(t, folder, "add", filepath.ToSlash(rel))
+	productionBuildGit(t, folder, "commit", "-m", fmt.Sprintf("Implement %s (%s)", svc, tag))
+}
+
+// lastRegisteredFolders returns the latest BuildFolders passed to RegisterBuildRoles.
+func (tr *studioTeamTracker) lastRegisteredFolders() BuildFolders {
+	tr.mu.Lock()
+	defer tr.mu.Unlock()
+	return tr.registered
+}
+
+// lastTestArgs returns the Go CLI arguments of the latest "test" container run on d.
+func (d *fakeDockerDaemon) lastTestArgs() []string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for i := len(d.containers) - 1; i >= 0; i-- {
+		if len(d.containers[i].Args) > 0 && d.containers[i].Args[0] == "test" {
+			return append([]string(nil), d.containers[i].Args...)
+		}
+	}
+	return nil
+}

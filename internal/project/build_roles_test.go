@@ -238,7 +238,8 @@ func TestFirstMessagesNameOnlyAllowedOperations(t *testing.T) {
 			if role == "skeptic" && (operation == "reviewed_revision" || operation == "target_key" || operation == "skeptic_view" || operation == "needs_decision" || operation == "model_reviewed") {
 				continue
 			}
-			if role == "builder" && (operation == "working_folder" || operation == "gowork_off" || operation == "since_version") {
+			if role == "builder" && (operation == "working_folder" || operation == "gowork_off" || operation == "since_version" ||
+				operation == "service_key" || operation == "slice_branch" || operation == "base_generation" || operation == "assembled_commit") {
 				continue
 			}
 			if role == "test_writer" && (operation == "coverage_statements" || operation == "question_ids" || operation == "example_ids" || operation == "since_version") {

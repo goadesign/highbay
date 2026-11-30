@@ -54,7 +54,7 @@ func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePaylo
 	if !attached {
 		s.forgetEndedGuideTerminals(ctx)
 	}
-	s.team.observed.clearRoleActivity("guide")
+	s.team.observed.clearWorkerActivity(guide, false)
 	var clientFamily string
 	if p.Client != nil {
 		clientFamily = *p.Client

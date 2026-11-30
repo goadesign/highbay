@@ -37,13 +37,13 @@ type (
 	Team interface {
 		BindAssignments(AssignmentReader)
 		ReadTeam(context.Context) (*genhighbay.TeamSnapshot, error)
-		// RecordRoleActivity publishes one authenticated work step. build
-		// identifies the worker's current build and is nil for the Architect.
-		// The returned callback commits the step or restores the previous
-		// accepted one if it is still current. savedChangeID may identify a
-		// proposal that the operation just saved.
+		// RecordRoleActivity publishes one authenticated work step. callerID
+		// identifies the specific registered handle so parallel Builder slots track
+		// independent activity. build identifies the worker's current build and is
+		// nil for the Architect and Skeptic. The returned callback commits the step
+		// or restores the previous accepted one if it is still current.
 		RecordRoleActivity(
-			role, changeID, activity string, build *BuildIdentity,
+			role, callerID, changeID, activity string, build *BuildIdentity,
 		) (finish func(accepted bool, savedChangeID string))
 		ReadConversation(context.Context) (*genhighbay.TeamConversation, error)
 		SendMessage(
@@ -58,7 +58,13 @@ type (
 		// an installed default. It refuses a role that runs in a session
 		// Highbay did not start.
 		RestartRole(ctx context.Context, role string, choice *genhighbay.RoleAgentChoice) error
+		// RestartBuilderSlice ends and restarts the managed terminal of the
+		// Builder worker currently assigned to serviceKey.
+		RestartBuilderSlice(ctx context.Context, serviceKey string, choice *genhighbay.RoleAgentChoice) error
 		CreateTerminalTicket(ctx context.Context, role string) (*genhighbay.TerminalTicketResult, error)
+		// CreateBuilderSliceTerminalTicket mints a single-use terminal ticket
+		// scoped to the Builder worker currently assigned to serviceKey.
+		CreateBuilderSliceTerminalTicket(ctx context.Context, serviceKey string) (*genhighbay.TerminalTicketResult, error)
 		AttachTerminal(context.Context, *genhighbay.AttachRoleTerminalPayload, genhighbay.AttachRoleTerminalServerStream) error
 		ListAgentOptions(context.Context) ([]*genhighbay.InstalledAgentOption, error)
 		DismissNotice(context.Context, string) error
@@ -68,10 +74,11 @@ type (
 		Supervise(context.Context, AssignmentReader) error
 	}
 	// BuildFolders selects the roles a build adds to the project-owned team.
-	// Its two cases carry only working folders: admission cannot name the guide,
-	// duplicate a role, or supply credentials or first messages. Registration saves
-	// exactly these roles and folders, removing an old test writer and credential
-	// for BuilderOnly. It starts no terminal; StartAgents owns that phase.
+	// Its cases carry only working folders and initial service-slice bindings:
+	// admission cannot name the guide, duplicate a folder, or supply credentials
+	// or first messages. Registration saves these exact worker roles and folders,
+	// revoking unused worker credentials from earlier builds. It starts no
+	// terminal; StartAgents owns that phase.
 	BuildFolders interface {
 		buildFolders()
 	}
@@ -82,6 +89,24 @@ type (
 	// BuilderAndTestWriter admits both roles with their independently owned folders.
 	BuilderAndTestWriter struct {
 		BuilderFolder    string
+		TestWriterFolder string
+	}
+	// BuilderWorkerSlot binds one Builder working copy slot (0 for a single
+	// builder copy, 1..4 for parallel slice copies) to its initial service key.
+	BuilderWorkerSlot struct {
+		Slot       int
+		Folder     string
+		ServiceKey string
+	}
+	// SliceBuilders admits 1..4 Studio service-slice Builder worker copies and,
+	// when TestWriterFolder is non-empty, the independent Tester copy.
+	SliceBuilders struct {
+		Builders         []BuilderWorkerSlot
+		TestWriterFolder string
+	}
+	// TestWriterOnly admits only the Tester copy when a 4-layer Studio change
+	// updates Flows or Concrete Examples without modifying any service contract.
+	TestWriterOnly struct {
 		TestWriterFolder string
 	}
 	// PolicyRefusalKind identifies which explicit client setting blocked worker startup.
@@ -128,11 +153,16 @@ type (
 		LatestRunPassed      bool
 		// SkepticHasWork reports whether the read-only Skeptic currently owes a Studio design review.
 		SkepticHasWork bool
-		// BuilderHasWork reports whether the builder currently has work on the open build.
+		// BuilderHasWork reports whether at least one builder currently has work on the open build.
 		BuilderHasWork bool
 		// TestWriterHasWork reports whether the test writer currently has work on the open build.
 		TestWriterHasWork bool
-		// Unread holds the owed assignment generation for each role with work that has not read it.
+		// WorkerHasWork maps each registered Builder handle to whether that worker slot currently has work;
+		// nil on single-service non-Studio builds where BuilderHasWork governs the sole builder.
+		WorkerHasWork map[string]bool
+		// WorkerSlices maps each registered Builder handle to its currently assigned service_key.
+		WorkerSlices map[string]string
+		// Unread holds the owed assignment generation for each role or worker handle with work that has not read it.
 		Unread []AssignmentGeneration
 	}
 	// BuildIdentity distinguishes rebuilds of the same change without exposing work content.
@@ -140,10 +170,12 @@ type (
 		ChangeID  string
 		StartedAt time.Time
 	}
-	// AssignmentGeneration names one currently owed read. Generation is opaque to
-	// the team owner and contains no work text, identifiers or findings.
+	// AssignmentGeneration names one currently owed read. Handle is non-empty
+	// when a specific Studio Builder worker slot owes the read. Generation is
+	// opaque to the team owner and contains no work text, identifiers or findings.
 	AssignmentGeneration struct {
 		Role       string
+		Handle     string
 		Generation string
 	}
 	// AssignmentReader returns the bound owner's current worker work and unread
@@ -186,6 +218,16 @@ func (a TeamAssignments) HasWork(role string) bool {
 	default:
 		return false
 	}
+}
+
+// HasWorkForWorker reports whether a specific registered worker handle has
+// pending work, checking per-slot WorkerHasWork on Studio slice builds before
+// falling back to role-level HasWork.
+func (a TeamAssignments) HasWorkForWorker(role, handle string) bool {
+	if role == "builder" && len(a.WorkerHasWork) > 0 && handle != "" {
+		return a.WorkerHasWork[handle]
+	}
+	return a.HasWork(role)
 }
 
 // GetTeam reads only the project owner's current snapshot and creates no team.
@@ -234,8 +276,8 @@ func (c *ControlPlane) SendTeamMessage(
 	if strings.TrimSpace(p.Text) == "" && len(p.Attachments) == 0 {
 		return nil, genhighbay.MakeUnprocessable(errors.New("Write a message or attach a file before sending."))
 	}
-	if p.ServiceKey != nil {
-		return nil, genhighbay.MakeUnprocessable(errors.New("that service-scoped builder role is not part of this project's team yet; it joins when a multi-service build starts"))
+	if p.ServiceKey != nil && p.To != "builder" {
+		return nil, genhighbay.MakeUnprocessable(errors.New("service_key targets only a builder worker"))
 	}
 	requested, ok := p.Context.AsReviseAnswers()
 	if !ok {
@@ -268,9 +310,13 @@ func (c *ControlPlane) RestartTeamRole(ctx context.Context, p *genhighbay.Restar
 		return err
 	}
 	if p.ServiceKey != nil {
-		return genhighbay.MakeRoleNotRunning(errors.New("that service-scoped builder role is not part of this project's team yet; it joins when a multi-service build starts"))
+		if p.Role != "builder" {
+			return genhighbay.MakeRoleNotRunning(errors.New("service_key targets only a builder worker"))
+		}
+		err = team.RestartBuilderSlice(ctx, *p.ServiceKey, p.Choice)
+	} else {
+		err = team.RestartRole(ctx, p.Role, p.Choice)
 	}
-	err = team.RestartRole(ctx, p.Role, p.Choice)
 	var policy *TeamPolicyRefusal
 	if errors.As(err, &policy) {
 		return genhighbay.MakeUnprocessable(errors.New(policy.Step("then choose Restart again.")))
@@ -286,7 +332,10 @@ func (c *ControlPlane) CreateTerminalTicket(ctx context.Context, p *genhighbay.C
 		return nil, err
 	}
 	if p.ServiceKey != nil {
-		return nil, genhighbay.MakeTerminalUnavailable(errors.New("that service-scoped builder role has no live terminal to open"))
+		if p.Role != "builder" {
+			return nil, genhighbay.MakeTerminalUnavailable(errors.New("service_key targets only a builder worker"))
+		}
+		return team.CreateBuilderSliceTerminalTicket(ctx, *p.ServiceKey)
 	}
 	return team.CreateTerminalTicket(ctx, p.Role)
 }
@@ -299,8 +348,8 @@ func (c *ControlPlane) AttachRoleTerminal(ctx context.Context, p *genhighbay.Att
 	if err != nil {
 		return err
 	}
-	if p.ServiceKey != nil {
-		return genhighbay.MakeTerminalUnavailable(errors.New("that service-scoped builder role has no live terminal to open"))
+	if p.ServiceKey != nil && p.Role != "builder" {
+		return genhighbay.MakeTerminalUnavailable(errors.New("service_key targets only a builder worker"))
 	}
 	conn, ok := ctx.Value(terminalConnKey{}).(*terminalConn)
 	if !ok {
@@ -491,6 +540,12 @@ func (BuilderOnly) buildFolders() {}
 // buildFolders seals the builder-and-test-writer case to this package.
 func (BuilderAndTestWriter) buildFolders() {}
 
+// buildFolders seals the Studio slice-builders case to this package.
+func (SliceBuilders) buildFolders() {}
+
+// buildFolders seals the Studio test-writer-only case to this package.
+func (TestWriterOnly) buildFolders() {}
+
 // ownedTeam checks resource ownership once at each operation's entry, independently
 // of the generated endpoint's caller-purpose policy. Internal observation reads
 // already belong to the fixed project owner and perform no repeated authorization.
@@ -640,7 +695,70 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		}
 		if builderWork {
 			result.BuilderHasWork = true
-			if !saved.Builder.Read {
+			if saved.StudioBuild && !saved.TestWriterOnly {
+				result.WorkerHasWork = make(map[string]bool, len(saved.WorkerSlots))
+				result.WorkerSlices = make(map[string]string, len(saved.WorkerSlots))
+				for _, ws := range saved.WorkerSlots {
+					slotWork := studioSlotHasWork(saved, ws.Slot, builderWork)
+					if ws.Handle != "" {
+						result.WorkerHasWork[ws.Handle] = slotWork
+					}
+					activeIdx := activeSliceIndexForSlot(saved, ws.Slot)
+					if activeIdx >= 0 {
+						sl := saved.Slices[activeIdx]
+						if ws.Handle != "" {
+							result.WorkerSlices[ws.Handle] = sl.ServiceKey
+						}
+						if !sl.Read || sl.PendingBaseGen != nil {
+							pendingGen := -1
+							if sl.PendingBaseGen != nil {
+								pendingGen = *sl.PendingBaseGen
+							}
+							generation, gErr := assignmentGeneration(struct {
+								Change, Revision string
+								Started          time.Time
+								Slot             int
+								ServiceKey       string
+								BaseGen          int
+								PendingGen       int
+								Accepted         string
+							}{
+								saved.ChangeID, saved.RequestRevision, saved.StartedAt,
+								ws.Slot, sl.ServiceKey, sl.BaseGeneration, pendingGen, saved.TestWriter.Commit,
+							})
+							if gErr != nil {
+								return TeamAssignments{}, gErr
+							}
+							result.Unread = append(result.Unread, AssignmentGeneration{
+								Role: "builder", Handle: ws.Handle, Generation: generation,
+							})
+						}
+					} else if slotWork {
+						idx := lastCheckedSliceIndexForSlot(saved, ws.Slot)
+						if idx >= 0 && ws.Handle != "" {
+							result.WorkerSlices[ws.Handle] = saved.Slices[idx].ServiceKey
+						}
+						if !saved.Builder.Read {
+							generation, gErr := assignmentGeneration(struct {
+								Change, Revision string
+								Started          time.Time
+								Slot             int
+								Assembled        string
+								Accepted         string
+							}{
+								saved.ChangeID, saved.RequestRevision, saved.StartedAt,
+								ws.Slot, saved.AssembledCommit, saved.TestWriter.Commit,
+							})
+							if gErr != nil {
+								return TeamAssignments{}, gErr
+							}
+							result.Unread = append(result.Unread, AssignmentGeneration{
+								Role: "builder", Handle: ws.Handle, Generation: generation,
+							})
+						}
+					}
+				}
+			} else if !saved.Builder.Read {
 				generation, err := assignmentGeneration(struct {
 					Change, Revision string
 					Started          time.Time
@@ -677,6 +795,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		if result.Merged {
 			result.BuilderHasWork = false
 			result.TestWriterHasWork = false
+			clear(result.WorkerHasWork)
 			result.Unread = nil
 		}
 	}

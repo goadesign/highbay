@@ -103,6 +103,12 @@ type (
 )
 
 const (
+	// MaxParallelBuilders caps parallel multi-service Builder worker copies
+	// (.highbay-build-1 through .highbay-build-4) when three or more services
+	// are affected by a 4-layer System Studio build.
+	MaxParallelBuilders = 4
+	// baseBranchPrefix begins immutable numbered base branches (highbay/base-<n>-g<gen>).
+	baseBranchPrefix = "highbay/base-"
 	// highbayBranchRefs holds every build branch, and any branch an agent
 	// names under highbay/.
 	highbayBranchRefs = "refs/heads/highbay/"
@@ -119,6 +125,85 @@ var (
 	// highbay/tests-<n>, and worked on highbay/tests before builds were numbered.
 	TestsRole = Role{Folder: ".highbay-tests", Prefix: "highbay/tests-", Legacy: "highbay/tests"}
 )
+
+// BaseBranch returns the immutable numbered base branch name for build n at
+// generation gen (for example, "highbay/base-3-g0").
+func BaseBranch(n, gen int) string {
+	return baseBranchPrefix + strconv.Itoa(n) + "-g" + strconv.Itoa(gen)
+}
+
+// ParseBaseBranch reports whether name is an immutable numbered base branch
+// created by Highbay ("highbay/base-<n>-g<gen>" with n >= 1 and gen >= 0 in
+// canonical decimal) and returns n and gen.
+func ParseBaseBranch(name string) (int, int, bool) {
+	rest, ok := strings.CutPrefix(name, baseBranchPrefix)
+	if !ok {
+		return 0, 0, false
+	}
+	numStr, genStr, ok := strings.Cut(rest, "-g")
+	if !ok {
+		return 0, 0, false
+	}
+	n, nErr := strconv.Atoi(numStr)
+	gen, gErr := strconv.Atoi(genStr)
+	if nErr != nil || gErr != nil || n < 1 || gen < 0 || BaseBranch(n, gen) != name {
+		return 0, 0, false
+	}
+	return n, gen, true
+}
+
+// SliceBranch returns the per-service slice branch name for build n and
+// serviceKey (for example, "highbay/build-3-intake").
+func SliceBranch(n int, serviceKey string) string {
+	return BuilderRole.Prefix + strconv.Itoa(n) + "-" + serviceKey
+}
+
+// ParseSliceBranch reports whether name has the per-service slice branch shape
+// "highbay/build-<n>-<service_key>" (with n >= 1 in canonical decimal and a
+// lowercase Go package identifier service_key) and returns n and service_key.
+func ParseSliceBranch(name string) (int, string, bool) {
+	rest, ok := strings.CutPrefix(name, BuilderRole.Prefix)
+	if !ok {
+		return 0, "", false
+	}
+	numStr, svc, ok := strings.Cut(rest, "-")
+	if !ok || !validSliceServiceKey(svc) {
+		return 0, "", false
+	}
+	n, err := strconv.Atoi(numStr)
+	if err != nil || n < 1 || SliceBranch(n, svc) != name {
+		return 0, "", false
+	}
+	return n, svc, true
+}
+
+// BuilderSlotRole returns the Builder working-copy Role for worker slot:
+// slot 0 returns BuilderRole (.highbay-build, used for single-worker builds),
+// and slots 1..MaxParallelBuilders return .highbay-build-1..4 for parallel
+// multi-service builds.
+func BuilderSlotRole(slot int) Role {
+	if slot <= 0 {
+		return BuilderRole
+	}
+	return Role{
+		Folder: BuilderRole.Folder + "-" + strconv.Itoa(slot),
+		Prefix: BuilderRole.Prefix,
+	}
+}
+
+// IsBuilderFolder reports whether folder is BuilderRole.Folder (.highbay-build)
+// or one of the numbered parallel Builder slot folders (.highbay-build-1..4).
+func IsBuilderFolder(folder string) bool {
+	if folder == BuilderRole.Folder {
+		return true
+	}
+	for slot := 1; slot <= MaxParallelBuilders; slot++ {
+		if folder == BuilderSlotRole(slot).Folder {
+			return true
+		}
+	}
+	return false
+}
 
 // Branch returns the role's branch for build n, a build's number and so at
 // least 1: Prefix followed by n in decimal, such as highbay/build-3.
@@ -150,8 +235,8 @@ func ParseBuildBranch(name string) (Role, int, bool) {
 
 // NextNumber returns the number Build gives a new build of the project in the
 // folder project: one more than the larger of saved, the open build's number
-// or 0 when no build is saved, and the largest number of a build branch that
-// git for-each-ref lists in the project's repository. So no number is given
+// or 0 when no build is saved, and the largest number of a build or base branch
+// that git for-each-ref lists in the project's repository. So no number is given
 // twice: a build dropped before either copy made its branches is counted
 // through saved, every other through its branches. A branch an agent named
 // like a build branch counts too, which only skips numbers.
@@ -170,6 +255,8 @@ func NextNumber(ctx context.Context, project string, saved int) (int, error) {
 	largest, source := saved, "the open build"
 	for _, b := range branches {
 		if _, n, ok := ParseBuildBranch(b.name); ok && n > largest {
+			largest, source = n, "branch "+b.name
+		} else if n, _, ok := ParseBaseBranch(b.name); ok && n > largest {
 			largest, source = n, "branch "+b.name
 		}
 	}
@@ -298,10 +385,20 @@ func listHighbayBranches(ctx context.Context, project string) ([]highbayBranch, 
 // is checked where Drop recorded it and an unmoved one only once.
 func otherBuilds(ctx context.Context, project string, branches []highbayBranch, own [2]string,
 	recorded []BranchTip) ([]BranchTip, error) {
+	var ownNumber int
+	if _, n, ok := ParseBuildBranch(own[0]); ok {
+		ownNumber = n
+	}
 	var others []BranchTip
 	checked := map[string]string{}
 	for _, br := range branches {
-		if _, _, ok := ParseBuildBranch(br.name); !ok || slices.Contains(own[:], br.name) {
+		switch {
+		case slices.Contains(own[:], br.name):
+			continue
+		case func() bool { _, _, ok := ParseBuildBranch(br.name); return ok }():
+		case func() bool { n, _, ok := ParseBaseBranch(br.name); return ok && n != ownNumber }():
+		case func() bool { n, _, ok := ParseSliceBranch(br.name); return ok && n != ownNumber }():
+		default:
 			continue
 		}
 		others = append(others, BranchTip{Branch: br.name, Commit: br.tip})
@@ -449,4 +546,21 @@ func isAncestor(ctx context.Context, project, a, b string) (bool, error) {
 func readGit(ctx context.Context, project string, args ...string) (string, error) {
 	env := []string{"GIT_GRAFT_FILE=" + os.DevNull}
 	return git(ctx, project, env, append([]string{"--no-lazy-fetch"}, args...)...)
+}
+
+// validSliceServiceKey reports whether s is a lowercase Go package identifier
+// matching services/<service_key>/.
+func validSliceServiceKey(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i, c := range s {
+		switch {
+		case c >= 'a' && c <= 'z':
+		case i > 0 && (c >= '0' && c <= '9' || c == '_'):
+		default:
+			return false
+		}
+	}
+	return true
 }

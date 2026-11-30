@@ -5,6 +5,7 @@
 package project
 
 import (
+	"maps"
 	"sync"
 	"time"
 
@@ -180,28 +181,59 @@ func (o *teamObservation) assignmentsRead(assignments controlplane.TeamAssignmen
 	o.assignments, o.assignmentsKnown = assignments, known
 }
 
+// workerSlices returns a copy of the latest observed handle-to-service_key map
+// and whether assignments were known on that read.
+func (o *teamObservation) workerSlices() (map[string]string, bool) {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	return maps.Clone(o.assignments.WorkerSlices), o.assignmentsKnown
+}
+
 // roleTerminals returns the terminals labeled for role, and whether the
 // terminals are known at all.
 func (o *teamObservation) roleTerminals(role string) ([]hc.Terminal, bool) {
+	return o.workerTerminals(teamRole{Role: role}, false)
+}
+
+// workerTerminals returns the terminals labeled for role, scoping by
+// chorus.handle when multiple Builder slots are registered.
+func (o *teamObservation) workerTerminals(role teamRole, multiBuilder bool) ([]hc.Terminal, bool) {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
 	var terminals []hc.Terminal
 	for _, terminal := range o.terminals {
-		if terminal.Labels[labelRole] == role {
-			terminals = append(terminals, terminal)
+		if terminal.Labels[labelRole] != role.Role {
+			continue
 		}
+		if role.Role == "builder" && multiBuilder && role.Handle != "" && terminal.Labels["chorus.handle"] != role.Handle {
+			continue
+		}
+		terminals = append(terminals, terminal)
 	}
 	return terminals, o.terminalsKnown
 }
 
 // roleState derives one role's public state at now. shell is the user's login
 // shell, which tells a running agent from a terminal back at its prompt.
-func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) *genhighbay.TeamRoleState {
-	terminals, known := o.roleTerminals(role.Role)
+func (o *teamObservation) roleState(now time.Time, role teamRole, multiBuilder bool, shell string) *genhighbay.TeamRoleState {
+	terminals, known := o.workerTerminals(role, multiBuilder)
 	o.mu.RLock()
 	defer o.mu.RUnlock()
 	state := &genhighbay.TeamRoleState{
-		Role: role.Role, Handle: role.Handle, State: "unknown", Attention: "none", Assignment: o.assignment(role.Role),
+		Role:       role.Role,
+		Handle:     role.Handle,
+		State:      "unknown",
+		Attention:  "none",
+		Assignment: o.workerAssignment(role),
+	}
+	if role.Role == "builder" {
+		serviceKey := role.ServiceKey
+		if o.assignmentsKnown && len(o.assignments.WorkerSlices) > 0 {
+			serviceKey = o.assignments.WorkerSlices[role.Handle]
+		}
+		if serviceKey != "" {
+			state.ServiceKey = &serviceKey
+		}
 	}
 	var live []hc.Terminal
 	for _, terminal := range terminals {
@@ -237,18 +269,28 @@ func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) 
 		state.State = "not_started"
 	}
 	if activeTeamState(state.State) && state.State != "waiting" {
-		o.applyRoleActivity(state)
+		o.applyRoleActivity(state, multiBuilder)
 	}
 	return state
+}
+
+// activityKey selects the observation map key for an operation step so parallel
+// Builder handles never overwrite one another's in-flight step.
+func activityKey(role, callerID string) string {
+	if role == "builder" && callerID != "" {
+		return callerID
+	}
+	return role
 }
 
 // recordRoleActivity publishes the build identity read by the control plane,
 // without waiting for the team supervisor to observe the new build.
 func (o *teamObservation) recordRoleActivity(
-	role, changeID, activity string, build *controlplane.BuildIdentity,
+	role, callerID, changeID, activity string, build *controlplane.BuildIdentity,
 ) func(bool, string) {
+	key := activityKey(role, callerID)
 	o.mu.Lock()
-	previous := o.activity[role]
+	previous := o.activity[key]
 	if previous != nil && previous.pending {
 		previous = previous.previous
 	}
@@ -262,12 +304,12 @@ func (o *teamObservation) recordRoleActivity(
 	if o.activity == nil {
 		o.activity = make(map[string]*roleActivity)
 	}
-	o.activity[role] = step
+	o.activity[key] = step
 	o.mu.Unlock()
 	return func(accepted bool, savedChangeID string) {
 		o.mu.Lock()
 		defer o.mu.Unlock()
-		if o.activity[role] != step {
+		if o.activity[key] != step {
 			return
 		}
 		if accepted {
@@ -276,11 +318,11 @@ func (o *teamObservation) recordRoleActivity(
 			if savedChangeID != "" {
 				next.changeID = savedChangeID
 			}
-			o.activity[role] = &next
+			o.activity[key] = &next
 		} else if step.previous != nil {
-			o.activity[role] = step.previous
+			o.activity[key] = step.previous
 		} else {
-			delete(o.activity, role)
+			delete(o.activity, key)
 		}
 	}
 }
@@ -288,16 +330,22 @@ func (o *teamObservation) recordRoleActivity(
 // applyRoleActivity hides steps ended by newer or terminal assignment state.
 // An older supervisor read cannot hide a step on a newly published build.
 // The caller holds the observation's read lock.
-func (o *teamObservation) applyRoleActivity(state *genhighbay.TeamRoleState) {
-	step, known := o.activity[state.Role]
-	if !known {
+func (o *teamObservation) applyRoleActivity(state *genhighbay.TeamRoleState, multiBuilder bool) {
+	var step *roleActivity
+	if state.Role == "builder" && state.Handle != "" {
+		step = o.activity[state.Handle]
+	}
+	if step == nil && (!multiBuilder || state.Role != "builder") {
+		step = o.activity[state.Role]
+	}
+	if step == nil {
 		return
 	}
 	if build := o.assignments.BuildIdentity; step.build != nil && o.assignmentsKnown && build != nil {
 		if !sameBuild(*step.build, *build) && !build.StartedAt.Before(step.build.StartedAt) {
 			return
 		}
-		if sameBuild(*step.build, *build) && (o.assignments.Merged || o.assignments.Dropped || !o.assignments.HasWork(state.Role)) {
+		if sameBuild(*step.build, *build) && (o.assignments.Merged || o.assignments.Dropped || !o.assignments.HasWorkForWorker(state.Role, state.Handle)) {
 			return
 		}
 	}
@@ -317,26 +365,31 @@ func (o *teamObservation) clearGuideActivityIfWaiting(terminal hc.Terminal) {
 	}
 }
 
-// clearRoleActivity removes the previous process's step before a replacement runs.
-func (o *teamObservation) clearRoleActivity(role string) {
+// clearWorkerActivity removes the previous process's step before a replacement runs.
+func (o *teamObservation) clearWorkerActivity(role teamRole, multiBuilder bool) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	delete(o.activity, role)
+	if role.Handle != "" {
+		delete(o.activity, role.Handle)
+	}
+	if !multiBuilder || role.Role != "builder" {
+		delete(o.activity, role.Role)
+	}
 }
 
-// assignment is the role's assignment state. The guide has no assignments.
-// o.mu is held.
-func (o *teamObservation) assignment(role string) string {
+// workerAssignment is the role or worker slot's assignment state. The guide has
+// no assignments. o.mu is held.
+func (o *teamObservation) workerAssignment(role teamRole) string {
 	switch {
-	case role == "guide":
+	case role.Role == "guide":
 		return "no_work"
 	case !o.assignmentsKnown:
 		return "unknown"
-	case !o.assignments.HasWork(role):
+	case !o.assignments.HasWorkForWorker(role.Role, role.Handle):
 		return "no_work"
 	}
 	for _, owed := range o.assignments.Unread {
-		if owed.Role == role {
+		if owed.Role == role.Role && (owed.Handle == "" || owed.Handle == role.Handle) {
 			return "unread"
 		}
 	}

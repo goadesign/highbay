@@ -33,7 +33,8 @@ import (
 func (c *ControlPlane) GenerateCode(
 	ctx context.Context, p *genhighbay.GenerateCodePayload,
 ) (res *genhighbay.GenerateCodeResult, retErr error) {
-	if _, ok := PrincipalFromContext(ctx); !ok {
+	principal, ok := PrincipalFromContext(ctx)
+	if !ok {
 		return nil, errors.New("authenticated principal is required")
 	}
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.generate_code")
@@ -57,12 +58,14 @@ func (c *ControlPlane) GenerateCode(
 	if err := errors.Join(genCtx.Err(), c.serverCtx.Err()); err != nil {
 		return nil, failGenerateFault(span, "code generation was canceled; call again on a running server", err)
 	}
-	select {
-	case c.builderCopyTurn <- struct{}{}:
-	default:
-		return nil, genhighbay.MakeWorkingCopyBusy(errors.New("The builder's working copy is in use; call generate_code again when the current operation finishes."))
+	slot, releaseTurn, turnErr := c.acquireBuilderCallerTurn(
+		principal,
+		"The builder's working copy is in use; call generate_code again when the current operation finishes.",
+	)
+	if turnErr != nil {
+		return nil, recordBuildError(span, turnErr, "acquire builder slot turn")
 	}
-	defer func() { <-c.builderCopyTurn }()
+	defer releaseTurn()
 	_, project, err := openModuleRootWithIdentity(
 		c.activeWorkspaceDir, c.boundWorkspaceDev, c.boundWorkspaceIno,
 	)
@@ -85,7 +88,7 @@ func (c *ControlPlane) GenerateCode(
 			}
 		}
 	}()
-	ready, err := c.builderCopyReady(genCtx, c.activeWorkspaceDir, "generate_code")
+	ready, err := c.builderCopyReadyForSlot(genCtx, c.activeWorkspaceDir, "generate_code", slot)
 	if err != nil {
 		return nil, recordBuildError(span, err, "read builder working copy")
 	}

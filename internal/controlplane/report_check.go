@@ -297,7 +297,8 @@ func (r *reportChecker) judge(ctx context.Context, changeID string) {
 	checkCtx, cancel := context.WithDeadline(ctx, deadline)
 	defer cancel()
 	branch := testwriter.TestsRole.Branch(saved.Number)
-	copy, v, err := r.check(checkCtx, branch, saved.Base, saved.Stories)
+	testsBase := saved.testsBaseCommit()
+	copy, v, err := r.check(checkCtx, branch, testsBase, saved.Stories)
 	if err == nil && v.Accepted() {
 		v.Findings = coverageScenarioFindings(saved.TestWriter.CoverageStatements, v.DeclaredScenarios)
 	}
@@ -378,6 +379,9 @@ func (r *reportChecker) judge(ctx context.Context, changeID string) {
 		span.RecordError(failure)
 		span.SetStatus(codes.Error, "the check could not run")
 	}
+	if saved.TestWriterOnly && saved.TestWriter.State == testsAccepted && saved.AssembledCommit != "" {
+		r.cp.triggerTestWriterOnlyVerification(ctx, saved)
+	}
 }
 
 // check opens the working copy, writes the required tests for stories into
@@ -457,12 +461,13 @@ func (r *reportChecker) checkReportedTestsTip(
 	if !check.OnBranch {
 		reasons = append(reasons, fmt.Sprintf("tests commit %s is not on %s", tip, branch))
 	}
+	testsBase := saved.testsBaseCommit()
 	if !check.FromBase {
-		reasons = append(reasons, fmt.Sprintf("tests commit %s does not descend from this build's base %s", tip, saved.Base))
+		reasons = append(reasons, fmt.Sprintf("tests commit %s does not descend from this build's base %s", tip, testsBase))
 	}
 	reasons = append(reasons, foreignBuildWorkReasons(check.Foreign)...)
 	if len(reasons) > 0 {
-		message := fmt.Sprintf("%s. Make %s and your working copy hold neither the other builds' commits nor their changes to the named files. Make your own tests again on %s from base %s, uncommitted (Highbay commits what it accepts), then report again.", strings.Join(reasons, "; "), branch, branch, saved.Base)
+		message := fmt.Sprintf("%s. Make %s and your working copy hold neither the other builds' commits nor their changes to the named files. Make your own tests again on %s from base %s, uncommitted (Highbay commits what it accepts), then report again.", strings.Join(reasons, "; "), branch, branch, testsBase)
 		return "", testwriter.Verdict{Findings: []testwriter.Finding{{
 			Kind: testwriter.FindingWorkingCopy, Message: testwriter.WithoutAbsolutePaths(message),
 		}}}, nil

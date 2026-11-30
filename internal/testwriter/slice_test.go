@@ -1,0 +1,252 @@
+// This file tests Studio service-slice branch parsing, path-ownership checks,
+// clean-tree slice rebases across base generations, foreign-build isolation across
+// base and slice branches, and Git-tree candidate assembly.
+package testwriter
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// TestParseBaseAndSliceBranchesAndNextNumber verifies canonical parsing of
+// highbay/base-<n>-g<gen> and highbay/build-<n>-<service_key> branches and that
+// NextNumber advances past existing base branches even if build branches were deleted.
+func TestParseBaseAndSliceBranchesAndNextNumber(t *testing.T) {
+	t.Parallel()
+
+	n, gen, ok := ParseBaseBranch("highbay/base-4-g0")
+	require.True(t, ok)
+	assert.Equal(t, 4, n)
+	assert.Equal(t, 0, gen)
+
+	n, gen, ok = ParseBaseBranch("highbay/base-12-g3")
+	require.True(t, ok)
+	assert.Equal(t, 12, n)
+	assert.Equal(t, 3, gen)
+
+	for _, bad := range []string{
+		"highbay/base-0-g0",
+		"highbay/base-01-g0",
+		"highbay/base-1-g-1",
+		"highbay/base-1-g01",
+		"highbay/base-1",
+		"highbay/build-1",
+	} {
+		_, _, ok := ParseBaseBranch(bad)
+		assert.Falsef(t, ok, "expected ParseBaseBranch(%q) == false", bad)
+	}
+
+	sn, svc, ok := ParseSliceBranch("highbay/build-3-intake")
+	require.True(t, ok)
+	assert.Equal(t, 3, sn)
+	assert.Equal(t, "intake", svc)
+
+	for _, bad := range []string{
+		"highbay/build-3",
+		"highbay/build-0-intake",
+		"highbay/build-03-intake",
+		"highbay/build-3-Intake",
+		"highbay/build-3-my-svc",
+	} {
+		_, _, ok := ParseSliceBranch(bad)
+		assert.Falsef(t, ok, "expected ParseSliceBranch(%q) == false", bad)
+	}
+
+	assert.Equal(t, ".highbay-build", BuilderSlotRole(0).Folder)
+	assert.Equal(t, ".highbay-build-1", BuilderSlotRole(1).Folder)
+	assert.Equal(t, ".highbay-build-4", BuilderSlotRole(4).Folder)
+	assert.True(t, IsBuilderFolder(".highbay-build"))
+	assert.True(t, IsBuilderFolder(".highbay-build-3"))
+	assert.False(t, IsBuilderFolder(".highbay-build-5"))
+	assert.False(t, IsBuilderFolder(".highbay-tests"))
+
+	repo, _ := newProject(t, map[string]string{"README.md": "incidents\n"})
+	runGit(t, repo, "branch", "highbay/base-7-g2", "HEAD")
+	next, err := NextNumber(t.Context(), repo, 0)
+	require.NoError(t, err)
+	assert.Equal(t, 8, next)
+}
+
+// TestCheckSliceOwnedPaths verifies per-service slice write boundaries,
+// including read-only cmd/<svc>/main.go, design/, internal *_gen.go, sibling
+// services, and the External() client mock_gen.go allowance iff client.go exists.
+func TestCheckSliceOwnedPaths(t *testing.T) {
+	t.Parallel()
+
+	repo, _ := newProject(t, map[string]string{
+		"go.mod":                                           "module example.com/incidents\n\ngo 1.24\n",
+		"services/intake/design/design.go":                 "package design\n",
+		"services/intake/cmd/intake/main.go":               "package main\nfunc main() {}\n",
+		"services/intake/dependencies_gen.go":              "package intake\n",
+		"services/intake/clients/correlator/client_gen.go": "package correlator\n",
+		"services/intake/service.go":                       "package intake\n",
+		"services/correlator/service.go":                   "package correlator\n",
+	})
+	base := runGit(t, repo, "rev-parse", "HEAD")
+
+	// Valid slice commit: edits service.go, adds handler.go + External() client.go + mock_gen.go.
+	runGit(t, repo, "switch", "-c", "highbay/build-1-intake", base)
+	writeFiles(t, repo, map[string]string{
+		"services/intake/service.go":                          "package intake\n// implemented\n",
+		"services/intake/handler.go":                          "package intake\n",
+		"services/intake/clients/pagerduty/client.go":         "package pagerduty\n",
+		"services/intake/clients/pagerduty/mocks/mock_gen.go": "package mocks\n",
+	})
+	runGit(t, repo, "add", ".")
+	runGit(t, repo, "commit", "-m", "Implement intake slice")
+	validTip := runGit(t, repo, "rev-parse", "HEAD")
+
+	owned, disallowed, treeDigest, err := CheckSliceOwnedPaths(t.Context(), repo, ".", base, validTip, "intake")
+	require.NoError(t, err)
+	assert.Empty(t, disallowed)
+	assert.NotEmpty(t, treeDigest)
+	assert.ElementsMatch(t, []string{
+		"services/intake/service.go",
+		"services/intake/handler.go",
+		"services/intake/clients/pagerduty/client.go",
+		"services/intake/clients/pagerduty/mocks/mock_gen.go",
+	}, owned)
+
+	// Disallowed mutations: cmd/intake/main.go, design/, internal client_gen.go,
+	// mock_gen.go without client.go, and sibling service.
+	runGit(t, repo, "switch", "-c", "highbay/build-1-intake-bad", base)
+	writeFiles(t, repo, map[string]string{
+		"services/intake/cmd/intake/main.go":                  "package main\n// mutated\n",
+		"services/intake/design/design.go":                    "package design\n// mutated\n",
+		"services/intake/dependencies_gen.go":                 "package intake\n// mutated\n",
+		"services/intake/clients/correlator/client_gen.go":    "package correlator\n// mutated\n",
+		"services/intake/clients/orphanext/mocks/mock_gen.go": "package mocks\n",
+		"services/correlator/service.go":                      "package correlator\n// mutated\n",
+		"go.mod":                                              "module example.com/incidents\n\ngo 1.24\n// mutated\n",
+	})
+	runGit(t, repo, "add", ".")
+	runGit(t, repo, "commit", "-m", "Mutate disallowed paths")
+	badTip := runGit(t, repo, "rev-parse", "HEAD")
+
+	_, badDisallowed, _, err := CheckSliceOwnedPaths(t.Context(), repo, ".", base, badTip, "intake")
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{
+		"go.mod",
+		"services/correlator/service.go",
+		"services/intake/clients/correlator/client_gen.go",
+		"services/intake/clients/orphanext/mocks/mock_gen.go",
+		"services/intake/cmd/intake/main.go",
+		"services/intake/dependencies_gen.go",
+		"services/intake/design/design.go",
+	}, badDisallowed)
+}
+
+// TestJoinSliceRebaseAndAssembleCandidate verifies sequential slice switching,
+// dirty-tree and conflict guards on base_generation advance, 5-slice candidate
+// assembly onto highbay/build-<n>, and foreign-build isolation across slice/base refs.
+func TestJoinSliceRebaseAndAssembleCandidate(t *testing.T) {
+	t.Parallel()
+
+	repo, _ := newProject(t, map[string]string{
+		"go.mod":                 "module example.com/incidents\n\ngo 1.24\n",
+		"services/s1/service.go": "package s1\n",
+		"services/s2/service.go": "package s2\n",
+		"services/s3/service.go": "package s3\n",
+		"services/s4/service.go": "package s4\n",
+		"services/s5/service.go": "package s5\n",
+	})
+	base0 := runGit(t, repo, "rev-parse", "HEAD")
+	runGit(t, repo, "branch", BaseBranch(2, 0), base0)
+
+	// Earlier build 1 slice commit not in build 2's base must be flagged as foreign work.
+	runGit(t, repo, "switch", "-c", SliceBranch(1, "s1"), base0)
+	writeFiles(t, repo, map[string]string{"services/s1/foreign.go": "package s1\n"})
+	runGit(t, repo, "add", "services/s1/foreign.go")
+	runGit(t, repo, "commit", "-m", "Build 1 s1 work")
+	foreignCommit := runGit(t, repo, "rev-parse", "HEAD")
+	runGit(t, repo, "switch", "main")
+
+	slotRole := BuilderSlotRole(1)
+	wc, err := MakeCopy(t.Context(), repo, slotRole, SliceBranch(2, "s1"), base0)
+	require.NoError(t, err)
+
+	// Write and commit s1 on build 2, then create g1 advancing go.mod.
+	writeFiles(t, wc.Project(), map[string]string{"services/s1/service.go": "package s1\nconst V = 1\n"})
+	runGit(t, wc.Project(), "add", "services/s1/service.go")
+	runGit(t, wc.Project(), "commit", "-m", "Implement s1")
+
+	runGit(t, repo, "switch", "-c", BaseBranch(2, 1), base0)
+	writeFiles(t, repo, map[string]string{"go.mod": "module example.com/incidents\n\ngo 1.24\n// g1\n"})
+	runGit(t, repo, "add", "go.mod")
+	runGit(t, repo, "commit", "-m", "Advance base to g1")
+	base1 := runGit(t, repo, "rev-parse", "HEAD")
+	runGit(t, repo, "switch", "main")
+
+	// Dirty working tree in wc must refuse rebase and leave dirty file untouched!
+	dirtyPath := filepath.Join(wc.Project(), "services", "s1", "wip.go")
+	require.NoError(t, os.WriteFile(dirtyPath, []byte("package s1\n// dirty\n"), 0o600))
+	rebOut, _, rebFacts, err := wc.RebaseSliceOntoBase(t.Context(), slotRole, SliceBranch(2, "s1"), base0, base1)
+	require.NoError(t, err)
+	assert.Equal(t, SliceRebaseDirty, rebOut)
+	assert.Equal(t, 1, rebFacts.UncommittedCount)
+	rawDirty, err := os.ReadFile(dirtyPath)
+	require.NoError(t, err)
+	assert.Equal(t, "package s1\n// dirty\n", string(rawDirty))
+
+	// Once committed cleanly, RebaseSliceOntoBase replays onto base1.
+	runGit(t, wc.Project(), "add", "services/s1/wip.go")
+	runGit(t, wc.Project(), "commit", "-m", "Commit wip")
+	rebOut, s1Tip, _, err := wc.RebaseSliceOntoBase(t.Context(), slotRole, SliceBranch(2, "s1"), base0, base1)
+	require.NoError(t, err)
+	assert.Equal(t, SliceRebased, rebOut)
+	anc, err := isAncestor(t.Context(), repo, base1, s1Tip)
+	require.NoError(t, err)
+	assert.True(t, anc, "rebased s1 tip must descend from g1")
+
+	// Switch the same worker copy sequentially through s2..s5 on g1 and commit each slice.
+	sliceCommits := map[string]string{"s1": s1Tip}
+	for _, svc := range []string{"s2", "s3", "s4", "s5"} {
+		joinOut, _, jErr := wc.JoinSlice(t.Context(), slotRole, 2, svc, base1, "chg-2")
+		require.NoError(t, jErr)
+		assert.Equal(t, Joined, joinOut)
+		rel := filepath.Join("services", svc, "service.go")
+		writeFiles(t, wc.Project(), map[string]string{rel: "package " + svc + "\nconst Implemented = true\n"})
+		runGit(t, wc.Project(), "add", rel)
+		runGit(t, wc.Project(), "commit", "-m", "Implement "+svc)
+		sliceCommits[svc] = runGit(t, wc.Project(), "rev-parse", "HEAD")
+	}
+
+	// Assemble all 5 verified slice commits onto base1 into highbay/build-2.
+	assembled, err := AssembleCandidateCommit(
+		t.Context(), repo, base1, sliceCommits, BuilderRole.Branch(2), "", "Assemble 5 slices",
+	)
+	require.NoError(t, err)
+	assert.Equal(t, assembled, runGit(t, repo, "rev-parse", "refs/heads/"+BuilderRole.Branch(2)))
+
+	// Conditional update-ref fails if expectedOldOID mismatches.
+	_, err = AssembleCandidateCommit(
+		t.Context(), repo, base1, sliceCommits, BuilderRole.Branch(2), base0, "Stale expected OID",
+	)
+	require.Error(t, err)
+
+	// CheckBuildCommit accepts assembled commit on build 2 (own slice/base branches ignored)
+	// and flags foreignCommit if merged into build 2.
+	ownBranches := [2]string{BuilderRole.Branch(2), TestsRole.Branch(2)}
+	checkOK, err := CheckBuildCommit(t.Context(), repo, assembled, BuilderRole.Branch(2), base0, ownBranches, nil)
+	require.NoError(t, err)
+	assert.True(t, checkOK.OnBranch)
+	assert.True(t, checkOK.FromBase)
+	assert.Empty(t, checkOK.Foreign)
+
+	// Merging foreignCommit from highbay/build-1-s1 into highbay/build-2 must be caught!
+	mergedForeignTree, conflict, err := mergeTreeOnto(t.Context(), repo, base0, assembled, foreignCommit)
+	require.NoError(t, err)
+	require.False(t, conflict)
+	badCandidate, err := git(t.Context(), repo, nil, "commit-tree", "--no-gpg-sign", mergedForeignTree, "-p", assembled, "-p", foreignCommit, "-m", " Sneak build 1 slice")
+	require.NoError(t, err)
+	runGit(t, repo, "update-ref", "refs/heads/"+BuilderRole.Branch(2), badCandidate)
+
+	checkBad, err := CheckBuildCommit(t.Context(), repo, badCandidate, BuilderRole.Branch(2), base0, ownBranches, nil)
+	require.NoError(t, err)
+	require.NotEmpty(t, checkBad.Foreign)
+	assert.Equal(t, SliceBranch(1, "s1"), checkBad.Foreign[0].Branch)
+}

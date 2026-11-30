@@ -83,6 +83,9 @@ type (
 		// verification settings, so check_project and update_dependencies
 		// include eval/.
 		storedEvaluator bool
+		// sliceServiceKey scopes root-module check_project targets to the owned
+		// service slice and shared non-service packages on a Studio slice build.
+		sliceServiceKey string
 		// engine is the operation's resolved local Docker engine.
 		engine *candidate.Engine
 		// out captures every container's output.
@@ -383,15 +386,21 @@ func (op *checkOperation) checkProject(ctx context.Context) (*genhighbay.CheckPr
 	}
 	var failures []moduleOutcome
 	for _, mod := range op.copy.modules {
+		targets := []string{"./..."}
+		if op.sliceServiceKey != "" && mod == "." {
+			targets = sliceTestTargets(filepath.Join(op.path("src"), filepath.FromSlash(op.moduleGrantRel(mod))), op.sliceServiceKey)
+		}
 		// Preparation needs no package listing: it can bury Go's earlier
 		// diagnostics outside the bounded failure message.
-		if f, ok, err := op.runGo(ctx, mod, "download", "bridge", true, op.goProxyEnv, "list", "-deps", "-test", `-f={{""}}`, "./..."); err != nil {
+		listArgs := append([]string{"list", "-deps", "-test", `-f={{""}}`}, targets...)
+		if f, ok, err := op.runGo(ctx, mod, "download", "bridge", true, op.goProxyEnv, listArgs...); err != nil {
 			return nil, op.finish(err)
 		} else if !ok {
 			failures = append(failures, f)
 			continue
 		}
-		if f, ok, err := op.runGo(ctx, mod, "test", "none", false, []string{"GOPROXY=off"}, "test", "./..."); err != nil {
+		testArgs := append([]string{"test"}, targets...)
+		if f, ok, err := op.runGo(ctx, mod, "test", "none", false, []string{"GOPROXY=off"}, testArgs...); err != nil {
 			return nil, op.finish(err)
 		} else if !ok {
 			failures = append(failures, f)

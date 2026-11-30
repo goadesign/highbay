@@ -156,6 +156,9 @@ func buildBranchTips(ctx context.Context, repo string, number int) (map[string]s
 		}
 		tips[branch] = strings.TrimSpace(string(tip))
 	}
+	if err := studioBranchTips(ctx, repo, number, tips); err != nil {
+		return nil, err
+	}
 	return tips, nil
 }
 

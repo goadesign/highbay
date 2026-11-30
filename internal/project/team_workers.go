@@ -55,7 +55,7 @@ func (s *Server) StartAgents(ctx context.Context, requested map[string]*genhighb
 	}
 	if assignments.BuildIdentity != nil && !assignments.Merged && !assignments.Dropped {
 		for _, role := range roles {
-			if workerRole(role.Role) && assignments.HasWork(role.Role) {
+			if workerRole(role.Role) && assignments.HasWorkForWorker(role.Role, role.Handle) {
 				wanted = append(wanted, role)
 			}
 		}
@@ -67,7 +67,7 @@ func (s *Server) StartAgents(ctx context.Context, requested map[string]*genhighb
 	if len(wanted) == 0 {
 		return s.teamResult(record, roles, "No build workers need work."), nil
 	}
-	if err := s.startRoles(ctx, record, wanted, choices, explicitGuide); err != nil {
+	if err := s.startRoles(ctx, record, roles, wanted, choices, explicitGuide); err != nil {
 		return nil, err
 	}
 	record, roles = s.currentTeam()
@@ -93,7 +93,7 @@ func (s *Server) EnsureSkeptic(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := s.startRoles(ctx, record, []teamRole{target}, choices, false); err != nil {
+	if err := s.startRoles(ctx, record, roles, []teamRole{target}, choices, false); err != nil {
 		return err
 	}
 	if s.team.wakeAssignments != nil {
@@ -168,29 +168,62 @@ func (s *Server) RestartRole(ctx context.Context, role string, requested *genhig
 	case "skeptic":
 		target = s.skeptic(record, roles)
 	default:
+		if role == "builder" && countRole(roles, "builder") > 1 {
+			return genhighbay.MakeUnprocessable(errors.New("multiple service-scoped builders are registered; specify service_key to restart one"))
+		}
 		if at := slices.IndexFunc(roles, func(registered teamRole) bool { return registered.Role == role }); at >= 0 {
 			target = roles[at]
 		} else {
 			return genhighbay.MakeRoleNotRunning(errors.New("that role is not part of this project's team yet; it joins when a build starts"))
 		}
 	}
+	return s.restartTargetLocked(ctx, record, roles, target, requested)
+}
+
+// RestartBuilderSlice ends and restarts the managed herdr-core terminal of the
+// Builder worker currently assigned to serviceKey, preserving sibling Builder
+// terminals.
+func (s *Server) RestartBuilderSlice(ctx context.Context, serviceKey string, requested *genhighbay.RoleAgentChoice) error {
+	ctx, cancel := s.acceptedTeamContext(ctx)
+	defer cancel()
+	ctx, span := otel.Tracer("highbay/project").Start(ctx, "highbay.project.restart_builder_slice")
+	defer span.End()
+	span.SetAttributes(attribute.String("team.role", "builder"), attribute.String("team.service_key", serviceKey))
+	s.team.Lock()
+	defer s.team.Unlock()
+	if s.team.closed || ctx.Err() != nil {
+		return userTeamError(teamUnavailable(ctx, "lifetime", "stopping"))
+	}
+	record, roles := s.currentTeam()
+	target, found := s.resolveBuilderForService(ctx, roles, serviceKey)
+	if !found {
+		return genhighbay.MakeRoleNotRunning(errors.New("that service-scoped builder role is not part of this project's team yet; it joins when a multi-service build starts"))
+	}
+	return s.restartTargetLocked(ctx, record, roles, target, requested)
+}
+
+// restartTargetLocked validates and restarts one resolved teamRole while s.team.Lock is held.
+func (s *Server) restartTargetLocked(
+	ctx context.Context, record Record, roles []teamRole, target teamRole, requested *genhighbay.RoleAgentChoice,
+) error {
+	multiBuilder := countRole(roles, "builder") > 1
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
 	if err != nil {
 		return userTeamError(teamUnavailable(ctx, "dial_terminals", "hc"))
 	}
-	terminals, err := s.listRoleTerminals(ctx, client, role)
+	terminals, err := s.listWorkerTerminals(ctx, client, target, multiBuilder)
 	if err != nil {
 		return userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
 	}
 	attached := slices.ContainsFunc(terminals, func(terminal hc.Terminal) bool {
 		return terminal.Labels[labelManaged] != "true" && terminal.State == hc.StateLive
 	})
-	if attached || role == "guide" && len(terminals) == 0 && s.team.observed.guidePresent(s.now(), target.Handle) {
+	if attached || target.Role == "guide" && len(terminals) == 0 && s.team.observed.guidePresent(s.now(), target.Handle) {
 		return genhighbay.MakeRoleNotRunning(errors.New("that role runs in a session Highbay did not start; restart it there"))
 	}
 	explicit := map[string]*genhighbay.RoleAgentChoice{}
 	if requested != nil {
-		explicit[role] = requested
+		explicit[target.Role] = requested
 	}
 	choices, err := s.resolveChoices(ctx, []teamRole{target}, explicit)
 	if err != nil {
@@ -199,10 +232,10 @@ func (s *Server) RestartRole(ctx context.Context, role string, requested *genhig
 	if err := s.prepareWorkerTrust(ctx, record, []teamRole{target}, choices, true); err != nil {
 		return err
 	}
-	if err := s.removeManagedRoleTerminals(ctx, client, role); err != nil {
+	if err := s.removeManagedWorkerTerminals(ctx, client, target, multiBuilder); err != nil {
 		return userTeamError(teamUnavailable(ctx, "stop_role", "hc"))
 	}
-	return s.startRoles(ctx, record, []teamRole{target}, choices, false)
+	return s.startRoles(ctx, record, roles, []teamRole{target}, choices, false)
 }
 
 // Close ends the connection to herdr-core and refuses further team work. The
@@ -289,16 +322,17 @@ func (s *Server) skeptic(record Record, roles []teamRole) teamRole {
 // refuseRunningGuide, a running guide is an error instead of being left
 // alone. The team lock is held.
 func (s *Server) startRoles(
-	ctx context.Context, record Record, wanted []teamRole,
+	ctx context.Context, record Record, allRoles, wanted []teamRole,
 	choices map[string]*genhighbay.RoleAgentChoice, refuseRunningGuide bool,
 ) error {
+	multiBuilder := countRole(allRoles, "builder") > 1
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
 	if err != nil {
 		return userTeamError(teamUnavailable(ctx, "dial_terminals", "hc"))
 	}
 	var missing []teamRole
 	for _, role := range wanted {
-		terminals, err := s.listRoleTerminals(ctx, client, role.Role)
+		terminals, err := s.listWorkerTerminals(ctx, client, role, multiBuilder)
 		if err != nil {
 			return userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
 		}
@@ -337,7 +371,7 @@ func (s *Server) startRoles(
 		return err
 	}
 	for _, role := range missing {
-		if err := s.startRole(ctx, client, record, role, choices[role.Role]); err != nil {
+		if err := s.startRole(ctx, client, record, role, multiBuilder, choices[role.Role]); err != nil {
 			return err
 		}
 	}
@@ -349,7 +383,7 @@ func (s *Server) startRoles(
 // has no parent and outlives this server, so the agent keeps working across a
 // server restart.
 func (s *Server) startRole(
-	ctx context.Context, client TeamTerminals, record Record, role teamRole, choice *genhighbay.RoleAgentChoice,
+	ctx context.Context, client TeamTerminals, record Record, role teamRole, multiBuilder bool, choice *genhighbay.RoleAgentChoice,
 ) error {
 	if role.Role == "skeptic" {
 		if err := ensurePrivateSkepticFolder(role.Folder); err != nil {
@@ -360,7 +394,7 @@ func (s *Server) startRole(
 	if err != nil || !filepath.IsAbs(role.Folder) || !info.IsDir() {
 		return userTeamError(teamUnavailable(ctx, "role_folder", "role_folder"))
 	}
-	if err := s.replaceRoleTerminals(ctx, client, role.Role, ""); err != nil {
+	if err := s.replaceWorkerTerminals(ctx, client, role, multiBuilder, ""); err != nil {
 		return userTeamError(teamUnavailable(ctx, "clear_role", "hc"))
 	}
 	argv, err := s.team.dependencies.AgentCommand(choice, roleFirstMessage(role, record.Team))
@@ -369,7 +403,7 @@ func (s *Server) startRole(
 	}
 	labels := roleLabels(record, role)
 	labels[labelManaged] = "true"
-	s.team.observed.clearRoleActivity(role.Role)
+	s.team.observed.clearWorkerActivity(role, multiBuilder)
 	_, err = client.Run(ctx, hc.RunRequest{
 		Argv:          argv,
 		Cwd:           role.Folder,
@@ -404,12 +438,35 @@ func (s *Server) listRoleTerminals(ctx context.Context, client TeamTerminals, ro
 	}})
 }
 
+// listWorkerTerminals lists terminals for one registered role or parallel Builder
+// slot, scoping by chorus.handle whenever multiple Builder slots are registered
+// so sibling Builder terminals are isolated.
+func (s *Server) listWorkerTerminals(
+	ctx context.Context, client TeamTerminals, role teamRole, multiBuilder bool,
+) ([]hc.Terminal, error) {
+	labels := map[string]string{
+		labelProject: s.state.Record.ID,
+		labelRole:    role.Role,
+	}
+	if role.Role == "builder" && multiBuilder && role.Handle != "" {
+		labels["chorus.handle"] = role.Handle
+	}
+	return client.List(ctx, hc.ListRequest{All: true, Labels: labels})
+}
+
 // replaceRoleTerminals makes the terminal at keep the only one that stands
-// for role, or none when keep is empty: every other terminal Highbay started
-// for the role is ended and removed, and a terminal the user attached keeps
-// running but loses the role's labels. The terminal at keep is not touched.
+// for a singleton role, or none when keep is empty.
 func (s *Server) replaceRoleTerminals(ctx context.Context, client TeamTerminals, role, keep string) error {
-	terminals, err := s.listRoleTerminals(ctx, client, role)
+	return s.replaceWorkerTerminals(ctx, client, teamRole{Role: role}, false, keep)
+}
+
+// replaceWorkerTerminals makes the terminal at keep the only one that stands
+// for role (or one parallel Builder slot when multiBuilder is true), ending
+// managed terminals and clearing labels on user-attached terminals.
+func (s *Server) replaceWorkerTerminals(
+	ctx context.Context, client TeamTerminals, role teamRole, multiBuilder bool, keep string,
+) error {
+	terminals, err := s.listWorkerTerminals(ctx, client, role, multiBuilder)
 	if err != nil {
 		return err
 	}
@@ -429,12 +486,20 @@ func (s *Server) replaceRoleTerminals(ctx context.Context, client TeamTerminals,
 	return nil
 }
 
-// removeManagedRoleTerminals ends and removes the terminals Highbay started
-// for role. It touches no other terminal: a session the user attached keeps
-// running and keeps its labels. Ending the guide's terminal is recorded so the
-// guide's last activity in Chorus stops counting before a new terminal starts.
+// removeManagedRoleTerminals ends and removes all managed terminals for role
+// across the project (including all parallel Builder slots on StopWorkers).
 func (s *Server) removeManagedRoleTerminals(ctx context.Context, client TeamTerminals, role string) error {
-	terminals, err := s.listRoleTerminals(ctx, client, role)
+	return s.removeManagedWorkerTerminals(ctx, client, teamRole{Role: role}, false)
+}
+
+// removeManagedWorkerTerminals ends and removes the terminals Highbay started
+// for role (or one parallel Builder slot when multiBuilder is true). It touches
+// no user-attached terminal. Ending the guide's terminal is recorded so stale
+// Chorus presence stops counting before a new terminal starts.
+func (s *Server) removeManagedWorkerTerminals(
+	ctx context.Context, client TeamTerminals, role teamRole, multiBuilder bool,
+) error {
+	terminals, err := s.listWorkerTerminals(ctx, client, role, multiBuilder)
 	if err != nil {
 		return err
 	}
@@ -448,7 +513,7 @@ func (s *Server) removeManagedRoleTerminals(ctx context.Context, client TeamTerm
 		}
 		removed++
 	}
-	if role == "guide" && removed > 0 {
+	if role.Role == "guide" && removed > 0 {
 		s.team.observed.guideEnded(s.now())
 	}
 	return nil
