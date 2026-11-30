@@ -95,6 +95,23 @@ const DRAWN =
         0
       ),
       has_split: document.querySelector(".studio-split") !== null,
+      // The steps of the flow on screen: whether they are drawn as a
+      // canvas, how many the list holds, and how many pairs of them
+      // overlap.
+      flow_drawn: (document.querySelector(".studio-flow-canvas") || { dataset: {} }).dataset.drawn || "",
+      flow_steps: document.querySelectorAll("ol.studio-steps > li.studio-step").length,
+      overlapping_steps: (() => {
+        const boxes = [...document.querySelectorAll("li.studio-step")].map((step) => step.getBoundingClientRect());
+        let pairs = 0;
+        boxes.forEach((a, i) =>
+          boxes.slice(i + 1).forEach((b) => {
+            if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) {
+              pairs += 1;
+            }
+          })
+        );
+        return pairs;
+      })(),
       errors: window.studioProto.errors.slice(),
     };
   }.toString() +
@@ -114,6 +131,15 @@ const KEYBOARD =
     if (pane) {
       pane.focus();
       facts.pane_takes_focus = document.activeElement === pane;
+    }
+    // The right arrow on the first step of a flow goes to a step that
+    // follows it.
+    const firstStep = document.querySelector("li.studio-step");
+    if (firstStep) {
+      firstStep.focus();
+      firstStep.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+      const active = document.activeElement;
+      facts.arrow_moves_step = active !== firstStep && active !== null && active.matches("li.studio-step");
     }
     const firstTab = document.querySelector(".studio-tab");
     if (firstTab) {
@@ -242,7 +268,16 @@ async function main() {
         if (input.capture_directory) {
           await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + ".png"));
         }
-        const observed = { fixture: name, width, height, ...timing, ...drawn };
+        const flows = JSON.parse(text).studio.flows;
+        const observed = {
+          fixture: name,
+          width,
+          height,
+          ...timing,
+          ...drawn,
+          // The first flow is the one shown.
+          expected_steps: flows.length === 0 ? 0 : flows[0].steps.length,
+        };
         observed.keyboard = await evaluate(tab, KEYBOARD);
         // Each check starts from the frame as first drawn.
         await navigate(tab, page);

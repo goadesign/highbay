@@ -75,10 +75,10 @@ test("a step sits one column after the last step it follows, in the lane of its 
   assert.deepEqual(where("execute_rollback"), [6, "commander", "autonomous_mitigation", 0]);
   assert.deepEqual(where("rollback_rejected"), [6, "commander", "autonomous_mitigation", 1]);
 
-  // Bands from top to bottom: Unassigned, then the services as listed.
-  assert.deepEqual(result.bands.map((band) => band.key), ["", "intake", "correlator", "commander"]);
+  // Bands from top to bottom: the services as listed. Every step has an
+  // area, so there is no Unassigned band.
+  assert.deepEqual(result.bands.map((band) => band.key), ["intake", "correlator", "commander"]);
   assert.deepEqual(result.lanes.map((lane) => [lane.band, lane.key]), [
-    ["", ""],
     ["intake", "alert_ingestion"],
     ["correlator", "signal_correlation"],
     ["commander", "autonomous_mitigation"],
@@ -114,6 +114,7 @@ test("steps that belong to no area sit in the Unassigned band at the top", () =>
     assert.deepEqual([cards.get(key).band, cards.get(key).lane], ["", ""], key);
   }
   assert.equal(result.bands[0].key, "");
+  assert.deepEqual(result.lanes[0], { key: "", band: "", y: 0, height: 2 * layout.LANE_PADDING + layout.CARD_HEIGHT });
   assert.ok(cards.get("incident_opened").y < cards.get("webhook_arrives").y);
 });
 
@@ -122,7 +123,7 @@ test("an area gets its band even when its service is not listed, after the liste
   flow.areas.push({ key: "billing", title: "Billing", owned_state: [] });
   flow.areas.push({ key: "audit", title: "Audit", owned_state: [], container_key: "ledger" });
   const { result } = place(flow);
-  assert.deepEqual(result.bands.map((band) => band.key), ["", "intake", "correlator", "commander", "billing", "ledger"]);
+  assert.deepEqual(result.bands.map((band) => band.key), ["intake", "correlator", "commander", "billing", "ledger"]);
   assert.deepEqual(result.lanes.slice(-2).map((lane) => [lane.band, lane.key]), [
     ["billing", "billing"],
     ["ledger", "audit"],
@@ -179,6 +180,6 @@ test("a flow without steps has its bands and nothing else", () => {
   const flow = incident();
   const { result } = place({ ...flow, steps: [] });
   assert.equal(result.cards.length, 0);
-  assert.equal(result.bands.length, 4);
+  assert.equal(result.bands.length, 3);
   assert.ok(result.height > 0);
 });

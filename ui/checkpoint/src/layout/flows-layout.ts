@@ -3,18 +3,20 @@
 // follows, so steps that follow the same step share a column. It reads top
 // to bottom by who does the work: one band per service, and inside a band
 // one lane per area of that service. Steps that belong to no area sit in an
-// "Unassigned" band at the top.
+// "Unassigned" band at the top, which is there only while it has steps.
 //
-// Every card has the same size, and every band and lane of the design is
-// always present, with or without steps. The place of a card therefore
-// depends on little:
+// Every card has the same size, and every service and area of the design
+// has its band and lane, with or without steps. The place of a card
+// therefore depends on little:
 //   - its column depends only on the steps it follows;
 //   - its place inside its lane depends only on the steps of that lane in
 //     the same column that were declared before it;
 //   - its band moves down only when a band above it gains a row.
 // Editing what a step says moves nothing. Changing what a step follows moves
 // no card in an earlier column. Adding or moving a step never moves a card
-// inside another band, and never moves the bands above its own.
+// inside another band, and never moves the bands above its own. The one
+// exception is the first step without an area: it brings the Unassigned
+// band, which pushes every other band down.
 //
 // Nothing here draws: the Flows view turns these boxes into the canvas.
 
@@ -87,9 +89,9 @@ export interface FlowLayout {
 
 // The sizes of the canvas, in pixels. GUTTER is the strip at the left that
 // names bands and lanes.
-export const CARD_WIDTH = 232;
+export const CARD_WIDTH = 216;
 export const CARD_HEIGHT = 88;
-export const COLUMN_GAP = 56;
+export const COLUMN_GAP = 48;
 export const ROW_GAP = 12;
 export const LANE_PADDING = 12;
 export const BAND_GAP = 12;
@@ -109,8 +111,10 @@ export function layoutFlow(
   const columns = stepColumns(steps);
   const areaBand = new Map(areas.map((area) => [area.key, area.container_key ?? area.key]));
 
-  // Bands: Unassigned, the listed services, then the bands areas bring.
-  const bandKeys = [""];
+  // Bands: Unassigned while a step needs it, the listed services, then the
+  // bands areas bring.
+  const unassigned = steps.some((step) => step.area_key === undefined || !areaBand.has(step.area_key));
+  const bandKeys = unassigned ? [""] : [];
   for (const key of [...containers, ...areas.map((area) => areaBand.get(area.key) ?? "")]) {
     if (key !== "" && !bandKeys.includes(key)) {
       bandKeys.push(key);
@@ -187,6 +191,18 @@ export function layoutFlow(
     cards,
     edges,
   };
+}
+
+// edgePath returns the SVG path of the line that joins a step to one that
+// follows it: from the middle of the right side of the first card to the
+// middle of the left side of the second, leaving and arriving level.
+export function edgePath(from: CardBox, to: CardBox): string {
+  const x1 = from.x + from.width;
+  const y1 = from.y + from.height / 2;
+  const x2 = to.x;
+  const y2 = to.y + to.height / 2;
+  const bend = Math.max(COLUMN_GAP / 2, (x2 - x1) / 2);
+  return "M " + x1 + " " + y1 + " C " + (x1 + bend) + " " + y1 + ", " + (x2 - bend) + " " + y2 + ", " + x2 + " " + y2;
 }
 
 // stepColumns returns the column of every step: 0 for a step that follows

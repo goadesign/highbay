@@ -327,10 +327,37 @@
 
 /* ---------- Outlines ---------- */
 
-.studio-outline {
+.studio-flows {
   display: grid;
-  gap: 1.5rem;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.studio-flow-title,
+.studio-flow-description,
+.studio-flow-decisions,
+.studio-review-notes {
   max-width: var(--studio-measure);
+}
+
+.studio-flow-picker {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: fit-content;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.studio-flow-decisions {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+}
+
+.studio-flow-decisions .studio-decision {
+  margin-top: 0;
 }
 
 .studio-flow-title,
@@ -443,6 +470,127 @@
 
 .studio-decision-answer::before {
   content: "Answer: ";
+}
+
+/* ---------- Flows canvas ----------
+   With room for it the list of steps is drawn as a canvas: each step at the
+   box the layout gives it, over the bands of the services, the lanes of
+   their areas and the lines between steps. The list stays a list. */
+
+.studio-flow-canvas {
+  margin-top: 0.75rem;
+}
+
+.studio-flow-canvas[data-drawn="false"] {
+  max-width: var(--studio-measure);
+}
+
+.studio-flow-canvas[data-drawn="true"] {
+  position: relative;
+}
+
+.studio-flow-canvas[data-drawn="true"] .studio-steps {
+  position: absolute;
+  inset: 0;
+  display: block;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.studio-flow-canvas[data-drawn="true"] .studio-step {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 0.4rem 0.6rem;
+  overflow: hidden;
+}
+
+/* On the canvas the lane names the area, and a card has room for its kind
+   and two lines of what happens. */
+.studio-flow-canvas[data-drawn="true"] .studio-step-area,
+.studio-flow-canvas[data-drawn="true"] .studio-step-detail {
+  display: none;
+}
+
+.studio-flow-canvas[data-drawn="true"] .studio-step-head {
+  flex-wrap: nowrap;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.studio-flow-canvas[data-drawn="true"] .studio-step-summary {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.875rem;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.studio-step:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.studio-flow-backdrop {
+  position: absolute;
+  inset: 0;
+}
+
+.studio-band,
+.studio-lane {
+  position: absolute;
+  right: 0;
+  left: 0;
+  box-sizing: border-box;
+}
+
+.studio-band {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.studio-lane + .studio-lane {
+  border-top: 1px dashed var(--border);
+}
+
+.studio-band-title,
+.studio-lane-title {
+  position: absolute;
+  left: 0.6rem;
+  width: 9.5rem;
+  overflow: hidden;
+  line-height: 1.25;
+}
+
+.studio-band-title {
+  top: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A lane's name takes up to three lines beside its cards. */
+.studio-lane-title {
+  top: 1.7rem;
+  display: -webkit-box;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.studio-flow-edges {
+  position: absolute;
+  inset: 0;
+}
+
+.studio-flow-edges path {
+  fill: none;
+  stroke: var(--muted-foreground);
+  stroke-width: 1.5;
 }
 
 .studio-services,

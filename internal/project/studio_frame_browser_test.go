@@ -76,6 +76,15 @@ type (
 		ViewsCut   float64 `json:"views_cut"`
 		// HasSplit tells whether the Split toggle is offered.
 		HasSplit bool `json:"has_split"`
+		// FlowDrawn is "true" when the steps of the flow are drawn as a
+		// canvas, "false" when they are a plain list, and empty when no
+		// flow is on screen. FlowSteps counts the steps in the list, and
+		// ExpectedSteps those of the fixture's first flow.
+		// OverlappingSteps counts the pairs of steps drawn over each other.
+		FlowDrawn        string `json:"flow_drawn"`
+		FlowSteps        int    `json:"flow_steps"`
+		ExpectedSteps    int    `json:"expected_steps"`
+		OverlappingSteps int    `json:"overlapping_steps"`
 		// Errors lists what failed on the page.
 		Errors []string `json:"errors"`
 		// Keyboard is where the keyboard ended up when the frame was used
@@ -91,6 +100,9 @@ type (
 		// PaneTakesFocus tells whether a view pane, which scrolls, can
 		// take the keyboard.
 		PaneTakesFocus *bool `json:"pane_takes_focus,omitempty"`
+		// ArrowMovesStep tells whether the right arrow on the first step
+		// of a flow moved the keyboard to a step that follows it.
+		ArrowMovesStep *bool `json:"arrow_moves_step,omitempty"`
 		// ArrowMovesTab tells whether the right arrow on a view tab
 		// showed the next view and moved the keyboard to its tab.
 		ArrowMovesTab *bool `json:"arrow_moves_tab,omitempty"`
@@ -190,6 +202,18 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 			// move between views, and the count of decisions left leads
 			// to an open item on screen.
 			if expected.lifecycle != "welcome" {
+				// The flow is one list of steps, drawn as a canvas where
+				// the pane has 600px for it, with no step over another.
+				assert.Equal(t, c.ExpectedSteps, c.FlowSteps, "steps in the list")
+				if c.Width >= 600 {
+					assert.Equal(t, "true", c.FlowDrawn, "the flow is not drawn as a canvas")
+				} else {
+					assert.Equal(t, "false", c.FlowDrawn, "the flow is drawn as a canvas on a phone")
+				}
+				assert.Zero(t, c.OverlappingSteps, "steps drawn over each other")
+				if c.ExpectedSteps > 1 && assert.NotNil(t, c.Keyboard.ArrowMovesStep) {
+					assert.True(t, *c.Keyboard.ArrowMovesStep, "the right arrow does not move along the flow")
+				}
 				if assert.NotNil(t, c.Keyboard.PaneTakesFocus) {
 					assert.True(t, *c.Keyboard.PaneTakesFocus, "a view pane cannot take the keyboard")
 				}

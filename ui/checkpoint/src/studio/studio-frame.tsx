@@ -9,7 +9,7 @@
 // The frame owns only what the user chose on this screen (view, Split, rail,
 // surface). Everything it says about the work comes from studio-model.ts.
 
-import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { StudioDesignDiagnosticItem, TeamRoleState } from "../types";
 import { ROLE_TITLES, changeShortTitle, describeRoleChip } from "../components/role-labels";
 import { Alert, Badge, Button } from "../components/shadcn";
@@ -24,7 +24,9 @@ import {
   subjectBadge,
   teamSize,
 } from "./studio-model";
-import { DesignDocOutline, FlowsOutline, SystemOutline } from "./studio-outlines";
+import { FlowsView } from "./flows-view";
+import { DesignDocOutline, SystemOutline } from "./studio-outlines";
+import { useElementWidth } from "./use-element-width";
 
 // StudioView names one of the three views of the stage.
 export type StudioView = "flows" | "system" | "doc";
@@ -511,7 +513,7 @@ function ViewPane({ view, subject, labelled }: { view: StudioView; subject: Stud
       tabIndex={0}
     >
       {labelled && <h2 className="studio-pane-title">{label}</h2>}
-      {view === "flows" && <FlowsOutline studio={subject.studio} />}
+      {view === "flows" && <FlowsView studio={subject.studio} />}
       {view === "system" && <SystemOutline studio={subject.studio} />}
       {view === "doc" && <DesignDocOutline studio={subject.studio} />}
     </section>
@@ -692,22 +694,5 @@ function useViewportWidth(): number {
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
   }, []);
-  return width;
-}
-
-// useElementWidth returns the width of the element, kept current as it is
-// resized. It is 0 until the element is laid out.
-function useElementWidth(ref: React.RefObject<HTMLElement | null>): number {
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (!element) {
-      return;
-    }
-    setWidth(element.clientWidth);
-    const observer = new ResizeObserver(() => setWidth(element.clientWidth));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [ref]);
   return width;
 }
