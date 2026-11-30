@@ -1401,6 +1401,40 @@ button.studio-doc-ref:focus-visible {
   padding-left: 0;
 }
 
+/* ---------- Build ----------
+   While a change is built, a line above the views counts the services built
+   and names those that need attention; each service's band carries its
+   slice's state beside its name. */
+
+.studio-build-banner {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  font-size: 0.875rem;
+}
+
+.studio-build-summary {
+  margin: 0;
+  font-weight: 600;
+}
+
+.studio-build-attention {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.studio-band-mark {
+  justify-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ---------- Welcome ---------- */
 
 .studio-welcome {

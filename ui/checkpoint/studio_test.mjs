@@ -34,6 +34,7 @@ function load(entry) {
 
 const model = load("src/studio/studio-model.ts");
 const layout = load("src/studio/stage-layout.ts");
+const builds = load("src/studio/build-overlays.ts");
 const { STUDIO_FIXTURES } = load("src/fixtures/index.ts");
 
 // fixture returns a copy of the named fixture that a test may change.
@@ -380,4 +381,59 @@ test("the Studio sources use the generated types as they are", () => {
       }
     }
   }
+});
+
+test("while a change is built, each service carries where its slice stands", () => {
+  const subject = fixture("7_building_slices");
+  assert.deepEqual(builds.serviceBuilds(subject), [
+    { serviceKey: "intake", state: "checked", findings: 0, builder: "waiting" },
+    { serviceKey: "correlator", state: "building", findings: 0, builder: "working" },
+    { serviceKey: "commander", state: "building", findings: 0, builder: "working" },
+  ]);
+  // The marks are keyed by the name of each service on the diagram.
+  assert.deepEqual(
+    [...builds.buildMarks(subject)].map(([key, mark]) => [key, mark.label, mark.tone]),
+    [
+      ["intake", "Checked", "success"],
+      ["correlator", "Building", "accent"],
+      ["commander", "Building", "accent"],
+    ]
+  );
+  // A slice returned with findings, and a Builder that needs the user.
+  const slices = subject.build.build.slices;
+  slices[1].state = "needs_changes";
+  slices[1].finding_count = 2;
+  subject.team.roles.find((role) => role.service_key === "commander").state = "needs_you";
+  assert.deepEqual(
+    [...builds.buildMarks(subject).values()].map((mark) => [mark.label, mark.tone]),
+    [
+      ["Checked", "success"],
+      ["2 findings", "danger"],
+      ["Builder needs you", "warning"],
+    ]
+  );
+  slices[0].state = "queued";
+  assert.deepEqual(builds.sliceBadge(builds.serviceBuilds(subject)[0]), { label: "Queued", tone: "neutral", detail: "Builder: waiting" });
+  // A slice whose service has no Builder in the team says nothing of one.
+  subject.team.roles = subject.team.roles.filter((role) => role.service_key !== "intake");
+  assert.equal(builds.sliceBadge(builds.serviceBuilds(subject)[0]).detail, undefined);
+  // No build under way, or one not divided by service: nothing to mark.
+  for (const name of ["6_ready_to_agree", "1_empty_welcome"]) {
+    assert.deepEqual(builds.serviceBuilds(fixture(name)), [], name);
+    assert.equal(builds.buildMarks(fixture(name)).size, 0, name);
+  }
+});
+
+test("the Tester's tests are said in plain words, and not at all when the build uses none", () => {
+  const words = (tests) => builds.testerWords(tests);
+  assert.equal(words({ state: "not_used" }), undefined);
+  assert.equal(words({ state: "assigned" }), "The Tester is writing the tests");
+  assert.equal(words({ state: "reported" }), "The Tester's tests are being checked");
+  assert.equal(words({ state: "needs_changes", checked_at: "", finding_count: 1 }), "The Tester's tests have 1 finding");
+  assert.equal(words({ state: "needs_changes", checked_at: "", finding_count: 3 }), "The Tester's tests have 3 findings");
+  assert.equal(words({ state: "accepted", checked_at: "", commit: "", not_judged: "" }), "The Tester's tests are accepted");
+  assert.equal(
+    words({ state: "could_not_run", checked_at: "", reason: "the module does not build", step: "build" }),
+    "The Tester's tests could not be checked: the module does not build"
+  );
 });

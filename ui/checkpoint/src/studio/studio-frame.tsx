@@ -16,9 +16,9 @@
 // studio-model.ts.
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import type { StudioDecisionItem, StudioDecisionOptionItem, StudioDesignDiagnosticItem, TeamRoleState } from "../types";
-import { ROLE_TITLES, changeShortTitle, describeRoleChip } from "../components/role-labels";
-import { Alert, Badge, Button } from "../components/shadcn";
+import type { StudioDecisionItem, StudioDecisionOptionItem } from "../types";
+import { changeShortTitle } from "../components/role-labels";
+import { Badge, Button } from "../components/shadcn";
 import { splitCollapsesRail, stageLayout } from "./stage-layout";
 import {
   type PrimaryAction,
@@ -36,9 +36,14 @@ import { FlowsView } from "./flows-view";
 import type { StudioGesture } from "./gestures";
 import { DesignDocView } from "./design-doc-view";
 import type { StudioPlace } from "./doc-refs";
+import type { Badge as Mark } from "../vendor/model-viewer/model-viewer.js";
+import { buildMarks } from "./build-overlays";
+import { StageNotices } from "./stage-notices";
 import { type FlowWalk, walkHighlights } from "./step-through";
+import { TeamPanel, TeamStrip } from "./studio-team";
 import { SystemView } from "./system-view";
 import { useElementWidth } from "./use-element-width";
+import { plural } from "./words";
 
 // StudioView names one of the three views of the stage.
 export type StudioView = "flows" | "system" | "doc";
@@ -259,6 +264,8 @@ export function StudioFrame({
   // with the same changes.
   const previewed = useMemo(() => shownPreview(subject, places.preview), [subject, places.preview]);
   const highlighted = useMemo(() => walkHighlights(subject.studio, places.walk), [subject.studio, places.walk]);
+  // While the change is built, each service carries where its slice stands.
+  const marks = useMemo(() => buildMarks(subject), [subject]);
 
   const panes: readonly StudioView[] = splitOn ? SPLIT_VIEWS : [view];
   if (panes.some((pane) => !places.visited.has(pane))) {
@@ -355,6 +362,7 @@ export function StudioFrame({
                   walk={places.walk}
                   onWalk={(walk) => place({ walk })}
                   highlighted={highlighted}
+                  marks={marks}
                   selectedKey={places.selectedKey}
                   onSelect={(selectedKey) => place({ selectedKey })}
                   docPath={places.docPath}
@@ -609,69 +617,6 @@ function PrimaryButton({
   );
 }
 
-// StageNotices shows, above the views, what the user must know before
-// reading them. When the newest draft does not evaluate it says that the
-// design on screen is the previous one and who repairs the draft, with the
-// errors one click away. Otherwise it offers the issues the last evaluation
-// reported, if any, as one quiet line.
-function StageNotices({ subject, current }: { subject: StudioSubject; current: Status }) {
-  const diagnostics = subject.studio.diagnostics;
-  if (current.kind === "errors") {
-    return (
-      <div className="studio-notices">
-        <Alert variant="destructive" className="studio-notice" role="alert">
-          <p className="studio-notice-text">
-            <strong>You are looking at the previous design.</strong> The newest draft has{" "}
-            {plural(current.errors, "error", "errors")}
-            {current.architectWorking ? "; the Architect is fixing it." : ". Ask the Architect to fix it."}
-          </p>
-          <DiagnosticList diagnostics={diagnostics} singular="error" pluralNoun="errors" />
-        </Alert>
-      </div>
-    );
-  }
-  if (diagnostics.length === 0) {
-    return null;
-  }
-  return (
-    <div className="studio-notices">
-      <DiagnosticList diagnostics={diagnostics} singular="issue" pluralNoun="issues" />
-    </div>
-  );
-}
-
-// DiagnosticList lists what an evaluation reported behind a one-line summary.
-function DiagnosticList({
-  diagnostics,
-  singular,
-  pluralNoun,
-}: {
-  diagnostics: readonly StudioDesignDiagnosticItem[];
-  singular: string;
-  pluralNoun: string;
-}) {
-  if (diagnostics.length === 0) {
-    return null;
-  }
-  return (
-    <details className="studio-notice-details">
-      <summary>{plural(diagnostics.length, singular, pluralNoun)}</summary>
-      <ul>
-        {diagnostics.map((diagnostic, index) => (
-          <li key={index}>{diagnosticText(diagnostic)}</li>
-        ))}
-      </ul>
-    </details>
-  );
-}
-
-// diagnosticText words one evaluation diagnostic with the place it points to.
-function diagnosticText(diagnostic: StudioDesignDiagnosticItem): string {
-  const place =
-    diagnostic.file === undefined ? "" : diagnostic.file + (diagnostic.line === undefined ? "" : ":" + diagnostic.line) + " — ";
-  return place + diagnostic.message;
-}
-
 // ViewPane renders one view of the stage as a tab panel, hidden while the
 // view is not shown.
 function ViewPane({
@@ -684,6 +629,7 @@ function ViewPane({
   walk,
   onWalk,
   highlighted,
+  marks,
   selectedKey,
   onSelect,
   docPath,
@@ -708,6 +654,7 @@ function ViewPane({
   walk: FlowWalk | null;
   onWalk: (walk: FlowWalk | null) => void;
   highlighted: ReadonlySet<string>;
+  marks: ReadonlyMap<string, Mark>;
   selectedKey: string | null;
   onSelect: (key: string | null) => void;
   docPath: string | undefined;
@@ -744,6 +691,7 @@ function ViewPane({
           onChooseFlow={onChooseFlow}
           walk={walk}
           onWalk={onWalk}
+          marks={marks}
           onAnswerDecision={onAnswerDecision}
           onPreviewOption={onPreviewOption}
           onReleasePreview={onReleasePreview}
@@ -757,6 +705,7 @@ function ViewPane({
           onSelect={onSelect}
           onGo={onGo}
           highlighted={highlighted}
+          marks={marks}
           preview={preview}
           onStopPreview={onStopPreview}
           onSaveLayout={onSaveLayout}
@@ -835,113 +784,6 @@ function Welcome({ onStartChange }: { onStartChange?: (goal: string) => void }) 
       </Button>
     </form>
   );
-}
-
-// TeamPanel lists the agents of the team with what each is doing, and under
-// them one line that counts what the last evaluation and the review
-// reported. With terminalsOnly it lists only the agents that have a terminal.
-function TeamPanel({ subject, terminalsOnly }: { subject: StudioSubject; terminalsOnly: boolean }) {
-  const roles = subject.team.roles.filter((role) => !terminalsOnly || role.has_terminal);
-  const { studio } = subject;
-  const failed = studio.refresh_state === "failed";
-  const checks: string[] = [];
-  if (studio.diagnostics.length > 0) {
-    checks.push(plural(studio.diagnostics.length, failed ? "error" : "issue", failed ? "errors" : "issues"));
-  }
-  if (studio.skeptic_findings.length > 0) {
-    checks.push(plural(studio.skeptic_findings.length, "review note", "review notes"));
-  }
-  return (
-    <div className="studio-team">
-      <h2 className="studio-team-title">{terminalsOnly ? "Terminals" : "Team"}</h2>
-      {roles.length === 0 ? (
-        <p className="studio-empty">
-          {terminalsOnly ? "No agent has a terminal yet. One opens when an agent starts." : "No agent has joined yet."}
-        </p>
-      ) : (
-        <ul className="studio-roles">
-          {roles.map((role) => (
-            <RoleLine key={role.handle} role={role} />
-          ))}
-        </ul>
-      )}
-      {!terminalsOnly && checks.length > 0 && (
-        <p className="studio-checks" data-checks="collapsed">
-          Checks: {checks.join(" · ")}
-        </p>
-      )}
-    </div>
-  );
-}
-
-// AgentStatus is how one agent's state is shown: one word, a tone for its
-// dot, and what it is doing or last did.
-interface AgentStatus {
-  word: string;
-  tone: "idle" | "working" | "attention" | "error";
-  detail?: string;
-}
-
-// agentStatus words the state of an agent. The word never says "Ready":
-// that is what the bar says of the design.
-function agentStatus(role: TeamRoleState): AgentStatus {
-  switch (role.state) {
-    case "working":
-      return { word: "Working", tone: "working", detail: role.activity };
-    case "starting":
-      return { word: "Starting", tone: "working", detail: role.activity };
-    case "needs_you":
-      return { word: "Needs you", tone: "attention", detail: describeRoleChip(role, role.role, []).statusLabel };
-    case "error":
-      return { word: "Stopped with an error", tone: "error", detail: role.activity };
-    case "ended":
-      return { word: "Stopped", tone: "idle" };
-    case "not_started":
-      return { word: "Not started", tone: "idle" };
-    case "waiting":
-      return { word: "Idle", tone: "idle", detail: role.activity };
-    case "unknown":
-      return { word: "Status unavailable", tone: "idle" };
-  }
-}
-
-// RoleLine shows one agent: its role (and the service it builds) and its
-// state on one line, and what it is doing or last did on the next.
-function RoleLine({ role }: { role: TeamRoleState }) {
-  const shown = agentStatus(role);
-  return (
-    <li className="studio-role" data-tone={shown.tone}>
-      <span className="studio-role-dot" aria-hidden="true" />
-      <span className="studio-role-name">{roleName(role)}</span>
-      <span className="studio-role-status">{shown.word}</span>
-      {shown.detail !== undefined && <span className="studio-role-activity">{shown.detail}</span>}
-    </li>
-  );
-}
-
-// TeamStrip is the collapsed rail: one dot per agent, and a button that opens
-// the rail.
-function TeamStrip({ roles, onOpen }: { roles: readonly TeamRoleState[]; onOpen: () => void }) {
-  return (
-    <button type="button" className="studio-team-strip" aria-label={"Show the team (" + roles.length + ")"} onClick={onOpen}>
-      {roles.map((role) => (
-        <span key={role.handle} className="studio-role-initial" data-tone={agentStatus(role).tone} title={roleName(role)}>
-          {ROLE_TITLES[role.role].charAt(0)}
-        </span>
-      ))}
-    </button>
-  );
-}
-
-// roleName names an agent by its role, and by its service when it builds one.
-function roleName(role: TeamRoleState): string {
-  const title = ROLE_TITLES[role.role];
-  return role.service_key === undefined ? title : title + " (" + role.service_key + ")";
-}
-
-// plural words a count with its noun.
-function plural(n: number, singular: string, pluralNoun: string): string {
-  return n + " " + (n === 1 ? singular : pluralNoun);
 }
 
 // systemName returns the name the design gives its system, read from the

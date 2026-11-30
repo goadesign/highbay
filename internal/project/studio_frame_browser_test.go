@@ -60,8 +60,10 @@ type (
 	// arrangement when it is written and when it is not, and how many times
 	// the page was handed the request; how many proposals a held preview
 	// still draws once its decision is answered; whether an option whose
-	// only change has no place on the diagram offers to show it; and what
-	// failed on the page.
+	// only change has no place on the diagram offers to show it; for a
+	// change being built, its services and those checked, what the build
+	// banner says and how many marks the bands and the diagram carry; and
+	// what failed on the page.
 	studioFrameStage struct {
 		Kept struct {
 			Own                string `json:"own"`
@@ -80,9 +82,16 @@ type (
 			OfferedWhenUnwritten bool `json:"offered_when_unwritten"`
 			Handed               int  `json:"handed"`
 		} `json:"layout"`
-		Released   int      `json:"released"`
-		Unshowable bool     `json:"unshowable"`
-		Errors     []string `json:"errors"`
+		Released   int  `json:"released"`
+		Unshowable bool `json:"unshowable"`
+		Build      struct {
+			Services      int    `json:"services"`
+			Checked       int    `json:"checked"`
+			Banner        string `json:"banner"`
+			BandMarks     int    `json:"band_marks"`
+			DiagramBadges int    `json:"diagram_badges"`
+		} `json:"build"`
+		Errors []string `json:"errors"`
 	}
 
 	// studioFrameChanges reports the frame against a design that changes
@@ -781,6 +790,11 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 		assert.Equal(t, 1, stage.Layout.Handed, "requests to write the layout handed to the page")
 		assert.Zero(t, stage.Released, "a held preview stays once its decision is answered")
 		assert.False(t, stage.Unshowable, "an option that draws nothing offers to show it on the diagram")
+		// A change being built marks each service with its slice.
+		require.Positive(t, stage.Build.Services, "the building fixture has no slice")
+		assert.Contains(t, stage.Build.Banner, fmt.Sprintf("%d of %d services built and checked", stage.Build.Checked, stage.Build.Services))
+		assert.Equal(t, stage.Build.Services, stage.Build.BandMarks, "bands of the Flows canvas marked with their slice")
+		assert.Equal(t, stage.Build.Services, stage.Build.DiagramBadges, "services of the diagram marked with their slice")
 	})
 
 	// The page mounts each snapshot of the server over the last one: what

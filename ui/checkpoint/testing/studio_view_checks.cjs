@@ -417,6 +417,10 @@ async function previewOption(tab, expected, split) {
 //     once the decision is answered;
 //   - unshowable: whether an option whose only change is a person's approval
 //     on a step offers to show it on the diagram;
+//   - build: for a change being built, how many services its build divides
+//     into and how many are checked (from the fixture), what the banner
+//     above the views says, how many bands of the Flows canvas carry a mark,
+//     and how many badges the system's diagram draws;
 //   - errors: what failed on the page meanwhile.
 async function stageChecks(tab, page, fixtureText) {
   const settle = () => evaluate(tab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
@@ -447,7 +451,7 @@ async function stageChecks(tab, page, fixtureText) {
   const fixture = (name) => JSON.parse(fixtureText(name));
   const nodes = "document.querySelectorAll('.studio-system-viewer g.node').length";
   const proposals = "document.querySelectorAll('.studio-system-viewer .mdl-proposed').length";
-  const facts = { kept: {}, highlighted: {}, layout: {}, released: -1, unshowable: true, errors: [] };
+  const facts = { kept: {}, highlighted: {}, layout: {}, released: -1, unshowable: true, build: {}, errors: [] };
   const collect = async () => facts.errors.push(...(await evaluate(tab, "window.studioProto.errors.slice()")));
   await setViewport(tab, 1440, 900, false);
 
@@ -528,6 +532,21 @@ async function stageChecks(tab, page, fixtureText) {
     await waitFor(proposals + " === 0", 3000);
     facts.released = await evaluate(tab, proposals);
   }
+  await collect();
+
+  // A change being built: the banner, the marks on the bands, the badges on
+  // the diagram.
+  const building = fixture("7_building_slices");
+  const slices = building.build.build.slices;
+  facts.build.services = slices.length;
+  facts.build.checked = slices.filter((slice) => slice.state === "checked").length;
+  await fresh(building);
+  facts.build.banner = await evaluate(tab, "(document.querySelector('.studio-build-summary') || { textContent: '' }).textContent");
+  facts.build.band_marks = await evaluate(tab, "document.querySelectorAll('.studio-band-mark').length");
+  await click("#studio-tab-system");
+  await waitFor(nodes + " > 0");
+  await waitFor("document.querySelectorAll('.studio-system-viewer .mdl-badge').length > 0", 3000);
+  facts.build.diagram_badges = await evaluate(tab, "document.querySelectorAll('.studio-system-viewer .mdl-badge').length");
   await collect();
 
   // An option whose only change has no place on the diagram.
