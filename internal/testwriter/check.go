@@ -53,6 +53,16 @@ type (
 		// Command is the suite command's package relative to Module: "." or
 		// a path starting with "./".
 		Command string
+		// StudioBuild marks a 4-layer Studio build whose suite module must be
+		// checked against the immutable base ContractFilesClosure under GOWORK=off:
+		// Prepare and Check read ContractFilesClosure from the build base commit,
+		// invoke Evaluator.GenerateSuite against that closure, reject
+		// go.work/go.work.sum, and compile the suite against a stripped parent
+		// containing zero service implementations.
+		StudioBuild bool
+		// DesignDeps supplies the agreed 4-layer design dependency digests when
+		// StudioBuild is true.
+		DesignDeps map[string]string
 	}
 
 	// Checker prepares and checks test writers' working copies. Its methods
@@ -389,8 +399,17 @@ func (c *Checker) Prepare(
 	if err != nil {
 		return nil, err
 	}
-	modulePath := path.Join(filepath.ToSlash(rel), s.Module)
-	return c.generate(ctx, wc, baseCommit, filepath.Dir(wc.dir), filepath.Base(wc.dir), modulePath, s, stories)
+	projectRel := filepath.ToSlash(rel)
+	modulePath := path.Join(projectRel, s.Module)
+	var studioBase *designeval.ContractFilesClosure
+	if s.StudioBuild {
+		closure, err := readBaseContractClosure(ctx, wc, baseCommit, projectRel, s.DesignDeps)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrGeneration, err)
+		}
+		studioBase = &closure
+	}
+	return c.generate(ctx, wc, baseCommit, filepath.Dir(wc.dir), filepath.Base(wc.dir), modulePath, s, studioBase, stories)
 }
 
 // Check judges the working copy on branch against stories and base without
@@ -471,7 +490,8 @@ func (c *Checker) Check(
 	if err != nil {
 		return Verdict{}, err
 	}
-	modulePath := path.Join(filepath.ToSlash(rel), s.Module)
+	projectRel := filepath.ToSlash(rel)
+	modulePath := path.Join(projectRel, s.Module)
 	changed, err := changedSince(ctx, wc, index, baseCommit)
 	if err != nil {
 		return Verdict{}, err
@@ -479,7 +499,26 @@ func (c *Checker) Check(
 	if findings := outsideModule(changed, modulePath, baseCommit); len(findings) > 0 {
 		return Verdict{Findings: findings, copy: wc}, nil
 	}
-	required, err := c.generate(ctx, wc, baseCommit, src, ".", modulePath, s, stories)
+	var studioBase *designeval.ContractFilesClosure
+	if s.StudioBuild {
+		goWorkPath, err := findGoWorkInTree(src)
+		if err != nil {
+			return Verdict{}, err
+		}
+		if goWorkPath != "" {
+			return Verdict{Findings: []Finding{{
+				Kind: FindingBuild,
+				Message: fmt.Sprintf("Go workspace file %s is not allowed in a Studio build; remove it from your working copy and report again.",
+					goWorkPath),
+			}}, copy: wc}, nil
+		}
+		closure, err := readBaseContractClosure(ctx, wc, baseCommit, projectRel, s.DesignDeps)
+		if err != nil {
+			return Verdict{}, fmt.Errorf("%w: %w", ErrGeneration, err)
+		}
+		studioBase = &closure
+	}
+	required, err := c.generate(ctx, wc, baseCommit, src, ".", modulePath, s, studioBase, stories)
 	if author := (*AuthorError)(nil); errors.As(err, &author) {
 		return Verdict{Findings: []Finding{author.Finding}, copy: wc}, nil
 	}
@@ -490,7 +529,17 @@ func (c *Checker) Check(
 	if err != nil {
 		return Verdict{}, err
 	}
-	declared, findings, err := c.listScenarios(ctx, wc, baseCommit, tmp, src, modulePath, s.Command, &keep)
+	compileSrc := src
+	if studioBase != nil {
+		compileSrc, err = stageStrippedStudioCompileRoot(tmp, projectRel, modulePath, *studioBase, src)
+		if author := (*AuthorError)(nil); errors.As(err, &author) {
+			return Verdict{Findings: []Finding{author.Finding}, copy: wc}, nil
+		}
+		if err != nil {
+			return Verdict{}, err
+		}
+	}
+	declared, findings, err := c.listScenarios(ctx, wc, baseCommit, tmp, compileSrc, modulePath, s.Command, &keep)
 	if err != nil {
 		return Verdict{}, err
 	}
@@ -871,7 +920,7 @@ func openFolder(dir *os.Root, name, walked string) (*os.Root, error) {
 // (loadFailure).
 func (c *Checker) generate(
 	ctx context.Context, wc WorkingCopy, base, top, copyDir, modulePath string, s Suite,
-	stories []designeval.StorySummary,
+	studioBase *designeval.ContractFilesClosure, stories []designeval.StorySummary,
 ) (_ []designeval.StoryScenario, err error) {
 	copyRoot := filepath.Join(top, filepath.FromSlash(copyDir))
 	author := func(cause error, message string) error {
@@ -917,7 +966,12 @@ func (c *Checker) generate(
 		return nil, author(err, fmt.Sprintf("The suite module could not be read: %v", err))
 	}
 	files[designeval.StoryTestsPath] = string(table)
-	generated, err := c.evaluator.Generate(ctx, files)
+	var generated map[string][]byte
+	if studioBase != nil {
+		generated, err = c.evaluator.GenerateSuite(ctx, *studioBase, files)
+	} else {
+		generated, err = c.evaluator.Generate(ctx, files)
+	}
 	if err != nil {
 		if ctx.Err() != nil || !designeval.FailedOnModule(err) {
 			return nil, fmt.Errorf("%w: %w", ErrGeneration, err)

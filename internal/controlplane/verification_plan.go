@@ -250,7 +250,11 @@ func (c *ControlPlane) verificationPlan(
 	c.mu.RLock()
 	selection, err := c.testsChoice(principal, changeID, revision)
 	c.mu.RUnlock()
-	cfg, err := c.verificationPlanForTests(ctx, candidateCommit, revision, selection.commit, err)
+	studioBase := ""
+	if selection.build.StudioBuild {
+		studioBase = selection.build.testsBaseCommit()
+	}
+	cfg, err := c.verificationPlanForTests(ctx, candidateCommit, revision, selection.commit, studioBase, err)
 	if err != nil {
 		return VerificationConfig{}, nil, err
 	}
@@ -464,7 +468,7 @@ func foreignBuildWorkReasons(work []testwriter.ForeignWork) []string {
 // both entry points map the same refusal and build exactly those inputs.
 func (c *ControlPlane) verificationPlanForTests(
 	ctx context.Context,
-	candidateCommit, revision, testsCommit string,
+	candidateCommit, revision, testsCommit, studioBaseCommit string,
 	err error,
 ) (VerificationConfig, error) {
 	var notAccepted testsNotAccepted
@@ -481,7 +485,7 @@ func (c *ControlPlane) verificationPlanForTests(
 		cfg.Plan.CandidateCommit, cfg.Plan.RequestRevision = candidateCommit, revision
 		return cfg, nil
 	case writtenTestVerification:
-		plan, err := c.starterPlanAt(ctx, candidateCommit, testsCommit, testWriterActs)
+		plan, err := c.starterPlanAt(ctx, candidateCommit, testsCommit, studioBaseCommit, testWriterActs)
 		var refusal *layoutRefusal
 		switch {
 		case errors.As(err, &refusal) && (refusal.reason == refusedUnknownCommit ||
@@ -565,7 +569,7 @@ func (c *ControlPlane) testsChoice(
 // the builder for the folder, candidateCommit, and the test-module guard,
 // testsActor for testsCommit. New guarantees a bound workspace whenever this
 // runs.
-func (c *ControlPlane) starterPlanAt(ctx context.Context, candidateCommit, testsCommit string, testsActor layoutActor) (verify.Plan, error) {
+func (c *ControlPlane) starterPlanAt(ctx context.Context, candidateCommit, testsCommit, studioBaseCommit string, testsActor layoutActor) (verify.Plan, error) {
 	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
 	_, root, err := openModuleRootWithIdentity(wsDir, wsDev, wsIno)
 	if err != nil {
@@ -599,6 +603,15 @@ func (c *ControlPlane) starterPlanAt(ctx context.Context, candidateCommit, tests
 			return verify.Plan{}, &layoutRefusal{reason: refusedMissingTests, commit: testsCommit, actor: testsActor}
 		}
 	}
+	if studioBaseCommit != "" {
+		exists, err := commitExists(ctx, repoRoot, studioBaseCommit)
+		if err != nil {
+			return verify.Plan{}, err
+		}
+		if !exists {
+			return verify.Plan{}, &layoutRefusal{reason: refusedNoLayout, commit: studioBaseCommit, actor: builderActs, missing: "Studio build base commit is missing from the repository"}
+		}
+	}
 	// Module folders and committed paths are slash-separated and relative to
 	// the repository root: "." and "eval" for a project at the root,
 	// "services/shop" and "services/shop/eval" for one nested in it.
@@ -608,8 +621,22 @@ func (c *ControlPlane) starterPlanAt(ctx context.Context, candidateCommit, tests
 	if err != nil {
 		return verify.Plan{}, err
 	}
-	if err := requireLayoutTree(ctx, repoRoot, candidateCommit, path.Join(candidateModule, candidate.CandidatePackage), builderActs); err != nil {
-		return verify.Plan{}, err
+	var binaries map[string]string
+	if studioBaseCommit != "" {
+		binaries, err = studioServiceBinariesAt(ctx, repoRoot, prefix, studioBaseCommit)
+		if err != nil {
+			return verify.Plan{}, err
+		}
+		for _, svc := range slices.Sorted(maps.Keys(binaries)) {
+			if err := requireLayoutTree(ctx, repoRoot, candidateCommit, path.Join(candidateModule, binaries[svc]), builderActs); err != nil {
+				return verify.Plan{}, err
+			}
+		}
+	} else {
+		if err := requireLayoutTree(ctx, repoRoot, candidateCommit, path.Join(candidateModule, candidate.CandidatePackage), builderActs); err != nil {
+			return verify.Plan{}, err
+		}
+		binaries = map[string]string{candidate.Service: candidate.CandidatePackage}
 	}
 	tests, err := starterLayoutAt(ctx, repoRoot, testsCommit, candidateModule, testModule, testsActor)
 	if err != nil {
@@ -649,7 +676,8 @@ func (c *ControlPlane) starterPlanAt(ctx context.Context, candidateCommit, tests
 		CandidateRepo:   repoRoot,
 		CandidateCommit: candidateCommit,
 		CandidateModule: candidateModule,
-		Binaries:        map[string]string{candidate.Service: candidate.CandidatePackage},
+		BaseCommit:      studioBaseCommit,
+		Binaries:        binaries,
 		SuiteRepo:       repoRoot,
 		SuiteCommit:     testsCommit,
 		SuiteModule:     testModule,

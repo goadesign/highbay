@@ -5,6 +5,7 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"maps"
 	"path/filepath"
 
 	"github.com/goadesign/highbay/internal/designeval"
@@ -37,8 +38,10 @@ type (
 )
 
 // openBuildCopy creates no second owner or stored copy of working-copy facts.
+// studioBuild, when true, binds Studio 4-layer ContractFilesClosure suite
+// generation and stripped compilation onto the returned checker using designDeps.
 func (c *ControlPlane) openBuildCopy(
-	ctx context.Context, workspace string, layout scaffold.Layout,
+	ctx context.Context, workspace string, layout scaffold.Layout, studioBuild bool, designDeps map[string]string,
 ) (buildCopy, error) {
 	if c.buildCopyFactory != nil {
 		return c.buildCopyFactory(ctx, workspace, layout)
@@ -50,13 +53,13 @@ func (c *ControlPlane) openBuildCopy(
 	if !ok {
 		return nil, errors.New("the test writer's working copy does not exist")
 	}
-	return c.newWriterBuildCopy(wc, layout)
+	return c.newWriterBuildCopy(wc, layout, studioBuild, designDeps)
 }
 
 // newWriterBuildCopy binds an opened test-writer working copy to its checker
 // and suite layout.
 func (c *ControlPlane) newWriterBuildCopy(
-	wc testwriter.WorkingCopy, layout scaffold.Layout,
+	wc testwriter.WorkingCopy, layout scaffold.Layout, studioBuild bool, designDeps map[string]string,
 ) (buildCopy, error) {
 	workDir := filepath.Join(c.cards.dir, "test-writer")
 	var checker *testwriter.Checker
@@ -72,7 +75,12 @@ func (c *ControlPlane) newWriterBuildCopy(
 	return writerBuildCopy{
 		copy:    wc,
 		checker: checker,
-		suite:   testwriter.Suite{Module: scaffold.SuiteDir, Command: layout.GeneratedSuiteCommand()},
+		suite: testwriter.Suite{
+			Module:      scaffold.SuiteDir,
+			Command:     layout.GeneratedSuiteCommand(),
+			StudioBuild: studioBuild,
+			DesignDeps:  maps.Clone(designDeps),
+		},
 	}, nil
 }
 

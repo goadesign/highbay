@@ -228,7 +228,7 @@ func (c *ControlPlane) startBuild(
 	)
 	if c.buildCopyFactory != nil {
 		if source != testSourceStoredEvaluator {
-			copy, err = c.openBuildCopy(work, workspace, layout)
+			copy, err = c.openBuildCopy(work, workspace, layout, false, nil)
 			if err != nil {
 				return nil, recordBuildError(span, buildStartError(work, workspace, err), "open test-writer copy")
 			}

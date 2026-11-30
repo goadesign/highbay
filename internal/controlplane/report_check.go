@@ -310,7 +310,7 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) (build
 	defer cancel()
 	branch := testwriter.TestsRole.Branch(saved.Number)
 	testsBase := saved.testsBaseCommit()
-	copy, v, err := r.check(checkCtx, branch, testsBase, saved.Stories)
+	copy, v, err := r.check(checkCtx, branch, testsBase, saved.Stories, saved.StudioBuild, saved.DesignDeps)
 	if err == nil && v.Accepted() {
 		v.Findings = coverageScenarioFindings(saved.TestWriter.CoverageStatements, v.DeclaredScenarios)
 	}
@@ -403,9 +403,9 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) (build
 // that the author caused an *testwriter.AuthorError; any other error says
 // nothing about the author's work.
 func (r *reportChecker) check(
-	ctx context.Context, branch, base string, stories []designeval.StorySummary,
+	ctx context.Context, branch, base string, stories []designeval.StorySummary, studioBuild bool, designDeps map[string]string,
 ) (buildCopy, testwriter.Verdict, error) {
-	copy, err := r.cp.openReportCopy(ctx)
+	copy, err := r.cp.openReportCopy(ctx, studioBuild, designDeps)
 	if err != nil {
 		return nil, testwriter.Verdict{}, &openCopyError{err: err}
 	}
@@ -419,7 +419,7 @@ func (r *reportChecker) check(
 // openReportCopy opens the test writer's working copy of the bound project
 // as a build start does: the project must still have Highbay's test layout,
 // whose suite module and generated program the check uses.
-func (c *ControlPlane) openReportCopy(ctx context.Context) (buildCopy, error) {
+func (c *ControlPlane) openReportCopy(ctx context.Context, studioBuild bool, designDeps map[string]string) (buildCopy, error) {
 	source, layout, workspace, err := c.projectTestLayout(ctx)
 	if err != nil {
 		return nil, err
@@ -427,7 +427,7 @@ func (c *ControlPlane) openReportCopy(ctx context.Context) (buildCopy, error) {
 	if source != testSourceStarterLayout || workspace == "" {
 		return nil, errors.New("the project no longer has Highbay's test layout")
 	}
-	return c.openBuildCopy(ctx, workspace, layout)
+	return c.openBuildCopy(ctx, workspace, layout, studioBuild, designDeps)
 }
 
 // checkReportedTestsTip checks the actual tests copy and its branch tip before

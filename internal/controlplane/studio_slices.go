@@ -384,6 +384,10 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 	}
 	defer releaseTurn()
 
+	if err := c.maybeReopenStudioSlicesForRepair(ctx, principal, changeID); err != nil {
+		return nil, recordBuildError(span, err, "reopen failed slices for repair")
+	}
+
 	c.mu.RLock()
 	owned, err := c.workerOwnedBuild(principal, changeID)
 	c.mu.RUnlock()
@@ -505,8 +509,9 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 	changed := false
 	if curIdx >= 0 && held.file.Slices[curIdx].ServiceKey == sl.ServiceKey {
 		curSlice := &held.file.Slices[curIdx]
-		if !curSlice.Read {
+		if !curSlice.Read || curSlice.RepairNoticeKind != "" {
 			curSlice.Read = true
+			curSlice.RepairNoticeKind = ""
 			changed = true
 		}
 		if rebasedGen > curSlice.BaseGeneration {
@@ -595,6 +600,13 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 	}
 	sliceIdx := activeSliceIndexForSlot(saved, slot)
 	if sliceIdx < 0 {
+		if needsRepair, rErr := c.slotHasUnrepairedStudioFailure(saved, record, principal.ID, slot); rErr != nil {
+			return builderReadyCopy{}, rErr
+		} else if needsRepair {
+			return builderReadyCopy{}, genhighbay.MakeAssignmentUnread(errors.New(
+				"Verification failed for the assembled candidate; call get_builder_assignment to reopen your service slice for repair.",
+			))
+		}
 		return builderReadyCopy{}, genhighbay.MakeConflict(errors.New(
 			"All slices assigned to your Builder slot are already verified; call wait_for_builder_assignment until sibling slices and tests finish, then run verify_change.",
 		))
@@ -662,6 +674,7 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 					cur.Slices[idx].BaseGeneration = targetGen
 					cur.Slices[idx].PendingBaseGen = nil
 					cur.Slices[idx].Read = true
+					cur.Slices[idx].RepairNoticeKind = ""
 					if saveErr := c.cards.saveOpenBuild(cur); saveErr == nil {
 						held.file = cur
 					}

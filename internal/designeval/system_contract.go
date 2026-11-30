@@ -192,6 +192,28 @@ func IsContractClosurePath(cleanPath string) bool {
 	return IsAuthoredDesignPath(cleanPath)
 }
 
+// IsContractClosureDirPath reports whether cleanPath names a directory ancestor
+// inside ContractFilesClosure (design, diagram, gen, services, services/<svc>,
+// or services/<svc>/design) so symlinked closure roots are refused uniformly
+// across verification, test-writer, and control-plane gates.
+func IsContractClosureDirPath(cleanPath string) bool {
+	if !fs.ValidPath(cleanPath) || strings.ContainsRune(cleanPath, '\\') || hasHiddenSegment(cleanPath) {
+		return false
+	}
+	parts := strings.Split(cleanPath, "/")
+	if len(parts) == 0 {
+		return false
+	}
+	switch parts[0] {
+	case "design", "diagram", "gen":
+		return true
+	case "services":
+		return len(parts) == 1 || len(parts) == 2 || (len(parts) >= 3 && parts[2] == "design")
+	default:
+		return false
+	}
+}
+
 // ReadSystemDesignFromRoot walks an os.Root without following internal symlinks
 // and returns the authored DesignSource map ({design, services/*/design,
 // diagram, docs/design}) separately from module manifests ({go.mod, go.sum}).

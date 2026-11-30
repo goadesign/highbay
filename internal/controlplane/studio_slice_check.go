@@ -373,6 +373,7 @@ func (c *ControlPlane) recordStudioSliceCheck(
 	saved.Slices[idx].ProofDigest = proof
 	saved.Slices[idx].FindingCount = 0
 	saved.Slices[idx].Findings = nil
+	saved.Slices[idx].RepairNoticeKind = ""
 	saved.Slices[idx].LastCheckPassed = &passedTrue
 	saved.Slices[idx].LastCheckAt = &now
 
@@ -390,6 +391,7 @@ func (c *ControlPlane) recordStudioSliceCheck(
 				nextBaseCommit = bc
 			}
 			saved.Slices[q].Read = false
+			saved.Slices[q].RepairNoticeKind = ""
 			nextClaimed = saved.Slices[q].ServiceKey
 			break
 		}

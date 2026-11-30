@@ -23,6 +23,10 @@ type (
 		BuildNumber int `json:"build_number,omitempty"`
 		// BuildStartedAt distinguishes later starts of the same agreement.
 		BuildStartedAt time.Time `json:"build_started_at,omitzero"`
+		// AttemptID binds a Studio verification run to one open build attempt.
+		AttemptID string `json:"attempt_id,omitempty"`
+		// BaseGeneration binds a Studio verification run to one base generation.
+		BaseGeneration *int `json:"base_generation,omitempty"`
 		// Stories is the immutable agreed Story; an empty recorded list is valid.
 		Stories []designeval.StorySummary `json:"stories,omitempty"`
 		// TestCoverage freezes the selected accepted writer report; old and
@@ -108,12 +112,15 @@ func (s *StoryContext) UnmarshalJSON(raw []byte) error {
 func (s StoryContext) check() error {
 	switch s.State {
 	case StoryNotRecorded:
-		if s.BuildNumber != 0 || !s.BuildStartedAt.IsZero() || len(s.Stories) != 0 || s.TestCoverage != nil {
+		if s.BuildNumber != 0 || !s.BuildStartedAt.IsZero() || s.AttemptID != "" || s.BaseGeneration != nil || len(s.Stories) != 0 || s.TestCoverage != nil {
 			return errors.New("not-recorded Story context must not carry build evidence")
 		}
 	case StoryRecorded:
 		if s.BuildNumber < 1 || s.BuildStartedAt.IsZero() {
 			return errors.New("recorded Story context requires its build number and start")
+		}
+		if s.BaseGeneration != nil && *s.BaseGeneration < 0 {
+			return errors.New("recorded Story context base_generation must be non-negative")
 		}
 		if _, _, err := designeval.StoryScenarios(s.Stories); err != nil {
 			return fmt.Errorf("recorded Story context: %w", err)

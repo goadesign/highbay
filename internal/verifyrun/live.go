@@ -69,6 +69,9 @@ type (
 	LiveProcess struct {
 		// URL is the candidate's loopback origin from the suite's ready line.
 		URL string
+		// Services holds the ready service origins and prompt IDs from a
+		// multi-service suite's ready line; nil for single-binary suites.
+		Services map[string]suite.LiveService
 		// dir is the live directory Stop removes.
 		dir string
 		// pgid is the executor's process group.
@@ -98,11 +101,14 @@ type (
 		stopErr  error
 	}
 
-	// liveLine is the one line the executor prints: the target's URL once it
-	// listens, or a summary safe to show builders when it could not start.
+	// liveLine is the one line the executor prints: the target's URL (and
+	// optional multi-service registry) once it listens, or a summary safe to
+	// show builders when it could not start.
 	liveLine struct {
 		// URL is the ready target's origin.
 		URL string `json:"url,omitempty"`
+		// Services is the ready multi-service target registry.
+		Services map[string]suite.LiveService `json:"services,omitempty"`
 		// Error is why the target could not start.
 		Error string `json:"error,omitempty"`
 	}
@@ -118,8 +124,9 @@ const (
 	liveDirPrefix = "live-"
 	// liveStopTimeout bounds how long Stop waits for the group to empty.
 	liveStopTimeout = 30 * time.Second
-	// maxLiveLine bounds the executor's line.
-	maxLiveLine = 4 << 10
+	// maxLiveLine bounds the executor's line, large enough for multi-service
+	// readiness payloads carrying loopback URLs and prompt registries.
+	maxLiveLine = 64 << 10
 	// summaryLiveSuite describes a suite that did not report a ready target
 	// and what the operator can check.
 	summaryLiveSuite = "The evaluator suite did not start a live target. Check that its suite.Command sets Live " +
@@ -389,7 +396,7 @@ func Live(
 		if line.URL == "" {
 			return reportLive(out, errLog, liveSuiteSummary(req.Plan), errors.New("suite printed no valid ready line"))
 		}
-		if err := json.NewEncoder(out).Encode(liveLine{URL: line.URL}); err != nil {
+		if err := json.NewEncoder(out).Encode(liveLine{URL: line.URL, Services: line.Services}); err != nil {
 			fmt.Fprintln(errLog, err)
 			return endGroup()
 		}
@@ -417,6 +424,7 @@ func (p *LiveProcess) AwaitReady(ctx context.Context) error {
 			return p.startError(p.summary, fmt.Errorf("%w before it was ready", ErrLiveEnded))
 		}
 		p.URL = line.URL
+		p.Services = line.Services
 		return nil
 	case <-ctx.Done():
 		return p.startError(p.summary, ctx.Err())
@@ -518,16 +526,21 @@ func (p *LiveProcess) readOutput(r *os.File) {
 	}
 }
 
-// readFirstLine reads the suite's ready line from r and then keeps draining r
-// in the background until the suite closes it, so the suite never blocks on a
-// full pipe. A missing or malformed line is a zero line and an error.
+// readFirstLine reads the suite's ready line from r and validates it against
+// suite.DecodeLiveReady, then keeps draining r in the background until the
+// suite closes it so the suite never blocks on a full pipe. A missing or
+// malformed line is a zero line and an error.
 func readFirstLine(r *os.File) (liveLine, error) {
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 0, maxLiveLine), maxLiveLine)
 	if !sc.Scan() {
 		return liveLine{}, errors.Join(errors.New("suite printed no ready line"), sc.Err(), r.Close())
 	}
-	line, err := decodeLiveLine(sc.Text())
+	ready, err := suite.DecodeLiveReady([]byte(sc.Text()))
+	var line liveLine
+	if err == nil {
+		line = liveLine{URL: ready.URL, Services: ready.Services}
+	}
 	go func() {
 		// Discard the suite's later output; its lines carry nothing the
 		// executor reports.
@@ -539,13 +552,30 @@ func readFirstLine(r *os.File) (liveLine, error) {
 	return line, err
 }
 
-// decodeLiveLine decodes one line, rejecting unknown fields.
+// decodeLiveLine decodes one line from the live executor, rejecting unknown
+// fields and validating any readiness line against suite.DecodeLiveReady.
 func decodeLiveLine(text string) (liveLine, error) {
 	var line liveLine
 	dec := json.NewDecoder(strings.NewReader(text))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&line); err != nil {
 		return liveLine{}, fmt.Errorf("decode live line: %w", err)
+	}
+	if err := dec.Decode(new(json.RawMessage)); !errors.Is(err, io.EOF) {
+		return liveLine{}, errors.New("decode live line: trailing data")
+	}
+	if line.Error != "" {
+		if line.URL != "" || line.Services != nil {
+			return liveLine{}, errors.New("decode live line: error line must not carry readiness fields")
+		}
+		return line, nil
+	}
+	if line.URL != "" || line.Services != nil {
+		ready, err := suite.DecodeLiveReady([]byte(text))
+		if err != nil {
+			return liveLine{}, fmt.Errorf("decode live line: %w", err)
+		}
+		return liveLine{URL: ready.URL, Services: ready.Services}, nil
 	}
 	return line, nil
 }

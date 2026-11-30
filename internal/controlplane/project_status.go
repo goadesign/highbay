@@ -145,7 +145,7 @@ func (c *ControlPlane) projectChangeStage(
 		if pass {
 			passed = append(passed, run)
 		}
-		if !c.verificationInputsCurrent(record, *build, true, run.Request.Plan) {
+		if !c.verificationInputsCurrent(record, *build, true, run.Request) {
 			continue
 		}
 		switch {

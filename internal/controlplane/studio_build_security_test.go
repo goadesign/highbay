@@ -24,6 +24,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
+	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
 // TestStudioBuildCheckToSealTOCTOUAndDirtyCallerUpdate verifies:
@@ -271,10 +272,12 @@ func TestStudioBuildFailedTransplantFindingsSupersededAndModes(t *testing.T) {
 	require.NoError(t, loadErr)
 	require.NoError(t, recErr)
 	require.True(t, found)
-	assert.False(t, cp.verificationInputsCurrent(rec, savedAtG0, true, verify.Plan{
-		RequestRevision: card.RequestRevision,
-		CandidateCommit: g0,
-		Tests:           verify.TestsWritten,
+	assert.False(t, cp.verificationInputsCurrent(rec, savedAtG0, true, verifyrun.Request{
+		Plan: verify.Plan{
+			RequestRevision: card.RequestRevision,
+			CandidateCommit: g0,
+			Tests:           verify.TestsWritten,
+		},
 	}), "unassembled Studio build must not mark verification inputs current")
 
 	// Trigger g0 -> g1 via slot 3 while s1's containerized recheck FAILS!
