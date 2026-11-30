@@ -2,8 +2,12 @@
 // reads left to right: a step sits one column after the last step it
 // follows, so steps that follow the same step share a column. It reads top
 // to bottom by who does the work: one band per service, and inside a band
-// one lane per area of that service. Steps that belong to no area sit in an
-// "Unassigned" band at the top, which is there only while it has steps.
+// one lane per area of that service.
+//
+// What no service owns yet sits in an "Unassigned" band at the top: one lane
+// per area the design has not given to a service, and above them a lane for
+// the steps that belong to no area, which is there only while such a step
+// exists. The band is there only while it has a lane.
 //
 // Every card has the same size, and every service and area of the design
 // has its band and lane, with or without steps. The place of a card
@@ -15,16 +19,18 @@
 // Editing what a step says moves nothing. Changing what a step follows moves
 // no card in an earlier column. Adding or moving a step never moves a card
 // inside another band, and never moves the bands above its own. The one
-// exception is the first step without an area: it brings the Unassigned
-// band, which pushes every other band down.
+// exception is the first step without an area: it brings its lane at the top
+// of the Unassigned band, which pushes everything else down.
 //
 // Nothing here draws: the Flows view turns these boxes into the canvas.
 
 // FlowStep is what the layout reads of a step: its key, the keys of the
-// steps it follows, and the area it happens in, if any.
+// steps it follows (after, and when for the step a reaction answers), and
+// the area it happens in, if any.
 export interface FlowStep {
   readonly key: string;
   readonly after: readonly string[];
+  readonly when?: string;
   readonly area_key?: string;
 }
 
@@ -41,8 +47,9 @@ export interface CardBox {
   // column counts from 0: the number of steps on the longest chain of
   // "follows" that leads to this step.
   readonly column: number;
-  // band and lane are the keys of the service and area the step sits in;
-  // both are "" in the Unassigned band.
+  // band is the key of the service the step sits in, "" for the Unassigned
+  // band. lane is the key of its area, "" for the lane of the steps that
+  // belong to no area.
   readonly band: string;
   readonly lane: string;
   // row counts from 0 among the steps of the same lane and column.
@@ -53,19 +60,22 @@ export interface CardBox {
   readonly height: number;
 }
 
-// BandBox is the horizontal band of one service, or of the steps that belong
-// to none (key "").
+// BandBox is the horizontal band of one service, or of what no service owns
+// yet (key "").
 export interface BandBox {
   readonly key: string;
   readonly y: number;
   readonly height: number;
 }
 
-// LaneBox is the lane of one area inside its band. The Unassigned band has
-// one lane, with key "".
+// LaneBox is one lane of a band. Its key is the key of the area it holds.
+// The key is "" for a lane that holds no area: the lane of the steps without
+// an area in the Unassigned band, and the single lane of a service that has
+// no area yet. first is true for the top lane of its band.
 export interface LaneBox {
   readonly key: string;
   readonly band: string;
+  readonly first: boolean;
   readonly y: number;
   readonly height: number;
 }
@@ -87,21 +97,25 @@ export interface FlowLayout {
   readonly edges: readonly FlowEdge[];
 }
 
-// The sizes of the canvas, in pixels. GUTTER is the strip at the left that
-// names bands and lanes.
-export const CARD_WIDTH = 216;
-export const CARD_HEIGHT = 88;
+// The sizes of the canvas, in pixels. A card holds its kind, two lines of
+// what happens, two lines of what it does through the contracts and a row
+// of marks; the gaps around it leave room for the pins that hang on its top
+// and bottom edges. GUTTER is the strip at the left that names bands and
+// lanes.
+export const CARD_WIDTH = 232;
+export const CARD_HEIGHT = 128;
 export const COLUMN_GAP = 48;
-export const ROW_GAP = 12;
-export const LANE_PADDING = 12;
+export const ROW_GAP = 24;
+export const LANE_PADDING = 14;
 export const BAND_GAP = 12;
 export const GUTTER = 176;
 
 // layoutFlow places the steps of one flow. containers lists the services of
 // the design in the order their bands are shown; areas lists its areas in
 // the order their lanes are shown. A step that names an area the design does
-// not have, or no area, goes to the Unassigned band; an area that names no
-// service, or one that is not listed, gets a band of its own after the
+// not have, or no area, goes to the lane without an area of the Unassigned
+// band. An area that names no service is a lane of the Unassigned band; an
+// area whose service is not listed brings that service's band after the
 // listed ones.
 export function layoutFlow(
   steps: readonly FlowStep[],
@@ -109,26 +123,27 @@ export function layoutFlow(
   containers: readonly string[]
 ): FlowLayout {
   const columns = stepColumns(steps);
-  const areaBand = new Map(areas.map((area) => [area.key, area.container_key ?? area.key]));
+  const areaBand = new Map(areas.map((area) => [area.key, area.container_key ?? ""]));
 
-  // Bands: Unassigned while a step needs it, the listed services, then the
-  // bands areas bring.
-  const unassigned = steps.some((step) => step.area_key === undefined || !areaBand.has(step.area_key));
-  const bandKeys = unassigned ? [""] : [];
-  for (const key of [...containers, ...areas.map((area) => areaBand.get(area.key) ?? "")]) {
+  // Bands: Unassigned while a step or an area needs it, the listed services,
+  // then the services areas bring.
+  const loose = steps.some((step) => step.area_key === undefined || !areaBand.has(step.area_key));
+  const bandKeys = loose || areas.some((area) => area.container_key === undefined) ? [""] : [];
+  for (const key of [...containers, ...areaBand.values()]) {
     if (key !== "" && !bandKeys.includes(key)) {
       bandKeys.push(key);
     }
   }
-  // Lanes: one per area inside its band; the Unassigned band and any service
-  // without an area get a single lane named after the band.
-  const laneKeys = new Map<string, string[]>(bandKeys.map((band) => [band, []]));
+  // Lanes: in the Unassigned band, the lane of the steps without an area
+  // while there is one, then its areas; in a service's band, its areas, or a
+  // single lane without an area when it has none.
+  const laneKeys = new Map<string, string[]>(bandKeys.map((band) => [band, band === "" && loose ? [""] : []]));
   for (const area of areas) {
     laneKeys.get(areaBand.get(area.key) ?? "")?.push(area.key);
   }
-  for (const [band, lanes] of laneKeys) {
+  for (const lanes of laneKeys.values()) {
     if (lanes.length === 0) {
-      lanes.push(band);
+      lanes.push("");
     }
   }
 
@@ -163,7 +178,7 @@ export function layoutFlow(
     for (const lane of laneKeys.get(band) ?? []) {
       const rows = laneRows.get(band + "\n" + lane) ?? 1;
       const height = 2 * LANE_PADDING + rows * CARD_HEIGHT + (rows - 1) * ROW_GAP;
-      lanes.push({ key: lane, band, y, height });
+      lanes.push({ key: lane, band, first: y === top, y, height });
       laneTop.set(band + "\n" + lane, y);
       y += height;
     }
@@ -180,7 +195,9 @@ export function layoutFlow(
   }));
   const keys = new Set(steps.map((step) => step.key));
   const edges: FlowEdge[] = steps.flatMap((step) =>
-    step.after.filter((from) => keys.has(from) && from !== step.key).map((from) => ({ from, to: step.key }))
+    followed(step)
+      .filter((from) => keys.has(from) && from !== step.key)
+      .map((from) => ({ from, to: step.key }))
   );
   const lastColumn = Math.max(0, ...placed.map((step) => step.column));
   return {
@@ -205,6 +222,12 @@ export function edgePath(from: CardBox, to: CardBox): string {
   return "M " + x1 + " " + y1 + " C " + (x1 + bend) + " " + y1 + ", " + (x2 - bend) + " " + y2 + ", " + x2 + " " + y2;
 }
 
+// followed returns the keys of the steps a step follows: those it names in
+// after, and the step a reaction answers (when) if after does not name it.
+function followed(step: FlowStep): readonly string[] {
+  return step.when === undefined || step.after.includes(step.when) ? step.after : [...step.after, step.when];
+}
+
 // stepColumns returns the column of every step: 0 for a step that follows
 // nothing, otherwise one more than the last column among the steps it
 // follows. A key that names no step is ignored. So is a "follows" that
@@ -216,7 +239,7 @@ function stepColumns(steps: readonly FlowStep[]): Map<string, number> {
   // followers lists, for each step, the steps that follow it directly.
   const followers = new Map<string, string[]>(steps.map((step) => [step.key, []]));
   for (const step of steps) {
-    for (const before of step.after) {
+    for (const before of followed(step)) {
       followers.get(before)?.push(step.key);
     }
   }
@@ -245,7 +268,7 @@ function stepColumns(steps: readonly FlowStep[]): Map<string, number> {
       return known;
     }
     let result = 0;
-    for (const key of step.after) {
+    for (const key of followed(step)) {
       const before = order.get(key);
       const closesLoop = before !== undefined && before >= (order.get(step.key) ?? 0) && follows(key, step.key);
       if (before !== undefined && key !== step.key && !closesLoop) {

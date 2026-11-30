@@ -3,11 +3,13 @@
 // area a service of its own, or ask the Architect about it. The user picks
 // what to change, fills what that change needs, and sends it. The Studio
 // hands the Architect the instruction; it does not change the design itself.
+// Escape closes the panel.
 
 import React, { useEffect, useId, useRef, useState } from "react";
 import type { StudioFlowItem, StudioFlowStepItem, StudioSnapshotResult } from "../types";
 import { Button } from "../components/shadcn";
 import { type StudioGesture, addStepAfter, askAbout, crossing, deleteStep, moveStep, renameStep, splitArea } from "./gestures";
+import { stepName } from "./steps";
 
 // Change names one of the changes the panel offers.
 type Change = "add" | "reword" | "delete" | "move" | "split" | "ask";
@@ -82,9 +84,19 @@ export function StepActions({ studio, flow, step, onSend, onClose }: StepActions
   choices.push(["ask", "Ask the Architect"]);
 
   return (
-    <section className="studio-step-actions" aria-label="Change a step" data-step-key={step.key}>
+    <section
+      className="studio-step-actions"
+      aria-label="Change a step"
+      data-step-key={step.key}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          onClose();
+        }
+      }}
+    >
       <p className="studio-step-actions-title">
-        Change the step <q>{step.summary}</q>
+        Change the step <q>{stepName(step)}</q>
       </p>
       <div className="studio-step-actions-choices" role="group" aria-label="What to change">
         {choices.map(([name, label], index) => (

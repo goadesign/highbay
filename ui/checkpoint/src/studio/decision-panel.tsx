@@ -2,38 +2,72 @@
 // answer it. It shows the question, why the Architect asks and what the
 // Skeptic found when a review note raised it, then the options with what
 // each one changes in the system, and room for an answer of the user's own.
-// Once answered it shows the answer, with a way to change it.
+// It shows the answer the server holds and where that answer stands. A
+// settled decision offers to change its answer; an answer that something
+// replaced without settling the decision is offered again, ready to confirm.
+//
+// The form mirrors the answer the server holds until the user picks or types
+// something; from then on it keeps what the user entered, whatever the
+// server sends, until that answer is taken.
 
 import React, { useId, useState } from "react";
-import type { StudioDecisionItem, StudioSnapshotResult } from "../types";
+import type { DecisionAnswerStateItem, StudioDecisionItem, StudioSnapshotResult } from "../types";
 import { Badge, Button } from "../components/shadcn";
-import { answerState, deltaText } from "./decisions";
+import { type Picked, addresses, answerState, decisionSettled, deltaText, pickedFrom, replacedBy } from "./decisions";
 
 // DecisionPanelProps gives the panel the decision, the snapshot it belongs
 // to, and what to do with an answer.
 export interface DecisionPanelProps {
   decision: StudioDecisionItem;
   studio: StudioSnapshotResult;
-  // onAnswer receives the option's label, or the user's own words.
-  onAnswer?: (decision: StudioDecisionItem, answer: string) => void;
+  // onAnswer receives the option's label, or the user's own words. When it
+  // returns a promise the panel shows the answer as being sent until the
+  // promise settles: a page resolves it once the server took the answer and
+  // the page holds the snapshot that shows it, and rejects it with the
+  // reason when the server refused or could not be reached. The panel then
+  // says the reason and keeps what the user entered.
+  onAnswer?: (decision: StudioDecisionItem, answer: string) => Promise<void> | void;
 }
 
 // DecisionPanel renders one decision.
 export function DecisionPanel({ decision, studio, onAnswer }: DecisionPanelProps) {
   const name = useId();
   const state = answerState(studio, decision.key);
-  const settled = state?.status === "confirmed";
+  const settled = decisionSettled(studio, decision.key);
   const [changing, setChanging] = useState(false);
-  // The user picks one option, or their own words in place of any.
-  const [choice, setChoice] = useState<string | undefined>(undefined);
-  const [ownChosen, setOwnChosen] = useState(false);
-  const [own, setOwn] = useState("");
-  // sent is the answer handed to the page, until the server shows it.
-  const [sent, setSent] = useState<string | undefined>(undefined);
-  const waiting = sent !== undefined && state?.answer !== sent;
-  const note = studio.skeptic_findings.find((finding) => finding.id === decision.addresses_finding_id);
-  const answer = ownChosen ? own.trim() : choice ?? "";
+  // edited is what the user picked or typed since the form last showed the
+  // server's answer; it is undefined while the form shows that answer.
+  const [edited, setEdited] = useState<Picked | undefined>(undefined);
+  // sending is the answer handed to the page, until the page says whether
+  // the server took it.
+  const [sending, setSending] = useState<string | undefined>(undefined);
+  // failure is why the last answer was not taken.
+  const [failure, setFailure] = useState<string | undefined>(undefined);
+  const picked = edited ?? pickedFrom(decision, state?.answer);
+  const answer = picked.own ? picked.words.trim() : picked.choice ?? "";
+  const note = studio.skeptic_findings.find((finding) => addresses(decision, finding));
   const asking = !settled || changing;
+  // An answer given before the options changed, or replaced since without
+  // settling the decision, has to be given again, even when it is the same.
+  const reanswering =
+    state === undefined || state.status === "options_updated" || (state.status === "superseded" && !settled);
+  // What replaced the answer, when something did.
+  const replaced = state?.status === "superseded" ? replacedBy(studio, state) : undefined;
+
+  // send hands the answer to the page and waits for what the page says.
+  const send = async () => {
+    setSending(answer);
+    setFailure(undefined);
+    try {
+      await onAnswer?.(decision, answer);
+      setEdited(undefined);
+      setChanging(false);
+    } catch (problem) {
+      setFailure(problem instanceof Error ? problem.message : String(problem));
+    } finally {
+      setSending(undefined);
+    }
+  };
 
   return (
     <div className="studio-decision" data-decision-key={decision.key} data-open={settled ? "false" : "true"}>
@@ -49,10 +83,22 @@ export function DecisionPanel({ decision, studio, onAnswer }: DecisionPanelProps
           <strong>Skeptic:</strong> {note.skeptic_view}
         </p>
       )}
-      {state !== undefined && !settled && <p className="studio-decision-status">{statusText(state.status)}</p>}
-      {waiting ? (
-        <p className="studio-decision-status" role="status">
-          Sending your answer: {sent}
+      {state !== undefined && !settled && (
+        <p className="studio-decision-status">
+          Your answer: <span className="studio-decision-held">{state.answer}</span>. {statusText(state.status)}
+        </p>
+      )}
+      {replaced !== undefined && (
+        <p className="studio-decision-status studio-decision-replaced">Replaced by: {replaced}</p>
+      )}
+      {failure !== undefined && (
+        <p className="studio-decision-failure" role="alert">
+          Your answer was not taken: {failure}
+        </p>
+      )}
+      {sending !== undefined ? (
+        <p className="studio-decision-status studio-decision-sending" role="status">
+          Sending your answer: {sending}
         </p>
       ) : asking ? (
         <form
@@ -60,9 +106,7 @@ export function DecisionPanel({ decision, studio, onAnswer }: DecisionPanelProps
           onSubmit={(event) => {
             event.preventDefault();
             if (answer !== "") {
-              setSent(answer);
-              setChanging(false);
-              onAnswer?.(decision, answer);
+              void send();
             }
           }}
         >
@@ -74,11 +118,8 @@ export function DecisionPanel({ decision, studio, onAnswer }: DecisionPanelProps
                   type="radio"
                   name={name}
                   value={option.label}
-                  checked={!ownChosen && choice === option.label}
-                  onChange={() => {
-                    setChoice(option.label);
-                    setOwnChosen(false);
-                  }}
+                  checked={!picked.own && picked.choice === option.label}
+                  onChange={() => setEdited({ ...picked, choice: option.label, own: false })}
                 />
                 <span className="studio-decision-option-text">
                   <span className="studio-decision-option-label">
@@ -101,27 +142,40 @@ export function DecisionPanel({ decision, studio, onAnswer }: DecisionPanelProps
               </label>
             ))}
             <label className="studio-decision-option">
-              <input type="radio" name={name} checked={ownChosen} onChange={() => setOwnChosen(true)} />
+              <input type="radio" name={name} checked={picked.own} onChange={() => setEdited({ ...picked, own: true })} />
               <span className="studio-decision-option-text">
                 <span className="studio-decision-option-label">Something else</span>
                 <input
                   className="highbay-input studio-decision-own"
                   type="text"
-                  value={own}
+                  value={picked.words}
                   aria-label="Your own answer"
                   placeholder="Say what you want instead"
-                  onFocus={() => setOwnChosen(true)}
-                  onChange={(event) => setOwn(event.target.value)}
+                  onFocus={() => setEdited({ ...picked, own: true })}
+                  onChange={(event) => setEdited({ ...picked, own: true, words: event.target.value })}
                 />
               </span>
             </label>
           </fieldset>
           <div className="studio-decision-actions">
-            <Button className="studio-decision-answer-button" type="submit" disabled={answer === ""}>
-              {settled ? "Change the answer" : "Answer"}
+            <Button
+              className="studio-decision-answer-button"
+              type="submit"
+              // Nothing to send while the form is empty, while the Architect
+              // works on the answer, or while the form still shows the
+              // answer the server holds.
+              disabled={answer === "" || state?.status === "pending_architect" || (edited === undefined && !reanswering)}
+            >
+              {state === undefined || reanswering ? "Answer" : "Change the answer"}
             </Button>
             {settled && (
-              <Button variant="ghost" onClick={() => setChanging(false)}>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setEdited(undefined);
+                  setChanging(false);
+                }}
+              >
                 Keep the current answer
               </Button>
             )}
@@ -139,17 +193,17 @@ export function DecisionPanel({ decision, studio, onAnswer }: DecisionPanelProps
   );
 }
 
-// statusText says where an answer that is not settled stands.
-function statusText(status: "draft" | "pending_architect" | "options_updated" | "superseded" | "confirmed"): string {
+// statusText says where the answer of a decision that is not settled stands.
+function statusText(status: DecisionAnswerStateItem["status"]): string {
   switch (status) {
     case "draft":
-      return "Your answer is saved and not confirmed yet.";
+      return "It is saved and not confirmed yet.";
     case "pending_architect":
-      return "The Architect is updating the design for your answer.";
+      return "The Architect is updating the design for it.";
     case "options_updated":
       return "The options changed since you answered. Choose again.";
     case "superseded":
-      return "Another decision replaced this one.";
+      return "The design changed since you answered. Confirm it or choose again.";
     case "confirmed":
       return "";
   }

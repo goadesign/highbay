@@ -424,9 +424,26 @@
   text-transform: uppercase;
 }
 
-.studio-step-area {
+.studio-step-area,
+.studio-step-branch {
   color: var(--muted-foreground);
   font-size: 0.8rem;
+}
+
+/* Who does a step and what it does through the contracts. */
+.studio-step-cues {
+  margin: 0.2rem 0 0;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.studio-step-marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.35rem;
 }
 
 .studio-step-summary {
@@ -483,6 +500,28 @@
 
 .studio-decision-status {
   font-style: italic;
+}
+
+/* The answer the server holds reads as the answer, not as a remark. */
+.studio-decision-held {
+  font-style: normal;
+  font-weight: 600;
+}
+
+/* Why an answer or a change was not taken. */
+.studio-decision-failure,
+.studio-flow-refused {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--destructive);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.studio-flow-refused {
+  max-width: var(--studio-measure);
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
 }
 
 .studio-decision-form {
@@ -635,11 +674,27 @@
   font-size: 0.875rem;
 }
 
-.studio-walk-value {
-  display: block;
+.studio-walk-value,
+.studio-walk-contract {
   overflow-wrap: anywhere;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.8rem;
+}
+
+.studio-walk-value {
+  display: block;
+}
+
+/* What a step happening does through the contracts, after its name. */
+.studio-walk-contract {
+  margin-left: 0.5rem;
+}
+
+.studio-walk-unbound {
+  margin-left: 0.5rem;
+  color: var(--muted-foreground);
+  font-size: 0.8rem;
+  font-style: italic;
 }
 
 /* During a walk the steps happening stand out, and those to come or
@@ -770,33 +825,100 @@
   list-style: none;
 }
 
+/* On the canvas a card is a box of a fixed size, so its text is sized in
+   pixels like the box: it holds the same lines whatever the reader's
+   default text size. From top to bottom it holds its kind (and branch), two
+   lines of what happens, two lines of who does it and what it does through
+   the contracts, and its marks. The lane names the area. */
 .studio-flow-canvas[data-drawn="true"] .studio-step {
   position: absolute;
   box-sizing: border-box;
-  padding: 0.4rem 0.6rem;
-  overflow: hidden;
+  display: grid;
+  grid-template-rows: 18px auto auto 1fr;
+  row-gap: 3px;
+  padding: 7px 10px;
+  font-size: 13px;
 }
 
-/* On the canvas the lane names the area, and a card has room for its kind
-   and two lines of what happens. */
 .studio-flow-canvas[data-drawn="true"] .studio-step-area,
 .studio-flow-canvas[data-drawn="true"] .studio-step-detail {
   display: none;
 }
 
 .studio-flow-canvas[data-drawn="true"] .studio-step-head {
+  grid-row: 1;
   flex-wrap: nowrap;
-  overflow: hidden;
+  gap: 6px;
+  min-width: 0;
+  padding-right: 22px;
+}
+
+.studio-flow-canvas[data-drawn="true"] .studio-step-kind,
+.studio-flow-canvas[data-drawn="true"] .studio-step-branch {
+  font-size: 11px;
   white-space: nowrap;
 }
 
-.studio-flow-canvas[data-drawn="true"] .studio-step-summary {
-  display: -webkit-box;
+.studio-flow-canvas[data-drawn="true"] .studio-step-branch {
+  min-width: 0;
   overflow: hidden;
-  font-size: 0.875rem;
-  line-height: 1.3;
+  text-overflow: ellipsis;
+}
+
+.studio-flow-canvas[data-drawn="true"] .studio-step-summary,
+.studio-flow-canvas[data-drawn="true"] .studio-step-cues {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+.studio-flow-canvas[data-drawn="true"] .studio-step-summary {
+  grid-row: 2;
+  font-size: 13px;
+  line-height: 17px;
+}
+
+.studio-flow-canvas[data-drawn="true"] .studio-step-cues {
+  grid-row: 3;
+  font-size: 11.5px;
+  line-height: 15px;
+}
+
+.studio-flow-canvas[data-drawn="true"] .studio-step-marks {
+  grid-row: 4;
+  align-self: end;
+  flex-wrap: nowrap;
+  gap: 4px;
+  margin: 0;
+}
+
+.studio-flow-canvas[data-drawn="true"] .studio-step .highbay-badge {
+  padding: 1px 7px;
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+/* What awaits someone hangs on the edges of the card, in the gap the layout
+   leaves around it: a decision on its top edge, a change the Architect has
+   yet to make on its bottom edge. */
+.studio-flow-canvas[data-drawn="true"] .studio-step-pin,
+.studio-flow-canvas[data-drawn="true"] .studio-step-pending {
+  position: absolute;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.studio-flow-canvas[data-drawn="true"] .studio-step-pin {
+  top: -11px;
+  right: 10px;
+}
+
+.studio-flow-canvas[data-drawn="true"] .studio-step-pending {
+  bottom: -11px;
+  left: 10px;
+  background: var(--card);
 }
 
 .studio-step:focus-visible {
@@ -823,7 +945,8 @@
   background: var(--surface);
 }
 
-.studio-lane + .studio-lane {
+/* A dashed line parts the lanes of one band. */
+.studio-lane[data-first="false"] {
   border-top: 1px dashed var(--border);
 }
 
@@ -849,11 +972,17 @@
   align-content: start;
   gap: 0.15rem;
   box-sizing: border-box;
-  width: 10.25rem;
   height: 100%;
-  padding: 0.4rem 0.5rem 0.4rem 0.6rem;
-  border-radius: var(--radius) 0 0 var(--radius);
+  padding: 6px 8px 6px 10px;
   background: var(--surface);
+}
+
+.studio-gutter-cell[data-first="true"] {
+  border-top-left-radius: var(--radius);
+}
+
+.studio-gutter-cell[data-last="true"] {
+  border-bottom-left-radius: var(--radius);
 }
 
 .studio-band-title,
@@ -862,8 +991,10 @@
   line-height: 1.25;
 }
 
+/* Like the cards, the names beside them are sized in pixels: the strip
+   they sit in has a fixed width. */
 .studio-band-title {
-  font-size: 0.8rem;
+  font-size: 13px;
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -873,7 +1004,7 @@
 .studio-lane-title {
   display: -webkit-box;
   color: var(--muted-foreground);
-  font-size: 0.75rem;
+  font-size: 12px;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
