@@ -16,7 +16,7 @@
 // studio-model.ts.
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import type { StudioDecisionItem, StudioDecisionOptionItem } from "../types";
+import type { ConfigureModelPayload, StudioDecisionItem, StudioDecisionOptionItem } from "../types";
 import { changeShortTitle } from "../components/role-labels";
 import { Badge, Button } from "../components/shadcn";
 import { splitCollapsesRail, stageLayout } from "./stage-layout";
@@ -41,6 +41,7 @@ import { buildMarks } from "./build-overlays";
 import { StageNotices } from "./stage-notices";
 import { type FlowWalk, walkHighlights } from "./step-through";
 import { TeamPanel, TeamStrip } from "./studio-team";
+import { TryLive } from "./try-live";
 import { Workstreams } from "./workstreams";
 import { SystemView } from "./system-view";
 import { useElementWidth } from "./use-element-width";
@@ -108,6 +109,13 @@ export interface StudioFrameProps {
   onSetBuildQueue?: (changeIds: string[]) => Promise<void> | void;
   onSetBuildPaused?: (paused: boolean) => Promise<void> | void;
   onDropBuild?: (changeId: string, startedAt: string) => Promise<void> | void;
+  // onStopLiveTarget, onConfigureModel and onAskBuilder run the requests of
+  // the Try Live drawer: stop the live target, use another model, and send
+  // the Builder a request in the user's words (it alone starts the live
+  // target and tries prompt drafts), about one service when it names one.
+  onStopLiveTarget?: () => Promise<void> | void;
+  onConfigureModel?: (payload: ConfigureModelPayload) => Promise<void> | void;
+  onAskBuilder?: (text: string, serviceKey?: string) => Promise<void> | void;
   // onStartChange runs when the user submits the first goal of a project.
   onStartChange?: (goal: string) => void;
   // onAnswerDecision runs when the user answers a decision of the design,
@@ -142,6 +150,9 @@ export function StudioFrame({
   onSetBuildQueue,
   onSetBuildPaused,
   onDropBuild,
+  onStopLiveTarget,
+  onConfigureModel,
+  onAskBuilder,
   onStartChange,
   onAnswerDecision,
   onGesture,
@@ -163,7 +174,8 @@ export function StudioFrame({
   }, []);
   const [split, setSplit] = useState(false);
   // drawer is the drawer open over the stage, if one is.
-  const [drawer, setDrawer] = useState<"workstreams" | null>(null);
+  const [drawer, setDrawer] = useState<"workstreams" | "live" | null>(null);
+  const tryLiveId = useId();
   const workstreamsButton = useRef<HTMLButtonElement>(null);
   const workstreamsId = useId();
   const [railOpen, setRailOpen] = useState(true);
@@ -395,7 +407,22 @@ export function StudioFrame({
               />
             </div>
           )}
-          <StageNotices subject={subject} current={current} />
+          {drawer === "live" && (
+            <div id={tryLiveId} className="studio-drawer-slot">
+              <TryLive
+                live={subject.workspace?.live ?? null}
+                model={subject.workspace?.model ?? null}
+                onClose={() => {
+                  setDrawer(null);
+                  stageRef.current?.querySelector<HTMLElement>(".studio-try-live")?.focus();
+                }}
+                onStopLiveTarget={onStopLiveTarget}
+                onConfigureModel={onConfigureModel}
+                onAskBuilder={onAskBuilder}
+              />
+            </div>
+          )}
+          <StageNotices subject={subject} current={current} onTryLive={() => setDrawer("live")} />
           {welcome ? (
             <Welcome onStartChange={onStartChange} />
           ) : (

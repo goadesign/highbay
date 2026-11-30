@@ -1417,9 +1417,40 @@ button.studio-doc-ref:focus-visible {
   font-size: 0.875rem;
 }
 
+.studio-build-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
 .studio-build-summary {
   margin: 0;
   font-weight: 600;
+}
+
+.studio-live-part,
+.studio-live-model-form {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.studio-live-state,
+.studio-live-model {
+  margin: 0;
+}
+
+.studio-live-field {
+  display: grid;
+  gap: 0.2rem;
+  font-weight: 600;
+}
+
+.studio-live-field .highbay-input {
+  box-sizing: border-box;
+  width: 100%;
+  font-weight: 400;
 }
 
 .studio-build-attention {

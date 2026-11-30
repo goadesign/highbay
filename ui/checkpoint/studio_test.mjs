@@ -36,6 +36,7 @@ const model = load("src/studio/studio-model.ts");
 const layout = load("src/studio/stage-layout.ts");
 const builds = load("src/studio/build-overlays.ts");
 const changesModel = load("src/studio/changes-model.ts");
+const liveModel = load("src/studio/live-model.ts");
 const { STUDIO_FIXTURES } = load("src/fixtures/index.ts");
 
 // fixture returns a copy of the named fixture that a test may change.
@@ -480,4 +481,23 @@ test("a queued change moves one place at a time and not past the ends", () => {
 test("a fixture's workspace is checked against the contract", () => {
   assert.equal(fixture("6_ready_to_agree").workspace, null);
   assert.ok(fixture("7_building_slices").workspace.changes.build_queue.length > 0);
+});
+
+test("the live target and the model are said in plain words", () => {
+  const commit = "b".repeat(40);
+  const live = (target) => liveModel.liveWords({ live_target: target });
+  assert.equal(live({ state: "none" }), "No live target is running.");
+  assert.equal(live({ state: "starting", candidate_commit: commit, since: "" }), "The Builder is starting the live target for commit bbbbbbb.");
+  assert.equal(
+    live({ state: "running", candidate_commit: commit, started_at: "", url: "http://127.0.0.1:18080", prompts: [] }),
+    "The live target for commit bbbbbbb is running at http://127.0.0.1:18080."
+  );
+  assert.equal(live({ state: "not_confirmed_stopped", candidate_commit: commit, message: "no answer" }), "The live target may still be running: no answer");
+  assert.equal(live({ state: "ended", candidate_commit: commit, started_at: "", ended_at: "", message: "stopped" }), "The live target ended: stopped");
+  const model = (connection) => liveModel.modelWords({ connection });
+  assert.equal(liveModel.modelWords(null), "The model is not known yet.");
+  assert.equal(model({ kind: "none" }), "No model is set: the agents of the live target cannot answer.");
+  assert.equal(model({ kind: "direct", provider: "anthropic", model_name: "claude-sonnet-5-5" }), "Anthropic · claude-sonnet-5-5");
+  assert.equal(model({ kind: "direct", provider: "openai", model_name: "gpt-x" }), "OpenAI · gpt-x");
+  assert.equal(model({ kind: "gateway", gateway_addr: "localhost:8090" }), "Model gateway at localhost:8090");
 });

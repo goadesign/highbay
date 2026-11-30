@@ -34,7 +34,32 @@
   },
   "live": {
     "live_target": {
-      "state": "none"
+      "state": "running",
+      "candidate_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "started_at": "2026-11-29T22:16:00Z",
+      "url": "http://127.0.0.1:18080",
+      "services": [
+        {
+          "service_key": "intake",
+          "url": "http://127.0.0.1:18081",
+          "available_prompts": []
+        },
+        {
+          "service_key": "commander",
+          "url": "http://127.0.0.1:18083",
+          "available_prompts": [
+            "incident.summary"
+          ]
+        }
+      ],
+      "prompts": [
+        {
+          "prompt_id": "incident.summary",
+          "version": "v3",
+          "service_key": "commander",
+          "accepted_at": "2026-11-29T22:17:00Z"
+        }
+      ]
     }
   },
   "verification": null,

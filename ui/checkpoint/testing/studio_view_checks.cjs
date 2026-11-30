@@ -422,6 +422,12 @@ async function previewOption(tab, expected, split) {
 //     page was handed when the user moved the first queued change down,
 //     paused the queue and stopped the build; and whether Escape closed it
 //     and gave the keyboard back to the Workstreams button;
+//   - live: the Try Live drawer on the building fixture (no live target:
+//     what the page was handed when the user asked the Builder to start
+//     one) and on the verified fixture (a running target: how many services
+//     it lists, and what the page was handed when the user stopped it,
+//     asked for a prompt draft on one service and chose another model), and
+//     whether Escape gave the keyboard back to "Try it live";
 //   - build: for a change being built, how many services its build divides
 //     into and how many are checked (from the fixture), what the banner
 //     above the views says, how many bands of the Flows canvas carry a mark,
@@ -456,7 +462,7 @@ async function stageChecks(tab, page, fixtureText) {
   const fixture = (name) => JSON.parse(fixtureText(name));
   const nodes = "document.querySelectorAll('.studio-system-viewer g.node').length";
   const proposals = "document.querySelectorAll('.studio-system-viewer .mdl-proposed').length";
-  const facts = { kept: {}, highlighted: {}, layout: {}, released: -1, unshowable: true, build: {}, drawer: {}, errors: [] };
+  const facts = { kept: {}, highlighted: {}, layout: {}, released: -1, unshowable: true, build: {}, drawer: {}, live: {}, errors: [] };
   const collect = async () => facts.errors.push(...(await evaluate(tab, "window.studioProto.errors.slice()")));
   await setViewport(tab, 1440, 900, false);
 
@@ -574,6 +580,46 @@ async function stageChecks(tab, page, fixtureText) {
   await settle();
   facts.drawer.closed = await evaluate(tab, "document.querySelector('.studio-workstreams-drawer') === null");
   facts.drawer.keyboard_back = await evaluate(tab, "document.activeElement === document.querySelector('.studio-workstreams')");
+  await collect();
+
+  // The Try Live drawer, with no live target and with one running.
+  await fresh(building);
+  await click(".studio-try-live");
+  await click(".studio-live-ask-start");
+  // The page is loaded again for the next fixture: read what it was handed.
+  const asked = await evaluate(tab, "window.studioProto.actions.filter((action) => action.startsWith('builder:'))");
+  await fresh(fixture("8_verified_day2_diff"));
+  facts.live.banner = await evaluate(tab, "(document.querySelector('.studio-build-summary') || { textContent: '' }).textContent");
+  await click(".studio-try-live");
+  facts.live.services = await evaluate(tab, "document.querySelectorAll('.studio-live-drawer .studio-change').length");
+  await click(".studio-live-stop");
+  await evaluate(
+    tab,
+    "(() => { const select = document.querySelector('.studio-live-draft select'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, 'commander');" +
+      " select.dispatchEvent(new Event('change', { bubbles: true })); })()"
+  );
+  await settle();
+  await evaluate(
+    tab,
+    "(() => { const field = document.querySelector('.studio-live-draft-words'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, 'Answer in two sentences');" +
+      " field.dispatchEvent(new Event('input', { bubbles: true })); })()"
+  );
+  await settle();
+  await click(".studio-live-draft-send");
+  await click(".studio-live-model-form [aria-pressed='false']");
+  await type(".studio-live-model-name", "claude-sonnet-5-5");
+  await settle();
+  await click(".studio-live-model-save");
+  facts.live.handed = [
+    ...asked,
+    ...(await evaluate(tab, "window.studioProto.actions.filter((action) => /^(builder|model):/.test(action) || action === 'stop-live')")),
+  ];
+  await evaluate(
+    tab,
+    "document.querySelector('.studio-live-drawer').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))"
+  );
+  await settle();
+  facts.live.keyboard_back = await evaluate(tab, "document.activeElement === document.querySelector('.studio-try-live')");
   await collect();
 
   // An option whose only change has no place on the diagram.

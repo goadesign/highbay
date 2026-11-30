@@ -5,7 +5,7 @@
 
 import React from "react";
 import type { StudioDesignDiagnosticItem } from "../types";
-import { Alert } from "../components/shadcn";
+import { Alert, Button } from "../components/shadcn";
 import { type ServiceBuild, serviceBuilds, sliceBadge, testerWords } from "./build-overlays";
 import type { Status, StudioSubject } from "./studio-model";
 import { plural } from "./words";
@@ -15,9 +15,19 @@ import { plural } from "./words";
 // design on screen is the previous one and who repairs the draft, with the
 // errors one click away. Otherwise it offers the issues the last evaluation
 // reported, if any, as one quiet line.
-export function StageNotices({ subject, current }: { subject: StudioSubject; current: Status }) {
+export function StageNotices({
+  subject,
+  current,
+  onTryLive,
+}: {
+  subject: StudioSubject;
+  current: Status;
+  // onTryLive opens the Try Live drawer; without it the banner offers no
+  // way to it.
+  onTryLive?: () => void;
+}) {
   const diagnostics = subject.studio.diagnostics;
-  const banner = <BuildBanner subject={subject} />;
+  const banner = <BuildBanner subject={subject} onTryLive={onTryLive} />;
   if (current.kind === "errors") {
     return (
       <div className="studio-notices">
@@ -32,7 +42,7 @@ export function StageNotices({ subject, current }: { subject: StudioSubject; cur
       </div>
     );
   }
-  if (diagnostics.length === 0 && serviceBuilds(subject).length === 0) {
+  if (diagnostics.length === 0 && !building(subject)) {
     return null;
   }
   return (
@@ -43,27 +53,49 @@ export function StageNotices({ subject, current }: { subject: StudioSubject; cur
   );
 }
 
-// BuildBanner says, while a change is built service by service, how many
-// services are built and checked, where the Tester's tests stand, and which
-// services need attention: a slice returned with findings, or a Builder
-// that needs the user. It shows nothing when no such build is under way.
-function BuildBanner({ subject }: { subject: StudioSubject }) {
+// building reports whether the subject has a build that is under way or has
+// passed and is not merged or dropped.
+function building(subject: StudioSubject): boolean {
+  const build = subject.build?.build;
+  return build !== undefined && build.state === "started" && (build.taking.state === "building" || build.taking.state === "passed");
+}
+
+// BuildBanner says, while a change is built or once its build passed, how
+// far the build is: how many services are built and checked when the build
+// is divided by service, whether it passed otherwise, where the Tester's
+// tests stand, and which services need attention (a slice returned with
+// findings, or a Builder that needs the user). It offers to try the build
+// live. It shows nothing when no build is under way or passed.
+function BuildBanner({ subject, onTryLive }: { subject: StudioSubject; onTryLive?: () => void }) {
   const slices = serviceBuilds(subject);
   const build = subject.build?.build;
-  if (slices.length === 0 || build === undefined || build.state !== "started") {
+  if (build === undefined || build.state !== "started" || !building(subject)) {
     return null;
   }
   const checked = slices.filter((slice) => slice.state === "checked").length;
+  const progress =
+    slices.length > 0
+      ? checked + " of " + plural(slices.length, "service", "services") + " built and checked"
+      : build.taking.state === "passed"
+        ? "The build passed its checks"
+        : "The Builder is building the change";
   const tester = testerWords(build.test_writer.tests);
   const attention = slices.filter((slice) => slice.state === "needs_changes" || slice.builder === "needs_you");
   const title = (slice: ServiceBuild) =>
     subject.studio.service_contracts.find((contract) => contract.service_key === slice.serviceKey)?.title ?? slice.serviceKey;
   return (
     <div className="studio-build-banner" role="status">
-      <p className="studio-build-summary">
-        {checked} of {plural(slices.length, "service", "services")} built and checked
-        {tester === undefined ? "" : " · " + tester}
-      </p>
+      <div className="studio-build-head">
+        <p className="studio-build-summary">
+          {progress}
+          {tester === undefined ? "" : " · " + tester}
+        </p>
+        {onTryLive !== undefined && (
+          <Button className="studio-try-live" onClick={onTryLive}>
+            Try it live
+          </Button>
+        )}
+      </div>
       {attention.length > 0 && (
         <ul className="studio-build-attention">
           {attention.map((slice) => {

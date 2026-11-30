@@ -83,6 +83,9 @@ const studioProto: StudioProto = {
           onSetBuildQueue={(changeIds) => handed("queue:" + changeIds.join(","))}
           onSetBuildPaused={(paused) => handed("paused:" + paused)}
           onDropBuild={(changeId, startedAt) => handed("drop:" + changeId + ":" + startedAt)}
+          onStopLiveTarget={() => handed("stop-live")}
+          onConfigureModel={(payload) => handed("model:" + JSON.stringify(payload))}
+          onAskBuilder={(text, serviceKey) => handed("builder:" + (serviceKey ?? "") + ":" + text)}
           onStartChange={(goal) => actions.push("start:" + goal)}
           onAnswerDecision={(decision, answer) => handed("answer:" + decision.key + ":" + answer)}
           onGesture={(gesture) =>

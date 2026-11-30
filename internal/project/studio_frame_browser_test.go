@@ -92,6 +92,12 @@ type (
 			Closed       bool           `json:"closed"`
 			KeyboardBack bool           `json:"keyboard_back"`
 		} `json:"drawer"`
+		Live struct {
+			Banner       string   `json:"banner"`
+			Services     int      `json:"services"`
+			Handed       []string `json:"handed"`
+			KeyboardBack bool     `json:"keyboard_back"`
+		} `json:"live"`
 		Build struct {
 			Services      int    `json:"services"`
 			Checked       int    `json:"checked"`
@@ -815,6 +821,18 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 		}, stage.Drawer.Handed)
 		assert.True(t, stage.Drawer.Closed, "Escape leaves the Workstreams drawer open")
 		assert.True(t, stage.Drawer.KeyboardBack, "the keyboard does not go back to the Workstreams button")
+		// The Try Live drawer asks the Builder to start a target when none
+		// runs; with one running it lists its services and hands the page a
+		// stop, a prompt draft for one service and another model.
+		assert.Contains(t, stage.Live.Banner, "1 of 1 service built and checked")
+		assert.Equal(t, 2, stage.Live.Services, "services of the running live target")
+		assert.Equal(t, []string{
+			"builder::Please start the live target for this build so I can try it.",
+			"stop-live",
+			"builder:commander:Please try this prompt draft on the live target: Answer in two sentences",
+			`model:{"provider":"anthropic","model_name":"claude-sonnet-5-5"}`,
+		}, stage.Live.Handed)
+		assert.True(t, stage.Live.KeyboardBack, "the keyboard does not go back to Try it live")
 		// A change being built marks each service with its slice.
 		require.Positive(t, stage.Build.Services, "the building fixture has no slice")
 		assert.Contains(t, stage.Build.Banner, fmt.Sprintf("%d of %d services built and checked", stage.Build.Checked, stage.Build.Services))
