@@ -1,0 +1,597 @@
+/* Studio frame: one screen-high workspace with a 48px bar, a stage for the
+   views and a rail for the team. It uses the page's design tokens
+   (styles.css) and adds no color of its own. */
+
+.studio {
+  --studio-bar-height: 48px;
+  --studio-rail-width: clamp(368px, 31vw, 520px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100dvh;
+  min-width: 0;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+/* The collapsed rail keeps an 80px strip: one dot per agent. */
+.studio[data-rail="collapsed"] {
+  --studio-rail-width: 80px;
+}
+
+/* ---------- Bar ---------- */
+
+.studio-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  height: var(--studio-bar-height);
+  min-width: 0;
+  padding: 0 0.75rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+}
+
+.studio-bar .shadcn-btn {
+  min-height: 32px;
+  height: 32px;
+  padding-block: 0;
+  white-space: nowrap;
+}
+
+.studio-bar-identity {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.studio-title {
+  margin: 0;
+  min-width: 3ch;
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-subject {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-workstreams,
+.studio-views,
+.studio-primary,
+.studio-team-pill,
+.studio-split {
+  flex: 0 0 auto;
+}
+
+.studio-views {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.studio-tabs {
+  display: flex;
+  gap: 2px;
+}
+
+.studio-tab {
+  height: 32px;
+  padding: 0 0.7rem;
+  border: 0;
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.studio-tab:hover {
+  color: var(--foreground);
+}
+
+.studio-tab[aria-selected="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.studio-split[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.studio-bar-end {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  margin-left: auto;
+}
+
+.studio-readiness {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-readiness[data-readiness="ready"] {
+  color: var(--success);
+}
+
+.studio-readiness[data-readiness="stale"] {
+  color: var(--destructive);
+}
+
+.studio-readiness-link {
+  padding: 0.25rem 0.4rem;
+  border: 0;
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--warning-soft);
+  color: var(--warning);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.studio-tab:focus-visible,
+.studio-readiness-link:focus-visible,
+.studio-surface-tab:focus-visible,
+.studio-team-strip:focus-visible,
+.studio-decision:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Body: stage and rail ---------- */
+
+.studio-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--studio-rail-width);
+  min-height: 0;
+}
+
+.studio-stage {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.studio-stage[hidden],
+.studio-rail[hidden] {
+  display: none;
+}
+
+.studio-notices {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem 0;
+}
+
+.studio-notice {
+  margin: 0;
+}
+
+.studio-notice-text {
+  margin: 0;
+}
+
+.studio-notice-details {
+  margin-top: 0.4rem;
+  font-size: 0.875rem;
+}
+
+.studio-notice-details ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.2rem;
+  overflow-wrap: anywhere;
+}
+
+.studio-build-progress {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* The panes fill the stage from edge to edge so that two views side by side
+   in a 1200px stage are 600px each. */
+.studio-panes {
+  display: grid;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.studio[data-split="side"] .studio-panes {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.studio[data-split="stacked"] .studio-panes {
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.studio-pane {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  padding: 1rem;
+  overflow: auto;
+}
+
+.studio[data-split="side"] .studio-pane + .studio-pane {
+  border-left: 1px solid var(--border);
+}
+
+.studio[data-split="stacked"] .studio-pane + .studio-pane {
+  border-top: 1px solid var(--border);
+}
+
+.studio-pane-title {
+  margin: 0 0 0.75rem;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.studio-empty {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--muted-foreground);
+}
+
+.studio-rail {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  border-left: 1px solid var(--border);
+  background: var(--card);
+}
+
+/* ---------- Outlines ---------- */
+
+.studio-outline {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 78ch;
+}
+
+.studio-flow-title,
+.studio-service-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+
+.studio-flow-description,
+.studio-service-description {
+  margin: 0.3rem 0 0;
+  color: var(--muted-foreground);
+}
+
+.studio-steps {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0;
+  padding-left: 1.75rem;
+}
+
+.studio-step {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--muted-foreground);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--card);
+}
+
+.studio-step[data-kind="trigger"] {
+  border-left-color: var(--accent);
+}
+
+.studio-step[data-kind="reaction"] {
+  border-left-color: var(--warning);
+}
+
+.studio-step-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.studio-step-kind {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.studio-step-area {
+  color: var(--muted-foreground);
+  font-size: 0.8rem;
+}
+
+.studio-step-summary {
+  margin: 0.25rem 0 0;
+}
+
+.studio-step-detail,
+.studio-service-detail {
+  margin: 0.2rem 0 0;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+
+.studio-decision {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--surface);
+  font-size: 0.875rem;
+}
+
+.studio-services,
+.studio-docs,
+.studio-roles {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.studio-services {
+  max-width: 78ch;
+}
+
+.studio-service {
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.studio-service-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.studio-doc {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Welcome ---------- */
+
+.studio-welcome {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  width: min(100%, 44rem);
+  margin: 0 auto;
+  padding: clamp(1.5rem, 8vh, 5rem) 1rem 1rem;
+  box-sizing: border-box;
+}
+
+.studio-welcome-title {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+.studio-welcome-label {
+  color: var(--muted-foreground);
+}
+
+.studio-welcome-goal {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+}
+
+/* ---------- Team ---------- */
+
+.studio-team {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.studio-team-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.studio-role {
+  display: grid;
+  grid-template-columns: auto minmax(0, auto) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.5rem;
+}
+
+.studio-role-dot,
+.studio-role-initial {
+  background: var(--muted-foreground);
+}
+
+.studio-role-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+}
+
+.studio-role[data-tone="working"] .studio-role-dot,
+.studio-role-initial[data-tone="working"] {
+  background: var(--accent);
+}
+
+.studio-role[data-tone="attention"] .studio-role-dot,
+.studio-role-initial[data-tone="attention"] {
+  background: var(--warning);
+}
+
+.studio-role[data-tone="error"] .studio-role-dot,
+.studio-role-initial[data-tone="error"] {
+  background: var(--destructive);
+}
+
+.studio-role-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-role-status {
+  justify-self: end;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-role-activity {
+  grid-column: 2 / -1;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+
+.studio-checks {
+  margin: 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+
+.studio-team-strip {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: center;
+  align-content: start;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 0.75rem 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.studio-role-initial {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  color: var(--background);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+/* ---------- One surface at a time (below 1080px) ---------- */
+
+.studio[data-surfaces="single"] .studio-body {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.studio[data-surfaces="single"] .studio-rail {
+  border-left: 0;
+}
+
+/* The bar takes two rows: who and what on the first, the views on the
+   second, which scrolls sideways rather than widen the page. */
+.studio[data-surfaces="single"] .studio-bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "identity identity end"
+    "work views views";
+  row-gap: 4px;
+  height: auto;
+  min-height: var(--studio-bar-height);
+  padding-block: 6px;
+}
+
+.studio[data-surfaces="single"] .studio-bar-identity {
+  grid-area: identity;
+}
+
+.studio[data-surfaces="single"] .studio-bar-end {
+  grid-area: end;
+}
+
+.studio[data-surfaces="single"] .studio-workstreams {
+  grid-area: work;
+}
+
+.studio[data-surfaces="single"] .studio-views {
+  grid-area: views;
+  overflow-x: auto;
+}
+
+.studio-surfaces {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--border);
+  background: var(--card);
+}
+
+.studio-surface-tab {
+  height: 48px;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.studio-surface-tab[aria-current="page"] {
+  color: var(--accent);
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+@media (max-width: 520px) {
+  .studio-subject {
+    display: none;
+  }
+}

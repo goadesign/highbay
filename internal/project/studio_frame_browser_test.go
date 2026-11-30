@@ -1,0 +1,183 @@
+//go:build browser && (darwin || linux)
+
+// This file checks the Studio frame in a real Chromium-family browser, on a
+// test page that is not part of the views page. For each of the eight
+// lifecycle fixtures at each of the five window sizes the Studio is designed
+// for, it checks what only a browser can tell: that parsing a snapshot and
+// drawing the frame takes under 200ms, that the frame fills the window and
+// nothing overflows sideways, that the bar is 48px high where the stage and
+// the rail are side by side, and that Split gives each view at least 600px
+// or stacks the views.
+package project
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+type (
+	// studioFrameInput configures one studio_frame_harness.cjs run.
+	studioFrameInput struct {
+		// DevTools is the browser's DevTools WebSocket address.
+		DevTools string `json:"devtools"`
+		// OutDir is where the harness builds the test page.
+		OutDir string `json:"out_dir"`
+		// CaptureDirectory, when set, receives one screenshot per case.
+		CaptureDirectory string `json:"capture_directory,omitempty"`
+	}
+
+	// studioFrameFacts mirrors studio_frame_harness.cjs stdout.
+	studioFrameFacts struct {
+		Cases []studioFrameCase `json:"cases"`
+	}
+
+	// studioFrameCase is what the browser drew for one fixture at one
+	// window size.
+	studioFrameCase struct {
+		Fixture string `json:"fixture"`
+		Width   int    `json:"width"`
+		Height  int    `json:"height"`
+		// ParseMS and MountMS are the time spent checking the fixture
+		// against the contract and drawing the frame.
+		ParseMS float64 `json:"parse_ms"`
+		MountMS float64 `json:"mount_ms"`
+		// Lifecycle and Surfaces are what the frame says it shows.
+		Lifecycle string `json:"lifecycle"`
+		Surfaces  string `json:"surfaces"`
+		// BarHeight is the height of the Studio bar; BarOverflowX is how
+		// far its content exceeds it sideways.
+		BarHeight    float64 `json:"bar_height"`
+		BarOverflowX float64 `json:"bar_overflow_x"`
+		// StudioHeight and ViewportHeight tell whether the frame fills
+		// the window; OverflowX is how far the page exceeds it sideways.
+		StudioHeight   float64 `json:"studio_height"`
+		ViewportHeight float64 `json:"viewport_height"`
+		OverflowX      float64 `json:"overflow_x"`
+		// PrimaryButtons counts the primary buttons on screen.
+		PrimaryButtons int `json:"primary_buttons"`
+		// HasSplit tells whether the Split toggle is offered.
+		HasSplit bool `json:"has_split"`
+		// Errors lists what failed on the page.
+		Errors []string `json:"errors"`
+		// AfterSplit is the stage once Split was pressed, when offered.
+		AfterSplit *studioFrameSplit `json:"after_split,omitempty"`
+	}
+
+	// studioFrameSplit is how the stage divides with Split on.
+	studioFrameSplit struct {
+		Split         string  `json:"split"`
+		Panes         int     `json:"panes"`
+		NarrowestPane float64 `json:"narrowest_pane"`
+		ShortestPane  float64 `json:"shortest_pane"`
+	}
+)
+
+// studioFrameCaptureEnv names the folder that receives one screenshot per
+// fixture and window size, for people who review how the frame looks.
+const studioFrameCaptureEnv = "HIGHBAY_TEST_STUDIO_CAPTURE_DIR"
+
+// TestStudioFrameInARealBrowser draws the Studio frame for every lifecycle
+// fixture at every supported window size and checks time, size and layout.
+func TestStudioFrameInARealBrowser(t *testing.T) {
+	executable := findBrowser(t)
+	node, err := exec.LookPath("node")
+	if err != nil {
+		missingPageTool(t, "node is required to drive the browser through its DevTools protocol")
+	}
+	skipWithoutNodeWebSocket(t, node)
+	harness, err := filepath.Abs("../../ui/checkpoint/testing/studio_frame_harness.cjs")
+	require.NoError(t, err)
+
+	browser := startBrowser(t, executable, t.TempDir())
+	facts := driveStudioFrame(t, node, harness, studioFrameInput{
+		DevTools:         browser.devtools,
+		OutDir:           t.TempDir(),
+		CaptureDirectory: os.Getenv(studioFrameCaptureEnv),
+	})
+
+	// want is, per fixture, where the frame says the work stands and how
+	// many primary buttons it shows: one before agreement and on the
+	// welcome screen, none while building and once approved.
+	want := map[string]struct {
+		lifecycle string
+		primary   int
+	}{
+		"1_empty_welcome":          {"welcome", 1},
+		"2_first_frame_story":      {"first_frame", 1},
+		"3_eval_failed_stale":      {"evaluation_failed", 1},
+		"4_open_decisions_skeptic": {"open_decisions", 1},
+		"5_writing_service_specs":  {"writing_specs", 1},
+		"6_ready_to_agree":         {"ready", 1},
+		"7_building_slices":        {"building", 0},
+		"8_verified_day2_diff":     {"verified", 0},
+	}
+	require.Len(t, facts.Cases, len(want)*5, "eight fixtures at five window sizes")
+	for _, c := range facts.Cases {
+		t.Run(fmt.Sprintf("%s at %dx%d", c.Fixture, c.Width, c.Height), func(t *testing.T) {
+			expected, known := want[c.Fixture]
+			require.True(t, known, "an unexpected fixture")
+			assert.Empty(t, c.Errors, "the page reported errors")
+			assert.Equal(t, expected.lifecycle, c.Lifecycle)
+			assert.Equal(t, expected.primary, c.PrimaryButtons, "primary buttons on screen")
+			assert.Less(t, c.ParseMS+c.MountMS, 200.0, "parsing took %.1fms and drawing %.1fms", c.ParseMS, c.MountMS)
+			assert.InDelta(t, c.ViewportHeight, c.StudioHeight, 0.5, "the frame fills the window")
+			assert.LessOrEqual(t, c.OverflowX, 0.0, "the page scrolls sideways")
+
+			if c.Width < 1080 {
+				assert.Equal(t, "single", c.Surfaces)
+				assert.False(t, c.HasSplit, "Split is offered where one surface shows at a time")
+				return
+			}
+			assert.Equal(t, "all", c.Surfaces)
+			assert.InDelta(t, 48, c.BarHeight, 0.5, "the bar is 48px high")
+			assert.LessOrEqual(t, c.BarOverflowX, 0.0, "the bar's content does not fit")
+			if c.Lifecycle == "welcome" {
+				assert.False(t, c.HasSplit, "Split is offered before there is a design")
+				return
+			}
+			require.NotNil(t, c.AfterSplit, "Split is not offered")
+			assert.Equal(t, 2, c.AfterSplit.Panes)
+			// The rail takes 31% of the window up to 520px: only the
+			// 1720px window leaves the stage 1200px for two 600px views.
+			if c.Width >= 1720 {
+				assert.Equal(t, "side", c.AfterSplit.Split)
+				assert.GreaterOrEqual(t, c.AfterSplit.NarrowestPane, 600.0, "each view side by side")
+			} else {
+				assert.Equal(t, "stacked", c.AfterSplit.Split)
+				assert.Greater(t, c.AfterSplit.ShortestPane, 100.0, "each stacked view")
+			}
+		})
+	}
+}
+
+// driveStudioFrame runs the harness on input and returns what it observed.
+func driveStudioFrame(t *testing.T, node, harness string, input studioFrameInput) studioFrameFacts {
+	t.Helper()
+	raw, err := json.Marshal(input)
+	require.NoError(t, err)
+	inputPath := filepath.Join(t.TempDir(), "input.json")
+	require.NoError(t, os.WriteFile(inputPath, raw, 0o600))
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, node, harness, inputPath)
+	cmd.Env = append(os.Environ(), "CI=true")
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	require.NoError(t, err, "the Studio frame harness failed:\n%s\nobserved so far: %s", stderr.String(), out)
+	var facts studioFrameFacts
+	decoder := json.NewDecoder(bytes.NewReader(out))
+	decoder.DisallowUnknownFields()
+	require.NoError(t, decoder.Decode(&facts), "the Studio frame harness's observations: %s", out)
+	return facts
+}

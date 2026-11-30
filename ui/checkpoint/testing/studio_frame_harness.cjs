@@ -1,0 +1,156 @@
+// studio_frame_harness.cjs opens the Studio test page in a real
+// Chromium-family browser for internal/project/studio_frame_browser_test.go
+// (build tag `browser`). It builds the page from ui/checkpoint/src/studio,
+// then, for every lifecycle fixture at every viewport the Studio supports,
+// loads the page, hands it the fixture as the server would send it, and
+// reports what the browser drew: how long parsing and drawing took, whether
+// anything overflows, how the stage is arranged, and what Split does.
+//
+// The page is a test page: it is built here, into the caller's folder, and
+// is never part of checkpoint.html.
+"use strict";
+
+const fs = require("node:fs");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+const esbuild = require("esbuild");
+const { DevTools, openTab, navigate, evaluate, setViewport, captureScreenshot } = require("./browser_harness.cjs");
+
+const pageSource = path.resolve(__dirname, "..");
+
+// VIEWPORTS lists the window sizes the Studio is designed for, widest first.
+const VIEWPORTS = [
+  [1720, 1000],
+  [1440, 900],
+  [1280, 820],
+  [960, 800],
+  [375, 812],
+];
+
+// buildPage writes the Studio test page to directory and returns its path.
+// The page carries the views page's styles and the Studio's, and one script.
+async function buildPage(directory) {
+  const bundle = await esbuild.build({
+    entryPoints: [path.join(pageSource, "src/studio/proto.tsx")],
+    bundle: true,
+    write: false,
+    platform: "browser",
+    format: "iife",
+    target: ["es2020"],
+    minify: true,
+    define: { "process.env.NODE_ENV": '"production"' },
+  });
+  const styles = ["src/styles.css", "src/studio/studio.css"]
+    .map((file) => fs.readFileSync(path.join(pageSource, file), "utf8"))
+    .join("\n");
+  const script = bundle.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Highbay Studio (test page)</title>
+  <style>
+${styles}
+html, body { margin: 0; }
+  </style>
+</head>
+<body>
+  <div id="studio-root"></div>
+  <script>
+${script}
+  </script>
+</body>
+</html>
+`;
+  const file = path.join(directory, "studio.html");
+  fs.writeFileSync(file, html);
+  return file;
+}
+
+// DRAWN reads what the browser drew for the mounted fixture.
+const DRAWN =
+  "(" +
+  function drawn() {
+    const studio = document.querySelector(".studio");
+    const bar = document.querySelector(".studio-bar");
+    return {
+      lifecycle: studio.dataset.lifecycle,
+      surfaces: studio.dataset.surfaces,
+      bar_height: bar.getBoundingClientRect().height,
+      bar_overflow_x: bar.scrollWidth - bar.clientWidth,
+      studio_height: studio.getBoundingClientRect().height,
+      viewport_height: window.innerHeight,
+      overflow_x: document.documentElement.scrollWidth - window.innerWidth,
+      primary_buttons: document.querySelectorAll('[data-primary-action="true"]').length,
+      has_split: document.querySelector(".studio-split") !== null,
+      errors: window.studioProto.errors.slice(),
+    };
+  }.toString() +
+  ")()";
+
+// SPLIT presses Split and reads how the stage divides once the browser has
+// laid it out again.
+const SPLIT =
+  "(" +
+  function split() {
+    document.querySelector(".studio-split").click();
+    return new Promise((resolve) => {
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const panes = [...document.querySelectorAll(".studio-pane")].map((pane) => pane.getBoundingClientRect());
+          resolve({
+            split: document.querySelector(".studio").dataset.split,
+            panes: panes.length,
+            narrowest_pane: Math.min(...panes.map((pane) => pane.width)),
+            shortest_pane: Math.min(...panes.map((pane) => pane.height)),
+          });
+        })
+      );
+    });
+  }.toString() +
+  ")()";
+
+async function main() {
+  const input = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+  const page = pathToFileURL(await buildPage(input.out_dir)).href;
+  const fixtures = fs
+    .readdirSync(path.join(pageSource, "src/fixtures"))
+    .filter((file) => file.endsWith(".json"))
+    .sort();
+  const dt = await DevTools.connect(input.devtools);
+  const cases = [];
+  try {
+    const tab = await openTab(dt);
+    for (const file of fixtures) {
+      const name = path.basename(file, ".json");
+      const text = fs.readFileSync(path.join(pageSource, "src/fixtures", file), "utf8");
+      for (const [width, height] of VIEWPORTS) {
+        await setViewport(tab, width, height, width < 500);
+        await navigate(tab, page);
+        const timing = await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+        const drawn = await evaluate(tab, DRAWN);
+        if (input.capture_directory) {
+          await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + ".png"));
+        }
+        const observed = { fixture: name, width, height, ...timing, ...drawn };
+        if (drawn.has_split) {
+          observed.after_split = await evaluate(tab, SPLIT);
+          if (input.capture_directory) {
+            await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_split.png"));
+          }
+        }
+        cases.push(observed);
+      }
+    }
+  } finally {
+    dt.close();
+  }
+  process.stdout.write(JSON.stringify({ cases }));
+}
+
+main().catch((err) => {
+  console.error((err && err.stack) || err);
+  process.exit(1);
+});

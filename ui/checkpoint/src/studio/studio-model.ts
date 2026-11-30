@@ -192,6 +192,26 @@ export function subjectBadge(subject: StudioSubject): SubjectBadge {
   return { tone: "success", label: checkedLabel(commit, change.approval?.environment) };
 }
 
+// BuildProgress counts the services whose slice of the build passed its
+// check among the services being built.
+export interface BuildProgress {
+  readonly checked: number;
+  readonly total: number;
+}
+
+// buildProgress returns how far the build of the subject is, or undefined
+// when no build is under way or it is not divided by service.
+export function buildProgress(subject: StudioSubject): BuildProgress | undefined {
+  const build = subject.build?.build;
+  if (build === undefined || build.state !== "started" || build.slices === undefined || build.slices.length === 0) {
+    return undefined;
+  }
+  return {
+    checked: build.slices.filter((slice) => slice.state === "checked").length,
+    total: build.slices.length,
+  };
+}
+
 // teamSize returns how many agents are on the project's team.
 export function teamSize(team: TeamSnapshot): number {
   return team.roles.length;

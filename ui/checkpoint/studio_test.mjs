@@ -161,6 +161,12 @@ test("the repository's design is labeled by whether it was checked", () => {
   assert.deepEqual(model.primaryAction(subject), { kind: "none" });
 });
 
+test("a build says how many services passed their check", () => {
+  assert.deepEqual(model.buildProgress(fixture("7_building_slices")), { checked: 1, total: 3 });
+  assert.deepEqual(model.buildProgress(fixture("8_verified_day2_diff")), { checked: 1, total: 1 });
+  assert.equal(model.buildProgress(fixture("6_ready_to_agree")), undefined);
+});
+
 test("the team pill counts every agent of the team", () => {
   assert.equal(model.teamSize(fixture("1_empty_welcome").team), 1);
   assert.equal(model.teamSize(fixture("2_first_frame_story").team), 2);
