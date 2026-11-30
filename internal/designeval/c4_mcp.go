@@ -33,6 +33,7 @@ type (
 	c4MCPTool struct {
 		name              string              // MCP tool identity
 		arguments, result *expr.AttributeExpr // public wire arguments and structured result
+		taskExchange      bool                // expose the task lifecycle through Toolset
 	}
 )
 
@@ -76,16 +77,21 @@ func planC4MCP(
 		if found == nil {
 			return nil, fmt.Errorf("unknown MCP tool %s.%s", service.Name, name)
 		}
-		arguments, result, err := codegenmcp.ToolContract(found)
+		shape, err := codegenmcp.ToolContract(found)
 		if err != nil {
 			return nil, err
 		}
-		for _, shape := range []*expr.AttributeExpr{arguments, result} {
-			if err := types.plan(shape); err != nil {
+		out.tools = append(out.tools, c4MCPTool{
+			name: found.Name, arguments: shape.Arguments, result: shape.StructuredResult, taskExchange: shape.TaskExchange,
+		})
+		if shape.TaskExchange {
+			continue
+		}
+		for _, attribute := range []*expr.AttributeExpr{shape.Arguments, shape.StructuredResult} {
+			if err := types.plan(attribute); err != nil {
 				return nil, err
 			}
 		}
-		out.tools = append(out.tools, c4MCPTool{name: found.Name, arguments: arguments, result: result})
 	}
 	return out, nil
 }
@@ -121,6 +127,9 @@ import (
 	fmt.Fprintln(&out, "\n// Client calls the MCP tools declared on the C4 relationship.\ntype Client interface {")
 	methods := make([]c4MethodSignature, 0, len(m.tools)+1)
 	for _, tool := range m.tools {
+		if tool.taskExchange {
+			continue
+		}
 		row := m.renderMethod(&body, tool)
 		methods = append(methods, row)
 		fmt.Fprintf(&out, "%s(%s) %s\n", row.name, row.arguments, row.returns)
@@ -192,8 +201,7 @@ func (m *c4MCP) renderMethod(out *strings.Builder, tool c4MCPTool) c4MethodSigna
 	}
 	fmt.Fprintf(out, "reply, err := c.caller.CallTool(ctx, mcpruntime.CallRequest{Tool:%q, Payload:payload})\n", tool.name)
 	fmt.Fprintf(out, "if err != nil { return %sfmt.Errorf(%q, err) }\n", zero, tool.name+": %w")
-	fmt.Fprintf(out, "if reply.IsError { return %serrors.New(%q) }\n", zero, "MCP tool "+tool.name+" returned an error")
-	fmt.Fprintf(out, "if reply.Task != nil || reply.InputRequired != nil { return %serrors.New(%q) }\n", zero, "MCP tool "+tool.name+" requires continuation through the agent toolset")
+	fmt.Fprintf(out, "if reply.Task != nil || reply.InputRequired != nil { return %serrors.New(%q) }\n", zero, "MCP tool "+tool.name+" requires continuation through Toolset()")
 	if result == "" {
 		fmt.Fprintln(out, "return nil\n}")
 	} else {

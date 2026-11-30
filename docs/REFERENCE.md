@@ -657,6 +657,15 @@ to generate their clients.
 External mock generation needs the `Client` declaration and the names used
 in its signatures. A Builder can update the adapter implementation after
 generation exposes the new service contract.
+
+An MCP relationship's typed methods accept only the fields sent as tool
+arguments. Pass URL values to the generated client's `New` constructor and
+send credentials through its HTTP client. A tool that lets the service select
+a result view returns a typed value for each declared view. A tool declared
+with `TaskExchange` is available through `Toolset()`, which lets the caller
+start, observe and complete the task. If an inline tool requests more input,
+its typed method tells the caller to continue through `Toolset()`.
+
 `generate_code` writes the same files. A Highbay test module's Story table,
 `design/story_tests.go`, is a source file of its design, so regenerating the
 module keeps the tests the table requires (see

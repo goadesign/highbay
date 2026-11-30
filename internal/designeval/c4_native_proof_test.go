@@ -101,6 +101,20 @@ func (intake) ReadErrorSpans(_ context.Context, in *genintake.ReadErrorSpansPayl
 	return &genintake.ReadErrorSpansResult{Spans:[]*genintake.ErrorSpanItem{}, Total:17}, nil
 }
 
+func (intake) QueryEcho(_ context.Context, args *genintake.ReviewQuery) (*genintake.ReviewQuery, error) {
+	return args, nil
+}
+
+func (intake) Summarize(_ context.Context, args *genintake.SummarizePayload) (*genintake.ReviewSummary, string, error) {
+	if args.IncidentID != "incident-1" {
+		return nil, "", errors.New("wrong summary incident")
+	}
+	detail := "default view only"
+	view := "default"
+	if args.Query == "tiny" { view = "tiny" }
+	return &genintake.ReviewSummary{ID:"summary-1", Detail:&detail}, view, nil
+}
+
 func TestNativeMCP(t *testing.T) {
 	adapter := genmcp.NewMCPAdapter(genintake.NewEndpoints(intake{}), nil)
 	mux := goahttp.NewMuxer()
@@ -118,10 +132,21 @@ func TestNativeMCP(t *testing.T) {
 	client, err := mcpclient.New("http", strings.TrimPrefix(server.URL, "http://"), server.Client(),
 		mcpruntime.ClientInfo{Name:"test", Version:"1.0.0"}, mcpruntime.InputSupport{}, "incident-1")
 	if err != nil { t.Fatal(err) }
-	reply, err := client.ReadErrorSpans(t.Context(), &mcpclient.ReadErrorSpansPayload{
+	reply, err := client.ReadErrorSpans(t.Context(), &mcpclient.ReadErrorSpansPayloadArguments{
 		ResponderID:"responder-1",
 	})
 	if err != nil || reply.Total != 17 || reply.Spans == nil { t.Fatalf("read spans: %+v, %v", reply, err) }
+	echo, err := client.QueryEcho(t.Context(), &mcpclient.ReviewQueryArguments{Query:"echo"})
+	if err != nil || echo.IncidentID != "incident-1" || echo.Query != "echo" { t.Fatalf("echo: %+v, %v", echo, err) }
+	full, err := client.Summarize(t.Context(), &mcpclient.SummarizePayloadArguments{Query:"full"})
+	if err != nil { t.Fatal(err) }
+	if value, ok := full.AsDefault(); !ok || value.ID != "summary-1" || value.Detail == nil || *value.Detail != "default view only" {
+		t.Fatalf("default view: %+v, %v", value, ok)
+	}
+	tiny, err := client.Summarize(t.Context(), &mcpclient.SummarizePayloadArguments{Query:"tiny"})
+	if err != nil { t.Fatal(err) }
+	if value, ok := tiny.AsTiny(); !ok || value.ID != "summary-1" { t.Fatalf("tiny view: %+v, %v", value, ok) }
+
 	_, err = client.Toolset().CallTool(t.Context(), mcpruntime.CallRequest{Tool:"not_declared", Payload:[]byte("{}")})
 	if err == nil || !strings.Contains(err.Error(), "outside this C4 relationship") { t.Fatalf("undeclared tool: %v", err) }
 }
@@ -243,3 +268,45 @@ func expectJob(t *testing.T, ctx context.Context, events <-chan string) {
 	}
 }
 `
+
+// c4NativeMCPTypes shares the named query across arguments and results, with
+// the incident populated by the route only on entry.
+const c4NativeMCPTypes = `
+var ReviewQuery = Type("ReviewQuery", func() {
+	Attribute("incident_id", String)
+	Attribute("query", String)
+	Required("incident_id", "query")
+})
+
+var ReviewSummary = ResultType("application/vnd.highbay.review.summary", func() {
+	TypeName("ReviewSummary")
+	Attributes(func() {
+		Attribute("id", String)
+		Attribute("detail", String)
+		Required("id")
+	})
+	View("default", func() { Attribute("id"); Attribute("detail") })
+	View("tiny", func() { Attribute("id") })
+})
+
+`
+
+// c4NativeMCPMethods exercises typed Go values for the shared named shape
+// and both envelopes whose view is selected by the remote method.
+const c4NativeMCPMethods = `Method("query_echo", func() {
+	Payload(ReviewQuery)
+	Result(ReviewQuery)
+	Tool("query_echo", "Return the effective incident query.")
+})
+
+Method("summarize", func() {
+	Payload(func() {
+		Attribute("incident_id", String)
+		Attribute("query", String)
+		Required("incident_id", "query")
+	})
+	Result(ReviewSummary)
+	Tool("summarize", "Return the selected summary view.")
+})
+
+	`

@@ -173,10 +173,13 @@ func verifyIncidentClients(t *testing.T, evaluator *Evaluator, redisExecutable s
 	files[methods] = strings.Replace(files[methods], `Method("get_correlation", func() {`, c4NativeStreamMethods+`Method("get_correlation", func() {`, 1)
 	diagram := "diagram/model/model.go"
 	files[diagram] = strings.Replace(files[diagram], `Calls("get_correlation")`, `Calls("get_correlation", "follow", "submit", "exchange")`, 1)
+	files[diagram] = strings.Replace(files[diagram], `Calls("read_error_spans")`, `Calls("read_error_spans", "query_echo", "summarize")`, 1)
 	intake := "services/intake/design/design.go"
 	files[intake] = strings.Replace(files[intake], `POST("/mcp")`, `POST("/organizations/{organization}/mcp")
 		Param("incident_id:organization")`, 1)
 	files[intake] = strings.Replace(files[intake], "\n\t\tJSONRPC(func() {})", "", 1)
+	files[intake] = strings.Replace(files[intake], "// IntakeService", c4NativeMCPTypes+"// IntakeService", 1)
+	files[intake] = strings.Replace(files[intake], `Method("read_error_spans", func() {`, c4NativeMCPMethods+`Method("read_error_spans", func() {`, 1)
 
 	shared := "design/shared/types.go"
 	files[shared] = strings.Replace(files[shared], `Required("incident_id", "service_slug", "window_minutes")`, c4NativePulseUnion+`Required("incident_id", "service_slug", "window_minutes")`, 1)
@@ -233,7 +236,7 @@ func verifyIncidentClients(t *testing.T, evaluator *Evaluator, redisExecutable s
 	require.NoError(t, target.Mkdir("proof", 0o750))
 	require.NoError(t, target.WriteFile("proof/clients_test.go", []byte(c4NativeConsumers), 0o600))
 	require.NoError(t, target.WriteFile("proof/pulse_test.go", []byte(c4NativePulseConsumer), 0o600))
-	compile := exec.CommandContext(t.Context(), "go", "test", "-mod=mod", "-timeout=40s", "./services/...", "./proof")
+	compile := exec.CommandContext(t.Context(), "go", "test", "-mod=mod", "-v", "-timeout=40s", "./services/...", "./proof")
 	compile.Dir = dir
 	compile.Env = append(goEnv(), "GOWORK=off", "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
 	if redisExecutable != "" {
@@ -248,6 +251,7 @@ func verifyIncidentClients(t *testing.T, evaluator *Evaluator, redisExecutable s
 	}
 	compiled, err := compile.CombinedOutput()
 	require.NoError(t, err, "%s", compiled)
+	t.Logf("native clients:\n%s", compiled)
 
 	inventory, err := importguard.ParseInventory(output[importguard.InventoryPath])
 	require.NoError(t, err)
