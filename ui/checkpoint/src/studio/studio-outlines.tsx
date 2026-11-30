@@ -7,6 +7,7 @@
 
 import React from "react";
 import type {
+  SkepticFindingItem,
   StudioDecisionItem,
   StudioFlowItem,
   StudioFlowStepItem,
@@ -14,7 +15,7 @@ import type {
   StudioSnapshotResult,
 } from "../types";
 import { Badge } from "../components/shadcn";
-import { decisionAnswer, openDecisions } from "./studio-model";
+import { decisionAnswer, openDecisions, unsettledReviewNotes } from "./studio-model";
 
 // STEP_KIND_LABELS names the three kinds of step in plain words.
 const STEP_KIND_LABELS: Readonly<Record<StudioFlowStepItem["kind"], string>> = {
@@ -39,9 +40,11 @@ export interface OutlineProps {
 
 // FlowsOutline lists every flow of the design with its steps in the order
 // they were declared, the area each step happens in, and the decisions that
-// await the user on a step.
+// await the user on a step. Review notes that need a decision and point to
+// none come first: they await the user like a decision does.
 export function FlowsOutline({ studio }: OutlineProps) {
-  if (studio.flows.length === 0) {
+  const notes = unsettledReviewNotes(studio);
+  if (studio.flows.length === 0 && notes.length === 0) {
     return (
       <p className="studio-empty">
         No flow is described yet. Tell the Architect what the system should do; the first flow appears here.
@@ -52,6 +55,13 @@ export function FlowsOutline({ studio }: OutlineProps) {
   const open = new Set(openDecisions(studio).map((decision) => decision.key));
   return (
     <div className="studio-outline">
+      {notes.length > 0 && (
+        <section className="studio-review-notes" aria-label="Review notes that need your decision">
+          {notes.map((note) => (
+            <ReviewNoteLine key={note.id} note={note} />
+          ))}
+        </section>
+      )}
       {studio.flows.map((flow) => (
         <FlowOutline key={flow.key} flow={flow} studio={studio} areaTitles={areaTitles} openDecisions={open} />
       ))}
@@ -71,17 +81,21 @@ function FlowOutline({
   areaTitles: ReadonlyMap<string, string>;
   openDecisions: ReadonlySet<string>;
 }) {
+  // A decision is shown on the step it names. One that names no step, or a
+  // step the flow no longer has, is shown under the flow.
+  const stepKeys = new Set(flow.steps.map((step) => step.key));
   const decisionsByStep = new Map<string, StudioDecisionItem[]>();
   for (const decision of flow.decisions) {
-    const list = decisionsByStep.get(decision.step_key ?? "") ?? [];
+    const place = decision.step_key !== undefined && stepKeys.has(decision.step_key) ? decision.step_key : "";
+    const list = decisionsByStep.get(place) ?? [];
     list.push(decision);
-    decisionsByStep.set(decision.step_key ?? "", list);
+    decisionsByStep.set(place, list);
   }
   return (
     <section className="studio-flow" aria-labelledby={"studio-flow-" + flow.key}>
       <h3 id={"studio-flow-" + flow.key} className="studio-flow-title">
         {flow.title}
-        {!flow.complete && <Badge variant="warning">Incomplete</Badge>}
+        {!flow.complete && <Badge variant="outline">Incomplete</Badge>}
       </h3>
       {flow.description !== undefined && <p className="studio-flow-description">{flow.description}</p>}
       <ol className="studio-steps">
@@ -92,6 +106,7 @@ function FlowOutline({
               {step.area_key !== undefined && (
                 <span className="studio-step-area">{areaTitles.get(step.area_key) ?? step.area_key}</span>
               )}
+              {step.branch_label !== undefined && <Badge variant="outline">Branch: {step.branch_label}</Badge>}
               {step.by_agent !== undefined && <Badge variant="accent">Agent: {step.by_agent}</Badge>}
               {step.requires_confirmation && <Badge variant="outline">Waits for a person's approval</Badge>}
               {step.is_outcome && <Badge variant="success">Outcome</Badge>}
@@ -129,6 +144,18 @@ function DecisionLine({ decision, open, answer }: { decision: StudioDecisionItem
       <Badge variant={open ? "warning" : "success"}>{open ? "Decision needed" : "Decided"}</Badge>
       <span className="studio-decision-prompt">{decision.prompt}</span>
       {answer !== undefined && <span className="studio-decision-answer">{answer}</span>}
+    </div>
+  );
+}
+
+// ReviewNoteLine shows one review note that awaits the user's decision: what
+// the reviewer found and why it matters.
+function ReviewNoteLine({ note }: { note: SkepticFindingItem }) {
+  return (
+    <div className="studio-decision" data-review-note={note.id} data-open="true">
+      <Badge variant="warning">Review note needs your decision</Badge>
+      <span className="studio-decision-prompt">{note.title}</span>
+      <span className="studio-decision-detail">{note.skeptic_view}</span>
     </div>
   );
 }
@@ -175,7 +202,7 @@ function ServiceOutline({ contract }: { contract: StudioServiceContractItem }) {
             {TRANSPORT_LABELS[transport] ?? transport}
           </Badge>
         ))}
-        {contract.doc_file === undefined && <Badge variant="warning">Specification pending</Badge>}
+        {contract.doc_file === undefined && <Badge variant="outline">Specification pending</Badge>}
       </div>
       {contract.description !== undefined && <p className="studio-service-description">{contract.description}</p>}
       {contract.owned_state.length > 0 && (
@@ -216,7 +243,7 @@ export function DesignDocOutline({ studio }: OutlineProps) {
       {pending.map((contract) => (
         <li key={contract.service_key} className="studio-doc" data-pending="true">
           <code>{"docs/design/" + contract.service_key + ".md"}</code>
-          <Badge variant="warning">Being written</Badge>
+          <Badge variant="outline">Being written</Badge>
         </li>
       ))}
     </ul>

@@ -100,6 +100,73 @@ const DRAWN =
   }.toString() +
   ")()";
 
+// KEYBOARD uses the frame as someone without a pointer would and reports
+// where the keyboard ends up: on a pane (which scrolls, so it must take
+// focus), on the next tab after the right arrow, on the open item after
+// pressing the count of decisions left, and on the Team pill after the
+// collapsed rail was reopened from its strip.
+const KEYBOARD =
+  "(" +
+  function keyboard() {
+    const settled = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const facts = {};
+    const pane = document.querySelector(".studio-pane");
+    if (pane) {
+      pane.focus();
+      facts.pane_takes_focus = document.activeElement === pane;
+    }
+    const firstTab = document.querySelector(".studio-tab");
+    if (firstTab) {
+      firstTab.focus();
+      firstTab.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    }
+    return settled()
+      .then(() => {
+        const tabs = [...document.querySelectorAll(".studio-tab")];
+        if (tabs.length > 1) {
+          facts.arrow_moves_tab = tabs[1].getAttribute("aria-selected") === "true" && document.activeElement === tabs[1];
+          tabs[1].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+        }
+        return settled();
+      })
+      .then(() => {
+        const link = document.querySelector(".studio-status-link");
+        if (!link) {
+          return undefined;
+        }
+        link.click();
+        return settled()
+          .then(settled)
+          .then(() => {
+            const active = document.activeElement;
+            const open = active !== null && active.matches('.studio-decision[data-open="true"]');
+            const box = active.getBoundingClientRect();
+            facts.decisions_link_focuses_open_item = open && box.height > 0 && box.top >= 0 && box.bottom <= window.innerHeight;
+          });
+      })
+      .then(() => {
+        const pill = document.querySelector(".studio-team-pill");
+        if (!pill) {
+          return facts;
+        }
+        pill.click();
+        return settled()
+          .then(() => {
+            const strip = document.querySelector(".studio-team-strip");
+            strip.focus();
+            strip.click();
+            return settled();
+          })
+          .then(() => {
+            facts.rail_reopen_keeps_focus =
+              document.querySelector(".studio").dataset.rail === "open" &&
+              document.activeElement === document.querySelector(".studio-team-pill");
+            return facts;
+          });
+      });
+  }.toString() +
+  ")()";
+
 // SPLIT presses Split and reads how the stage divides once the browser has
 // laid it out again. When Split collapsed the rail to fit two views side by
 // side, it then reopens the rail and reads how the stage divides with it.
@@ -137,6 +204,24 @@ async function main() {
     .readdirSync(path.join(pageSource, "src/fixtures"))
     .filter((file) => file.endsWith(".json"))
     .sort();
+  // Beside the fixtures as they are, one moment the set does not have: a
+  // review note that needs a decision and points to no decision of the
+  // design. It awaits the user by itself, with no decision row to show.
+  const runs = fixtures.map((file) => ({
+    name: path.basename(file, ".json"),
+    text: fs.readFileSync(path.join(pageSource, "src/fixtures", file), "utf8"),
+    viewports: VIEWPORTS,
+  }));
+  const ready = JSON.parse(runs.find((run) => run.name === "6_ready_to_agree").text);
+  for (const finding of ready.studio.skeptic_findings) {
+    delete finding.addressed_by_decision_key;
+  }
+  runs.push({
+    name: "6_review_note_without_decision",
+    text: JSON.stringify(ready),
+    viewports: VIEWPORTS.filter(([width]) => width === 1440 || width === 375),
+  });
+
   const dt = await DevTools.connect(input.devtools);
   const cases = [];
   try {
@@ -148,10 +233,8 @@ async function main() {
       { features: [{ name: "prefers-color-scheme", value: input.color_scheme || "light" }] },
       tab.sessionId
     );
-    for (const file of fixtures) {
-      const name = path.basename(file, ".json");
-      const text = fs.readFileSync(path.join(pageSource, "src/fixtures", file), "utf8");
-      for (const [width, height] of VIEWPORTS) {
+    for (const { name, text, viewports } of runs) {
+      for (const [width, height] of viewports) {
         await setViewport(tab, width, height, width < 500);
         await navigate(tab, page);
         const timing = await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
@@ -160,6 +243,10 @@ async function main() {
           await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + ".png"));
         }
         const observed = { fixture: name, width, height, ...timing, ...drawn };
+        observed.keyboard = await evaluate(tab, KEYBOARD);
+        // Each check starts from the frame as first drawn.
+        await navigate(tab, page);
+        await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
         if (drawn.has_split) {
           // Captured first, with Split on as the user gets it; the check
           // then reopens the rail.

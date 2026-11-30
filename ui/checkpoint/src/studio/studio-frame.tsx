@@ -39,6 +39,9 @@ const VIEW_TITLES: ReadonlyArray<readonly [StudioView, string]> = [
   ["doc", "Design Doc"],
 ];
 
+// SURFACES lists the small-screen surfaces in the order of their tabs.
+const SURFACES: readonly StudioSurface[] = ["design", "team", "terminals"];
+
 // SPLIT_VIEWS are the two views Split shows together.
 const SPLIT_VIEWS: readonly StudioView[] = ["flows", "system"];
 
@@ -64,6 +67,7 @@ export function StudioFrame({ subject, projectName, onPrimaryAction, onOpenWorks
   const [railOpen, setRailOpen] = useState(true);
   const [surface, setSurface] = useState<StudioSurface>("design");
   const stageRef = useRef<HTMLElement>(null);
+  const teamPillRef = useRef<HTMLButtonElement>(null);
   const viewportWidth = useViewportWidth();
   const stageWidth = useElementWidth(stageRef);
   const arrangement = stageLayout(viewportWidth, stageWidth, split);
@@ -168,6 +172,7 @@ export function StudioFrame({ subject, projectName, onPrimaryAction, onOpenWorks
           <PrimaryButton action={action} current={current} describedBy={statusId} onPress={onPrimaryAction} />
           {!single && (
             <Button
+              ref={teamPillRef}
               className="studio-team-pill"
               variant="pill"
               aria-expanded={railOpen}
@@ -197,7 +202,15 @@ export function StudioFrame({ subject, projectName, onPrimaryAction, onOpenWorks
           {single || railOpen ? (
             <TeamPanel subject={subject} terminalsOnly={single && surface === "terminals"} />
           ) : (
-            <TeamStrip roles={subject.team.roles} onOpen={() => setRailOpen(true)} />
+            <TeamStrip
+              roles={subject.team.roles}
+              onOpen={() => {
+                // The strip goes away with the press: the keyboard moves
+                // to the pill, which now controls the open rail.
+                setRailOpen(true);
+                teamPillRef.current?.focus();
+              }}
+            />
           )}
         </aside>
       </div>
@@ -205,13 +218,7 @@ export function StudioFrame({ subject, projectName, onPrimaryAction, onOpenWorks
       {/* A project with nothing designed shows its one question and nothing else. */}
       {single && !welcome && (
         <nav className="studio-surfaces" aria-label="Surfaces">
-          {(
-            [
-              ["design", "Design"],
-              ["team", "Team (" + teamSize(subject.team) + ")"],
-              ["terminals", "Terminals"],
-            ] as const
-          ).map(([name, label]) => (
+          {SURFACES.map((name) => (
             <button
               key={name}
               type="button"
@@ -219,13 +226,26 @@ export function StudioFrame({ subject, projectName, onPrimaryAction, onOpenWorks
               aria-current={surface === name ? "page" : undefined}
               onClick={() => setSurface(name)}
             >
-              {label}
+              {surfaceLabel(name, teamSize(subject.team))}
             </button>
           ))}
         </nav>
       )}
     </div>
   );
+}
+
+// surfaceLabel names a small-screen surface; the team's says how many agents
+// it has.
+function surfaceLabel(surface: StudioSurface, team: number): string {
+  switch (surface) {
+    case "design":
+      return "Design";
+    case "team":
+      return "Team (" + team + ")";
+    case "terminals":
+      return "Terminals";
+  }
 }
 
 // ViewTabs renders the three view tabs. The arrow keys move between them,
@@ -305,24 +325,36 @@ function statusLabel(current: Exclude<Status, { kind: "none" } | { kind: "decisi
       return current.architectWorking
         ? "Architect is fixing " + plural(current.errors, "error", "errors") + "…"
         : "Draft has " + plural(current.errors, "error", "errors");
+    case "not_evaluated":
+      return "Not evaluated yet";
     case "updating":
       return "Updating…";
     case "drafting_services":
       return "Drafting services…";
-    case "skeptic_reviewing":
-      return "Skeptic reviewing…";
     case "writing_specs":
       return "Writing service specifications (" + current.done + "/" + current.total + ")…";
+    case "issues":
+      return current.architectWorking
+        ? "Architect is fixing " + plural(current.count, "issue", "issues") + "…"
+        : plural(current.count, "issue", "issues") + " to fix";
+    case "skeptic_reviewing":
+      return "Skeptic reviewing…";
     case "ready":
       return "✓ Ready";
+    case "queued":
+      return "Waiting to build";
     case "building":
       return current.progress === undefined
         ? "Building…"
         : "Building · " + current.progress.checked + " of " + plural(current.progress.total, "service", "services") + " checked…";
+    case "dropped":
+      return "Build dropped";
     case "verified":
       return "✓ Verified";
     case "approved":
-      return "✓ Approved";
+      return "✓ Approved · not merged yet";
+    case "merged":
+      return "✓ Merged";
   }
 }
 
@@ -332,6 +364,8 @@ function waitingReason(current: Status): string {
   switch (current.kind) {
     case "errors":
       return "The newest draft must evaluate first.";
+    case "not_evaluated":
+      return "The draft has not been evaluated yet.";
     case "updating":
       return "Wait for the update to finish.";
     case "decisions":
@@ -340,8 +374,24 @@ function waitingReason(current: Status): string {
       return "The services are still being drafted.";
     case "writing_specs":
       return "The service specifications are still being written.";
+    case "issues":
+      return "The evaluation reported " + plural(current.count, "issue", "issues") + " to fix first.";
     default:
       return "";
+  }
+}
+
+// primaryLabel names the bar's single button.
+function primaryLabel(action: Exclude<PrimaryAction, { kind: "none" }>): string {
+  switch (action.kind) {
+    case "agree_and_build":
+      return "Agree & Build";
+    case "agree_without_review":
+      return "Agree without review";
+    case "approve_and_merge":
+      return "Approve & Merge";
+    case "merge":
+      return "Merge";
   }
 }
 
@@ -363,12 +413,7 @@ function PrimaryButton({
   if (action.kind === "none") {
     return null;
   }
-  const label =
-    action.kind === "agree_and_build"
-      ? "Agree & Build"
-      : action.kind === "agree_without_review"
-      ? "Agree without review"
-      : "Approve & Merge";
+  const label = primaryLabel(action);
   const waiting = action.kind === "agree_and_build" && !action.enabled;
   return (
     <Button
@@ -391,8 +436,8 @@ function PrimaryButton({
 // StageNotices shows, above the views, what the user must know before
 // reading them. When the newest draft does not evaluate it says that the
 // design on screen is the previous one and who repairs the draft, with the
-// errors one click away. Otherwise it offers the warnings of the last
-// evaluation, if any, as one quiet line.
+// errors one click away. Otherwise it offers the issues the last evaluation
+// reported, if any, as one quiet line.
 function StageNotices({ subject, current }: { subject: StudioSubject; current: Status }) {
   const diagnostics = subject.studio.diagnostics;
   if (current.kind === "errors") {
@@ -414,7 +459,7 @@ function StageNotices({ subject, current }: { subject: StudioSubject; current: S
   }
   return (
     <div className="studio-notices">
-      <DiagnosticList diagnostics={diagnostics} singular="warning" pluralNoun="warnings" />
+      <DiagnosticList diagnostics={diagnostics} singular="issue" pluralNoun="issues" />
     </div>
   );
 }
@@ -461,6 +506,9 @@ function ViewPane({ view, subject, labelled }: { view: StudioView; subject: Stud
       id={"studio-pane-" + view}
       aria-labelledby={"studio-tab-" + view}
       data-view={view}
+      // A pane scrolls, so the keyboard must be able to reach it even when
+      // nothing inside it takes focus.
+      tabIndex={0}
     >
       {labelled && <h2 className="studio-pane-title">{label}</h2>}
       {view === "flows" && <FlowsOutline studio={subject.studio} />}
@@ -520,7 +568,7 @@ function TeamPanel({ subject, terminalsOnly }: { subject: StudioSubject; termina
   const failed = studio.refresh_state === "failed";
   const checks: string[] = [];
   if (studio.diagnostics.length > 0) {
-    checks.push(plural(studio.diagnostics.length, failed ? "error" : "warning", failed ? "errors" : "warnings"));
+    checks.push(plural(studio.diagnostics.length, failed ? "error" : "issue", failed ? "errors" : "issues"));
   }
   if (studio.skeptic_findings.length > 0) {
     checks.push(plural(studio.skeptic_findings.length, "review note", "review notes"));

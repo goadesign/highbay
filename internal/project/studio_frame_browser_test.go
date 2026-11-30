@@ -4,7 +4,8 @@
 // test page that is not part of the views page. For each of the eight
 // lifecycle fixtures at each of the five window sizes the Studio is designed
 // for, it checks what only a browser can tell: that parsing a snapshot and
-// drawing the frame takes under 200ms, that the frame fills the window and
+// drawing the frame takes under 200ms, that the frame can be used without a
+// pointer, that it fills the window and
 // nothing overflows sideways or is cut, that the bar is 48px high where the
 // stage and the rail are side by side, and that Split gives each view at
 // least 600px, collapsing the rail when that is what it takes, and stacks
@@ -77,8 +78,28 @@ type (
 		HasSplit bool `json:"has_split"`
 		// Errors lists what failed on the page.
 		Errors []string `json:"errors"`
+		// Keyboard is where the keyboard ended up when the frame was used
+		// without a pointer.
+		Keyboard studioFrameKeyboard `json:"keyboard"`
 		// AfterSplit is the stage once Split was pressed, when offered.
 		AfterSplit *studioFrameSplit `json:"after_split,omitempty"`
+	}
+
+	// studioFrameKeyboard reports what using the frame without a pointer
+	// did. A field is absent when the frame does not offer what it checks.
+	studioFrameKeyboard struct {
+		// PaneTakesFocus tells whether a view pane, which scrolls, can
+		// take the keyboard.
+		PaneTakesFocus *bool `json:"pane_takes_focus,omitempty"`
+		// ArrowMovesTab tells whether the right arrow on a view tab
+		// showed the next view and moved the keyboard to its tab.
+		ArrowMovesTab *bool `json:"arrow_moves_tab,omitempty"`
+		// DecisionsLinkFocusesOpenItem tells whether pressing the count
+		// of decisions left moved the keyboard to an open item on screen.
+		DecisionsLinkFocusesOpenItem *bool `json:"decisions_link_focuses_open_item,omitempty"`
+		// RailReopenKeepsFocus tells whether reopening the collapsed
+		// rail from its strip left the keyboard on the Team pill.
+		RailReopenKeepsFocus *bool `json:"rail_reopen_keeps_focus,omitempty"`
 	}
 
 	// studioFrameSplit is how the stage divides with Split on.
@@ -94,13 +115,16 @@ type (
 	}
 )
 
-// studioFrameCaptureEnv names the folder that receives one screenshot per
-// fixture and window size, for people who review how the frame looks.
-const studioFrameCaptureEnv = "HIGHBAY_TEST_STUDIO_CAPTURE_DIR"
+const (
+	// studioFrameCaptureEnv names the folder that receives one screenshot
+	// per fixture and window size, for people who review how the frame
+	// looks.
+	studioFrameCaptureEnv = "HIGHBAY_TEST_STUDIO_CAPTURE_DIR"
 
-// studioFrameSchemeEnv chooses the color scheme of the run, "light" or
-// "dark", for people who review the captures of both. Light when unset.
-const studioFrameSchemeEnv = "HIGHBAY_TEST_STUDIO_COLOR_SCHEME"
+	// studioFrameSchemeEnv chooses the color scheme of the run, "light" or
+	// "dark", for people who review the captures of both. Light when unset.
+	studioFrameSchemeEnv = "HIGHBAY_TEST_STUDIO_COLOR_SCHEME"
+)
 
 // TestStudioFrameInARealBrowser draws the Studio frame for every lifecycle
 // fixture at every supported window size and checks time, size and layout.
@@ -113,6 +137,10 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 	skipWithoutNodeWebSocket(t, node)
 	harness, err := filepath.Abs("../../ui/checkpoint/testing/studio_frame_harness.cjs")
 	require.NoError(t, err)
+	// The harness builds the test page with the page's own tools.
+	if _, err := os.Stat("../../ui/checkpoint/node_modules/esbuild"); err != nil {
+		missingPageTool(t, "the page's build tools are not installed: run `npm ci --prefix ui/checkpoint`")
+	}
 
 	browser := startBrowser(t, executable, t.TempDir())
 	facts := driveStudioFrame(t, node, harness, studioFrameInput{
@@ -122,23 +150,28 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 		ColorScheme:      os.Getenv(studioFrameSchemeEnv),
 	})
 
-	// want is, per fixture, where the frame says the work stands and how
-	// many primary buttons it shows: one before agreement and on the
-	// welcome screen, none while building and once approved.
+	// want is, per fixture, where the frame says the work stands, how many
+	// primary buttons it shows (one before agreement, on the welcome
+	// screen, and for the merge still to do; none while building), and
+	// whether something awaits the user's decision. The last entry is the
+	// harness's own moment: a review note that needs a decision and points
+	// to none.
 	want := map[string]struct {
 		lifecycle string
 		primary   int
+		decisions bool
 	}{
-		"1_empty_welcome":          {"welcome", 1},
-		"2_first_frame_story":      {"first_frame", 1},
-		"3_eval_failed_stale":      {"evaluation_failed", 1},
-		"4_open_decisions_skeptic": {"open_decisions", 1},
-		"5_writing_service_specs":  {"writing_specs", 1},
-		"6_ready_to_agree":         {"ready", 1},
-		"7_building_slices":        {"building", 0},
-		"8_verified_day2_diff":     {"verified", 0},
+		"1_empty_welcome":                {"welcome", 1, false},
+		"2_first_frame_story":            {"first_frame", 1, true},
+		"3_eval_failed_stale":            {"evaluation_failed", 1, false},
+		"4_open_decisions_skeptic":       {"open_decisions", 1, true},
+		"5_writing_service_specs":        {"writing_specs", 1, false},
+		"6_ready_to_agree":               {"ready", 1, false},
+		"7_building_slices":              {"building", 0, false},
+		"8_verified_day2_diff":           {"verified", 1, false},
+		"6_review_note_without_decision": {"open_decisions", 1, true},
 	}
-	require.Len(t, facts.Cases, len(want)*5, "eight fixtures at five window sizes")
+	require.Len(t, facts.Cases, 8*5+2, "eight fixtures at five window sizes, and the review note at two")
 	for _, c := range facts.Cases {
 		t.Run(fmt.Sprintf("%s at %dx%d", c.Fixture, c.Width, c.Height), func(t *testing.T) {
 			expected, known := want[c.Fixture]
@@ -153,6 +186,26 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 			assert.LessOrEqual(t, c.PrimaryCut, 0.0, "the primary button is cut")
 			assert.LessOrEqual(t, c.ViewsCut, 0.0, "the view tabs are cut")
 
+			// Without a pointer: a pane takes the keyboard, the arrows
+			// move between views, and the count of decisions left leads
+			// to an open item on screen.
+			if expected.lifecycle != "welcome" {
+				if assert.NotNil(t, c.Keyboard.PaneTakesFocus) {
+					assert.True(t, *c.Keyboard.PaneTakesFocus, "a view pane cannot take the keyboard")
+				}
+				if assert.NotNil(t, c.Keyboard.ArrowMovesTab) {
+					assert.True(t, *c.Keyboard.ArrowMovesTab, "the right arrow does not move to the next view")
+				}
+			}
+			if expected.decisions {
+				if assert.NotNil(t, c.Keyboard.DecisionsLinkFocusesOpenItem, "no count of decisions left is offered") {
+					assert.True(t, *c.Keyboard.DecisionsLinkFocusesOpenItem,
+						"the count of decisions left does not lead to an open item on screen")
+				}
+			} else {
+				assert.Nil(t, c.Keyboard.DecisionsLinkFocusesOpenItem, "a count of decisions left is offered")
+			}
+
 			if c.Width < 1080 {
 				assert.Equal(t, "single", c.Surfaces)
 				assert.False(t, c.HasSplit, "Split is offered where one surface shows at a time")
@@ -160,6 +213,9 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 			}
 			assert.Equal(t, "all", c.Surfaces)
 			assert.InDelta(t, 48, c.BarHeight, 0.5, "the bar is 48px high")
+			if assert.NotNil(t, c.Keyboard.RailReopenKeepsFocus) {
+				assert.True(t, *c.Keyboard.RailReopenKeepsFocus, "reopening the rail drops the keyboard")
+			}
 			if c.Lifecycle == "welcome" {
 				assert.False(t, c.HasSplit, "Split is offered before there is a design")
 				return

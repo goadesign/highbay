@@ -21,12 +21,6 @@ interface StudioProto {
   actions: string[];
 }
 
-declare global {
-  interface Window {
-    studioProto: StudioProto;
-  }
-}
-
 const errors: string[] = [];
 const actions: string[] = [];
 window.addEventListener("error", (event) => errors.push(event.message));
@@ -41,12 +35,13 @@ const root = createRoot(container, {
   onCaughtError: (error) => errors.push(String(error)),
 });
 
-window.studioProto = {
+const studioProto: StudioProto = {
   errors,
   actions,
   mount(fixtureText) {
     const started = performance.now();
-    const subject = parseStudioFixture("fixture", JSON.parse(fixtureText) as unknown);
+    const raw: unknown = JSON.parse(fixtureText);
+    const subject = parseStudioFixture("fixture", raw);
     const parsed = performance.now();
     flushSync(() => {
       root.render(
@@ -63,3 +58,6 @@ window.studioProto = {
     return { parse_ms: parsed - started, mount_ms: mounted - parsed };
   },
 };
+
+// The harness reaches the page through window.studioProto.
+Object.assign(window, { studioProto });

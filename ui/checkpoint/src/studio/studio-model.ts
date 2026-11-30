@@ -5,6 +5,10 @@
 // what the status of the work is in one line, and which single button moves
 // the work forward. Nothing here draws or fetches; the frame calls these
 // functions on every snapshot.
+//
+// The server decides whether a change can be agreed to; these functions say
+// the same thing ahead of the press so that the button is offered only when
+// the press would be accepted.
 
 import type {
   ChangeBuild,
@@ -34,8 +38,11 @@ export interface StudioSubject {
 //   open_decisions     the design evaluates and questions await the user
 //   writing_specs      every question is answered; service specifications
 //                      are still being written
+//   updating           the draft is being evaluated, or the evaluation
+//                      reported issues the Architect still has to resolve
 //   ready              nothing is left before the user agrees
-//   building           the user agreed; builders are at work
+//   building           the user agreed; the build is queued, under way or
+//                      was dropped
 //   verified           the build passed its verification
 export type Lifecycle =
   | "welcome"
@@ -43,37 +50,47 @@ export type Lifecycle =
   | "evaluation_failed"
   | "open_decisions"
   | "writing_specs"
+  | "updating"
   | "ready"
   | "building"
   | "verified";
 
 // Status is the one line the bar says about the work. Before agreement it is
-// the one thing still needed; after it, how far the build is and whether its
-// result was verified and approved. It is "none" when nothing is proposed.
+// the one thing still needed; after it, how far the build is and what became
+// of its result. It is "none" when nothing is proposed and nothing is wrong.
 export type Status =
   | { readonly kind: "none" }
   // The newest draft does not evaluate. architectWorking tells whether the
   // Architect is at work, which is who repairs it.
   | { readonly kind: "errors"; readonly errors: number; readonly architectWorking: boolean }
+  | { readonly kind: "not_evaluated" }
   | { readonly kind: "updating" }
   | { readonly kind: "decisions"; readonly left: number }
   | { readonly kind: "drafting_services" }
-  | { readonly kind: "skeptic_reviewing" }
   | { readonly kind: "writing_specs"; readonly done: number; readonly total: number }
+  // The design evaluates with issues that keep it from being agreed to.
+  | { readonly kind: "issues"; readonly count: number; readonly architectWorking: boolean }
+  | { readonly kind: "skeptic_reviewing" }
   | { readonly kind: "ready" }
+  | { readonly kind: "queued" }
   // progress is absent when the build is not divided by service.
   | { readonly kind: "building"; readonly progress?: BuildProgress }
+  | { readonly kind: "dropped" }
   | { readonly kind: "verified" }
-  | { readonly kind: "approved" };
+  // The approval is recorded and the merge is still to do.
+  | { readonly kind: "approved" }
+  | { readonly kind: "merged" };
 
 // PrimaryAction is the single button of the bar. agree_without_review
 // appears only when the Skeptic's review is the one thing still running:
-// agreeing then waives that review and nothing else.
+// agreeing then waives that review and nothing else. merge appears when the
+// approval is recorded and the merge did not go through with it.
 export type PrimaryAction =
   | { readonly kind: "none" }
   | { readonly kind: "agree_and_build"; readonly enabled: boolean }
   | { readonly kind: "agree_without_review" }
-  | { readonly kind: "approve_and_merge" };
+  | { readonly kind: "approve_and_merge" }
+  | { readonly kind: "merge" };
 
 // SubjectBadge is the short label beside the system title that says what the
 // user is looking at. detail spells the label out for a tooltip.
@@ -91,8 +108,8 @@ export interface BuildProgress {
 }
 
 // lifecycle returns where the work on the subject stands. A draft that does
-// not evaluate comes before everything else about a proposal, because what is
-// on screen is then the previous design and not the one being discussed.
+// not evaluate comes before everything else, because what is on screen is
+// then the previous design and not the one being discussed.
 export function lifecycle(subject: StudioSubject): Lifecycle {
   const { studio, change } = subject;
   if (change === null && studio.flows.length === 0 && studio.service_contracts.length === 0) {
@@ -102,7 +119,7 @@ export function lifecycle(subject: StudioSubject): Lifecycle {
     return "evaluation_failed";
   }
   if (change?.status === "confirmed") {
-    return verificationPassed(subject) ? "verified" : "building";
+    return verifiedCommit(subject) === undefined && !merged(subject) ? "building" : "verified";
   }
   if (studio.service_contracts.length === 0) {
     return "first_frame";
@@ -113,6 +130,9 @@ export function lifecycle(subject: StudioSubject): Lifecycle {
   const specs = specProgress(studio);
   if (specs.done < specs.total) {
     return "writing_specs";
+  }
+  if (studio.refresh_state !== "succeeded" || studio.diagnostics.length > 0) {
+    return "updating";
   }
   return "ready";
 }
@@ -173,43 +193,52 @@ export function buildProgress(subject: StudioSubject): BuildProgress | undefined
   };
 }
 
-// status returns the one line the bar says about the work. Before agreement
-// it is what is still needed, most pressing first: a draft that does not
-// evaluate, an evaluation under way, decisions, services not drafted yet, a
-// review still running, specifications still being written. After agreement
-// it is the build's progress, then its verification and approval.
+// status returns the one line the bar says about the work.
+//
+// A draft that does not evaluate is said first, whatever is being looked at.
+// Before agreement the line is what is still needed, the user's own part
+// first: decisions; then what the team still owes: the first evaluation, an
+// evaluation under way, services not drafted, specifications not written,
+// issues the evaluation reported; then the review still running. Only when
+// none of these remain is the design ready. After agreement the line follows
+// the build: queued, under way, dropped, verified, approved, merged.
 export function status(subject: StudioSubject): Status {
   const { studio, change } = subject;
   const state = lifecycle(subject);
-  if (state === "welcome" || change === null) {
+  if (state === "welcome") {
     return { kind: "none" };
   }
   if (state === "evaluation_failed") {
     const errors = studio.diagnostics.filter((diagnostic) => diagnostic.code === "compile_error").length;
     return { kind: "errors", errors: Math.max(errors, 1), architectWorking: architectWorking(subject.team) };
   }
-  if (state === "building") {
-    const progress = buildProgress(subject);
-    return progress === undefined ? { kind: "building" } : { kind: "building", progress };
+  if (change === null) {
+    return { kind: "none" };
   }
-  if (state === "verified") {
-    return change.approval === undefined ? { kind: "verified" } : { kind: "approved" };
-  }
-  if (studio.refresh_state === "running") {
-    return { kind: "updating" };
+  if (change.status === "confirmed") {
+    return buildStatus(subject, change);
   }
   const left = decisionsLeft(studio);
   if (left > 0) {
     return { kind: "decisions", left };
   }
+  if (studio.refresh_state === "none") {
+    return { kind: "not_evaluated" };
+  }
+  if (studio.refresh_state === "running") {
+    return { kind: "updating" };
+  }
   if (state === "first_frame") {
     return { kind: "drafting_services" };
   }
-  if (skepticAtWork(studio)) {
-    return { kind: "skeptic_reviewing" };
-  }
   if (state === "writing_specs") {
     return { kind: "writing_specs", ...specProgress(studio) };
+  }
+  if (studio.diagnostics.length > 0) {
+    return { kind: "issues", count: studio.diagnostics.length, architectWorking: architectWorking(subject.team) };
+  }
+  if (skepticAtWork(studio)) {
+    return { kind: "skeptic_reviewing" };
   }
   return { kind: "ready" };
 }
@@ -217,18 +246,26 @@ export function status(subject: StudioSubject): Status {
 // primaryAction returns the single button of the bar. Before agreement it is
 // "Agree & Build", enabled once nothing is needed; while only the Skeptic's
 // review is still running it becomes "Agree without review". After a passed
-// verification it is "Approve & Merge", until the approval is recorded.
+// verification it is "Approve & Merge"; when the approval is recorded and
+// the merge did not go through with it, "Merge".
 export function primaryAction(subject: StudioSubject): PrimaryAction {
   const current = status(subject);
   switch (current.kind) {
     case "none":
+    case "queued":
     case "building":
-    case "approved":
+    case "dropped":
+    case "merged":
       return { kind: "none" };
     case "verified":
       return { kind: "approve_and_merge" };
+    case "approved":
+      return { kind: "merge" };
     case "skeptic_reviewing":
       return { kind: "agree_without_review" };
+    case "errors":
+      // The repository's design has no change to agree to.
+      return subject.change === null ? { kind: "none" } : { kind: "agree_and_build", enabled: false };
     default:
       return { kind: "agree_and_build", enabled: current.kind === "ready" };
   }
@@ -251,15 +288,37 @@ export function subjectBadge(subject: StudioSubject): SubjectBadge {
   if (change.status !== "confirmed") {
     return { tone: "accent", label: "Proposal", detail: "A proposed change. Nothing is built until you agree." };
   }
-  if (!verificationPassed(subject)) {
+  const commit = change.approval?.candidate_commit ?? verifiedCommit(subject);
+  if (commit === undefined && !merged(subject)) {
     return { tone: "accent", label: "Building", detail: "You agreed to this change. The team is building it." };
   }
-  return checkedBadge(change.approval?.candidate_commit ?? candidateCommit(subject), change.approval?.environment);
+  return checkedBadge(commit, change.approval?.environment);
 }
 
 // teamSize returns how many agents are on the project's team.
 export function teamSize(team: TeamSnapshot): number {
   return team.roles.length;
+}
+
+// buildStatus returns the status of a change the user agreed to, from the
+// state of its build and what became of its result.
+function buildStatus(subject: StudioSubject, change: ChangeCardResult): Status {
+  const build = subject.build?.build;
+  if (build === undefined || build.state === "not_started") {
+    return { kind: "queued" };
+  }
+  switch (build.taking.state) {
+    case "building": {
+      const progress = buildProgress(subject);
+      return progress === undefined ? { kind: "building" } : { kind: "building", progress };
+    }
+    case "dropped":
+      return { kind: "dropped" };
+    case "merged":
+      return { kind: "merged" };
+    case "passed":
+      return change.approval === undefined ? { kind: "verified" } : { kind: "approved" };
+  }
 }
 
 // confirmedDecisionKeys returns the keys of the decisions whose answer the
@@ -281,15 +340,15 @@ function skepticAtWork(studio: StudioSnapshotResult): boolean {
   return studio.skeptic_status === "pending" || studio.skeptic_status === "running";
 }
 
-// verificationPassed reports whether the build of the subject passed its
-// verification.
-function verificationPassed(subject: StudioSubject): boolean {
-  return candidateCommit(subject) !== undefined;
+// merged reports whether the result of the subject's build was merged.
+function merged(subject: StudioSubject): boolean {
+  const build = subject.build?.build;
+  return build !== undefined && build.state === "started" && build.taking.state === "merged";
 }
 
-// candidateCommit returns the commit the passed verification checked, when
-// there is one.
-function candidateCommit(subject: StudioSubject): string | undefined {
+// verifiedCommit returns the commit a passed verification checked and that
+// awaits its merge, when there is one.
+function verifiedCommit(subject: StudioSubject): string | undefined {
   const build = subject.build?.build;
   if (build === undefined || build.state !== "started" || build.taking.state !== "passed") {
     return undefined;
