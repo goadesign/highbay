@@ -695,18 +695,18 @@ func (w WorkingCopy) recoverSliceAdvance(
 	ctx context.Context, sliceBranch, oldHead, newTip string, updateErr error,
 ) (bool, CopyFacts, error) {
 	failure := fmt.Errorf("advance %s to %s: %w", sliceBranch, newTip, updateErr)
+	inspect := errors.New("inspect git status and git diff --cached in your working copy before retrying")
 	branch, facts, err := w.readFacts(ctx)
 	if err != nil {
-		return false, CopyFacts{}, errors.Join(failure, err)
+		return false, CopyFacts{}, errors.Join(failure, inspect, err)
 	}
 	ref, err := w.requireCommit(ctx, "refs/heads/"+sliceBranch)
 	if err != nil {
-		return false, facts, errors.Join(failure, err)
+		return false, facts, errors.Join(failure, inspect, err)
 	}
 	if branch == sliceBranch && ref == newTip {
 		return true, facts, nil
 	}
-	inspect := errors.New("inspect git status and git diff --cached in your working copy before retrying")
 	if branch != sliceBranch || ref != oldHead || facts.Operation != "none" || facts.IndexLock != "" {
 		return false, facts, errors.Join(failure, inspect)
 	}

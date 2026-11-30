@@ -393,8 +393,11 @@ func (c *ControlPlane) runCheckHelper(ctx context.Context, tool string) (res che
 		if openFound && open.StudioBuild {
 			c.baseGenMu.Lock()
 			defer c.baseGenMu.Unlock()
-			if err := c.resumePendingBaseGeneration(ctx, wsDir); err != nil {
-				return checkHelperResult{}, err
+			work, cancel := c.checkDeadline(context.WithoutCancel(ctx))
+			resumeErr := c.resumePendingBaseGeneration(work, wsDir)
+			cancel()
+			if resumeErr != nil {
+				return checkHelperResult{}, resumeErr
 			}
 		}
 	}
