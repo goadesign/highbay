@@ -25,7 +25,8 @@ import (
 )
 
 // TestGenerateFinalizesGRPC compiles one mixed HTTP/gRPC design. It uses
-// the shared Go build cache and downloads the pinned protobuf release once.
+// the shared Go build cache and downloads the pinned protobuf release once,
+// then reuses it to verify the real C4 evaluator when Temporal is installed.
 func TestGenerateFinalizesGRPC(t *testing.T) {
 	if testing.Short() || os.Getenv("HIGHBAY_TEST_DOWNLOAD_BUILD_TOOLS") != "1" {
 		t.Skip("set HIGHBAY_TEST_DOWNLOAD_BUILD_TOOLS=1 to verify native protobuf finalizers")
@@ -34,6 +35,7 @@ func TestGenerateFinalizesGRPC(t *testing.T) {
 	if redisErr != nil && !errors.Is(redisErr, depinstall.ErrRedisUnavailable) {
 		t.Fatal(redisErr)
 	}
+	temporal, temporalErr := exec.LookPath("temporal")
 	t.Setenv("PATH", filepath.Join(runtime.GOROOT(), "bin"))
 	dir := t.TempDir()
 	evaluator, err := NewEvaluatorWithCache(t.TempDir(), testmodule.CompilerCache(t))
@@ -113,6 +115,14 @@ var _ = Design("Order system", func() {
 
 	t.Run("publishes independent incident clients", func(t *testing.T) {
 		verifyIncidentClients(t, evaluator, redisExecutable)
+	})
+
+	t.Run("starts the generated agent evaluator", func(t *testing.T) {
+		if errors.Is(temporalErr, exec.ErrNotFound) {
+			t.Skip("the scheduled native integration installs Temporal on PATH")
+		}
+		require.NoError(t, temporalErr)
+		verifyGeneratedC4AgentEvaluator(t, evaluator, temporal)
 	})
 
 	t.Run("staged suite generation reuses the generated contract", func(t *testing.T) {

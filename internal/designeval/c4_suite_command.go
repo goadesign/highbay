@@ -36,7 +36,7 @@ func main() {
 
 // startLive wires the interactive cluster and hands teardown to its Done channel.
 func startLive(ctx context.Context, pinned map[string]candidate.Artifact, key string) (suite.LiveTarget, error) {
-	{{- if .Fakes }}
+	{{- if .LiveOptions }}
 	options := acceptance.LiveOptions()
 	{{- else if .Agents }}
 	var options gentopology.ScenarioOptions
@@ -58,7 +58,7 @@ func startLive(ctx context.Context, pinned map[string]candidate.Artifact, key st
 	{{- end }}
 	harness, err := gentopology.New(ctx, pinned)
 	if err != nil { return suite.LiveTarget{}, err }
-	live, err := harness.StartLive(ctx, key{{ if or .Agents .Fakes }}, options{{ end }}{{ if .Agents }}, address{{ end }})
+	live, err := harness.StartLive(ctx, key{{ if or .Agents .LiveOptions }}, options{{ end }}{{ if .Agents }}, address{{ end }})
 	if err != nil { return suite.LiveTarget{}, errors.Join(err, harness.Close()) }
 	return live, nil
 }
@@ -68,12 +68,12 @@ func startLive(ctx context.Context, pinned map[string]candidate.Artifact, key st
 type c4SuiteCommandData struct {
 	Environment string // dependency profile declared for verification
 	Agents      bool   // include a model only if the topology needs one
-	Fakes       bool   // take live fixture implementations from acceptance
+	LiveOptions bool   // take live fixture values from acceptance
 }
 
 // c4SuiteCommandFile creates a command in the evaluator module rather than
 // importing the candidate module's service implementations.
-func c4SuiteCommandFile(genpkg, name string, hasAgents, hasFakes bool) (*codegen.File, error) {
+func c4SuiteCommandFile(genpkg, name string, hasAgents, liveOptions bool) (*codegen.File, error) {
 	system, ok := TestModuleService(path.Dir(genpkg))
 	if !ok {
 		return nil, fmt.Errorf("the C4 evaluation module path must end in /eval, got %q", path.Dir(genpkg))
@@ -104,7 +104,7 @@ func c4SuiteCommandFile(genpkg, name string, hasAgents, hasFakes bool) (*codegen
 			codegen.Header("Evaluator for the "+system+" system", "main", imports),
 			{
 				Name: "c4-suite-command", Source: source,
-				Data: c4SuiteCommandData{Environment: suiteCommandEnvironment, Agents: hasAgents, Fakes: hasFakes},
+				Data: c4SuiteCommandData{Environment: suiteCommandEnvironment, Agents: hasAgents, LiveOptions: liveOptions},
 			},
 		},
 	}, nil

@@ -22,18 +22,28 @@ type (
 		BindNative bool              // at least one candidate consumes a native server
 		Services   []c4EvalCandidate // candidates in stable artifact key order
 		Fakes      []c4EvalExternal  // typed test fixtures needed by C4 calls
+		MCPRoutes  []c4EvalMCPRoute  // required values for authored MCP paths
 		HTTPFakes  bool              // at least one fake has an HTTP server
 		GRPCFakes  bool              // at least one fake has a gRPC server
 	}
 
 	// c4EvalCandidate describes one pre-bound child and its process environment.
 	c4EvalCandidate struct {
-		Key   string                  // exact verification artifact key
-		GRPC  bool                    // allocate an additional gRPC descriptor
-		Agent bool                    // pass the scenario's live key and model gateway
-		Pulse bool                    // pass Redis and scenario name to this service
-		Peers []c4EvalPeer            // addresses the generated clients consume
-		Fakes []c4EvalExternalBinding // addresses of the scenario's fake servers
+		Key       string                  // exact verification artifact key
+		GRPC      bool                    // allocate an additional gRPC descriptor
+		Agent     bool                    // pass the scenario's live key and model gateway
+		Pulse     bool                    // pass Redis and scenario name to this service
+		Peers     []c4EvalPeer            // addresses the generated clients consume
+		Fakes     []c4EvalExternalBinding // addresses of the scenario's fake servers
+		MCPRoutes []c4EvalMCPRoute        // URL values consumed by this candidate
+	}
+
+	// c4EvalMCPRoute passes a scenario option into the calling service.
+	c4EvalMCPRoute struct {
+		Target    string // MCP service with an authored URL template
+		Parameter string // exact parameter that appears in the URL
+		Env       string // variable read by the caller's generated command
+		Option    string // exported field of ScenarioOptions
 	}
 
 	// c4EvalPeer supplies a transport from a pre-bound sibling listener.
@@ -54,7 +64,7 @@ import (
 	"context"
 	"errors"
 	"os"
-	{{- if .Fakes }}
+	{{- if or .Fakes .MCPRoutes }}
 	"fmt"
 	{{- end }}
 	{{- if .Temporal }}
@@ -99,6 +109,10 @@ type ScenarioOptions struct {
 	// {{ .Field }} handles requests to {{ .Key }} during this scenario.
 	{{ .Field }} {{ .Alias }}.Service
 	{{- end }}
+	{{- range .MCPRoutes }}
+	// {{ .Option }} supplies {{ .Target }}'s {{ .Parameter }} URL parameter.
+	{{ .Option }} string
+	{{- end }}
 }
 
 // Scenario owns every started process for a single test or live target.
@@ -131,7 +145,7 @@ func (h *Harness) Close() error { return h.infra.Close() }
 func (h *Harness) StartScenario(ctx context.Context, options ScenarioOptions) (*Scenario, error) {
 	{{- if .Temporal }}
 	return h.start(ctx, options, "", "")
-	{{- else if .Fakes }}
+	{{- else if or .Fakes .MCPRoutes }}
 	return h.start(ctx, options)
 	{{- else }}
 	return h.start(ctx)
@@ -140,8 +154,8 @@ func (h *Harness) StartScenario(ctx context.Context, options ScenarioOptions) (*
 
 // StartLive starts one interactive copy and transfers ownership of the run
 // to its Done channel. The caller closes the harness when startup returns an error.
-func (h *Harness) StartLive(ctx context.Context, key string{{ if or .Temporal .Fakes }}, options ScenarioOptions{{ end }}{{ if .Temporal }}, modelAddress string{{ end }}) (suite.LiveTarget, error) {
-	started, err := h.start(ctx{{ if or .Temporal .Fakes }}, options{{ end }}{{ if .Temporal }}, modelAddress, key{{ end }})
+func (h *Harness) StartLive(ctx context.Context, key string{{ if or .Temporal .Fakes .MCPRoutes }}, options ScenarioOptions{{ end }}{{ if .Temporal }}, modelAddress string{{ end }}) (suite.LiveTarget, error) {
+	started, err := h.start(ctx{{ if or .Temporal .Fakes .MCPRoutes }}, options{{ end }}{{ if .Temporal }}, modelAddress, key{{ end }})
 	if err != nil { return suite.LiveTarget{}, err }
 	registry := make(map[string]suite.LiveService, {{ len .Services }})
 	{{- if .Temporal }}
@@ -188,7 +202,12 @@ func (s *Scenario) closeDependencies() error {
 }
 
 // start binds every candidate and gives each child only its own connections.
-func (h *Harness) start(ctx context.Context{{ if or .Temporal .Fakes }}, options ScenarioOptions{{ end }}{{ if .Temporal }}, modelAddress, liveKey string{{ end }}) (_ *Scenario, retErr error) {
+func (h *Harness) start(ctx context.Context{{ if or .Temporal .Fakes .MCPRoutes }}, options ScenarioOptions{{ end }}{{ if .Temporal }}, modelAddress, liveKey string{{ end }}) (_ *Scenario, retErr error) {
+	{{- range .MCPRoutes }}
+	if options.{{ .Option }} == "" {
+		return nil, fmt.Errorf("MCP service %q requires URL parameter %q (ScenarioOptions.{{ .Option }})", {{ printf "%q" .Target }}, {{ printf "%q" .Parameter }})
+	}
+	{{- end }}
 	{{- if .BindNative }}
 	native, err := h.infra.Scenario(ctx)
 	if err != nil { return nil, err }
@@ -248,6 +267,9 @@ func (h *Harness) start(ctx context.Context{{ if or .Temporal .Fakes }}, options
 					"HIGHBAY_PULSE_PASSWORD=" + native.PulsePassword,
 					"HIGHBAY_PULSE_NAMESPACE=" + native.Namespace,
 					{{- end }}
+					{{- range .MCPRoutes }}
+					{{printf "%q" .Env}} + "=" + options.{{ .Option }},
+					{{- end }}
 					{{- range .Peers }}
 					{{printf "%q" .Env}} + address({{printf "%q" .Target}}, {{ .Transport }}),
 					{{- end }}
@@ -270,18 +292,29 @@ func (h *Harness) start(ctx context.Context{{ if or .Temporal .Fakes }}, options
 
 // evalTopologyFile translates C4 call edges into exact candidate environment
 // variables and emits the suite's own topology package.
-func (t *c4Topology) evalTopologyFile(g *c4Generation, fakes map[string]c4EvalExternal) (*codegen.File, error) {
+func (t *c4Topology) evalTopologyFile(g *c4Generation, fakes map[string]c4EvalExternal) (*codegen.File, bool, error) {
 	data := c4EvalTopology{Entry: t.entry, Pulse: t.pulse, Temporal: t.temporal}
+	optionNames := codegen.NewNameScope()
+	if t.temporal {
+		optionNames.Unique("Model")
+	}
 	for _, key := range slices.Sorted(maps.Keys(fakes)) {
 		fake := fakes[key]
+		optionNames.Unique(fake.Field)
 		data.Fakes = append(data.Fakes, fake)
 		data.HTTPFakes = data.HTTPFakes || fake.HTTP
 		data.GRPCFakes = data.GRPCFakes || fake.GRPC
 	}
+	routesByTarget, routes, err := g.planEvalMCPRoutes(optionNames)
+	if err != nil {
+		return nil, false, err
+	}
+	data.MCPRoutes = routes
 	for _, service := range t.services {
 		item := c4EvalCandidate{Key: service.key, GRPC: service.grpc, Agent: service.agent}
 		byEnv := make(map[string]c4EvalPeer)
 		byFake := make(map[string]string)
+		seenMCP := make(map[string]bool)
 		for _, client := range service.clients {
 			switch client.Kind {
 			case "pulse_pool", "pulse_stream":
@@ -291,7 +324,7 @@ func (t *c4Topology) evalTopologyFile(g *c4Generation, fakes map[string]c4EvalEx
 				env := "HIGHBAY_EXT_" + topologyEnvName(fake.Key) + "_ADDR="
 				if owner, exists := byFake[env]; exists {
 					if owner != fake.Key {
-						return nil, fmt.Errorf("external targets %q and %q use the same variable %q", owner, fake.Key, env)
+						return nil, false, fmt.Errorf("external targets %q and %q use the same variable %q", owner, fake.Key, env)
 					}
 					continue
 				}
@@ -299,6 +332,10 @@ func (t *c4Topology) evalTopologyFile(g *c4Generation, fakes map[string]c4EvalEx
 				item.Fakes = append(item.Fakes, c4EvalExternalBinding{Env: env, Field: fake.Field})
 			case "http", "grpc", "mcp":
 				target := g.targets[client.Target].Name
+				if client.Kind == "mcp" && !seenMCP[target] {
+					seenMCP[target] = true
+					item.MCPRoutes = append(item.MCPRoutes, routesByTarget[target]...)
+				}
 				protocol := "HTTP"
 				if client.Kind == "grpc" {
 					protocol = "GRPC"
@@ -307,7 +344,7 @@ func (t *c4Topology) evalTopologyFile(g *c4Generation, fakes map[string]c4EvalEx
 				peer := c4EvalPeer{Env: env, Target: target, Transport: "suite." + protocol + "Listener"}
 				if existing, exists := byEnv[env]; exists {
 					if existing != peer {
-						return nil, fmt.Errorf("candidate addresses for %q and %q use the same variable %q", existing.Target, target, env)
+						return nil, false, fmt.Errorf("candidate addresses for %q and %q use the same variable %q", existing.Target, target, env)
 					}
 					continue
 				}
@@ -320,7 +357,47 @@ func (t *c4Topology) evalTopologyFile(g *c4Generation, fakes map[string]c4EvalEx
 	}
 	var body strings.Builder
 	if err := c4EvalTopologyTemplate.Execute(&body, data); err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	return c4Source(path.Join(codegen.Gendir, "topology", "cluster_gen.go"), body.String()), nil
+	file := c4Source(path.Join(codegen.Gendir, "topology", "cluster_gen.go"), body.String())
+	return file, len(data.Fakes) > 0 || len(data.MCPRoutes) > 0, nil
+}
+
+// planEvalMCPRoutes translates each distinct target's prepared URL into
+// scenario options and the environment consumed by its callers.
+func (g *c4Generation) planEvalMCPRoutes(
+	names *codegen.NameScope,
+) (map[string][]c4EvalMCPRoute, []c4EvalMCPRoute, error) {
+	targets := make(map[string]bool)
+	for _, client := range g.clients {
+		if client.Kind == "mcp" {
+			targets[g.targets[client.Target].Name] = true
+		}
+	}
+	byTarget := make(map[string][]c4EvalMCPRoute, len(targets))
+	byEnvironment := make(map[string]c4EvalMCPRoute)
+	var routes []c4EvalMCPRoute
+	for _, target := range slices.Sorted(maps.Keys(targets)) {
+		parameters, err := c4MCPRouteFields(g.root, target)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, parameter := range parameters {
+			env := c4MCPRouteEnvironment(target, parameter)
+			if existing, ok := byEnvironment[env]; ok {
+				return nil, nil, fmt.Errorf(
+					"MCP URL parameters %q on %q and %q on %q use the same variable %q",
+					existing.Parameter, existing.Target, parameter, target, env,
+				)
+			}
+			binding := c4EvalMCPRoute{
+				Target: target, Parameter: parameter, Env: env,
+				Option: names.Unique(codegen.Goify(target, true) + "MCP" + codegen.Goify(parameter, true)),
+			}
+			byEnvironment[env] = binding
+			byTarget[target] = append(byTarget[target], binding)
+			routes = append(routes, binding)
+		}
+	}
+	return byTarget, routes, nil
 }

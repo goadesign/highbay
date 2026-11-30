@@ -7,6 +7,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"os/exec"
@@ -23,80 +25,51 @@ import (
 	"goa.design/goa-ai/eval"
 )
 
-// TestGeneratedC4Evaluator builds two candidate commands and one evaluator.
-// Two concurrent scenarios traverse the same C4 relationships with different
-// fake replies. The live launch then serves the same commands with its own
-// fixture. The focused test took 35 seconds with a warm Go cache.
+// generatedC4Fixture supplies authored code and expectations for one system run.
+type generatedC4Fixture struct {
+	design        map[string]string
+	external      string
+	metricsClient string
+	intake        string
+	alerts        string
+	hooks         string
+	env           []string
+	liveEnv       []string
+	liveEvidence  string
+	prepareLive   func(*testing.T, context.Context, suite.LiveReady)
+}
+
+// TestGeneratedC4Evaluator runs two concurrent scenarios and a separate live
+// copy against generated HTTP and MCP services and a typed HTTP fake. Both
+// scenarios and Live share the compiled binaries. The check takes about 30
+// seconds with a warm Go cache.
 func TestGeneratedC4Evaluator(t *testing.T) {
+	verifyGeneratedC4Evaluator(t, testEvaluator, httpMCPFixture())
+}
+
+// verifyGeneratedC4Evaluator builds both candidate commands and one separately
+// compiled evaluator. It starts the executable's real suite and live entrypoints.
+func verifyGeneratedC4Evaluator(t *testing.T, evaluator *Evaluator, fixture generatedC4Fixture) {
+	t.Helper()
 	if testing.Short() {
 		t.Skip("runs generated service and evaluator binaries")
 	}
-	module := testmodule.Module(t, "example.com/design", "", map[string]string{
-		"design/design.go": `package design
-import (
- _ "example.com/design/diagram/model"
- . "goa.design/goa/v3/dsl"
-)
-var _ = API("Incidents", func() {})
-`,
-		"services/intake/design/design.go": `package design
-import . "goa.design/goa/v3/dsl"
-var Intake = Service("intake", func() {
- Method("open", func() { Result(String); HTTP(func() { POST("/incidents"); Response(StatusOK) }) })
-})
-`,
-		"services/alerts/design/design.go": `package design
-import . "goa.design/goa/v3/dsl"
-var Alerts = Service("alerts", func() {
- Method("status", func() { Result(String); HTTP(func() { GET("/status"); Response(StatusOK) }) })
-})
-`,
-		"diagram/model/model.go": `package model
-import (
- alerts "example.com/design/services/alerts/design"
- intake "example.com/design/services/intake/design"
- . "goa.design/model/dsl"
-)
-var _ = Design("Incidents", func() {
- metrics := SoftwareSystem("Telemetry", "Reports incident evidence", func() {
-  Key("metrics")
-  External()
- })
- SoftwareSystem("Incidents", "Coordinates response", func() {
-  worker := Container(alerts.Alerts, "Alerts", func() {
-   Key("worker")
-   Uses(metrics,"Reads evidence",func(){ Transport("http"); Calls("read") })
-  })
-  Container(intake.Intake, "Intake", func() {
-   Key("entry")
-   Uses(worker, "Reads alert status", func() {
-    Transport("http")
-    Calls("status")
-   })
-  })
- })
- Person("Responder", "Opens an incident", func() {
-   Uses("Incidents/Intake", "Opens incidents")
- })
-})
-`,
-	})
+	const metricsPath = "services/alerts/clients/metrics/client.go"
+	authored := maps.Clone(fixture.design)
+	authored[metricsPath] = fixture.metricsClient
+	module := testmodule.Module(t, "example.com/design", "", authored)
+	delete(module, metricsPath)
 	manifests := map[string]string{"go.mod": module["go.mod"], "go.sum": module["go.sum"]}
 	delete(module, "go.mod")
 	delete(module, "go.sum")
-	system, err := testEvaluator.EvaluateSystem(t.Context(), module, manifests)
+	system, err := evaluator.EvaluateSystem(t.Context(), module, manifests)
 	require.NoError(t, err)
 	require.NotEmpty(t, system.ModelJSON)
 	base := ContractFilesClosure{Files: module, Manifests: manifests, DesignDeps: system.DesignDeps}
 	dir, files := stageSuiteFixture(t, base)
-	files["design/externals.go"] = `package design
-import . "goa.design/goa/v3/dsl"
-var _ = Service("metrics", func(){
-  Method("read",func(){ Result(String); HTTP(func(){ GET("/evidence"); Response(StatusOK) }) })
-})
-`
+	files["design/externals.go"] = fixture.external
 	require.NoError(t, stageSnapshot(dir, map[string]string{"design/externals.go": files["design/externals.go"]}))
-	generated, err := testEvaluator.GenerateSuite(t.Context(), base, files)
+	generated, err := evaluator.GenerateSuite(t.Context(), base, files)
 	require.NoError(t, err)
 	const launcher = "gen/topology/cluster_gen.go"
 	require.Contains(t, generated, launcher)
@@ -113,39 +86,7 @@ var _ = Service("metrics", func(){
 	highbayRequire := "\nrequire github.com/goadesign/highbay v0.0.0\nreplace github.com/goadesign/highbay => " + root + "\n"
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte(files["go.mod"]+highbayRequire), 0o600))
 	require.NoError(t, stageSnapshot(dir, map[string]string{
-		"acceptance/hooks.go": `package acceptance
-import (
- "context"
- "encoding/json"
- "errors"
- "fmt"
- "net/http"
- "github.com/goadesign/highbay/verify/suite"
- "goa.design/goa-ai/eval"
- "example.com/design/eval/gen/topology"
-)
-type Hooks struct{ h *topology.Harness }
-func New(h *topology.Harness) *Hooks { return &Hooks{h:h} }
-func (h *Hooks) IntakeAcceptsAlert(ctx context.Context) (eval.Result,error) { return h.check(ctx, "first") }
-func (h *Hooks) MitigationRequiresConfirmation(ctx context.Context) (eval.Result,error) { return h.check(ctx, "second") }
-type metrics struct{ value string }
-func (m *metrics) Read(context.Context) (string,error) { return m.value,nil }
-func LiveOptions() topology.ScenarioOptions { return topology.ScenarioOptions{Metrics:&metrics{value:"live"}} }
-func (h *Hooks) check(ctx context.Context, expected string) (_ eval.Result, retErr error) {
-  fixture := &metrics{value:expected}
-  sc, err := h.h.StartScenario(ctx, topology.ScenarioOptions{Metrics:fixture})
-  if err != nil { return eval.Result{}, err }
-  defer func(){retErr=errors.Join(retErr,sc.Close())}()
-  request, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+sc.Address("intake",suite.HTTPListener)+"/incidents", nil)
-  if err != nil { return eval.Result{}, err }
-  reply, err := http.DefaultClient.Do(request)
-  if err != nil { return eval.Result{}, err }
-  var evidence string
-  if err := errors.Join(json.NewDecoder(reply.Body).Decode(&evidence), reply.Body.Close()); err != nil { return eval.Result{}, err }
-  if reply.StatusCode != http.StatusOK { return eval.Result{}, fmt.Errorf("forwarded alert status = %d", reply.StatusCode) }
-  return eval.Result{Artifacts:sc.Artifacts(), Checks:[]eval.Check{{Name:"scenario_evidence",Passed:evidence==expected && sc.Metrics==fixture}}}, nil
-}
-`,
+		"acceptance/hooks.go": fixture.hooks,
 	}))
 	binary := filepath.Join(dir, "evaluator")
 	build := exec.CommandContext(t.Context(), "go", "build", "-mod=mod", "-o", binary, "./gen/cmd/design-evals")
@@ -161,57 +102,17 @@ func (h *Hooks) check(ctx context.Context, expected string) (_ eval.Result, retE
 	require.NoError(t, json.Unmarshal(out, &declaration))
 	assert.Equal(t, "incident_checks", declaration.ID)
 	stagedSystem := filepath.Dir(dir)
-	source := make(map[string]string)
-	for name, data := range module {
-		source[name] = data
-	}
+	source := maps.Clone(module)
 	source["go.mod"], source["go.sum"] = manifests["go.mod"], manifests["go.sum"]
-	candidateFiles := make(map[string]string)
-	candidateFiles["services/intake/service.go"] = `package intake
-import (
- "context"
- genintake "example.com/design/gen/intake"
-)
-func New(_ context.Context, deps Dependencies) (genintake.Service,func()error,error) {
- return &app{deps},func()error{return nil},nil
-}
-type app struct{deps Dependencies}
-func (a *app) Open(ctx context.Context) (string,error) { return a.deps.Alerts.Status(ctx) }
-`
-	candidateFiles["services/alerts/service.go"] = `package alerts
-import (
- "context"
- genalerts "example.com/design/gen/alerts"
-)
-func New(_ context.Context, deps Dependencies) (genalerts.Service,func()error,error) {
- return &app{deps},func()error{return nil},nil
-}
-type app struct{deps Dependencies}
-func (a *app) Status(ctx context.Context) (string,error){return a.deps.Metrics.Read(ctx)}
-`
-	candidateFiles["services/alerts/clients/metrics/client.go"] = `package metrics
-import (
- "context"
- "encoding/json"
- "errors"
- "net/http"
-)
-type Client interface{ Read(context.Context)(string,error) }
-type api struct{ addr string }
-func New(addr string) Client {return &api{addr}}
-func (a *api) Read(ctx context.Context)(string,error){
- req,err:=http.NewRequestWithContext(ctx,http.MethodGet,"http://"+a.addr+"/evidence",nil)
- if err!=nil{return "",err}
- resp,err:=http.DefaultClient.Do(req)
- if err!=nil{return "",err}
- var evidence string
- return evidence,errors.Join(json.NewDecoder(resp.Body).Decode(&evidence),resp.Body.Close())
-}
-`
+	candidateFiles := map[string]string{
+		"services/intake/service.go": fixture.intake,
+		"services/alerts/service.go": fixture.alerts,
+		metricsPath:                  fixture.metricsClient,
+	}
 	require.NoError(t, stageSnapshot(stagedSystem, candidateFiles))
 	require.NoError(t, os.WriteFile(filepath.Join(stagedSystem, "go.mod"), []byte(manifests["go.mod"]+highbayRequire), 0o600))
-	authoredRuntime := testmodule.WithFile(source, "services/alerts/clients/metrics/client.go", candidateFiles["services/alerts/clients/metrics/client.go"])
-	candidateCode, err := testEvaluator.Generate(t.Context(), authoredRuntime)
+	authoredRuntime := testmodule.WithFile(source, metricsPath, fixture.metricsClient)
+	candidateCode, err := evaluator.Generate(t.Context(), authoredRuntime)
 	require.NoError(t, err)
 	require.Contains(t, candidateCode, "services/intake/cmd/intake/main.go")
 	project, err := os.OpenRoot(stagedSystem)
@@ -228,24 +129,24 @@ func (a *api) Read(ctx context.Context)(string,error){
 	}
 	args := []string{"--artifact", "intake=" + filepath.Join(dir, "intake"), "--artifact", "alerts=" + filepath.Join(dir, "alerts")}
 	run := exec.CommandContext(t.Context(), binary, args...)
-	run.Env = []string{}
+	run.Env = fixture.env
 	out, err = run.CombinedOutput()
 	require.NoError(t, err, "%s", out)
 	var report eval.Report
 	require.NoError(t, json.Unmarshal(out, &report))
 	assert.True(t, report.Passed)
 	require.Len(t, report.Scenarios, 2)
-	assertGeneratedC4Live(t, binary, args)
+	assertGeneratedC4Live(t, binary, args, fixture)
 }
 
 // assertGeneratedC4Live waits for the ready line from the real evaluator,
 // calls the selected public entry, then stops the entire live copy.
-func assertGeneratedC4Live(t *testing.T, binary string, args []string) {
+func assertGeneratedC4Live(t *testing.T, binary string, args []string, fixture generatedC4Fixture) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), 12*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	run := exec.CommandContext(ctx, binary, append([]string{"--live"}, args...)...)
-	run.Env = []string{suite.LiveKeyEnv + "=live-fixture"}
+	run.Env = append([]string{suite.LiveKeyEnv + "=live-fixture"}, fixture.liveEnv...)
 	var diagnostics bytes.Buffer
 	run.Stderr = &diagnostics
 	stdout, err := run.StdoutPipe()
@@ -265,19 +166,212 @@ func assertGeneratedC4Live(t *testing.T, binary string, args []string) {
 	})
 
 	line, err := bufio.NewReaderSize(stdout, 16<<10).ReadSlice(10)
-	require.NoError(t, err)
+	if err != nil {
+		signalErr := run.Process.Signal(os.Interrupt)
+		if errors.Is(signalErr, os.ErrProcessDone) {
+			signalErr = nil
+		}
+		waitErr := run.Wait()
+		t.Fatalf("read the evaluator's ready line: %v\n%s", errors.Join(err, signalErr, waitErr), diagnostics.String())
+	}
 	ready, err := suite.DecodeLiveReady(line)
 	require.NoError(t, err)
 	assert.Len(t, ready.Services, 2)
 	assert.Equal(t, ready.Services["intake"].URL, ready.URL)
+	if fixture.prepareLive != nil {
+		fixture.prepareLive(t, ctx, ready)
+	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, ready.URL+"/incidents", nil)
 	require.NoError(t, err)
 	response, err := http.DefaultClient.Do(request)
 	require.NoError(t, err)
 	var evidence string
 	require.NoError(t, errors.Join(json.NewDecoder(response.Body).Decode(&evidence), response.Body.Close()))
-	assert.Equal(t, "live", evidence)
+	assert.Equal(t, fixture.liveEvidence, evidence)
 	require.NoError(t, run.Process.Signal(os.Interrupt))
 	err = run.Wait()
 	require.NoError(t, err, "%s", diagnostics.String())
+}
+
+// generatedC4Design shares the two-service model across both transport profiles.
+func generatedC4Design(transport, route, intake, alerts string) map[string]string {
+	return map[string]string{
+		"design/design.go": `package design
+import (
+ _ "example.com/design/diagram/model"
+ . "goa.design/goa/v3/dsl"
+)
+var _ = API("Incidents", func() {})
+`,
+		"services/intake/design/design.go": intake,
+		"services/alerts/design/design.go": alerts,
+		"diagram/model/model.go": fmt.Sprintf(`package model
+import (
+ alerts "example.com/design/services/alerts/design"
+ intake "example.com/design/services/intake/design"
+ . "goa.design/model/dsl"
+)
+var _ = Design("Incidents", func() {
+ metrics := SoftwareSystem("Telemetry", "Reports incident evidence", func() {
+  Key("metrics")
+  External()
+ })
+ SoftwareSystem("Incidents", "Coordinates response", func() {
+  worker := Container(alerts.Alerts, "Alerts", func() {
+   Key("worker")
+   Uses(metrics,"Reads evidence",func(){ Transport(%q); Calls("read") })
+  })
+  Container(intake.Intake, "Intake", func() {
+   Key("entry")
+   Uses(worker, "Reads alert status", func() {
+    Transport("http")
+    Calls("status")
+   })%s
+  })
+ })
+ Person("Responder", "Opens an incident", func() {
+   Uses("Incidents/Intake", "Opens incidents")
+ })
+})
+`, transport, route),
+	}
+}
+
+// generatedC4Hooks connects both test profiles to the owning Story scenarios.
+const generatedC4Hooks = `
+type Hooks struct{ h *topology.Harness }
+func New(h *topology.Harness) *Hooks { return &Hooks{h:h} }
+func (h *Hooks) IntakeAcceptsAlert(ctx context.Context) (eval.Result,error) { return h.check(ctx, "first") }
+func (h *Hooks) MitigationRequiresConfirmation(ctx context.Context) (eval.Result,error) { return h.check(ctx, "second") }
+`
+
+// generatedC4Request calls the real public service and decodes its evidence.
+const generatedC4Request = `
+  request, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+sc.Address("intake",suite.HTTPListener)+"/incidents", nil)
+  if err != nil { return eval.Result{}, err }
+  reply, err := http.DefaultClient.Do(request)
+  if err != nil { return eval.Result{}, err }
+  if reply.StatusCode != http.StatusOK {
+    data, err := io.ReadAll(reply.Body)
+    return eval.Result{}, errors.Join(fmt.Errorf("forwarded alert status = %d: %s", reply.StatusCode, data), err, reply.Body.Close())
+  }
+  var evidence string
+  if err := errors.Join(json.NewDecoder(reply.Body).Decode(&evidence), reply.Body.Close()); err != nil { return eval.Result{}, err }
+`
+
+// httpMCPFixture makes the public service use both a peer HTTP client and a
+// route-bound MCP caller against the same peer in Verify and Live.
+func httpMCPFixture() generatedC4Fixture {
+	return generatedC4Fixture{
+		design: generatedC4Design("http", `
+   Uses(worker, "Read organization",func(){
+    Transport("mcp"); Calls("read_organization"); Prop("clientPackage","alerts_mcp")
+   })`, `package design
+import . "goa.design/goa/v3/dsl"
+var Intake = Service("intake", func() {
+ Method("open", func() { Result(String); HTTP(func() { POST("/incidents"); Response(StatusOK) }) })
+})
+`, `package design
+import (
+ . "goa.design/goa/v3/dsl"
+ . "goa.design/goa-ai/dsl"
+)
+var Alerts = Service("alerts", func() {
+ MCP("alerts-mcp", "1.0.0")
+ JSONRPC(func(){POST("/organizations/{organization}/mcp")})
+ Method("read_organization",func(){
+    Result(func(){Attribute("org", String); Required("org")})
+    Tool("read_organization", "Read assigned organization")
+ })
+ Method("status", func() { Result(String); HTTP(func() { GET("/status"); Response(StatusOK) }) })
+})
+`),
+		external: `package design
+import . "goa.design/goa/v3/dsl"
+var _ = Service("metrics", func(){
+  Method("read",func(){ Result(String); HTTP(func(){ GET("/evidence"); Response(StatusOK) }) })
+})
+`,
+		intake: `package intake
+import (
+ "context"
+ genintake "example.com/design/gen/intake"
+)
+func New(_ context.Context, deps Dependencies) (genintake.Service,func()error,error) {
+ return &app{deps},func()error{return nil},nil
+}
+type app struct{deps Dependencies}
+func (a *app) Open(ctx context.Context) (string,error) {
+ org,err:=a.deps.AlertsMcp.ReadOrganization(ctx)
+ if err!=nil{return "",err}
+ status,err:=a.deps.Alerts.Status(ctx)
+ return org.Org+"/"+status,err
+}
+`,
+		alerts: `package alerts
+import (
+ "context"
+ genalerts "example.com/design/gen/alerts"
+)
+func New(_ context.Context, deps Dependencies) (genalerts.Service,func()error,error) {
+ return &app{deps},func()error{return nil},nil
+}
+type app struct{deps Dependencies}
+func (a *app) Status(ctx context.Context) (string,error){return a.deps.Metrics.Read(ctx)}
+func (a *app) ReadOrganization(ctx context.Context)(*genalerts.ReadOrganizationResult,error){
+ return &genalerts.ReadOrganizationResult{Org:"organization"},nil
+}
+`,
+		metricsClient: `package metrics
+import (
+ "context"
+ "encoding/json"
+ "errors"
+ "net/http"
+)
+type Client interface{ Read(context.Context)(string,error) }
+type api struct{ addr string }
+func New(addr string) Client {return &api{addr}}
+func (a *api) Read(ctx context.Context)(string,error){
+ req,err:=http.NewRequestWithContext(ctx,http.MethodGet,"http://"+a.addr+"/evidence",nil)
+ if err!=nil{return "",err}
+ resp,err:=http.DefaultClient.Do(req)
+ if err!=nil{return "",err}
+ var evidence string
+ return evidence,errors.Join(json.NewDecoder(resp.Body).Decode(&evidence),resp.Body.Close())
+}
+`,
+		hooks: `package acceptance
+import (
+ "context"
+ "encoding/json"
+ "errors"
+ "fmt"
+ "io"
+ "net/http"
+ "strings"
+ "github.com/goadesign/highbay/verify/suite"
+ "goa.design/goa-ai/eval"
+ "example.com/design/eval/gen/topology"
+)
+` + generatedC4Hooks + `type metrics struct{ value string }
+func (m *metrics) Read(context.Context) (string,error) { return m.value,nil }
+func LiveOptions() topology.ScenarioOptions { return topology.ScenarioOptions{Metrics:&metrics{value:"live"},AlertsMCPOrganization:"live-org"} }
+func (h *Hooks) check(ctx context.Context, expected string) (_ eval.Result, retErr error) {
+  fixture := &metrics{value:expected}
+  invalid, err := h.h.StartScenario(ctx, topology.ScenarioOptions{Metrics:fixture})
+  if err == nil {
+    return eval.Result{}, errors.Join(errors.New("missing MCP organization started a scenario"), invalid.Close())
+  }
+  if !strings.Contains(err.Error(), "ScenarioOptions.AlertsMCPOrganization") {
+    return eval.Result{}, err
+  }
+  sc, err := h.h.StartScenario(ctx, topology.ScenarioOptions{Metrics:fixture,AlertsMCPOrganization:expected+"-org"})
+  if err != nil { return eval.Result{}, err }
+  defer func(){retErr=errors.Join(retErr,sc.Close())}()
+` + generatedC4Request + `  return eval.Result{Artifacts:sc.Artifacts(), Checks:[]eval.Check{{Name:"scenario_evidence",Passed:evidence=="organization/"+expected && sc.Metrics==fixture}}}, nil
+}
+`,
+		liveEvidence: "organization/live",
+	}
 }

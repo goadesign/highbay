@@ -664,6 +664,16 @@ function. The generated command starts the selected transports and mounts
 `/livez` and `/readyz`. It takes the reserved listener descriptors when
 started by verification.
 
+In a C4 test module, the generated `gen/topology` package starts an isolated
+copy of the services for each scenario. The test writer supplies fake handlers
+for outbound external relationships through `topology.ScenarioOptions`.
+When a C4 MCP client calls a service whose MCP URL contains a required path
+parameter, the options also carry that parameter. For example, a call to
+Alerts at `/organizations/{organization}/mcp` uses
+`ScenarioOptions.AlertsMCPOrganization`. Startup rejects a missing value.
+The test writer supplies the same options for the interactive copy through
+`acceptance.LiveOptions()` when the design needs these inputs.
+
 `generate_code` writes the same files. A Highbay test module's Story table,
 `design/story_tests.go`, is a source file of its design, so regenerating the
 module keeps the tests the table requires (see

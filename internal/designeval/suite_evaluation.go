@@ -211,9 +211,9 @@ const suiteTopologyOutput = `func(plan *generator.Plan, files []*codegen.File) (
 			fakes, err := planC4EvalExternals(plan, generation)
 			if err != nil { return nil, err }
 			files = retainC4EvalExternals(files, fakes)
-			launcher, err := topology.evalTopologyFile(generation, fakes)
+			launcher, liveOptions, err := topology.evalTopologyFile(generation, fakes)
 			if err != nil { return nil, err }
-			command, err := c4SuiteCommandFile(plan.Generation().GenPkg(), evalexpr.Root.Suites[0].Name, topology.temporal, len(fakes) != 0)
+			command, err := c4SuiteCommandFile(plan.Generation().GenPkg(), evalexpr.Root.Suites[0].Name, topology.temporal, liveOptions)
 			if err != nil { return nil, err }
 			return append(files, launcher, command), nil
 		}`
@@ -306,7 +306,8 @@ func suiteGenerationProgram(c4, pulse bool) map[string]string {
 	program := make(map[string]string)
 	if c4 {
 		program = generateProgram(false, studioGeneration{model: true, clients: true, pulse: pulse})
-		imports, output = `goaexpr "goa.design/goa/v3/expr"`, suiteTopologyOutput
+		imports, output = `_ "goa.design/goa-ai/codegen/mcp"
+	goaexpr "goa.design/goa/v3/expr"`, suiteTopologyOutput
 		native = "needsExternalProtobuf(generation)"
 		validate = `
 	if _, found := goaexpr.Root.API.Meta["protoc:cmd"]; found {

@@ -47,17 +47,11 @@ func planC4MCP(
 		return nil, err
 	}
 	protocol := "mcp_" + service.Name
-	rpc := root.API.JSONRPC.Service(protocol)
-	if rpc == nil {
-		return nil, fmt.Errorf("Goa-AI did not plan an MCP transport for %q", service.Name)
+	routeFields, err := c4MCPRouteFields(root, service.Name)
+	if err != nil {
+		return nil, err
 	}
-	// Goa-AI's protocol endpoint inherits the entire authored route, including
-	// path parameters from API and parent service prefixes.
-	endpoint := rpc.Endpoint("tools/call")
-	if endpoint == nil || len(endpoint.Routes) != 1 {
-		return nil, fmt.Errorf("Goa-AI did not plan the MCP tools/call route for %q", service.Name)
-	}
-	out := &c4MCP{root: root, client: client, protocol: protocol, dir: dir, types: types, routeFields: endpoint.Routes[0].Params()}
+	out := &c4MCP{root: root, client: client, protocol: protocol, dir: dir, types: types, routeFields: routeFields}
 	for _, name := range client.Actions["call"] {
 		var found *mcpexpr.ToolExpr
 		for _, tool := range server.Tools {
@@ -77,6 +71,26 @@ func planC4MCP(
 		out.tools = append(out.tools, found)
 	}
 	return out, nil
+}
+
+// c4MCPRouteFields reads the protocol endpoint after Goa-AI prepares it.
+// Its parameters already include the API and service prefixes that the
+// generated caller and server use.
+func c4MCPRouteFields(root *expr.RootExpr, service string) ([]string, error) {
+	rpc := root.API.JSONRPC.Service("mcp_" + service)
+	if rpc == nil {
+		return nil, fmt.Errorf("Goa-AI did not plan an MCP transport for %q", service)
+	}
+	endpoint := rpc.Endpoint("tools/call")
+	if endpoint == nil || len(endpoint.Routes) != 1 {
+		return nil, fmt.Errorf("Goa-AI did not plan the MCP tools/call route for %q", service)
+	}
+	return endpoint.Routes[0].Params(), nil
+}
+
+// c4MCPRouteEnvironment names the fixed input to the caller's constructor.
+func c4MCPRouteEnvironment(target, parameter string) string {
+	return "HIGHBAY_MCP_" + topologyEnvName(target) + "_" + topologyEnvName(parameter)
 }
 
 // render builds a typed client and exposes the same restricted caller to the

@@ -291,18 +291,18 @@ if err := deps.Runtime.RegisterModel("default", modelClient); err != nil { retur
 				i, field("", alias+".Client"), i)
 		case "mcp":
 			c.imports["mcpruntime"] = "goa.design/goa-ai/runtime/mcp"
-			target := topologyEnvName(g.targets[client.Target].Name)
+			target := g.targets[client.Target].Name
 			var args strings.Builder
 			for _, binding := range g.mcp {
 				if binding.client == client {
 					for _, param := range binding.routeFields {
-						fmt.Fprintf(&args, ", os.Getenv(%q)", "HIGHBAY_MCP_"+target+"_"+topologyEnvName(param))
+						fmt.Fprintf(&args, ", os.Getenv(%q)", c4MCPRouteEnvironment(target, param))
 					}
 					break
 				}
 			}
 			fmt.Fprintf(&init, "%s, err = %s.New(\"http\", os.Getenv(%q), http.DefaultClient, mcpruntime.ClientInfo{Name:%q, Version:\"1.0.0\"}, mcpruntime.InputSupport{}%s)\nif err != nil { return err }\n",
-				field("", alias+".Client"), alias, "HIGHBAY_SERVICE_"+target+"_HTTP_ADDR", node.key, args.String())
+				field("", alias+".Client"), alias, "HIGHBAY_SERVICE_"+topologyEnvName(target)+"_HTTP_ADDR", node.key, args.String())
 		case "external":
 			addr := "HIGHBAY_EXT_" + topologyEnvName(client.Target) + "_ADDR"
 			fmt.Fprintf(&init, "%s = %s.New(os.Getenv(%q))\n", field("", alias+".Client"), alias, addr)
