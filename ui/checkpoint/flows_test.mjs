@@ -35,6 +35,7 @@ const layout = load("src/layout/flows-layout.ts");
 const walk = load("src/studio/step-through.ts");
 const decisions = load("src/studio/decisions.ts");
 const gestures = load("src/studio/gestures.ts");
+const steps = load("src/studio/steps.ts");
 const { STUDIO_FIXTURES } = load("src/fixtures/index.ts");
 
 // incident returns the steps, areas and services of the incident flow of the
@@ -117,19 +118,61 @@ test("steps that belong to no area sit in the Unassigned band at the top", () =>
     assert.deepEqual([cards.get(key).band, cards.get(key).lane], ["", ""], key);
   }
   assert.equal(result.bands[0].key, "");
-  assert.deepEqual(result.lanes[0], { key: "", band: "", y: 0, height: 2 * layout.LANE_PADDING + layout.CARD_HEIGHT });
+  assert.deepEqual(result.lanes[0], { key: "", band: "", first: true, y: 0, height: 2 * layout.LANE_PADDING + layout.CARD_HEIGHT });
   assert.ok(cards.get("incident_opened").y < cards.get("webhook_arrives").y);
 });
 
-test("an area gets its band even when its service is not listed, after the listed ones", () => {
+test("an area no service owns is a lane of the Unassigned band", () => {
   const flow = incident();
   flow.areas.push({ key: "billing", title: "Billing", owned_state: [] });
   flow.areas.push({ key: "audit", title: "Audit", owned_state: [], container_key: "ledger" });
+  flow.containers.push("notifier");
   const { result } = place(flow);
-  assert.deepEqual(result.bands.map((band) => band.key), ["intake", "correlator", "commander", "billing", "ledger"]);
-  assert.deepEqual(result.lanes.slice(-2).map((lane) => [lane.band, lane.key]), [
-    ["billing", "billing"],
-    ["ledger", "audit"],
+  // The Unassigned band comes first; a service an area names without being
+  // listed comes after the listed ones.
+  assert.deepEqual(result.bands.map((band) => band.key), ["", "intake", "correlator", "commander", "notifier", "ledger"]);
+  assert.deepEqual(result.lanes.map((lane) => [lane.band, lane.key, lane.first]), [
+    // Every step has an area, so the band has no lane for steps without one.
+    ["", "billing", true],
+    ["intake", "alert_ingestion", true],
+    ["correlator", "signal_correlation", true],
+    ["commander", "autonomous_mitigation", true],
+    // A service without an area has one lane, which holds no area.
+    ["notifier", "", true],
+    ["ledger", "audit", true],
+  ]);
+
+  // Before the design has services, every area waits in the Unassigned
+  // band, in the order the design lists them, and its steps sit in its lane.
+  const draft = STUDIO_FIXTURES["2_first_frame_story"].studio;
+  const early = layout.layoutFlow(draft.flows[0].steps, draft.areas, []);
+  assert.deepEqual(early.bands.map((band) => band.key), [""]);
+  assert.deepEqual(early.lanes.map((lane) => [lane.band, lane.key, lane.first]), [
+    ["", "alert_ingestion", true],
+    ["", "signal_correlation", false],
+    ["", "autonomous_mitigation", false],
+  ]);
+  for (const card of early.cards) {
+    const step = draft.flows[0].steps.find((item) => item.key === card.key);
+    assert.deepEqual([card.band, card.lane], ["", step.area_key], card.key);
+  }
+});
+
+test("a reaction follows the step it answers even when it lists no step it comes after", () => {
+  const { result, cards } = place({
+    steps: [
+      { key: "ordered", after: [] },
+      { key: "charge", after: [], when: "ordered" },
+      { key: "ship", after: ["charge"], when: "charge" },
+    ],
+    areas: [],
+    containers: [],
+  });
+  assert.deepEqual([cards.get("ordered").column, cards.get("charge").column, cards.get("ship").column], [0, 1, 2]);
+  // One line per step followed, whichever way the step names it.
+  assert.deepEqual(result.edges, [
+    { from: "ordered", to: "charge" },
+    { from: "charge", to: "ship" },
   ]);
 });
 
@@ -207,6 +250,42 @@ test("a walk of a flow is the ticks of one example on one branch, in order", () 
   assert.deepEqual(walk.traceRuns(studio, "a_flow_without_ticks"), []);
 });
 
+test("the walks of an example come first, and a walk without one has no example", () => {
+  const studio = structuredClone(STUDIO_FIXTURES["6_ready_to_agree"].studio);
+  // The server sends the walk without an example first, with an empty
+  // example key and an empty branch label.
+  const cue = (key) => ({ step_key: key, c4_edge_keys: [], unbound: false });
+  studio.trace_ticks.unshift(
+    { flow_key: "auto_triage_and_rollback", example_key: "", branch_label: "", tick_index: 0, steps: [cue("webhook_arrives")] },
+    { flow_key: "auto_triage_and_rollback", example_key: "", branch_label: "", tick_index: 1, steps: [cue("incident_opened")] }
+  );
+  const runs = walk.traceRuns(studio, "auto_triage_and_rollback");
+  assert.deepEqual(
+    runs.map((run) => [run.exampleKey, run.branchLabel, run.ticks.length]),
+    [
+      ["sev1_checkout_canary", undefined, 5],
+      [undefined, undefined, 2],
+    ]
+  );
+  assert.equal(new Set(runs.map((run) => run.id)).size, 2, "each walk has its own id");
+});
+
+test("a walk under way survives a design that changed under it", () => {
+  const studio = structuredClone(STUDIO_FIXTURES["6_ready_to_agree"].studio);
+  const runs = walk.traceRuns(studio, "auto_triage_and_rollback");
+  const [run] = runs;
+  assert.equal(walk.walkAt(runs, null), undefined);
+  assert.deepEqual(walk.walkAt(runs, { run: run.id, position: 3 }), { run, position: 3 });
+  // The walk got shorter: a moment past its end becomes its last moment.
+  studio.trace_ticks = studio.trace_ticks.filter((tick) => tick.tick_index < 2);
+  const shorter = walk.traceRuns(studio, "auto_triage_and_rollback");
+  assert.deepEqual(walk.walkAt(shorter, { run: run.id, position: 3 }), { run: shorter[0], position: 1 });
+  // The walk is gone: the first walk takes over from its start.
+  assert.deepEqual(walk.walkAt(shorter, { run: "an_example_that_was_removed\n", position: 3 }), { run: shorter[0], position: 0 });
+  // No walk is left: the walk ends.
+  assert.equal(walk.walkAt([], { run: run.id, position: 3 }), undefined);
+});
+
 test("stepping through a walk says what happened, what happens and what is to come", () => {
   const studio = STUDIO_FIXTURES["6_ready_to_agree"].studio;
   const [run] = walk.traceRuns(studio, "auto_triage_and_rollback");
@@ -256,12 +335,62 @@ test("the answer to a decision is what the server holds for it, whatever its sta
   assert.equal(decisions.answerState(studio, "another_decision"), undefined);
 });
 
+test("a decision and the review note it settles are linked from either side", () => {
+  const studio = structuredClone(STUDIO_FIXTURES["6_ready_to_agree"].studio);
+  const [decision] = studio.decisions;
+  const note = studio.skeptic_findings.find((finding) => finding.id === "finding_01");
+  const other = studio.skeptic_findings.find((finding) => finding.id === "finding_02");
+  assert.equal(decisions.addresses(decision, note), true);
+  assert.equal(decisions.addresses(decision, other), false);
+  // Either side alone is enough.
+  assert.equal(decisions.addresses({ ...decision, addresses_finding_id: undefined }, note), true);
+  assert.equal(decisions.addresses(decision, { ...note, addressed_by_decision_key: undefined }), true);
+  assert.equal(decisions.addresses({ ...decision, addresses_finding_id: undefined }, { ...note, addressed_by_decision_key: undefined }), false);
+});
+
+test("the answer form starts from the answer the server holds", () => {
+  const [decision] = STUDIO_FIXTURES["6_ready_to_agree"].studio.decisions;
+  const label = decision.options[0].label;
+  assert.deepEqual(decisions.pickedFrom(decision, undefined), { own: false, words: "" });
+  assert.deepEqual(decisions.pickedFrom(decision, label), { choice: label, own: false, words: "" });
+  // An answer that is not one of the options is the user's own words.
+  assert.deepEqual(decisions.pickedFrom(decision, "Ask the release manager"), { own: true, words: "Ask the release manager" });
+});
+
+test("a replaced answer says what replaced it", () => {
+  const studio = structuredClone(STUDIO_FIXTURES["6_ready_to_agree"].studio);
+  const state = { ...studio.decision_answers[0], status: "superseded" };
+  assert.equal(decisions.replacedBy(studio, state), undefined);
+  // The server names a later decision by its key: the panel shows its question.
+  studio.decisions.push({ ...studio.decisions[0], key: "rollback_window", prompt: "How old may a canary be to roll back by itself?" });
+  assert.equal(decisions.replacedBy(studio, { ...state, superseded_by: "rollback_window" }), "How old may a canary be to roll back by itself?");
+  // Or it describes the change that did it.
+  assert.equal(decisions.replacedBy(studio, { ...state, superseded_by: "Moved the rollback to the deploy controller" }), "Moved the rollback to the deploy controller");
+});
+
+test("a step says who does it and what it does through the contracts", () => {
+  const flow = STUDIO_FIXTURES["6_ready_to_agree"].studio.flows[0];
+  const cues = (key) => steps.stepCues(flow.steps.find((item) => item.key === key));
+  assert.deepEqual(cues("webhook_arrives"), ["Started by alert_webhook", "Calls intake.ingest_alert"]);
+  assert.deepEqual(cues("jobs_dispatched"), ["Hands over diff_recent_deploy", "Hands over scan_trace_anomalies"]);
+  assert.deepEqual(cues("diff_deploy_worker"), ["Runs diff_recent_deploy"]);
+  assert.deepEqual(cues("execute_rollback"), [
+    "Agent incident-commander",
+    "Calls commander.confirm_mitigation",
+    "Publishes mitigation.completed",
+  ]);
+  // A step goes by its sentence, or by its key while a draft has none.
+  assert.equal(steps.stepName({ key: "charge_card", summary: "The card is charged" }), "The card is charged");
+  assert.equal(steps.stepName({ key: "charge_card", summary: "" }), "charge_card");
+});
+
 test("a change asked on a step names the step and says what is asked", () => {
   const studio = STUDIO_FIXTURES["6_ready_to_agree"].studio;
   const flow = studio.flows[0];
   const step = flow.steps.find((item) => item.key === "incident_opened");
   const area = (key) => studio.areas.find((item) => item.key === key);
-  const target = { flowKey: flow.key, targetKind: "step", targetKey: "incident_opened" };
+  // The key of a step is unique only inside its flow: the target names both.
+  const target = { flowKey: flow.key, targetKind: "step", targetKey: "auto_triage_and_rollback/incident_opened" };
 
   assert.deepEqual(gestures.renameStep(flow.key, step, "Incident opened and paged"), {
     ...target,
@@ -290,6 +419,12 @@ test("a change asked on a step names the step and says what is asked", () => {
     gesture: "split_area_to_service",
     text: "Give the area \u201cSignal Correlation\u201d a service of its own.",
   });
+
+  // A step that has no sentence yet is named by its key among all flows.
+  assert.equal(
+    gestures.deleteStep(flow.key, { ...step, summary: "" }).text,
+    "Delete the step auto_triage_and_rollback/incident_opened."
+  );
 });
 
 test("moving a step to an area of another service says which services it crosses", () => {
@@ -300,12 +435,15 @@ test("moving a step to an area of another service says which services it crosses
   assert.deepEqual(gestures.crossing(studio, step, "signal_correlation"), { from: "Incident Intake", to: "Signal Correlator" });
   const moved = gestures.moveStep(studio, flow.key, step, correlation);
   assert.equal(moved.gesture, "move_to_service");
-  assert.match(moved.text, /to the area \u201cSignal Correlation\u201d, which moves it from Incident Intake to Signal Correlator\.$/);
+  assert.match(
+    moved.text,
+    /to the area \u201cSignal Correlation\u201d \(signal_correlation\), which moves it from Incident Intake to Signal Correlator\.$/
+  );
 
   // A second area of the same service: the step stays in its service.
   studio.areas.push({ key: "timeline", title: "Live Timeline", owned_state: [], container_key: "intake" });
   assert.equal(gestures.crossing(studio, step, "timeline"), undefined);
   const within = gestures.moveStep(studio, flow.key, step, studio.areas.at(-1));
   assert.equal(within.gesture, "move_to_area");
-  assert.match(within.text, /to the area \u201cLive Timeline\u201d\.$/);
+  assert.match(within.text, /to the area \u201cLive Timeline\u201d \(timeline\)\.$/);
 });

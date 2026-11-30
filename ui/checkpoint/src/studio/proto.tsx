@@ -19,10 +19,18 @@ interface StudioProto {
   errors: string[];
   // actions lists the actions the user asked for, in order.
   actions: string[];
+  // hold makes the page keep each answer and each change it is handed
+  // without saying whether it was taken, as a server that has not replied.
+  hold: boolean;
+  // settle replies for the oldest answer or change the page keeps: it was
+  // taken, or it was refused for the given reason.
+  settle(refusal?: string): void;
 }
 
 const errors: string[] = [];
 const actions: string[] = [];
+// kept holds the replies the page owes while it holds.
+const kept: Array<{ taken: () => void; refused: (reason: Error) => void }> = [];
 window.addEventListener("error", (event) => errors.push(event.message));
 window.addEventListener("unhandledrejection", (event) => errors.push(String(event.reason)));
 
@@ -35,9 +43,30 @@ const root = createRoot(container, {
   onCaughtError: (error) => errors.push(String(error)),
 });
 
+// handed records an action the page was handed. While the page holds, it
+// returns a promise that settle settles.
+function handed(action: string): Promise<void> | void {
+  actions.push(action);
+  if (studioProto.hold) {
+    return new Promise<void>((taken, refused) => kept.push({ taken, refused }));
+  }
+}
+
 const studioProto: StudioProto = {
   errors,
   actions,
+  hold: false,
+  settle(refusal) {
+    const reply = kept.shift();
+    if (reply === undefined) {
+      throw new Error("the Studio test page keeps no answer or change to settle");
+    }
+    if (refusal === undefined) {
+      reply.taken();
+    } else {
+      reply.refused(new Error(refusal));
+    }
+  },
   mount(fixtureText) {
     const started = performance.now();
     const raw: unknown = JSON.parse(fixtureText);
@@ -51,9 +80,9 @@ const studioProto: StudioProto = {
           onPrimaryAction={(action) => actions.push("primary:" + action.kind)}
           onOpenWorkstreams={() => actions.push("workstreams")}
           onStartChange={(goal) => actions.push("start:" + goal)}
-          onAnswerDecision={(decision, answer) => actions.push("answer:" + decision.key + ":" + answer)}
+          onAnswerDecision={(decision, answer) => handed("answer:" + decision.key + ":" + answer)}
           onGesture={(gesture) =>
-            actions.push(["gesture", gesture.gesture, gesture.targetKind, gesture.targetKey, gesture.text].join(":"))
+            handed(["gesture", gesture.gesture, gesture.targetKind, gesture.targetKey, gesture.text].join(":"))
           }
         />
       );

@@ -19,10 +19,12 @@ import {
   type Status,
   type StudioSubject,
   lifecycle,
+  openDecisions,
   primaryAction,
   status,
   subjectBadge,
   teamSize,
+  unsettledReviewNotes,
 } from "./studio-model";
 import { FlowsView } from "./flows-view";
 import type { StudioGesture } from "./gestures";
@@ -62,11 +64,15 @@ export interface StudioFrameProps {
   // onStartChange runs when the user submits the first goal of a project.
   onStartChange?: (goal: string) => void;
   // onAnswerDecision runs when the user answers a decision of the design,
-  // with the label of the option chosen or the user's own words.
-  onAnswerDecision?: (decision: StudioDecisionItem, answer: string) => void;
+  // with the label of the option chosen or the user's own words. It may
+  // return a promise that settles when the server took or refused the
+  // answer; a rejection's message is shown to the user.
+  onAnswerDecision?: (decision: StudioDecisionItem, answer: string) => Promise<void> | void;
   // onGesture runs when the user asks for a change on a step of a flow or
-  // on its area; the page hands it to the Architect.
-  onGesture?: (gesture: StudioGesture) => void;
+  // on its area; the page hands it to the Architect. It may return a
+  // promise; a rejection's message is shown to the user as why the change
+  // was not sent.
+  onGesture?: (gesture: StudioGesture) => Promise<void> | void;
 }
 
 // StudioFrame renders the Studio for one subject.
@@ -80,6 +86,8 @@ export function StudioFrame({
   onGesture,
 }: StudioFrameProps) {
   const [view, setView] = useState<StudioView>("flows");
+  // flowKey is the flow the Flows view shows; the first flow while undefined.
+  const [flowKey, setFlowKey] = useState<string | undefined>(undefined);
   const [split, setSplit] = useState(false);
   const [railOpen, setRailOpen] = useState(true);
   const [surface, setSurface] = useState<StudioSurface>("design");
@@ -116,8 +124,14 @@ export function StudioFrame({
   };
 
   // showDecisions opens the Flows view on the first decision awaiting the
-  // user and moves the keyboard to it.
+  // user and moves the keyboard to it. A review note that needs a decision
+  // shows above every flow; a decision shows with its flow, so the view
+  // turns to the flow of the first open decision when no note comes first.
   const showDecisions = useCallback(() => {
+    const decision = openDecisions(subject.studio)[0];
+    if (unsettledReviewNotes(subject.studio).length === 0 && decision !== undefined) {
+      setFlowKey(decision.flow_key);
+    }
     setView("flows");
     setSplit(false);
     setSurface("design");
@@ -129,7 +143,7 @@ export function StudioFrame({
         first.focus();
       }
     });
-  }, []);
+  }, [subject.studio]);
 
   const panes: readonly StudioView[] = splitOn ? SPLIT_VIEWS : [view];
   const change = subject.change;
@@ -215,6 +229,8 @@ export function StudioFrame({
                   view={pane}
                   subject={subject}
                   labelled={splitOn}
+                  flowKey={flowKey}
+                  onChooseFlow={setFlowKey}
                   onAnswerDecision={onAnswerDecision}
                   onGesture={onGesture}
                 />
@@ -525,14 +541,18 @@ function ViewPane({
   view,
   subject,
   labelled,
+  flowKey,
+  onChooseFlow,
   onAnswerDecision,
   onGesture,
 }: {
   view: StudioView;
   subject: StudioSubject;
   labelled: boolean;
-  onAnswerDecision?: (decision: StudioDecisionItem, answer: string) => void;
-  onGesture?: (gesture: StudioGesture) => void;
+  flowKey: string | undefined;
+  onChooseFlow: (flowKey: string) => void;
+  onAnswerDecision?: (decision: StudioDecisionItem, answer: string) => Promise<void> | void;
+  onGesture?: (gesture: StudioGesture) => Promise<void> | void;
 }) {
   const label = VIEW_TITLES.find(([name]) => name === view)?.[1] ?? "";
   return (
@@ -548,7 +568,13 @@ function ViewPane({
     >
       {labelled && <h2 className="studio-pane-title">{label}</h2>}
       {view === "flows" && (
-        <FlowsView studio={subject.studio} onAnswerDecision={onAnswerDecision} onGesture={onGesture} />
+        <FlowsView
+          studio={subject.studio}
+          flowKey={flowKey}
+          onChooseFlow={onChooseFlow}
+          onAnswerDecision={onAnswerDecision}
+          onGesture={onGesture}
+        />
       )}
       {view === "system" && <SystemOutline studio={subject.studio} />}
       {view === "doc" && <DesignDocOutline studio={subject.studio} />}

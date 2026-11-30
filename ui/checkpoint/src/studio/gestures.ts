@@ -5,6 +5,7 @@
 // that names the step or area by key, and the Architect changes the design.
 
 import type { StudioAreaItem, StudioFlowStepItem, StudioKeyContext, StudioSnapshotResult } from "../types";
+import { stepName } from "./steps";
 
 // GestureKind names what the user asks for.
 export type GestureKind = NonNullable<StudioKeyContext["gesture"]>;
@@ -14,6 +15,9 @@ export type GestureKind = NonNullable<StudioKeyContext["gesture"]>;
 export interface StudioGesture {
   readonly flowKey: string;
   readonly targetKind: "step" | "area";
+  // targetKey names the target. A step is named by the key of its flow, a
+  // slash and its own key ("checkout/charge_card"), because the key of a
+  // step is unique only inside its flow; an area is named by its key.
   readonly targetKey: string;
   readonly gesture: GestureKind;
   readonly text: string;
@@ -40,14 +44,26 @@ export function crossing(studio: StudioSnapshotResult, step: StudioFlowStepItem,
   return { from: title(from), to: title(to) };
 }
 
+// stepTarget returns the key that names a step among all the flows.
+export function stepTarget(flowKey: string, step: StudioFlowStepItem): string {
+  return flowKey + "/" + step.key;
+}
+
+// theStep names a step in the words of an instruction: by its sentence in
+// quotes, or by the key that names it among all the flows while it has no
+// sentence yet.
+function theStep(flowKey: string, step: StudioFlowStepItem): string {
+  return step.summary !== "" ? "the step “" + stepName(step) + "”" : "the step " + stepTarget(flowKey, step);
+}
+
 // addStepAfter asks for a new step after the given one.
 export function addStepAfter(flowKey: string, step: StudioFlowStepItem, what: string): StudioGesture {
   return {
     flowKey,
     targetKind: "step",
-    targetKey: step.key,
+    targetKey: stepTarget(flowKey, step),
     gesture: "add_step",
-    text: "After the step “" + step.summary + "”, add a step: " + what,
+    text: "After " + theStep(flowKey, step) + ", add a step: " + what,
   };
 }
 
@@ -56,9 +72,9 @@ export function renameStep(flowKey: string, step: StudioFlowStepItem, wording: s
   return {
     flowKey,
     targetKind: "step",
-    targetKey: step.key,
+    targetKey: stepTarget(flowKey, step),
     gesture: "rename",
-    text: "Reword the step “" + step.summary + "” as: " + wording,
+    text: "Reword " + theStep(flowKey, step) + " as: " + wording,
   };
 }
 
@@ -67,15 +83,15 @@ export function deleteStep(flowKey: string, step: StudioFlowStepItem): StudioGes
   return {
     flowKey,
     targetKind: "step",
-    targetKey: step.key,
+    targetKey: stepTarget(flowKey, step),
     gesture: "delete",
-    text: "Delete the step “" + step.summary + "”.",
+    text: "Delete " + theStep(flowKey, step) + ".",
   };
 }
 
-// moveStep asks for a step to move to another area. Moving to an area of
-// another service is a different request: it needs a contract between the
-// two services.
+// moveStep asks for a step to move to another area, which the words name by
+// its title and its key. Moving to an area of another service is a different
+// request: it needs a contract between the two services.
 export function moveStep(
   studio: StudioSnapshotResult,
   flowKey: string,
@@ -86,14 +102,16 @@ export function moveStep(
   return {
     flowKey,
     targetKind: "step",
-    targetKey: step.key,
+    targetKey: stepTarget(flowKey, step),
     gesture: crosses === undefined ? "move_to_area" : "move_to_service",
     text:
-      "Move the step “" +
-      step.summary +
-      "” to the area “" +
+      "Move " +
+      theStep(flowKey, step) +
+      " to the area “" +
       area.title +
-      "”" +
+      "” (" +
+      area.key +
+      ")" +
       (crosses === undefined ? "." : ", which moves it from " + crosses.from + " to " + crosses.to + "."),
   };
 }
@@ -111,5 +129,5 @@ export function splitArea(flowKey: string, area: StudioAreaItem): StudioGesture 
 
 // askAbout sends the Architect the user's own words about a step.
 export function askAbout(flowKey: string, step: StudioFlowStepItem, question: string): StudioGesture {
-  return { flowKey, targetKind: "step", targetKey: step.key, gesture: "ask_architect", text: question };
+  return { flowKey, targetKind: "step", targetKey: stepTarget(flowKey, step), gesture: "ask_architect", text: question };
 }
