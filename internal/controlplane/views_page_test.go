@@ -838,8 +838,8 @@ page.close();
 // Maximize/Split view toggle + Escape + keyboard resize without extra
 // localStorage keys, ArrowUp/ArrowDown shell-style history preserving the
 // unsent live edit, + Attach menu (context + file upload with empty text),
-// path-scrubbed attachment pills, live wave-dots activity row, and GFM
-// rendering.
+// path-scrubbed attachment pills, live wave-dots activity row, GFM
+// rendering, and which revisions end the wait for the Architect's reply.
 func TestViewsPageConversationUX(t *testing.T) {
 	t.Parallel()
 	team := &teamServiceFixture{
@@ -927,6 +927,44 @@ func TestViewsPageConversationUX(t *testing.T) {
 			SentAtMs:   int64(1700000000000 + nextSeq*1000),
 		})
 		team.mu.Unlock()
+	})
+	// The user's own Agree, Decline and adoption of chg-chat's proposal,
+	// made outside the page under test (as from another tab): that page
+	// learns of them only from its list of changes.
+	user := WithPrincipal(context.Background(), Principal{ID: pageOwner, CallerID: pageUserID, Kind: CallerUser})
+	agree := func(revision string, questions []*genhighbay.AmbiguityQuestion, examples []*genhighbay.ExampleItem) {
+		answers := make(map[string]string, len(questions))
+		for _, q := range questions {
+			if assert.NotNil(t, q.DraftOption, "chg-chat's question has no draft option to agree to") {
+				answers[q.ID] = *q.DraftOption
+			}
+		}
+		_, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+			ChangeID: "chg-chat", RequestRevision: revision, Answers: answers, Examples: examples,
+		})
+		assert.NoError(t, err, "the user could not agree to chg-chat")
+	}
+	ps.act("agree", func() {
+		card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: "chg-chat"})
+		if assert.NoError(t, err) {
+			agree(card.RequestRevision, card.Ambiguities, card.Examples)
+		}
+	})
+	ps.act("adopt", func() {
+		card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: "chg-chat"})
+		if assert.NoError(t, err) && assert.NotNil(t, card.ProposedRevision, "chg-chat has no proposal to adopt") {
+			proposal := card.ProposedRevision
+			agree(proposal.RequestRevision, proposal.Ambiguities, proposal.Examples)
+		}
+	})
+	ps.act("decline", func() {
+		card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: "chg-chat"})
+		if assert.NoError(t, err) && assert.NotNil(t, card.ProposedRevision, "chg-chat has no proposal to decline") {
+			_, err = cp.DeclineRevision(user, &genhighbay.DeclineRevisionPayload{
+				ChangeID: "chg-chat", RequestRevision: card.ProposedRevision.RequestRevision,
+			})
+			assert.NoError(t, err, "the user could not decline chg-chat's proposal")
+		}
 	})
 
 	runPageScript(t, ps, nil, viewsPageScriptHelpers+`
@@ -1161,6 +1199,72 @@ await until(
     Boolean(page.$(".highbay-md-table")) &&
     Boolean(page.$(".highbay-md-code-block")),
   "Architect reply did not clear live activity row or render GFM table and code block"
+);
+
+// 6. Only the Architect's answer ends the wait for it. The user's own
+// Agree, Decline and adoption of a proposal change chg-chat's revisions
+// too, and leave "Preparing reply" in place; a proposal the Architect
+// saves beside the agreed change ends it.
+// lastListed returns where the page's last answered list read is among its
+// requests, and the changes that read lists.
+const lastListed = () => {
+  for (let i = page.requests.length - 1; i >= 0; i--) {
+    const r = page.requests[i];
+    if (r.method === "GET" && r.path === "/changes" && r.status === 200) {
+      return { index: i, changes: JSON.parse(r.answer).changes };
+    }
+  }
+  return null;
+};
+// handled reports whether the page has handled its last list read and
+// listed accepts chg-chat (and the whole list) in it: after each list read
+// the page makes the Studio read its subject again, so a Studio read sent
+// after the list read shows the page went past where it ends the wait.
+const handled = (listed) => {
+  const last = lastListed();
+  return (
+    last !== null &&
+    listed(last.changes.find((c) => c.change_id === "chg-chat"), last.changes) &&
+    page.requests.slice(last.index + 1).some((r) => r.path === "/studio/snapshot")
+  );
+};
+// chg-chat-ping, proposed above, is a new change; the page reads it before
+// the next message, so that it does not end the wait for that reply.
+await until(
+  () => handled((chat, changes) => changes.some((c) => c.change_id === "chg-chat-ping")),
+  "the page did not read the list after chg-chat-ping"
+);
+const preparing = () => page.text("#highbay-conversation-activity").includes("Preparing reply");
+const awaitReply = async (text) => {
+  await sendPrompt(text);
+  await until(preparing, "the page did not wait for the Architect's reply to " + JSON.stringify(text));
+};
+const stillPreparing = async (listed, what) => {
+  await until(() => handled(listed), "the page did not read the list after " + what);
+  expect(preparing(), what + " ended the wait for the Architect's reply");
+};
+const proposalEndsWait = async (outcome) => {
+  await revise(await readCard("chg-chat"), "Retry refund approvals with backoff.", outcome);
+  await until(
+    () => handled((c) => c.proposed_revision !== undefined) && !page.$("#highbay-conversation-activity"),
+    "a proposal the Architect saved did not end the wait for its reply"
+  );
+};
+
+await awaitReply("Agree to it once the plan reads right.");
+await control(origin, "act", { key: "agree" });
+await stillPreparing((c) => c.status === "confirmed", "the user's Agree");
+await proposalEndsWait("Manager approval");
+await awaitReply("Is the manager step needed?");
+await control(origin, "act", { key: "decline" });
+await stillPreparing((c) => c.status === "confirmed" && c.proposed_revision === undefined, "declining the proposal");
+await proposalEndsWait("Manager approval within a day");
+await awaitReply("Keep the latest plan.");
+const agreed = lastListed().changes.find((c) => c.change_id === "chg-chat").request_revision;
+await control(origin, "act", { key: "adopt" });
+await stillPreparing(
+  (c) => c.status === "confirmed" && c.proposed_revision === undefined && c.request_revision !== agreed,
+  "adopting the proposal"
 );
 page.close();
 `)
