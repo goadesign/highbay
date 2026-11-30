@@ -328,6 +328,7 @@ func TestWriteBaselineLayoutConcurrentAndUntrackedSafety(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		testBeforePublishBaselineLayout = nil
+		testBeforeExchangeBaselineLayout = nil
 		require.NoError(t, cp.Close())
 	})
 	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
@@ -402,7 +403,42 @@ func TestWriteBaselineLayoutConcurrentAndUntrackedSafety(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, replacedEdit, string(raw))
 
-	// 5. Restoring clean committed content allows WriteBaselineLayout to publish cleanly.
+	// 5. Concurrent modification (both in-place and atomic rename) AFTER the
+	// directory-FD pre-check and immediately before swap is caught via
+	// renameat.Exchange without losing the concurrent edit or leaving temp files.
+	require.NoError(t, os.WriteFile(layoutFile, []byte(trackedClean), 0o600))
+	postCheckInPlace := "{\n  \"containers\": {\n    \"intake\": {\"x\": 666, \"y\": 666}\n  }\n}\n"
+	testBeforeExchangeBaselineLayout = func() {
+		assert.NoError(t, os.WriteFile(layoutFile, []byte(postCheckInPlace), 0o600))
+	}
+	_, err = cp.WriteBaselineLayout(userCtx)
+	testBeforeExchangeBaselineLayout = nil
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "dirty_worktree", svcErr.GoaErrorName())
+	raw, err = os.ReadFile(layoutFile)
+	require.NoError(t, err)
+	assert.Equal(t, postCheckInPlace, string(raw))
+
+	require.NoError(t, os.WriteFile(layoutFile, []byte(trackedClean), 0o600))
+	postCheckReplaced := "{\n  \"containers\": {\n    \"intake\": {\"x\": 888, \"y\": 888}\n  }\n}\n"
+	testBeforeExchangeBaselineLayout = func() {
+		tmp := layoutFile + ".postcheck-tmp"
+		if assert.NoError(t, os.WriteFile(tmp, []byte(postCheckReplaced), 0o600)) {
+			assert.NoError(t, os.Rename(tmp, layoutFile))
+		}
+	}
+	_, err = cp.WriteBaselineLayout(userCtx)
+	testBeforeExchangeBaselineLayout = nil
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "dirty_worktree", svcErr.GoaErrorName())
+	raw, err = os.ReadFile(layoutFile)
+	require.NoError(t, err)
+	assert.Equal(t, postCheckReplaced, string(raw))
+	dirEntries, err := os.ReadDir(filepath.Dir(layoutFile))
+	require.NoError(t, err)
+	assert.Len(t, dirEntries, 1)
+
+	// 6. Restoring clean committed content allows WriteBaselineLayout to publish cleanly.
 	require.NoError(t, os.WriteFile(layoutFile, []byte(trackedClean), 0o600))
 	written, err := cp.WriteBaselineLayout(userCtx)
 	require.NoError(t, err)
