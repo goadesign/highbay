@@ -29,9 +29,10 @@ const viewsPageScriptHelpers = `
 function shows(page, subject) {
   return page.$('.studio[data-subject="' + subject + '"]') !== null;
 }
-// openChange opens changeId from the Studio's Workstreams drawer and waits
-// until the Studio shows it.
+// openChange opens changeId from the Studio's Workstreams drawer, once the
+// Studio offers it, and waits until the Studio shows the change.
 async function openChange(page, changeId) {
+  await until(() => page.$(".studio-workstreams"), "the Studio offered no Workstreams to open " + changeId + " from");
   if (!page.$(".studio-workstreams-drawer")) {
     page.$(".studio-workstreams").click();
   }

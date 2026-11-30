@@ -13,224 +13,185 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 )
 
-// TestViewsPageFindsOpensAndConfirmsChanges walks Moment-0 welcome, live
-// initialization progress, auto-opening the first Change Card, the 5-column
-// Kanban Board, question folding and draft-option switching, inline example
-// editing, conditional Keeps working, Agree, and Up next queue controls.
-func TestViewsPageFindsOpensAndConfirmsChanges(t *testing.T) {
+// studioPageScriptHelpers defines the JavaScript the Studio's page tests
+// share: proposing a Change Card that adopts the Studio design the test
+// seeded (input.op names its refresh operation), and listing the build
+// queue as the Workstreams drawer shows it.
+const studioPageScriptHelpers = `
+async function proposeStudio(changeId, summary) {
+  const out = await api(origin, "POST", "/changes/propose", {
+    change_id: changeId,
+    prompt: summary,
+    story_refresh_op_id: input.op,
+    analysis: {
+      summary,
+      ambiguities: [],
+      examples: [{
+        scenario: "Confirmed rollback executes after alert correlation",
+        input_summary: "5xx spike webhook and responder confirmation",
+        expected_outcome: "The canary is rolled back",
+        verification_kind: "deterministic",
+      }],
+      preserved_behaviors: [],
+    },
+  }, input.guide);
+  expect(out.status === 200, "guide could not propose " + changeId + ": " + JSON.stringify(out));
+  return out.body;
+}
+function queued(page) {
+  return page.$$(".studio-workstreams-drawer .studio-change")
+    .filter((row) => row.querySelector(".studio-queue-out"))
+    .map((row) => row.dataset.changeId);
+}
+`
+
+// agreeableStudioDesign returns a Studio design with nothing left to decide
+// and each service's specification written, which a Change Card adopting it
+// can be agreed to at once. Its outcome step takes a declared step kind
+// ("reaction"): the page refuses a snapshot whose step kind its contract
+// does not declare.
+func agreeableStudioDesign() *designeval.SystemEvaluation {
+	design := baseStudioSystemEval()
+	design.Decisions = nil
+	for _, contract := range design.ServiceContracts {
+		doc := "docs/design/" + contract.ServiceKey + ".md"
+		contract.DocFile = &doc
+	}
+	for _, flow := range design.Flows {
+		for _, step := range flow.Steps {
+			if step.Kind == "outcome" {
+				step.Kind = "reaction"
+			}
+		}
+	}
+	return design
+}
+
+// TestViewsPageWelcomesOpensAndAgrees walks the Studio from an empty project:
+// the welcome with the initializer's live progress, the first Change Card
+// opened as soon as it is proposed (and on a page opened afterwards), a
+// second one opened from Workstreams, Agree on each while the Skeptic's
+// review still runs (the card's revision and examples, waiving only that
+// review, busy while it runs), and the build queue reordered and shortened
+// from Workstreams.
+func TestViewsPageWelcomesOpensAndAgrees(t *testing.T) {
 	cp := pageControlPlane(t, Options{})
 	ps := startPageServer(t, cp)
 	resolving, generating := "Resolving the service's Go modules", "Generating the service's code"
 	ps.act("resolving", func() { cp.initPhase.Store(&resolving) })
 	ps.act("generating", func() { cp.initPhase.Store(&generating) })
 	ps.act("initialized", func() { cp.initPhase.Store(nil) })
-	runPageScript(t, ps, nil, viewsPageScriptHelpers+`
+	op := strings.Repeat("a1", 16)
+	ps.act("drafted", func() { seedStudioRefreshOp(t, cp, pageOwner, op, "agree", agreeableStudioDesign()) })
+	runPageScript(t, ps, map[string]any{"op": op}, viewsPageScriptHelpers+studioPageScriptHelpers+`
 const page = await openPage(origin, { link: input.link });
-await until(() => page.$("#highbay-draft-workspace"), "empty project did not render the welcome workspace");
+await until(() => page.$(".studio-welcome"), "empty project did not show the Studio's welcome");
 expect(
-  page.text("#highbay-welcome-heading") === "What would you like to build?",
-  "unexpected welcome heading: " + page.text("#highbay-welcome-heading")
+  page.text(".studio-welcome-title") === "What should this system do?",
+  "unexpected welcome heading: " + page.text(".studio-welcome-title")
 );
 expect(page.win.location.href === origin + "/views", "the link stayed in the address: " + page.win.location.href);
 
+// The initializer's phases are announced as they change, then cleared.
 await control(origin, "act", { key: "resolving" });
 await until(
-  () => page.$("#highbay-draft-progress") && page.text("#highbay-draft-progress").includes("Resolving the service's Go modules"),
-  "the waiting page did not show initializer progress"
+  () => page.$(".studio-welcome-progress") && page.text(".studio-welcome-progress").includes("Resolving the service's Go modules"),
+  "the welcome did not show initializer progress"
 );
-expect(
-  page.$("#highbay-draft-progress").getAttribute("role") === "status",
-  "initializer progress was not announced as status"
-);
+expect(page.$(".studio-welcome-progress").getAttribute("role") === "status", "initializer progress was not announced as status");
 await control(origin, "act", { key: "generating" });
 await until(
-  () => page.text("#highbay-draft-progress").includes("Generating the service's code"),
+  () => page.text(".studio-welcome-progress").includes("Generating the service's code"),
   "the next initialization phase did not update live status"
 );
 await control(origin, "act", { key: "initialized" });
-await until(() => !page.$("#highbay-draft-progress"), "completion did not clear initialization status");
+await until(
+  () => !(page.$(".studio-welcome-progress")?.textContent.includes("Setting up the project")),
+  "completion did not clear initialization status"
+);
 expect(page.sent("POST", "/project/browser-session").length === 1, "clearing initialization replaced the browser session");
 
-const first = await propose("chg-first", "Route refunds to a manager.", "Auto-approved", {
-  examples: [
-    { scenario: "Refund under $50", input_summary: "$40 subtotal", expected_outcome: "Auto-approved", verification_kind: "deterministic" },
-    { scenario: "Courtesy note", input_summary: "Manager declines", expected_outcome: "Polite explanation", verification_kind: "model_judged" },
-  ],
-});
-await until(
-  () => page.$(".highbay-change-workspace")?.dataset.changeId === "chg-first",
-  "the first proposal did not open automatically"
-);
-expect(!page.$("#highbay-preserved-section"), "empty preserved_behaviors rendered Keeps working");
-expect(
-  page.text("#highbay-examples-section").includes("Judged by AI") &&
-    !page.text("#highbay-examples-section").includes("deterministic"),
-  "examples did not reserve badge for model_judged only"
-);
+// The first change opens as soon as the Architect proposes it, and a page
+// opened afterwards opens the only change directly.
+await control(origin, "act", { key: "drafted" });
+const first = await proposeStudio("chg-first", "Correlate paging alerts");
+await until(() => shows(page, "chg-first"), "the first proposal did not open automatically");
+const another = await openPage(origin, { storage: page.win.localStorage });
+await until(() => shows(another, "chg-first"), "a page opened on a project with one change did not open it directly");
+another.close();
 
-// Navigate to Board and verify 5 Kanban columns and second workstream.
-checkControl(page, page.$("#highbay-nav-changes"), "Board navigation button");
-page.$("#highbay-nav-changes").click();
-await until(() => page.$("#highbay-kanban-board"), "Board did not render");
-for (const col of ["planning", "up_next", "building", "ready_to_merge", "merged"]) {
-  expect(page.$("#highbay-kanban-col-" + col), "missing Kanban column " + col);
-}
-await propose("chg-second", "Hold refunds for review.", "Held", {
-  preserved_behaviors: ["Cross-tenant lookups return 404."],
-});
-await until(
-  () => page.$$("#highbay-kanban-col-planning .highbay-kanban-card").length === 2,
-  "second change did not appear in Planning"
-);
+// A second change is opened from Workstreams, and the first again.
+const second = await proposeStudio("chg-second", "Escalate unacknowledged pages");
+await openChange(page, "chg-second");
+await openChange(page, "chg-first");
 
-// Open chg-second to verify populated Keeps working, then switch to chg-first via top-bar tab.
-page.$("#highbay-open-change-chg-second").click();
+// With nothing left to decide while the Skeptic still reviews, Agree
+// without review confirms the revision on screen with the card's examples
+// and waives that review, busy while the request runs.
+const agree = () => page.$('.studio[data-subject="chg-first"] .studio-primary');
 await until(
-  () => page.$(".highbay-change-workspace")?.dataset.changeId === "chg-second",
-  "chg-second did not open"
+  () => agree() && agree().textContent === "Agree without review" && agree().getAttribute("aria-disabled") !== "true",
+  "Agree without review was not offered on a change whose review still runs"
 );
-expect(
-  page.$("#highbay-preserved-section") &&
-    page.text("#highbay-preserved-section").includes("Cross-tenant lookups return 404."),
-  "populated preserved_behaviors did not render Keeps working"
-);
-page.$("#highbay-tab-change-chg-first").click();
-await until(
-  () => page.$(".highbay-change-workspace")?.dataset.changeId === "chg-first",
-  "top-bar tab did not switch back to chg-first"
-);
-
-// Selecting non-draft option shows inline Updating plan… spinner and holds Agree; selecting draft_option cancels and folds cleanly.
-const qId = first.ambiguities[0].id;
-const nonDraft = page.$('[data-ambiguity-id="' + qId + '"][data-option="total_with_tax"]');
-const inPlan = page.$('[data-ambiguity-id="' + qId + '"][data-option="subtotal_only"]');
-expect(!page.text("#highbay-questions-section").includes("In the plan"), "In the plan badge was still shown");
-expect(
-  page.text("#highbay-plan-status-badge").includes("1 question left"),
-  "unanswered plan did not show 1 question left status"
-);
-nonDraft.click();
-await until(
-  () =>
-    page.$("#highbay-question-" + qId)?.dataset.updating === "true" &&
-    page.text("#highbay-plan-status-badge").includes("Updating plan") &&
-    page.$("#highbay-confirm-intent")?.disabled &&
-    !page.$("#highbay-ask-switch"),
-  "selecting non-draft option did not show inline Updating plan state with Agree disabled"
-);
-inPlan.click();
-await until(
-  () =>
-    page.$("#highbay-question-" + qId)?.classList.contains("highbay-question-folded") &&
-    page.text("#highbay-plan-status-badge").includes("Plan ready") &&
-    !page.$("#highbay-confirm-intent").disabled,
-  "answering with draft_option did not fold the question and mark Plan ready"
-);
-expect(page.sent("POST", "/team/messages").length === 0, "canceling back to draft_option before debounce sent unnecessary message");
-
-// Inline example validation & Agree confirmation.
-page.$("#highbay-toggle-pause").click();
-await until(
-  () => page.$("#highbay-toggle-pause")?.getAttribute("aria-pressed") === "true",
-  "Pause builds toggle did not arm"
-);
-const exId = first.examples[0].id;
-page.$("#highbay-edit-example-" + exId).click();
-await until(
-  () => page.$('input[data-example-id="' + exId + '"][data-field="expected_outcome"]'),
-  "inline example expected_outcome input did not open"
-);
-const outcomeInput = page.$('input[data-example-id="' + exId + '"][data-field="expected_outcome"]');
-page.type(outcomeInput, "   ");
-await until(
-  () => page.$("#highbay-confirm-intent").disabled,
-  "blank example expected_outcome left Agree enabled"
-);
-page.type(outcomeInput, "Auto-approved immediately");
-await until(
-  () => !page.$("#highbay-confirm-intent").disabled,
-  "valid example expected_outcome did not re-enable Agree"
-);
-
-checkControl(page, page.$("#highbay-confirm-intent"), "Agree button");
+checkControl(page, agree(), "Agree without review button");
 await control(origin, "hold", { key: "POST /changes/confirm" });
-page.$("#highbay-confirm-intent").click();
-expect(
-  page.$("#highbay-confirm-intent").disabled &&
-    page.text("#highbay-confirm-intent").includes("Agreeing"),
-  "Agree showed no busy state"
-);
+agree().click();
+await until(() => agree()?.getAttribute("aria-busy") === "true", "Agree showed no busy state");
 await control(origin, "release", { key: "POST /changes/confirm" });
-await until(() => !page.$("#highbay-agree-bar"), "Agree bar stayed visible after clean confirmation");
+await until(() => page.sent("POST", "/changes/confirm").some((r) => r.status === 200), "Agree was not taken");
+const sent = page.sent("POST", "/changes/confirm")[0].body;
+expect(
+  sent.change_id === "chg-first" &&
+    sent.request_revision === first.request_revision &&
+    JSON.stringify(sent.answers) === "{}" &&
+    JSON.stringify(sent.examples) === JSON.stringify(first.examples) &&
+    sent.waive_skeptic === true,
+  "Agree did not confirm the card's revision with its examples: " + JSON.stringify(sent)
+);
 const confirmed = await readCard("chg-first");
 expect(
   confirmed.status === "confirmed" && confirmed.confirmed_by === input.owner,
   "saved change did not record user confirmation: " + JSON.stringify(confirmed)
 );
-
-// Confirm chg-second too (builds start paused in pageControlPlane), then reorder Up next on Board.
-page.$("#highbay-tab-change-chg-second").click();
 await until(
-  () => page.$(".highbay-change-workspace")?.dataset.changeId === "chg-second",
-  "did not switch to chg-second"
+  () => page.$('.studio[data-subject="chg-first"][data-lifecycle="building"]'),
+  "the agreed change did not move on to its build"
 );
-const secondCard = await readCard("chg-second");
-page.$('[data-ambiguity-id="' + secondCard.ambiguities[0].id + '"][data-option="subtotal_only"]').click();
-await until(() => !page.$("#highbay-confirm-intent").disabled, "chg-second Agree did not enable");
-page.$("#highbay-confirm-intent").click();
-await until(() => !page.$("#highbay-agree-bar"), "chg-second did not confirm");
 
-page.$("#highbay-nav-changes").click();
+// The second change is agreed too; both wait in the build queue, which
+// Workstreams reorders and shortens.
+await openChange(page, "chg-second");
+const agreeSecond = () => page.$('.studio[data-subject="chg-second"] .studio-primary');
 await until(
-  () => page.$$("#highbay-kanban-col-up_next .highbay-kanban-card").length === 2,
-  "confirmed changes did not queue in Up next"
+  () => agreeSecond() && agreeSecond().textContent === "Agree without review" && agreeSecond().getAttribute("aria-disabled") !== "true",
+  "chg-second Agree did not enable"
 );
-const initialQueue = page.$$("#highbay-kanban-col-up_next .highbay-kanban-card").map((el) => el.dataset.changeId);
+agreeSecond().click();
+await until(() => page.sent("POST", "/changes/confirm").filter((r) => r.status === 200).length === 2, "chg-second did not confirm");
+page.$(".studio-workstreams").click();
+await until(
+  () => JSON.stringify(queued(page)) === JSON.stringify(["chg-first", "chg-second"]),
+  "agreed changes did not wait in the build queue in order: " + JSON.stringify(queued(page))
+);
+page.$('[aria-label="Move up: ' + second.summary + '"]').click();
+await until(
+  () => JSON.stringify(queued(page)) === JSON.stringify(["chg-second", "chg-first"]),
+  "Move up did not move chg-second first: " + JSON.stringify(queued(page))
+);
 expect(
-  JSON.stringify(initialQueue) === JSON.stringify(["chg-first", "chg-second"]),
-  "unexpected initial Up next order: " + JSON.stringify(initialQueue)
+  JSON.stringify(page.sent("PUT", "/builds/queue")[0].body.change_ids) === JSON.stringify(["chg-second", "chg-first"]),
+  "Move up sent the wrong queue: " + JSON.stringify(page.sent("PUT", "/builds/queue")[0].body)
 );
-page.$("#highbay-queue-up-chg-second").click();
+page.$('.studio-workstreams-drawer .studio-change[data-change-id="chg-first"] .studio-queue-out').click();
 await until(
   () =>
-    JSON.stringify(
-      page.$$("#highbay-kanban-col-up_next .highbay-kanban-card").map((el) => el.dataset.changeId)
-    ) === JSON.stringify(["chg-second", "chg-first"]),
-  "Up next reorder button did not move chg-second to #1"
+    JSON.stringify(queued(page)) === JSON.stringify(["chg-second"]) &&
+    page.$('.studio-workstreams-drawer .studio-change[data-change-id="chg-first"] .studio-queue-in'),
+  "Take out did not move chg-first to the agreed changes not queued"
 );
-page.$("#highbay-queue-hold-chg-first").click();
-await until(
-  () =>
-    page.$$("#highbay-kanban-col-up_next .highbay-kanban-card").length === 1 &&
-    page.$("#highbay-board-card-chg-first")?.dataset.column === "planning",
-  "Hold did not move chg-first back to Planning"
-);
-page.close();
-`)
-}
-
-// TestViewsPageOpensTheOnlyChangeDirectly opens a project with one saved change
-// directly on its Change Workspace while keeping Board accessible in the bar.
-func TestViewsPageOpensTheOnlyChangeDirectly(t *testing.T) {
-	cp := pageControlPlane(t, Options{})
-	guide := WithPrincipal(context.Background(), Principal{ID: pageOwner, CallerID: "guide", Kind: CallerGuide})
-	mustPropose(t, cp, guide, "chg-only", "Route refunds to a manager.", refundAnalysis("Route refunds to a manager."))
-	ps := startPageServer(t, cp)
-	runPageScript(t, ps, nil, viewsPageScriptHelpers+`
-const page = await openPage(origin, { link: input.link });
-await until(
-  () => page.$(".highbay-change-workspace")?.dataset.changeId === "chg-only",
-  "the single change did not open directly"
-);
-expect(!page.$("#highbay-kanban-board"), "the page showed the Board instead of the single change");
-expect(
-  page.$("#highbay-nav-changes") && page.$("#highbay-tab-change-chg-only")?.getAttribute("aria-current") === "page",
-  "Studio bar did not offer Board and mark the active change tab"
-);
-page.$("#highbay-nav-changes").click();
-await until(() => page.$("#highbay-board-card-chg-only"), "clicking Board did not show chg-only on the Board");
 page.close();
 `)
 }
@@ -238,8 +199,8 @@ page.close();
 // TestViewsPageRecoversIncompleteQueuedBuildSetup verifies that when an
 // automatic queued build saves open_build.json and then fails working-copy or
 // role setup (including when Builder remains registered in state "ended" from a
-// preceding build), the Change Workspace offers Retry build setup calling
-// start_build with replaces.
+// preceding build), the Studio offers Retry build setup, which calls
+// start_build replacing the open build.
 func TestViewsPageRecoversIncompleteQueuedBuildSetup(t *testing.T) {
 	cp := pageControlPlane(t, buildFixtureOptions(t, Options{}))
 	user := WithPrincipal(context.Background(), Principal{ID: pageOwner, CallerID: pageUserID, Kind: CallerUser})
@@ -277,15 +238,16 @@ await control(origin, "reply", {
 });
 const page = await openPage(origin, { link: input.link });
 await until(
-  () => page.$("#highbay-retry-build-setup") && !page.$("#highbay-retry-build-setup").disabled,
-  "Change Workspace did not offer Retry build setup when leftover Builder from Build 1 was ended"
+  () => shows(page, "chg-build-recover") && page.$(".studio-retry-setup") && !page.$(".studio-retry-setup").disabled,
+  "the Studio did not offer Retry build setup when leftover Builder from Build 1 was ended"
 );
+checkControl(page, page.$(".studio-retry-setup"), "Retry build setup");
 await control(origin, "reply", {
   key: "POST /changes/chg-build-recover/build",
   status: 200,
   body: { build: (await api(origin, "GET", "/changes/chg-build-recover/build", undefined, input.guide)).body.build },
 });
-page.$("#highbay-retry-build-setup").click();
+page.$(".studio-retry-setup").click();
 await until(
   () => page.sent("POST", "/changes/chg-build-recover/build").length === 1,
   "clicking Retry build setup did not call start_build"

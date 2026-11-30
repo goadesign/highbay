@@ -342,6 +342,20 @@ export function StudioFrame({
     }
   };
 
+  // pressable is true when the page gave the handler the bar's button needs:
+  // landing a change needs the evidence sheet's request, every other action
+  // its own.
+  const pressable = (pressed: PrimaryAction): boolean => {
+    switch (pressed.kind) {
+      case "approve_and_merge":
+        return onApproveAndMerge !== undefined;
+      case "merge":
+        return onMerge !== undefined;
+      default:
+        return barRequest(pressed) !== undefined;
+    }
+  };
+
   // pressBar runs what the bar's button does. Landing a change opens its
   // evidence, where the sheet sends the request; every other action sends
   // its request at once, and a refusal is said under the bar.
@@ -531,7 +545,7 @@ export function StudioFrame({
         )}
         <div className="studio-bar-end">
           <StatusText id={statusId} current={current} onShowDecisions={showDecisions} />
-          <PrimaryButton action={action} current={current} describedBy={statusId} busy={pressing.has(subjectId)} onPress={pressBar} />
+          <PrimaryButton action={action} current={current} describedBy={statusId} busy={pressing.has(subjectId)} onPress={pressable(action) ? pressBar : undefined} />
           {!single && (
             <Button
               ref={teamPillRef}

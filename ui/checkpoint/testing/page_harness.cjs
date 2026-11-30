@@ -180,9 +180,14 @@ async function openPage(origin, { link, hidden, storage, historyState, historyEn
     status: () => doc.getElementById("highbay-checkpoint-status").textContent,
     // sent returns the recorded requests to method and path, in order.
     sent: (method, pathname) => requests.filter((r) => r.method === method && r.path === pathname),
-    // type replaces a field's text and dispatches the input event a user's typing would.
+    // type replaces a field's text and dispatches the input event a user's
+    // typing would. It sets the text through the field's prototype, as the
+    // browser does when the user types: React compares the field's text
+    // with the one it last saw, and a text set on the element itself would
+    // look unchanged to it, so a field that listens only to onChange would
+    // never hear of it.
     type(element, value) {
-      element.value = value;
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value").set.call(element, value);
       element.dispatchEvent(new win.Event("input", { bubbles: true }));
     },
     // setHidden shows or hides the tab and dispatches visibilitychange.
