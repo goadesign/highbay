@@ -91,8 +91,13 @@ var Alerts = Service("alerts", func() {
 `),
 		external: `package design
 import . "goa.design/goa/v3/dsl"
+var Reading = Type("Reading", func(){
+  Meta("struct:pkg:path", "fixture_types")
+  Field(1,"value",String)
+  Required("value")
+})
 var _ = Service("metrics", func(){
-  Method("read",func(){ Result(func(){ Field(1,"value",String); Required("value") }); GRPC(func(){}) })
+  Method("read",func(){ Result(Reading); GRPC(func(){}) })
 })
 `,
 		intake: `package intake
@@ -174,7 +179,7 @@ import (
  "net/http"
  "github.com/goadesign/highbay/verify/suite"
  "goa.design/goa-ai/eval"
- genmetrics "example.com/design/eval/gen/metrics"
+ genfixturetypes "example.com/design/eval/gen/fixture_types"
  "goa.design/goa-ai/runtime/agent/model"
  "example.com/design/eval/gen/topology"
 )
@@ -184,7 +189,7 @@ func (s scripted) Complete(_ context.Context,in *model.Request)(*model.Response,
 }
 func (s scripted) Stream(context.Context,*model.Request)(model.Streamer,error){return nil,errors.New("unexpected stream")}
 type metrics struct{ value string }
-func (m *metrics) Read(context.Context) (*genmetrics.ReadResult,error) { return &genmetrics.ReadResult{Value:m.value},nil }
+func (m *metrics) Read(context.Context) (*genfixturetypes.Reading,error) { return &genfixturetypes.Reading{Value:m.value},nil }
 func LiveOptions() topology.ScenarioOptions { return topology.ScenarioOptions{Metrics:&metrics{value:"live"}} }
 func (h *Hooks) check(ctx context.Context, expected string) (_ eval.Result, retErr error) {
   fixture := &metrics{value:expected}
@@ -197,3 +202,25 @@ func (h *Hooks) check(ctx context.Context, expected string) (_ eval.Result, retE
 		liveEvidence: "model:intake/model:only-alerts/live",
 	}
 }
+
+// c4CompiledPulseService supplies the authored service package used to build
+// the generated Correlator command. The endpoint behavior belongs to the
+// native client probes. Here the actual command must type-check both a stream
+// reader and a worker pool and pass the dispatcher into this factory.
+const c4CompiledPulseService = `package correlator
+import (
+ "context"
+ "errors"
+
+ gencorrelator "example.com/incidents/gen/correlator"
+ jobmocks "example.com/incidents/services/correlator/clients/diagnostic_jobs/mocks"
+ streammocks "example.com/incidents/services/correlator/clients/incident_events/mocks"
+)
+type fixture struct{gencorrelator.Service}
+func New(_ context.Context, deps Dependencies) (gencorrelator.Service,func()error,error) {
+ if deps.DiagnosticJobsDispatcher == nil {return nil,nil,errors.New("missing diagnostic jobs dispatcher")}
+ deps.DiagnosticJobsRegisterWorker(&jobmocks.JobHandler{})
+ deps.IncidentEventsRegisterReader(&streammocks.Handler{})
+ return &fixture{},nil,nil
+}
+`

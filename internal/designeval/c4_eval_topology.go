@@ -23,7 +23,8 @@ type (
 		Services   []c4EvalCandidate // candidates in stable artifact key order
 		Fakes      []c4EvalExternal  // typed test fixtures needed by C4 calls
 		MCPRoutes  []c4EvalMCPRoute  // required values for authored MCP paths
-		HTTPFakes  bool              // at least one fake has an HTTP server
+		HTTPFakes  bool              // at least one HTTP fake needs a generated server
+		RawHTTP    bool              // an HTTP fake accepts a standard http.Handler
 		GRPCFakes  bool              // at least one fake has a gRPC server
 	}
 
@@ -64,6 +65,9 @@ import (
 	"context"
 	"errors"
 	"os"
+	{{- if .RawHTTP }}
+	"net/http"
+	{{- end }}
 	{{- if or .Fakes .MCPRoutes }}
 	"fmt"
 	{{- end }}
@@ -85,10 +89,12 @@ import (
 	goahttp "goa.design/goa/v3/http"
 	{{- end }}
 	{{- range .Fakes }}
+	{{- if .Import }}
 	{{ .Alias }} {{ printf "%q" .Import }}
 	{{ .WireAlias }} {{ printf "%q" .Wire }}
 	{{- if .GRPC }}
 	{{ .WireAlias }}pb {{ printf "%q" .Proto }}
+	{{- end }}
 	{{- end }}
 	{{- end }}
 )
@@ -107,7 +113,7 @@ type ScenarioOptions struct {
 	{{- end }}
 	{{- range .Fakes }}
 	// {{ .Field }} handles requests to {{ .Key }} during this scenario.
-	{{ .Field }} {{ .Alias }}.Service
+	{{ .Field }} {{ .FieldType }}
 	{{- end }}
 	{{- range .MCPRoutes }}
 	// {{ .Option }} supplies {{ .Target }}'s {{ .Parameter }} URL parameter.
@@ -122,7 +128,7 @@ type Scenario struct {
 	artifacts []eval.Artifact
 	{{- range .Fakes }}
 	// {{ .Field }} is the fixture supplied to the scenario.
-	{{ .Field }} {{ .Alias }}.Service
+	{{ .Field }} {{ .FieldType }}
 	{{- end }}
 }
 
@@ -233,14 +239,23 @@ func (h *Harness) start(ctx context.Context{{ if or .Temporal .Fakes .MCPRoutes 
 	{
 		fixture := options.{{ .Field }}
 		if fixture == nil { return nil, fmt.Errorf("external fixture %q is required", {{printf "%q" .Key}}) }
-		endpoints := {{ .Alias }}.NewEndpoints(fixture)
 		{{- if .HTTP }}
+		{{- if .Import }}
+		endpoints := {{ .Alias }}.{{ .Endpoints }}(fixture)
 		mux := goahttp.NewMuxer()
-		{{ .WireAlias }}.Mount(mux, {{ .WireAlias }}.{{ .Init }}(endpoints, mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, nil, nil))
+		{{ .WireAlias }}.{{ .Mount }}(mux, {{ .WireAlias }}.{{ .Init }}(endpoints, mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, nil, nil))
 		loopback, err := suite.StartScenarioHTTP(mux)
 		{{- else }}
+		loopback, err := suite.StartScenarioHTTP(fixture)
+		{{- end }}
+		{{- else }}
 		server := grpc.NewServer()
+		{{- if .Import }}
+		endpoints := {{ .Alias }}.{{ .Endpoints }}(fixture)
 		{{ .WireAlias }}pb.{{ .Register }}(server, {{ .WireAlias }}.{{ .Init }}(endpoints{{ .HandlerArgs }}))
+		{{- else }}
+		fixture(server)
+		{{- end }}
 		loopback, err := suite.StartScenarioGRPC(server)
 		{{- end }}
 		if err != nil { return nil, err }
@@ -302,7 +317,8 @@ func (t *c4Topology) evalTopologyFile(g *c4Generation, fakes map[string]c4EvalEx
 		fake := fakes[key]
 		optionNames.Unique(fake.Field)
 		data.Fakes = append(data.Fakes, fake)
-		data.HTTPFakes = data.HTTPFakes || fake.HTTP
+		data.HTTPFakes = data.HTTPFakes || fake.HTTP && fake.Import != ""
+		data.RawHTTP = data.RawHTTP || fake.HTTP && fake.Import == ""
 		data.GRPCFakes = data.GRPCFakes || fake.GRPC
 	}
 	routesByTarget, routes, err := g.planEvalMCPRoutes(optionNames)

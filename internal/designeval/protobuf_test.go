@@ -236,15 +236,29 @@ func verifyIncidentClients(t *testing.T, evaluator *Evaluator, redisExecutable s
 	target, err := os.OpenRoot(dir)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, target.Close()) })
-	_, err = genpublish.Publish(t.Context(), target, c4ClientTestOutputs(output))
+	commands := c4ClientTestOutputs(output)
+	for _, name := range []string{
+		"services/correlator/cmd/correlator/main.go",
+		"services/correlator/dependencies_gen.go",
+	} {
+		require.Contains(t, output, name)
+		commands[name] = output[name]
+	}
+	_, err = genpublish.Publish(t.Context(), target, commands)
 	require.NoError(t, err)
+	require.NoError(t, target.WriteFile("services/correlator/service.go", []byte(c4CompiledPulseService), 0o600))
+	rootDir, err := filepath.Abs("../..")
+	require.NoError(t, err)
+	manifest := files["go.mod"] + "\nrequire github.com/goadesign/highbay v0.0.0\nreplace github.com/goadesign/highbay => " + rootDir + "\n"
+	require.NoError(t, target.WriteFile("go.mod", []byte(manifest), 0o600))
 
 	require.NoError(t, target.Mkdir("proof", 0o750))
 	require.NoError(t, target.WriteFile("proof/clients_test.go", []byte(c4NativeConsumers), 0o600))
 	require.NoError(t, target.WriteFile("proof/pulse_test.go", []byte(c4NativePulseConsumer), 0o600))
-	compile := exec.CommandContext(t.Context(), "go", "test", "-mod=mod", "-timeout=40s", "./services/...", "./proof")
+	compile := exec.CommandContext(t.Context(), "go", "test", "-mod=readonly", "-timeout=45s", "./services/...", "./proof")
 	compile.Dir = dir
 	compile.Env = append(goEnv(), "GOWORK=off", "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
+	tidyC4Fixture(t, dir, compile.Env)
 	if redisExecutable != "" {
 		server, err := pulsedev.Start(t.Context(), redisExecutable, t.TempDir())
 		require.NoError(t, err)

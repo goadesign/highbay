@@ -667,6 +667,10 @@ started by verification.
 In a C4 test module, the generated `gen/topology` package starts an isolated
 copy of the services for each scenario. The test writer supplies fake handlers
 for outbound external relationships through `topology.ScenarioOptions`.
+Goa services in `eval/design/externals.go` give those fakes typed service
+interfaces. Without an authored fake service, the same option takes an
+`http.Handler` or a function that registers services with a
+`grpc.ServiceRegistrar`, depending on the relationship's transport.
 When a C4 MCP client calls a service whose MCP URL contains a required path
 parameter, the options also carry that parameter. For example, a call to
 Alerts at `/organizations/{organization}/mcp` uses
@@ -2626,8 +2630,9 @@ registry to route `draft_override` to the service that owns the prompt.
 
 - `GET /prompts` with header `X-Live-Target-Key: <key>` answers `200` with
   `{"prompt_ids": ["triage.system"]}`. Return `{"prompt_ids": []}` if the
-  service has no registered prompts. A service with no prompt endpoint can
-  answer `404`. The same prompt ID can occur in more than one service.
+  service has no registered prompts. Services without agents can omit the
+  prompt endpoint. The generated evaluator requires discovery to succeed for
+  each agent service. The same prompt ID can occur in more than one service.
 - `PUT /prompts/{prompt_id}` with body `{"template": "<Go text/template>"}`
   and header `X-Live-Target-Key: <key>` answers `200` with
   `{"prompt_id": "...", "version": "..."}`. The version is an opaque,

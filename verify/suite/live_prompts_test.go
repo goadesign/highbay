@@ -56,12 +56,16 @@ func TestDiscoverPromptIDs(t *testing.T) {
 		assert.ErrorAs(t, err, &unauthorized)
 	})
 
-	t.Run("unmounted endpoint is an empty registry", func(t *testing.T) {
+	t.Run("unmounted endpoint stops discovery", func(t *testing.T) {
 		host := httptest.NewServer(http.NotFoundHandler())
 		t.Cleanup(host.Close)
-		ids, err := DiscoverPromptIDs(t.Context(), host.URL, "run-key")
-		require.NoError(t, err)
-		assert.Equal(t, []string{}, ids)
+		_, err := DiscoverPromptIDs(t.Context(), host.URL, "run-key")
+		assert.ErrorContains(t, err, "404")
+	})
+
+	t.Run("empty key is refused before connecting", func(t *testing.T) {
+		_, err := DiscoverPromptIDs(t.Context(), "http://127.0.0.1:1", "")
+		assert.ErrorContains(t, err, "requires an authorization key")
 	})
 
 	t.Run("malformed registry stops discovery", func(t *testing.T) {

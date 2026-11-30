@@ -9,8 +9,10 @@ import (
 	"slices"
 	"strings"
 
+	mcpexpr "goa.design/goa-ai/expr/mcp"
 	"goa.design/goa/v3/codegen"
 	"goa.design/goa/v3/codegen/generator"
+	httpcodegen "goa.design/goa/v3/http/codegen"
 )
 
 type (
@@ -44,18 +46,37 @@ const c4ServiceCommandSource = `func main() {
 
 // run assembles the service before accepting traffic, then owns its shutdown.
 func run(ctx context.Context) (retErr error) {
-	var deps implementation.Dependencies
-	var cleanup []func() error
+	// Claim every socket before starting workers or opening application state.
+	httpListener, err := service.Listen(os.Getenv("HIGHBAY_HTTP_LISTENER_FD"), os.Getenv("HIGHBAY_HTTP_ADDR"))
+	if err != nil { return fmt.Errorf("listen for HTTP: %w", err) }
 	defer func() {
-		for i := len(cleanup)-1; i >= 0; i-- { retErr = errors.Join(retErr, cleanup[i]()) }
+		if err := httpListener.Close(); !errors.Is(err, net.ErrClosed) { retErr = errors.Join(retErr, err) }
+	}()
+	{{- if .GRPC }}
+	grpcListener, err := service.Listen(os.Getenv("HIGHBAY_GRPC_LISTENER_FD"), os.Getenv("HIGHBAY_GRPC_ADDR"))
+	if err != nil { return fmt.Errorf("listen for gRPC: %w", err) }
+	defer func() {
+		if err := grpcListener.Close(); !errors.Is(err, net.ErrClosed) { retErr = errors.Join(retErr, err) }
+	}()
+	{{- end }}
+
+	var deps implementation.Dependencies
+	var release func() error
+	var stopWorkers, closeDependencies []func() error
+	defer func() {
+		// Serving and stream readers stop before this defer. Workers drain
+		// while the application's state and downstream clients are usable.
+		for i := len(stopWorkers)-1; i >= 0; i-- { retErr = errors.Join(retErr, stopWorkers[i]()) }
+		if release != nil { retErr = errors.Join(retErr, release()) }
+		for i := len(closeDependencies)-1; i >= 0; i-- { retErr = errors.Join(retErr, closeDependencies[i]()) }
 	}()
 	config, err := clue.NewConfig(ctx, {{ printf "%q" .Key }}, "", nil, nil)
 	if err != nil { return err }
 	clue.ConfigureOpenTelemetry(ctx, config)
 	{{ .Init }}
-	{{ if .HasEndpoints }}app{{ else }}_{{ end }}, release, err := implementation.New(ctx, deps)
+	{{ if .HasEndpoints }}app{{ else }}_{{ end }}, releaser, err := implementation.New(ctx, deps)
 	if err != nil { return err }
-	cleanup = append(cleanup, release)
+	release = releaser
 	{{ .Prepare }}
 	{{- if .Agent }}
 	if err := deps.Runtime.Seal(ctx); err != nil { return err }
@@ -68,13 +89,7 @@ func run(ctx context.Context) (retErr error) {
 	{{- if .Agent }}
 	targetprompt.Mount(mux, os.Getenv("HIGHBAY_LIVE_TARGET_KEY"), deps.Runtime.PromptRegistry)
 	{{- end }}
-	httpListener, err := service.Listen(os.Getenv("HIGHBAY_HTTP_LISTENER_FD"), os.Getenv("HIGHBAY_HTTP_ADDR"))
-	if err != nil { return fmt.Errorf("listen for HTTP: %w", err) }
 	httpServer := &http.Server{Handler: otelhttp.NewHandler(mux, {{ printf "%q" .Key }}), ReadHeaderTimeout: 10*time.Second}
-	{{- if .GRPC }}
-	grpcListener, err := service.Listen(os.Getenv("HIGHBAY_GRPC_LISTENER_FD"), os.Getenv("HIGHBAY_GRPC_ADDR"))
-	if err != nil { return errors.Join(fmt.Errorf("listen for gRPC: %w", err), httpListener.Close()) }
-	{{- end }}
 
 	group, serving := errgroup.WithContext(ctx)
 	group.Go(func() error {
@@ -90,13 +105,26 @@ func run(ctx context.Context) (retErr error) {
 	{{ .Workers }}
 	group.Go(func() error {
 		<-serving.Done()
-		{{- if .GRPC }}
-		grpcServer.Stop()
-		{{- end }}
 		stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
-		if err := httpServer.Shutdown(stop); err != nil { return errors.Join(err, httpServer.Close()) }
-		return nil
+		{{- if .GRPC }}
+		drained := make(chan struct{})
+		go func() {
+			defer close(drained)
+			grpcServer.GracefulStop()
+		}()
+		{{- end }}
+		err := httpServer.Shutdown(stop)
+		if err != nil { err = errors.Join(err, httpServer.Close()) }
+		{{- if .GRPC }}
+		select {
+		case <-drained:
+		case <-stop.Done():
+			grpcServer.Stop()
+			err = errors.Join(err, fmt.Errorf("drain gRPC requests: %w", stop.Err()))
+		}
+		{{- end }}
+		return err
 	})
 	return group.Wait()
 }
@@ -152,10 +180,10 @@ func (g *c4Generation) planServiceCommand(plan *generator.Plan, node *c4ServiceT
 	module := path.Dir(genpkg)
 	service := plan.Service(g.root).Services().Services[node.key]
 	command := &c4ServiceCommand{
-		Key: node.key, Package: codegen.Goify(node.key, false), GRPC: node.grpc, Agent: node.agent,
+		Key: node.key, Package: service.PkgName, GRPC: node.grpc, Agent: node.agent,
 		HasEndpoints: node.http || node.grpc || node.jsonrpc || node.mcp,
 		imports: map[string]string{
-			"context": "context", "errors": "errors", "fmt": "fmt", "http": "net/http", "os": "os",
+			"context": "context", "errors": "errors", "fmt": "fmt", "net": "net", "http": "net/http", "os": "os",
 			"signal": "os/signal", "syscall": "syscall", "time": "time",
 			"clue": "goa.design/clue/clue", "health": "goa.design/clue/health", "goahttp": "goa.design/goa/v3/http",
 			"service": "github.com/goadesign/highbay/verify/service", "errgroup": "golang.org/x/sync/errgroup",
@@ -167,13 +195,19 @@ func (g *c4Generation) planServiceCommand(plan *generator.Plan, node *c4ServiceT
 	var mounts strings.Builder
 	if command.HasEndpoints {
 		command.imports["genservice"] = path.Join(genpkg, service.PathName)
-		mounts.WriteString("endpoints := genservice.NewEndpoints(app)\n")
+		if len(service.ServerInterceptors) != 0 {
+			return nil, fmt.Errorf("the generated service command does not supply server interceptors")
+		}
+		fmt.Fprintf(&mounts, "endpoints := genservice.%s(app)\n", service.NewEndpointsDeclaration.Name())
 	}
 	if node.http {
 		http, _ := plan.HTTP(g.root)
 		wire, ok := http.Service(g.root.API.HTTP.Service(node.key))
 		if !ok {
 			return nil, fmt.Errorf("Goa did not link the HTTP server")
+		}
+		if err := validateC4HTTPComposition(wire); err != nil {
+			return nil, err
 		}
 		command.imports["genhttp"] = path.Join(genpkg, "http", service.PathName, "server")
 		var multipart strings.Builder
@@ -182,8 +216,8 @@ func (g *c4Generation) planServiceCommand(plan *generator.Plan, node *c4ServiceT
 				fmt.Fprintf(&multipart, ", implementation.Decode%s", codegen.Goify(decoder.MethodName, true))
 			}
 		}
-		fmt.Fprintf(&mounts, "genhttp.Mount(mux, genhttp.%s(endpoints, mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, nil, nil%s))\n",
-			wire.ServerInitDeclaration.Name(), multipart.String())
+		fmt.Fprintf(&mounts, "genhttp.%s(mux, genhttp.%s(endpoints, mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, nil, nil%s))\n",
+			wire.MountServerDeclaration.Name(), wire.ServerInitDeclaration.Name(), multipart.String())
 	}
 	if node.grpc {
 		grpc, _ := plan.GRPC(g.root)
@@ -206,11 +240,17 @@ func (g *c4Generation) planServiceCommand(plan *generator.Plan, node *c4ServiceT
 		if !ok {
 			return nil, fmt.Errorf("Goa did not link the JSON-RPC server")
 		}
+		if len(wire.ConstructorDependencies) != 0 {
+			return nil, fmt.Errorf("the generated service command does not supply custom JSON-RPC constructor dependencies")
+		}
 		command.imports["genrpc"] = path.Join(genpkg, "jsonrpc", service.PathName, "server")
-		fmt.Fprintf(&mounts, "genrpc.Mount(mux, genrpc.%s(endpoints, mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, nil))\n",
-			wire.ServerInitDeclaration.Name())
+		fmt.Fprintf(&mounts, "genrpc.%s(mux, genrpc.%s(endpoints, mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, nil))\n",
+			wire.MountServerDeclaration.Name(), wire.ServerInitDeclaration.Name())
 	}
 	if node.mcp {
+		if mcpexpr.Root.GetMCP(node.service).DynamicTools {
+			return nil, fmt.Errorf("the generated service command does not supply a dynamic MCP tool catalog")
+		}
 		protocol := "mcp_" + node.key
 		mcp := plan.Service(g.root).Services().Services[protocol]
 		jsonrpc, _ := plan.JSONRPC(g.root)
@@ -218,10 +258,13 @@ func (g *c4Generation) planServiceCommand(plan *generator.Plan, node *c4ServiceT
 		if !ok {
 			return nil, fmt.Errorf("Goa-AI did not link the MCP server")
 		}
+		if len(wire.ConstructorDependencies) != 0 {
+			return nil, fmt.Errorf("the generated service command does not supply custom JSON-RPC constructor dependencies")
+		}
 		command.imports["genmcp"] = path.Join(genpkg, mcp.PathName)
 		command.imports["genmcpserver"] = path.Join(genpkg, "jsonrpc", mcp.PathName, "server")
-		fmt.Fprintf(&mounts, "mcpEndpoints := genmcp.NewEndpoints(genmcp.NewMCPAdapter(endpoints, nil))\ngenmcpserver.Mount(mux, genmcpserver.%s(mcpEndpoints, mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, nil))\n",
-			wire.ServerInitDeclaration.Name())
+		fmt.Fprintf(&mounts, "mcpEndpoints := genmcp.%s(genmcp.NewMCPAdapter(endpoints, nil))\ngenmcpserver.%s(mux, genmcpserver.%s(mcpEndpoints, mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, nil))\n",
+			mcp.NewEndpointsDeclaration.Name(), wire.MountServerDeclaration.Name(), wire.ServerInitDeclaration.Name())
 	}
 	command.Mount = mounts.String()
 	if err := g.planServiceDependencies(plan, node, command); err != nil {
@@ -258,10 +301,10 @@ engine, err := temporalengine.NewWorker(temporalengine.Options{
 	WorkerOptions: temporalengine.WorkerOptions{TaskQueue: %q},
 })
 if err != nil { return err }
-cleanup = append(cleanup, engine.Close)
+stopWorkers = append(stopWorkers, engine.Close)
 connection, err := grpc.NewClient(modelAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
 if err != nil { return err }
-cleanup = append(cleanup, connection.Close)
+closeDependencies = append(closeDependencies, connection.Close)
 modelClient, err := gateway.NewGRPCClient(connection)
 if err != nil { return err }
 deps.Runtime = runtime.New(runstore.New(), runtime.WithEngine(engine), runtime.WithPromptStore(prompt.NewInMemoryStore()))
@@ -287,7 +330,7 @@ if err := deps.Runtime.RegisterModel("default", modelClient); err != nil { retur
 			c.imports["insecure"] = "google.golang.org/grpc/credentials/insecure"
 			addr := "HIGHBAY_SERVICE_" + topologyEnvName(g.targets[client.Target].Name) + "_GRPC_ADDR"
 			fmt.Fprintf(&init, "dependency%d, release%d, err := %s.New(os.Getenv(%q), grpc.WithTransportCredentials(insecure.NewCredentials()))\n", i, i, alias, addr)
-			fmt.Fprintf(&init, "if err != nil { return err }; cleanup = append(cleanup, release%d.Close)\n%s = dependency%d\n",
+			fmt.Fprintf(&init, "if err != nil { return err }; closeDependencies = append(closeDependencies, release%d.Close)\n%s = dependency%d\n",
 				i, field("", alias+".Client"), i)
 		case "mcp":
 			c.imports["mcpruntime"] = "goa.design/goa-ai/runtime/mcp"
@@ -308,27 +351,29 @@ if err := deps.Runtime.RegisterModel("default", modelClient); err != nil { retur
 			fmt.Fprintf(&init, "%s = %s.New(os.Getenv(%q))\n", field("", alias+".Client"), alias, addr)
 		case "pulse_stream":
 			pulse = true
-			if len(client.Actions["publish"]) != 0 {
+			if len(client.Actions[pulsePublishAction]) != 0 {
 				fmt.Fprintf(&init, "%s, err = %s.NewPublisher(redisClient, pulseNamespace)\nif err != nil { return err }\n",
 					field("Publisher", alias+".Publisher"), alias)
 			}
-			if len(client.Actions["subscribe"]) != 0 {
+			if len(client.Actions[pulseSubscribeAction]) != 0 {
 				fmt.Fprintf(&init, "var reader%d %s.Handler\n%s = func(handler %s.Handler) { reader%d = handler }\n",
 					i, alias, field("RegisterReader", "func("+alias+".Handler)"), alias, i)
 				fmt.Fprintf(&prepare, "if reader%d == nil { return errors.New(%q) }\n", i, "the service must register a reader for "+client.Target)
 				fmt.Fprintf(&workers, "group.Go(func() error { err := %s.RunReader(serving, redisClient, pulseNamespace, reader%d); if errors.Is(err, context.Canceled) && serving.Err() != nil { return nil }; return err })\n", alias, i)
 			}
 		case "pulse_pool":
-			pulse, pool = true, true
-			if len(client.Actions["dispatch"]) != 0 {
-				fmt.Fprintf(&init, "dispatcher%d, closePool%d, err := %s.NewDispatcher(ctx, redisClient, pulseNamespace)\nif err != nil { return err }; addPulseClose(closePool%d)\n%s = dispatcher%d\n",
+			pulse = true
+			if len(client.Actions[pulseDispatchAction]) != 0 {
+				pool = true
+				fmt.Fprintf(&init, "dispatcher%d, closePool%d, err := %s.NewDispatcher(ctx, redisClient, pulseNamespace)\nif err != nil { return err }; closeDependencies = append(closeDependencies, pulseCleanup(closePool%d))\n%s = dispatcher%d\n",
 					i, i, alias, i, field("Dispatcher", alias+".Dispatcher"), i)
 			}
-			if len(client.Actions["process"]) != 0 {
+			if len(client.Actions[pulseProcessAction]) != 0 {
+				pool = true
 				fmt.Fprintf(&init, "var worker%d %s.JobHandler\n%s = func(handler %s.JobHandler) { worker%d = handler }\n",
 					i, alias, field("RegisterWorker", "func("+alias+".JobHandler)"), alias, i)
 				fmt.Fprintf(&prepare, "if worker%d == nil { return errors.New(%q) }\n", i, "the service must register a worker for "+client.Target)
-				fmt.Fprintf(&prepare, "stopWorker%d, err := %s.StartWorker(ctx, redisClient, pulseNamespace, worker%d)\nif err != nil { return err }; addPulseClose(stopWorker%d)\n", i, alias, i, i)
+				fmt.Fprintf(&prepare, "stopWorker%d, err := %s.StartWorker(ctx, redisClient, pulseNamespace, worker%d)\nif err != nil { return err }; stopWorkers = append(stopWorkers, pulseCleanup(stopWorker%d))\n", i, alias, i, i)
 			}
 		}
 	}
@@ -338,20 +383,37 @@ if err := deps.Runtime.RegisterModel("default", modelClient); err != nil { retur
 		pulseInit = `redisAddress, pulseNamespace := os.Getenv("HIGHBAY_PULSE_ADDR"), os.Getenv("HIGHBAY_PULSE_NAMESPACE")
 if redisAddress == "" || pulseNamespace == "" { return errors.New("Pulse requires HIGHBAY_PULSE_ADDR and HIGHBAY_PULSE_NAMESPACE") }
 redisClient := redis.NewClient(&redis.Options{Addr: redisAddress, Password: os.Getenv("HIGHBAY_PULSE_PASSWORD"), Protocol: 2})
-cleanup = append(cleanup, redisClient.Close)
+closeDependencies = append(closeDependencies, redisClient.Close)
 `
 	}
 	if pool {
-		pulseInit += `addPulseClose := func(release func(context.Context) error) {
-	cleanup = append(cleanup, func() error {
+		pulseInit += `pulseCleanup := func(release func(context.Context) error) func() error {
+	return func() error {
 		stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
 		defer cancel()
 		return release(stop)
-	})
+	}
 }
 `
 	}
 	c.Init, c.Prepare, c.Workers = pulseInit+init.String(), prepare.String(), workers.String()
+	return nil
+}
+
+// validateC4HTTPComposition checks constructor inputs the generated HTTP
+// command cannot derive from service dependencies or inherited sockets.
+func validateC4HTTPComposition(wire *httpcodegen.ServiceData) error {
+	if len(wire.ConstructorDependencies) != 0 {
+		return fmt.Errorf("the generated service command does not supply custom HTTP server constructor dependencies")
+	}
+	if len(wire.FileServers) != 0 {
+		return fmt.Errorf("the generated service command does not supply HTTP file servers")
+	}
+	for _, endpoint := range wire.Endpoints {
+		if endpoint.ServerWebSocket != nil {
+			return fmt.Errorf("method %q uses a WebSocket, which the generated service command cannot configure", endpoint.Method.Name)
+		}
+	}
 	return nil
 }
 

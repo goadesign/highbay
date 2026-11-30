@@ -19,21 +19,29 @@ type studioPulseUse struct {
 	operations []string
 }
 
+// C4 generators and the Studio trace bind each Pulse action with this key.
+const (
+	pulsePublishAction   = "publish"
+	pulseSubscribeAction = "subscribe"
+	pulseDispatchAction  = "disp"
+	pulseProcessAction   = "proc"
+)
+
 // pulseUses separates Model's four relationship verbs from the interpreters
 // that bind those verbs to typed topics and jobs.
 func pulseUses(edge *mdl.Relationship) []studioPulseUse {
 	var uses []studioPulseUse
 	for _, event := range edge.Publishes {
-		uses = append(uses, studioPulseUse{"pulse_stream", "publish", event.Stream, event.Topics})
+		uses = append(uses, studioPulseUse{"pulse_stream", pulsePublishAction, event.Stream, event.Topics})
 	}
 	for _, event := range edge.Subscribes {
-		uses = append(uses, studioPulseUse{"pulse_stream", "subscribe", event.Stream, event.Topics})
+		uses = append(uses, studioPulseUse{"pulse_stream", pulseSubscribeAction, event.Stream, event.Topics})
 	}
 	for _, job := range edge.Dispatches {
-		uses = append(uses, studioPulseUse{"pulse_pool", "disp", job.Pool, job.Jobs})
+		uses = append(uses, studioPulseUse{"pulse_pool", pulseDispatchAction, job.Pool, job.Jobs})
 	}
 	for _, job := range edge.Processes {
-		uses = append(uses, studioPulseUse{"pulse_pool", "proc", job.Pool, job.Jobs})
+		uses = append(uses, studioPulseUse{"pulse_pool", pulseProcessAction, job.Pool, job.Jobs})
 	}
 	return uses
 }

@@ -40,7 +40,11 @@ const (
 
 // startTemporalDev starts the pinned headless server and transfers its process
 // only after the SDK can describe the unique namespace provisioned at startup.
+// ctx bounds readiness. The caller closes the child after its workers exit.
 func startTemporalDev(ctx context.Context, binary, dir string) (_ *temporalDev, retErr error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	port, err := temporalPort()
 	if err != nil {
 		return nil, err
@@ -52,7 +56,7 @@ func startTemporalDev(ctx context.Context, binary, dir string) (_ *temporalDev, 
 	if err != nil {
 		return nil, fmt.Errorf("create Temporal log: %w", err)
 	}
-	cmd := exec.CommandContext(ctx, binary,
+	cmd := exec.Command(binary,
 		"server", "start-dev", "--headless", "--ip", "127.0.0.1", "--port", port,
 		"--namespace", name, "--log-level", "error",
 	)

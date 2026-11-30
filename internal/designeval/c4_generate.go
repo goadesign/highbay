@@ -14,6 +14,7 @@ import (
 	"goa.design/goa/v3/codegen/generator"
 	"goa.design/goa/v3/expr"
 	"goa.design/model/mdl"
+	"golang.org/x/mod/module"
 )
 
 type (
@@ -61,6 +62,9 @@ func newC4Generation(
 	for _, node := range nodes {
 		byID[node.id] = node
 		if svc := g.services[node.service]; svc != nil {
+			if strings.ContainsRune(svc.Name, '/') || module.CheckImportPath("services/"+svc.Name) != nil {
+				return nil, fmt.Errorf("Goa service %q needs a name that can be used as one Go package directory", svc.Name)
+			}
 			if existing, exists := owners[node.service]; exists {
 				return nil, fmt.Errorf("Goa service %q has multiple Model containers %q and %q", svc.Name, existing, node.key)
 			}
@@ -196,47 +200,23 @@ func (g *c4Generation) render(plan *generator.Plan, files []*codegen.File) ([]*c
 // inventory records each service's own package tree and explicit shared type
 // placements. A generator's copy of a method type grants no import rights.
 func (g *c4Generation) inventory(plan *generator.Plan) (string, error) {
-	generation := plan.Generation()
 	serviceData := plan.Service(g.root).Services()
-	serviceRoots := make(map[string]bool, len(serviceData.Services))
+	privateRoots := map[string]bool{"grpc": true, "http": true, "jsonrpc": true}
 	for _, service := range serviceData.Services {
-		serviceRoots[service.PathName] = true
+		privateRoots[service.PathName] = true
 	}
-	packages := make(map[expr.UserType][]string)
-	for original, declared := range generation.UserTypes() {
-		if _, explicit := original.Attribute().Meta.Last("struct:pkg:path"); !explicit {
-			continue
-		}
-		if relative, ok := strings.CutPrefix(declared.PackagePath(), generation.GenPkg()+"/"); ok {
-			prefix, _, _ := strings.Cut(relative, "/")
-			if !serviceRoots[prefix] && prefix != "http" && prefix != "grpc" && prefix != "jsonrpc" &&
-				!strings.HasPrefix(prefix, "mcp_") {
-				packages[original] = append(packages[original], "gen/"+relative)
-			}
-		}
-	}
-
+	packages := c4SharedTypePackages(plan)
 	inventory := make(importguard.Inventory, len(g.services))
 	for name, service := range g.services {
 		root := path.Join("gen", serviceData.Services[name].PathName)
-		allowed := make(map[string]bool)
-		visit := func(a *expr.AttributeExpr) error {
-			if typ, ok := a.Type.(expr.UserType); ok {
-				for _, pkg := range packages[typ.Origin()] {
-					allowed[pkg] = true
-				}
-			}
-			return nil
+		allowed, err := c4ServiceSharedPackages(service, packages)
+		if err != nil {
+			return "", err
 		}
-		for _, method := range service.Methods {
-			for _, attribute := range c4MethodAttributes(method) {
-				if c4HasType(attribute) {
-					if err := codegen.Walk(attribute, visit); err != nil {
-						return "", err
-					}
-				}
-			}
-		}
+		allowed = slices.DeleteFunc(allowed, func(pkg string) bool {
+			prefix, _, _ := strings.Cut(strings.TrimPrefix(pkg, "gen/"), "/")
+			return privateRoots[prefix] || strings.HasPrefix(prefix, "mcp_")
+		})
 		clients := []string{}
 		var external []string
 		for _, client := range g.clients {
@@ -250,10 +230,52 @@ func (g *c4Generation) inventory(plan *generator.Plan) (string, error) {
 		slices.Sort(clients)
 		slices.Sort(external)
 		inventory[name] = importguard.Service{
-			ServicePackage: root, Generated: append([]string{}, slices.Sorted(maps.Keys(allowed))...),
+			ServicePackage: root, Generated: append([]string{}, allowed...),
 			Clients: clients, ExternalClients: external,
 		}
 	}
 	payload, err := json.MarshalIndent(inventory, "", "  ")
 	return string(payload) + "\n", err
+}
+
+// c4SharedTypePackages links explicitly placed user types to their generated packages.
+func c4SharedTypePackages(plan *generator.Plan) map[expr.UserType][]string {
+	generation := plan.Generation()
+	packages := make(map[expr.UserType][]string)
+	for original, declared := range generation.UserTypes() {
+		if _, explicit := original.Attribute().Meta.Last("struct:pkg:path"); !explicit {
+			continue
+		}
+		if relative, ok := strings.CutPrefix(declared.PackagePath(), generation.GenPkg()+"/"); ok {
+			packages[original] = append(packages[original], "gen/"+relative)
+		}
+	}
+
+	return packages
+}
+
+// c4ServiceSharedPackages returns the shared packages needed by the methods
+// of one service, including the types reached through nested fields.
+func c4ServiceSharedPackages(
+	service *expr.ServiceExpr, packages map[expr.UserType][]string,
+) ([]string, error) {
+	allowed := make(map[string]bool)
+	visit := func(a *expr.AttributeExpr) error {
+		if typ, ok := a.Type.(expr.UserType); ok {
+			for _, pkg := range packages[typ.Origin()] {
+				allowed[pkg] = true
+			}
+		}
+		return nil
+	}
+	for _, method := range service.Methods {
+		for _, attribute := range c4MethodAttributes(method) {
+			if c4HasType(attribute) {
+				if err := codegen.Walk(attribute, visit); err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
+	return slices.Sorted(maps.Keys(allowed)), nil
 }

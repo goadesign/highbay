@@ -112,7 +112,7 @@ func (p *c4Pulse) renderStream(out *strings.Builder) []*codegen.File {
 		fmt.Fprintf(out, "return streaming.NewStream(namespace+%q, db, options.WithStreamMaxLen(%d))\n}\n", "_"+p.client.Target, p.resource.maxLen)
 	}
 	var mocks []c4MockInterface
-	if topics := p.client.Actions["publish"]; len(topics) > 0 {
+	if topics := p.client.Actions[pulsePublishAction]; len(topics) > 0 {
 		fmt.Fprintln(out, "\n// Publisher adds typed events to the stream.\ntype Publisher interface {")
 		methods := make([]c4MethodSignature, 0, len(topics))
 		for _, topic := range topics {
@@ -130,7 +130,7 @@ func (p *c4Pulse) renderStream(out *strings.Builder) []*codegen.File {
 		}
 		mocks = append(mocks, c4MockInterface{name: "Publisher", methods: methods})
 	}
-	if topics := p.client.Actions["subscribe"]; len(topics) > 0 {
+	if topics := p.client.Actions[pulseSubscribeAction]; len(topics) > 0 {
 		fmt.Fprintln(out, "\n// Handler applies each declared stream event. Sink handlers must tolerate replay.\ntype Handler interface {")
 		methods := make([]c4MethodSignature, 0, len(topics))
 		for _, topic := range topics {
@@ -163,7 +163,7 @@ func (p *c4Pulse) renderPool(out *strings.Builder) []*codegen.File {
 		fmt.Fprintf(&nodeOptions, ", pool.WithRecoveryGrace(time.Duration(%d))", p.resource.recoveryGrace)
 	}
 	var mocks []c4MockInterface
-	if jobs := p.client.Actions["disp"]; len(jobs) > 0 {
+	if jobs := p.client.Actions[pulseDispatchAction]; len(jobs) > 0 {
 		fmt.Fprintln(out, "\n// Dispatcher starts and stops jobs by their durable identity.\ntype Dispatcher interface {")
 		methods := make([]c4MethodSignature, 0, len(jobs)+1)
 		for _, job := range jobs {
@@ -185,7 +185,7 @@ func (p *c4Pulse) renderPool(out *strings.Builder) []*codegen.File {
 		}
 		mocks = append(mocks, c4MockInterface{name: "Dispatcher", methods: append(methods, stop)})
 	}
-	if jobs := p.client.Actions["proc"]; len(jobs) > 0 {
+	if jobs := p.client.Actions[pulseProcessAction]; len(jobs) > 0 {
 		fmt.Fprintln(out, "\n// JobHandler starts idempotent jobs and releases their work on Stop.\ntype JobHandler interface {")
 		methods := make([]c4MethodSignature, 0, len(jobs)+1)
 		for _, job := range jobs {

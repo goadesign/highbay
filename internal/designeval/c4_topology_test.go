@@ -40,7 +40,7 @@ type generatedC4Fixture struct {
 }
 
 // TestGeneratedC4Evaluator runs two concurrent scenarios and a separate live
-// copy against generated HTTP and MCP services and a typed HTTP fake. Both
+// copy against generated HTTP and MCP services and an HTTP fake without a Goa declaration. Both
 // scenarios and Live share the compiled binaries. The check takes about 30
 // seconds with a warm Go cache.
 func TestGeneratedC4Evaluator(t *testing.T) {
@@ -67,8 +67,10 @@ func verifyGeneratedC4Evaluator(t *testing.T, evaluator *Evaluator, fixture gene
 	require.NotEmpty(t, system.ModelJSON)
 	base := ContractFilesClosure{Files: module, Manifests: manifests, DesignDeps: system.DesignDeps}
 	dir, files := stageSuiteFixture(t, base)
-	files["design/externals.go"] = fixture.external
-	require.NoError(t, stageSnapshot(dir, map[string]string{"design/externals.go": files["design/externals.go"]}))
+	if fixture.external != "" {
+		files["design/externals.go"] = fixture.external
+		require.NoError(t, stageSnapshot(dir, map[string]string{"design/externals.go": fixture.external}))
+	}
 	generated, err := evaluator.GenerateSuite(t.Context(), base, files)
 	require.NoError(t, err)
 	const launcher = "gen/topology/cluster_gen.go"
@@ -89,9 +91,10 @@ func verifyGeneratedC4Evaluator(t *testing.T, evaluator *Evaluator, fixture gene
 		"acceptance/hooks.go": fixture.hooks,
 	}))
 	binary := filepath.Join(dir, "evaluator")
-	build := exec.CommandContext(t.Context(), "go", "build", "-mod=mod", "-o", binary, "./gen/cmd/design-evals")
+	build := exec.CommandContext(t.Context(), "go", "build", "-mod=readonly", "-o", binary, "./gen/cmd/design-evals")
 	build.Dir = dir
 	build.Env = append(goEnv(), "GOWORK=off", "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
+	tidyC4Fixture(t, dir, build.Env)
 	out, err := build.CombinedOutput()
 	require.NoError(t, err, "%s", out)
 	describe := exec.CommandContext(t.Context(), binary, "--describe")
@@ -120,8 +123,9 @@ func verifyGeneratedC4Evaluator(t *testing.T, evaluator *Evaluator, fixture gene
 	t.Cleanup(func() { assert.NoError(t, project.Close()) })
 	_, err = genpublish.Publish(t.Context(), project, candidateCode)
 	require.NoError(t, err)
+	tidyC4Fixture(t, stagedSystem, build.Env)
 	for _, name := range []string{"intake", "alerts"} {
-		candidateBuild := exec.CommandContext(t.Context(), "go", "build", "-mod=mod", "-o", filepath.Join(dir, name), "./services/"+name+"/cmd/"+name)
+		candidateBuild := exec.CommandContext(t.Context(), "go", "build", "-mod=readonly", "-o", filepath.Join(dir, name), "./services/"+name+"/cmd/"+name)
 		candidateBuild.Dir = stagedSystem
 		candidateBuild.Env = build.Env
 		out, err := candidateBuild.CombinedOutput()
@@ -137,6 +141,16 @@ func verifyGeneratedC4Evaluator(t *testing.T, evaluator *Evaluator, fixture gene
 	assert.True(t, report.Passed)
 	require.Len(t, report.Scenarios, 2)
 	assertGeneratedC4Live(t, binary, args, fixture)
+}
+
+// tidyC4Fixture prepares only the private test module. Builds thereafter use
+// the same manifest restrictions as verification of a candidate.
+func tidyC4Fixture(t *testing.T, dir string, env []string) {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), "go", "mod", "tidy")
+	cmd.Dir, cmd.Env = dir, env
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, "%s", out)
 }
 
 // assertGeneratedC4Live waits for the ready line from the real evaluator,
@@ -286,19 +300,13 @@ var Alerts = Service("alerts", func() {
  Method("status", func() { Result(String); HTTP(func() { GET("/status"); Response(StatusOK) }) })
 })
 `),
-		external: `package design
-import . "goa.design/goa/v3/dsl"
-var _ = Service("metrics", func(){
-  Method("read",func(){ Result(String); HTTP(func(){ GET("/evidence"); Response(StatusOK) }) })
-})
-`,
 		intake: `package intake
 import (
  "context"
  genintake "example.com/design/gen/intake"
 )
 func New(_ context.Context, deps Dependencies) (genintake.Service,func()error,error) {
- return &app{deps},func()error{return nil},nil
+ return &app{deps},nil,nil
 }
 type app struct{deps Dependencies}
 func (a *app) Open(ctx context.Context) (string,error) {
@@ -311,10 +319,16 @@ func (a *app) Open(ctx context.Context) (string,error) {
 		alerts: `package alerts
 import (
  "context"
+ "time"
  genalerts "example.com/design/gen/alerts"
 )
 func New(_ context.Context, deps Dependencies) (genalerts.Service,func()error,error) {
- return &app{deps},func()error{return nil},nil
+ return &app{deps},func()error{
+  ctx,cancel:=context.WithTimeout(context.Background(),time.Second)
+  defer cancel()
+  _,err:=deps.Metrics.Read(ctx)
+  return err
+ },nil
 }
 type app struct{deps Dependencies}
 func (a *app) Status(ctx context.Context) (string,error){return a.deps.Metrics.Read(ctx)}
@@ -355,7 +369,9 @@ import (
  "example.com/design/eval/gen/topology"
 )
 ` + generatedC4Hooks + `type metrics struct{ value string }
-func (m *metrics) Read(context.Context) (string,error) { return m.value,nil }
+func (m *metrics) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
+ if err:=json.NewEncoder(w).Encode(m.value);err!=nil {http.Error(w,err.Error(),http.StatusInternalServerError)}
+}
 func LiveOptions() topology.ScenarioOptions { return topology.ScenarioOptions{Metrics:&metrics{value:"live"},AlertsMCPOrganization:"live-org"} }
 func (h *Hooks) check(ctx context.Context, expected string) (_ eval.Result, retErr error) {
   fixture := &metrics{value:expected}

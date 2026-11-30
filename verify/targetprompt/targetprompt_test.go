@@ -2,6 +2,7 @@
 package targetprompt
 
 import (
+	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"strings"
@@ -34,15 +35,16 @@ func TestLiveTargetMountUsesRuntimeRegistry(t *testing.T) {
 	Mount(mux, "", registry)
 	regular := httptest.NewServer(mux)
 	t.Cleanup(regular.Close)
-	ids, err := suite.DiscoverPromptIDs(ctx, regular.URL, "live-key")
+	response, err := regular.Client().Get(regular.URL + "/prompts")
 	require.NoError(t, err)
-	assert.Empty(t, ids, "a regular deployment does not mount the live routes")
+	assert.NoError(t, response.Body.Close())
+	assert.Equal(t, http.StatusNotFound, response.StatusCode)
 
 	liveMux := goahttp.NewMuxer()
 	Mount(liveMux, "live-key", registry)
 	server := httptest.NewServer(liveMux)
 	t.Cleanup(server.Close)
-	ids, err = suite.DiscoverPromptIDs(ctx, server.URL, "live-key")
+	ids, err := suite.DiscoverPromptIDs(ctx, server.URL, "live-key")
 	require.NoError(t, err)
 	assert.Equal(t, []string{second, first}, ids)
 	wire := genpromptsclient.NewClient("http", strings.TrimPrefix(server.URL, "http://"),

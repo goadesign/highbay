@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"strconv"
+	"syscall"
 )
 
 // Listen takes ownership of an inherited listening descriptor. For a regular
@@ -24,6 +25,13 @@ func Listen(inherited, address string) (net.Listener, error) {
 	fd, err := strconv.ParseUint(inherited, 10, strconv.IntSize)
 	if err != nil || fd < 3 {
 		return nil, fmt.Errorf("invalid inherited listener descriptor %q", inherited)
+	}
+	var state syscall.Stat_t
+	if err := syscall.Fstat(int(fd), &state); err != nil {
+		return nil, fmt.Errorf("inspect inherited listener descriptor %d: %w", fd, err)
+	}
+	if state.Mode&syscall.S_IFMT != syscall.S_IFSOCK {
+		return nil, fmt.Errorf("inherited listener descriptor %d is not a socket", fd)
 	}
 	file := os.NewFile(uintptr(fd), "inherited-listener")
 	listener, openErr := net.FileListener(file)

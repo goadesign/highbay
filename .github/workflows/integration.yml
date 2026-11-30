@@ -398,7 +398,7 @@ jobs:
           - suite: protobuf
             module: .
             # Owns the real pinned download and the gRPC and agent evaluator journeys.
-            args: -run '^TestGenerateFinalizesGRPC$' ./internal/designeval
+            args: -run '^Test(GenerateFinalizesGRPC|NativeInfrastructureOutlivesStartup)$' ./internal/designeval ./verify/suite
             test_timeout: 5m
             job_timeout: 10
           - suite: pulse-redis

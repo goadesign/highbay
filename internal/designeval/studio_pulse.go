@@ -83,15 +83,15 @@ func (c *studioCompiler) recordPulseAction(
 	owner *genhighbay.StudioServiceContractItem, from, edge string, use studioPulseUse, op string,
 ) {
 	switch use.action {
-	case "publish":
+	case pulsePublishAction:
 		c.addEdge(StreamEdgeLookupKey(from, use.key, op), edge)
 		owner.Publishes = append(owner.Publishes, &genhighbay.StudioFlowStreamEventItem{StreamKey: use.key, Topic: op})
-	case "subscribe":
+	case pulseSubscribeAction:
 		owner.Subscribes = append(owner.Subscribes, &genhighbay.StudioFlowStreamEventItem{StreamKey: use.key, Topic: op})
-	case "disp":
+	case pulseDispatchAction:
 		c.addEdge(PoolEdgeLookupKey(use.action, from, use.key, op), edge)
 		owner.Dispatches = append(owner.Dispatches, &genhighbay.StudioFlowPoolJobItem{PoolKey: use.key, JobType: op})
-	case "proc":
+	case pulseProcessAction:
 		c.addEdge(PoolEdgeLookupKey(use.action, from, use.key, op), edge)
 		owner.Processes = append(owner.Processes, &genhighbay.StudioFlowPoolJobItem{PoolKey: use.key, JobType: op})
 	}

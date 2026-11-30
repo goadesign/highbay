@@ -39,7 +39,7 @@ type (
 	CandidateProcesses struct {
 		// bindings holds the scenario-only listener addresses.
 		bindings map[string]map[ListenerKind]string
-		// cancel stops processes through the context passed to candidate.Exec.
+		// cancel requests shutdown through the context passed to candidate.ExecGracefully.
 		cancel context.CancelFunc
 		// done closes after all processes and scenario files are released.
 		done chan struct{}
@@ -69,6 +69,10 @@ const (
 	GRPCListener ListenerKind = "grpc"
 	// candidateReadinessTimeout bounds the time to reach all health endpoints.
 	candidateReadinessTimeout = 30 * time.Second
+	// candidateShutdownGrace lets services finish local cleanup while their
+	// dependencies are available, leaving time for the suite to report within
+	// the verifier's 30-second stop grace.
+	candidateShutdownGrace = 25 * time.Second
 )
 
 // StartCandidateProcesses starts the pinned services with their own listener
@@ -95,7 +99,7 @@ func StartCandidateProcesses(
 		done:     make(chan struct{}),
 	}
 	launches := make([]scenarioLaunch, len(services))
-	processes := make([]*candidate.Process, 0, len(services))
+	processes := make([]scenarioExit, 0, len(services))
 	defer func() {
 		if retErr == nil {
 			return
@@ -104,7 +108,7 @@ func StartCandidateProcesses(
 		for i := range launches {
 			retErr = errors.Join(retErr, launches[i].closeFiles())
 		}
-		retErr = errors.Join(retErr, closeCandidateProcesses(dir, processes))
+		retErr = errors.Join(retErr, closeCandidateProcesses(dir, processes, false))
 	}()
 
 	// Bind the entire scenario before a child receives any peer address.
@@ -135,12 +139,13 @@ func StartCandidateProcesses(
 			return nil, fmt.Errorf("create state for %s: %w", key, err)
 		}
 		env := slices.Concat(launch.service.Environment(running.Address), launch.env)
-		proc, startErr := candidate.Exec(processCtx, pinned[key], candidate.Spec{
+		proc, startErr := candidate.ExecGracefully(processCtx, pinned[key], candidate.Spec{
 			Env: env, ExtraFiles: launch.files, StateDir: state, LogFile: filepath.Join(state, "service.log"),
-		})
+		}, candidateShutdownGrace)
 		if startErr == nil {
-			processes = append(processes, proc)
-			go watchScenarioExit(key, proc, exited)
+			child := scenarioExit{key: key, process: proc}
+			processes = append(processes, child)
+			go watchScenarioExit(child, exited)
 		}
 		if err := errors.Join(startErr, launch.closeFiles()); err != nil {
 			return nil, fmt.Errorf("start %s: %w", key, err)
@@ -228,22 +233,22 @@ func listenerEnv(kind ListenerKind) string {
 }
 
 // watchScenarioExit sends one event after the process has closed its logs.
-func watchScenarioExit(key string, p *candidate.Process, exited chan<- scenarioExit) {
-	<-p.Done()
-	exited <- scenarioExit{key: key, process: p}
+func watchScenarioExit(child scenarioExit, exited chan<- scenarioExit) {
+	<-child.process.Done()
+	exited <- child
 }
 
 // closeCandidateProcesses waits for the canceled children to be reaped before
-// removing their working directories.
-func closeCandidateProcesses(dir string, processes []*candidate.Process) error {
+// removing their working directories. Startup and early exits report their
+// cause separately. After a requested stop, report any child cleanup errors.
+func closeCandidateProcesses(dir string, processes []scenarioExit, reportShutdown bool) error {
 	var err error
-	for _, process := range processes {
-		err = errors.Join(err, process.Kill())
+	for _, child := range processes {
+		if waitErr := child.process.Wait(); waitErr != nil && reportShutdown {
+			err = errors.Join(err, child.err())
+		}
 	}
-	if err != nil {
-		return err
-	}
-	return os.RemoveAll(dir)
+	return errors.Join(err, os.RemoveAll(dir))
 }
 
 // closeFiles releases the harness's descriptor copies after the spawn attempt.
@@ -259,7 +264,7 @@ func (l *scenarioLaunch) closeFiles() error {
 // supervise owns cleanup after the scenario became ready. A stopped scenario
 // reports a cleanup failure alone. An unexpected exit also reports its cause.
 func (p *CandidateProcesses) supervise(
-	ctx context.Context, dir string, processes []*candidate.Process, exited <-chan scenarioExit,
+	ctx context.Context, dir string, processes []scenarioExit, exited <-chan scenarioExit,
 ) {
 	select {
 	case <-ctx.Done():
@@ -269,7 +274,7 @@ func (p *CandidateProcesses) supervise(
 		}
 	}
 	p.cancel()
-	p.err = errors.Join(p.err, closeCandidateProcesses(dir, processes))
+	p.err = errors.Join(p.err, closeCandidateProcesses(dir, processes, p.err == nil))
 	close(p.done)
 }
 
