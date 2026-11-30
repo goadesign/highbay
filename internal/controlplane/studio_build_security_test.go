@@ -1,0 +1,354 @@
+// This file tests security, concurrency, and lifecycle invariants of Studio
+// multi-service builds: check-to-seal TOCTOU prevention, dirty-caller
+// update_dependencies handling, failed-transplant demotion with findings and
+// preserved commits, superseded base_generation approval refusal, additive
+// go.mod requirement preservation, executable/symlink mode preservation in g0,
+// and lock-safe TestWriterOnly auto-verification.
+package controlplane
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testwriter"
+	"github.com/goadesign/highbay/internal/verify"
+)
+
+// TestStudioBuildCheckToSealTOCTOUAndDirtyCallerUpdate verifies:
+//  1. A commit added while check_project runs inside the container is NEVER
+//     sealed with the earlier pre-check pass.
+//  2. A dirty caller running update_dependencies stays on prevGen with
+//     PendingBaseGen set until it commits and re-runs check_project.
+func TestStudioBuildCheckToSealTOCTOUAndDirtyCallerUpdate(t *testing.T) {
+	installFakeDocker(t)
+	var (
+		mu             sync.Mutex
+		pauseCheckOnce bool
+		checkPaused    = make(chan struct{})
+		releaseCheck   = make(chan struct{})
+		mutateGoMod    func(srcDir string)
+	)
+	daemon := newFakeDockerDaemon(t)
+	daemon.onStart = func(c *recordedContainer) (string, string, int) {
+		mu.Lock()
+		pause := pauseCheckOnce && len(c.Args) >= 1 && c.Args[0] == "test"
+		if pause {
+			pauseCheckOnce = false
+		}
+		mut := mutateGoMod
+		mu.Unlock()
+		if pause {
+			close(checkPaused)
+			<-releaseCheck
+		}
+		if len(c.Args) >= 2 && c.Args[0] == "list" && c.Args[1] == "-mod=mod" && mut != nil {
+			for _, m := range c.Mounts {
+				if !m.ReadOnly && m.Target != containerModCache {
+					mut(m.Source)
+				}
+			}
+		}
+		return "", "", 0
+	}
+	t.Setenv("DOCKER_HOST", daemon.hostURI)
+
+	repo, _, cp := newStudioBuildHarness(t)
+	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	twoFiles, twoEval, twoDeps, goMod := studioTwoServiceDesign(t)
+	card := confirmStudioChange(t, cp, "chg-toctou", head, twoFiles, goMod, twoDeps, twoEval)
+
+	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
+	builderCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "builder", Kind: CallerBuilder})
+
+	_, err := cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+		ChangeID:        card.ChangeID,
+		RequestRevision: card.RequestRevision,
+	})
+	require.NoError(t, err)
+
+	assign, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	require.Equal(t, "alpha", *assign.ServiceKey)
+
+	// 1. Check-to-seal TOCTOU: commit impl_before.go, start CheckProject, pause
+	// inside container, commit impl_after.go mid-check -> must NOT seal!
+	commitSliceWork(t, assign.WorkingFolder, "alpha", "before")
+	mu.Lock()
+	pauseCheckOnce = true
+	mu.Unlock()
+
+	type checkOut struct {
+		res *genhighbay.CheckProjectResult
+		err error
+	}
+	done := make(chan checkOut, 1)
+	go func() {
+		res, cErr := cp.CheckProject(builderCtx)
+		done <- checkOut{res: res, err: cErr}
+	}()
+
+	<-checkPaused
+	commitSliceWork(t, assign.WorkingFolder, "alpha", "after")
+	afterCommit := strings.TrimSpace(productionBuildGit(t, assign.WorkingFolder, "rev-parse", "HEAD"))
+	close(releaseCheck)
+
+	out := <-done
+	require.NoError(t, out.err)
+	assert.Contains(t, out.res.Message, "changed while check_project ran")
+
+	midBuild, err := cp.GetBuild(userCtx, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	midStarted, ok := midBuild.Build.AsStarted()
+	require.True(t, ok)
+	assert.Equal(t, "active", midStarted.Slices[0].State, "mid-check commit must NOT be sealed with earlier pass")
+	assert.Nil(t, midStarted.Slices[0].SliceCommit)
+
+	// 2. Dirty-caller UpdateDependencies: add uncommitted file in alpha, advance
+	// g0 -> g1 via UpdateDependencies -> alpha must remain on base_generation 0
+	// with PendingBaseGen so committing and running CheckProject rebases onto g1!
+	wipPath := filepath.Join(assign.WorkingFolder, "services", "alpha", "wip.go")
+	require.NoError(t, os.WriteFile(wipPath, []byte("package alpha\nconst WIP = true\n"), 0o600))
+	mu.Lock()
+	mutateGoMod = func(srcDir string) {
+		modPath := filepath.Join(srcDir, "go.mod")
+		raw, rErr := os.ReadFile(modPath)
+		if rErr == nil {
+			require.NoError(t, os.WriteFile(modPath, append(raw, []byte("\n// dirty caller g1\n")...), 0o600))
+		}
+	}
+	mu.Unlock()
+
+	updRes, err := cp.UpdateDependencies(builderCtx)
+	mu.Lock()
+	mutateGoMod = nil
+	mu.Unlock()
+	require.NoError(t, err)
+	assert.Contains(t, updRes.Message, "could not rebase automatically")
+
+	afterUpdBuild, err := cp.GetBuild(userCtx, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	afterUpdStarted, ok := afterUpdBuild.Build.AsStarted()
+	require.True(t, ok)
+	assert.Equal(t, 1, *afterUpdStarted.BaseGeneration)
+	assert.Equal(t, 0, afterUpdStarted.Slices[0].BaseGeneration, "dirty caller slice must stay on g0 until rebased")
+
+	// Commit wip.go, then CheckProject auto-rebases alpha onto g1 and seals!
+	productionBuildGit(t, assign.WorkingFolder, "add", "services/alpha/wip.go")
+	productionBuildGit(t, assign.WorkingFolder, "commit", "-m", "Commit wip")
+	chkAfterCommit, err := cp.CheckProject(builderCtx)
+	require.NoError(t, err)
+	assert.True(t, chkAfterCommit.Passed)
+
+	sealedBuild, err := cp.GetBuild(userCtx, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	sealedStarted, ok := sealedBuild.Build.AsStarted()
+	require.True(t, ok)
+	assert.Equal(t, "checked", sealedStarted.Slices[0].State)
+	assert.Equal(t, 1, sealedStarted.Slices[0].BaseGeneration)
+	require.NotNil(t, sealedStarted.Slices[0].SliceCommit)
+	assert.NotEqual(t, afterCommit, *sealedStarted.Slices[0].SliceCommit, "sealed commit must be rebased onto g1")
+}
+
+// TestStudioBuildFailedTransplantFindingsSupersededAndModes verifies:
+//  1. commitStagedModuleTree preserves 100755 executable bits and 120000 symlinks.
+//  2. verifyPreservedGoModRequirements rejects removing or downgrading existing requirements.
+//  3. Failed transplant recheck demotes the checked slice with BuilderAssignment.Findings
+//     populated, preserves its prior commits on the slice branch, and invalidates
+//     superseded g0 verification plans in verificationInputsCurrent.
+func TestStudioBuildFailedTransplantFindingsSupersededAndModes(t *testing.T) {
+	installFakeDocker(t)
+	var (
+		mu          sync.Mutex
+		failS1Test  bool
+		mutateGoMod func(srcDir string)
+	)
+	daemon := newFakeDockerDaemon(t)
+	daemon.onStart = func(c *recordedContainer) (string, string, int) {
+		mu.Lock()
+		failS1 := failS1Test
+		mut := mutateGoMod
+		mu.Unlock()
+		if len(c.Args) >= 2 && c.Args[0] == "list" && c.Args[1] == "-mod=mod" && mut != nil {
+			for _, m := range c.Mounts {
+				if !m.ReadOnly && m.Target != containerModCache {
+					mut(m.Source)
+				}
+			}
+		}
+		if failS1 && len(c.Args) >= 2 && c.Args[0] == "test" {
+			for _, arg := range c.Args[1:] {
+				if strings.Contains(arg, "services/s1/") {
+					return "", "FAIL example.com/studiobuild/services/s1: broken under g1\n", 1
+				}
+			}
+		}
+		return "", "", 0
+	}
+	t.Setenv("DOCKER_HOST", daemon.hostURI)
+
+	repo, _, cp := newStudioBuildHarness(t)
+
+	// 1. Add an executable script (100755) to repo HEAD before StartBuild, and
+	// verify commitStagedModuleTree preserves both 100755 executable bits and
+	// 120000 symlinks.
+	scriptPath := filepath.Join(repo, "scripts", "check.sh")
+	require.NoError(t, os.MkdirAll(filepath.Dir(scriptPath), 0o700))
+	require.NoError(t, os.WriteFile(scriptPath, []byte("#!/bin/sh\nexit 0\n"), 0o755))
+	productionBuildGit(t, repo, "add", "scripts/check.sh")
+	productionBuildGit(t, repo, "commit", "-m", "Add executable script")
+
+	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
+
+	// Direct unit proof that commitStagedModuleTree preserves 100755 + 120000 symlinks.
+	modeStageDir := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(modeStageDir, "scripts"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(modeStageDir, "scripts", "check.sh"), []byte("#!/bin/sh\nexit 0\n"), 0o755))
+	require.NoError(t, os.Symlink("scripts/check.sh", filepath.Join(modeStageDir, "check-link.sh")))
+	modeCommit, err := commitStagedModuleTree(t.Context(), repo, "", head, modeStageDir, filepath.Join(t.TempDir(), "idx"), "Preserve modes and symlinks")
+	require.NoError(t, err)
+	modeTree := productionBuildGit(t, repo, "ls-tree", modeCommit, "scripts/check.sh", "check-link.sh")
+	assert.Contains(t, modeTree, "100755 blob", "commitStagedModuleTree must preserve executable mode")
+	assert.Contains(t, modeTree, "120000 blob", "commitStagedModuleTree must preserve symlinks")
+
+	fiveFiles, fiveEval, fiveDeps, goMod := studioFiveServiceDesign(t)
+	card := confirmStudioChange(t, cp, "chg-reopen", head, fiveFiles, goMod, fiveDeps, fiveEval)
+
+	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
+	bCtx := func(slot int) context.Context {
+		return WithPrincipal(t.Context(), Principal{
+			ID:       studioOwner,
+			CallerID: fmt.Sprintf("builder-%d", slot),
+			Kind:     CallerBuilder,
+		})
+	}
+
+	_, err = cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+		ChangeID:        card.ChangeID,
+		RequestRevision: card.RequestRevision,
+	})
+	require.NoError(t, err)
+
+	// Verify g0 preserved 100755 executable mode on scripts/check.sh.
+	g0 := strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testwriter.BaseBranch(1, 0)))
+	treeInfo := productionBuildGit(t, repo, "ls-tree", g0, "scripts/check.sh")
+	assert.Contains(t, treeInfo, "100755 blob", "g0 must preserve executable file mode")
+
+	// 2. Unit proof of verifyPreservedGoModRequirements rejecting sibling removal/downgrade.
+	prevMod := []byte("module example.com/x\n\ngo 1.24\n\nrequire example.com/lib1 v1.2.0\n")
+	require.Error(t, verifyPreservedGoModRequirements(prevMod, "module example.com/x\n\ngo 1.24\n"))
+	require.Error(t, verifyPreservedGoModRequirements(prevMod, "module example.com/x\n\ngo 1.24\n\nrequire example.com/lib1 v1.1.0\n"))
+	require.NoError(t, verifyPreservedGoModRequirements(prevMod, "module example.com/x\n\ngo 1.24\n\nrequire (\n\texample.com/lib1 v1.2.0\n\texample.com/lib2 v0.1.0\n)\n"))
+
+	// 3. Join slots 1..4, check s1..s5 cleanly on g0 so AssembledCommit is set at g0.
+	assigns := make([]*genhighbay.BuilderAssignment, 5)
+	for slot := 1; slot <= 4; slot++ {
+		a, aErr := cp.GetBuilderAssignment(bCtx(slot), &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+		require.NoError(t, aErr)
+		assigns[slot] = a
+	}
+	commitSliceWork(t, assigns[1].WorkingFolder, "s1", "important_work")
+	chk1, err := cp.CheckProject(bCtx(1))
+	require.NoError(t, err)
+	require.True(t, chk1.Passed)
+
+	// Verify verificationInputsCurrent requires exact AssembledCommit on Studio builds.
+	cp.mu.RLock()
+	savedAtG0, found, loadErr := cp.cards.loadOpenBuild()
+	rec, _, recErr := cp.cards.load(card.ChangeID)
+	cp.mu.RUnlock()
+	require.NoError(t, loadErr)
+	require.NoError(t, recErr)
+	require.True(t, found)
+	assert.False(t, cp.verificationInputsCurrent(rec, savedAtG0, true, verify.Plan{
+		RequestRevision: card.RequestRevision,
+		CandidateCommit: g0,
+		Tests:           verify.TestsWritten,
+	}), "unassembled Studio build must not mark verification inputs current")
+
+	// Trigger g0 -> g1 via slot 3 while s1's containerized recheck FAILS!
+	mu.Lock()
+	failS1Test = true
+	mutateGoMod = func(srcDir string) {
+		modPath := filepath.Join(srcDir, "go.mod")
+		raw, rErr := os.ReadFile(modPath)
+		if rErr == nil {
+			require.NoError(t, os.WriteFile(modPath, append(raw, []byte("\n// g1 breaking s1\n")...), 0o600))
+		}
+	}
+	mu.Unlock()
+	_, err = cp.UpdateDependencies(bCtx(3))
+	mu.Lock()
+	mutateGoMod = nil
+	failS1Test = false
+	mu.Unlock()
+	require.NoError(t, err)
+
+	// s1 must be demoted from checked with FindingCount == 1; after slot 1 finishes s5
+	// and claims reopened s1, GetBuilderAssignment carries Findings AND s1's prior
+	// commit ("important-work") is still present on highbay/build-1-s1!
+	assignS5, err := cp.GetBuilderAssignment(bCtx(1), &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	require.Equal(t, "s5", *assignS5.ServiceKey)
+	commitSliceWork(t, assignS5.WorkingFolder, "s5", "v1")
+	chkS5, err := cp.CheckProject(bCtx(1))
+	require.NoError(t, err)
+	require.True(t, chkS5.Passed)
+	assert.Contains(t, chkS5.Message, `Assigned next queued slice "s1"`)
+
+	reopenedS1, err := cp.GetBuilderAssignment(bCtx(1), &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, "s1", *reopenedS1.ServiceKey)
+	require.NotEmpty(t, reopenedS1.Findings, "reopened slice assignment must expose transplant failure findings")
+	assert.Contains(t, reopenedS1.Findings[0], "broken under g1")
+
+	priorCode, err := os.ReadFile(filepath.Join(reopenedS1.WorkingFolder, "services", "s1", "impl_important_work.go"))
+	require.NoError(t, err, "reopened slice branch must preserve prior commits rather than resetting to empty base")
+	assert.Contains(t, string(priorCode), "package s1")
+}
+
+// TestStudioBuildTestWriterOnlyTriggerVerification verifies that accepting
+// tests on a |S| == 0 TestWriterOnly build releases reportMu/workingCopyTurn
+// and triggers VerifyChange cleanly without deadlocking.
+func TestStudioBuildTestWriterOnlyTriggerVerification(t *testing.T) {
+	t.Parallel()
+	exporter := tracetest.NewInMemoryExporter()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
+	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
+
+	cp, revision := newReportFixture(t, Options{
+		TracerProvider:  provider,
+		RunsDir:         t.TempDir(),
+		WrittenTestRuns: &WrittenTestRuns{Timeout: time.Minute},
+	}, &standInCopy{check: accepting})
+	cp.mu.Lock()
+	saved, found, err := cp.cards.loadOpenBuild()
+	require.NoError(t, err)
+	require.True(t, found)
+	saved.StudioBuild = true
+	saved.TestWriterOnly = true
+	saved.AttemptID = "attempt-tw-only"
+	saved.BaseCommits = map[int]string{0: saved.Base}
+	saved.AssembledCommit = saved.Base
+	saved.Roles = buildRolesTestWriterOnly
+	require.NoError(t, cp.cards.saveOpenBuild(saved))
+	cp.mu.Unlock()
+
+	_, err = cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+	require.NoError(t, err)
+	reportTests(t, cp, revision)
+	waitForTests(t, cp, genhighbay.TestsKindAccepted)
+	span := waitForSpan(t, exporter, "highbay.controlplane.trigger_test_writer_only_verification")
+	assert.Equal(t, "highbay.controlplane.trigger_test_writer_only_verification", span.Name)
+}

@@ -81,6 +81,15 @@ const (
 	chorusOnlineWindow = 5 * time.Minute
 )
 
+// activityKey selects the observation map key for an operation step so parallel
+// Builder handles never overwrite one another's in-flight step.
+func activityKey(role, callerID string) string {
+	if role == "builder" && callerID != "" {
+		return callerID
+	}
+	return role
+}
+
 // applyTerminals applies one update from the terminal subscription, following
 // herdr-core's rules for each event. A terminal whose labels no longer name
 // project leaves the view.
@@ -192,20 +201,43 @@ func (o *teamObservation) workerSlices() (map[string]string, bool) {
 // roleTerminals returns the terminals labeled for role, and whether the
 // terminals are known at all.
 func (o *teamObservation) roleTerminals(role string) ([]hc.Terminal, bool) {
-	return o.workerTerminals(teamRole{Role: role}, false)
+	return o.workerTerminals(teamRole{Role: role})
 }
 
-// workerTerminals returns the terminals labeled for role, scoping by
-// chorus.handle when multiple Builder slots are registered.
-func (o *teamObservation) workerTerminals(role teamRole, multiBuilder bool) ([]hc.Terminal, bool) {
+// hasUnregisteredManagedWorkers reports whether the latest terminal observation
+// contains any managed builder or test_writer terminal whose chorus.handle is
+// not registered in roles.
+func (o *teamObservation) hasUnregisteredManagedWorkers(roles []teamRole) bool {
+	registered := make(map[string]bool, len(roles))
+	for _, role := range roles {
+		if workerRole(role.Role) && role.Handle != "" {
+			registered[role.Role+"\x00"+role.Handle] = true
+		}
+	}
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	for _, terminal := range o.terminals {
+		roleName := terminal.Labels[labelRole]
+		if !workerRole(roleName) || terminal.Labels[labelManaged] != "true" {
+			continue
+		}
+		handle := terminal.Labels["chorus.handle"]
+		if handle != "" && !registered[roleName+"\x00"+handle] {
+			return true
+		}
+	}
+	return false
+}
+
+// workerTerminals returns the terminals belonging to role, matching labeled
+// Builder terminals by exact chorus.handle so sibling or stale Builder slots
+// never alias.
+func (o *teamObservation) workerTerminals(role teamRole) ([]hc.Terminal, bool) {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
 	var terminals []hc.Terminal
 	for _, terminal := range o.terminals {
-		if terminal.Labels[labelRole] != role.Role {
-			continue
-		}
-		if role.Role == "builder" && multiBuilder && role.Handle != "" && terminal.Labels["chorus.handle"] != role.Handle {
+		if !matchesWorkerTerminal(terminal, role) {
 			continue
 		}
 		terminals = append(terminals, terminal)
@@ -215,8 +247,8 @@ func (o *teamObservation) workerTerminals(role teamRole, multiBuilder bool) ([]h
 
 // roleState derives one role's public state at now. shell is the user's login
 // shell, which tells a running agent from a terminal back at its prompt.
-func (o *teamObservation) roleState(now time.Time, role teamRole, multiBuilder bool, shell string) *genhighbay.TeamRoleState {
-	terminals, known := o.workerTerminals(role, multiBuilder)
+func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) *genhighbay.TeamRoleState {
+	terminals, known := o.workerTerminals(role)
 	o.mu.RLock()
 	defer o.mu.RUnlock()
 	state := &genhighbay.TeamRoleState{
@@ -269,18 +301,9 @@ func (o *teamObservation) roleState(now time.Time, role teamRole, multiBuilder b
 		state.State = "not_started"
 	}
 	if activeTeamState(state.State) && state.State != "waiting" {
-		o.applyRoleActivity(state, multiBuilder)
+		o.applyRoleActivity(state)
 	}
 	return state
-}
-
-// activityKey selects the observation map key for an operation step so parallel
-// Builder handles never overwrite one another's in-flight step.
-func activityKey(role, callerID string) string {
-	if role == "builder" && callerID != "" {
-		return callerID
-	}
-	return role
 }
 
 // recordRoleActivity publishes the build identity read by the control plane,
@@ -330,12 +353,12 @@ func (o *teamObservation) recordRoleActivity(
 // applyRoleActivity hides steps ended by newer or terminal assignment state.
 // An older supervisor read cannot hide a step on a newly published build.
 // The caller holds the observation's read lock.
-func (o *teamObservation) applyRoleActivity(state *genhighbay.TeamRoleState, multiBuilder bool) {
+func (o *teamObservation) applyRoleActivity(state *genhighbay.TeamRoleState) {
 	var step *roleActivity
 	if state.Role == "builder" && state.Handle != "" {
 		step = o.activity[state.Handle]
 	}
-	if step == nil && (!multiBuilder || state.Role != "builder") {
+	if step == nil {
 		step = o.activity[state.Role]
 	}
 	if step == nil {
@@ -366,15 +389,13 @@ func (o *teamObservation) clearGuideActivityIfWaiting(terminal hc.Terminal) {
 }
 
 // clearWorkerActivity removes the previous process's step before a replacement runs.
-func (o *teamObservation) clearWorkerActivity(role teamRole, multiBuilder bool) {
+func (o *teamObservation) clearWorkerActivity(role teamRole) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if role.Handle != "" {
 		delete(o.activity, role.Handle)
 	}
-	if !multiBuilder || role.Role != "builder" {
-		delete(o.activity, role.Role)
-	}
+	delete(o.activity, role.Role)
 }
 
 // workerAssignment is the role or worker slot's assignment state. The guide has

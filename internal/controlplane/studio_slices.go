@@ -1,14 +1,10 @@
 // This file owns per-slot Builder copy turns, caller-to-slice resolution,
-// clean-tree slice rebases across base_generation updates, slice-scoped
-// check_project ownership enforcement, automatic queued-slice pull, and
-// Git-tree candidate assembly onto highbay/build-<n>.
+// clean-tree slice rebases across base_generation updates, and slice-scoped
+// Builder assignment reads and readiness checks.
 package controlplane
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -19,7 +15,6 @@ import (
 	"strings"
 	"time"
 
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/trace"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -38,9 +33,6 @@ func resolveBuilderSlot(saved buildFile, callerID string) (int, bool) {
 		if ws.Handle != "" && ws.Handle == callerID {
 			return ws.Slot, true
 		}
-	}
-	if len(saved.WorkerSlots) == 1 {
-		return saved.WorkerSlots[0].Slot, true
 	}
 	return 0, false
 }
@@ -152,32 +144,6 @@ func rebaseActiveSliceCopy(
 	}
 }
 
-// disallowedWorkingTreePaths checks uncommitted paths reported by CopyFacts
-// against IsSliceWritablePath so Builders catch disallowed edits before committing.
-func disallowedWorkingTreePaths(uncommitted []string, prefix, serviceKey string) []string {
-	cleanPrefix := strings.Trim(filepath.ToSlash(prefix), "/")
-	if cleanPrefix == "." {
-		cleanPrefix = ""
-	}
-	var bad []string
-	for _, raw := range uncommitted {
-		rel := strings.TrimPrefix(filepath.ToSlash(raw), "./")
-		if cleanPrefix != "" {
-			after, ok := strings.CutPrefix(rel, cleanPrefix+"/")
-			if !ok {
-				bad = append(bad, rel)
-				continue
-			}
-			rel = after
-		}
-		if !testwriter.IsSliceWritablePath(serviceKey, rel) &&
-			!(strings.HasPrefix(rel, "services/"+serviceKey+"/clients/") && strings.HasSuffix(rel, "/mocks/mock_gen.go")) {
-			bad = append(bad, rel)
-		}
-	}
-	return bad
-}
-
 // allSlicesCheckedAt reports whether every slice in saved is "checked" at
 // saved.BaseGeneration.
 func allSlicesCheckedAt(saved buildFile) bool {
@@ -200,50 +166,6 @@ func allActiveSlicesRead(saved buildFile) bool {
 		}
 	}
 	return true
-}
-
-// assembleStudioCandidate merges all verified slice commits onto
-// saved.BaseCommits[saved.BaseGeneration] and updates refs/heads/highbay/build-<n>.
-func assembleStudioCandidate(ctx context.Context, repo string, saved buildFile) (string, error) {
-	baseCommit := saved.BaseCommits[saved.BaseGeneration]
-	sliceCommits := make(map[string]string, len(saved.Slices))
-	for _, sl := range saved.Slices {
-		sliceCommits[sl.ServiceKey] = sl.SliceCommit
-	}
-	targetBranch := testwriter.BuilderRole.Branch(saved.Number)
-	expectedOld := saved.AssembledCommit
-	if expectedOld == "" {
-		if tipOut, err := runGitRead(ctx, repo, "rev-parse", "--verify", "--quiet", "refs/heads/"+targetBranch+"^{commit}"); err == nil {
-			expectedOld = strings.TrimSpace(string(tipOut))
-		}
-	}
-	msg := fmt.Sprintf("Assemble verified Studio slices for change %s (base g%d)", saved.ChangeID, saved.BaseGeneration)
-	return testwriter.AssembleCandidateCommit(ctx, repo, baseCommit, sliceCommits, targetBranch, expectedOld, msg)
-}
-
-// computeSliceProofDigest computes the SHA-256 hex digest binding a checked
-// slice proof to (attemptID, baseGen, serviceKey, sliceCommit, treeDigest, opID).
-func computeSliceProofDigest(attemptID string, baseGen int, serviceKey, sliceCommit, treeDigest, opID string) string {
-	raw, err := json.Marshal(struct {
-		AttemptID      string `json:"attempt_id"`
-		BaseGeneration int    `json:"base_generation"`
-		ServiceKey     string `json:"service_key"`
-		SliceCommit    string `json:"slice_commit"`
-		TreeDigest     string `json:"tree_digest"`
-		OpID           string `json:"op_id"`
-	}{
-		AttemptID:      attemptID,
-		BaseGeneration: baseGen,
-		ServiceKey:     serviceKey,
-		SliceCommit:    sliceCommit,
-		TreeDigest:     treeDigest,
-		OpID:           opID,
-	})
-	if err != nil {
-		otel.Handle(err)
-	}
-	sum := sha256.Sum256(raw)
-	return hex.EncodeToString(sum[:])
 }
 
 // studioSliceProgressItems renders saved.Slices for StartedBuild.Slices.
@@ -323,6 +245,9 @@ func studioBuilderAssignmentForSlot(
 		branch := testwriter.SliceBranch(held.file.Number, svc)
 		res.ServiceKey = &svc
 		res.SliceBranch = &branch
+		if len(sl.Findings) > 0 {
+			res.Findings = slices.Clone(sl.Findings)
+		}
 		if activeIdx >= 0 {
 			res.Read = sl.Read && sl.PendingBaseGen == nil
 		} else if slot == verifierBuilderSlot(held.file) {
@@ -759,223 +684,4 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 		slot:            slot,
 		sliceServiceKey: sl.ServiceKey,
 	}, nil
-}
-
-// recordStudioSliceCheck enforces slice path ownership on committed and
-// uncommitted files, records verified slice proofs on clean commits descending
-// from highbay/base-<n>-g<k>, assigns any next queued slice to the calling
-// worker slot, and assembles highbay/build-<n> once all slices pass.
-func (c *ControlPlane) recordStudioSliceCheck(
-	ctx context.Context,
-	ready builderReadyCopy,
-	check *genhighbay.CheckProjectResult,
-) {
-	if !ready.build.file.StudioBuild || ready.sliceServiceKey == "" || check == nil {
-		c.recordBuilderCheck(ctx, ready.build.file.StartedAt, check != nil && check.Passed)
-		return
-	}
-	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
-	defer cancel()
-	_, prefix, err := resolveStarterRepo(work, c.activeWorkspaceDir)
-	if err != nil {
-		return
-	}
-	role := testwriter.BuilderSlotRole(ready.slot)
-	wc, hasCopy, err := testwriter.OpenCopy(work, c.activeWorkspaceDir, role)
-	if err != nil || !hasCopy {
-		return
-	}
-	facts, err := wc.Facts(work)
-	if err != nil {
-		return
-	}
-	svc := ready.sliceServiceKey
-	sliceBranch := testwriter.SliceBranch(ready.build.file.Number, svc)
-	baseGen := ready.build.file.BaseGeneration
-	baseCommit := ready.build.file.BaseCommits[baseGen]
-
-	tipBytes, err := runGitRead(work, ready.repo, "rev-parse", "--verify", "refs/heads/"+sliceBranch+"^{commit}")
-	if err != nil {
-		return
-	}
-	headCommit := strings.TrimSpace(string(tipBytes))
-	descends, err := buildCommitInHistory(work, ready.repo, baseCommit, headCommit)
-	if err != nil || !descends {
-		check.Passed = false
-		check.Message = fmt.Sprintf(
-			"Slice %s branch %s (%s) does not descend from %s (%s). Rebase onto %s and run check_project again.\n%s",
-			svc, sliceBranch, headCommit[:12], testwriter.BaseBranch(ready.build.file.Number, baseGen), baseCommit[:12],
-			testwriter.BaseBranch(ready.build.file.Number, baseGen), check.Message,
-		)
-		c.saveFailedSliceCheck(ready.build.file.AttemptID, ready.slot, svc, 1)
-		return
-	}
-
-	_, disallowedCommitted, treeDigest, err := testwriter.CheckSliceOwnedPaths(
-		work, ready.repo, prefix, baseCommit, headCommit, svc,
-	)
-	if err != nil {
-		return
-	}
-	disallowedDirty := disallowedWorkingTreePaths(facts.Uncommitted, prefix, svc)
-	allDisallowed := slices.Compact(append(slices.Clone(disallowedCommitted), disallowedDirty...))
-	slices.Sort(allDisallowed)
-	allDisallowed = slices.Compact(allDisallowed)
-	if len(allDisallowed) > 0 {
-		check.Passed = false
-		check.Message = fmt.Sprintf(
-			"Slice ownership check failed for service %q: Builder slice %s may modify only handwritten files under services/%s/ (excluding services/%s/design/, services/%s/cmd/%s/main.go, and *_gen.go). Disallowed modified path(s): %s. Revert those paths to %s and run check_project again.",
-			svc, sliceBranch, svc, svc, svc, svc, strings.Join(allDisallowed, ", "),
-			testwriter.BaseBranch(ready.build.file.Number, baseGen),
-		)
-		c.saveFailedSliceCheck(ready.build.file.AttemptID, ready.slot, svc, len(allDisallowed))
-		return
-	}
-
-	if !check.Passed {
-		c.saveFailedSliceCheck(ready.build.file.AttemptID, ready.slot, svc, 1)
-		return
-	}
-
-	// Fast working-tree iteration check passed, but uncommitted files remain:
-	// tell the Builder to commit on sliceBranch and call check_project to seal the proof.
-	if facts.UncommittedCount > 0 || facts.Detached || facts.Branch != sliceBranch {
-		check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
-			" Working-tree check passed for slice %s, but %d uncommitted file(s) remain on %s. Commit your changes under services/%s/ on %s and call check_project again so Highbay records the verified slice commit.",
-			svc, facts.UncommittedCount, sliceBranch, svc, sliceBranch,
-		)
-		return
-	}
-
-	proof := computeSliceProofDigest(ready.build.file.AttemptID, baseGen, svc, headCommit, treeDigest, check.OpID)
-	now := time.Now().UTC()
-
-	c.mu.Lock()
-	saved, found, loadErr := c.cards.loadOpenBuild()
-	if loadErr != nil || !found || saved.AttemptID != ready.build.file.AttemptID {
-		c.mu.Unlock()
-		return
-	}
-	if saved.BaseGeneration != baseGen {
-		idx := activeSliceIndexForSlot(saved, ready.slot)
-		if idx >= 0 && saved.Slices[idx].ServiceKey == svc {
-			target := saved.BaseGeneration
-			saved.Slices[idx].PendingBaseGen = &target
-			saved.Slices[idx].Read = false
-			if saveErr := c.cards.saveOpenBuild(saved); saveErr != nil {
-				otel.Handle(saveErr)
-			}
-		}
-		c.mu.Unlock()
-		check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
-			" Studio base generation advanced to %s while check_project ran; call check_project again to rebase and verify against %s.",
-			testwriter.BaseBranch(saved.Number, saved.BaseGeneration),
-			testwriter.BaseBranch(saved.Number, saved.BaseGeneration),
-		)
-		return
-	}
-
-	idx := activeSliceIndexForSlot(saved, ready.slot)
-	if idx < 0 || saved.Slices[idx].ServiceKey != svc {
-		c.mu.Unlock()
-		return
-	}
-	passedTrue := true
-	saved.Slices[idx].State = "checked"
-	saved.Slices[idx].BaseGeneration = baseGen
-	saved.Slices[idx].PendingBaseGen = nil
-	saved.Slices[idx].SliceCommit = headCommit
-	saved.Slices[idx].TreeDigest = treeDigest
-	saved.Slices[idx].ProofDigest = proof
-	saved.Slices[idx].FindingCount = 0
-	saved.Slices[idx].Findings = nil
-	saved.Slices[idx].LastCheckPassed = &passedTrue
-	saved.Slices[idx].LastCheckAt = &now
-
-	nextClaimed := ""
-	workerHandle := saved.Slices[idx].WorkerHandle
-	for q := range saved.Slices {
-		if saved.Slices[q].State == "queued" {
-			saved.Slices[q].State = "active"
-			saved.Slices[q].WorkerSlot = ready.slot
-			saved.Slices[q].WorkerHandle = workerHandle
-			saved.Slices[q].BaseGeneration = saved.BaseGeneration
-			saved.Slices[q].PendingBaseGen = nil
-			saved.Slices[q].Read = false
-			nextClaimed = saved.Slices[q].ServiceKey
-			break
-		}
-	}
-	needAssemble := allSlicesCheckedAt(saved)
-	if saveErr := c.cards.saveOpenBuild(saved); saveErr != nil {
-		c.mu.Unlock()
-		return
-	}
-	c.mu.Unlock()
-
-	if nextClaimed != "" {
-		nextBranch := testwriter.SliceBranch(saved.Number, nextClaimed)
-		if _, refErr := runGitWrite(work, ready.repo, "update-ref", "refs/heads/"+nextBranch, saved.BaseCommits[saved.BaseGeneration]); refErr != nil {
-			otel.Handle(refErr)
-		}
-		check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
-			" Verified slice %s at %s. Assigned next queued slice %q on %s — call get_builder_assignment to switch your working copy.",
-			svc, headCommit[:12], nextClaimed, nextBranch,
-		)
-		return
-	}
-
-	if needAssemble {
-		assembled, asmErr := assembleStudioCandidate(work, ready.repo, saved)
-		if asmErr != nil {
-			check.Passed = false
-			check.Message = fmt.Sprintf("Slice %s passed, but assembling candidate commit failed: %v", svc, asmErr)
-			return
-		}
-		c.mu.Lock()
-		latest, latFound, latErr := c.cards.loadOpenBuild()
-		if latErr == nil && latFound && latest.AttemptID == saved.AttemptID && latest.BaseGeneration == baseGen && allSlicesCheckedAt(latest) {
-			latest.AssembledCommit = assembled
-			latest.Builder.LastCheckPassed = &passedTrue
-			latest.Builder.LastCheckAt = &now
-			if ready.slot != verifierBuilderSlot(latest) {
-				latest.Builder.Read = false
-			}
-			if saveErr := c.cards.saveOpenBuild(latest); saveErr != nil {
-				otel.Handle(saveErr)
-			}
-		}
-		c.mu.Unlock()
-		check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
-			" Verified slice %s at %s and assembled candidate commit %s on %s.",
-			svc, headCommit[:12], assembled[:12], testwriter.BuilderRole.Branch(saved.Number),
-		)
-	} else {
-		check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
-			" Verified slice %s at %s; waiting for sibling slices to finish before assembling %s.",
-			svc, headCommit[:12], testwriter.BuilderRole.Branch(saved.Number),
-		)
-	}
-}
-
-// saveFailedSliceCheck records a failed check_project verdict on the active slice.
-func (c *ControlPlane) saveFailedSliceCheck(attemptID string, slot int, svc string, findingCount int) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	saved, found, err := c.cards.loadOpenBuild()
-	if err != nil || !found || saved.AttemptID != attemptID {
-		return
-	}
-	now := time.Now().UTC()
-	passedFalse := false
-	saved.Builder.LastCheckPassed = &passedFalse
-	saved.Builder.LastCheckAt = &now
-	if idx := activeSliceIndexForSlot(saved, slot); idx >= 0 && saved.Slices[idx].ServiceKey == svc {
-		saved.Slices[idx].FindingCount = max(1, findingCount)
-		saved.Slices[idx].LastCheckPassed = &passedFalse
-		saved.Slices[idx].LastCheckAt = &now
-	}
-	if saveErr := c.cards.saveOpenBuild(saved); saveErr != nil {
-		otel.Handle(saveErr)
-	}
 }

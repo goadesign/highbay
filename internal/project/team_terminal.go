@@ -6,6 +6,7 @@ package project
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -65,10 +66,16 @@ func (s *Server) CreateTerminalTicket(ctx context.Context, role string) (*genhig
 		return nil, genhighbay.MakeForbidden(errors.New("caller may not access this project team"))
 	}
 	_, roles := s.currentTeam()
-	if role == "builder" && countRole(roles, "builder") > 1 {
-		return nil, terminalUnavailable()
+	target := teamRole{Role: role}
+	if role == "builder" {
+		if countRole(roles, "builder") > 1 {
+			return nil, terminalUnavailable()
+		}
+		if at := slices.IndexFunc(roles, func(registered teamRole) bool { return registered.Role == "builder" }); at >= 0 {
+			target = roles[at]
+		}
 	}
-	if _, err := s.liveWorkerTerminal(ctx, teamRole{Role: role}, false); err != nil {
+	if _, err := s.liveWorkerTerminal(ctx, target); err != nil {
 		return nil, err
 	}
 	ticket, err := randomCredential()
@@ -91,8 +98,7 @@ func (s *Server) CreateBuilderSliceTerminalTicket(ctx context.Context, serviceKe
 	if !found {
 		return nil, genhighbay.MakeTerminalUnavailable(errors.New("that service-scoped builder role has no live terminal to open"))
 	}
-	multiBuilder := countRole(roles, "builder") > 1
-	if _, err := s.liveWorkerTerminal(ctx, target, multiBuilder); err != nil {
+	if _, err := s.liveWorkerTerminal(ctx, target); err != nil {
 		return nil, err
 	}
 	ticket, err := randomCredential()
@@ -139,7 +145,6 @@ func (s *Server) AttachTerminal(
 		return genhighbay.MakeUnprocessable(errors.New("the terminal ticket is used, expired or for another role; open the terminal again"))
 	}
 	_, roles := s.currentTeam()
-	multiBuilder := countRole(roles, "builder") > 1
 	target := teamRole{Role: p.Role, Handle: grant.handle, ServiceKey: serviceKey}
 	if serviceKey != "" && target.Handle == "" {
 		resolved, found := s.resolveBuilderForService(ctx, roles, serviceKey)
@@ -147,10 +152,15 @@ func (s *Server) AttachTerminal(
 			return terminalUnavailable()
 		}
 		target = resolved
-	} else if p.Role == "builder" && multiBuilder && target.Handle == "" {
-		return terminalUnavailable()
+	} else if p.Role == "builder" && target.Handle == "" {
+		if countRole(roles, "builder") > 1 {
+			return terminalUnavailable()
+		}
+		if at := slices.IndexFunc(roles, func(registered teamRole) bool { return registered.Role == "builder" }); at >= 0 {
+			target = roles[at]
+		}
 	}
-	terminal, err := s.liveWorkerTerminal(ctx, target, multiBuilder)
+	terminal, err := s.liveWorkerTerminal(ctx, target)
 	if err != nil {
 		return err
 	}
@@ -282,15 +292,15 @@ func terminalUnavailable() error {
 	return genhighbay.MakeTerminalUnavailable(errors.New("that role has no live terminal to open; start the role, then open its terminal again"))
 }
 
-// liveWorkerTerminal asks herdr-core for role's live terminal, scoping by
-// chorus.handle when multiple Builder slots are registered. It returns
+// liveWorkerTerminal asks herdr-core for role's live terminal, matching
+// labeled Builder terminals by exact chorus.handle. It returns
 // terminal_unavailable when there is none or the core cannot be asked.
-func (s *Server) liveWorkerTerminal(ctx context.Context, role teamRole, multiBuilder bool) (hc.Terminal, error) {
+func (s *Server) liveWorkerTerminal(ctx context.Context, role teamRole) (hc.Terminal, error) {
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
 	if err != nil {
 		return hc.Terminal{}, terminalUnavailable()
 	}
-	terminals, err := s.listWorkerTerminals(ctx, client, role, multiBuilder)
+	terminals, err := s.listWorkerTerminals(ctx, client, role)
 	if err != nil {
 		return hc.Terminal{}, terminalUnavailable()
 	}

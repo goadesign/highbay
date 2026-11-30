@@ -145,7 +145,7 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	wtCheck, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
 	assert.True(t, wtCheck.Passed)
-	assert.Contains(t, wtCheck.Message, "uncommitted file(s) remain")
+	assert.Contains(t, wtCheck.Message, "uncommitted files were present when check_project started")
 
 	// Verify slice target scoping passed ./services/alpha/... (never ./services/beta/...).
 	lastArgs := daemon.lastTestArgs()
@@ -199,7 +199,7 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 	var tidyMutate func(workDir string)
 	daemon := newFakeDockerDaemon(t)
 	daemon.onStart = func(c *recordedContainer) (string, string, int) {
-		if len(c.Args) >= 2 && c.Args[0] == "mod" && c.Args[1] == "tidy" && tidyMutate != nil {
+		if len(c.Args) >= 2 && c.Args[0] == "list" && c.Args[1] == "-mod=mod" && tidyMutate != nil {
 			for _, m := range c.Mounts {
 				if !m.ReadOnly && m.Target != containerModCache {
 					tidyMutate(m.Source)
@@ -379,7 +379,30 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 	require.True(t, ok)
 	require.NotNil(t, startedG2.BaseGeneration)
 	assert.Equal(t, 2, *startedG2.BaseGeneration)
-	assert.NotEmpty(t, strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testwriter.BaseBranch(1, 2))))
+	g2Commit := strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testwriter.BaseBranch(1, 2)))
+	assert.NotEmpty(t, g2Commit)
+	require.Len(t, startedG2.Slices, 5)
+	for _, sl := range startedG2.Slices {
+		assert.Equal(t, "checked", sl.State, "startup recovery must preserve checked slice %s on g2", sl.ServiceKey)
+		assert.Equal(t, 2, sl.BaseGeneration)
+		require.NotNil(t, sl.SliceCommit)
+	}
+	reconciledAssign, err := reopened.GetBuilderAssignment(bCtx(1), &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	require.NotNil(t, reconciledAssign.AssembledCommit)
+	ancG2, err := buildCommitInHistory(t.Context(), repo, g2Commit, *reconciledAssign.AssembledCommit)
+	require.NoError(t, err)
+	assert.True(t, ancG2, "re-assembled candidate commit after crash recovery must descend from g2")
+
+	// Base ref immutability: calling commitManifestBaseGeneration again with the
+	// same manifests returns the exact existing g2Commit, while different
+	// manifests are refused without overwriting refs/heads/highbay/base-1-g2.
+	sameG2, err := reopened.commitManifestBaseGeneration(t.Context(), repo, "", g1, 1, 2, saved.PendingBaseGen.GoMod, saved.PendingBaseGen.GoSum)
+	require.NoError(t, err)
+	assert.Equal(t, g2Commit, sameG2)
+	_, err = reopened.commitManifestBaseGeneration(t.Context(), repo, "", g1, 1, 2, saved.PendingBaseGen.GoMod+"// tamper\n", saved.PendingBaseGen.GoSum)
+	require.Error(t, err)
+	assert.Equal(t, g2Commit, strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testwriter.BaseBranch(1, 2))))
 }
 
 // TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal verifies:

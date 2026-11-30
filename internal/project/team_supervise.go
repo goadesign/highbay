@@ -105,6 +105,14 @@ func waitTeamRetry(ctx context.Context) bool {
 	}
 }
 
+// owedNoticeKey distinguishes per-handle Studio Builder notices from role-wide notices.
+func owedNoticeKey(owed controlplane.AssignmentGeneration) string {
+	if owed.Handle != "" {
+		return owed.Role + "/" + owed.Handle
+	}
+	return owed.Role
+}
+
 // followTerminals keeps a subscription to this project's terminals open,
 // dialing herdr-core again whenever the connection ends.
 func (s *Server) followTerminals(ctx context.Context, changed chan<- struct{}) {
@@ -275,14 +283,6 @@ func (o *teamObservation) terminalsSeen() bool {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
 	return o.terminalsKnown
-}
-
-// owedNoticeKey distinguishes per-handle Studio Builder notices from role-wide notices.
-func owedNoticeKey(owed controlplane.AssignmentGeneration) string {
-	if owed.Handle != "" {
-		return owed.Role + "/" + owed.Handle
-	}
-	return owed.Role
 }
 
 // notifiedOf reports whether Highbay already posted a notice for owed.

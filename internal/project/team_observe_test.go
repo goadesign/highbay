@@ -32,18 +32,18 @@ func TestRoleActivity(t *testing.T) {
 	discard := observed.recordRoleActivity(builder.Role, builder.Handle, "chg-b", "Checking the code", &replacement)
 	discardOld(false, "")
 
-	state := observed.roleState(now, builder, false, "/bin/zsh")
+	state := observed.roleState(now, builder, "/bin/zsh")
 	assert.Equal(t, new("chg-b"), state.ActiveChangeID, "a stale assignment read cannot hide the current build")
 	assert.Equal(t, new("Checking the code"), state.Activity)
 
 	discard(false, "")
-	state = observed.roleState(now, builder, false, "/bin/zsh")
+	state = observed.roleState(now, builder, "/bin/zsh")
 	assert.Nil(t, state.ActiveChangeID)
 	assert.Nil(t, state.Activity)
 
 	observed.recordRoleActivity(builder.Role, builder.Handle, "chg-a", "Implementing the old build", &initial)(true, "")
 	observed.assignmentsRead(controlplane.TeamAssignments{BuildIdentity: &replacement, BuilderHasWork: true}, true)
-	state = observed.roleState(now, builder, false, "/bin/zsh")
+	state = observed.roleState(now, builder, "/bin/zsh")
 	assert.Nil(t, state.ActiveChangeID, "an older build does not become current again")
 
 	observed.recordRoleActivity(builder.Role, builder.Handle, "chg-b", "Implementing the new build", &replacement)(true, "")
@@ -51,11 +51,11 @@ func TestRoleActivity(t *testing.T) {
 	second := observed.recordRoleActivity(builder.Role, builder.Handle, "chg-b", "Verifying the change", &replacement)
 	first(false, "")
 	second(false, "")
-	assert.Equal(t, new("Implementing the new build"), observed.roleState(now, builder, false, "").Activity,
+	assert.Equal(t, new("Implementing the new build"), observed.roleState(now, builder, "").Activity,
 		"a later refusal restores the last accepted step, not a refused overlapping request")
 	terminal.State = hc.StateFinished
 	observed.replaceTerminals([]hc.Terminal{terminal})
-	state = observed.roleState(now, builder, false, "/bin/zsh")
+	state = observed.roleState(now, builder, "/bin/zsh")
 	assert.Nil(t, state.ActiveChangeID)
 	assert.Nil(t, state.Activity)
 }
@@ -74,22 +74,22 @@ func TestGuideActivityEndsWithItsTurn(t *testing.T) {
 	}
 	observed.replaceTerminals([]hc.Terminal{terminal})
 	finish := observed.recordRoleActivity(guide.Role, guide.Handle, "", "Preparing the proposal", nil)
-	pending := observed.roleState(now, guide, false, "")
+	pending := observed.roleState(now, guide, "")
 	assert.Nil(t, pending.ActiveChangeID)
 	finish(true, "previous")
-	assert.Equal(t, new("previous"), observed.roleState(now, guide, false, "").ActiveChangeID)
+	assert.Equal(t, new("previous"), observed.roleState(now, guide, "").ActiveChangeID)
 	assert.Nil(t, pending.ActiveChangeID, "publishing the saved ID leaves earlier snapshots intact")
 
 	late := observed.recordRoleActivity(guide.Role, guide.Handle, "", "Preparing another proposal", nil)
 	observed.applyTerminals(hc.Event{Terminal: terminal.Address, Change: hc.StatusChanged{
 		Reported: true, Status: &hc.Status{State: "idle"},
 	}}, "")
-	assert.Nil(t, observed.roleState(now, guide, false, "").Activity)
+	assert.Nil(t, observed.roleState(now, guide, "").Activity)
 	late(true, "late")
 	observed.applyTerminals(hc.Event{Terminal: terminal.Address, Change: hc.StatusChanged{
 		Reported: true, Status: &hc.Status{State: "working"},
 	}}, "")
-	assert.Nil(t, observed.roleState(now, guide, false, "").ActiveChangeID)
+	assert.Nil(t, observed.roleState(now, guide, "").ActiveChangeID)
 }
 
 // TestRoleState checks the state, attention and terminal flag derived for a
@@ -207,7 +207,7 @@ func TestRoleState(t *testing.T) {
 			if !test.unknown {
 				observed.applyTerminals(hc.Snapshot{Terminals: test.terminals}, "project")
 			}
-			got := observed.roleState(now, teamRole{Role: "builder", Handle: "builder-1"}, false, "/bin/zsh")
+			got := observed.roleState(now, teamRole{Role: "builder", Handle: "builder-1"}, "/bin/zsh")
 			assert.Equal(t, &genhighbay.TeamRoleState{
 				Role: "builder", Handle: "builder-1", HasTerminal: test.want.terminal, TerminalManaged: test.want.managed,
 				State: test.want.state, Attention: test.want.attention, Assignment: "unknown",
@@ -250,7 +250,7 @@ func TestRoleStateOfAGuideWithoutATerminal(t *testing.T) {
 				view.Agents = []*genchorus.Agent{test.agent}
 			}
 			observed.chorusRead(view, test.connected, guide.Handle)
-			got := observed.roleState(now, guide, false, "/bin/zsh")
+			got := observed.roleState(now, guide, "/bin/zsh")
 			assert.Equal(t, test.want, got.State)
 			assert.False(t, got.HasTerminal)
 			assert.Equal(t, "no_work", got.Assignment, "the guide has no assignments")
@@ -288,7 +288,7 @@ func TestRoleAssignment(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			var observed teamObservation
 			observed.assignmentsRead(test.assignments, test.known)
-			got := observed.roleState(time.Unix(0, 0), teamRole{Role: "builder", Handle: "builder-1"}, false, "/bin/zsh")
+			got := observed.roleState(time.Unix(0, 0), teamRole{Role: "builder", Handle: "builder-1"}, "/bin/zsh")
 			assert.Equal(t, test.want, got.Assignment)
 		})
 	}

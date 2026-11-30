@@ -6,9 +6,13 @@ package testwriter
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
+	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 )
@@ -53,6 +57,13 @@ func TransplantOntoBase(
 	tip, err := requireCommit(ctx, project, tipCommit)
 	if err != nil {
 		return "", false, err
+	}
+	descends, err := isAncestor(ctx, project, oldB, tip)
+	if err != nil {
+		return "", false, fmt.Errorf("check ancestry of slice %s from base %s: %w", tip, oldB, err)
+	}
+	if !descends {
+		return "", false, fmt.Errorf("slice commit %s does not descend from base %s", tip, oldB)
 	}
 	if tip == oldB || oldB == newB {
 		if oldB == newB {
@@ -119,40 +130,114 @@ func CheckSliceOwnedPaths(
 	if err != nil {
 		return nil, nil, "", err
 	}
-	out, err := readGit(ctx, project, "diff-tree", "-r", "-z", "--name-only", "--no-renames", b, c)
+	out, err := readGit(ctx, project, "diff-tree", "-r", "-z", "--raw", "--no-renames", b, c)
 	if err != nil {
 		return nil, nil, "", fmt.Errorf("diff slice commit %s against base %s: %w", c, b, err)
 	}
 	if out == "" {
 		return nil, nil, treeDigest, nil
 	}
-	rawPaths := strings.Split(strings.TrimSuffix(out, "\x00"), "\x00")
-	slices.Sort(rawPaths)
-	rawPaths = slices.Compact(rawPaths)
-	cleanPrefix := strings.Trim(path.Clean(strings.ReplaceAll(repoPrefix, "\\", "/")), "/")
-	if cleanPrefix == "." {
-		cleanPrefix = ""
+	parts := strings.Split(strings.TrimSuffix(out, "\x00"), "\x00")
+	cleanPrefix := cleanRepoPrefix(repoPrefix)
+	for i := 0; i+1 < len(parts); i += 2 {
+		meta := strings.TrimPrefix(parts[i], ":")
+		fields := strings.Fields(meta)
+		if len(fields) < 5 {
+			return nil, nil, "", fmt.Errorf("unexpected git diff-tree entry %q", parts[i])
+		}
+		dstMode := fields[1]
+		repoRel := parts[i+1]
+		if repoRel == "" {
+			continue
+		}
+		modRel, inPrefix := stripRepoPrefix(repoRel, cleanPrefix)
+		if !inPrefix {
+			changed = append(changed, repoRel)
+			disallowed = append(disallowed, repoRel)
+			continue
+		}
+		changed = append(changed, modRel)
+		if dstMode != "000000" && dstMode != "100644" && dstMode != "100755" {
+			disallowed = append(disallowed, modRel)
+			continue
+		}
+		allowed, aErr := isSlicePathAllowedInCommit(ctx, project, b, c, cleanPrefix, serviceKey, modRel)
+		if aErr != nil {
+			return nil, nil, "", aErr
+		}
+		if !allowed {
+			disallowed = append(disallowed, modRel)
+		}
 	}
+	slices.Sort(changed)
+	changed = slices.Compact(changed)
+	slices.Sort(disallowed)
+	disallowed = slices.Compact(disallowed)
+	return changed, disallowed, treeDigest, nil
+}
+
+// CheckSliceWorkingTreePaths inspects every staged, unstaged, and untracked
+// path in copyRoot (without CopyFacts's 5-entry display cap) and returns the
+// sorted paths that violate slice ownership or introduce non-regular file types
+// (such as symlinks) relative to baseCommit for serviceKey.
+func CheckSliceWorkingTreePaths(
+	ctx context.Context, project, copyRoot, repoPrefix, baseCommit, serviceKey string,
+) ([]string, error) {
+	b, err := requireCommit(ctx, project, baseCommit)
+	if err != nil {
+		return nil, err
+	}
+	out, err := readGit(ctx, copyRoot, "status", "--porcelain=v1", "-z", "-uall")
+	if err != nil {
+		return nil, fmt.Errorf("inspect working tree status: %w", err)
+	}
+	if out == "" {
+		return nil, nil
+	}
+	cleanPrefix := cleanRepoPrefix(repoPrefix)
+	entries := strings.Split(strings.TrimSuffix(out, "\x00"), "\x00")
+	var rawPaths []string
+	for i := 0; i < len(entries); i++ {
+		entry := entries[i]
+		if len(entry) < 4 {
+			continue
+		}
+		xy := entry[:2]
+		rawPaths = append(rawPaths, entry[3:])
+		if (xy[0] == 'R' || xy[0] == 'C') && i+1 < len(entries) {
+			i++
+			rawPaths = append(rawPaths, entries[i])
+		}
+	}
+	var disallowed []string
 	for _, repoRel := range rawPaths {
 		if repoRel == "" {
 			continue
 		}
-		modRel := repoRel
-		if cleanPrefix != "" {
-			after, ok := strings.CutPrefix(repoRel, cleanPrefix+"/")
-			if !ok {
-				changed = append(changed, repoRel)
-				disallowed = append(disallowed, repoRel)
-				continue
-			}
-			modRel = after
+		modRel, inPrefix := stripRepoPrefix(repoRel, cleanPrefix)
+		if !inPrefix {
+			disallowed = append(disallowed, repoRel)
+			continue
 		}
-		changed = append(changed, modRel)
-		if !IsSliceWritablePath(serviceKey, modRel) && !isExternalClientMockInCommit(ctx, project, c, cleanPrefix, serviceKey, modRel) {
+		diskPath := filepath.Join(copyRoot, filepath.FromSlash(repoRel))
+		info, statErr := os.Lstat(diskPath)
+		if statErr != nil && !errors.Is(statErr, fs.ErrNotExist) {
+			return nil, fmt.Errorf("stat working tree path %s: %w", repoRel, statErr)
+		}
+		if statErr == nil && !info.Mode().IsRegular() {
+			disallowed = append(disallowed, modRel)
+			continue
+		}
+		allowed, aErr := isSlicePathAllowedInWorktree(ctx, project, copyRoot, b, cleanPrefix, serviceKey, modRel)
+		if aErr != nil {
+			return nil, aErr
+		}
+		if !allowed {
 			disallowed = append(disallowed, modRel)
 		}
 	}
-	return changed, disallowed, treeDigest, nil
+	slices.Sort(disallowed)
+	return slices.Compact(disallowed), nil
 }
 
 // IsSliceWritablePath reports whether slash-separated module-relative path rel
@@ -355,48 +440,146 @@ func (w WorkingCopy) RebaseSliceOntoBase(
 	}
 	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), copyWriteTimeout)
 	defer cancel()
-	recheckBranch, recheckFacts, err := w.readFacts(writeCtx)
+	advanced, facts, err := w.advanceCleanSliceToCommit(writeCtx, role, sliceBranch, oldHead, newTip)
 	if err != nil {
 		return 0, "", CopyFacts{}, err
 	}
-	if recheckFacts.Detached || recheckBranch != sliceBranch || recheckFacts.Operation != "none" ||
-		recheckFacts.IndexLock != "" || recheckFacts.UncommittedCount > 0 {
-		if recheckFacts.IndexLock != "" {
-			recheckFacts.Step = indexLockStep(role, recheckFacts.IndexLock)
-		}
-		return SliceRebaseDirty, "", recheckFacts, nil
+	if !advanced {
+		return SliceRebaseDirty, "", facts, nil
 	}
-	if _, err := w.git(writeCtx, w.dir, nil, "read-tree", "-u", "--reset", newTip); err != nil {
-		return 0, "", CopyFacts{}, fmt.Errorf("update slice working tree to %s: %w", newTip, err)
-	}
-	if _, err := w.git(writeCtx, w.dir, nil, "update-ref", "refs/heads/"+sliceBranch, newTip, oldHead); err != nil {
-		return 0, "", CopyFacts{}, fmt.Errorf("advance %s to %s: %w", sliceBranch, newTip, err)
-	}
-	updatedFacts, err := w.Facts(writeCtx)
-	if err != nil {
-		return 0, "", CopyFacts{}, err
-	}
-	return SliceRebased, newTip, updatedFacts, nil
+	return SliceRebased, newTip, facts, nil
 }
 
-// isExternalClientMockInCommit permits services/<svc>/clients/<ext>/mocks/mock_gen.go
-// in a slice commit only when handwritten services/<svc>/clients/<ext>/client.go
-// exists in that commit (an External C4 client whose mock generate_code updates).
-func isExternalClientMockInCommit(ctx context.Context, project, commit, cleanPrefix, serviceKey, modRel string) bool {
+// AdvanceCleanSliceToCommit moves w's checked-out sliceBranch and working tree
+// from oldHead to an already-computed commit newTip purely when w is clean on
+// sliceBranch at oldHead. Returns advanced == false without touching w when w
+// is dirty, off-branch, locked, or moved away from oldHead.
+func (w WorkingCopy) AdvanceCleanSliceToCommit(
+	ctx context.Context, role Role, sliceBranch, oldHead, newTip string,
+) (bool, error) {
+	if err := w.opened(); err != nil {
+		return false, err
+	}
+	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), copyWriteTimeout)
+	defer cancel()
+	advanced, _, err := w.advanceCleanSliceToCommit(writeCtx, role, sliceBranch, oldHead, newTip)
+	return advanced, err
+}
+
+// cleanRepoPrefix normalizes repoPrefix to "" or a slash-separated prefix
+// without leading or trailing slashes.
+func cleanRepoPrefix(repoPrefix string) string {
+	cleanPrefix := strings.Trim(path.Clean(strings.ReplaceAll(repoPrefix, "\\", "/")), "/")
+	if cleanPrefix == "." {
+		return ""
+	}
+	return cleanPrefix
+}
+
+// stripRepoPrefix strips cleanPrefix from a repository-relative path.
+func stripRepoPrefix(repoRel, cleanPrefix string) (string, bool) {
+	rel := strings.TrimPrefix(path.Clean(strings.ReplaceAll(repoRel, "\\", "/")), "./")
+	if cleanPrefix == "" {
+		return rel, true
+	}
+	return strings.CutPrefix(rel, cleanPrefix+"/")
+}
+
+// clientPackageSubpath returns the client package name and subpath inside
+// services/<serviceKey>/clients/<pkg>/ when modRel targets a client directory.
+func clientPackageSubpath(serviceKey, modRel string) (pkg, rest string, ok bool) {
 	prefix := "services/" + serviceKey + "/clients/"
-	if !strings.HasPrefix(modRel, prefix) || !strings.HasSuffix(modRel, "/mocks/mock_gen.go") {
-		return false
+	after, found := strings.CutPrefix(modRel, prefix)
+	if !found {
+		return "", "", false
 	}
-	pkg := strings.TrimSuffix(strings.TrimPrefix(modRel, prefix), "/mocks/mock_gen.go")
-	if pkg == "" || strings.Contains(pkg, "/") {
-		return false
+	pkg, rest, hasRest := strings.Cut(after, "/")
+	if !hasRest || pkg == "" || rest == "" {
+		return "", "", false
 	}
-	clientRel := prefix + pkg + "/client.go"
+	return pkg, rest, true
+}
+
+// isInternalClientDir reports whether services/<serviceKey>/clients/<pkg>/ in
+// baseCommit contains Highbay-generated internal client files.
+func isInternalClientDir(
+	ctx context.Context, project, baseCommit, cleanPrefix, serviceKey, pkg string,
+) (bool, error) {
+	dirRel := "services/" + serviceKey + "/clients/" + pkg
 	if cleanPrefix != "" {
-		clientRel = cleanPrefix + "/" + clientRel
+		dirRel = cleanPrefix + "/" + dirRel
 	}
-	_, err := readGit(ctx, project, "cat-file", "-e", commit+":"+clientRel)
-	return err == nil
+	out, err := readGit(ctx, project, "ls-tree", "--name-only", baseCommit, "--", dirRel+"/")
+	if err != nil {
+		return false, fmt.Errorf("inspect client package %s in base %s: %w", dirRel, baseCommit, err)
+	}
+	for _, line := range strings.Split(out, "\n") {
+		switch path.Base(strings.TrimSpace(line)) {
+		case "client_gen.go", "stream_gen.go", "pool_gen.go":
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// isSlicePathAllowedInCommit checks slice path ownership for one committed path
+// against baseCommit and commit, permitting external client mocks only when the
+// client directory is not an internal generated client and contains client.go.
+func isSlicePathAllowedInCommit(
+	ctx context.Context, project, baseCommit, commit, cleanPrefix, serviceKey, modRel string,
+) (bool, error) {
+	if pkg, rest, isClient := clientPackageSubpath(serviceKey, modRel); isClient {
+		internal, err := isInternalClientDir(ctx, project, baseCommit, cleanPrefix, serviceKey, pkg)
+		if err != nil {
+			return false, err
+		}
+		if internal {
+			return false, nil
+		}
+		if rest == "mocks/mock_gen.go" {
+			clientRel := "services/" + serviceKey + "/clients/" + pkg + "/client.go"
+			if cleanPrefix != "" {
+				clientRel = cleanPrefix + "/" + clientRel
+			}
+			out, err := readGit(ctx, project, "ls-tree", "--name-only", commit, "--", clientRel)
+			if err != nil {
+				return false, fmt.Errorf("check external client %s in commit %s: %w", clientRel, commit, err)
+			}
+			return strings.TrimSpace(out) == clientRel, nil
+		}
+	}
+	return IsSliceWritablePath(serviceKey, modRel), nil
+}
+
+// isSlicePathAllowedInWorktree checks slice path ownership for one dirty working
+// tree path against baseCommit and copyRoot.
+func isSlicePathAllowedInWorktree(
+	ctx context.Context, project, copyRoot, baseCommit, cleanPrefix, serviceKey, modRel string,
+) (bool, error) {
+	if pkg, rest, isClient := clientPackageSubpath(serviceKey, modRel); isClient {
+		internal, err := isInternalClientDir(ctx, project, baseCommit, cleanPrefix, serviceKey, pkg)
+		if err != nil {
+			return false, err
+		}
+		if internal {
+			return false, nil
+		}
+		if rest == "mocks/mock_gen.go" {
+			clientRel := "services/" + serviceKey + "/clients/" + pkg + "/client.go"
+			if cleanPrefix != "" {
+				clientRel = cleanPrefix + "/" + clientRel
+			}
+			info, statErr := os.Lstat(filepath.Join(copyRoot, filepath.FromSlash(clientRel)))
+			if statErr != nil {
+				if errors.Is(statErr, fs.ErrNotExist) {
+					return false, nil
+				}
+				return false, statErr
+			}
+			return info.Mode().IsRegular(), nil
+		}
+	}
+	return IsSliceWritablePath(serviceKey, modRel), nil
 }
 
 // isEarlierBuilderBranch reports whether rawBranch is an earlier numbered
@@ -461,4 +644,52 @@ func readCommitMessage(ctx context.Context, project, commit string) (string, err
 		return "slice commit", nil
 	}
 	return msg, nil
+}
+
+// advanceCleanSliceToCommit atomically moves a clean checked-out sliceBranch
+// worktree from oldHead to newTip, rolling back the working tree if update-ref
+// detects a concurrent commit.
+func (w WorkingCopy) advanceCleanSliceToCommit(
+	writeCtx context.Context, role Role, sliceBranch, oldHead, newTip string,
+) (bool, CopyFacts, error) {
+	recheckBranch, recheckFacts, err := w.readFacts(writeCtx)
+	if err != nil {
+		return false, CopyFacts{}, err
+	}
+	if recheckFacts.Detached || recheckBranch != sliceBranch || recheckFacts.Operation != "none" ||
+		recheckFacts.IndexLock != "" || recheckFacts.UncommittedCount > 0 {
+		if recheckFacts.IndexLock != "" {
+			recheckFacts.Step = indexLockStep(role, recheckFacts.IndexLock)
+		}
+		return false, recheckFacts, nil
+	}
+	recheckHead, err := w.requireCommit(writeCtx, "refs/heads/"+sliceBranch)
+	if err != nil {
+		return false, CopyFacts{}, err
+	}
+	if recheckHead != oldHead {
+		return false, recheckFacts, nil
+	}
+	// Refresh index stat metadata before read-tree -m -u so files rewritten
+	// with identical bytes (e.g. restored manifests) are recognized as up to date.
+	if _, err := w.git(writeCtx, w.dir, nil, "update-index", "-q", "--refresh"); err != nil {
+		return false, CopyFacts{}, fmt.Errorf("refresh slice index before update: %w", err)
+	}
+	if _, err := w.git(writeCtx, w.dir, nil, "read-tree", "-m", "-u", oldHead, newTip); err != nil {
+		return false, CopyFacts{}, fmt.Errorf("update slice working tree to %s: %w", newTip, err)
+	}
+	if _, err := w.git(writeCtx, w.dir, nil, "update-ref", "refs/heads/"+sliceBranch, newTip, oldHead); err != nil {
+		_, resetErr := w.git(writeCtx, w.dir, nil, "read-tree", "-u", "--reset", "HEAD")
+		afterHead, headErr := w.requireCommit(writeCtx, "refs/heads/"+sliceBranch)
+		afterFacts, factsErr := w.Facts(writeCtx)
+		if resetErr == nil && headErr == nil && factsErr == nil && afterHead != oldHead {
+			return false, afterFacts, nil
+		}
+		return false, CopyFacts{}, errors.Join(fmt.Errorf("advance %s to %s: %w", sliceBranch, newTip, err), resetErr)
+	}
+	updatedFacts, err := w.Facts(writeCtx)
+	if err != nil {
+		return false, CopyFacts{}, err
+	}
+	return true, updatedFacts, nil
 }

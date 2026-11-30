@@ -258,6 +258,8 @@ func NextNumber(ctx context.Context, project string, saved int) (int, error) {
 			largest, source = n, "branch "+b.name
 		} else if n, _, ok := ParseBaseBranch(b.name); ok && n > largest {
 			largest, source = n, "branch "+b.name
+		} else if n, _, ok := ParseSliceBranch(b.name); ok && n > largest {
+			largest, source = n, "branch "+b.name
 		}
 	}
 	if largest == math.MaxInt {

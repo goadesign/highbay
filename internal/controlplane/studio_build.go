@@ -246,9 +246,6 @@ func commitStagedModuleTree(
 			}
 			return nil
 		}
-		if !d.Type().IsRegular() {
-			return nil
-		}
 		rel, rErr := filepath.Rel(stageModuleDir, full)
 		if rErr != nil {
 			return rErr
@@ -257,13 +254,38 @@ func commitStagedModuleTree(
 		if cleanPrefix != "" {
 			repoRel = cleanPrefix + "/" + repoRel
 		}
-		present[repoRel] = true
-		blob, hErr := runGitWithIndex(ctx, repo, indexPath, nil, "hash-object", "-w", "--", full)
-		if hErr != nil {
-			return hErr
+		switch {
+		case d.Type()&fs.ModeSymlink != 0:
+			target, lErr := os.Readlink(full)
+			if lErr != nil {
+				return lErr
+			}
+			present[repoRel] = true
+			blob, hErr := runGitWithIndex(ctx, repo, indexPath, []byte(target), "hash-object", "-w", "--stdin")
+			if hErr != nil {
+				return hErr
+			}
+			_, uErr := runGitWithIndex(ctx, repo, indexPath, nil, "update-index", "--add", "--cacheinfo", "120000,"+blob+","+repoRel)
+			return uErr
+		case d.Type().IsRegular():
+			info, iErr := d.Info()
+			if iErr != nil {
+				return iErr
+			}
+			mode := "100644"
+			if info.Mode()&0o111 != 0 {
+				mode = "100755"
+			}
+			present[repoRel] = true
+			blob, hErr := runGitWithIndex(ctx, repo, indexPath, nil, "hash-object", "-w", "--", full)
+			if hErr != nil {
+				return hErr
+			}
+			_, uErr := runGitWithIndex(ctx, repo, indexPath, nil, "update-index", "--add", "--cacheinfo", mode+","+blob+","+repoRel)
+			return uErr
+		default:
+			return nil
 		}
-		_, uErr := runGitWithIndex(ctx, repo, indexPath, nil, "update-index", "--add", "--cacheinfo", "100644,"+blob+","+repoRel)
-		return uErr
 	})
 	if walkErr != nil {
 		return "", walkErr
@@ -479,10 +501,6 @@ func (c *ControlPlane) startStudioBuild(
 				WorkerHandle:   slots[i].Handle,
 				BaseGeneration: 0,
 			}
-			// Create initial slice branch ref at g0 so copy inspection and joins succeed immediately.
-			if _, refErr := runGitWrite(work, repo, "update-ref", "refs/heads/"+testwriter.SliceBranch(number, svc), g0Commit); refErr != nil {
-				return nil, recordBuildError(span, refErr, "create initial slice branch")
-			}
 		} else {
 			sliceItems[i] = sliceAssignment{
 				ServiceKey:     svc,
@@ -495,10 +513,6 @@ func (c *ControlPlane) startStudioBuild(
 
 	assembled := ""
 	if testOnly {
-		targetBranch := testwriter.BuilderRole.Branch(number)
-		if _, refErr := runGitWrite(work, repo, "update-ref", "refs/heads/"+targetBranch, g0Commit); refErr != nil {
-			return nil, recordBuildError(span, refErr, "point candidate branch at g0")
-		}
 		assembled = g0Commit
 	}
 
@@ -600,6 +614,26 @@ func (c *ControlPlane) startStudioBuild(
 	c.mu.Unlock()
 	if err != nil {
 		return nil, recordBuildError(span, err, "save Studio build")
+	}
+
+	// Publish immutable g0 and initial slice/candidate refs only after the build
+	// record is durably committed so refused StartBuild calls leave zero orphan refs.
+	zeroOID := strings.Repeat("0", len(g0Commit))
+	baseBranch := testwriter.BaseBranch(number, 0)
+	if _, refErr := runGitWrite(work, repo, "update-ref", "refs/heads/"+baseBranch, g0Commit, zeroOID); refErr != nil {
+		return nil, recordBuildError(span, fmt.Errorf("record %s ref: %w", baseBranch, refErr), "record g0 ref")
+	}
+	for i := 0; i < len(slots) && i < len(affected); i++ {
+		sliceBranch := testwriter.SliceBranch(number, affected[i])
+		if _, refErr := runGitWrite(work, repo, "update-ref", "refs/heads/"+sliceBranch, g0Commit, zeroOID); refErr != nil {
+			return nil, recordBuildError(span, refErr, "create initial slice branch")
+		}
+	}
+	if testOnly {
+		targetBranch := testwriter.BuilderRole.Branch(number)
+		if _, refErr := runGitWrite(work, repo, "update-ref", "refs/heads/"+targetBranch, g0Commit, zeroOID); refErr != nil {
+			return nil, recordBuildError(span, refErr, "point candidate branch at g0")
+		}
 	}
 
 	result := &genhighbay.StartBuildResult{Build: progress}
@@ -732,9 +766,6 @@ func (c *ControlPlane) synthesizeStudioBaseZero(
 	)
 	if err != nil {
 		return "", err
-	}
-	if _, err := runGitWrite(ctx, repo, "update-ref", "refs/heads/"+baseBranch, commit); err != nil {
-		return "", fmt.Errorf("record %s ref: %w", baseBranch, err)
 	}
 	return commit, nil
 }

@@ -256,15 +256,27 @@ func (r *reportChecker) reported(ctx context.Context) []string {
 // judgment's span and the checker judges again after r.retry, at most
 // maxRetriesAfterFailure times in a row (retryLater).
 func (r *reportChecker) judge(ctx context.Context, changeID string) {
+	trigger, shouldVerify := r.judgeReport(ctx, changeID)
+	if shouldVerify {
+		// Run TestWriterOnly verification after releasing both reportMu and
+		// workingCopyTurn so lock ordering matches StartBuild and MergeChange.
+		r.cp.triggerTestWriterOnlyVerification(ctx, trigger)
+	}
+}
+
+// judgeReport runs Phases 1-4 of report judgment while holding workingCopyTurn
+// and reportMu, returning a Tester-only build ready for verification once both
+// locks are released.
+func (r *reportChecker) judgeReport(ctx context.Context, changeID string) (buildFile, bool) {
 	// Phase 1: take the turn. A free turn and an ended ctx may both be ready.
 	select {
 	case r.cp.workingCopyTurn <- struct{}{}:
 	case <-ctx.Done():
-		return
+		return buildFile{}, false
 	}
 	defer func() { <-r.cp.workingCopyTurn }()
 	if ctx.Err() != nil {
-		return
+		return buildFile{}, false
 	}
 
 	// Phase 2: read the build.
@@ -278,11 +290,11 @@ func (r *reportChecker) judge(ctx context.Context, changeID string) {
 	r.cp.mu.RUnlock()
 	if err != nil {
 		r.recordReadFailure(ctx, err)
-		return
+		return buildFile{}, false
 	}
 	if !found || saved.ChangeID != changeID || !r.cp.usableBuild(saved) || saved.TestWriter.State != testsReported ||
 		hasProvenance && buildDropped(provenance, saved) {
-		return
+		return buildFile{}, false
 	}
 	id := reportIdentityOf(saved)
 	ctx, span := r.cp.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.check_reported_tests", trace.WithAttributes(
@@ -304,7 +316,7 @@ func (r *reportChecker) judge(ctx context.Context, changeID string) {
 	}
 	if ctx.Err() != nil {
 		span.AddEvent("stopped before a verdict; the build stays reported")
-		return
+		return buildFile{}, false
 	}
 	verdict := r.verdictOf(v, err, deadline)
 	failure := err
@@ -316,7 +328,7 @@ func (r *reportChecker) judge(ctx context.Context, changeID string) {
 		checkedTip, tipVerdict, tipErr := r.checkReportedTestsTip(checkCtx, saved)
 		if ctx.Err() != nil {
 			span.AddEvent("stopped before the tests were recorded; the build stays reported")
-			return
+			return buildFile{}, false
 		}
 		switch {
 		case tipErr != nil:
@@ -330,15 +342,15 @@ func (r *reportChecker) judge(ctx context.Context, changeID string) {
 			if confirmErr != nil {
 				recordJudgeFailure(span, confirmErr, "confirm build")
 				r.retryLater(span, id)
-				return
+				return buildFile{}, false
 			}
 			switch {
 			case ctx.Err() != nil:
 				span.AddEvent("stopped before a verdict; the build stays reported")
-				return
+				return buildFile{}, false
 			case !current:
 				span.AddEvent(replacedEvent)
-				return
+				return buildFile{}, false
 			case recordErr != nil:
 				failure = recordErr
 				var author *testwriter.AuthorError
@@ -364,12 +376,12 @@ func (r *reportChecker) judge(ctx context.Context, changeID string) {
 	if err != nil {
 		recordJudgeFailure(span, err, "save verdict")
 		r.retryLater(span, id)
-		return
+		return buildFile{}, false
 	}
 	delete(r.failures, id)
 	if !current {
 		span.AddEvent(replacedEvent)
-		return
+		return buildFile{}, false
 	}
 	span.SetAttributes(attribute.String("highbay.tests_state", saved.TestWriter.State))
 	if saved.TestWriter.State == testsCouldNotRun {
@@ -380,8 +392,9 @@ func (r *reportChecker) judge(ctx context.Context, changeID string) {
 		span.SetStatus(codes.Error, "the check could not run")
 	}
 	if saved.TestWriterOnly && saved.TestWriter.State == testsAccepted && saved.AssembledCommit != "" {
-		r.cp.triggerTestWriterOnlyVerification(ctx, saved)
+		return saved, true
 	}
+	return buildFile{}, false
 }
 
 // check opens the working copy, writes the required tests for stories into

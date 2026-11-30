@@ -693,22 +693,31 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		if err != nil {
 			return TeamAssignments{}, err
 		}
+		if saved.StudioBuild && !saved.TestWriterOnly && len(saved.WorkerSlots) > 0 {
+			result.WorkerHasWork = make(map[string]bool, len(saved.WorkerSlots))
+			result.WorkerSlices = make(map[string]string, len(saved.WorkerSlots))
+			for _, ws := range saved.WorkerSlots {
+				if ws.Handle == "" {
+					continue
+				}
+				result.WorkerHasWork[ws.Handle] = studioSlotHasWork(saved, ws.Slot, builderWork)
+				idx := activeSliceIndexForSlot(saved, ws.Slot)
+				if idx < 0 {
+					idx = lastCheckedSliceIndexForSlot(saved, ws.Slot)
+				}
+				if idx >= 0 {
+					result.WorkerSlices[ws.Handle] = saved.Slices[idx].ServiceKey
+				}
+			}
+		}
 		if builderWork {
 			result.BuilderHasWork = true
 			if saved.StudioBuild && !saved.TestWriterOnly {
-				result.WorkerHasWork = make(map[string]bool, len(saved.WorkerSlots))
-				result.WorkerSlices = make(map[string]string, len(saved.WorkerSlots))
 				for _, ws := range saved.WorkerSlots {
 					slotWork := studioSlotHasWork(saved, ws.Slot, builderWork)
-					if ws.Handle != "" {
-						result.WorkerHasWork[ws.Handle] = slotWork
-					}
 					activeIdx := activeSliceIndexForSlot(saved, ws.Slot)
 					if activeIdx >= 0 {
 						sl := saved.Slices[activeIdx]
-						if ws.Handle != "" {
-							result.WorkerSlices[ws.Handle] = sl.ServiceKey
-						}
 						if !sl.Read || sl.PendingBaseGen != nil {
 							pendingGen := -1
 							if sl.PendingBaseGen != nil {
@@ -734,10 +743,6 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 							})
 						}
 					} else if slotWork {
-						idx := lastCheckedSliceIndexForSlot(saved, ws.Slot)
-						if idx >= 0 && ws.Handle != "" {
-							result.WorkerSlices[ws.Handle] = saved.Slices[idx].ServiceKey
-						}
 						if !saved.Builder.Read {
 							generation, gErr := assignmentGeneration(struct {
 								Change, Revision string

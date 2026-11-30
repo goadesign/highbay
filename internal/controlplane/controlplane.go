@@ -784,9 +784,6 @@ func newWithWorkspaceGitTimeout(
 	if err := validateStartupSeparation(cards.dir, runsDir, initStageDir, opts.BuildCacheDir, verifierRuns(verif), protectedDirs...); err != nil {
 		return nil, errors.Join(err, cp.Close())
 	}
-	if err := cp.reconcilePendingBaseGeneration(cp.serverCtx); err != nil {
-		return nil, errors.Join(err, cp.Close())
-	}
 	if opts.Checker != nil {
 		if opts.CheckTimeout <= 0 {
 			return nil, errors.Join(fmt.Errorf("check timeout must be positive, got %s", opts.CheckTimeout), cp.Close())
@@ -803,6 +800,9 @@ func newWithWorkspaceGitTimeout(
 		// Close and the next start, and its span records the failure, so it
 		// does not stop this server from starting.
 		cp.recoverCheckOperations()
+	}
+	if err := cp.reconcilePendingBaseGeneration(cp.serverCtx); err != nil {
+		return nil, errors.Join(err, cp.Close())
 	}
 	cp.startTeamSupervisor()
 	cp.startReportChecker()

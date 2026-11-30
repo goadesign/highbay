@@ -85,7 +85,7 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 		if errors.As(turnErr, &busy) && busy.Name == "working_copy_busy" {
 			return nil, genhighbay.MakeConflict(errors.New("Highbay is using the builder's working copy; call verify_change again when that operation has ended."))
 		}
-		return nil, turnErr
+		return nil, verificationStartInputError(span, p.ChangeID, turnErr)
 	}
 	defer releaseTurn()
 	c.mu.RLock()
@@ -174,7 +174,11 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 		return nil, verificationStartInputError(span, p.ChangeID, buildErr)
 	}
 	if currentBuild.file.Number != held.file.Number ||
-		!currentBuild.file.StartedAt.Equal(held.file.StartedAt) {
+		!currentBuild.file.StartedAt.Equal(held.file.StartedAt) ||
+		(held.file.StudioBuild && (currentBuild.file.AttemptID != held.file.AttemptID ||
+			currentBuild.file.BaseGeneration != held.file.BaseGeneration ||
+			currentBuild.file.AssembledCommit != p.CandidateCommit ||
+			(!currentBuild.file.TestWriterOnly && !allSlicesCheckedAt(currentBuild.file)))) {
 		c.mu.RUnlock()
 		return nil, genhighbay.MakeConflict(errors.New("the open build changed while preparing verification: read get_builder_assignment and verify again"))
 	}

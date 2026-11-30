@@ -30,10 +30,12 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
 
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
@@ -371,17 +373,49 @@ func (c *ControlPlane) runCheckHelper(ctx context.Context, tool string) (res che
 		return checkHelperResult{}, turnErr
 	}
 	defer releaseTurn()
+	if tool == checkToolDependencies {
+		c.mu.RLock()
+		open, openFound, openErr := c.cards.loadOpenBuild()
+		c.mu.RUnlock()
+		if openErr != nil {
+			return checkHelperResult{}, openErr
+		}
+		if openFound && open.StudioBuild {
+			c.baseGenMu.Lock()
+			defer c.baseGenMu.Unlock()
+		}
+	}
 	ready, err := c.builderCopyReadyForSlot(ctx, wsDir, tool, slot)
 	if err != nil {
 		return checkHelperResult{}, err
+	}
+	var sliceSnap *studioSliceCheckSnapshot
+	if tool == checkToolProject && ready.build.file.StudioBuild && ready.sliceServiceKey != "" {
+		sliceSnap, err = c.prepareStudioSliceCheckSnapshot(ctx, ready)
+		if err != nil {
+			return checkHelperResult{}, err
+		}
+		if sliceSnap != nil && sliceSnap.stageDir != "" {
+			defer func() {
+				if rmErr := os.RemoveAll(sliceSnap.stageDir); rmErr != nil {
+					otel.Handle(rmErr)
+				}
+			}()
+		}
 	}
 	_, project, err := openModuleRootWithIdentity(wsDir, c.boundWorkspaceDev, c.boundWorkspaceIno)
 	if err != nil {
 		return checkHelperResult{}, err
 	}
 	op := &checkOperation{id: newOperationID(), grantFD: -1, workspaceFD: -1}
-	if err := errors.Join(op.openBuilderLive(project, ready), project.Close()); err != nil {
-		return checkHelperResult{}, errors.Join(err, op.closeLive())
+	var openErr error
+	if sliceSnap != nil && sliceSnap.clean && sliceSnap.treeDir != "" {
+		openErr = errors.Join(op.openExportedSliceTree(sliceSnap.treeDir, sliceSnap.prefix), project.Close())
+	} else {
+		openErr = errors.Join(op.openBuilderLive(project, ready), project.Close())
+	}
+	if openErr != nil {
+		return checkHelperResult{}, errors.Join(openErr, op.closeLive())
 	}
 	// The helper receives its own copies of the held directories.
 	defer func() { retErr = errors.Join(retErr, op.closeLive()) }()
@@ -411,7 +445,9 @@ func (c *ControlPlane) runCheckHelper(ctx context.Context, tool string) (res che
 	if err == nil && result.Check != nil {
 		// The verdict belongs to the build whose copy was just checked, and
 		// is saved before the copy's turn passes to another check.
-		c.recordStudioSliceCheck(ctx, ready, result.Check)
+		if recErr := c.recordStudioSliceCheck(ctx, ready, sliceSnap, result.Check); recErr != nil {
+			return checkHelperResult{}, recErr
+		}
 	}
 	if err == nil && result.Update != nil {
 		if baseErr := c.finishStudioDependencyUpdate(ctx, ready, result.Update); baseErr != nil {
@@ -419,6 +455,33 @@ func (c *ControlPlane) runCheckHelper(ctx context.Context, tool string) (res che
 		}
 	}
 	return result, err
+}
+
+// openExportedSliceTree binds op to Highbay's private immutable export of a
+// clean slice commit so concurrent Builder edits or commits cannot alter the
+// sources tested inside the check container.
+func (op *checkOperation) openExportedSliceTree(treeDir, prefix string) error {
+	var err error
+	op.grantFD, err = unix.Openat(unix.AT_FDCWD, treeDir, openDirFlags, 0)
+	if err != nil {
+		return fmt.Errorf("open exported slice tree: %w", err)
+	}
+	rel := strings.Trim(filepath.ToSlash(prefix), "/")
+	if rel == "" {
+		rel = "."
+	}
+	op.workspaceRel = rel
+	op.workspaceFD, err = openDirAt(op.grantFD, op.workspaceRel)
+	if err != nil {
+		return fmt.Errorf("open exported slice module: %w", err)
+	}
+	var st unix.Stat_t
+	if err := unix.Fstat(op.workspaceFD, &st); err != nil {
+		return err
+	}
+	op.workspaceID = fileID{dev: uint64(st.Dev), ino: st.Ino}
+	op.grantRoot, err = abspath.FDPath(op.grantFD)
+	return err
 }
 
 // openBuilderLive holds the builder copy as grant and its module as workspace.

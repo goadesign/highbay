@@ -101,6 +101,20 @@ func (op *checkOperation) updateDependencies(ctx context.Context) (*genhighbay.U
 	}
 	var failures []moduleOutcome
 	for _, mod := range op.copy.modules {
+		if op.sliceServiceKey != "" && mod == "." {
+			// On a Studio slice copy, sibling services are still at g0 stubs;
+			// go mod tidy would prune runtime dependencies added by other slices.
+			// Resolve additively with go list -mod=mod -deps -test so this slice's
+			// new imports update go.mod/go.sum while preserving sibling requirements.
+			targets := sliceTestTargets(filepath.Join(op.path("src"), filepath.FromSlash(op.moduleGrantRel(mod))), op.sliceServiceKey)
+			listArgs := append([]string{"list", "-mod=mod", "-deps", "-test", `-f={{""}}`}, targets...)
+			if f, ok, err := op.runGo(ctx, mod, "resolve", "bridge", false, op.goProxyEnv, listArgs...); err != nil {
+				return nil, op.finish(err)
+			} else if !ok {
+				failures = append(failures, f)
+			}
+			continue
+		}
 		if f, ok, err := op.runGo(ctx, mod, "tidy", "bridge", false, op.goProxyEnv, "mod", "tidy"); err != nil {
 			return nil, op.finish(err)
 		} else if !ok {

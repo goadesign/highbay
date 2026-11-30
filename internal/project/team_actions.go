@@ -45,9 +45,8 @@ func (s *Server) ReadTeam(ctx context.Context) (*genhighbay.TeamSnapshot, error)
 	}
 	now := s.now()
 	guideClient := s.team.observed.attachedGuideClient()
-	multiBuilder := countRole(roles, "builder") > 1
 	for _, role := range roles {
-		state := s.team.observed.roleState(now, role, multiBuilder, s.team.dependencies.Shell)
+		state := s.team.observed.roleState(now, role, s.team.dependencies.Shell)
 		state.Choice = result.SavedChoices[role.Role]
 		if role.Role == "guide" && guideClient != "" && (state.Choice == nil || state.Choice.Client != guideClient) {
 			state.Choice = &genhighbay.RoleAgentChoice{Client: guideClient}
@@ -279,6 +278,17 @@ func userTeamStep(cause string) string {
 	return "project team could not be prepared; try again"
 }
 
+// countRole counts how many registered entries in roles have roleName.
+func countRole(roles []teamRole, roleName string) int {
+	n := 0
+	for _, r := range roles {
+		if r.Role == roleName {
+			n++
+		}
+	}
+	return n
+}
+
 // currentTeam copies the saved record and its roles while concurrent
 // authentication and preference operations may be active. The team name is
 // the saved one, or the one the project will save at its first team start.
@@ -314,9 +324,8 @@ func (s *Server) saveTeamName(ctx context.Context, team string) error {
 func (s *Server) teamResult(record Record, roles []teamRole, step string) *genhighbay.ProjectTeam {
 	result := &genhighbay.ProjectTeam{Team: record.Team, Step: step, Roles: make([]*genhighbay.ProjectTeamRole, 0, len(roles))}
 	now := s.now()
-	multiBuilder := countRole(roles, "builder") > 1
 	for _, role := range roles {
-		state := s.team.observed.roleState(now, role, multiBuilder, s.team.dependencies.Shell)
+		state := s.team.observed.roleState(now, role, s.team.dependencies.Shell)
 		result.Roles = append(result.Roles, &genhighbay.ProjectTeamRole{
 			Role:        role.Role,
 			ServiceKey:  cloneChoiceOption(state.ServiceKey),
@@ -326,17 +335,6 @@ func (s *Server) teamResult(record Record, roles []teamRole, step string) *genhi
 		})
 	}
 	return result
-}
-
-// countRole counts how many registered entries in roles have roleName.
-func countRole(roles []teamRole, roleName string) int {
-	n := 0
-	for _, r := range roles {
-		if r.Role == roleName {
-			n++
-		}
-	}
-	return n
 }
 
 // resolveBuilderForService selects the registered Builder worker currently

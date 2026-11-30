@@ -138,6 +138,108 @@ func TestCheckSliceOwnedPaths(t *testing.T) {
 		"services/intake/dependencies_gen.go",
 		"services/intake/design/design.go",
 	}, badDisallowed)
+
+	// Committed symlink (mode 120000) and internal-client decoy client.go +
+	// mocks/mock_gen.go must both be rejected by CheckSliceOwnedPaths.
+	runGit(t, repo, "switch", "-c", "highbay/build-1-intake-escape", base)
+	require.NoError(t, os.Symlink("../../go.mod", filepath.Join(repo, "services/intake/escape_link.go")))
+	writeFiles(t, repo, map[string]string{
+		"services/intake/clients/correlator/client.go":         "package correlator\n// decoy\n",
+		"services/intake/clients/correlator/mocks/mock_gen.go": "package mocks\n// tampered\n",
+	})
+	runGit(t, repo, "add", ".")
+	runGit(t, repo, "commit", "-m", "Attempt symlink and internal client decoy")
+	escapeTip := runGit(t, repo, "rev-parse", "HEAD")
+
+	_, escapeDisallowed, _, err := CheckSliceOwnedPaths(t.Context(), repo, ".", base, escapeTip, "intake")
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{
+		"services/intake/escape_link.go",
+		"services/intake/clients/correlator/client.go",
+		"services/intake/clients/correlator/mocks/mock_gen.go",
+	}, escapeDisallowed)
+
+	// Working-tree check must inspect beyond CopyFacts's 5-entry cap, reject
+	// symlinks, and reject internal-client decoys before commit.
+	runGit(t, repo, "switch", "-c", "highbay/build-1-intake-dirty", base)
+	writeFiles(t, repo, map[string]string{
+		"services/intake/a1.go":                                "package intake\n",
+		"services/intake/a2.go":                                "package intake\n",
+		"services/intake/a3.go":                                "package intake\n",
+		"services/intake/a4.go":                                "package intake\n",
+		"services/intake/a5.go":                                "package intake\n",
+		"services/intake/a6.go":                                "package intake\n",
+		"services/intake/clients/correlator/client.go":         "package correlator\n",
+		"services/intake/clients/correlator/mocks/mock_gen.go": "package mocks\n",
+		"services/correlator/z_escape.go":                      "package correlator\n",
+	})
+	require.NoError(t, os.Symlink("../../go.mod", filepath.Join(repo, "services/intake/z_link.go")))
+	dirtyDisallowed, err := CheckSliceWorkingTreePaths(t.Context(), repo, repo, ".", base, "intake")
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{
+		"services/correlator/z_escape.go",
+		"services/intake/clients/correlator/client.go",
+		"services/intake/clients/correlator/mocks/mock_gen.go",
+		"services/intake/z_link.go",
+	}, dirtyDisallowed)
+}
+
+// TestTransplantNonAncestorAndAdvanceCleanSliceSafety verifies TransplantOntoBase
+// rejects commits that do not descend from oldBase and AdvanceCleanSliceToCommit
+// leaves dirty or moved worktrees untouched.
+func TestTransplantNonAncestorAndAdvanceCleanSliceSafety(t *testing.T) {
+	t.Parallel()
+
+	repo, _ := newProject(t, map[string]string{
+		"go.mod":                 "module example.com/incidents\n\ngo 1.24\n",
+		"services/s1/service.go": "package s1\n",
+	})
+	base0 := runGit(t, repo, "rev-parse", "HEAD")
+
+	// Advance main to base1, then create an unrelated commit off base0.
+	writeFiles(t, repo, map[string]string{"go.mod": "module example.com/incidents\n\ngo 1.24\n// g1\n"})
+	runGit(t, repo, "add", "go.mod")
+	runGit(t, repo, "commit", "-m", "g1")
+	base1 := runGit(t, repo, "rev-parse", "HEAD")
+
+	writeFiles(t, repo, map[string]string{"go.mod": "module example.com/incidents\n\ngo 1.24\n// g2\n"})
+	runGit(t, repo, "add", "go.mod")
+	runGit(t, repo, "commit", "-m", "g2")
+	base2 := runGit(t, repo, "rev-parse", "HEAD")
+
+	// base0 does not descend from base1: TransplantOntoBase must refuse rather than returning base2.
+	_, _, err := TransplantOntoBase(t.Context(), repo, base1, base2, base0)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "does not descend")
+
+	// AdvanceCleanSliceToCommit refuses if the branch moved past oldHead or has dirty files.
+	role := BuilderSlotRole(1)
+	branch := SliceBranch(1, "s1")
+	wc, err := MakeCopy(t.Context(), repo, role, branch, base1)
+	require.NoError(t, err)
+	writeFiles(t, wc.Project(), map[string]string{"services/s1/service.go": "package s1\nconst V = 1\n"})
+	runGit(t, wc.Project(), "add", "services/s1/service.go")
+	runGit(t, wc.Project(), "commit", "-m", "s1 v1")
+	oldHead := runGit(t, wc.Project(), "rev-parse", "HEAD")
+
+	transplanted, conflict, err := TransplantOntoBase(t.Context(), repo, base1, base2, oldHead)
+	require.NoError(t, err)
+	require.False(t, conflict)
+
+	// Dirty tree refuses without touching dirty file or moving branch.
+	dirtyPath := filepath.Join(wc.Project(), "services", "s1", "wip.go")
+	require.NoError(t, os.WriteFile(dirtyPath, []byte("package s1\n"), 0o600))
+	advanced, err := wc.AdvanceCleanSliceToCommit(t.Context(), role, branch, oldHead, transplanted)
+	require.NoError(t, err)
+	assert.False(t, advanced)
+	assert.Equal(t, oldHead, runGit(t, repo, "rev-parse", "refs/heads/"+branch))
+
+	// Removing dirty file allows clean advance to exact transplanted commit.
+	require.NoError(t, os.Remove(dirtyPath))
+	advanced, err = wc.AdvanceCleanSliceToCommit(t.Context(), role, branch, oldHead, transplanted)
+	require.NoError(t, err)
+	assert.True(t, advanced)
+	assert.Equal(t, transplanted, runGit(t, repo, "rev-parse", "refs/heads/"+branch))
 }
 
 // TestJoinSliceRebaseAndAssembleCandidate verifies sequential slice switching,

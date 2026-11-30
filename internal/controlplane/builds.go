@@ -357,11 +357,16 @@ func (c *ControlPlane) builderBranchHead(ctx context.Context, saved buildFile) (
 	if err != nil {
 		return "", err
 	}
-	tips, err := buildBranchTips(work, repo, saved.Number)
+	branch := testwriter.BuilderRole.Branch(saved.Number)
+	tipBytes, err := runGitRead(work, repo, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch+"^{commit}")
 	if err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && exit.ExitCode() == 1 {
+			return "", nil
+		}
 		return "", err
 	}
-	if tip := tips[testwriter.BuilderRole.Branch(saved.Number)]; tip != saved.Base {
+	if tip := strings.TrimSpace(string(tipBytes)); tip != saved.Base {
 		return tip, nil
 	}
 	return "", nil
@@ -611,7 +616,7 @@ func (c *ControlPlane) startedBuildAt(ctx context.Context, owner string, held he
 		if err != nil {
 			return nil, err
 		}
-		tips, err := buildBranchTips(work, repo, held.file.Number)
+		tips, err := buildBranchTips(work, repo, held.file.Number, held.file.StudioBuild)
 		if err != nil {
 			return nil, err
 		}

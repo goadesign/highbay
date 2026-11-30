@@ -98,7 +98,7 @@ func (c *ControlPlane) DropBuild(ctx context.Context, p *genhighbay.DropBuildPay
 		c.draftMu.Unlock()
 		return nil, err
 	}
-	tips, err := buildBranchTips(work, repo, current.Number)
+	tips, err := buildBranchTips(work, repo, current.Number, current.StudioBuild)
 	if err != nil {
 		c.mu.Unlock()
 		c.draftMu.Unlock()
@@ -141,8 +141,9 @@ func (c *ControlPlane) DropBuild(ctx context.Context, p *genhighbay.DropBuildPay
 }
 
 // buildBranchTips captures only the numbered build's existing refs, including
-// tips at or behind the base, for later cross-build checks.
-func buildBranchTips(ctx context.Context, repo string, number int) (map[string]string, error) {
+// tips at or behind the base, for later cross-build checks. Studio builds also
+// record highbay/base-<n>-g* and highbay/build-<n>-<svc> refs.
+func buildBranchTips(ctx context.Context, repo string, number int, studio bool) (map[string]string, error) {
 	tips := make(map[string]string)
 	for _, role := range []testwriter.Role{testwriter.BuilderRole, testwriter.TestsRole} {
 		branch := role.Branch(number)
@@ -156,8 +157,10 @@ func buildBranchTips(ctx context.Context, repo string, number int) (map[string]s
 		}
 		tips[branch] = strings.TrimSpace(string(tip))
 	}
-	if err := studioBranchTips(ctx, repo, number, tips); err != nil {
-		return nil, err
+	if studio {
+		if err := studioBranchTips(ctx, repo, number, tips); err != nil {
+			return nil, err
+		}
 	}
 	return tips, nil
 }

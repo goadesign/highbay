@@ -155,6 +155,17 @@ const (
 	openBuildStagingFile = "pending-open-build"
 )
 
+// CurrentBaseCommit returns the active highbay/base-<n>-g<k> commit for a
+// Studio build, or Base on a pre-Studio build.
+func (b buildFile) CurrentBaseCommit() string {
+	if b.StudioBuild {
+		if c := b.BaseCommits[b.BaseGeneration]; c != "" {
+			return c
+		}
+	}
+	return b.Base
+}
+
 // decodeOpenBuild rejects unknown fields, trailing data and inconsistent build
 // states. It does not apply the legacy filename or stored-folder contract.
 func decodeOpenBuild(data []byte) (buildFile, error) {
@@ -236,6 +247,55 @@ func validateOpenBuild(saved buildFile) error {
 	return nil
 }
 
+// validateStudioOpenBuild checks Studio slice and base_generation invariants.
+func validateStudioOpenBuild(saved buildFile) error {
+	if saved.AttemptID == "" || saved.BaseGeneration < 0 {
+		return errors.New("studio build requires attempt_id and non-negative base_generation")
+	}
+	if !commitIDPattern.MatchString(saved.BaseCommits[0]) || !commitIDPattern.MatchString(saved.BaseCommits[saved.BaseGeneration]) {
+		return errors.New("studio build requires valid base_commits for g0 and active base_generation")
+	}
+	if saved.AssembledCommit != "" && !commitIDPattern.MatchString(saved.AssembledCommit) {
+		return errors.New("studio build has invalid assembled_commit")
+	}
+	if saved.PendingBaseGen != nil && saved.PendingBaseGen.Generation != saved.BaseGeneration+1 {
+		return errors.New("studio build pending_base_gen must equal base_generation + 1")
+	}
+	if saved.TestWriterOnly {
+		if len(saved.Slices) > 0 || saved.AssembledCommit == "" {
+			return errors.New("studio test_writer_only build must have zero slices and assembled_commit at g0")
+		}
+		return nil
+	}
+	if len(saved.Slices) == 0 || len(saved.WorkerSlots) == 0 {
+		return errors.New("studio slice build requires slices and worker_slots")
+	}
+	seenServices := make(map[string]bool, len(saved.Slices))
+	for _, sl := range saved.Slices {
+		if sl.ServiceKey == "" || seenServices[sl.ServiceKey] {
+			return errors.New("studio slice build requires unique non-empty service_key entries")
+		}
+		seenServices[sl.ServiceKey] = true
+		switch sl.State {
+		case "queued":
+			if sl.SliceCommit != "" || sl.TreeDigest != "" || sl.ProofDigest != "" {
+				return errors.New("queued slice must not carry checked commit digests")
+			}
+		case "active":
+			if sl.WorkerSlot < 0 || sl.SliceCommit != "" {
+				return errors.New("active slice requires assigned worker_slot and empty checked commit")
+			}
+		case "checked":
+			if !commitIDPattern.MatchString(sl.SliceCommit) || !commitIDPattern.MatchString(sl.TreeDigest) || sl.ProofDigest == "" {
+				return errors.New("checked slice requires valid slice_commit, tree_digest, and proof_digest")
+			}
+		default:
+			return fmt.Errorf("studio slice %q has unknown state %q", sl.ServiceKey, sl.State)
+		}
+	}
+	return nil
+}
+
 // loadOpenBuild returns absence as a value; malformed or unreadable records fail.
 func (s *cardStore) loadOpenBuild() (buildFile, bool, error) {
 	if s.lock == nil {
@@ -298,17 +358,6 @@ func (s *cardStore) saveOpenBuild(saved buildFile) error {
 	return nil
 }
 
-// CurrentBaseCommit returns the active highbay/base-<n>-g<k> commit for a
-// Studio build, or Base on a pre-Studio build.
-func (b buildFile) CurrentBaseCommit() string {
-	if b.StudioBuild {
-		if c := b.BaseCommits[b.BaseGeneration]; c != "" {
-			return c
-		}
-	}
-	return b.Base
-}
-
 // testsBaseCommit returns the immutable contract base commit for .highbay-tests:
 // highbay/base-<n>-g0 on a Studio build (which already holds DesignSource and
 // generated contracts), or Base on a pre-Studio build.
@@ -319,53 +368,4 @@ func (b buildFile) testsBaseCommit() string {
 		}
 	}
 	return b.Base
-}
-
-// validateStudioOpenBuild checks Studio slice and base_generation invariants.
-func validateStudioOpenBuild(saved buildFile) error {
-	if saved.AttemptID == "" || saved.BaseGeneration < 0 {
-		return errors.New("studio build requires attempt_id and non-negative base_generation")
-	}
-	if !commitIDPattern.MatchString(saved.BaseCommits[0]) || !commitIDPattern.MatchString(saved.BaseCommits[saved.BaseGeneration]) {
-		return errors.New("studio build requires valid base_commits for g0 and active base_generation")
-	}
-	if saved.AssembledCommit != "" && !commitIDPattern.MatchString(saved.AssembledCommit) {
-		return errors.New("studio build has invalid assembled_commit")
-	}
-	if saved.PendingBaseGen != nil && saved.PendingBaseGen.Generation != saved.BaseGeneration+1 {
-		return errors.New("studio build pending_base_gen must equal base_generation + 1")
-	}
-	if saved.TestWriterOnly {
-		if len(saved.Slices) > 0 || saved.AssembledCommit == "" {
-			return errors.New("studio test_writer_only build must have zero slices and assembled_commit at g0")
-		}
-		return nil
-	}
-	if len(saved.Slices) == 0 || len(saved.WorkerSlots) == 0 {
-		return errors.New("studio slice build requires slices and worker_slots")
-	}
-	seenServices := make(map[string]bool, len(saved.Slices))
-	for _, sl := range saved.Slices {
-		if sl.ServiceKey == "" || seenServices[sl.ServiceKey] {
-			return errors.New("studio slice build requires unique non-empty service_key entries")
-		}
-		seenServices[sl.ServiceKey] = true
-		switch sl.State {
-		case "queued":
-			if sl.SliceCommit != "" || sl.TreeDigest != "" || sl.ProofDigest != "" {
-				return errors.New("queued slice must not carry checked commit digests")
-			}
-		case "active":
-			if sl.WorkerSlot < 0 || sl.SliceCommit != "" {
-				return errors.New("active slice requires assigned worker_slot and empty checked commit")
-			}
-		case "checked":
-			if !commitIDPattern.MatchString(sl.SliceCommit) || !commitIDPattern.MatchString(sl.TreeDigest) || sl.ProofDigest == "" {
-				return errors.New("checked slice requires valid slice_commit, tree_digest, and proof_digest")
-			}
-		default:
-			return fmt.Errorf("studio slice %q has unknown state %q", sl.ServiceKey, sl.State)
-		}
-	}
-	return nil
 }
