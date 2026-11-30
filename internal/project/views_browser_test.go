@@ -52,7 +52,6 @@ type (
 		Link             string           `json:"link"`
 		ChangeIDs        []string         `json:"change_ids"`
 		StoryChangeID    string           `json:"story_change_id,omitempty"`
-		StoryFlow        string           `json:"story_flow,omitempty"`
 		ConfirmBody      string           `json:"confirm_body,omitempty"`
 	}
 
@@ -118,7 +117,8 @@ type (
 		} `json:"terminal,omitempty"`
 	}
 
-	// responsiveWidthFacts records horizontal overflow and mobile-tab visibility at one width.
+	// responsiveWidthFacts records horizontal overflow and whether the Studio's
+	// surface tabs (Design, Team, Terminals) show at one width.
 	responsiveWidthFacts struct {
 		Width               int  `json:"width"`
 		DocumentScrollWidth int  `json:"document_scroll_width"`
@@ -227,11 +227,15 @@ type (
 		Console                   []string          `json:"console"`
 	}
 
-	// storyFacts records vertical Story journey rendering and horizontal containment.
+	// storyFacts records the Studio opened on the story's change from the
+	// Workstreams drawer: whether it opened, and whether its views stay
+	// inside the stage without horizontal scroll. How the Flows view lays out
+	// a long flow is TestStudioFrameInARealBrowser's to check, on the Studio
+	// fixtures; this project's design is a Story of the earlier format, which
+	// the Studio shows no flow for.
 	storyFacts struct {
 		Found               bool        `json:"found"`
-		Steps               int         `json:"steps"`
-		JourneyRight        float64     `json:"journey_right"`
+		PanesRight          float64     `json:"panes_right"`
 		StageRight          float64     `json:"stage_right"`
 		DocumentScrollWidth int         `json:"document_scroll_width"`
 		ViewportWidth       int         `json:"viewport_width"`
@@ -272,16 +276,16 @@ type (
 const longStoryFlow = "audited-refund"
 
 // TestViewsPageInARealBrowser verifies security, session lifecycle, responsive
-// 3-surface Studio geometry, and live WebSocket terminal attachment in Chromium.
+// Studio geometry, and live WebSocket terminal attachment in Chromium.
 func TestViewsPageInARealBrowser(t *testing.T) {
-	t.Run("project session, security policy, and responsive Studio board", checkViewsSessionInBrowser)
+	t.Run("project session, security policy, and responsive Studio", checkViewsSessionInBrowser)
 	t.Run("first-run onboarding, viewport geometry, and live terminal WebSocket", checkOnboardingAndStudioInBrowser)
 }
 
 // checkViewsSessionInBrowser verifies link exchange, Sec-Fetch-Site wire marks,
-// zero cookies, CSP enforcement, framing refusal, cross-origin refusal, vertical
-// Story layout without horizontal scroll, responsive widths down to 320px, live
-// reload, restart sign-out, and deferred #link= reload.
+// zero cookies, CSP enforcement, framing refusal, cross-origin refusal, a
+// change opened from Workstreams without horizontal scroll, responsive widths
+// down to 320px, live reload, restart sign-out, and deferred #link= reload.
 func checkViewsSessionInBrowser(t *testing.T) {
 	executable := findBrowser(t)
 	node, err := exec.LookPath("node")
@@ -317,12 +321,11 @@ func checkViewsSessionInBrowser(t *testing.T) {
 		Link:            link,
 		ChangeIDs:       changeIDs,
 		StoryChangeID:   "chg-story",
-		StoryFlow:       longStoryFlow,
 		ConfirmBody:     string(confirmBody),
 	})
 	targetAfter := readChange(t, origin, guide, target.ChangeID)
 
-	t.Run("link exchanged once, scrubbed from address, and Kanban cards rendered", func(t *testing.T) {
+	t.Run("link exchanged once, scrubbed from address, and the changes listed in Workstreams", func(t *testing.T) {
 		assert.False(t, facts.Views.ChangeListTimedOut)
 		assert.ElementsMatch(t, changeIDs, facts.Views.ChangeIDs)
 		exchanges := requestsTo(facts.Views.Requests, http.MethodPost, "/project/browser-session")
@@ -405,11 +408,10 @@ func checkViewsSessionInBrowser(t *testing.T) {
 		assert.Nil(t, targetAfter.ConfirmedBy)
 	})
 
-	t.Run("vertical Story journey steps wrap cleanly with zero horizontal scroll", func(t *testing.T) {
+	t.Run("the story's change opens from Workstreams with zero horizontal scroll", func(t *testing.T) {
 		story := facts.Story
 		require.True(t, story.Found)
-		assert.Equal(t, 10, story.Steps)
-		assert.LessOrEqual(t, story.JourneyRight, story.StageRight+1)
+		assert.LessOrEqual(t, story.PanesRight, story.StageRight+1)
 		assert.LessOrEqual(t, story.DocumentScrollWidth, story.ViewportWidth)
 		assert.Empty(t, story.Violations)
 	})
@@ -449,11 +451,12 @@ func checkViewsSessionInBrowser(t *testing.T) {
 	})
 }
 
-// checkOnboardingAndStudioInBrowser verifies Moment-0 welcome, 1280x820 desktop
-// geometry (first unanswered question in initial viewport, >= 60% Architect
-// chat log height, single primary button), 375x800 phone surface tabs and touch
-// targets, light/dark screenshots, and live WebSocket terminal stream with
-// Ctrl+Shift+Escape focus escape.
+// checkOnboardingAndStudioInBrowser verifies the Studio's welcome, 1280x820
+// desktop geometry (the first question to settle in the initial viewport,
+// >= 60% Architect chat log height, single primary button), 375x800 phone
+// surface tabs and touch targets, light/dark screenshots, and the live
+// WebSocket terminal stream opened from the Team rail with Ctrl+Shift+Escape
+// focus escape.
 func checkOnboardingAndStudioInBrowser(t *testing.T) {
 	executable := findBrowser(t)
 	node, err := exec.LookPath("node")
@@ -581,7 +584,7 @@ func checkOnboardingAndStudioInBrowser(t *testing.T) {
 
 	assert.LessOrEqual(t, facts.Studio.Phone.DocumentScrollWidth, facts.Studio.Phone.ViewportWidth)
 	assert.GreaterOrEqual(t, facts.Studio.Phone.MinTabHeight, 44, "mobile surface tabs must have >= 44px touch targets")
-	assert.True(t, facts.Studio.Phone.ArchitectTabSwitched, "switching mobile surface to Architect must reveal the conversation rail")
+	assert.True(t, facts.Studio.Phone.ArchitectTabSwitched, "switching to the Team surface must reveal the conversation")
 
 	if assert.NotNil(t, facts.Studio.Composer) {
 		assert.True(t, facts.Studio.Composer.AttachmentPillRendered, "real project.Server attachment did not render as a pill in ConversationRail")

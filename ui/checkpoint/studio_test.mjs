@@ -91,6 +91,17 @@ test("the bar says where each lifecycle fixture stands", () => {
   }
 });
 
+test("a project with changes but nothing designed in the repository is past its welcome", () => {
+  // The Studio then shows the repository's empty design with Workstreams,
+  // where the user opens the changes.
+  const subject = fixture("1_empty_welcome");
+  subject.workspace = fixture("7_building_slices").workspace;
+  assert.equal(model.lifecycle(subject), "first_frame");
+  assert.deepEqual(model.status(subject), { kind: "none" });
+  subject.workspace = { ...subject.workspace, changes: { ...subject.workspace.changes, changes: [] } };
+  assert.equal(model.lifecycle(subject), "welcome");
+});
+
 test("a review still running is the only thing agreeing may waive", () => {
   const subject = fixture("6_ready_to_agree");
   subject.studio.skeptic_status = "running";

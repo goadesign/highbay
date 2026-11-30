@@ -82,12 +82,18 @@ type (
 		// whether the other's notice button was disabled, whether a restart
 		// question came back, whether the other's bar was busy, and whether a
 		// refusal shown on one change came back after a visit to another.
+		// With both changes' bar requests under way: whether the first
+		// change's bar was still busy on return (BarBusyOnReturn), and the
+		// refusal said on it once the other change's refusal arrived later
+		// (RefusalKept).
 		Scoped struct {
 			NoticeHeldOnOther       bool   `json:"notice_held_on_other"`
 			RestartAskedAfterReturn bool   `json:"restart_asked_after_return"`
 			BarBusyOnOther          string `json:"bar_busy_on_other"`
 			RefusedShown            bool   `json:"refused_shown"`
 			RefusedAfterReturn      bool   `json:"refused_after_return"`
+			BarBusyOnReturn         string `json:"bar_busy_on_return"`
+			RefusalKept             string `json:"refusal_kept"`
 		} `json:"scoped"`
 		// Errors lists what failed on the page meanwhile.
 		Errors []string `json:"errors"`
@@ -175,6 +181,9 @@ func checkStudioFrameBuilds(t *testing.T, b studioFrameBuilds) {
 	assert.Equal(t, "false", b.Scoped.BarBusyOnOther, "another change's bar waits on this change's request")
 	assert.True(t, b.Scoped.RefusedShown, "the refusal was not said on its own change")
 	assert.False(t, b.Scoped.RefusedAfterReturn, "the refusal came back after a visit to another change")
+	assert.Equal(t, "true", b.Scoped.BarBusyOnReturn, "the bar forgot its request under way after another change's request")
+	assert.Contains(t, b.Scoped.RefusalKept, "the build queue is locked",
+		"another change's late refusal replaced the refusal said on this change")
 
 	// A refused request is said under the bar, and the button works again.
 	assert.Equal(t, "true", b.Refused.BusyWhileSent)

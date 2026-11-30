@@ -286,6 +286,19 @@
   padding: 0.4rem 1rem;
 }
 
+/* Above the Studio, while it still shows what it read before, the page's
+   lines take one row each. */
+.studio-page-lines > .studio-page-status {
+  grid-auto-flow: column;
+  align-items: center;
+  justify-content: start;
+  padding: 0.4rem 1rem;
+}
+
+.studio-page-lines > .studio-page-status > p {
+  margin: 0;
+}
+
 /* A question for the Architect about the service or relationship the
    contract sheet shows. */
 .studio-contract-ask {

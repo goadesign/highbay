@@ -140,13 +140,13 @@ func TestViewsPageSessionLifecycle(t *testing.T) {
   expect(proposed.status === 200, "the guide could not propose: " + JSON.stringify(proposed));
   // The Studio shows the change once it read it; the conversation then sits
   // in the Studio's rail.
-  await until(() => page.$("#highbay-checkpoint-view").dataset.subject === "chg-session" && page.$(".studio:not(.studio-page-frame) #highbay-composer-input"), "the proposed change did not open automatically");
+  await until(() => page.$('.studio[data-subject="chg-session"] #highbay-composer-input'), "the proposed change did not open automatically");
   const field = page.$("#highbay-composer-input");
   page.type(field, "Typed before the restart");
 
   // Reloading or opening another tab on the same origin stays signed in while the server runs.
   const reloaded = await openPage(origin, { storage: page.win.localStorage });
-  await until(() => reloaded.$("#highbay-checkpoint-view")?.dataset.subject === "chg-session", "a reloaded page did not stay signed in via GET /project/browser-session");
+  await until(() => reloaded.$('.studio[data-subject="chg-session"]'), "a reloaded page did not stay signed in via GET /project/browser-session");
   expect(reloaded.sent("GET", "/project/browser-session").length === 1, "reload did not validate its stored session via GET /project/browser-session");
   reloaded.close();
 
@@ -169,13 +169,13 @@ func TestViewsPageSessionLifecycle(t *testing.T) {
 
   // A stale tab receiving 401 must not erase a newer session written to localStorage by a sibling tab.
   const staleTab = await openPage(origin, { storage: page.win.localStorage });
-  await until(() => staleTab.$("#highbay-checkpoint-view")?.dataset.subject === "chg-session" && staleTab.requests.every((r) => r.path === "/change-updates" || r.status !== undefined), "staleTab did not settle initial session reads");
+  await until(() => staleTab.$('.studio[data-subject="chg-session"]') && staleTab.requests.every((r) => r.path === "/change-updates" || r.status !== undefined), "staleTab did not settle initial session reads");
   page.setHidden(true);
   staleTab.setHidden(true);
   await control(origin, "restart");
   const postRestartLink = await (await fetch(origin + "/__test/link", { method: "POST" })).text();
   const siblingFresh = await openPage(origin, { link: postRestartLink });
-  await until(() => siblingFresh.win.localStorage.getItem("highbay.session") !== null && siblingFresh.$("#highbay-checkpoint-view")?.dataset.subject === "chg-session", "siblingFresh did not establish a newer post-restart session");
+  await until(() => siblingFresh.win.localStorage.getItem("highbay.session") !== null && siblingFresh.$('.studio[data-subject="chg-session"]'), "siblingFresh did not establish a newer post-restart session");
   const newerToken = siblingFresh.win.localStorage.getItem("highbay.session");
   staleTab.win.localStorage.setItem("highbay.session", newerToken);
   const tracesBefore = staleTab.sent("GET", "/traces").length;

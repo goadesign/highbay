@@ -24,7 +24,7 @@ import type {
 } from "../types";
 import { StudioFrame } from "../studio/studio-frame";
 import type { PrimaryAction, StudioSubject } from "../studio/studio-model";
-import { type Loaded, loadSubject } from "./load";
+import { loadSubject } from "./load";
 import {
   type StudioSelection,
   type WorkerChoices,
@@ -83,9 +83,12 @@ export interface StudioPageProps {
 // StudioPage renders the Studio for the selection, or says why it cannot.
 export function StudioPage(props: StudioPageProps) {
   const { send, selection, changes, team, version, onChanged, onSelect, guideChoice, workerChoices } = props;
-  // loaded is the last read of the selection named by its key; a read of
-  // another selection is never shown for this one.
-  const [loaded, setLoaded] = useState<{ readonly key: string; readonly read: Loaded } | null>(null);
+  // loaded is the last subject read, with the key of the selection it was
+  // read for. The Studio keeps showing it while another selection is read,
+  // or when a read fails, so that what the user has written and not sent
+  // stays on screen. failed says why the last read failed, for its key.
+  const [loaded, setLoaded] = useState<{ readonly key: string; readonly subject: StudioSubject } | null>(null);
+  const [failed, setFailed] = useState<{ readonly key: string; readonly message: string } | null>(null);
   const [notice, setNotice] = useState<string | undefined>(undefined);
   const reads = useRef<AbortController | null>(null);
   const key = selectionKey(selection);
@@ -104,8 +107,14 @@ export function StudioPage(props: StudioPageProps) {
     const named: StudioSelection =
       selectedRevision === undefined ? { changeId: selectedId } : { changeId: selectedId, revision: selectedRevision };
     const result = await loadSubject(send, named, current.current.changes, current.current.team, controller.signal);
-    if (!controller.signal.aborted && !(result.ok === false && result.kind === "aborted")) {
-      setLoaded({ key: selectionKey(named), read: result });
+    if (controller.signal.aborted || (!result.ok && result.kind === "aborted")) {
+      return;
+    }
+    if (result.ok) {
+      setLoaded({ key: selectionKey(named), subject: result.subject });
+      setFailed(null);
+    } else {
+      setFailed({ key: selectionKey(named), message: result.message });
     }
   }, [send, selectedId, selectedRevision]);
 
@@ -114,34 +123,37 @@ export function StudioPage(props: StudioPageProps) {
   }, [read, version]);
   useEffect(() => () => reads.current?.abort(), []);
   const { onShown } = props;
-  const shownChange = loaded !== null && loaded.read.ok ? loaded.read.subject.change : null;
+  const shownChange = loaded === null ? null : loaded.subject.change;
   useEffect(() => {
     onShown?.(shownChange);
   }, [onShown, shownChange]);
 
-  if (loaded === null || loaded.key !== key) {
-    return (
-      <PageFrame projectName={props.projectName} menu={props.menu} rail={props.rail}>
-        <p className="studio-page-status" role="status">
-          Loading the design…
+  // failure says why the selection could not be read, with a Retry.
+  const failure =
+    failed === null || failed.key !== key ? undefined : (
+      <div className="studio-page-status" role="alert">
+        <p>
+          The design could not be read: {failed.message}
+          {loaded !== null && " The Studio still shows what it read before."}
         </p>
-      </PageFrame>
+        <button type="button" className="highbay-btn" onClick={() => void read()}>
+          Retry
+        </button>
+      </div>
     );
-  }
-  if (!loaded.read.ok) {
+  if (loaded === null) {
     return (
       <PageFrame projectName={props.projectName} menu={props.menu} rail={props.rail}>
-        <div className="studio-page-status" role="alert">
-          <p>The design could not be read: {loaded.read.message}</p>
-          <button type="button" className="highbay-btn" onClick={() => void read()}>
-            Retry
-          </button>
-        </div>
+        {failure ?? (
+          <p className="studio-page-status" role="status">
+            Loading the design…
+          </p>
+        )}
       </PageFrame>
     );
   }
   // The list of changes and the team are always the page's current reads.
-  const shown = loaded.read.subject;
+  const shown = loaded.subject;
   const subject: StudioSubject = {
     ...shown,
     team,
@@ -176,11 +188,19 @@ export function StudioPage(props: StudioPageProps) {
 
   return (
     <>
-      {notice !== undefined && (
-        <p className="studio-change-error studio-page-notice" role="alert">
-          {notice}
-        </p>
-      )}
+      <div className="studio-page-lines">
+        {failure}
+        {failure === undefined && loaded.key !== key && (
+          <p className="studio-page-status" role="status">
+            Opening {selection.changeId === null ? "the design in the repository" : "the change"}…
+          </p>
+        )}
+        {notice !== undefined && (
+          <p className="studio-change-error studio-page-notice" role="alert">
+            {notice}
+          </p>
+        )}
+      </div>
       <StudioFrame
         subject={subject}
         projectName={props.projectName}
@@ -253,11 +273,7 @@ export function StudioPage(props: StudioPageProps) {
         onAnswerDecision={async (decision, answer) => {
           const studio = await run("answer_decision", need(answerRequest(subject, decision, answer), "There is no change to answer on."));
           // The answer's own snapshot is shown until the next read arrives.
-          setLoaded((last) =>
-            last !== null && last.key === key && last.read.ok
-              ? { key, read: { ok: true, subject: { ...last.read.subject, studio } } }
-              : last
-          );
+          setLoaded((last) => (last !== null && last.key === key ? { key, subject: { ...last.subject, studio } } : last));
         }}
         onGesture={async (gesture) => {
           await message(gestureMessage(subject, gesture), false);

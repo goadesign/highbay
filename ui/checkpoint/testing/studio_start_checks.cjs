@@ -21,8 +21,9 @@ const { navigate, evaluate, setViewport } = require("./browser_harness.cjs");
 //     drawer, what the form said while it was sent (also after closing and
 //     opening the drawer, whether the request could be edited, and how many
 //     were sent after a second press) and refused, whether the form closed
-//     once it was taken, whether Cancel discards the request, and what the
-//     page was handed;
+//     once it was taken, whether Cancel discards the request and its
+//     refusal, whether a request taken after the drawer was closed and
+//     opened again closes the form, and what the page was handed;
 //   - queue: the drawer's Queue build on an agreed change, and what the
 //     page was handed;
 //   - passed: the drawer's groups once the open build passed;
@@ -144,12 +145,24 @@ async function startChecks(tab, page, fixtureText) {
   facts.new_change.form_after_taken = await evaluate(tab, "document.querySelector('.studio-new-change-form') !== null");
   facts.new_change.handed = await handed();
   facts.new_change.expected = ["new-change:" + request, "new-change:" + request];
-  // Cancel discards the request.
+  // Cancel discards the request, and the refusal said about it.
   await click(".studio-new-change");
   await type(".studio-new-change-text", "something else");
+  await hold();
+  await submit(".studio-new-change-send");
+  await reply("the Architect is busy");
   await click(".studio-new-change-form .highbay-btn-ghost");
   await click(".studio-new-change");
   facts.new_change.after_cancel = await value(".studio-new-change-text");
+  facts.new_change.refusal_after_cancel = await text(".studio-new-change-form [role=alert]");
+  // A request taken after the drawer was closed and opened again closes
+  // the form.
+  await type(".studio-new-change-text", "Escalate after ten minutes");
+  await submit(".studio-new-change-send");
+  await escape(".studio-workstreams-drawer");
+  await click(".studio-workstreams");
+  await reply();
+  facts.new_change.form_after_reopened_taken = await evaluate(tab, "document.querySelector('.studio-new-change-form') !== null");
   await collect();
 
   // An agreed change, queued from the drawer at the end of the queue.

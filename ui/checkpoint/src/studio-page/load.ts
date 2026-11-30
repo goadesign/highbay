@@ -6,10 +6,12 @@
 // list of changes and the team itself and passes them in, so nothing is
 // read twice.
 //
-// The snapshot, and the card when a change is selected, are required: the
-// Studio cannot show the selection without them, and their failure is the
-// page's to show. Every other part is optional: a refused or failed read
-// leaves it null, which the Studio shows as not loaded.
+// The snapshot, the card when a change is selected, and the build of an
+// agreed change are required: the Studio cannot show the selection without
+// them, and their failure is the page's to show. A build the page could not
+// read is never shown as none, which would offer to start one while it
+// exists. Every other part is optional: a refused or failed read leaves it
+// null, which the Studio shows as not loaded.
 
 import type { ChangeBuild, ChangeList, TeamSnapshot } from "../types";
 import type { StudioSubject, StudioWorkspace } from "../studio/studio-model";
@@ -42,7 +44,14 @@ export async function loadSubject(
   }
   const change = card === null ? null : card.result;
   const agreed = change !== null && change.status === "confirmed";
-  const build = agreed && changeId !== null ? optional(await send("get_build", { change_id: changeId }, signal)) : null;
+  let build: ChangeBuild | null = null;
+  if (agreed && changeId !== null) {
+    const read = await send("get_build", { change_id: changeId }, signal);
+    if (!read.ok) {
+      return read;
+    }
+    build = read.result;
+  }
   const started = build?.build.state === "started" ? build.build : undefined;
   const passedRun = started?.taking.state === "passed" ? started.taking.run_id : undefined;
   const openBuild = changes?.open_build;

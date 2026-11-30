@@ -231,10 +231,12 @@ test("the open build of another change is read for the Workstreams drawer", asyn
   );
 });
 
-test("the snapshot and the card are required; every other part is left out when refused", async () => {
+test("the snapshot, the card and an agreed change's build are required; every other part is left out when refused", async () => {
   const verified = fixture("8_verified_day2_diff");
   const changeId = verified.change.change_id;
-  for (const op of ["get_studio_snapshot", "get_change"]) {
+  // A build the page could not read is not shown as none: that would offer
+  // to start a build while one exists.
+  for (const op of ["get_studio_snapshot", "get_change", "get_build"]) {
     const loaded = await loadSubject(fakeServer(verified, [op]).send, { changeId }, verified.workspace.changes, verified.team);
     assert.equal(loaded.ok, false, op);
     assert.equal(loaded.message, op + " refused");

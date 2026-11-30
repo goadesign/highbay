@@ -15,8 +15,9 @@ import (
 )
 
 // studioFrameDrafts reports draftChecks: the question about a service
-// (Question) and whether leaving the page asks first at each moment
-// (Unsent).
+// (Question), whether leaving the page asks first at each moment (Unsent),
+// and the question about a relationship picked on the diagram
+// (Relationship).
 type studioFrameDrafts struct {
 	Question struct {
 		WhileSent  string   `json:"while_sent"`
