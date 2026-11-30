@@ -357,6 +357,52 @@ test("an agreed change that nothing builds says what gets its build going", () =
   assert.deepEqual(model.primaryAction(proposal), { kind: "none" });
 });
 
+test("the card's questions of the earlier format keep the change from being agreed", () => {
+  const ready = fixture("6_ready_to_agree");
+  const card = model.cardRevision(ready);
+  assert.equal(card.prompt, ready.change.prompt);
+  assert.equal(card.summary, ready.change.summary);
+  assert.deepEqual(card.examples, ready.change.examples);
+  assert.deepEqual(card.preservedBehaviors, ready.change.preserved_behaviors);
+
+  // A question of the earlier card format: the Studio does not answer it,
+  // so the design is not ready even when everything else is.
+  const asked = fixture("6_ready_to_agree");
+  asked.change.ambiguities = [{ id: "q1", question: "Page the on-call lead?", options: ["Yes", "No"] }];
+  assert.deepEqual(model.status(asked), { kind: "card_questions", count: 1 });
+  assert.deepEqual(model.primaryAction(asked), { kind: "agree_and_build", enabled: false });
+  // Decisions of the design are said first: they are answered here.
+  const both = fixture("4_open_decisions_skeptic");
+  both.change.ambiguities = asked.change.ambiguities;
+  assert.equal(model.status(both).kind, "decisions");
+  // Once agreed, the card's questions are history.
+  const agreed = fixture("7_building_slices");
+  agreed.change.ambiguities = asked.change.ambiguities;
+  assert.equal(model.status(agreed).kind, "building");
+
+  // Reviewing a revision proposed for an agreed change, the card shows the
+  // proposal's request and questions, not the agreed ones.
+  const reviewing = fixture("7_building_slices");
+  reviewing.change.proposed_revision = {
+    ...structuredClone(reviewing.change),
+    request_revision: "9".repeat(64),
+    prompt: "Also page the incident commander.",
+    changed_design_files: ["design/commander.go"],
+    ambiguities: asked.change.ambiguities,
+  };
+  delete reviewing.change.proposed_revision.change_id;
+  delete reviewing.change.proposed_revision.status;
+  assert.equal(model.cardRevision(reviewing).prompt, reviewing.change.prompt, "the agreed revision on screen");
+  reviewing.studio.request_revision = "9".repeat(64);
+  reviewing.studio.subject_kind = "proposal";
+  assert.equal(model.cardRevision(reviewing).prompt, "Also page the incident commander.");
+  assert.equal(model.status(reviewing).kind, "card_questions");
+
+  // The design in the repository has no card.
+  const head = fixture("1_empty_welcome");
+  assert.equal(model.cardRevision(head), undefined);
+});
+
 test("a build under way says when it cannot go on by itself", () => {
   // Fixture 7 builds three services; its Tester's tests were accepted.
   const building = () => fixture("7_building_slices");

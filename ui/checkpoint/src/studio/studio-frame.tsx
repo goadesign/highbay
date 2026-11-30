@@ -46,6 +46,7 @@ import type { StudioPlace } from "./doc-refs";
 import { buildMarks } from "./build-overlays";
 import { StageNotices } from "./stage-notices";
 import { refreshRequest } from "./build-notices";
+import { ChangeOverview } from "./change-overview";
 import { type FlowWalk, walkHighlights } from "./step-through";
 import { TeamPanel, TeamStrip } from "./studio-team";
 import { EvidenceSheet } from "./evidence-sheet";
@@ -529,6 +530,7 @@ export function StudioFrame({
               />
             </div>
           )}
+          {!welcome && <ChangeOverview key={subjectId} subject={subject} />}
           {refused !== null && refused.subjectId === subjectId && (
             <p className="studio-change-error studio-bar-refused" role="alert">
               That did not go through: {refused.message}

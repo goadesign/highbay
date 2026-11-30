@@ -11,10 +11,12 @@
 // the press would be accepted.
 
 import type {
+  AmbiguityQuestion,
   ApprovalItem,
   ChangeBuild,
   ChangeCardResult,
   ChangeList,
+  ExampleItem,
   LiveTargetStatus,
   ModelConnection,
   TestFindings,
@@ -94,6 +96,10 @@ export type Status =
   | { readonly kind: "not_evaluated" }
   | { readonly kind: "updating" }
   | { readonly kind: "decisions"; readonly left: number }
+  // The revision on screen still carries questions of the earlier Change
+  // Card format, which the Studio does not answer: the Architect turns them
+  // into decisions of the design.
+  | { readonly kind: "card_questions"; readonly count: number }
   | { readonly kind: "drafting_services" }
   | { readonly kind: "writing_specs"; readonly done: number; readonly total: number }
   // The design evaluates with issues that keep it from being agreed to.
@@ -281,6 +287,10 @@ export function status(subject: StudioSubject): Status {
   if (left > 0) {
     return { kind: "decisions", left };
   }
+  const questions = cardRevision(subject)?.ambiguities?.length ?? 0;
+  if (questions > 0) {
+    return { kind: "card_questions", count: questions };
+  }
   if (studio.refresh_state === "none") {
     return { kind: "not_evaluated" };
   }
@@ -418,6 +428,39 @@ export function coveringApproval(subject: StudioSubject): ApprovalItem | undefin
 // teamSize returns how many agents are on the project's team.
 export function teamSize(team: TeamSnapshot): number {
   return team.roles.length;
+}
+
+// CardRevision is what the Change Card says about the revision on screen:
+// the request in the user's words, its summary, the Architect's note on the
+// revision, what keeps working, the acceptance examples, and questions of
+// the earlier card format.
+export interface CardRevision {
+  readonly prompt: string;
+  readonly summary: string;
+  readonly revisionNote?: string;
+  readonly preservedBehaviors: readonly string[];
+  readonly examples: readonly ExampleItem[];
+  readonly ambiguities?: readonly AmbiguityQuestion[];
+}
+
+// cardRevision returns what the Change Card says about the revision on
+// screen: the proposal waiting when the Studio shows it, otherwise the
+// revision of the card itself. It is undefined when no change is open.
+export function cardRevision(subject: StudioSubject): CardRevision | undefined {
+  const change = subject.change;
+  if (change === null) {
+    return undefined;
+  }
+  const proposal = change.proposed_revision;
+  const shown = proposal !== undefined && subject.studio.request_revision === proposal.request_revision ? proposal : change;
+  return {
+    prompt: shown.prompt,
+    summary: shown.summary,
+    ...(shown.revision_note === undefined ? {} : { revisionNote: shown.revision_note }),
+    preservedBehaviors: shown.preserved_behaviors,
+    examples: shown.examples,
+    ...(shown.ambiguities === undefined ? {} : { ambiguities: shown.ambiguities }),
+  };
 }
 
 // queuePlace returns where the change on screen stands in the build queue,

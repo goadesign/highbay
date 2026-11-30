@@ -271,6 +271,55 @@
   overflow-wrap: anywhere;
 }
 
+/* What the Change Card says about the revision on screen, folded into the
+   summary line above the views. */
+.studio-change-overview {
+  box-sizing: border-box;
+  max-width: calc(var(--studio-measure) + 2rem);
+  padding: 0.6rem 1rem 0;
+  font-size: 0.875rem;
+}
+
+.studio-change-overview summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.studio-overview-label {
+  color: var(--muted-foreground);
+}
+
+.studio-overview-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.3rem 0.75rem;
+  margin: 0.5rem 0 0;
+}
+
+.studio-overview-facts dt {
+  color: var(--muted-foreground);
+}
+
+.studio-overview-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.studio-overview-facts ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.studio-overview-note {
+  margin: 0 0 0.2rem;
+}
+
+@media (max-width: 640px) {
+  .studio-overview-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* The panes fill the stage from edge to edge so that two views side by side
    in a 1200px stage are 600px each. */
 .studio-panes {

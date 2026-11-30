@@ -108,10 +108,18 @@ function RevisionBanner({ subject, handlers }: { subject: StudioSubject; handler
     return null;
   }
   const reviewing = subject.studio.request_revision === proposal.request_revision;
-  const agreeable = subject.studio.agreement?.state === "ready";
-  // Why the proposal cannot be adopted yet: the first thing the server says
-  // stands in the way.
-  const waitingFor = subject.studio.agreement?.blockers[0]?.message ?? "The proposal cannot be agreed yet.";
+  // Questions of the earlier card format are not answered in the Studio, so
+  // a proposal that has them cannot be adopted here.
+  const questions = proposal.ambiguities?.length ?? 0;
+  const agreeable = subject.studio.agreement?.state === "ready" && questions === 0;
+  // Why the proposal cannot be adopted yet: its questions of the earlier
+  // card format, or the first thing the server says stands in the way.
+  const waitingFor =
+    questions > 0
+      ? "the Architect must turn its " +
+        plural(questions, "question", "questions") +
+        " in the earlier card format into decisions."
+      : (subject.studio.agreement?.blockers[0]?.message ?? "The proposal cannot be agreed yet.");
   // send runs one request and records how it went.
   const send = async (name: string, request: (revision: string) => Promise<void> | void) => {
     setSending(name);

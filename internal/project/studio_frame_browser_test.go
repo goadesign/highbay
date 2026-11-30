@@ -52,6 +52,8 @@ type (
 		// Builds is what the Studio offered for agreed changes that nothing
 		// builds or whose build cannot go on by itself.
 		Builds studioFrameBuilds `json:"builds"`
+		// Card is the overview of the Change Card above the views.
+		Card studioFrameCard `json:"card"`
 	}
 
 	// studioFrameChanges reports the frame against a design that changes
@@ -743,6 +745,12 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 	// itself, offers what gets its build going.
 	t.Run("what gets an agreed change's build going", func(t *testing.T) {
 		checkStudioFrameBuilds(t, facts.Builds)
+	})
+
+	// The Change Card's own words stay one line away, and its questions of
+	// the earlier format keep the change from being agreed, saying why.
+	t.Run("the Change Card above the views", func(t *testing.T) {
+		checkStudioFrameCard(t, facts.Card)
 	})
 
 	// The page mounts each snapshot of the server over the last one: what
