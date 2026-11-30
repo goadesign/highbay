@@ -69,7 +69,8 @@ func (t *c4Types) plan(remote *expr.AttributeExpr) error {
 		return nil
 	}
 	local := t.graph.Copy(remote)
-	return codegen.Walk(local, func(att *expr.AttributeExpr) error {
+	var unions []*expr.AttributeExpr
+	if err := codegen.Walk(local, func(att *expr.AttributeExpr) error {
 		delete(att.Meta, "struct:pkg:path")
 		switch typ := att.Type.(type) {
 		case expr.UserType:
@@ -89,11 +90,7 @@ func (t *c4Types) plan(remote *expr.AttributeExpr) error {
 			}
 			t.types[decl] = typ
 		case *expr.Union:
-			decl, err := t.pkg.DeclareUnion(att)
-			if err != nil {
-				return err
-			}
-			t.unions[decl] = att
+			unions = append(unions, att)
 		case *expr.Object:
 			for _, field := range *typ {
 				attribute := field.Attribute
@@ -110,7 +107,19 @@ func (t *c4Types) plan(remote *expr.AttributeExpr) error {
 			}
 		}
 		return nil
-	})
+	}); err != nil {
+		return err
+	}
+	// Goa keys a union by its branches' generated Go layout. Finish removing
+	// service package locations before registering any union declaration.
+	for _, attribute := range unions {
+		decl, err := t.pkg.DeclareUnion(attribute)
+		if err != nil {
+			return err
+		}
+		t.unions[decl] = attribute
+	}
+	return nil
 }
 
 // context formats the local copy with Goa's service pointer and default rules.
