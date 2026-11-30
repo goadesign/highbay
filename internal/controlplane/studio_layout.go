@@ -567,12 +567,7 @@ func captureExpectedDiagramLayoutTarget(
 	if err != nil {
 		return expectedDiagramLayoutTarget{}, nil, fmt.Errorf("parse %s: %w", diagramLayoutPath, err)
 	}
-	return expectedDiagramLayoutTarget{
-		exists: true,
-		dev:    dev,
-		ino:    ino,
-		raw:    diskRaw,
-	}, parsed, nil
+	return expectedDiagramLayoutTarget{exists: true, dev: dev, ino: ino, raw: diskRaw}, parsed, nil
 }
 
 // openDiagramDirFD opens diagram/ inside project without following symlinks and
@@ -675,7 +670,7 @@ func writeMergedDiagramLayoutToRoot(
 	if err := errors.Join(writeErr, syncErr, statStagedErr, closeErr); err != nil {
 		return errors.Join(fmt.Errorf("write %s: %w", diagramLayoutPath, err), unlinkIfExistsAt(dirFD, tmpName))
 	}
-	stagedDev, stagedIno := uint64(stagedStat.Dev), stagedStat.Ino
+	staged := expectedDiagramLayoutTarget{exists: true, dev: uint64(stagedStat.Dev), ino: stagedStat.Ino, raw: formatted}
 
 	if !expected.exists {
 		if err := renameat.NoReplace(dirFD, tmpName, dirFD, "layout.json"); err != nil {
@@ -703,9 +698,8 @@ func writeMergedDiagramLayoutToRoot(
 			}
 			return errors.Join(fmt.Errorf("publish %s: %w", diagramLayoutPath, err), cleanupErr)
 		}
-		dispDev, dispIno, dispRaw, dispErr := readLayoutNamedFileFromDirFD(dirFD, tmpName)
-		if dispErr != nil || dispDev != expected.dev || dispIno != expected.ino || !bytes.Equal(dispRaw, expected.raw) {
-			return errors.Join(errDiagramLayoutConflict, rollbackExchangedLayoutFile(dirFD, tmpName, stagedDev, stagedIno))
+		if !layoutEntryMatches(dirFD, tmpName, expected) {
+			return errors.Join(errDiagramLayoutConflict, rollbackExchangedLayoutFile(dirFD, tmpName, staged))
 		}
 		if err := unlinkIfExistsAt(dirFD, tmpName); err != nil {
 			return fmt.Errorf("remove displaced %s: %w", diagramLayoutPath, err)
@@ -718,30 +712,33 @@ func writeMergedDiagramLayoutToRoot(
 }
 
 // rollbackExchangedLayoutFile swaps a concurrently modified entry at tmpName
-// back onto "layout.json" when "layout.json" still holds our staged inode
-// (stagedDev, stagedIno), preserving any newer third-party replacement and
-// removing tmpName.
-func rollbackExchangedLayoutFile(dirFD int, tmpName string, stagedDev, stagedIno uint64) error {
-	var curStat unix.Stat_t
-	if unix.Fstatat(dirFD, "layout.json", &curStat, unix.AT_SYMLINK_NOFOLLOW) == nil &&
-		uint64(curStat.Dev) == stagedDev && curStat.Ino == stagedIno {
+// back onto "layout.json" when "layout.json" still holds our untouched staged
+// file, preserving any newer third-party write or unlink and removing tmpName.
+func rollbackExchangedLayoutFile(dirFD int, tmpName string, staged expectedDiagramLayoutTarget) error {
+	if layoutEntryMatches(dirFD, "layout.json", staged) {
 		if err := renameat.Exchange(dirFD, tmpName, dirFD, "layout.json"); err != nil {
 			if errors.Is(err, fs.ErrNotExist) || errors.Is(err, unix.ENOENT) {
-				if renameat.NoReplace(dirFD, tmpName, dirFD, "layout.json") == nil {
-					return nil
-				}
+				return unlinkIfExistsAt(dirFD, tmpName)
 			}
-			return unlinkIfExistsAt(dirFD, tmpName)
+			return errors.Join(err, unlinkIfExistsAt(dirFD, tmpName))
 		}
-		var afterStat unix.Stat_t
-		if unix.Fstatat(dirFD, tmpName, &afterStat, unix.AT_SYMLINK_NOFOLLOW) == nil &&
-			(uint64(afterStat.Dev) != stagedDev || afterStat.Ino != stagedIno) {
+		if !layoutEntryMatches(dirFD, tmpName, staged) {
 			if swapErr := renameat.Exchange(dirFD, tmpName, dirFD, "layout.json"); swapErr != nil {
-				return swapErr
+				if errors.Is(swapErr, fs.ErrNotExist) || errors.Is(swapErr, unix.ENOENT) {
+					return unlinkIfExistsAt(dirFD, tmpName)
+				}
+				return errors.Join(swapErr, unlinkIfExistsAt(dirFD, tmpName))
 			}
 		}
 	}
 	return unlinkIfExistsAt(dirFD, tmpName)
+}
+
+// layoutEntryMatches reports whether name in dirFD is still the regular file
+// (want.dev, want.ino) with exact byte content want.raw.
+func layoutEntryMatches(dirFD int, name string, want expectedDiagramLayoutTarget) bool {
+	dev, ino, raw, err := readLayoutNamedFileFromDirFD(dirFD, name)
+	return err == nil && dev == want.dev && ino == want.ino && bytes.Equal(raw, want.raw)
 }
 
 // unlinkIfExistsAt removes name in dirFD, ignoring ENOENT.

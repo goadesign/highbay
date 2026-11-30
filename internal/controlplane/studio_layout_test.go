@@ -17,9 +17,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	goa "goa.design/goa/v3/pkg"
+	"golang.org/x/sys/unix"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/renameat"
 	"github.com/goadesign/highbay/internal/testmodule"
 )
 
@@ -443,6 +445,92 @@ func TestWriteBaselineLayoutConcurrentAndUntrackedSafety(t *testing.T) {
 	written, err := cp.WriteBaselineLayout(userCtx)
 	require.NoError(t, err)
 	assert.False(t, written.BaselineLayoutDirty)
+}
+
+// TestRollbackExchangedLayoutFileInterleavings verifies post-swap rollback
+// behavior when an external writer overwrites diagram/layout.json in-place,
+// replaces it via atomic rename, or unlinks it after the initial Exchange.
+func TestRollbackExchangedLayoutFileInterleavings(t *testing.T) {
+	t.Parallel()
+
+	stagePostSwap := func(t *testing.T) (dir string, dirFD int, tmpName string, staged expectedDiagramLayoutTarget) {
+		t.Helper()
+		dir = t.TempDir()
+		diagDir := filepath.Join(dir, "diagram")
+		require.NoError(t, os.MkdirAll(diagDir, 0o700))
+		u1 := `{"containers":{"intake":{"x":111,"y":111}}}` + "\n"
+		stagedRaw := []byte(`{"containers":{"intake":{"x":120,"y":240}}}` + "\n")
+		require.NoError(t, os.WriteFile(filepath.Join(diagDir, "layout.json"), []byte(u1), 0o600))
+		tmpName = ".highbay-layout-test.tmp"
+		require.NoError(t, os.WriteFile(filepath.Join(diagDir, tmpName), stagedRaw, 0o600))
+
+		project, err := os.OpenRoot(dir)
+		require.NoError(t, err)
+		t.Cleanup(func() { assert.NoError(t, project.Close()) })
+		var closeDir func() error
+		dirFD, closeDir, err = openDiagramDirFD(project)
+		require.NoError(t, err)
+		t.Cleanup(func() { assert.NoError(t, closeDir()) })
+
+		var st unix.Stat_t
+		require.NoError(t, unix.Fstatat(dirFD, tmpName, &st, unix.AT_SYMLINK_NOFOLLOW))
+		staged = expectedDiagramLayoutTarget{
+			exists: true,
+			dev:    uint64(st.Dev),
+			ino:    st.Ino,
+			raw:    stagedRaw,
+		}
+		require.NoError(t, renameat.Exchange(dirFD, tmpName, dirFD, "layout.json"))
+		return dir, dirFD, tmpName, staged
+	}
+
+	t.Run("post-swap in-place os.WriteFile preserves newer edit U2", func(t *testing.T) {
+		t.Parallel()
+		dir, dirFD, tmpName, staged := stagePostSwap(t)
+		layoutPath := filepath.Join(dir, "diagram", "layout.json")
+		u2 := `{"containers":{"intake":{"x":222,"y":222}}}` + "\n"
+		require.NoError(t, os.WriteFile(layoutPath, []byte(u2), 0o600))
+
+		require.NoError(t, rollbackExchangedLayoutFile(dirFD, tmpName, staged))
+		got, err := os.ReadFile(layoutPath)
+		require.NoError(t, err)
+		assert.Equal(t, u2, string(got))
+		entries, err := os.ReadDir(filepath.Join(dir, "diagram"))
+		require.NoError(t, err)
+		assert.Len(t, entries, 1)
+	})
+
+	t.Run("post-swap atomic rename preserves newer edit U2", func(t *testing.T) {
+		t.Parallel()
+		dir, dirFD, tmpName, staged := stagePostSwap(t)
+		layoutPath := filepath.Join(dir, "diagram", "layout.json")
+		u2 := `{"containers":{"intake":{"x":333,"y":333}}}` + "\n"
+		editorTmp := layoutPath + ".editor"
+		require.NoError(t, os.WriteFile(editorTmp, []byte(u2), 0o600))
+		require.NoError(t, os.Rename(editorTmp, layoutPath))
+
+		require.NoError(t, rollbackExchangedLayoutFile(dirFD, tmpName, staged))
+		got, err := os.ReadFile(layoutPath)
+		require.NoError(t, err)
+		assert.Equal(t, u2, string(got))
+		entries, err := os.ReadDir(filepath.Join(dir, "diagram"))
+		require.NoError(t, err)
+		assert.Len(t, entries, 1)
+	})
+
+	t.Run("post-swap unlink leaves layout.json deleted without resurrecting U1", func(t *testing.T) {
+		t.Parallel()
+		dir, dirFD, tmpName, staged := stagePostSwap(t)
+		layoutPath := filepath.Join(dir, "diagram", "layout.json")
+		require.NoError(t, os.Remove(layoutPath))
+
+		require.NoError(t, rollbackExchangedLayoutFile(dirFD, tmpName, staged))
+		_, err := os.Stat(layoutPath)
+		assert.ErrorIs(t, err, fs.ErrNotExist)
+		entries, err := os.ReadDir(filepath.Join(dir, "diagram"))
+		require.NoError(t, err)
+		assert.Empty(t, entries)
+	})
 }
 
 // TestMergeChangeSynthesizesDiagramLayoutCommit verifies that per-card C4
