@@ -13,17 +13,20 @@ import type { StudioSubject } from "./studio-model";
 // TeamPanel lists the agents of the team with what each is doing, and under
 // them the Checks drawer. With terminalsOnly it lists only the agents that
 // have a terminal. onOpenTerminal opens an agent's terminal from the button
-// that asked; without it the rows offer none.
+// that asked, or closes it when it is the one open; without it the rows
+// offer none. terminalOpen names the role whose terminal is open, if any.
 export function TeamPanel({
   subject,
   terminalsOnly,
   onDismissFinding,
   onOpenTerminal,
+  terminalOpen,
 }: {
   subject: StudioSubject;
   terminalsOnly: boolean;
   onDismissFinding?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
   onOpenTerminal?: (role: TeamRoleState, invoker: HTMLElement) => void;
+  terminalOpen?: string;
 }) {
   const roles = subject.team.roles.filter((role) => !terminalsOnly || role.has_terminal);
   return (
@@ -36,7 +39,7 @@ export function TeamPanel({
       ) : (
         <ul className="studio-roles">
           {roles.map((role) => (
-            <RoleLine key={role.handle} role={role} onOpenTerminal={onOpenTerminal} />
+            <RoleLine key={role.handle} role={role} onOpenTerminal={onOpenTerminal} open={terminalOpen === role.role} />
           ))}
         </ul>
       )}
@@ -78,13 +81,16 @@ function agentStatus(role: TeamRoleState): AgentStatus {
 
 // RoleLine shows one agent: its role (and the service it builds) and its
 // state on one line, and what it is doing or last did on the next, with a
-// button to its terminal when it has one.
+// button to its terminal when it has one, which says whether that terminal
+// is open.
 function RoleLine({
   role,
   onOpenTerminal,
+  open,
 }: {
   role: TeamRoleState;
   onOpenTerminal?: (role: TeamRoleState, invoker: HTMLElement) => void;
+  open: boolean;
 }) {
   const shown = agentStatus(role);
   return (
@@ -96,7 +102,9 @@ function RoleLine({
         <Button
           variant="ghost"
           className="studio-role-terminal"
-          aria-label={"Open the terminal of the " + roleName(role)}
+          aria-label={"Terminal of the " + roleName(role)}
+          aria-expanded={open}
+          aria-controls={open ? "highbay-terminal-drawer" : undefined}
           onClick={(event) => onOpenTerminal(role, event.currentTarget)}
         >
           Terminal

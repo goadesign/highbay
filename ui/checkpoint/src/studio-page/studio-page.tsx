@@ -72,6 +72,8 @@ export interface StudioPageProps {
   rail?: React.ReactNode;
   menu?: React.ReactNode;
   onOpenTerminal?: (role: TeamRoleState, invoker: HTMLElement) => void;
+  // terminalOpen names the role whose terminal the page shows, if any.
+  terminalOpen?: string;
   railWidth?: number | null;
   railMaximized?: boolean;
   // onMessageSent tells the page of a message the Studio sent to an agent,
@@ -316,6 +318,7 @@ export function StudioPage(props: StudioPageProps) {
         rail={props.rail}
         menu={props.menu}
         onOpenTerminal={props.onOpenTerminal}
+        terminalOpen={props.terminalOpen}
         railWidth={props.railWidth}
         railMaximized={props.railMaximized}
         onOpenChange={(id) => onSelect({ changeId: id })}

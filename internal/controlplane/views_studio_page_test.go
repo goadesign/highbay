@@ -73,7 +73,8 @@ func agreeableStudioDesign() *designeval.SystemEvaluation {
 // TestViewsPageWelcomesOpensAndAgrees walks the Studio from an empty project:
 // the welcome with the initializer's live progress, the first Change Card
 // opened as soon as it is proposed (and on a page opened afterwards), a
-// second one opened from Workstreams, Agree on each while the Skeptic's
+// second one opened from Workstreams (keeping a request for a new change
+// the user had not sent), Agree on each while the Skeptic's
 // review still runs (the card's revision and examples, waiving only that
 // review, busy while it runs), and the build queue reordered and shortened
 // from Workstreams.
@@ -123,10 +124,24 @@ const another = await openPage(origin, { storage: page.win.localStorage });
 await until(() => shows(another, "chg-first"), "a page opened on a project with one change did not open it directly");
 another.close();
 
-// A second change is opened from Workstreams, and the first again.
+// A second change is opened from Workstreams, and the first again; a
+// request for a new change written meanwhile and not sent stays.
 const second = await proposeStudio("chg-second", "Escalate unacknowledged pages");
+page.$(".studio-workstreams").click();
+await until(() => page.$(".studio-new-change"), "Workstreams offered no new change");
+page.$(".studio-new-change").click();
+await until(() => page.$(".studio-new-change-text"), "the new change form did not open");
+page.type(page.$(".studio-new-change-text"), "Page the secondary on-call");
 await openChange(page, "chg-second");
 await openChange(page, "chg-first");
+page.$(".studio-workstreams").click();
+await until(
+  () => page.$(".studio-new-change-text")?.value === "Page the secondary on-call",
+  "opening other changes lost the request for a new change the user had not sent"
+);
+page.$(".studio-new-change-form .studio-new-change-cancel").click();
+await until(() => !page.$(".studio-new-change-text"), "Cancel did not close the new change form");
+page.$(".studio-workstreams-drawer").dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 
 // With nothing left to decide while the Skeptic still reviews, Agree
 // without review confirms the revision on screen with the card's examples

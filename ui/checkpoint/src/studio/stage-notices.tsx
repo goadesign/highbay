@@ -268,6 +268,11 @@ function BuildBanner({
           )}
         </span>
       </div>
+      {build.test_writer.tests.state === "accepted" && (
+        // Acceptance proves less than it may sound: the server says what it
+        // did not judge.
+        <p className="studio-change-detail studio-tester-not-judged">{build.test_writer.tests.not_judged}</p>
+      )}
       {findings.length > 0 && (
         <details className="studio-notice-details studio-tester-findings">
           <summary>What the check of the Tester's tests found</summary>

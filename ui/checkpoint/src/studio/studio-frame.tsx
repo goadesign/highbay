@@ -169,10 +169,12 @@ export interface StudioFrameProps {
   // Team rail and of the Team surface of a small screen. menu holds the
   // page's own controls (agent settings, support information), at the end
   // of the bar. onOpenTerminal opens an agent's terminal from the button
-  // that asked.
+  // that asked, or closes it when it is the one open; terminalOpen names
+  // the role whose terminal is open, if any.
   rail?: React.ReactNode;
   menu?: React.ReactNode;
   onOpenTerminal?: (role: TeamRoleState, invoker: HTMLElement) => void;
+  terminalOpen?: string;
   // railWidth is the width in pixels the user gave the rail, null for the
   // Studio's own. railMaximized gives the rail the whole width of a wide
   // screen, as the conversation asks when the user maximizes it.
@@ -219,6 +221,7 @@ export function StudioFrame({
   rail,
   menu,
   onOpenTerminal,
+  terminalOpen,
   railWidth = null,
   railMaximized = false,
 }: StudioFrameProps) {
@@ -687,6 +690,7 @@ export function StudioFrame({
                 terminalsOnly={single && surface === "terminals"}
                 onDismissFinding={onDismissFinding}
                 onOpenTerminal={onOpenTerminal}
+                terminalOpen={terminalOpen}
               />
             </>
           ) : (
