@@ -748,13 +748,16 @@ export function is${name}(value: unknown): value is ${name} {
 `;
 }
 
-// verifyVendoredModelViewer checks that when ui/checkpoint/src/vendor/model-viewer
-// is present, its manifest.json matches go.mod's goa.design/model version and
-// model-viewer.js SHA-256, and LICENSE.elk.txt accompanies it with EPL-2.0 text.
+// verifyVendoredModelViewer checks the model viewer vendored in
+// ui/checkpoint/src/vendor/model-viewer: its manifest.json must be there and
+// match go.mod's goa.design/model version and the SHA-256 of model-viewer.js,
+// and LICENSE.elk.txt must accompany it with the EPL-2.0 text.
 function verifyVendoredModelViewer() {
   const manifestPath = path.join(vendorViewerDir, "manifest.json");
   if (!fs.existsSync(manifestPath)) {
-    return;
+    // Without its manifest nothing ties the vendored viewer to the model
+    // version in go.mod: the check would pass on any copy.
+    throw new Error("missing ui/checkpoint/src/vendor/model-viewer/manifest.json");
   }
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
   const viewerJsPath = path.join(vendorViewerDir, "model-viewer.js");

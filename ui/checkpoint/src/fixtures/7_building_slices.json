@@ -902,7 +902,7 @@
         "stale_target": false
       }
     ],
-    "confirmed_by": "raphael@goa.design"
+    "confirmed_by": "responder@example.com"
   },
   "build": {
     "change_id": "chg-incidents",
