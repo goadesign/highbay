@@ -53,11 +53,12 @@ type (
 	// under it: each part mounts one design, uses the frame, then mounts
 	// another over it, as the page does with each snapshot of the server.
 	studioFrameChanges struct {
-		// WalkBefore is a walk at its fourth moment. WalkShorter is the
-		// same walk once its example has two moments, with
-		// WalkShorterExpectedNow the steps of the second; and
-		// WalkWithoutExample once the flow has no example left.
+		// WalkBefore is a walk at its fourth moment, of WalkMoments that the
+		// fixture records. WalkShorter is the same walk once its example has
+		// two moments, with WalkShorterExpectedNow the steps of the second;
+		// and WalkWithoutExample once the flow has no example left.
 		WalkBefore             studioFrameWalkState `json:"walk_before"`
+		WalkMoments            int                  `json:"walk_moments"`
 		WalkShorter            studioFrameWalkState `json:"walk_shorter"`
 		WalkShorterExpectedNow []string             `json:"walk_shorter_expected_now"`
 		WalkWithoutExample     studioFrameWalkState `json:"walk_without_example"`
@@ -731,7 +732,8 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 
 		// A walk at its fourth moment stands at the last moment of an
 		// example that got shorter, and ends when the flow has none left.
-		assert.Equal(t, "Moment 4 of 5", changes.WalkBefore.Position)
+		require.GreaterOrEqual(t, changes.WalkMoments, 4, "the fixture's walk is too short to stand at its fourth moment")
+		assert.Equal(t, fmt.Sprintf("Moment 4 of %d", changes.WalkMoments), changes.WalkBefore.Position)
 		assert.Equal(t, "Moment 2 of 2", changes.WalkShorter.Position)
 		assert.True(t, changes.WalkShorter.NextDisabled, "Next goes past the end of the shorter walk")
 		assert.Equal(t, changes.WalkShorterExpectedNow, changes.WalkShorter.Now, "steps happening at the last moment")

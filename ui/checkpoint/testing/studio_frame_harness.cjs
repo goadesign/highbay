@@ -543,6 +543,7 @@ async function changes(tab, page, fixtureText) {
     " says_none: document.querySelector('.studio-walk-none') !== null," +
     " walked_steps: document.querySelectorAll('li.studio-step[data-walk]').length }; })()";
   facts.walk_before = await evaluate(tab, walk);
+  facts.walk_moments = expectedWalk(ready().studio).moments;
   const shorter = ready();
   shorter.studio.trace_ticks = shorter.studio.trace_ticks.filter((tick) => tick.tick_index < 2);
   await mount(shorter);

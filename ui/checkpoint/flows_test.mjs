@@ -491,18 +491,19 @@ test("moving a step to an area of another service says which services it crosses
 test("the System view offers the views the model declares, the services first", () => {
   const studio = STUDIO_FIXTURES["6_ready_to_agree"].studio;
   const views = system.modelViews(studio.model_json);
+  // The fixture's views have no title: each is titled by its kind.
   assert.deepEqual(views, [
-    { key: "landscape", title: "System Context", kind: "landscape" },
+    { key: "landscape", title: "Landscape", kind: "landscape" },
     { key: "containers", title: "Containers", kind: "containers" },
   ]);
   assert.equal(system.defaultView(views), "containers");
-  // A view without a title is titled by its kind; a design without a
-  // container view opens on its first view.
+  // A view keeps a title of its own; a design without a container view
+  // opens on its first view.
   const model = JSON.parse(studio.model_json);
   model.views.containerViews = [];
-  delete model.views.systemLandscapeViews[0].title;
+  model.views.systemLandscapeViews[0].title = "The incident platform and its neighbors";
   const only = system.modelViews(JSON.stringify(model));
-  assert.deepEqual(only, [{ key: "landscape", title: "Landscape", kind: "landscape" }]);
+  assert.deepEqual(only, [{ key: "landscape", title: "The incident platform and its neighbors", kind: "landscape" }]);
   assert.equal(system.defaultView(only), "landscape");
   // No model, or text that is not one, has no view.
   for (const text of ["", "not json", "[]", "{}", '{"views": []}']) {
@@ -518,7 +519,7 @@ test("a key of the diagram names an element or a relationship of the model", () 
     key: "intake",
     name: "Incident Intake",
     kind: "container",
-    description: "HTTP/SSE webhook gateway and bounded telemetry MCP server.",
+    description: "Receives alert webhooks, streams live SSE incident timelines, and serves bounded error-span MCP tools.",
     technology: "Go and Goa v3",
     parent: "incident_platform",
   });
@@ -529,10 +530,10 @@ test("a key of the diagram names an element or a relationship of the model", () 
   assert.equal(index.element("deploy_controller")?.parent, undefined);
   // The relationships from one element to another, by their keys.
   assert.deepEqual(index.between("commander", "correlator").map((relationship) => relationship.key), ["read_correlation"]);
-  assert.deepEqual(index.between("correlator", "commander"), []);
+  assert.deepEqual(index.between("intake", "commander"), []);
   // A relationship is found by its key and names both of its ends.
   const published = index.relationship("pub_incident_opened");
-  assert.equal(published?.description, "Publishes incident.opened");
+  assert.equal(published?.description, "Publishes incident.opened events");
   assert.equal(published?.technology, "Pulse Stream");
   assert.equal(published?.source.key, "intake");
   assert.equal(published?.destination.key, "correlator");
