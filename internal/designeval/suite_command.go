@@ -47,8 +47,9 @@ func main() {
 		Declare: func() (eval.Suite, error) {
 			return genevals.New(&acceptance.Hooks{}, genevals.Inputs{})
 		},
-		Suite: func(pinned map[string]candidate.Artifact) (eval.Suite, error) {
-			return genevals.New(acceptance.New(pinned[acceptance.Name]), genevals.Inputs{})
+		Suite: func(_ context.Context, pinned map[string]candidate.Artifact) (eval.Suite, func() error, error) {
+			declared, err := genevals.New(acceptance.New(pinned[acceptance.Name]), genevals.Inputs{})
+			return declared, func() error { return nil }, err
 		},
 		Live: func(ctx context.Context, pinned map[string]candidate.Artifact, key string) (suite.LiveTarget, error) {
 			return live(ctx, pinned[acceptance.Name], key, os.Getenv)
