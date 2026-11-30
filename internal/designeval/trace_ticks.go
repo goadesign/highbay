@@ -156,6 +156,10 @@ type (
 	ContainerSnap struct {
 		// Kind is "service", "agent", "mcp", "store", or "external".
 		Kind string
+		// HasAgent means the container's Goa service owns a Goa-AI agent.
+		HasAgent bool
+		// HasMCP means the container's Goa service exposes an MCP server.
+		HasMCP bool
 		// Fingerprint is a deterministic digest over the container's declared state/contracts.
 		Fingerprint string
 	}
@@ -258,11 +262,6 @@ func PoolEdgeLookupKey(direction, containerKey, poolKey, jobKey string) string {
 // CallSnapKey formats the canonical StructuralSnapshot.Calls key.
 func CallSnapKey(callerKey, targetKey, operation string) string {
 	return url.QueryEscape(callerKey) + callSnapSeparator + url.QueryEscape(targetKey) + callSnapSeparator + operation
-}
-
-// contractOperationKey keeps method, stream topic, and job names in distinct namespaces.
-func contractOperationKey(kind, owner, name string) string {
-	return kind + ":" + url.QueryEscape(owner) + ":" + url.QueryEscape(name)
 }
 
 // StreamSnapKey formats the canonical StructuralSnapshot.Streams key.
@@ -385,6 +384,11 @@ func FindSupersededDecisions(
 		superseded[item.DecisionKey] = superseder
 	}
 	return superseded
+}
+
+// contractOperationKey keeps method, stream topic, and job names in distinct namespaces.
+func contractOperationKey(kind, owner, name string) string {
+	return kind + ":" + url.QueryEscape(owner) + ":" + url.QueryEscape(name)
 }
 
 // normalizeLegacySequentialDeps chains temporary pre-cutover StartsWith -> Step -> Outcome
@@ -692,7 +696,7 @@ func checkTransitionDelta(flowKey string, d OptionDeltaSpec, before, after Struc
 		if !ok {
 			return fmt.Sprintf("AddsContainer(%q, %q) was not applied: container %q is absent", d.TargetKey, d.ContainerKind, d.TargetKey)
 		}
-		if d.ContainerKind != "" && got.Kind != d.ContainerKind {
+		if d.ContainerKind != "" && !got.hasKind(d.ContainerKind) {
 			return fmt.Sprintf("AddsContainer(%q) expected kind %q, got %q", d.TargetKey, d.ContainerKind, got.Kind)
 		}
 	case "changes_container":
@@ -791,7 +795,7 @@ func postStateHolds(flowKey string, d OptionDeltaSpec, verifiedAfter, snap Struc
 	switch d.Kind {
 	case "adds_container":
 		got, ok := snap.Containers[d.TargetKey]
-		return ok && (d.ContainerKind == "" || got.Kind == d.ContainerKind)
+		return ok && (d.ContainerKind == "" || got.hasKind(d.ContainerKind))
 	case "changes_container":
 		got, ok := snap.Containers[d.TargetKey]
 		return ok && got == verifiedAfter.Containers[d.TargetKey]
@@ -818,6 +822,12 @@ func postStateHolds(flowKey string, d OptionDeltaSpec, verifiedAfter, snap Struc
 	default:
 		return false
 	}
+}
+
+// hasKind checks both the Model container kind and the capabilities declared
+// by the Goa service a container hosts.
+func (container ContainerSnap) hasKind(kind string) bool {
+	return container.Kind == kind || (kind == "agent" && container.HasAgent) || (kind == "mcp" && container.HasMCP)
 }
 
 // hasTransport checks the transport named by an option. An unqualified

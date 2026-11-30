@@ -206,4 +206,133 @@ var _ = Story("An early incident draft", func() {
 			return diagnostic.Code == "missing_c4_edge" && strings.Contains(diagnostic.Message, "read_error_spans")
 		}))
 	})
+
+	t.Run("container kinds follow the evaluated contracts", func(t *testing.T) {
+		draft := maps.Clone(authored)
+		const path = "diagram/model/model.go"
+		draft[path] = replaceFixture(t, draft[path], `Correlator = Container(`, `Container("Incident archive", "Stores incident history", "SQL", func() {
+			Key("incident_archive")
+		})
+		Correlator = Container(`)
+		result, err := testEvaluator.EvaluateSystem(t.Context(), draft, manifests)
+		require.NoError(t, err)
+		assert.Empty(t, VerifyOptionTransition("new-containers", OptionExpectation{
+			OptionLabel: "Add the incident containers",
+			Deltas: []OptionDeltaSpec{
+				{Kind: "adds_container", TargetKey: "intake", ContainerKind: "service"},
+				{Kind: "adds_container", TargetKey: "intake", ContainerKind: "mcp"},
+				{Kind: "adds_container", TargetKey: "commander", ContainerKind: "agent"},
+				{Kind: "adds_container", TargetKey: "incident_archive", ContainerKind: "store"},
+				{Kind: "adds_container", TargetKey: "deploy_controller", ContainerKind: "external"},
+			},
+		}, StructuralSnapshot{}, result.Structural))
+	})
+
+	for _, tc := range []struct {
+		name, path, before, after string
+	}{
+		{
+			"state ownership", "design/stories/incidents.go",
+			`OwnsState("incidents", "error_spans")`, `OwnsState("incidents", "error_spans", "delivery_attempts")`,
+		},
+		{
+			"Goa declaration", "services/intake/design/design.go",
+			`Export(IntakeMCPTools)`, `Method("count_dropped_alerts", func() { Result(Int) })
+	Export(IntakeMCPTools)`,
+		},
+	} {
+		t.Run("container changed by "+tc.name, func(t *testing.T) {
+			draft := maps.Clone(authored)
+			draft[tc.path] = replaceFixture(t, draft[tc.path], tc.before, tc.after)
+			result, err := testEvaluator.EvaluateSystem(t.Context(), draft, manifests)
+			require.NoError(t, err)
+			assert.Empty(t, VerifyOptionTransition("change-intake", OptionExpectation{
+				OptionLabel: "Change the intake container",
+				Deltas:      []OptionDeltaSpec{{Kind: "changes_container", TargetKey: "intake"}},
+			}, sysEval.Structural, result.Structural))
+			assert.NotEmpty(t, VerifyOptionTransition("no-change", OptionExpectation{
+				OptionLabel: "Keep the same contract", NoStructuralChange: true,
+			}, sysEval.Structural, result.Structural))
+		})
+	}
+
+	t.Run("visual person arrow still resolves without changing service structure", func(t *testing.T) {
+		draft := maps.Clone(authored)
+		const path = "diagram/model/model.go"
+		draft[path] = replaceFixture(t, draft[path], `Calls("ingest_alert", "stream_timeline")`, `Calls("stream_timeline")`)
+		result, err := testEvaluator.EvaluateSystem(t.Context(), draft, manifests)
+		require.NoError(t, err)
+		assert.Contains(t, result.Bindings.EdgeKeys[CallEdgeLookupKey("oncall_engineer", "intake", "stream_timeline")], "watch_timeline")
+		assert.Equal(t, sysEval.Structural, result.Structural)
+		assert.Empty(t, AffectedServices(sysEval, result, authored, draft))
+	})
+
+	t.Run("Calls to a visual endpoint needs a contract", func(t *testing.T) {
+		draft := maps.Clone(authored)
+		const path = "diagram/model/model.go"
+		draft[path] = replaceFixture(t, draft[path], "Key(\"deploy_controller\")\n\t\tExternal()", `Key("deploy_controller")`)
+		result, err := testEvaluator.EvaluateSystem(t.Context(), draft, manifests)
+		require.NoError(t, err)
+		assert.True(t, slices.ContainsFunc(result.Diagnostics, func(item *genhighbay.StudioDesignDiagnosticItem) bool {
+			return item.Code == "unresolved_key" && studioValue(item.TargetKey) == "exec_rollback"
+		}), "an edge with Calls needs a callable target")
+	})
+
+	t.Run("mixed SSE result records the event signature", func(t *testing.T) {
+		draft := maps.Clone(authored)
+		const path = "services/intake/design/design.go"
+		draft[path] = replaceFixture(t, draft[path], `StreamingResult(TimelineEvent)`, `Result(String)
+		StreamingResult(TimelineEvent)`)
+		result, err := testEvaluator.EvaluateSystem(t.Context(), draft, manifests)
+		require.NoError(t, err)
+		const declaration = "Service:intake/Method:stream_timeline"
+		assert.Contains(t, result.Declarations[declaration], `"streaming_result"`)
+		assert.Contains(t, result.Declarations[declaration], `"incident_id"`)
+	})
+
+	t.Run("legacy sequence, unused area and repeated decision", func(t *testing.T) {
+		draft := map[string]string{
+			"design/design.go": `package design
+import . "github.com/goadesign/highbay/story/dsl"
+
+var _ = Story("A handoff in progress", func() {
+	Actor("responder", "Responder")
+	Area("unused", "Unused responsibility", func() { InContainer("missing") })
+	Flow("handoff", "Escalate report", func() {
+		StartsWith("open", "responder", "Open the report")
+		Step("send", "responder", "Send the report")
+		Outcome("accepted", "responder", "The report reaches the next owner")
+		Decision("mode", "How to send it?", func() { DraftOption("Page") })
+	})
+	Flow("followup", "Follow up", func() {
+		Decision("mode", "How to follow up?", func() { DraftOption("Call") })
+	})
+})
+`,
+		}
+		result, err := testEvaluator.EvaluateSystem(t.Context(), draft, manifests)
+		require.NoError(t, err)
+		require.Len(t, result.Flows, 2)
+		require.Len(t, result.Flows[0].Steps, 3)
+		assert.Empty(t, result.Flows[0].Steps[0].After)
+		assert.Equal(t, []string{"open"}, result.Flows[0].Steps[1].After)
+		assert.Equal(t, []string{"send"}, result.Flows[0].Steps[2].After)
+		require.Len(t, result.TraceTicks, 3)
+		for i, tick := range result.TraceTicks {
+			assert.Equal(t, i, tick.TickIndex)
+		}
+		require.Len(t, result.Decisions, 1)
+		for _, key := range []string{"unused", "mode"} {
+			assert.True(t, slices.ContainsFunc(result.Diagnostics, func(item *genhighbay.StudioDesignDiagnosticItem) bool {
+				return item.Code == "unresolved_key" && studioValue(item.TargetKey) == key
+			}), "diagnostic for %s", key)
+		}
+	})
+}
+
+// replaceFixture keeps each scenario's mutation pinned to exactly one source site.
+func replaceFixture(t *testing.T, content, before, after string) string {
+	t.Helper()
+	require.Equal(t, 1, strings.Count(content, before), "fixture changed around %q", before)
+	return strings.Replace(content, before, after, 1)
 }

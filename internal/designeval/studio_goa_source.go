@@ -1,5 +1,5 @@
-// This file projects the target's evaluated Goa and MCP transport contracts
-// into the rows Studio displays and validates against C4 relationships.
+// This file collects the target's evaluated Goa and MCP transport contracts
+// for the Studio rows and C4 relationship checks.
 package designeval
 
 // studioGoaSource compiles only for Studio evaluation, against the same Goa
@@ -20,6 +20,7 @@ type (
 		Description *string
 		Transports []string
 		Methods []studioMethod
+		MethodKeys []string
 	}
 	studioMethod struct {
 		Name, Kind, DocSymbol string
@@ -40,6 +41,7 @@ func snapshotStudioServices(api *goaexpr.APIExpr) []studioService {
 		http := api.HTTP.Service(name)
 		grpc := api.GRPC.Service(name)
 		for _, method := range service.Methods {
+			view.MethodKeys = append(view.MethodKeys, method.Name)
 			if http != nil {
 				if endpoint := http.Endpoint(method.Name); endpoint != nil {
 					kind := "http"

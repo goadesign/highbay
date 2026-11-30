@@ -11,6 +11,14 @@ import (
 	"goa.design/goa-ai/codegen/naming"
 )
 
+// studioValue turns an absent binding into an empty lookup key.
+func studioValue(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
+}
+
 // bindStory associates Areas and steps with the evaluated contracts. Each Cue
 // names the affected view keys rather than a generated route or filename.
 func (c *studioCompiler) bindStory() {
@@ -21,6 +29,14 @@ func (c *studioCompiler) bindStory() {
 		}
 	}
 	areaKeys := make(map[string]bool, len(c.out.Areas))
+	usedAreas := make(map[string]bool, len(c.out.Areas))
+	for _, flow := range c.out.Flows {
+		for _, step := range flow.Steps {
+			if step.AreaKey != nil {
+				usedAreas[*step.AreaKey] = true
+			}
+		}
+	}
 	for _, area := range c.out.Areas {
 		if areaKeys[area.Key] {
 			c.diagnostic("unresolved_key", area.Key, fmt.Sprintf("Area key %q is used by more than one Story. Give each Area its own key.", area.Key))
@@ -30,6 +46,10 @@ func (c *studioCompiler) bindStory() {
 		areaKeys[area.Key] = true
 		key := studioValue(area.ContainerKey)
 		if !c.out.Bindings.Containers[key] {
+			if key != "" && !usedAreas[area.Key] {
+				c.diagnostic("unresolved_key", area.Key,
+					fmt.Sprintf("Area %q names Model Container %q, which has not been declared.", area.Key, key))
+			}
 			continue
 		}
 		c.out.Bindings.AreaContainers[area.Key] = key
@@ -53,7 +73,8 @@ func (c *studioCompiler) bindStory() {
 		flowKeys[flow.Key] = flow
 		for _, decision := range flow.Decisions {
 			if decisionKeys[decision.Key] {
-				c.diagnostic("unresolved_key", flow.Key, fmt.Sprintf("Decision key %q is used by more than one Flow. Give each Decision its own key.", decision.Key))
+				c.diagnostic("unresolved_key", decision.Key, fmt.Sprintf("Decision key %q is used by more than one Flow. Give each Decision its own key.", decision.Key))
+				continue
 			}
 			decisionKeys[decision.Key] = true
 			c.out.Decisions = append(c.out.Decisions, decision)
@@ -231,12 +252,4 @@ func (c *studioCompiler) addTrace(flow TraceFlowSpec, example *TraceExampleSpec)
 		}
 		c.out.TraceTicks = append(c.out.TraceTicks, item)
 	}
-}
-
-// studioValue turns an absent binding into an empty lookup key.
-func studioValue(value *string) string {
-	if value == nil {
-		return ""
-	}
-	return *value
 }

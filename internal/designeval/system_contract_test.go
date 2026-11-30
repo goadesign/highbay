@@ -198,6 +198,16 @@ func TestAffectedServicesHandlesUnboundContainersDocsAndExamples(t *testing.T) {
 	// Example update touching intake's hosted Area marks only intake.
 	assert.Equal(t, []string{"intake"}, AffectedServices(before, makeEval("200 OK", false), beforeFiles, beforeFiles))
 
+	// A Flow can address a service by its Model container key. Its modified
+	// Example still belongs to that service when the step's Area is elsewhere.
+	beforeAlias, afterAlias := makeEval("202 Accepted", false), makeEval("200 OK", false)
+	for _, eval := range []*SystemEvaluation{beforeAlias, afterAlias} {
+		step := eval.Flows[0].Steps[0]
+		step.AreaKey = nil
+		step.Calls[0].ServiceKey = intakeCtr
+	}
+	assert.Equal(t, []string{"intake"}, AffectedServices(beforeAlias, afterAlias, beforeFiles, beforeFiles))
+
 	// Updating docs/design/correlator.md marks only correlator.
 	afterDocFiles := map[string]string{
 		"docs/design/correlator.md": "# Correlator v2\n",

@@ -286,8 +286,8 @@ func AffectedServices(
 }
 
 // EvaluateSystem evaluates a 4-layer system snapshot (authored files + module
-// manifests) and returns its SystemEvaluation. Slice 2A-1 replaces this seam
-// with full 4-layer Goa/Model/Pulse/Story/designdoc compilation.
+// manifests). It returns the evaluated contracts and diagnostics for any
+// unresolved cross-layer references, or an error if the design cannot compile.
 func (e *Evaluator) EvaluateSystem(
 	ctx context.Context, authored, manifests map[string]string,
 ) (*SystemEvaluation, error) {
@@ -424,7 +424,7 @@ func serviceFlowExamples(
 				break
 			}
 			for _, c := range st.Calls {
-				if c.ServiceKey == sc.ServiceKey {
+				if c.ServiceKey == sc.ServiceKey || (sc.ContainerKey != nil && c.ServiceKey == *sc.ContainerKey) {
 					touches = true
 					break
 				}

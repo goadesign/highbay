@@ -15,24 +15,32 @@ type (
 	// studioCompiler resolves declarations for one evaluated snapshot. Lookup
 	// indexes are discarded once the typed Studio result has been assembled.
 	studioCompiler struct {
-		out      *SystemEvaluation
+		// out owns all the result rows published to Studio.
+		out *SystemEvaluation
+		// services indexes the service contract rows by their authored Goa name.
 		services map[string]*genhighbay.StudioServiceContractItem
-		methods  map[studioMethodKey]evaluatedMethod
-		clients  map[string]studioClient
-		streams  map[string]*genhighbay.StudioPulseStreamItem
-		pools    map[string]*genhighbay.StudioPulsePoolItem
+		// methods selects the exposure mounted for a named callable operation.
+		methods map[studioMethodKey]evaluatedMethod
+		// clients assigns a single transport and target to each service import path.
+		clients map[string]studioClient
+		// streams and pools resolve Pulse declarations in separate namespaces.
+		streams map[string]*genhighbay.StudioPulseStreamItem
+		pools   map[string]*genhighbay.StudioPulsePoolItem
 	}
 
 	// studioMethodKey names one callable exposure rather than the underlying
 	// method, since one method may have both HTTP and gRPC endpoints.
 	studioMethodKey struct {
+		// service owns the name and operation identifies the remote callable.
 		service, operation, transport string
 	}
 
 	// studioClient retains the declared transport while assigning package paths.
 	studioClient struct {
+		// transport identifies the executable protocol, even for an external client.
 		transport string
-		item      *genhighbay.StudioClientPackageItem
+		// item is the same row stored in the service's Studio contract.
+		item *genhighbay.StudioClientPackageItem
 	}
 )
 
@@ -67,11 +75,28 @@ func compileStudio(out *SystemEvaluation, design evaluatedDesign, authored map[s
 		return err
 	}
 	c.bindStory()
+	if err := c.finishContainerSnapshots(design.Services); err != nil {
+		return err
+	}
 	c.bindDocs(authored)
 	if len(out.Diagnostics) > 0 {
 		out.Outcome = OutcomeSucceededWithDiagnostics
 	}
 	return nil
+}
+
+// optionalStudioText leaves genuinely unassigned fields absent on the wire.
+func optionalStudioText(value string) *string {
+	if value == "" {
+		return nil
+	}
+	return &value
+}
+
+// fingerprint binds one evaluated declaration without using a formatted
+// Studio summary as a substitute for its contract.
+func fingerprint(value string) string {
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(value)))
 }
 
 // readServices indexes evaluated methods and attaches the existing compiled
@@ -119,18 +144,4 @@ func (c *studioCompiler) diagnostic(code, target, message string) {
 	c.out.Diagnostics = append(c.out.Diagnostics, &genhighbay.StudioDesignDiagnosticItem{
 		Code: code, TargetKey: optionalStudioText(target), Message: message,
 	})
-}
-
-// optionalStudioText leaves genuinely unassigned fields absent on the wire.
-func optionalStudioText(value string) *string {
-	if value == "" {
-		return nil
-	}
-	return &value
-}
-
-// fingerprint binds one evaluated declaration without using a formatted
-// Studio summary as a substitute for its contract.
-func fingerprint(value string) string {
-	return fmt.Sprintf("%x", sha256.Sum256([]byte(value)))
 }

@@ -1,5 +1,5 @@
-// This file holds the Story and Pulse projection compiled with the target's
-// selected Story module. It reads the evaluated expressions without exposing
+// This file reads the Story and Pulse declarations with the target's selected
+// Story module. It reads the evaluated expressions without exposing
 // DSL functions or backreferences across the compiler process boundary.
 package designeval
 
@@ -142,8 +142,16 @@ func snapshotStudioFlow(flow *storyexpr.FlowExpr) studioFlow {
 	for _, decision := range flow.Decisions {
 		item.Decisions = append(item.Decisions, snapshotStudioDecision(flow.Key, "", decision))
 	}
+	legacy := len(flow.Branches) == 0
 	for _, step := range flow.Steps {
+		legacy = legacy && len(step.AfterKeys) == 0 && step.WhenKey == "" &&
+			(step.Kind == storyexpr.Start || step.Kind == storyexpr.Action || step.Kind == storyexpr.Outcome)
+	}
+	for i, step := range flow.Steps {
 		item.addStep(step, "")
+		if legacy && i > 0 {
+			item.Steps[i].After = append(item.Steps[i].After, flow.Steps[i-1].Key)
+		}
 	}
 	for _, branch := range flow.Branches {
 		keys := make([]string, 0, len(branch.Steps))

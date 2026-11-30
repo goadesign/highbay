@@ -223,6 +223,7 @@ type (
 		Payload          schemaDecl        ` + "`json:\"payload\"`" + `
 		StreamingPayload *schemaDecl       ` + "`json:\"streaming_payload,omitempty\"`" + `
 		Result           schemaDecl        ` + "`json:\"result\"`" + `
+		StreamingResult  *schemaDecl       ` + "`json:\"streaming_result,omitempty\"`" + `
 		Security         []securityReqDecl ` + "`json:\"security,omitempty\"`" + `
 		Errors           []errorDecl       ` + "`json:\"errors,omitempty\"`" + `
 	}
@@ -395,6 +396,10 @@ func main() {
 			if m.StreamingPayload != nil && m.StreamingPayload.Type != nil && m.StreamingPayload.Type != goaexpr.Empty {
 				sp := describeSchema(api, m.StreamingPayload, "method.stream_payload."+svc.Name+"."+m.Name)
 				mDecl.StreamingPayload = &sp
+			}
+			if m.StreamingResult != nil && m.StreamingResult != m.Result && m.StreamingResult.Type != goaexpr.Empty {
+				sr := describeSchema(api, m.StreamingResult, "method.stream_result."+svc.Name+"."+m.Name)
+				mDecl.StreamingResult = &sr
 			}
 			key := fmt.Sprintf("Service:%s/Method:%s", svc.Name, m.Name)
 			out.Declarations[key] = mustJSON(mDecl)

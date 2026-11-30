@@ -16,9 +16,24 @@ import (
 // studioNode is the Model identity and display information needed for a
 // binding. Container and external-system nodes can be targets of clients.
 type studioNode struct {
-	id, key, name string
-	service, kind string
+	// id is Model's endpoint identity and key is its stable viewer identity.
+	id, key string
+	// name is the displayed title of the Model element.
+	name string
+	// service names the Goa owner when this is a service-backed container.
+	service string
+	// kind describes a structural container. Visual actors and system groups have no kind.
+	kind string
+	// relationships lists the edges Model declares on this source element.
 	relationships []*mdl.Relationship
+}
+
+// modelKey uses Model's stable authored key with its own ID as the fallback.
+func modelKey(key, id string) string {
+	if key != "" {
+		return key
+	}
+	return id
 }
 
 // bindModel resolves exact Goa service names to Model containers before
@@ -93,7 +108,7 @@ func (c *studioCompiler) indexModel(model *mdl.Model) []studioNode {
 		})
 		for _, container := range system.Containers {
 			key := modelKey(container.Key, container.ID)
-			kind := "container"
+			kind := "store"
 			if container.ServiceName != "" {
 				kind = "service"
 			}
@@ -169,9 +184,14 @@ func (c *studioCompiler) bindCall(from, target studioNode, transport, operation,
 		sig = fingerprint(c.out.Declarations["Service:"+target.service+"/Method:"+method.GoaMethod])
 		c.out.Bindings.Operations[contractOperationKey("call", target.key, operation)] = true
 	default:
+		c.diagnostic("unresolved_key", edgeKey,
+			fmt.Sprintf("Model relationship %q calls %q on %q, which has no Goa service or external system contract.", edgeKey, operation, target.key))
 		return false
 	}
 	c.addEdge(CallEdgeLookupKey(from.key, target.key, operation), edgeKey)
+	if from.kind == "" {
+		return true
+	}
 	key := CallSnapKey(from.key, target.key, operation)
 	call := c.out.Structural.Calls[key]
 	switch transport {
@@ -227,12 +247,4 @@ func (c *studioCompiler) addEdge(binding, edgeKey string) {
 	if !slices.Contains(edges, edgeKey) {
 		c.out.Bindings.EdgeKeys[binding] = append(edges, edgeKey)
 	}
-}
-
-// modelKey uses Model's stable authored key with its own ID as the fallback.
-func modelKey(key, id string) string {
-	if key != "" {
-		return key
-	}
-	return id
 }

@@ -35,10 +35,14 @@ import (
 type (
 	// programExecution supplies a harness's arguments and execution requirements.
 	programExecution struct {
-		args                func(stateDir string) []string
-		isGeneration        bool
+		// args names the compiler's operation and its result files in stateDir.
+		args func(stateDir string) []string
+		// isGeneration enables generation arguments, environment, and protobuf negotiation.
+		isGeneration bool
+		// requireSystemMatrix checks Studio's dependency requirements before compilation.
 		requireSystemMatrix bool
-		resolveProtobuf     func(context.Context) (string, error)
+		// resolveProtobuf supplies the pinned native tools only when generation needs them.
+		resolveProtobuf func(context.Context) (string, error)
 		// suiteBase is the frozen contract staged beside a separate eval module.
 		suiteBase *ContractFilesClosure
 	}
@@ -79,16 +83,24 @@ type (
 	// evaluatedService holds the Goa and MCP declaration data used to bind a
 	// Studio service to C4, without relying on generated filenames or routes.
 	evaluatedService struct {
-		ServiceKey, Title string
-		Description       *string
-		Transports        []string
-		Methods           []evaluatedMethod
+		// ServiceKey is the authored Goa service name used for Model binding.
+		ServiceKey string
+		// Title and Description are displayed before a Model container is bound.
+		Title       string
+		Description *string
+		// Transports lists the installed protocol declarations.
+		Transports []string
+		// Methods lists the operations exposed by those protocols.
+		Methods []evaluatedMethod
+		// MethodKeys includes unmounted Goa methods for structural comparison.
+		MethodKeys []string
 	}
 
 	// evaluatedMethod identifies the Go method behind a possibly renamed MCP
 	// operation so structural changes use the owning method's signature.
 	evaluatedMethod struct {
 		genhighbay.StudioMethodSummaryItem
+		// GoaMethod names the declaration behind the displayed operation.
 		GoaMethod string
 	}
 
