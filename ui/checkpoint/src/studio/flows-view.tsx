@@ -25,6 +25,7 @@ import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import type {
   SkepticFindingItem,
   StudioDecisionItem,
+  StudioDecisionOptionItem,
   StudioFlowItem,
   StudioFlowStepItem,
   StudioSnapshotResult,
@@ -34,7 +35,7 @@ import { type CardBox, type FlowLayout, GUTTER, edgePath, layoutFlow } from "../
 import { DecisionPanel } from "./decision-panel";
 import type { StudioGesture } from "./gestures";
 import { StepActions } from "./step-actions";
-import { type TraceRun, type Walk, type WalkPlace, cuesAt, stepMoments, traceRuns, walkAt } from "./step-through";
+import { type FlowWalk, type TraceRun, type Walk, type WalkPlace, cuesAt, stepMoments, traceRuns, walkAt } from "./step-through";
 import { stepCues, stepName } from "./steps";
 import { openDecisions, unsettledReviewNotes } from "./studio-model";
 import { useElementWidth } from "./use-element-width";
@@ -60,10 +61,21 @@ export interface FlowsViewProps {
   flowKey: string | undefined;
   // onChooseFlow receives the key of the flow the user picks.
   onChooseFlow: (flowKey: string) => void;
+  // walk is where the walk under way stands, null when none is; onWalk
+  // receives where it moves to. A walk of another flow than the one shown
+  // is not under way here.
+  walk: FlowWalk | null;
+  onWalk: (walk: FlowWalk | null) => void;
   // onAnswerDecision receives the decision and the answer: the label of one
   // of its options, or the user's own words. See DecisionPanelProps for
   // what the promise it may return means.
   onAnswerDecision?: (decision: StudioDecisionItem, answer: string) => Promise<void> | void;
+  // onPreviewOption receives the option of a decision whose changes to
+  // preview on the system's diagram; see DecisionPanelProps.onPreview.
+  onPreviewOption?: (decision: StudioDecisionItem, option: StudioDecisionOptionItem | null, hold: boolean) => void;
+  // onReleasePreview receives a decision whose answer is no longer being
+  // given; see DecisionPanelProps.onRelease.
+  onReleasePreview?: (decision: StudioDecisionItem) => void;
   // onGesture receives a change the user asks for on a step or its area.
   // When it returns a promise that is rejected, the view says the change
   // was not sent and why, and the step no longer awaits the Architect.
@@ -73,7 +85,17 @@ export interface FlowsViewProps {
 
 // FlowsView shows one flow of the design, chosen among its flows, under what
 // awaits the user.
-export function FlowsView({ studio, flowKey, onChooseFlow, onAnswerDecision, onGesture }: FlowsViewProps) {
+export function FlowsView({
+  studio,
+  flowKey,
+  onChooseFlow,
+  walk,
+  onWalk,
+  onAnswerDecision,
+  onPreviewOption,
+  onReleasePreview,
+  onGesture,
+}: FlowsViewProps) {
   const viewRef = useRef<HTMLDivElement>(null);
   const width = useElementWidth(viewRef);
   const notes = unsettledReviewNotes(studio);
@@ -112,7 +134,11 @@ export function FlowsView({ studio, flowKey, onChooseFlow, onAnswerDecision, onG
           flow={flow}
           studio={studio}
           drawn={width >= CANVAS_FROM}
+          place={walk?.flowKey === flow.key ? walk.place : null}
+          onPlace={(place) => onWalk(place === null ? null : { flowKey: flow.key, place })}
           onAnswerDecision={onAnswerDecision}
+          onPreviewOption={onPreviewOption}
+          onReleasePreview={onReleasePreview}
           onGesture={onGesture}
         />
       )}
@@ -122,27 +148,34 @@ export function FlowsView({ studio, flowKey, onChooseFlow, onAnswerDecision, onG
 
 // Flow renders one flow: its title, its decisions, then its steps, drawn as
 // a canvas when drawn is true and as a plain list otherwise. It stays on
-// screen while the design changes under it, so everything it remembers (the
-// step the keyboard is on, the walk under way, the step being changed) is
-// checked against the flow as it now is.
+// screen while the design changes under it, so everything it remembers or
+// is given (the step the keyboard is on, the walk under way, the step being
+// changed) is checked against the flow as it now is.
 function Flow({
   flow,
   studio,
   drawn,
+  place,
+  onPlace,
   onAnswerDecision,
+  onPreviewOption,
+  onReleasePreview,
   onGesture,
 }: {
   flow: StudioFlowItem;
   studio: StudioSnapshotResult;
   drawn: boolean;
+  place: WalkPlace | null;
+  onPlace: (place: WalkPlace | null) => void;
   onAnswerDecision?: (decision: StudioDecisionItem, answer: string) => Promise<void> | void;
+  onPreviewOption?: (decision: StudioDecisionItem, option: StudioDecisionOptionItem | null, hold: boolean) => void;
+  onReleasePreview?: (decision: StudioDecisionItem) => void;
   onGesture?: (gesture: StudioGesture) => Promise<void> | void;
 }) {
   // focused is the step the keyboard was last on. The Tab key enters the
   // list on it, or on the first step when it is gone or there was none.
   const [focused, setFocused] = useState<string | undefined>(undefined);
   const current = flow.steps.some((step) => step.key === focused) ? focused : flow.steps[0]?.key;
-  const [place, setPlace] = useState<WalkPlace | null>(null);
   // changing is the key of the step whose change panel is open.
   const [changing, setChanging] = useState<string | undefined>(undefined);
   // version changes whenever the design of this flow does. asked holds, by
@@ -243,11 +276,18 @@ function Flow({
       {flow.decisions.length > 0 && (
         <div className="studio-flow-decisions">
           {flow.decisions.map((decision) => (
-            <DecisionPanel key={decision.key} decision={decision} studio={studio} onAnswer={onAnswerDecision} />
+            <DecisionPanel
+              key={decision.key}
+              decision={decision}
+              studio={studio}
+              onAnswer={onAnswerDecision}
+              onPreview={onPreviewOption}
+              onRelease={onReleasePreview}
+            />
           ))}
         </div>
       )}
-      <StepThrough flow={flow} runs={runs} walk={walk} onChange={setPlace} />
+      <StepThrough flow={flow} runs={runs} walk={walk} onChange={onPlace} />
       {refused !== undefined && (
         <p className="studio-flow-refused" role="alert">
           The change to <q>{refused.step}</q> was not sent: {refused.why}

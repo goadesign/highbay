@@ -15,6 +15,7 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const esbuild = require("esbuild");
 const { DevTools, openTab, navigate, evaluate, setViewport, captureScreenshot } = require("./browser_harness.cjs");
+const { expectedSystem, systemView, expectedDoc, designDoc, expectedPreview, previewOption, stageChecks } = require("./studio_view_checks.cjs");
 
 const pageSource = path.resolve(__dirname, "..");
 
@@ -166,7 +167,7 @@ const KEYBOARD =
   function keyboard() {
     const settled = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const facts = {};
-    const pane = document.querySelector(".studio-pane");
+    const pane = document.querySelector(".studio-pane:not([hidden])");
     if (pane) {
       pane.focus();
       facts.pane_takes_focus = document.activeElement === pane;
@@ -222,10 +223,16 @@ const KEYBOARD =
         return settled()
           .then(settled)
           .then(() => {
+            // The item is on screen: its top shows inside the pane that
+            // scrolls it, and so does its bottom when it fits the pane.
             const active = document.activeElement;
             const open = active !== null && active.matches('.studio-decision[data-open="true"]');
             const box = active.getBoundingClientRect();
-            facts.decisions_link_focuses_open_item = open && box.height > 0 && box.top >= 0 && box.bottom <= window.innerHeight;
+            const pane = active.closest(".studio-pane").getBoundingClientRect();
+            const shown = Math.max(0, pane.top);
+            const end = Math.min(window.innerHeight, pane.bottom);
+            facts.decisions_link_focuses_open_item =
+              open && box.height > 0 && box.top >= shown - 0.5 && box.top < end && (box.height > end - shown || box.bottom <= end + 0.5);
           });
       })
       .then(() => {
@@ -443,9 +450,11 @@ function expectedAnswer(studio) {
   return open ? "answer:" + open.key + ":" + open.options[0].label : "";
 }
 
-// expectedWalk returns, from a fixture, what the first walk of its first
-// flow holds: the steps of its first two moments, what its first step shows,
-// and how many moments it has.
+// expectedWalk returns, from a fixture, what the walk "Step through" starts
+// on holds: the steps of its first two moments, what its first step shows,
+// and how many moments it has. That walk is the first walk of an example the
+// snapshot mentions, or the first walk without one when no walk has an
+// example, as in step-through.ts.
 function expectedWalk(studio) {
   const flow = studio.flows[0];
   if (!flow) {
@@ -455,8 +464,10 @@ function expectedWalk(studio) {
   if (ticks.length === 0) {
     return { first: [], second: [], moments: 0, value: "" };
   }
+  const lead = ticks.find((tick) => (tick.example_key || "") !== "") || ticks[0];
+  const same = (a, b) => (a || "") === (b || "");
   const run = ticks
-    .filter((tick) => tick.example_key === ticks[0].example_key && tick.branch_label === ticks[0].branch_label)
+    .filter((tick) => same(tick.example_key, lead.example_key) && same(tick.branch_label, lead.branch_label))
     .sort((a, b) => a.tick_index - b.tick_index);
   const keys = (tick) => (tick ? tick.steps.map((cue) => cue.step_key) : []);
   return { first: keys(run[0]), second: keys(run[1]), moments: run.length, value: run[0].steps[0].value_summary || "" };
@@ -471,7 +482,7 @@ const SPLIT =
     const studio = document.querySelector(".studio");
     const settled = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const stage = () => {
-      const panes = [...document.querySelectorAll(".studio-pane")].map((pane) => pane.getBoundingClientRect());
+      const panes = [...document.querySelectorAll(".studio-pane:not([hidden])")].map((pane) => pane.getBoundingClientRect());
       return {
         split: studio.dataset.split,
         rail: studio.dataset.rail,
@@ -536,6 +547,7 @@ async function changes(tab, page, fixtureText) {
     " says_none: document.querySelector('.studio-walk-none') !== null," +
     " walked_steps: document.querySelectorAll('li.studio-step[data-walk]').length }; })()";
   facts.walk_before = await evaluate(tab, walk);
+  facts.walk_moments = expectedWalk(ready().studio).moments;
   const shorter = ready();
   shorter.studio.trace_ticks = shorter.studio.trace_ticks.filter((tick) => tick.tick_index < 2);
   await mount(shorter);
@@ -661,6 +673,7 @@ async function main() {
   const dt = await DevTools.connect(input.devtools);
   const cases = [];
   let changed;
+  let stage;
   try {
     const tab = await openTab(dt);
     // The page follows the system's color scheme: fix it, so that what is
@@ -722,6 +735,40 @@ async function main() {
         }
         await navigate(tab, page);
         await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+        // The diagram is drawn by the model viewer, which has its own tests:
+        // the view around it is checked at one wide and one narrow window.
+        if (drawn.lifecycle !== "welcome" && (width === 1440 || width === 375)) {
+          observed.expected_system = expectedSystem(JSON.parse(text).studio);
+          observed.system = await systemView(tab, observed.expected_system, async () => {
+            if (input.capture_directory) {
+              await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_sheet.png"));
+            }
+          });
+          if (input.capture_directory) {
+            await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_system.png"));
+          }
+          observed.errors = await evaluate(tab, "window.studioProto.errors.slice()");
+          await navigate(tab, page);
+          await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+          // The Design Doc view, at the same two windows.
+          observed.expected_doc = expectedDoc(JSON.parse(text).studio);
+          observed.doc = await designDoc(tab, observed.expected_doc, async () => {
+            if (input.capture_directory) {
+              await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_doc.png"));
+            }
+          });
+          observed.errors.push(...(await evaluate(tab, "window.studioProto.errors.slice()")));
+          // The preview of an option's changes on the diagram.
+          await navigate(tab, page);
+          await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+          observed.expected_preview = expectedPreview(JSON.parse(text).studio);
+          if (observed.expected_preview.option !== "") {
+            observed.preview = await previewOption(tab, observed.expected_preview, drawn.has_split);
+            observed.errors.push(...(await evaluate(tab, "window.studioProto.errors.slice()")));
+          }
+          await navigate(tab, page);
+          await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+        }
         observed.expected_walk = expectedWalk(JSON.parse(text).studio);
         observed.walk = await evaluate(tab, WALK);
         if (input.capture_directory && observed.walk.offered) {
@@ -751,10 +798,11 @@ async function main() {
       }
     }
     changed = await changes(tab, page, (name) => runs.find((run) => run.name === name).text);
+    stage = await stageChecks(tab, page, (name) => runs.find((run) => run.name === name).text);
   } finally {
     dt.close();
   }
-  process.stdout.write(JSON.stringify({ cases, changes: changed }));
+  process.stdout.write(JSON.stringify({ cases, changes: changed, stage }));
 }
 
 main().catch((err) => {
