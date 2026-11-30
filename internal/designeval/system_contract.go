@@ -13,6 +13,7 @@ import (
 	"io"
 	"io/fs"
 	"maps"
+	"net/url"
 	"os"
 	"path"
 	"slices"
@@ -108,11 +109,11 @@ type (
 	SuiteScenario struct {
 		// ID is the scenario identifier.
 		ID string `json:"id"`
-		// Holdout is true when the scenario is marked Holdout() in the Suite DSL.
+		// Holdout is true when the scenario has the Suite DSL tag "holdout".
 		Holdout bool `json:"holdout"`
 		// FlowKey is the linked finished Story Flow key when derived from Story.
 		FlowKey string `json:"flow_key,omitempty"`
-		// CoveredExampleIDs lists Change Card / Flow Example IDs covered by this scenario.
+		// CoveredExampleIDs lists the Flow's Examples assigned to the scenario by the generated Story table.
 		CoveredExampleIDs []string `json:"covered_example_ids,omitempty"`
 	}
 
@@ -148,7 +149,7 @@ const (
 // diagram/design.json), diagram/layout.json, SVGs, and Go module manifests stay
 // outside DesignSource.
 func IsAuthoredDesignPath(cleanPath string) bool {
-	if cleanPath == "" || !fs.ValidPath(cleanPath) || hasHiddenOrTestdataSegment(cleanPath) {
+	if !fs.ValidPath(cleanPath) || strings.ContainsRune(cleanPath, '\\') || hasHiddenOrTestdataSegment(cleanPath) {
 		return false
 	}
 	parts := strings.Split(cleanPath, "/")
@@ -175,7 +176,11 @@ func IsAuthoredDesignPath(cleanPath string) bool {
 // staged beside eval/ and checked byte-for-byte across base_generation updates
 // and candidate verification.
 func IsContractClosurePath(cleanPath string) bool {
-	if cleanPath == "" || !fs.ValidPath(cleanPath) || hasHiddenSegment(cleanPath) {
+	if !fs.ValidPath(cleanPath) || strings.ContainsRune(cleanPath, '\\') || hasHiddenSegment(cleanPath) {
+		return false
+	}
+	switch path.Base(cleanPath) {
+	case "go.mod", "go.sum", "go.work", "go.work.sum":
 		return false
 	}
 	if cleanPath == "diagram/design.json" || strings.HasPrefix(cleanPath, "gen/") {
@@ -281,56 +286,51 @@ func AffectedServices(
 }
 
 // EvaluateSystem evaluates a 4-layer system snapshot (authored files + module
-// manifests) and returns its SystemEvaluation. Slice 2A-1 replaces this seam
-// with full 4-layer Goa/Model/Pulse/Story/designdoc compilation.
+// manifests). It returns the evaluated contracts and diagnostics for any
+// unresolved cross-layer references, or an error if the design cannot compile.
 func (e *Evaluator) EvaluateSystem(
 	ctx context.Context, authored, manifests map[string]string,
 ) (*SystemEvaluation, error) {
+	if err := validateModuleManifests(manifests); err != nil {
+		return nil, err
+	}
 	combined := make(map[string]string, len(authored)+len(manifests))
 	maps.Copy(combined, manifests)
-	for k, v := range authored {
-		if strings.HasSuffix(k, ".go") {
-			combined[k] = v
+	for _, file := range slices.Sorted(maps.Keys(authored)) {
+		if !IsAuthoredDesignPath(file) {
+			return nil, fmt.Errorf("file %q is outside the authored system design", file)
+		}
+		if strings.HasSuffix(file, ".go") {
+			combined[file] = authored[file]
 		}
 	}
-	var res Result
+	if err := ValidateUTF8Snapshot(authored); err != nil {
+		return nil, err
+	}
+	var res evaluatedDesign
+	var deps map[string]string
 	if err := e.admitted(ctx, func(ctx context.Context, workDir string) (err error) {
-		res, err = evaluateWithMatrix(ctx, combined, workDir, e.buildCacheDir, true)
+		res, deps, err = evaluateWithMatrix(ctx, combined, workDir, e.buildCacheDir, true)
 		return err
 	}); err != nil {
 		return nil, err
 	}
 	parsedDocs := designdoc.Parse(authored)
-	return &SystemEvaluation{
-		Result:     res,
-		Outcome:    OutcomeSucceeded,
-		DesignDeps: map[string]string{},
-		ParsedDocs: parsedDocs,
-	}, nil
-}
-
-// EvaluateSuite evaluates an eval/ test module staged beside a stripped parent
-// ContractFilesClosure and verifies its effective DesignDeps match base.DesignDeps.
-// Slice 2A-1 replaces this seam with the full stripped-parent harness.
-func (e *Evaluator) EvaluateSuite(
-	_ context.Context,
-	base ContractFilesClosure,
-	_ map[string]string,
-) (*SuiteEvaluation, error) {
-	return &SuiteEvaluation{
-		DesignDeps: maps.Clone(base.DesignDeps),
-	}, nil
-}
-
-// GenerateSuite generates eval/gen/ (including eval/gen/topology/cluster_gen.go)
-// for an eval/ module staged beside base after verifying its effective DesignDeps.
-// Slice 2A-1 and 2A-3 implement the full suite and multi-binary cluster generator.
-func (e *Evaluator) GenerateSuite(
-	_ context.Context,
-	_ ContractFilesClosure,
-	_ map[string]string,
-) (map[string][]byte, error) {
-	return map[string][]byte{}, nil
+	out := &SystemEvaluation{
+		Result:       res.Result,
+		Outcome:      OutcomeSucceeded,
+		DesignDeps:   deps,
+		ModelJSON:    string(res.ModelJSON),
+		Areas:        res.StoryLayer.Areas,
+		Flows:        res.StoryLayer.Flows,
+		PulseStreams: res.StoryLayer.PulseStreams,
+		PulsePools:   res.StoryLayer.PulsePools,
+		ParsedDocs:   parsedDocs,
+	}
+	if err := compileStudio(out, res, authored); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // hasHiddenSegment reports whether cleanPath contains any dot-prefixed segment.
@@ -380,17 +380,21 @@ func sameServiceSliceInputs(
 // sameContainerCalls reports whether every Structural.Calls entry involving
 // containerKey (as caller or callee) matches between before and after.
 func sameContainerCalls(beforeCalls, afterCalls map[string]CallSnap, containerKey string) bool {
-	prefix := containerKey + "->"
-	needle := "->" + containerKey + ":"
+	token := url.QueryEscape(containerKey)
+	involves := func(call string) bool {
+		caller, remaining, _ := strings.Cut(call, callSnapSeparator)
+		target, _, _ := strings.Cut(remaining, callSnapSeparator)
+		return caller == token || target == token
+	}
 	for k, v := range beforeCalls {
-		if strings.HasPrefix(k, prefix) || strings.Contains(k, needle) {
+		if involves(k) {
 			if afterV, ok := afterCalls[k]; !ok || afterV != v {
 				return false
 			}
 		}
 	}
 	for k := range afterCalls {
-		if strings.HasPrefix(k, prefix) || strings.Contains(k, needle) {
+		if involves(k) {
 			if _, ok := beforeCalls[k]; !ok {
 				return false
 			}
@@ -420,7 +424,7 @@ func serviceFlowExamples(
 				break
 			}
 			for _, c := range st.Calls {
-				if c.ServiceKey == sc.ServiceKey {
+				if c.ServiceKey == sc.ServiceKey || (sc.ContainerKey != nil && c.ServiceKey == *sc.ContainerKey) {
 					touches = true
 					break
 				}

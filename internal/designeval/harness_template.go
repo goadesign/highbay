@@ -25,6 +25,22 @@ const (
 	// module.
 	harnessStoryRecordCall = "\n\tout.Stories = storySummaries()"
 
+	// harnessStoryLayerField adds Studio's causal Story and Pulse records.
+	harnessStoryLayerField = "\n\t\tStoryLayer studioStoryLayer `json:\"story_layer\"`"
+
+	// harnessStoryLayerCall reads the Story and Pulse roots after the DSL runs.
+	harnessStoryLayerCall = "\n\tout.StoryLayer = snapshotStoryLayer()"
+
+	// harnessServiceField installs the service contract output for Studio.
+	harnessServiceField = "\n\t\tServices []studioService `json:\"services\"`"
+
+	// harnessServicePreGen reads the authored services before the MCP generator
+	// appends its synthetic protocol service to Goa's root.
+	harnessServicePreGen = "\n\tstudioServices := snapshotStudioServices(goaexpr.Root.API)"
+
+	// harnessServiceCall publishes the authored service contracts.
+	harnessServiceCall = "\n\tout.Services = studioServices"
+
 	// harnessStoryAPIGuard skips Goa's synthesized default API when a design
 	// declares Stories without declaring a Goa API or Service.
 	harnessStoryAPIGuard = "(hadGoaAPI || len(out.Stories) == 0) && "
@@ -32,6 +48,18 @@ const (
 	// harnessModelRecordCall records C4 Model elements and relationships when
 	// the target module loads goa.design/model.
 	harnessModelRecordCall = "\n\trecordModelRoot(&out, addContainer, addEdge)"
+
+	// harnessModelJSONField adds Model's viewer document to Studio evaluation.
+	harnessModelJSONField = "\n\t\tModelJSON json.RawMessage `json:\"model_json,omitempty\"`"
+
+	// harnessModelJSONCall marshals the evaluated Model without running its CLI.
+	harnessModelJSONCall = `
+	modelJSON, modelErr := marshalStudioModel()
+	if modelErr != nil {
+		fmt.Fprintln(os.Stderr, modelErr)
+		os.Exit(1)
+	}
+	out.ModelJSON = modelJSON`
 
 	// harnessMainHead contains the package declarations, structured record types,
 	// and main evaluation flow of the standalone evaluator program.
@@ -123,7 +151,7 @@ type (
 		Containers    []c4Container     ` + "`json:\"containers\"`" + `
 		Edges         []c4Edge          ` + "`json:\"edges\"`" + `
 		AgentPolicies []agentPolicy     ` + "`json:\"agent_policies\"`" + `
-		Tools         []toolContract    ` + "`json:\"tools\"`" + `{{STORY_OUTPUT_FIELD}}
+		Tools         []toolContract    ` + "`json:\"tools\"`" + `{{STORY_OUTPUT_FIELD}}{{STORY_LAYER_FIELD}}{{MODEL_JSON_FIELD}}{{SERVICE_FIELD}}
 	}
 
 	schemaDecl struct {
@@ -195,6 +223,7 @@ type (
 		Payload          schemaDecl        ` + "`json:\"payload\"`" + `
 		StreamingPayload *schemaDecl       ` + "`json:\"streaming_payload,omitempty\"`" + `
 		Result           schemaDecl        ` + "`json:\"result\"`" + `
+		StreamingResult  *schemaDecl       ` + "`json:\"streaming_result,omitempty\"`" + `
 		Security         []securityReqDecl ` + "`json:\"security,omitempty\"`" + `
 		Errors           []errorDecl       ` + "`json:\"errors,omitempty\"`" + `
 	}
@@ -245,7 +274,7 @@ func main() {
 	if err := eval.RunDSL(); err != nil {
 		fmt.Fprintln(os.Stderr, err.Error())
 		os.Exit(1)
-	}
+	}{{SERVICE_PRE_GEN}}
 	roots, err := eval.Context.Roots()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -367,6 +396,10 @@ func main() {
 			if m.StreamingPayload != nil && m.StreamingPayload.Type != nil && m.StreamingPayload.Type != goaexpr.Empty {
 				sp := describeSchema(api, m.StreamingPayload, "method.stream_payload."+svc.Name+"."+m.Name)
 				mDecl.StreamingPayload = &sp
+			}
+			if m.StreamingResult != nil && m.StreamingResult != m.Result && m.StreamingResult.Type != goaexpr.Empty {
+				sr := describeSchema(api, m.StreamingResult, "method.stream_result."+svc.Name+"."+m.Name)
+				mDecl.StreamingResult = &sr
 			}
 			key := fmt.Sprintf("Service:%s/Method:%s", svc.Name, m.Name)
 			out.Declarations[key] = mustJSON(mDecl)
@@ -566,6 +599,7 @@ func main() {
 		}
 	}
 
+	{{STORY_LAYER_CALL}}{{MODEL_JSON_CALL}}{{SERVICE_CALL}}
 	rawOut, err := json.Marshal(out)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err.Error())
@@ -593,7 +627,7 @@ var storyReaderSource string
 // evaluateProgram returns the evaluator harness sources for the target's
 // loaded modules, omitting Model and Story extraction when the target does not
 // load those DSL modules.
-func evaluateProgram(loaded map[string]bool) map[string]string {
+func evaluateProgram(loaded map[string]bool, studio bool) map[string]string {
 	var field, preEval, call, apiGuard, modelCall string
 	if loaded[harnessStoryModule] {
 		field = harnessStoryOutputField
@@ -609,9 +643,34 @@ func evaluateProgram(loaded map[string]bool) map[string]string {
 	mainSrc = strings.ReplaceAll(mainSrc, "{{STORY_RECORD_CALL}}", call)
 	mainSrc = strings.ReplaceAll(mainSrc, "{{STORY_API_GUARD}}", apiGuard)
 	mainSrc = strings.ReplaceAll(mainSrc, "{{MODEL_RECORD_CALL}}", modelCall)
+	var modelJSONField, modelJSONCall string
+	if studio && loaded[harnessModelModule] {
+		modelJSONField, modelJSONCall = harnessModelJSONField, harnessModelJSONCall
+	}
+	mainSrc = strings.ReplaceAll(mainSrc, "{{MODEL_JSON_FIELD}}", modelJSONField)
+	mainSrc = strings.ReplaceAll(mainSrc, "{{MODEL_JSON_CALL}}", modelJSONCall)
+	var storyLayerField, storyLayerCall string
+	if studio && loaded[harnessStoryModule] {
+		storyLayerField, storyLayerCall = harnessStoryLayerField, harnessStoryLayerCall
+	}
+	mainSrc = strings.ReplaceAll(mainSrc, "{{STORY_LAYER_FIELD}}", storyLayerField)
+	mainSrc = strings.ReplaceAll(mainSrc, "{{STORY_LAYER_CALL}}", storyLayerCall)
+	var serviceField, servicePreGen, serviceCall string
+	if studio {
+		serviceField, servicePreGen, serviceCall = harnessServiceField, harnessServicePreGen, harnessServiceCall
+	}
+	mainSrc = strings.ReplaceAll(mainSrc, "{{SERVICE_FIELD}}", serviceField)
+	mainSrc = strings.ReplaceAll(mainSrc, "{{SERVICE_PRE_GEN}}", servicePreGen)
+	mainSrc = strings.ReplaceAll(mainSrc, "{{SERVICE_CALL}}", serviceCall)
 	files := map[string]string{"main.go": mainSrc}
+	if studio {
+		files["studio_goa.go"] = studioGoaSource
+	}
 	if loaded[harnessModelModule] {
 		files["model.go"] = harnessModelFile
+		if studio {
+			files["model_output.go"] = modelOutputSource
+		}
 	}
 	if loaded[harnessStoryModule] {
 		_, reader, ok := strings.Cut(storyReaderSource, "\npackage designeval\n")
@@ -619,6 +678,9 @@ func evaluateProgram(loaded map[string]bool) map[string]string {
 			panic("story_reader.go has no package designeval clause")
 		}
 		files["story.go"] = "package main\n" + reader
+		if studio {
+			files["studio_story.go"] = studioStorySource
+		}
 	}
 	return files
 }

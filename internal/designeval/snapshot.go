@@ -307,6 +307,12 @@ func openSnapshotFile(root *os.Root, rel string) (*os.File, error) {
 // go.mod must declare a module path and may not replace a module with a local
 // directory, because the snapshot is the only source the evaluator reads.
 func validateSnapshot(files map[string]string) (*modfile.File, error) {
+	return validateModuleSnapshot(files, "")
+}
+
+// validateModuleSnapshot admits a complete Go design module. A suite may
+// replace only the root module that the compiler stages directly beside eval.
+func validateModuleSnapshot(files map[string]string, parentModule string) (*modfile.File, error) {
 	designFiles := 0
 	for _, name := range slices.Sorted(maps.Keys(files)) {
 		if err := validatePath(name); err != nil {
@@ -316,14 +322,33 @@ func validateSnapshot(files map[string]string) (*modfile.File, error) {
 			designFiles++
 		}
 	}
+	_, hasMod := files["go.mod"]
+	_, hasSum := files["go.sum"]
+	if designFiles == 0 && hasMod && hasSum {
+		return nil, errors.New("design snapshot has no design/*.go file")
+	}
+	return parseSnapshotModule(files, parentModule)
+}
+
+// validateModuleManifests keeps separated module metadata from staging any
+// project source that is outside its authored design or agreed closure.
+func validateModuleManifests(manifests map[string]string) error {
+	for _, name := range slices.Sorted(maps.Keys(manifests)) {
+		if name != "go.mod" && name != "go.sum" {
+			return fmt.Errorf("module manifests cannot supply %q", name)
+		}
+	}
+	return nil
+}
+
+// parseSnapshotModule validates manifests before staging. A parent replacement
+// has exactly one authorized module and a compiler-controlled location.
+func parseSnapshotModule(files map[string]string, parentModule string) (*modfile.File, error) {
 	if _, ok := files["go.mod"]; !ok {
 		return nil, errors.New("design snapshot has no go.mod: run init_project or create go.mod in the project before calling refresh_story")
 	}
 	if _, ok := files["go.sum"]; !ok {
 		return nil, errors.New("design snapshot has no go.sum: the evaluator loads dependencies read-only, so go.sum must list every dependency's checksum; run `GOWORK=off go mod tidy` in the module being evaluated and try again")
-	}
-	if designFiles == 0 {
-		return nil, errors.New("design snapshot has no design/*.go file")
 	}
 	mod, err := modfile.Parse("go.mod", []byte(files["go.mod"]), nil)
 	if err != nil {
@@ -332,11 +357,28 @@ func validateSnapshot(files map[string]string) (*modfile.File, error) {
 	if mod.Module == nil || mod.Module.Mod.Path == "" {
 		return nil, errors.New("snapshot go.mod declares no module path")
 	}
+	if parentModule != "" {
+		wantPath := parentModule + "/" + TestModuleDir
+		if mod.Module.Mod.Path != wantPath {
+			return nil, fmt.Errorf("suite go.mod must declare module %s; found %s", wantPath, mod.Module.Mod.Path)
+		}
+	}
+	parentReplaced := false
 	for _, r := range mod.Replace {
+		if parentModule != "" && r.Old.Path == parentModule {
+			if r.Old.Version != "" || r.New.Path != ".." || r.New.Version != "" {
+				return nil, fmt.Errorf("suite go.mod must replace %s with the agreed system at ..", parentModule)
+			}
+			parentReplaced = true
+			continue
+		}
 		if r.New.Version == "" {
 			return nil, fmt.Errorf("snapshot go.mod replaces %s with local directory %q; only versioned replacements are supported",
 				r.Old.Path, r.New.Path)
 		}
+	}
+	if parentModule != "" && !parentReplaced {
+		return nil, fmt.Errorf("suite go.mod must declare replace %s => ..", parentModule)
 	}
 	return mod, nil
 }
@@ -360,8 +402,8 @@ func validatePath(name string) error {
 	return nil
 }
 
-// stageSnapshot writes exactly the snapshot's bytes under dir, which must be
-// a new empty directory. Each file is created exclusively, so nothing that
+// stageSnapshot writes exactly the snapshot's bytes under a fresh,
+// compiler-owned directory. Each file is created exclusively, so nothing that
 // already exists, such as a symbolic link, is followed or overwritten; no
 // host path named by the snapshot is ever read.
 func stageSnapshot(dir string, files map[string]string) error {

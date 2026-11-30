@@ -22,6 +22,10 @@ var _ = Design("Incident Platform", "AI-native live incident response and autono
 
 		Correlator = Container(correlatordesign.CorrelatorService, "Signal Correlator", func() {
 			Key("correlator")
+			Uses("Incident Platform/Incident Intake", "Consumes new incident events", "Pulse Stream", func() {
+				Key("sub_incident_opened")
+				Subscribes("incident_events", "incident.opened")
+			})
 			Uses("Incident Platform/Incident Commander", "Publishes correlated incident bundles", "Pulse Stream", func() {
 				Key("pub_incident_correlated")
 				Publishes("incident_events", "incident.correlated")
@@ -50,12 +54,25 @@ var _ = Design("Incident Platform", "AI-native live incident response and autono
 				Transport("mcp")
 				Calls("read_error_spans")
 			})
+			Uses(Intake, "Publishes completed mitigation for the incident timeline", "Pulse Stream", func() {
+				Key("pub_mitigation_completed")
+				Publishes("incident_events", "mitigation.completed")
+			})
 			Uses(DeployController, "Executes confirmed canary rollbacks", "HTTPS", func() {
 				Key("exec_rollback")
 				Prop("clientPackage", "deployctrl")
 				Transport("http")
 				Calls("execute_canary_rollback")
 			})
+		})
+	})
+	SoftwareSystem("Paging Service", "Sends service-level objective alerts to Incident Intake.", func() {
+		Key("alert_webhook")
+		External()
+		Uses(Intake, "Posts an alert webhook", "HTTPS", func() {
+			Key("post_alert_webhook")
+			Transport("http")
+			Calls("ingest_alert")
 		})
 	})
 
