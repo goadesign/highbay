@@ -19,7 +19,7 @@ require (
 	go.opentelemetry.io/otel/sdk v1.47.0
 	go.opentelemetry.io/otel/trace v1.47.0
 	go.opentelemetry.io/proto/otlp v1.11.1
-	goa.design/goa-ai v0.90.1-0.20261111075239-0114fb9d40d3
+	goa.design/goa-ai v0.90.1-0.20261130065755-5c966801c82a
 	goa.design/goa/v3 v3.36.1-0.20261127003656-164e9345c403
 	goa.design/model v1.16.12-0.20261129233805-4fa27e55571b
 	goa.design/pulse v1.11.1
