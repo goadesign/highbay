@@ -271,6 +271,21 @@
   overflow-wrap: anywhere;
 }
 
+/* What the views page says while the Studio is read, when it could not be
+   read, and when a change the user made was not saved. */
+.studio-page-status {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  padding: 1.5rem;
+  color: var(--muted-foreground);
+}
+
+.studio-page-notice {
+  margin: 0;
+  padding: 0.4rem 1rem;
+}
+
 /* A question for the Architect about the service or relationship the
    contract sheet shows. */
 .studio-contract-ask {

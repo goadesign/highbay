@@ -1,0 +1,258 @@
+// studio-page.tsx is the views page's Studio: it reads what the Studio shows
+// for the selection (load.ts), reads it again whenever the server reports a
+// change (the list version) or the user acts, and sends what the user does
+// as the requests requests.ts builds. The page owns the session, the list of
+// changes and the team, and passes them in; this component owns only the
+// Studio's reads.
+//
+// A request the server refuses rejects with the server's message, which the
+// Studio shows where the user acted. A change the server accepted makes the
+// page read the list and the team again (onChanged) and this component read
+// the selection again.
+
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import type { ChangeList, OperationName, Operations, RoleAgentChoice, TeamRoleState, TeamSnapshot } from "../types";
+import { StudioFrame } from "../studio/studio-frame";
+import type { PrimaryAction, StudioSubject } from "../studio/studio-model";
+import { type Loaded, loadSubject } from "./load";
+import {
+  type StudioSelection,
+  type WorkerChoices,
+  adoptRequest,
+  agreeRequest,
+  answerRequest,
+  approveRequest,
+  architectMessage,
+  builderMessage,
+  declineRequest,
+  dismissRequest,
+  gestureMessage,
+  layoutRequest,
+  mergeRequest,
+  newChangeMessage,
+  startBuildRequest,
+  startMessage,
+} from "./requests";
+import type { Transport } from "./transport";
+
+// StudioPageProps gives the Studio the page's transport and reads, what to
+// show, and the page's parts that live inside the Studio.
+export interface StudioPageProps {
+  send: Transport;
+  projectName: string;
+  // selection is what the Studio shows; onSelect shows another subject.
+  selection: StudioSelection;
+  onSelect: (selection: StudioSelection) => void;
+  // changes and team are the page's current reads; version is the list's
+  // version, which changes whenever the server reports a change.
+  changes: ChangeList | null;
+  team: TeamSnapshot;
+  version: string | null;
+  // guideChoice and workerChoices are the agents the user chose; they go
+  // with the requests that may start agents.
+  guideChoice?: RoleAgentChoice;
+  workerChoices: WorkerChoices;
+  // onChanged asks the page to read the list of changes and the team again
+  // after the server accepted a change.
+  onChanged: () => void;
+  rail?: React.ReactNode;
+  menu?: React.ReactNode;
+  onOpenTerminal?: (role: TeamRoleState, invoker: HTMLElement) => void;
+}
+
+// StudioPage renders the Studio for the selection, or says why it cannot.
+export function StudioPage(props: StudioPageProps) {
+  const { send, selection, changes, team, version, onChanged, onSelect, guideChoice, workerChoices } = props;
+  // loaded is the last read of the selection named by its key; a read of
+  // another selection is never shown for this one.
+  const [loaded, setLoaded] = useState<{ readonly key: string; readonly read: Loaded } | null>(null);
+  const [notice, setNotice] = useState<string | undefined>(undefined);
+  const reads = useRef<AbortController | null>(null);
+  const key = selectionKey(selection);
+  // Kept in refs so that a read started for one version does not start
+  // again because the page handed in a new list object of the same version.
+  const current = useRef({ changes, team });
+  current.current = { changes, team };
+
+  // read reads the selection again, stopping any read still under way. It
+  // depends on what the selection names, not on the object that carries it.
+  const { changeId: selectedId, revision: selectedRevision } = selection;
+  const read = useCallback(async () => {
+    reads.current?.abort();
+    const controller = new AbortController();
+    reads.current = controller;
+    const named: StudioSelection =
+      selectedRevision === undefined ? { changeId: selectedId } : { changeId: selectedId, revision: selectedRevision };
+    const result = await loadSubject(send, named, current.current.changes, current.current.team, controller.signal);
+    if (!controller.signal.aborted && !(result.ok === false && result.kind === "aborted")) {
+      setLoaded({ key: selectionKey(named), read: result });
+    }
+  }, [send, selectedId, selectedRevision]);
+
+  useEffect(() => {
+    void read();
+  }, [read, version]);
+  useEffect(() => () => reads.current?.abort(), []);
+
+  if (loaded === null || loaded.key !== key) {
+    return (
+      <p className="studio-page-status" role="status">
+        Loading the design…
+      </p>
+    );
+  }
+  if (!loaded.read.ok) {
+    return (
+      <div className="studio-page-status" role="alert">
+        <p>The design could not be read: {loaded.read.message}</p>
+        <button type="button" className="highbay-btn" onClick={() => void read()}>
+          Retry
+        </button>
+      </div>
+    );
+  }
+  // The list of changes and the team are always the page's current reads.
+  const shown = loaded.read.subject;
+  const subject: StudioSubject = {
+    ...shown,
+    team,
+    workspace: shown.workspace === null || changes === null ? shown.workspace : { ...shown.workspace, changes },
+  };
+  const changeId = subject.change?.change_id;
+
+  // run sends one request, rejects with the server's message when it is
+  // refused, and reads everything again when it is taken.
+  const run = async <K extends OperationName>(op: K, request: Operations[K]["request"]): Promise<Operations[K]["result"]> => {
+    const outcome = await send(op, request);
+    if (!outcome.ok) {
+      throw new Error(outcome.message);
+    }
+    onChanged();
+    void read();
+    return outcome.result;
+  };
+  // need returns the request a handler needs, or rejects saying why the
+  // Studio cannot send it.
+  const need = <T,>(request: T | undefined, why: string): T => {
+    if (request === undefined) {
+      throw new Error(why);
+    }
+    return request;
+  };
+
+  return (
+    <>
+      {notice !== undefined && (
+        <p className="studio-change-error studio-page-notice" role="alert">
+          {notice}
+        </p>
+      )}
+      <StudioFrame
+        subject={subject}
+        projectName={props.projectName}
+        rail={props.rail}
+        menu={props.menu}
+        onOpenTerminal={props.onOpenTerminal}
+        onPrimaryAction={async (action: PrimaryAction) => {
+          await run("confirm_intent", need(agreeRequest(subject, action), "There is no change to agree to."));
+        }}
+        onOpenChange={(id) => onSelect({ changeId: id })}
+        onNewChange={async (request) => {
+          await run("send_team_message", newChangeMessage(request, guideChoice));
+        }}
+        onStartChange={async (goal) => {
+          await run("send_team_message", startMessage(goal, guideChoice));
+        }}
+        onSetBuildQueue={async (ids) => {
+          await run("set_build_queue", { change_ids: ids });
+        }}
+        onSetBuildPaused={async (paused) => {
+          await run("set_build_paused", { paused });
+        }}
+        onDropBuild={async (id, startedAt) => {
+          await run("drop_build", { change_id: id, started_at: startedAt });
+        }}
+        onStopLiveTarget={async () => {
+          await run("stop_live_target", {});
+        }}
+        onConfigureModel={async (payload) => {
+          await run("configure_model", payload);
+        }}
+        onAskBuilder={async (text, serviceKey) => {
+          await run("send_team_message", builderMessage(text, serviceKey));
+        }}
+        onStartBuild={async (request) => {
+          await run("start_build", startBuildRequest(request, workerChoices));
+        }}
+        onStartWorkers={async () => {
+          await run("start_team_agents", Object.keys(workerChoices).length === 0 ? {} : { choices: { ...workerChoices } });
+        }}
+        onAskArchitect={async (text, context) => {
+          await run("send_team_message", architectMessage(text, context));
+        }}
+        onDismissFinding={async (finding, reason) => {
+          await run("dismiss_skeptic_finding", need(dismissRequest(subject, finding, reason), "There is no change to note it on."));
+        }}
+        onApproveAndMerge={async (payload) => {
+          await run("approve_and_merge", approveRequest(need(changeId, "There is no change to merge."), payload));
+        }}
+        onMerge={async (payload) => {
+          await run("merge_change", mergeRequest(need(changeId, "There is no change to merge."), payload));
+        }}
+        onRefreshEvidence={() => read()}
+        onReviewRevision={(revision) => {
+          if (changeId !== undefined) {
+            onSelect(revision === subject.change?.request_revision ? { changeId } : { changeId, revision });
+          }
+        }}
+        onAdoptRevision={async (revision) => {
+          await run("confirm_intent", need(adoptRequest(subject, revision), "That revision is no longer proposed."));
+          onSelect({ changeId: need(changeId, "There is no change to adopt it for.") });
+        }}
+        onDeclineRevision={async (revision) => {
+          const id = need(changeId, "There is no change to decline it for.");
+          await run("decline_revision", declineRequest(id, revision));
+          onSelect({ changeId: id });
+        }}
+        onAnswerDecision={async (decision, answer) => {
+          const studio = await run("answer_decision", need(answerRequest(subject, decision, answer), "There is no change to answer on."));
+          // The answer's own snapshot is shown until the next read arrives.
+          setLoaded((last) =>
+            last !== null && last.key === key && last.read.ok
+              ? { key, read: { ok: true, subject: { ...last.read.subject, studio } } }
+              : last
+          );
+        }}
+        onGesture={async (gesture) => {
+          await run("send_team_message", gestureMessage(subject, gesture));
+        }}
+        onSaveLayout={(viewKey, viewLayoutJson) => {
+          void (async () => {
+            const outcome = await send("save_diagram_layout", layoutRequest(subject, viewKey, viewLayoutJson));
+            setNotice(outcome.ok ? undefined : "Your arrangement of the diagram was not saved: " + outcome.message);
+          })();
+        }}
+        onExportSvg={(viewKey, svg) => download(viewKey + ".svg", svg, "image/svg+xml")}
+        onWriteBaselineLayout={async () => {
+          await run("write_baseline_layout", {});
+        }}
+      />
+    </>
+  );
+}
+
+// selectionKey names a selection: the change and the revision under review,
+// or the design in the repository.
+function selectionKey(selection: StudioSelection): string {
+  return selection.changeId === null ? "repository_head" : selection.changeId + "@" + (selection.revision ?? "");
+}
+
+// download hands the user a file with the given name and text to save.
+function download(name: string, text: string, type: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
