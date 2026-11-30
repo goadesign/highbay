@@ -132,11 +132,13 @@ type (
 			KeyboardBack bool     `json:"keyboard_back"`
 		} `json:"live"`
 		Build struct {
-			Services      int    `json:"services"`
-			Checked       int    `json:"checked"`
-			Banner        string `json:"banner"`
-			BandMarks     int    `json:"band_marks"`
-			DiagramBadges int    `json:"diagram_badges"`
+			Services      int      `json:"services"`
+			Checked       int      `json:"checked"`
+			Banner        string   `json:"banner"`
+			BandMarks     int      `json:"band_marks"`
+			DiagramBadges int      `json:"diagram_badges"`
+			Findings      []string `json:"findings"`
+			OlderFindings []string `json:"older_findings"`
 		} `json:"build"`
 		Errors []string `json:"errors"`
 	}
@@ -914,6 +916,10 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 		assert.Contains(t, stage.Build.Banner, fmt.Sprintf("%d of %d services built and checked", stage.Build.Checked, stage.Build.Services))
 		assert.Equal(t, stage.Build.Services, stage.Build.BandMarks, "bands of the Flows canvas marked with their slice")
 		assert.Equal(t, stage.Build.Services, stage.Build.DiagramBadges, "services of the diagram marked with their slice")
+		// The banner lists the findings of the latest check of the Tester's
+		// tests, never an older check's.
+		assert.Equal(t, []string{"rollback_confirmed asserts nothing"}, stage.Build.Findings)
+		assert.Empty(t, stage.Build.OlderFindings, "the banner lists the findings of an older check")
 	})
 
 	// The page mounts each snapshot of the server over the last one: what

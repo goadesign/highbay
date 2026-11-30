@@ -103,6 +103,32 @@ export function testerWords(tests: TestWriterProgress["tests"]): string | undefi
   }
 }
 
+// testerFindings returns what the check of the Tester's tests found to fix,
+// when the findings the page holds are those of the started build's latest
+// check: the same change, revision and build start, the same Tester report,
+// the same check time and as many findings. Otherwise, and while the tests
+// need no changes, it returns none.
+export function testerFindings(subject: StudioSubject): readonly string[] {
+  const build = subject.build;
+  const findings = subject.workspace?.findings ?? null;
+  if (build === null || build.build.state !== "started" || findings === null) {
+    return [];
+  }
+  const { request_revision, started_at, test_writer } = build.build;
+  const tests = test_writer.tests;
+  if (tests.state !== "needs_changes") {
+    return [];
+  }
+  const current =
+    findings.change_id === build.change_id &&
+    findings.request_revision === request_revision &&
+    findings.started_at === started_at &&
+    findings.report === test_writer.report &&
+    findings.checked_at === tests.checked_at &&
+    findings.findings.length === tests.finding_count;
+  return current ? findings.findings : [];
+}
+
 // builderWords says what a Builder is doing.
 function builderWords(state: TeamRoleState["state"]): string {
   switch (state) {

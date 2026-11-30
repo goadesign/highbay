@@ -7,7 +7,7 @@
 import React, { useState } from "react";
 import type { StudioDesignDiagnosticItem } from "../types";
 import { Alert, Button } from "../components/shadcn";
-import { type ServiceBuild, serviceBuilds, sliceBadge, testerWords } from "./build-overlays";
+import { type ServiceBuild, serviceBuilds, sliceBadge, testerFindings, testerWords } from "./build-overlays";
 import type { Status, StudioSubject } from "./studio-model";
 import { plural } from "./words";
 
@@ -65,8 +65,9 @@ export function StageNotices({
 // RevisionHandlers are the page's handlers of the Proposed Revision banner,
 // each with the request_revision it is about. onReview shows that revision
 // of the change; onAdopt makes the proposal the revision in force
-// (confirm_intent on it); onDecline drops it (decline_revision). onAdopt and
-// onDecline may return a promise; a rejection's message is shown to the
+// (confirm_intent on it, with the answers and examples the Change Card's
+// proposed_revision holds); onDecline drops it (decline_revision). onAdopt
+// and onDecline may return a promise; a rejection's message is shown to the
 // user.
 export interface RevisionHandlers {
   readonly onReview?: (revision: string) => void;
@@ -193,6 +194,7 @@ function BuildBanner({ subject, onTryLive }: { subject: StudioSubject; onTryLive
         ? "The build passed its checks"
         : "The Builder is building the change";
   const tester = testerWords(build.test_writer.tests);
+  const findings = testerFindings(subject);
   const attention = slices.filter((slice) => slice.state === "needs_changes" || slice.builder === "needs_you");
   const title = (slice: ServiceBuild) =>
     subject.studio.service_contracts.find((contract) => contract.service_key === slice.serviceKey)?.title ?? slice.serviceKey;
@@ -209,6 +211,16 @@ function BuildBanner({ subject, onTryLive }: { subject: StudioSubject; onTryLive
           </Button>
         )}
       </div>
+      {findings.length > 0 && (
+        <details className="studio-notice-details studio-tester-findings">
+          <summary>What the check of the Tester's tests found</summary>
+          <ul>
+            {findings.map((finding, index) => (
+              <li key={index}>{finding}</li>
+            ))}
+          </ul>
+        </details>
+      )}
       {attention.length > 0 && (
         <ul className="studio-build-attention">
           {attention.map((slice) => {

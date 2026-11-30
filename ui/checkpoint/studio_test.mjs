@@ -484,6 +484,41 @@ test("a fixture's workspace is checked against the contract", () => {
   assert.ok(fixture("7_building_slices").workspace.changes.build_queue.length > 0);
 });
 
+test("the Tester's findings are shown only for the started build's latest check", () => {
+  const withFindings = () => {
+    const subject = fixture("7_building_slices");
+    const build = subject.build.build;
+    build.test_writer.tests = { state: "needs_changes", checked_at: "2026-11-29T22:05:00Z", finding_count: 2 };
+    subject.workspace.findings = {
+      change_id: subject.build.change_id,
+      request_revision: build.request_revision,
+      started_at: build.started_at,
+      report: build.test_writer.report,
+      checked_at: "2026-11-29T22:05:00Z",
+      findings: ["rollback_confirmed asserts nothing", "page_secondary is not declared"],
+    };
+    return subject;
+  };
+  assert.deepEqual(builds.testerFindings(withFindings()), ["rollback_confirmed asserts nothing", "page_secondary is not declared"]);
+  // Findings of another change, revision, build, report or check, or not
+  // all of them, are not this check's.
+  const stale = [
+    (subject) => (subject.workspace.findings.change_id = "chg-other"),
+    (subject) => (subject.workspace.findings.request_revision = "9".repeat(64)),
+    (subject) => (subject.workspace.findings.started_at = "2026-11-29T21:00:00Z"),
+    (subject) => (subject.workspace.findings.report = 7),
+    (subject) => (subject.workspace.findings.checked_at = "2026-11-29T22:04:00Z"),
+    (subject) => subject.workspace.findings.findings.pop(),
+    (subject) => (subject.build.build.test_writer.tests = { state: "reported" }),
+  ];
+  for (const [index, change] of stale.entries()) {
+    const subject = withFindings();
+    change(subject);
+    assert.deepEqual(builds.testerFindings(subject), [], String(index));
+  }
+  assert.deepEqual(builds.testerFindings(fixture("7_building_slices")), []);
+});
+
 test("the live target and the model are said in plain words", () => {
   const commit = "b".repeat(40);
   const live = (target) => liveModel.liveWords({ live_target: target });

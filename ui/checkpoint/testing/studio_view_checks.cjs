@@ -446,7 +446,9 @@ async function previewOption(tab, expected, split) {
 //   - build: for a change being built, how many services its build divides
 //     into and how many are checked (from the fixture), what the banner
 //     above the views says, how many bands of the Flows canvas carry a mark,
-//     and how many badges the system's diagram draws;
+//     and how many badges the system's diagram draws; and, once the check of
+//     the Tester's tests found something, which findings the banner lists
+//     when they are that check's and when they are an older check's;
 //   - errors: what failed on the page meanwhile.
 async function stageChecks(tab, page, fixtureText) {
   const settle = () => evaluate(tab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
@@ -586,6 +588,25 @@ async function stageChecks(tab, page, fixtureText) {
   await waitFor(nodes + " > 0");
   await waitFor("document.querySelectorAll('.studio-system-viewer .mdl-badge').length > 0", 3000);
   facts.build.diagram_badges = await evaluate(tab, "document.querySelectorAll('.studio-system-viewer .mdl-badge').length");
+  const checkedTests = (checkedAt) => {
+    const subject = fixture("7_building_slices");
+    const build = subject.build.build;
+    build.test_writer.tests = { state: "needs_changes", checked_at: "2026-11-29T22:05:00Z", finding_count: 1 };
+    subject.workspace.findings = {
+      change_id: subject.build.change_id,
+      request_revision: build.request_revision,
+      started_at: build.started_at,
+      report: build.test_writer.report,
+      checked_at: checkedAt,
+      findings: ["rollback_confirmed asserts nothing"],
+    };
+    return subject;
+  };
+  const listed = "[...document.querySelectorAll('.studio-tester-findings li')].map((item) => item.textContent)";
+  await fresh(checkedTests("2026-11-29T22:05:00Z"));
+  facts.build.findings = await evaluate(tab, listed);
+  await fresh(checkedTests("2026-11-29T22:04:00Z"));
+  facts.build.older_findings = await evaluate(tab, listed);
   await collect();
 
   // The Workstreams drawer.
