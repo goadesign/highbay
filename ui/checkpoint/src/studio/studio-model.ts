@@ -13,6 +13,11 @@
 import type {
   ChangeBuild,
   ChangeCardResult,
+  ChangeList,
+  LiveTargetStatus,
+  ModelConnection,
+  TestFindings,
+  VerificationReviewResult,
   SkepticFindingItem,
   StudioDecisionItem,
   StudioSnapshotResult,
@@ -22,12 +27,28 @@ import { addresses, decisionSettled } from "./decisions";
 
 // StudioSubject is everything the server returned about what the Studio
 // shows. change and build are null when the Studio shows the repository
-// without a Change Card open.
+// without a Change Card open. workspace is null until the page has the
+// project's list of changes.
 export interface StudioSubject {
   readonly studio: StudioSnapshotResult;
   readonly change: ChangeCardResult | null;
   readonly build: ChangeBuild | null;
   readonly team: TeamSnapshot;
+  readonly workspace: StudioWorkspace | null;
+}
+
+// StudioWorkspace is what the server returned about the project around the
+// subject: every change with the build queue (list_changes), the live target
+// the Builder started (get_live_target), the verification of the subject's
+// build (review_verification), the Tester's latest findings
+// (get_test_findings), and the model the live target uses
+// (get_model_connection). A part the server has not returned is null.
+export interface StudioWorkspace {
+  readonly changes: ChangeList;
+  readonly live: LiveTargetStatus | null;
+  readonly verification: VerificationReviewResult | null;
+  readonly findings: TestFindings | null;
+  readonly model: ModelConnection | null;
 }
 
 // Lifecycle names where the work on the subject stands. The Studio shows a

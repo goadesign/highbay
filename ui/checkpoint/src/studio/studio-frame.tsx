@@ -41,6 +41,7 @@ import { buildMarks } from "./build-overlays";
 import { StageNotices } from "./stage-notices";
 import { type FlowWalk, walkHighlights } from "./step-through";
 import { TeamPanel, TeamStrip } from "./studio-team";
+import { Workstreams } from "./workstreams";
 import { SystemView } from "./system-view";
 import { useElementWidth } from "./use-element-width";
 import { plural } from "./words";
@@ -96,8 +97,17 @@ export interface StudioFrameProps {
   projectName: string;
   // onPrimaryAction runs when the user presses the bar's single button.
   onPrimaryAction?: (action: PrimaryAction) => void;
-  // onOpenWorkstreams runs when the user asks for the list of changes.
-  onOpenWorkstreams?: () => void;
+  // onOpenChange runs when the user opens another change from the
+  // Workstreams drawer, with its ID; onNewChange when they start a new one.
+  onOpenChange?: (changeId: string) => void;
+  onNewChange?: () => void;
+  // onSetBuildQueue, onSetBuildPaused and onDropBuild run the requests of
+  // the Workstreams drawer: the queue in its new order, whether the queue is
+  // paused, and the change being built with when its build started. Each
+  // may return a promise; a rejection's message is shown to the user.
+  onSetBuildQueue?: (changeIds: string[]) => Promise<void> | void;
+  onSetBuildPaused?: (paused: boolean) => Promise<void> | void;
+  onDropBuild?: (changeId: string, startedAt: string) => Promise<void> | void;
   // onStartChange runs when the user submits the first goal of a project.
   onStartChange?: (goal: string) => void;
   // onAnswerDecision runs when the user answers a decision of the design,
@@ -127,7 +137,11 @@ export function StudioFrame({
   subject,
   projectName,
   onPrimaryAction,
-  onOpenWorkstreams,
+  onOpenChange,
+  onNewChange,
+  onSetBuildQueue,
+  onSetBuildPaused,
+  onDropBuild,
   onStartChange,
   onAnswerDecision,
   onGesture,
@@ -148,6 +162,10 @@ export function StudioFrame({
     setPlaces((current) => ({ ...current, ...change }));
   }, []);
   const [split, setSplit] = useState(false);
+  // drawer is the drawer open over the stage, if one is.
+  const [drawer, setDrawer] = useState<"workstreams" | null>(null);
+  const workstreamsButton = useRef<HTMLButtonElement>(null);
+  const workstreamsId = useId();
   const [railOpen, setRailOpen] = useState(true);
   const [surface, setSurface] = useState<StudioSurface>("design");
   const stageRef = useRef<HTMLElement>(null);
@@ -296,10 +314,13 @@ export function StudioFrame({
         </div>
         {!welcome && (
           <Button
+            ref={workstreamsButton}
             className="studio-workstreams"
             aria-label={change === null ? "Workstreams" : "Workstreams. This change: " + change.summary}
+            aria-expanded={drawer === "workstreams"}
+            aria-controls={workstreamsId}
             title={change === null ? undefined : change.summary}
-            onClick={onOpenWorkstreams}
+            onClick={() => setDrawer(drawer === "workstreams" ? null : "workstreams")}
           >
             <span className="studio-workstreams-label">
               {change === null ? "Workstreams" : changeShortTitle(change.summary, change.change_id, 40)}
@@ -343,6 +364,37 @@ export function StudioFrame({
 
       <div className="studio-body">
         <main className="studio-stage" ref={stageRef} aria-label="Design" hidden={single && surface !== "design"}>
+          {drawer === "workstreams" && (
+            <div id={workstreamsId} className="studio-drawer-slot">
+              <Workstreams
+                changes={subject.workspace?.changes ?? null}
+                currentChangeId={change?.change_id ?? null}
+                onClose={() => {
+                  setDrawer(null);
+                  workstreamsButton.current?.focus();
+                }}
+                onOpenChange={
+                  onOpenChange === undefined
+                    ? undefined
+                    : (changeId) => {
+                        setDrawer(null);
+                        onOpenChange(changeId);
+                      }
+                }
+                onNewChange={
+                  onNewChange === undefined
+                    ? undefined
+                    : () => {
+                        setDrawer(null);
+                        onNewChange();
+                      }
+                }
+                onSetBuildQueue={onSetBuildQueue}
+                onSetBuildPaused={onSetBuildPaused}
+                onDropBuild={onDropBuild}
+              />
+            </div>
+          )}
           <StageNotices subject={subject} current={current} />
           {welcome ? (
             <Welcome onStartChange={onStartChange} />

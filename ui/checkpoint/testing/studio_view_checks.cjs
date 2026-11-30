@@ -417,6 +417,11 @@ async function previewOption(tab, expected, split) {
 //     once the decision is answered;
 //   - unshowable: whether an option whose only change is a person's approval
 //     on a step offers to show it on the diagram;
+//   - drawer: the Workstreams drawer on the building fixture: whether it
+//     took the keyboard, how many changes each group lists, and what the
+//     page was handed when the user moved the first queued change down,
+//     paused the queue and stopped the build; and whether Escape closed it
+//     and gave the keyboard back to the Workstreams button;
 //   - build: for a change being built, how many services its build divides
 //     into and how many are checked (from the fixture), what the banner
 //     above the views says, how many bands of the Flows canvas carry a mark,
@@ -451,7 +456,7 @@ async function stageChecks(tab, page, fixtureText) {
   const fixture = (name) => JSON.parse(fixtureText(name));
   const nodes = "document.querySelectorAll('.studio-system-viewer g.node').length";
   const proposals = "document.querySelectorAll('.studio-system-viewer .mdl-proposed').length";
-  const facts = { kept: {}, highlighted: {}, layout: {}, released: -1, unshowable: true, build: {}, errors: [] };
+  const facts = { kept: {}, highlighted: {}, layout: {}, released: -1, unshowable: true, build: {}, drawer: {}, errors: [] };
   const collect = async () => facts.errors.push(...(await evaluate(tab, "window.studioProto.errors.slice()")));
   await setViewport(tab, 1440, 900, false);
 
@@ -547,6 +552,28 @@ async function stageChecks(tab, page, fixtureText) {
   await waitFor(nodes + " > 0");
   await waitFor("document.querySelectorAll('.studio-system-viewer .mdl-badge').length > 0", 3000);
   facts.build.diagram_badges = await evaluate(tab, "document.querySelectorAll('.studio-system-viewer .mdl-badge').length");
+  await collect();
+
+  // The Workstreams drawer.
+  await fresh(building);
+  await click(".studio-workstreams");
+  const groupSizes =
+    "Object.fromEntries([...document.querySelectorAll('.studio-change-group')].map((group) =>" +
+    " [group.querySelector('.studio-change-group-title').textContent, group.querySelectorAll('.studio-change').length]))";
+  facts.drawer.took_keyboard = await evaluate(tab, "document.activeElement === document.querySelector('.studio-workstreams-drawer')");
+  facts.drawer.groups = await evaluate(tab, groupSizes);
+  await click(".studio-change-group .studio-change [aria-label^='Move down']");
+  await click(".studio-queue-pause");
+  await click(".studio-stop-ask");
+  await click(".studio-stop-build");
+  facts.drawer.handed = await evaluate(tab, "window.studioProto.actions.filter((action) => /^(queue|paused|drop):/.test(action))");
+  await evaluate(
+    tab,
+    "document.querySelector('.studio-workstreams-drawer').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))"
+  );
+  await settle();
+  facts.drawer.closed = await evaluate(tab, "document.querySelector('.studio-workstreams-drawer') === null");
+  facts.drawer.keyboard_back = await evaluate(tab, "document.activeElement === document.querySelector('.studio-workstreams')");
   await collect();
 
   // An option whose only change has no place on the diagram.

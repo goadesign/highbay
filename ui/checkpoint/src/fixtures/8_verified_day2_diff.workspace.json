@@ -1,0 +1,48 @@
+{
+  "changes": {
+    "approval_available": true,
+    "build_paused": true,
+    "build_queue": [],
+    "changes": [
+      {
+        "change_id": "chg-day2-span-filter",
+        "request_revision": "4444444444444444444444444444444444444444444444444444444444444444",
+        "saved_at": "2026-11-29T22:08:00Z",
+        "status": "confirmed",
+        "summary": "Filter bounded error spans by suspect release tag in intake MCP without changing system flows.",
+        "latest_verification": {
+          "run_id": "run-incidents-002",
+          "state": "passed",
+          "inputs_current": true
+        }
+      },
+      {
+        "change_id": "chg-status-page",
+        "request_revision": "7777777777777777777777777777777777777777777777777777777777777777",
+        "saved_at": "2026-11-29T21:20:00Z",
+        "status": "needs_confirmation",
+        "summary": "Publish incident updates to the public status page"
+      }
+    ],
+    "open_build": {
+      "change_id": "chg-day2-span-filter",
+      "request_revision": "4444444444444444444444444444444444444444444444444444444444444444",
+      "started_at": "2026-11-29T22:10:00Z"
+    },
+    "target_branch": "main",
+    "version": "v-8"
+  },
+  "live": {
+    "live_target": {
+      "state": "none"
+    }
+  },
+  "verification": null,
+  "findings": null,
+  "model": {
+    "connection": {
+      "kind": "gateway",
+      "gateway_addr": "localhost:8090"
+    }
+  }
+}

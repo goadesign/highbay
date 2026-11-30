@@ -1,7 +1,11 @@
 // parse.ts checks one Studio lifecycle fixture against the server's contract.
 // A fixture is what the server returns about one moment of a change: its
-// Studio snapshot, its Change Card and build when there are any, and the
-// team. The fixture set (index.ts) and the Studio test page both read
+// Studio snapshot, its Change Card and build when there are any, the team,
+// and the workspace around it (the list of changes, the live target, the
+// verification, the Tester's findings and the model) when the page has
+// it. The recorded part and the workspace are kept in separate files
+// (<name>.json and <name>.workspace.json); whoever reads a fixture joins
+// them under "workspace", null when the fixture has no workspace file. The fixture set (index.ts) and the Studio test page both read
 // fixtures through here, so a fixture that drifts from the contract fails
 // the same way everywhere.
 
@@ -12,10 +16,16 @@ import {
   type TeamSnapshot,
   isChangeBuild,
   isChangeCardResult,
+  isChangeList,
+  isLiveTargetStatus,
+  isModelConnection,
   isPlainObject,
   isStudioSnapshotResult,
   isTeamSnapshot,
+  isTestFindings,
+  isVerificationReviewResult,
 } from "../types";
+import type { StudioWorkspace } from "../studio/studio-model";
 
 // StudioLifecycleFixture is one checked fixture.
 export interface StudioLifecycleFixture {
@@ -24,6 +34,7 @@ export interface StudioLifecycleFixture {
   readonly change: ChangeCardResult | null;
   readonly build: ChangeBuild | null;
   readonly team: TeamSnapshot;
+  readonly workspace: StudioWorkspace | null;
 }
 
 // parseStudioFixture returns raw as a fixture, or throws naming the part
@@ -50,5 +61,31 @@ export function parseStudioFixture(name: string, raw: unknown): StudioLifecycleF
     change: raw.change,
     build: raw.build,
     team: raw.team,
+    workspace: raw.workspace === null ? null : parseWorkspace(name, raw.workspace),
   };
+}
+
+// parseWorkspace returns raw as a workspace, or throws naming the part that
+// does not match the contract.
+function parseWorkspace(name: string, raw: unknown): StudioWorkspace {
+  if (!isPlainObject(raw)) {
+    throw new Error(`Invalid Studio fixture ${name}: workspace must be an object or null`);
+  }
+  const { changes, live, verification, findings, model } = raw;
+  if (!isChangeList(changes)) {
+    throw new Error(`Invalid Studio fixture ${name}: workspace.changes failed schema validation`);
+  }
+  if (live !== null && !isLiveTargetStatus(live)) {
+    throw new Error(`Invalid Studio fixture ${name}: workspace.live failed schema validation`);
+  }
+  if (verification !== null && !isVerificationReviewResult(verification)) {
+    throw new Error(`Invalid Studio fixture ${name}: workspace.verification failed schema validation`);
+  }
+  if (findings !== null && !isTestFindings(findings)) {
+    throw new Error(`Invalid Studio fixture ${name}: workspace.findings failed schema validation`);
+  }
+  if (model !== null && !isModelConnection(model)) {
+    throw new Error(`Invalid Studio fixture ${name}: workspace.model failed schema validation`);
+  }
+  return { changes, live, verification, findings, model };
 }

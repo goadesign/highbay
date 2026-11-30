@@ -35,6 +35,7 @@ function load(entry) {
 const model = load("src/studio/studio-model.ts");
 const layout = load("src/studio/stage-layout.ts");
 const builds = load("src/studio/build-overlays.ts");
+const changesModel = load("src/studio/changes-model.ts");
 const { STUDIO_FIXTURES } = load("src/fixtures/index.ts");
 
 // fixture returns a copy of the named fixture that a test may change.
@@ -436,4 +437,47 @@ test("the Tester's tests are said in plain words, and not at all when the build 
     words({ state: "could_not_run", checked_at: "", reason: "the module does not build", step: "build" }),
     "The Tester's tests could not be checked: the module does not build"
   );
+});
+
+test("the Workstreams drawer groups the changes: built, queued in order, waiting, agreed", () => {
+  const { workspace } = fixture("7_building_slices");
+  const groups = changesModel.changeGroups(workspace.changes);
+  assert.deepEqual(
+    [groups.building?.changeId, groups.building?.startedAt],
+    ["chg-incidents", "2026-11-29T22:00:00Z"]
+  );
+  assert.deepEqual(groups.queued.map((row) => [row.changeId, row.error !== undefined]), [
+    ["chg-runbook-links", false],
+    ["chg-pager-escalation", true],
+  ]);
+  assert.deepEqual(groups.waiting.map((row) => row.changeId), ["chg-status-page"]);
+  assert.deepEqual(groups.agreed.map((row) => [row.changeId, row.verification]), [["chg-slo-burn", "Verified"]]);
+  // A change appears once, and an outdated verification says so.
+  const list = structuredClone(workspace.changes);
+  list.build_queue.push({ change_id: "chg-incidents", request_revision: "3".repeat(64) });
+  list.changes.find((change) => change.change_id === "chg-slo-burn").latest_verification.inputs_current = false;
+  const again = changesModel.changeGroups(list);
+  assert.equal(again.queued.length, 2);
+  assert.equal(again.agreed[0].verification, "Verified (outdated)");
+  // No open build, and a queue naming a change the list lacks.
+  delete list.open_build;
+  list.build_queue = [{ change_id: "chg-gone", request_revision: "9".repeat(64) }];
+  const bare = changesModel.changeGroups(list);
+  assert.equal(bare.building, undefined);
+  assert.deepEqual(bare.queued.map((row) => [row.changeId, row.summary]), [["chg-gone", "chg-gone"]]);
+});
+
+test("a queued change moves one place at a time and not past the ends", () => {
+  const queue = ["a", "b", "c"];
+  assert.deepEqual(changesModel.moved(queue, 1, -1), ["b", "a", "c"]);
+  assert.deepEqual(changesModel.moved(queue, 1, 1), ["a", "c", "b"]);
+  assert.equal(changesModel.moved(queue, 0, -1), undefined);
+  assert.equal(changesModel.moved(queue, 2, 1), undefined);
+  assert.equal(changesModel.moved(queue, -1, 1), undefined);
+  assert.deepEqual(queue, ["a", "b", "c"], "the queue given is left as it is");
+});
+
+test("a fixture's workspace is checked against the contract", () => {
+  assert.equal(fixture("6_ready_to_agree").workspace, null);
+  assert.ok(fixture("7_building_slices").workspace.changes.build_queue.length > 0);
 });

@@ -62,8 +62,9 @@ type (
 	// still draws once its decision is answered; whether an option whose
 	// only change has no place on the diagram offers to show it; for a
 	// change being built, its services and those checked, what the build
-	// banner says and how many marks the bands and the diagram carry; and
-	// what failed on the page.
+	// banner says and how many marks the bands and the diagram carry; what
+	// the Workstreams drawer listed and handed to the page; and what failed
+	// on the page.
 	studioFrameStage struct {
 		Kept struct {
 			Own                string `json:"own"`
@@ -84,7 +85,14 @@ type (
 		} `json:"layout"`
 		Released   int  `json:"released"`
 		Unshowable bool `json:"unshowable"`
-		Build      struct {
+		Drawer     struct {
+			TookKeyboard bool           `json:"took_keyboard"`
+			Groups       map[string]int `json:"groups"`
+			Handed       []string       `json:"handed"`
+			Closed       bool           `json:"closed"`
+			KeyboardBack bool           `json:"keyboard_back"`
+		} `json:"drawer"`
+		Build struct {
 			Services      int    `json:"services"`
 			Checked       int    `json:"checked"`
 			Banner        string `json:"banner"`
@@ -790,6 +798,23 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 		assert.Equal(t, 1, stage.Layout.Handed, "requests to write the layout handed to the page")
 		assert.Zero(t, stage.Released, "a held preview stays once its decision is answered")
 		assert.False(t, stage.Unshowable, "an option that draws nothing offers to show it on the diagram")
+		// The Workstreams drawer lists each change once in its group and hands
+		// the page the queue in its new order, the pause, and the build to
+		// stop, named by when it started.
+		assert.True(t, stage.Drawer.TookKeyboard, "the Workstreams drawer does not take the keyboard")
+		assert.Equal(t, map[string]int{
+			"Being built":                1,
+			"Queued to build":            2,
+			"Waiting for your agreement": 1,
+			"Agreed":                     1,
+		}, stage.Drawer.Groups)
+		assert.Equal(t, []string{
+			"queue:chg-pager-escalation,chg-runbook-links",
+			"paused:true",
+			"drop:chg-incidents:2026-11-29T22:00:00Z",
+		}, stage.Drawer.Handed)
+		assert.True(t, stage.Drawer.Closed, "Escape leaves the Workstreams drawer open")
+		assert.True(t, stage.Drawer.KeyboardBack, "the keyboard does not go back to the Workstreams button")
 		// A change being built marks each service with its slice.
 		require.Positive(t, stage.Build.Services, "the building fixture has no slice")
 		assert.Contains(t, stage.Build.Banner, fmt.Sprintf("%d of %d services built and checked", stage.Build.Checked, stage.Build.Services))

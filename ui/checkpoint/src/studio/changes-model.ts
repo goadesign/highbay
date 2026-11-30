@@ -1,0 +1,86 @@
+// changes-model.ts sorts the project's changes for the Workstreams drawer:
+// the change being built, the changes queued to be built in queue order,
+// the changes waiting for the user's agreement, and the changes agreed and
+// not queued, with where each one's latest verification stands. It reads
+// the list the server returned (list_changes) and invents nothing. Nothing
+// here draws.
+
+import type { ChangeList, ChangeListItem, LatestVerificationItem } from "../types";
+
+// ChangeRow is one change as the drawer lists it.
+export interface ChangeRow {
+  readonly changeId: string;
+  readonly summary: string;
+  // error is why the queue could not start building this change, if it
+  // could not.
+  readonly error?: string;
+  // verification says where the latest verification stands, if there was
+  // one.
+  readonly verification?: string;
+}
+
+// ChangeGroups are the changes of the project in the drawer's groups.
+export interface ChangeGroups {
+  // building is the change being built, with when its build started (the
+  // build is named by both when it is stopped).
+  readonly building?: ChangeRow & { readonly startedAt: string };
+  readonly queued: readonly ChangeRow[];
+  readonly waiting: readonly ChangeRow[];
+  readonly agreed: readonly ChangeRow[];
+}
+
+// changeGroups sorts the changes of the list. A change appears once: the
+// open build first, then the queue in its order, then by its status. A
+// change the queue or the open build names but the list does not is shown
+// by its ID.
+export function changeGroups(list: ChangeList): ChangeGroups {
+  const byId = new Map(list.changes.map((change) => [change.change_id, change]));
+  const row = (changeId: string): ChangeRow => {
+    const change = byId.get(changeId);
+    return {
+      changeId,
+      summary: change?.summary ?? changeId,
+      verification: change?.latest_verification === undefined ? undefined : verificationWords(change.latest_verification),
+    };
+  };
+  const shown = new Set<string>();
+  const open = list.open_build;
+  const building = open === undefined ? undefined : { ...row(open.change_id), startedAt: open.started_at };
+  if (open !== undefined) {
+    shown.add(open.change_id);
+  }
+  const queued = list.build_queue
+    .filter((item) => !shown.has(item.change_id))
+    .map((item) => {
+      shown.add(item.change_id);
+      return item.last_error === undefined ? row(item.change_id) : { ...row(item.change_id), error: item.last_error };
+    });
+  const rest = list.changes.filter((change) => !shown.has(change.change_id));
+  const of = (status: ChangeListItem["status"]) =>
+    rest.filter((change) => change.status === status).map((change) => row(change.change_id));
+  return { building, queued, waiting: of("needs_confirmation"), agreed: of("confirmed") };
+}
+
+// moved returns the queue with the change at index moved by step (-1 up,
+// +1 down), or undefined when it cannot move that way.
+export function moved(queue: readonly string[], index: number, step: -1 | 1): string[] | undefined {
+  const to = index + step;
+  if (index < 0 || index >= queue.length || to < 0 || to >= queue.length) {
+    return undefined;
+  }
+  const next = [...queue];
+  [next[index], next[to]] = [next[to], next[index]];
+  return next;
+}
+
+// verificationWords says where a verification stands; an outdated one says
+// so.
+function verificationWords(verification: LatestVerificationItem): string {
+  const words = {
+    running: "Being verified",
+    passed: "Verified",
+    failed: "Verification failed",
+    not_completed: "Verification did not complete",
+  }[verification.state];
+  return verification.inputs_current ? words : words + " (outdated)";
+}

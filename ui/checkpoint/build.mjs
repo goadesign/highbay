@@ -795,7 +795,9 @@ export function verifyVendoredModelViewer(viewerDir = vendorViewerDir, goMod = g
 }
 
 // verifyStudioFixtures checks every JSON file in ui/checkpoint/src/fixtures/
-// against the generated closed Zod validators in ui/checkpoint/src/types.ts.
+// against the generated closed Zod validators in ui/checkpoint/src/types.ts:
+// a recorded fixture (<name>.json) part by part, and a workspace file
+// (<name>.workspace.json) part by part, each beside its recorded fixture.
 async function verifyStudioFixtures() {
   if (!fs.existsSync(goModPath)) {
     return;
@@ -847,9 +849,41 @@ async function verifyStudioFixtures() {
     }
   )(mod.exports, req, mod);
 
-  const { isStudioSnapshotResult, isChangeCardResult, isChangeBuild, isTeamSnapshot } = mod.exports;
+  const {
+    isStudioSnapshotResult,
+    isChangeCardResult,
+    isChangeBuild,
+    isTeamSnapshot,
+    isChangeList,
+    isLiveTargetStatus,
+    isVerificationReviewResult,
+    isTestFindings,
+    isModelConnection,
+  } = mod.exports;
   for (const file of jsonFiles) {
     const parsed = JSON.parse(fs.readFileSync(path.join(fixturesDir, file), "utf8"));
+    if (file.endsWith(".workspace.json")) {
+      if (!jsonFiles.includes(file.replace(/\.workspace\.json$/, ".json"))) {
+        throw new Error(`Fixture ${file} has no recorded fixture beside it`);
+      }
+      const parts = [
+        ["changes", isChangeList, false],
+        ["live", isLiveTargetStatus, true],
+        ["verification", isVerificationReviewResult, true],
+        ["findings", isTestFindings, true],
+        ["model", isModelConnection, true],
+      ];
+      const extra = Object.keys(parsed).filter((key) => !parts.some(([name]) => name === key));
+      if (extra.length > 0) {
+        throw new Error(`Fixture ${file} has unknown parts: ${extra.join(", ")}`);
+      }
+      for (const [name, valid, nullable] of parts) {
+        if (!(name in parsed) || (parsed[name] === null ? !nullable : !valid(parsed[name]))) {
+          throw new Error(`Fixture ${file} failed ${name} validation`);
+        }
+      }
+      continue;
+    }
     if (!isStudioSnapshotResult(parsed.studio)) {
       throw new Error(`Fixture ${file} failed isStudioSnapshotResult validation`);
     }

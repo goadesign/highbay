@@ -1,0 +1,230 @@
+// workstreams.tsx renders the Workstreams drawer of the Studio: every change
+// of the project, grouped as changes-model.ts groups them, with what the
+// user can do from here: open a change, start a new one, reorder or pause
+// the build queue, take a change out of the queue, and stop the build under
+// way after saying what stopping does. The drawer hands each request to the
+// page; it changes nothing itself.
+
+import React, { useEffect, useId, useRef, useState } from "react";
+import type { ChangeList } from "../types";
+import { Button } from "../components/shadcn";
+import { type ChangeRow, changeGroups, moved } from "./changes-model";
+
+// WorkstreamsProps gives the drawer the project's changes, the change on
+// screen, and the page's handlers. A handler may return a promise: the
+// drawer then says the request is being sent until it settles, and says the
+// reason when it is rejected.
+export interface WorkstreamsProps {
+  // changes is the project's list of changes, null until the page has it.
+  changes: ChangeList | null;
+  // currentChangeId is the change the Studio shows, null for the design in
+  // the repository.
+  currentChangeId: string | null;
+  onClose: () => void;
+  onOpenChange?: (changeId: string) => void;
+  onNewChange?: () => void;
+  // onSetBuildQueue receives the queue in its new order.
+  onSetBuildQueue?: (changeIds: string[]) => Promise<void> | void;
+  onSetBuildPaused?: (paused: boolean) => Promise<void> | void;
+  // onDropBuild receives the change being built and when its build started.
+  onDropBuild?: (changeId: string, startedAt: string) => Promise<void> | void;
+}
+
+// Workstreams renders the drawer.
+export function Workstreams({
+  changes,
+  currentChangeId,
+  onClose,
+  onOpenChange,
+  onNewChange,
+  onSetBuildQueue,
+  onSetBuildPaused,
+  onDropBuild,
+}: WorkstreamsProps) {
+  const titleId = useId();
+  const drawer = useRef<HTMLElement>(null);
+  // sending names the request under way; failure is why the last one failed.
+  const [sending, setSending] = useState<string | undefined>(undefined);
+  const [failure, setFailure] = useState<string | undefined>(undefined);
+  // stopping is true while the user confirms stopping the build.
+  const [stopping, setStopping] = useState(false);
+  useEffect(() => {
+    drawer.current?.focus();
+  }, []);
+
+  // send runs one request and records how it went.
+  const send = async (name: string, request: () => Promise<void> | void) => {
+    setSending(name);
+    setFailure(undefined);
+    try {
+      await request();
+    } catch (problem) {
+      setFailure(problem instanceof Error ? problem.message : String(problem));
+    } finally {
+      setSending(undefined);
+    }
+  };
+
+  const groups = changes === null ? undefined : changeGroups(changes);
+  const queue = changes?.build_queue.map((item) => item.change_id) ?? [];
+  // row renders one change, with the actions given.
+  const row = (change: ChangeRow, actions?: React.ReactNode) => (
+    <li key={change.changeId} className="studio-change" data-change-id={change.changeId}>
+      <span className="studio-change-summary">
+        {change.changeId === currentChangeId || onOpenChange === undefined ? (
+          change.summary
+        ) : (
+          <button type="button" className="studio-change-open" onClick={() => onOpenChange(change.changeId)}>
+            {change.summary}
+          </button>
+        )}
+        {change.changeId === currentChangeId && <span className="studio-change-current"> · shown</span>}
+      </span>
+      {change.verification !== undefined && <span className="studio-change-detail">{change.verification}</span>}
+      {change.error !== undefined && <span className="studio-change-error">{change.error}</span>}
+      {actions !== undefined && <span className="studio-change-actions">{actions}</span>}
+    </li>
+  );
+
+  return (
+    <section
+      className="studio-drawer studio-workstreams-drawer"
+      aria-labelledby={titleId}
+      ref={drawer}
+      tabIndex={-1}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          onClose();
+        }
+      }}
+    >
+      <div className="studio-drawer-head">
+        <h2 id={titleId} className="studio-drawer-title">
+          Changes
+        </h2>
+        {onNewChange !== undefined && (
+          <Button className="studio-new-change" onClick={onNewChange}>
+            + New change
+          </Button>
+        )}
+        <Button variant="ghost" className="studio-drawer-close" onClick={onClose}>
+          Close
+        </Button>
+      </div>
+      {sending !== undefined && (
+        <p className="studio-drawer-status" role="status">
+          {sending}…
+        </p>
+      )}
+      {failure !== undefined && (
+        <p className="studio-drawer-failure" role="alert">
+          That did not go through: {failure}
+        </p>
+      )}
+      {groups === undefined ? (
+        <p className="studio-empty">The list of changes is not loaded yet.</p>
+      ) : (
+        <>
+          {groups.building !== undefined && (
+            <Group title="Being built">
+              {row(
+                groups.building,
+                onDropBuild === undefined ? undefined : stopping ? (
+                  <span className="studio-stop-confirm" role="group" aria-label="Stop the build?">
+                    <span>Highbay stops building this change and starts the next one in the queue.</span>
+                    <Button
+                      className="studio-stop-build"
+                      disabled={sending !== undefined}
+                      onClick={() => {
+                        const building = groups.building;
+                        setStopping(false);
+                        if (building !== undefined) {
+                          void send("Stopping the build", () => onDropBuild(building.changeId, building.startedAt));
+                        }
+                      }}
+                    >
+                      Stop the build
+                    </Button>
+                    <Button variant="ghost" onClick={() => setStopping(false)}>
+                      Keep building
+                    </Button>
+                  </span>
+                ) : (
+                  <Button className="studio-stop-ask" variant="ghost" onClick={() => setStopping(true)}>
+                    Stop build…
+                  </Button>
+                )
+              )}
+            </Group>
+          )}
+          {(groups.queued.length > 0 || changes?.build_paused === true) && (
+            <Group
+              title={changes?.build_paused === true ? "Queued to build · paused" : "Queued to build"}
+              action={
+                onSetBuildPaused === undefined || changes === null ? undefined : (
+                  <Button
+                    className="studio-queue-pause"
+                    disabled={sending !== undefined}
+                    onClick={() =>
+                      void send(changes.build_paused ? "Resuming the queue" : "Pausing the queue", () =>
+                        onSetBuildPaused(!changes.build_paused)
+                      )
+                    }
+                  >
+                    {changes.build_paused ? "Resume the queue" : "Pause the queue"}
+                  </Button>
+                )
+              }
+            >
+              {groups.queued.map((change) => {
+                const index = queue.indexOf(change.changeId);
+                const reorder = (next: string[] | undefined, words: string) =>
+                  next === undefined || onSetBuildQueue === undefined
+                    ? undefined
+                    : () => void send(words, () => onSetBuildQueue(next));
+                const up = reorder(moved(queue, index, -1), "Moving it up");
+                const down = reorder(moved(queue, index, 1), "Moving it down");
+                const out = reorder(
+                  queue.filter((id) => id !== change.changeId),
+                  "Taking it out of the queue"
+                );
+                return row(
+                  change,
+                  onSetBuildQueue === undefined ? undefined : (
+                    <>
+                      <Button variant="ghost" aria-label={"Move up: " + change.summary} disabled={up === undefined || sending !== undefined} onClick={up}>
+                        ↑
+                      </Button>
+                      <Button variant="ghost" aria-label={"Move down: " + change.summary} disabled={down === undefined || sending !== undefined} onClick={down}>
+                        ↓
+                      </Button>
+                      <Button variant="ghost" className="studio-queue-out" disabled={sending !== undefined} onClick={out}>
+                        Take out
+                      </Button>
+                    </>
+                  )
+                );
+              })}
+            </Group>
+          )}
+          {groups.waiting.length > 0 && <Group title="Waiting for your agreement">{groups.waiting.map((change) => row(change))}</Group>}
+          {groups.agreed.length > 0 && <Group title="Agreed">{groups.agreed.map((change) => row(change))}</Group>}
+        </>
+      )}
+    </section>
+  );
+}
+
+// Group is one titled list of the drawer, with an action beside its title.
+function Group({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="studio-change-group">
+      <div className="studio-change-group-head">
+        <h3 className="studio-change-group-title">{title}</h3>
+        {action}
+      </div>
+      <ul className="studio-changes">{children}</ul>
+    </div>
+  );
+}

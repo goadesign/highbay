@@ -78,7 +78,11 @@ const studioProto: StudioProto = {
           subject={subject}
           projectName="incidents"
           onPrimaryAction={(action) => actions.push("primary:" + action.kind)}
-          onOpenWorkstreams={() => actions.push("workstreams")}
+          onOpenChange={(changeId) => actions.push("open:" + changeId)}
+          onNewChange={() => actions.push("new-change")}
+          onSetBuildQueue={(changeIds) => handed("queue:" + changeIds.join(","))}
+          onSetBuildPaused={(paused) => handed("paused:" + paused)}
+          onDropBuild={(changeId, startedAt) => handed("drop:" + changeId + ":" + startedAt)}
           onStartChange={(goal) => actions.push("start:" + goal)}
           onAnswerDecision={(decision, answer) => handed("answer:" + decision.key + ":" + answer)}
           onGesture={(gesture) =>
