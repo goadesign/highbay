@@ -33,6 +33,16 @@ import (
 )
 
 type (
+	// programOutput identifies files and the exact Go module used by the
+	// compiler. Collection runs before the staging directories are removed.
+	programOutput struct {
+		stateDir  string
+		targetDir string
+		// moduleEnv allows Go to resolve SDK imports after generation using
+		// the same operator settings as the initial design dependency load.
+		moduleEnv []string
+	}
+
 	// programExecution supplies a harness's arguments and execution requirements.
 	programExecution struct {
 		// args names the compiler's operation and its result files in stateDir.
@@ -102,6 +112,8 @@ type (
 		genhighbay.StudioMethodSummaryItem
 		// GoaMethod names the declaration behind the displayed operation.
 		GoaMethod string
+		// HTTPClientBlocker explains which mounted contract the C4 wrapper cannot call.
+		HTTPClientBlocker string
 	}
 
 	// evaluatedStoryLayer carries the evaluated Story and Pulse rows. Empty
@@ -441,10 +453,17 @@ func generate(
 	resolveProtobuf func(context.Context) (string, error),
 ) (map[string][]byte, error) {
 	var out map[string][]byte
-	studioDiagram := slices.Contains(authoredDesignPatterns(files, "."), "./diagram/...")
+	patterns := authoredDesignPatterns(files, ".")
+	studioDiagram := slices.Contains(patterns, "./diagram/...")
+	studioServices := slices.ContainsFunc(patterns, func(pattern string) bool {
+		return strings.HasPrefix(pattern, "./services/")
+	})
 	_, err := runProgram(ctx, files, workDir, buildCacheDir,
 		func(loaded map[string]bool) map[string]string {
-			return generateProgram(HasAcceptancePackage(files), studioDiagram && loaded[harnessModelModule])
+			model := studioDiagram && loaded[harnessModelModule]
+			return generateProgram(HasAcceptancePackage(files), studioGeneration{
+				model: model, clients: model && studioServices, pulse: loaded[harnessStoryModule],
+			})
 		},
 		programExecution{
 			args: func(stateDir string) []string {
@@ -453,10 +472,13 @@ func generate(
 			isGeneration:    true,
 			resolveProtobuf: resolveProtobuf,
 		},
-		func(stateDir string) error {
+		func(output programOutput) error {
 			var err error
-			out, err = readSources(stateDir)
-			return err
+			out, err = readSources(output.stateDir)
+			if err != nil {
+				return err
+			}
+			return collectExternalMocks(ctx, output, out)
 		})
 	return out, err
 }
@@ -592,8 +614,8 @@ func evaluateWithMatrix(
 				return []string{"-out", filepath.Join(stateDir, "evaluated.json")}
 			},
 		},
-		func(stateDir string) error {
-			rawJSON, err := os.ReadFile(filepath.Join(stateDir, "evaluated.json"))
+		func(output programOutput) error {
+			rawJSON, err := os.ReadFile(filepath.Join(output.stateDir, "evaluated.json"))
 			if err != nil {
 				return fmt.Errorf("read evaluated design output: %w", err)
 			}
@@ -618,7 +640,7 @@ func evaluateWithMatrix(
 func runProgram(
 	ctx context.Context, files map[string]string, workDir, buildCacheDir string,
 	program harnessProgram,
-	execution programExecution, collect func(stateDir string) error,
+	execution programExecution, collect func(programOutput) error,
 ) (_ map[string]string, err error) {
 	if buildCacheDir == "" {
 		buildCacheDir = filepath.Join(workDir, "gocache")
@@ -793,7 +815,14 @@ func runProgram(
 		}
 	}
 	phase = "reading the generated output"
-	return deps, collect(stateDir)
+	output := programOutput{stateDir: stateDir, targetDir: targetDir}
+	if execution.isGeneration {
+		output.moduleEnv = append(goEnv(),
+			"PATH="+filepath.Join(tc.goroot, "bin"), "GOROOT="+tc.goroot,
+			"GOMODCACHE="+tc.modCache, "GOCACHE="+buildCacheDir, "GOENV=off",
+		)
+	}
+	return deps, collect(output)
 }
 
 // generatorEnv lets Goa locate the Go tool and the selected protobuf

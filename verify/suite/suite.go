@@ -18,8 +18,8 @@
 //
 //   - suite --live --artifact name=path ... pins the binaries, calls Live
 //     with the key in the HIGHBAY_LIVE_TARGET_KEY environment variable, prints
-//     one JSON line {"url": "http://127.0.0.1:<port>"} once the candidate is
-//     listening, and serves until SIGINT or SIGTERM or until the target
+//     one LiveReady JSON line once the candidate is listening, and serves
+//     until SIGINT or SIGTERM or until the target
 //     ends. It exits 0 when it was asked to stop and the target and pinned
 //     binaries were cleaned up, and 2 otherwise. A suite without Live
 //     rejects --live with ExitError and changes nothing else.
@@ -45,6 +45,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 
@@ -70,12 +71,12 @@ type (
 		// and its scenarios' IDs and tags are read; its scenarios never run,
 		// so it needs no binaries and builds no runtime state.
 		Declare func() (eval.Suite, error)
-		// Suite returns the generated eval.Suite whose scenarios run the given
-		// pinned binaries, keyed by name. pinned holds exactly Binaries. The
-		// verifier rejects a report naming a scenario Declare did not
-		// declare, counts a declared scenario the report omits as not run,
-		// and reads holdout tags from Declare alone.
-		Suite func(pinned map[string]candidate.Artifact) (eval.Suite, error)
+		// Suite starts the run's shared resources and returns the generated
+		// suite for the given pinned binaries. A successful call transfers
+		// ownership through close, which stops those resources before the pins
+		// are removed. On failure Suite releases anything it started. The
+		// verifier matches scenario identity and holdout tags against Declare.
+		Suite func(ctx context.Context, pinned map[string]candidate.Artifact) (eval.Suite, func() error, error)
 		// Live, when set, starts the given pinned binaries the way a scenario
 		// does, for interactive use, and returns once the candidate is
 		// listening. key is the credential the candidate must require on its
@@ -89,19 +90,15 @@ type (
 
 	// LiveTarget is a running candidate started by Command.Live.
 	LiveTarget struct {
-		// URL is the candidate's loopback HTTP origin, such as
-		// http://127.0.0.1:8080.
+		// URL is the candidate system's entry point on IPv4 loopback.
 		URL string
+		// Services lists the system's ready services and available prompts by key.
+		// A single-binary evaluator may omit this field during the Studio cutover.
+		Services map[string]LiveService
 		// Done delivers once, after every process Live started has exited:
 		// nil when they stopped because ctx was canceled, otherwise why the
 		// target ended.
 		Done <-chan error
-	}
-
-	// liveReady is the one line --live prints when its target listens.
-	liveReady struct {
-		// URL is LiveTarget.URL.
-		URL string `json:"url"`
 	}
 
 	// Declaration is what a suite prints for --describe and what the
@@ -268,10 +265,14 @@ func run(ctx context.Context, c Command, artifacts, scenarios, tags []string) (_
 		}
 		pinned[name] = a
 	}
-	s, err := c.Suite(pinned)
+	s, closeSuite, err := c.Suite(ctx, pinned)
 	if err != nil {
 		return nil, err
 	}
+	if closeSuite == nil {
+		return nil, errors.New("the suite returned no runtime close function")
+	}
+	defer func() { err = errors.Join(err, closeSuite()) }()
 	runner, err := eval.NewRunner(nil, eval.RunnerConfig{MaxConcurrency: c.MaxConcurrency})
 	if err != nil {
 		return nil, err
@@ -328,11 +329,12 @@ func runLive(ctx context.Context, c Command, artifacts []string, key string, std
 	// From here Live's processes may use the store, so it is removed only
 	// after Done reports that they have exited.
 	defer func() { err = errors.Join(err, candidate.RemoveStore(store)) }()
-	if err := checkLiveURL(target.URL); err != nil {
+	ready := LiveReady{URL: target.URL, Services: target.Services}
+	if err := validateReadyBinaries(ready, c.Binaries); err != nil {
 		cancel()
 		return errors.Join(err, <-target.Done)
 	}
-	if err := json.NewEncoder(stdout).Encode(liveReady{URL: target.URL}); err != nil {
+	if err := json.NewEncoder(stdout).Encode(ready); err != nil {
 		cancel()
 		return errors.Join(fmt.Errorf("print ready line: %w", err), <-target.Done)
 	}
@@ -359,15 +361,19 @@ func runLive(ctx context.Context, c Command, artifacts []string, key string, std
 	}
 }
 
-// checkLiveURL requires an http origin on the IPv4 loopback address, so the
-// live target Highbay links to is a service on this computer.
-func checkLiveURL(raw string) error {
+// parseLiveOrigin accepts only an IPv4 loopback HTTP origin with a usable
+// port. Both live links and authenticated requests stay on this computer.
+func parseLiveOrigin(raw string) (*url.URL, error) {
 	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "http" || u.Hostname() != "127.0.0.1" || u.Port() == "" ||
-		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
-		return fmt.Errorf("live target URL %q is not an http://127.0.0.1:<port> origin", raw)
+	if err == nil {
+		port, portErr := strconv.ParseUint(u.Port(), 10, 16)
+		if u.Scheme == "http" && u.Hostname() == "127.0.0.1" && portErr == nil && port != 0 &&
+			(u.Path == "" || u.Path == "/") && u.RawPath == "" && !u.ForceQuery && u.RawQuery == "" &&
+			u.Fragment == "" && u.User == nil {
+			return u, nil
+		}
 	}
-	return nil
+	return nil, fmt.Errorf("live target URL %q is not an http://127.0.0.1:<port> origin", raw)
 }
 
 // parseArtifacts maps --artifact name=path flags and requires exactly the

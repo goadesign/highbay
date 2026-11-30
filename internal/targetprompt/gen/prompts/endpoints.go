@@ -17,6 +17,7 @@ import (
 
 // Endpoints wraps the "prompts" service endpoints.
 type Endpoints struct {
+	ListPrompts    goa.Endpoint
 	OverridePrompt goa.Endpoint
 }
 
@@ -25,13 +26,34 @@ func NewEndpoints(s Service) *Endpoints {
 	// Casting service to Auther interface
 	a := s.(Auther)
 	return &Endpoints{
+		ListPrompts:    NewListPromptsEndpoint(s, a.APIKeyAuth),
 		OverridePrompt: NewOverridePromptEndpoint(s, a.APIKeyAuth),
 	}
 }
 
 // Use applies the given middleware to all the "prompts" service endpoints.
 func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
+	e.ListPrompts = m(e.ListPrompts)
 	e.OverridePrompt = m(e.OverridePrompt)
+}
+
+// NewListPromptsEndpoint returns an endpoint function that calls the method
+// "list_prompts" of service "prompts".
+func NewListPromptsEndpoint(s Service, authAPIKeyFn security.AuthAPIKeyFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ListPromptsPayload)
+		var err error
+		sc := security.APIKeyScheme{
+			Name:           "live_key",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		ctx, err = authAPIKeyFn(ctx, string(p.Key), &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ListPrompts(ctx, p)
+	}
 }
 
 // NewOverridePromptEndpoint returns an endpoint function that calls the method

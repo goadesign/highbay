@@ -1,8 +1,6 @@
-// studio-outlines.tsx renders, as text, what the Studio stage shows for the
-// System (C4) and Design Doc views: the services of the design with what
-// each one owns and exposes, and its design documents. These outlines are
-// the keyboard and screen-reader reading of the design; the C4 diagram is
-// drawn beside the first by a later component.
+// studio-outlines.tsx renders, as text, the services of the design with what
+// each one owns and exposes. It is the keyboard and screen-reader reading of
+// the system's diagram, which the System (C4) view draws above it.
 
 import React from "react";
 import type { StudioServiceContractItem, StudioSnapshotResult } from "../types";
@@ -22,9 +20,17 @@ export interface OutlineProps {
   studio: StudioSnapshotResult;
 }
 
+// SystemOutlineProps adds what opening a service of the list does.
+export interface SystemOutlineProps extends OutlineProps {
+  // onOpen makes the title of each service a button. It receives the key of
+  // the service on the diagram and the button, to give the keyboard back to
+  // when what it opened closes.
+  onOpen?: (key: string, opener: HTMLElement) => void;
+}
+
 // SystemOutline lists the services of the design with how each is reached,
 // the state it owns, and what it exposes and exchanges with the others.
-export function SystemOutline({ studio }: OutlineProps) {
+export function SystemOutline({ studio, onOpen }: SystemOutlineProps) {
   if (studio.service_contracts.length === 0) {
     return (
       <p className="studio-empty">
@@ -37,15 +43,22 @@ export function SystemOutline({ studio }: OutlineProps) {
   return (
     <ul className="studio-services">
       {studio.service_contracts.map((contract) => (
-        <ServiceOutline key={contract.service_key} contract={contract} />
+        <ServiceOutline key={contract.service_key} contract={contract} onOpen={onOpen} />
       ))}
     </ul>
   );
 }
 
 // ServiceOutline renders one service: its title, transports, description and
-// the counts of what its contract holds.
-function ServiceOutline({ contract }: { contract: StudioServiceContractItem }) {
+// the counts of what its contract holds. With onOpen the title is a button
+// that opens the service's contract.
+function ServiceOutline({
+  contract,
+  onOpen,
+}: {
+  contract: StudioServiceContractItem;
+  onOpen?: (key: string, opener: HTMLElement) => void;
+}) {
   const facts: string[] = [];
   count(facts, contract.methods.length, "method", "methods");
   count(facts, contract.agents.length, "agent", "agents");
@@ -58,7 +71,19 @@ function ServiceOutline({ contract }: { contract: StudioServiceContractItem }) {
   return (
     <li className="studio-service" data-service-key={contract.service_key}>
       <div className="studio-service-head">
-        <h3 className="studio-service-title">{contract.title}</h3>
+        <h3 className="studio-service-title">
+          {onOpen === undefined ? (
+            contract.title
+          ) : (
+            <button
+              type="button"
+              className="studio-service-open"
+              onClick={(event) => onOpen(contract.container_key ?? contract.service_key, event.currentTarget)}
+            >
+              {contract.title}
+            </button>
+          )}
+        </h3>
         {contract.transports.map((transport) => (
           <Badge key={transport} variant="outline">
             {TRANSPORT_LABELS[transport] ?? transport}
@@ -80,34 +105,4 @@ function count(facts: string[], n: number, singular: string, plural: string): vo
   if (n > 0) {
     facts.push(n + " " + (n === 1 ? singular : plural));
   }
-}
-
-// DesignDocOutline lists the design documents of the system: the index, one
-// specification per service, and one record per decision. A service without
-// its specification is listed as pending.
-export function DesignDocOutline({ studio }: OutlineProps) {
-  const docs = studio.design_docs;
-  const pending = studio.service_contracts.filter((contract) => contract.doc_file === undefined);
-  if (docs.files.length === 0 && pending.length === 0) {
-    return (
-      <p className="studio-empty">
-        No design document is written yet. The Architect writes one per service once the services are drafted.
-      </p>
-    );
-  }
-  return (
-    <ul className="studio-docs">
-      {docs.files.map((file) => (
-        <li key={file} className="studio-doc">
-          <code>{file}</code>
-        </li>
-      ))}
-      {pending.map((contract) => (
-        <li key={contract.service_key} className="studio-doc" data-pending="true">
-          <code>{"docs/design/" + contract.service_key + ".md"}</code>
-          <Badge variant="outline">Being written</Badge>
-        </li>
-      ))}
-    </ul>
-  );
 }

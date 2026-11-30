@@ -595,7 +595,7 @@ func buildStepCue(
 			unbound = true
 		}
 		if containerKey != "" {
-			if k, ok := bindings.EdgeKeys[PoolEdgeLookupKey("disp", containerKey, disp.PoolKey, disp.JobKey)]; ok {
+			if k, ok := bindings.EdgeKeys[PoolEdgeLookupKey(pulseDispatchAction, containerKey, disp.PoolKey, disp.JobKey)]; ok {
 				appendEdges(k)
 			} else {
 				unbound = true
@@ -610,7 +610,7 @@ func buildStepCue(
 			unbound = true
 		}
 		if containerKey != "" {
-			if k, ok := bindings.EdgeKeys[PoolEdgeLookupKey("proc", containerKey, step.Processes.PoolKey, step.Processes.JobKey)]; ok {
+			if k, ok := bindings.EdgeKeys[PoolEdgeLookupKey(pulseProcessAction, containerKey, step.Processes.PoolKey, step.Processes.JobKey)]; ok {
 				appendEdges(k)
 			} else {
 				unbound = true

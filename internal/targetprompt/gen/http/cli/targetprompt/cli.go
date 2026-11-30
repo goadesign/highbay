@@ -24,13 +24,13 @@ import (
 //	command (subcommand1|subcommand2|...)
 func UsageCommands() []string {
 	return []string{
-		"prompts override-prompt",
+		"prompts (list-prompts|override-prompt)",
 	}
 }
 
 // UsageExamples produces an example of a valid invocation of the CLI tool.
 func UsageExamples() string {
-	return os.Args[0] + " " + "prompts override-prompt --body '{\n      \"template\": \"le\"\n   }' --prompt-id \"homes.helper.system\" --key \"Aut voluptatem.\"" + "\n" +
+	return os.Args[0] + " " + "prompts list-prompts --key \"Ex a quis saepe repudiandae.\"" + "\n" +
 		""
 }
 
@@ -65,16 +65,21 @@ func ParseEndpoint(
 	var (
 		promptsFlags = flag.NewFlagSet("prompts", flag.ContinueOnError)
 
+		promptsListPromptsFlags   = flag.NewFlagSet("list-prompts", flag.ExitOnError)
+		promptsListPromptsKeyFlag = new(cliStringFlag)
+
 		promptsOverridePromptFlags        = flag.NewFlagSet("override-prompt", flag.ExitOnError)
 		promptsOverridePromptBodyFlag     = new(cliStringFlag)
 		promptsOverridePromptPromptIDFlag = new(cliStringFlag)
 		promptsOverridePromptKeyFlag      = new(cliStringFlag)
 	)
+	promptsListPromptsFlags.Var(promptsListPromptsKeyFlag, "key", "")
 	promptsOverridePromptFlags.Var(promptsOverridePromptBodyFlag, "body", "")
 	promptsOverridePromptFlags.Var(promptsOverridePromptPromptIDFlag, "prompt-id", "Registered prompt to replace.")
 	promptsOverridePromptFlags.Var(promptsOverridePromptKeyFlag, "key", "")
 
 	promptsFlags.Usage = promptsUsage
+	promptsListPromptsFlags.Usage = promptsListPromptsUsage
 	promptsOverridePromptFlags.Usage = promptsOverridePromptUsage
 
 	if err := flag.CommandLine.Parse(os.Args[1:]); err != nil {
@@ -111,6 +116,9 @@ func ParseEndpoint(
 		switch svcn {
 		case "prompts":
 			switch epn {
+			case "list-prompts":
+				epf = promptsListPromptsFlags
+
 			case "override-prompt":
 				epf = promptsOverridePromptFlags
 
@@ -139,6 +147,9 @@ func ParseEndpoint(
 		case "prompts":
 			c := promptsc.NewClient(scheme, host, doer, enc, dec, restore)
 			switch epn {
+			case "list-prompts":
+				endpoint = c.ListPrompts()
+				data, err = promptsc.BuildListPromptsPayload(promptsListPromptsKeyFlag.value)
 			case "override-prompt":
 				endpoint = c.OverridePrompt()
 				data, err = promptsc.BuildOverridePromptPayload(promptsOverridePromptBodyFlag.value, promptsOverridePromptPromptIDFlag.value, promptsOverridePromptKeyFlag.value)
@@ -154,14 +165,33 @@ func ParseEndpoint(
 
 // promptsUsage displays the usage of the prompts command and its subcommands.
 func promptsUsage() {
-	fmt.Fprintln(os.Stderr, `Prompt text a live target lets Highbay replace. Each call replaces the text of one prompt the target registered, for every caller of that target process, until the process exits.`)
+	fmt.Fprintln(os.Stderr, `Prompts registered by this live target. An override replaces a prompt's text for callers of this process until the target exits.`)
 	fmt.Fprintf(os.Stderr, "Usage:\n    %s [globalflags] prompts COMMAND [flags]\n\n", os.Args[0])
 	fmt.Fprintln(os.Stderr, "COMMAND:")
+	fmt.Fprintln(os.Stderr, `    list-prompts: List the prompt IDs registered by this live target so the evaluator can route prompt edits to it. Returns an empty list when this service has no registered prompts.`)
 	fmt.Fprintln(os.Stderr, `    override-prompt: Replace the text of a registered prompt. The target renders the template with the prompt's registered spec before it saves it, so text that does not render is rejected and the text in use stays the same. Returns the version of the accepted text.`)
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Additional help:")
 	fmt.Fprintf(os.Stderr, "    %s prompts COMMAND --help\n", os.Args[0])
 }
+func promptsListPromptsUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] prompts list-prompts", os.Args[0])
+	fmt.Fprint(os.Stderr, " -key STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `List the prompt IDs registered by this live target so the evaluator can route prompt edits to it. Returns an empty list when this service has no registered prompts.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -key STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "prompts list-prompts --key \"Ex a quis saepe repudiandae.\"")
+}
+
 func promptsOverridePromptUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] prompts override-prompt", os.Args[0])

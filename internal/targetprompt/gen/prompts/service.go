@@ -15,10 +15,13 @@ import (
 	"goa.design/goa/v3/security"
 )
 
-// Prompt text a live target lets Highbay replace. Each call replaces the text
-// of one prompt the target registered, for every caller of that target
-// process, until the process exits.
+// Prompts registered by this live target. An override replaces a prompt's text
+// for callers of this process until the target exits.
 type Service interface {
+	// List the prompt IDs registered by this live target so the evaluator can
+	// route prompt edits to it. Returns an empty list when this service has no
+	// registered prompts.
+	ListPrompts(context.Context, *ListPromptsPayload) (res *ListPromptsResult, err error)
 	// Replace the text of a registered prompt. The target renders the template
 	// with the prompt's registered spec before it saves it, so text that does not
 	// render is rejected and the text in use stays the same. Returns the version
@@ -46,7 +49,21 @@ const ServiceName = "prompts"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [1]string{"override_prompt"}
+var MethodNames = [2]string{"list_prompts", "override_prompt"}
+
+// ListPromptsPayload is the payload type of the prompts service list_prompts
+// method.
+type ListPromptsPayload struct {
+	// This live target's key.
+	Key string
+}
+
+// ListPromptsResult is the result type of the prompts service list_prompts
+// method.
+type ListPromptsResult struct {
+	// IDs of prompts this process can edit.
+	PromptIDs []string
+}
 
 // OverridePromptPayload is the payload type of the prompts service
 // override_prompt method.

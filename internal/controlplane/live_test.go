@@ -100,6 +100,11 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+// ListPrompts reports the editable prompt registered by this fake target.
+func (f *fakeTarget) ListPrompts(_ context.Context, _ *genprompts.ListPromptsPayload) (*genprompts.ListPromptsResult, error) {
+	return &genprompts.ListPromptsResult{PromptIDs: []string{fakePromptID}}, nil
+}
+
 // OverridePrompt replaces the fake prompt's text.
 func (f *fakeTarget) OverridePrompt(_ context.Context, p *genprompts.OverridePromptPayload) (*genprompts.OverridePromptResult, error) {
 	switch os.Getenv(liveTargetModeEnv) {

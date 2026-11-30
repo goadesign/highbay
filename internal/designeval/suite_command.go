@@ -47,8 +47,9 @@ func main() {
 		Declare: func() (eval.Suite, error) {
 			return genevals.New(&acceptance.Hooks{}, genevals.Inputs{})
 		},
-		Suite: func(pinned map[string]candidate.Artifact) (eval.Suite, error) {
-			return genevals.New(acceptance.New(pinned[acceptance.Name]), genevals.Inputs{})
+		Suite: func(_ context.Context, pinned map[string]candidate.Artifact) (eval.Suite, func() error, error) {
+			declared, err := genevals.New(acceptance.New(pinned[acceptance.Name]), genevals.Inputs{})
+			return declared, func() error { return nil }, err
 		},
 		Live: func(ctx context.Context, pinned map[string]candidate.Artifact, key string) (suite.LiveTarget, error) {
 			return live(ctx, pinned[acceptance.Name], key, os.Getenv)
@@ -78,7 +79,10 @@ func live(ctx context.Context, binary candidate.Artifact, key string, getenv fun
 	}
 	return acceptance.Live(ctx, binary, key, provider)
 }
+` + liveProviderSource
 
+// liveProviderSource is shared by the legacy and C4 evaluator commands.
+const liveProviderSource = `
 // liveProvider builds the selected provider from its inherited API key.
 func liveProvider(providerName, modelName string, getenv func(string) string) (model.Provider, error) {
 	switch providerName {
@@ -87,7 +91,7 @@ func liveProvider(providerName, modelName string, getenv func(string) string) (m
 	case "openai":
 		return openai.NewProviderFromAPIKey(getenv("OPENAI_API_KEY"), modelName)
 	default:
-		return nil, fmt.Errorf("unsupported model provider %q for the live {{ .Service }}", providerName)
+		return nil, fmt.Errorf("unsupported model provider %q for the live target", providerName)
 	}
 }
 `

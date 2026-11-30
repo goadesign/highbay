@@ -16,21 +16,36 @@ import (
 
 // Client is the "prompts" service client.
 type Client struct {
+	ListPromptsEndpoint    goa.Endpoint
 	OverridePromptEndpoint goa.Endpoint
 }
 
 // NewClient initializes a "prompts" service client given the endpoints.
-func NewClient(overridePrompt goa.Endpoint) *Client {
+func NewClient(listPrompts, overridePrompt goa.Endpoint) *Client {
 	return &Client{
+		ListPromptsEndpoint:    listPrompts,
 		OverridePromptEndpoint: overridePrompt,
 	}
 }
 
+// ListPrompts calls the "list_prompts" endpoint of the "prompts" service.
+// ListPrompts may return the following errors:
+//   - "unauthorized" (type Unauthorized)
+//   - error: internal error
+func (c *Client) ListPrompts(ctx context.Context, p *ListPromptsPayload) (res *ListPromptsResult, err error) {
+	var ires any
+	ires, err = c.ListPromptsEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*ListPromptsResult), nil
+}
+
 // OverridePrompt calls the "override_prompt" endpoint of the "prompts" service.
 // OverridePrompt may return the following errors:
-//   - "unauthorized" (type Unauthorized)
 //   - "unknown_prompt" (type *goa.ServiceError): No prompt with this ID is registered.
 //   - "invalid_prompt" (type *goa.ServiceError): The template does not render with the prompt's registered spec.
+//   - "unauthorized" (type Unauthorized)
 //   - error: internal error
 func (c *Client) OverridePrompt(ctx context.Context, p *OverridePromptPayload) (res *OverridePromptResult, err error) {
 	var ires any

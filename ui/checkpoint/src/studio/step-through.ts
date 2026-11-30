@@ -27,6 +27,13 @@ export interface WalkPlace {
   readonly position: number;
 }
 
+// FlowWalk is where a walk stands together with the key of the flow it
+// walks: the Studio keeps it while the user moves between views.
+export interface FlowWalk {
+  readonly flowKey: string;
+  readonly place: WalkPlace;
+}
+
 // Walk is a walk under way: the walk and the moment it stands at, which is
 // always one of its moments.
 export interface Walk {
@@ -98,6 +105,30 @@ export function stepMoments(run: TraceRun, position: number): Map<string, StepMo
 // per step, with what the step sees or produces when the example says.
 export function cuesAt(run: TraceRun, position: number): readonly TraceStepCueItem[] {
   return run.ticks[position]?.steps ?? [];
+}
+
+// walkHighlights returns what the system's diagram highlights at the moment
+// a walk stands at: the services and the relationships of the steps
+// happening, by their keys. It is empty when no walk is under way, or when
+// the walk no longer has a moment to stand at.
+export function walkHighlights(studio: StudioSnapshotResult, walk: FlowWalk | null): ReadonlySet<string> {
+  const keys = new Set<string>();
+  if (walk === null) {
+    return keys;
+  }
+  const current = walkAt(traceRuns(studio, walk.flowKey), walk.place);
+  if (current === undefined) {
+    return keys;
+  }
+  for (const cue of cuesAt(current.run, current.position)) {
+    if (cue.container_key !== undefined && cue.container_key !== "") {
+      keys.add(cue.container_key);
+    }
+    for (const edge of cue.c4_edge_keys) {
+      keys.add(edge);
+    }
+  }
+  return keys;
 }
 
 // named returns value when it is a non-empty string.

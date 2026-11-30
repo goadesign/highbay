@@ -662,7 +662,7 @@ func newPromptsClient(origin string) (*genprompts.Client, error) {
 	}
 	doer := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	transport := genpromptsclient.NewClient(u.Scheme, u.Host, doer, goahttp.RequestEncoder, goahttp.ResponseDecoder, false)
-	return genprompts.NewClient(transport.OverridePrompt()), nil
+	return genprompts.NewClient(transport.ListPrompts(), transport.OverridePrompt()), nil
 }
 
 // newLiveKey returns a new random key for one live target.

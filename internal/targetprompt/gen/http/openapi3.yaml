@@ -1,12 +1,41 @@
 openapi: 3.0.3
 info:
-    title: CP3 live target prompt operation
-    description: The operation a CP3 live target serves so Highbay can replace a registered prompt's text while it runs.
+    title: Live target prompts
+    description: The operations a live target serves so Highbay can discover registered prompts and replace their text while it runs.
     version: 1.0.0
 servers:
     - url: http://localhost:80
       description: Default server for targetprompt
 paths:
+    /prompts:
+        get:
+            tags:
+                - prompts
+            summary: list_prompts prompts
+            description: List the prompt IDs registered by this live target so the evaluator can route prompt edits to it. Returns an empty list when this service has no registered prompts.
+            operationId: prompts#list_prompts
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListPromptsResponseBody'
+                            example:
+                                prompt_ids:
+                                    - by
+                                    - "2"
+                "401":
+                    description: 'unauthorized: Unauthorized response.'
+                    content:
+                        application/json:
+                            schema:
+                                type: string
+                                description: The key is missing or is not this target's key.
+                                example: Est est qui vel.
+                            example: Est est qui vel.
+            security:
+                - live_key_header_X-Live-Target-Key: []
     /prompts/{prompt_id}:
         put:
             tags:
@@ -125,6 +154,25 @@ components:
                 - temporary
                 - timeout
                 - fault
+        ListPromptsResponseBody:
+            type: object
+            properties:
+                prompt_ids:
+                    type: array
+                    items:
+                        type: string
+                        example: by
+                        minLength: 1
+                    description: IDs of prompts this process can edit.
+                    example:
+                        - by
+                        - "2"
+            example:
+                prompt_ids:
+                    - by
+                    - "2"
+            required:
+                - prompt_ids
         OverridePromptRequestBody:
             type: object
             properties:
@@ -163,4 +211,4 @@ components:
             in: header
 tags:
     - name: prompts
-      description: Prompt text a live target lets Highbay replace. Each call replaces the text of one prompt the target registered, for every caller of that target process, until the process exits.
+      description: Prompts registered by this live target. An override replaces a prompt's text for callers of this process until the target exits.

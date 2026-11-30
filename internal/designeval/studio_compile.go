@@ -22,7 +22,7 @@ type (
 		// methods selects the exposure mounted for a named callable operation.
 		methods map[studioMethodKey]evaluatedMethod
 		// clients assigns a single transport and target to each service import path.
-		clients map[string]studioClient
+		clients studioClients
 		// streams and pools resolve Pulse declarations in separate namespaces.
 		streams map[string]*genhighbay.StudioPulseStreamItem
 		pools   map[string]*genhighbay.StudioPulsePoolItem
@@ -34,14 +34,6 @@ type (
 		// service owns the name and operation identifies the remote callable.
 		service, operation, transport string
 	}
-
-	// studioClient retains the declared transport while assigning package paths.
-	studioClient struct {
-		// transport identifies the executable protocol, even for an external client.
-		transport string
-		// item is the same row stored in the service's Studio contract.
-		item *genhighbay.StudioClientPackageItem
-	}
 )
 
 // compileStudio connects the compiler output to one Studio result. It reads
@@ -51,7 +43,7 @@ func compileStudio(out *SystemEvaluation, design evaluatedDesign, authored map[s
 		out:      out,
 		services: make(map[string]*genhighbay.StudioServiceContractItem, len(design.Services)),
 		methods:  make(map[studioMethodKey]evaluatedMethod),
-		clients:  make(map[string]studioClient),
+		clients:  make(studioClients),
 		streams:  make(map[string]*genhighbay.StudioPulseStreamItem, len(out.PulseStreams)),
 		pools:    make(map[string]*genhighbay.StudioPulsePoolItem, len(out.PulsePools)),
 	}
@@ -74,6 +66,7 @@ func compileStudio(out *SystemEvaluation, design evaluatedDesign, authored map[s
 	if err := c.bindModel(design.ModelJSON); err != nil {
 		return err
 	}
+	c.recordClientPackages()
 	c.bindStory()
 	if err := c.finishContainerSnapshots(design.Services); err != nil {
 		return err

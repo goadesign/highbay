@@ -168,7 +168,7 @@ func (c *studioCompiler) compileStep(
 		item.Dispatches = append(item.Dispatches, TracePoolRef{PoolKey: job.PoolKey, JobKey: job.JobType})
 		binding := ""
 		if container != "" {
-			binding = PoolEdgeLookupKey("disp", container, job.PoolKey, job.JobType)
+			binding = PoolEdgeLookupKey(pulseDispatchAction, container, job.PoolKey, job.JobType)
 		}
 		c.checkStepBinding(flow, step.Key, "job", job.PoolKey, job.JobType, binding)
 	}
@@ -176,7 +176,7 @@ func (c *studioCompiler) compileStep(
 		item.Processes = &TracePoolRef{PoolKey: job.PoolKey, JobKey: job.JobType}
 		binding := ""
 		if container != "" {
-			binding = PoolEdgeLookupKey("proc", container, job.PoolKey, job.JobType)
+			binding = PoolEdgeLookupKey(pulseProcessAction, container, job.PoolKey, job.JobType)
 		}
 		c.checkStepBinding(flow, step.Key, "job", job.PoolKey, job.JobType, binding)
 	}

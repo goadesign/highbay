@@ -269,7 +269,7 @@ jobs:
           fi
 
       - name: Test generated page contract consumers
-        run: node --test ui/checkpoint/build_test.mjs ui/checkpoint/studio_test.mjs ui/checkpoint/flows_test.mjs </dev/null
+        run: node --test ui/checkpoint/build_test.mjs ui/checkpoint/studio_test.mjs ui/checkpoint/flows_test.mjs ui/checkpoint/system_test.mjs </dev/null
 
       - name: Test Highbay npm launcher
         run: node --test npm/highbay/test_cli.mjs </dev/null
@@ -397,8 +397,8 @@ jobs:
             job_timeout: 70
           - suite: protobuf
             module: .
-            # Owns the real pinned download and finalizer journey.
-            args: -run '^TestGenerateFinalizesGRPC$' ./internal/designeval
+            # Owns the real pinned download and the gRPC and agent evaluator journeys.
+            args: -run '^Test(GenerateFinalizesGRPC|NativeInfrastructureOutlivesStartup)$' ./internal/designeval ./verify/suite
             test_timeout: 5m
             job_timeout: 10
           - suite: pulse-redis
@@ -449,7 +449,7 @@ jobs:
           go-version: ${{ steps.go.outputs.go-version }}
       - name: Install the Temporal CLI
         # The generation suite's Orders live-copy journey starts Temporal too.
-        if: matrix.suite == 'verifier' || matrix.suite == 'verifier-linux' || matrix.suite == 'generation' || matrix.suite == 'orders-acceptance'
+        if: matrix.suite == 'verifier' || matrix.suite == 'verifier-linux' || matrix.suite == 'generation' || matrix.suite == 'protobuf' || matrix.suite == 'orders-acceptance'
         run: |
           if [ "${RUNNER_OS}" = "Linux" ]; then
             archive="temporal_cli_${TEMPORAL_CLI_VERSION}_linux_amd64.tar.gz"
@@ -469,6 +469,9 @@ jobs:
         run: |
           sudo apt-get update </dev/null
           sudo apt-get install -y redis-server </dev/null
+      - name: Install Redis for the generated evaluator
+        if: matrix.suite == 'protobuf'
+        run: brew list --versions redis </dev/null || brew install redis </dev/null
       - name: Run the full suite
         env:
           SUITE: ${{ matrix.suite }}
