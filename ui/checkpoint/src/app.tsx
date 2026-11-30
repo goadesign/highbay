@@ -1125,6 +1125,7 @@ export function bootstrapViewsPage() {
               void loadChanges();
               void loadTeam();
             }}
+            following={!waitOutage}
             onMessageSent={(message, request, asksForChange) => {
               if (request.to !== "skeptic") {
                 rememberSent(message.id, request.text, request.to);

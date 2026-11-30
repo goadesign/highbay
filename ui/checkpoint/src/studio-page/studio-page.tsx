@@ -22,7 +22,7 @@ import type {
   TeamRoleState,
   TeamSnapshot,
 } from "../types";
-import { StudioFrame } from "../studio/studio-frame";
+import { StudioFrame, type StudioFrameProps } from "../studio/studio-frame";
 import type { PrimaryAction, StudioSubject } from "../studio/studio-model";
 import { loadSubject } from "./load";
 import {
@@ -65,6 +65,9 @@ export interface StudioPageProps {
   // onChanged asks the page to read the list of changes and the team again
   // after the server accepted a change.
   onChanged: () => void;
+  // following is false while the page cannot follow the server's changes
+  // and waits to reconnect: what the Studio shows may be stale then.
+  following: boolean;
   rail?: React.ReactNode;
   menu?: React.ReactNode;
   onOpenTerminal?: (role: TeamRoleState, invoker: HTMLElement) => void;
@@ -81,6 +84,10 @@ export interface StudioPageProps {
 }
 
 // StudioPage renders the Studio for the selection, or says why it cannot.
+// While what the Studio shows may be stale (its last read of the selection
+// failed, or the page cannot follow the server's changes) it keeps showing
+// it but offers none of its actions: none is taken on facts the server may
+// no longer hold, such as whether the passed build may still be approved.
 export function StudioPage(props: StudioPageProps) {
   const { send, selection, changes, team, version, onChanged, onSelect, guideChoice, workerChoices } = props;
   // loaded is the last subject read, with the key of the selection it was
@@ -134,7 +141,7 @@ export function StudioPage(props: StudioPageProps) {
       <div className="studio-page-status" role="alert">
         <p>
           The design could not be read: {failed.message}
-          {loaded !== null && " The Studio still shows what it read before."}
+          {loaded !== null && " The Studio shows what it read before, without its actions, until it reads the design again."}
         </p>
         <button type="button" className="highbay-btn" onClick={() => void read()}>
           Retry
@@ -160,6 +167,7 @@ export function StudioPage(props: StudioPageProps) {
     workspace: shown.workspace === null || changes === null ? shown.workspace : { ...shown.workspace, changes },
   };
   const changeId = subject.change?.change_id;
+  const stale = failure !== undefined || !props.following;
 
   // run sends one request, rejects with the server's message when it is
   // refused, and reads everything again when it is taken.
@@ -186,6 +194,82 @@ export function StudioPage(props: StudioPageProps) {
     return request;
   };
 
+  // actions are what the Studio does to the work, offered only while what
+  // it shows is current.
+  const actions = {
+    onPrimaryAction: async (action: PrimaryAction) => {
+      await run("confirm_intent", need(agreeRequest(subject, action), "There is no change to agree to."));
+    },
+    onNewChange: async (request) => {
+      await message(newChangeMessage(request, guideChoice), true);
+    },
+    onStartChange: async (goal) => {
+      await message(startMessage(goal, guideChoice), true);
+    },
+    onSetBuildQueue: async (ids) => {
+      await run("set_build_queue", { change_ids: ids });
+    },
+    onSetBuildPaused: async (paused) => {
+      await run("set_build_paused", { paused });
+    },
+    onDropBuild: async (id, startedAt) => {
+      await run("drop_build", { change_id: id, started_at: startedAt });
+    },
+    onStopLiveTarget: async () => {
+      await run("stop_live_target", {});
+    },
+    onConfigureModel: async (payload) => {
+      await run("configure_model", payload);
+    },
+    onAskBuilder: async (text, serviceKey) => {
+      await message(builderMessage(text, serviceKey), false);
+    },
+    onStartBuild: async (request) => {
+      await run("start_build", startBuildRequest(request, workerChoices));
+    },
+    onStartWorkers: async () => {
+      await run("start_team_agents", Object.keys(workerChoices).length === 0 ? {} : { choices: { ...workerChoices } });
+    },
+    onAskArchitect: async (text, context) => {
+      await message(architectMessage(text, context), false);
+    },
+    onDismissFinding: async (finding, reason) => {
+      await run("dismiss_skeptic_finding", need(dismissRequest(subject, finding, reason), "There is no change to note it on."));
+    },
+    onApproveAndMerge: async (payload) => {
+      await run("approve_and_merge", approveRequest(need(changeId, "There is no change to merge."), payload));
+    },
+    onMerge: async (payload) => {
+      await run("merge_change", mergeRequest(need(changeId, "There is no change to merge."), payload));
+    },
+    onAdoptRevision: async (revision) => {
+      await run("confirm_intent", need(adoptRequest(subject, revision), "That revision is no longer proposed."));
+      onSelect({ changeId: need(changeId, "There is no change to adopt it for.") });
+    },
+    onDeclineRevision: async (revision) => {
+      const id = need(changeId, "There is no change to decline it for.");
+      await run("decline_revision", declineRequest(id, revision));
+      onSelect({ changeId: id });
+    },
+    onAnswerDecision: async (decision, answer) => {
+      const studio = await run("answer_decision", need(answerRequest(subject, decision, answer), "There is no change to answer on."));
+      // The answer's own snapshot is shown until the next read arrives.
+      setLoaded((last) => (last !== null && last.key === key ? { key, subject: { ...last.subject, studio } } : last));
+    },
+    onGesture: async (gesture) => {
+      await message(gestureMessage(subject, gesture), false);
+    },
+    onSaveLayout: (viewKey, viewLayoutJson) => {
+      void (async () => {
+        const outcome = await send("save_diagram_layout", layoutRequest(subject, viewKey, viewLayoutJson));
+        setNotice(outcome.ok ? undefined : "Your arrangement of the diagram was not saved: " + outcome.message);
+      })();
+    },
+    onWriteBaselineLayout: async () => {
+      await run("write_baseline_layout", {});
+    },
+  } satisfies Partial<StudioFrameProps>;
+
   return (
     <>
       <div className="studio-page-lines">
@@ -193,6 +277,11 @@ export function StudioPage(props: StudioPageProps) {
         {failure === undefined && loaded.key !== key && (
           <p className="studio-page-status" role="status">
             Opening {selection.changeId === null ? "the design in the repository" : "the change"}…
+          </p>
+        )}
+        {failure === undefined && !props.following && (
+          <p className="studio-page-status" role="status">
+            The Studio offers its actions again once the page reconnects to the Highbay server.
           </p>
         )}
         {notice !== undefined && (
@@ -209,85 +298,15 @@ export function StudioPage(props: StudioPageProps) {
         onOpenTerminal={props.onOpenTerminal}
         railWidth={props.railWidth}
         railMaximized={props.railMaximized}
-        onPrimaryAction={async (action: PrimaryAction) => {
-          await run("confirm_intent", need(agreeRequest(subject, action), "There is no change to agree to."));
-        }}
         onOpenChange={(id) => onSelect({ changeId: id })}
-        onNewChange={async (request) => {
-          await message(newChangeMessage(request, guideChoice), true);
-        }}
-        onStartChange={async (goal) => {
-          await message(startMessage(goal, guideChoice), true);
-        }}
-        onSetBuildQueue={async (ids) => {
-          await run("set_build_queue", { change_ids: ids });
-        }}
-        onSetBuildPaused={async (paused) => {
-          await run("set_build_paused", { paused });
-        }}
-        onDropBuild={async (id, startedAt) => {
-          await run("drop_build", { change_id: id, started_at: startedAt });
-        }}
-        onStopLiveTarget={async () => {
-          await run("stop_live_target", {});
-        }}
-        onConfigureModel={async (payload) => {
-          await run("configure_model", payload);
-        }}
-        onAskBuilder={async (text, serviceKey) => {
-          await message(builderMessage(text, serviceKey), false);
-        }}
-        onStartBuild={async (request) => {
-          await run("start_build", startBuildRequest(request, workerChoices));
-        }}
-        onStartWorkers={async () => {
-          await run("start_team_agents", Object.keys(workerChoices).length === 0 ? {} : { choices: { ...workerChoices } });
-        }}
-        onAskArchitect={async (text, context) => {
-          await message(architectMessage(text, context), false);
-        }}
-        onDismissFinding={async (finding, reason) => {
-          await run("dismiss_skeptic_finding", need(dismissRequest(subject, finding, reason), "There is no change to note it on."));
-        }}
-        onApproveAndMerge={async (payload) => {
-          await run("approve_and_merge", approveRequest(need(changeId, "There is no change to merge."), payload));
-        }}
-        onMerge={async (payload) => {
-          await run("merge_change", mergeRequest(need(changeId, "There is no change to merge."), payload));
-        }}
         onRefreshEvidence={() => read()}
         onReviewRevision={(revision) => {
           if (changeId !== undefined) {
             onSelect(revision === subject.change?.request_revision ? { changeId } : { changeId, revision });
           }
         }}
-        onAdoptRevision={async (revision) => {
-          await run("confirm_intent", need(adoptRequest(subject, revision), "That revision is no longer proposed."));
-          onSelect({ changeId: need(changeId, "There is no change to adopt it for.") });
-        }}
-        onDeclineRevision={async (revision) => {
-          const id = need(changeId, "There is no change to decline it for.");
-          await run("decline_revision", declineRequest(id, revision));
-          onSelect({ changeId: id });
-        }}
-        onAnswerDecision={async (decision, answer) => {
-          const studio = await run("answer_decision", need(answerRequest(subject, decision, answer), "There is no change to answer on."));
-          // The answer's own snapshot is shown until the next read arrives.
-          setLoaded((last) => (last !== null && last.key === key ? { key, subject: { ...last.subject, studio } } : last));
-        }}
-        onGesture={async (gesture) => {
-          await message(gestureMessage(subject, gesture), false);
-        }}
-        onSaveLayout={(viewKey, viewLayoutJson) => {
-          void (async () => {
-            const outcome = await send("save_diagram_layout", layoutRequest(subject, viewKey, viewLayoutJson));
-            setNotice(outcome.ok ? undefined : "Your arrangement of the diagram was not saved: " + outcome.message);
-          })();
-        }}
         onExportSvg={(viewKey, svg) => download(viewKey + ".svg", svg, "image/svg+xml")}
-        onWriteBaselineLayout={async () => {
-          await run("write_baseline_layout", {});
-        }}
+        {...(stale ? {} : actions)}
       />
     </>
   );
