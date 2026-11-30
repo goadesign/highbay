@@ -55,7 +55,11 @@ func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePaylo
 		s.forgetEndedGuideTerminals(ctx)
 	}
 	s.team.observed.clearRoleActivity("guide")
-	s.team.observed.guideBegan()
+	var clientFamily string
+	if p.Client != nil {
+		clientFamily = *p.Client
+	}
+	s.team.observed.guideBegan(clientFamily)
 	span.SetAttributes(attribute.Bool("team.guide_terminal", attached))
 	return &genproject.AttachGuideResult{Team: record.Team, Handle: guide.Handle, HasTerminal: attached}, nil
 }

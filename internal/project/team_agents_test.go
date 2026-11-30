@@ -492,14 +492,46 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		skepticRun := fakes.core.runs[1]
 		skepticHandle := teamName("skeptic", server.state.Record.ID)
 		assert.Equal(t, "skeptic", skepticRun.Labels[labelRole])
-		assert.Equal(t, server.state.Record.Directory, skepticRun.Cwd)
+		assert.Equal(t, server.state.SkepticDir(), skepticRun.Cwd)
 		assert.Equal(t, "/bin/codex", skepticRun.Argv[0], "skeptic must choose codex when guide already uses claude")
-		assert.Equal(t, agentRecord{Role: "skeptic", Folder: server.state.Record.Directory}, server.state.Record.Agents[skepticHandle])
+		assert.Equal(t, agentRecord{Role: "skeptic", Folder: server.state.SkepticDir()}, server.state.Record.Agents[skepticHandle])
 		assert.Equal(t, roleChoice{Client: "codex", Program: "/bin/codex"}, server.state.Record.SavedChoices["skeptic"])
+
+		// Discover from inside SkepticDir resolves back to the owning project State.
+		discovered, err := Discover(filepath.Dir(server.state.Dir), server.state.SkepticDir())
+		require.NoError(t, err)
+		assert.Equal(t, server.state.Record.ID, discovered.Record.ID)
 
 		// Repeated EnsureSkeptic leaves the running skeptic untouched.
 		require.NoError(t, server.EnsureSkeptic(t.Context()))
 		assert.Len(t, fakes.core.runs, 2)
+	})
+
+	t.Run("prefers distinct family when guide attached via AttachGuide without saved choice", func(t *testing.T) {
+		server, fakes := teamServer(t)
+		fixtureAssignments(server, false)
+
+		claudeClient := "claude"
+		_, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{
+			Client: &claudeClient,
+		})
+		require.NoError(t, err)
+
+		snapBefore, err := server.ReadTeam(t.Context())
+		require.NoError(t, err)
+		var guideRole *genhighbay.TeamRoleState
+		for _, r := range snapBefore.Roles {
+			if r.Role == "guide" {
+				guideRole = r
+			}
+		}
+		require.NotNil(t, guideRole)
+		require.NotNil(t, guideRole.Choice)
+		assert.Equal(t, "claude", guideRole.Choice.Client)
+
+		require.NoError(t, server.EnsureSkeptic(t.Context()))
+		require.Len(t, fakes.core.runs, 1)
+		assert.Equal(t, "/bin/codex", fakes.core.runs[0].Argv[0], "attached claude guide must cause EnsureSkeptic to pick codex")
 	})
 
 	t.Run("falls back to sole installed family and posts unread review notice in Chorus", func(t *testing.T) {

@@ -108,6 +108,8 @@ type (
 		chorus chorusLink
 		// observed is what the supervisor last saw of the team.
 		observed teamObservation
+		// wakeAssignments prompts Supervise's assignment follower immediately when set.
+		wakeAssignments chan struct{}
 		// tickets holds the unused terminal tickets.
 		tickets terminalTickets
 	}

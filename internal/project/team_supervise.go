@@ -42,6 +42,9 @@ func (s *Server) Supervise(ctx context.Context, assignments controlplane.Assignm
 	// changed asks for a fresh assignment read after the terminals or the
 	// swarm changed; one pending request is enough.
 	changed := make(chan struct{}, 1)
+	s.team.Lock()
+	s.team.wakeAssignments = changed
+	s.team.Unlock()
 	var loops sync.WaitGroup
 	loops.Go(func() { s.followTerminals(ctx, changed) })
 	loops.Go(func() { s.followChorus(ctx, changed) })

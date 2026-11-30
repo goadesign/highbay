@@ -66,11 +66,8 @@ func (c *ControlPlane) ConfirmIntent(ctx context.Context, p *genhighbay.ConfirmI
 	if p == nil || strings.TrimSpace(p.ChangeID) == "" || strings.TrimSpace(p.RequestRevision) == "" {
 		return nil, genhighbay.MakeUnprocessable(errors.New("change_id and request_revision are required"))
 	}
-	baselineCommit, baselineEval, baselineAuthored, err := c.resolveAgreementBaseline(ctx, principal.ID, p.ChangeID, p.RequestRevision)
-	if err != nil {
-		return nil, err
-	}
-	record, changed, err := c.confirm(principal, p, baselineCommit, baselineEval, baselineAuthored)
+	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
+	record, changed, err := c.confirm(principal, p, wsDir, wsDev, wsIno)
 	if err != nil {
 		return nil, err
 	}
@@ -439,13 +436,12 @@ func cp1SafeFaultSummary(revise bool, stage cp1FaultStage) string {
 func (c *ControlPlane) confirm(
 	principal Principal,
 	p *genhighbay.ConfirmIntentPayload,
-	baselineCommit string,
-	baselineEval *designeval.SystemEvaluation,
-	baselineAuthored map[string]string,
+	wsDir string,
+	wsDev, wsIno uint64,
 ) (storedChangeCard, bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	record, changed, err := c.confirmLocked(principal, p, baselineCommit, baselineEval, baselineAuthored)
+	record, changed, err := c.confirmLocked(principal, p, wsDir, wsDev, wsIno)
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}
@@ -463,9 +459,8 @@ func (c *ControlPlane) confirm(
 func (c *ControlPlane) confirmLocked(
 	principal Principal,
 	p *genhighbay.ConfirmIntentPayload,
-	baselineCommit string,
-	baselineEval *designeval.SystemEvaluation,
-	baselineAuthored map[string]string,
+	wsDir string,
+	wsDev, wsIno uint64,
 ) (storedChangeCard, bool, error) {
 	record, ok, err := c.cards.load(p.ChangeID)
 	if err != nil {
@@ -491,6 +486,7 @@ func (c *ControlPlane) confirmLocked(
 		skepticStatus:       record.skepticStatus,
 		skepticFindings:     record.skepticFindings,
 		decisionAnswers:     record.decisionAnswers,
+		pendingOptionChecks: maps.Clone(record.pendingOptionChecks),
 		verifiedTransitions: record.verifiedTransitions,
 	}
 	adopting := record.proposed != nil && record.proposed.card.RequestRevision == p.RequestRevision
@@ -517,13 +513,20 @@ func (c *ControlPlane) confirmLocked(
 		}
 		effectiveBaseEval = record.systemEval
 		effectiveBaseAuthored = decoded
-	case !adopting && record.card.Status != StatusConfirmed &&
-		baselineCommit != "" && base.madeFrom != nil && base.madeFrom.Start.ProjectCommit == baselineCommit:
-		effectiveBaseEval = baselineEval
-		effectiveBaseAuthored = baselineAuthored
+	case !adopting && record.card.Status != StatusConfirmed && record.baselineEval != nil:
+		decoded, decErr := decodeDesignSource(record.baselineDesignSource)
+		if decErr != nil {
+			return storedChangeCard{}, false, decErr
+		}
+		effectiveBaseEval = record.baselineEval
+		effectiveBaseAuthored = decoded
 	}
 
-	effectiveSkepticStatus, err := validateStudioAgreementGate(base, effectiveBaseEval, effectiveBaseAuthored, p.WaiveSkeptic)
+	var opState, opDiag string
+	if adopting || record.card.Status != StatusConfirmed {
+		opState, opDiag = c.activeProposalOpStateLocked(principal.ID, p.ChangeID, wsDir, wsDev, wsIno)
+	}
+	effectiveSkepticStatus, err := validateStudioAgreementGate(base, effectiveBaseEval, effectiveBaseAuthored, opState, opDiag, p.WaiveSkeptic)
 	if err != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(err)
 	}
@@ -585,30 +588,41 @@ func (c *ControlPlane) confirmLocked(
 	}
 	confirmed.RequestRevision = rev
 	revTargets := cloneRevisionTargets(record.revisionTargets)
+	revDecOpts := cloneRevisionTargets(record.revisionDecisionOptions)
 	if base.systemEval != nil {
 		if revTargets == nil {
 			revTargets = make(map[string]map[string]string, 1)
 		}
 		revTargets[rev] = allTargetFingerprints(base.systemEval)
+		if opts := decisionOptionsFingerprints(base.systemEval); len(opts) > 0 {
+			if revDecOpts == nil {
+				revDecOpts = make(map[string]map[string]string, 1)
+			}
+			revDecOpts[rev] = opts
+		}
 	}
+	revOrder := recordRevisionOrder(record.revisionOrder, rev)
 	// Adopting empties the proposal slot; the adopted revision carries no
 	// approval, since the user has approved no result of it.
 	saved := storedChangeCard{
-		card:                confirmed,
-		owner:               record.owner,
-		designSource:        base.designSource,
-		designDeps:          maps.Clone(base.designDeps),
-		stories:             cloneStorySummaries(base.stories),
-		architecture:        base.architecture,
-		systemEval:          base.systemEval,
-		goMod:               base.goMod,
-		madeFrom:            base.madeFrom,
-		skepticStatus:       effectiveSkepticStatus,
-		skepticFindings:     cloneSkepticFindings(base.skepticFindings),
-		decisionAnswers:     cloneDecisionAnswers(base.decisionAnswers),
-		verifiedTransitions: slices.Clone(base.verifiedTransitions),
-		revisionTargets:     revTargets,
-		diagramLayouts:      cloneRawMessageMap(record.diagramLayouts),
+		card:                    confirmed,
+		owner:                   record.owner,
+		designSource:            base.designSource,
+		designDeps:              maps.Clone(base.designDeps),
+		stories:                 cloneStorySummaries(base.stories),
+		architecture:            base.architecture,
+		systemEval:              base.systemEval,
+		goMod:                   base.goMod,
+		madeFrom:                base.madeFrom,
+		skepticStatus:           effectiveSkepticStatus,
+		skepticFindings:         cloneSkepticFindings(base.skepticFindings),
+		decisionAnswers:         cloneDecisionAnswers(base.decisionAnswers),
+		pendingOptionChecks:     maps.Clone(base.pendingOptionChecks),
+		verifiedTransitions:     slices.Clone(base.verifiedTransitions),
+		revisionTargets:         revTargets,
+		revisionDecisionOptions: revDecOpts,
+		revisionOrder:           revOrder,
+		diagramLayouts:          cloneRawMessageMap(record.diagramLayouts),
 	}
 	if err := c.cards.save(saved); err != nil {
 		return storedChangeCard{}, false, err

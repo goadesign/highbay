@@ -5,10 +5,12 @@ package controlplane
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
@@ -25,10 +27,12 @@ type (
 	// cachedIncidentsRepo memoizes a committed incidents_v2 Git repository tree
 	// so repository_head Studio tests reuse one evaluated module layout.
 	cachedIncidentsRepo struct {
-		// once guards one-time construction of entries.
+		// once guards one-time construction of entries and headSnap.
 		once sync.Once
 		// entries holds the committed repository files copied into per-test temp dirs.
 		entries []cachedFixtureTreeEntry
+		// headSnap holds the evaluated GetStudioSnapshot for incidents_v2.
+		headSnap *genhighbay.StudioSnapshotResult
 		// err records any setup failure during one-time construction.
 		err error
 	}
@@ -123,6 +127,229 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 	afterWrite, err := cp.GetStudioSnapshot(userCtx, &genhighbay.GetStudioSnapshotPayload{})
 	require.NoError(t, err)
 	assert.False(t, afterWrite.BaselineLayoutDirty)
+
+	// Commit diagram/layout.json at HEAD, then write a second baseline layout
+	// touching only "intake" inside "containers": verify per-elementKey merge
+	// preserves "correlator" AND GetStudioSnapshot immediately reads the working
+	// tree file rather than snapping back to HEAD's older coordinates.
+	productionBuildGit(t, repoDir, "add", "diagram/layout.json")
+	productionBuildGit(t, repoDir, "commit", "-m", "Commit baseline diagram layout")
+
+	_, err = cp.SaveDiagramLayout(userCtx, &genhighbay.SaveDiagramLayoutPayload{
+		ViewKey:        "containers",
+		ViewLayoutJSON: `{"intake":{"x":310,"y":420}}`,
+	})
+	require.NoError(t, err)
+	written2, err := cp.WriteBaselineLayout(userCtx)
+	require.NoError(t, err)
+	assert.False(t, written2.BaselineLayoutDirty)
+
+	afterSecondWrite, err := cp.GetStudioSnapshot(userCtx, &genhighbay.GetStudioSnapshotPayload{})
+	require.NoError(t, err)
+	assert.Contains(t, afterSecondWrite.LayoutJSON, "310", "GetStudioSnapshot must not snap back to stale HEAD diagram/layout.json")
+	assert.Contains(t, afterSecondWrite.LayoutJSON, "560", "per-elementKey merge must preserve untouched elements in the same C4 view")
+
+	productionBuildGit(t, repoDir, "add", "diagram/layout.json")
+	productionBuildGit(t, repoDir, "commit", "-m", "Commit updated baseline diagram layout")
+	headSHA := productionBuildGit(t, repoDir, "rev-parse", "HEAD")
+
+	// Verify that an initial unconfirmed Day-2 Change Card against ProjectCommit=HEAD
+	// reports the exact same missing_flow_or_example blocker in both GetStudioSnapshot
+	// and ConfirmIntent.
+	guideCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "guide-1", Kind: CallerGuide})
+	_, err = cp.UpdateDraft(guideCtx)
+	require.NoError(t, err)
+	madeList, _, err := cp.cards.loadMadeFrom()
+	require.NoError(t, err)
+	assert.Equal(t, headSHA, madeList.Start.ProjectCommit)
+
+	committedAuthored, err := committedDesignAt(userCtx, repoDir, repoDir, "", headSHA)
+	require.NoError(t, err)
+	goModRaw, err := os.ReadFile(filepath.Join(repoDir, "go.mod"))
+	require.NoError(t, err)
+	goSumRaw, err := os.ReadFile(filepath.Join(repoDir, "go.sum"))
+	require.NoError(t, err)
+	day2Authored := make(map[string]string, len(committedAuthored))
+	for k, v := range committedAuthored {
+		day2Authored[k] = v
+	}
+	day2Authored["docs/design/commander.md"] += "\nAdditional timeout note without new Flow Example.\n"
+	day2Eval, err := cp.evaluator.EvaluateSystem(userCtx, day2Authored, map[string]string{
+		"go.mod": string(goModRaw),
+		"go.sum": string(goSumRaw),
+	})
+	require.NoError(t, err)
+	encodedDay2, err := designSourceFromModuleSnapshot(day2Authored)
+	require.NoError(t, err)
+
+	wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
+	opDay2 := "abababababababababababababababab"
+	cp.storyRefreshMu.Lock()
+	cp.storyRefreshes = map[storyRefreshKey]*storyRefreshOp{
+		{owner: studioOwner, workspaceDir: wsDir, workspaceDev: wsDev, workspaceIno: wsIno}: {
+			id:             opDay2,
+			state:          storyRefreshStateSucceeded,
+			evalOutcome:    day2Eval.Outcome,
+			snapshotDigest: strings.Repeat("a", 64),
+			designSource:   encodedDay2,
+			designDeps:     map[string]string{"goa.design/goa/v3": "v3.26.2#h1:test"},
+			architecture: &savedArchitecture{
+				DesignDigest:  strings.Repeat("a", 64),
+				SystemName:    "incidents",
+				Containers:    []*genhighbay.C4ContainerItem{},
+				Edges:         []*genhighbay.C4EdgeItem{},
+				AgentPolicies: []*genhighbay.AgentPolicyItem{},
+				Tools:         []*genhighbay.ToolContractItem{},
+			},
+			systemEval: day2Eval,
+			goMod:      string(goModRaw),
+			listWrite:  madeList.Write,
+			madeFrom: &madeFromSnapshot{
+				Start:   madeList.Start,
+				Entries: madeList.Entries,
+			},
+		},
+	}
+	cp.storyRefreshMu.Unlock()
+
+	day2Card, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-initial-day2-parity",
+		Prompt:           "Clarify commander timeout note",
+		StoryRefreshOpID: &opDay2,
+		Analysis:         studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+
+	for _, dec := range day2Eval.Decisions {
+		if dec == nil || len(dec.Options) == 0 {
+			continue
+		}
+		_, err = cp.AnswerDecision(userCtx, &genhighbay.AnswerDecisionPayload{
+			ChangeID:        day2Card.ChangeID,
+			RequestRevision: day2Card.RequestRevision,
+			DecisionKey:     dec.Key,
+			SeenRevision:    day2Card.RequestRevision,
+			Answer:          dec.Options[0].Label,
+		})
+		require.NoError(t, err)
+	}
+
+	day2Snap, err := cp.GetStudioSnapshot(userCtx, &genhighbay.GetStudioSnapshotPayload{ChangeID: &day2Card.ChangeID})
+	require.NoError(t, err)
+	require.NotNil(t, day2Snap.Agreement)
+	assert.Equal(t, "blocked", day2Snap.Agreement.State)
+	require.NotEmpty(t, day2Snap.Agreement.Blockers)
+	assert.Equal(t, "missing_flow_or_example", day2Snap.Agreement.Blockers[0].Kind)
+
+	_, err = cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+		ChangeID:        day2Card.ChangeID,
+		RequestRevision: day2Card.RequestRevision,
+		Answers:         map[string]string{},
+		Examples:        day2Card.Examples,
+		WaiveSkeptic:    true,
+	})
+	require.ErrorContains(t, err, day2Snap.Agreement.Blockers[0].Message)
+}
+
+// TestWriteBaselineLayoutConcurrentAndUntrackedSafety verifies that
+// WriteBaselineLayout never overwrites untracked files, files created after the
+// Git clean check, or tracked files modified in-place or replaced via rename
+// after the Git clean check (including edits to the same C4 view).
+func TestWriteBaselineLayoutConcurrentAndUntrackedSafety(t *testing.T) {
+	repoDir := filepath.Join(t.TempDir(), "repo")
+	require.NoError(t, os.MkdirAll(repoDir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(repoDir, "go.mod"), []byte("module example.com/layoutcheck\n\ngo 1.24\n"), 0o600))
+	productionBuildGit(t, repoDir, "init", "-b", "main")
+	productionBuildGit(t, repoDir, "add", "go.mod")
+	productionBuildGit(t, repoDir, "commit", "-m", "Initial module")
+
+	cp, err := New(Options{
+		CardsDir:     filepath.Join(t.TempDir(), "cards"),
+		WorkspaceDir: repoDir,
+		Team:         &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}},
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		testBeforePublishBaselineLayout = nil
+		require.NoError(t, cp.Close())
+	})
+	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
+
+	_, err = cp.SaveDiagramLayout(userCtx, &genhighbay.SaveDiagramLayoutPayload{
+		ViewKey:        "containers",
+		ViewLayoutJSON: `{"intake":{"x":120,"y":240}}`,
+	})
+	require.NoError(t, err)
+
+	layoutFile := filepath.Join(repoDir, "diagram", "layout.json")
+	require.NoError(t, os.MkdirAll(filepath.Dir(layoutFile), 0o700))
+
+	// 1. Untracked diagram/layout.json is refused at preflight without overwriting.
+	untracked := "{\n  \"containers\": {\n    \"intake\": {\"x\": 999, \"y\": 999}\n  }\n}\n"
+	require.NoError(t, os.WriteFile(layoutFile, []byte(untracked), 0o600))
+	_, err = cp.WriteBaselineLayout(userCtx)
+	var svcErr *goa.ServiceError
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "dirty_worktree", svcErr.GoaErrorName())
+	raw, err := os.ReadFile(layoutFile)
+	require.NoError(t, err)
+	assert.Equal(t, untracked, string(raw))
+
+	// 2. File created after preflight check is caught atomically by renameat.NoReplace.
+	require.NoError(t, os.Remove(layoutFile))
+	raceCreated := "{\n  \"containers\": {\n    \"intake\": {\"x\": 777, \"y\": 777}\n  }\n}\n"
+	testBeforePublishBaselineLayout = func() {
+		assert.NoError(t, os.WriteFile(layoutFile, []byte(raceCreated), 0o600))
+	}
+	_, err = cp.WriteBaselineLayout(userCtx)
+	testBeforePublishBaselineLayout = nil
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "dirty_worktree", svcErr.GoaErrorName())
+	raw, err = os.ReadFile(layoutFile)
+	require.NoError(t, err)
+	assert.Equal(t, raceCreated, string(raw))
+
+	// Commit a clean tracked diagram/layout.json for cases 3 and 4.
+	trackedClean := "{\n  \"containers\": {\n    \"intake\": {\"x\": 10, \"y\": 20}\n  }\n}\n"
+	require.NoError(t, os.WriteFile(layoutFile, []byte(trackedClean), 0o600))
+	productionBuildGit(t, repoDir, "add", "diagram/layout.json")
+	productionBuildGit(t, repoDir, "commit", "-m", "Track initial diagram layout")
+
+	// 3. Second editor modifies the same "containers" view in place after Git check.
+	inPlaceEdit := "{\n  \"containers\": {\n    \"intake\": {\"x\": 555, \"y\": 555}\n  }\n}\n"
+	testBeforePublishBaselineLayout = func() {
+		assert.NoError(t, os.WriteFile(layoutFile, []byte(inPlaceEdit), 0o600))
+	}
+	_, err = cp.WriteBaselineLayout(userCtx)
+	testBeforePublishBaselineLayout = nil
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "dirty_worktree", svcErr.GoaErrorName())
+	raw, err = os.ReadFile(layoutFile)
+	require.NoError(t, err)
+	assert.Equal(t, inPlaceEdit, string(raw))
+
+	// 4. Restore clean tracked bytes, then replace via atomic temp+rename after Git check.
+	require.NoError(t, os.WriteFile(layoutFile, []byte(trackedClean), 0o600))
+	replacedEdit := "{\n  \"containers\": {\n    \"intake\": {\"x\": 444, \"y\": 444}\n  }\n}\n"
+	testBeforePublishBaselineLayout = func() {
+		tmp := layoutFile + ".editor-tmp"
+		if assert.NoError(t, os.WriteFile(tmp, []byte(replacedEdit), 0o600)) {
+			assert.NoError(t, os.Rename(tmp, layoutFile))
+		}
+	}
+	_, err = cp.WriteBaselineLayout(userCtx)
+	testBeforePublishBaselineLayout = nil
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "dirty_worktree", svcErr.GoaErrorName())
+	raw, err = os.ReadFile(layoutFile)
+	require.NoError(t, err)
+	assert.Equal(t, replacedEdit, string(raw))
+
+	// 5. Restoring clean committed content allows WriteBaselineLayout to publish cleanly.
+	require.NoError(t, os.WriteFile(layoutFile, []byte(trackedClean), 0o600))
+	written, err := cp.WriteBaselineLayout(userCtx)
+	require.NoError(t, err)
+	assert.False(t, written.BaselineLayoutDirty)
 }
 
 // TestMergeChangeSynthesizesDiagramLayoutCommit verifies that per-card C4
@@ -201,9 +428,14 @@ func TestMergeChangeSynthesizesDiagramLayoutCommit(t *testing.T) {
 
 // TestStudioFixturesConformToGeneratedHTTPDecoders verifies that all 8 shared
 // Studio fixtures in ui/checkpoint/src/fixtures/*.json decode cleanly through
-// Goa's generated JSON decoders.
+// Goa's generated JSON decoders and match live EvaluateSystem(incidents_v2)
+// model_json, trace_ticks, skeptic_status, and Agreement readiness.
 func TestStudioFixturesConformToGeneratedHTTPDecoders(t *testing.T) {
 	t.Parallel()
+
+	copyIncidentsRepo(t)
+	liveSnap := sharedIncidentsRepo.headSnap
+	require.NotNil(t, liveSnap)
 
 	fixturesDir := filepath.Join("..", "..", "ui", "checkpoint", "src", "fixtures")
 	entries, err := os.ReadDir(fixturesDir)
@@ -215,17 +447,44 @@ func TestStudioFixturesConformToGeneratedHTTPDecoders(t *testing.T) {
 		}
 	}
 	require.Len(t, jsonNames, 8)
+	updateFixtures := os.Getenv("HIGHBAY_UPDATE_STUDIO_FIXTURES") == "1"
 
 	for _, name := range jsonNames {
 		t.Run(name, func(t *testing.T) {
-			raw, err := os.ReadFile(filepath.Join(fixturesDir, name))
+			fixturePath := filepath.Join(fixturesDir, name)
+			raw, err := os.ReadFile(fixturePath)
 			require.NoError(t, err)
+			if updateFixtures && name != "1_empty_welcome.json" && name != "2_first_frame_story.json" {
+				var doc map[string]any
+				require.NoError(t, json.Unmarshal(raw, &doc))
+				studioMap, ok := doc["studio"].(map[string]any)
+				require.True(t, ok)
+				studioMap["model_json"] = liveSnap.ModelJSON
+				var liveStudioMap map[string]any
+				liveBytes, encErr := genhighbay.EncodeStudioSnapshotResult(liveSnap)
+				require.NoError(t, encErr)
+				require.NoError(t, json.Unmarshal(liveBytes, &liveStudioMap))
+				studioMap["trace_ticks"] = liveStudioMap["trace_ticks"]
+				updatedRaw, mErr := json.MarshalIndent(doc, "", "  ")
+				require.NoError(t, mErr)
+				updatedRaw = append(updatedRaw, '\n')
+				require.NoError(t, os.WriteFile(fixturePath, updatedRaw, 0o644))
+				raw = updatedRaw
+			}
+
 			var env studioFixtureEnvelope
 			require.NoError(t, json.Unmarshal(raw, &env))
 			assert.NotEmpty(t, env.Name)
 
 			studio, err := genhighbay.DecodeStudioSnapshotResult(env.Studio)
 			require.NoError(t, err, "studio snapshot decoder")
+			if name == "1_empty_welcome.json" {
+				assert.Equal(t, "did_not_run", studio.SkepticStatus, "repository_head welcome fixture must use did_not_run")
+			}
+			if name != "1_empty_welcome.json" && name != "2_first_frame_story.json" {
+				assert.Equal(t, liveSnap.ModelJSON, studio.ModelJSON, "fixture model_json must match live EvaluateSystem(incidents_v2)")
+				assert.Equal(t, liveSnap.TraceTicks, studio.TraceTicks, "fixture trace_ticks must match live EvaluateSystem(incidents_v2)")
+			}
 			if studio.SubjectKind == "proposal" {
 				require.NotNil(t, studio.Agreement, "proposal fixtures must include server Agreement readiness")
 				expected := computeStudioAgreementReadiness(
@@ -323,6 +582,40 @@ func copyIncidentsRepo(t *testing.T) string {
 		productionBuildGit(t, tmpRepo, "add", ".")
 		productionBuildGit(t, tmpRepo, "commit", "-m", "Seed incidents_v2")
 		sharedIncidentsRepo.entries, sharedIncidentsRepo.err = snapshotFixtureTree(tmpRepo)
+		if sharedIncidentsRepo.err != nil {
+			return
+		}
+		tmpCards, cardsErr := os.MkdirTemp("", "highbay-incidents-cards-*")
+		if cardsErr != nil {
+			sharedIncidentsRepo.err = cardsErr
+			return
+		}
+		defer func() {
+			if rmErr := os.RemoveAll(tmpCards); rmErr != nil && sharedIncidentsRepo.err == nil {
+				sharedIncidentsRepo.err = rmErr
+			}
+		}()
+		cacheDir := os.Getenv("HIGHBAY_TEST_BUILD_CACHE")
+		if cacheDir == "" {
+			cacheDir = filepath.Join(tmpCards, "cache")
+		}
+		seedCP, cpErr := New(Options{
+			CardsDir:      filepath.Join(tmpCards, "cards"),
+			WorkspaceDir:  tmpRepo,
+			BuildCacheDir: cacheDir,
+			Team:          &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}},
+		})
+		if cpErr != nil {
+			sharedIncidentsRepo.err = cpErr
+			return
+		}
+		defer func() {
+			if closeErr := seedCP.Close(); closeErr != nil && sharedIncidentsRepo.err == nil {
+				sharedIncidentsRepo.err = closeErr
+			}
+		}()
+		snapCtx := WithPrincipal(context.Background(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
+		sharedIncidentsRepo.headSnap, sharedIncidentsRepo.err = seedCP.GetStudioSnapshot(snapCtx, &genhighbay.GetStudioSnapshotPayload{})
 	})
 	require.NoError(t, sharedIncidentsRepo.err)
 	dst := filepath.Join(t.TempDir(), "incidents")

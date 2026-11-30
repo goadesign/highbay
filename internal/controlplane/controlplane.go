@@ -243,17 +243,35 @@ type (
 		goMod string
 		// madeFrom is this revision's immutable design provenance, absent on older cards.
 		madeFrom *madeFromSnapshot
+		// baselineDesignSource holds the committed 4-layer DesignSource at
+		// madeFrom.Start.ProjectCommit for initial unconfirmed Day-2 cards.
+		baselineDesignSource string
+		// baselineEval holds the evaluated 4-layer SystemEvaluation at
+		// madeFrom.Start.ProjectCommit for initial unconfirmed Day-2 cards.
+		baselineEval *designeval.SystemEvaluation
 		// skepticStatus records the Skeptic review state of the revision in force.
 		skepticStatus string
 		// skepticFindings holds the server-owned Skeptic findings on the revision in force.
 		skepticFindings []*genhighbay.SkepticFindingItem
+		// deferredSkepticFindings holds late Skeptic findings that arrived after
+		// Agreement while proposed == nil, attached to the next Proposed Revision.
+		deferredSkepticFindings []*genhighbay.SkepticFindingItem
 		// decisionAnswers holds the revision-bound Studio Decision answers on the revision in force.
 		decisionAnswers []*genhighbay.DecisionAnswerStateItem
+		// pendingOptionChecks maps decision_key to the answered Option's delta
+		// expectation and pre-answer StructuralSnapshot for multi-revision verification.
+		pendingOptionChecks map[string]pendingDecisionOptionCheck
 		// verifiedTransitions holds chronological verified Decision transitions for supersession checks.
 		verifiedTransitions []designeval.VerifiedDecisionTransition
 		// revisionTargets maps each 4-layer request_revision saved on this card to
 		// its target_key -> SHA-256 fingerprint map for Skeptic carry-forward.
 		revisionTargets map[string]map[string]string
+		// revisionDecisionOptions maps each 4-layer request_revision saved on this
+		// card to decision_key -> Prompt+Options digest for seen_revision checks.
+		revisionDecisionOptions map[string]map[string]string
+		// revisionOrder records saved request_revisions in chronological order so
+		// delayed Skeptic replays never overwrite newer revision findings.
+		revisionOrder []string
 		// diagramLayouts holds saved C4 ViewLayout JSON objects keyed by view_key,
 		// merged into diagram/layout.json at MergeChange.
 		diagramLayouts map[string]json.RawMessage
@@ -295,8 +313,23 @@ type (
 		skepticFindings []*genhighbay.SkepticFindingItem
 		// decisionAnswers holds the revision-bound Studio Decision answers on this proposed revision.
 		decisionAnswers []*genhighbay.DecisionAnswerStateItem
+		// pendingOptionChecks maps decision_key to the answered Option's delta
+		// expectation and pre-answer StructuralSnapshot for multi-revision verification.
+		pendingOptionChecks map[string]pendingDecisionOptionCheck
 		// verifiedTransitions holds chronological verified Decision transitions up to this proposal.
 		verifiedTransitions []designeval.VerifiedDecisionTransition
+	}
+
+	// pendingDecisionOptionCheck records the exact OptionExpectation and
+	// pre-answer StructuralSnapshot captured when the user answered a Decision
+	// so multi-revision Architect updates verify R_answered -> R_next accurately.
+	pendingDecisionOptionCheck struct {
+		// FlowKey is the Flow hosting the answered Decision.
+		FlowKey string `json:"flow_key"`
+		// Expectation holds the structural deltas declared on the chosen Option.
+		Expectation designeval.OptionExpectation `json:"expectation"`
+		// Before is the StructuralSnapshot at the revision where the answer was recorded.
+		Before designeval.StructuralSnapshot `json:"before"`
 	}
 
 	// canonicalAnswerPair is a deterministic key/value entry for JSON hashing.
@@ -950,6 +983,19 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	}
 	card.RequestRevision = rev
 
+	var baselineEval *designeval.SystemEvaluation
+	var baselineDesignSource string
+	if snapshot.systemEval != nil && snapshot.madeFrom != nil && snapshot.madeFrom.Start.ProjectCommit != "" {
+		evalBase, srcBase, baseErr := c.evaluateProjectCommitBaseline(ctx, snapshot.madeFrom.Start.ProjectCommit)
+		if baseErr != nil {
+			span.RecordError(baseErr)
+			span.SetStatus(codes.Error, "evaluate baseline commit for cp1 change card")
+			return nil, baseErr
+		}
+		baselineEval = evalBase
+		baselineDesignSource = srcBase
+	}
+
 	unlockLocks := func() {
 		c.mu.Unlock()
 		if snapshot.madeFrom != nil {
@@ -980,23 +1026,33 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		}
 	}
 	var revTargets map[string]map[string]string
+	var revDecOpts map[string]map[string]string
+	var revOrder []string
 	if snapshot.systemEval != nil {
 		revTargets = map[string]map[string]string{
 			rev: allTargetFingerprints(snapshot.systemEval),
 		}
+		if opts := decisionOptionsFingerprints(snapshot.systemEval); len(opts) > 0 {
+			revDecOpts = map[string]map[string]string{rev: opts}
+		}
+		revOrder = []string{rev}
 	}
 	if err := c.cards.save(storedChangeCard{
-		card:            card,
-		owner:           principal.ID,
-		designSource:    snapshot.designSource,
-		designDeps:      snapshot.designDeps,
-		stories:         snapshot.stories,
-		architecture:    snapshot.architecture,
-		systemEval:      snapshot.systemEval,
-		goMod:           snapshot.goMod,
-		madeFrom:        snapshot.madeFrom,
-		skepticStatus:   skepticStatus,
-		revisionTargets: revTargets,
+		card:                    card,
+		owner:                   principal.ID,
+		designSource:            snapshot.designSource,
+		designDeps:              snapshot.designDeps,
+		stories:                 snapshot.stories,
+		architecture:            snapshot.architecture,
+		systemEval:              snapshot.systemEval,
+		goMod:                   snapshot.goMod,
+		madeFrom:                snapshot.madeFrom,
+		baselineDesignSource:    baselineDesignSource,
+		baselineEval:            baselineEval,
+		skepticStatus:           skepticStatus,
+		revisionTargets:         revTargets,
+		revisionDecisionOptions: revDecOpts,
+		revisionOrder:           revOrder,
 	}); err != nil {
 		unlockLocks()
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1SafeFaultSummary(false, cp1FaultStorageSave)))

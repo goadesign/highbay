@@ -137,23 +137,24 @@ func TestStdioDiscoveryCreatesNothing(t *testing.T) {
 }
 
 func TestStdioWorkerFoldersBindOnlyTheirRole(t *testing.T) {
-	project := t.TempDir()
-	for _, dir := range []string{".highbay-build/highbay/build-1/sub", ".highbay-tests/eval", "nested/.highbay-build/x/.highbay-tests/y"} {
-		require.NoError(t, os.MkdirAll(filepath.Join(project, dir), 0o755))
+	projectDir := t.TempDir()
+	for _, dir := range []string{".highbay-build/highbay/build-1/sub", ".highbay-tests/eval", ".highbay-skeptic", "nested/.highbay-build/x/.highbay-tests/y"} {
+		require.NoError(t, os.MkdirAll(filepath.Join(projectDir, dir), 0o755))
 	}
 	alias := filepath.Join(t.TempDir(), "alias")
-	require.NoError(t, os.Symlink(filepath.Join(project, ".highbay-build", "highbay"), alias))
+	require.NoError(t, os.Symlink(filepath.Join(projectDir, ".highbay-build", "highbay"), alias))
 
 	cases := []struct {
 		name, dir  string
 		role       controlplane.CallerKind
 		has, lacks string
 	}{
-		{"project folder", project, controlplane.CallerGuide, "propose_change", "generate_code"},
-		{"builder copy with a nested prefix", filepath.Join(project, ".highbay-build", "highbay", "build-1", "sub"), controlplane.CallerBuilder, "generate_code", "propose_change"},
+		{"project folder", projectDir, controlplane.CallerGuide, "propose_change", "generate_code"},
+		{"builder copy with a nested prefix", filepath.Join(projectDir, ".highbay-build", "highbay", "build-1", "sub"), controlplane.CallerBuilder, "generate_code", "propose_change"},
 		{"builder copy through a symlink", filepath.Join(alias, "build-1"), controlplane.CallerBuilder, "generate_code", "init_project"},
-		{"test writer's eval module", filepath.Join(project, ".highbay-tests", "eval"), controlplane.CallerTestWriter, "report_tests_finished", "propose_change"},
-		{"innermost copy decides", filepath.Join(project, "nested", ".highbay-build", "x", ".highbay-tests", "y"), controlplane.CallerTestWriter, "get_test_writer_assignment", "generate_code"},
+		{"test writer's eval module", filepath.Join(projectDir, ".highbay-tests", "eval"), controlplane.CallerTestWriter, "report_tests_finished", "propose_change"},
+		{"skeptic isolated folder", filepath.Join(projectDir, ".highbay-skeptic"), controlplane.CallerSkeptic, "submit_design_review", "propose_change"},
+		{"innermost copy decides", filepath.Join(projectDir, "nested", ".highbay-build", "x", ".highbay-tests", "y"), controlplane.CallerTestWriter, "get_test_writer_assignment", "generate_code"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

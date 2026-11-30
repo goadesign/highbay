@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -210,6 +211,7 @@ func (r storedChangeCard) latest() storedRevision {
 		skepticStatus:       r.skepticStatus,
 		skepticFindings:     r.skepticFindings,
 		decisionAnswers:     r.decisionAnswers,
+		pendingOptionChecks: maps.Clone(r.pendingOptionChecks),
 		verifiedTransitions: r.verifiedTransitions,
 	}
 }
@@ -306,6 +308,12 @@ func (c *ControlPlane) saveRevision(
 		}
 	}
 	priorRev := current.latest()
+	if current.card.Status == StatusConfirmed && current.proposed == nil && len(current.deferredSkepticFindings) > 0 {
+		combined := make([]*genhighbay.SkepticFindingItem, 0, len(priorRev.skepticFindings)+len(current.deferredSkepticFindings))
+		combined = append(combined, cloneSkepticFindings(priorRev.skepticFindings)...)
+		combined = append(combined, cloneSkepticFindings(current.deferredSkepticFindings)...)
+		priorRev.skepticFindings = combined
+	}
 	revisedFrom := priorRev.card
 	if err := checkRecordedAnswers(revisedFrom, current.answers, next.card.Ambiguities); err != nil {
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1RejectedAnalysisSummary(true)))
@@ -313,36 +321,55 @@ func (c *ControlPlane) saveRevision(
 	}
 	applyRevisionStudioTransitions(priorRev, &next, p.StoryRefreshOpID != nil)
 	revTargets := cloneRevisionTargets(current.revisionTargets)
+	revDecOpts := cloneRevisionTargets(current.revisionDecisionOptions)
+	var revOrder []string
 	if next.systemEval != nil {
 		if revTargets == nil {
 			revTargets = make(map[string]map[string]string, 1)
 		}
 		revTargets[next.card.RequestRevision] = allTargetFingerprints(next.systemEval)
+		if opts := decisionOptionsFingerprints(next.systemEval); len(opts) > 0 {
+			if revDecOpts == nil {
+				revDecOpts = make(map[string]map[string]string, 1)
+			}
+			revDecOpts[next.card.RequestRevision] = opts
+		}
+		revOrder = recordRevisionOrder(current.revisionOrder, next.card.RequestRevision)
+	} else if len(current.revisionOrder) > 0 {
+		revOrder = recordRevisionOrder(current.revisionOrder, next.card.RequestRevision)
 	}
 	carried := carriedAnswers(revisedFrom, current.answers, next.card)
 	saved := storedChangeCard{
-		card:                next.card,
-		owner:               principal.ID,
-		designSource:        next.designSource,
-		designDeps:          next.designDeps,
-		stories:             next.stories,
-		architecture:        next.architecture,
-		systemEval:          next.systemEval,
-		goMod:               next.goMod,
-		madeFrom:            next.madeFrom,
-		skepticStatus:       next.skepticStatus,
-		skepticFindings:     next.skepticFindings,
-		decisionAnswers:     next.decisionAnswers,
-		verifiedTransitions: next.verifiedTransitions,
-		revisionTargets:     revTargets,
-		diagramLayouts:      cloneRawMessageMap(current.diagramLayouts),
-		answers:             carried,
+		card:                    next.card,
+		owner:                   principal.ID,
+		designSource:            next.designSource,
+		designDeps:              next.designDeps,
+		stories:                 next.stories,
+		architecture:            next.architecture,
+		systemEval:              next.systemEval,
+		goMod:                   next.goMod,
+		madeFrom:                next.madeFrom,
+		baselineDesignSource:    current.baselineDesignSource,
+		baselineEval:            current.baselineEval,
+		skepticStatus:           next.skepticStatus,
+		skepticFindings:         next.skepticFindings,
+		decisionAnswers:         next.decisionAnswers,
+		pendingOptionChecks:     maps.Clone(next.pendingOptionChecks),
+		verifiedTransitions:     next.verifiedTransitions,
+		revisionTargets:         revTargets,
+		revisionDecisionOptions: revDecOpts,
+		revisionOrder:           revOrder,
+		diagramLayouts:          cloneRawMessageMap(current.diagramLayouts),
+		answers:                 carried,
 	}
 	summary := "Revised Change Card (needs_confirmation)."
 	if current.card.Status == StatusConfirmed {
 		saved = current
 		saved.proposed = &next
+		saved.deferredSkepticFindings = nil
 		saved.revisionTargets = revTargets
+		saved.revisionDecisionOptions = revDecOpts
+		saved.revisionOrder = revOrder
 		saved.answers = carried
 		summary = "Proposed a revision beside the confirmed Change Card (needs the user's adoption)."
 	}
@@ -383,9 +410,31 @@ func (c *ControlPlane) declineRevision(principal Principal, p *genhighbay.Declin
 			record.proposed.card.RequestRevision,
 		))
 	}
+	declinedRev := record.proposed.card.RequestRevision
 	record.proposed = nil
-	// The recorded answers were for the proposal.
+	// The recorded answers and proposal-only revision tracking belonged to the declined proposal.
 	record.answers = nil
+	if declinedRev != record.card.RequestRevision {
+		delete(record.revisionTargets, declinedRev)
+		if len(record.revisionTargets) == 0 {
+			record.revisionTargets = nil
+		}
+		delete(record.revisionDecisionOptions, declinedRev)
+		if len(record.revisionDecisionOptions) == 0 {
+			record.revisionDecisionOptions = nil
+		}
+		pruned := make([]string, 0, len(record.revisionOrder))
+		for _, r := range record.revisionOrder {
+			if r != declinedRev {
+				pruned = append(pruned, r)
+			}
+		}
+		if len(pruned) == 0 {
+			record.revisionOrder = nil
+		} else {
+			record.revisionOrder = pruned
+		}
+	}
 	if err := c.cards.save(record); err != nil {
 		return storedChangeCard{}, err
 	}

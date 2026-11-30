@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -137,6 +138,12 @@ func (c *ControlPlane) AnswerDecision(
 		c.mu.Unlock()
 		return nil, err
 	}
+	if current.proposed == nil && current.card.Status == StatusConfirmed {
+		c.mu.Unlock()
+		return nil, genhighbay.MakeConflict(errors.New(
+			"this Change Card revision is already confirmed; ask the Architect to propose a new revision before changing decisions",
+		))
+	}
 	latest := current.latest()
 	if latest.systemEval == nil {
 		c.mu.Unlock()
@@ -148,7 +155,11 @@ func (c *ControlPlane) AnswerDecision(
 		return nil, genhighbay.MakeNotFound(fmt.Errorf("unknown decision_key %q on change_id %q", p.DecisionKey, p.ChangeID))
 	}
 
-	status, verifiedAt, notifyArchitect := classifyDecisionAnswer(current, latest, decision, p.SeenRevision, p.Answer)
+	status, verifiedAt, pendingCheck, notifyArchitect, seenErr := classifyDecisionAnswer(current, latest, decision, p.SeenRevision, p.Answer)
+	if seenErr != nil {
+		c.mu.Unlock()
+		return nil, genhighbay.MakeUnprocessable(seenErr)
+	}
 	item := &genhighbay.DecisionAnswerStateItem{
 		DecisionKey:        p.DecisionKey,
 		Answer:             p.Answer,
@@ -158,8 +169,10 @@ func (c *ControlPlane) AnswerDecision(
 	}
 	if current.proposed != nil {
 		current.proposed.decisionAnswers = upsertDecisionAnswer(current.proposed.decisionAnswers, item)
+		current.proposed.pendingOptionChecks = setPendingOptionCheck(current.proposed.pendingOptionChecks, p.DecisionKey, pendingCheck)
 	} else {
 		current.decisionAnswers = upsertDecisionAnswer(current.decisionAnswers, item)
+		current.pendingOptionChecks = setPendingOptionCheck(current.pendingOptionChecks, p.DecisionKey, pendingCheck)
 	}
 	if err := c.cards.save(current); err != nil {
 		c.mu.Unlock()
@@ -280,10 +293,18 @@ func (c *ControlPlane) SubmitDesignReview(
 	}
 
 	afterTargets := allTargetFingerprints(latest.systemEval)
+	baseExisting := latest.skepticFindings
+	if record.proposed == nil && record.card.Status == StatusConfirmed && len(record.deferredSkepticFindings) > 0 {
+		combined := make([]*genhighbay.SkepticFindingItem, 0, len(baseExisting)+len(record.deferredSkepticFindings))
+		combined = append(combined, cloneSkepticFindings(baseExisting)...)
+		combined = append(combined, cloneSkepticFindings(record.deferredSkepticFindings)...)
+		baseExisting = combined
+	}
 	mergedFindings, err := mergeSubmittedSkepticFindings(
-		latest.skepticFindings,
+		baseExisting,
 		p.Findings,
 		p.ReviewedRevision,
+		record.revisionOrder,
 		beforeTargets,
 		afterTargets,
 		hasBeforeTargets,
@@ -299,26 +320,46 @@ func (c *ControlPlane) SubmitDesignReview(
 	effectiveStatus := latest.skepticStatus
 	switch {
 	case record.proposed == nil && record.card.Status == StatusConfirmed:
-		// Post-Agreement arrival: preserve the agreed revision's recorded
-		// skeptic_status (for example waived_while_running) so neither
-		// request_revision nor an active build is altered.
+		// Post-Agreement arrival while no Proposed Revision exists yet: preserve
+		// the agreed revision's recorded skeptic_status and skeptic_findings in
+		// force untouched so neither request_revision, idempotent ConfirmIntent,
+		// nor an active build is altered, deferring new notes to the next proposal.
 		if effectiveStatus == "" {
 			effectiveStatus = reviewedStatus
 		}
+		existingIDs := make(map[string]bool, len(record.skepticFindings))
+		for _, f := range record.skepticFindings {
+			if f != nil {
+				existingIDs[f.ID] = true
+			}
+		}
+		var deferred []*genhighbay.SkepticFindingItem
+		for _, f := range mergedFindings {
+			if f != nil && !existingIDs[f.ID] {
+				deferred = append(deferred, cloneSingleSkepticFinding(f))
+			}
+		}
+		record.deferredSkepticFindings = deferred
 	case isExactLatest:
 		effectiveStatus = reviewedStatus
+		if record.proposed != nil {
+			record.proposed.skepticStatus = effectiveStatus
+			record.proposed.skepticFindings = mergedFindings
+		} else {
+			record.skepticStatus = effectiveStatus
+			record.skepticFindings = mergedFindings
+		}
 	default:
 		if effectiveStatus == "" {
 			effectiveStatus = skepticStatusPending
 		}
-	}
-
-	if record.proposed != nil {
-		record.proposed.skepticStatus = effectiveStatus
-		record.proposed.skepticFindings = mergedFindings
-	} else {
-		record.skepticStatus = effectiveStatus
-		record.skepticFindings = mergedFindings
+		if record.proposed != nil {
+			record.proposed.skepticStatus = effectiveStatus
+			record.proposed.skepticFindings = mergedFindings
+		} else {
+			record.skepticStatus = effectiveStatus
+			record.skepticFindings = mergedFindings
+		}
 	}
 	if err := c.cards.save(record); err != nil {
 		span.RecordError(err)
@@ -379,6 +420,12 @@ func (c *ControlPlane) DismissSkepticFinding(
 		c.mu.Unlock()
 		return nil, err
 	}
+	if record.proposed == nil && record.card.Status == StatusConfirmed {
+		c.mu.Unlock()
+		return nil, genhighbay.MakeConflict(errors.New(
+			"this Change Card revision is already confirmed; ask the Architect to propose a new revision before dismissing findings",
+		))
+	}
 
 	var findings []*genhighbay.SkepticFindingItem
 	if record.proposed != nil {
@@ -421,16 +468,18 @@ func (c *ControlPlane) DismissSkepticFinding(
 }
 
 // applyRevisionStudioTransitions carries forward Skeptic findings, verifies
-// pending Decision Option transitions from prior to next, and detects
-// superseded Decisions when revise_change saves a new revision.
+// pending Decision Option transitions from their answered StructuralSnapshot to
+// next, and detects superseded Decisions when revise_change saves a new revision.
 func applyRevisionStudioTransitions(prior storedRevision, next *storedRevision, refreshed bool) {
 	next.verifiedTransitions = slices.Clone(prior.verifiedTransitions)
+	pendingChecks := maps.Clone(prior.pendingOptionChecks)
 	carriedFindings := cloneSkepticFindings(prior.skepticFindings)
 
 	if next.systemEval == nil {
 		next.skepticStatus = prior.skepticStatus
 		next.skepticFindings = carriedFindings
 		next.decisionAnswers = cloneDecisionAnswers(prior.decisionAnswers)
+		next.pendingOptionChecks = pendingChecks
 		return
 	}
 
@@ -459,33 +508,41 @@ func applyRevisionStudioTransitions(prior storedRevision, next *storedRevision, 
 	}
 	nextDecisions := next.systemEval.Decisions
 
+	verifiedKeys := make(map[string]bool, len(next.verifiedTransitions))
+	for _, vt := range next.verifiedTransitions {
+		verifiedKeys[vt.DecisionKey] = true
+	}
+
 	updatedAnswers := make([]*genhighbay.DecisionAnswerStateItem, 0, len(prior.decisionAnswers))
 	for _, oldAns := range prior.decisionAnswers {
 		ans := cloneSingleDecisionAnswer(oldAns)
 		nextDec := findDecision(nextDecisions, ans.DecisionKey)
 		if nextDec == nil {
+			delete(pendingChecks, ans.DecisionKey)
 			continue
 		}
 		priorDec := findDecision(priorDecisions, ans.DecisionKey)
 
 		if ans.Status == decisionStatusPendingArchitect || ans.Status == decisionStatusDraft {
-			var priorOpt *genhighbay.StudioDecisionOptionItem
-			if priorDec != nil {
-				priorOpt = findDecisionOption(priorDec.Options, ans.Answer)
+			pending, hasPending := pendingChecks[ans.DecisionKey]
+			if !hasPending && prior.systemEval != nil && priorDec != nil {
+				if priorOpt := findDecisionOption(priorDec.Options, ans.Answer); priorOpt != nil && !priorOpt.Draft && !priorOpt.NoStructuralChange {
+					pending = pendingDecisionOptionCheck{
+						FlowKey:     priorDec.FlowKey,
+						Expectation: optionExpectationFromItem(priorDec.FlowKey, priorOpt),
+						Before:      prior.systemEval.Structural,
+					}
+					hasPending = true
+				}
 			}
 			nextOpt := findDecisionOption(nextDec.Options, ans.Answer)
 
 			switch {
-			case refreshed && prior.systemEval != nil && priorOpt != nil && !priorOpt.Draft:
-				var flowKey string
-				if priorDec != nil {
-					flowKey = priorDec.FlowKey
-				}
-				exp := optionExpectationFromItem(flowKey, priorOpt)
+			case refreshed && hasPending:
 				diags := designeval.VerifyOptionTransition(
 					ans.DecisionKey,
-					exp,
-					prior.systemEval.Structural,
+					pending.Expectation,
+					pending.Before,
 					next.systemEval.Structural,
 				)
 				if len(diags) == 0 {
@@ -493,25 +550,36 @@ func applyRevisionStudioTransitions(prior storedRevision, next *storedRevision, 
 					ans.Status = decisionStatusConfirmed
 					ans.VerifiedAtRevision = &verRev
 					ans.SupersededBy = nil
+					delete(pendingChecks, ans.DecisionKey)
+					verifiedKeys[ans.DecisionKey] = true
 					next.verifiedTransitions = append(next.verifiedTransitions, designeval.VerifiedDecisionTransition{
 						DecisionKey: ans.DecisionKey,
-						Expectation: exp,
-						Before:      prior.systemEval.Structural,
+						Expectation: pending.Expectation,
+						Before:      pending.Before,
 						After:       next.systemEval.Structural,
 					})
 				} else {
 					appendOptionMismatchDiagnostics(next.systemEval, diags)
 					ans.Status = decisionStatusPendingArchitect
+					if pendingChecks == nil {
+						pendingChecks = make(map[string]pendingDecisionOptionCheck, 1)
+					}
+					pendingChecks[ans.DecisionKey] = pending
 				}
-			case nextOpt != nil && !nextOpt.Draft && nextOpt.NoStructuralChange:
+			case !hasPending && nextOpt != nil && !nextOpt.Draft && nextOpt.NoStructuralChange:
 				verRev := next.card.RequestRevision
 				ans.Status = decisionStatusConfirmed
 				ans.VerifiedAtRevision = &verRev
 				ans.SupersededBy = nil
-			case priorDec != nil && !sameDecisionPromptAndOptions(priorDec, nextDec):
+			case !hasPending && priorDec != nil && !sameDecisionPromptAndOptions(priorDec, nextDec):
 				ans.Status = decisionStatusOptionsUpdated
 			}
-		} else if ans.Status != decisionStatusConfirmed && priorDec != nil && !sameDecisionPromptAndOptions(priorDec, nextDec) {
+		} else if ans.Status == decisionStatusConfirmed {
+			if !verifiedKeys[ans.DecisionKey] && findDecisionOption(nextDec.Options, ans.Answer) == nil {
+				ans.Status = decisionStatusOptionsUpdated
+				ans.VerifiedAtRevision = nil
+			}
+		} else if priorDec != nil && !sameDecisionPromptAndOptions(priorDec, nextDec) {
 			ans.Status = decisionStatusOptionsUpdated
 		}
 		updatedAnswers = append(updatedAnswers, ans)
@@ -530,6 +598,11 @@ func applyRevisionStudioTransitions(prior storedRevision, next *storedRevision, 
 		}
 	}
 	next.decisionAnswers = updatedAnswers
+	if len(pendingChecks) > 0 {
+		next.pendingOptionChecks = pendingChecks
+	} else {
+		next.pendingOptionChecks = nil
+	}
 }
 
 // studioCardVersionDigest hashes the Studio-specific fields of record for
@@ -556,23 +629,45 @@ func studioCardVersionDigest(record storedChangeCard) (string, error) {
 }
 
 // classifyDecisionAnswer computes the initial DecisionAnswerStateItem status,
-// verified_at_revision pointer, and whether the Architect must be notified.
+// verified_at_revision pointer, optional pendingDecisionOptionCheck for
+// multi-revision verification, and whether the Architect must be notified.
 func classifyDecisionAnswer(
 	record storedChangeCard,
 	latest storedRevision,
 	decision *genhighbay.StudioDecisionItem,
 	seenRevision, answer string,
-) (status string, verifiedAt *string, notifyArchitect bool) {
+) (
+	status string,
+	verifiedAt *string,
+	pendingCheck *pendingDecisionOptionCheck,
+	notifyArchitect bool,
+	seenErr error,
+) {
 	latestRev := latest.card.RequestRevision
 	if seenRevision != latestRev {
+		_, knownInTargets := record.revisionTargets[seenRevision]
+		_, knownInDecOpts := record.revisionDecisionOptions[seenRevision]
+		known := knownInTargets || knownInDecOpts ||
+			record.card.RequestRevision == seenRevision ||
+			slices.Contains(record.revisionOrder, seenRevision)
+		if !known {
+			return "", nil, nil, false, fmt.Errorf(
+				"seen_revision %q does not belong to change_id %q",
+				seenRevision, record.card.ChangeID,
+			)
+		}
 		unchanged := false
-		if record.card.RequestRevision == seenRevision && record.systemEval != nil {
+		if seenOpts, ok := record.revisionDecisionOptions[seenRevision]; ok {
+			latestOpts := decisionOptionsFingerprints(latest.systemEval)
+			seenDigest := seenOpts[decision.Key]
+			unchanged = seenDigest != "" && seenDigest == latestOpts[decision.Key]
+		} else if record.card.RequestRevision == seenRevision && record.systemEval != nil {
 			if seenDec := findDecision(record.systemEval.Decisions, decision.Key); seenDec != nil {
 				unchanged = sameDecisionPromptAndOptions(seenDec, decision)
 			}
 		}
 		if !unchanged {
-			return decisionStatusOptionsUpdated, nil, false
+			return decisionStatusOptionsUpdated, nil, nil, false, nil
 		}
 	}
 
@@ -580,12 +675,39 @@ func classifyDecisionAnswer(
 	switch {
 	case matched != nil && !matched.Draft && matched.NoStructuralChange:
 		rev := latestRev
-		return decisionStatusConfirmed, &rev, false
+		return decisionStatusConfirmed, &rev, nil, false, nil
 	case matched != nil && matched.Draft:
-		return decisionStatusDraft, nil, true
+		return decisionStatusDraft, nil, nil, true, nil
+	case matched != nil && !matched.Draft:
+		return decisionStatusPendingArchitect, nil, &pendingDecisionOptionCheck{
+			FlowKey:     decision.FlowKey,
+			Expectation: optionExpectationFromItem(decision.FlowKey, matched),
+			Before:      latest.systemEval.Structural,
+		}, true, nil
 	default:
-		return decisionStatusPendingArchitect, nil, true
+		return decisionStatusPendingArchitect, nil, nil, true, nil
 	}
+}
+
+// setPendingOptionCheck updates or clears key in in without mutating callers' maps.
+func setPendingOptionCheck(
+	in map[string]pendingDecisionOptionCheck,
+	key string,
+	check *pendingDecisionOptionCheck,
+) map[string]pendingDecisionOptionCheck {
+	out := maps.Clone(in)
+	if check == nil {
+		delete(out, key)
+		if len(out) == 0 {
+			return nil
+		}
+		return out
+	}
+	if out == nil {
+		out = make(map[string]pendingDecisionOptionCheck, 1)
+	}
+	out[key] = *check
+	return out
 }
 
 // jsonFingerprint returns the SHA-256 hex digest of v's JSON encoding.

@@ -156,6 +156,8 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
   `refresh_story`, and submit `revise_change`. Highbay also runs an independent
   read-only `skeptic` review on complete Studio drafts (`list_changes`,
   `get_change`, `get_studio_snapshot`, `submit_design_review`).
+- If the builder reports that a hook reformatted a design file, run the same
+  formatter in the draft, refresh and revise.
 
 ## Skeptic role
 
@@ -175,8 +177,6 @@ When Highbay launches or attaches your session in the read-only `skeptic` role:
      Agreement, and `status: "model_reviewed"` for examined areas that hold up.
    - Never claim compiler verification—the 4-layer Studio compiler owns
      structural and schema verification.
-- If the builder reports that a hook reformatted a design file, run the same
-  formatter in the draft, refresh and revise.
 
 ## Follow the build
 

@@ -391,10 +391,16 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		}
 	}
 
-	wsDir, _, _ := c.currentWorkspaceTarget()
-	var committedLayout map[string]json.RawMessage
+	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
+	var (
+		repo            string
+		prefix          string
+		committedLayout map[string]json.RawMessage
+	)
 	if c.initPhase.Load() == nil {
-		repo, prefix, commit, commitErr := currentProjectCommit(ctx, wsDir)
+		var commit string
+		var commitErr error
+		repo, prefix, commit, commitErr = currentProjectCommit(ctx, wsDir)
 		if commitErr != nil {
 			return nil, commitErr
 		}
@@ -409,31 +415,23 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		return nil, err
 	}
 
-	refreshState := storyRefreshStateNone
-	if targetRev.systemEval != nil {
-		refreshState = cmp.Or(targetRev.systemEval.Outcome, storyRefreshStateSucceeded)
-	} else if targetRev.designSource != "" {
-		refreshState = storyRefreshStateSucceeded
-	}
-
-	stale := false
-	var extraDiags []*genhighbay.StudioDesignDiagnosticItem
+	var opState, opDiag string
 	if isLatest && subjectKind == "proposal" {
-		if opState, opDiag := c.currentWorkspaceStoryOpState(principal.ID); opState != "" {
-			switch opState {
-			case storyRefreshStateRunning:
-				refreshState = storyRefreshStateRunning
-			case storyRefreshStateFailed:
-				refreshState = storyRefreshStateFailed
-				stale = targetRev.systemEval != nil || targetRev.designSource != ""
-				if opDiag != "" {
-					extraDiags = append(extraDiags, &genhighbay.StudioDesignDiagnosticItem{
-						Code:    "compile_error",
-						Message: opDiag,
-					})
-				}
-			}
-		}
+		opState, opDiag = c.activeProposalOpState(principal.ID, changeID, wsDir, wsDev, wsIno)
+	}
+	refreshState, _ := effectiveProposalRefreshState(
+		targetRev.systemEval,
+		targetRev.designSource != "",
+		opState,
+		opDiag,
+	)
+	stale := opState == storyRefreshStateFailed && (targetRev.systemEval != nil || targetRev.designSource != "")
+	var extraDiags []*genhighbay.StudioDesignDiagnosticItem
+	if opState == storyRefreshStateFailed && opDiag != "" {
+		extraDiags = append(extraDiags, &genhighbay.StudioDesignDiagnosticItem{
+			Code:    "compile_error",
+			Message: opDiag,
+		})
 	}
 
 	authoredFiles, err := decodeDesignSource(targetRev.designSource)
@@ -473,6 +471,13 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 				return nil, decErr
 			}
 			baselineEval = record.systemEval
+			baselineAuthored = decoded
+		} else if record.proposed == nil && record.card.Status != StatusConfirmed && record.baselineEval != nil {
+			decoded, decErr := decodeDesignSource(record.baselineDesignSource)
+			if decErr != nil {
+				return nil, decErr
+			}
+			baselineEval = record.baselineEval
 			baselineAuthored = decoded
 		}
 		res.Agreement = computeStudioAgreementReadiness(
@@ -529,6 +534,13 @@ func (c *ControlPlane) headCommitVerified(owner, headCommit string) (bool, error
 // current Story refresh operation for the bound workspace without mutating it.
 func (c *ControlPlane) currentWorkspaceStoryOpState(owner string) (state, diagnostic string) {
 	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
+	return c.storyOpStateAt(owner, wsDir, wsDev, wsIno)
+}
+
+// storyOpStateAt returns the state and diagnostic of owner's Story refresh
+// operation for the workspace identified by (wsDir, wsDev, wsIno), acquiring
+// only storyRefreshMu so callers holding c.mu never invert workspaceMu -> c.mu.
+func (c *ControlPlane) storyOpStateAt(owner, wsDir string, wsDev, wsIno uint64) (state, diagnostic string) {
 	if wsDir == "" {
 		return "", ""
 	}

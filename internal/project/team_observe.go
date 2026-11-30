@@ -46,6 +46,9 @@ type (
 		// Chorus keeps showing the guide as recently active for minutes
 		// after its program is gone, which must not count as a guide.
 		guideStopped time.Time
+		// guideClient records the coding-agent client family reported by the
+		// most recently attached or started guide session.
+		guideClient string
 	}
 	// roleActivity binds the step to its worker assignment when observed.
 	roleActivity struct {
@@ -365,14 +368,26 @@ func (o *teamObservation) guideEnded(now time.Time) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.guideStopped = now
+	o.guideClient = ""
 }
 
 // guideBegan records that a guide started or attached, so its activity in
-// Chorus counts again.
-func (o *teamObservation) guideBegan() {
+// Chorus counts again, and remembers the session's coding-agent client family.
+func (o *teamObservation) guideBegan(client string) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.guideStopped = time.Time{}
+	if client != "" {
+		o.guideClient = client
+	}
+}
+
+// attachedGuideClient returns the coding-agent client family recorded for the
+// active guide session, or "" when unknown.
+func (o *teamObservation) attachedGuideClient() string {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	return o.guideClient
 }
 
 // watching reports whether Chorus holds a watch for handle. o.mu is held.
