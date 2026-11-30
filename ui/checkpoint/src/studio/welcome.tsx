@@ -5,6 +5,7 @@
 import React, { useId, useState } from "react";
 import { Button } from "../components/shadcn";
 import type { DraftProgress } from "./studio-model";
+import { useUnsentDraft } from "./unsent";
 
 // Welcome is the stage of a project with no design yet: one question, one
 // field to answer it, and what answering commits to. onStartChange sends the
@@ -25,6 +26,7 @@ export function Welcome({
   const fieldId = useId();
   const hintId = useId();
   const trimmed = goal.trim();
+  useUnsentDraft(trimmed !== "");
   const send = async () => {
     setSending(true);
     setFailure(undefined);

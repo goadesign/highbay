@@ -115,6 +115,7 @@ export function ViewPane({
           marks={marks}
           preview={preview}
           onStopPreview={onStopPreview}
+          onGesture={onGesture}
           onSaveLayout={onSaveLayout}
           onExportSvg={onExportSvg}
           onWriteBaselineLayout={onWriteBaselineLayout}

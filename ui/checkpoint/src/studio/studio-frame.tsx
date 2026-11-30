@@ -56,6 +56,7 @@ import { Workstreams } from "./workstreams";
 import { type Preview, ViewPane, shownPreview } from "./view-pane";
 import { Welcome } from "./welcome";
 import { useElementWidth } from "./use-element-width";
+import { useUnsentDraft } from "./unsent";
 
 // Drawer names a drawer the frame opens over the stage.
 type Drawer = "workstreams" | "live" | "evidence";
@@ -238,6 +239,7 @@ export function StudioFrame({
   // newChangeDraft is the request for a new change the user is writing in
   // the Workstreams drawer, kept while the drawer is closed.
   const [newChangeDraft, setNewChangeDraft] = useState("");
+  useUnsentDraft(newChangeDraft.trim() !== "");
   const [refused, setRefused] = useState<{ readonly subjectId: string; readonly message: string } | null>(null);
 
   const state = lifecycle(subject);

@@ -457,6 +457,16 @@ test("before the first change, the welcome says how far the setup and the draft 
   assert.equal(model.draftProgress(working).label, "Architect working");
 });
 
+test("a question about the system's diagram names its target by key", () => {
+  const gestures = load("src/studio/gestures.ts");
+  assert.deepEqual(gestures.askAboutDiagram("container", "intake", "the service “Intake” (intake)", "Why two queues?"), {
+    targetKind: "container",
+    targetKey: "intake",
+    gesture: "ask_architect",
+    text: "About the service “Intake” (intake): Why two queues?",
+  });
+});
+
 test("a build under way says when it cannot go on by itself", () => {
   // Fixture 7 builds three services; its Tester's tests were accepted.
   const building = () => fixture("7_building_slices");

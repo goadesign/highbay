@@ -271,6 +271,16 @@
   overflow-wrap: anywhere;
 }
 
+/* A question for the Architect about the service or relationship the
+   contract sheet shows. */
+.studio-contract-ask {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.75rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border);
+}
+
 /* The request for a new change, written in the Workstreams drawer. */
 .studio-new-change-form {
   display: grid;

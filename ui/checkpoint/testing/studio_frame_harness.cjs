@@ -20,6 +20,7 @@ const { buildChecks } = require("./studio_build_checks.cjs");
 const { cardChecks } = require("./studio_card_checks.cjs");
 const { startChecks } = require("./studio_start_checks.cjs");
 const { evidenceChecks } = require("./studio_evidence_checks.cjs");
+const { draftChecks } = require("./studio_draft_checks.cjs");
 
 const pageSource = path.resolve(__dirname, "..");
 
@@ -692,6 +693,7 @@ async function main() {
   let card;
   let start;
   let evidence;
+  let drafts;
   try {
     const tab = await openTab(dt);
     // The page follows the system's color scheme: fix it, so that what is
@@ -821,10 +823,11 @@ async function main() {
     card = await cardChecks(tab, page, (name) => runs.find((run) => run.name === name).text);
     start = await startChecks(tab, page, (name) => runs.find((run) => run.name === name).text);
     evidence = await evidenceChecks(tab, page, (name) => runs.find((run) => run.name === name).text);
+    drafts = await draftChecks(tab, page, (name) => runs.find((run) => run.name === name).text);
   } finally {
     dt.close();
   }
-  process.stdout.write(JSON.stringify({ cases, changes: changed, stage, builds, card, start, evidence }));
+  process.stdout.write(JSON.stringify({ cases, changes: changed, stage, builds, card, start, evidence, drafts }));
 }
 
 main().catch((err) => {

@@ -59,6 +59,9 @@ type (
 		Start studioFrameStart `json:"start"`
 		// Evidence is the runs of the Verification Evidence sheet.
 		Evidence studioFrameEvidence `json:"evidence"`
+		// Drafts is the words the user writes: a question about a service,
+		// and the warning before leaving with words not sent.
+		Drafts studioFrameDrafts `json:"drafts"`
 	}
 
 	// studioFrameChanges reports the frame against a design that changes
@@ -768,6 +771,12 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 	// to the passed one, and reads the evidence again on request.
 	t.Run("the runs of the evidence sheet", func(t *testing.T) {
 		checkStudioFrameEvidence(t, facts.Evidence)
+	})
+
+	// What the user writes reaches the Architect or is kept, and the page
+	// warns before leaving while it is not sent.
+	t.Run("words the user writes", func(t *testing.T) {
+		checkStudioFrameDrafts(t, facts.Drafts)
 	})
 
 	// The page mounts each snapshot of the server over the last one: what

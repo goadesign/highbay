@@ -4,13 +4,17 @@
 // agents and their tools, the events and jobs it exchanges, and the clients
 // it uses to reach other services. For a relationship it is what it carries
 // and the client generated for it. For anything else (a person, an outside
-// system) it is what the model says of it.
+// system) it is what the model says of it. Under a service or a
+// relationship, the user can ask the Architect a question about it in their
+// own words.
 
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { StudioClientPackageItem, StudioMethodSummaryItem, StudioServiceContractItem, StudioSnapshotResult } from "../types";
 import { Badge, Button } from "../components/shadcn";
 import { type StudioPlace, docOfSymbol } from "./doc-refs";
+import { type StudioGesture, askAboutDiagram } from "./gestures";
 import { type ModelElement, type ModelRelationship, carries, containerOf, indexModel } from "./system-model";
+import { useUnsentDraft } from "./unsent";
 
 // METHOD_KIND_LABELS names how a method is served.
 const METHOD_KIND_LABELS: Readonly<Record<StudioMethodSummaryItem["kind"], string>> = {
@@ -46,11 +50,15 @@ export interface ContractSheetProps {
   // onGo receives the place the user asks for: the document that describes
   // a method of the service.
   onGo: (place: StudioPlace) => void;
+  // onGesture sends the Architect the user's question about the service or
+  // relationship. It may return a promise; a rejection's message is shown
+  // with the question kept.
+  onGesture?: (gesture: StudioGesture) => Promise<void> | void;
 }
 
 // ContractSheet renders the sheet for the selected element or relationship,
 // or nothing when the key names neither.
-export function ContractSheet({ studio, selectedKey, takeKeyboard, onClose, onGo }: ContractSheetProps) {
+export function ContractSheet({ studio, selectedKey, takeKeyboard, onClose, onGo, onGesture }: ContractSheetProps) {
   const index = useMemo(() => indexModel(studio.model_json), [studio.model_json]);
   const sheet = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -67,6 +75,12 @@ export function ContractSheet({ studio, selectedKey, takeKeyboard, onClose, onGo
   if (contract === undefined && relationship === undefined && element === undefined) {
     return null;
   }
+  const title =
+    contract?.title ??
+    (relationship !== undefined ? relationship.source.name + " → " + relationship.destination.name : element?.name);
+  // ask sends the user's question about the target, named in the words.
+  const ask = (kind: "container" | "relationship", key: string, name: string) => (question: string) =>
+    onGesture?.(askAboutDiagram(kind, key, name, question));
   return (
     <section
       className="studio-contract-sheet"
@@ -82,10 +96,7 @@ export function ContractSheet({ studio, selectedKey, takeKeyboard, onClose, onGo
       }}
     >
       <div className="studio-contract-head">
-        <h3 className="studio-contract-title">
-          {contract?.title ??
-            (relationship !== undefined ? relationship.source.name + " → " + relationship.destination.name : element?.name)}
-        </h3>
+        <h3 className="studio-contract-title">{title}</h3>
         <Button className="studio-contract-close" variant="ghost" onClick={onClose}>
           Close
         </Button>
@@ -93,7 +104,92 @@ export function ContractSheet({ studio, selectedKey, takeKeyboard, onClose, onGo
       {contract !== undefined && <ServiceContract contract={contract} studio={studio} onGo={onGo} />}
       {relationship !== undefined && <Relationship relationship={relationship} studio={studio} />}
       {element !== undefined && <Element element={element} />}
+      {onGesture !== undefined && contract !== undefined && (
+        <AskAboutIt
+          key={"container:" + target}
+          name={"the service “" + contract.title + "” (" + target + ")"}
+          onAsk={ask("container", target, "the service “" + contract.title + "” (" + target + ")")}
+        />
+      )}
+      {onGesture !== undefined && relationship !== undefined && (
+        <AskAboutIt
+          key={"relationship:" + selectedKey}
+          name={"the relationship " + title + " (" + selectedKey + ")"}
+          onAsk={ask("relationship", selectedKey, "the relationship " + title + " (" + selectedKey + ")")}
+        />
+      )}
     </section>
+  );
+}
+
+// AskAboutIt asks the Architect the user's own question about what the
+// sheet shows, named by name. onAsk sends it and may return a promise: while
+// it runs the form says so, a rejection keeps the question and says why, and
+// once it is taken the field is cleared and the form says it was sent.
+function AskAboutIt({ name, onAsk }: { name: string; onAsk: (question: string) => Promise<void> | void }) {
+  const fieldId = useId();
+  const [question, setQuestion] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [failure, setFailure] = useState<string | undefined>(undefined);
+  const asked = question.trim();
+  useUnsentDraft(asked !== "");
+  const send = async () => {
+    setSending(true);
+    setSent(false);
+    setFailure(undefined);
+    try {
+      await onAsk(asked);
+      setQuestion("");
+      setSent(true);
+    } catch (problem) {
+      setFailure(problem instanceof Error ? problem.message : String(problem));
+    } finally {
+      setSending(false);
+    }
+  };
+  return (
+    <form
+      className="studio-contract-ask"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (asked !== "" && !sending) {
+          void send();
+        }
+      }}
+    >
+      <label className="studio-contract-text" htmlFor={fieldId}>
+        Ask the Architect about {name}
+      </label>
+      <textarea
+        id={fieldId}
+        className="highbay-input studio-contract-question"
+        rows={3}
+        value={question}
+        onChange={(event) => {
+          setQuestion(event.target.value);
+          setSent(false);
+        }}
+      />
+      {sending && (
+        <p className="studio-change-detail studio-contract-sending" role="status">
+          Sending to the Architect…
+        </p>
+      )}
+      {sent && (
+        <p className="studio-change-detail studio-contract-sent" role="status">
+          Sent. The Architect answers in the conversation.
+        </p>
+      )}
+      {failure !== undefined && (
+        <p className="studio-change-error" role="alert">
+          That did not go through: {failure}
+        </p>
+      )}
+      <Button type="submit" className="studio-contract-ask-send" aria-disabled={asked === "" || sending}>
+        Send to the Architect
+      </Button>
+    </form>
   );
 }
 
