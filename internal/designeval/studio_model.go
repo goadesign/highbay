@@ -5,36 +5,12 @@ package designeval
 import (
 	"encoding/json"
 	"fmt"
-	"go/token"
+	"maps"
 	"slices"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"goa.design/goa/v3/codegen"
 	"goa.design/model/mdl"
 )
-
-// studioNode is the Model identity and display information needed for a
-// binding. Container and external-system nodes can be targets of clients.
-type studioNode struct {
-	// id is Model's endpoint identity and key is its stable viewer identity.
-	id, key string
-	// name is the displayed title of the Model element.
-	name string
-	// service names the Goa owner when this is a service-backed container.
-	service string
-	// kind describes a structural container. Visual actors and system groups have no kind.
-	kind string
-	// relationships lists the edges Model declares on this source element.
-	relationships []*mdl.Relationship
-}
-
-// modelKey uses Model's stable authored key with its own ID as the fallback.
-func modelKey(key, id string) string {
-	if key != "" {
-		return key
-	}
-	return id
-}
 
 // bindModel resolves exact Goa service names to Model containers before
 // inspecting relationships, so ambiguous or absent owners are diagnosable.
@@ -45,7 +21,7 @@ func (c *studioCompiler) bindModel(raw json.RawMessage) error {
 		if err := json.Unmarshal(raw, &design); err != nil {
 			return fmt.Errorf("decode evaluated Model design: %w", err)
 		}
-		nodes = c.indexModel(design.Model)
+		nodes = indexModel(design.Model)
 	}
 	owners := make(map[string][]studioNode)
 	byID := make(map[string]studioNode, len(nodes))
@@ -53,6 +29,9 @@ func (c *studioCompiler) bindModel(raw json.RawMessage) error {
 		// Relationships use Model's resolved ID, which remains distinct from
 		// the exposed view key for a renamed element.
 		byID[node.id] = node
+		if node.kind != "" {
+			c.recordContainer(node.key, node.kind, node.name, node.description, node.technology)
+		}
 		if node.service != "" {
 			owners[node.service] = append(owners[node.service], node)
 		}
@@ -87,41 +66,6 @@ func (c *studioCompiler) bindModel(raw json.RawMessage) error {
 	return nil
 }
 
-// indexModel keeps each Model ID for relationship resolution and records its
-// public key for the twin. Display-only elements still resolve as endpoints.
-func (c *studioCompiler) indexModel(model *mdl.Model) []studioNode {
-	var nodes []studioNode
-	for _, actor := range model.People {
-		nodes = append(nodes, studioNode{
-			id: actor.ID, key: modelKey(actor.Key, actor.ID), name: actor.Name, relationships: actor.Relationships,
-		})
-	}
-	for _, system := range model.Systems {
-		key := modelKey(system.Key, system.ID)
-		kind := ""
-		if system.Location == mdl.LocationExternal {
-			kind = "external"
-			c.recordContainer(key, kind, system.Name, system.Description, "")
-		}
-		nodes = append(nodes, studioNode{
-			id: system.ID, key: key, name: system.Name, kind: kind, relationships: system.Relationships,
-		})
-		for _, container := range system.Containers {
-			key := modelKey(container.Key, container.ID)
-			kind := "store"
-			if container.ServiceName != "" {
-				kind = "service"
-			}
-			c.recordContainer(key, kind, container.Name, container.Description, container.Technology)
-			nodes = append(nodes, studioNode{
-				id: container.ID, key: key, name: container.Name,
-				kind: kind, service: container.ServiceName, relationships: container.Relationships,
-			})
-		}
-	}
-	return nodes
-}
-
 // recordContainer stores the identity used by Areas and the facts compared
 // when an architect previews a structural change to a container.
 func (c *studioCompiler) recordContainer(key, kind, name, description, technology string) {
@@ -135,34 +79,29 @@ func (c *studioCompiler) recordContainer(key, kind, name, description, technolog
 // Client packages from service-owned relationships only.
 func (c *studioCompiler) bindRelation(from, target studioNode, relation *mdl.Relationship) {
 	edgeKey := modelKey(relation.Key, relation.ID)
-	pkg, override := relation.Properties["clientPackage"]
 	transport := relation.Transport
 	pulse := c.bindPulseRelation(from, relation, edgeKey)
-	if c.services[from.service] != nil && override && pkg == "" {
-		c.diagnostic("unresolved_key", edgeKey, fmt.Sprintf("Prop(\"clientPackage\", ...) on relationship %q needs a Go package name.", edgeKey))
+	var kind, defaultPackage string
+	if c.services[from.service] != nil {
+		var err error
+		kind, defaultPackage, err = rpcClientContract(relation, target, pulse)
+		if err != nil {
+			code := "missing_c4_edge"
+			if pkg, present := relation.Properties["clientPackage"]; present && pkg == "" {
+				code = "unresolved_key"
+			}
+			c.diagnostic(code, edgeKey, err.Error()+".")
+			return
+		}
 	}
-	if c.services[from.service] != nil && (len(relation.Calls) > 0 || (override && !pulse)) &&
-		(!slices.Contains([]string{"http", "grpc", "mcp"}, transport) || len(relation.Calls) == 0) {
-		c.diagnostic("missing_c4_edge", edgeKey,
-			fmt.Sprintf("Client relationship %q needs Transport(\"http\", \"grpc\", or \"mcp\") and Calls naming its operations.", edgeKey))
-	} else {
-		var operations []string
-		for _, operation := range relation.Calls {
-			if c.bindCall(from, target, transport, operation, edgeKey) {
-				operations = append(operations, operation)
-			}
+	var operations []string
+	for _, operation := range relation.Calls {
+		if c.bindCall(from, target, transport, operation, edgeKey) {
+			operations = append(operations, operation)
 		}
-		if c.services[from.service] != nil && len(operations) > 0 {
-			kind := transport
-			if target.kind == "external" {
-				kind = "external"
-			}
-			defaultPackage := target.service
-			if defaultPackage == "" {
-				defaultPackage = target.key
-			}
-			c.addClient(from.service, target.key, kind, transport, pkg, defaultPackage, operations)
-		}
+	}
+	if kind != "" && (len(operations) > 0 || len(relation.Calls) == 0) {
+		c.addClient(from.service, target.key, kind, transport, relation.Properties["clientPackage"], defaultPackage, "call", operations)
 	}
 }
 
@@ -177,13 +116,19 @@ func (c *studioCompiler) bindCall(from, target studioNode, transport, operation,
 	case target.service != "":
 		// An actor's visual relationship can name an operation without
 		// declaring the protocol used to generate an executable client.
-		if from.kind == "" && c.out.Bindings.Operations[contractOperationKey("call", target.service, operation)] {
+		if from.kind == "" && transport == "" &&
+			c.out.Bindings.Operations[contractOperationKey("call", target.service, operation)] {
 			break
 		}
 		method, ok := c.methods[studioMethodKey{target.service, operation, transport}]
 		if !ok {
 			c.diagnostic("unresolved_key", edgeKey,
 				fmt.Sprintf("Model relationship %q calls %s.%s, which is not mounted over %q.", edgeKey, target.service, operation, transport))
+			return false
+		}
+		if from.service != "" && method.HTTPClientUnsupported {
+			c.diagnostic("missing_c4_edge", edgeKey,
+				fmt.Sprintf("HTTP client relationship %q calls %s.%s, which streams without Server-Sent Events. Use SSE for server streaming or gRPC.", edgeKey, target.service, operation))
 			return false
 		}
 		sig = fingerprint(c.out.Declarations["Service:"+target.service+"/Method:"+method.GoaMethod])
@@ -213,36 +158,32 @@ func (c *studioCompiler) bindCall(from, target studioNode, transport, operation,
 	return true
 }
 
-// addClient coalesces edges addressed to the same client package and rejects
-// declarations that would give two different clients the same import path.
-func (c *studioCompiler) addClient(caller, target, kind, transport, override, defaultPackage string, ops []string) {
-	pkg := override
-	if pkg == "" {
-		pkg = codegen.SnakeCase(defaultPackage)
+// addClient turns a conflicting package declaration into a Studio diagnostic.
+func (c *studioCompiler) addClient(
+	caller, target, kind, transport, override, defaultPackage, action string, ops []string,
+) {
+	if id, err := c.clients.add(caller, target, kind, transport, override, defaultPackage, action, ops); err != nil {
+		c.diagnostic("unresolved_key", id, err.Error()+".")
 	}
-	if pkg == "_" || !token.IsIdentifier(pkg) || token.IsKeyword(pkg) {
-		c.diagnostic("unresolved_key", caller+"."+pkg,
-			fmt.Sprintf("Use Prop(\"clientPackage\", \"package_name\") to give the client from %q to %q a Go package name.", caller, target))
-		return
-	}
-	identity := caller + "." + pkg
-	client, exists := c.clients[identity]
-	if !exists {
-		client = studioClient{transport: transport, item: &genhighbay.StudioClientPackageItem{
-			CallerService: caller, PackageName: pkg, TargetKey: target, Kind: kind,
-			Operations: []string{}, DocSymbol: "@client:" + identity,
-		}}
-		c.clients[identity] = client
-		c.services[caller].Clients = append(c.services[caller].Clients, client.item)
-	} else if client.item.TargetKey != target || client.item.Kind != kind || client.transport != transport {
-		c.diagnostic("unresolved_key", identity,
-			fmt.Sprintf("Client package %q in %q names distinct targets or transports. Give each its own clientPackage.", pkg, caller))
-		return
-	}
-	for _, operation := range ops {
-		if !slices.Contains(client.item.Operations, operation) {
-			client.item.Operations = append(client.item.Operations, operation)
+}
+
+// recordClientPackages publishes each client once, with its callable operations
+// across the different directions of a Pulse contract.
+func (c *studioCompiler) recordClientPackages() {
+	for _, id := range slices.Sorted(maps.Keys(c.clients)) {
+		client := c.clients[id]
+		operations := make(map[string]struct{})
+		for _, names := range client.Actions {
+			for _, name := range names {
+				operations[name] = struct{}{}
+			}
 		}
+		owner := c.services[client.Caller]
+		owner.Clients = append(owner.Clients, &genhighbay.StudioClientPackageItem{
+			CallerService: client.Caller, PackageName: client.Package, TargetKey: client.Target,
+			Kind: client.Kind, Operations: append([]string{}, slices.Sorted(maps.Keys(operations))...),
+			DocSymbol: "@client:" + id,
+		})
 	}
 }
 

@@ -4,6 +4,8 @@ package designeval
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"os/exec"
@@ -15,6 +17,8 @@ import (
 
 	"github.com/goadesign/highbay/internal/depinstall"
 	"github.com/goadesign/highbay/internal/genpublish"
+	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/pulsedev"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -25,6 +29,10 @@ import (
 func TestGenerateFinalizesGRPC(t *testing.T) {
 	if testing.Short() || os.Getenv("HIGHBAY_TEST_DOWNLOAD_BUILD_TOOLS") != "1" {
 		t.Skip("set HIGHBAY_TEST_DOWNLOAD_BUILD_TOOLS=1 to verify native protobuf finalizers")
+	}
+	redisExecutable, redisErr := depinstall.ResolveBuildTools(t.Context(), "", depinstall.Redis, depinstall.Options{})
+	if redisErr != nil && !errors.Is(redisErr, depinstall.ErrRedisUnavailable) {
+		t.Fatal(redisErr)
 	}
 	t.Setenv("PATH", filepath.Join(runtime.GOROOT(), "bin"))
 	dir := t.TempDir()
@@ -103,6 +111,10 @@ var _ = Design("Order system", func() {
 	output, err := compile.CombinedOutput()
 	require.NoError(t, err, "%s", output)
 
+	t.Run("publishes independent incident clients", func(t *testing.T) {
+		verifyIncidentClients(t, evaluator, redisExecutable)
+	})
+
 	t.Run("staged suite generation reuses the generated contract", func(t *testing.T) {
 		manifests := map[string]string{"go.mod": snapshot["go.mod"], "go.sum": snapshot["go.sum"]}
 		system, err := testEvaluator.EvaluateSystem(t.Context(), authored, manifests)
@@ -144,3 +156,133 @@ func grpcTestDesign() string {
 	return strings.Replace(minimalDesign, `Method("get_order", func() {`,
 		"Method(\"get_order\", func() {\n\t\tGRPC(func() {})", 1)
 }
+
+// verifyIncidentClients compiles all transport adapters from the real
+// multi-service design. It reuses the native protobuf resolver above.
+func verifyIncidentClients(t *testing.T, evaluator *Evaluator, redisExecutable string) {
+	t.Helper()
+	root, err := os.OpenRoot("testdata/incidents_v2")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, root.Close()) })
+	design, _, err := ReadSystemDesignFromRoot(root)
+	require.NoError(t, err)
+
+	files := maps.Clone(design)
+	maps.DeleteFunc(files, func(name, _ string) bool { return !strings.HasSuffix(name, ".go") })
+	methods := "services/correlator/design/design.go"
+	files[methods] = strings.Replace(files[methods], `Method("get_correlation", func() {`, c4NativeStreamMethods+`Method("get_correlation", func() {`, 1)
+	diagram := "diagram/model/model.go"
+	files[diagram] = strings.Replace(files[diagram], `Calls("get_correlation")`, `Calls("get_correlation", "follow", "submit", "exchange")`, 1)
+	intake := "services/intake/design/design.go"
+	files[intake] = strings.Replace(files[intake], `POST("/mcp")`, `POST("/organizations/{organization}/mcp")`, 1)
+	files[intake] = strings.Replace(files[intake], "\n\t\tJSONRPC(func() {})", "", 1)
+
+	shared := "design/shared/types.go"
+	files[shared] = strings.Replace(files[shared], `Required("incident_id", "service_slug", "window_minutes")`, c4NativePulseUnion+`Required("incident_id", "service_slug", "window_minutes")`, 1)
+	var manifests, pinned, runtimeImports strings.Builder
+	manifests.WriteString("module example.com/incidents\n\ngo 1.27.3\n\nrequire (\n")
+	for _, dep := range []string{
+		"github.com/goadesign/highbay/story", "goa.design/goa/v3", "goa.design/goa-ai", "goa.design/model",
+	} {
+		fmt.Fprintf(&manifests, "\t%s %s\n", dep, testmodule.HighbayVersion(t, dep))
+	}
+	runtimeImports.WriteString("package runtimeimports\nimport (\n")
+	for _, dep := range []string{
+		"github.com/redis/go-redis/v9",
+		"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc",
+		"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp",
+		"goa.design/pulse",
+	} {
+		fmt.Fprintf(&pinned, "\t%s %s\n", dep, testmodule.HighbayVersion(t, dep))
+		importPath := dep
+		if dep == "goa.design/pulse" {
+			importPath += "/pool"
+		}
+		fmt.Fprintf(&runtimeImports, "\t_ %q\n", importPath)
+	}
+	files["go.mod"] = manifests.String() + pinned.String() + ")\n"
+	files["runtimeimports.go"] = runtimeImports.String() + ")\n"
+	files = testmodule.Tidy(t, files)
+	delete(files, "runtimeimports.go")
+	output, err := evaluator.Generate(t.Context(), files)
+	require.NoError(t, err)
+	for _, name := range []string{
+		"services/commander/clients/correlator/client_gen.go",
+		"services/commander/clients/intake/client_gen.go",
+		"services/commander/clients/deployctrl/client.go",
+		"services/intake/clients/incident_events/stream_gen.go",
+		"services/correlator/clients/diagnostic_jobs/pool_gen.go",
+		importguard.InventoryPath,
+	} {
+		require.Contains(t, output, name)
+	}
+
+	dir := t.TempDir()
+	for name, source := range files {
+		path := filepath.Join(dir, name)
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o750))
+		require.NoError(t, os.WriteFile(path, []byte(source), 0o600))
+	}
+	target, err := os.OpenRoot(dir)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, target.Close()) })
+	_, err = genpublish.Publish(t.Context(), target, output)
+	require.NoError(t, err)
+
+	require.NoError(t, target.Mkdir("proof", 0o750))
+	require.NoError(t, target.WriteFile("proof/clients_test.go", []byte(c4NativeConsumers), 0o600))
+	require.NoError(t, target.WriteFile("proof/pulse_test.go", []byte(c4NativePulseConsumer), 0o600))
+	compile := exec.CommandContext(t.Context(), "go", "test", "-mod=mod", "-timeout=40s", "./services/...", "./proof")
+	compile.Dir = dir
+	compile.Env = append(goEnv(), "GOWORK=off", "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
+	if redisExecutable != "" {
+		server, err := pulsedev.Start(t.Context(), redisExecutable, t.TempDir())
+		require.NoError(t, err)
+		t.Cleanup(func() { require.NoError(t, server.Close()) })
+		options := server.ClientOptions()
+		compile.Env = append(compile.Env, "HIGHBAY_TEST_PULSE_ENDPOINT="+options.Addr,
+			"HIGHBAY_TEST_PULSE_PASSWORD="+options.Password)
+	} else {
+		t.Log("Pulse clients compile; the runtime test needs native Redis or Valkey 7+")
+	}
+	compiled, err := compile.CombinedOutput()
+	require.NoError(t, err, "%s", compiled)
+
+	inventory, err := importguard.ParseInventory(output[importguard.InventoryPath])
+	require.NoError(t, err)
+	findings, err := importguard.Check(t.Context(), dir, inventory)
+	require.NoError(t, err)
+	assert.Empty(t, findings)
+}
+
+// c4NativeStreamMethods adds all Goa gRPC stream directions to the fixture.
+const c4NativeStreamMethods = `
+	Method("follow", func() {
+		StreamingResult(CorrelationBundle)
+		GRPC(func() {})
+	})
+	Method("submit", func() {
+		StreamingPayload(func() {
+			Field(1, "id", String)
+			Required("id")
+		})
+		Result(CorrelationBundle)
+		GRPC(func() {})
+	})
+	Method("exchange", func() {
+		StreamingPayload(func() {
+			Field(1, "id", String)
+			Required("id")
+		})
+		StreamingResult(CorrelationBundle)
+		GRPC(func() {})
+	})
+`
+
+// c4NativePulseUnion exercises OneOf in the typed job payload.
+const c4NativePulseUnion = `
+	OneOf("scope", func() {
+		Attribute("cluster", String)
+		Attribute("instance", Int)
+	})
+`

@@ -166,6 +166,14 @@ func sideOutput(name string) bool {
 	return parts[4] == "client_gen.go" || parts[4] == "pool_gen.go" || parts[4] == "stream_gen.go"
 }
 
+// externalScaffold admits only an external client's create-once author file.
+// It is never recorded as part of the replaceable output manifest.
+func externalScaffold(name string) bool {
+	parts := strings.Split(name, "/")
+	return len(parts) == 5 && fs.ValidPath(name) && parts[0] == "services" &&
+		parts[2] == "clients" && parts[4] == "client.go"
+}
+
 // readManifest refuses entries outside the scope the publisher can own.
 func readManifest(root *os.Root, name string) ([]string, error) {
 	data, err := readSideFile(root, name, 1<<20+1)
@@ -334,7 +342,15 @@ func openSideDir(root *os.Root, dir string, create bool) (*os.File, error) {
 
 // writeSideFile makes a synced replacement within a held, no-follow parent
 // directory. It never follows a link at the destination.
-func writeSideFile(root *os.Root, name string, content []byte) (retErr error) {
+func writeSideFile(root *os.Root, name string, content []byte) error {
+	return publishSideFile(root, name, content, unix.Renameat)
+}
+
+// publishSideFile syncs a staged file before the selected rename operation.
+// Callers choose replacement for generated files and creation for scaffolds.
+func publishSideFile(
+	root *os.Root, name string, content []byte, rename func(int, string, int, string) error,
+) (retErr error) {
 	parent, err := openSideDir(root, path.Dir(name), true)
 	if err != nil {
 		return err
@@ -354,7 +370,7 @@ func writeSideFile(root *os.Root, name string, content []byte) (retErr error) {
 	if err := errors.Join(writeErr, file.Close()); err != nil {
 		return errors.Join(err, unix.Unlinkat(parentFD, tmp, 0))
 	}
-	if err := unix.Renameat(parentFD, tmp, parentFD, path.Base(name)); err != nil {
+	if err := rename(parentFD, tmp, parentFD, path.Base(name)); err != nil {
 		return errors.Join(err, unix.Unlinkat(parentFD, tmp, 0))
 	}
 	return parent.Sync()

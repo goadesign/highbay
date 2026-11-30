@@ -221,3 +221,33 @@ func TestPublishPreservesReplacementsAtObsoletePaths(t *testing.T) {
 	assert.FileExists(t, filepath.Join(dir, "mine/side.go"))
 	assert.FileExists(t, filepath.Join(dir, quickstartGuide, "README"))
 }
+
+// TestPublishExternalClientScaffoldOnlyCreates preserves an authored client
+// when an editor wins before publication and when its C4 edge is removed.
+func TestPublishExternalClientScaffoldOnlyCreates(t *testing.T) {
+	dir, root := moduleRoot(t)
+	const (
+		client = "services/orders/clients/payments/client.go"
+		mock   = "services/orders/clients/payments/mocks/mock_gen.go"
+	)
+	output := maps.Clone(generatedFiles)
+	output[client] = []byte("package payments\n")
+	output[mock] = []byte("package mocks\n")
+	result, err := Publish(t.Context(), root, output)
+	require.NoError(t, err)
+	assert.Contains(t, result.WrittenFiles, client)
+	assert.Equal(t, "package payments\n", files(t, dir, ".")[client])
+
+	const edited = "package payments\n\n// My client implementation.\n"
+	require.NoError(t, root.WriteFile(client, []byte(edited), 0o600))
+	before := files(t, dir, ".")
+	_, err = Publish(t.Context(), root, output)
+	require.ErrorIs(t, err, unix.EEXIST)
+	assert.Equal(t, before, files(t, dir, "."), "a competing edit leaves the generated tree alone")
+
+	_, err = Publish(t.Context(), root, generatedFiles)
+	require.NoError(t, err)
+	after := files(t, dir, ".")
+	assert.Equal(t, edited, after[client])
+	assert.NotContains(t, after, mock)
+}

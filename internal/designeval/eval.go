@@ -102,6 +102,9 @@ type (
 		genhighbay.StudioMethodSummaryItem
 		// GoaMethod names the declaration behind the displayed operation.
 		GoaMethod string
+		// HTTPClientUnsupported leaves a mounted WebSocket visible while refusing
+		// to generate an HTTP client for it.
+		HTTPClientUnsupported bool
 	}
 
 	// evaluatedStoryLayer carries the evaluated Story and Pulse rows. Empty
@@ -441,10 +444,17 @@ func generate(
 	resolveProtobuf func(context.Context) (string, error),
 ) (map[string][]byte, error) {
 	var out map[string][]byte
-	studioDiagram := slices.Contains(authoredDesignPatterns(files, "."), "./diagram/...")
+	patterns := authoredDesignPatterns(files, ".")
+	studioDiagram := slices.Contains(patterns, "./diagram/...")
+	studioServices := slices.ContainsFunc(patterns, func(pattern string) bool {
+		return strings.HasPrefix(pattern, "./services/")
+	})
 	_, err := runProgram(ctx, files, workDir, buildCacheDir,
 		func(loaded map[string]bool) map[string]string {
-			return generateProgram(HasAcceptancePackage(files), studioDiagram && loaded[harnessModelModule])
+			model := studioDiagram && loaded[harnessModelModule]
+			return generateProgram(HasAcceptancePackage(files), studioGeneration{
+				model: model, clients: model && studioServices, pulse: loaded[harnessStoryModule],
+			})
 		},
 		programExecution{
 			args: func(stateDir string) []string {

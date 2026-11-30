@@ -1,0 +1,229 @@
+// These tests compile caller-owned clients against the target's own Goa plan.
+package designeval
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/goadesign/highbay/internal/genpublish"
+	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/testmodule"
+)
+
+// TestGenerateC4HTTPClient checks normal generation and the import guard
+// consumers against a multi-service module and a private payload and result.
+func TestGenerateC4HTTPClient(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs the target's Go compiler and code generator")
+	}
+	files := testmodule.Module(t, "example.com/studio", "", map[string]string{
+		"design/design.go": `package design
+import (
+	_ "example.com/studio/diagram/model"
+	. "goa.design/goa/v3/dsl"
+)
+var _ = API("Studio", func() {})
+`,
+		"services/gateway/design/design.go": `package design
+import . "goa.design/goa/v3/dsl"
+var Gateway = Service("gateway", func() {
+	Method("open", func() { HTTP(func() { GET("/") }) })
+})
+`,
+		"services/correlator/design/design.go": `package design
+import . "goa.design/goa/v3/dsl"
+var SearchScope = Type("SearchScope", func() {
+	Meta("struct:pkg:path", "shared")
+	Attribute("region", String)
+	Required("region")
+})
+var Correlator = Service("correlator", func() {
+	Method("lookup", func() {
+		Error("not_found", ErrorResult)
+		Payload(func() {
+			Attribute("query", String, func() { MinLength(1) })
+			Attribute("scope", SearchScope)
+			OneOf("selector", func() {
+				Attribute("text", String)
+				Attribute("count", Int)
+			})
+			Required("query")
+		})
+		Result(func() {
+			Attribute("summary", String)
+			Attribute("matched", Boolean)
+			Required("summary")
+		})
+		HTTP(func() {
+			POST("/lookup")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+		})
+	})
+	Method("timeline", func() {
+		StreamingResult(func() { Attribute("event", String); Required("event") })
+		HTTP(func() {
+			GET("/timeline")
+			ServerSentEvents()
+			Response(StatusOK)
+		})
+	})
+})
+`,
+		"diagram/model/model.go": `package model
+import (
+	gateway "example.com/studio/services/gateway/design"
+	correlator "example.com/studio/services/correlator/design"
+	. "goa.design/model/dsl"
+)
+var _ = Design("Studio", func() {
+	ledger := SoftwareSystem("Ledger", "Stores settled incidents.", func() {
+		Key("ledger")
+		External()
+	})
+	SoftwareSystem("Alerts", "Looks up incident evidence.", func() {
+		lookup := Container(correlator.Correlator, "Correlation", func() { Key("search") })
+		Container(gateway.Gateway, "Gateway", func() {
+			Key("gateway")
+			Uses(ledger, "Reads the settled incident ledger")
+			Uses(lookup, "Matches the user's query against incident evidence.", func() {
+				Key("lookup_alerts")
+				Transport("http")
+				Calls("lookup", "timeline")
+			})
+		})
+	})
+})
+`,
+	})
+	const instrumentation = "go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	files["go.mod"] = strings.TrimSpace(files["go.mod"]) + "\nrequire " + instrumentation + " " + testmodule.HighbayVersion(t, instrumentation) + "\n"
+	files["runtime_deps.go"] = "package deps\nimport _ \"" + instrumentation + "\"\n"
+	files = testmodule.Tidy(t, files)
+	delete(files, "runtime_deps.go")
+	output, err := testEvaluator.Generate(t.Context(), files)
+	require.NoError(t, err)
+	const client = "services/gateway/clients/correlator/client_gen.go"
+	require.Contains(t, output, client)
+	assert.Contains(t, string(output[client]), "Lookup(ctx context.Context, input *LookupPayload)")
+	inventory, err := importguard.ParseInventory(output[importguard.InventoryPath])
+	require.NoError(t, err)
+	assert.Equal(t, []string{"correlator", "ledger"}, inventory["gateway"].Clients)
+	assert.Contains(t, inventory["correlator"].Generated, "gen/shared")
+	assert.NotContains(t, inventory["gateway"].Generated, "gen/shared")
+
+	dir := t.TempDir()
+	for name, content := range files {
+		filename := filepath.Join(dir, name)
+		require.NoError(t, os.MkdirAll(filepath.Dir(filename), 0o750))
+		require.NoError(t, os.WriteFile(filename, []byte(content), 0o600))
+	}
+	root, err := os.OpenRoot(dir)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, root.Close()) })
+	_, err = genpublish.Publish(t.Context(), root, output)
+	require.NoError(t, err)
+
+	const authored = "services/gateway/clients/ledger/client.go"
+	const editedClient = "package ledger\n\ntype Statement struct { Label string }\ntype Client interface { Recent() (Statement, error) }\n"
+	require.NoError(t, root.WriteFile(authored, []byte(editedClient), 0o600))
+	live, err := ReadModuleSnapshotFromRoot(dir, root)
+	require.NoError(t, err)
+	repeated, err := testEvaluator.Generate(t.Context(), live)
+	require.NoError(t, err)
+	assert.NotContains(t, repeated, authored)
+	const ledgerMock = "services/gateway/clients/ledger/mocks/mock_gen.go"
+	assert.Contains(t, string(repeated[ledgerMock]), "Recent() (owner.Statement, error)")
+	_, err = genpublish.Publish(t.Context(), root, repeated)
+	require.NoError(t, err)
+	edited, err := root.ReadFile(authored)
+	require.NoError(t, err)
+	assert.Equal(t, editedClient, string(edited))
+
+	require.NoError(t, root.WriteFile("services/gateway/clients/correlator/client_test.go", []byte(c4HTTPConsumer), 0o600))
+	compile := exec.CommandContext(t.Context(), "go", "test", "-mod=mod", "./services/...")
+	compile.Dir = dir
+	compile.Env = append(goEnv(), "GOWORK=off", "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
+	build, err := compile.CombinedOutput()
+	require.NoError(t, err, "%s", build)
+	findings, err := importguard.Check(t.Context(), dir, inventory)
+	require.NoError(t, err)
+	assert.Empty(t, findings)
+}
+
+// c4HTTPConsumer runs the isolated wire client where business code calls it.
+const c4HTTPConsumer = `package correlator_test
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"example.com/studio/services/gateway/clients/correlator"
+)
+
+func TestCaller(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/timeline" {
+			w.Header().Set("Content-Type", "text/event-stream")
+			fmt.Fprint(w, "data: {\"event\":\"opened\"}\n\n")
+			return
+		}
+		var payload struct {
+			Query string
+			Scope struct { Region string }
+			Selector struct { Type, Value string }
+		}
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			t.Errorf("decode request: %v", err)
+		}
+		if payload.Query == "unknown" {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusNotFound)
+			fmt.Fprint(w, "{\"name\":\"not_found\",\"id\":\"missing\",\"message\":\"unknown query\",\"temporary\":false,\"timeout\":false,\"fault\":false}")
+			return
+		}
+		if payload.Query != "outage" || payload.Scope.Region != "west" || payload.Selector.Type != "text" || payload.Selector.Value != "reported" {
+			t.Errorf("incorrect request: %+v", payload)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, "{\"summary\":\"known issue\",\"matched\":true}")
+	}))
+	defer server.Close()
+	client := correlator.New("http", strings.TrimPrefix(server.URL, "http://"), server.Client())
+	input := correlator.LookupPayload{Query: "outage", Scope:&correlator.SearchScope{Region:"west"}}
+	input.Selector.SetText("reported")
+	reply, err := client.Lookup(t.Context(), &input)
+	if err != nil || reply.Summary != "known issue" || reply.Matched == nil || !*reply.Matched {
+		t.Fatalf("lookup = %+v, %v", reply, err)
+	}
+	input.Query = "unknown"
+	var missing *correlator.NotFoundError
+	if _, err = client.Lookup(t.Context(), &input); !errors.As(err, &missing) || missing.ID != "missing" {
+		t.Fatalf("lookup error = %v", err)
+	}
+	stream, err := client.Timeline(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Close()
+	got, err := stream.Recv()
+	if err != nil || got.Event != "opened" {
+		t.Fatalf("timeline event = %+v, %v", got, err)
+	}
+	if _, err := stream.Recv(); !errors.Is(err, io.EOF) {
+		t.Fatalf("end of timeline = %v", err)
+	}
+}
+`
