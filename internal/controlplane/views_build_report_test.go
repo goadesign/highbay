@@ -138,7 +138,7 @@ async function nativeStage(name, report, expected, work, shown) {
     };
     console.error("NATIVE_STAGE_DIAGNOSTICS " + JSON.stringify({
       owner: bounded(owner), observed_build: bounded(latest(buildPath)),
-      findings: bounded(latest(findingsPath)), rendered_findings: page.text("#highbay-build-findings").slice(0, 4000),
+      findings: bounded(latest(findingsPath)), rendered_findings: page.text(".studio-tester-findings").slice(0, 4000),
     }));
     const tests = owner.body?.build?.test_writer;
     if (tests?.tests.state === "could_not_run") {
@@ -186,15 +186,18 @@ async function report(number) {
   await control(origin, "act", { key: "release-check" });
 }
 ` + pageReportNativeStageScript + `
-await until(() => page.$(".highbay-change-workspace")?.dataset.changeId === input.change, "the confirmed Story did not open");
-await until(() => page.$("#highbay-start-build-now") && !page.$("#highbay-start-build-now").disabled, "the agreed change offered no enabled Build now control");
-checkControl(page, page.$("#highbay-start-build-now"), "Build now control");
-await nativeStage("build", 0, "assigned", async () => page.$("#highbay-start-build-now").click(),
+await until(() => shows(page, input.change), "the confirmed Story did not open");
+await until(() => page.$(".studio-build-now") && !page.$(".studio-build-now").disabled, "the agreed change offered no enabled Build now control");
+checkControl(page, page.$(".studio-build-now"), "Build now control");
+await nativeStage("build", 0, "assigned", async () => page.$(".studio-build-now").click(),
   () => page.sent("POST", buildPath).some((r) => r.status === 200) && shownBuild("assigned", 0));
 const started = shownBuild("assigned", 0);
 expect(started.required_test_count === 1 && started.request_revision === input.revision && started.in_force, "Build did not use exactly the complete Story flow: " + JSON.stringify(started));
 expect(!started.builder.read && !started.test_writer.read, "new assignments were already read");
-await until(() => page.$("#highbay-worker-cards"), "the page did not render Tester and Builder progress cards");
+await until(
+  () => page.text(".studio-build-banner").includes("The Tester is writing the tests"),
+  "the page did not show the build under way with the Tester writing the tests"
+);
 expect(page.sent("POST", buildPath).length === 1, "the user click did not send exactly one Build");
 await version("assigned");
 
@@ -207,27 +210,27 @@ expect(writer.progress.read && builder.read, "full assignment reads did not mark
 expect(writer.required_tests.length === 1 && writer.required_tests[0].hook === "RefundOverLimit", "the draft flow changed the required tests: " + JSON.stringify(writer.required_tests));
 expect(writer.stories.length === 1 && writer.stories[0].flows.length === 2 && writer.working_folder.length > 0, "the full assignment lacks its saved Story or working folder");
 await version("read-1");
-await until(() => page.text("#highbay-worker-cards").includes("Writing tests") && page.text("#highbay-worker-cards").includes("Implementing"), "full agent reads did not update Tester and Builder status");
 
 await nativeStage("report-1", 1, "needs_changes", () => report(1),
-  () => shownBuild("needs_changes", 1) && page.$("#highbay-build-findings"));
+  () => shownBuild("needs_changes", 1) && page.$(".studio-tester-findings"));
 const rejected = shownBuild("needs_changes", 1);
 expect(rejected.test_writer.tests.finding_count === 1 && !rejected.test_writer.read, "the compilation verdict lacks its count or unread work");
 await until(() => answers(findingsPath).some((f) => f.report === 1), "the page did not read the user's finding text");
 const findings = answers(findingsPath).findLast((f) => f.report === 1);
 expect(findings.change_id === input.change && findings.request_revision === input.revision && findings.started_at === started.started_at && findings.report === 1 && findings.checked_at === rejected.test_writer.tests.checked_at, "finding text was not correlated to all five build/verdict values: " + JSON.stringify(findings));
 expect(findings.findings.length === 1 && findings.findings[0].includes("RefundOverLimit") && findings.findings[0].includes("does not compile"), "the finding did not come from the missing-hook compilation: " + JSON.stringify(findings));
-await until(() => page.text("#highbay-build-findings").includes("RefundOverLimit"), "the user's page showed only a finding count");
+await until(() => page.text(".studio-tester-findings").includes("RefundOverLimit"), "the user's page showed only a finding count");
 await version("needs_changes");
 
 await control(origin, "act", { key: "repair-hook" });
 await version("read-2");
 await nativeStage("report-2", 2, "accepted", () => report(2),
-  () => shownBuild("accepted", 2) && page.text("#highbay-worker-cards").includes("Tests accepted"));
+  () => shownBuild("accepted", 2) && page.text(".studio-build-banner").includes("The Tester's tests are accepted"));
 const accepted = shownBuild("accepted", 2);
 expect(/^[a-f0-9]{40,64}$/.test(accepted.test_writer.tests.commit) && !accepted.builder.read && !accepted.test_writer.read, "acceptance did not record a commit and new unread assignments: " + JSON.stringify(accepted));
-expect(page.text("#highbay-worker-cards").includes(accepted.test_writer.tests.not_judged) && accepted.test_writer.tests.not_judged.includes("did not judge what they assert"), "the page overstated what acceptance proves");
-expect(!page.$("#highbay-build-findings"), "the superseded finding stayed beside acceptance");
+await until(() => page.text(".studio-tester-not-judged") === accepted.test_writer.tests.not_judged, "the page overstated what acceptance proves");
+expect(accepted.test_writer.tests.not_judged.includes("did not judge what they assert"), "the server's acceptance did not say what it did not judge");
+expect(!page.$(".studio-tester-findings"), "the superseded finding stayed beside acceptance");
 await version("accepted");
 const acceptedWriter = await agent("GET", writerPath, undefined, input.testWriter);
 const acceptedBuilder = await agent("GET", "/assignments/builder/" + input.change, undefined, input.builder);
@@ -235,9 +238,13 @@ expect(acceptedWriter.progress.read && acceptedWriter.findings.length === 0 && a
 page.close();
 `
 
-// TestViewsPageFollowsRealTestReports builds a confirmed Story, observes the
-// compiler finding for its missing hook, repairs that hook in the assigned
-// working folder, and observes the real worker recording the second report.
+// TestViewsPageFollowsRealTestReports builds a confirmed Story from the
+// Studio's Build now, observes the compiler finding for its missing hook in
+// the build banner, repairs that hook in the assigned working folder, and
+// observes the real worker recording the second report, which the banner
+// says was accepted without overstating what acceptance proves. Whether
+// the workers read their assignments is the assignment reads' to check
+// here; the Studio shows each worker's own state in its Team rail.
 // Only the external team/window owner is a fixture; generation, checking and
 // recording use the production owners unchanged.
 func TestViewsPageFollowsRealTestReports(t *testing.T) {

@@ -1144,6 +1144,7 @@ export function bootstrapViewsPage() {
             rail={renderRail(sessionDisabled)}
             menu={renderMenu(sessionDisabled)}
             onOpenTerminal={(role, invoker) => toggleRoleTerminal(role.role, invoker)}
+            terminalOpen={showTerminal ? terminalRole : undefined}
             railWidth={railCustomWidth}
             railMaximized={railMaximized}
           />
