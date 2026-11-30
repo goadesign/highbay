@@ -265,6 +265,60 @@ const ANSWER =
   }.toString() +
   ")()";
 
+// GESTURE asks for the first step of the flow to be reworded: it opens the
+// step's changes, chooses Reword, types new wording and sends. It reports
+// whether the panel took the keyboard, what the page was handed, whether the
+// step then says it awaits the Architect, and whether the keyboard came back
+// to the step.
+const GESTURE =
+  "(" +
+  function gesture() {
+    const settled = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const step = document.querySelector("li.studio-step");
+    if (!step) {
+      return { offered: false };
+    }
+    const facts = { offered: true };
+    step.querySelector(".studio-step-change").click();
+    return settled()
+      .then(() => {
+        const panel = document.querySelector(".studio-step-actions");
+        facts.panel_takes_keyboard = panel !== null && panel.contains(document.activeElement);
+        panel.querySelector('[data-change="reword"]').click();
+        return settled();
+      })
+      .then(() => {
+        const field = document.querySelector(".studio-step-actions-words");
+        facts.starts_from_current_wording = field.value !== "";
+        // Typed as a user types: through the element's own value setter,
+        // then the event the page listens to.
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, "New wording");
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        return settled();
+      })
+      .then(() => {
+        document.querySelector(".studio-step-actions-send").click();
+        return settled();
+      })
+      .then(() => {
+        facts.action = window.studioProto.actions.find((action) => action.startsWith("gesture:")) || "";
+        facts.says_pending = step.textContent.includes("Pending Architect update");
+        facts.keyboard_returns = document.activeElement === step;
+        facts.panel_closed = document.querySelector(".studio-step-actions") === null;
+        return facts;
+      });
+  }.toString() +
+  ")()";
+
+// expectedGesture returns, from a fixture, what rewording the first step of
+// its first flow as "New wording" hands to the page, or "" without a step.
+function expectedGesture(studio) {
+  const step = studio.flows[0] && studio.flows[0].steps[0];
+  return step
+    ? "gesture:rename:step:" + step.key + ":Reword the step \u201c" + step.summary + "\u201d as: New wording"
+    : "";
+}
+
 // expectedAnswer returns, from a fixture, what answering the first open
 // decision of its first flow with its first option hands to the page, or ""
 // when no decision awaits the user.
@@ -390,6 +444,10 @@ async function main() {
         await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
         observed.expected_answer = expectedAnswer(JSON.parse(text).studio);
         observed.answer = await evaluate(tab, ANSWER);
+        await navigate(tab, page);
+        await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+        observed.expected_gesture = expectedGesture(JSON.parse(text).studio);
+        observed.gesture = await evaluate(tab, GESTURE);
         await navigate(tab, page);
         await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
         observed.expected_walk = expectedWalk(JSON.parse(text).studio);

@@ -52,6 +52,9 @@ const studioProto: StudioProto = {
           onOpenWorkstreams={() => actions.push("workstreams")}
           onStartChange={(goal) => actions.push("start:" + goal)}
           onAnswerDecision={(decision, answer) => actions.push("answer:" + decision.key + ":" + answer)}
+          onGesture={(gesture) =>
+            actions.push(["gesture", gesture.gesture, gesture.targetKind, gesture.targetKey, gesture.text].join(":"))
+          }
         />
       );
     });

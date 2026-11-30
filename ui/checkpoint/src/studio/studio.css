@@ -657,6 +657,92 @@
   color: var(--muted-foreground);
 }
 
+/* ---------- Changing a step ---------- */
+
+.studio-step {
+  position: relative;
+}
+
+/* The button that opens a step's changes sits at its top right corner. */
+.studio-step-change {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--card);
+  color: var(--muted-foreground);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.studio-step-change:hover,
+.studio-step-change[aria-expanded="true"] {
+  border-color: var(--control-border);
+  color: var(--foreground);
+}
+
+.studio-step-change:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.studio-step-head {
+  padding-right: 1.5rem;
+}
+
+.studio-step-actions {
+  display: grid;
+  gap: 0.5rem;
+  max-width: var(--studio-measure);
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.studio-step-actions-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.studio-step-actions-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.studio-step-actions-choices [aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.studio-step-actions-form {
+  display: grid;
+  gap: 0.4rem;
+  justify-items: start;
+}
+
+.studio-step-actions-form p {
+  margin: 0;
+  color: var(--muted-foreground);
+}
+
+.studio-step-actions-words,
+.studio-step-actions-area {
+  box-sizing: border-box;
+  width: 100%;
+}
+
 /* ---------- Flows canvas ----------
    With room for it the list of steps is drawn as a canvas: each step at the
    box the layout gives it, over the bands of the services, the lanes of

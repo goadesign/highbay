@@ -95,6 +95,11 @@ type (
 		// no decision awaits the user).
 		Answer         studioFrameAnswer `json:"answer"`
 		ExpectedAnswer string            `json:"expected_answer"`
+		// Gesture is what asking to reword the first step did, and
+		// ExpectedGesture what the page should have been handed ("" when
+		// no step is on screen).
+		Gesture         studioFrameGesture `json:"gesture"`
+		ExpectedGesture string             `json:"expected_gesture"`
 		// Walk is what "Step through" did, and ExpectedWalk what the
 		// fixture's first walk holds.
 		Walk         studioFrameWalk         `json:"walk"`
@@ -111,6 +116,21 @@ type (
 		WaitedForChoice bool   `json:"waited_for_choice"`
 		Action          string `json:"action"`
 		Says            string `json:"says"`
+	}
+
+	// studioFrameGesture reports a change asked on a step: whether it was
+	// offered, whether the panel took the keyboard and started from the
+	// step's wording, what the page was handed, whether the step then says
+	// it awaits the Architect, and whether the panel closed and the
+	// keyboard came back to the step.
+	studioFrameGesture struct {
+		Offered                  bool   `json:"offered"`
+		PanelTakesKeyboard       bool   `json:"panel_takes_keyboard"`
+		StartsFromCurrentWording bool   `json:"starts_from_current_wording"`
+		Action                   string `json:"action"`
+		SaysPending              bool   `json:"says_pending"`
+		KeyboardReturns          bool   `json:"keyboard_returns"`
+		PanelClosed              bool   `json:"panel_closed"`
 	}
 
 	// studioFrameWalk reports a walk of the flow on screen: whether it was
@@ -268,6 +288,21 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 					assert.Contains(t, c.Answer.Says, "Sending your answer")
 				} else {
 					assert.False(t, c.Answer.Offered, "an answer is offered where no decision is open")
+				}
+				// A step offers to change it: the panel takes the keyboard,
+				// the page is handed the instruction for the Architect, the
+				// step says it awaits the Architect, and the keyboard
+				// comes back to it.
+				if c.ExpectedGesture != "" {
+					assert.True(t, c.Gesture.Offered, "the step offers no change")
+					assert.True(t, c.Gesture.PanelTakesKeyboard, "the change panel does not take the keyboard")
+					assert.True(t, c.Gesture.StartsFromCurrentWording, "rewording starts from an empty field")
+					assert.Equal(t, c.ExpectedGesture, c.Gesture.Action, "what the page was handed")
+					assert.True(t, c.Gesture.SaysPending, "the step does not say it awaits the Architect")
+					assert.True(t, c.Gesture.PanelClosed, "the change panel stays open after sending")
+					assert.True(t, c.Gesture.KeyboardReturns, "the keyboard does not come back to the step")
+				} else {
+					assert.False(t, c.Gesture.Offered, "a change is offered without a step")
 				}
 				// Stepping through marks the steps of each moment as the
 				// fixture records them, says what the first one shows,

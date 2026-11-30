@@ -25,6 +25,7 @@ import {
   teamSize,
 } from "./studio-model";
 import { FlowsView } from "./flows-view";
+import type { StudioGesture } from "./gestures";
 import { DesignDocOutline, SystemOutline } from "./studio-outlines";
 import { useElementWidth } from "./use-element-width";
 
@@ -63,6 +64,9 @@ export interface StudioFrameProps {
   // onAnswerDecision runs when the user answers a decision of the design,
   // with the label of the option chosen or the user's own words.
   onAnswerDecision?: (decision: StudioDecisionItem, answer: string) => void;
+  // onGesture runs when the user asks for a change on a step of a flow or
+  // on its area; the page hands it to the Architect.
+  onGesture?: (gesture: StudioGesture) => void;
 }
 
 // StudioFrame renders the Studio for one subject.
@@ -73,6 +77,7 @@ export function StudioFrame({
   onOpenWorkstreams,
   onStartChange,
   onAnswerDecision,
+  onGesture,
 }: StudioFrameProps) {
   const [view, setView] = useState<StudioView>("flows");
   const [split, setSplit] = useState(false);
@@ -211,6 +216,7 @@ export function StudioFrame({
                   subject={subject}
                   labelled={splitOn}
                   onAnswerDecision={onAnswerDecision}
+                  onGesture={onGesture}
                 />
               ))}
             </div>
@@ -520,11 +526,13 @@ function ViewPane({
   subject,
   labelled,
   onAnswerDecision,
+  onGesture,
 }: {
   view: StudioView;
   subject: StudioSubject;
   labelled: boolean;
   onAnswerDecision?: (decision: StudioDecisionItem, answer: string) => void;
+  onGesture?: (gesture: StudioGesture) => void;
 }) {
   const label = VIEW_TITLES.find(([name]) => name === view)?.[1] ?? "";
   return (
@@ -539,7 +547,9 @@ function ViewPane({
       tabIndex={0}
     >
       {labelled && <h2 className="studio-pane-title">{label}</h2>}
-      {view === "flows" && <FlowsView studio={subject.studio} onAnswerDecision={onAnswerDecision} />}
+      {view === "flows" && (
+        <FlowsView studio={subject.studio} onAnswerDecision={onAnswerDecision} onGesture={onGesture} />
+      )}
       {view === "system" && <SystemOutline studio={subject.studio} />}
       {view === "doc" && <DesignDocOutline studio={subject.studio} />}
     </section>

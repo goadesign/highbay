@@ -16,6 +16,10 @@
 // "Step through" walks the flow with one of its examples: at each moment it
 // marks the steps that happened, the ones happening and the ones to come,
 // and says what the steps happening see or produce.
+//
+// Each step offers to change it. The change is an instruction handed to the
+// Architect; the step is marked as awaiting the Architect until the design
+// changes.
 
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import type {
@@ -28,6 +32,8 @@ import type {
 import { Badge, Button } from "../components/shadcn";
 import { type CardBox, type FlowLayout, edgePath, layoutFlow } from "../layout/flows-layout";
 import { DecisionPanel } from "./decision-panel";
+import type { StudioGesture } from "./gestures";
+import { StepActions } from "./step-actions";
 import { type TraceRun, cuesAt, stepMoments, traceRuns } from "./step-through";
 import { openDecisions, unsettledReviewNotes } from "./studio-model";
 import { useElementWidth } from "./use-element-width";
@@ -57,11 +63,13 @@ export interface FlowsViewProps {
   // onAnswerDecision receives the decision and the answer: the label of one
   // of its options, or the user's own words.
   onAnswerDecision?: (decision: StudioDecisionItem, answer: string) => void;
+  // onGesture receives a change the user asks for on a step or its area.
+  onGesture?: (gesture: StudioGesture) => void;
 }
 
 // FlowsView shows one flow of the design, chosen among its flows, under what
 // awaits the user.
-export function FlowsView({ studio, onAnswerDecision }: FlowsViewProps) {
+export function FlowsView({ studio, onAnswerDecision, onGesture }: FlowsViewProps) {
   const [chosen, setChosen] = useState<string | undefined>(undefined);
   const viewRef = useRef<HTMLDivElement>(null);
   const width = useElementWidth(viewRef);
@@ -96,7 +104,14 @@ export function FlowsView({ studio, onAnswerDecision }: FlowsViewProps) {
         </label>
       )}
       {flow !== undefined && (
-        <Flow key={flow.key} flow={flow} studio={studio} drawn={width >= CANVAS_FROM} onAnswerDecision={onAnswerDecision} />
+        <Flow
+          key={flow.key}
+          flow={flow}
+          studio={studio}
+          drawn={width >= CANVAS_FROM}
+          onAnswerDecision={onAnswerDecision}
+          onGesture={onGesture}
+        />
       )}
     </div>
   );
@@ -109,14 +124,22 @@ function Flow({
   studio,
   drawn,
   onAnswerDecision,
+  onGesture,
 }: {
   flow: StudioFlowItem;
   studio: StudioSnapshotResult;
   drawn: boolean;
   onAnswerDecision?: (decision: StudioDecisionItem, answer: string) => void;
+  onGesture?: (gesture: StudioGesture) => void;
 }) {
   const [current, setCurrent] = useState<string | undefined>(flow.steps[0]?.key);
   const [stepping, setStepping] = useState<Stepping | null>(null);
+  // changing is the key of the step whose change panel is open.
+  const [changing, setChanging] = useState<string | undefined>(undefined);
+  // asked holds, by step key, the revision of the design a change was asked
+  // on: the step awaits the Architect until the design moves past it.
+  const [asked, setAsked] = useState<ReadonlyMap<string, string>>(new Map());
+  const revision = studio.request_revision ?? "";
   const items = useRef(new Map<string, HTMLLIElement>());
   const runs = useMemo(() => traceRuns(studio, flow.key), [studio, flow.key]);
   const run = stepping === null ? undefined : runs[stepping.run];
@@ -193,6 +216,26 @@ function Flow({
         </div>
       )}
       <StepThrough flow={flow} runs={runs} stepping={stepping} onChange={setStepping} />
+      {flow.steps
+        .filter((step) => step.key === changing)
+        .map((step) => (
+          <StepActions
+            key={step.key}
+            studio={studio}
+            flow={flow}
+            step={step}
+            onSend={(gesture) => {
+              onGesture?.(gesture);
+              setAsked(new Map(asked).set(step.key, revision));
+              setChanging(undefined);
+              items.current.get(step.key)?.focus();
+            }}
+            onClose={() => {
+              setChanging(undefined);
+              items.current.get(step.key)?.focus();
+            }}
+          />
+        ))}
       {/* The canvas scrolls sideways on its own, so that the title, the
           decisions and the walk's controls stay where they are. */}
       <div className="studio-flow-scroll">
@@ -238,7 +281,17 @@ function Flow({
                     {open.has(decision.key) ? "Decision needed" : "Decided"}
                   </Badge>
                 ))}
+                {asked.get(step.key) === revision && <Badge variant="outline">Pending Architect update…</Badge>}
               </div>
+              <button
+                type="button"
+                className="studio-step-change"
+                aria-label={"Change the step: " + step.summary}
+                aria-expanded={changing === step.key}
+                onClick={() => setChanging(changing === step.key ? undefined : step.key)}
+              >
+                <span aria-hidden="true">⋯</span>
+              </button>
               <p className="studio-step-summary">{step.summary}</p>
               {step.sees !== undefined && <p className="studio-step-detail">Sees: {step.sees}</p>}
             </li>

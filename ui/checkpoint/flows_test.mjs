@@ -34,6 +34,7 @@ function load(entry) {
 const layout = load("src/layout/flows-layout.ts");
 const walk = load("src/studio/step-through.ts");
 const decisions = load("src/studio/decisions.ts");
+const gestures = load("src/studio/gestures.ts");
 const { STUDIO_FIXTURES } = load("src/fixtures/index.ts");
 
 // incident returns the steps, areas and services of the incident flow of the
@@ -253,4 +254,58 @@ test("the answer to a decision is what the server holds for it, whatever its sta
   studio.decision_answers[0].status = "pending_architect";
   assert.equal(decisions.answerState(studio, "rollback_gate").status, "pending_architect");
   assert.equal(decisions.answerState(studio, "another_decision"), undefined);
+});
+
+test("a change asked on a step names the step and says what is asked", () => {
+  const studio = STUDIO_FIXTURES["6_ready_to_agree"].studio;
+  const flow = studio.flows[0];
+  const step = flow.steps.find((item) => item.key === "incident_opened");
+  const area = (key) => studio.areas.find((item) => item.key === key);
+  const target = { flowKey: flow.key, targetKind: "step", targetKey: "incident_opened" };
+
+  assert.deepEqual(gestures.renameStep(flow.key, step, "Incident opened and paged"), {
+    ...target,
+    gesture: "rename",
+    text: "Reword the step \u201cIncident record opened and broadcast to incident_events\u201d as: Incident opened and paged",
+  });
+  assert.deepEqual(gestures.addStepAfter(flow.key, step, "Notify the on-call channel"), {
+    ...target,
+    gesture: "add_step",
+    text: "After the step \u201cIncident record opened and broadcast to incident_events\u201d, add a step: Notify the on-call channel",
+  });
+  assert.deepEqual(gestures.deleteStep(flow.key, step), {
+    ...target,
+    gesture: "delete",
+    text: "Delete the step \u201cIncident record opened and broadcast to incident_events\u201d.",
+  });
+  assert.deepEqual(gestures.askAbout(flow.key, step, "Why is this broadcast and not a call?"), {
+    ...target,
+    gesture: "ask_architect",
+    text: "Why is this broadcast and not a call?",
+  });
+  assert.deepEqual(gestures.splitArea(flow.key, area("signal_correlation")), {
+    flowKey: flow.key,
+    targetKind: "area",
+    targetKey: "signal_correlation",
+    gesture: "split_area_to_service",
+    text: "Give the area \u201cSignal Correlation\u201d a service of its own.",
+  });
+});
+
+test("moving a step to an area of another service says which services it crosses", () => {
+  const studio = structuredClone(STUDIO_FIXTURES["6_ready_to_agree"].studio);
+  const flow = studio.flows[0];
+  const step = flow.steps.find((item) => item.key === "incident_opened");
+  const correlation = studio.areas.find((item) => item.key === "signal_correlation");
+  assert.deepEqual(gestures.crossing(studio, step, "signal_correlation"), { from: "Incident Intake", to: "Signal Correlator" });
+  const moved = gestures.moveStep(studio, flow.key, step, correlation);
+  assert.equal(moved.gesture, "move_to_service");
+  assert.match(moved.text, /to the area \u201cSignal Correlation\u201d, which moves it from Incident Intake to Signal Correlator\.$/);
+
+  // A second area of the same service: the step stays in its service.
+  studio.areas.push({ key: "timeline", title: "Live Timeline", owned_state: [], container_key: "intake" });
+  assert.equal(gestures.crossing(studio, step, "timeline"), undefined);
+  const within = gestures.moveStep(studio, flow.key, step, studio.areas.at(-1));
+  assert.equal(within.gesture, "move_to_area");
+  assert.match(within.text, /to the area \u201cLive Timeline\u201d\.$/);
 });
