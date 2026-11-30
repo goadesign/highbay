@@ -72,6 +72,7 @@ var Correlator = Service("correlator", func() {
 		})
 	})
 	Method("timeline", func() {
+		Result(func() { Attribute("summary", String); Required("summary") })
 		StreamingResult(func() { Attribute("event", String); Required("event") })
 		HTTP(func() {
 			GET("/timeline")
@@ -249,6 +250,11 @@ import (
 func TestCaller(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/timeline" {
+			if r.Header.Get("Accept") != "text/event-stream" {
+				w.Header().Set("Content-Type", "application/json")
+				fmt.Fprint(w, "{\"summary\":\"current\"}")
+				return
+			}
 			w.Header().Set("Content-Type", "text/event-stream")
 			fmt.Fprint(w, "data: {\"event\":\"opened\"}\n\n")
 			return

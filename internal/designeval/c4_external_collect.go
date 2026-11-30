@@ -14,8 +14,8 @@ import (
 )
 
 // collectExternalMocks uses the exact generated package inventory. New client
-// scaffolds are staged into the temporary module before the shared mock
-// renderer checks their types. No writes reach the user's working tree here.
+// scaffolds are staged into the temporary module before the shared renderer
+// checks the Client declarations and builds the mock.
 func collectExternalMocks(ctx context.Context, output programOutput, sources map[string][]byte) (retErr error) {
 	rawInventory, present := sources[importguard.InventoryPath]
 	if !present {
