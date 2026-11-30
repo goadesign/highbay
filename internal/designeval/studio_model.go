@@ -175,6 +175,11 @@ func (c *studioCompiler) bindCall(from, target studioNode, transport, operation,
 		sig = fingerprint(operation)
 		c.out.Bindings.Operations[contractOperationKey("call", target.key, operation)] = true
 	case target.service != "":
+		// An actor's visual relationship can name an operation without
+		// declaring the protocol used to generate an executable client.
+		if from.kind == "" && c.out.Bindings.Operations[contractOperationKey("call", target.service, operation)] {
+			break
+		}
 		method, ok := c.methods[studioMethodKey{target.service, operation, transport}]
 		if !ok {
 			c.diagnostic("unresolved_key", edgeKey,

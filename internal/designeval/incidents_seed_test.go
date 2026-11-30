@@ -260,8 +260,10 @@ var _ = Story("An early incident draft", func() {
 		draft := maps.Clone(authored)
 		const path = "diagram/model/model.go"
 		draft[path] = replaceFixture(t, draft[path], `Calls("ingest_alert", "stream_timeline")`, `Calls("stream_timeline")`)
+		draft[path] = replaceFixture(t, draft[path], "Key(\"watch_timeline\")\n\t\t\tTransport(\"http\")", `Key("watch_timeline")`)
 		result, err := testEvaluator.EvaluateSystem(t.Context(), draft, manifests)
 		require.NoError(t, err)
+		assert.Empty(t, result.Diagnostics, "a visual Person relationship needs no client transport")
 		assert.Contains(t, result.Bindings.EdgeKeys[CallEdgeLookupKey("oncall_engineer", "intake", "stream_timeline")], "watch_timeline")
 		assert.Equal(t, sysEval.Structural, result.Structural)
 		assert.Empty(t, AffectedServices(sysEval, result, authored, draft))
