@@ -165,6 +165,27 @@ test("a review note that needs a decision and has none keeps the design from bei
   assert.deepEqual(model.status(subject), { kind: "ready" });
 });
 
+test("an answer that was replaced awaits the user unless a settled decision took its place", () => {
+  const subject = fixture("6_ready_to_agree");
+  const [answer] = subject.studio.decision_answers;
+  assert.deepEqual(model.openDecisions(subject.studio), []);
+
+  // An edit to the design replaced the answer: the user answers again.
+  answer.status = "superseded";
+  answer.superseded_by = "intervening_edit";
+  assert.deepEqual(model.openDecisions(subject.studio).map((decision) => decision.key), [answer.decision_key]);
+  assert.deepEqual(model.status(subject), { kind: "decisions", left: 1 });
+  assert.deepEqual(model.primaryAction(subject), { kind: "agree_and_build", enabled: false });
+
+  // A later decision replaced it and is confirmed: nothing awaits the user.
+  const [decision] = subject.studio.decisions;
+  subject.studio.decisions.push({ ...decision, key: "rollback_window", addresses_finding_id: undefined });
+  subject.studio.decision_answers.push({ ...answer, decision_key: "rollback_window", status: "confirmed", superseded_by: undefined });
+  answer.superseded_by = "rollback_window";
+  assert.deepEqual(model.openDecisions(subject.studio), []);
+  assert.deepEqual(model.status(subject), { kind: "ready" });
+});
+
 test("a draft that does not evaluate says whether the Architect is at work on it", () => {
   const subject = fixture("3_eval_failed_stale");
   for (const role of subject.team.roles) {

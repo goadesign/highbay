@@ -18,7 +18,7 @@ import type {
   StudioSnapshotResult,
   TeamSnapshot,
 } from "../types";
-import { addresses } from "./decisions";
+import { addresses, decisionSettled } from "./decisions";
 
 // StudioSubject is everything the server returned about what the Studio
 // shows. change and build are null when the Studio shows the repository
@@ -139,11 +139,11 @@ export function lifecycle(subject: StudioSubject): Lifecycle {
 }
 
 // openDecisions returns the decisions the user has not settled: those with no
-// answer, and those whose answer is a draft, waits for the Architect, or was
-// overtaken by a change to the options.
+// answer, and those whose answer is a draft, waits for the Architect, was
+// overtaken by a change to the options, or was replaced without a later
+// settled decision taking its place.
 export function openDecisions(studio: StudioSnapshotResult): StudioDecisionItem[] {
-  const confirmed = confirmedDecisionKeys(studio);
-  return studio.decisions.filter((decision) => !confirmed.has(decision.key));
+  return studio.decisions.filter((decision) => !decisionSettled(studio, decision.key));
 }
 
 // unsettledReviewNotes returns the review notes that need a decision and
@@ -312,14 +312,6 @@ function buildStatus(subject: StudioSubject, change: ChangeCardResult): Status {
     case "passed":
       return change.approval === undefined ? { kind: "verified" } : { kind: "approved" };
   }
-}
-
-// confirmedDecisionKeys returns the keys of the decisions whose answer the
-// user confirmed.
-function confirmedDecisionKeys(studio: StudioSnapshotResult): Set<string> {
-  return new Set(
-    studio.decision_answers.filter((answer) => answer.status === "confirmed").map((answer) => answer.decision_key)
-  );
 }
 
 // architectWorking reports whether the Architect is at work.

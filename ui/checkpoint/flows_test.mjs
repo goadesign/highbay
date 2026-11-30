@@ -357,10 +357,45 @@ test("the answer form starts from the answer the server holds", () => {
   assert.deepEqual(decisions.pickedFrom(decision, "Ask the release manager"), { own: true, words: "Ask the release manager" });
 });
 
+test("a decision is settled when confirmed, or replaced by a decision that is settled", () => {
+  // The same rule the server applies when the user agrees to the design.
+  const studio = structuredClone(STUDIO_FIXTURES["6_ready_to_agree"].studio);
+  const [gate] = studio.decision_answers;
+  const answers = (...states) => {
+    studio.decision_answers = states;
+    return decisions.decisionSettled(studio, "rollback_gate");
+  };
+  const later = (status, extra) => ({ ...gate, decision_key: "rollback_window", status, ...extra });
+  assert.equal(answers(gate), true, "confirmed");
+  assert.equal(answers(), false, "no answer");
+  for (const status of ["draft", "pending_architect", "options_updated"]) {
+    assert.equal(answers({ ...gate, status }), false, status);
+  }
+  const replaced = (by) => ({ ...gate, status: "superseded", superseded_by: by });
+  // Replaced by a later decision: settled when that decision is.
+  assert.equal(answers(replaced("rollback_window"), later("confirmed")), true);
+  assert.equal(answers(replaced("rollback_window"), later("draft")), false);
+  assert.equal(answers(replaced("rollback_window")), false, "the later decision has no answer");
+  // Through several decisions, as far as a confirmed one.
+  assert.equal(
+    answers(replaced("rollback_window"), later("superseded", { superseded_by: "rollback_owner" }), { ...gate, decision_key: "rollback_owner" }),
+    true
+  );
+  // Replaced by an edit to the design, or by nothing the server names: the
+  // user has to answer again.
+  assert.equal(answers(replaced("intervening_edit")), false);
+  assert.equal(answers(replaced(undefined)), false);
+  assert.equal(answers(replaced("")), false);
+  // Decisions that replace each other in a circle are not settled.
+  assert.equal(answers(replaced("rollback_window"), later("superseded", { superseded_by: "rollback_gate" })), false);
+});
+
 test("a replaced answer says what replaced it", () => {
   const studio = structuredClone(STUDIO_FIXTURES["6_ready_to_agree"].studio);
   const state = { ...studio.decision_answers[0], status: "superseded" };
   assert.equal(decisions.replacedBy(studio, state), undefined);
+  // The server's word for an edit that no decision made is not shown as is.
+  assert.equal(decisions.replacedBy(studio, { ...state, superseded_by: "intervening_edit" }), "a later edit to the design");
   // The server names a later decision by its key: the panel shows its question.
   studio.decisions.push({ ...studio.decisions[0], key: "rollback_window", prompt: "How old may a canary be to roll back by itself?" });
   assert.equal(decisions.replacedBy(studio, { ...state, superseded_by: "rollback_window" }), "How old may a canary be to roll back by itself?");

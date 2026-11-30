@@ -2,8 +2,9 @@
 // answer it. It shows the question, why the Architect asks and what the
 // Skeptic found when a review note raised it, then the options with what
 // each one changes in the system, and room for an answer of the user's own.
-// It shows the answer the server holds and where that answer stands, with a
-// way to change it once it is confirmed.
+// It shows the answer the server holds and where that answer stands. A
+// settled decision offers to change its answer; an answer that something
+// replaced without settling the decision is offered again, ready to confirm.
 //
 // The form mirrors the answer the server holds until the user picks or types
 // something; from then on it keeps what the user entered, whatever the
@@ -12,7 +13,7 @@
 import React, { useId, useState } from "react";
 import type { DecisionAnswerStateItem, StudioDecisionItem, StudioSnapshotResult } from "../types";
 import { Badge, Button } from "../components/shadcn";
-import { type Picked, addresses, answerState, deltaText, pickedFrom, replacedBy } from "./decisions";
+import { type Picked, addresses, answerState, decisionSettled, deltaText, pickedFrom, replacedBy } from "./decisions";
 
 // DecisionPanelProps gives the panel the decision, the snapshot it belongs
 // to, and what to do with an answer.
@@ -32,7 +33,7 @@ export interface DecisionPanelProps {
 export function DecisionPanel({ decision, studio, onAnswer }: DecisionPanelProps) {
   const name = useId();
   const state = answerState(studio, decision.key);
-  const settled = state?.status === "confirmed";
+  const settled = decisionSettled(studio, decision.key);
   const [changing, setChanging] = useState(false);
   // edited is what the user picked or typed since the form last showed the
   // server's answer; it is undefined while the form shows that answer.
@@ -46,11 +47,12 @@ export function DecisionPanel({ decision, studio, onAnswer }: DecisionPanelProps
   const answer = picked.own ? picked.words.trim() : picked.choice ?? "";
   const note = studio.skeptic_findings.find((finding) => addresses(decision, finding));
   const asking = !settled || changing;
-  // A superseded decision takes no answer: another decision replaced it.
-  const closed = state?.status === "superseded";
-  // An answer given before the options changed has to be given again, even
-  // when it is the same.
-  const reanswering = state === undefined || state.status === "options_updated";
+  // An answer given before the options changed, or replaced since without
+  // settling the decision, has to be given again, even when it is the same.
+  const reanswering =
+    state === undefined || state.status === "options_updated" || (state.status === "superseded" && !settled);
+  // What replaced the answer, when something did.
+  const replaced = state?.status === "superseded" ? replacedBy(studio, state) : undefined;
 
   // send hands the answer to the page and waits for what the page says.
   const send = async () => {
@@ -83,8 +85,11 @@ export function DecisionPanel({ decision, studio, onAnswer }: DecisionPanelProps
       )}
       {state !== undefined && !settled && (
         <p className="studio-decision-status">
-          Your answer: <span className="studio-decision-held">{state.answer}</span>. {statusText(studio, state)}
+          Your answer: <span className="studio-decision-held">{state.answer}</span>. {statusText(state.status)}
         </p>
+      )}
+      {replaced !== undefined && (
+        <p className="studio-decision-status studio-decision-replaced">Replaced by: {replaced}</p>
       )}
       {failure !== undefined && (
         <p className="studio-decision-failure" role="alert">
@@ -95,7 +100,7 @@ export function DecisionPanel({ decision, studio, onAnswer }: DecisionPanelProps
         <p className="studio-decision-status studio-decision-sending" role="status">
           Sending your answer: {sending}
         </p>
-      ) : closed ? null : asking ? (
+      ) : asking ? (
         <form
           className="studio-decision-form"
           onSubmit={(event) => {
@@ -188,19 +193,17 @@ export function DecisionPanel({ decision, studio, onAnswer }: DecisionPanelProps
   );
 }
 
-// statusText says where an answer that is not confirmed stands.
-function statusText(studio: StudioSnapshotResult, state: DecisionAnswerStateItem): string {
-  switch (state.status) {
+// statusText says where the answer of a decision that is not settled stands.
+function statusText(status: DecisionAnswerStateItem["status"]): string {
+  switch (status) {
     case "draft":
       return "It is saved and not confirmed yet.";
     case "pending_architect":
       return "The Architect is updating the design for it.";
     case "options_updated":
       return "The options changed since you answered. Choose again.";
-    case "superseded": {
-      const by = replacedBy(studio, state);
-      return by === undefined ? "Another decision replaced this one." : "It was replaced by: " + by;
-    }
+    case "superseded":
+      return "The design changed since you answered. Confirm it or choose again.";
     case "confirmed":
       return "";
   }

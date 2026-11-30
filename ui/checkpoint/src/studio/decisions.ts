@@ -28,6 +28,34 @@ export function answerState(studio: StudioSnapshotResult, decisionKey: string): 
   return studio.decision_answers.find((answer) => answer.decision_key === decisionKey);
 }
 
+// INTERVENING_EDIT is what the server puts in superseded_by when an edit to
+// the design, and no later decision, replaced an answer.
+const INTERVENING_EDIT = "intervening_edit";
+
+// decisionSettled reports whether the decision with the given key needs
+// nothing more from the user, by the rule the server applies when the user
+// agrees to the design: its answer is confirmed, or a later decision that is
+// itself settled replaced it. An answer replaced by an edit to the design, by
+// nothing the server names, or by a decision that has no settled answer has
+// to be given again. Decisions that replace each other in a circle are not
+// settled.
+export function decisionSettled(studio: StudioSnapshotResult, decisionKey: string): boolean {
+  const seen = new Set<string>();
+  let state = answerState(studio, decisionKey);
+  while (state !== undefined && !seen.has(state.decision_key)) {
+    seen.add(state.decision_key);
+    if (state.status === "confirmed") {
+      return true;
+    }
+    const by = state.superseded_by;
+    if (state.status !== "superseded" || by === undefined || by === "" || by === INTERVENING_EDIT) {
+      return false;
+    }
+    state = answerState(studio, by);
+  }
+  return false;
+}
+
 // addresses reports whether the decision settles the review note. The
 // server links the two from either side: the decision names the note by its
 // id, or the note names the decision by its key.
@@ -49,12 +77,15 @@ export function pickedFrom(decision: StudioDecisionItem, answer: string | undefi
 }
 
 // replacedBy says what replaced a superseded answer: the question of the
-// later decision when the server names one by its key, otherwise the
-// server's own words for the change that did it. It is undefined when the
-// server names nothing.
+// later decision when the server names one by its key, "a later edit to the
+// design" when an edit did it, otherwise the server's own words for the
+// change. It is undefined when the server names nothing.
 export function replacedBy(studio: StudioSnapshotResult, state: DecisionAnswerStateItem): string | undefined {
   if (state.superseded_by === undefined || state.superseded_by === "") {
     return undefined;
+  }
+  if (state.superseded_by === INTERVENING_EDIT) {
+    return "a later edit to the design";
   }
   return studio.decisions.find((decision) => decision.key === state.superseded_by)?.prompt ?? state.superseded_by;
 }

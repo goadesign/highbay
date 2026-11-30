@@ -501,8 +501,9 @@ const SPLIT =
 //     deleted, and after a flow without steps gains its steps;
 //   - which flow shows, and where the keyboard is, after pressing the count
 //     of decisions left when the open decision belongs to the second flow;
-//   - what a decision shows for an answer the server holds as a draft, and
-//     for one another change replaced;
+//   - what a decision shows for an answer the server holds as a draft, for
+//     one an edit to the design replaced, and for one a later confirmed
+//     decision replaced;
 //   - what failed on the page meanwhile.
 async function changes(tab, page, fixtureText) {
   const settle = () => evaluate(tab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
@@ -592,17 +593,39 @@ async function changes(tab, page, fixtureText) {
     ];
     return { subject, answer: decision.options[1].label };
   };
+  // decision reads the first decision on screen: the answer it says the
+  // server holds, the option its form has chosen, whether it offers its
+  // form and whether Answer can be pressed as it stands, what it says, how
+  // it shows the answer of a settled decision, whether it counts as open,
+  // and whether the bar still counts decisions left.
   const decision =
-    "(() => { const panel = document.querySelector('.studio-decision[data-decision-key]'); const held = panel.querySelector('.studio-decision-held');" +
-    " const checked = panel.querySelector('input[type=\"radio\"]:checked'); const status = panel.querySelector('.studio-decision-status');" +
-    " return { held: held ? held.textContent : '', checked: checked ? checked.value : ''," +
-    " form: panel.querySelector('.studio-decision-form') !== null, status: status ? status.textContent : '' }; })()";
+    "(() => { const panel = document.querySelector('.studio-decision[data-decision-key]'); const text = (selector) => {" +
+    " const found = panel.querySelector(selector); return found ? found.textContent : ''; };" +
+    " const checked = panel.querySelector('input[type=\"radio\"]:checked'); const button = panel.querySelector('.studio-decision-answer-button');" +
+    " return { held: text('.studio-decision-held'), checked: checked ? checked.value : ''," +
+    " form: panel.querySelector('.studio-decision-form') !== null, can_answer: button !== null && !button.disabled," +
+    " says: panel.textContent, settled_answer: text('.studio-decision-answer span'), open: panel.dataset.open === 'true'," +
+    " decisions_left: document.querySelector('.studio-status-link') !== null }; })()";
   const draft = answered("draft", {});
   await fresh(draft.subject);
   facts.draft_answer = { expected: draft.answer, ...(await evaluate(tab, decision)) };
-  const replaced = answered("superseded", { superseded_by: "Moved the rollback to the deploy controller" });
-  await fresh(replaced.subject);
-  facts.replaced_answer = { expected: replaced.answer, ...(await evaluate(tab, decision)) };
+  // An edit to the design replaced the answer.
+  const edited = answered("superseded", { superseded_by: "intervening_edit" });
+  await fresh(edited.subject);
+  facts.answer_replaced_by_edit = { expected: edited.answer, ...(await evaluate(tab, decision)) };
+  // A later decision, confirmed, replaced the answer.
+  const later = answered("superseded", { superseded_by: "rollback_window" });
+  const first = later.subject.studio.decisions[0];
+  const window = { ...structuredClone(first), key: "rollback_window", prompt: "How old may a canary be to roll back by itself?" };
+  delete window.addresses_finding_id;
+  delete window.step_key;
+  later.subject.studio.decisions.push(window);
+  later.subject.studio.flows[0].decisions.push(structuredClone(window));
+  later.subject.studio.decision_answers.push({
+    decision_key: "rollback_window", answer: window.options[0].label, seen_revision: "2".repeat(64), status: "confirmed",
+  });
+  await fresh(later.subject);
+  facts.answer_replaced_by_decision = { expected: later.answer, ...(await evaluate(tab, decision)) };
   await collect();
   return facts;
 }

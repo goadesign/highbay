@@ -75,11 +75,13 @@ type (
 			Flow           string `json:"flow"`
 			OnOpenDecision bool   `json:"on_open_decision"`
 		} `json:"after_decisions"`
-		// DraftAnswer and ReplacedAnswer are what a decision shows for an
-		// answer the server holds as not confirmed yet, and for one that
-		// another change replaced.
-		DraftAnswer    studioFrameHeldAnswer `json:"draft_answer"`
-		ReplacedAnswer studioFrameHeldAnswer `json:"replaced_answer"`
+		// DraftAnswer is what a decision shows for an answer the server
+		// holds as not confirmed yet; AnswerReplacedByEdit for one that an
+		// edit to the design replaced; AnswerReplacedByDecision for one
+		// that a later, confirmed decision replaced.
+		DraftAnswer              studioFrameHeldAnswer `json:"draft_answer"`
+		AnswerReplacedByEdit     studioFrameHeldAnswer `json:"answer_replaced_by_edit"`
+		AnswerReplacedByDecision studioFrameHeldAnswer `json:"answer_replaced_by_decision"`
 		// Errors lists what failed on the page meanwhile.
 		Errors []string `json:"errors"`
 	}
@@ -97,15 +99,21 @@ type (
 	}
 
 	// studioFrameHeldAnswer is what a decision shows for the answer the
-	// server holds: the answer it should show, the answer it shows, the
-	// option its form has chosen, whether it offers its form, and what it
-	// says of where the answer stands.
+	// server holds: the answer it should show, the answer it shows while
+	// the decision is not settled, the option its form has chosen, whether
+	// it offers its form and whether Answer can be pressed as it stands,
+	// everything it says, the answer it shows once settled, whether it
+	// counts as open, and whether the bar still counts decisions left.
 	studioFrameHeldAnswer struct {
-		Expected string `json:"expected"`
-		Held     string `json:"held"`
-		Checked  string `json:"checked"`
-		Form     bool   `json:"form"`
-		Status   string `json:"status"`
+		Expected      string `json:"expected"`
+		Held          string `json:"held"`
+		Checked       string `json:"checked"`
+		Form          bool   `json:"form"`
+		CanAnswer     bool   `json:"can_answer"`
+		Says          string `json:"says"`
+		SettledAnswer string `json:"settled_answer"`
+		Open          bool   `json:"open"`
+		DecisionsLeft bool   `json:"decisions_left"`
 	}
 
 	// studioFrameCase is what the browser drew for one fixture at one
@@ -523,14 +531,33 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 		assert.True(t, changes.AfterDecisions.OnOpenDecision, "the keyboard is not on the open decision")
 
 		// A decision shows the answer the server holds. Not confirmed yet,
-		// its form starts from that answer; replaced, it takes no answer
-		// and says what replaced it.
+		// its form starts from that answer.
 		assert.Equal(t, changes.DraftAnswer.Expected, changes.DraftAnswer.Held)
 		assert.Equal(t, changes.DraftAnswer.Expected, changes.DraftAnswer.Checked, "the option the form starts from")
 		assert.True(t, changes.DraftAnswer.Form, "an answer not confirmed yet cannot be changed")
-		assert.Equal(t, changes.ReplacedAnswer.Expected, changes.ReplacedAnswer.Held)
-		assert.False(t, changes.ReplacedAnswer.Form, "a replaced decision still takes an answer")
-		assert.Contains(t, changes.ReplacedAnswer.Status, "Moved the rollback to the deploy controller")
+
+		// Replaced by an edit to the design, the server wants the answer
+		// again: the decision counts as open, offers its form on the old
+		// answer, and takes it as it stands. It names the edit in plain
+		// words.
+		edited := changes.AnswerReplacedByEdit
+		assert.True(t, edited.Open, "a replaced answer that must be given again does not count as open")
+		assert.True(t, edited.DecisionsLeft, "the bar counts no decision left")
+		assert.True(t, edited.Form, "a replaced answer cannot be given again")
+		assert.Equal(t, edited.Expected, edited.Checked, "the option the form starts from")
+		assert.True(t, edited.CanAnswer, "the old answer cannot be confirmed as it stands")
+		assert.Contains(t, edited.Says, "a later edit to the design")
+		assert.NotContains(t, edited.Says, "intervening_edit")
+
+		// Replaced by a later decision that is confirmed, the decision is
+		// settled: it shows its answer and what replaced it, and nothing
+		// awaits the user.
+		settled := changes.AnswerReplacedByDecision
+		assert.False(t, settled.Open, "a decision replaced by a settled one counts as open")
+		assert.False(t, settled.DecisionsLeft, "the bar still counts a decision left")
+		assert.False(t, settled.Form, "a settled decision shows its form unasked")
+		assert.Equal(t, settled.Expected, settled.SettledAnswer)
+		assert.Contains(t, settled.Says, "How old may a canary be to roll back by itself?")
 	})
 }
 
