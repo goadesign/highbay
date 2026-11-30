@@ -92,6 +92,27 @@ type (
 			Closed       bool           `json:"closed"`
 			KeyboardBack bool           `json:"keyboard_back"`
 		} `json:"drawer"`
+		Revision struct {
+			InForce       []string `json:"in_force"`
+			Blocked       []string `json:"blocked"`
+			BlockedHanded int      `json:"blocked_handed"`
+			Reviewing     []string `json:"reviewing"`
+			Handed        []string `json:"handed"`
+		} `json:"revision"`
+		Checks struct {
+			Settled struct {
+				Awaiting    int    `json:"awaiting"`
+				Dismissable int    `json:"dismissable"`
+				State       string `json:"state"`
+			} `json:"settled"`
+			StartsClosed     bool     `json:"starts_closed"`
+			Listed           int      `json:"listed"`
+			ExpectedListed   int      `json:"expected_listed"`
+			Awaiting         int      `json:"awaiting"`
+			ExpectedAwaiting int      `json:"expected_awaiting"`
+			Handed           []string `json:"handed"`
+			ExpectedHanded   []string `json:"expected_handed"`
+		} `json:"checks"`
 		Live struct {
 			Banner       string   `json:"banner"`
 			Services     int      `json:"services"`
@@ -821,6 +842,33 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 		}, stage.Drawer.Handed)
 		assert.True(t, stage.Drawer.Closed, "Escape leaves the Workstreams drawer open")
 		assert.True(t, stage.Drawer.KeyboardBack, "the keyboard does not go back to the Workstreams button")
+		// A revision proposed while the change is built is reviewed or
+		// declined from the revision in force, and adopted, declined or left
+		// from the proposal.
+		proposed := strings.Repeat("9", 64)
+		inForce := strings.Repeat("3", 64)
+		assert.Equal(t, []string{"Review the revision", "Decline it"}, stage.Revision.InForce)
+		assert.Equal(t, []string{"Adopt it (disabled)", "Decline it", "Back to the build"}, stage.Revision.Blocked)
+		assert.Zero(t, stage.Revision.BlockedHanded, "Adopt hands the page a proposal that cannot be agreed")
+		assert.Equal(t, []string{"Adopt it", "Decline it", "Back to the build"}, stage.Revision.Reviewing)
+		assert.Equal(t, []string{
+			"review:" + proposed,
+			"decline:" + proposed,
+			"adopt:" + proposed,
+			"review:" + inForce,
+		}, stage.Revision.Handed)
+		// A review note a decision settles neither waits for the user nor
+		// offers a dismissal, and names its decision.
+		assert.Zero(t, stage.Checks.Settled.Awaiting, "a settled review note waits for the user")
+		assert.Zero(t, stage.Checks.Settled.Dismissable, "a settled review note can be dismissed")
+		assert.Contains(t, stage.Checks.Settled.State, "Settled by the decision: ")
+		// The Checks drawer starts closed, lists every check, marks the note
+		// that waits for the user, and hands the page its dismissal.
+		assert.True(t, stage.Checks.StartsClosed, "the Checks drawer starts open")
+		assert.Equal(t, stage.Checks.ExpectedListed, stage.Checks.Listed, "checks listed")
+		require.Positive(t, stage.Checks.ExpectedAwaiting, "the fixture has no review note waiting for the user")
+		assert.Equal(t, stage.Checks.ExpectedAwaiting, stage.Checks.Awaiting, "review notes waiting for the user")
+		assert.Equal(t, stage.Checks.ExpectedHanded, stage.Checks.Handed, "dismissals handed to the page")
 		// The Try Live drawer asks the Builder to start a target when none
 		// runs; with one running it lists its services and hands the page a
 		// stop, a prompt draft for one service and another model.

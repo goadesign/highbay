@@ -1,27 +1,26 @@
 // studio-team.tsx renders the Team rail of the Studio: each agent of the
-// team with what it is doing, and the checks of the design under them; and,
-// when the rail is collapsed, the strip of one dot per agent that reopens it.
+// team with what it is doing, and the Checks drawer under them; and, when
+// the rail is collapsed, the strip of one dot per agent that reopens it.
 
 import React from "react";
-import type { TeamRoleState } from "../types";
+import type { SkepticFindingItem, TeamRoleState } from "../types";
 import { ROLE_TITLES, describeRoleChip } from "../components/role-labels";
+import { ChecksDrawer } from "./checks-drawer";
 import type { StudioSubject } from "./studio-model";
-import { plural } from "./words";
 
 // TeamPanel lists the agents of the team with what each is doing, and under
-// them one line that counts what the last evaluation and the review
-// reported. With terminalsOnly it lists only the agents that have a terminal.
-export function TeamPanel({ subject, terminalsOnly }: { subject: StudioSubject; terminalsOnly: boolean }) {
+// them the Checks drawer. With terminalsOnly it lists only the agents that
+// have a terminal.
+export function TeamPanel({
+  subject,
+  terminalsOnly,
+  onDismissFinding,
+}: {
+  subject: StudioSubject;
+  terminalsOnly: boolean;
+  onDismissFinding?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
+}) {
   const roles = subject.team.roles.filter((role) => !terminalsOnly || role.has_terminal);
-  const { studio } = subject;
-  const failed = studio.refresh_state === "failed";
-  const checks: string[] = [];
-  if (studio.diagnostics.length > 0) {
-    checks.push(plural(studio.diagnostics.length, failed ? "error" : "issue", failed ? "errors" : "issues"));
-  }
-  if (studio.skeptic_findings.length > 0) {
-    checks.push(plural(studio.skeptic_findings.length, "review note", "review notes"));
-  }
   return (
     <div className="studio-team">
       <h2 className="studio-team-title">{terminalsOnly ? "Terminals" : "Team"}</h2>
@@ -36,11 +35,7 @@ export function TeamPanel({ subject, terminalsOnly }: { subject: StudioSubject; 
           ))}
         </ul>
       )}
-      {!terminalsOnly && checks.length > 0 && (
-        <p className="studio-checks" data-checks="collapsed">
-          Checks: {checks.join(" · ")}
-        </p>
-      )}
+      {!terminalsOnly && <ChecksDrawer subject={subject} onDismissFinding={onDismissFinding} />}
     </div>
   );
 }

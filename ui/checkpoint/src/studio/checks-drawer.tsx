@@ -1,0 +1,164 @@
+// checks-drawer.tsx renders the Checks drawer at the bottom of the Team rail:
+// one line counting what the last evaluation of the design reported and the
+// Skeptic's review notes, which opens on what each one says. A review note
+// that needs the user's decision and that no decision settles offers to be
+// dismissed with a reason, which the page records (dismiss_skeptic_finding).
+
+import React, { useId, useState } from "react";
+import type { SkepticFindingItem, StudioDesignDiagnosticItem } from "../types";
+import { Button } from "../components/shadcn";
+import { addresses } from "./decisions";
+import type { StudioSubject } from "./studio-model";
+import { plural } from "./words";
+
+// DIAGNOSTIC_WORDS names what each kind of evaluation report is about.
+const DIAGNOSTIC_WORDS: Readonly<Record<StudioDesignDiagnosticItem["code"], string>> = {
+  compile_error: "The design does not compile",
+  unresolved_key: "A name the design uses is not declared",
+  missing_c4_edge: "A call has no relationship on the diagram",
+  option_mismatch: "An option's changes are not in the design",
+  missing_doc_anchor: "A document names something the design does not have",
+  missing_service_doc: "A service has no specification yet",
+};
+
+// ChecksDrawerProps gives the drawer the subject and what to do when the
+// user dismisses a review note. onDismissFinding may return a promise: the
+// drawer says the note is being dismissed until it settles, and says the
+// reason when it is rejected.
+export interface ChecksDrawerProps {
+  subject: StudioSubject;
+  onDismissFinding?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
+}
+
+// ChecksDrawer renders the drawer, or nothing when there is nothing to
+// report.
+export function ChecksDrawer({ subject, onDismissFinding }: ChecksDrawerProps) {
+  const { studio } = subject;
+  const failed = studio.refresh_state === "failed";
+  const counts: string[] = [];
+  if (studio.diagnostics.length > 0) {
+    counts.push(plural(studio.diagnostics.length, failed ? "error" : "issue", failed ? "errors" : "issues"));
+  }
+  if (studio.skeptic_findings.length > 0) {
+    counts.push(plural(studio.skeptic_findings.length, "review note", "review notes"));
+  }
+  if (counts.length === 0) {
+    return null;
+  }
+  return (
+    <details className="studio-checks">
+      <summary className="studio-checks-summary">Checks: {counts.join(" · ")}</summary>
+      {studio.diagnostics.length > 0 && (
+        <ul className="studio-check-list">
+          {studio.diagnostics.map((diagnostic, index) => (
+            <li key={index} className="studio-check" data-check="diagnostic">
+              <strong>{DIAGNOSTIC_WORDS[diagnostic.code]}</strong>
+              <span className="studio-change-detail">
+                {(diagnostic.file === undefined ? "" : diagnostic.file + (diagnostic.line === undefined ? "" : ":" + diagnostic.line) + " — ") +
+                  diagnostic.message}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {studio.skeptic_findings.length > 0 && (
+        <ul className="studio-check-list">
+          {studio.skeptic_findings.map((finding) => (
+            <ReviewNote key={finding.id} subject={subject} finding={finding} onDismiss={onDismissFinding} />
+          ))}
+        </ul>
+      )}
+    </details>
+  );
+}
+
+// ReviewNote shows one review note: what the Skeptic found, where it stands,
+// and, while it awaits the user, a way to dismiss it with a reason.
+function ReviewNote({
+  subject,
+  finding,
+  onDismiss,
+}: {
+  subject: StudioSubject;
+  finding: SkepticFindingItem;
+  onDismiss?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
+}) {
+  const reasonId = useId();
+  const [dismissing, setDismissing] = useState(false);
+  const [reason, setReason] = useState("");
+  const [sending, setSending] = useState(false);
+  const [failure, setFailure] = useState<string | undefined>(undefined);
+  const settledBy = subject.studio.decisions.find((decision) => addresses(decision, finding));
+  const awaiting = finding.status === "needs_decision" && finding.dismissed_reason === undefined && settledBy === undefined;
+  const where =
+    finding.dismissed_reason !== undefined
+      ? "Dismissed: " + finding.dismissed_reason
+      : finding.status === "model_reviewed"
+        ? "Noted by the Skeptic"
+        : settledBy !== undefined
+          ? "Settled by the decision: " + settledBy.prompt
+          : "Needs your decision";
+
+  // dismiss hands the page the note and the reason.
+  const dismiss = async () => {
+    setSending(true);
+    setFailure(undefined);
+    try {
+      await onDismiss?.(finding, reason.trim());
+      setDismissing(false);
+    } catch (problem) {
+      setFailure(problem instanceof Error ? problem.message : String(problem));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <li className="studio-check" data-check="review-note" data-finding-id={finding.id}>
+      <strong>{finding.title}</strong>
+      <span className="studio-change-detail">{finding.skeptic_view}</span>
+      <span className="studio-check-state" data-awaiting={awaiting ? "true" : "false"}>
+        {where}
+        {finding.stale_target ? " · the design changed since the review" : ""}
+      </span>
+      {failure !== undefined && (
+        <span className="studio-change-error" role="alert">
+          The note was not dismissed: {failure}
+        </span>
+      )}
+      {awaiting && onDismiss !== undefined && !dismissing && (
+        <Button variant="ghost" className="studio-check-dismiss" onClick={() => setDismissing(true)}>
+          Dismiss with reason
+        </Button>
+      )}
+      {awaiting && onDismiss !== undefined && dismissing && (
+        <form
+          className="studio-check-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (reason.trim() !== "") {
+              void dismiss();
+            }
+          }}
+        >
+          <label htmlFor={reasonId}>Why does this note not need a decision?</label>
+          <textarea
+            id={reasonId}
+            className="highbay-input studio-check-reason"
+            rows={2}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+          />
+          <span className="studio-change-actions">
+            <Button className="studio-check-dismiss-send" type="submit" disabled={reason.trim() === "" || sending}>
+              {sending ? "Dismissing…" : "Dismiss the note"}
+            </Button>
+            <Button variant="ghost" onClick={() => setDismissing(false)}>
+              Keep it
+            </Button>
+          </span>
+        </form>
+      )}
+    </li>
+  );
+}

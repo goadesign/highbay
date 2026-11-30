@@ -428,6 +428,16 @@ async function previewOption(tab, expected, split) {
 //     it lists, and what the page was handed when the user stopped it,
 //     asked for a prompt draft on one service and chose another model), and
 //     whether Escape gave the keyboard back to "Try it live";
+//   - checks: the Checks drawer when a decision settles the review note
+//     (how many notes wait for the user, how many can be dismissed, and
+//     what the note says of its decision), and when no decision settles it:
+//     whether it starts closed, how many checks it lists once open, how
+//     many wait for the user, and what the page was handed when the user
+//     dismissed the note with a reason;
+//   - revision: a revision the Architect proposed while the change is built:
+//     what the banner offers on the revision in force and on the proposal,
+//     and what the page was handed when the user reviewed, adopted and
+//     declined it;
 //   - build: for a change being built, how many services its build divides
 //     into and how many are checked (from the fixture), what the banner
 //     above the views says, how many bands of the Flows canvas carry a mark,
@@ -462,7 +472,19 @@ async function stageChecks(tab, page, fixtureText) {
   const fixture = (name) => JSON.parse(fixtureText(name));
   const nodes = "document.querySelectorAll('.studio-system-viewer g.node').length";
   const proposals = "document.querySelectorAll('.studio-system-viewer .mdl-proposed').length";
-  const facts = { kept: {}, highlighted: {}, layout: {}, released: -1, unshowable: true, build: {}, drawer: {}, live: {}, errors: [] };
+  const facts = {
+    kept: {},
+    highlighted: {},
+    layout: {},
+    released: -1,
+    unshowable: true,
+    build: {},
+    drawer: {},
+    live: {},
+    checks: {},
+    revision: {},
+    errors: [],
+  };
   const collect = async () => facts.errors.push(...(await evaluate(tab, "window.studioProto.errors.slice()")));
   await setViewport(tab, 1440, 900, false);
 
@@ -620,6 +642,90 @@ async function stageChecks(tab, page, fixtureText) {
   );
   await settle();
   facts.live.keyboard_back = await evaluate(tab, "document.activeElement === document.querySelector('.studio-try-live')");
+  await collect();
+
+  // The Checks drawer, with a review note a decision settles.
+  await fresh(fixture("6_ready_to_agree"));
+  await click(".studio-checks-summary");
+  facts.checks.settled = {
+    awaiting: await evaluate(tab, "document.querySelectorAll('.studio-check-state[data-awaiting=\"true\"]').length"),
+    dismissable: await evaluate(tab, "document.querySelectorAll('.studio-check-dismiss').length"),
+    state: await evaluate(tab, "document.querySelector('[data-finding-id=\"finding_01\"] .studio-check-state').textContent"),
+  };
+
+  // The Checks drawer, with a review note no decision settles.
+  const unsettled = fixture("6_ready_to_agree");
+  for (const finding of unsettled.studio.skeptic_findings) {
+    delete finding.addressed_by_decision_key;
+  }
+  for (const decision of [...unsettled.studio.decisions, ...unsettled.studio.flows.flatMap((flow) => flow.decisions)]) {
+    delete decision.addresses_finding_id;
+  }
+  await fresh(unsettled);
+  facts.checks.starts_closed = await evaluate(tab, "document.querySelector('.studio-checks').open === false");
+  await click(".studio-checks-summary");
+  facts.checks.listed = await evaluate(tab, "document.querySelectorAll('.studio-check').length");
+  facts.checks.awaiting = await evaluate(tab, "document.querySelectorAll('.studio-check-state[data-awaiting=\"true\"]').length");
+  facts.checks.expected_listed = unsettled.studio.diagnostics.length + unsettled.studio.skeptic_findings.length;
+  facts.checks.expected_awaiting = unsettled.studio.skeptic_findings.filter(
+    (finding) => finding.status === "needs_decision" && finding.dismissed_reason === undefined
+  ).length;
+  await click(".studio-check-dismiss");
+  await evaluate(
+    tab,
+    "(() => { const field = document.querySelector('.studio-check-reason'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, 'The deploy controller has its own gate');" +
+      " field.dispatchEvent(new Event('input', { bubbles: true })); })()"
+  );
+  await settle();
+  await click(".studio-check-dismiss-send");
+  facts.checks.handed = await evaluate(tab, "window.studioProto.actions.filter((action) => action.startsWith('dismiss:'))");
+  facts.checks.expected_handed = unsettled.studio.skeptic_findings
+    .filter((finding) => finding.status === "needs_decision")
+    .slice(0, 1)
+    .map((finding) => "dismiss:" + finding.id + ":The deploy controller has its own gate");
+  await collect();
+
+  // A revision proposed while the change is built.
+  const proposed = "9".repeat(64);
+  const withProposal = () => {
+    const subject = fixture("7_building_slices");
+    subject.change.proposed_revision = {
+      request_revision: proposed,
+      prompt: "Also page the secondary on-call",
+      summary: "Page the secondary on-call after a confirmed rollback",
+      revision_note: "Adds a paging step after the rollback is confirmed.",
+      changed_design_files: ["design/stories/incidents.go"],
+      examples: [],
+      preserved_behaviors: [],
+    };
+    return subject;
+  };
+  const offered =
+    "[...document.querySelectorAll('.studio-revision-banner button')].map((button) => button.textContent + (button.getAttribute('aria-disabled') === 'true' ? ' (disabled)' : ''))";
+  await fresh(withProposal());
+  facts.revision.in_force = await evaluate(tab, offered);
+  await click(".studio-revision-review");
+  await click(".studio-revision-decline");
+  const reviewing = withProposal();
+  reviewing.studio.request_revision = proposed;
+  reviewing.studio.subject_kind = "proposal";
+  reviewing.studio.agreement = { state: "ready", blockers: [] };
+  const inForce = await evaluate(tab, "window.studioProto.actions.filter((action) => /^(review|adopt|decline):/.test(action))");
+  // While the proposal cannot be agreed, Adopt waits and hands nothing.
+  const blocked = structuredClone(reviewing);
+  blocked.studio.agreement = { state: "blocked", blockers: [{ kind: "decision", message: "Answer the rollback decision" }] };
+  await fresh(blocked);
+  facts.revision.blocked = await evaluate(tab, offered);
+  await click(".studio-revision-adopt");
+  facts.revision.blocked_handed = await evaluate(tab, "window.studioProto.actions.filter((action) => action.startsWith('adopt:')).length");
+  await fresh(reviewing);
+  facts.revision.reviewing = await evaluate(tab, offered);
+  await click(".studio-revision-adopt");
+  await click(".studio-revision-back");
+  facts.revision.handed = [
+    ...inForce,
+    ...(await evaluate(tab, "window.studioProto.actions.filter((action) => /^(review|adopt|decline):/.test(action))")),
+  ];
   await collect();
 
   // An option whose only change has no place on the diagram.

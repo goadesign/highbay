@@ -86,6 +86,10 @@ const studioProto: StudioProto = {
           onStopLiveTarget={() => handed("stop-live")}
           onConfigureModel={(payload) => handed("model:" + JSON.stringify(payload))}
           onAskBuilder={(text, serviceKey) => handed("builder:" + (serviceKey ?? "") + ":" + text)}
+          onDismissFinding={(finding, reason) => handed("dismiss:" + finding.id + ":" + reason)}
+          onReviewRevision={(revision) => actions.push("review:" + revision)}
+          onAdoptRevision={(revision) => handed("adopt:" + revision)}
+          onDeclineRevision={(revision) => handed("decline:" + revision)}
           onStartChange={(goal) => actions.push("start:" + goal)}
           onAnswerDecision={(decision, answer) => handed("answer:" + decision.key + ":" + answer)}
           onGesture={(gesture) =>

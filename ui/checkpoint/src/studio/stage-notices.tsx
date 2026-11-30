@@ -1,9 +1,10 @@
 // stage-notices.tsx shows, above the views of the stage, what the user must
-// know before reading them: how far the build of the change is, that the
-// newest draft does not evaluate and the views show the previous design, and
-// what the evaluation reported.
+// know before reading them: a revision the Architect proposed while the
+// change is built, how far the build of the change is, that the newest
+// draft does not evaluate and the views show the previous design, and what
+// the evaluation reported.
 
-import React from "react";
+import React, { useState } from "react";
 import type { StudioDesignDiagnosticItem } from "../types";
 import { Alert, Button } from "../components/shadcn";
 import { type ServiceBuild, serviceBuilds, sliceBadge, testerWords } from "./build-overlays";
@@ -19,15 +20,23 @@ export function StageNotices({
   subject,
   current,
   onTryLive,
+  revision,
 }: {
   subject: StudioSubject;
   current: Status;
   // onTryLive opens the Try Live drawer; without it the banner offers no
   // way to it.
   onTryLive?: () => void;
+  // revision holds the handlers of the Proposed Revision banner.
+  revision: RevisionHandlers;
 }) {
   const diagnostics = subject.studio.diagnostics;
-  const banner = <BuildBanner subject={subject} onTryLive={onTryLive} />;
+  const banner = (
+    <>
+      <RevisionBanner subject={subject} handlers={revision} />
+      <BuildBanner subject={subject} onTryLive={onTryLive} />
+    </>
+  );
   if (current.kind === "errors") {
     return (
       <div className="studio-notices">
@@ -42,13 +51,117 @@ export function StageNotices({
       </div>
     );
   }
-  if (diagnostics.length === 0 && !building(subject)) {
+  if (diagnostics.length === 0 && !building(subject) && subject.change?.proposed_revision === undefined) {
     return null;
   }
   return (
     <div className="studio-notices">
       {banner}
       <DiagnosticList diagnostics={diagnostics} singular="issue" pluralNoun="issues" />
+    </div>
+  );
+}
+
+// RevisionHandlers are the page's handlers of the Proposed Revision banner,
+// each with the request_revision it is about. onReview shows that revision
+// of the change; onAdopt makes the proposal the revision in force
+// (confirm_intent on it); onDecline drops it (decline_revision). onAdopt and
+// onDecline may return a promise; a rejection's message is shown to the
+// user.
+export interface RevisionHandlers {
+  readonly onReview?: (revision: string) => void;
+  readonly onAdopt?: (revision: string) => Promise<void> | void;
+  readonly onDecline?: (revision: string) => Promise<void> | void;
+}
+
+// RevisionBanner says that the Architect proposed a revision of the change
+// while the revision in force is built, with the Architect's note and the
+// design files it changes. Looking at the revision in force, it offers to
+// review the proposal or decline it; looking at the proposal, to adopt it
+// once the bar says it can be agreed, to decline it, or to go back to the
+// build. It shows nothing when nothing is proposed.
+function RevisionBanner({ subject, handlers }: { subject: StudioSubject; handlers: RevisionHandlers }) {
+  const [sending, setSending] = useState<string | undefined>(undefined);
+  const [failure, setFailure] = useState<string | undefined>(undefined);
+  const change = subject.change;
+  const proposal = change?.proposed_revision;
+  if (change === null || proposal === undefined) {
+    return null;
+  }
+  const reviewing = subject.studio.request_revision === proposal.request_revision;
+  const agreeable = subject.studio.agreement?.state === "ready";
+  // send runs one request and records how it went.
+  const send = async (name: string, request: (revision: string) => Promise<void> | void) => {
+    setSending(name);
+    setFailure(undefined);
+    try {
+      await request(proposal.request_revision);
+    } catch (problem) {
+      setFailure(problem instanceof Error ? problem.message : String(problem));
+    } finally {
+      setSending(undefined);
+    }
+  };
+  const files = proposal.changed_design_files.length;
+  return (
+    <div className="studio-revision-banner" role="status" data-reviewing={reviewing ? "true" : "false"}>
+      <p className="studio-build-summary">
+        {reviewing
+          ? "You are looking at the revision the Architect proposed while the change is built."
+          : "The Architect proposed a revision of this change while it is built."}
+      </p>
+      {proposal.revision_note !== undefined && <p className="studio-revision-note">{proposal.revision_note}</p>}
+      {files > 0 && (
+        <p className="studio-change-detail">It changes {plural(files, "design file", "design files")}.</p>
+      )}
+      {sending !== undefined && <p className="studio-change-detail">{sending}…</p>}
+      {failure !== undefined && (
+        <p className="studio-change-error" role="alert">
+          That did not go through: {failure}
+        </p>
+      )}
+      <div className="studio-change-actions">
+        {!reviewing && handlers.onReview !== undefined && (
+          <Button className="studio-revision-review" onClick={() => handlers.onReview?.(proposal.request_revision)}>
+            Review the revision
+          </Button>
+        )}
+        {reviewing && handlers.onAdopt !== undefined && (
+          <Button
+            className="studio-revision-adopt"
+            aria-disabled={!agreeable || sending !== undefined}
+            title={agreeable ? undefined : "Settle what the bar says first."}
+            onClick={() => {
+              const adopt = handlers.onAdopt;
+              if (agreeable && sending === undefined && adopt !== undefined) {
+                void send("Adopting the revision", adopt);
+              }
+            }}
+          >
+            Adopt it
+          </Button>
+        )}
+        {handlers.onDecline !== undefined && (
+          <Button
+            variant="ghost"
+            className="studio-revision-decline"
+            disabled={sending !== undefined}
+            onClick={() => {
+              const decline = handlers.onDecline;
+              if (decline !== undefined) {
+                void send("Declining the revision", decline);
+              }
+            }}
+          >
+            Decline it
+          </Button>
+        )}
+        {reviewing && handlers.onReview !== undefined && (
+          <Button variant="ghost" className="studio-revision-back" onClick={() => handlers.onReview?.(change.request_revision)}>
+            Back to the build
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

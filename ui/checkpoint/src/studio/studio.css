@@ -1417,6 +1417,25 @@ button.studio-doc-ref:focus-visible {
   font-size: 0.875rem;
 }
 
+.studio-revision-banner {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--warning);
+  border-radius: var(--radius);
+  background: var(--warning-soft);
+  font-size: 0.875rem;
+}
+
+.studio-revision-note {
+  margin: 0;
+}
+
+.studio-revision-adopt[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .studio-build-head {
   display: flex;
   flex-wrap: wrap;
@@ -1688,12 +1707,43 @@ button.studio-doc-ref:focus-visible {
   overflow-wrap: anywhere;
 }
 
+/* The Checks drawer: one line at the bottom of the rail, open on demand. */
 .studio-checks {
   margin: 0;
   padding-top: 0.75rem;
   border-top: 1px solid var(--border);
-  color: var(--muted-foreground);
   font-size: 0.875rem;
+}
+
+.studio-checks-summary {
+  width: fit-content;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.studio-check-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.studio-check,
+.studio-check-form {
+  display: grid;
+  gap: 0.2rem;
+  overflow-wrap: anywhere;
+}
+
+.studio-check-state[data-awaiting="true"] {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.studio-check-reason {
+  box-sizing: border-box;
+  width: 100%;
 }
 
 .studio-team-strip {

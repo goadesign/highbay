@@ -16,7 +16,7 @@
 // studio-model.ts.
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import type { ConfigureModelPayload, StudioDecisionItem, StudioDecisionOptionItem } from "../types";
+import type { ConfigureModelPayload, SkepticFindingItem, StudioDecisionItem, StudioDecisionOptionItem } from "../types";
 import { changeShortTitle } from "../components/role-labels";
 import { Badge, Button } from "../components/shadcn";
 import { splitCollapsesRail, stageLayout } from "./stage-layout";
@@ -116,6 +116,15 @@ export interface StudioFrameProps {
   onStopLiveTarget?: () => Promise<void> | void;
   onConfigureModel?: (payload: ConfigureModelPayload) => Promise<void> | void;
   onAskBuilder?: (text: string, serviceKey?: string) => Promise<void> | void;
+  // onDismissFinding runs when the user dismisses a review note of the
+  // Checks drawer, with the reason they gave. It may return a promise; a
+  // rejection's message is shown to the user.
+  onDismissFinding?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
+  // onReviewRevision, onAdoptRevision and onDeclineRevision run the requests
+  // of the Proposed Revision banner; see RevisionHandlers.
+  onReviewRevision?: (revision: string) => void;
+  onAdoptRevision?: (revision: string) => Promise<void> | void;
+  onDeclineRevision?: (revision: string) => Promise<void> | void;
   // onStartChange runs when the user submits the first goal of a project.
   onStartChange?: (goal: string) => void;
   // onAnswerDecision runs when the user answers a decision of the design,
@@ -153,6 +162,10 @@ export function StudioFrame({
   onStopLiveTarget,
   onConfigureModel,
   onAskBuilder,
+  onDismissFinding,
+  onReviewRevision,
+  onAdoptRevision,
+  onDeclineRevision,
   onStartChange,
   onAnswerDecision,
   onGesture,
@@ -422,7 +435,12 @@ export function StudioFrame({
               />
             </div>
           )}
-          <StageNotices subject={subject} current={current} onTryLive={() => setDrawer("live")} />
+          <StageNotices
+            subject={subject}
+            current={current}
+            onTryLive={() => setDrawer("live")}
+            revision={{ onReview: onReviewRevision, onAdopt: onAdoptRevision, onDecline: onDeclineRevision }}
+          />
           {welcome ? (
             <Welcome onStartChange={onStartChange} />
           ) : (
@@ -463,7 +481,11 @@ export function StudioFrame({
         </main>
         <aside id={railId} className="studio-rail" aria-label="Team" hidden={single && surface === "design"}>
           {single || railOpen ? (
-            <TeamPanel subject={subject} terminalsOnly={single && surface === "terminals"} />
+            <TeamPanel
+              subject={subject}
+              terminalsOnly={single && surface === "terminals"}
+              onDismissFinding={onDismissFinding}
+            />
           ) : (
             <TeamStrip
               roles={subject.team.roles}
