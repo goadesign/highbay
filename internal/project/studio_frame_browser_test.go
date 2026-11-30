@@ -145,21 +145,45 @@ type (
 	// exporting the reset layout handed it the diagram (Problem is what the
 	// view said when it could not), and whether the list of services is
 	// offered under the diagram.
+	//
+	// It also reports the sheet that says what the design holds for a
+	// selection, opened both ways. ClickedKey and ClickedTitle are what the
+	// sheet showed after a click on an element of the diagram, and
+	// ClosedByEscape whether Escape on the diagram closed it. ListKey and
+	// ListTitle are what it showed when opened from the first service of
+	// the list, ListKeyboardOnSheet whether the keyboard moved to the
+	// sheet, and ListKeyboardReturned whether Escape on the sheet closed it
+	// and gave the keyboard back to that service of the list.
 	studioFrameSystem struct {
-		Nodes           int    `json:"nodes"`
-		SavedAfterReset int    `json:"saved_after_reset"`
-		SavedAfterDrag  int    `json:"saved_after_drag"`
-		Exported        bool   `json:"exported"`
-		Problem         string `json:"problem"`
-		ListOffered     bool   `json:"list_offered"`
+		Nodes                int    `json:"nodes"`
+		SavedAfterReset      int    `json:"saved_after_reset"`
+		SavedAfterDrag       int    `json:"saved_after_drag"`
+		Exported             bool   `json:"exported"`
+		Problem              string `json:"problem"`
+		ListOffered          bool   `json:"list_offered"`
+		ClickedKey           string `json:"clicked_key"`
+		ClickedTitle         string `json:"clicked_title"`
+		ClosedByEscape       bool   `json:"closed_by_escape"`
+		ListKey              string `json:"list_key"`
+		ListTitle            string `json:"list_title"`
+		ListKeyboardOnSheet  bool   `json:"list_keyboard_on_sheet"`
+		ListKeyboardReturned bool   `json:"list_keyboard_returned"`
 	}
 
-	// studioFrameExpectedSystem is the view the System (C4) view shows
-	// first for a fixture and the number of elements it holds; the view is
-	// empty when the fixture has no model.
+	// studioFrameExpectedSystem is what a fixture gives the System (C4)
+	// view: the view it shows first, the number of elements that view
+	// holds and their keys, and the first service of the list under the
+	// diagram. The view is empty when the fixture has no model.
 	studioFrameExpectedSystem struct {
-		View  string `json:"view"`
-		Nodes int    `json:"nodes"`
+		View         string   `json:"view"`
+		Nodes        int      `json:"nodes"`
+		ElementKeys  []string `json:"element_keys"`
+		FirstService struct {
+			// Key names the service on the diagram; it is empty when the
+			// fixture has no service.
+			Key   string `json:"key"`
+			Title string `json:"title"`
+		} `json:"first_service"`
 	}
 
 	// studioFrameWalk reports a walk of the flow on screen: whether it was
@@ -347,6 +371,19 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 							"dragging an element hands the page no arrangement")
 						assert.True(t, c.System.Exported, "exporting hands the page no diagram: %s", c.System.Problem)
 						assert.True(t, c.System.ListOffered, "the services are not offered as a list")
+						// A click on an element opens the sheet on that
+						// element, and Escape on the diagram closes it.
+						assert.Contains(t, c.ExpectedSystem.ElementKeys, c.System.ClickedKey, "what the sheet shows after a click")
+						assert.NotEmpty(t, c.System.ClickedTitle, "the sheet opened by a click has no title")
+						assert.True(t, c.System.ClosedByEscape, "Escape on the diagram leaves the sheet open")
+					}
+					// A service of the list opens the sheet on that service
+					// and moves the keyboard to it; Escape gives it back.
+					if c.ExpectedSystem.Nodes > 0 && c.ExpectedSystem.FirstService.Key != "" {
+						assert.Equal(t, c.ExpectedSystem.FirstService.Key, c.System.ListKey, "what the sheet shows from the list")
+						assert.Equal(t, c.ExpectedSystem.FirstService.Title, c.System.ListTitle)
+						assert.True(t, c.System.ListKeyboardOnSheet, "the keyboard did not move to the sheet opened from the list")
+						assert.True(t, c.System.ListKeyboardReturned, "Escape on the sheet did not give the keyboard back to the list")
 					}
 				}
 				// Stepping through marks the steps of each moment as the

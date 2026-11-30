@@ -1,7 +1,9 @@
 // system-model.ts reads what the System (C4) view needs from the model the
 // server generated: the views the design declares, so that the user can pick
-// one. The model is JSON text produced by goa.design/model; the diagram
-// itself is drawn from that text by the model viewer. Nothing here draws.
+// one, and the element or relationship a key names, so that the view can
+// say what the user selected. The model is JSON text produced by
+// goa.design/model; the diagram itself is drawn from that text by the model
+// viewer. Nothing here draws.
 
 import { isPlainObject } from "../types";
 
@@ -65,4 +67,106 @@ export function modelViews(modelJson: string): ModelView[] {
 // first view.
 export function defaultView(views: readonly ModelView[]): string | undefined {
   return (views.find((view) => view.kind === "containers") ?? views[0])?.key;
+}
+
+// ModelElement is what the model says of one element: a person, a software
+// system, a container (a service or a store) or a component.
+export interface ModelElement {
+  readonly key: string;
+  readonly name: string;
+  readonly kind: "person" | "system" | "container" | "component";
+  readonly description?: string;
+  readonly technology?: string;
+}
+
+// ModelRelationship is what the model says of one relationship: what it is
+// for, how it is carried, and the two elements it joins.
+export interface ModelRelationship {
+  readonly key: string;
+  readonly description: string;
+  readonly technology?: string;
+  readonly source: ModelElement;
+  readonly destination: ModelElement;
+}
+
+// ModelIndex finds the elements and relationships of a model by the name
+// the viewer uses for them: their key, or their ID when they have no key.
+export interface ModelIndex {
+  element(key: string): ModelElement | undefined;
+  relationship(key: string): ModelRelationship | undefined;
+}
+
+// indexModel reads the elements and relationships of the model. Text that is
+// not a model gives an index that finds nothing.
+export function indexModel(modelJson: string): ModelIndex {
+  const elements = new Map<string, ModelElement>();
+  const byID = new Map<string, ModelElement>();
+  const pending: Array<{ raw: Record<string, unknown>; source: ModelElement }> = [];
+  // add records one element with its relationships, then its children.
+  const add = (raw: unknown, kind: ModelElement["kind"], children: ReadonlyArray<readonly [string, ModelElement["kind"]]>) => {
+    if (!isPlainObject(raw) || typeof raw.id !== "string") {
+      return;
+    }
+    const element: ModelElement = {
+      key: text(raw.key) ?? raw.id,
+      name: text(raw.name) ?? raw.id,
+      kind,
+      description: text(raw.description),
+      technology: text(raw.technology),
+    };
+    elements.set(element.key, element);
+    byID.set(raw.id, element);
+    for (const relationship of list(raw.relationships)) {
+      if (isPlainObject(relationship)) {
+        pending.push({ raw: relationship, source: element });
+      }
+    }
+    for (const [field, childKind] of children) {
+      for (const child of list(raw[field])) {
+        add(child, childKind, childKind === "container" ? [["components", "component"]] : []);
+      }
+    }
+  };
+  let model: unknown;
+  try {
+    model = modelJson === "" ? undefined : JSON.parse(modelJson);
+  } catch {
+    model = undefined;
+  }
+  if (isPlainObject(model) && isPlainObject(model.model)) {
+    for (const person of list(model.model.people)) {
+      add(person, "person", []);
+    }
+    for (const system of list(model.model.softwareSystems)) {
+      add(system, "system", [["containers", "container"]]);
+    }
+  }
+  const relationships = new Map<string, ModelRelationship>();
+  for (const { raw, source } of pending) {
+    const destination = typeof raw.destinationId === "string" ? byID.get(raw.destinationId) : undefined;
+    const key = text(raw.key) ?? text(raw.id);
+    if (destination !== undefined && key !== undefined) {
+      relationships.set(key, {
+        key,
+        description: text(raw.description) ?? "",
+        technology: text(raw.technology),
+        source,
+        destination,
+      });
+    }
+  }
+  return {
+    element: (key) => elements.get(key),
+    relationship: (key) => relationships.get(key),
+  };
+}
+
+// text returns value when it is a non-empty string.
+function text(value: unknown): string | undefined {
+  return typeof value === "string" && value !== "" ? value : undefined;
+}
+
+// list returns value when it is an array, and an empty one otherwise.
+function list(value: unknown): readonly unknown[] {
+  return Array.isArray(value) ? value : [];
 }

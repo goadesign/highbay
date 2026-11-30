@@ -333,3 +333,40 @@ test("the System view offers the views the model declares, the services first", 
   }
   assert.equal(system.defaultView([]), undefined);
 });
+
+test("a key of the diagram names an element or a relationship of the model", () => {
+  const studio = STUDIO_FIXTURES["6_ready_to_agree"].studio;
+  const index = system.indexModel(studio.model_json);
+  assert.deepEqual(index.element("intake"), {
+    key: "intake",
+    name: "Incident Intake",
+    kind: "container",
+    description: "HTTP/SSE webhook gateway and bounded telemetry MCP server.",
+    technology: "Go and Goa v3",
+  });
+  assert.equal(index.element("oncall_engineer")?.kind, "person");
+  assert.equal(index.element("deploy_controller")?.kind, "system");
+  // A relationship is found by its key and names both of its ends.
+  const published = index.relationship("pub_incident_opened");
+  assert.equal(published?.description, "Publishes incident.opened");
+  assert.equal(published?.technology, "Pulse Stream");
+  assert.equal(published?.source.key, "intake");
+  assert.equal(published?.destination.key, "correlator");
+  // The key of an element is not the key of a relationship, nor the reverse.
+  assert.equal(index.relationship("intake"), undefined);
+  assert.equal(index.element("pub_incident_opened"), undefined);
+  // Without a key, an element or a relationship is named by its ID.
+  const model = JSON.parse(studio.model_json);
+  const intake = model.model.softwareSystems.flatMap((s) => s.containers ?? []).find((c) => c.key === "intake");
+  delete intake.key;
+  delete intake.relationships[0].key;
+  const byID = system.indexModel(JSON.stringify(model));
+  assert.equal(byID.element("intake"), undefined);
+  assert.equal(byID.element(intake.id)?.name, "Incident Intake");
+  assert.equal(byID.relationship(intake.relationships[0].id)?.source.key, intake.id);
+  // Text that is not a model finds nothing.
+  for (const text of ["", "not json", "[]", "{}"]) {
+    assert.equal(system.indexModel(text).element("intake"), undefined, text);
+    assert.equal(system.indexModel(text).relationship("pub_incident_opened"), undefined, text);
+  }
+});

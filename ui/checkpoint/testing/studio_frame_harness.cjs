@@ -321,16 +321,36 @@ function expectedGesture(studio) {
 
 // expectedSystem returns, from a fixture, the view the System (C4) view
 // shows first (the first container view, else the first view the model
-// declares) and how many elements it draws. A fixture without a model has
-// none.
+// declares), how many elements it draws and their keys, and the first
+// service of the list under the diagram: the key that names it on the
+// diagram and its title. A fixture without a model has no view; one without
+// a service has an empty first service.
 function expectedSystem(studio) {
+  const contract = studio.service_contracts[0];
+  const first_service = contract ? { key: contract.container_key || contract.service_key, title: contract.title } : { key: "", title: "" };
+  const none = { view: "", nodes: 0, element_keys: [], first_service };
   if (studio.model_json === "") {
-    return { view: "", nodes: 0 };
+    return none;
   }
-  const views = JSON.parse(studio.model_json).views || {};
+  const model = JSON.parse(studio.model_json);
+  const views = model.views || {};
   const lists = ["systemLandscapeViews", "systemContextViews", "containerViews", "componentViews", "dynamicViews", "deploymentViews"];
   const first = (views.containerViews || [])[0] || lists.flatMap((list) => views[list] || [])[0];
-  return first ? { view: first.key, nodes: (first.elements || []).length } : { view: "", nodes: 0 };
+  if (!first) {
+    return none;
+  }
+  // keys maps the ID of every element of the model to the name the viewer
+  // uses for it: its key, or its ID when it has none.
+  const keys = new Map();
+  const walk = (element) => {
+    keys.set(element.id, element.key || element.id);
+    for (const child of [...(element.containers || []), ...(element.components || [])]) {
+      walk(child);
+    }
+  };
+  [...(model.model.people || []), ...(model.model.softwareSystems || [])].forEach(walk);
+  const elements = first.elements || [];
+  return { view: first.key, nodes: elements.length, element_keys: elements.map((element) => keys.get(element.id) || element.id), first_service };
 }
 
 // systemView opens the System (C4) view and uses it: it waits for the
@@ -341,14 +361,22 @@ function expectedSystem(studio) {
 // elements were drawn, how many arrangements the page was handed after the
 // reset and after the drag, whether it was handed the exported diagram
 // (problem is what the view said when it was not), and whether the list of
-// services is offered under the diagram.
-async function systemView(tab, expected) {
+// services is offered under the diagram. It then opens the sheet of what
+// the design says of a selection both ways: by clicking an element of the
+// diagram (clicked_key and clicked_title are what the sheet shows, and
+// closed_by_escape whether Escape on the diagram closed it), and from the
+// first service of the list (list_key and list_title, whether the keyboard
+// moved to the sheet, and whether Escape gave it back to the list).
+// whileSheetOpen runs while the sheet opened from the list is on screen.
+async function systemView(tab, expected, whileSheetOpen) {
   const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const saved =
     "window.studioProto.actions.filter((action) => action.startsWith(" + JSON.stringify("layout:" + expected.view + ":{") + ")).length";
-  // waitFor polls an expression of the page until it is true or 10s passed.
-  const waitFor = async (expression) => {
-    const deadline = Date.now() + 10000;
+  // waitFor polls an expression of the page until it is true or the given
+  // time passed: 10s for what the diagram computes, less for what a click
+  // or a key shows at once.
+  const waitFor = async (expression, ms = 10000) => {
+    const deadline = Date.now() + ms;
     while (!(await evaluate(tab, expression)) && Date.now() < deadline) {
       await pause(50);
     }
@@ -358,7 +386,21 @@ async function systemView(tab, expected) {
   if (expected.nodes > 0) {
     await waitFor(count + " >= " + expected.nodes);
   }
-  const facts = { nodes: await evaluate(tab, count), saved_after_reset: 0, saved_after_drag: 0, exported: false, problem: "", list_offered: false };
+  const facts = {
+    nodes: await evaluate(tab, count),
+    saved_after_reset: 0,
+    saved_after_drag: 0,
+    exported: false,
+    problem: "",
+    list_offered: false,
+    clicked_key: "",
+    clicked_title: "",
+    closed_by_escape: false,
+    list_key: "",
+    list_title: "",
+    list_keyboard_on_sheet: false,
+    list_keyboard_returned: false,
+  };
   if (facts.nodes === 0) {
     return facts;
   }
@@ -382,8 +424,53 @@ async function systemView(tab, expected) {
   }
   await mouse("mouseReleased", from.x + 24, from.y + 24);
   await waitFor(saved + " > " + facts.saved_after_reset);
+
+  // The sheet, opened by a click on the element where the drag left it and
+  // closed by Escape on the diagram.
+  const sheet =
+    "(() => { const sheet = document.querySelector('.studio-contract-sheet'); const title = sheet && sheet.querySelector('.studio-contract-title');" +
+    " return { key: sheet ? sheet.dataset.selectedKey : '', title: title ? title.textContent : '', focused: sheet !== null && document.activeElement === sheet }; })()";
+  const escape = async () => {
+    for (const type of ["keyDown", "keyUp"]) {
+      await tab.dt.send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+    }
+  };
+  await mouse("mousePressed", from.x + 24, from.y + 24);
+  await mouse("mouseReleased", from.x + 24, from.y + 24);
+  await waitFor("document.querySelector('.studio-contract-sheet') !== null", 2000);
+  const clicked = await evaluate(tab, sheet);
+  await escape();
+  await waitFor("document.querySelector('.studio-contract-sheet') === null", 2000);
+  const closed_by_escape = await evaluate(tab, "document.querySelector('.studio-contract-sheet') === null");
+
+  // The sheet, opened from the first service of the list and closed by
+  // Escape on the sheet.
+  const fromList = { list_key: "", list_title: "", list_keyboard_on_sheet: false, list_keyboard_returned: false };
+  if (expected.first_service.key !== "") {
+    await evaluate(
+      tab,
+      "(() => { document.querySelector('.studio-system-list').open = true;" +
+        " const open = document.querySelector('.studio-service-open'); if (open) { open.focus(); open.click(); } })()"
+    );
+    await waitFor("document.querySelector('.studio-contract-sheet') !== null", 2000);
+    const listed = await evaluate(tab, sheet);
+    await whileSheetOpen();
+    await escape();
+    await waitFor("document.querySelector('.studio-contract-sheet') === null", 2000);
+    fromList.list_key = listed.key;
+    fromList.list_title = listed.title;
+    fromList.list_keyboard_on_sheet = listed.focused;
+    fromList.list_keyboard_returned = await evaluate(
+      tab,
+      "document.querySelector('.studio-contract-sheet') === null && document.activeElement === document.querySelector('.studio-service-open')"
+    );
+  }
   return {
     ...facts,
+    clicked_key: clicked.key,
+    clicked_title: clicked.title,
+    closed_by_escape,
+    ...fromList,
     ...(await evaluate(
       tab,
       "(() => { const actions = window.studioProto.actions; const problem = document.querySelector('.studio-system-problem');" +
@@ -531,7 +618,11 @@ async function main() {
         // the view around it is checked at one wide and one narrow window.
         if (drawn.lifecycle !== "welcome" && (width === 1440 || width === 375)) {
           observed.expected_system = expectedSystem(JSON.parse(text).studio);
-          observed.system = await systemView(tab, observed.expected_system);
+          observed.system = await systemView(tab, observed.expected_system, async () => {
+            if (input.capture_directory) {
+              await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_sheet.png"));
+            }
+          });
           if (input.capture_directory) {
             await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_system.png"));
           }

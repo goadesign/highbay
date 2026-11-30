@@ -890,17 +890,23 @@
 }
 
 /* ---------- System (C4) ----------
-   The diagram takes the height the pane has left under its bar; the list
-   of services is one click away under it. The viewer's colors follow the
+   The bar and the diagram fill the pane but for one line, which offers the
+   list of services. Opening the list leaves the diagram its size: the list
+   continues under it and the pane scrolls. The viewer's colors follow the
    page's. */
 
 .studio-system {
-  display: grid;
-  grid-template-rows: auto minmax(20rem, 1fr) auto;
-  gap: 0.5rem;
   box-sizing: border-box;
   height: 100%;
   min-height: 26rem;
+}
+
+.studio-system-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  height: calc(100% - 2.25rem);
+  min-height: 24rem;
 }
 
 .studio-system-bar {
@@ -949,7 +955,107 @@
   height: 100%;
 }
 
+/* The stage holds the diagram and, over its right side, the sheet of what
+   is selected. */
+.studio-system-stage {
+  position: relative;
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 20rem;
+}
+
+.studio-contract-sheet {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  width: min(24rem, 100%);
+  padding: 0.75rem;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--card);
+  box-shadow: -8px 0 16px -12px rgba(0, 0, 0, 0.35);
+  font-size: 0.875rem;
+}
+
+.studio-contract-sheet:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* The title of the sheet and its Close button share a row. */
+.studio-contract-head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+/* A service of the list that opens its contract reads as its title. */
+.studio-service-open {
+  padding: 0.2rem 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.studio-contract-title {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.studio-contract-text {
+  display: block;
+  margin: 0;
+  color: var(--muted-foreground);
+}
+
+.studio-contract-fact {
+  margin: 0;
+}
+
+.studio-contract-fact-name,
+.studio-contract-name {
+  font-weight: 600;
+}
+
+.studio-contract-part-title {
+  margin: 0 0 0.25rem;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.studio-contract-part ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.studio-contract-shape {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+}
+
 .studio-system-list {
+  margin-top: 0.5rem;
   font-size: 0.875rem;
 }
 
