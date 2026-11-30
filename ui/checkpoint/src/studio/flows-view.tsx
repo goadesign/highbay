@@ -39,6 +39,7 @@ import { type FlowWalk, type TraceRun, type Walk, type WalkPlace, cuesAt, stepMo
 import { stepCues, stepName } from "./steps";
 import { openDecisions, unsettledReviewNotes } from "./studio-model";
 import { useElementWidth } from "./use-element-width";
+import type { Badge as Mark } from "../vendor/model-viewer/model-viewer.js";
 
 // CANVAS_FROM is the width from which the steps are drawn as a canvas. Under
 // it they are a plain list.
@@ -66,6 +67,9 @@ export interface FlowsViewProps {
   // is not under way here.
   walk: FlowWalk | null;
   onWalk: (walk: FlowWalk | null) => void;
+  // marks holds a badge for each band of the canvas, by the key of its
+  // service: where each service's slice of the build stands.
+  marks: ReadonlyMap<string, Mark>;
   // onAnswerDecision receives the decision and the answer: the label of one
   // of its options, or the user's own words. See DecisionPanelProps for
   // what the promise it may return means.
@@ -91,6 +95,7 @@ export function FlowsView({
   onChooseFlow,
   walk,
   onWalk,
+  marks,
   onAnswerDecision,
   onPreviewOption,
   onReleasePreview,
@@ -136,6 +141,7 @@ export function FlowsView({
           drawn={width >= CANVAS_FROM}
           place={walk?.flowKey === flow.key ? walk.place : null}
           onPlace={(place) => onWalk(place === null ? null : { flowKey: flow.key, place })}
+          marks={marks}
           onAnswerDecision={onAnswerDecision}
           onPreviewOption={onPreviewOption}
           onReleasePreview={onReleasePreview}
@@ -157,6 +163,7 @@ function Flow({
   drawn,
   place,
   onPlace,
+  marks,
   onAnswerDecision,
   onPreviewOption,
   onReleasePreview,
@@ -167,6 +174,7 @@ function Flow({
   drawn: boolean;
   place: WalkPlace | null;
   onPlace: (place: WalkPlace | null) => void;
+  marks: ReadonlyMap<string, Mark>;
   onAnswerDecision?: (decision: StudioDecisionItem, answer: string) => Promise<void> | void;
   onPreviewOption?: (decision: StudioDecisionItem, option: StudioDecisionOptionItem | null, hold: boolean) => void;
   onReleasePreview?: (decision: StudioDecisionItem) => void;
@@ -414,7 +422,7 @@ function Flow({
               );
             })}
           </ol>
-          {drawn && <Gutter layout={layout} studio={studio} />}
+          {drawn && <Gutter layout={layout} studio={studio} marks={marks} />}
         </div>
       </div>
     </section>
@@ -569,7 +577,15 @@ function Backdrop({ layout }: { layout: FlowLayout }) {
 // there while the canvas scrolls sideways, so that a step far along the flow
 // still shows whose it is. The list names the area of each step itself, so
 // the gutter is hidden from assistive technology.
-function Gutter({ layout, studio }: { layout: FlowLayout; studio: StudioSnapshotResult }) {
+function Gutter({
+  layout,
+  studio,
+  marks,
+}: {
+  layout: FlowLayout;
+  studio: StudioSnapshotResult;
+  marks: ReadonlyMap<string, Mark>;
+}) {
   const serviceTitles = new Map(
     studio.service_contracts.map((contract) => [contract.container_key ?? contract.service_key, contract.title])
   );
@@ -593,12 +609,32 @@ function Gutter({ layout, studio }: { layout: FlowLayout; studio: StudioSnapshot
                 {lane.band === "" ? "Unassigned" : serviceTitles.get(lane.band) ?? lane.band}
               </span>
             )}
+            {/* Where the band's service stands in the build. */}
+            {lane.first && marks.has(lane.band) && <BandMark mark={marks.get(lane.band)} />}
             {/* A lane that holds an area is named after it. */}
             {lane.key !== "" && <span className="studio-lane-title">{areaTitles.get(lane.key) ?? lane.key}</span>}
           </div>
         </div>
       ))}
     </div>
+  );
+}
+
+// CHIP_VARIANTS gives the page's chip for each weight of a badge.
+const CHIP_VARIANTS: Readonly<Record<Mark["tone"], "outline" | "accent" | "success" | "warning" | "destructive">> = {
+  neutral: "outline",
+  accent: "accent",
+  success: "success",
+  warning: "warning",
+  danger: "destructive",
+};
+
+// BandMark shows a service's badge beside its band's name.
+function BandMark({ mark }: { mark: Mark | undefined }) {
+  return mark === undefined ? null : (
+    <Badge className="studio-band-mark" variant={CHIP_VARIANTS[mark.tone]} title={mark.detail}>
+      {mark.label}
+    </Badge>
   );
 }
 

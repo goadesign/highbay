@@ -1,0 +1,156 @@
+{
+  "changes": {
+    "approval_available": true,
+    "build_paused": true,
+    "build_queue": [],
+    "changes": [
+      {
+        "change_id": "chg-day2-span-filter",
+        "request_revision": "4444444444444444444444444444444444444444444444444444444444444444",
+        "saved_at": "2026-11-29T22:08:00Z",
+        "status": "confirmed",
+        "summary": "Filter bounded error spans by suspect release tag in intake MCP without changing system flows.",
+        "latest_verification": {
+          "run_id": "run-incidents-002",
+          "state": "passed",
+          "inputs_current": true
+        }
+      },
+      {
+        "change_id": "chg-status-page",
+        "request_revision": "7777777777777777777777777777777777777777777777777777777777777777",
+        "saved_at": "2026-11-29T21:20:00Z",
+        "status": "needs_confirmation",
+        "summary": "Publish incident updates to the public status page"
+      }
+    ],
+    "open_build": {
+      "change_id": "chg-day2-span-filter",
+      "request_revision": "4444444444444444444444444444444444444444444444444444444444444444",
+      "started_at": "2026-11-29T22:10:00Z"
+    },
+    "target_branch": "main",
+    "version": "v-8"
+  },
+  "live": {
+    "live_target": {
+      "state": "running",
+      "candidate_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "started_at": "2026-11-29T22:16:00Z",
+      "url": "http://127.0.0.1:18080",
+      "services": [
+        {
+          "service_key": "intake",
+          "url": "http://127.0.0.1:18081",
+          "available_prompts": []
+        },
+        {
+          "service_key": "commander",
+          "url": "http://127.0.0.1:18083",
+          "available_prompts": [
+            "incident.summary"
+          ]
+        }
+      ],
+      "prompts": [
+        {
+          "prompt_id": "incident.summary",
+          "version": "v3",
+          "service_key": "commander",
+          "accepted_at": "2026-11-29T22:17:00Z"
+        }
+      ]
+    }
+  },
+  "verification": {
+    "run_id": "run-incidents-002",
+    "change_id": "chg-day2-span-filter",
+    "request_revision": "4444444444444444444444444444444444444444444444444444444444444444",
+    "candidate_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "suite_commit": "cccccccccccccccccccccccccccccccccccccccc",
+    "accepted_at": "2026-11-29T22:12:00Z",
+    "inputs_current": true,
+    "test_source": {
+      "source": "written_tests",
+      "commit": "cccccccccccccccccccccccccccccccccccccccc",
+      "notice": "Verified against independent multi-binary E2E cluster."
+    },
+    "review": {
+      "approval": {
+        "approved_by": "responder@example.com",
+        "artifacts": {
+          "commander": "0000000000000000000000000000000000000000000000000000000000000000",
+          "correlator": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "intake": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        "candidate_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "environment": "sim",
+        "report_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "scenario_count": 2,
+        "suite_commit": "cccccccccccccccccccccccccccccccccccccccc",
+        "suite_id": "incidents",
+        "test_source": {
+          "commit": "cccccccccccccccccccccccccccccccccccccccc",
+          "notice": "Verified against independent multi-binary E2E cluster.",
+          "source": "written_tests"
+        },
+        "state": "recorded"
+      },
+      "story_context": {
+        "state": "not_recorded"
+      }
+    },
+    "state": {
+      "type": "completed",
+      "value": {
+        "environment": "sim",
+        "suite_id": "incidents",
+        "report": {
+          "passed": true,
+          "suite_failed": false,
+          "report_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "counts": {
+            "passed": 2,
+            "failed": 0,
+            "not_run": 0,
+            "harness_error": 0,
+            "required": 2
+          },
+          "scenarios": [
+            {
+              "id": "error_spans_only",
+              "outcome": "passed",
+              "checks": [
+                {
+                  "name": "the page lists only spans with an error status",
+                  "passed": true
+                },
+                {
+                  "name": "the filter survives a refresh",
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "id": "newest_first",
+              "outcome": "passed",
+              "checks": [
+                {
+                  "name": "spans are listed newest first",
+                  "passed": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "findings": null,
+  "model": {
+    "connection": {
+      "kind": "gateway",
+      "gateway_addr": "localhost:8090"
+    }
+  }
+}

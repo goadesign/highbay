@@ -16,9 +16,16 @@
 // studio-model.ts.
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import type { StudioDecisionItem, StudioDecisionOptionItem, StudioDesignDiagnosticItem, TeamRoleState } from "../types";
-import { ROLE_TITLES, changeShortTitle, describeRoleChip } from "../components/role-labels";
-import { Alert, Badge, Button } from "../components/shadcn";
+import type {
+  ApproveAndMergePayload,
+  ConfigureModelPayload,
+  MergeChangePayload,
+  SkepticFindingItem,
+  StudioDecisionItem,
+  StudioDecisionOptionItem,
+} from "../types";
+import { changeShortTitle } from "../components/role-labels";
+import { Badge, Button } from "../components/shadcn";
 import { splitCollapsesRail, stageLayout } from "./stage-layout";
 import {
   type PrimaryAction,
@@ -36,12 +43,23 @@ import { FlowsView } from "./flows-view";
 import type { StudioGesture } from "./gestures";
 import { DesignDocView } from "./design-doc-view";
 import type { StudioPlace } from "./doc-refs";
+import type { Badge as Mark } from "../vendor/model-viewer/model-viewer.js";
+import { buildMarks } from "./build-overlays";
+import { StageNotices } from "./stage-notices";
 import { type FlowWalk, walkHighlights } from "./step-through";
+import { TeamPanel, TeamStrip } from "./studio-team";
+import { EvidenceSheet } from "./evidence-sheet";
+import { TryLive } from "./try-live";
+import { Workstreams } from "./workstreams";
 import { SystemView } from "./system-view";
 import { useElementWidth } from "./use-element-width";
+import { plural } from "./words";
 
 // StudioView names one of the three views of the stage.
 export type StudioView = "flows" | "system" | "doc";
+
+// Drawer names a drawer the frame opens over the stage.
+type Drawer = "workstreams" | "live" | "evidence";
 
 // StudioSurface names the one surface shown at a time on a small screen.
 export type StudioSurface = "design" | "team" | "terminals";
@@ -91,8 +109,39 @@ export interface StudioFrameProps {
   projectName: string;
   // onPrimaryAction runs when the user presses the bar's single button.
   onPrimaryAction?: (action: PrimaryAction) => void;
-  // onOpenWorkstreams runs when the user asks for the list of changes.
-  onOpenWorkstreams?: () => void;
+  // onOpenChange runs when the user opens another change from the
+  // Workstreams drawer, with its ID; onNewChange when they start a new one.
+  onOpenChange?: (changeId: string) => void;
+  onNewChange?: () => void;
+  // onSetBuildQueue, onSetBuildPaused and onDropBuild run the requests of
+  // the Workstreams drawer: the queue in its new order, whether the queue is
+  // paused, and the change being built with when its build started. Each
+  // may return a promise; a rejection's message is shown to the user.
+  onSetBuildQueue?: (changeIds: string[]) => Promise<void> | void;
+  onSetBuildPaused?: (paused: boolean) => Promise<void> | void;
+  onDropBuild?: (changeId: string, startedAt: string) => Promise<void> | void;
+  // onStopLiveTarget, onConfigureModel and onAskBuilder run the requests of
+  // the Try Live drawer: stop the live target, use another model, and send
+  // the Builder a request in the user's words (it alone starts the live
+  // target and tries prompt drafts), about one service when it names one.
+  onStopLiveTarget?: () => Promise<void> | void;
+  onConfigureModel?: (payload: ConfigureModelPayload) => Promise<void> | void;
+  onAskBuilder?: (text: string, serviceKey?: string) => Promise<void> | void;
+  // onDismissFinding runs when the user dismisses a review note of the
+  // Checks drawer, with the reason they gave. It may return a promise; a
+  // rejection's message is shown to the user.
+  onDismissFinding?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
+  // onReviewRevision, onAdoptRevision and onDeclineRevision run the requests
+  // of the Proposed Revision banner; see RevisionHandlers.
+  // onApproveAndMerge and onMerge run the request of the Verification
+  // Evidence sheet, which the bar's Approve & Merge and Merge open: approve
+  // the passed build's report and merge it, or merge the approval on
+  // record. They may return a promise; a rejection's message is shown.
+  onApproveAndMerge?: (payload: ApproveAndMergePayload) => Promise<void> | void;
+  onMerge?: (payload: MergeChangePayload) => Promise<void> | void;
+  onReviewRevision?: (revision: string) => void;
+  onAdoptRevision?: (revision: string) => Promise<void> | void;
+  onDeclineRevision?: (revision: string) => Promise<void> | void;
   // onStartChange runs when the user submits the first goal of a project.
   onStartChange?: (goal: string) => void;
   // onAnswerDecision runs when the user answers a decision of the design,
@@ -122,7 +171,20 @@ export function StudioFrame({
   subject,
   projectName,
   onPrimaryAction,
-  onOpenWorkstreams,
+  onOpenChange,
+  onNewChange,
+  onSetBuildQueue,
+  onSetBuildPaused,
+  onDropBuild,
+  onStopLiveTarget,
+  onConfigureModel,
+  onAskBuilder,
+  onDismissFinding,
+  onApproveAndMerge,
+  onMerge,
+  onReviewRevision,
+  onAdoptRevision,
+  onDeclineRevision,
   onStartChange,
   onAnswerDecision,
   onGesture,
@@ -143,6 +205,18 @@ export function StudioFrame({
     setPlaces((current) => ({ ...current, ...change }));
   }, []);
   const [split, setSplit] = useState(false);
+  // opened is the drawer open over the stage, if one is, with the subject it
+  // opened on and the button that opened it, which gets the keyboard back
+  // when it closes. The evidence sheet belongs to its subject: it is closed
+  // once another subject is on screen.
+  const [opened, setOpened] = useState<{ readonly name: Drawer; readonly subjectId: string; readonly opener: HTMLElement } | null>(
+    null
+  );
+  const drawer = opened === null || (opened.name === "evidence" && opened.subjectId !== subjectId) ? null : opened.name;
+  const evidenceId = useId();
+  const tryLiveId = useId();
+  const workstreamsButton = useRef<HTMLButtonElement>(null);
+  const workstreamsId = useId();
   const [railOpen, setRailOpen] = useState(true);
   const [surface, setSurface] = useState<StudioSurface>("design");
   const stageRef = useRef<HTMLElement>(null);
@@ -167,6 +241,25 @@ export function StudioFrame({
     setView(next);
     setSplit(false);
   }, []);
+
+  // openDrawer opens a drawer over the stage, showing the Design surface on
+  // a small screen, and remembers the button that opened it.
+  const openDrawer = (name: Drawer, opener: HTMLElement) => {
+    setSurface("design");
+    setOpened({ name, subjectId, opener });
+  };
+
+  // closeDrawer closes the drawer and gives the keyboard back to the button
+  // that opened it, or to the Workstreams button once that one is gone.
+  const closeDrawer = () => {
+    const opener = opened?.opener;
+    setOpened(null);
+    if (opener !== undefined && opener.isConnected) {
+      opener.focus();
+    } else {
+      workstreamsButton.current?.focus();
+    }
+  };
 
   // toggleSplit turns Split on or off. Turning it on collapses the rail when
   // that is what makes room for two views side by side.
@@ -259,6 +352,8 @@ export function StudioFrame({
   // with the same changes.
   const previewed = useMemo(() => shownPreview(subject, places.preview), [subject, places.preview]);
   const highlighted = useMemo(() => walkHighlights(subject.studio, places.walk), [subject.studio, places.walk]);
+  // While the change is built, each service carries where its slice stands.
+  const marks = useMemo(() => buildMarks(subject), [subject]);
 
   const panes: readonly StudioView[] = splitOn ? SPLIT_VIEWS : [view];
   if (panes.some((pane) => !places.visited.has(pane))) {
@@ -289,10 +384,13 @@ export function StudioFrame({
         </div>
         {!welcome && (
           <Button
+            ref={workstreamsButton}
             className="studio-workstreams"
             aria-label={change === null ? "Workstreams" : "Workstreams. This change: " + change.summary}
+            aria-expanded={drawer === "workstreams"}
+            aria-controls={drawer === "workstreams" ? workstreamsId : undefined}
             title={change === null ? undefined : change.summary}
-            onClick={onOpenWorkstreams}
+            onClick={(event) => (drawer === "workstreams" ? closeDrawer() : openDrawer("workstreams", event.currentTarget))}
           >
             <span className="studio-workstreams-label">
               {change === null ? "Workstreams" : changeShortTitle(change.summary, change.change_id, 40)}
@@ -318,7 +416,19 @@ export function StudioFrame({
         )}
         <div className="studio-bar-end">
           <StatusText id={statusId} current={current} onShowDecisions={showDecisions} />
-          <PrimaryButton action={action} current={current} describedBy={statusId} onPress={onPrimaryAction} />
+          <PrimaryButton
+            action={action}
+            current={current}
+            describedBy={statusId}
+            onPress={(pressed, button) => {
+              // Landing a change opens its evidence; the sheet sends the request.
+              if (pressed.kind === "approve_and_merge" || pressed.kind === "merge") {
+                openDrawer("evidence", button);
+              } else {
+                onPrimaryAction?.(pressed);
+              }
+            }}
+          />
           {!single && (
             <Button
               ref={teamPillRef}
@@ -336,7 +446,62 @@ export function StudioFrame({
 
       <div className="studio-body">
         <main className="studio-stage" ref={stageRef} aria-label="Design" hidden={single && surface !== "design"}>
-          <StageNotices subject={subject} current={current} />
+          {drawer === "workstreams" && (
+            <div id={workstreamsId} className="studio-drawer-slot">
+              <Workstreams
+                changes={subject.workspace?.changes ?? null}
+                currentChangeId={change?.change_id ?? null}
+                onClose={closeDrawer}
+                onOpenChange={
+                  onOpenChange === undefined
+                    ? undefined
+                    : (changeId) => {
+                        setOpened(null);
+                        onOpenChange(changeId);
+                      }
+                }
+                onNewChange={
+                  onNewChange === undefined
+                    ? undefined
+                    : () => {
+                        setOpened(null);
+                        onNewChange();
+                      }
+                }
+                onSetBuildQueue={onSetBuildQueue}
+                onSetBuildPaused={onSetBuildPaused}
+                onDropBuild={onDropBuild}
+              />
+            </div>
+          )}
+          {drawer === "evidence" && (
+            <div id={evidenceId} className="studio-drawer-slot">
+              <EvidenceSheet
+                subject={subject}
+                onClose={closeDrawer}
+                onApproveAndMerge={onApproveAndMerge}
+                onMerge={onMerge}
+              />
+            </div>
+          )}
+          {drawer === "live" && (
+            <div id={tryLiveId} className="studio-drawer-slot">
+              <TryLive
+                live={subject.workspace?.live ?? null}
+                model={subject.workspace?.model ?? null}
+                onClose={closeDrawer}
+                onStopLiveTarget={onStopLiveTarget}
+                onConfigureModel={onConfigureModel}
+                onAskBuilder={onAskBuilder}
+              />
+            </div>
+          )}
+          <StageNotices
+            subject={subject}
+            current={current}
+            onTryLive={(button) => openDrawer("live", button)}
+            revision={{ onReview: onReviewRevision, onAdopt: onAdoptRevision, onDecline: onDeclineRevision }}
+          />
           {welcome ? (
             <Welcome onStartChange={onStartChange} />
           ) : (
@@ -355,6 +520,7 @@ export function StudioFrame({
                   walk={places.walk}
                   onWalk={(walk) => place({ walk })}
                   highlighted={highlighted}
+                  marks={marks}
                   selectedKey={places.selectedKey}
                   onSelect={(selectedKey) => place({ selectedKey })}
                   docPath={places.docPath}
@@ -376,7 +542,11 @@ export function StudioFrame({
         </main>
         <aside id={railId} className="studio-rail" aria-label="Team" hidden={single && surface === "design"}>
           {single || railOpen ? (
-            <TeamPanel subject={subject} terminalsOnly={single && surface === "terminals"} />
+            <TeamPanel
+              subject={subject}
+              terminalsOnly={single && surface === "terminals"}
+              onDismissFinding={onDismissFinding}
+            />
           ) : (
             <TeamStrip
               roles={subject.team.roles}
@@ -565,9 +735,9 @@ function primaryLabel(action: Exclude<PrimaryAction, { kind: "none" }>): string 
     case "agree_without_review":
       return "Agree without review";
     case "approve_and_merge":
-      return "Approve & Merge";
+      return "Approve & Merge…";
     case "merge":
-      return "Merge";
+      return "Merge…";
   }
 }
 
@@ -584,7 +754,7 @@ function PrimaryButton({
   action: PrimaryAction;
   current: Status;
   describedBy: string;
-  onPress?: (action: PrimaryAction) => void;
+  onPress?: (action: PrimaryAction, button: HTMLElement) => void;
 }) {
   if (action.kind === "none") {
     return null;
@@ -598,78 +768,15 @@ function PrimaryButton({
       aria-disabled={waiting}
       aria-describedby={waiting ? describedBy : undefined}
       title={waiting ? waitingReason(current) : undefined}
-      onClick={() => {
+      onClick={(event) => {
         if (!waiting) {
-          onPress?.(action);
+          onPress?.(action, event.currentTarget);
         }
       }}
     >
       {label}
     </Button>
   );
-}
-
-// StageNotices shows, above the views, what the user must know before
-// reading them. When the newest draft does not evaluate it says that the
-// design on screen is the previous one and who repairs the draft, with the
-// errors one click away. Otherwise it offers the issues the last evaluation
-// reported, if any, as one quiet line.
-function StageNotices({ subject, current }: { subject: StudioSubject; current: Status }) {
-  const diagnostics = subject.studio.diagnostics;
-  if (current.kind === "errors") {
-    return (
-      <div className="studio-notices">
-        <Alert variant="destructive" className="studio-notice" role="alert">
-          <p className="studio-notice-text">
-            <strong>You are looking at the previous design.</strong> The newest draft has{" "}
-            {plural(current.errors, "error", "errors")}
-            {current.architectWorking ? "; the Architect is fixing it." : ". Ask the Architect to fix it."}
-          </p>
-          <DiagnosticList diagnostics={diagnostics} singular="error" pluralNoun="errors" />
-        </Alert>
-      </div>
-    );
-  }
-  if (diagnostics.length === 0) {
-    return null;
-  }
-  return (
-    <div className="studio-notices">
-      <DiagnosticList diagnostics={diagnostics} singular="issue" pluralNoun="issues" />
-    </div>
-  );
-}
-
-// DiagnosticList lists what an evaluation reported behind a one-line summary.
-function DiagnosticList({
-  diagnostics,
-  singular,
-  pluralNoun,
-}: {
-  diagnostics: readonly StudioDesignDiagnosticItem[];
-  singular: string;
-  pluralNoun: string;
-}) {
-  if (diagnostics.length === 0) {
-    return null;
-  }
-  return (
-    <details className="studio-notice-details">
-      <summary>{plural(diagnostics.length, singular, pluralNoun)}</summary>
-      <ul>
-        {diagnostics.map((diagnostic, index) => (
-          <li key={index}>{diagnosticText(diagnostic)}</li>
-        ))}
-      </ul>
-    </details>
-  );
-}
-
-// diagnosticText words one evaluation diagnostic with the place it points to.
-function diagnosticText(diagnostic: StudioDesignDiagnosticItem): string {
-  const place =
-    diagnostic.file === undefined ? "" : diagnostic.file + (diagnostic.line === undefined ? "" : ":" + diagnostic.line) + " — ";
-  return place + diagnostic.message;
 }
 
 // ViewPane renders one view of the stage as a tab panel, hidden while the
@@ -684,6 +791,7 @@ function ViewPane({
   walk,
   onWalk,
   highlighted,
+  marks,
   selectedKey,
   onSelect,
   docPath,
@@ -708,6 +816,7 @@ function ViewPane({
   walk: FlowWalk | null;
   onWalk: (walk: FlowWalk | null) => void;
   highlighted: ReadonlySet<string>;
+  marks: ReadonlyMap<string, Mark>;
   selectedKey: string | null;
   onSelect: (key: string | null) => void;
   docPath: string | undefined;
@@ -744,6 +853,7 @@ function ViewPane({
           onChooseFlow={onChooseFlow}
           walk={walk}
           onWalk={onWalk}
+          marks={marks}
           onAnswerDecision={onAnswerDecision}
           onPreviewOption={onPreviewOption}
           onReleasePreview={onReleasePreview}
@@ -757,6 +867,7 @@ function ViewPane({
           onSelect={onSelect}
           onGo={onGo}
           highlighted={highlighted}
+          marks={marks}
           preview={preview}
           onStopPreview={onStopPreview}
           onSaveLayout={onSaveLayout}
@@ -835,113 +946,6 @@ function Welcome({ onStartChange }: { onStartChange?: (goal: string) => void }) 
       </Button>
     </form>
   );
-}
-
-// TeamPanel lists the agents of the team with what each is doing, and under
-// them one line that counts what the last evaluation and the review
-// reported. With terminalsOnly it lists only the agents that have a terminal.
-function TeamPanel({ subject, terminalsOnly }: { subject: StudioSubject; terminalsOnly: boolean }) {
-  const roles = subject.team.roles.filter((role) => !terminalsOnly || role.has_terminal);
-  const { studio } = subject;
-  const failed = studio.refresh_state === "failed";
-  const checks: string[] = [];
-  if (studio.diagnostics.length > 0) {
-    checks.push(plural(studio.diagnostics.length, failed ? "error" : "issue", failed ? "errors" : "issues"));
-  }
-  if (studio.skeptic_findings.length > 0) {
-    checks.push(plural(studio.skeptic_findings.length, "review note", "review notes"));
-  }
-  return (
-    <div className="studio-team">
-      <h2 className="studio-team-title">{terminalsOnly ? "Terminals" : "Team"}</h2>
-      {roles.length === 0 ? (
-        <p className="studio-empty">
-          {terminalsOnly ? "No agent has a terminal yet. One opens when an agent starts." : "No agent has joined yet."}
-        </p>
-      ) : (
-        <ul className="studio-roles">
-          {roles.map((role) => (
-            <RoleLine key={role.handle} role={role} />
-          ))}
-        </ul>
-      )}
-      {!terminalsOnly && checks.length > 0 && (
-        <p className="studio-checks" data-checks="collapsed">
-          Checks: {checks.join(" · ")}
-        </p>
-      )}
-    </div>
-  );
-}
-
-// AgentStatus is how one agent's state is shown: one word, a tone for its
-// dot, and what it is doing or last did.
-interface AgentStatus {
-  word: string;
-  tone: "idle" | "working" | "attention" | "error";
-  detail?: string;
-}
-
-// agentStatus words the state of an agent. The word never says "Ready":
-// that is what the bar says of the design.
-function agentStatus(role: TeamRoleState): AgentStatus {
-  switch (role.state) {
-    case "working":
-      return { word: "Working", tone: "working", detail: role.activity };
-    case "starting":
-      return { word: "Starting", tone: "working", detail: role.activity };
-    case "needs_you":
-      return { word: "Needs you", tone: "attention", detail: describeRoleChip(role, role.role, []).statusLabel };
-    case "error":
-      return { word: "Stopped with an error", tone: "error", detail: role.activity };
-    case "ended":
-      return { word: "Stopped", tone: "idle" };
-    case "not_started":
-      return { word: "Not started", tone: "idle" };
-    case "waiting":
-      return { word: "Idle", tone: "idle", detail: role.activity };
-    case "unknown":
-      return { word: "Status unavailable", tone: "idle" };
-  }
-}
-
-// RoleLine shows one agent: its role (and the service it builds) and its
-// state on one line, and what it is doing or last did on the next.
-function RoleLine({ role }: { role: TeamRoleState }) {
-  const shown = agentStatus(role);
-  return (
-    <li className="studio-role" data-tone={shown.tone}>
-      <span className="studio-role-dot" aria-hidden="true" />
-      <span className="studio-role-name">{roleName(role)}</span>
-      <span className="studio-role-status">{shown.word}</span>
-      {shown.detail !== undefined && <span className="studio-role-activity">{shown.detail}</span>}
-    </li>
-  );
-}
-
-// TeamStrip is the collapsed rail: one dot per agent, and a button that opens
-// the rail.
-function TeamStrip({ roles, onOpen }: { roles: readonly TeamRoleState[]; onOpen: () => void }) {
-  return (
-    <button type="button" className="studio-team-strip" aria-label={"Show the team (" + roles.length + ")"} onClick={onOpen}>
-      {roles.map((role) => (
-        <span key={role.handle} className="studio-role-initial" data-tone={agentStatus(role).tone} title={roleName(role)}>
-          {ROLE_TITLES[role.role].charAt(0)}
-        </span>
-      ))}
-    </button>
-  );
-}
-
-// roleName names an agent by its role, and by its service when it builds one.
-function roleName(role: TeamRoleState): string {
-  const title = ROLE_TITLES[role.role];
-  return role.service_key === undefined ? title : title + " (" + role.service_key + ")";
-}
-
-// plural words a count with its noun.
-function plural(n: number, singular: string, pluralNoun: string): string {
-  return n + " " + (n === 1 ? singular : pluralNoun);
 }
 
 // systemName returns the name the design gives its system, read from the

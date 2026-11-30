@@ -13,7 +13,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import type { StudioDecisionOptionItem, StudioSnapshotResult } from "../types";
 import { Button } from "../components/shadcn";
-import { ModelViewer, type ModelViewerHandle, type ViewLayout } from "../vendor/model-viewer/model-viewer.js";
+import { type Badge, ModelViewer, type ModelViewerHandle, type ViewLayout } from "../vendor/model-viewer/model-viewer.js";
 import { ContractSheet } from "./contract-sheet";
 import { deltaText } from "./decisions";
 import { optionPreview } from "./option-preview";
@@ -46,6 +46,9 @@ export interface SystemViewProps {
   // highlighted lists the elements and relationships to emphasize, by key:
   // those of the steps happening in the walk under way.
   highlighted: ReadonlySet<string>;
+  // marks holds the badge of each element, by key: where each service's
+  // slice of the build stands while the change is built.
+  marks: ReadonlyMap<string, Badge>;
   // onWriteBaselineLayout writes the arrangement of the repository's
   // diagram to diagram/layout.json. The view offers it for the design in the
   // repository while that arrangement is not written. When it returns a
@@ -65,8 +68,10 @@ export function SystemView({
   onSaveLayout,
   onExportSvg,
   highlighted,
+  marks,
   onWriteBaselineLayout,
 }: SystemViewProps) {
+  const badges = useMemo(() => Object.fromEntries(marks), [marks]);
   const views = useMemo(() => modelViews(studio.model_json), [studio.model_json]);
   const previewOption = preview?.option;
   const drawn = useMemo(
@@ -205,6 +210,7 @@ export function SystemView({
               proposed={drawn?.proposed}
               diffMarks={drawn?.diffMarks}
               highlightedKeys={highlighted}
+              badges={badges}
               selectedKey={selectedKey}
               onSelect={(key: string | null) => {
                 opener.current = null;

@@ -1,0 +1,283 @@
+// stage-notices.tsx shows, above the views of the stage, what the user must
+// know before reading them: a revision the Architect proposed while the
+// change is built, how far the build of the change is, that the newest
+// draft does not evaluate and the views show the previous design, and what
+// the evaluation reported.
+
+import React, { useId, useState } from "react";
+import type { StudioDesignDiagnosticItem } from "../types";
+import { Alert, Button } from "../components/shadcn";
+import { type ServiceBuild, serviceBuilds, sliceBadge, testerFindings, testerWords } from "./build-overlays";
+import { type Status, type StudioSubject, agreedBuild } from "./studio-model";
+import { plural } from "./words";
+
+// StageNotices shows, above the views, what the user must know before
+// reading them. When the newest draft does not evaluate it says that the
+// design on screen is the previous one and who repairs the draft, with the
+// errors one click away. Otherwise it offers the issues the last evaluation
+// reported, if any, as one quiet line.
+export function StageNotices({
+  subject,
+  current,
+  onTryLive,
+  revision,
+}: {
+  subject: StudioSubject;
+  current: Status;
+  // onTryLive opens the Try Live drawer from the button the user pressed;
+  // without it the banner offers no way to it.
+  onTryLive?: (button: HTMLElement) => void;
+  // revision holds the handlers of the Proposed Revision banner.
+  revision: RevisionHandlers;
+}) {
+  const diagnostics = subject.studio.diagnostics;
+  const banner = (
+    <>
+      <RevisionBanner subject={subject} handlers={revision} />
+      <BuildBanner subject={subject} onTryLive={onTryLive} />
+    </>
+  );
+  if (current.kind === "errors") {
+    // The revision banner stays: from a proposed revision whose draft does
+    // not evaluate, the user can still go back to the build or decline it.
+    return (
+      <div className="studio-notices">
+        <RevisionBanner subject={subject} handlers={revision} />
+        <Alert variant="destructive" className="studio-notice" role="alert">
+          <p className="studio-notice-text">
+            <strong>You are looking at the previous design.</strong> The newest draft has{" "}
+            {plural(current.errors, "error", "errors")}
+            {current.architectWorking ? "; the Architect is fixing it." : ". Ask the Architect to fix it."}
+          </p>
+          <DiagnosticList diagnostics={diagnostics} singular="error" pluralNoun="errors" />
+        </Alert>
+      </div>
+    );
+  }
+  if (diagnostics.length === 0 && !building(subject) && subject.change?.proposed_revision === undefined) {
+    return null;
+  }
+  return (
+    <div className="studio-notices">
+      {banner}
+      <DiagnosticList diagnostics={diagnostics} singular="issue" pluralNoun="issues" />
+    </div>
+  );
+}
+
+// RevisionHandlers are the page's handlers of the Proposed Revision banner,
+// each with the request_revision it is about. onReview shows that revision
+// of the change; onAdopt makes the proposal the revision in force
+// (confirm_intent on it, with the answers and examples the Change Card's
+// proposed_revision holds); onDecline drops it (decline_revision). onAdopt
+// and onDecline may return a promise; a rejection's message is shown to the
+// user.
+export interface RevisionHandlers {
+  readonly onReview?: (revision: string) => void;
+  readonly onAdopt?: (revision: string) => Promise<void> | void;
+  readonly onDecline?: (revision: string) => Promise<void> | void;
+}
+
+// RevisionBanner says that the Architect proposed a revision of the change
+// while the revision in force is built, with the Architect's note and the
+// design files it changes. Looking at the revision in force, it offers to
+// review the proposal or decline it; looking at the proposal, to adopt it
+// once the bar says it can be agreed, to decline it, or to go back to the
+// build. It shows nothing when nothing is proposed.
+function RevisionBanner({ subject, handlers }: { subject: StudioSubject; handlers: RevisionHandlers }) {
+  const [sending, setSending] = useState<string | undefined>(undefined);
+  const [failure, setFailure] = useState<string | undefined>(undefined);
+  const waitId = useId();
+  const change = subject.change;
+  const proposal = change?.proposed_revision;
+  if (change === null || proposal === undefined) {
+    return null;
+  }
+  const reviewing = subject.studio.request_revision === proposal.request_revision;
+  const agreeable = subject.studio.agreement?.state === "ready";
+  // Why the proposal cannot be adopted yet: the first thing the server says
+  // stands in the way.
+  const waitingFor = subject.studio.agreement?.blockers[0]?.message ?? "The proposal cannot be agreed yet.";
+  // send runs one request and records how it went.
+  const send = async (name: string, request: (revision: string) => Promise<void> | void) => {
+    setSending(name);
+    setFailure(undefined);
+    try {
+      await request(proposal.request_revision);
+    } catch (problem) {
+      setFailure(problem instanceof Error ? problem.message : String(problem));
+    } finally {
+      setSending(undefined);
+    }
+  };
+  const files = proposal.changed_design_files.length;
+  return (
+    <div className="studio-revision-banner" role="status" data-reviewing={reviewing ? "true" : "false"}>
+      <p className="studio-build-summary">
+        {reviewing
+          ? "You are looking at the revision the Architect proposed while the change is built."
+          : "The Architect proposed a revision of this change while it is built."}
+      </p>
+      {proposal.revision_note !== undefined && <p className="studio-revision-note">{proposal.revision_note}</p>}
+      {files > 0 && (
+        <p className="studio-change-detail">It changes {plural(files, "design file", "design files")}.</p>
+      )}
+      {reviewing && handlers.onAdopt !== undefined && !agreeable && (
+        <p id={waitId} className="studio-change-detail studio-revision-wait">
+          Before adopting it: {waitingFor}
+        </p>
+      )}
+      {sending !== undefined && <p className="studio-change-detail">{sending}…</p>}
+      {failure !== undefined && (
+        <p className="studio-change-error" role="alert">
+          That did not go through: {failure}
+        </p>
+      )}
+      <div className="studio-change-actions">
+        {!reviewing && handlers.onReview !== undefined && (
+          <Button className="studio-revision-review" onClick={() => handlers.onReview?.(proposal.request_revision)}>
+            Review the revision
+          </Button>
+        )}
+        {reviewing && handlers.onAdopt !== undefined && (
+          <Button
+            className="studio-revision-adopt"
+            aria-disabled={!agreeable || sending !== undefined}
+            aria-describedby={agreeable ? undefined : waitId}
+            onClick={() => {
+              const adopt = handlers.onAdopt;
+              if (agreeable && sending === undefined && adopt !== undefined) {
+                void send("Adopting the revision", adopt);
+              }
+            }}
+          >
+            Adopt it
+          </Button>
+        )}
+        {handlers.onDecline !== undefined && (
+          <Button
+            variant="ghost"
+            className="studio-revision-decline"
+            disabled={sending !== undefined}
+            onClick={() => {
+              const decline = handlers.onDecline;
+              if (decline !== undefined) {
+                void send("Declining the revision", decline);
+              }
+            }}
+          >
+            Decline it
+          </Button>
+        )}
+        {reviewing && handlers.onReview !== undefined && (
+          <Button variant="ghost" className="studio-revision-back" onClick={() => handlers.onReview?.(change.request_revision)}>
+            Back to the build
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// building reports whether the agreed revision on screen has a build that
+// is under way or has passed and is not merged or dropped.
+function building(subject: StudioSubject): boolean {
+  const taking = agreedBuild(subject)?.taking;
+  return taking?.state === "building" || taking?.state === "passed";
+}
+
+// BuildBanner says, while a change is built or once its build passed, how
+// far the build is: how many services are built and checked when the build
+// is divided by service, whether it passed otherwise, where the Tester's
+// tests stand, and which services need attention (a slice returned with
+// findings, or a Builder that needs the user). It offers to try the build
+// live. It shows nothing when no build is under way or passed.
+function BuildBanner({ subject, onTryLive }: { subject: StudioSubject; onTryLive?: (button: HTMLElement) => void }) {
+  const slices = serviceBuilds(subject);
+  const build = subject.build?.build;
+  if (build === undefined || build.state !== "started" || !building(subject)) {
+    return null;
+  }
+  const checked = slices.filter((slice) => slice.state === "checked").length;
+  const progress =
+    slices.length > 0
+      ? checked + " of " + plural(slices.length, "service", "services") + " built and checked"
+      : build.taking.state === "passed"
+        ? "The build passed its checks"
+        : "The Builder is building the change";
+  const tester = testerWords(build.test_writer.tests);
+  const findings = testerFindings(subject);
+  const attention = slices.filter((slice) => slice.state === "needs_changes" || slice.builder === "needs_you");
+  const title = (slice: ServiceBuild) =>
+    subject.studio.service_contracts.find((contract) => contract.service_key === slice.serviceKey)?.title ?? slice.serviceKey;
+  return (
+    <div className="studio-build-banner" role="status">
+      <div className="studio-build-head">
+        <p className="studio-build-summary">
+          {progress}
+          {tester === undefined ? "" : " · " + tester}
+        </p>
+        {onTryLive !== undefined && (
+          <Button className="studio-try-live" onClick={(event) => onTryLive(event.currentTarget)}>
+            Try it live
+          </Button>
+        )}
+      </div>
+      {findings.length > 0 && (
+        <details className="studio-notice-details studio-tester-findings">
+          <summary>What the check of the Tester's tests found</summary>
+          <ul>
+            {findings.map((finding, index) => (
+              <li key={index}>{finding}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {attention.length > 0 && (
+        <ul className="studio-build-attention">
+          {attention.map((slice) => {
+            const mark = sliceBadge(slice);
+            return (
+              <li key={slice.serviceKey} data-service-key={slice.serviceKey}>
+                <strong>{title(slice)}:</strong> {mark.label}
+                {mark.detail === undefined ? "" : " (" + mark.detail + ")"}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// DiagnosticList lists what an evaluation reported behind a one-line summary.
+function DiagnosticList({
+  diagnostics,
+  singular,
+  pluralNoun,
+}: {
+  diagnostics: readonly StudioDesignDiagnosticItem[];
+  singular: string;
+  pluralNoun: string;
+}) {
+  if (diagnostics.length === 0) {
+    return null;
+  }
+  return (
+    <details className="studio-notice-details">
+      <summary>{plural(diagnostics.length, singular, pluralNoun)}</summary>
+      <ul>
+        {diagnostics.map((diagnostic, index) => (
+          <li key={index}>{diagnosticText(diagnostic)}</li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+// diagnosticText words one evaluation diagnostic with the place it points to.
+function diagnosticText(diagnostic: StudioDesignDiagnosticItem): string {
+  const place =
+    diagnostic.file === undefined ? "" : diagnostic.file + (diagnostic.line === undefined ? "" : ":" + diagnostic.line) + " — ";
+  return place + diagnostic.message;
+}
