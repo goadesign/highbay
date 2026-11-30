@@ -73,7 +73,15 @@ func StoryTests(module fs.FS, stories []StorySummary) ([]byte, []StoryScenario, 
 	b.WriteString("// init registers the Story table's root with one row per finished flow.\n")
 	b.WriteString("func init() {\n\tif err := eval.Register(&storyScenarioRoot{scenarios: []storyScenarioSpec{\n")
 	for _, sc := range specs {
-		fmt.Fprintf(&b, "\t\t{name: %s, description: %s},\n", strconv.Quote(sc.name), strconv.Quote(sc.description))
+		fmt.Fprintf(&b, "\t\t{name: %s, description: %s, flowKey: %s", strconv.Quote(sc.name), strconv.Quote(sc.description), strconv.Quote(sc.flowKey))
+		if len(sc.exampleIDs) > 0 {
+			b.WriteString(", exampleIDs: []string{")
+			for _, id := range sc.exampleIDs {
+				fmt.Fprintf(&b, "%s,", strconv.Quote(id))
+			}
+			b.WriteString("}")
+		}
+		b.WriteString("},\n")
 	}
 	b.WriteString("\t}}); err != nil {\n\t\tpanic(err)\n\t}\n}\n")
 	table, err := format.Source([]byte(b.String()))

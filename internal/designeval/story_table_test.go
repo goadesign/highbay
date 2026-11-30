@@ -51,8 +51,8 @@ func TestStoryTestsRendersTheTable(t *testing.T) {
 			stories:     refunds,
 			wantPackage: "evaldesign",
 			wantRows: []string{
-				`{name: "tricky_title", description: ` + `"Line 1: \"quoted\" ` + "`backtick`" + ` \\backslash\\\nLine 2"},`,
-				`{name: "blank_title_flow", description: "blank-title-flow"},`,
+				`{name: "tricky_title", description: ` + `"Line 1: \"quoted\" ` + "`backtick`" + ` \\backslash\\\nLine 2", flowKey: "tricky-title"},`,
+				`{name: "blank_title_flow", description: "blank-title-flow", flowKey: "blank-title-flow"},`,
 			},
 		},
 		{
@@ -76,8 +76,8 @@ func TestStoryTestsRendersTheTable(t *testing.T) {
 			stories:     refunds[:1],
 			wantPackage: "evaldesign",
 			wantRows: []string{
-				`{name: "tricky_title", description: ` + `"Line 1: \"quoted\" ` + "`backtick`" + ` \\backslash\\\nLine 2"},`,
-				`{name: "blank_title_flow", description: "blank-title-flow"},`,
+				`{name: "tricky_title", description: ` + `"Line 1: \"quoted\" ` + "`backtick`" + ` \\backslash\\\nLine 2", flowKey: "tricky-title"},`,
+				`{name: "blank_title_flow", description: "blank-title-flow", flowKey: "blank-title-flow"},`,
 			},
 		},
 		{

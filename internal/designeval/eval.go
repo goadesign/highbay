@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -34,10 +35,16 @@ import (
 type (
 	// programExecution supplies a harness's arguments and execution requirements.
 	programExecution struct {
-		args                func(stateDir string) []string
-		isGeneration        bool
+		// args names the compiler's operation and its result files in stateDir.
+		args func(stateDir string) []string
+		// isGeneration enables generation arguments, environment, and protobuf negotiation.
+		isGeneration bool
+		// requireSystemMatrix checks Studio's dependency requirements before compilation.
 		requireSystemMatrix bool
-		resolveProtobuf     func(context.Context) (string, error)
+		// resolveProtobuf supplies the pinned native tools only when generation needs them.
+		resolveProtobuf func(context.Context) (string, error)
+		// suiteBase is the frozen contract staged beside a separate eval module.
+		suiteBase *ContractFilesClosure
 	}
 
 	// Result holds the canonical declarations, C4 topology, agent policies,
@@ -59,6 +66,60 @@ type (
 		Tools []*genhighbay.ToolContractItem `json:"tools"`
 		// Stories lists the domain Stories declared by the design, in declaration order.
 		Stories []StorySummary `json:"stories,omitempty"`
+	}
+
+	// evaluatedDesign carries the compiler's core records and the viewer's Model
+	// document when evaluating the full Studio contract.
+	evaluatedDesign struct {
+		Result
+		// ModelJSON is the Model serialization itself, with no Highbay envelope.
+		ModelJSON json.RawMessage `json:"model_json,omitempty"`
+		// StoryLayer captures causal Story declarations and Pulse contract names.
+		StoryLayer evaluatedStoryLayer `json:"story_layer"`
+		// Services contains the declared transports and their mounted operations.
+		Services []evaluatedService `json:"services"`
+	}
+
+	// evaluatedService holds the Goa and MCP declaration data used to bind a
+	// Studio service to C4, without relying on generated filenames or routes.
+	evaluatedService struct {
+		// ServiceKey is the authored Goa service name used for Model binding.
+		ServiceKey string
+		// Title and Description are displayed before a Model container is bound.
+		Title       string
+		Description *string
+		// Transports lists the installed protocol declarations.
+		Transports []string
+		// Methods lists the operations exposed by those protocols.
+		Methods []evaluatedMethod
+		// MethodKeys includes unmounted Goa methods for structural comparison.
+		MethodKeys []string
+	}
+
+	// evaluatedMethod identifies the Go method behind a possibly renamed MCP
+	// operation so structural changes use the owning method's signature.
+	evaluatedMethod struct {
+		genhighbay.StudioMethodSummaryItem
+		// GoaMethod names the declaration behind the displayed operation.
+		GoaMethod string
+	}
+
+	// evaluatedStoryLayer carries the evaluated Story and Pulse rows. Empty
+	// slices represent a system without declarations for that layer.
+	evaluatedStoryLayer struct {
+		// Areas identifies the Story's business responsibilities in source order.
+		Areas []*genhighbay.StudioAreaItem
+		// Flows preserves the steps, alternatives, examples, and decisions of each Story.
+		Flows []*genhighbay.StudioFlowItem
+		// PulseStreams enumerates the event topics declared in the design.
+		PulseStreams []*genhighbay.StudioPulseStreamItem
+		// PulsePools enumerates the worker-pool jobs declared in the design.
+		PulsePools []*genhighbay.StudioPulsePoolItem
+		// UnresolvedPayloads records Pulse references to absent Goa types.
+		UnresolvedPayloads []struct {
+			Key  string
+			Type string
+		}
 	}
 
 	// StorySummary describes one evaluated domain Story in declaration order.
@@ -98,6 +159,8 @@ type (
 		Steps []StoryStep `json:"steps,omitempty"`
 		// Questions lists the unresolved flow-level decisions in declaration order.
 		Questions []StoryQuestion `json:"questions,omitempty"`
+		// ExampleIDs names the Examples supplied by the evaluated Studio flow.
+		ExampleIDs []string `json:"example_ids,omitempty"`
 	}
 
 	// StoryStep describes one starting event, intermediate action, or outcome in a flow.
@@ -378,9 +441,10 @@ func generate(
 	resolveProtobuf func(context.Context) (string, error),
 ) (map[string][]byte, error) {
 	var out map[string][]byte
+	studioDiagram := slices.Contains(authoredDesignPatterns(files, "."), "./diagram/...")
 	_, err := runProgram(ctx, files, workDir, buildCacheDir,
-		func(map[string]bool) map[string]string {
-			return generateProgram(HasAcceptancePackage(files))
+		func(loaded map[string]bool) map[string]string {
+			return generateProgram(HasAcceptancePackage(files), studioDiagram && loaded[harnessModelModule])
 		},
 		programExecution{
 			args: func(stateDir string) []string {
@@ -454,6 +518,8 @@ func mapStoryFlows(stories []StorySummary) ([]StoryScenario, []StoryDraft, []sto
 			specs = append(specs, storyScenarioSpec{
 				name:        scenario,
 				description: desc,
+				flowKey:     flow.Key,
+				exampleIDs:  flow.ExampleIDs,
 			})
 		}
 	}
@@ -506,16 +572,20 @@ func readSources(stateDir string) (_ map[string][]byte, err error) {
 func evaluate(
 	ctx context.Context, files map[string]string, workDir, buildCacheDir string,
 ) (Result, error) {
-	return evaluateWithMatrix(ctx, files, workDir, buildCacheDir, false)
+	res, _, err := evaluateWithMatrix(ctx, files, workDir, buildCacheDir, false)
+	return res.Result, err
 }
 
 // evaluateWithMatrix runs evaluate and optionally enforces the 4-layer System
 // Studio minimum module matrix and generator API probe before compilation.
 func evaluateWithMatrix(
 	ctx context.Context, files map[string]string, workDir, buildCacheDir string, requireSystemMatrix bool,
-) (Result, error) {
-	var res Result
-	_, err := runProgram(ctx, files, workDir, buildCacheDir, evaluateProgram,
+) (evaluatedDesign, map[string]string, error) {
+	var res evaluatedDesign
+	deps, err := runProgram(ctx, files, workDir, buildCacheDir,
+		func(loaded map[string]bool) map[string]string {
+			return evaluateProgram(loaded, requireSystemMatrix)
+		},
 		programExecution{
 			requireSystemMatrix: requireSystemMatrix,
 			args: func(stateDir string) []string {
@@ -532,7 +602,7 @@ func evaluateWithMatrix(
 			}
 			return nil
 		})
-	return res, err
+	return res, deps, err
 }
 
 // runProgram stages the module snapshot, compiles program (the main
@@ -543,13 +613,13 @@ func evaluateWithMatrix(
 // (runInGroup). collect then reads the program's output from stateDir.
 // Everything happens in a temporary directory of its own, with workDir as the
 // build's TMPDIR and buildCacheDir as its package cache. releaseTemp removes
-// scratch, or keeps it after a stuck build or program. It returns the selected
-// Goa module, and a *buildError when the program does not compile.
+// scratch, or keeps it after a stuck build or program. It returns the resolved
+// Studio design dependencies and a *buildError when compilation fails.
 func runProgram(
 	ctx context.Context, files map[string]string, workDir, buildCacheDir string,
 	program harnessProgram,
 	execution programExecution, collect func(stateDir string) error,
-) (goa listedModule, err error) {
+) (_ map[string]string, err error) {
 	if buildCacheDir == "" {
 		buildCacheDir = filepath.Join(workDir, "gocache")
 	}
@@ -559,24 +629,38 @@ func runProgram(
 			err = &phaseError{phase: phase, err: err}
 		}
 	}()
-	target, err := validateSnapshot(files)
-	if err != nil {
-		return listedModule{}, &snapshotValidationError{err: err}
+	input := harnessTarget{moduleDir: "target"}
+	if execution.suiteBase != nil {
+		parent, err := validateSuiteClosure(*execution.suiteBase)
+		if err != nil {
+			return nil, &snapshotValidationError{err: err}
+		}
+		input.suiteParent = parent
+		input.agreedDeps = execution.suiteBase.DesignDeps
+		input.contractPatterns = authoredDesignPatterns(execution.suiteBase.Files, parent)
+		input.moduleDir = filepath.Join("target", TestModuleDir)
+	} else if execution.requireSystemMatrix {
+		input.contractPatterns = authoredDesignPatterns(files, ".")
 	}
+	target, err := validateModuleSnapshot(files, input.suiteParent)
+	if err != nil {
+		return nil, &snapshotValidationError{err: err}
+	}
+	input.module = target
 	phase = "preparing the design compiler"
 	evalMod, err := evaluatorGoMod()
 	if err != nil {
-		return listedModule{}, err
+		return nil, err
 	}
 	tc, err := resolveToolchainEnv(ctx)
 	if err != nil {
-		return listedModule{}, err
+		return nil, err
 	}
 
 	phase = "preparing the temporary compiler files"
 	tmpDir, err := os.MkdirTemp(filepath.Dir(workDir), "highbay-designeval-*")
 	if err != nil {
-		return listedModule{}, fmt.Errorf("create temp dir: %w", err)
+		return nil, fmt.Errorf("create temp dir: %w", err)
 	}
 	storeDir := filepath.Join(tmpDir, "store")
 	defer func() {
@@ -593,16 +677,26 @@ func runProgram(
 	logDir := filepath.Join(tmpDir, "logs")
 	for _, d := range []string{buildDir, outDir, storeDir, stateDir, logDir} {
 		if err := os.MkdirAll(d, 0o750); err != nil {
-			return listedModule{}, fmt.Errorf("mkdir %q: %w", d, err)
+			return nil, fmt.Errorf("mkdir %q: %w", d, err)
 		}
 	}
-	if err := stageSnapshot(filepath.Join(buildDir, "target"), files); err != nil {
-		return listedModule{}, err
+	if execution.suiteBase != nil {
+		baseDir := filepath.Join(buildDir, "target")
+		if err := stageSnapshot(baseDir, execution.suiteBase.Manifests); err != nil {
+			return nil, err
+		}
+		if err := stageSnapshot(baseDir, execution.suiteBase.Files); err != nil {
+			return nil, err
+		}
+	}
+	targetDir := filepath.Join(buildDir, input.moduleDir)
+	if err := stageSnapshot(targetDir, files); err != nil {
+		return nil, err
 	}
 	gocmd := goCommand{bin: filepath.Join(tc.goroot, "bin", "go")}
 	phase = phaseLoadModules
-	goa, err = prepareHarnessModule(
-		ctx, gocmd, buildDir, logDir, target, evalMod, program, execution.requireSystemMatrix,
+	_, deps, err := prepareHarnessModule(
+		ctx, gocmd, buildDir, logDir, input, evalMod, program, execution.requireSystemMatrix,
 	)
 	if err != nil {
 		// A load that was canceled or timed out says nothing about the
@@ -610,17 +704,17 @@ func runProgram(
 		if ctx.Err() == nil {
 			err = withStoryRequirementStep(err, files, target, evalMod)
 		}
-		return listedModule{}, err
+		return nil, err
 	}
 	// The dependency loader owns creation of a missing module cache. Resolve
 	// the directory it used before passing that fact to the build and its
 	// diagnostic output, which use physical paths.
 	tc.modCache, err = abspath.Eval(tc.modCache)
 	if err != nil {
-		return goa, fmt.Errorf("resolve compiler module cache: %w", err)
+		return nil, fmt.Errorf("resolve compiler module cache: %w", err)
 	}
 	paths := diagnosticPaths{
-		source: filepath.Join(buildDir, "target"), temporary: tmpDir, work: workDir, buildCache: buildCacheDir,
+		source: targetDir, temporary: tmpDir, work: workDir, buildCache: buildCacheDir,
 		goroot: tc.goroot, modCache: tc.modCache,
 	}
 
@@ -640,13 +734,13 @@ func runProgram(
 	}, runInGroup); err != nil {
 		// A stuck build's processes may still be writing its log.
 		if stuck := (*stuckGroupError)(nil); errors.As(err, &stuck) {
-			return goa, fmt.Errorf("compile Goa design: %w", err)
+			return nil, fmt.Errorf("compile Goa design: %w", err)
 		}
 		logBytes, readErr := os.ReadFile(buildLog)
 		if readErr != nil {
-			return goa, &buildError{err: fmt.Errorf("compile Goa design: %w", err)}
+			return nil, &buildError{err: fmt.Errorf("compile Goa design: %w", err)}
 		}
-		return goa, &buildError{err: &commandOutputError{
+		return nil, &buildError{err: &commandOutputError{
 			err: fmt.Errorf("compile Goa design: %w", err), output: strings.TrimSpace(string(logBytes)), paths: paths,
 		}}
 	}
@@ -654,7 +748,7 @@ func runProgram(
 	phase = "starting the design generator"
 	art, err := candidate.Pin(storeDir, rawBin)
 	if err != nil {
-		return goa, fmt.Errorf("pin design evaluator binary: %w", err)
+		return nil, fmt.Errorf("pin design evaluator binary: %w", err)
 	}
 	logPath := filepath.Join(tmpDir, "designeval.log")
 	// Run calls the runner only after admitting the artifact, so a failure
@@ -665,7 +759,7 @@ func runProgram(
 	}
 	spec := candidate.Spec{Args: execution.args(stateDir), StateDir: stateDir, LogFile: logPath}
 	if execution.isGeneration {
-		spec.Args = append(spec.Args, "-module", filepath.Join(buildDir, "target"))
+		spec.Args = append(spec.Args, "-module", targetDir)
 		spec.Env = generatorEnv(tc, buildCacheDir, "")
 	}
 	runErr := candidate.Run(ctx, art, spec, evaluate)
@@ -675,11 +769,11 @@ func runProgram(
 		errors.As(runErr, &exit) && exit.ExitCode() == protobufRequiredExit {
 		phase = phaseBuildTools
 		if execution.resolveProtobuf == nil {
-			return goa, errors.New("gRPC generation requires Highbay's pinned protobuf tools; run highbay up -protobuf -yes, then retry")
+			return nil, errors.New("gRPC generation requires Highbay's pinned protobuf tools; run highbay up -protobuf -yes, then retry")
 		}
 		protobufDir, err := execution.resolveProtobuf(ctx)
 		if err != nil {
-			return goa, err
+			return nil, err
 		}
 		spec.Args = append(spec.Args, "-protobuf")
 		spec.Env = generatorEnv(tc, buildCacheDir, protobufDir)
@@ -688,18 +782,18 @@ func runProgram(
 	if err := runErr; err != nil {
 		// A stuck program's processes may still be writing its log.
 		if stuck := (*stuckGroupError)(nil); errors.As(err, &stuck) {
-			return goa, fmt.Errorf("evaluate Goa design: %w", err)
+			return nil, fmt.Errorf("evaluate Goa design: %w", err)
 		}
 		excerpt, _, exErr := candidate.ExcerptFile(logPath, 16<<10)
 		if exErr != nil {
-			return goa, fmt.Errorf("evaluate Goa design: %w", err)
+			return nil, fmt.Errorf("evaluate Goa design: %w", err)
 		}
-		return goa, &commandOutputError{
+		return nil, &commandOutputError{
 			err: fmt.Errorf("evaluate Goa design: %w", err), output: strings.TrimSpace(excerpt), paths: paths,
 		}
 	}
 	phase = "reading the generated output"
-	return goa, collect(stateDir)
+	return deps, collect(stateDir)
 }
 
 // generatorEnv lets Goa locate the Go tool and the selected protobuf
