@@ -175,6 +175,7 @@ var _ = Story("An early incident draft", func() {
 		for _, diagnostic := range result.Diagnostics {
 			assert.Equal(t, "unresolved_key", diagnostic.Code)
 			assert.Equal(t, "ingest", studioValue(diagnostic.TargetKey))
+			assert.Equal(t, "ingest", studioValue(diagnostic.FlowKey))
 		}
 	})
 
@@ -182,13 +183,26 @@ var _ = Story("An early incident draft", func() {
 		draft := maps.Clone(authored)
 		delete(draft, "docs/design/intake.md")
 		draft["docs/design/index.md"] += "\nSee @method:intake.nonexistent.\n"
+		draft["design/stories/incidents.go"] += `
+var _ = Story("Early intake draft", func() {
+	Actor("responder", "Responder")
+	Flow("intake", "Draft alternate intake", func() {
+		Trigger("receive", "responder", "Receive an alert")
+	})
+})
+`
 		result, err := testEvaluator.EvaluateSystem(t.Context(), draft, manifests)
 		require.NoError(t, err)
 		assert.Equal(t, sysEval.ModelJSON, result.ModelJSON)
 		assert.Len(t, result.ServiceContracts, 3)
-		require.Len(t, result.Diagnostics, 2)
-		assert.Equal(t, "missing_doc_anchor", result.Diagnostics[0].Code)
-		assert.Equal(t, "missing_service_doc", result.Diagnostics[1].Code)
+		require.Len(t, result.Diagnostics, 3)
+		assert.Equal(t, "unresolved_key", result.Diagnostics[0].Code)
+		assert.Equal(t, "intake", studioValue(result.Diagnostics[0].FlowKey))
+		assert.Equal(t, "missing_doc_anchor", result.Diagnostics[1].Code)
+		assert.Nil(t, result.Diagnostics[1].FlowKey)
+		assert.Equal(t, "missing_service_doc", result.Diagnostics[2].Code)
+		assert.Equal(t, "intake", studioValue(result.Diagnostics[2].TargetKey))
+		assert.Nil(t, result.Diagnostics[2].FlowKey, "the service error stays separate from the unfinished intake Flow")
 	})
 
 	t.Run("missing C4 call keeps its authored Story steps", func(t *testing.T) {
@@ -203,7 +217,8 @@ var _ = Story("An early incident draft", func() {
 		require.Len(t, result.Flows, 1)
 		assert.True(t, result.Flows[0].Complete)
 		assert.True(t, slices.ContainsFunc(result.Diagnostics, func(diagnostic *genhighbay.StudioDesignDiagnosticItem) bool {
-			return diagnostic.Code == "missing_c4_edge" && strings.Contains(diagnostic.Message, "read_error_spans")
+			return diagnostic.Code == "missing_c4_edge" && studioValue(diagnostic.FlowKey) == "auto_triage_and_rollback" &&
+				strings.Contains(diagnostic.Message, "read_error_spans")
 		}))
 	})
 

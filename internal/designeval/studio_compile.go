@@ -140,8 +140,10 @@ func (c *studioCompiler) readServices(services []evaluatedService) {
 
 // diagnostic records a resolvable cross-layer problem without discarding
 // the pieces the Studio can already display.
-func (c *studioCompiler) diagnostic(code, target, message string) {
-	c.out.Diagnostics = append(c.out.Diagnostics, &genhighbay.StudioDesignDiagnosticItem{
+func (c *studioCompiler) diagnostic(code, target, message string) *genhighbay.StudioDesignDiagnosticItem {
+	item := &genhighbay.StudioDesignDiagnosticItem{
 		Code: code, TargetKey: optionalStudioText(target), Message: message,
-	})
+	}
+	c.out.Diagnostics = append(c.out.Diagnostics, item)
+	return item
 }

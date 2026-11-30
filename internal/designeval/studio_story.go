@@ -139,7 +139,7 @@ func (c *studioCompiler) compileStep(
 		if areaKey != "" {
 			message = fmt.Sprintf("Step %q in flow %q needs a declared Model Container for Area %q.", step.Key, flow, areaKey)
 		}
-		c.diagnostic("unresolved_key", flow, message)
+		c.flowDiagnostic("unresolved_key", flow, message)
 	}
 	for _, call := range step.Calls {
 		item.Calls = append(item.Calls, TraceCallRef{ServiceKey: call.ServiceKey, OperationKey: call.Operation})
@@ -194,9 +194,9 @@ func (c *studioCompiler) compileStep(
 func (c *studioCompiler) checkStepBinding(flow, step, kind, owner, operation, edge string) {
 	ref := owner + "." + operation
 	if !c.out.Bindings.Operations[contractOperationKey(kind, owner, operation)] {
-		c.diagnostic("unresolved_key", flow, fmt.Sprintf("Step %q in flow %q refers to undeclared %s %q.", step, flow, kind, ref))
+		c.flowDiagnostic("unresolved_key", flow, fmt.Sprintf("Step %q in flow %q refers to undeclared %s %q.", step, flow, kind, ref))
 	} else if edge != "" && len(c.out.Bindings.EdgeKeys[edge]) == 0 {
-		c.diagnostic("missing_c4_edge", flow, fmt.Sprintf("Step %q in flow %q needs a Model relationship for %q.", step, flow, ref))
+		c.flowDiagnostic("missing_c4_edge", flow, fmt.Sprintf("Step %q in flow %q needs a Model relationship for %q.", step, flow, ref))
 	}
 }
 
@@ -216,13 +216,13 @@ func (c *studioCompiler) checkStepAgent(
 			if step.RequiresConfirmation && !slices.ContainsFunc(service.AgentTools, func(tool *genhighbay.ToolContractItem) bool {
 				return tool.RequiresConfirmation && strings.HasPrefix(tool.ID, catalogID+"/")
 			}) {
-				c.diagnostic("unresolved_key", flow,
+				c.flowDiagnostic("unresolved_key", flow,
 					fmt.Sprintf("Step %q in flow %q requires confirmation, but agent %q selects no tool with Confirmation().", step.Key, flow, name))
 			}
 			return
 		}
 	}
-	c.diagnostic("unresolved_key", flow,
+	c.flowDiagnostic("unresolved_key", flow,
 		fmt.Sprintf("Step %q in flow %q refers to agent %q. Declare the agent in the service that owns the Area.", step.Key, flow, name))
 }
 
@@ -230,7 +230,7 @@ func (c *studioCompiler) checkStepAgent(
 func (c *studioCompiler) addTrace(flow TraceFlowSpec, example *TraceExampleSpec) {
 	ticks, err := CompileTraceTicks(flow, c.out.Bindings, example)
 	if err != nil {
-		c.diagnostic("unresolved_key", flow.Key, err.Error())
+		c.flowDiagnostic("unresolved_key", flow.Key, err.Error())
 		return
 	}
 	var exampleKey *string
@@ -252,4 +252,10 @@ func (c *studioCompiler) addTrace(flow TraceFlowSpec, example *TraceExampleSpec)
 		}
 		c.out.TraceTicks = append(c.out.TraceTicks, item)
 	}
+}
+
+// flowDiagnostic identifies the enclosing Flow explicitly so an unfinished
+// draft cannot hide a service or Model error with a coincidentally equal key.
+func (c *studioCompiler) flowDiagnostic(code, flowKey, message string) {
+	c.diagnostic(code, flowKey, message).FlowKey = &flowKey
 }
