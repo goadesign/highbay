@@ -123,6 +123,13 @@ async function main() {
   const cases = [];
   try {
     const tab = await openTab(dt);
+    // The page follows the system's color scheme: fix it, so that what is
+    // drawn and captured does not depend on the machine.
+    await dt.send(
+      "Emulation.setEmulatedMedia",
+      { features: [{ name: "prefers-color-scheme", value: input.color_scheme || "light" }] },
+      tab.sessionId
+    );
     for (const file of fixtures) {
       const name = path.basename(file, ".json");
       const text = fs.readFileSync(path.join(pageSource, "src/fixtures", file), "utf8");

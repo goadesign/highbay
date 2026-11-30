@@ -34,6 +34,9 @@ type (
 		OutDir string `json:"out_dir"`
 		// CaptureDirectory, when set, receives one screenshot per case.
 		CaptureDirectory string `json:"capture_directory,omitempty"`
+		// ColorScheme is the color scheme the page is drawn in, "light"
+		// or "dark"; light when empty.
+		ColorScheme string `json:"color_scheme,omitempty"`
 	}
 
 	// studioFrameFacts mirrors studio_frame_harness.cjs stdout.
@@ -86,6 +89,10 @@ type (
 // fixture and window size, for people who review how the frame looks.
 const studioFrameCaptureEnv = "HIGHBAY_TEST_STUDIO_CAPTURE_DIR"
 
+// studioFrameSchemeEnv chooses the color scheme of the run, "light" or
+// "dark", for people who review the captures of both. Light when unset.
+const studioFrameSchemeEnv = "HIGHBAY_TEST_STUDIO_COLOR_SCHEME"
+
 // TestStudioFrameInARealBrowser draws the Studio frame for every lifecycle
 // fixture at every supported window size and checks time, size and layout.
 func TestStudioFrameInARealBrowser(t *testing.T) {
@@ -103,6 +110,7 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 		DevTools:         browser.devtools,
 		OutDir:           t.TempDir(),
 		CaptureDirectory: os.Getenv(studioFrameCaptureEnv),
+		ColorScheme:      os.Getenv(studioFrameSchemeEnv),
 	})
 
 	// want is, per fixture, where the frame says the work stands and how
