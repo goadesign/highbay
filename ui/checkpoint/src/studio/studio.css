@@ -408,11 +408,38 @@
 }
 
 .studio-rail {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   min-height: 0;
   overflow: auto;
   border-left: 1px solid var(--border);
   background: var(--card);
+}
+
+/* The conversation with the Architect takes the rail's free height and
+   scrolls its own feed; the team and the Checks drawer keep their size
+   under it and scroll when the rail is short. */
+.studio-rail:has(.studio-rail-conversation) {
+  overflow: hidden;
+}
+
+.studio-rail-conversation {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 12rem;
+}
+
+.studio-rail-conversation + .studio-team {
+  flex: 0 1 auto;
+  max-height: 45%;
+  overflow: auto;
+  border-top: 1px solid var(--border);
+}
+
+.studio-role-terminal {
+  justify-self: end;
 }
 
 /* ---------- Outlines ---------- */

@@ -1,24 +1,29 @@
 // studio-team.tsx renders the Team rail of the Studio: each agent of the
-// team with what it is doing, and the Checks drawer under them; and, when
-// the rail is collapsed, the strip of one dot per agent that reopens it.
+// team with what it is doing and, when it has one, a way to its terminal,
+// and the Checks drawer under them; and, when the rail is collapsed, the
+// strip of one dot per agent that reopens it.
 
 import React from "react";
 import type { SkepticFindingItem, TeamRoleState } from "../types";
 import { ROLE_TITLES, describeRoleChip } from "../components/role-labels";
+import { Button } from "../components/shadcn";
 import { ChecksDrawer } from "./checks-drawer";
 import type { StudioSubject } from "./studio-model";
 
 // TeamPanel lists the agents of the team with what each is doing, and under
 // them the Checks drawer. With terminalsOnly it lists only the agents that
-// have a terminal.
+// have a terminal. onOpenTerminal opens an agent's terminal from the button
+// that asked; without it the rows offer none.
 export function TeamPanel({
   subject,
   terminalsOnly,
   onDismissFinding,
+  onOpenTerminal,
 }: {
   subject: StudioSubject;
   terminalsOnly: boolean;
   onDismissFinding?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
+  onOpenTerminal?: (role: TeamRoleState, invoker: HTMLElement) => void;
 }) {
   const roles = subject.team.roles.filter((role) => !terminalsOnly || role.has_terminal);
   return (
@@ -31,7 +36,7 @@ export function TeamPanel({
       ) : (
         <ul className="studio-roles">
           {roles.map((role) => (
-            <RoleLine key={role.handle} role={role} />
+            <RoleLine key={role.handle} role={role} onOpenTerminal={onOpenTerminal} />
           ))}
         </ul>
       )}
@@ -72,14 +77,31 @@ function agentStatus(role: TeamRoleState): AgentStatus {
 }
 
 // RoleLine shows one agent: its role (and the service it builds) and its
-// state on one line, and what it is doing or last did on the next.
-function RoleLine({ role }: { role: TeamRoleState }) {
+// state on one line, and what it is doing or last did on the next, with a
+// button to its terminal when it has one.
+function RoleLine({
+  role,
+  onOpenTerminal,
+}: {
+  role: TeamRoleState;
+  onOpenTerminal?: (role: TeamRoleState, invoker: HTMLElement) => void;
+}) {
   const shown = agentStatus(role);
   return (
-    <li className="studio-role" data-tone={shown.tone}>
+    <li className="studio-role" data-tone={shown.tone} data-role={role.role} data-service-key={role.service_key}>
       <span className="studio-role-dot" aria-hidden="true" />
       <span className="studio-role-name">{roleName(role)}</span>
       <span className="studio-role-status">{shown.word}</span>
+      {role.has_terminal && onOpenTerminal !== undefined && (
+        <Button
+          variant="ghost"
+          className="studio-role-terminal"
+          aria-label={"Open the terminal of the " + roleName(role)}
+          onClick={(event) => onOpenTerminal(role, event.currentTarget)}
+        >
+          Terminal
+        </Button>
+      )}
       {shown.detail !== undefined && <span className="studio-role-activity">{shown.detail}</span>}
     </li>
   );

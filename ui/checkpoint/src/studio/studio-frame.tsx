@@ -23,6 +23,7 @@ import type {
   RefineChangeContext,
   SkepticFindingItem,
   StudioDecisionItem,
+  TeamRoleState,
   StudioDecisionOptionItem,
 } from "../types";
 import { changeShortTitle } from "../components/role-labels";
@@ -157,6 +158,14 @@ export interface StudioFrameProps {
   onSaveLayout?: (viewKey: string, viewLayoutJson: string) => void;
   // onExportSvg runs when the user exports a view of the system's diagram.
   onExportSvg?: (viewKey: string, svg: string) => void;
+  // rail is the conversation with the Architect, shown at the top of the
+  // Team rail and of the Team surface of a small screen. menu holds the
+  // page's own controls (agent settings, support information), at the end
+  // of the bar. onOpenTerminal opens an agent's terminal from the button
+  // that asked.
+  rail?: React.ReactNode;
+  menu?: React.ReactNode;
+  onOpenTerminal?: (role: TeamRoleState, invoker: HTMLElement) => void;
   // onWriteBaselineLayout runs when the user asks to write the arrangement
   // of the repository's diagram to diagram/layout.json. The System view
   // offers it only for the design in the repository with an arrangement
@@ -193,6 +202,9 @@ export function StudioFrame({
   onSaveLayout,
   onExportSvg,
   onWriteBaselineLayout,
+  rail,
+  menu,
+  onOpenTerminal,
 }: StudioFrameProps) {
   const [view, setView] = useState<StudioView>("flows");
   const subjectId = subject.change?.change_id ?? "repository_head";
@@ -494,6 +506,7 @@ export function StudioFrame({
               Team ({teamSize(subject.team)})
             </Button>
           )}
+          {menu}
         </div>
       </header>
 
@@ -601,11 +614,17 @@ export function StudioFrame({
         </main>
         <aside id={railId} className="studio-rail" aria-label="Team" hidden={single && surface === "design"}>
           {single || railOpen ? (
-            <TeamPanel
-              subject={subject}
-              terminalsOnly={single && surface === "terminals"}
-              onDismissFinding={onDismissFinding}
-            />
+            <>
+              {rail !== undefined && !(single && surface === "terminals") && (
+                <div className="studio-rail-conversation">{rail}</div>
+              )}
+              <TeamPanel
+                subject={subject}
+                terminalsOnly={single && surface === "terminals"}
+                onDismissFinding={onDismissFinding}
+                onOpenTerminal={onOpenTerminal}
+              />
+            </>
           ) : (
             <TeamStrip
               roles={subject.team.roles}
