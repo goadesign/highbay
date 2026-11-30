@@ -5,12 +5,16 @@
 package designeval
 
 import (
+	"maps"
 	"os"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testmodule"
 )
 
@@ -56,7 +60,13 @@ func TestIncidentsV2SeedEvaluatesEndToEnd(t *testing.T) {
 
 	sysEval, err := testEvaluator.EvaluateSystem(t.Context(), authored, manifests)
 	require.NoError(t, err)
+	for _, diagnostic := range sysEval.Diagnostics {
+		t.Errorf("%s: %s", diagnostic.Code, diagnostic.Message)
+	}
 	assert.Equal(t, OutcomeSucceeded, sysEval.Outcome)
+	require.NotEmpty(t, sysEval.ModelJSON)
+	assert.Contains(t, sysEval.ModelJSON, `"serviceName":"intake"`)
+	assert.Contains(t, sysEval.ModelJSON, `"key":"read_correlation"`)
 	for _, modulePath := range []string{
 		"goa.design/goa/v3", "goa.design/goa-ai", "goa.design/model", "github.com/goadesign/highbay/story",
 	} {
@@ -76,4 +86,124 @@ func TestIncidentsV2SeedEvaluatesEndToEnd(t *testing.T) {
 	assert.Contains(t, sysEval.ParsedDocs.ServiceDocs, "commander")
 	assert.Contains(t, sysEval.ParsedDocs.DecisionDocs, "rollback_gate")
 	assert.GreaterOrEqual(t, len(sysEval.ParsedDocs.Refs), 10)
+	require.Len(t, sysEval.ServiceContracts, 3)
+	contracts := make(map[string]*genhighbay.StudioServiceContractItem, len(sysEval.ServiceContracts))
+	for _, svc := range sysEval.ServiceContracts {
+		contracts[svc.ServiceKey] = svc
+	}
+	assert.ElementsMatch(t, []string{"http", "sse", "mcp", "pulse"}, contracts["intake"].Transports)
+	assert.Contains(t, contracts["correlator"].Transports, "grpc")
+	assert.Len(t, contracts["correlator"].Dispatches, 2)
+	assert.Len(t, contracts["correlator"].Processes, 2)
+	assert.Len(t, contracts["correlator"].Subscribes, 1)
+	require.NotNil(t, contracts["commander"].DocFile)
+	assert.Equal(t, "docs/design/commander.md", *contracts["commander"].DocFile)
+	assert.True(t, slices.ContainsFunc(contracts["commander"].AgentTools, func(tool *genhighbay.ToolContractItem) bool {
+		return tool.Name == "execute_canary_rollback" && tool.RequiresConfirmation
+	}), "the commander contract includes the tool's compiled confirmation requirement")
+	assert.True(t, sysEval.Structural.Confirmations[ConfirmationSnapKey("auto_triage_and_rollback", "execute_rollback")])
+	require.Len(t, sysEval.Flows, 1)
+	assert.True(t, sysEval.Flows[0].Complete)
+	require.Len(t, sysEval.Stories, 1)
+	require.Len(t, sysEval.Stories[0].Flows, 1)
+	assert.Equal(t, []string{"sev1_checkout_canary"}, sysEval.Stories[0].Flows[0].ExampleIDs)
+	require.Len(t, sysEval.Decisions, 1)
+	assert.Equal(t, "rollback_gate", sysEval.Decisions[0].Key)
+	require.Len(t, sysEval.Decisions[0].Options, 2)
+	assert.True(t, sysEval.Decisions[0].Options[1].Draft)
+	require.Len(t, sysEval.PulseStreams, 1)
+	assert.NotEmpty(t, sysEval.PulseStreams[0].Topics["mitigation.completed"])
+	require.Len(t, sysEval.PulsePools, 1)
+	assert.NotEmpty(t, sysEval.PulsePools[0].Jobs["scan_trace_anomalies"])
+	var opens, parallel, inspect, rejection bool
+	for _, tick := range sysEval.TraceTicks {
+		if studioValue(tick.ExampleKey) != "sev1_checkout_canary" {
+			continue
+		}
+		if tick.BranchLabel == nil && len(tick.Steps) == 2 && tick.Steps[0].StepKey == "diff_deploy_worker" {
+			assert.Equal(t, "scan_traces_worker", tick.Steps[1].StepKey)
+			parallel = true
+		}
+		for _, step := range tick.Steps {
+			assert.False(t, step.Unbound, "%s", step.StepKey)
+			if step.StepKey == "webhook_arrives" {
+				assert.Contains(t, step.C4EdgeKeys, "post_alert_webhook")
+				opens = true
+			}
+			if tick.BranchLabel == nil && step.StepKey == "agent_triages" {
+				assert.ElementsMatch(t, []string{"read_correlation", "read_spans_mcp"}, step.C4EdgeKeys)
+				assert.Contains(t, studioValue(step.ValueSummary), "25 spans")
+				inspect = true
+			}
+			if step.StepKey == "rollback_rejected" {
+				assert.Equal(t, "responder_rejects_rollback", studioValue(tick.BranchLabel))
+				rejection = true
+			}
+		}
+	}
+	assert.True(t, opens, "the trigger lights the paging service's inbound relationship")
+	assert.True(t, parallel, "both worker steps share a tick")
+	assert.True(t, inspect, "the example includes both contract edges and the observed intermediate value")
+	assert.True(t, rejection, "the alternate path includes its outcome")
+
+	t.Run("valid draft keeps its live flow", func(t *testing.T) {
+		draft := map[string]string{
+			"design/design.go": `package design
+import . "github.com/goadesign/highbay/story/dsl"
+
+var _ = Story("An early incident draft", func() {
+	Actor("pager", "Pager")
+	Area("alerts", "Alerts", func() { InContainer("planned_intake") })
+	Flow("ingest", "Receive an alert", func() {
+		Trigger("receive", "pager", "Notify the intake service", func() {
+			InArea("alerts")
+			Calls("intake", "ingest_alert")
+		})
+	})
+})
+`,
+		}
+		result, err := testEvaluator.EvaluateSystem(t.Context(), draft, manifests)
+		require.NoError(t, err)
+		assert.Equal(t, OutcomeSucceededWithDiagnostics, result.Outcome)
+		assert.Empty(t, result.ModelJSON)
+		require.Len(t, result.Flows, 1)
+		assert.False(t, result.Flows[0].Complete)
+		require.Len(t, result.TraceTicks, 1)
+		assert.True(t, result.TraceTicks[0].Steps[0].Unbound)
+		require.Len(t, result.Diagnostics, 2)
+		for _, diagnostic := range result.Diagnostics {
+			assert.Equal(t, "unresolved_key", diagnostic.Code)
+			assert.Equal(t, "ingest", studioValue(diagnostic.TargetKey))
+		}
+	})
+
+	t.Run("unresolved documentation keeps valid service and model data", func(t *testing.T) {
+		draft := maps.Clone(authored)
+		delete(draft, "docs/design/intake.md")
+		draft["docs/design/index.md"] += "\nSee @method:intake.nonexistent.\n"
+		result, err := testEvaluator.EvaluateSystem(t.Context(), draft, manifests)
+		require.NoError(t, err)
+		assert.Equal(t, sysEval.ModelJSON, result.ModelJSON)
+		assert.Len(t, result.ServiceContracts, 3)
+		require.Len(t, result.Diagnostics, 2)
+		assert.Equal(t, "missing_doc_anchor", result.Diagnostics[0].Code)
+		assert.Equal(t, "missing_service_doc", result.Diagnostics[1].Code)
+	})
+
+	t.Run("missing C4 call keeps its authored Story steps", func(t *testing.T) {
+		draft := maps.Clone(authored)
+		const path = "diagram/model/model.go"
+		const edgeCall = `Calls("read_error_spans")`
+		require.Contains(t, draft[path], edgeCall)
+		draft[path] = strings.Replace(draft[path], edgeCall, "", 1)
+		result, err := testEvaluator.EvaluateSystem(t.Context(), draft, manifests)
+		require.NoError(t, err)
+		assert.Equal(t, OutcomeSucceededWithDiagnostics, result.Outcome)
+		require.Len(t, result.Flows, 1)
+		assert.True(t, result.Flows[0].Complete)
+		assert.True(t, slices.ContainsFunc(result.Diagnostics, func(diagnostic *genhighbay.StudioDesignDiagnosticItem) bool {
+			return diagnostic.Code == "missing_c4_edge" && strings.Contains(diagnostic.Message, "read_error_spans")
+		}))
+	})
 }

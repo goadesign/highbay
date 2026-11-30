@@ -112,7 +112,7 @@ func TestEvaluateSystemDoesNotStageImplementation(t *testing.T) {
 func TestAffectedServicesHandlesUnboundContainersDocsAndExamples(t *testing.T) {
 	t.Parallel()
 
-	intakeCtr := "intake"
+	intakeCtr := "intake|gateway"
 	correlatorCtr := "correlator"
 	triageArea := "triage"
 
@@ -183,6 +183,14 @@ func TestAffectedServicesHandlesUnboundContainersDocsAndExamples(t *testing.T) {
 	beforeFiles := map[string]string{
 		"docs/design/correlator.md": "# Correlator v1\n",
 	}
+	call := CallSnapKey(intakeCtr, correlatorCtr, "get_correlation")
+	before.Structural.Calls = map[string]CallSnap{call: {GRPC: "v1"}}
+	changedCall := makeEval("202 Accepted", false)
+	changedCall.Structural.Calls = map[string]CallSnap{call: {GRPC: "v2"}}
+	assert.Equal(t, []string{"correlator", "intake"},
+		AffectedServices(before, changedCall, beforeFiles, beforeFiles),
+		"a changed call contract affects its consumer and provider")
+	before.Structural.Calls = nil
 
 	// Identical before/after derives 0 affected services.
 	assert.Empty(t, AffectedServices(before, makeEval("202 Accepted", false), beforeFiles, beforeFiles))

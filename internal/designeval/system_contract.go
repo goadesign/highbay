@@ -13,6 +13,7 @@ import (
 	"io"
 	"io/fs"
 	"maps"
+	"net/url"
 	"os"
 	"path"
 	"slices"
@@ -112,7 +113,7 @@ type (
 		Holdout bool `json:"holdout"`
 		// FlowKey is the linked finished Story Flow key when derived from Story.
 		FlowKey string `json:"flow_key,omitempty"`
-		// CoveredExampleIDs lists Change Card / Flow Example IDs covered by this scenario.
+		// CoveredExampleIDs lists the Flow's Examples assigned to the scenario by the generated Story table.
 		CoveredExampleIDs []string `json:"covered_example_ids,omitempty"`
 	}
 
@@ -306,7 +307,7 @@ func (e *Evaluator) EvaluateSystem(
 	if err := ValidateUTF8Snapshot(authored); err != nil {
 		return nil, err
 	}
-	var res Result
+	var res evaluatedDesign
 	var deps map[string]string
 	if err := e.admitted(ctx, func(ctx context.Context, workDir string) (err error) {
 		res, deps, err = evaluateWithMatrix(ctx, combined, workDir, e.buildCacheDir, true)
@@ -315,12 +316,21 @@ func (e *Evaluator) EvaluateSystem(
 		return nil, err
 	}
 	parsedDocs := designdoc.Parse(authored)
-	return &SystemEvaluation{
-		Result:     res,
-		Outcome:    OutcomeSucceeded,
-		DesignDeps: deps,
-		ParsedDocs: parsedDocs,
-	}, nil
+	out := &SystemEvaluation{
+		Result:       res.Result,
+		Outcome:      OutcomeSucceeded,
+		DesignDeps:   deps,
+		ModelJSON:    string(res.ModelJSON),
+		Areas:        res.StoryLayer.Areas,
+		Flows:        res.StoryLayer.Flows,
+		PulseStreams: res.StoryLayer.PulseStreams,
+		PulsePools:   res.StoryLayer.PulsePools,
+		ParsedDocs:   parsedDocs,
+	}
+	if err := compileStudio(out, res, authored); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // hasHiddenSegment reports whether cleanPath contains any dot-prefixed segment.
@@ -370,17 +380,21 @@ func sameServiceSliceInputs(
 // sameContainerCalls reports whether every Structural.Calls entry involving
 // containerKey (as caller or callee) matches between before and after.
 func sameContainerCalls(beforeCalls, afterCalls map[string]CallSnap, containerKey string) bool {
-	prefix := containerKey + "->"
-	needle := "->" + containerKey + ":"
+	token := url.QueryEscape(containerKey)
+	involves := func(call string) bool {
+		caller, remaining, _ := strings.Cut(call, callSnapSeparator)
+		target, _, _ := strings.Cut(remaining, callSnapSeparator)
+		return caller == token || target == token
+	}
 	for k, v := range beforeCalls {
-		if strings.HasPrefix(k, prefix) || strings.Contains(k, needle) {
+		if involves(k) {
 			if afterV, ok := afterCalls[k]; !ok || afterV != v {
 				return false
 			}
 		}
 	}
 	for k := range afterCalls {
-		if strings.HasPrefix(k, prefix) || strings.Contains(k, needle) {
+		if involves(k) {
 			if _, ok := beforeCalls[k]; !ok {
 				return false
 			}

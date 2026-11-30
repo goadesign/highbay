@@ -6,6 +6,7 @@ package designeval
 import (
 	"fmt"
 	"maps"
+	"net/url"
 	"slices"
 	"strings"
 )
@@ -102,8 +103,8 @@ type (
 		Containers map[string]bool
 		// EdgeKeys maps canonical binding keys (see CallEdgeLookupKey, StreamEdgeLookupKey,
 		// PoolEdgeLookupKey) to C4 relationship keys/IDs.
-		EdgeKeys map[string]string
-		// Operations holds declared "service.op", "stream.topic", and "pool.job" contracts.
+		EdgeKeys map[string][]string
+		// Operations holds namespaced service calls, stream topics, and pool jobs.
 		Operations map[string]bool
 	}
 
@@ -145,7 +146,7 @@ type (
 		Calls map[string]CallSnap
 		// Streams holds "streamKey|topic" entries present in the evaluated design.
 		Streams map[string]bool
-		// Confirmations holds step keys gated by RequiresConfirmation.
+		// Confirmations holds Flow-scoped steps gated by RequiresConfirmation.
 		Confirmations map[string]bool
 		// AreaContainers maps Story Area keys to their assigned C4 Container keys.
 		AreaContainers map[string]string
@@ -159,16 +160,20 @@ type (
 		Fingerprint string
 	}
 
-	// CallSnap records a cross-container call's transport and operation schema fingerprint.
+	// CallSnap fingerprints an operation separately for each mounted transport.
 	CallSnap struct {
-		// Transport is "grpc", "http", or "mcp".
-		Transport string
-		// Fingerprint is a deterministic digest over the invoked method/tool payload, result, and error schemas.
-		Fingerprint string
+		// HTTP identifies the evaluated HTTP contract, when mounted.
+		HTTP string
+		// GRPC identifies the evaluated gRPC contract, when mounted.
+		GRPC string
+		// MCP identifies the evaluated MCP tool contract, when mounted.
+		MCP string
 	}
 
 	// OptionExpectation describes the chosen Decision Option's declared structural changes.
 	OptionExpectation struct {
+		// FlowKey scopes step references to the Flow declaring this Decision.
+		FlowKey string
 		// OptionLabel is the human-facing option label selected by the user.
 		OptionLabel string
 		// Draft is true when the chosen option was declared via DraftOption without deltas.
@@ -226,6 +231,9 @@ type (
 )
 
 const (
+	// callSnapSeparator delimits the encoded caller, target, and operation.
+	callSnapSeparator = "|"
+
 	// CodeOptionMismatch identifies a mismatch between a chosen Decision Option's
 	// declared deltas and the evaluated transition R_before -> R_after.
 	CodeOptionMismatch = "option_mismatch"
@@ -234,27 +242,37 @@ const (
 // CallEdgeLookupKey formats the canonical CrossLayerBindings.EdgeKeys key for a
 // cross-container call between callerContainer and targetContainer.
 func CallEdgeLookupKey(callerContainer, targetContainer, operation string) string {
-	return fmt.Sprintf("call:%s->%s:%s", callerContainer, targetContainer, operation)
+	return fmt.Sprintf("call:%s->%s:%s", url.QueryEscape(callerContainer), url.QueryEscape(targetContainer), operation)
 }
 
 // StreamEdgeLookupKey formats the canonical CrossLayerBindings.EdgeKeys key for a Pulse stream publication.
 func StreamEdgeLookupKey(containerKey, streamKey, topic string) string {
-	return fmt.Sprintf("pub:%s->%s:%s", containerKey, streamKey, topic)
+	return fmt.Sprintf("pub:%s->%s:%s", url.QueryEscape(containerKey), url.QueryEscape(streamKey), topic)
 }
 
 // PoolEdgeLookupKey formats the canonical CrossLayerBindings.EdgeKeys key for a Pulse pool dispatch or worker.
 func PoolEdgeLookupKey(direction, containerKey, poolKey, jobKey string) string {
-	return fmt.Sprintf("%s:%s->%s:%s", direction, containerKey, poolKey, jobKey)
+	return fmt.Sprintf("%s:%s->%s:%s", direction, url.QueryEscape(containerKey), url.QueryEscape(poolKey), jobKey)
 }
 
 // CallSnapKey formats the canonical StructuralSnapshot.Calls key.
 func CallSnapKey(callerKey, targetKey, operation string) string {
-	return callerKey + "|" + targetKey + "|" + operation
+	return url.QueryEscape(callerKey) + callSnapSeparator + url.QueryEscape(targetKey) + callSnapSeparator + operation
+}
+
+// contractOperationKey keeps method, stream topic, and job names in distinct namespaces.
+func contractOperationKey(kind, owner, name string) string {
+	return kind + ":" + url.QueryEscape(owner) + ":" + url.QueryEscape(name)
 }
 
 // StreamSnapKey formats the canonical StructuralSnapshot.Streams key.
 func StreamSnapKey(streamKey, topic string) string {
-	return streamKey + "|" + topic
+	return url.QueryEscape(streamKey) + "|" + topic
+}
+
+// ConfirmationSnapKey distinguishes steps with the same key in different Flows.
+func ConfirmationSnapKey(flowKey, stepKey string) string {
+	return flowKey + "/" + stepKey
 }
 
 // CompileTraceTicks compiles a causal or legacy Flow into deterministic
@@ -324,7 +342,7 @@ func VerifyOptionTransition(
 
 	var diags []OptionDiagnostic
 	for _, d := range expectation.Deltas {
-		if msg := checkTransitionDelta(d, before, after); msg != "" {
+		if msg := checkTransitionDelta(expectation.FlowKey, d, before, after); msg != "" {
 			diags = append(diags, OptionDiagnostic{
 				Code:        CodeOptionMismatch,
 				DecisionKey: decisionKey,
@@ -520,16 +538,18 @@ func buildStepCue(
 		edgeKeys     []string
 		contractRefs []string
 	)
-	appendEdge := func(k string) {
-		if k != "" && !slices.Contains(edgeKeys, k) {
-			edgeKeys = append(edgeKeys, k)
+	appendEdges := func(keys []string) {
+		for _, k := range keys {
+			if k != "" && !slices.Contains(edgeKeys, k) {
+				edgeKeys = append(edgeKeys, k)
+			}
 		}
 	}
 
 	for _, call := range step.Calls {
 		ref := call.ServiceKey + "." + call.OperationKey
 		contractRefs = append(contractRefs, ref)
-		if !bindings.Operations[ref] {
+		if !bindings.Operations[contractOperationKey("call", call.ServiceKey, call.OperationKey)] {
 			unbound = true
 		}
 		targetContainer := bindings.resolveServiceContainer(call.ServiceKey)
@@ -537,30 +557,27 @@ func buildStepCue(
 			unbound = true
 			continue
 		}
-		if containerKey != "" {
-			if containerKey != targetContainer {
-				if k, ok := bindings.EdgeKeys[CallEdgeLookupKey(containerKey, targetContainer, call.OperationKey)]; ok {
-					appendEdge(k)
-				} else {
-					unbound = true
-				}
-			}
-		} else if step.InitiatesFlow() && step.ActorKey != "" {
-			if k, ok := bindings.EdgeKeys[CallEdgeLookupKey(step.ActorKey, targetContainer, call.OperationKey)]; ok {
-				appendEdge(k)
-			}
+		var actorEdges []string
+		if step.InitiatesFlow() && step.ActorKey != "" {
+			actorEdges = bindings.EdgeKeys[CallEdgeLookupKey(step.ActorKey, targetContainer, call.OperationKey)]
+			appendEdges(actorEdges)
+		}
+		if containerKey != "" && containerKey != targetContainer {
+			areaEdges := bindings.EdgeKeys[CallEdgeLookupKey(containerKey, targetContainer, call.OperationKey)]
+			appendEdges(areaEdges)
+			unbound = unbound || len(actorEdges)+len(areaEdges) == 0
 		}
 	}
 
 	for _, pub := range step.Publications {
 		ref := pub.StreamKey + "." + pub.Topic
 		contractRefs = append(contractRefs, ref)
-		if !bindings.Operations[ref] {
+		if !bindings.Operations[contractOperationKey("event", pub.StreamKey, pub.Topic)] {
 			unbound = true
 		}
 		if containerKey != "" {
 			if k, ok := bindings.EdgeKeys[StreamEdgeLookupKey(containerKey, pub.StreamKey, pub.Topic)]; ok {
-				appendEdge(k)
+				appendEdges(k)
 			} else {
 				unbound = true
 			}
@@ -570,12 +587,12 @@ func buildStepCue(
 	for _, disp := range step.Dispatches {
 		ref := disp.PoolKey + "." + disp.JobKey
 		contractRefs = append(contractRefs, ref)
-		if !bindings.Operations[ref] {
+		if !bindings.Operations[contractOperationKey("job", disp.PoolKey, disp.JobKey)] {
 			unbound = true
 		}
 		if containerKey != "" {
 			if k, ok := bindings.EdgeKeys[PoolEdgeLookupKey("disp", containerKey, disp.PoolKey, disp.JobKey)]; ok {
-				appendEdge(k)
+				appendEdges(k)
 			} else {
 				unbound = true
 			}
@@ -585,12 +602,12 @@ func buildStepCue(
 	if step.Processes != nil {
 		ref := step.Processes.PoolKey + "." + step.Processes.JobKey
 		contractRefs = append(contractRefs, ref)
-		if !bindings.Operations[ref] {
+		if !bindings.Operations[contractOperationKey("job", step.Processes.PoolKey, step.Processes.JobKey)] {
 			unbound = true
 		}
 		if containerKey != "" {
 			if k, ok := bindings.EdgeKeys[PoolEdgeLookupKey("proc", containerKey, step.Processes.PoolKey, step.Processes.JobKey)]; ok {
-				appendEdge(k)
+				appendEdges(k)
 			} else {
 				unbound = true
 			}
@@ -665,7 +682,7 @@ func firstUnexpectedStructuralDiff(before, after StructuralSnapshot) string {
 // checkTransitionDelta verifies that before -> after genuinely performed the
 // transition promised by d, rejecting no-op transitions where the requested end
 // state already existed in before.
-func checkTransitionDelta(d OptionDeltaSpec, before, after StructuralSnapshot) string {
+func checkTransitionDelta(flowKey string, d OptionDeltaSpec, before, after StructuralSnapshot) string {
 	switch d.Kind {
 	case "adds_container":
 		if _, existed := before.Containers[d.TargetKey]; existed {
@@ -696,15 +713,11 @@ func checkTransitionDelta(d OptionDeltaSpec, before, after StructuralSnapshot) s
 		}
 	case "adds_call":
 		ck := CallSnapKey(d.TargetKey, d.SecondaryKey, d.Operation)
-		if _, existed := before.Calls[ck]; existed {
+		if before.Calls[ck].hasTransport(d.Transport) {
 			return fmt.Sprintf("AddsCall(%q -> %q, %q) expected a new call, but call already existed", d.TargetKey, d.SecondaryKey, d.Operation)
 		}
-		got, ok := after.Calls[ck]
-		if !ok {
+		if !after.Calls[ck].hasTransport(d.Transport) {
 			return fmt.Sprintf("AddsCall(%q -> %q, %q, %q) was not applied", d.TargetKey, d.SecondaryKey, d.Transport, d.Operation)
-		}
-		if d.Transport != "" && got.Transport != d.Transport {
-			return fmt.Sprintf("AddsCall(%q -> %q, %q) expected transport %q, got %q", d.TargetKey, d.SecondaryKey, d.Operation, d.Transport, got.Transport)
 		}
 	case "changes_call":
 		ck := CallSnapKey(d.TargetKey, d.SecondaryKey, d.Operation)
@@ -716,10 +729,10 @@ func checkTransitionDelta(d OptionDeltaSpec, before, after StructuralSnapshot) s
 		if !ok {
 			return fmt.Sprintf("ChangesCall(%q -> %q, %q) removed the call instead of updating it", d.TargetKey, d.SecondaryKey, d.Operation)
 		}
-		if d.Transport != "" && curr.Transport != d.Transport {
-			return fmt.Sprintf("ChangesCall(%q -> %q, %q) expected transport %q, got %q", d.TargetKey, d.SecondaryKey, d.Operation, d.Transport, curr.Transport)
+		if !curr.hasTransport(d.Transport) {
+			return fmt.Sprintf("ChangesCall(%q -> %q, %q) expected transport %q", d.TargetKey, d.SecondaryKey, d.Operation, d.Transport)
 		}
-		if prev == curr {
+		if prev.sameTransport(curr, d.Transport) {
 			return fmt.Sprintf("ChangesCall(%q -> %q, %q) declared a change, but transport and schema were unchanged", d.TargetKey, d.SecondaryKey, d.Operation)
 		}
 	case "removes_call":
@@ -739,10 +752,11 @@ func checkTransitionDelta(d OptionDeltaSpec, before, after StructuralSnapshot) s
 			return fmt.Sprintf("AddsStream(%q, %q) was not applied", d.TargetKey, d.SecondaryKey)
 		}
 	case "adds_confirmation":
-		if before.Confirmations[d.TargetKey] {
+		key := ConfirmationSnapKey(flowKey, d.TargetKey)
+		if before.Confirmations[key] {
 			return fmt.Sprintf("AddsConfirmation(%q) expected step %q to gain confirmation, but it was already confirmed", d.TargetKey, d.TargetKey)
 		}
-		if !after.Confirmations[d.TargetKey] {
+		if !after.Confirmations[key] {
 			return fmt.Sprintf("AddsConfirmation(%q) was not applied: step %q lacks RequiresConfirmation()", d.TargetKey, d.TargetKey)
 		}
 	case "moves_area":
@@ -764,7 +778,7 @@ func checkTransitionDelta(d OptionDeltaSpec, before, after StructuralSnapshot) s
 // still holds in snap (independent of pre-transition preconditions in item.Before).
 func allPostStatesHold(item VerifiedDecisionTransition, snap StructuralSnapshot) bool {
 	for _, d := range item.Expectation.Deltas {
-		if !postStateHolds(d, item.After, snap) {
+		if !postStateHolds(item.Expectation.FlowKey, d, item.After, snap) {
 			return false
 		}
 	}
@@ -773,7 +787,7 @@ func allPostStatesHold(item VerifiedDecisionTransition, snap StructuralSnapshot)
 
 // postStateHolds checks only whether the post-transition state established in
 // verifiedAfter remains intact in snap.
-func postStateHolds(d OptionDeltaSpec, verifiedAfter, snap StructuralSnapshot) bool {
+func postStateHolds(flowKey string, d OptionDeltaSpec, verifiedAfter, snap StructuralSnapshot) bool {
 	switch d.Kind {
 	case "adds_container":
 		got, ok := snap.Containers[d.TargetKey]
@@ -786,12 +800,11 @@ func postStateHolds(d OptionDeltaSpec, verifiedAfter, snap StructuralSnapshot) b
 		return !ok
 	case "adds_call":
 		ck := CallSnapKey(d.TargetKey, d.SecondaryKey, d.Operation)
-		got, ok := snap.Calls[ck]
-		return ok && (d.Transport == "" || got.Transport == d.Transport)
+		return snap.Calls[ck].hasTransport(d.Transport)
 	case "changes_call":
 		ck := CallSnapKey(d.TargetKey, d.SecondaryKey, d.Operation)
 		got, ok := snap.Calls[ck]
-		return ok && got == verifiedAfter.Calls[ck]
+		return ok && got.sameTransport(verifiedAfter.Calls[ck], d.Transport)
 	case "removes_call":
 		ck := CallSnapKey(d.TargetKey, d.SecondaryKey, d.Operation)
 		_, ok := snap.Calls[ck]
@@ -799,10 +812,41 @@ func postStateHolds(d OptionDeltaSpec, verifiedAfter, snap StructuralSnapshot) b
 	case "adds_stream":
 		return snap.Streams[StreamSnapKey(d.TargetKey, d.SecondaryKey)]
 	case "adds_confirmation":
-		return snap.Confirmations[d.TargetKey]
+		return snap.Confirmations[ConfirmationSnapKey(flowKey, d.TargetKey)]
 	case "moves_area":
 		return snap.AreaContainers[d.TargetKey] == d.SecondaryKey
 	default:
 		return false
+	}
+}
+
+// hasTransport checks the transport named by an option. An unqualified
+// option applies to the logical call across all its mounted transports.
+func (call CallSnap) hasTransport(transport string) bool {
+	if transport == "" {
+		return call != (CallSnap{})
+	}
+	return call.fingerprintFor(transport) != ""
+}
+
+// sameTransport reports whether the portion named by an option changed.
+func (call CallSnap) sameTransport(other CallSnap, transport string) bool {
+	if transport == "" {
+		return call == other
+	}
+	return call.fingerprintFor(transport) == other.fingerprintFor(transport)
+}
+
+// fingerprintFor reads the evaluated signature for one supported transport.
+func (call CallSnap) fingerprintFor(transport string) string {
+	switch transport {
+	case "grpc":
+		return call.GRPC
+	case "http":
+		return call.HTTP
+	case "mcp":
+		return call.MCP
+	default:
+		return ""
 	}
 }

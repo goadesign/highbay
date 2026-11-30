@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -63,6 +64,52 @@ type (
 		Stories []StorySummary `json:"stories,omitempty"`
 	}
 
+	// evaluatedDesign carries the compiler's core records and the viewer's Model
+	// document when evaluating the full Studio contract.
+	evaluatedDesign struct {
+		Result
+		// ModelJSON is the Model serialization itself, with no Highbay envelope.
+		ModelJSON json.RawMessage `json:"model_json,omitempty"`
+		// StoryLayer captures causal Story declarations and Pulse contract names.
+		StoryLayer evaluatedStoryLayer `json:"story_layer"`
+		// Services contains the declared transports and their mounted operations.
+		Services []evaluatedService `json:"services"`
+	}
+
+	// evaluatedService holds the Goa and MCP declaration data used to bind a
+	// Studio service to C4, without relying on generated filenames or routes.
+	evaluatedService struct {
+		ServiceKey, Title string
+		Description       *string
+		Transports        []string
+		Methods           []evaluatedMethod
+	}
+
+	// evaluatedMethod identifies the Go method behind a possibly renamed MCP
+	// operation so structural changes use the owning method's signature.
+	evaluatedMethod struct {
+		genhighbay.StudioMethodSummaryItem
+		GoaMethod string
+	}
+
+	// evaluatedStoryLayer carries the evaluated Story and Pulse rows. Empty
+	// slices represent a system without declarations for that layer.
+	evaluatedStoryLayer struct {
+		// Areas identifies the Story's business responsibilities in source order.
+		Areas []*genhighbay.StudioAreaItem
+		// Flows preserves the steps, alternatives, examples, and decisions of each Story.
+		Flows []*genhighbay.StudioFlowItem
+		// PulseStreams enumerates the event topics declared in the design.
+		PulseStreams []*genhighbay.StudioPulseStreamItem
+		// PulsePools enumerates the worker-pool jobs declared in the design.
+		PulsePools []*genhighbay.StudioPulsePoolItem
+		// UnresolvedPayloads records Pulse references to absent Goa types.
+		UnresolvedPayloads []struct {
+			Key  string
+			Type string
+		}
+	}
+
 	// StorySummary describes one evaluated domain Story in declaration order.
 	StorySummary struct {
 		// Name is the human-facing Story title.
@@ -100,6 +147,8 @@ type (
 		Steps []StoryStep `json:"steps,omitempty"`
 		// Questions lists the unresolved flow-level decisions in declaration order.
 		Questions []StoryQuestion `json:"questions,omitempty"`
+		// ExampleIDs names the Examples supplied by the evaluated Studio flow.
+		ExampleIDs []string `json:"example_ids,omitempty"`
 	}
 
 	// StoryStep describes one starting event, intermediate action, or outcome in a flow.
@@ -380,9 +429,10 @@ func generate(
 	resolveProtobuf func(context.Context) (string, error),
 ) (map[string][]byte, error) {
 	var out map[string][]byte
+	studioDiagram := slices.Contains(authoredDesignPatterns(files, "."), "./diagram/...")
 	_, err := runProgram(ctx, files, workDir, buildCacheDir,
-		func(map[string]bool) map[string]string {
-			return generateProgram(HasAcceptancePackage(files))
+		func(loaded map[string]bool) map[string]string {
+			return generateProgram(HasAcceptancePackage(files), studioDiagram && loaded[harnessModelModule])
 		},
 		programExecution{
 			args: func(stateDir string) []string {
@@ -456,6 +506,8 @@ func mapStoryFlows(stories []StorySummary) ([]StoryScenario, []StoryDraft, []sto
 			specs = append(specs, storyScenarioSpec{
 				name:        scenario,
 				description: desc,
+				flowKey:     flow.Key,
+				exampleIDs:  flow.ExampleIDs,
 			})
 		}
 	}
@@ -509,16 +561,19 @@ func evaluate(
 	ctx context.Context, files map[string]string, workDir, buildCacheDir string,
 ) (Result, error) {
 	res, _, err := evaluateWithMatrix(ctx, files, workDir, buildCacheDir, false)
-	return res, err
+	return res.Result, err
 }
 
 // evaluateWithMatrix runs evaluate and optionally enforces the 4-layer System
 // Studio minimum module matrix and generator API probe before compilation.
 func evaluateWithMatrix(
 	ctx context.Context, files map[string]string, workDir, buildCacheDir string, requireSystemMatrix bool,
-) (Result, map[string]string, error) {
-	var res Result
-	deps, err := runProgram(ctx, files, workDir, buildCacheDir, evaluateProgram,
+) (evaluatedDesign, map[string]string, error) {
+	var res evaluatedDesign
+	deps, err := runProgram(ctx, files, workDir, buildCacheDir,
+		func(loaded map[string]bool) map[string]string {
+			return evaluateProgram(loaded, requireSystemMatrix)
+		},
 		programExecution{
 			requireSystemMatrix: requireSystemMatrix,
 			args: func(stateDir string) []string {

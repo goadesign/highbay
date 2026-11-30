@@ -72,22 +72,17 @@ import _ "github.com/davecgh/go-spew/spew"
 	assert.NotContains(t, base.DesignDeps, harnessGoaAIModule,
 		"the suite and compiler may load Goa-AI even when the authored design does not")
 
-	files := suiteTestSnapshot(t)
-	staged := t.TempDir()
-	suiteDir := filepath.Join(staged, "eval")
-	require.NoError(t, stageSnapshot(staged, base.Files))
-	require.NoError(t, stageSnapshot(staged, base.Manifests))
-	require.NoError(t, stageSnapshot(suiteDir, files))
-	tidy := exec.CommandContext(t.Context(), "go", "mod", "tidy")
-	tidy.Dir = suiteDir
-	tidy.Env = append(goEnv(), "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
-	output, err := tidy.CombinedOutput()
-	require.NoError(t, err, "tidy the suite against its actual parent:\n%s", output)
-	for _, name := range []string{"go.mod", "go.sum"} {
-		data, err := os.ReadFile(filepath.Join(suiteDir, name))
-		require.NoError(t, err)
-		files[name] = string(data)
-	}
+	suiteDir, files := stageSuiteFixture(t, base)
+	storyTable, _, err := StoryTests(os.DirFS(suiteDir), []StorySummary{{
+		Name: "Responder review",
+		Flows: []StoryFlow{{
+			Key: "inspect-case", Title: "Inspect case", Complete: true,
+			ExampleIDs: []string{"sev_1", "sev_2"},
+		}},
+	}})
+	require.NoError(t, err)
+	files[StoryTestsPath] = string(storyTable)
+	require.NoError(t, stageSnapshot(suiteDir, map[string]string{StoryTestsPath: string(storyTable)}))
 	result, err := testEvaluator.EvaluateSuite(t.Context(), base, files)
 	require.NoError(t, err)
 	assert.Equal(t, "incident_checks", result.SuiteID)
@@ -96,6 +91,7 @@ import _ "github.com/davecgh/go-spew/spew"
 	assert.Equal(t, []SuiteScenario{
 		{ID: "intake_accepts_alert"},
 		{ID: "mitigation_requires_confirmation", Holdout: true},
+		{ID: "inspect_case", FlowKey: "inspect-case", CoveredExampleIDs: []string{"sev_1", "sev_2"}},
 	}, result.Scenarios)
 
 	generated, err := testEvaluator.GenerateSuite(t.Context(), base, files)
@@ -110,7 +106,7 @@ import _ "github.com/davecgh/go-spew/spew"
 	build := exec.CommandContext(t.Context(), "go", "build", "-mod=readonly", "./gen/evals/...")
 	build.Dir = suiteDir
 	build.Env = append(goEnv(), "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
-	output, err = build.CombinedOutput()
+	output, err := build.CombinedOutput()
 	require.NoError(t, err, "compile the staged suite's generated package:\n%s", output)
 
 	t.Run("arbitrary local replacement", func(t *testing.T) {
@@ -161,14 +157,29 @@ func init() { panic("suite design must not have run") }
 	})
 }
 
-// suiteTestSnapshot returns the eval module that imports the example system's
-// design, using the same sibling replacement as a tester's working tree.
-func suiteTestSnapshot(t *testing.T) map[string]string {
+// stageSuiteFixture tidies the eval fixture beside its actual agreed parent.
+// Callers can compile generated files in the returned eval module directory.
+func stageSuiteFixture(t *testing.T, base ContractFilesClosure) (string, map[string]string) {
 	t.Helper()
 	files := testmodule.Snapshot(t, "", suiteTestDesign)
 	files["go.mod"] = strings.Replace(files["go.mod"], "module example.com/design\n", "module example.com/design/eval\n", 1) +
 		"\nrequire example.com/design v0.0.0\nreplace example.com/design => ..\n"
-	return files
+	staged := t.TempDir()
+	suiteDir := filepath.Join(staged, "eval")
+	require.NoError(t, stageSnapshot(staged, base.Files))
+	require.NoError(t, stageSnapshot(staged, base.Manifests))
+	require.NoError(t, stageSnapshot(suiteDir, files))
+	tidy := exec.CommandContext(t.Context(), "go", "mod", "tidy")
+	tidy.Dir = suiteDir
+	tidy.Env = append(goEnv(), "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
+	output, err := tidy.CombinedOutput()
+	require.NoError(t, err, "tidy the suite against its actual parent:\n%s", output)
+	for _, name := range []string{"go.mod", "go.sum"} {
+		data, err := os.ReadFile(filepath.Join(suiteDir, name))
+		require.NoError(t, err)
+		files[name] = string(data)
+	}
+	return suiteDir, files
 }
 
 // TestValidateSuiteGoModule checks the suite's module identity and file scope

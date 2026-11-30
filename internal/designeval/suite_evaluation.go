@@ -38,6 +38,12 @@ import (
 type scenario struct {
 	ID string ` + "`json:\"id\"`" + `
 	Holdout bool ` + "`json:\"holdout\"`" + `
+	FlowKey string ` + "`json:\"flow_key,omitempty\"`" + `
+	CoveredExampleIDs []string ` + "`json:\"covered_example_ids,omitempty\"`" + `
+}
+
+type storyTable interface {
+	StoryScenarioCoverage(func(name, flowKey string, exampleIDs []string))
 }
 
 func main() {
@@ -53,12 +59,33 @@ func main() {
 	if suite.Agent != nil {
 		fail(fmt.Errorf("eval/design must declare its Suite at the top level"))
 	}
+	roots, err := eval.Context.Roots()
+	if err != nil {
+		fail(err)
+	}
+	byScenario := make(map[string]scenario)
+	var foundTable bool
+	for _, root := range roots {
+		table, ok := root.(storyTable)
+		if !ok {
+			continue
+		}
+		if foundTable {
+			fail(fmt.Errorf("eval/design declares more than one generated Story table"))
+		}
+		foundTable = true
+		table.StoryScenarioCoverage(func(name, flowKey string, exampleIDs []string) {
+			byScenario[name] = scenario{FlowKey: flowKey, CoveredExampleIDs: exampleIDs}
+		})
+	}
 	result := struct {
 		SuiteID string ` + "`json:\"suite_id\"`" + `
 		Scenarios []scenario ` + "`json:\"scenarios\"`" + `
 	}{SuiteID: suite.Name, Scenarios: make([]scenario, len(suite.Scenarios))}
 	for i, sc := range suite.Scenarios {
-		result.Scenarios[i] = scenario{ID: sc.Name, Holdout: slices.Contains(sc.Tags, "holdout")}
+		item := byScenario[sc.Name]
+		item.ID, item.Holdout = sc.Name, slices.Contains(sc.Tags, "holdout")
+		result.Scenarios[i] = item
 	}
 	data, err := json.Marshal(result)
 	if err != nil {
