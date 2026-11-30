@@ -646,9 +646,8 @@ func readCommitMessage(ctx context.Context, project, commit string) (string, err
 	return msg, nil
 }
 
-// advanceCleanSliceToCommit atomically moves a clean checked-out sliceBranch
-// worktree from oldHead to newTip, rolling back the working tree if update-ref
-// detects a concurrent commit.
+// advanceCleanSliceToCommit moves a clean slice worktree from oldHead to
+// newTip, then updates its branch only if it still points to oldHead.
 func (w WorkingCopy) advanceCleanSliceToCommit(
 	writeCtx context.Context, role Role, sliceBranch, oldHead, newTip string,
 ) (bool, CopyFacts, error) {
@@ -670,8 +669,8 @@ func (w WorkingCopy) advanceCleanSliceToCommit(
 	if recheckHead != oldHead {
 		return false, recheckFacts, nil
 	}
-	// Refresh index stat metadata before read-tree -m -u so files rewritten
-	// with identical bytes (e.g. restored manifests) are recognized as up to date.
+	// Refresh index stat metadata so files rewritten with identical bytes
+	// are recognized as up to date by read-tree.
 	if _, err := w.git(writeCtx, w.dir, nil, "update-index", "-q", "--refresh"); err != nil {
 		return false, CopyFacts{}, fmt.Errorf("refresh slice index before update: %w", err)
 	}
@@ -679,17 +678,43 @@ func (w WorkingCopy) advanceCleanSliceToCommit(
 		return false, CopyFacts{}, fmt.Errorf("update slice working tree to %s: %w", newTip, err)
 	}
 	if _, err := w.git(writeCtx, w.dir, nil, "update-ref", "refs/heads/"+sliceBranch, newTip, oldHead); err != nil {
-		_, resetErr := w.git(writeCtx, w.dir, nil, "read-tree", "-u", "--reset", "HEAD")
-		afterHead, headErr := w.requireCommit(writeCtx, "refs/heads/"+sliceBranch)
-		afterFacts, factsErr := w.Facts(writeCtx)
-		if resetErr == nil && headErr == nil && factsErr == nil && afterHead != oldHead {
-			return false, afterFacts, nil
-		}
-		return false, CopyFacts{}, errors.Join(fmt.Errorf("advance %s to %s: %w", sliceBranch, newTip, err), resetErr)
+		return w.recoverSliceAdvance(writeCtx, sliceBranch, oldHead, newTip, err)
 	}
 	updatedFacts, err := w.Facts(writeCtx)
 	if err != nil {
 		return false, CopyFacts{}, err
 	}
 	return true, updatedFacts, nil
+}
+
+// recoverSliceAdvance checks whether the ref update landed. When it did
+// not, a two-tree merge can undo the installed files without clearing
+// concurrent edits. A changed checkout or index requires the Builder to
+// inspect the worktree before retrying.
+func (w WorkingCopy) recoverSliceAdvance(
+	ctx context.Context, sliceBranch, oldHead, newTip string, updateErr error,
+) (bool, CopyFacts, error) {
+	failure := fmt.Errorf("advance %s to %s: %w", sliceBranch, newTip, updateErr)
+	branch, facts, err := w.readFacts(ctx)
+	if err != nil {
+		return false, CopyFacts{}, errors.Join(failure, err)
+	}
+	ref, err := w.requireCommit(ctx, "refs/heads/"+sliceBranch)
+	if err != nil {
+		return false, facts, errors.Join(failure, err)
+	}
+	if branch == sliceBranch && ref == newTip {
+		return true, facts, nil
+	}
+	inspect := errors.New("inspect git status and git diff --cached in your working copy before retrying")
+	if branch != sliceBranch || ref != oldHead || facts.Operation != "none" || facts.IndexLock != "" {
+		return false, facts, errors.Join(failure, inspect)
+	}
+	if _, err := w.git(ctx, w.dir, nil, "diff", "--quiet", "--cached", "--no-ext-diff", newTip, "--"); err != nil {
+		return false, facts, errors.Join(failure, inspect, err)
+	}
+	if _, err := w.git(ctx, w.dir, nil, "read-tree", "-m", "-u", newTip, oldHead); err != nil {
+		return false, facts, errors.Join(failure, inspect, err)
+	}
+	return false, facts, failure
 }

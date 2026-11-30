@@ -310,16 +310,14 @@ type Service interface {
 	// build was dropped, the assignment was not read since the build started, or
 	// the copy is off its branch.
 	CheckProject(context.Context) (res *CheckProjectResult, err error)
-	// Run go mod tidy for every Go module of the builder's working folder, its own
-	// working copy of the project (without stored verification settings, leaving
-	// out the starter test module whose tests the test writer writes, and saying
-	// so) in a protected copy inside Linux containers, then write only the changed
-	// go.mod, go.sum and go.work.sum files back to the working folder through
-	// verified handles. A symlinked manifest or one edited during the call is
-	// refused for that module. It reads only the builder's working copy, never the
-	// project folder. It refuses as generate_code does when no build is open, the
-	// build was dropped, the assignment was not read since the build started, or
-	// the copy is off its branch.
+	// Resolve Go dependencies in a protected copy of the builder's working folder
+	// inside Linux containers. For a Studio service slice, add root requirements
+	// and checksums, validate them against the agreed design, and record them in
+	// the shared base before moving a clean working copy. For other modules, run
+	// go mod tidy and write changed manifests through verified handles. Without
+	// stored verification settings, leave out the starter test module that belongs
+	// to the test writer. Refuses as generate_code does when the build or
+	// assignment is unavailable or the copy is off its branch.
 	UpdateDependencies(context.Context) (res *UpdateDependenciesResult, err error)
 	// Return one page of at most 16 KiB of the full output a check_project or
 	// update_dependencies operation captured, with a cursor for the next page and

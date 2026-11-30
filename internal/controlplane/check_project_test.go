@@ -942,7 +942,7 @@ func TestResultMessagesAreBoundedAsAWhole(t *testing.T) {
 		for _, m := range manyModules {
 			notes = append(notes, m+"/go.sum was not written: manifest conflict: go.sum changed during update_dependencies; call again")
 		}
-		msg := op.updateMessage(written, notes, " The files were written, but finishing the operation failed: boom.", nil)
+		msg := op.updateMessage(written, notes, " The files were written, but finishing the operation failed: boom.", nil, "")
 		assert.LessOrEqual(t, len(msg), maxCheckMessageBytes)
 		assert.True(t, strings.HasPrefix(msg, "Wrote 2 file(s): go.mod, go.sum."))
 		assert.Contains(t, msg, "read_check_output(op_id) has the full list")

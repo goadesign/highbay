@@ -93,13 +93,15 @@ type (
 		TraceContext map[string]string `json:"trace_context"`
 	}
 
-	// checkHelperResult is the line a check helper writes on stdout. Exactly
-	// one field is set: the tool's result, or the error the caller gets.
+	// checkHelperResult carries the tool's result or caller-facing error.
+	// Studio dependency updates may also propose manifests for serve to commit.
 	checkHelperResult struct {
 		// Check is check_project's result.
 		Check *genhighbay.CheckProjectResult `json:"check,omitempty"`
 		// Update is update_dependencies' result.
 		Update *genhighbay.UpdateDependenciesResult `json:"update,omitempty"`
+		// StudioManifests holds a changed root manifest pair from private scratch.
+		StudioManifests map[string]string `json:"studio_manifests,omitempty"`
 		// Error is the operation's caller-facing error.
 		Error *checkHelperError `json:"error,omitempty"`
 	}
@@ -208,7 +210,7 @@ func RunCheckHelper(runner *candidate.ContainerRunner, tp trace.TracerProvider, 
 	case checkToolProject:
 		result.Check, err = op.checkProject(ctx)
 	case checkToolDependencies:
-		result.Update, err = op.updateDependencies(ctx)
+		result, err = op.updateDependencies(ctx)
 	}
 	if err != nil {
 		result = checkHelperResult{Error: newCheckHelperError(err)}
@@ -322,14 +324,22 @@ func decodeCheckHelperResult(raw []byte, tool string) (checkHelperResult, error)
 		return checkHelperResult{}, fmt.Errorf("decode the check result: %w", err)
 	}
 	switch {
-	case r.Error != nil && r.Check == nil && r.Update == nil && r.Error.Message != "":
+	case r.Error != nil && r.Check == nil && r.Update == nil && r.StudioManifests == nil && r.Error.Message != "":
 		return r, nil
-	case r.Check != nil && r.Update == nil && r.Error == nil && tool == checkToolProject:
+	case r.Check != nil && r.Update == nil && r.Error == nil && r.StudioManifests == nil && tool == checkToolProject:
 		return r, genhighbay.ValidateCheckProjectResultValue(r.Check)
 	case r.Update != nil && r.Check == nil && r.Error == nil && tool == checkToolDependencies:
+		for name := range r.StudioManifests {
+			if name != "go.mod" && name != "go.sum" {
+				return checkHelperResult{}, errors.New("the Studio dependency proposal contains an unexpected file")
+			}
+		}
+		if r.StudioManifests != nil && r.StudioManifests["go.mod"] == "" {
+			return checkHelperResult{}, errors.New("the Studio dependency proposal has no go.mod")
+		}
 		return r, genhighbay.ValidateUpdateDependenciesResultValue(r.Update)
 	}
-	return checkHelperResult{}, fmt.Errorf("the check result %s is not one %s result or error", raw, tool)
+	return checkHelperResult{}, fmt.Errorf("the check helper did not return one %s result or error", tool)
 }
 
 // newCheckHelperError carries err to serve, keeping a named service error's
@@ -383,6 +393,9 @@ func (c *ControlPlane) runCheckHelper(ctx context.Context, tool string) (res che
 		if openFound && open.StudioBuild {
 			c.baseGenMu.Lock()
 			defer c.baseGenMu.Unlock()
+			if err := c.resumePendingBaseGeneration(ctx, wsDir); err != nil {
+				return checkHelperResult{}, err
+			}
 		}
 	}
 	ready, err := c.builderCopyReadyForSlot(ctx, wsDir, tool, slot)
@@ -449,8 +462,8 @@ func (c *ControlPlane) runCheckHelper(ctx context.Context, tool string) (res che
 			return checkHelperResult{}, recErr
 		}
 	}
-	if err == nil && result.Update != nil {
-		if baseErr := c.finishStudioDependencyUpdate(ctx, ready, result.Update); baseErr != nil {
+	if err == nil && result.StudioManifests != nil {
+		if baseErr := c.finishStudioDependencyUpdate(ctx, ready, result.Update, result.StudioManifests); baseErr != nil {
 			return checkHelperResult{}, baseErr
 		}
 	}

@@ -8,8 +8,10 @@ package controlplane
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -130,12 +132,72 @@ func TestStudioBuildCheckToSealTOCTOUAndDirtyCallerUpdate(t *testing.T) {
 	}
 	mu.Unlock()
 
+	t.Run("canceled dependency validation preserves live manifests", func(t *testing.T) {
+		before := make(map[string][]byte)
+		for _, name := range []string{"go.mod", "go.sum"} {
+			raw, err := os.ReadFile(filepath.Join(assign.WorkingFolder, name))
+			require.NoError(t, err)
+			before[name] = raw
+		}
+		t.Cleanup(func() {
+			for name, raw := range before {
+				assert.NoError(t, os.WriteFile(filepath.Join(assign.WorkingFolder, name), raw, 0o600))
+			}
+		})
+		realGit, err := exec.LookPath("git")
+		require.NoError(t, err)
+		shimDir := t.TempDir()
+		marker := filepath.Join(shimDir, "validating")
+		require.NoError(t, os.WriteFile(filepath.Join(shimDir, "git"), []byte(`#!/bin/sh
+case "$GIT_INDEX_FILE" in
+    */studio-closure-*/closure.index)
+        touch "$HIGHBAY_TEST_STUDIO_GIT_MARKER"
+        exec sleep 5
+        ;;
+esac
+exec "$HIGHBAY_TEST_STUDIO_REAL_GIT" "$@"
+`), 0o700))
+		t.Setenv("HIGHBAY_TEST_STUDIO_REAL_GIT", realGit)
+		t.Setenv("HIGHBAY_TEST_STUDIO_GIT_MARKER", marker)
+		t.Setenv("PATH", shimDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+		// Stop Git as validation exports the previous base, after the helper
+		// resolved the update and before a new base can be committed.
+		ctx, cancel := context.WithTimeout(builderCtx, 40*time.Second)
+		defer cancel()
+		done := make(chan error, 1)
+		go func() {
+			_, err := cp.UpdateDependencies(ctx)
+			done <- err
+		}()
+		require.NoError(t, waitForStudioGitMarker(ctx, marker))
+		for name, expected := range before {
+			raw, err := os.ReadFile(filepath.Join(assign.WorkingFolder, name))
+			require.NoError(t, err)
+			assert.Equal(t, expected, raw, "%s during validation", name)
+		}
+		editedGoMod := []byte(string(before["go.mod"]) + "// saved while Highbay validated dependencies\n")
+		require.NoError(t, os.WriteFile(filepath.Join(assign.WorkingFolder, "go.mod"), editedGoMod, 0o600))
+		cancel()
+		require.Error(t, <-done)
+		for name, expected := range before {
+			if name == "go.mod" {
+				expected = editedGoMod
+			}
+			raw, err := os.ReadFile(filepath.Join(assign.WorkingFolder, name))
+			if assert.NoError(t, err, name) {
+				assert.Equal(t, expected, raw, "%s after cancellation", name)
+			}
+		}
+	})
+
 	updRes, err := cp.UpdateDependencies(builderCtx)
 	mu.Lock()
 	mutateGoMod = nil
 	mu.Unlock()
 	require.NoError(t, err)
 	assert.Contains(t, updRes.Message, "could not rebase automatically")
+	assert.Empty(t, updRes.FilesWritten, "dirty working copy has not received the new base")
 
 	afterUpdBuild, err := cp.GetBuild(userCtx, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
@@ -159,6 +221,86 @@ func TestStudioBuildCheckToSealTOCTOUAndDirtyCallerUpdate(t *testing.T) {
 	assert.Equal(t, 1, sealedStarted.Slices[0].BaseGeneration)
 	require.NotNil(t, sealedStarted.Slices[0].SliceCommit)
 	assert.NotEqual(t, afterCommit, *sealedStarted.Slices[0].SliceCommit, "sealed commit must be rebased onto g1")
+}
+
+// TestStudioBaseReplayAfterCanceledRefWrite exercises startup after Git
+// commits a base ref but cancellation prevents the command from confirming it.
+func TestStudioBaseReplayAfterCanceledRefWrite(t *testing.T) {
+	repo := t.TempDir()
+	saved := codecOpenBuild()
+	productionBuildGit(t, repo, "init")
+	productionBuildGit(t, repo, "config", "user.name", "Base Replay Test")
+	productionBuildGit(t, repo, "config", "user.email", "base-replay-test@example.test")
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.mod"), []byte(saved.GoMod), 0o600))
+	productionBuildGit(t, repo, "add", "go.mod")
+	productionBuildGit(t, repo, "commit", "-m", "Record initial manifests")
+	saved.Base = strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "HEAD"))
+	saved.StudioBuild = true
+	saved.AttemptID = "replay"
+	saved.BaseCommits = map[int]string{0: saved.Base}
+	saved.Slices = []sliceAssignment{{ServiceKey: "one", State: "active", WorkerSlot: 0}}
+	saved.WorkerSlots = []savedBuilderWorkerSlot{{Slot: 0, Handle: "builder"}}
+	saved.PendingBaseGen = &pendingBaseGeneration{
+		Generation: 1,
+		GoMod:      saved.GoMod + "// Resolved dependencies\n",
+	}
+	cards, err := openCardStore(t.TempDir())
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, cards.close()) })
+	require.NoError(t, cards.saveOpenBuild(saved))
+	cp := &ControlPlane{cards: cards, activeWorkspaceDir: repo}
+
+	ref := "refs/heads/" + testwriter.BaseBranch(saved.Number, 1)
+	hooks := t.TempDir()
+	marker := filepath.Join(hooks, "ref-committed")
+	t.Setenv("HIGHBAY_TEST_STUDIO_GIT_MARKER", marker)
+	t.Setenv("HIGHBAY_TEST_STUDIO_BASE_REF", ref)
+	require.NoError(t, os.WriteFile(filepath.Join(hooks, "reference-transaction"), []byte(`#!/bin/sh
+if [ "$1" = committed ]; then
+    while read -r old_oid new_oid ref; do
+        if [ "$ref" = "$HIGHBAY_TEST_STUDIO_BASE_REF" ]; then
+            touch "$HIGHBAY_TEST_STUDIO_GIT_MARKER"
+            exec sleep 2 </dev/null >/dev/null 2>&1
+        fi
+    done
+fi
+`), 0o700))
+	productionBuildGit(t, repo, "config", "core.hooksPath", hooks)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- cp.reconcilePendingBaseGeneration(ctx) }()
+	require.NoError(t, waitForStudioGitMarker(ctx, marker), "Git committed the ref")
+	cancel()
+	require.Error(t, <-done, "the Git command did not confirm the write")
+	committed := strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "--verify", ref))
+	require.NotEqual(t, saved.Base, committed)
+
+	require.NoError(t, cp.reconcilePendingBaseGeneration(t.Context()))
+	recovered, found, err := cards.loadOpenBuild()
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Nil(t, recovered.PendingBaseGen)
+	assert.Equal(t, 1, recovered.BaseGeneration)
+	assert.Equal(t, committed, recovered.BaseCommits[1])
+}
+
+// waitForStudioGitMarker waits for a Git test fixture to reach its interruption
+// point. The caller's phase deadline bounds the wait.
+func waitForStudioGitMarker(ctx context.Context, marker string) error {
+	ticker := time.NewTicker(5 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-ticker.C:
+		}
+	}
 }
 
 // TestStudioBuildFailedTransplantFindingsSupersededAndModes verifies:

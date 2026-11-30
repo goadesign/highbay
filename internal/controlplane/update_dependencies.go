@@ -83,17 +83,14 @@ func (c *ControlPlane) UpdateDependencies(ctx context.Context) (res *genhighbay.
 	return result.Update, nil
 }
 
-// updateDependencies runs update_dependencies' operation inside the check
-// helper: it prepares the operation, runs go mod tidy (and go list -deps
-// -test ./... when the copy has a go.work) for every module, publishes the
-// changed manifests of the modules that succeeded unless the operation was
-// canceled first, and finishes the operation directory. A cancellation that
-// stops publication before any file was written is an error; one that
-// stops it after some files were written leaves them reported with the
-// files that were not.
-func (op *checkOperation) updateDependencies(ctx context.Context) (*genhighbay.UpdateDependenciesResult, error) {
+// updateDependencies resolves modules in scratch. It proposes the Studio
+// root manifests to the server for base validation and writes successful
+// updates for the other modules through their verified directory handles.
+// Cancellation before any live write is an error. After a live write, the
+// result reports which files were written and which were left pending.
+func (op *checkOperation) updateDependencies(ctx context.Context) (checkHelperResult, error) {
 	if err := op.start(ctx); err != nil {
-		return nil, err
+		return checkHelperResult{}, err
 	}
 	leftOutTestModule := op.leaveOutStarterTestModule()
 	if leftOutTestModule {
@@ -109,14 +106,14 @@ func (op *checkOperation) updateDependencies(ctx context.Context) (*genhighbay.U
 			targets := sliceTestTargets(filepath.Join(op.path("src"), filepath.FromSlash(op.moduleGrantRel(mod))), op.sliceServiceKey)
 			listArgs := append([]string{"list", "-mod=mod", "-deps", "-test", `-f={{""}}`}, targets...)
 			if f, ok, err := op.runGo(ctx, mod, "resolve", "bridge", false, op.goProxyEnv, listArgs...); err != nil {
-				return nil, op.finish(err)
+				return checkHelperResult{}, op.finish(err)
 			} else if !ok {
 				failures = append(failures, f)
 			}
 			continue
 		}
 		if f, ok, err := op.runGo(ctx, mod, "tidy", "bridge", false, op.goProxyEnv, "mod", "tidy"); err != nil {
-			return nil, op.finish(err)
+			return checkHelperResult{}, op.finish(err)
 		} else if !ok {
 			failures = append(failures, f)
 		}
@@ -126,15 +123,29 @@ func (op *checkOperation) updateDependencies(ctx context.Context) (*genhighbay.U
 			// Resolve workspace sums without a package listing that could
 			// displace Go's diagnostics from the bounded failure message.
 			if f, ok, err := op.runGo(ctx, mod, "download", "bridge", false, op.goProxyEnv, "list", "-deps", "-test", `-f={{""}}`, "./..."); err != nil {
-				return nil, op.finish(err)
+				return checkHelperResult{}, op.finish(err)
 			} else if !ok {
 				failures = append(failures, f)
 			}
 		}
 	}
+	var studioManifests map[string]string
+	var studioStatus string
+	rootFailed := slices.ContainsFunc(failures, func(f moduleOutcome) bool { return f.dir == "." })
+	if op.sliceServiceKey != "" && slices.Contains(op.copy.modules, ".") && !rootFailed {
+		var err error
+		studioManifests, err = op.proposeStudioManifests()
+		switch {
+		case err != nil:
+			studioStatus = fmt.Sprintf("The Studio base manifests were not proposed: %v.", err)
+			fmt.Fprintf(op.out, "note: %s\n", studioStatus)
+		case studioManifests != nil:
+			studioStatus = "Resolved manifest changes for the shared Studio base."
+		}
+	}
 	written, notes, canceled := op.publishManifests(ctx, failures)
-	if canceled && len(written) == 0 {
-		return nil, op.finish(fmt.Errorf("check exceeded check timeout (%s) or was canceled before writing the dependency files; nothing was written: %w", op.checkTimeout, ctx.Err()))
+	if ctx.Err() != nil && (canceled || op.sliceServiceKey != "") && len(written) == 0 {
+		return checkHelperResult{}, op.finish(fmt.Errorf("check exceeded check timeout (%s) or was canceled before writing the dependency files; nothing was written: %w", op.checkTimeout, ctx.Err()))
 	}
 	if leftOutTestModule {
 		notes = append([]string{skippedTestModuleNote}, notes...)
@@ -142,16 +153,55 @@ func (op *checkOperation) updateDependencies(ctx context.Context) (*genhighbay.U
 	warning := ""
 	if err := op.finish(nil); err != nil {
 		if len(written) == 0 {
-			return nil, err
+			return checkHelperResult{}, err
 		}
 		trace.SpanFromContext(ctx).RecordError(err)
 		warning = clipText(fmt.Sprintf(" The files were written, but finishing the operation failed: %v.", err), maxCleanupWarningBytes)
 	}
-	return &genhighbay.UpdateDependenciesResult{
-		OpID:         op.id,
-		FilesWritten: written,
-		Message:      op.updateMessage(written, notes, warning, failures),
+	return checkHelperResult{
+		Update: &genhighbay.UpdateDependenciesResult{
+			OpID:         op.id,
+			FilesWritten: written,
+			Message:      op.updateMessage(written, notes, warning, failures, studioStatus),
+		},
+		StudioManifests: studioManifests,
 	}, nil
+}
+
+// proposeStudioManifests returns the resolved root pair only when Go changed
+// a manifest and the live pair still matches the source that Go used.
+func (op *checkOperation) proposeStudioManifests() (map[string]string, error) {
+	proposed := make(map[string]string, 2)
+	changed := false
+	for _, name := range []string{"go.mod", "go.sum"} {
+		rel := path.Join(op.moduleGrantRel("."), name)
+		before, beforeOK := op.copy.manifests[rel]
+		after, afterOK, err := readNoFollow(op.path("src"), rel)
+		if err != nil {
+			return nil, err
+		}
+		if !afterOK {
+			if name == "go.mod" {
+				return nil, errors.New("the dependency command did not leave a go.mod")
+			}
+			after = before
+		}
+		live, liveOK, err := readAtNoFollow(op.workspaceFD, name)
+		if err != nil {
+			return nil, err
+		}
+		if liveOK != beforeOK || !bytes.Equal(live, before) {
+			return nil, fmt.Errorf("%w: %s changed during update_dependencies; call again", errManifestConflict, name)
+		}
+		if len(after) > 0 {
+			proposed[name] = string(after)
+		}
+		changed = changed || !bytes.Equal(after, before)
+	}
+	if !changed {
+		return nil, nil
+	}
+	return proposed, nil
 }
 
 // leaveOutStarterTestModule removes the starter test module (eval) from
@@ -206,7 +256,7 @@ func (op *checkOperation) publishManifests(ctx context.Context, failures []modul
 	}
 	var candidates []string
 	for _, mod := range op.copy.modules {
-		if failed[mod] {
+		if failed[mod] || (op.sliceServiceKey != "" && mod == ".") {
 			continue
 		}
 		base := op.moduleGrantRel(mod)
@@ -338,12 +388,21 @@ func (op *checkOperation) replaceManifest(
 // updateMessage is the update_dependencies message, bounded as a whole: the
 // written files and refusal notes, any failure after the writes, then the
 // first failed module and the end of its output.
-func (op *checkOperation) updateMessage(written, notes []string, warning string, failures []moduleOutcome) string {
+func (op *checkOperation) updateMessage(
+	written, notes []string, warning string, failures []moduleOutcome, studioStatus string,
+) string {
 	head := "No go.mod, go.sum or go.work.sum needed changes."
 	list := ""
 	if len(written) > 0 {
 		head = fmt.Sprintf("Wrote %d file(s): ", len(written))
 		list = strings.Join(written, ", ") + "."
+	}
+	if studioStatus != "" {
+		if len(written) == 0 {
+			head = studioStatus
+		} else {
+			list += " " + studioStatus
+		}
 	}
 	for _, n := range notes {
 		list += " " + n + "."

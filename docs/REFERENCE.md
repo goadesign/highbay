@@ -1525,6 +1525,14 @@ Modules and files are written one at a time, so a stopped call can leave a
 module with its updated `go.mod` and its earlier `go.sum`; `message` lists
 each file written and not written. Refusals are those of `check_project`.
 
+For a Studio service slice, Highbay resolves the root requirements and
+checksums using the Builder's service files. It checks the proposed changes
+against the agreed design and commits them to a new shared base for all
+slices. A clean working copy moves to the new base and reports its changed
+manifests in `files_written`. A working copy with uncommitted edits keeps
+its files. Commit the intended service changes, set other edits aside,
+and call `check_project` or `get_builder_assignment` to move it to the new base.
+
 #### `read_check_output`
 
 `POST /workspace/check/output`. **Input:** `op_id`, `cursor?`. **Output:**
