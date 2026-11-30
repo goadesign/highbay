@@ -31,7 +31,13 @@ import {
   isContextAllowedForRecipient,
   resolveValidComposerRecipient,
 } from "./components/conversation";
-import { ROLE_ORDER, type StudioRole, isUserVisibleTeamMessage } from "./components/role-labels";
+import {
+  ROLE_ORDER,
+  type StudioRole,
+  describeRoleChip,
+  isStudioRoleRelevant,
+  isUserVisibleTeamMessage,
+} from "./components/role-labels";
 import { SessionEndedNotice, type SignedOutReason, SignedOutView } from "./components/session";
 import { Alert, Button } from "./components/shadcn";
 import { ShellMenu } from "./components/shell-menu";
@@ -663,14 +669,16 @@ export function bootstrapViewsPage() {
     }
   }
 
-  // loadChanges reads the project's list of changes. It opens a change the
-  // Architect just drafted when the user asked for one (and is not writing
-  // another request), and opens the only change of a project when the user
-  // has chosen nothing yet. Every read makes the Studio read its subject
-  // again.
+  // loadChanges reads the project's list of changes. A new change, or a
+  // newer revision of one, ends the wait for the Architect's reply to the
+  // user's message: the Architect may answer by drafting or revising a
+  // Change Card without a message. It opens a change the Architect just
+  // drafted when the user asked for one (and is not writing another
+  // request), and opens the only change of a project when the user has
+  // chosen nothing yet. Every read makes the Studio read its subject again.
   async function loadChanges(): Promise<boolean> {
     const hadEmptyLoadedList = changeList !== null && changeList.changes.length === 0;
-    const previousIds = new Set((changeList?.changes ?? []).map((c) => c.change_id));
+    const previous = new Map((changeList?.changes ?? []).map((c) => [c.change_id, c]));
     const hadListError = listError !== null;
     const outcome = await runTracked("list_changes", "list_changes", {});
     if (!outcome.ok) {
@@ -688,9 +696,17 @@ export function bootstrapViewsPage() {
     changeList = outcome.result;
     studioReads += 1;
 
-    const newlyCreated = changeList.changes.find((c) => !previousIds.has(c.change_id));
+    const newlyCreated = changeList.changes.find((c) => !previous.has(c.change_id));
+    // A revision is new when the change's newest one (the proposal waiting,
+    // or the revision in force) is neither revision the page knew; adopting
+    // or declining a proposal only moves between revisions it knew.
+    const newlyRevised = changeList.changes.some((c) => {
+      const before = previous.get(c.change_id);
+      const newest = c.proposed_revision ?? c.request_revision;
+      return before !== undefined && newest !== before.request_revision && newest !== before.proposed_revision;
+    });
     if (
-      newlyCreated !== undefined &&
+      (newlyCreated !== undefined || newlyRevised) &&
       awaitingSentMessageId !== null &&
       (awaitingSentRecipient === "guide" || awaitingSentRecipient === "team" || awaitingSentRecipient === null)
     ) {
@@ -957,11 +973,28 @@ export function bootstrapViewsPage() {
     }
   }
 
+  // keepTerminalRoleRelevant shows the Architect's terminal in the drawer
+  // once the agent it showed no longer matters: it has no terminal, is
+  // neither at work nor waiting on the user, and no build is open. The
+  // drawer then lists no tab for that agent, and the Architect's Terminal
+  // button in the Team rail closes the drawer it shows.
+  function keepTerminalRoleRelevant() {
+    if (terminalRole === "guide") {
+      return;
+    }
+    const roleState = teamSnapshot?.roles.find((r) => r.role === terminalRole);
+    const chip = describeRoleChip(roleState, terminalRole, changeList?.changes ?? []);
+    if (!isStudioRoleRelevant(chip, changeList?.open_build !== undefined)) {
+      terminalRole = "guide";
+    }
+  }
+
   // renderRegionsOnce draws the notices, the Studio (or why it is not
   // shown) and the terminal drawer.
   function renderRegionsOnce() {
     const isActive = sessionState === "active" || sessionState === "ended";
     const sessionDisabled = sessionState !== "active";
+    keepTerminalRoleRelevant();
     const showTerminal = isActive && terminalOpen;
     terminalRegionEl.hidden = !showTerminal;
 
