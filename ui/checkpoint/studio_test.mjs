@@ -403,6 +403,60 @@ test("the card's questions of the earlier format keep the change from being agre
   assert.equal(model.cardRevision(head), undefined);
 });
 
+test("before the first change, the welcome says how far the setup and the draft are", () => {
+  const welcome = () => {
+    const subject = fixture("1_empty_welcome");
+    subject.workspace = structuredClone(STUDIO_FIXTURES["7_building_slices"].workspace);
+    subject.workspace.changes = { ...subject.workspace.changes, changes: [], build_queue: [] };
+    delete subject.workspace.changes.open_build;
+    subject.team.roles = [];
+    return subject;
+  };
+  // Nothing under way.
+  assert.equal(model.draftProgress(welcome()), undefined);
+  // The setup's phase comes first.
+  const setup = welcome();
+  setup.workspace.changes.initializing_phase = "Installing the Go toolchain";
+  setup.workspace.changes.draft_state = "editing";
+  assert.deepEqual(model.draftProgress(setup), {
+    label: "Setting up the project",
+    detail: "Installing the Go toolchain",
+    failed: false,
+  });
+  // Then the draft's state.
+  const drafting = welcome();
+  drafting.workspace.changes.draft_state = "evaluating_story";
+  assert.equal(model.draftProgress(drafting).label, "Checking the design");
+  // A failed check says what the evaluation reported, with its details.
+  const failed = welcome();
+  failed.workspace.changes.draft_state = "story_failed";
+  failed.workspace.storyRefresh = {
+    state: "failed",
+    message: "The flow alert_to_rollback names an unknown step.",
+    diagnostic: "design/stories/incidents.go:12: unknown step rollback",
+    draft_folder: ".highbay-draft",
+    stories: [],
+  };
+  assert.deepEqual(model.draftProgress(failed), {
+    label: "Adjusting the design",
+    detail: "The flow alert_to_rollback names an unknown step.",
+    failed: true,
+    diagnostic: "design/stories/incidents.go:12: unknown step rollback",
+  });
+  // Without the evaluation, a failed check still says who resolves it.
+  failed.workspace.storyRefresh = null;
+  assert.deepEqual(model.draftProgress(failed), {
+    label: "Adjusting the design",
+    detail: "The Architect is resolving what the design check found.",
+    failed: true,
+  });
+  // With nothing else known, the Architect at work.
+  const working = welcome();
+  working.workspace = null;
+  working.team.roles = [{ ...STUDIO_FIXTURES["7_building_slices"].team.roles[0], role: "guide", state: "working" }];
+  assert.equal(model.draftProgress(working).label, "Architect working");
+});
+
 test("a build under way says when it cannot go on by itself", () => {
   // Fixture 7 builds three services; its Tester's tests were accepted.
   const building = () => fixture("7_building_slices");
@@ -607,10 +661,10 @@ test("the Tester's tests are said in plain words, and not at all when the build 
 
 test("the Workstreams drawer groups the changes: built, queued in order, waiting, agreed", () => {
   const { workspace } = fixture("7_building_slices");
-  const groups = changesModel.changeGroups(workspace.changes);
+  const groups = changesModel.changeGroups(workspace.changes, workspace.openBuild);
   assert.deepEqual(
-    [groups.building?.changeId, groups.building?.startedAt],
-    ["chg-incidents", "2026-11-29T22:00:00Z"]
+    [groups.building?.changeId, groups.building?.startedAt, groups.building?.passed],
+    ["chg-incidents", "2026-11-29T22:00:00Z", false]
   );
   assert.deepEqual(groups.queued.map((row) => [row.changeId, row.error !== undefined]), [
     ["chg-runbook-links", false],
@@ -625,16 +679,32 @@ test("the Workstreams drawer groups the changes: built, queued in order, waiting
   list.build_queue.unshift({ change_id: "chg-incidents", request_revision: "3".repeat(64) });
   list.build_queue.push({ change_id: "chg-runbook-links", request_revision: "5".repeat(64) });
   list.changes.find((change) => change.change_id === "chg-slo-burn").latest_verification.inputs_current = false;
-  const again = changesModel.changeGroups(list);
+  const again = changesModel.changeGroups(list, null);
   assert.equal(again.building?.changeId, "chg-incidents");
   assert.deepEqual(again.queued.map((row) => row.changeId), ["chg-incidents", "chg-runbook-links", "chg-pager-escalation"]);
   assert.equal(again.agreed[0].verification, "Verified (outdated)");
   // No open build, and a queue naming a change the list lacks.
   delete list.open_build;
   list.build_queue = [{ change_id: "chg-gone", request_revision: "9".repeat(64) }];
-  const bare = changesModel.changeGroups(list);
+  const bare = changesModel.changeGroups(list, null);
   assert.equal(bare.building, undefined);
   assert.deepEqual(bare.queued.map((row) => [row.changeId, row.summary]), [["chg-gone", "chg-gone"]]);
+});
+
+test("the open build waits to be merged once it passed, and only that build", () => {
+  const { workspace } = fixture("8_verified_day2_diff");
+  const passed = changesModel.changeGroups(workspace.changes, workspace.openBuild);
+  assert.deepEqual([passed.building?.changeId, passed.building?.passed], ["chg-day2-span-filter", true]);
+  // Without the open build's state, the page cannot say it passed.
+  assert.equal(changesModel.changeGroups(workspace.changes, null).building?.passed, false);
+  // A build of the same change started again is not the build that passed.
+  const restarted = structuredClone(workspace.openBuild);
+  restarted.build.started_at = "2026-11-30T01:00:00Z";
+  assert.equal(changesModel.changeGroups(workspace.changes, restarted).building?.passed, false);
+  // Nor is another change's build.
+  const other = structuredClone(workspace.openBuild);
+  other.change_id = "chg-status-page";
+  assert.equal(changesModel.changeGroups(workspace.changes, other).building?.passed, false);
 });
 
 test("a queued change moves one place at a time and not past the ends", () => {
@@ -655,6 +725,16 @@ test("a fixture's workspace is checked against the contract", () => {
   extra.workspace.traces = null;
   assert.throws(() => parseStudioFixture("extra", extra), /workspace has unknown parts traces/);
   assert.doesNotThrow(() => parseStudioFixture("seven", fixture("7_building_slices")));
+  // The open build and the draft's evaluation are checked like every part.
+  const build = fixture("7_building_slices");
+  build.workspace.openBuild = { change_id: "chg-incidents" };
+  assert.throws(() => parseStudioFixture("build", build), /workspace.openBuild failed schema validation/);
+  const refresh = fixture("7_building_slices");
+  refresh.workspace.storyRefresh = { state: "drafting" };
+  assert.throws(() => parseStudioFixture("refresh", refresh), /workspace.storyRefresh failed schema validation/);
+  const drafted = fixture("7_building_slices");
+  drafted.workspace.storyRefresh = { state: "running", message: "Evaluating the draft.", draft_folder: ".highbay-draft", stories: [] };
+  assert.doesNotThrow(() => parseStudioFixture("drafted", drafted));
 });
 
 test("a revision proposed for an agreed change is reviewed, not built", () => {

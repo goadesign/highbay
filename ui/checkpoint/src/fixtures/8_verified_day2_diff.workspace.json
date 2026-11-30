@@ -152,5 +152,88 @@
       "kind": "gateway",
       "gateway_addr": "localhost:8090"
     }
-  }
+  },
+  "openBuild": {
+    "build": {
+      "answers": [],
+      "base_generation": 1,
+      "builder": {
+        "branch": "highbay/build-2",
+        "head_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "last_check_at": "2026-11-29T22:14:00Z",
+        "last_check_passed": true,
+        "read": true
+      },
+      "coverage_statements": [
+        {
+          "example_ids": [
+            "check_01"
+          ],
+          "explanation": "Verifies multi-page BoundedResult continuation across 75 spans.",
+          "question_ids": [],
+          "scenario": "auto_triage_and_rollback"
+        }
+      ],
+      "examples": [
+        {
+          "expected_outcome": "All 75 spans paginated across 2 bounded windows before proposing rollback",
+          "id": "check_01",
+          "input_summary": "POST /webhooks/alerts {\"service_slug\":\"checkout\",\"severity\":\"sev2\",\"symptom\":\"75 anomalous error spans\"}",
+          "scenario": "Day-2: Paginate >50 error spans via next_cursor without dropping release tags",
+          "verification_kind": "deterministic"
+        }
+      ],
+      "in_force": true,
+      "request_revision": "4444444444444444444444444444444444444444444444444444444444444444",
+      "required_test_count": 2,
+      "required_tests": [
+        {
+          "flow_key": "auto_triage_and_rollback",
+          "hook": "AutoTriageAndRollback",
+          "scenario": "auto_triage_and_rollback",
+          "story": "Live Incident Response"
+        }
+      ],
+      "slices": [
+        {
+          "base_generation": 1,
+          "branch": "highbay/build-2",
+          "finding_count": 0,
+          "last_check_at": "2026-11-29T22:14:00Z",
+          "last_check_passed": true,
+          "service_key": "intake",
+          "slice_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "state": "checked",
+          "worker_handle": "builder-1"
+        }
+      ],
+      "started_at": "2026-11-29T22:10:00Z",
+      "state": "started",
+      "taking": {
+        "base_in_branch": true,
+        "candidate_branch": "highbay/build-2",
+        "candidate_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "run_id": "run-incidents-002",
+        "state": "passed",
+        "tests": {
+          "branch": "highbay/tests-2",
+          "commit": "cccccccccccccccccccccccccccccccccccccccc",
+          "source": "written_tests"
+        }
+      },
+      "test_writer": {
+        "read": true,
+        "report": 1,
+        "tests": {
+          "checked_at": "2026-11-29T22:12:00Z",
+          "commit": "cccccccccccccccccccccccccccccccccccccccc",
+          "not_judged": "Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.",
+          "state": "accepted"
+        }
+      }
+    },
+    "change_id": "chg-day2-span-filter",
+    "drafted_before_drop": false
+  },
+  "storyRefresh": null
 }

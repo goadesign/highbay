@@ -32,6 +32,7 @@ import {
   type BuildRequest,
   type PrimaryAction,
   type StudioSubject,
+  draftProgress,
   lifecycle,
   openDecisions,
   primaryAction,
@@ -91,9 +92,11 @@ export interface StudioFrameProps {
   // frame runs the bar's other actions itself, with the handlers below.
   onPrimaryAction?: (action: PrimaryAction) => Promise<void> | void;
   // onOpenChange runs when the user opens another change from the
-  // Workstreams drawer, with its ID; onNewChange when they start a new one.
+  // Workstreams drawer, with its ID. onNewChange sends the Architect the
+  // user's request for a new change, written in that drawer; it may return
+  // a promise, and a rejection's message is shown with the request kept.
   onOpenChange?: (changeId: string) => void;
-  onNewChange?: () => void;
+  onNewChange?: (request: string) => Promise<void> | void;
   // onSetBuildQueue, onSetBuildPaused and onDropBuild run the requests of
   // the Workstreams drawer: the queue in its new order, whether the queue is
   // paused, and the change being built with when its build started. Each
@@ -131,8 +134,9 @@ export interface StudioFrameProps {
   onReviewRevision?: (revision: string) => void;
   onAdoptRevision?: (revision: string) => Promise<void> | void;
   onDeclineRevision?: (revision: string) => Promise<void> | void;
-  // onStartChange runs when the user submits the first goal of a project.
-  onStartChange?: (goal: string) => void;
+  // onStartChange sends the first goal of a project to the Architect. It may
+  // return a promise; a rejection's message is shown with the goal kept.
+  onStartChange?: (goal: string) => Promise<void> | void;
   // onAnswerDecision runs when the user answers a decision of the design,
   // with the label of the option chosen or the user's own words. It may
   // return a promise that settles when the server took or refused the
@@ -221,6 +225,9 @@ export function StudioFrame({
   // pressing is true while the request of the bar's button runs; refused
   // holds why the last one did not go through, for the subject it was about.
   const [pressing, setPressing] = useState(false);
+  // newChangeDraft is the request for a new change the user is writing in
+  // the Workstreams drawer, kept while the drawer is closed.
+  const [newChangeDraft, setNewChangeDraft] = useState("");
   const [refused, setRefused] = useState<{ readonly subjectId: string; readonly message: string } | null>(null);
 
   const state = lifecycle(subject);
@@ -484,6 +491,7 @@ export function StudioFrame({
             <div id={workstreamsId} className="studio-drawer-slot">
               <Workstreams
                 changes={subject.workspace?.changes ?? null}
+                openBuild={subject.workspace?.openBuild ?? null}
                 currentChangeId={change?.change_id ?? null}
                 onClose={closeDrawer}
                 onOpenChange={
@@ -494,14 +502,9 @@ export function StudioFrame({
                         onOpenChange(changeId);
                       }
                 }
-                onNewChange={
-                  onNewChange === undefined
-                    ? undefined
-                    : () => {
-                        setOpened(null);
-                        onNewChange();
-                      }
-                }
+                onNewChange={onNewChange}
+                newChangeDraft={newChangeDraft}
+                onNewChangeDraft={setNewChangeDraft}
                 onSetBuildQueue={onSetBuildQueue}
                 onSetBuildPaused={onSetBuildPaused}
                 onDropBuild={onDropBuild}
@@ -544,7 +547,7 @@ export function StudioFrame({
             build={{ onStartBuild, onStartWorkers, onAskArchitect }}
           />
           {welcome ? (
-            <Welcome onStartChange={onStartChange} />
+            <Welcome onStartChange={onStartChange} progress={draftProgress(subject)} />
           ) : (
             <div className="studio-panes">
               {/* Every view shown so far stays on the page, hidden when not

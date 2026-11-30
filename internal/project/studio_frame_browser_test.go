@@ -54,6 +54,9 @@ type (
 		Builds studioFrameBuilds `json:"builds"`
 		// Card is the overview of the Change Card above the views.
 		Card studioFrameCard `json:"card"`
+		// Start is how the Studio starts work: the first goal, a new change,
+		// queuing an agreed change, and the open build once it passed.
+		Start studioFrameStart `json:"start"`
 	}
 
 	// studioFrameChanges reports the frame against a design that changes
@@ -751,6 +754,12 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 	// the earlier format keep the change from being agreed, saying why.
 	t.Run("the Change Card above the views", func(t *testing.T) {
 		checkStudioFrameCard(t, facts.Card)
+	})
+
+	// Work starts from the welcome stage and the Workstreams drawer, and a
+	// refused request keeps what the user wrote.
+	t.Run("how work starts", func(t *testing.T) {
+		checkStudioFrameStart(t, facts.Start)
 	})
 
 	// The page mounts each snapshot of the server over the last one: what

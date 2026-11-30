@@ -79,7 +79,7 @@ const studioProto: StudioProto = {
           projectName="incidents"
           onPrimaryAction={(action) => handed("primary:" + action.kind)}
           onOpenChange={(changeId) => actions.push("open:" + changeId)}
-          onNewChange={() => actions.push("new-change")}
+          onNewChange={(request) => handed("new-change:" + request)}
           onSetBuildQueue={(changeIds) => handed("queue:" + changeIds.join(","))}
           onSetBuildPaused={(paused) => handed("paused:" + paused)}
           onDropBuild={(changeId, startedAt) => handed("drop:" + changeId + ":" + startedAt)}
@@ -95,7 +95,7 @@ const studioProto: StudioProto = {
           onReviewRevision={(revision) => actions.push("review:" + revision)}
           onAdoptRevision={(revision) => handed("adopt:" + revision)}
           onDeclineRevision={(revision) => handed("decline:" + revision)}
-          onStartChange={(goal) => actions.push("start:" + goal)}
+          onStartChange={(goal) => handed("start:" + goal)}
           onAnswerDecision={(decision, answer) => handed("answer:" + decision.key + ":" + answer)}
           onGesture={(gesture) =>
             handed(["gesture", gesture.gesture, gesture.targetKind, gesture.targetKey, gesture.text].join(":"))

@@ -18,6 +18,7 @@ const { DevTools, openTab, navigate, evaluate, setViewport, captureScreenshot } 
 const { expectedSystem, systemView, expectedDoc, designDoc, expectedPreview, previewOption, stageChecks } = require("./studio_view_checks.cjs");
 const { buildChecks } = require("./studio_build_checks.cjs");
 const { cardChecks } = require("./studio_card_checks.cjs");
+const { startChecks } = require("./studio_start_checks.cjs");
 
 const pageSource = path.resolve(__dirname, "..");
 
@@ -688,6 +689,7 @@ async function main() {
   let stage;
   let builds;
   let card;
+  let start;
   try {
     const tab = await openTab(dt);
     // The page follows the system's color scheme: fix it, so that what is
@@ -815,10 +817,11 @@ async function main() {
     stage = await stageChecks(tab, page, (name) => runs.find((run) => run.name === name).text);
     builds = await buildChecks(tab, page, (name) => runs.find((run) => run.name === name).text);
     card = await cardChecks(tab, page, (name) => runs.find((run) => run.name === name).text);
+    start = await startChecks(tab, page, (name) => runs.find((run) => run.name === name).text);
   } finally {
     dt.close();
   }
-  process.stdout.write(JSON.stringify({ cases, changes: changed, stage, builds, card }));
+  process.stdout.write(JSON.stringify({ cases, changes: changed, stage, builds, card, start }));
 }
 
 main().catch((err) => {

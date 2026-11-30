@@ -23,6 +23,7 @@ import type {
   VerificationReviewResult,
   SkepticFindingItem,
   StartBuildRequest,
+  StoryRefreshResult,
   StudioDecisionItem,
   StudioSnapshotResult,
   TeamRoleState,
@@ -49,14 +50,19 @@ export interface StudioSubject {
 // subject: every change with the build queue (list_changes), the live target
 // the Builder started (get_live_target), the verification of the subject's
 // build (review_verification), the Tester's latest findings
-// (get_test_findings), and the model the live target uses
-// (get_model_connection). A part the server has not returned is null.
+// (get_test_findings), the model the live target uses
+// (get_model_connection), the build of the change the list names as the
+// open build (get_build), and the evaluation of the Architect's draft
+// before it became a Change Card (get_story_refresh). A part the server has
+// not returned is null.
 export interface StudioWorkspace {
   readonly changes: ChangeList;
   readonly live: LiveTargetStatus | null;
   readonly verification: VerificationReviewResult | null;
   readonly findings: TestFindings | null;
   readonly model: ModelConnection | null;
+  readonly openBuild: ChangeBuild | null;
+  readonly storyRefresh: StoryRefreshResult | null;
 }
 
 // Lifecycle names where the work on the subject stands. The Studio shows a
@@ -461,6 +467,61 @@ export function cardRevision(subject: StudioSubject): CardRevision | undefined {
     examples: shown.examples,
     ...(shown.ambiguities === undefined ? {} : { ambiguities: shown.ambiguities }),
   };
+}
+
+// DraftProgress says, before the first change exists, how far the project's
+// setup and the Architect's first draft are: a short label, a sentence, and
+// whether the draft's check failed, with what the check reported.
+export interface DraftProgress {
+  readonly label: string;
+  readonly detail: string;
+  readonly failed: boolean;
+  readonly diagnostic?: string;
+}
+
+// draftProgress returns how far the setup and the first draft are, from the
+// list of changes (the setup's phase, the draft's state), the evaluation of
+// the draft, and whether the Architect is at work; undefined when nothing
+// is under way.
+export function draftProgress(subject: StudioSubject): DraftProgress | undefined {
+  const changes = subject.workspace?.changes;
+  if (changes?.initializing_phase !== undefined) {
+    return { label: "Setting up the project", detail: changes.initializing_phase, failed: false };
+  }
+  switch (changes?.draft_state) {
+    case "initialized":
+      return {
+        label: "Project ready",
+        detail: "The starter is set up. The Architect is drafting the first design.",
+        failed: false,
+      };
+    case "editing":
+      return {
+        label: "Drafting the design",
+        detail: "The Architect is designing the flows, the examples and the service contracts.",
+        failed: false,
+      };
+    case "evaluating_story":
+      return {
+        label: "Checking the design",
+        detail: "Highbay checks the flows and the service contracts before showing the design.",
+        failed: false,
+      };
+    case "story_ready":
+      return { label: "Finishing", detail: "The design check passed. The change is being saved.", failed: false };
+    case "story_failed": {
+      const refresh = subject.workspace?.storyRefresh;
+      const progress = {
+        label: "Adjusting the design",
+        detail: refresh?.message ?? "The Architect is resolving what the design check found.",
+        failed: true,
+      };
+      return refresh?.diagnostic === undefined ? progress : { ...progress, diagnostic: refresh.diagnostic };
+    }
+  }
+  return architectWorking(subject.team)
+    ? { label: "Architect working", detail: "The Architect is reading the project and preparing the first design.", failed: false }
+    : undefined;
 }
 
 // queuePlace returns where the change on screen stands in the build queue,

@@ -271,6 +271,36 @@
   overflow-wrap: anywhere;
 }
 
+/* The request for a new change, written in the Workstreams drawer. */
+.studio-new-change-form {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0 0 0.75rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.875rem;
+}
+
+/* How far the project's setup and the Architect's first draft are. */
+.studio-welcome-progress {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.studio-welcome-progress[data-failed="true"] {
+  border-color: var(--warning);
+  background: var(--warning-soft);
+}
+
+.studio-welcome-diagnostic {
+  max-height: 12rem;
+  margin: 0.3rem 0 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: 0.8rem;
+}
+
 /* What the Change Card says about the revision on screen, folded into the
    summary line above the views. */
 .studio-change-overview {

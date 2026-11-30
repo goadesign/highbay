@@ -5,7 +5,8 @@
 // verification, the Tester's findings and the model) when the page has
 // it. The recorded part and the workspace are kept in separate files
 // (<name>.json and <name>.workspace.json); whoever reads a fixture joins
-// them under "workspace", null when the fixture has no workspace file. The fixture set (index.ts) and the Studio test page both read
+// them under "workspace", null when the fixture has no workspace file. The
+// fixture set (index.ts) and the Studio test page both read
 // fixtures through here, so a fixture that drifts from the contract fails
 // the same way everywhere.
 
@@ -20,6 +21,7 @@ import {
   isLiveTargetStatus,
   isModelConnection,
   isPlainObject,
+  isStoryRefreshResult,
   isStudioSnapshotResult,
   isTeamSnapshot,
   isTestFindings,
@@ -66,7 +68,15 @@ export function parseStudioFixture(name: string, raw: unknown): StudioLifecycleF
 }
 
 // WORKSPACE_PARTS are the parts of a fixture's workspace.
-const WORKSPACE_PARTS: ReadonlySet<string> = new Set(["changes", "live", "verification", "findings", "model"]);
+const WORKSPACE_PARTS: ReadonlySet<string> = new Set([
+  "changes",
+  "live",
+  "verification",
+  "findings",
+  "model",
+  "openBuild",
+  "storyRefresh",
+]);
 
 // parseWorkspace returns raw as a workspace, or throws naming the part that
 // does not match the contract or that the workspace does not have.
@@ -78,7 +88,7 @@ function parseWorkspace(name: string, raw: unknown): StudioWorkspace {
   if (unknown.length > 0) {
     throw new Error(`Invalid Studio fixture ${name}: workspace has unknown parts ${unknown.join(", ")}`);
   }
-  const { changes, live, verification, findings, model } = raw;
+  const { changes, live, verification, findings, model, openBuild, storyRefresh } = raw;
   if (!isChangeList(changes)) {
     throw new Error(`Invalid Studio fixture ${name}: workspace.changes failed schema validation`);
   }
@@ -94,5 +104,11 @@ function parseWorkspace(name: string, raw: unknown): StudioWorkspace {
   if (model !== null && !isModelConnection(model)) {
     throw new Error(`Invalid Studio fixture ${name}: workspace.model failed schema validation`);
   }
-  return { changes, live, verification, findings, model };
+  if (openBuild !== null && !isChangeBuild(openBuild)) {
+    throw new Error(`Invalid Studio fixture ${name}: workspace.openBuild failed schema validation`);
+  }
+  if (storyRefresh !== null && !isStoryRefreshResult(storyRefresh)) {
+    throw new Error(`Invalid Studio fixture ${name}: workspace.storyRefresh failed schema validation`);
+  }
+  return { changes, live, verification, findings, model, openBuild, storyRefresh };
 }
