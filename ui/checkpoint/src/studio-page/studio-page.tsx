@@ -121,19 +121,23 @@ export function StudioPage(props: StudioPageProps) {
 
   if (loaded === null || loaded.key !== key) {
     return (
-      <p className="studio-page-status" role="status">
-        Loading the design…
-      </p>
+      <PageFrame projectName={props.projectName} menu={props.menu} rail={props.rail}>
+        <p className="studio-page-status" role="status">
+          Loading the design…
+        </p>
+      </PageFrame>
     );
   }
   if (!loaded.read.ok) {
     return (
-      <div className="studio-page-status" role="alert">
-        <p>The design could not be read: {loaded.read.message}</p>
-        <button type="button" className="highbay-btn" onClick={() => void read()}>
-          Retry
-        </button>
-      </div>
+      <PageFrame projectName={props.projectName} menu={props.menu} rail={props.rail}>
+        <div className="studio-page-status" role="alert">
+          <p>The design could not be read: {loaded.read.message}</p>
+          <button type="button" className="highbay-btn" onClick={() => void read()}>
+            Retry
+          </button>
+        </div>
+      </PageFrame>
     );
   }
   // The list of changes and the team are always the page's current reads.
@@ -270,6 +274,43 @@ export function StudioPage(props: StudioPageProps) {
         }}
       />
     </>
+  );
+}
+
+// PageFrame keeps the page's own parts in reach while the Studio cannot show
+// its subject (it is read, or it could not be read): the bar with the
+// project's name and the page's menu, and the conversation with the
+// Architect, who can repair a design that does not read.
+function PageFrame({
+  projectName,
+  menu,
+  rail,
+  children,
+}: {
+  projectName: string;
+  menu?: React.ReactNode;
+  rail?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="studio studio-page-frame" data-rail="open">
+      <header className="studio-bar" aria-label="Studio">
+        <div className="studio-bar-identity">
+          <h1 className="studio-title">{projectName}</h1>
+        </div>
+        <div className="studio-bar-end">{menu}</div>
+      </header>
+      <div className="studio-body">
+        <main className="studio-stage" aria-label="Design">
+          {children}
+        </main>
+        {rail !== undefined && (
+          <aside className="studio-rail" aria-label="Team">
+            <div className="studio-rail-conversation">{rail}</div>
+          </aside>
+        )}
+      </div>
+    </div>
   );
 }
 

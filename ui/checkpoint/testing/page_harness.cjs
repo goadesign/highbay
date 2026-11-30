@@ -147,6 +147,14 @@ async function openPage(origin, { link, hidden, storage, historyState, historyEn
       // jsdom has no scroll layout; the native browser owner proves visibility.
       win.HTMLElement.prototype.scrollIntoView = () => {};
       win.HTMLCanvasElement.prototype.getContext = () => null;
+      // jsdom measures nothing, so nothing resizes: the Studio keeps the
+      // width it read when it mounted (none), and the real browser owns
+      // layout evidence.
+      win.ResizeObserver = class ResizeObserver {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      };
       win.TextEncoder = TextEncoder;
       win.TextDecoder = TextDecoder;
       Object.defineProperty(win.document, "hidden", { configurable: true, get: () => isHidden });
