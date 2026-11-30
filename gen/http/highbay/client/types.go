@@ -405,8 +405,8 @@ type SaveDiagramLayoutRequestBody struct {
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 	// C4 view key.
 	ViewKey string `form:"view_key" json:"view_key" xml:"view_key"`
-	// JSON-serialized SavedLayout object for view_key as reported by ModelViewer
-	// onSaveLayout.
+	// JSON-serialized ViewLayout object for view_key (element coordinates, edge
+	// bend points, and deleted flags) as reported by ModelViewer onSaveLayout.
 	ViewLayoutJSON string `form:"view_layout_json" json:"view_layout_json" xml:"view_layout_json"`
 }
 
@@ -1819,9 +1819,6 @@ type GetStudioSnapshotResponseBody struct {
 	// True when the latest draft evaluation failed and the canvas retains the last
 	// valid twin.
 	Stale *bool `form:"stale,omitempty" json:"stale,omitempty" xml:"stale,omitempty"`
-	// 1-click error summary when refresh_state is failed or
-	// succeeded_with_diagnostics.
-	DiagnosticBanner *string `form:"diagnostic_banner,omitempty" json:"diagnostic_banner,omitempty" xml:"diagnostic_banner,omitempty"`
 	// Structured 4-layer evaluation diagnostics.
 	Diagnostics []*StudioDesignDiagnosticItemResponseBody `form:"diagnostics,omitempty" json:"diagnostics,omitempty" xml:"diagnostics,omitempty"`
 	// Generated goa.design/model JSON string consumed directly by ModelViewer.
@@ -1843,6 +1840,8 @@ type GetStudioSnapshotResponseBody struct {
 	SkepticStatus *string `form:"skeptic_status,omitempty" json:"skeptic_status,omitempty" xml:"skeptic_status,omitempty"`
 	// Server-owned Skeptic findings.
 	SkepticFindings []*SkepticFindingItemResponseBody `form:"skeptic_findings,omitempty" json:"skeptic_findings,omitempty" xml:"skeptic_findings,omitempty"`
+	// Server-evaluated Agreement gate readiness when subject_kind is proposal.
+	Agreement *StudioAgreementReadinessResponseBody `form:"agreement,omitempty" json:"agreement,omitempty" xml:"agreement,omitempty"`
 	// Compiled Step-through TraceTicks across Flows, Branches, and Examples.
 	TraceTicks []*TraceTickItemResponseBody `form:"trace_ticks,omitempty" json:"trace_ticks,omitempty" xml:"trace_ticks,omitempty"`
 	// Per-service Contract Sheet summaries.
@@ -1874,9 +1873,6 @@ type AnswerDecisionResponseBody struct {
 	// True when the latest draft evaluation failed and the canvas retains the last
 	// valid twin.
 	Stale *bool `form:"stale,omitempty" json:"stale,omitempty" xml:"stale,omitempty"`
-	// 1-click error summary when refresh_state is failed or
-	// succeeded_with_diagnostics.
-	DiagnosticBanner *string `form:"diagnostic_banner,omitempty" json:"diagnostic_banner,omitempty" xml:"diagnostic_banner,omitempty"`
 	// Structured 4-layer evaluation diagnostics.
 	Diagnostics []*StudioDesignDiagnosticItemResponseBody `form:"diagnostics,omitempty" json:"diagnostics,omitempty" xml:"diagnostics,omitempty"`
 	// Generated goa.design/model JSON string consumed directly by ModelViewer.
@@ -1898,6 +1894,8 @@ type AnswerDecisionResponseBody struct {
 	SkepticStatus *string `form:"skeptic_status,omitempty" json:"skeptic_status,omitempty" xml:"skeptic_status,omitempty"`
 	// Server-owned Skeptic findings.
 	SkepticFindings []*SkepticFindingItemResponseBody `form:"skeptic_findings,omitempty" json:"skeptic_findings,omitempty" xml:"skeptic_findings,omitempty"`
+	// Server-evaluated Agreement gate readiness when subject_kind is proposal.
+	Agreement *StudioAgreementReadinessResponseBody `form:"agreement,omitempty" json:"agreement,omitempty" xml:"agreement,omitempty"`
 	// Compiled Step-through TraceTicks across Flows, Branches, and Examples.
 	TraceTicks []*TraceTickItemResponseBody `form:"trace_ticks,omitempty" json:"trace_ticks,omitempty" xml:"trace_ticks,omitempty"`
 	// Per-service Contract Sheet summaries.
@@ -7716,6 +7714,9 @@ type StudioDesignDiagnosticItemResponseBody struct {
 	File *string `form:"file,omitempty" json:"file,omitempty" xml:"file,omitempty"`
 	// 1-based line number when known.
 	Line *int `form:"line,omitempty" json:"line,omitempty" xml:"line,omitempty"`
+	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
+	// flow-scoped binding.
+	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
 	// Referenced service, edge, decision, or @symbol key.
 	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
 	// Plain-English explanation and fix guidance.
@@ -7925,6 +7926,30 @@ type DecisionAnswerStateItemResponseBody struct {
 	// Later Decision key or gesture description that modified those keys after
 	// verified_at_revision.
 	SupersededBy *string `form:"superseded_by,omitempty" json:"superseded_by,omitempty" xml:"superseded_by,omitempty"`
+}
+
+// StudioAgreementReadinessResponseBody is used to define fields on response
+// body types.
+type StudioAgreementReadinessResponseBody struct {
+	// ready when Agree & Build is enabled; skeptic_running when only Skeptic
+	// review is pending/running (Agree without review is enabled); blocked when
+	// non-waivable blockers remain.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Ordered conditions blocking Agreement (or the single skeptic_running item
+	// when state is skeptic_running).
+	Blockers []*StudioAgreementBlockerItemResponseBody `form:"blockers,omitempty" json:"blockers,omitempty" xml:"blockers,omitempty"`
+}
+
+// StudioAgreementBlockerItemResponseBody is used to define fields on response
+// body types.
+type StudioAgreementBlockerItemResponseBody struct {
+	// Blocker category.
+	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
+	// Decision key, Skeptic finding ID, service key, or diagnostic target key when
+	// applicable.
+	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
+	// Plain-English explanation of what needs attention before Agreement.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
 // TraceTickItemResponseBody is used to define fields on response body types.
@@ -18220,7 +18245,6 @@ func NewGetStudioSnapshotResultOK(body *GetStudioSnapshotResponseBody) *highbay.
 		HeadVerified:        *body.HeadVerified,
 		RefreshState:        *body.RefreshState,
 		Stale:               *body.Stale,
-		DiagnosticBanner:    body.DiagnosticBanner,
 		ModelJSON:           *body.ModelJSON,
 		LayoutJSON:          *body.LayoutJSON,
 		BaselineLayoutDirty: *body.BaselineLayoutDirty,
@@ -18273,6 +18297,9 @@ func NewGetStudioSnapshotResultOK(body *GetStudioSnapshotResponseBody) *highbay.
 			continue
 		}
 		v.SkepticFindings[i] = unmarshalSkepticFindingItemResponseBodyToHighbaySkepticFindingItem(val)
+	}
+	if body.Agreement != nil {
+		v.Agreement = unmarshalStudioAgreementReadinessResponseBodyToHighbayStudioAgreementReadiness(body.Agreement)
 	}
 	v.TraceTicks = make([]*highbay.TraceTickItem, len(body.TraceTicks))
 	for i, val := range body.TraceTicks {
@@ -18367,7 +18394,6 @@ func NewAnswerDecisionStudioSnapshotResultOK(body *AnswerDecisionResponseBody) *
 		HeadVerified:        *body.HeadVerified,
 		RefreshState:        *body.RefreshState,
 		Stale:               *body.Stale,
-		DiagnosticBanner:    body.DiagnosticBanner,
 		ModelJSON:           *body.ModelJSON,
 		LayoutJSON:          *body.LayoutJSON,
 		BaselineLayoutDirty: *body.BaselineLayoutDirty,
@@ -18420,6 +18446,9 @@ func NewAnswerDecisionStudioSnapshotResultOK(body *AnswerDecisionResponseBody) *
 			continue
 		}
 		v.SkepticFindings[i] = unmarshalSkepticFindingItemResponseBodyToHighbaySkepticFindingItem(val)
+	}
+	if body.Agreement != nil {
+		v.Agreement = unmarshalStudioAgreementReadinessResponseBodyToHighbayStudioAgreementReadiness(body.Agreement)
 	}
 	v.TraceTicks = make([]*highbay.TraceTickItem, len(body.TraceTicks))
 	for i, val := range body.TraceTicks {
@@ -21004,6 +21033,11 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 			}
 		}
 	}
+	if body.Agreement != nil {
+		if err2 := validateStudioAgreementReadinessResponseBody(body.Agreement, "body.agreement"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	for _, e := range body.TraceTicks {
 		if e != nil {
 			if err2 := validateTraceTickItemResponseBody(e, "body.trace_ticks[*]"); err2 != nil {
@@ -21155,6 +21189,11 @@ func ValidateAnswerDecisionResponseBody(body *AnswerDecisionResponseBody) (err e
 			if err2 := validateSkepticFindingItemResponseBody(e, "body.skeptic_findings[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if body.Agreement != nil {
+		if err2 := validateStudioAgreementReadinessResponseBody(body.Agreement, "body.agreement"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	for _, e := range body.TraceTicks {
@@ -31384,6 +31423,11 @@ func ValidateStudioDesignDiagnosticItemResponseBody(body *StudioDesignDiagnostic
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.line", *body.Line, 1, true))
 		}
 	}
+	if body.FlowKey != nil {
+		if utf8.RuneCountInString(*body.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *body.FlowKey, utf8.RuneCountInString(*body.FlowKey), 1, true))
+		}
+	}
 	if body.Message != nil {
 		if utf8.RuneCountInString(*body.Message) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.message", *body.Message, utf8.RuneCountInString(*body.Message), 1, true))
@@ -31410,6 +31454,11 @@ func validateStudioDesignDiagnosticItemResponseBody(body *StudioDesignDiagnostic
 	if body.Line != nil {
 		if *body.Line < 1 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".line", *body.Line, 1, true))
+		}
+	}
+	if body.FlowKey != nil {
+		if utf8.RuneCountInString(*body.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".flow_key", *body.FlowKey, utf8.RuneCountInString(*body.FlowKey), 1, true))
 		}
 	}
 	if body.Message != nil {
@@ -32238,6 +32287,99 @@ func validateDecisionAnswerStateItemResponseBody(body *DecisionAnswerStateItemRe
 	if body.Status != nil {
 		if !(*body.Status == "confirmed" || *body.Status == "draft" || *body.Status == "pending_architect" || *body.Status == "options_updated" || *body.Status == "superseded") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".status", *body.Status, []any{"confirmed", "draft", "pending_architect", "options_updated", "superseded"}))
+		}
+	}
+	return
+}
+
+// ValidateStudioAgreementReadinessResponseBody runs the validations defined on
+// StudioAgreementReadiness
+func ValidateStudioAgreementReadinessResponseBody(body *StudioAgreementReadinessResponseBody) (err error) {
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.Blockers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("blockers", "body"))
+	}
+	if body.State != nil {
+		if !(*body.State == "ready" || *body.State == "skeptic_running" || *body.State == "blocked") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"ready", "skeptic_running", "blocked"}))
+		}
+	}
+	for _, e := range body.Blockers {
+		if e != nil {
+			if err2 := validateStudioAgreementBlockerItemResponseBody(e, "body.blockers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateStudioAgreementReadinessResponseBody checks StudioAgreementReadiness
+// and reports errors using the path supplied by its caller
+func validateStudioAgreementReadinessResponseBody(body *StudioAgreementReadinessResponseBody, path string) (err error) {
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
+	}
+	if body.Blockers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("blockers", path))
+	}
+	if body.State != nil {
+		if !(*body.State == "ready" || *body.State == "skeptic_running" || *body.State == "blocked") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"ready", "skeptic_running", "blocked"}))
+		}
+	}
+	for _, e := range body.Blockers {
+		if e != nil {
+			if err2 := validateStudioAgreementBlockerItemResponseBody(e, path+".blockers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateStudioAgreementBlockerItemResponseBody runs the validations defined
+// on StudioAgreementBlockerItem
+func ValidateStudioAgreementBlockerItemResponseBody(body *StudioAgreementBlockerItemResponseBody) (err error) {
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Kind != nil {
+		if !(*body.Kind == "evaluation_not_run" || *body.Kind == "evaluation_failed" || *body.Kind == "diagnostic" || *body.Kind == "missing_specification" || *body.Kind == "missing_flow_or_example" || *body.Kind == "decision" || *body.Kind == "review_note" || *body.Kind == "skeptic_running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"evaluation_not_run", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "skeptic_running"}))
+		}
+	}
+	if body.Message != nil {
+		if utf8.RuneCountInString(*body.Message) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.message", *body.Message, utf8.RuneCountInString(*body.Message), 1, true))
+		}
+	}
+	return
+}
+
+// validateStudioAgreementBlockerItemResponseBody checks
+// StudioAgreementBlockerItem and reports errors using the path supplied by its
+// caller
+func validateStudioAgreementBlockerItemResponseBody(body *StudioAgreementBlockerItemResponseBody, path string) (err error) {
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", path))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", path))
+	}
+	if body.Kind != nil {
+		if !(*body.Kind == "evaluation_not_run" || *body.Kind == "evaluation_failed" || *body.Kind == "diagnostic" || *body.Kind == "missing_specification" || *body.Kind == "missing_flow_or_example" || *body.Kind == "decision" || *body.Kind == "review_note" || *body.Kind == "skeptic_running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"evaluation_not_run", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "skeptic_running"}))
+		}
+	}
+	if body.Message != nil {
+		if utf8.RuneCountInString(*body.Message) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".message", *body.Message, utf8.RuneCountInString(*body.Message), 1, true))
 		}
 	}
 	return

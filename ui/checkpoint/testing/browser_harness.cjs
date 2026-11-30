@@ -1065,7 +1065,14 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error((err && err.stack) || err);
-  process.exit(1);
-});
+// The Studio frame harness (studio_frame_harness.cjs) drives the browser with
+// the same DevTools helpers; the scenarios above run only when this file is
+// the script node was started with.
+module.exports = { DevTools, openTab, navigate, evaluate, setViewport, captureScreenshot };
+
+if (require.main === module) {
+  main().catch((err) => {
+    console.error((err && err.stack) || err);
+    process.exit(1);
+  });
+}

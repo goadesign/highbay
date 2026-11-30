@@ -210,6 +210,7 @@ var StudioDesignDiagnosticItem = Type("StudioDesignDiagnosticItem", func() {
 	})
 	Attribute("file", String, "Repository-relative file path when known.")
 	Attribute("line", Int, "1-based line number when known.", func() { Minimum(1) })
+	Attribute("flow_key", String, "Enclosing Story Flow key when the diagnostic belongs to a Flow step or flow-scoped binding.", func() { MinLength(1) })
 	Attribute("target_key", String, "Referenced service, edge, decision, or @symbol key.")
 	Attribute("message", String, "Plain-English explanation and fix guidance.", func() { MinLength(1) })
 	Required("code", "message")
@@ -378,6 +379,36 @@ var DecisionAnswerStateItem = Type("DecisionAnswerStateItem", func() {
 	Required("decision_key", "answer", "seen_revision", "status")
 })
 
+// StudioAgreementBlockerItem describes one condition currently preventing or awaiting Agreement on a proposal revision.
+var StudioAgreementBlockerItem = Type("StudioAgreementBlockerItem", func() {
+	Description("One server-evaluated condition blocking Agreement (or awaiting an in-progress Skeptic pass) on a proposed Studio revision.")
+	Attribute("kind", String, "Blocker category.", func() {
+		Enum(
+			"evaluation_not_run",
+			"evaluation_failed",
+			"diagnostic",
+			"missing_specification",
+			"missing_flow_or_example",
+			"decision",
+			"review_note",
+			"skeptic_running",
+		)
+	})
+	Attribute("target_key", String, "Decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.")
+	Attribute("message", String, "Plain-English explanation of what needs attention before Agreement.", func() { MinLength(1) })
+	Required("kind", "message")
+})
+
+// StudioAgreementReadiness reports the server's canonical Agreement gate verdict for a proposal revision.
+var StudioAgreementReadiness = Type("StudioAgreementReadiness", func() {
+	Description("Server-evaluated Agreement readiness for a proposed Studio revision so the browser never duplicates ConfirmIntent's gate rules.")
+	Attribute("state", String, "ready when Agree & Build is enabled; skeptic_running when only Skeptic review is pending/running (Agree without review is enabled); blocked when non-waivable blockers remain.", func() {
+		Enum("ready", "skeptic_running", "blocked")
+	})
+	Attribute("blockers", ArrayOf(StudioAgreementBlockerItem), "Ordered conditions blocking Agreement (or the single skeptic_running item when state is skeptic_running).")
+	Required("state", "blockers")
+})
+
 // StudioSnapshotResult is the complete live twin payload rendered by the System Studio.
 var StudioSnapshotResult = Type("StudioSnapshotResult", func() {
 	Description("Complete 4-layer System Studio snapshot for repository HEAD, an active Change Card revision, or a waiting proposed revision.")
@@ -392,7 +423,6 @@ var StudioSnapshotResult = Type("StudioSnapshotResult", func() {
 		Enum("none", "running", "succeeded", "succeeded_with_diagnostics", "failed")
 	})
 	Attribute("stale", Boolean, "True when the latest draft evaluation failed and the canvas retains the last valid twin.")
-	Attribute("diagnostic_banner", String, "1-click error summary when refresh_state is failed or succeeded_with_diagnostics.")
 	Attribute("diagnostics", ArrayOf(StudioDesignDiagnosticItem), "Structured 4-layer evaluation diagnostics.")
 	Attribute("model_json", String, "Generated goa.design/model JSON string consumed directly by ModelViewer.")
 	Attribute("layout_json", String, "Merged diagram layout JSON string keyed by viewKey -> elementKey.")
@@ -405,6 +435,7 @@ var StudioSnapshotResult = Type("StudioSnapshotResult", func() {
 		Enum("pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run")
 	})
 	Attribute("skeptic_findings", ArrayOf(SkepticFindingItem), "Server-owned Skeptic findings.")
+	Attribute("agreement", StudioAgreementReadiness, "Server-evaluated Agreement gate readiness when subject_kind is proposal.")
 	Attribute("trace_ticks", ArrayOf(TraceTickItem), "Compiled Step-through TraceTicks across Flows, Branches, and Examples.")
 	Attribute("service_contracts", ArrayOf(StudioServiceContractItem), "Per-service Contract Sheet summaries.")
 	Attribute("pulse_streams", ArrayOf(StudioPulseStreamItem), "Declared Pulse event streams.")
@@ -493,8 +524,9 @@ var SaveDiagramLayoutPayload = Type("SaveDiagramLayoutPayload", func() {
 	Description("Save the C4 view layout JSON object (node positions, relationship bend-point routes, and deleted-route flags) for view_key into the Change Card's layout map (when change_id is set) or baseline_layout.json (when viewing repository HEAD).")
 	Attribute("change_id", String, "Optional Change Card ID; omit when modifying layout on repository HEAD.")
 	Attribute("view_key", String, "C4 view key.", func() { MinLength(1) })
-	Attribute("view_layout_json", String, "JSON-serialized SavedLayout object for view_key as reported by ModelViewer onSaveLayout.", func() {
+	Attribute("view_layout_json", String, "JSON-serialized ViewLayout object for view_key (element coordinates, edge bend points, and deleted flags) as reported by ModelViewer onSaveLayout.", func() {
 		MinLength(2)
+		MaxLength(1048576)
 	})
 	Required("view_key", "view_layout_json")
 })
