@@ -21,6 +21,7 @@ import type {
   TeamMessage,
   TeamRoleState,
   TeamSnapshot,
+  VerificationReviewResult,
 } from "../types";
 import { StudioFrame, type StudioFrameProps } from "../studio/studio-frame";
 import type { PrimaryAction, StudioSubject } from "../studio/studio-model";
@@ -96,6 +97,9 @@ export function StudioPage(props: StudioPageProps) {
   // stays on screen. failed says why the last read failed, for its key.
   const [loaded, setLoaded] = useState<{ readonly key: string; readonly subject: StudioSubject } | null>(null);
   const [failed, setFailed] = useState<{ readonly key: string; readonly message: string } | null>(null);
+  // reading is true while a read of the selection runs: the Studio keeps
+  // showing what it read before, and landing the change waits for the read.
+  const [reading, setReading] = useState(false);
   const [notice, setNotice] = useState<string | undefined>(undefined);
   const reads = useRef<AbortController | null>(null);
   const key = selectionKey(selection);
@@ -111,12 +115,14 @@ export function StudioPage(props: StudioPageProps) {
     reads.current?.abort();
     const controller = new AbortController();
     reads.current = controller;
+    setReading(true);
     const named: StudioSelection =
       selectedRevision === undefined ? { changeId: selectedId } : { changeId: selectedId, revision: selectedRevision };
     const result = await loadSubject(send, named, current.current.changes, current.current.team, controller.signal);
     if (controller.signal.aborted || (!result.ok && result.kind === "aborted")) {
       return;
     }
+    setReading(false);
     if (result.ok) {
       setLoaded({ key: selectionKey(named), subject: result.subject });
       setFailed(null);
@@ -129,6 +135,19 @@ export function StudioPage(props: StudioPageProps) {
     void read();
   }, [read, version]);
   useEffect(() => () => reads.current?.abort(), []);
+  // readRun reads the review of a verification run the user chose. It stays
+  // the same function while the transport does, so the sheet reads a run's
+  // review once per choice.
+  const readRun = useCallback(
+    async (runId: string): Promise<VerificationReviewResult> => {
+      const outcome = await send("review_verification", { run_id: runId });
+      if (!outcome.ok) {
+        throw new Error(outcome.message);
+      }
+      return outcome.result;
+    },
+    [send]
+  );
   const { onShown } = props;
   const shownChange = loaded === null ? null : loaded.subject.change;
   useEffect(() => {
@@ -168,6 +187,7 @@ export function StudioPage(props: StudioPageProps) {
   };
   const changeId = subject.change?.change_id;
   const stale = failure !== undefined || !props.following;
+
 
   // run sends one request, rejects with the server's message when it is
   // refused, and reads everything again when it is taken.
@@ -300,6 +320,8 @@ export function StudioPage(props: StudioPageProps) {
         railMaximized={props.railMaximized}
         onOpenChange={(id) => onSelect({ changeId: id })}
         onRefreshEvidence={() => read()}
+        checking={reading}
+        onReadRun={readRun}
         onReviewRevision={(revision) => {
           if (changeId !== undefined) {
             onSelect(revision === subject.change?.request_revision ? { changeId } : { changeId, revision });

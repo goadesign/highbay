@@ -6,6 +6,7 @@ package controlplane
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,9 +21,59 @@ import (
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
-// TestViewsPageApprovesAndMergesPassedResult verifies the inline Verification
-// results and single "Approve & Merge into <branch>" flow, plus merge-retry
-// recovery when approval succeeds before a Git merge refusal.
+// studioLandingScriptHelpers defines the JavaScript the landing tests share:
+// the bar's button and the evidence sheet's land button for a change, the
+// page's refusal of a read, and waiting until no read but the wait for
+// changes runs.
+const studioLandingScriptHelpers = `
+function bar(page, changeId) {
+  return page.$('.studio[data-subject="' + changeId + '"] .studio-primary');
+}
+function land(page) {
+  return page.$(".studio-evidence .studio-evidence-land");
+}
+function readRefusal(page) {
+  return page.$$(".studio-page-lines [role=alert]").find((el) => el.textContent.includes("could not be read"));
+}
+async function settled(page) {
+  await until(
+    () => page.requests.every((r) => r.path === "/change-updates" || r.status !== undefined || r.aborted),
+    "the page's reads did not settle"
+  );
+}
+`
+
+// matchStoredTests records that runID ran the tests the stored verification
+// settings select now, as every run the server accepts under those settings
+// does, so that the run's inputs are current.
+func matchStoredTests(t *testing.T, cp *ControlPlane, runID string) {
+	t.Helper()
+	stored, ok := cp.verifier.(storedVerification)
+	require.True(t, ok, "the control plane does not verify with stored settings")
+	editVerificationRequest(t, cp.runsDir, runID, func(req *verifyrun.Request) {
+		req.Plan.SuiteRepo = stored.cfg.Plan.SuiteRepo
+		req.Plan.SuiteCommit = stored.cfg.Plan.SuiteCommit
+		req.Plan.SuiteModule = stored.cfg.Plan.SuiteModule
+		req.Plan.SuiteCommand = stored.cfg.Plan.SuiteCommand
+	})
+}
+
+// touchChangeList changes the list's version by recording a new evaluation
+// of the owner's draft, as the Architect's next draft would, so that the page
+// reads what it shows again. Each call records a distinct evaluation.
+func touchChangeList(t *testing.T, cp *ControlPlane, counter *int) {
+	t.Helper()
+	*counter++
+	seedStudioRefreshOp(t, cp, pageOwner, fmt.Sprintf("%032x", *counter), fmt.Sprintf("touch-%d", *counter), baseStudioSystemEval())
+}
+
+// TestViewsPageApprovesAndMergesPassedResult verifies landing a passed build
+// from the Studio: the bar's Approve & Merge opens the evidence, whose single
+// "Approve and merge into <branch>" sends the passed run's report; and, when
+// Git refuses the merge after the approval is recorded, Merge into the branch
+// lands it once the folder is clean. While the page reads the review again,
+// Merge waits; when that read fails, the Studio offers no landing until Retry
+// reads it.
 func TestViewsPageApprovesAndMergesPassedResult(t *testing.T) {
 	spec := reportSpec{
 		SuiteID:     "orders_acceptance",
@@ -54,6 +105,7 @@ func TestViewsPageApprovesAndMergesPassedResult(t *testing.T) {
 		require.True(t, found)
 		commit := commitBuilderCandidateFixture(t, cp, confirmed)
 		writeListedRunAt(t, cp.runsDir, pageOwner, confirmed, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", savedBuild.StartedAt.Add(time.Second), true, commit)
+		matchStoredTests(t, cp, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
 		runOut, err := cp.GetVerification(user, &genhighbay.GetVerificationPayload{RunID: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"})
 		require.NoError(t, err)
 		completed, ok := runOut.State.AsCompleted()
@@ -68,29 +120,25 @@ func TestViewsPageApprovesAndMergesPassedResult(t *testing.T) {
 			"digest":    loadedReport.Digest,
 			"revision":  confirmed.RequestRevision,
 			"candidate": commit,
-		}, viewsPageScriptHelpers+`
+		}, viewsPageScriptHelpers+studioLandingScriptHelpers+`
 const page = await openPage(origin, { link: input.link });
-await until(
-  () => page.$("#highbay-approve-and-merge") && !page.$("#highbay-approve-and-merge").disabled,
-  "passed build did not enable Approve & Merge"
-);
+await until(() => bar(page, "chg-approve-merge")?.textContent === "Approve & Merge…", "passed build did not offer Approve & Merge");
+bar(page, "chg-approve-merge").click();
+await until(() => land(page) && !land(page).disabled, "the evidence did not offer to approve and merge the passed build");
 expect(
-  page.text("#highbay-verification-card").includes("2 passed") &&
-    page.text("#highbay-verification-card").includes("holdout-1"),
-  "inline verification card did not render scenario results"
+  page.text(".studio-evidence").includes("holdout-1"),
+  "the evidence did not show the scenario results: " + page.text(".studio-evidence")
 );
-const btnText = page.text("#highbay-approve-and-merge");
-expect(btnText.startsWith("Approve & Merge into "), "button omitted target branch: " + btnText);
-const targetBranch = btnText.replace("Approve & Merge into ", "").trim();
-checkControl(page, page.$("#highbay-approve-and-merge"), "Approve & Merge button");
+const landText = land(page).textContent;
+expect(landText.startsWith("Approve and merge into "), "the land button omitted the target branch: " + landText);
+const targetBranch = landText.replace("Approve and merge into ", "").trim();
+checkControl(page, land(page), "Approve and merge button");
 
 await control(origin, "hold", { key: "POST /changes/chg-approve-merge/approve-and-merge" });
-page.$("#highbay-approve-and-merge").click();
+land(page).click();
 await until(
-  () =>
-    page.$("#highbay-approve-and-merge")?.disabled &&
-    page.text("#highbay-approve-and-merge").includes("Approving & merging"),
-  "Approve & Merge showed no busy state"
+  () => land(page)?.disabled && page.text(".studio-evidence").includes("Approving and merging…"),
+  "Approve and merge showed no busy state"
 );
 const sent = page.sent("POST", "/changes/chg-approve-merge/approve-and-merge");
 expect(
@@ -105,10 +153,7 @@ expect(
   "approve_and_merge payload mismatch: " + JSON.stringify(sent)
 );
 await control(origin, "release", { key: "POST /changes/chg-approve-merge/approve-and-merge" });
-await until(
-  () => page.text("#highbay-results-merge-section").includes("Merged"),
-  "Change Workspace did not transition to Merged"
-);
+await until(() => page.text(".studio-bar").includes("✓ Merged"), "the Studio did not show the change merged");
 const stored = await readCard("chg-approve-merge");
 expect(
   stored.approval &&
@@ -142,6 +187,7 @@ page.close();
 		require.True(t, found)
 		commit := commitBuilderCandidateFixture(t, cp, confirmed)
 		writeListedRunAt(t, cp.runsDir, pageOwner, confirmed, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", savedBuild.StartedAt.Add(time.Second), true, commit)
+		matchStoredTests(t, cp, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
 		runOut, err := cp.GetVerification(user, &genhighbay.GetVerificationPayload{RunID: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"})
 		require.NoError(t, err)
 		completed, ok := runOut.State.AsCompleted()
@@ -161,95 +207,61 @@ page.close();
 		ps.act("clean-repo", func() {
 			require.NoError(t, os.WriteFile(filepath.Join(wsDir, "go.mod"), origMod, 0o600))
 		})
-		runPageScript(t, ps, nil, viewsPageScriptHelpers+`
+		touches := 0
+		ps.act("touch", func() { touchChangeList(t, cp, &touches) })
+		runPageScript(t, ps, nil, viewsPageScriptHelpers+studioLandingScriptHelpers+`
 const page = await openPage(origin, { link: input.link });
-await until(
-  () => page.$("#highbay-approve-and-merge") && !page.$("#highbay-approve-and-merge").disabled,
-  "Approve & Merge did not enable"
-);
-const initialVersion = JSON.parse(page.sent("GET", "/changes")[0].answer).version;
+await until(() => bar(page, "chg-merge-retry")?.textContent === "Approve & Merge…", "Approve & Merge was not offered");
 await control(origin, "act", { key: "dirty-repo" });
-page.$("#highbay-approve-and-merge").click();
+bar(page, "chg-merge-retry").click();
+await until(() => land(page) && !land(page).disabled, "the evidence did not offer to approve and merge");
+land(page).click();
 await until(
   () => page.sent("POST", "/changes/chg-merge-retry/approve-and-merge").some((r) => r.status !== undefined),
   "approve_and_merge request did not finish"
 );
 await until(
-  () => page.$("#highbay-merge-error") && page.$("#highbay-merge-change"),
-  "refused merge after approval did not switch button to Merge into <branch>: " + JSON.stringify(page.sent("POST", "/changes/chg-merge-retry/approve-and-merge"))
-);
-expect(
-  page.text("#highbay-merge-bar").includes("Approved · Ready to merge"),
-  "merge bar did not preserve approval after Git refusal: " + page.text("#highbay-merge-bar")
+  () =>
+    bar(page, "chg-merge-retry")?.textContent === "Merge…" &&
+    page.text(".studio-bar").includes("Approved · not merged yet") &&
+    land(page)?.textContent.startsWith("Merge into ") &&
+    page.$(".studio-evidence .studio-drawer-failure"),
+  "a merge refused after approval did not keep the approval, say why, and offer Merge into the branch: " +
+    JSON.stringify(page.sent("POST", "/changes/chg-merge-retry/approve-and-merge"))
 );
 
-// F17b (recorded approval): holding or failing a re-read of review_verification
-// must not leave Merge into <branch> enabled on cached recorded approval.
-// Let the post-approval wait_for_changes + list/build/review refreshes settle
-// completely before arming the hold + 503 reply so the reopen owns the single
-// review_verification read.
-const recordedReviewPath = "/verifications/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/review";
-await until(() => {
-  const changesReqs = page.sent("GET", "/changes");
-  const latestChanges = changesReqs[changesReqs.length - 1];
-  const latestVersion =
-    latestChanges && latestChanges.answer ? JSON.parse(latestChanges.answer).version : "";
-  const parkedOnLatest = page
-    .sent("GET", "/change-updates")
-    .some(
-      (r) =>
-        r.status === undefined &&
-        new URLSearchParams(r.search).get("since") === latestVersion
-    );
-  return (
-    page.$("#highbay-nav-changes") &&
-    page.$("#highbay-merge-change") &&
-    !page.$("#highbay-merge-change").disabled &&
-    latestVersion !== "" &&
-    latestVersion !== initialVersion &&
-    parkedOnLatest &&
-    changesReqs.every((r) => r.status !== undefined) &&
-    page.sent("GET", "/changes/chg-merge-retry").every((r) => r.status !== undefined) &&
-    page.sent("GET", "/changes/chg-merge-retry/build").every((r) => r.status !== undefined) &&
-    page.sent("GET", "/changes/chg-merge-retry/verifications").every((r) => r.status !== undefined) &&
-    page.sent("GET", recordedReviewPath).every((r) => r.status !== undefined)
-  );
-}, "post-approval background review refresh did not settle");
-page.$("#highbay-nav-changes").click();
-await until(() => page.$("#highbay-open-change-chg-merge-retry"), "Board did not show card");
-const reviewCountBeforeOpen = page.sent("GET", recordedReviewPath).length;
-await control(origin, "hold", { key: "GET " + recordedReviewPath });
+// F17b (recorded approval): while the page reads the review of the passed
+// run again, Merge waits; when that read fails, the Studio offers no landing
+// until Retry reads it.
+const reviewPath = "/verifications/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/review";
+await settled(page);
+await control(origin, "hold", { key: "GET " + reviewPath });
 await control(origin, "reply", {
-  key: "GET " + recordedReviewPath,
+  key: "GET " + reviewPath,
   status: 503,
   body: { name: "unavailable", id: "rev-503", message: "Promotion target temporarily unreachable.", temporary: true, timeout: false, fault: false },
 });
-page.$("#highbay-open-change-chg-merge-retry").click();
+await control(origin, "act", { key: "touch" });
 await until(
   () =>
-    page.sent("GET", recordedReviewPath).length > reviewCountBeforeOpen &&
-    page.sent("GET", recordedReviewPath).some((r) => r.status === undefined) &&
-    !page.$("#highbay-merge-change") &&
-    (!page.$("#highbay-approve-and-merge") || page.$("#highbay-approve-and-merge").disabled),
-  "in-flight review_verification refresh left Merge enabled on cached recorded review"
+    page.sent("GET", reviewPath).some((r) => r.status === undefined) &&
+    land(page)?.disabled &&
+    page.$(".studio-evidence-checking"),
+  "an in-flight read of the review left Merge enabled on the review read before"
 );
-await control(origin, "release", { key: "GET " + recordedReviewPath });
+await control(origin, "release", { key: "GET " + reviewPath });
 await until(
-  () => page.$("#highbay-review-read-error") && !page.$("#highbay-merge-change") && (!page.$("#highbay-approve-and-merge") || page.$("#highbay-approve-and-merge").disabled),
-  "failed review_verification refresh left Merge enabled on cached recorded review"
+  () =>
+    readRefusal(page)?.textContent.includes("Promotion target temporarily unreachable.") &&
+    !land(page) &&
+    !bar(page, "chg-merge-retry"),
+  "a failed read of the review left Merge offered on the review read before"
 );
-Array.from(page.$$("#highbay-review-read-error button")).find((b) => b.textContent.trim() === "Retry").click();
-await until(
-  () => page.$("#highbay-merge-change") && !page.$("#highbay-merge-change").disabled,
-  "Retry after failed review_verification refresh did not restore Merge into <branch>"
-);
+readRefusal(page).querySelector("button").click();
+await until(() => land(page) && !land(page).disabled, "Retry after the failed read did not offer Merge into the branch again");
 
 await control(origin, "act", { key: "clean-repo" });
-await until(
-  () => page.$("#highbay-merge-change") && !page.$("#highbay-merge-change").disabled,
-  "Merge into <branch> did not settle after cleaning repo"
-);
-page.$("#highbay-merge-change").click();
+land(page).click();
 await until(
   () => page.sent("POST", "/changes/chg-merge-retry/merge").some((r) => r.status === 200),
   "Merge retry did not call merge_change cleanly"
@@ -259,14 +271,22 @@ page.close();
 	})
 }
 
-// TestViewsPageHonorsApprovalOwnerAndRunBinaries verifies that:
-//  1. When the verification-review owner reports approval.state="blocked" (e.g.
-//     changed published promotion binaries), Approve & Merge stays disabled and
-//     surfaces the owner's reason alongside Binaries built by this run.
-//  2. When a newer failed run exists alongside the passed build's run_id,
-//     selecting the newer run updates Binaries built by this run to the selected
-//     run while Approve & Merge stays bound to passedBuild.run_id.
-//  3. Build again… opens a blocking confirmation modal before restarting a build.
+// TestViewsPageHonorsApprovalOwnerAndRunBinaries verifies, in the Studio's
+// evidence sheet, that:
+//  1. When the verification-review owner blocks approval (changed published
+//     promotion binaries), nothing lands and the sheet says the owner's
+//     reason beside the passed run's binaries; Check again lands once the
+//     binaries match.
+//  2. Choosing a run shows its binaries, and an earlier written-tests run its
+//     notice, tests commit and frozen coverage statements (F20), while
+//     landing stays bound to the passed build's run.
+//  3. While a read of the change or its review runs, landing waits ("Checking
+//     the approval again…", never "Reconnecting"); while a read failed or the
+//     page cannot follow the server, nothing lands until Retry or the
+//     reconnection reads it again, and a review read from before an outage is
+//     never used after it (F17b, F17c, #153, #158/#160).
+//  4. Restart build… asks first, replaces the passed build, and keeps its
+//     refusal across the reads that follow.
 func TestViewsPageHonorsApprovalOwnerAndRunBinaries(t *testing.T) {
 	t.Parallel()
 	spec := reportSpec{
@@ -341,6 +361,8 @@ func TestViewsPageHonorsApprovalOwnerAndRunBinaries(t *testing.T) {
 	})
 	writeListedRunAt(t, cp.runsDir, pageOwner, confirmed, passedRunID, savedBuild.StartedAt.Add(time.Second), true, commit)
 	writeListedRunAt(t, cp.runsDir, pageOwner, confirmed, failedRunID, savedBuild.StartedAt.Add(2*time.Second), false, commit)
+	matchStoredTests(t, cp, passedRunID)
+	matchStoredTests(t, cp, failedRunID)
 
 	runOut, err := cp.GetVerification(user, &genhighbay.GetVerificationPayload{RunID: passedRunID})
 	require.NoError(t, err)
@@ -376,6 +398,8 @@ func TestViewsPageHonorsApprovalOwnerAndRunBinaries(t *testing.T) {
 			p.artifacts = map[string]string{"orders": strings.Repeat("f", 64)}
 		})
 	})
+	touches := 0
+	ps.act("touch", func() { touchChangeList(t, cp, &touches) })
 
 	runPageScript(t, ps, map[string]any{
 		"earlierWrittenRunID": earlierWrittenRunID,
@@ -386,339 +410,203 @@ func TestViewsPageHonorsApprovalOwnerAndRunBinaries(t *testing.T) {
 		"passedDigest":        loadedReport.Digest,
 		"candidate":           commit,
 		"startedAt":           savedBuild.StartedAt.UTC().Format(time.RFC3339Nano),
-	}, viewsPageScriptHelpers+`
+	}, viewsPageScriptHelpers+studioLandingScriptHelpers+`
 const page = await openPage(origin, { link: input.link });
 const passedReviewPath = "/verifications/" + input.passedRunID + "/review";
+const unavailable = (id, message) => ({ name: "unavailable", id, message, temporary: true, timeout: false, fault: false });
+const evidence = () => page.text(".studio-evidence");
+const runButton = (id) => page.$('.studio-evidence-run[data-run-id="' + id + '"]');
+const reviewReading = () =>
+  page.requests.some((r) => r.method === "GET" && r.path === passedReviewPath && r.status === undefined && !r.aborted);
+
+// 1. The owner blocks approval: nothing lands, and the sheet says why beside
+//    the passed run's binaries.
 await until(
-  () =>
-    page.sent("GET", passedReviewPath).some((r) => r.status === 200) &&
-    page.$("#highbay-verification-card") &&
-    page.$("#highbay-approve-blocked") &&
-    page.$("#highbay-merge-bar"),
-  "page did not load passedBuild's owner review alongside the newer failed run"
+  () => page.sent("GET", passedReviewPath).some((r) => r.status === 200) && bar(page, "chg-owner-approval")?.textContent === "Approve & Merge…",
+  "page did not load the passed build's owner review"
 );
 const ownerReview = JSON.parse(page.sent("GET", passedReviewPath).find((r) => r.status === 200).answer);
 expect(
   ownerReview.review.approval.state === "blocked" && ownerReview.review.approval.reason,
   "promotion discrepancy did not block approval: " + JSON.stringify(ownerReview.review.approval)
 );
-const approveBtn = page.$("#highbay-approve-and-merge");
+bar(page, "chg-owner-approval").click();
+await until(() => page.$(".studio-evidence"), "the evidence did not open");
+expect(!land(page), "landing was offered after the owner blocked it: " + ownerReview.review.approval.reason);
 expect(
-  !approveBtn || approveBtn.disabled,
-  "Approve & Merge stayed enabled after owner blocked it: " + ownerReview.review.approval.reason
-);
-expect(
-  page.text("#highbay-merge-bar").includes(ownerReview.review.approval.reason) &&
-    page.text("#highbay-merge-bar").includes(input.passedBinariesDir),
-  "blocked merge bar omitted owner reason or passed run's binary folder"
+  page.text(".studio-evidence-action").includes(ownerReview.review.approval.reason) && evidence().includes(input.passedBinariesDir),
+  "the evidence omitted the owner's reason or the passed run's binaries folder: " + evidence()
 );
 
-// Latest run (failedRunID) is selected in Verification results by default; switching
-// runs updates #highbay-run-binaries-dir to match the selected run.
-expect(
-  page.text("#highbay-run-binaries-dir").includes(input.failedBinariesDir),
-  "Verification results did not show the selected latest run's binary folder"
-);
-const runSelect = page.$('select[aria-label="Verification run"]');
-expect(runSelect, "run selector was not rendered for multiple runs");
-runSelect.value = input.passedRunID;
-runSelect.dispatchEvent(new page.win.Event("change", { bubbles: true }));
+// 2. Choosing a run shows its binaries; the passed evaluator run names the
+//    evaluator's suite without a written-tests notice; an earlier
+//    written-tests run shows its notice, tests commit and frozen coverage.
+await until(() => runButton(input.failedRunID) && runButton(input.earlierWrittenRunID), "the evidence did not list the runs");
+runButton(input.failedRunID).click();
+await until(() => evidence().includes(input.failedBinariesDir), "choosing a run did not show its binaries folder");
+runButton(input.passedRunID).click();
 await until(
-  () => page.text("#highbay-run-binaries-dir").includes(input.passedBinariesDir),
-  "switching selected run did not update Binaries built by this run"
+  () => evidence().includes(input.passedBinariesDir) && evidence().includes("The evaluator suite at") && !page.$(".studio-evidence .studio-evidence-notice"),
+  "the passed evaluator run showed a written-tests notice or the wrong tests"
 );
-expect(
-  !page.text("#highbay-verification-card").includes("not isolated from the builder") &&
-    page.text("#highbay-run-details").includes("Evaluator commit"),
-  "evaluator run showed written_tests notice or wrong commit label"
-);
-
-// F20: Selecting an earlier written_tests run discloses its written_tests notice,
-// Accepted tests commit, and frozen Tester coverage statements independent of today's plan.
-runSelect.value = input.earlierWrittenRunID;
-runSelect.dispatchEvent(new page.win.Event("change", { bubbles: true }));
+runButton(input.earlierWrittenRunID).click();
 await until(
   () =>
-    page.text("#highbay-verification-card").includes("not isolated from the builder") &&
-    page.text("#highbay-verification-card").includes("Accepted tests commit") &&
-    page.text("#highbay-verification-card").includes("Original voucher example") &&
-    page.text("#highbay-verification-card").includes("Verifies the original voucher discount."),
-  "earlier written_tests run did not disclose its notice, Accepted tests commit, and frozen coverage statement: " +
-    page.text("#highbay-verification-card")
-);
-
-// Switch back to the failed run and verify Approve & Merge still targets passedRunID once unblocked.
-runSelect.value = input.failedRunID;
-runSelect.dispatchEvent(new page.win.Event("change", { bubbles: true }));
-await until(
-  () => Array.from(page.$$("#highbay-merge-bar button")).some((b) => b.textContent.includes("Recheck approval")),
-  "blocked merge bar did not offer Recheck approval"
-);
-await control(origin, "act", { key: "publish-matching-binaries" });
-Array.from(page.$$("#highbay-merge-bar button"))
-  .find((b) => b.textContent.includes("Recheck approval"))
-  ?.click();
-await until(
-  () => page.$("#highbay-approve-and-merge") && !page.$("#highbay-approve-and-merge").disabled,
-  "Approve & Merge did not enable after promotion binaries matched and Recheck approval ran"
-);
-
-// F17b (available approval): holding or failing a re-read of review_verification
-// while available is cached must disable Approve & Merge while keeping evidence visible.
-await control(origin, "hold", { key: "GET " + passedReviewPath });
-await control(origin, "reply", {
-  key: "GET " + passedReviewPath,
-  status: 503,
-  body: { name: "unavailable", id: "rev-503", message: "Promotion target temporarily unreachable.", temporary: true, timeout: false, fault: false },
-});
-page.$("#highbay-nav-changes").click();
-await until(() => page.$("#highbay-open-change-chg-owner-approval"), "Board did not show card");
-page.$("#highbay-open-change-chg-owner-approval").click();
-await until(
-  () => page.$("#highbay-approve-and-merge") && page.$("#highbay-approve-and-merge").disabled,
-  "in-flight review_verification refresh left Approve & Merge enabled on cached available review"
+    page.$(".studio-evidence .studio-evidence-notice") &&
+    evidence().includes("The written tests at") &&
+    evidence().includes("Verifies the original voucher discount."),
+  "an earlier written-tests run did not show its notice, tests commit and frozen coverage: " + evidence()
 );
 expect(
-  page.$("#highbay-verification-card") && page.text("#highbay-run-binaries-dir").includes(input.failedBinariesDir),
-  "in-flight review refresh hid existing verification report or run binaries"
+  page.sent("GET", "/verifications/" + input.earlierWrittenRunID + "/review").length === 1,
+  "the chosen run's review was not read exactly once"
 );
+runButton(input.failedRunID).click();
+await until(() => page.$(".studio-evidence-refresh"), "the evidence did not offer Check again for a blocked approval");
+await control(origin, "act", { key: "publish-matching-binaries" });
+page.$(".studio-evidence-refresh").click();
+await until(() => land(page) && !land(page).disabled, "landing was not offered once the binaries matched and the approval was checked again");
+expect(page.$(".studio-evidence-bound"), "the evidence did not say landing applies to the passed build's run");
+
+// 3a. F17b (available approval): while the review is read again, landing
+//     waits and the evidence stays; a failed read offers no landing until
+//     Retry reads it.
+await settled(page);
+await control(origin, "hold", { key: "GET " + passedReviewPath });
+await control(origin, "reply", { key: "GET " + passedReviewPath, status: 503, body: unavailable("rev-503", "Promotion target temporarily unreachable.") });
+await control(origin, "act", { key: "touch" });
+await until(
+  () => reviewReading() && land(page)?.disabled && page.$(".studio-evidence-checking"),
+  "an in-flight read of the review left landing enabled on the review read before"
+);
+expect(evidence().includes(input.failedBinariesDir), "reading the review again hid the evidence on screen");
 await control(origin, "release", { key: "GET " + passedReviewPath });
 await until(
-  () => page.$("#highbay-review-read-error") && page.$("#highbay-approve-and-merge").disabled,
-  "failed review_verification refresh left Approve & Merge enabled on cached available review"
+  () => readRefusal(page)?.textContent.includes("Promotion target temporarily unreachable.") && !land(page) && page.$(".studio-evidence"),
+  "a failed read of the review left landing offered on the review read before"
 );
-Array.from(page.$$("#highbay-review-read-error button")).find((b) => b.textContent.trim() === "Retry").click();
-await until(
-  () => page.$("#highbay-approve-and-merge") && !page.$("#highbay-approve-and-merge").disabled,
-  "Retry did not re-enable Approve & Merge after refresh recovered"
-);
+readRefusal(page).querySelector("button").click();
+await until(() => land(page) && !land(page).disabled, "Retry did not offer landing again once the review was read");
 
-// Healthy pending reads pause Approve & Merge with "Checking approval requirements…"
-// (HOW_IT_WORKS.md:592-596, #150/#151) — never a false "Reconnecting" outage message —
-// and failed reads point to their Retry button before re-enabling merge.
+// 3b. A healthy pending read of the card makes landing wait, never saying
+//     the page reconnects; a failed one offers no landing until Retry.
+await settled(page);
 await control(origin, "hold", { key: "GET /changes/chg-owner-approval" });
-page.$("#highbay-nav-changes").click();
-await until(() => page.$("#highbay-open-change-chg-owner-approval"), "Board did not show card before routine card read check");
-page.$("#highbay-open-change-chg-owner-approval").click();
+await control(origin, "act", { key: "touch" });
 await until(
-  () => page.requests.some((r) => r.method === "GET" && r.path === "/changes/chg-owner-approval" && r.status === undefined),
-  "routine GET /changes/chg-owner-approval did not start"
+  () =>
+    page.requests.some((r) => r.method === "GET" && r.path === "/changes/chg-owner-approval" && r.status === undefined) &&
+    land(page)?.disabled &&
+    page.$(".studio-evidence-checking"),
+  "a pending read of the card did not make landing wait"
 );
-expect(
-  page.$("#highbay-approve-and-merge") &&
-    page.$("#highbay-approve-and-merge").disabled &&
-    page.text("#highbay-merge-bar").includes("Checking approval requirements…") &&
-    !page.text("#highbay-merge-bar").includes("Reconnecting"),
-  "pending healthy get_change did not pause merge behind 'Checking approval requirements…': " +
-    page.text("#highbay-merge-bar")
-);
+expect(!page.status().includes("Reconnecting"), "a pending read of the card said the page reconnects");
 await control(origin, "release", { key: "GET /changes/chg-owner-approval" });
+await until(() => land(page) && !land(page).disabled, "the released read of the card did not offer landing again");
+await settled(page);
+await control(origin, "reply", { key: "GET /changes/chg-owner-approval", status: 503, body: unavailable("card-503", "Saved change card temporarily unreadable.") });
+await control(origin, "act", { key: "touch" });
 await until(
-  () =>
-    !page.requests.some((r) => r.method === "GET" && r.path === "/changes/chg-owner-approval" && r.status === undefined) &&
-    page.$("#highbay-approve-and-merge") &&
-    !page.$("#highbay-approve-and-merge").disabled,
-  "released GET /changes/chg-owner-approval did not re-enable Approve & Merge"
+  () => readRefusal(page)?.textContent.includes("Saved change card temporarily unreadable.") && !land(page),
+  "a failed read of the card left landing offered"
 );
+expect(!page.status().includes("Reconnecting"), "a failed read of the card said the page reconnects");
+readRefusal(page).querySelector("button").click();
+await until(() => !readRefusal(page) && land(page) && !land(page).disabled, "Retry after the failed card read did not offer landing again");
 
-await control(origin, "reply", {
-  key: "GET /changes/chg-owner-approval",
-  status: 503,
-  body: { name: "unavailable", id: "card-503", message: "Saved change card temporarily unreadable.", temporary: true, timeout: false, fault: false },
-});
-page.$("#highbay-nav-changes").click();
-await until(() => page.$("#highbay-open-change-chg-owner-approval"), "Board did not show card before failed card read check");
-page.$("#highbay-open-change-chg-owner-approval").click();
-await until(
-  () =>
-    page.$("#highbay-change-open-error") &&
-    page.$("#highbay-approve-and-merge") &&
-    page.$("#highbay-approve-and-merge").disabled &&
-    page.text("#highbay-merge-bar").includes("Use Retry on the error above before merging.") &&
-    !page.text("#highbay-merge-bar").includes("Reconnecting"),
-  "failed healthy get_change did not pause merge pointing to Retry without false Reconnecting"
-);
-page.$("#highbay-retry-card-read").click();
-await until(
-  () => !page.$("#highbay-change-open-error") && page.$("#highbay-approve-and-merge") && !page.$("#highbay-approve-and-merge").disabled,
-  "Retry on #highbay-change-open-error did not restore Approve & Merge"
-);
-
-// F17c: A wait_for_changes outage (503 on GET /change-updates) must immediately
-// disable Approve & Merge while keeping evidence visible; when same-version wait
-// recovers after published binaries changed, review_verification re-runs and blocks.
+// 3c. F17c: a wait outage offers no landing while the evidence stays; the
+//     recovery reads the review again without reading the list, and says
+//     the approval is blocked once the binaries changed.
 await control(origin, "act", { key: "mismatch-binaries" });
 const listsBeforeOutage = page.sent("GET", "/changes").length;
-await control(origin, "reply", {
-  key: "GET /change-updates",
-  status: 503,
-  body: { name: "unavailable", id: "wait-503", message: "The update channel is temporarily unavailable.", temporary: true, timeout: false, fault: false },
-});
+await control(origin, "reply", { key: "GET /change-updates", status: 503, body: unavailable("wait-503", "The update channel is temporarily unavailable.") });
 await until(
-  () =>
-    page.sent("GET", "/change-updates").some((r) => r.status === 503) &&
-    page.status().includes("Reconnecting") &&
-    page.$("#highbay-approve-and-merge") &&
-    page.$("#highbay-approve-and-merge").disabled,
-  "wait_for_changes 503 outage left Approve & Merge enabled on cached eligibility"
+  () => page.sent("GET", "/change-updates").some((r) => r.status === 503) && page.status().includes("Reconnecting") && !land(page),
+  "a wait outage left landing offered on what the page read before"
 );
-expect(
-  !!page.$("#highbay-verification-card"),
-  "wait_for_changes outage hid saved verification report"
-);
+expect(evidence().includes(input.failedBinariesDir), "the wait outage hid the evidence on screen");
 await until(
-  () =>
-    page.status() === "This page is up to date with the Highbay server again." &&
-    page.$("#highbay-approve-blocked") &&
-    page.$("#highbay-approve-and-merge").disabled,
-  "same-version wait recovery did not re-verify promotion binaries and surface blocked approval",
+  () => page.status() === "This page is up to date with the Highbay server again." && !land(page) && page.$(".studio-evidence-refresh"),
+  "the recovery did not read the review again and say the approval is blocked",
   15000
 );
-expect(
-  page.sent("GET", "/changes").length === listsBeforeOutage,
-  "same-version wait recovery issued an unnecessary GET /changes"
-);
+expect(page.sent("GET", "/changes").length === listsBeforeOutage, "same-version wait recovery issued an unnecessary GET /changes");
 await control(origin, "act", { key: "publish-matching-binaries" });
-Array.from(page.$$("#highbay-merge-bar button"))
-  .find((b) => b.textContent.includes("Recheck approval"))
-  .click();
-await until(
-  () => page.$("#highbay-approve-and-merge") && !page.$("#highbay-approve-and-merge").disabled,
-  "Recheck approval did not restore Approve & Merge after wait outage"
-);
+page.$(".studio-evidence-refresh").click();
+await until(() => land(page) && !land(page).disabled, "Check again did not offer landing after the wait outage");
 
-// #153: An in-flight ReviewVerification captured with "available" before a
-// wait_for_changes outage must not satisfy same-version outage recovery or
-// re-enable Approve & Merge after binaries changed on disk.
+// 3d. #153: a review read before an outage is never used after it.
+await settled(page);
 await control(origin, "answer-later", { key: "GET " + passedReviewPath });
-page.$("#highbay-nav-changes").click();
-await until(() => page.$("#highbay-open-change-chg-owner-approval"), "Board did not show card before pre-outage review race");
-page.$("#highbay-open-change-chg-owner-approval").click();
-await until(
-  () => page.requests.some((r) => r.method === "GET" && r.path === passedReviewPath && r.status === undefined),
-  "pre-outage review_verification did not start"
-);
+await control(origin, "act", { key: "touch" });
+await until(reviewReading, "the review read before the outage did not start");
 await sleep(40);
 await control(origin, "act", { key: "mismatch-binaries" });
-const outageCountBefore = page.sent("GET", "/change-updates").filter((r) => r.status === 503).length;
-await control(origin, "reply", {
-  key: "GET /change-updates",
-  status: 503,
-  body: { name: "unavailable", id: "wait-503-race", message: "The update channel is temporarily unavailable.", temporary: true, timeout: false, fault: false },
-});
-await until(
-  () => page.sent("GET", "/change-updates").filter((r) => r.status === 503).length > outageCountBefore,
-  "second wait_for_changes 503 did not fire"
-);
+const outagesBefore = page.sent("GET", "/change-updates").filter((r) => r.status === 503).length;
+await control(origin, "reply", { key: "GET /change-updates", status: 503, body: unavailable("wait-503-race", "The update channel is temporarily unavailable.") });
+await until(() => page.sent("GET", "/change-updates").filter((r) => r.status === 503).length > outagesBefore, "the second wait outage did not happen");
 await until(
   () => page.status() === "This page is up to date with the Highbay server again.",
-  "wait_for_changes did not recover while pre-outage review remained held",
+  "the wait did not recover while the review read before the outage was held",
   15000
 );
-expect(
-  page.$("#highbay-approve-and-merge") && page.$("#highbay-approve-and-merge").disabled,
-  "Approve & Merge enabled while pre-outage review remained held across outage recovery"
-);
+expect(!land(page) || land(page).disabled, "landing was offered while the review read before the outage was held");
 await control(origin, "release", { key: "GET " + passedReviewPath });
 await until(
-  () =>
-    !page.requests.some((r) => r.method === "GET" && r.path === passedReviewPath && r.status === undefined) &&
-    page.$("#highbay-approve-blocked") &&
-    page.$("#highbay-approve-and-merge") &&
-    page.$("#highbay-approve-and-merge").disabled,
-  "releasing pre-outage available review re-enabled Approve & Merge instead of fetching post-outage blocked verdict"
+  () => !reviewReading() && !land(page) && page.$(".studio-evidence-refresh"),
+  "the review read before the outage offered landing instead of the blocked review read after it"
+);
+expect(
+  page.sent("GET", passedReviewPath).some((r) => r.aborted),
+  "the page did not stop the review read it started before the outage"
 );
 await control(origin, "act", { key: "publish-matching-binaries" });
-Array.from(page.$$("#highbay-merge-bar button"))
-  .find((b) => b.textContent.includes("Recheck approval"))
-  .click();
-await until(
-  () => page.$("#highbay-approve-and-merge") && !page.$("#highbay-approve-and-merge").disabled,
-  "Recheck approval did not restore Approve & Merge after pre-outage review race"
-);
+page.$(".studio-evidence-refresh").click();
+await until(() => land(page) && !land(page).disabled, "Check again did not offer landing after the review race");
 
-// #158/#160: If the post-outage ReviewVerification refresh itself fails (503),
-// stale pre-outage evidence must keep Approve & Merge disabled while leaving
-// Retry enabled and showing "Use Retry on the error above before merging."
-// rather than claiming a check is still running.
-const outageCountBefore503Review = page.sent("GET", "/change-updates").filter((r) => r.status === 503).length;
-await control(origin, "reply", {
-  key: "GET " + passedReviewPath,
-  status: 503,
-  body: { name: "unavailable", id: "rev-post-outage-503", message: "Promotion target temporarily unreachable after reconnect.", temporary: true, timeout: false, fault: false },
-});
-await control(origin, "reply", {
-  key: "GET /change-updates",
-  status: 503,
-  body: { name: "unavailable", id: "wait-503-then-rev-503", message: "The update channel is temporarily unavailable.", temporary: true, timeout: false, fault: false },
-});
+// 3e. #158/#160: a review read that fails after an outage offers no landing
+//     and Retry, without claiming a check still runs.
+await settled(page);
+const outagesBeforeFailedReview = page.sent("GET", "/change-updates").filter((r) => r.status === 503).length;
+await control(origin, "reply", { key: "GET " + passedReviewPath, status: 503, body: unavailable("rev-post-outage-503", "Promotion target temporarily unreachable after reconnect.") });
+await control(origin, "reply", { key: "GET /change-updates", status: 503, body: unavailable("wait-503-then-rev-503", "The update channel is temporarily unavailable.") });
 await until(
   () =>
-    page.sent("GET", "/change-updates").filter((r) => r.status === 503).length > outageCountBefore503Review &&
-    page.$("#highbay-review-read-error"),
-  "post-outage failed review_verification did not render #highbay-review-read-error",
+    page.sent("GET", "/change-updates").filter((r) => r.status === 503).length > outagesBeforeFailedReview &&
+    readRefusal(page)?.textContent.includes("after reconnect"),
+  "a review read that failed after the outage was not said with Retry",
   15000
 );
-const postOutageRetryBtn = Array.from(page.$$("#highbay-review-read-error button")).find((b) => b.textContent.trim() === "Retry");
-expect(
-  postOutageRetryBtn &&
-    !postOutageRetryBtn.disabled &&
-    page.$("#highbay-approve-and-merge") &&
-    page.$("#highbay-approve-and-merge").disabled &&
-    page.text("#highbay-merge-bar").includes("Use Retry on the error above before merging.") &&
-    !page.text("#highbay-merge-bar").includes("Checking approval requirements…"),
-  "post-outage failed review disabled Retry or claimed check was still running: " +
-    page.text("#highbay-merge-bar")
-);
-postOutageRetryBtn.click();
-await until(
-  () => !page.$("#highbay-review-read-error") && page.$("#highbay-approve-and-merge") && !page.$("#highbay-approve-and-merge").disabled,
-  "Retry on post-outage failed review did not restore Approve & Merge"
-);
+expect(!land(page) && !page.$(".studio-evidence-checking"), "a failed review read after the outage offered landing or claimed a check still runs");
+readRefusal(page).querySelector("button").click();
+await until(() => !readRefusal(page) && land(page) && !land(page).disabled, "Retry after the failed review read did not offer landing again");
 
-// Verify Build again… opens its confirmation modal, sends replaces on a passed build (F10b),
-// and preserves the action refusal across reloads and wait_for_changes wakes until dismissed.
-expect(page.$("#highbay-rebuild-change"), "started build did not offer Build again…");
-page.$("#highbay-rebuild-change").click();
-await until(
-  () => page.$("#highbay-rebuild-dialog")?.hasAttribute("open") && page.$("#highbay-confirm-rebuild"),
-  "Build again… did not open confirmation dialog"
-);
+// 4. Restart build… asks first, replaces the passed build, and keeps its
+//    refusal across the reads that follow.
+await until(() => page.$(".studio-restart-ask"), "the passed build did not offer Restart build…");
+page.$(".studio-restart-ask").click();
+await until(() => page.$(".studio-restart-send"), "Restart build… did not ask to confirm");
 const staleRebuildMsg = "This build changed since you chose to build again. Review the current build and try again.";
 await control(origin, "reply", {
   key: "POST /changes/chg-owner-approval/build",
   status: 409,
   body: { name: "conflict", id: "stale-rebuild", message: staleRebuildMsg, temporary: false, timeout: false, fault: false },
 });
-const buildsBeforeRebuild = page.sent("GET", "/changes/chg-owner-approval/build").length;
-page.$("#highbay-confirm-rebuild").click();
-await until(
-  () => page.sent("POST", "/changes/chg-owner-approval/build").length === 1,
-  "confirming Build again… on passed build did not call start_build"
-);
+page.$(".studio-restart-send").click();
+await until(() => page.sent("POST", "/changes/chg-owner-approval/build").length === 1, "confirming Restart build did not call start_build");
 const rebuildReq = page.sent("POST", "/changes/chg-owner-approval/build")[0];
 expect(
-  rebuildReq.body.replaces &&
-    rebuildReq.body.replaces.change_id === "chg-owner-approval" &&
-    rebuildReq.body.replaces.started_at === input.startedAt,
-  "Build again… on passed build omitted replaces: " + JSON.stringify(rebuildReq.body)
+  rebuildReq.body.replaces && rebuildReq.body.replaces.change_id === "chg-owner-approval" && rebuildReq.body.replaces.started_at === input.startedAt,
+  "Restart build on the passed build omitted replaces: " + JSON.stringify(rebuildReq.body)
 );
-await until(
-  () => page.sent("GET", "/changes/chg-owner-approval/build").length > buildsBeforeRebuild,
-  "stale rebuild conflict did not reload get_build"
-);
-await sleep(1500);
-expect(
-  page.text("#highbay-build-error").includes(staleRebuildMsg),
-  "refused Build again… error was wiped by subsequent build/list reloads: " + page.text("#highbay-build-error")
-);
-page.$("#highbay-dismiss-build-error").click();
-await until(
-  () => !page.$("#highbay-build-error"),
-  "Dismiss did not clear build action error"
-);
+await until(() => page.text(".studio-restart-build").includes(staleRebuildMsg), "the refusal of Restart build was not said");
+const buildsBeforeTouch = page.sent("GET", "/changes/chg-owner-approval/build").length;
+await control(origin, "act", { key: "touch" });
+await until(() => page.sent("GET", "/changes/chg-owner-approval/build").length > buildsBeforeTouch, "the page did not read the build again");
+await settled(page);
+expect(page.text(".studio-restart-build").includes(staleRebuildMsg), "the refusal of Restart build was wiped by the next read");
 
-// Approve & Merge sends passedRunID's report_digest even while failedRunID is selected in the viewer.
+// Landing sends the passed run's report digest while another run is shown.
 await control(origin, "reply", {
   key: "POST /changes/chg-owner-approval/approve-and-merge",
   status: 200,
@@ -731,15 +619,16 @@ await control(origin, "reply", {
     merged_commit: input.candidate,
   },
 });
-page.$("#highbay-approve-and-merge").click();
+await until(() => land(page) && !land(page).disabled && page.$(".studio-evidence-bound"), "landing was not offered beside another run");
+land(page).click();
 await until(
   () => page.sent("POST", "/changes/chg-owner-approval/approve-and-merge").length === 1,
-  "clicking Approve & Merge did not submit approve_and_merge"
+  "landing did not submit approve_and_merge"
 );
 const mergedReq = page.sent("POST", "/changes/chg-owner-approval/approve-and-merge")[0];
 expect(
   mergedReq.body.report_digest === input.passedDigest,
-  "Approve & Merge sent wrong report_digest while viewing another run: " + JSON.stringify(mergedReq.body)
+  "landing sent the wrong report_digest while another run was shown: " + JSON.stringify(mergedReq.body)
 );
 page.close();
 `)

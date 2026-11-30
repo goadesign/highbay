@@ -10,7 +10,8 @@
 // approval already recorded. It also offers to read the evidence again
 // while that could change what it offers, and to ask the Architect to fix
 // a run that failed. The sheet hands each request to the page; it changes
-// nothing itself.
+// nothing itself. For a run the user chooses, it reads that run's review,
+// which records what the run's build was checked against.
 
 import React, { useEffect, useId, useRef, useState } from "react";
 import type {
@@ -41,7 +42,10 @@ import { plural } from "./words";
 // A handler may return a promise: the sheet says the request is being sent
 // until it settles, and says the reason when it is rejected. onRefresh reads
 // the evidence again (the passed run's review and the list of runs);
-// onAskArchitect sends the Architect a request about the change.
+// onAskArchitect sends the Architect a request about the change. While the
+// page reads the subject again (checking), landing waits for the read: the
+// approval it offers may no longer hold. onReadRun reads the review of a run
+// the user chose; it rejects with the reason it could not be read.
 export interface EvidenceSheetProps {
   subject: StudioSubject;
   onClose: () => void;
@@ -49,6 +53,8 @@ export interface EvidenceSheetProps {
   onMerge?: (payload: MergeChangePayload) => Promise<void> | void;
   onRefresh?: () => Promise<void> | void;
   onAskArchitect?: (text: string, context: RefineChangeContext) => Promise<void> | void;
+  checking?: boolean;
+  onReadRun?: (runId: string) => Promise<VerificationReviewResult>;
 }
 
 // EvidenceSheet renders the sheet.
@@ -59,6 +65,8 @@ export function EvidenceSheet({
   onMerge,
   onRefresh,
   onAskArchitect,
+  checking = false,
+  onReadRun,
 }: EvidenceSheetProps) {
   const titleId = useId();
   const sheet = useRef<HTMLElement>(null);
@@ -77,6 +85,29 @@ export function EvidenceSheet({
   const other = runs.find((item) => item.run_id === (chosen ?? (run === null ? runs[0]?.run_id : undefined)));
   const shown = other !== undefined && other.run_id !== run?.run_id ? other : null;
   const shownReport = shown !== null && shown.state.type === "completed" ? shown.state.value.report : null;
+  const shownId = shown?.run_id;
+  // shownReview is the review of the run shown other than the passed one,
+  // or why it could not be read, for the run it was read for.
+  const [shownReview, setShownReview] = useState<{
+    readonly runId: string;
+    readonly review?: VerificationReviewResult;
+    readonly failure?: string;
+  } | null>(null);
+  useEffect(() => {
+    if (shownId === undefined || onReadRun === undefined) {
+      return;
+    }
+    let current = true;
+    onReadRun(shownId).then(
+      (review) => current && setShownReview({ runId: shownId, review }),
+      (problem: unknown) =>
+        current && setShownReview({ runId: shownId, failure: problem instanceof Error ? problem.message : String(problem) })
+    );
+    return () => {
+      current = false;
+    };
+  }, [shownId, onReadRun]);
+  const shownRead = shownReview !== null && shownReview.runId === shownId ? shownReview : null;
   const fix = shown !== null ? fixRequest(shown) : run !== null ? fixRequest(run) : undefined;
 
   // send runs one request and records how it went.
@@ -93,7 +124,7 @@ export function EvidenceSheet({
   };
   // land sends the offered request.
   const land = () => {
-    if (offer.kind !== "none" && handler !== undefined) {
+    if (offer.kind !== "none" && handler !== undefined && !checking) {
       void send(offer.kind === "merge" ? "Merging" : "Approving and merging", () => handler(offer.request));
     }
   };
@@ -139,7 +170,12 @@ export function EvidenceSheet({
         <>
           <p className="studio-evidence-verdict">{verdictWords(shown)}</p>
           {shownReport !== null && <Scenarios report={shownReport} />}
-          <Verified run={shown} report={shownReport} />
+          <Verified run={shown} report={shownReport} context={shownRead?.review?.review.story_context} />
+          {shownRead?.failure !== undefined && (
+            <p className="studio-change-error" role="alert">
+              What this run's build was checked against could not be read: {shownRead.failure}
+            </p>
+          )}
         </>
       ) : (
         <>
@@ -164,9 +200,14 @@ export function EvidenceSheet({
               </p>
             )}
             {handler !== undefined && (
-              <Button className="studio-evidence-land" disabled={sending !== undefined} onClick={land}>
+              <Button className="studio-evidence-land" disabled={sending !== undefined || checking} onClick={land}>
                 {(offer.kind === "merge" ? "Merge into " : "Approve and merge into ") + offer.request.target_branch}
               </Button>
+            )}
+            {handler !== undefined && checking && sending === undefined && (
+              <p className="studio-change-detail studio-evidence-checking" role="status">
+                Checking the approval again before landing…
+              </p>
             )}
           </>
         )}

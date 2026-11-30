@@ -71,11 +71,16 @@ function browserFetch(win, origin, requests, tab, input, init) {
   const record = { method, path: url.pathname, search: url.search, body, headers };
   requests.push(record);
   const controller = new AbortController();
+  // A request the page stops is marked aborted: it is never answered.
+  const stop = () => {
+    record.aborted = true;
+    controller.abort();
+  };
   if (init.signal) {
     if (init.signal.aborted) {
-      controller.abort();
+      stop();
     } else {
-      init.signal.addEventListener("abort", () => controller.abort());
+      init.signal.addEventListener("abort", stop);
     }
   }
   tab.inFlight.add(controller);

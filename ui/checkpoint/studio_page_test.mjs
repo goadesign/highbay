@@ -231,24 +231,25 @@ test("the open build of another change is read for the Workstreams drawer", asyn
   );
 });
 
-test("the snapshot, the card and an agreed change's build are required; every other part is left out when refused", async () => {
+test("the snapshot, the card, an agreed change's build and its passed run's review are required; every other part is left out when refused", async () => {
   const verified = fixture("8_verified_day2_diff");
   const changeId = verified.change.change_id;
   // A build the page could not read is not shown as none: that would offer
-  // to start a build while one exists.
-  for (const op of ["get_studio_snapshot", "get_change", "get_build"]) {
+  // to start a build while one exists. A review it could not read is not
+  // shown as not loaded yet: that would hide why the change cannot land.
+  for (const op of ["get_studio_snapshot", "get_change", "get_build", "review_verification"]) {
     const loaded = await loadSubject(fakeServer(verified, [op]).send, { changeId }, verified.workspace.changes, verified.team);
     assert.equal(loaded.ok, false, op);
     assert.equal(loaded.message, op + " refused");
   }
   const loaded = await loadSubject(
-    fakeServer(verified, ["review_verification", "list_verifications", "get_live_target"]).send,
+    fakeServer(verified, ["list_verifications", "get_live_target"]).send,
     { changeId },
     verified.workspace.changes,
     verified.team
   );
   assert.ok(loaded.ok);
-  assert.equal(loaded.subject.workspace.verification, null);
+  assert.notEqual(loaded.subject.workspace.verification, null);
   assert.equal(loaded.subject.workspace.runs, null);
   assert.equal(loaded.subject.workspace.live, null);
   assert.notEqual(loaded.subject.workspace.model, null);

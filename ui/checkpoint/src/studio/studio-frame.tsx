@@ -25,6 +25,7 @@ import type {
   StudioDecisionItem,
   TeamRoleState,
   StudioDecisionOptionItem,
+  VerificationReviewResult,
 } from "../types";
 import { changeShortTitle } from "../components/role-labels";
 import { Badge, Button } from "../components/shadcn";
@@ -137,6 +138,12 @@ export interface StudioFrameProps {
   // its passed build's run and the list of its runs. It may return a
   // promise; a rejection's message is shown in the sheet.
   onRefreshEvidence?: () => Promise<void> | void;
+  // checking is true while the page reads the subject again: landing the
+  // change waits for that read, which may change whether it can land.
+  checking?: boolean;
+  // onReadRun reads the review of a verification run the user chose in the
+  // evidence sheet; it rejects with the reason it could not be read.
+  onReadRun?: (runId: string) => Promise<VerificationReviewResult>;
   onReviewRevision?: (revision: string) => void;
   onAdoptRevision?: (revision: string) => Promise<void> | void;
   onDeclineRevision?: (revision: string) => Promise<void> | void;
@@ -198,6 +205,8 @@ export function StudioFrame({
   onApproveAndMerge,
   onMerge,
   onRefreshEvidence,
+  checking = false,
+  onReadRun,
   onReviewRevision,
   onAdoptRevision,
   onDeclineRevision,
@@ -595,6 +604,8 @@ export function StudioFrame({
                 onMerge={onMerge}
                 onRefresh={onRefreshEvidence}
                 onAskArchitect={onAskArchitect}
+                checking={checking}
+                onReadRun={onReadRun}
               />
             </div>
           )}
