@@ -76,12 +76,18 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 	defer span.End()
 	// The caller owns the copy turn through readiness, candidate preflight and
 	// acceptance. Verification never joins a copy or marks an assignment read.
-	select {
-	case c.builderCopyTurn <- struct{}{}:
-	default:
-		return nil, genhighbay.MakeConflict(errors.New("Highbay is using the builder's working copy; call verify_change again when that operation has ended."))
+	_, releaseTurn, turnErr := c.acquireBuilderCallerTurn(
+		principal,
+		"Highbay is using the builder's working copy; call verify_change again when that operation has ended.",
+	)
+	if turnErr != nil {
+		var busy *goa.ServiceError
+		if errors.As(turnErr, &busy) && busy.Name == "working_copy_busy" {
+			return nil, genhighbay.MakeConflict(errors.New("Highbay is using the builder's working copy; call verify_change again when that operation has ended."))
+		}
+		return nil, verificationStartInputError(span, p.ChangeID, turnErr)
 	}
-	defer func() { <-c.builderCopyTurn }()
+	defer releaseTurn()
 	c.mu.RLock()
 	held, err := c.verificationBuild(principal, p.ChangeID, p.RequestRevision)
 	c.mu.RUnlock()
@@ -89,23 +95,37 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 		return nil, verificationStartInputError(span, p.ChangeID, err)
 	}
 	c.workspaceMu.RLock()
-	ready, err := c.builderCopyReady(ctx, c.activeWorkspaceDir, "verify_change")
-	var readiness *goa.ServiceError
-	if errors.As(err, &readiness) && readiness.Name == "unprocessable" {
-		// Go workspace selection can refuse a module resolving outside the
-		// copy. Verify exposes that readiness goal through its declared conflict.
-		err = genhighbay.MakeConflict(fmt.Errorf("%s. Restore the builder's module folder inside its assigned working copy, then call verify_change again.", readiness.Message))
-	}
-	if _, written := c.verifier.(writtenTestVerification); written &&
-		(errors.Is(err, errNoRepository) || errors.Is(err, testwriter.ErrNotRepository)) {
-		// Readiness now observes the missing project repository before the
-		// layout reader does; retain that owner's declared, actionable refusal.
-		err = refuseNoTestLayout(&layoutRefusal{reason: refusedNoRepository, folder: c.activeWorkspaceDir})
-	}
-	if err == nil && (ready.build.file.ChangeID != held.file.ChangeID ||
-		ready.build.file.RequestRevision != held.file.RequestRevision ||
-		!ready.build.file.StartedAt.Equal(held.file.StartedAt)) {
-		err = genhighbay.MakeConflict(errors.New("the open build changed while preparing verification: read get_builder_assignment and verify again"))
+	if held.file.StudioBuild {
+		if !held.file.TestWriterOnly && (!allSlicesCheckedAt(held.file) || held.file.AssembledCommit == "") {
+			err = genhighbay.MakeConflict(errors.New(
+				"Not all Studio service slices are verified and assembled yet; finish check_project on every slice before calling verify_change.",
+			))
+		} else if p.CandidateCommit != held.file.AssembledCommit {
+			err = genhighbay.MakeConflict(fmt.Errorf(
+				"candidate_commit %s does not match this Studio build's assembled candidate commit %s: read get_builder_assignment and pass assembled_commit",
+				p.CandidateCommit, held.file.AssembledCommit,
+			))
+		}
+	} else {
+		var ready builderReadyCopy
+		ready, err = c.builderCopyReady(ctx, c.activeWorkspaceDir, "verify_change")
+		var readiness *goa.ServiceError
+		if errors.As(err, &readiness) && readiness.Name == "unprocessable" {
+			// Go workspace selection can refuse a module resolving outside the
+			// copy. Verify exposes that readiness goal through its declared conflict.
+			err = genhighbay.MakeConflict(fmt.Errorf("%s. Restore the builder's module folder inside its assigned working copy, then call verify_change again.", readiness.Message))
+		}
+		if _, written := c.verifier.(writtenTestVerification); written &&
+			(errors.Is(err, errNoRepository) || errors.Is(err, testwriter.ErrNotRepository)) {
+			// Readiness now observes the missing project repository before the
+			// layout reader does; retain that owner's declared, actionable refusal.
+			err = refuseNoTestLayout(&layoutRefusal{reason: refusedNoRepository, folder: c.activeWorkspaceDir})
+		}
+		if err == nil && (ready.build.file.ChangeID != held.file.ChangeID ||
+			ready.build.file.RequestRevision != held.file.RequestRevision ||
+			!ready.build.file.StartedAt.Equal(held.file.StartedAt)) {
+			err = genhighbay.MakeConflict(errors.New("the open build changed while preparing verification: read get_builder_assignment and verify again"))
+		}
 	}
 	if err == nil {
 		var check testwriter.CommitCheck
@@ -113,7 +133,7 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 		if err == nil {
 			err = candidateBuildRefusal(p.CandidateCommit, held.file.Base, testwriter.BuilderRole.Branch(held.file.Number), check)
 		}
-		if err == nil {
+		if err == nil && !held.file.StudioBuild {
 			err = checkCandidateDesign(ctx, c.activeWorkspaceDir, held.file, p.CandidateCommit)
 		}
 	}
@@ -154,7 +174,11 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 		return nil, verificationStartInputError(span, p.ChangeID, buildErr)
 	}
 	if currentBuild.file.Number != held.file.Number ||
-		!currentBuild.file.StartedAt.Equal(held.file.StartedAt) {
+		!currentBuild.file.StartedAt.Equal(held.file.StartedAt) ||
+		(held.file.StudioBuild && (currentBuild.file.AttemptID != held.file.AttemptID ||
+			currentBuild.file.BaseGeneration != held.file.BaseGeneration ||
+			currentBuild.file.AssembledCommit != p.CandidateCommit ||
+			(!currentBuild.file.TestWriterOnly && !allSlicesCheckedAt(currentBuild.file)))) {
 		c.mu.RUnlock()
 		return nil, genhighbay.MakeConflict(errors.New("the open build changed while preparing verification: read get_builder_assignment and verify again"))
 	}

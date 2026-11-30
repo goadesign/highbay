@@ -124,18 +124,19 @@ func (s *Server) SendMessage(
 	}
 	guide := s.guide(record, roles)
 	skeptic := s.skeptic(record, roles)
-	text, err := messageText(p, guide, skeptic, roles, answers, planned)
+	effectiveRoles := s.rolesWithLiveSlices(ctx, roles)
+	text, err := messageText(p, guide, skeptic, effectiveRoles, answers, planned)
 	if err != nil {
 		return nil, err
 	}
 	switch p.To {
 	case "guide", "team":
-		if err := s.startGuide(ctx, record, guide, p.GuideChoice); err != nil {
+		if err := s.startGuide(ctx, record, roles, guide, p.GuideChoice); err != nil {
 			return nil, err
 		}
 		record, roles = s.currentTeam()
 	case "skeptic":
-		if err := s.startDesignRole(ctx, record, skeptic, nil); err != nil {
+		if err := s.startDesignRole(ctx, record, roles, skeptic, nil); err != nil {
 			return nil, err
 		}
 		record, roles = s.currentTeam()
@@ -185,15 +186,27 @@ func validateMessageTarget(p *genhighbay.SendTeamMessagePayload, roles []teamRol
 	if strings.TrimSpace(p.Text) == "" && len(p.Attachments) == 0 {
 		return genhighbay.MakeUnprocessable(errors.New("Write a message or attach a file before sending."))
 	}
-	if p.ServiceKey != nil {
-		return genhighbay.MakeUnprocessable(errors.New("that service-scoped builder role is not part of this project's team yet; it joins when a multi-service build starts"))
-	}
 	_, isNew := p.Context.AsNewChange()
 	_, isRefine := p.Context.AsRefineChange()
 	_, isAnswers := p.Context.AsReviseAnswers()
 	_, isStudioKey := p.Context.AsStudioKey()
 	if (isNew || isRefine || isAnswers || isStudioKey) && p.To != "guide" {
 		return genhighbay.MakeUnprocessable(errors.New("Send change authoring messages to the Architect."))
+	}
+	if p.ServiceKey != nil {
+		if p.To != "builder" {
+			return genhighbay.MakeUnprocessable(errors.New("service_key targets only a builder worker"))
+		}
+		at := slices.IndexFunc(roles, func(role teamRole) bool {
+			return role.Role == "builder" && role.ServiceKey == *p.ServiceKey
+		})
+		if at < 0 {
+			return genhighbay.MakeUnprocessable(errors.New("that service-scoped builder role is not part of this project's team yet; it joins when a multi-service build starts"))
+		}
+		return nil
+	}
+	if p.To == "builder" && countRole(roles, "builder") > 1 {
+		return genhighbay.MakeUnprocessable(errors.New("multiple service-scoped builders are registered; specify service_key to message one"))
 	}
 	if p.To != "team" && p.To != "guide" && p.To != "skeptic" {
 		at := slices.IndexFunc(roles, func(role teamRole) bool { return role.Role == p.To })
@@ -229,7 +242,12 @@ func messageText(
 	case "skeptic":
 		text.WriteString("@" + skeptic.Handle + " ")
 	default:
-		at := slices.IndexFunc(roles, func(role teamRole) bool { return role.Role == p.To })
+		at := slices.IndexFunc(roles, func(role teamRole) bool {
+			if p.ServiceKey != nil {
+				return role.Role == "builder" && role.ServiceKey == *p.ServiceKey
+			}
+			return role.Role == p.To
+		})
 		text.WriteString("@" + roles[at].Handle + " ")
 	}
 	ctxText := messageContext(p.Context, answers)
@@ -530,20 +548,41 @@ func (s *Server) writeAttachments(
 	return nil
 }
 
+// rolesWithLiveSlices returns a copy of roles with Builder ServiceKey bindings
+// refreshed from the active Studio build's assignment reader when available.
+func (s *Server) rolesWithLiveSlices(ctx context.Context, roles []teamRole) []teamRole {
+	var slicesMap map[string]string
+	if assignments, err := s.readAssignments(ctx); err == nil && len(assignments.WorkerSlices) > 0 {
+		slicesMap = assignments.WorkerSlices
+	} else if observed, known := s.team.observed.workerSlices(); known && len(observed) > 0 {
+		slicesMap = observed
+	}
+	if len(slicesMap) == 0 {
+		return roles
+	}
+	out := slices.Clone(roles)
+	for i := range out {
+		if out[i].Role == "builder" {
+			out[i].ServiceKey = slicesMap[out[i].Handle]
+		}
+	}
+	return out
+}
+
 // startGuide starts the guide's terminal unless a guide is already there to
 // answer: herdr-core runs an agent for it, or the guide has no terminal at
 // all and is present in Chorus, as a session attached from an editor is. A
 // guide whose terminal ended is started again, whatever Chorus still shows.
 // requested, when set, is the user's choice of coding agent. The team lock
 // is held.
-func (s *Server) startGuide(ctx context.Context, record Record, guide teamRole, requested *genhighbay.RoleAgentChoice) error {
-	return s.startDesignRole(ctx, record, guide, requested)
+func (s *Server) startGuide(ctx context.Context, record Record, roles []teamRole, guide teamRole, requested *genhighbay.RoleAgentChoice) error {
+	return s.startDesignRole(ctx, record, roles, guide, requested)
 }
 
 // startDesignRole starts the managed terminal for a design role ("guide" or
 // "skeptic") unless it is already running in herdr-core or attached in Chorus.
 // The team lock is held.
-func (s *Server) startDesignRole(ctx context.Context, record Record, role teamRole, requested *genhighbay.RoleAgentChoice) error {
+func (s *Server) startDesignRole(ctx context.Context, record Record, roles []teamRole, role teamRole, requested *genhighbay.RoleAgentChoice) error {
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
 	if err != nil {
 		return userTeamError(teamUnavailable(ctx, "dial_terminals", "hc"))
@@ -568,7 +607,7 @@ func (s *Server) startDesignRole(ctx context.Context, record Record, role teamRo
 	if err != nil {
 		return err
 	}
-	return s.startRoles(ctx, record, []teamRole{role}, choices, false)
+	return s.startRoles(ctx, record, roles, []teamRole{role}, choices, false)
 }
 
 // chorusView returns the swarm as last read; nil before the first read.

@@ -236,7 +236,7 @@ func MakeCopy(ctx context.Context, projectDir string, role Role, branch, base st
 		if wc.gitDir, err = registeredCopy(ctx, project, dir, role); err != nil {
 			return WorkingCopy{}, err
 		}
-		if err := excludeFolders(ctx, project); err != nil {
+		if err := excludeFolders(ctx, project, role); err != nil {
 			return WorkingCopy{}, err
 		}
 		return wc, nil
@@ -258,7 +258,7 @@ func MakeCopy(ctx context.Context, projectDir string, role Role, branch, base st
 		}
 		return WorkingCopy{}, branchInUse(c, role, branch)
 	}
-	if err := excludeFolders(ctx, project); err != nil {
+	if err := excludeFolders(ctx, project, role); err != nil {
 		return WorkingCopy{}, err
 	}
 	if err := addCopy(ctx, project, dir, role, branch, base, listed); err != nil {
@@ -297,6 +297,9 @@ func (e roleError) Unwrap() error {
 func (r Role) copyName() string {
 	if r == BuilderRole {
 		return "the builder's working copy"
+	}
+	if IsBuilderFolder(r.Folder) {
+		return "the builder's working copy (" + r.Folder + ")"
 	}
 	return "the test writer's working copy"
 }
@@ -340,11 +343,11 @@ func folderInUse(role Role, detail string) error {
 	}
 }
 
-// excludeFolders adds BuilderRole's and TestsRole's folder patterns to the
-// repository's own info/exclude file unless lines already hold them. The
-// patterns are not anchored, so they also cover a project in a subfolder of
-// its repository.
-func excludeFolders(ctx context.Context, project string) error {
+// excludeFolders adds BuilderRole's, TestsRole's, and any numbered Builder
+// slot role's folder patterns to the repository's own info/exclude file unless
+// lines already hold them. The patterns are not anchored, so they also cover a
+// project in a subfolder of its repository.
+func excludeFolders(ctx context.Context, project string, extra Role) error {
 	path, err := git(ctx, project, nil, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude")
 	if err != nil {
 		return err
@@ -354,8 +357,12 @@ func excludeFolders(ctx context.Context, project string) error {
 		return fmt.Errorf("read the repository's exclude file: %w", err)
 	}
 	lines := strings.Split(string(raw), "\n")
+	roles := []Role{BuilderRole, TestsRole}
+	if extra.Folder != "" && extra != BuilderRole && extra != TestsRole {
+		roles = append(roles, extra)
+	}
 	var missing []string
-	for _, role := range []Role{BuilderRole, TestsRole} {
+	for _, role := range roles {
 		pattern := role.Folder + "/"
 		if !slices.Contains(lines, pattern) {
 			missing = append(missing, pattern)

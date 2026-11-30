@@ -173,6 +173,16 @@ func (c *ControlPlane) readApprovalInputs(
 	if choiceErr != nil {
 		return approvalInputs{}, choiceErr
 	}
+	if build.file.StudioBuild {
+		if (!build.file.TestWriterOnly && !allSlicesCheckedAt(build.file)) ||
+			build.file.AssembledCommit == "" ||
+			p.CandidateCommit != build.file.AssembledCommit {
+			return approvalInputs{}, genhighbay.MakeUnprocessable(fmt.Errorf(
+				"candidate_commit %s is superseded or not assembled for Studio build base generation g%d: verify the current assembled candidate, then approve that run",
+				p.CandidateCommit, build.file.BaseGeneration,
+			))
+		}
+	}
 
 	return approvalInputs{target: target, build: build, testsCommit: testsCommit, source: source}, nil
 }
@@ -303,7 +313,11 @@ func (c *ControlPlane) recheckApproval(
 		return storedChangeCard{}, "", err
 	}
 	if nowBuild.file.Number != build.file.Number ||
-		!nowBuild.file.StartedAt.Equal(build.file.StartedAt) {
+		!nowBuild.file.StartedAt.Equal(build.file.StartedAt) ||
+		(build.file.StudioBuild && (nowBuild.file.AttemptID != build.file.AttemptID ||
+			nowBuild.file.BaseGeneration != build.file.BaseGeneration ||
+			nowBuild.file.AssembledCommit != p.CandidateCommit ||
+			(!nowBuild.file.TestWriterOnly && !allSlicesCheckedAt(nowBuild.file)))) {
 		return storedChangeCard{}, "", genhighbay.MakeConflict(errors.New("the open build changed while approving: verify the current build, then approve its run"))
 	}
 	// A drop can change the recorded branch tips while Git reads them. Its

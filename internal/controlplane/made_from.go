@@ -132,6 +132,20 @@ func decodeMadeFrom(data []byte) (madeFromRecord, error) {
 	return saved, nil
 }
 
+// buildBranchTipNumber parses the build number from a build, base, or slice branch name.
+func buildBranchTipNumber(branch string) (int, bool) {
+	if _, number, ok := testwriter.ParseBuildBranch(branch); ok {
+		return number, true
+	}
+	if number, _, ok := testwriter.ParseBaseBranch(branch); ok {
+		return number, true
+	}
+	if number, _, ok := testwriter.ParseSliceBranch(branch); ok {
+		return number, true
+	}
+	return 0, false
+}
+
 // validateMadeFromSnapshot checks immutable history without comparing it with
 // the guide's newer generation. Distinct versions may enter in the same write.
 func validateMadeFromSnapshot(saved madeFromSnapshot) error {
@@ -151,7 +165,7 @@ func validateMadeFromSnapshot(saved madeFromSnapshot) error {
 			return errors.New("design provenance has an incomplete dropped-build identity")
 		}
 		for branch, commit := range dropped.BranchTips {
-			_, number, ok := testwriter.ParseBuildBranch(branch)
+			number, ok := buildBranchTipNumber(branch)
 			if !ok || number != dropped.Number || !commitIDPattern.MatchString(commit) {
 				return errors.New("design provenance has an invalid dropped-build branch tip")
 			}

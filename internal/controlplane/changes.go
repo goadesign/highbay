@@ -401,6 +401,14 @@ func (c *ControlPlane) verificationInputsCurrent(
 	if agreed := record.agreedRevision(); agreed == "" || plan.RequestRevision != agreed {
 		return false
 	}
+	if found && build.ChangeID == record.card.ChangeID && build.StudioBuild {
+		if build.AssembledCommit == "" || plan.CandidateCommit != build.AssembledCommit {
+			return false
+		}
+		if !build.TestWriterOnly && !allSlicesCheckedAt(build) {
+			return false
+		}
+	}
 	switch v := c.verifier.(type) {
 	case storedVerification:
 		selected := v.cfg.Plan

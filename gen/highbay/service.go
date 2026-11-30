@@ -310,16 +310,14 @@ type Service interface {
 	// build was dropped, the assignment was not read since the build started, or
 	// the copy is off its branch.
 	CheckProject(context.Context) (res *CheckProjectResult, err error)
-	// Run go mod tidy for every Go module of the builder's working folder, its own
-	// working copy of the project (without stored verification settings, leaving
-	// out the starter test module whose tests the test writer writes, and saying
-	// so) in a protected copy inside Linux containers, then write only the changed
-	// go.mod, go.sum and go.work.sum files back to the working folder through
-	// verified handles. A symlinked manifest or one edited during the call is
-	// refused for that module. It reads only the builder's working copy, never the
-	// project folder. It refuses as generate_code does when no build is open, the
-	// build was dropped, the assignment was not read since the build started, or
-	// the copy is off its branch.
+	// Resolve Go dependencies in a protected copy of the builder's working folder
+	// inside Linux containers. For a Studio service slice, add root requirements
+	// and checksums, validate them against the agreed design, and record them in
+	// the shared base before moving a clean working copy. For other modules, run
+	// go mod tidy and write changed manifests through verified handles. Without
+	// stored verification settings, leave out the starter test module that belongs
+	// to the test writer. Refuses as generate_code does when the build or
+	// assignment is unavailable or the copy is off its branch.
 	UpdateDependencies(context.Context) (res *UpdateDependenciesResult, err error)
 	// Return one page of at most 16 KiB of the full output a check_project or
 	// update_dependencies operation captured, with a cursor for the next page and
@@ -1007,13 +1005,29 @@ type BuilderAssignment struct {
 	// accepted tests, and not_yet_accepted when it records none.
 	WrittenTests WrittenTests
 	// Absolute path of the folder to build in: the project's folder inside your
-	// working copy .highbay-build, on the build's branch highbay/build-<n>. Run
-	// git and go there, never in the project folder.
+	// working copy, on the build's branch. Run git and go there, never in the
+	// project folder.
 	WorkingFolder string
 	// True when no go.work lies in working_folder or in a folder between it and
 	// the working copy's root: run every go command there as GOWORK=off go …, so a
 	// go.work of the project folder around your copy does not take it over.
 	GoworkOff bool
+	// Service key under services/<service_key>/ owned by this slice assignment in
+	// a 4-layer System Studio build; modify only non-generated files under
+	// services/<service_key>/ outside design/.
+	ServiceKey *string
+	// Slice Git branch (highbay/build-<n>-<service_key>) checked out in
+	// working_folder when building a service slice.
+	SliceBranch *string
+	// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
+	// this assignment is bound to.
+	BaseGeneration *int
+	// Assembled candidate commit on highbay/build-<n> once every service slice in
+	// the build is checked; pass this commit to verify_change.
+	AssembledCommit *string
+	// Open check, ownership, rebase, or verification repair findings on this slice
+	// assignment.
+	Findings []string
 }
 
 // BuilderAssignmentList is the result type of the highbay service
@@ -4285,6 +4299,26 @@ func ValidateapprovalItemIntTransport(value approvalItemIntTransport) (err error
 	return err
 }
 
+// builderAssignmentIntTransport stores JSON fields until they have been validated.
+type builderAssignmentIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *builderAssignmentIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode builderAssignmentIntTransport integer: %w", err)
+	}
+	*value = builderAssignmentIntTransport(number)
+	return nil
+}
+
+// ValidatebuilderAssignmentIntTransport checks decoded JSON before it becomes a service value.
+func ValidatebuilderAssignmentIntTransport(value builderAssignmentIntTransport) (err error) {
+
+	return err
+}
+
 // builderSliceProgressItemIntTransport stores JSON fields until they have been validated.
 type builderSliceProgressItemIntTransport int
 
@@ -5086,13 +5120,29 @@ type jsonBuilderAssignmentTransport struct {
 	// accepted tests, and not_yet_accepted when it records none.
 	WrittenTests *jsonWrittenTestsTransport `json:"written_tests"`
 	// Absolute path of the folder to build in: the project's folder inside your
-	// working copy .highbay-build, on the build's branch highbay/build-<n>. Run
-	// git and go there, never in the project folder.
+	// working copy, on the build's branch. Run git and go there, never in the
+	// project folder.
 	WorkingFolder *string `json:"working_folder"`
 	// True when no go.work lies in working_folder or in a folder between it and
 	// the working copy's root: run every go command there as GOWORK=off go …, so a
 	// go.work of the project folder around your copy does not take it over.
 	GoworkOff *bool `json:"gowork_off"`
+	// Service key under services/<service_key>/ owned by this slice assignment in
+	// a 4-layer System Studio build; modify only non-generated files under
+	// services/<service_key>/ outside design/.
+	ServiceKey *string `json:"service_key,omitempty"`
+	// Slice Git branch (highbay/build-<n>-<service_key>) checked out in
+	// working_folder when building a service slice.
+	SliceBranch *string `json:"slice_branch,omitempty"`
+	// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
+	// this assignment is bound to.
+	BaseGeneration *builderAssignmentIntTransport `json:"base_generation,omitempty"`
+	// Assembled candidate commit on highbay/build-<n> once every service slice in
+	// the build is checked; pass this commit to verify_change.
+	AssembledCommit *string `json:"assembled_commit,omitempty"`
+	// Open check, ownership, rebase, or verification repair findings on this slice
+	// assignment.
+	Findings []string `json:"findings,omitempty"`
 }
 
 // validatejsonBuilderAssignmentTransport checks decoded JSON before it becomes a service value.
@@ -5137,6 +5187,24 @@ func validatejsonBuilderAssignmentTransport(value *jsonBuilderAssignmentTranspor
 			}
 		}
 
+	}
+	if value.ServiceKey != nil {
+		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
+		}
+	}
+	if value.SliceBranch != nil {
+		if utf8.RuneCountInString(*value.SliceBranch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.slice_branch", *value.SliceBranch, utf8.RuneCountInString(*value.SliceBranch), 1, true))
+		}
+	}
+	if value.BaseGeneration != nil {
+		if int(*value.BaseGeneration) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.base_generation", int(*value.BaseGeneration), 0, true))
+		}
+	}
+	if value.AssembledCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *value.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return err
 }
@@ -13826,6 +13894,24 @@ func validateBuilderAssignmentOriginal(value *BuilderAssignment) (err error) {
 		}
 	}
 
+	if value.ServiceKey != nil {
+		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
+		}
+	}
+	if value.SliceBranch != nil {
+		if utf8.RuneCountInString(*value.SliceBranch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.slice_branch", *value.SliceBranch, utf8.RuneCountInString(*value.SliceBranch), 1, true))
+		}
+	}
+	if value.BaseGeneration != nil {
+		if *value.BaseGeneration < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("value.base_generation", *value.BaseGeneration, 0, true))
+		}
+	}
+	if value.AssembledCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("value.assembled_commit", *value.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
 	return err
 }
 
@@ -22365,6 +22451,13 @@ func EncodeBuilderAssignment(in *BuilderAssignment) ([]byte, error) {
 			Read:            &in.Read,
 			WorkingFolder:   &in.WorkingFolder,
 			GoworkOff:       &in.GoworkOff,
+			ServiceKey:      in.ServiceKey,
+			SliceBranch:     in.SliceBranch,
+			AssembledCommit: in.AssembledCommit,
+		}
+		if in.BaseGeneration != nil {
+			baseGeneration := builderAssignmentIntTransport(*in.BaseGeneration)
+			body.BaseGeneration = &baseGeneration
 		}
 		var writtenTestsValue jsonWrittenTestsTransport
 		switch string(in.WrittenTests.Kind()) {
@@ -22397,6 +22490,12 @@ func EncodeBuilderAssignment(in *BuilderAssignment) ([]byte, error) {
 			writtenTestsValue = u
 		}
 		body.WrittenTests = &writtenTestsValue
+		if in.Findings != nil {
+			body.Findings = make([]string, len(in.Findings))
+			for i, val := range in.Findings {
+				body.Findings[i] = val
+			}
+		}
 	}
 	if err := validatejsonBuilderAssignmentTransport(body); err != nil {
 		return nil, fmt.Errorf("validate BuilderAssignment JSON: %w", err)
@@ -22432,6 +22531,13 @@ func ValidateBuilderAssignmentValue(in *BuilderAssignment) error {
 			Read:            &in.Read,
 			WorkingFolder:   &in.WorkingFolder,
 			GoworkOff:       &in.GoworkOff,
+			ServiceKey:      in.ServiceKey,
+			SliceBranch:     in.SliceBranch,
+			AssembledCommit: in.AssembledCommit,
+		}
+		if in.BaseGeneration != nil {
+			baseGeneration := builderAssignmentIntTransport(*in.BaseGeneration)
+			body.BaseGeneration = &baseGeneration
 		}
 		var writtenTestsValue jsonWrittenTestsTransport
 		switch string(in.WrittenTests.Kind()) {
@@ -22464,6 +22570,12 @@ func ValidateBuilderAssignmentValue(in *BuilderAssignment) error {
 			writtenTestsValue = u
 		}
 		body.WrittenTests = &writtenTestsValue
+		if in.Findings != nil {
+			body.Findings = make([]string, len(in.Findings))
+			for i, val := range in.Findings {
+				body.Findings[i] = val
+			}
+		}
 	}
 	if err := validatejsonBuilderAssignmentTransport(body); err != nil {
 		return fmt.Errorf("validate BuilderAssignment value: %w", err)
@@ -22503,6 +22615,13 @@ func DecodeBuilderAssignment(data []byte) (out *BuilderAssignment, err error) {
 			Read:            *body.Read,
 			WorkingFolder:   *body.WorkingFolder,
 			GoworkOff:       *body.GoworkOff,
+			ServiceKey:      body.ServiceKey,
+			SliceBranch:     body.SliceBranch,
+			AssembledCommit: body.AssembledCommit,
+		}
+		if body.BaseGeneration != nil {
+			baseGeneration := int(*body.BaseGeneration)
+			out.BaseGeneration = &baseGeneration
 		}
 		switch string(body.WrittenTests.Kind()) {
 		case "not_used":
@@ -22532,6 +22651,12 @@ func DecodeBuilderAssignment(data []byte) (out *BuilderAssignment, err error) {
 			u := out.WrittenTests
 			u.SetAccepted((*TestsAccepted)(obj))
 			out.WrittenTests = u
+		}
+		if body.Findings != nil {
+			out.Findings = make([]string, len(body.Findings))
+			for i, val := range body.Findings {
+				out.Findings[i] = val
+			}
 		}
 	}
 	return out, nil
@@ -40300,7 +40425,7 @@ func DecodeTestsAccepted(data []byte) (out *TestsAccepted, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TestsAccepted JSON: %w", err)
 	}
-	if err := validateBuilderAssignmentJSONValue5("", root, ""); err != nil {
+	if err := validateBuilderAssignmentJSONValue6("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestsAccepted JSON: %w", err)
 	}
 	var body *jsonTestsAcceptedTransport
@@ -40623,7 +40748,7 @@ func DecodeTestsNotUsed(data []byte) (out *TestsNotUsed, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TestsNotUsed JSON: %w", err)
 	}
-	if err := validateBuilderAssignmentJSONValue3("", root, ""); err != nil {
+	if err := validateBuilderAssignmentJSONValue4("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestsNotUsed JSON: %w", err)
 	}
 	var body *jsonTestsNotUsedTransport
@@ -40694,7 +40819,7 @@ func DecodeTestsNotYetAccepted(data []byte) (out *TestsNotYetAccepted, err error
 	if err != nil {
 		return out, fmt.Errorf("decode TestsNotYetAccepted JSON: %w", err)
 	}
-	if err := validateBuilderAssignmentJSONValue4("", root, ""); err != nil {
+	if err := validateBuilderAssignmentJSONValue5("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestsNotYetAccepted JSON: %w", err)
 	}
 	var body *jsonTestsNotYetAcceptedTransport
@@ -43465,6 +43590,13 @@ func decodeBuilderAssignmentTransportToBuilderAssignment(v *jsonBuilderAssignmen
 		Read:            *v.Read,
 		WorkingFolder:   *v.WorkingFolder,
 		GoworkOff:       *v.GoworkOff,
+		ServiceKey:      v.ServiceKey,
+		SliceBranch:     v.SliceBranch,
+		AssembledCommit: v.AssembledCommit,
+	}
+	if v.BaseGeneration != nil {
+		baseGeneration := int(*v.BaseGeneration)
+		res.BaseGeneration = &baseGeneration
 	}
 	switch string(v.WrittenTests.Kind()) {
 	case "not_used":
@@ -43494,6 +43626,12 @@ func decodeBuilderAssignmentTransportToBuilderAssignment(v *jsonBuilderAssignmen
 		u := res.WrittenTests
 		u.SetAccepted((*TestsAccepted)(obj))
 		res.WrittenTests = u
+	}
+	if v.Findings != nil {
+		res.Findings = make([]string, len(v.Findings))
+		for i, val := range v.Findings {
+			res.Findings[i] = val
+		}
 	}
 
 	return res
@@ -45721,6 +45859,13 @@ func encodeBuilderAssignmentToBuilderAssignmentTransport(v *BuilderAssignment) *
 		Read:            &v.Read,
 		WorkingFolder:   &v.WorkingFolder,
 		GoworkOff:       &v.GoworkOff,
+		ServiceKey:      v.ServiceKey,
+		SliceBranch:     v.SliceBranch,
+		AssembledCommit: v.AssembledCommit,
+	}
+	if v.BaseGeneration != nil {
+		baseGeneration := builderAssignmentIntTransport(*v.BaseGeneration)
+		res.BaseGeneration = &baseGeneration
 	}
 	var writtenTestsValue jsonWrittenTestsTransport
 	switch string(v.WrittenTests.Kind()) {
@@ -45753,6 +45898,12 @@ func encodeBuilderAssignmentToBuilderAssignmentTransport(v *BuilderAssignment) *
 		writtenTestsValue = u
 	}
 	res.WrittenTests = &writtenTestsValue
+	if v.Findings != nil {
+		res.Findings = make([]string, len(v.Findings))
+		for i, val := range v.Findings {
+			res.Findings[i] = val
+		}
+	}
 
 	return res
 }
@@ -49706,10 +49857,31 @@ func validateBuilderAssignmentJSONValue(path string, value any, description stri
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "assembled_commit":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Assembled candidate commit on highbay/build-<n> once every service slice in the build is checked; pass this commit to verify_change.",
+			); err != nil {
+				return err
+			}
+		case "base_generation":
+			if err := validateAgentPolicyItemJSONValue4(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Current immutable numbered base commit generation (highbay/base-<n>-g<k>) this assignment is bound to.",
+			); err != nil {
+				return err
+			}
 		case "change_id":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Change Card to build; get_change takes it.",
+			); err != nil {
+				return err
+			}
+		case "findings":
+			if err := validateBuilderAssignmentJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Open check, ownership, rebase, or verification repair findings on this slice assignment.",
 			); err != nil {
 				return err
 			}
@@ -49741,15 +49913,29 @@ func validateBuilderAssignmentJSONValue(path string, value any, description stri
 			); err != nil {
 				return err
 			}
+		case "service_key":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Service key under services/<service_key>/ owned by this slice assignment in a 4-layer System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
+			); err != nil {
+				return err
+			}
+		case "slice_branch":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Slice Git branch (highbay/build-<n>-<service_key>) checked out in working_folder when building a service slice.",
+			); err != nil {
+				return err
+			}
 		case "working_folder":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Absolute path of the folder to build in: the project's folder inside your working copy .highbay-build, on the build's branch highbay/build-<n>. Run git and go there, never in the project folder.",
+				typed[key], "Absolute path of the folder to build in: the project's folder inside your working copy, on the build's branch. Run git and go there, never in the project folder.",
 			); err != nil {
 				return err
 			}
 		case "written_tests":
-			if err := validateBuilderAssignmentJSONValue2(
+			if err := validateBuilderAssignmentJSONValue3(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Where the test writer's tests for this build stand: not_used when no test writer is used because the project has stored verification settings; otherwise accepted, with the commit and time, when the build records accepted tests, and not_yet_accepted when it records none.",
 			); err != nil {
@@ -49757,11 +49943,16 @@ func validateBuilderAssignmentJSONValue(path string, value any, description stri
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"assembled_commit",
+				"base_generation",
 				"change_id",
+				"findings",
 				"gowork_off",
 				"in_force",
 				"read",
 				"request_revision",
+				"service_key",
+				"slice_branch",
 				"working_folder",
 				"written_tests",
 			})
@@ -49772,6 +49963,30 @@ func validateBuilderAssignmentJSONValue(path string, value any, description stri
 
 // validateBuilderAssignmentJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateBuilderAssignmentJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAgentPolicyItemJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateBuilderAssignmentJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuilderAssignmentJSONValue3(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -49795,41 +50010,14 @@ func validateBuilderAssignmentJSONValue2(path string, value any, description str
 	}
 	switch discriminator {
 	case "not_used":
-		return validateBuilderAssignmentJSONValue3(path, branch, "")
-	case "not_yet_accepted":
 		return validateBuilderAssignmentJSONValue4(path, branch, "")
-	case "accepted":
+	case "not_yet_accepted":
 		return validateBuilderAssignmentJSONValue5(path, branch, "")
+	case "accepted":
+		return validateBuilderAssignmentJSONValue6(path, branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
-}
-
-// validateBuilderAssignmentJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuilderAssignmentJSONValue3(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		default:
-			return unknownJSONFieldError(path, key, []string{})
-		}
-	}
-	return nil
 }
 
 // validateBuilderAssignmentJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
@@ -49861,6 +50049,33 @@ func validateBuilderAssignmentJSONValue4(path string, value any, description str
 
 // validateBuilderAssignmentJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateBuilderAssignmentJSONValue5(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateBuilderAssignmentJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuilderAssignmentJSONValue6(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -51768,7 +51983,7 @@ func validateChangeBuildJSONValue9(path string, value any, description string) e
 	}
 	switch discriminator {
 	case "not_used":
-		return validateBuilderAssignmentJSONValue3(path, branch, "")
+		return validateBuilderAssignmentJSONValue4(path, branch, "")
 	case "assigned":
 		return validateChangeBuildJSONValue10(path, branch, "")
 	case "reported":
@@ -51776,7 +51991,7 @@ func validateChangeBuildJSONValue9(path string, value any, description string) e
 	case "needs_changes":
 		return validateChangeBuildJSONValue12(path, branch, "")
 	case "accepted":
-		return validateBuilderAssignmentJSONValue5(path, branch, "")
+		return validateBuilderAssignmentJSONValue6(path, branch, "")
 	case "could_not_run":
 		return validateChangeBuildJSONValue14(path, branch, "")
 	default:
@@ -65661,6 +65876,28 @@ func checkBuilderAssignmentBuilderAssignmentValue(in *BuilderAssignment, field s
 		}
 		if !utf8.ValidString(string(in.WorkingFolder)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "working_folder", false))
+		}
+		if in.ServiceKey != nil {
+			if !utf8.ValidString(string(*in.ServiceKey)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "service_key", false))
+			}
+		}
+		if in.SliceBranch != nil {
+			if !utf8.ValidString(string(*in.SliceBranch)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "slice_branch", false))
+			}
+		}
+		if in.AssembledCommit != nil {
+			if !utf8.ValidString(string(*in.AssembledCommit)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "assembled_commit", false))
+			}
+		}
+		for index1, item1 := range in.Findings {
+			_ = index1
+			_ = item1
+			if !utf8.ValidString(string(item1)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "findings", false), strconv.Itoa(index1), true))
+			}
 		}
 	}
 	return nil

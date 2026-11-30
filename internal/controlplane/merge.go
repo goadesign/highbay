@@ -119,12 +119,11 @@ func (c *ControlPlane) mergeApproved(
 	if c.serverCtx.Err() != nil {
 		return nil, BuildIdentity{}, busy
 	}
-	select {
-	case c.builderCopyTurn <- struct{}{}:
-	default:
+	releaseBuilders, gotBuilders := c.acquireAllBuilderSlotTurns()
+	if !gotBuilders {
 		return nil, BuildIdentity{}, busy
 	}
-	defer func() { <-c.builderCopyTurn }()
+	defer releaseBuilders()
 	select {
 	case c.workingCopyTurn <- struct{}{}:
 	default:

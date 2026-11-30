@@ -1564,13 +1564,29 @@ type GetBuilderAssignmentResponseBody struct {
 	// accepted tests, and not_yet_accepted when it records none.
 	WrittenTests *WrittenTestsResponseBody `form:"written_tests,omitempty" json:"written_tests,omitempty" xml:"written_tests,omitempty"`
 	// Absolute path of the folder to build in: the project's folder inside your
-	// working copy .highbay-build, on the build's branch highbay/build-<n>. Run
-	// git and go there, never in the project folder.
+	// working copy, on the build's branch. Run git and go there, never in the
+	// project folder.
 	WorkingFolder *string `form:"working_folder,omitempty" json:"working_folder,omitempty" xml:"working_folder,omitempty"`
 	// True when no go.work lies in working_folder or in a folder between it and
 	// the working copy's root: run every go command there as GOWORK=off go …, so a
 	// go.work of the project folder around your copy does not take it over.
 	GoworkOff *bool `form:"gowork_off,omitempty" json:"gowork_off,omitempty" xml:"gowork_off,omitempty"`
+	// Service key under services/<service_key>/ owned by this slice assignment in
+	// a 4-layer System Studio build; modify only non-generated files under
+	// services/<service_key>/ outside design/.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+	// Slice Git branch (highbay/build-<n>-<service_key>) checked out in
+	// working_folder when building a service slice.
+	SliceBranch *string `form:"slice_branch,omitempty" json:"slice_branch,omitempty" xml:"slice_branch,omitempty"`
+	// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
+	// this assignment is bound to.
+	BaseGeneration *int `form:"base_generation,omitempty" json:"base_generation,omitempty" xml:"base_generation,omitempty"`
+	// Assembled candidate commit on highbay/build-<n> once every service slice in
+	// the build is checked; pass this commit to verify_change.
+	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Open check, ownership, rebase, or verification repair findings on this slice
+	// assignment.
+	Findings []string `form:"findings,omitempty" json:"findings,omitempty" xml:"findings,omitempty"`
 }
 
 // ListTestWriterAssignmentsResponseBody is the type of the "highbay" service
@@ -7602,13 +7618,29 @@ type BuilderAssignmentResponseBody struct {
 	// accepted tests, and not_yet_accepted when it records none.
 	WrittenTests *WrittenTestsResponseBody `form:"written_tests,omitempty" json:"written_tests,omitempty" xml:"written_tests,omitempty"`
 	// Absolute path of the folder to build in: the project's folder inside your
-	// working copy .highbay-build, on the build's branch highbay/build-<n>. Run
-	// git and go there, never in the project folder.
+	// working copy, on the build's branch. Run git and go there, never in the
+	// project folder.
 	WorkingFolder *string `form:"working_folder,omitempty" json:"working_folder,omitempty" xml:"working_folder,omitempty"`
 	// True when no go.work lies in working_folder or in a folder between it and
 	// the working copy's root: run every go command there as GOWORK=off go …, so a
 	// go.work of the project folder around your copy does not take it over.
 	GoworkOff *bool `form:"gowork_off,omitempty" json:"gowork_off,omitempty" xml:"gowork_off,omitempty"`
+	// Service key under services/<service_key>/ owned by this slice assignment in
+	// a 4-layer System Studio build; modify only non-generated files under
+	// services/<service_key>/ outside design/.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+	// Slice Git branch (highbay/build-<n>-<service_key>) checked out in
+	// working_folder when building a service slice.
+	SliceBranch *string `form:"slice_branch,omitempty" json:"slice_branch,omitempty" xml:"slice_branch,omitempty"`
+	// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
+	// this assignment is bound to.
+	BaseGeneration *int `form:"base_generation,omitempty" json:"base_generation,omitempty" xml:"base_generation,omitempty"`
+	// Assembled candidate commit on highbay/build-<n> once every service slice in
+	// the build is checked; pass this commit to verify_change.
+	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Open check, ownership, rebase, or verification repair findings on this slice
+	// assignment.
+	Findings []string `form:"findings,omitempty" json:"findings,omitempty" xml:"findings,omitempty"`
 }
 
 // TestsNotYetAcceptedResponseBody is used to define fields on response body
@@ -17495,6 +17527,10 @@ func NewGetBuilderAssignmentBuilderAssignmentOK(body *GetBuilderAssignmentRespon
 		Read:            *body.Read,
 		WorkingFolder:   *body.WorkingFolder,
 		GoworkOff:       *body.GoworkOff,
+		ServiceKey:      body.ServiceKey,
+		SliceBranch:     body.SliceBranch,
+		BaseGeneration:  body.BaseGeneration,
+		AssembledCommit: body.AssembledCommit,
 	}
 	switch string(body.WrittenTests.Kind()) {
 	case "not_used":
@@ -17524,6 +17560,12 @@ func NewGetBuilderAssignmentBuilderAssignmentOK(body *GetBuilderAssignmentRespon
 		u := v.WrittenTests
 		u.SetAccepted((*highbay.TestsAccepted)(obj))
 		v.WrittenTests = u
+	}
+	if body.Findings != nil {
+		v.Findings = make([]string, len(body.Findings))
+		for i, val := range body.Findings {
+			v.Findings[i] = val
+		}
 	}
 
 	return v
@@ -20583,6 +20625,24 @@ func ValidateGetBuilderAssignmentResponseBody(body *GetBuilderAssignmentResponse
 			}
 		}
 
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.SliceBranch != nil {
+		if utf8.RuneCountInString(*body.SliceBranch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.slice_branch", *body.SliceBranch, utf8.RuneCountInString(*body.SliceBranch), 1, true))
+		}
+	}
+	if body.BaseGeneration != nil {
+		if *body.BaseGeneration < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.base_generation", *body.BaseGeneration, 0, true))
+		}
+	}
+	if body.AssembledCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }
@@ -30889,6 +30949,24 @@ func ValidateBuilderAssignmentResponseBody(body *BuilderAssignmentResponseBody) 
 		}
 
 	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.SliceBranch != nil {
+		if utf8.RuneCountInString(*body.SliceBranch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.slice_branch", *body.SliceBranch, utf8.RuneCountInString(*body.SliceBranch), 1, true))
+		}
+	}
+	if body.BaseGeneration != nil {
+		if *body.BaseGeneration < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.base_generation", *body.BaseGeneration, 0, true))
+		}
+	}
+	if body.AssembledCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
 	return
 }
 
@@ -30932,6 +31010,24 @@ func validateBuilderAssignmentResponseBody(body *BuilderAssignmentResponseBody, 
 			}
 		}
 
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.SliceBranch != nil {
+		if utf8.RuneCountInString(*body.SliceBranch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".slice_branch", *body.SliceBranch, utf8.RuneCountInString(*body.SliceBranch), 1, true))
+		}
+	}
+	if body.BaseGeneration != nil {
+		if *body.BaseGeneration < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".base_generation", *body.BaseGeneration, 0, true))
+		}
+	}
+	if body.AssembledCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }

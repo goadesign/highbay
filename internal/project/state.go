@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/goadesign/highbay/internal/abspath"
+	"github.com/goadesign/highbay/internal/testwriter"
 )
 
 type (
@@ -54,8 +55,9 @@ type (
 	}
 	// agentRecord is the sole persisted role and working-folder contract for one stable handle.
 	agentRecord struct {
-		Role   string `json:"role"`
-		Folder string `json:"folder"`
+		Role       string `json:"role"`
+		Folder     string `json:"folder"`
+		ServiceKey string `json:"service_key,omitempty"`
 	}
 	// Lock serializes CLI starts until an answering server owns the existing store lock.
 	Lock struct {
@@ -647,15 +649,29 @@ func validateRecord(r Record, directory string) error {
 	if err := validateTeamPreferences(r); err != nil {
 		return err
 	}
-	seenRoles := map[string]bool{}
+	seenRoles := map[string]int{}
+	builderFolders := map[string]bool{}
+	builderMissingService := false
 	for actor, agent := range r.Agents {
 		if err := validateAgent(actor, agent); err != nil {
 			return fmt.Errorf("invalid stored agent: %w", err)
 		}
-		if seenRoles[agent.Role] {
+		seenRoles[agent.Role]++
+		if agent.Role != "builder" && seenRoles[agent.Role] > 1 {
 			return fmt.Errorf("invalid stored role %q: more than one agent is registered", agent.Role)
 		}
-		seenRoles[agent.Role] = true
+		if agent.Role == "builder" {
+			if seenRoles["builder"] > testwriter.MaxParallelBuilders || builderFolders[agent.Folder] {
+				return fmt.Errorf("invalid stored role %q: more than one agent is registered", agent.Role)
+			}
+			builderFolders[agent.Folder] = true
+			if agent.ServiceKey == "" {
+				builderMissingService = true
+			}
+		}
+	}
+	if seenRoles["builder"] > 1 && builderMissingService {
+		return errors.New("invalid stored role \"builder\": parallel builders require service_key")
 	}
 	return nil
 }
@@ -786,6 +802,9 @@ func validateAgent(actor string, agent agentRecord) error {
 	}
 	if !filepath.IsAbs(agent.Folder) || filepath.Clean(agent.Folder) != agent.Folder || strings.ContainsRune(agent.Folder, 0) {
 		return errors.New("agent folder must be an absolute clean directory path")
+	}
+	if agent.ServiceKey != "" && (agent.Role != "builder" || !validTeamName(agent.ServiceKey)) {
+		return errors.New("agent service_key is valid only for builder workers")
 	}
 	return nil
 }

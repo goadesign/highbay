@@ -8187,6 +8187,10 @@ func marshalHighbayBuilderAssignmentToBuilderAssignmentResponseBody(v *highbay.B
 		Read:            v.Read,
 		WorkingFolder:   v.WorkingFolder,
 		GoworkOff:       v.GoworkOff,
+		ServiceKey:      v.ServiceKey,
+		SliceBranch:     v.SliceBranch,
+		BaseGeneration:  v.BaseGeneration,
+		AssembledCommit: v.AssembledCommit,
 	}
 	if v.WrittenTests.Kind() != "" {
 		switch string(v.WrittenTests.Kind()) {
@@ -8217,6 +8221,12 @@ func marshalHighbayBuilderAssignmentToBuilderAssignmentResponseBody(v *highbay.B
 			u := res.WrittenTests
 			u.SetAccepted((*TestsAcceptedResponseBody)(obj))
 			res.WrittenTests = u
+		}
+	}
+	if v.Findings != nil {
+		res.Findings = make([]string, len(v.Findings))
+		for i, val := range v.Findings {
+			res.Findings[i] = val
 		}
 	}
 

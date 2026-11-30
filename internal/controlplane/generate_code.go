@@ -3,6 +3,7 @@
 package controlplane
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -33,7 +34,8 @@ import (
 func (c *ControlPlane) GenerateCode(
 	ctx context.Context, p *genhighbay.GenerateCodePayload,
 ) (res *genhighbay.GenerateCodeResult, retErr error) {
-	if _, ok := PrincipalFromContext(ctx); !ok {
+	principal, ok := PrincipalFromContext(ctx)
+	if !ok {
 		return nil, errors.New("authenticated principal is required")
 	}
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.generate_code")
@@ -57,12 +59,14 @@ func (c *ControlPlane) GenerateCode(
 	if err := errors.Join(genCtx.Err(), c.serverCtx.Err()); err != nil {
 		return nil, failGenerateFault(span, "code generation was canceled; call again on a running server", err)
 	}
-	select {
-	case c.builderCopyTurn <- struct{}{}:
-	default:
-		return nil, genhighbay.MakeWorkingCopyBusy(errors.New("The builder's working copy is in use; call generate_code again when the current operation finishes."))
+	slot, releaseTurn, turnErr := c.acquireBuilderCallerTurn(
+		principal,
+		"The builder's working copy is in use; call generate_code again when the current operation finishes.",
+	)
+	if turnErr != nil {
+		return nil, recordBuildError(span, turnErr, "acquire builder slot turn")
 	}
-	defer func() { <-c.builderCopyTurn }()
+	defer releaseTurn()
 	_, project, err := openModuleRootWithIdentity(
 		c.activeWorkspaceDir, c.boundWorkspaceDev, c.boundWorkspaceIno,
 	)
@@ -85,12 +89,17 @@ func (c *ControlPlane) GenerateCode(
 			}
 		}
 	}()
-	ready, err := c.builderCopyReady(genCtx, c.activeWorkspaceDir, "generate_code")
+	ready, err := c.builderCopyReadyForSlot(genCtx, c.activeWorkspaceDir, "generate_code", slot)
 	if err != nil {
 		return nil, recordBuildError(span, err, "read builder working copy")
 	}
 	if !ready.build.inForce {
 		return nil, genhighbay.MakeConflict(errors.New("The open build is for an earlier agreed revision; ask the user to build the current agreed revision on the views page."))
+	}
+	if ready.build.file.StudioBuild && target == "eval" {
+		return nil, genhighbay.MakeUnprocessable(errors.New(
+			"generate_code(target: \"eval\") is not permitted from a Studio Builder slice copy; the Test Writer owns eval/.",
+		))
 	}
 	moduleDir, workspace, err := openBuildGenerationRoot(project, ready.folder)
 	if err != nil {
@@ -146,6 +155,11 @@ func (c *ControlPlane) GenerateCode(
 	}
 	if err := c.serverCtx.Err(); err != nil {
 		return nil, failGenerateFault(span, "code generation was canceled; call again on a running server", err)
+	}
+	if ready.build.file.StudioBuild && ready.sliceServiceKey != "" {
+		if guardErr := verifyStudioSliceGenerationGuard(moduleDir, ready.sliceServiceKey, generated); guardErr != nil {
+			return nil, guardErr
+		}
 	}
 	published, err := genpublish.Publish(genCtx, module, generated)
 	if err != nil {
@@ -265,6 +279,58 @@ func buildGenerationModules(
 	steps = append(steps, prefix+"go mod tidy")
 	return genhighbay.MakeMissingModules(fmt.Errorf("The agreed design was written in %s; gen/ was not changed. Correct the dependencies in that working folder, then call generate_code again:\n%s",
 		shquote.Quote(folder), strings.Join(steps, "\n")))
+}
+
+// verifyStudioSliceGenerationGuard refuses any generate_code publication on a
+// Studio slice copy that would add, alter, or delete ContractFilesClosure files
+// or files outside services/<serviceKey>/clients/<ext>/mocks/mock_gen.go.
+func verifyStudioSliceGenerationGuard(moduleDir, serviceKey string, generated map[string][]byte) error {
+	prevClosure, err := readContractClosureFromDir(moduleDir)
+	if err != nil {
+		return err
+	}
+	clientPrefix := "services/" + serviceKey + "/clients/"
+	for p, content := range generated {
+		slash := filepath.ToSlash(p)
+		if strings.HasPrefix(slash, clientPrefix) && strings.HasSuffix(slash, "/mocks/mock_gen.go") {
+			pkg := strings.TrimSuffix(strings.TrimPrefix(slash, clientPrefix), "/mocks/mock_gen.go")
+			if pkg != "" && !strings.Contains(pkg, "/") {
+				clientDir := filepath.Join(moduleDir, "services", serviceKey, "clients", pkg)
+				internal := false
+				for _, genName := range []string{"client_gen.go", "stream_gen.go", "pool_gen.go"} {
+					if _, statErr := os.Stat(filepath.Join(clientDir, genName)); statErr == nil {
+						internal = true
+						break
+					}
+				}
+				if !internal {
+					if info, statErr := os.Lstat(filepath.Join(clientDir, "client.go")); statErr == nil && info.Mode().IsRegular() {
+						continue
+					}
+				}
+			}
+		}
+		existing, rErr := os.ReadFile(filepath.Join(moduleDir, filepath.FromSlash(slash)))
+		if rErr != nil || !bytes.Equal(existing, content) {
+			return genhighbay.MakeUnprocessable(fmt.Errorf(
+				"generate_code on Studio slice %q cannot alter generated contract or sibling file %s; only external client mocks under services/%s/clients/<ext>/mocks/mock_gen.go may change during a slice build",
+				serviceKey, slash, serviceKey,
+			))
+		}
+	}
+	for closurePath := range prevClosure {
+		if _, ok := generated[closurePath]; !ok {
+			if _, statErr := os.Stat(filepath.Join(moduleDir, filepath.FromSlash(closurePath))); statErr == nil {
+				if strings.HasPrefix(closurePath, "gen/") {
+					return genhighbay.MakeUnprocessable(fmt.Errorf(
+						"generate_code on Studio slice %q would delete ContractFilesClosure file %s; revise the Change Card if contracts must change",
+						serviceKey, closurePath,
+					))
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // failGenerateFault records an operation's raw failure on its span and returns
