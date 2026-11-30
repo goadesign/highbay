@@ -29,7 +29,6 @@ import { Badge, Button } from "../components/shadcn";
 import { splitCollapsesRail, stageLayout } from "./stage-layout";
 import {
   type PrimaryAction,
-  type Status,
   type StudioSubject,
   lifecycle,
   openDecisions,
@@ -39,11 +38,9 @@ import {
   teamSize,
   unsettledReviewNotes,
 } from "./studio-model";
-import { FlowsView } from "./flows-view";
+import { PrimaryButton, SPLIT_VIEWS, StatusText, type StudioView, VIEW_TITLES, ViewTabs } from "./studio-bar";
 import type { StudioGesture } from "./gestures";
-import { DesignDocView } from "./design-doc-view";
 import type { StudioPlace } from "./doc-refs";
-import type { Badge as Mark } from "../vendor/model-viewer/model-viewer.js";
 import { buildMarks } from "./build-overlays";
 import { StageNotices } from "./stage-notices";
 import { type FlowWalk, walkHighlights } from "./step-through";
@@ -51,12 +48,9 @@ import { TeamPanel, TeamStrip } from "./studio-team";
 import { EvidenceSheet } from "./evidence-sheet";
 import { TryLive } from "./try-live";
 import { Workstreams } from "./workstreams";
-import { SystemView } from "./system-view";
+import { type Preview, ViewPane, shownPreview } from "./view-pane";
+import { Welcome } from "./welcome";
 import { useElementWidth } from "./use-element-width";
-import { plural } from "./words";
-
-// StudioView names one of the three views of the stage.
-export type StudioView = "flows" | "system" | "doc";
 
 // Drawer names a drawer the frame opens over the stage.
 type Drawer = "workstreams" | "live" | "evidence";
@@ -64,28 +58,8 @@ type Drawer = "workstreams" | "live" | "evidence";
 // StudioSurface names the one surface shown at a time on a small screen.
 export type StudioSurface = "design" | "team" | "terminals";
 
-// VIEW_TITLES names the views in the order of their tabs.
-const VIEW_TITLES: ReadonlyArray<readonly [StudioView, string]> = [
-  ["flows", "Flows"],
-  ["system", "System (C4)"],
-  ["doc", "Design Doc"],
-];
-
 // SURFACES lists the small-screen surfaces in the order of their tabs.
 const SURFACES: readonly StudioSurface[] = ["design", "team", "terminals"];
-
-// SPLIT_VIEWS are the two views Split shows together.
-const SPLIT_VIEWS: readonly StudioView[] = ["flows", "system"];
-
-// Preview is the option of a decision whose changes the system's diagram
-// shows, named by the decision's key, the option's label and its changes as
-// the snapshot held them. held is true when the user asked to keep it.
-interface Preview {
-  readonly decisionKey: string;
-  readonly optionLabel: string;
-  readonly deltas: string;
-  readonly held: boolean;
-}
 
 // ViewPlaces is where each view stands for one subject, named by subjectId:
 // the change's ID, or "repository_head" for the design in the repository.
@@ -594,293 +568,6 @@ function surfaceLabel(surface: StudioSurface, team: number): string {
   }
 }
 
-// ViewTabs renders the three view tabs. The arrow keys move between them,
-// as in any tab list. With Split on, Flows and the system are both shown and
-// both marked; choosing any tab shows that view alone.
-function ViewTabs({ view, splitOn, onSelect }: { view: StudioView; splitOn: boolean; onSelect: (view: StudioView) => void }) {
-  const tabs = useRef<Array<HTMLButtonElement | null>>([]);
-  const onKeyDown = (event: React.KeyboardEvent, index: number) => {
-    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-    if (step === 0) {
-      return;
-    }
-    event.preventDefault();
-    const next = (index + step + VIEW_TITLES.length) % VIEW_TITLES.length;
-    onSelect(VIEW_TITLES[next][0]);
-    tabs.current[next]?.focus();
-  };
-  return (
-    <div className="studio-tabs" role="tablist" aria-label="Views" aria-multiselectable={splitOn}>
-      {VIEW_TITLES.map(([name, label], index) => {
-        const shown = splitOn ? SPLIT_VIEWS.includes(name) : view === name;
-        return (
-          <button
-            key={name}
-            ref={(element) => {
-              tabs.current[index] = element;
-            }}
-            type="button"
-            role="tab"
-            id={"studio-tab-" + name}
-            className="studio-tab"
-            aria-selected={shown}
-            aria-controls={shown ? "studio-pane-" + name : undefined}
-            tabIndex={view === name ? 0 : -1}
-            onClick={() => onSelect(name)}
-            onKeyDown={(event) => onKeyDown(event, index)}
-          >
-            {label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-// StatusText says in one line where the work stands. Decisions awaiting the
-// user are a button that takes them to the first one.
-function StatusText({ id, current, onShowDecisions }: { id: string; current: Status; onShowDecisions: () => void }) {
-  if (current.kind === "none") {
-    return null;
-  }
-  if (current.kind === "decisions") {
-    return (
-      <button
-        type="button"
-        id={id}
-        className="studio-status studio-status-link"
-        data-status="decisions"
-        onClick={onShowDecisions}
-      >
-        {plural(current.left, "Decision", "Decisions")} left <span aria-hidden="true">→</span>
-      </button>
-    );
-  }
-  const label = statusLabel(current);
-  return (
-    <span id={id} className="studio-status" role="status" data-status={current.kind} title={label}>
-      {label}
-    </span>
-  );
-}
-
-// statusLabel words a status that is not a count of decisions.
-function statusLabel(current: Exclude<Status, { kind: "none" } | { kind: "decisions" }>): string {
-  switch (current.kind) {
-    case "errors":
-      return current.architectWorking
-        ? "Architect is fixing " + plural(current.errors, "error", "errors") + "…"
-        : "Draft has " + plural(current.errors, "error", "errors");
-    case "not_evaluated":
-      return "Not evaluated yet";
-    case "updating":
-      return "Updating…";
-    case "drafting_services":
-      return "Drafting services…";
-    case "writing_specs":
-      return "Writing service specifications (" + current.done + "/" + current.total + ")…";
-    case "issues":
-      return current.architectWorking
-        ? "Architect is fixing " + plural(current.count, "issue", "issues") + "…"
-        : plural(current.count, "issue", "issues") + " to fix";
-    case "skeptic_reviewing":
-      return "Skeptic reviewing…";
-    case "ready":
-      return "✓ Ready";
-    case "queued":
-      return "Waiting to build";
-    case "building":
-      return current.progress === undefined
-        ? "Building…"
-        : "Building · " + current.progress.checked + " of " + plural(current.progress.total, "service", "services") + " checked…";
-    case "dropped":
-      return "Build dropped";
-    case "verified":
-      return "✓ Verified";
-    case "approved":
-      return "✓ Approved · not merged yet";
-    case "merged":
-      return "✓ Merged";
-  }
-}
-
-// waitingReason says, for the primary button, why agreeing is not possible
-// yet.
-function waitingReason(current: Status): string {
-  switch (current.kind) {
-    case "errors":
-      return "The newest draft must evaluate first.";
-    case "not_evaluated":
-      return "The draft has not been evaluated yet.";
-    case "updating":
-      return "Wait for the update to finish.";
-    case "decisions":
-      return "Answer " + plural(current.left, "decision", "decisions") + " first.";
-    case "drafting_services":
-      return "The services are still being drafted.";
-    case "writing_specs":
-      return "The service specifications are still being written.";
-    case "issues":
-      return "The evaluation reported " + plural(current.count, "issue", "issues") + " to fix first.";
-    default:
-      return "";
-  }
-}
-
-// primaryLabel names the bar's single button.
-function primaryLabel(action: Exclude<PrimaryAction, { kind: "none" }>): string {
-  switch (action.kind) {
-    case "agree_and_build":
-      return "Agree & Build";
-    case "agree_without_review":
-      return "Agree without review";
-    case "approve_and_merge":
-      return "Approve & Merge…";
-    case "merge":
-      return "Merge…";
-  }
-}
-
-// PrimaryButton renders the bar's single button, or nothing when no action
-// moves the work forward. While agreeing is not possible yet the button
-// stays in its place, drawn as an outline, and says why when focused or
-// pointed at.
-function PrimaryButton({
-  action,
-  current,
-  describedBy,
-  onPress,
-}: {
-  action: PrimaryAction;
-  current: Status;
-  describedBy: string;
-  onPress?: (action: PrimaryAction, button: HTMLElement) => void;
-}) {
-  if (action.kind === "none") {
-    return null;
-  }
-  const label = primaryLabel(action);
-  const waiting = action.kind === "agree_and_build" && !action.enabled;
-  return (
-    <Button
-      className="studio-primary"
-      variant="primary"
-      aria-disabled={waiting}
-      aria-describedby={waiting ? describedBy : undefined}
-      title={waiting ? waitingReason(current) : undefined}
-      onClick={(event) => {
-        if (!waiting) {
-          onPress?.(action, event.currentTarget);
-        }
-      }}
-    >
-      {label}
-    </Button>
-  );
-}
-
-// ViewPane renders one view of the stage as a tab panel, hidden while the
-// view is not shown.
-function ViewPane({
-  view,
-  shown,
-  subject,
-  labelled,
-  flowKey,
-  onChooseFlow,
-  walk,
-  onWalk,
-  highlighted,
-  marks,
-  selectedKey,
-  onSelect,
-  docPath,
-  onChooseDoc,
-  onGo,
-  preview,
-  onPreviewOption,
-  onReleasePreview,
-  onStopPreview,
-  onAnswerDecision,
-  onGesture,
-  onSaveLayout,
-  onExportSvg,
-  onWriteBaselineLayout,
-}: {
-  view: StudioView;
-  shown: boolean;
-  subject: StudioSubject;
-  labelled: boolean;
-  flowKey: string | undefined;
-  onChooseFlow: (flowKey: string) => void;
-  walk: FlowWalk | null;
-  onWalk: (walk: FlowWalk | null) => void;
-  highlighted: ReadonlySet<string>;
-  marks: ReadonlyMap<string, Mark>;
-  selectedKey: string | null;
-  onSelect: (key: string | null) => void;
-  docPath: string | undefined;
-  onChooseDoc: (path: string) => void;
-  onGo: (place: StudioPlace) => void;
-  preview: { option: StudioDecisionOptionItem; held: boolean } | null;
-  onPreviewOption: (decision: StudioDecisionItem, option: StudioDecisionOptionItem | null, hold: boolean) => void;
-  onReleasePreview: (decision: StudioDecisionItem) => void;
-  onStopPreview: () => void;
-  onAnswerDecision?: (decision: StudioDecisionItem, answer: string) => Promise<void> | void;
-  onGesture?: (gesture: StudioGesture) => Promise<void> | void;
-  onSaveLayout?: (viewKey: string, viewLayoutJson: string) => void;
-  onExportSvg?: (viewKey: string, svg: string) => void;
-  onWriteBaselineLayout?: () => Promise<void> | void;
-}) {
-  const label = VIEW_TITLES.find(([name]) => name === view)?.[1] ?? "";
-  return (
-    <section
-      className="studio-pane"
-      role="tabpanel"
-      id={"studio-pane-" + view}
-      aria-labelledby={"studio-tab-" + view}
-      data-view={view}
-      hidden={!shown}
-      // A pane scrolls, so the keyboard must be able to reach it even when
-      // nothing inside it takes focus.
-      tabIndex={0}
-    >
-      {labelled && <h2 className="studio-pane-title">{label}</h2>}
-      {view === "flows" && (
-        <FlowsView
-          studio={subject.studio}
-          flowKey={flowKey}
-          onChooseFlow={onChooseFlow}
-          walk={walk}
-          onWalk={onWalk}
-          marks={marks}
-          onAnswerDecision={onAnswerDecision}
-          onPreviewOption={onPreviewOption}
-          onReleasePreview={onReleasePreview}
-          onGesture={onGesture}
-        />
-      )}
-      {view === "system" && (
-        <SystemView
-          studio={subject.studio}
-          selectedKey={selectedKey}
-          onSelect={onSelect}
-          onGo={onGo}
-          highlighted={highlighted}
-          marks={marks}
-          preview={preview}
-          onStopPreview={onStopPreview}
-          onSaveLayout={onSaveLayout}
-          onExportSvg={onExportSvg}
-          onWriteBaselineLayout={onWriteBaselineLayout}
-        />
-      )}
-      {view === "doc" && (
-        <DesignDocView studio={subject.studio} path={docPath} onChoosePath={onChooseDoc} onGo={onGo} />
-      )}
-    </section>
-  );
-}
 
 // freshPlaces is where the views of a subject stand before the user moves:
 // the first flow and document, nothing walked, selected or previewed, and
@@ -889,64 +576,6 @@ function freshPlaces(subjectId: string): ViewPlaces {
   return { subjectId, walk: null, selectedKey: null, preview: null, visited: new Set() };
 }
 
-// shownPreview returns the option a preview shows while the subject still
-// offers it: a flow of the snapshot still has the decision, as the Flows
-// view shows it, and its option of that label has the same changes.
-// Otherwise there is nothing to show.
-function shownPreview(
-  subject: StudioSubject,
-  preview: Preview | null
-): { option: StudioDecisionOptionItem; held: boolean } | null {
-  if (preview === null) {
-    return null;
-  }
-  const option = subject.studio.flows
-    .flatMap((flow) => flow.decisions)
-    .find((decision) => decision.key === preview.decisionKey)
-    ?.options.find((item) => item.label === preview.optionLabel);
-  return option === undefined || JSON.stringify(option.deltas) !== preview.deltas ? null : { option, held: preview.held };
-}
-
-// Welcome is the stage of a project with no design yet: one question, one
-// field to answer it, and what answering commits to.
-function Welcome({ onStartChange }: { onStartChange?: (goal: string) => void }) {
-  const [goal, setGoal] = useState("");
-  const fieldId = useId();
-  const hintId = useId();
-  const trimmed = goal.trim();
-  return (
-    <form
-      className="studio-welcome"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (trimmed !== "") {
-          onStartChange?.(trimmed);
-        }
-      }}
-    >
-      <h2 className="studio-welcome-title">What should this system do?</h2>
-      <label className="studio-welcome-label" htmlFor={fieldId}>
-        Describe the first thing it must do, in your own words. The Architect turns it into flows and services you
-        review here.
-      </label>
-      <textarea
-        id={fieldId}
-        className="highbay-input studio-welcome-goal"
-        rows={5}
-        value={goal}
-        aria-describedby={hintId}
-        onChange={(event) => setGoal(event.target.value)}
-      />
-      <p id={hintId} className="studio-welcome-hint">
-        For example: “When a paging alert arrives, open an incident, find the likely cause, and propose a rollback.”
-        Nothing is built until you agree to the design.
-      </p>
-      <Button variant="primary" type="submit" disabled={trimmed === ""}>
-        Start designing
-      </Button>
-    </form>
-  );
-}
 
 // systemName returns the name the design gives its system, read from the
 // model the server generated, or undefined when there is no model yet.
