@@ -9,6 +9,7 @@ import type { StudioDesignDiagnosticItem } from "../types";
 import { Alert, Button } from "../components/shadcn";
 import { type BuildHandlers, BuildSetupNotice, BuildStartNotice, RestartBuild } from "./build-notices";
 import { type ServiceBuild, serviceBuilds, sliceBadge, testerFindings, testerWords } from "./build-overlays";
+import { runsOf } from "./evidence-model";
 import { type Status, type StudioSubject, agreedBuild } from "./studio-model";
 import { plural } from "./words";
 
@@ -21,14 +22,17 @@ export function StageNotices({
   subject,
   current,
   onTryLive,
+  onShowEvidence,
   revision,
   build,
 }: {
   subject: StudioSubject;
   current: Status;
   // onTryLive opens the Try Live drawer from the button the user pressed;
-  // without it the banner offers no way to it.
+  // without it the banner offers no way to it. onShowEvidence opens the
+  // Verification Evidence sheet the same way.
   onTryLive?: (button: HTMLElement) => void;
+  onShowEvidence?: (button: HTMLElement) => void;
   // revision holds the handlers of the Proposed Revision banner.
   revision: RevisionHandlers;
   // build holds the handlers of the build notices.
@@ -67,7 +71,7 @@ export function StageNotices({
     <div className="studio-notices">
       <RevisionBanner subject={subject} handlers={revision} />
       <BuildStartNotice subject={subject} current={current} handlers={build} />
-      <BuildBanner subject={subject} onTryLive={onTryLive} handlers={build} />
+      <BuildBanner subject={subject} onTryLive={onTryLive} onShowEvidence={onShowEvidence} handlers={build} />
       {merged && (
         <div className="studio-build-banner" role="status">
           <p className="studio-build-summary">This change is merged.</p>
@@ -213,15 +217,18 @@ function building(subject: StudioSubject): boolean {
 // is divided by service, whether it passed otherwise, where the Tester's
 // tests stand, and which services need attention (a slice returned with
 // findings, or a Builder that needs the user). It offers to try the build
-// live, to start again a build that cannot go on by itself, and to restart
-// the build. It shows nothing when no build is under way or passed.
+// live, to see the evidence of its verification runs once there is any, to
+// start again a build that cannot go on by itself, and to restart the
+// build. It shows nothing when no build is under way or passed.
 function BuildBanner({
   subject,
   onTryLive,
+  onShowEvidence,
   handlers,
 }: {
   subject: StudioSubject;
   onTryLive?: (button: HTMLElement) => void;
+  onShowEvidence?: (button: HTMLElement) => void;
   handlers: BuildHandlers;
 }) {
   const slices = serviceBuilds(subject);
@@ -248,11 +255,18 @@ function BuildBanner({
           {progress}
           {tester === undefined ? "" : " · " + tester}
         </p>
-        {onTryLive !== undefined && (
-          <Button className="studio-try-live" onClick={(event) => onTryLive(event.currentTarget)}>
-            Try it live
-          </Button>
-        )}
+        <span className="studio-change-actions">
+          {onShowEvidence !== undefined && runsOf(subject).length > 0 && (
+            <Button variant="ghost" className="studio-show-evidence" onClick={(event) => onShowEvidence(event.currentTarget)}>
+              Verification evidence
+            </Button>
+          )}
+          {onTryLive !== undefined && (
+            <Button className="studio-try-live" onClick={(event) => onTryLive(event.currentTarget)}>
+              Try it live
+            </Button>
+          )}
+        </span>
       </div>
       {findings.length > 0 && (
         <details className="studio-notice-details studio-tester-findings">

@@ -943,6 +943,64 @@ test("the evidence sheet offers the request the bar's status calls for", () => {
   assert.equal(reason(merged), "The change is merged.");
 });
 
+test("the evidence lists the change's runs and says when reading again may help", () => {
+  const verified = fixture("8_verified_day2_diff");
+  const runs = evidence.runsOf(verified);
+  assert.deepEqual(runs.map((run) => run.run_id), [verified.workspace.verification.run_id]);
+  // Another change's list is not this change's.
+  const elsewhere = fixture("8_verified_day2_diff");
+  elsewhere.workspace.runs.change_id = "chg-status-page";
+  assert.deepEqual(evidence.runsOf(elsewhere), []);
+  const missing = fixture("8_verified_day2_diff");
+  missing.workspace.runs = null;
+  assert.deepEqual(evidence.runsOf(missing), []);
+
+  // A run in a few words.
+  const run = structuredClone(runs[0]);
+  assert.equal(evidence.runLabel(run), "Passed · " + run.accepted_at);
+  run.inputs_current = false;
+  assert.equal(evidence.runLabel(run), "Passed · " + run.accepted_at + " · outdated");
+  run.state = { type: "not_completed", value: { kind: "interrupted", stage: "suite", summary: "stopped" } };
+  assert.equal(evidence.runLabel(run), "Did not complete · " + run.accepted_at + " · outdated");
+
+  // The approval on record needs no second read.
+  assert.equal(evidence.mayChangeOnRead(verified), false);
+  // Before approval: a review not loaded, or one whose approval is blocked,
+  // may change on a second read; one ready to approve does not.
+  const unapproved = () => {
+    const subject = fixture("8_verified_day2_diff");
+    delete subject.change.approval;
+    return subject;
+  };
+  const notLoaded = unapproved();
+  notLoaded.workspace.verification = null;
+  assert.equal(evidence.mayChangeOnRead(notLoaded), true);
+  const blocked = unapproved();
+  blocked.workspace.verification.review.approval = { state: "blocked", reason: "the binaries changed" };
+  assert.equal(evidence.mayChangeOnRead(blocked), true);
+  const available = unapproved();
+  available.workspace.verification.review.approval = { state: "available" };
+  assert.equal(evidence.mayChangeOnRead(available), false);
+});
+
+test("a failed run is handed to the Architect by its counts only", () => {
+  const run = structuredClone(fixture("8_verified_day2_diff").workspace.runs.runs[0]);
+  assert.equal(evidence.fixRequest(run), undefined, "a passed run needs no fix");
+  const report = run.state.value.report;
+  report.passed = false;
+  report.counts = { ...report.counts, required: 4, passed: 1 };
+  const words = evidence.fixRequest(run);
+  assert.equal(
+    words,
+    "The verification run " + run.run_id + " failed: 3 of 4 required scenarios did not pass. Please help fix the change."
+  );
+  for (const scenario of report.scenarios) {
+    assert.ok(!words.includes(scenario.id), "a holdout scenario reached the Architect: " + scenario.id);
+  }
+  report.suite_failed = true;
+  assert.match(evidence.fixRequest(run), /the test suite itself failed/);
+});
+
 test("the verdict of a run is said in plain words", () => {
   const run = verifiedRun();
   assert.equal(evidence.verdictWords(run), "Verified: 2 of 2 required scenarios passed in sim.");

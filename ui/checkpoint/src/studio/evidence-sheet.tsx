@@ -1,13 +1,16 @@
 // evidence-sheet.tsx renders the Verification Evidence sheet of the Studio:
-// how the verification of the passed build ended, each scenario with its
+// the verification runs of the change, how the run shown ended (the passed
+// build's run unless the user chose another), each scenario with its
 // checks, what the run verified before anyone approved it (the candidate,
 // the tests and where they come from, the report digest, the binaries, the
 // stories it was checked against), what the approval of the change records
 // (the commits verified, the report digest, and the SHA-256 digest of each
 // service binary) or an approval saved but not verified on this read, and
 // the one request that lands the change: approve and merge, or merge an
-// approval already recorded. The sheet hands that request to the page; it
-// changes nothing itself.
+// approval already recorded. It also offers to read the evidence again
+// while that could change what it offers, and to ask the Architect to fix
+// a run that failed. The sheet hands each request to the page; it changes
+// nothing itself.
 
 import React, { useEffect, useId, useRef, useState } from "react";
 import type {
@@ -15,49 +18,83 @@ import type {
   ApproveAndMergePayload,
   BuilderVerificationReport,
   MergeChangePayload,
+  RefineChangeContext,
   VerificationReviewResult,
   VerificationScenario,
+  VerificationStatusResult,
 } from "../types";
 import { Button } from "../components/shadcn";
-import { OUTCOME_WORDS, evidenceOf, verdictWords } from "./evidence-model";
+import { architectRequest } from "./build-notices";
+import {
+  OUTCOME_WORDS,
+  evidenceOf,
+  fixRequest,
+  mayChangeOnRead,
+  runLabel,
+  runsOf,
+  verdictWords,
+} from "./evidence-model";
 import type { StudioSubject } from "./studio-model";
 import { plural } from "./words";
 
 // EvidenceSheetProps gives the sheet the subject and the page's handlers.
 // A handler may return a promise: the sheet says the request is being sent
-// until it settles, and says the reason when it is rejected.
+// until it settles, and says the reason when it is rejected. onRefresh reads
+// the evidence again (the passed run's review and the list of runs);
+// onAskArchitect sends the Architect a request about the change.
 export interface EvidenceSheetProps {
   subject: StudioSubject;
   onClose: () => void;
   onApproveAndMerge?: (payload: ApproveAndMergePayload) => Promise<void> | void;
   onMerge?: (payload: MergeChangePayload) => Promise<void> | void;
+  onRefresh?: () => Promise<void> | void;
+  onAskArchitect?: (text: string, context: RefineChangeContext) => Promise<void> | void;
 }
 
 // EvidenceSheet renders the sheet.
-export function EvidenceSheet({ subject, onClose, onApproveAndMerge, onMerge }: EvidenceSheetProps) {
+export function EvidenceSheet({
+  subject,
+  onClose,
+  onApproveAndMerge,
+  onMerge,
+  onRefresh,
+  onAskArchitect,
+}: EvidenceSheetProps) {
   const titleId = useId();
   const sheet = useRef<HTMLElement>(null);
-  const [sending, setSending] = useState(false);
+  const [sending, setSending] = useState<string | undefined>(undefined);
   const [failure, setFailure] = useState<string | undefined>(undefined);
+  // chosen is the run the user chose to look at, when not the passed one.
+  const [chosen, setChosen] = useState<string | null>(null);
   useEffect(() => {
     sheet.current?.focus();
   }, []);
   const { run, report, approval, unverified, offer } = evidenceOf(subject);
   const handler = offer.kind === "approve_and_merge" ? onApproveAndMerge : offer.kind === "merge" ? onMerge : undefined;
+  const runs = runsOf(subject);
+  // shown is the run the sheet shows other than the passed build's, when
+  // the user chose one or when no run passed.
+  const other = runs.find((item) => item.run_id === (chosen ?? (run === null ? runs[0]?.run_id : undefined)));
+  const shown = other !== undefined && other.run_id !== run?.run_id ? other : null;
+  const shownReport = shown !== null && shown.state.type === "completed" ? shown.state.value.report : null;
+  const fix = shown !== null ? fixRequest(shown) : run !== null ? fixRequest(run) : undefined;
 
-  // land sends the offered request and records how it went.
-  const land = async () => {
-    if (offer.kind === "none" || handler === undefined) {
-      return;
-    }
-    setSending(true);
+  // send runs one request and records how it went.
+  const send = async (name: string, request: () => Promise<void> | void) => {
+    setSending(name);
     setFailure(undefined);
     try {
-      await handler(offer.request);
+      await request();
     } catch (problem) {
       setFailure(problem instanceof Error ? problem.message : String(problem));
     } finally {
-      setSending(false);
+      setSending(undefined);
+    }
+  };
+  // land sends the offered request.
+  const land = () => {
+    if (offer.kind !== "none" && handler !== undefined) {
+      void send(offer.kind === "merge" ? "Merging" : "Approving and merging", () => handler(offer.request));
     }
   };
 
@@ -82,18 +119,35 @@ export function EvidenceSheet({ subject, onClose, onApproveAndMerge, onMerge }: 
           Close
         </Button>
       </div>
-      {run !== null && <p className="studio-evidence-verdict">{verdictWords(run)}</p>}
-      {report !== null && report.scenarios.length > 0 && (
-        <div className="studio-live-part">
-          <h3 className="studio-change-group-title">Scenarios</h3>
-          <ul className="studio-changes">
-            {report.scenarios.map((scenario) => (
-              <Scenario key={scenario.id} scenario={scenario} />
-            ))}
-          </ul>
+      {runs.length > 1 && (
+        <div className="studio-evidence-runs" role="group" aria-label="Verification runs">
+          {runs.map((item) => (
+            <Button
+              key={item.run_id}
+              variant="pill"
+              className="studio-evidence-run"
+              data-run-id={item.run_id}
+              aria-pressed={(shown?.run_id ?? run?.run_id) === item.run_id}
+              onClick={() => setChosen(item.run_id)}
+            >
+              {runLabel(item) + (item.run_id === run?.run_id ? " · the passed build's run" : "")}
+            </Button>
+          ))}
         </div>
       )}
-      {run !== null && approval === null && <Verified run={run} report={report} />}
+      {shown !== null ? (
+        <>
+          <p className="studio-evidence-verdict">{verdictWords(shown)}</p>
+          {shownReport !== null && <Scenarios report={shownReport} />}
+          <Verified run={shown} report={shownReport} />
+        </>
+      ) : (
+        <>
+          {run !== null && <p className="studio-evidence-verdict">{verdictWords(run)}</p>}
+          {report !== null && <Scenarios report={report} />}
+          {run !== null && approval === null && <Verified run={run} report={report} context={run.review.story_context} />}
+        </>
+      )}
       {approval !== null && <Approval title="Approval on record" approval={approval} />}
       {unverified !== null && (
         <Approval title="Approval saved but not verified on this read" approval={unverified.approval} note={unverified.reason} />
@@ -102,15 +156,47 @@ export function EvidenceSheet({ subject, onClose, onApproveAndMerge, onMerge }: 
         {offer.kind === "none" ? (
           <p className="studio-change-detail">{offer.reason}</p>
         ) : (
-          handler !== undefined && (
-            <Button className="studio-evidence-land" disabled={sending} onClick={() => void land()}>
-              {sending
-                ? offer.kind === "merge"
-                  ? "Merging…"
-                  : "Approving and merging…"
-                : (offer.kind === "merge" ? "Merge into " : "Approve and merge into ") + offer.request.target_branch}
-            </Button>
-          )
+          <>
+            {shown !== null && (
+              <p className="studio-change-detail studio-evidence-bound">
+                Approving applies to the passed build's run, not to the run shown.
+              </p>
+            )}
+            {handler !== undefined && (
+              <Button className="studio-evidence-land" disabled={sending !== undefined} onClick={land}>
+                {(offer.kind === "merge" ? "Merge into " : "Approve and merge into ") + offer.request.target_branch}
+              </Button>
+            )}
+          </>
+        )}
+        {offer.kind === "none" && onRefresh !== undefined && mayChangeOnRead(subject) && (
+          <Button
+            className="studio-evidence-refresh"
+            disabled={sending !== undefined}
+            onClick={() => void send("Checking again", onRefresh)}
+          >
+            Check again
+          </Button>
+        )}
+        {fix !== undefined && onAskArchitect !== undefined && (
+          <Button
+            variant="ghost"
+            className="studio-evidence-fix"
+            disabled={sending !== undefined}
+            onClick={() => {
+              const request = architectRequest(subject, fix);
+              if (request !== undefined) {
+                void send("Sending to the Architect", () => onAskArchitect(request.text, request.context));
+              }
+            }}
+          >
+            Ask the Architect to fix it
+          </Button>
+        )}
+        {sending !== undefined && (
+          <p className="studio-change-detail" role="status">
+            {sending}…
+          </p>
         )}
         {failure !== undefined && (
           <p className="studio-drawer-failure" role="alert">
@@ -119,6 +205,23 @@ export function EvidenceSheet({ subject, onClose, onApproveAndMerge, onMerge }: 
         )}
       </div>
     </section>
+  );
+}
+
+// Scenarios lists the scenarios of a run's report.
+function Scenarios({ report }: { report: BuilderVerificationReport }) {
+  if (report.scenarios.length === 0) {
+    return null;
+  }
+  return (
+    <div className="studio-live-part">
+      <h3 className="studio-change-group-title">Scenarios</h3>
+      <ul className="studio-changes">
+        {report.scenarios.map((scenario) => (
+          <Scenario key={scenario.id} scenario={scenario} />
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -148,10 +251,18 @@ function Scenario({ scenario }: { scenario: VerificationScenario }) {
 
 // Verified shows what a run verified before anyone approved it: the
 // candidate commit, the tests and where they come from, the digest of its
-// report, where its binaries are, and, when the server recorded them, the
-// stories, required tests and coverage of the build it checked.
-function Verified({ run, report }: { run: VerificationReviewResult; report: BuilderVerificationReport | null }) {
-  const context = run.review.story_context;
+// report, where its binaries are, and, when the review of the run recorded
+// them (context), the stories, required tests and coverage of the build it
+// checked.
+function Verified({
+  run,
+  report,
+  context,
+}: {
+  run: VerificationStatusResult;
+  report: BuilderVerificationReport | null;
+  context?: VerificationReviewResult["review"]["story_context"];
+}) {
   return (
     <div className="studio-live-part">
       <h3 className="studio-change-group-title">What was verified</h3>
@@ -179,7 +290,7 @@ function Verified({ run, report }: { run: VerificationReviewResult; report: Buil
             <dd className="studio-evidence-digest">{run.candidate_binaries_dir}</dd>
           </>
         )}
-        {context.state === "recorded" && (
+        {context?.state === "recorded" && (
           <>
             <dt>Build</dt>
             <dd>
@@ -193,7 +304,7 @@ function Verified({ run, report }: { run: VerificationReviewResult; report: Buil
                 ? plural(context.mapping.required_tests.length, "required test", "required tests") + " mapped to the stories"
                 : "The evaluator's tests are not mapped to stories"}
             </dd>
-            {context.test_coverage.state === "recorded" && (
+            {context.test_coverage.state === "recorded" && context.test_coverage.coverage_statements.length > 0 && (
               <>
                 <dt>Coverage</dt>
                 <dd>

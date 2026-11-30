@@ -360,7 +360,7 @@ function queuedText(place: QueuePlace | undefined): string {
 // architectRequest addresses words to the Architect about the change on
 // screen, at its newest revision: the proposal waiting, if one is, since
 // that is the revision the Architect would revise.
-function architectRequest(subject: StudioSubject, text: string): ArchitectRequest | undefined {
+export function architectRequest(subject: StudioSubject, text: string): ArchitectRequest | undefined {
   const change = subject.change;
   if (change === null) {
     return undefined;

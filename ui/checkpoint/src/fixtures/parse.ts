@@ -25,6 +25,7 @@ import {
   isStudioSnapshotResult,
   isTeamSnapshot,
   isTestFindings,
+  isVerificationListResult,
   isVerificationReviewResult,
 } from "../types";
 import type { StudioWorkspace } from "../studio/studio-model";
@@ -76,6 +77,7 @@ const WORKSPACE_PARTS: ReadonlySet<string> = new Set([
   "model",
   "openBuild",
   "storyRefresh",
+  "runs",
 ]);
 
 // parseWorkspace returns raw as a workspace, or throws naming the part that
@@ -88,7 +90,7 @@ function parseWorkspace(name: string, raw: unknown): StudioWorkspace {
   if (unknown.length > 0) {
     throw new Error(`Invalid Studio fixture ${name}: workspace has unknown parts ${unknown.join(", ")}`);
   }
-  const { changes, live, verification, findings, model, openBuild, storyRefresh } = raw;
+  const { changes, live, verification, findings, model, openBuild, storyRefresh, runs } = raw;
   if (!isChangeList(changes)) {
     throw new Error(`Invalid Studio fixture ${name}: workspace.changes failed schema validation`);
   }
@@ -110,5 +112,8 @@ function parseWorkspace(name: string, raw: unknown): StudioWorkspace {
   if (storyRefresh !== null && !isStoryRefreshResult(storyRefresh)) {
     throw new Error(`Invalid Studio fixture ${name}: workspace.storyRefresh failed schema validation`);
   }
-  return { changes, live, verification, findings, model, openBuild, storyRefresh };
+  if (runs !== null && !isVerificationListResult(runs)) {
+    throw new Error(`Invalid Studio fixture ${name}: workspace.runs failed schema validation`);
+  }
+  return { changes, live, verification, findings, model, openBuild, storyRefresh, runs };
 }

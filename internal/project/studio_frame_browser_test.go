@@ -57,6 +57,8 @@ type (
 		// Start is how the Studio starts work: the first goal, a new change,
 		// queuing an agreed change, and the open build once it passed.
 		Start studioFrameStart `json:"start"`
+		// Evidence is the runs of the Verification Evidence sheet.
+		Evidence studioFrameEvidence `json:"evidence"`
 	}
 
 	// studioFrameChanges reports the frame against a design that changes
@@ -760,6 +762,12 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 	// refused request keeps what the user wrote.
 	t.Run("how work starts", func(t *testing.T) {
 		checkStudioFrameStart(t, facts.Start)
+	})
+
+	// The evidence sheet shows any run of the change, keeps approving bound
+	// to the passed one, and reads the evidence again on request.
+	t.Run("the runs of the evidence sheet", func(t *testing.T) {
+		checkStudioFrameEvidence(t, facts.Evidence)
 	})
 
 	// The page mounts each snapshot of the server over the last one: what

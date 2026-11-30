@@ -131,6 +131,10 @@ export interface StudioFrameProps {
   // record. They may return a promise; a rejection's message is shown.
   onApproveAndMerge?: (payload: ApproveAndMergePayload) => Promise<void> | void;
   onMerge?: (payload: MergeChangePayload) => Promise<void> | void;
+  // onRefreshEvidence reads the evidence of the change again: the review of
+  // its passed build's run and the list of its runs. It may return a
+  // promise; a rejection's message is shown in the sheet.
+  onRefreshEvidence?: () => Promise<void> | void;
   onReviewRevision?: (revision: string) => void;
   onAdoptRevision?: (revision: string) => Promise<void> | void;
   onDeclineRevision?: (revision: string) => Promise<void> | void;
@@ -178,6 +182,7 @@ export function StudioFrame({
   onDismissFinding,
   onApproveAndMerge,
   onMerge,
+  onRefreshEvidence,
   onReviewRevision,
   onAdoptRevision,
   onDeclineRevision,
@@ -208,6 +213,11 @@ export function StudioFrame({
   const [opened, setOpened] = useState<{ readonly name: Drawer; readonly subjectId: string; readonly opener: HTMLElement } | null>(
     null
   );
+  // The evidence sheet of a subject no longer on screen is closed for good,
+  // so that it does not open again when that subject comes back.
+  if (opened !== null && opened.name === "evidence" && opened.subjectId !== subjectId) {
+    setOpened(null);
+  }
   const drawer = opened === null || (opened.name === "evidence" && opened.subjectId !== subjectId) ? null : opened.name;
   const evidenceId = useId();
   const tryLiveId = useId();
@@ -518,6 +528,8 @@ export function StudioFrame({
                 onClose={closeDrawer}
                 onApproveAndMerge={onApproveAndMerge}
                 onMerge={onMerge}
+                onRefresh={onRefreshEvidence}
+                onAskArchitect={onAskArchitect}
               />
             </div>
           )}
@@ -543,6 +555,7 @@ export function StudioFrame({
             subject={subject}
             current={current}
             onTryLive={(button) => openDrawer("live", button)}
+            onShowEvidence={(button) => openDrawer("evidence", button)}
             revision={{ onReview: onReviewRevision, onAdopt: onAdoptRevision, onDecline: onDeclineRevision }}
             build={{ onStartBuild, onStartWorkers, onAskArchitect }}
           />

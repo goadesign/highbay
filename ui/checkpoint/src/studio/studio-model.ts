@@ -20,6 +20,7 @@ import type {
   LiveTargetStatus,
   ModelConnection,
   TestFindings,
+  VerificationListResult,
   VerificationReviewResult,
   SkepticFindingItem,
   StartBuildRequest,
@@ -52,9 +53,10 @@ export interface StudioSubject {
 // build (review_verification), the Tester's latest findings
 // (get_test_findings), the model the live target uses
 // (get_model_connection), the build of the change the list names as the
-// open build (get_build), and the evaluation of the Architect's draft
-// before it became a Change Card (get_story_refresh). A part the server has
-// not returned is null.
+// open build (get_build), the evaluation of the Architect's draft before it
+// became a Change Card (get_story_refresh), and every verification run of
+// the subject's change (list_verifications). A part the server has not
+// returned is null.
 export interface StudioWorkspace {
   readonly changes: ChangeList;
   readonly live: LiveTargetStatus | null;
@@ -63,6 +65,7 @@ export interface StudioWorkspace {
   readonly model: ModelConnection | null;
   readonly openBuild: ChangeBuild | null;
   readonly storyRefresh: StoryRefreshResult | null;
+  readonly runs: VerificationListResult | null;
 }
 
 // Lifecycle names where the work on the subject stands. The Studio shows a

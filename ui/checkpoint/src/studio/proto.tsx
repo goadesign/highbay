@@ -92,6 +92,7 @@ const studioProto: StudioProto = {
           onDismissFinding={(finding, reason) => handed("dismiss:" + finding.id + ":" + reason)}
           onApproveAndMerge={(payload) => handed("approve-merge:" + JSON.stringify(payload))}
           onMerge={(payload) => handed("merge:" + JSON.stringify(payload))}
+          onRefreshEvidence={() => handed("refresh-evidence")}
           onReviewRevision={(revision) => actions.push("review:" + revision)}
           onAdoptRevision={(revision) => handed("adopt:" + revision)}
           onDeclineRevision={(revision) => handed("decline:" + revision)}

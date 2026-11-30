@@ -14,6 +14,7 @@ import type {
   UnverifiedApprovalItem,
   VerificationReviewResult,
   VerificationScenario,
+  VerificationStatusResult,
 } from "../types";
 import { type StudioSubject, agreedBuild, coveringApproval, status } from "./studio-model";
 import { plural } from "./words";
@@ -102,6 +103,68 @@ export function evidenceOf(subject: StudioSubject): Evidence {
   return { ...shown, offer: { kind: "approve_and_merge", request: request(report.report_digest) } };
 }
 
+// runsOf returns the verification runs of the change on screen as the
+// server listed them, or none while the page does not have them.
+export function runsOf(subject: StudioSubject): readonly VerificationStatusResult[] {
+  const runs = subject.workspace?.runs ?? null;
+  const change = subject.change;
+  return runs !== null && change !== null && runs.change_id === change.change_id ? runs.runs : [];
+}
+
+// mayChangeOnRead reports whether reading the evidence again may change what
+// the sheet offers for a passed build not yet approved: its run's review is
+// not loaded, or the approval it reports is blocked, unverified, or just
+// recorded. The page reads the review again; the sheet cannot.
+export function mayChangeOnRead(subject: StudioSubject): boolean {
+  const taking = agreedBuild(subject)?.taking;
+  if (taking?.state !== "passed" || coveringApproval(subject) !== undefined) {
+    return false;
+  }
+  const review = subject.workspace?.verification ?? null;
+  if (review === null || review.run_id !== taking.run_id) {
+    return true;
+  }
+  const state = review.review.approval.state;
+  return state === "blocked" || state === "unverified" || state === "recorded";
+}
+
+// runLabel names a run in the list of runs, in a few words: how it ended or
+// stands, when it was accepted, and whether its inputs changed since.
+export function runLabel(run: VerificationStatusResult): string {
+  let words: string;
+  switch (run.state.type) {
+    case "running":
+      words = "Being verified";
+      break;
+    case "not_completed":
+      words = "Did not complete";
+      break;
+    case "completed":
+      words = run.state.value.report.suite_failed ? "Suite failed" : run.state.value.report.passed ? "Passed" : "Failed";
+      break;
+  }
+  return words + " · " + run.accepted_at + (run.inputs_current ? "" : " · outdated");
+}
+
+// fixRequest words, for the Architect, what a failed run found, by counts
+// only: the names and checks of the scenarios are the Tester's holdout and
+// never reach a coding agent. It is undefined for a run that did not fail.
+export function fixRequest(run: VerificationStatusResult): string | undefined {
+  if (run.state.type !== "completed" || run.state.value.report.passed) {
+    return undefined;
+  }
+  const { counts, suite_failed } = run.state.value.report;
+  return suite_failed
+    ? "The verification run " + run.run_id + " failed: the test suite itself failed. Please help fix the change."
+    : "The verification run " +
+        run.run_id +
+        " failed: " +
+        (counts.required - counts.passed) +
+        " of " +
+        plural(counts.required, "required scenario", "required scenarios") +
+        " did not pass. Please help fix the change.";
+}
+
 // OUTCOME_WORDS names how each scenario of a run ended.
 export const OUTCOME_WORDS: Readonly<Record<VerificationScenario["outcome"], string>> = {
   passed: "Passed",
@@ -113,7 +176,7 @@ export const OUTCOME_WORDS: Readonly<Record<VerificationScenario["outcome"], str
 // verdictWords says where a verification run stands and, once it
 // completed, how many of the required scenarios passed and where. A run on
 // inputs that changed since says it is outdated.
-export function verdictWords(run: VerificationReviewResult): string {
+export function verdictWords(run: VerificationStatusResult): string {
   const outdated = run.inputs_current ? "" : " (outdated)";
   switch (run.state.type) {
     case "running":
