@@ -613,9 +613,10 @@ func (c *ControlPlane) saveFailedSliceCheck(attemptID string, slot int, svc stri
 // download container, Test Writer eval/ filter, or host package loader runs.
 // It verifies that root go.mod is present as a regular file byte-equal to the
 // Studio base generation's go.mod, refuses nested non-eval Go modules, refuses
-// go.work/go.work.sum workspace files, and refuses symbolic links anywhere
-// under modRoot so working-tree tampering cannot poison containers or leak
-// host files during host-side package loading.
+// go.work/go.work.sum workspace files, and validates every symbolic link under
+// modRoot via importguard.ValidateSymlink so pre-existing relative in-root
+// fixture or dotfile links continue to work while out-of-root links, loops,
+// and symlinked Go inputs cannot poison containers or leak host files.
 func (op *checkOperation) preflightStudioSliceRoot(
 	ctx context.Context,
 ) (_ moduleOutcome, _ bool, retErr error) {
@@ -654,7 +655,8 @@ func (op *checkOperation) preflightStudioSliceRoot(
 		return fail("go.mod: differs from the Studio base generation. Revert direct go.mod edits or use update_dependencies before checking again.")
 	}
 
-	var symlinkPath, goWorkPath string
+	var symlinkErr error
+	var goWorkPath string
 	walkErr := fs.WalkDir(root.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -663,10 +665,13 @@ func (op *checkOperation) preflightStudioSliceRoot(
 			return fs.SkipDir
 		}
 		if entry.Type()&fs.ModeSymlink != 0 {
-			symlinkPath = name
-			return fs.SkipAll
+			if err := importguard.ValidateSymlink(root, name); err != nil {
+				symlinkErr = err
+				return fs.SkipAll
+			}
+			return nil
 		}
-		if !entry.IsDir() && (entry.Name() == "go.work" || entry.Name() == "go.work.sum") {
+		if !entry.IsDir() && (strings.EqualFold(entry.Name(), "go.work") || strings.EqualFold(entry.Name(), "go.work.sum")) {
 			goWorkPath = name
 			return fs.SkipAll
 		}
@@ -675,8 +680,8 @@ func (op *checkOperation) preflightStudioSliceRoot(
 	if walkErr != nil {
 		return moduleOutcome{}, false, fmt.Errorf("inspect copied Studio snapshot for symbolic links and go.work: %w", walkErr)
 	}
-	if symlinkPath != "" {
-		return fail(fmt.Sprintf("%s: symbolic links are not allowed inside a Studio check snapshot. Remove the symbolic link before checking again.", symlinkPath))
+	if symlinkErr != nil {
+		return fail(fmt.Sprintf("%s. Remove or replace the symbolic link before checking again.", symlinkErr.Error()))
 	}
 	if goWorkPath != "" {
 		return fail(fmt.Sprintf("%s: Go workspace files are not allowed inside a Studio build. Remove %s before checking again.", goWorkPath, goWorkPath))

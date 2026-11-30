@@ -216,7 +216,10 @@ func dirHasGoFilesInRoot(root *os.Root, rel string) (bool, error) {
 	found := false
 	for _, entry := range entries {
 		if entry.Type()&fs.ModeSymlink != 0 {
-			return false, fmt.Errorf("service source %s is a symbolic link", path.Join(rel, entry.Name()))
+			if err := ValidateSymlink(root, path.Join(rel, entry.Name())); err != nil {
+				return false, err
+			}
+			continue
 		}
 		if entry.IsDir() {
 			continue

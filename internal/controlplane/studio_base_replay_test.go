@@ -12,6 +12,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/stretchr/testify/assert"
@@ -105,8 +106,11 @@ func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
 			productionBuildGit(t, repo, "init")
 			productionBuildGit(t, repo, "config", "user.name", "Base Replay Test")
 			productionBuildGit(t, repo, "config", "user.email", "base-replay-test@example.test")
-			require.NoError(t, os.WriteFile(filepath.Join(repo, "go.mod"), []byte(saved.GoMod), 0o600))
-			productionBuildGit(t, repo, "add", "go.mod")
+			writeTree(t, repo, map[string]string{
+				"go.mod":                  saved.GoMod,
+				importguard.InventoryPath: `{"one":{"service_package":"gen/one","generated":[],"clients":[]}}`,
+			})
+			productionBuildGit(t, repo, "add", "go.mod", importguard.InventoryPath)
 			productionBuildGit(t, repo, "commit", "-m", "Record initial manifests")
 			base := productionBuildGit(t, repo, "rev-parse", "HEAD")
 			writeTree(t, repo, map[string]string{"services/one/service.go": "package one\n"})

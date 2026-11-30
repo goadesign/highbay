@@ -49,7 +49,7 @@ func checkServiceSources(root *os.Root, inventory Inventory) ([]Finding, error) 
 			return nil
 		}
 		if entry.Type()&fs.ModeSymlink != 0 {
-			return fmt.Errorf("service source %s is a symbolic link", name)
+			return ValidateSymlink(root, name)
 		}
 		if strings.HasSuffix(name, ".go") && !isSkippedPackageName(entry.Name()) {
 			issues, err := checkServiceSource(root, module, name, inventory)
