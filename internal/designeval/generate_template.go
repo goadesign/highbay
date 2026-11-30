@@ -36,11 +36,6 @@ import (
 	"goa.design/goa/v3/expr"
 )
 
-type generatedFile struct {
-	Path  string ` + "`json:\"path\"`" + `
-	Bytes []byte ` + "`json:\"bytes\"`" + `
-}
-
 func main() {
 	sourcesPath := flag.String("sources", "", "Output JSON path")
 	module := flag.String("module", "", "Staged target module")
@@ -103,17 +98,8 @@ func main() {
 		fail(err)
 	}
 
-	files := make([]generatedFile, 0, len(sources))
-	for _, path := range slices.Sorted(maps.Keys(sources)) {
-		files = append(files, generatedFile{Path: path, Bytes: sources[path]})
-	}
-	data, err := json.Marshal(files)
-	if err != nil {
-		fail(err)
-	}
-	if err := os.WriteFile(*sourcesPath, data, 0o600); err != nil {
-		fail(err)
-	}
+	{{STUDIO_MODEL_OUTPUT}}
+	writeGeneratedSources(*sourcesPath, sources)
 }
 
 func collectSource(sources map[string][]byte, name string) error {
@@ -138,6 +124,41 @@ func collectSource(sources map[string][]byte, name string) error {
 	return err
 }
 
+` + generatedOutputSource
+
+// generateModelOutput copies the already evaluated Model to the output set.
+// The publication owner adds the provenance marker and protects existing files.
+const generateModelOutput = `
+	modelJSON, err := marshalStudioModel()
+	if err != nil {
+		fail(err)
+	}
+	if len(modelJSON) > 0 {
+		sources["diagram/design.json"] = modelJSON
+	}`
+
+// generatedOutputSource is shared by the staged system and suite generators.
+// It preserves the filenames and exact bytes the compiler host reads.
+const generatedOutputSource = `
+type generatedFile struct {
+	Path  string ` + "`json:\"path\"`" + `
+	Bytes []byte ` + "`json:\"bytes\"`" + `
+}
+
+func writeGeneratedSources(output string, sources map[string][]byte) {
+	files := make([]generatedFile, 0, len(sources))
+	for _, path := range slices.Sorted(maps.Keys(sources)) {
+		files = append(files, generatedFile{Path: path, Bytes: sources[path]})
+	}
+	data, err := json.Marshal(files)
+	if err != nil {
+		fail(err)
+	}
+	if err := os.WriteFile(output, data, 0o600); err != nil {
+		fail(err)
+	}
+}
+
 func fail(err error) {
 	fmt.Fprintln(os.Stderr, err)
 	os.Exit(1)
@@ -151,7 +172,7 @@ func fail(err error) {
 // quickstart_sections.go, which declares quickstartSections as Go string
 // literals, with testProgramSection, because the program cannot read this
 // package's embedded files.
-func generateProgram(acceptance bool) map[string]string {
+func generateProgram(acceptance, studioModel bool) map[string]string {
 	asMain := func(name, source string) string {
 		_, body, ok := strings.Cut(source, "\npackage designeval\n")
 		if !ok {
@@ -166,14 +187,23 @@ func generateProgram(acceptance bool) map[string]string {
 	}
 	sections.WriteString("}\n\n")
 	fmt.Fprintf(&sections, "var testProgramSection = %s\n", strconv.Quote(testProgramSection))
-	return map[string]string{
+	var modelOutput string
+	if studioModel {
+		modelOutput = generateModelOutput
+	}
+	files := map[string]string{
 		"main.go": strings.NewReplacer(
 			"{{ACCEPTANCE_PACKAGE}}", strconv.FormatBool(acceptance),
 			"{{PROTOBUF_REQUIRED_EXIT}}", strconv.Itoa(protobufRequiredExit),
+			"{{STUDIO_MODEL_OUTPUT}}", modelOutput,
 		).Replace(generateMainTemplate),
 		"quickstart.go":          asMain("quickstart.go", quickstartSource),
 		"suite_command.go":       asMain("suite_command.go", suiteCommandSourceFile),
 		"test_layout.go":         asMain("test_layout.go", testLayoutSource),
 		"quickstart_sections.go": sections.String(),
 	}
+	if studioModel {
+		files["model_output.go"] = modelOutputSource
+	}
+	return files
 }

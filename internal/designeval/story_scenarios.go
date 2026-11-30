@@ -19,6 +19,9 @@ type (
 		name string
 		// description is the flow's title, or its key when the title is blank.
 		description string
+		// flowKey and exampleIDs preserve which design provided this scenario.
+		flowKey    string
+		exampleIDs []string
 	}
 
 	// storyScenarioRoot is the Goa evaluation root the Story table registers.
@@ -50,6 +53,14 @@ func (*storyScenarioRoot) Packages() []string {
 
 // WalkSets implements eval.Root. SuiteExpr walks the attached scenarios itself.
 func (*storyScenarioRoot) WalkSets(eval.SetWalker) {}
+
+// StoryScenarioCoverage exposes the roots of the generated scenarios to the
+// staged suite evaluator. Ordinary authored scenarios do not provide this link.
+func (r *storyScenarioRoot) StoryScenarioCoverage(visit func(name, flowKey string, exampleIDs []string)) {
+	for _, row := range r.scenarios {
+		visit(row.name, row.flowKey, row.exampleIDs)
+	}
+}
 
 // Prepare attaches each finished Story flow to the single evaluation suite
 // before SuiteExpr.Validate and ScenarioExpr.Validate run.

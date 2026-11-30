@@ -38,6 +38,7 @@ func TestSystemContractPathClassification(t *testing.T) {
 		{"services/intake/service.go", false},
 		{"services/intake/design/design_test.go", false},
 		{"design/code_gen.go", false},
+		{`design/unsafe\name.go`, false},
 		{"go.mod", false},
 		{"docs/other/readme.md", false},
 	}
@@ -54,6 +55,11 @@ func TestSystemContractPathClassification(t *testing.T) {
 		{"diagram/model/model.go", true},
 		{"diagram/design.json", true},
 		{"gen/intake/service.go", true},
+		{"gen/sub/go.mod", false},
+		{"gen/sub/go.sum", false},
+		{"gen/go.work", false},
+		{"gen/go.work.sum", false},
+		{`gen/unsafe\name.go`, false},
 		{"diagram/layout.json", false},
 		{"docs/design/index.md", false},
 		{"services/intake/service.go", false},
@@ -90,10 +96,23 @@ func TestReadSystemDesignFromRootRejectsFileAndDirectorySymlinks(t *testing.T) {
 	require.ErrorContains(t, err, "cannot be a symlink")
 }
 
+// TestEvaluateSystemDoesNotStageImplementation keeps a caller from using
+// the authored or manifest input to bring business code into the compiler.
+func TestEvaluateSystemDoesNotStageImplementation(t *testing.T) {
+	_, err := testEvaluator.EvaluateSystem(t.Context(), map[string]string{
+		"services/intake/service.go": "package intake\n",
+	}, nil)
+	require.ErrorContains(t, err, "outside the authored system design")
+	_, err = testEvaluator.EvaluateSystem(t.Context(), nil, map[string]string{
+		"services/intake/service.go": "package intake\n",
+	})
+	require.ErrorContains(t, err, "module manifests cannot supply")
+}
+
 func TestAffectedServicesHandlesUnboundContainersDocsAndExamples(t *testing.T) {
 	t.Parallel()
 
-	intakeCtr := "intake"
+	intakeCtr := "intake|gateway"
 	correlatorCtr := "correlator"
 	triageArea := "triage"
 
@@ -164,12 +183,30 @@ func TestAffectedServicesHandlesUnboundContainersDocsAndExamples(t *testing.T) {
 	beforeFiles := map[string]string{
 		"docs/design/correlator.md": "# Correlator v1\n",
 	}
+	call := CallSnapKey(intakeCtr, correlatorCtr, "get_correlation")
+	before.Structural.Calls = map[string]CallSnap{call: {GRPC: "v1"}}
+	changedCall := makeEval("202 Accepted", false)
+	changedCall.Structural.Calls = map[string]CallSnap{call: {GRPC: "v2"}}
+	assert.Equal(t, []string{"correlator", "intake"},
+		AffectedServices(before, changedCall, beforeFiles, beforeFiles),
+		"a changed call contract affects its consumer and provider")
+	before.Structural.Calls = nil
 
 	// Identical before/after derives 0 affected services.
 	assert.Empty(t, AffectedServices(before, makeEval("202 Accepted", false), beforeFiles, beforeFiles))
 
 	// Example update touching intake's hosted Area marks only intake.
 	assert.Equal(t, []string{"intake"}, AffectedServices(before, makeEval("200 OK", false), beforeFiles, beforeFiles))
+
+	// A Flow can address a service by its Model container key. Its modified
+	// Example still belongs to that service when the step's Area is elsewhere.
+	beforeAlias, afterAlias := makeEval("202 Accepted", false), makeEval("200 OK", false)
+	for _, eval := range []*SystemEvaluation{beforeAlias, afterAlias} {
+		step := eval.Flows[0].Steps[0]
+		step.AreaKey = nil
+		step.Calls[0].ServiceKey = intakeCtr
+	}
+	assert.Equal(t, []string{"intake"}, AffectedServices(beforeAlias, afterAlias, beforeFiles, beforeFiles))
 
 	// Updating docs/design/correlator.md marks only correlator.
 	afterDocFiles := map[string]string{

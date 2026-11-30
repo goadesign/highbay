@@ -19,7 +19,7 @@ import (
 func TestEvaluateProgramSpecializesStoryLoading(t *testing.T) {
 	withoutStory := evaluateProgram(map[string]bool{
 		harnessGoaModule: true,
-	})
+	}, false)
 	require.Len(t, withoutStory, 1)
 	assert.Contains(t, withoutStory, "main.go")
 	assert.NotContains(t, withoutStory, "story.go")
@@ -31,7 +31,7 @@ func TestEvaluateProgramSpecializesStoryLoading(t *testing.T) {
 	withStory := evaluateProgram(map[string]bool{
 		harnessGoaModule:   true,
 		harnessStoryModule: true,
-	})
+	}, false)
 	require.Len(t, withStory, 2)
 	assert.Contains(t, withStory["main.go"], "Stories       []storySummary")
 	assert.Contains(t, withStory["main.go"], "hadGoaAPI := goaexpr.Root.API != nil || len(goaexpr.Root.Services) > 0")
@@ -373,7 +373,9 @@ var _ = Story("Order Lookup", func() {
 		require.NoError(t, os.MkdirAll(logDir, 0o750))
 		require.NoError(t, stageSnapshot(filepath.Join(buildDir, "target"), goaFiles))
 		gocmd := goCommand{bin: filepath.Join(tc.goroot, "bin", "go")}
-		selectedGoa, err := prepareHarnessModule(ctx, gocmd, buildDir, logDir, target, evalMod, evaluateProgram, false)
+		input := harnessTarget{module: target, moduleDir: "target"}
+		selectedGoa, _, err := prepareHarnessModule(ctx, gocmd, buildDir, logDir, input, evalMod,
+			func(loaded map[string]bool) map[string]string { return evaluateProgram(loaded, false) }, false)
 		require.NoError(t, err)
 		assert.Equal(t, preCompleteSourcesGoa, selectedGoa.Version)
 		_, storyErr := os.Stat(filepath.Join(buildDir, "story.go"))
