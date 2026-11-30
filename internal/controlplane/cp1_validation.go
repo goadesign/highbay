@@ -502,6 +502,8 @@ func (c *ControlPlane) confirmLocked(principal Principal, p *genhighbay.ConfirmI
 	if err != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(fmt.Errorf("invalid confirmed examples: %w", err))
 	}
+	// Changed answers or examples produce a new revision; an unchanged
+	// submission returns existing below.
 	confirmedBy := principal.ID
 	confirmed := &genhighbay.ChangeCardResult{
 		ChangeID:           existing.ChangeID,

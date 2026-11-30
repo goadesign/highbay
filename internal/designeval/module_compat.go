@@ -57,11 +57,22 @@ func CheckSystemModuleCompatibility(
 	var details []string
 	var upgrades []string
 	seenUpgrade := map[string]bool{}
-	addUpgrade := func(modPath, wantVersion string) {
+	addUpgrade := func(modPath, wantVersion string, resolvedMod listedModule) {
 		if seenUpgrade[modPath] || wantVersion == "" {
 			return
 		}
 		seenUpgrade[modPath] = true
+		if resolvedMod.Replace != nil {
+			dropFlags := "-dropreplace=" + modPath
+			if resolvedMod.Version != "" {
+				dropFlags += " -dropreplace=" + modPath + "@" + resolvedMod.Version
+			}
+			upgrades = append(upgrades, fmt.Sprintf(
+				"GOWORK=off go mod edit %s && GOWORK=off go get %s@%s",
+				dropFlags, modPath, wantVersion,
+			))
+			return
+		}
 		upgrades = append(upgrades, fmt.Sprintf("GOWORK=off go get %s@%s", modPath, wantVersion))
 	}
 
@@ -74,7 +85,7 @@ func CheckSystemModuleCompatibility(
 		if !present {
 			if !requiredWhenPresentOnly {
 				details = append(details, fmt.Sprintf("%s is not resolved (need >= %s)", modPath, wantVersion))
-				addUpgrade(modPath, wantVersion)
+				addUpgrade(modPath, wantVersion, listedModule{})
 			}
 			return
 		}
@@ -86,8 +97,15 @@ func CheckSystemModuleCompatibility(
 			return
 		}
 		if effVersion == "" || !semver.IsValid(effVersion) || semver.Compare(effVersion, wantVersion) < 0 {
-			details = append(details, fmt.Sprintf("%s resolves %s (need >= %s)", modPath, describe(got), wantVersion))
-			addUpgrade(modPath, wantVersion)
+			if got.Replace != nil {
+				details = append(details, fmt.Sprintf(
+					"%s resolves %s (need >= %s; upgrade the replaced %s checkout/fork or drop the replace directive)",
+					modPath, describeCompatModule(got), wantVersion, modPath,
+				))
+			} else {
+				details = append(details, fmt.Sprintf("%s resolves %s (need >= %s)", modPath, describeCompatModule(got), wantVersion))
+			}
+			addUpgrade(modPath, wantVersion, got)
 		}
 	}
 
@@ -96,18 +114,28 @@ func CheckSystemModuleCompatibility(
 	checkMod(harnessModelModule, true)
 	checkMod(harnessStoryModule, true)
 
-	if _, hasGoa := resolved[harnessGoaModule]; hasGoa {
+	if goaMod, hasGoa := resolved[harnessGoaModule]; hasGoa {
 		if missing, err := probeGoaGeneratorExports(ctx, gocmd, dir, logDir); err != nil {
 			return fmt.Errorf("probe %s/codegen/generator exports: %w", harnessGoaModule, err)
 		} else if len(missing) > 0 {
 			wantGoa, hasWantGoa := requiredVersion(evalMod, harnessGoaModule)
-			details = append(details, fmt.Sprintf(
-				"%s/codegen/generator lacks required export(s): %s",
-				harnessGoaModule,
-				strings.Join(missing, ", "),
-			))
+			if goaMod.Replace != nil {
+				details = append(details, fmt.Sprintf(
+					"%s/codegen/generator (active replace %s; upgrade the replaced %s checkout/fork or drop the replace directive) lacks required export(s): %s",
+					harnessGoaModule,
+					describeCompatModule(goaMod),
+					harnessGoaModule,
+					strings.Join(missing, ", "),
+				))
+			} else {
+				details = append(details, fmt.Sprintf(
+					"%s/codegen/generator lacks required export(s): %s",
+					harnessGoaModule,
+					strings.Join(missing, ", "),
+				))
+			}
 			if hasWantGoa {
-				addUpgrade(harnessGoaModule, wantGoa)
+				addUpgrade(harnessGoaModule, wantGoa, goaMod)
 			}
 		}
 	}
@@ -119,6 +147,24 @@ func CheckSystemModuleCompatibility(
 		upgrades: upgrades,
 		detail:   strings.Join(details, "; "),
 	}
+}
+
+// describeCompatModule formats a resolved module selection and any active
+// replace directive without leaking absolute host filesystem paths.
+func describeCompatModule(m listedModule) string {
+	if m.Replace == nil {
+		return m.Version
+	}
+	target := m.Replace.Path
+	if filepath.IsAbs(target) {
+		target = "local directory"
+	} else if m.Replace.Version != "" {
+		target = m.Replace.Path + "@" + m.Replace.Version
+	}
+	if m.Version == "" {
+		return "=> " + target
+	}
+	return m.Version + " => " + target
 }
 
 // effectiveModuleVersion returns the version selected after applying any

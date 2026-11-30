@@ -4,7 +4,9 @@ package designeval
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -111,14 +113,33 @@ func TestCheckSystemModuleCompatibilityProbesLocalReplacedGoaGenerator(t *testin
 
 	err = CheckSystemModuleCompatibility(t.Context(), gocmd, probeDir, logDir, evalMod, resolved)
 	require.Error(t, err)
+	assert.Contains(t, err.Error(), "active replace v3.99.0 => ../fake-goa")
+	assert.Contains(t, err.Error(), "upgrade the replaced goa.design/goa/v3 checkout/fork or drop the replace directive")
 	assert.Contains(t, err.Error(), "Plan, RegisterPluginLast")
-	assert.Contains(t, err.Error(), "GOWORK=off go get goa.design/goa/v3@"+wantGoa)
+	_, runCmd, hasRunCmd := strings.Cut(err.Error(), "; run: ")
+	require.True(t, hasRunCmd)
+	assert.Equal(t, "GOWORK=off go mod edit -dropreplace=goa.design/goa/v3 -dropreplace=goa.design/goa/v3@v3.99.0 && GOWORK=off go get goa.design/goa/v3@"+wantGoa, runCmd)
+	syntaxOut, syntaxErr := exec.CommandContext(t.Context(), "bash", "-n", "-c", runCmd).CombinedOutput()
+	require.NoError(t, syntaxErr, "run: suffix must be copyable shell syntax: %s", syntaxOut)
 
-	// Adding RegisterPluginLast and Plan satisfies the AST probe.
+	// Option A: upgrading the replaced fork/directory to expose Plan and
+	// RegisterPluginLast satisfies the AST probe while keeping the replace.
 	require.NoError(t, os.WriteFile(
 		filepath.Join(genPkgDir, "generator.go"),
 		[]byte("package generator\n\ntype Plan struct{}\n\nfunc RegisterPluginLast(name, cmd string, fn any) {}\n"),
 		0o600,
 	))
 	require.NoError(t, CheckSystemModuleCompatibility(t.Context(), gocmd, probeDir, logDir, evalMod, resolved))
+
+	// Option B: running the emitted go mod edit -dropreplace command removes the
+	// active replace directive from go.mod.
+	require.NoError(t, gocmd.run(
+		t.Context(), probeDir, filepath.Join(logDir, "drop-replace.log"),
+		"mod", "edit",
+		"-dropreplace=goa.design/goa/v3",
+		"-dropreplace=goa.design/goa/v3@v3.99.0",
+	))
+	editedGoMod, err := os.ReadFile(filepath.Join(probeDir, "go.mod"))
+	require.NoError(t, err)
+	assert.NotContains(t, string(editedGoMod), "fake-goa")
 }

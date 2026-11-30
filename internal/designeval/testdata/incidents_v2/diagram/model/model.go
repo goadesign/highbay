@@ -52,6 +52,7 @@ var _ = Design("Incident Platform", "AI-native live incident response and autono
 			})
 			Uses(DeployController, "Executes confirmed canary rollbacks", "HTTPS", func() {
 				Key("exec_rollback")
+				Prop("clientPackage", "deployctrl")
 				Transport("http")
 				Calls("execute_canary_rollback")
 			})

@@ -227,6 +227,9 @@ func (c *ControlPlane) SendTeamMessage(
 	if strings.TrimSpace(p.Text) == "" && len(p.Attachments) == 0 {
 		return nil, genhighbay.MakeUnprocessable(errors.New("Write a message or attach a file before sending."))
 	}
+	if p.ServiceKey != nil {
+		return nil, genhighbay.MakeUnprocessable(errors.New("that service-scoped builder role is not part of this project's team yet; it joins when a multi-service build starts"))
+	}
 	requested, ok := p.Context.AsReviseAnswers()
 	if !ok {
 		return postTeamMessage(ctx, team, p, nil)
@@ -257,6 +260,9 @@ func (c *ControlPlane) RestartTeamRole(ctx context.Context, p *genhighbay.Restar
 	if err != nil {
 		return err
 	}
+	if p.ServiceKey != nil {
+		return genhighbay.MakeRoleNotRunning(errors.New("that service-scoped builder role is not part of this project's team yet; it joins when a multi-service build starts"))
+	}
 	err = team.RestartRole(ctx, p.Role, p.Choice)
 	var policy *TeamPolicyRefusal
 	if errors.As(err, &policy) {
@@ -272,6 +278,9 @@ func (c *ControlPlane) CreateTerminalTicket(ctx context.Context, p *genhighbay.C
 	if err != nil {
 		return nil, err
 	}
+	if p.ServiceKey != nil {
+		return nil, genhighbay.MakeTerminalUnavailable(errors.New("that service-scoped builder role has no live terminal to open"))
+	}
 	return team.CreateTerminalTicket(ctx, p.Role)
 }
 
@@ -282,6 +291,9 @@ func (c *ControlPlane) AttachRoleTerminal(ctx context.Context, p *genhighbay.Att
 	team, err := c.ownedTeam(ctx)
 	if err != nil {
 		return err
+	}
+	if p.ServiceKey != nil {
+		return genhighbay.MakeTerminalUnavailable(errors.New("that service-scoped builder role has no live terminal to open"))
 	}
 	conn, ok := ctx.Value(terminalConnKey{}).(*terminalConn)
 	if !ok {
