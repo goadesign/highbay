@@ -649,6 +649,8 @@ produce `.pb.go` files in addition to `.proto` files. Install these tools
 ahead of a project-server operation with `highbay up -protobuf -yes`.
 HTTP and MCP generation can run without protobuf tools.
 An HTTP relationship can call typed unary and server-sent event endpoints.
+When a method declares both unary and streaming results, the relationship's
+client opens the stream.
 Multipart and raw-body endpoints require a caller-specific codec. Studio
 flags relationships that select these endpoints, and `highbay gen` refuses
 to generate their clients.

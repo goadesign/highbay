@@ -108,7 +108,7 @@ func TestNativeMCP(t *testing.T) {
 		func(_ context.Context, w http.ResponseWriter, err error) { http.Error(w, err.Error(), http.StatusInternalServerError) })
 	genmcpserver.Mount(mux, transport)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/organizations/response-team/mcp" {
+		if r.URL.Path != "/organizations/incident-1/mcp" {
 			http.NotFound(w, r)
 			return
 		}
@@ -116,10 +116,10 @@ func TestNativeMCP(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	client, err := mcpclient.New("http", strings.TrimPrefix(server.URL, "http://"), server.Client(),
-		mcpruntime.ClientInfo{Name:"test", Version:"1.0.0"}, mcpruntime.InputSupport{}, "response-team")
+		mcpruntime.ClientInfo{Name:"test", Version:"1.0.0"}, mcpruntime.InputSupport{}, "incident-1")
 	if err != nil { t.Fatal(err) }
 	reply, err := client.ReadErrorSpans(t.Context(), &mcpclient.ReadErrorSpansPayload{
-		ResponderID:"responder-1", IncidentID:"incident-1",
+		ResponderID:"responder-1",
 	})
 	if err != nil || reply.Total != 17 || reply.Spans == nil { t.Fatalf("read spans: %+v, %v", reply, err) }
 	_, err = client.Toolset().CallTool(t.Context(), mcpruntime.CallRequest{Tool:"not_declared", Payload:[]byte("{}")})
