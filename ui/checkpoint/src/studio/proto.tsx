@@ -55,6 +55,8 @@ const studioProto: StudioProto = {
           onGesture={(gesture) =>
             actions.push(["gesture", gesture.gesture, gesture.targetKind, gesture.targetKey, gesture.text].join(":"))
           }
+          onSaveLayout={(viewKey, viewLayoutJson) => actions.push("layout:" + viewKey + ":" + viewLayoutJson)}
+          onExportSvg={(viewKey, svg) => actions.push("export:" + viewKey + ":" + svg.length)}
         />
       );
     });

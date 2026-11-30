@@ -889,6 +889,81 @@
   stroke-width: 1.5;
 }
 
+/* ---------- System (C4) ----------
+   The diagram takes the height the pane has left under its bar; the list
+   of services is one click away under it. The viewer's colors follow the
+   page's. */
+
+.studio-system {
+  display: grid;
+  grid-template-rows: auto minmax(20rem, 1fr) auto;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 26rem;
+}
+
+.studio-system-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.studio-system-picker {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-right: auto;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.studio-system-problem {
+  margin: 0;
+  color: var(--destructive);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.studio-system-viewer {
+  --mdl-accent: var(--accent);
+  --mdl-success: var(--success);
+  --mdl-warning: var(--warning);
+  --mdl-danger: var(--destructive);
+  --mdl-neutral: var(--muted-foreground);
+  --mdl-selection: var(--accent);
+  --mdl-surface: var(--card);
+  --mdl-text: var(--foreground);
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.studio-system-viewer > * {
+  width: 100%;
+  height: 100%;
+}
+
+.studio-system-list {
+  font-size: 0.875rem;
+}
+
+.studio-system-list summary {
+  width: fit-content;
+  color: var(--muted-foreground);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.studio-system-list .studio-services {
+  margin-top: 0.5rem;
+}
+
 .studio-services,
 .studio-docs,
 .studio-roles {

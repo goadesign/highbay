@@ -26,7 +26,8 @@ import {
 } from "./studio-model";
 import { FlowsView } from "./flows-view";
 import type { StudioGesture } from "./gestures";
-import { DesignDocOutline, SystemOutline } from "./studio-outlines";
+import { DesignDocOutline } from "./studio-outlines";
+import { SystemView } from "./system-view";
 import { useElementWidth } from "./use-element-width";
 
 // StudioView names one of the three views of the stage.
@@ -67,6 +68,11 @@ export interface StudioFrameProps {
   // onGesture runs when the user asks for a change on a step of a flow or
   // on its area; the page hands it to the Architect.
   onGesture?: (gesture: StudioGesture) => void;
+  // onSaveLayout runs when the user rearranges a view of the system's
+  // diagram, with the view's key and its arrangement as JSON text.
+  onSaveLayout?: (viewKey: string, viewLayoutJson: string) => void;
+  // onExportSvg runs when the user exports a view of the system's diagram.
+  onExportSvg?: (viewKey: string, svg: string) => void;
 }
 
 // StudioFrame renders the Studio for one subject.
@@ -78,6 +84,8 @@ export function StudioFrame({
   onStartChange,
   onAnswerDecision,
   onGesture,
+  onSaveLayout,
+  onExportSvg,
 }: StudioFrameProps) {
   const [view, setView] = useState<StudioView>("flows");
   const [split, setSplit] = useState(false);
@@ -217,6 +225,8 @@ export function StudioFrame({
                   labelled={splitOn}
                   onAnswerDecision={onAnswerDecision}
                   onGesture={onGesture}
+                  onSaveLayout={onSaveLayout}
+                  onExportSvg={onExportSvg}
                 />
               ))}
             </div>
@@ -527,12 +537,16 @@ function ViewPane({
   labelled,
   onAnswerDecision,
   onGesture,
+  onSaveLayout,
+  onExportSvg,
 }: {
   view: StudioView;
   subject: StudioSubject;
   labelled: boolean;
   onAnswerDecision?: (decision: StudioDecisionItem, answer: string) => void;
   onGesture?: (gesture: StudioGesture) => void;
+  onSaveLayout?: (viewKey: string, viewLayoutJson: string) => void;
+  onExportSvg?: (viewKey: string, svg: string) => void;
 }) {
   const label = VIEW_TITLES.find(([name]) => name === view)?.[1] ?? "";
   return (
@@ -550,7 +564,9 @@ function ViewPane({
       {view === "flows" && (
         <FlowsView studio={subject.studio} onAnswerDecision={onAnswerDecision} onGesture={onGesture} />
       )}
-      {view === "system" && <SystemOutline studio={subject.studio} />}
+      {view === "system" && (
+        <SystemView studio={subject.studio} onSaveLayout={onSaveLayout} onExportSvg={onExportSvg} />
+      )}
       {view === "doc" && <DesignDocOutline studio={subject.studio} />}
     </section>
   );

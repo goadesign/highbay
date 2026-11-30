@@ -35,6 +35,7 @@ const layout = load("src/layout/flows-layout.ts");
 const walk = load("src/studio/step-through.ts");
 const decisions = load("src/studio/decisions.ts");
 const gestures = load("src/studio/gestures.ts");
+const system = load("src/studio/system-model.ts");
 const { STUDIO_FIXTURES } = load("src/fixtures/index.ts");
 
 // incident returns the steps, areas and services of the incident flow of the
@@ -308,4 +309,27 @@ test("moving a step to an area of another service says which services it crosses
   const within = gestures.moveStep(studio, flow.key, step, studio.areas.at(-1));
   assert.equal(within.gesture, "move_to_area");
   assert.match(within.text, /to the area \u201cLive Timeline\u201d\.$/);
+});
+
+test("the System view offers the views the model declares, the services first", () => {
+  const studio = STUDIO_FIXTURES["6_ready_to_agree"].studio;
+  const views = system.modelViews(studio.model_json);
+  assert.deepEqual(views, [
+    { key: "landscape", title: "System Context", kind: "landscape" },
+    { key: "containers", title: "Containers", kind: "containers" },
+  ]);
+  assert.equal(system.defaultView(views), "containers");
+  // A view without a title is titled by its kind; a design without a
+  // container view opens on its first view.
+  const model = JSON.parse(studio.model_json);
+  model.views.containerViews = [];
+  delete model.views.systemLandscapeViews[0].title;
+  const only = system.modelViews(JSON.stringify(model));
+  assert.deepEqual(only, [{ key: "landscape", title: "Landscape", kind: "landscape" }]);
+  assert.equal(system.defaultView(only), "landscape");
+  // No model, or text that is not one, has no view.
+  for (const text of ["", "not json", "[]", "{}", '{"views": []}']) {
+    assert.deepEqual(system.modelViews(text), [], text);
+  }
+  assert.equal(system.defaultView([]), undefined);
 });

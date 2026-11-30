@@ -319,6 +319,83 @@ function expectedGesture(studio) {
     : "";
 }
 
+// expectedSystem returns, from a fixture, the view the System (C4) view
+// shows first (the first container view, else the first view the model
+// declares) and how many elements it draws. A fixture without a model has
+// none.
+function expectedSystem(studio) {
+  if (studio.model_json === "") {
+    return { view: "", nodes: 0 };
+  }
+  const views = JSON.parse(studio.model_json).views || {};
+  const lists = ["systemLandscapeViews", "systemContextViews", "containerViews", "componentViews", "dynamicViews", "deploymentViews"];
+  const first = (views.containerViews || [])[0] || lists.flatMap((list) => views[list] || [])[0];
+  return first ? { view: first.key, nodes: (first.elements || []).length } : { view: "", nodes: 0 };
+}
+
+// systemView opens the System (C4) view and uses it: it waits for the
+// diagram, lays it out again, exports it, and drags its first element with
+// the pointer. A fixture's own arrangement may break the rules of a saved
+// diagram (a label over an element), which the viewer refuses to export, so
+// the export is checked on the automatic layout. It reports how many
+// elements were drawn, how many arrangements the page was handed after the
+// reset and after the drag, whether it was handed the exported diagram
+// (problem is what the view said when it was not), and whether the list of
+// services is offered under the diagram.
+async function systemView(tab, expected) {
+  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const saved =
+    "window.studioProto.actions.filter((action) => action.startsWith(" + JSON.stringify("layout:" + expected.view + ":{") + ")).length";
+  // waitFor polls an expression of the page until it is true or 10s passed.
+  const waitFor = async (expression) => {
+    const deadline = Date.now() + 10000;
+    while (!(await evaluate(tab, expression)) && Date.now() < deadline) {
+      await pause(50);
+    }
+  };
+  await evaluate(tab, 'document.getElementById("studio-tab-system").click()');
+  const count = 'document.querySelectorAll(".studio-system-viewer g.node").length';
+  if (expected.nodes > 0) {
+    await waitFor(count + " >= " + expected.nodes);
+  }
+  const facts = { nodes: await evaluate(tab, count), saved_after_reset: 0, saved_after_drag: 0, exported: false, problem: "", list_offered: false };
+  if (facts.nodes === 0) {
+    return facts;
+  }
+  await evaluate(tab, 'document.querySelector(".studio-system-reset").click()');
+  await waitFor(saved + " >= 1");
+  facts.saved_after_reset = await evaluate(tab, saved);
+  await evaluate(tab, 'document.querySelector(".studio-system-export").click()');
+  // The view may have changed size with what it said: let it settle before
+  // reading where an element is.
+  await pause(250);
+  const from = await evaluate(
+    tab,
+    "(() => { const box = document.querySelector('.studio-system-viewer g.node').getBoundingClientRect();" +
+      " return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; })()"
+  );
+  const mouse = (type, x, y) =>
+    tab.dt.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 }, tab.sessionId);
+  await mouse("mousePressed", from.x, from.y);
+  for (let step = 1; step <= 6; step++) {
+    await mouse("mouseMoved", from.x + step * 4, from.y + step * 4);
+  }
+  await mouse("mouseReleased", from.x + 24, from.y + 24);
+  await waitFor(saved + " > " + facts.saved_after_reset);
+  return {
+    ...facts,
+    ...(await evaluate(
+      tab,
+      "(() => { const actions = window.studioProto.actions; const problem = document.querySelector('.studio-system-problem');" +
+        " return { saved_after_drag: " +
+        saved +
+        ", exported: actions.some((action) => action.startsWith(" +
+        JSON.stringify("export:" + expected.view + ":") +
+        ")), problem: problem ? problem.textContent : '', list_offered: document.querySelector('.studio-system-list summary') !== null }; })()"
+    )),
+  };
+}
+
 // expectedAnswer returns, from a fixture, what answering the first open
 // decision of its first flow with its first option hands to the page, or ""
 // when no decision awaits the user.
@@ -450,6 +527,18 @@ async function main() {
         observed.gesture = await evaluate(tab, GESTURE);
         await navigate(tab, page);
         await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+        // The diagram is drawn by the model viewer, which has its own tests:
+        // the view around it is checked at one wide and one narrow window.
+        if (drawn.lifecycle !== "welcome" && (width === 1440 || width === 375)) {
+          observed.expected_system = expectedSystem(JSON.parse(text).studio);
+          observed.system = await systemView(tab, observed.expected_system);
+          if (input.capture_directory) {
+            await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_system.png"));
+          }
+          observed.errors = await evaluate(tab, "window.studioProto.errors.slice()");
+          await navigate(tab, page);
+          await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+        }
         observed.expected_walk = expectedWalk(JSON.parse(text).studio);
         observed.walk = await evaluate(tab, WALK);
         if (input.capture_directory && observed.walk.offered) {

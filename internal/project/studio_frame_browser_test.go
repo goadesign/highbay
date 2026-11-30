@@ -100,6 +100,12 @@ type (
 		// no step is on screen).
 		Gesture         studioFrameGesture `json:"gesture"`
 		ExpectedGesture string             `json:"expected_gesture"`
+		// System is what the System (C4) view drew and did, and
+		// ExpectedSystem the view and the number of elements the fixture's
+		// model gives it. Both are absent on the welcome screen and at the
+		// window sizes where the view is not checked.
+		System         *studioFrameSystem         `json:"system,omitempty"`
+		ExpectedSystem *studioFrameExpectedSystem `json:"expected_system,omitempty"`
 		// Walk is what "Step through" did, and ExpectedWalk what the
 		// fixture's first walk holds.
 		Walk         studioFrameWalk         `json:"walk"`
@@ -131,6 +137,29 @@ type (
 		SaysPending              bool   `json:"says_pending"`
 		KeyboardReturns          bool   `json:"keyboard_returns"`
 		PanelClosed              bool   `json:"panel_closed"`
+	}
+
+	// studioFrameSystem reports the System (C4) view: how many elements
+	// the diagram drew, how many arrangements the page was handed once the
+	// layout was reset and once an element was then dragged, whether
+	// exporting the reset layout handed it the diagram (Problem is what the
+	// view said when it could not), and whether the list of services is
+	// offered under the diagram.
+	studioFrameSystem struct {
+		Nodes           int    `json:"nodes"`
+		SavedAfterReset int    `json:"saved_after_reset"`
+		SavedAfterDrag  int    `json:"saved_after_drag"`
+		Exported        bool   `json:"exported"`
+		Problem         string `json:"problem"`
+		ListOffered     bool   `json:"list_offered"`
+	}
+
+	// studioFrameExpectedSystem is the view the System (C4) view shows
+	// first for a fixture and the number of elements it holds; the view is
+	// empty when the fixture has no model.
+	studioFrameExpectedSystem struct {
+		View  string `json:"view"`
+		Nodes int    `json:"nodes"`
 	}
 
 	// studioFrameWalk reports a walk of the flow on screen: whether it was
@@ -303,6 +332,22 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 					assert.True(t, c.Gesture.KeyboardReturns, "the keyboard does not come back to the step")
 				} else {
 					assert.False(t, c.Gesture.Offered, "a change is offered without a step")
+				}
+				// The System (C4) view draws every element of the model's
+				// view, hands the page each new arrangement and the
+				// exported diagram, and offers the services as a list.
+				// It is checked at one wide and one narrow window.
+				if c.Width != 1440 && c.Width != 375 {
+					assert.Nil(t, c.System)
+				} else if assert.NotNil(t, c.System) && assert.NotNil(t, c.ExpectedSystem) {
+					assert.Equal(t, c.ExpectedSystem.Nodes, c.System.Nodes, "elements drawn in the diagram")
+					if c.ExpectedSystem.Nodes > 0 {
+						assert.Equal(t, 1, c.System.SavedAfterReset, "arrangements handed to the page by Reset layout")
+						assert.Greater(t, c.System.SavedAfterDrag, c.System.SavedAfterReset,
+							"dragging an element hands the page no arrangement")
+						assert.True(t, c.System.Exported, "exporting hands the page no diagram: %s", c.System.Problem)
+						assert.True(t, c.System.ListOffered, "the services are not offered as a list")
+					}
 				}
 				// Stepping through marks the steps of each moment as the
 				// fixture records them, says what the first one shows,
