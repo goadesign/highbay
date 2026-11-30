@@ -45,75 +45,77 @@ test("the bar says where each lifecycle fixture stands", () => {
     {
       name: "1_empty_welcome",
       lifecycle: "welcome",
-      readiness: { kind: "none" },
+      status: { kind: "none" },
       primary: { kind: "none" },
-      badge: { tone: "neutral", label: "Design read from repository · Not yet checked" },
+      badge: "Design read from repository · Not yet checked",
     },
     {
       // The flows exist and a question is open; the services are not drafted.
       name: "2_first_frame_story",
       lifecycle: "first_frame",
-      readiness: { kind: "decisions", left: 1 },
+      status: { kind: "decisions", left: 1 },
       primary: { kind: "agree_and_build", enabled: false },
-      badge: { tone: "accent", label: "Proposal" },
+      badge: "Proposal",
     },
     {
+      // The Architect is at work on the draft that does not evaluate.
       name: "3_eval_failed_stale",
       lifecycle: "evaluation_failed",
-      readiness: { kind: "stale", errors: 1 },
+      status: { kind: "errors", errors: 1, architectWorking: true },
       primary: { kind: "agree_and_build", enabled: false },
-      badge: { tone: "accent", label: "Proposal" },
+      badge: "Proposal",
     },
     {
+      // One decision, which also settles the review note that asked for it.
       name: "4_open_decisions_skeptic",
       lifecycle: "open_decisions",
-      readiness: { kind: "decisions", left: 1 },
+      status: { kind: "decisions", left: 1 },
       primary: { kind: "agree_and_build", enabled: false },
-      badge: { tone: "accent", label: "Proposal" },
+      badge: "Proposal",
     },
     {
       name: "5_writing_service_specs",
       lifecycle: "writing_specs",
-      readiness: { kind: "writing_specs", done: 2, total: 3 },
+      status: { kind: "writing_specs", done: 2, total: 3 },
       primary: { kind: "agree_and_build", enabled: false },
-      badge: { tone: "accent", label: "Proposal" },
+      badge: "Proposal",
     },
     {
       name: "6_ready_to_agree",
       lifecycle: "ready",
-      readiness: { kind: "ready" },
+      status: { kind: "ready" },
       primary: { kind: "agree_and_build", enabled: true },
-      badge: { tone: "accent", label: "Proposal" },
+      badge: "Proposal",
     },
     {
       name: "7_building_slices",
       lifecycle: "building",
-      readiness: { kind: "none" },
+      status: { kind: "building", progress: { checked: 1, total: 3 } },
       primary: { kind: "none" },
-      badge: { tone: "accent", label: "Building" },
+      badge: "Building",
     },
     {
       // Verified and already approved: nothing is left to press.
       name: "8_verified_day2_diff",
       lifecycle: "verified",
-      readiness: { kind: "none" },
+      status: { kind: "approved" },
       primary: { kind: "none" },
-      badge: { tone: "success", label: "Checked · bbbbbbb (sim)" },
+      badge: "Checked · bbbbbbb (sim)",
     },
   ];
   for (const want of cases) {
     const subject = fixture(want.name);
     assert.equal(model.lifecycle(subject), want.lifecycle, want.name);
-    assert.deepEqual(model.readiness(subject), want.readiness, want.name);
+    assert.deepEqual(model.status(subject), want.status, want.name);
     assert.deepEqual(model.primaryAction(subject), want.primary, want.name);
-    assert.deepEqual(model.subjectBadge(subject), want.badge, want.name);
+    assert.equal(model.subjectBadge(subject).label, want.badge, want.name);
   }
 });
 
 test("a review still running is the only thing agreeing may waive", () => {
   const subject = fixture("6_ready_to_agree");
   subject.studio.skeptic_status = "running";
-  assert.deepEqual(model.readiness(subject), { kind: "skeptic_reviewing" });
+  assert.deepEqual(model.status(subject), { kind: "skeptic_reviewing" });
   assert.deepEqual(model.primaryAction(subject), { kind: "agree_without_review" });
 
   // An open decision is not waived with it.
@@ -124,26 +126,57 @@ test("a review still running is the only thing agreeing may waive", () => {
 
 test("a decision counts as open until its answer is confirmed", () => {
   const subject = fixture("6_ready_to_agree");
+  assert.equal(model.decisionAnswer(subject.studio, "rollback_gate"), subject.studio.decision_answers[0].answer);
   for (const status of ["draft", "pending_architect", "options_updated", "superseded"]) {
     subject.studio.decision_answers[0].status = status;
-    assert.deepEqual(model.readiness(subject), { kind: "decisions", left: 1 }, status);
+    assert.deepEqual(model.status(subject), { kind: "decisions", left: 1 }, status);
+    assert.equal(model.decisionAnswer(subject.studio, "rollback_gate"), undefined, status);
   }
   subject.studio.decision_answers = [];
   assert.equal(model.lifecycle(subject), "open_decisions");
 });
 
+test("a review note that needs a decision and has none keeps the design from being ready", () => {
+  // The note of the fixture is settled by the decision it points to.
+  const subject = fixture("6_ready_to_agree");
+  assert.deepEqual(model.unsettledReviewNotes(subject.studio), []);
+  assert.deepEqual(model.status(subject), { kind: "ready" });
+
+  // Pointing to no decision of the design, it awaits the user by itself.
+  const note = subject.studio.skeptic_findings.find((finding) => finding.status === "needs_decision");
+  delete note.addressed_by_decision_key;
+  assert.equal(model.decisionsLeft(subject.studio), 1);
+  assert.deepEqual(model.status(subject), { kind: "decisions", left: 1 });
+  assert.deepEqual(model.primaryAction(subject), { kind: "agree_and_build", enabled: false });
+  note.addressed_by_decision_key = "a_decision_that_was_removed";
+  assert.equal(model.decisionsLeft(subject.studio), 1);
+
+  // Dismissed with a reason, it no longer does.
+  note.dismissed_reason = "Handled by the deploy controller's own gate.";
+  assert.deepEqual(model.status(subject), { kind: "ready" });
+});
+
+test("a draft that does not evaluate says whether the Architect is at work on it", () => {
+  const subject = fixture("3_eval_failed_stale");
+  for (const role of subject.team.roles) {
+    role.state = "waiting";
+  }
+  assert.deepEqual(model.status(subject), { kind: "errors", errors: 1, architectWorking: false });
+});
+
 test("an evaluation under way is said before what it may change", () => {
   const subject = fixture("6_ready_to_agree");
   subject.studio.refresh_state = "running";
-  assert.deepEqual(model.readiness(subject), { kind: "updating" });
+  assert.deepEqual(model.status(subject), { kind: "updating" });
   assert.deepEqual(model.primaryAction(subject), { kind: "agree_and_build", enabled: false });
 });
 
 test("a passed verification asks for approval until it is recorded", () => {
   const subject = fixture("8_verified_day2_diff");
   delete subject.change.approval;
+  assert.deepEqual(model.status(subject), { kind: "verified" });
   assert.deepEqual(model.primaryAction(subject), { kind: "approve_and_merge" });
-  assert.deepEqual(model.subjectBadge(subject), { tone: "success", label: "Checked · bbbbbbb" });
+  assert.equal(model.subjectBadge(subject).label, "Checked · bbbbbbb");
 });
 
 test("the repository's design is labeled by whether it was checked", () => {
@@ -151,13 +184,16 @@ test("the repository's design is labeled by whether it was checked", () => {
   subject.change = null;
   subject.build = null;
   subject.studio.subject_kind = "repository_head";
-  assert.deepEqual(model.subjectBadge(subject), {
-    tone: "neutral",
-    label: "Design read from repository · Not yet checked",
-  });
+  assert.deepEqual(
+    { tone: model.subjectBadge(subject).tone, label: model.subjectBadge(subject).label },
+    { tone: "neutral", label: "Design read from repository · Not yet checked" }
+  );
   subject.studio.head_verified = true;
-  assert.deepEqual(model.subjectBadge(subject), { tone: "success", label: "Checked · aaaaaaa" });
-  assert.deepEqual(model.readiness(subject), { kind: "none" });
+  assert.deepEqual(
+    { tone: model.subjectBadge(subject).tone, label: model.subjectBadge(subject).label },
+    { tone: "success", label: "Checked · aaaaaaa" }
+  );
+  assert.deepEqual(model.status(subject), { kind: "none" });
   assert.deepEqual(model.primaryAction(subject), { kind: "none" });
 });
 
@@ -170,6 +206,20 @@ test("a build says how many services passed their check", () => {
 test("the team pill counts every agent of the team", () => {
   assert.equal(model.teamSize(fixture("1_empty_welcome").team), 1);
   assert.equal(model.teamSize(fixture("2_first_frame_story").team), 2);
+});
+
+test("Split collapses the rail when that is what fits two views side by side", () => {
+  const cases = [
+    // viewport, stage with the rail open, want
+    [1279, 883, false], // even collapsed, the stage would be 1199px
+    [1280, 883, true],
+    [1440, 994, true],
+    [1720, 1200, false], // already wide enough with the rail open
+    [1079, 1079, false], // one surface at a time: no Split
+  ];
+  for (const [viewport, stage, want] of cases) {
+    assert.equal(layout.splitCollapsesRail(viewport, stage), want, `${viewport}/${stage}`);
+  }
 });
 
 test("the stage shows one surface below 1080px and splits by its own width", () => {

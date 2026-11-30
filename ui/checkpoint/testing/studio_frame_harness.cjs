@@ -84,6 +84,16 @@ const DRAWN =
       viewport_height: window.innerHeight,
       overflow_x: document.documentElement.scrollWidth - window.innerWidth,
       primary_buttons: document.querySelectorAll('[data-primary-action="true"]').length,
+      // How far the primary button and the view tabs reach past what
+      // shows them: more than zero means part of them is cut.
+      primary_cut: [...document.querySelectorAll(".studio-primary")].reduce((cut, button) => {
+        const box = button.getBoundingClientRect();
+        return Math.max(cut, box.right - window.innerWidth, -box.left);
+      }, 0),
+      views_cut: [...document.querySelectorAll(".studio-views")].reduce(
+        (cut, views) => Math.max(cut, views.scrollWidth - views.clientWidth),
+        0
+      ),
       has_split: document.querySelector(".studio-split") !== null,
       errors: window.studioProto.errors.slice(),
     };
@@ -91,23 +101,31 @@ const DRAWN =
   ")()";
 
 // SPLIT presses Split and reads how the stage divides once the browser has
-// laid it out again.
+// laid it out again. When Split collapsed the rail to fit two views side by
+// side, it then reopens the rail and reads how the stage divides with it.
 const SPLIT =
   "(" +
   function split() {
+    const studio = document.querySelector(".studio");
+    const settled = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const stage = () => {
+      const panes = [...document.querySelectorAll(".studio-pane")].map((pane) => pane.getBoundingClientRect());
+      return {
+        split: studio.dataset.split,
+        rail: studio.dataset.rail,
+        panes: panes.length,
+        narrowest_pane: Math.min(...panes.map((pane) => pane.width)),
+        shortest_pane: Math.min(...panes.map((pane) => pane.height)),
+      };
+    };
     document.querySelector(".studio-split").click();
-    return new Promise((resolve) => {
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          const panes = [...document.querySelectorAll(".studio-pane")].map((pane) => pane.getBoundingClientRect());
-          resolve({
-            split: document.querySelector(".studio").dataset.split,
-            panes: panes.length,
-            narrowest_pane: Math.min(...panes.map((pane) => pane.width)),
-            shortest_pane: Math.min(...panes.map((pane) => pane.height)),
-          });
-        })
-      );
+    return settled().then(() => {
+      const after = stage();
+      if (after.rail !== "collapsed") {
+        return after;
+      }
+      document.querySelector(".studio-team-pill").click();
+      return settled().then(() => ({ ...after, with_rail_reopened: stage() }));
     });
   }.toString() +
   ")()";
@@ -143,10 +161,16 @@ async function main() {
         }
         const observed = { fixture: name, width, height, ...timing, ...drawn };
         if (drawn.has_split) {
-          observed.after_split = await evaluate(tab, SPLIT);
+          // Captured first, with Split on as the user gets it; the check
+          // then reopens the rail.
           if (input.capture_directory) {
+            await evaluate(tab, 'document.querySelector(".studio-split").click()');
+            await evaluate(tab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
             await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_split.png"));
+            await navigate(tab, page);
+            await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
           }
+          observed.after_split = await evaluate(tab, SPLIT);
         }
         cases.push(observed);
       }

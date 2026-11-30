@@ -1,10 +1,14 @@
 /* Studio frame: one screen-high workspace with a 48px bar, a stage for the
    views and a rail for the team. It uses the page's design tokens
-   (styles.css) and adds no color of its own. */
+   (styles.css) and adds no color of its own.
+
+   Amber (the warning tokens) is kept for what awaits the user of the Studio:
+   a decision to make. Nothing else is drawn in it. */
 
 .studio {
   --studio-bar-height: 48px;
   --studio-rail-width: clamp(368px, 31vw, 520px);
+  --studio-measure: 78ch;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100dvh;
@@ -39,15 +43,19 @@
   white-space: nowrap;
 }
 
+/* The name and the change take a width that depends on the window, not on
+   their text, so that the tabs stay where they are from one state to the
+   next. They give way first when the bar is short of room. */
 .studio-bar-identity {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  flex: 0 1 auto;
+  flex: 0 4 clamp(11rem, 18vw, 18rem);
   min-width: 0;
 }
 
 .studio-title {
+  flex: 0 1 auto;
   margin: 0;
   min-width: 3ch;
   overflow: hidden;
@@ -59,14 +67,29 @@
 }
 
 .studio-subject {
-  flex: 0 1 auto;
+  flex: 0 2 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.studio-workstreams,
+.studio-workstreams {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: 0 2 clamp(7rem, 12vw, 13rem);
+  min-width: 0;
+}
+
+.studio-workstreams-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+
 .studio-views,
 .studio-primary,
 .studio-team-pill,
@@ -109,7 +132,8 @@
   color: var(--accent);
 }
 
-.studio-split[aria-pressed="true"] {
+.studio-split[aria-pressed="true"],
+.studio-team-pill[aria-expanded="true"] {
   background: var(--accent-soft);
   border-color: var(--accent);
   color: var(--accent);
@@ -118,12 +142,14 @@
 .studio-bar-end {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 0.6rem;
+  flex: 1 1 auto;
   min-width: 0;
-  margin-left: auto;
 }
 
-.studio-readiness {
+.studio-status {
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   color: var(--muted-foreground);
@@ -133,17 +159,20 @@
   white-space: nowrap;
 }
 
-.studio-readiness[data-readiness="ready"] {
+.studio-status[data-status="ready"],
+.studio-status[data-status="verified"],
+.studio-status[data-status="approved"] {
   color: var(--success);
 }
 
-.studio-readiness[data-readiness="stale"] {
+.studio-status[data-status="errors"] {
   color: var(--destructive);
 }
 
-.studio-readiness-link {
-  padding: 0.25rem 0.4rem;
-  border: 0;
+.studio-status-link {
+  flex: 0 0 auto;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--warning);
   border-radius: calc(var(--radius) - 2px);
   background: var(--warning-soft);
   color: var(--warning);
@@ -153,8 +182,23 @@
   cursor: pointer;
 }
 
+/* While agreeing is not possible yet the button keeps its place as an
+   outline: the filled color is for what the user can press. */
+.studio-primary[aria-disabled="true"] {
+  border: 1px dashed var(--control-border);
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted-foreground);
+  cursor: not-allowed;
+}
+
+.studio-primary[aria-disabled="true"]:hover {
+  background: transparent;
+  color: var(--muted-foreground);
+}
+
 .studio-tab:focus-visible,
-.studio-readiness-link:focus-visible,
+.studio-status-link:focus-visible,
 .studio-surface-tab:focus-visible,
 .studio-team-strip:focus-visible,
 .studio-decision:focus-visible {
@@ -184,8 +228,8 @@
 }
 
 .studio-notices {
-  display: grid;
-  gap: 0.5rem;
+  box-sizing: border-box;
+  max-width: calc(var(--studio-measure) + 2rem);
   padding: 0.75rem 1rem 0;
 }
 
@@ -198,21 +242,24 @@
 }
 
 .studio-notice-details {
-  margin-top: 0.4rem;
+  color: var(--muted-foreground);
   font-size: 0.875rem;
+}
+
+.studio-notice .studio-notice-details {
+  margin-top: 0.4rem;
+  color: inherit;
+}
+
+.studio-notice-details summary {
+  width: fit-content;
+  cursor: pointer;
 }
 
 .studio-notice-details ul {
   margin: 0.3rem 0 0;
   padding-left: 1.2rem;
   overflow-wrap: anywhere;
-}
-
-.studio-build-progress {
-  margin: 0;
-  color: var(--muted-foreground);
-  font-size: 0.875rem;
-  font-weight: 600;
 }
 
 /* The panes fill the stage from edge to edge so that two views side by side
@@ -275,7 +322,7 @@
 .studio-outline {
   display: grid;
   gap: 1.5rem;
-  max-width: 78ch;
+  max-width: var(--studio-measure);
 }
 
 .studio-flow-title,
@@ -302,10 +349,13 @@
   padding-left: 1.75rem;
 }
 
+/* The edge of a step tells its kind beside the word that names it: the
+   accent for what starts a flow, a plain edge for what happens, a strong
+   edge for a reaction. */
 .studio-step {
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--border);
-  border-left: 3px solid var(--muted-foreground);
+  border-left: 3px solid var(--border);
   border-radius: calc(var(--radius) - 2px);
   background: var(--card);
 }
@@ -315,7 +365,7 @@
 }
 
 .studio-step[data-kind="reaction"] {
-  border-left-color: var(--warning);
+  border-left-color: var(--foreground);
 }
 
 .studio-step-head {
@@ -355,9 +405,25 @@
   gap: 0.4rem;
   margin-top: 0.4rem;
   padding: 0.35rem 0.5rem;
+  border: 1px solid transparent;
   border-radius: calc(var(--radius) - 2px);
   background: var(--surface);
   font-size: 0.875rem;
+}
+
+.studio-decision[data-open="true"] {
+  border-color: var(--warning);
+  background: var(--warning-soft);
+  font-weight: 600;
+}
+
+.studio-decision-answer {
+  flex-basis: 100%;
+  color: var(--muted-foreground);
+}
+
+.studio-decision-answer::before {
+  content: "Answer: ";
 }
 
 .studio-services,
@@ -371,7 +437,7 @@
 }
 
 .studio-services {
-  max-width: 78ch;
+  max-width: var(--studio-measure);
 }
 
 .studio-service {
@@ -414,8 +480,14 @@
   line-height: 1.25;
 }
 
-.studio-welcome-label {
+.studio-welcome-label,
+.studio-welcome-hint {
+  margin: 0;
   color: var(--muted-foreground);
+}
+
+.studio-welcome-hint {
+  font-size: 0.875rem;
 }
 
 .studio-welcome-goal {
@@ -435,11 +507,14 @@
 .studio-team-title {
   margin: 0;
   font-size: 1rem;
+  font-weight: 700;
 }
 
+/* Every agent takes the same two lines: who and in what state, then what it
+   is doing, in full. */
 .studio-role {
   display: grid;
-  grid-template-columns: auto minmax(0, auto) minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   column-gap: 0.5rem;
 }
@@ -478,20 +553,21 @@
 }
 
 .studio-role-status {
-  justify-self: end;
-  max-width: 100%;
-  min-width: 0;
-  overflow: hidden;
   color: var(--muted-foreground);
   font-size: 0.8rem;
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.studio-role[data-tone="working"] .studio-role-status {
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .studio-role-activity {
   grid-column: 2 / -1;
   color: var(--muted-foreground);
   font-size: 0.875rem;
+  overflow-wrap: anywhere;
 }
 
 .studio-checks {
@@ -537,15 +613,15 @@
   border-left: 0;
 }
 
-/* The bar takes two rows: who and what on the first, the views on the
-   second, which scrolls sideways rather than widen the page. */
+/* The bar takes two rows: who, where the work stands and the button on the
+   first, the change and the views on the second. */
 .studio[data-surfaces="single"] .studio-bar {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   grid-template-areas:
-    "identity identity end"
-    "work views views";
-  row-gap: 4px;
+    "identity end"
+    "work views";
+  gap: 4px 0.75rem;
   height: auto;
   min-height: var(--studio-bar-height);
   padding-block: 6px;
@@ -553,6 +629,7 @@
 
 .studio[data-surfaces="single"] .studio-bar-identity {
   grid-area: identity;
+  max-width: 45vw;
 }
 
 .studio[data-surfaces="single"] .studio-bar-end {
@@ -561,11 +638,12 @@
 
 .studio[data-surfaces="single"] .studio-workstreams {
   grid-area: work;
+  width: clamp(7rem, 30vw, 13rem);
 }
 
 .studio[data-surfaces="single"] .studio-views {
   grid-area: views;
-  overflow-x: auto;
+  justify-content: flex-end;
 }
 
 .studio-surfaces {
@@ -590,8 +668,52 @@
   box-shadow: inset 0 2px 0 var(--accent);
 }
 
-@media (max-width: 520px) {
-  .studio-subject {
-    display: none;
+/* On a phone the bar takes three rows, so that the button and the status
+   are always whole: who and the button, then the change and where the work
+   stands, then the views. */
+@media (max-width: 700px) {
+  .studio[data-surfaces="single"] .studio-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "identity primary"
+      "work status"
+      "views views";
+  }
+
+  .studio[data-surfaces="single"] .studio-bar-identity {
+    max-width: none;
+  }
+
+  /* Short of room, the name gives way before what is being looked at. */
+  .studio[data-surfaces="single"] .studio-subject {
+    flex-shrink: 0;
+  }
+
+  .studio[data-surfaces="single"] .studio-title {
+    min-width: 0;
+  }
+
+  /* The status and the button are placed one by one. */
+  .studio[data-surfaces="single"] .studio-bar-end {
+    display: contents;
+  }
+
+  .studio[data-surfaces="single"] .studio-primary {
+    grid-area: primary;
+  }
+
+  .studio[data-surfaces="single"] .studio-status {
+    grid-area: status;
+    justify-self: end;
+    max-width: 100%;
+  }
+
+  .studio[data-surfaces="single"] .studio-workstreams {
+    width: auto;
+    max-width: 45vw;
+  }
+
+  .studio[data-surfaces="single"] .studio-views {
+    justify-content: flex-start;
   }
 }

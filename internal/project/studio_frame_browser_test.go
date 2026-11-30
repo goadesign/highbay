@@ -5,9 +5,10 @@
 // lifecycle fixtures at each of the five window sizes the Studio is designed
 // for, it checks what only a browser can tell: that parsing a snapshot and
 // drawing the frame takes under 200ms, that the frame fills the window and
-// nothing overflows sideways, that the bar is 48px high where the stage and
-// the rail are side by side, and that Split gives each view at least 600px
-// or stacks the views.
+// nothing overflows sideways or is cut, that the bar is 48px high where the
+// stage and the rail are side by side, and that Split gives each view at
+// least 600px, collapsing the rail when that is what it takes, and stacks
+// the views when the user reopens the rail.
 package project
 
 import (
@@ -68,6 +69,10 @@ type (
 		OverflowX      float64 `json:"overflow_x"`
 		// PrimaryButtons counts the primary buttons on screen.
 		PrimaryButtons int `json:"primary_buttons"`
+		// PrimaryCut and ViewsCut are how far the primary button and the
+		// view tabs reach past what shows them.
+		PrimaryCut float64 `json:"primary_cut"`
+		ViewsCut   float64 `json:"views_cut"`
 		// HasSplit tells whether the Split toggle is offered.
 		HasSplit bool `json:"has_split"`
 		// Errors lists what failed on the page.
@@ -79,9 +84,13 @@ type (
 	// studioFrameSplit is how the stage divides with Split on.
 	studioFrameSplit struct {
 		Split         string  `json:"split"`
+		Rail          string  `json:"rail"`
 		Panes         int     `json:"panes"`
 		NarrowestPane float64 `json:"narrowest_pane"`
 		ShortestPane  float64 `json:"shortest_pane"`
+		// WithRailReopened is the stage once the user reopened a rail
+		// that Split had collapsed.
+		WithRailReopened *studioFrameSplit `json:"with_rail_reopened,omitempty"`
 	}
 )
 
@@ -140,6 +149,9 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 			assert.Less(t, c.ParseMS+c.MountMS, 200.0, "parsing took %.1fms and drawing %.1fms", c.ParseMS, c.MountMS)
 			assert.InDelta(t, c.ViewportHeight, c.StudioHeight, 0.5, "the frame fills the window")
 			assert.LessOrEqual(t, c.OverflowX, 0.0, "the page scrolls sideways")
+			assert.LessOrEqual(t, c.BarOverflowX, 0.0, "the bar's content does not fit")
+			assert.LessOrEqual(t, c.PrimaryCut, 0.0, "the primary button is cut")
+			assert.LessOrEqual(t, c.ViewsCut, 0.0, "the view tabs are cut")
 
 			if c.Width < 1080 {
 				assert.Equal(t, "single", c.Surfaces)
@@ -148,21 +160,27 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 			}
 			assert.Equal(t, "all", c.Surfaces)
 			assert.InDelta(t, 48, c.BarHeight, 0.5, "the bar is 48px high")
-			assert.LessOrEqual(t, c.BarOverflowX, 0.0, "the bar's content does not fit")
 			if c.Lifecycle == "welcome" {
 				assert.False(t, c.HasSplit, "Split is offered before there is a design")
 				return
 			}
 			require.NotNil(t, c.AfterSplit, "Split is not offered")
+			// Split shows two views side by side, 600px each or more. The
+			// rail takes 31% of the window up to 520px, so only the 1720px
+			// window has room with the rail open; narrower ones collapse
+			// the rail, and stack the views if the user reopens it.
 			assert.Equal(t, 2, c.AfterSplit.Panes)
-			// The rail takes 31% of the window up to 520px: only the
-			// 1720px window leaves the stage 1200px for two 600px views.
+			assert.Equal(t, "side", c.AfterSplit.Split)
+			assert.GreaterOrEqual(t, c.AfterSplit.NarrowestPane, 600.0, "each view side by side")
 			if c.Width >= 1720 {
-				assert.Equal(t, "side", c.AfterSplit.Split)
-				assert.GreaterOrEqual(t, c.AfterSplit.NarrowestPane, 600.0, "each view side by side")
-			} else {
-				assert.Equal(t, "stacked", c.AfterSplit.Split)
-				assert.Greater(t, c.AfterSplit.ShortestPane, 100.0, "each stacked view")
+				assert.Equal(t, "open", c.AfterSplit.Rail)
+				assert.Nil(t, c.AfterSplit.WithRailReopened)
+				return
+			}
+			assert.Equal(t, "collapsed", c.AfterSplit.Rail)
+			if assert.NotNil(t, c.AfterSplit.WithRailReopened, "the rail was not reopened") {
+				assert.Equal(t, "stacked", c.AfterSplit.WithRailReopened.Split)
+				assert.Greater(t, c.AfterSplit.WithRailReopened.ShortestPane, 100.0, "each stacked view")
 			}
 		})
 	}

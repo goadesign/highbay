@@ -14,7 +14,7 @@ import type {
   StudioSnapshotResult,
 } from "../types";
 import { Badge } from "../components/shadcn";
-import { openDecisions } from "./studio-model";
+import { decisionAnswer, openDecisions } from "./studio-model";
 
 // STEP_KIND_LABELS names the three kinds of step in plain words.
 const STEP_KIND_LABELS: Readonly<Record<StudioFlowStepItem["kind"], string>> = {
@@ -53,7 +53,7 @@ export function FlowsOutline({ studio }: OutlineProps) {
   return (
     <div className="studio-outline">
       {studio.flows.map((flow) => (
-        <FlowOutline key={flow.key} flow={flow} areaTitles={areaTitles} openDecisions={open} />
+        <FlowOutline key={flow.key} flow={flow} studio={studio} areaTitles={areaTitles} openDecisions={open} />
       ))}
     </div>
   );
@@ -62,10 +62,12 @@ export function FlowsOutline({ studio }: OutlineProps) {
 // FlowOutline renders one flow as a heading and an ordered list of steps.
 function FlowOutline({
   flow,
+  studio,
   areaTitles,
   openDecisions: open,
 }: {
   flow: StudioFlowItem;
+  studio: StudioSnapshotResult;
   areaTitles: ReadonlyMap<string, string>;
   openDecisions: ReadonlySet<string>;
 }) {
@@ -91,31 +93,42 @@ function FlowOutline({
                 <span className="studio-step-area">{areaTitles.get(step.area_key) ?? step.area_key}</span>
               )}
               {step.by_agent !== undefined && <Badge variant="accent">Agent: {step.by_agent}</Badge>}
-              {step.requires_confirmation && <Badge variant="warning">Needs confirmation</Badge>}
+              {step.requires_confirmation && <Badge variant="outline">Waits for a person's approval</Badge>}
               {step.is_outcome && <Badge variant="success">Outcome</Badge>}
             </div>
             <p className="studio-step-summary">{step.summary}</p>
             {step.sees !== undefined && <p className="studio-step-detail">Sees: {step.sees}</p>}
             {(decisionsByStep.get(step.key) ?? []).map((decision) => (
-              <DecisionLine key={decision.key} decision={decision} open={open.has(decision.key)} />
+              <DecisionLine
+                key={decision.key}
+                decision={decision}
+                open={open.has(decision.key)}
+                answer={decisionAnswer(studio, decision.key)}
+              />
             ))}
           </li>
         ))}
       </ol>
       {(decisionsByStep.get("") ?? []).map((decision) => (
-        <DecisionLine key={decision.key} decision={decision} open={open.has(decision.key)} />
+        <DecisionLine
+          key={decision.key}
+          decision={decision}
+          open={open.has(decision.key)}
+          answer={decisionAnswer(studio, decision.key)}
+        />
       ))}
     </section>
   );
 }
 
-// DecisionLine shows one decision of a flow: the question, and whether it
-// still awaits the user.
-function DecisionLine({ decision, open }: { decision: StudioDecisionItem; open: boolean }) {
+// DecisionLine shows one decision of a flow: the question, and either that
+// it awaits the user or the answer the user confirmed.
+function DecisionLine({ decision, open, answer }: { decision: StudioDecisionItem; open: boolean; answer?: string }) {
   return (
     <div className="studio-decision" data-decision-key={decision.key} data-open={open ? "true" : "false"}>
       <Badge variant={open ? "warning" : "success"}>{open ? "Decision needed" : "Decided"}</Badge>
       <span className="studio-decision-prompt">{decision.prompt}</span>
+      {answer !== undefined && <span className="studio-decision-answer">{answer}</span>}
     </div>
   );
 }

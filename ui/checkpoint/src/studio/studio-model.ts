@@ -2,13 +2,14 @@
 // design read from the repository, or one Change Card. It reads the Studio
 // snapshot, the card, its build and the team as the server returned them and
 // answers four questions: where the work stands, how the subject is labeled,
-// what is still needed before the user can agree, and which single button
-// moves the work forward. Nothing here draws or fetches; the frame calls
-// these functions on every snapshot.
+// what the status of the work is in one line, and which single button moves
+// the work forward. Nothing here draws or fetches; the frame calls these
+// functions on every snapshot.
 
 import type {
   ChangeBuild,
   ChangeCardResult,
+  SkepticFindingItem,
   StudioDecisionItem,
   StudioSnapshotResult,
   TeamSnapshot,
@@ -29,7 +30,7 @@ export interface StudioSubject {
 //   welcome            nothing is designed yet and no change is open
 //   first_frame        the flows of the change exist, its services do not yet
 //   evaluation_failed  the latest draft does not evaluate; the last valid
-//                      design stays on screen, marked stale
+//                      design stays on screen
 //   open_decisions     the design evaluates and questions await the user
 //   writing_specs      every question is answered; service specifications
 //                      are still being written
@@ -46,17 +47,24 @@ export type Lifecycle =
   | "building"
   | "verified";
 
-// Readiness is the one thing the bar says is still needed before agreement.
-// It is "none" once the user has agreed and while nothing is proposed.
-export type Readiness =
+// Status is the one line the bar says about the work. Before agreement it is
+// the one thing still needed; after it, how far the build is and whether its
+// result was verified and approved. It is "none" when nothing is proposed.
+export type Status =
   | { readonly kind: "none" }
-  | { readonly kind: "stale"; readonly errors: number }
+  // The newest draft does not evaluate. architectWorking tells whether the
+  // Architect is at work, which is who repairs it.
+  | { readonly kind: "errors"; readonly errors: number; readonly architectWorking: boolean }
   | { readonly kind: "updating" }
   | { readonly kind: "decisions"; readonly left: number }
   | { readonly kind: "drafting_services" }
   | { readonly kind: "skeptic_reviewing" }
   | { readonly kind: "writing_specs"; readonly done: number; readonly total: number }
-  | { readonly kind: "ready" };
+  | { readonly kind: "ready" }
+  // progress is absent when the build is not divided by service.
+  | { readonly kind: "building"; readonly progress?: BuildProgress }
+  | { readonly kind: "verified" }
+  | { readonly kind: "approved" };
 
 // PrimaryAction is the single button of the bar. agree_without_review
 // appears only when the Skeptic's review is the one thing still running:
@@ -68,10 +76,18 @@ export type PrimaryAction =
   | { readonly kind: "approve_and_merge" };
 
 // SubjectBadge is the short label beside the system title that says what the
-// user is looking at.
+// user is looking at. detail spells the label out for a tooltip.
 export interface SubjectBadge {
   readonly tone: "neutral" | "accent" | "success";
   readonly label: string;
+  readonly detail: string;
+}
+
+// BuildProgress counts the services whose slice of the build passed its
+// check among the services being built.
+export interface BuildProgress {
+  readonly checked: number;
+  readonly total: number;
 }
 
 // lifecycle returns where the work on the subject stands. A draft that does
@@ -91,7 +107,7 @@ export function lifecycle(subject: StudioSubject): Lifecycle {
   if (studio.service_contracts.length === 0) {
     return "first_frame";
   }
-  if (openDecisions(studio).length > 0) {
+  if (decisionsLeft(studio) > 0) {
     return "open_decisions";
   }
   const specs = specProgress(studio);
@@ -105,10 +121,35 @@ export function lifecycle(subject: StudioSubject): Lifecycle {
 // answer, and those whose answer is a draft, waits for the Architect, or was
 // overtaken by a change to the options.
 export function openDecisions(studio: StudioSnapshotResult): StudioDecisionItem[] {
-  const confirmed = new Set(
-    studio.decision_answers.filter((answer) => answer.status === "confirmed").map((answer) => answer.decision_key)
-  );
+  const confirmed = confirmedDecisionKeys(studio);
   return studio.decisions.filter((decision) => !confirmed.has(decision.key));
+}
+
+// decisionAnswer returns the confirmed answer of the decision with the given
+// key, or undefined while the decision is open.
+export function decisionAnswer(studio: StudioSnapshotResult, decisionKey: string): string | undefined {
+  return studio.decision_answers.find((answer) => answer.decision_key === decisionKey && answer.status === "confirmed")
+    ?.answer;
+}
+
+// unsettledReviewNotes returns the review notes that need a decision and
+// have none: not dismissed with a reason, and not addressed by a decision of
+// the design. A note addressed by a decision is settled with that decision.
+export function unsettledReviewNotes(studio: StudioSnapshotResult): SkepticFindingItem[] {
+  const decisions = new Set(studio.decisions.map((decision) => decision.key));
+  return studio.skeptic_findings.filter(
+    (finding) =>
+      finding.status === "needs_decision" &&
+      finding.dismissed_reason === undefined &&
+      (finding.addressed_by_decision_key === undefined || !decisions.has(finding.addressed_by_decision_key))
+  );
+}
+
+// decisionsLeft counts what still awaits the user's decision: the open
+// decisions of the design and the review notes that need a decision and
+// have none. It is the only such count the Studio shows.
+export function decisionsLeft(studio: StudioSnapshotResult): number {
+  return openDecisions(studio).length + unsettledReviewNotes(studio).length;
 }
 
 // specProgress counts the services that have their written specification
@@ -119,24 +160,45 @@ export function specProgress(studio: StudioSnapshotResult): { done: number; tota
   return { done, total };
 }
 
-// readiness returns the one thing still needed before the user can agree,
-// most pressing first: a draft that does not evaluate, an evaluation under
-// way, open decisions, services not drafted yet, a review still running, and
-// specifications still being written.
-export function readiness(subject: StudioSubject): Readiness {
+// buildProgress returns how far the build of the subject is, or undefined
+// when no build is under way or it is not divided by service.
+export function buildProgress(subject: StudioSubject): BuildProgress | undefined {
+  const build = subject.build?.build;
+  if (build === undefined || build.state !== "started" || build.slices === undefined || build.slices.length === 0) {
+    return undefined;
+  }
+  return {
+    checked: build.slices.filter((slice) => slice.state === "checked").length,
+    total: build.slices.length,
+  };
+}
+
+// status returns the one line the bar says about the work. Before agreement
+// it is what is still needed, most pressing first: a draft that does not
+// evaluate, an evaluation under way, decisions, services not drafted yet, a
+// review still running, specifications still being written. After agreement
+// it is the build's progress, then its verification and approval.
+export function status(subject: StudioSubject): Status {
   const { studio, change } = subject;
   const state = lifecycle(subject);
-  if (state === "welcome" || state === "building" || state === "verified" || change === null) {
+  if (state === "welcome" || change === null) {
     return { kind: "none" };
   }
   if (state === "evaluation_failed") {
     const errors = studio.diagnostics.filter((diagnostic) => diagnostic.code === "compile_error").length;
-    return { kind: "stale", errors: Math.max(errors, 1) };
+    return { kind: "errors", errors: Math.max(errors, 1), architectWorking: architectWorking(subject.team) };
+  }
+  if (state === "building") {
+    const progress = buildProgress(subject);
+    return progress === undefined ? { kind: "building" } : { kind: "building", progress };
+  }
+  if (state === "verified") {
+    return change.approval === undefined ? { kind: "verified" } : { kind: "approved" };
   }
   if (studio.refresh_state === "running") {
     return { kind: "updating" };
   }
-  const left = openDecisions(studio).length;
+  const left = decisionsLeft(studio);
   if (left > 0) {
     return { kind: "decisions", left };
   }
@@ -157,19 +219,19 @@ export function readiness(subject: StudioSubject): Readiness {
 // review is still running it becomes "Agree without review". After a passed
 // verification it is "Approve & Merge", until the approval is recorded.
 export function primaryAction(subject: StudioSubject): PrimaryAction {
-  const { change } = subject;
-  const state = lifecycle(subject);
-  if (change === null || state === "welcome" || state === "building") {
-    return { kind: "none" };
+  const current = status(subject);
+  switch (current.kind) {
+    case "none":
+    case "building":
+    case "approved":
+      return { kind: "none" };
+    case "verified":
+      return { kind: "approve_and_merge" };
+    case "skeptic_reviewing":
+      return { kind: "agree_without_review" };
+    default:
+      return { kind: "agree_and_build", enabled: current.kind === "ready" };
   }
-  if (state === "verified") {
-    return change.approval === undefined ? { kind: "approve_and_merge" } : { kind: "none" };
-  }
-  const needed = readiness(subject);
-  if (needed.kind === "skeptic_reviewing") {
-    return { kind: "agree_without_review" };
-  }
-  return { kind: "agree_and_build", enabled: needed.kind === "ready" };
 }
 
 // subjectBadge labels what the user is looking at: a proposal, a build under
@@ -179,42 +241,38 @@ export function subjectBadge(subject: StudioSubject): SubjectBadge {
   const { studio, change } = subject;
   if (change === null) {
     return studio.head_verified
-      ? { tone: "success", label: checkedLabel(studio.head_commit) }
-      : { tone: "neutral", label: "Design read from repository · Not yet checked" };
+      ? checkedBadge(studio.head_commit)
+      : {
+          tone: "neutral",
+          label: "Design read from repository · Not yet checked",
+          detail: "This design is read from the repository. No verification has checked it yet.",
+        };
   }
   if (change.status !== "confirmed") {
-    return { tone: "accent", label: "Proposal" };
+    return { tone: "accent", label: "Proposal", detail: "A proposed change. Nothing is built until you agree." };
   }
   if (!verificationPassed(subject)) {
-    return { tone: "accent", label: "Building" };
+    return { tone: "accent", label: "Building", detail: "You agreed to this change. The team is building it." };
   }
-  const commit = change.approval?.candidate_commit ?? candidateCommit(subject);
-  return { tone: "success", label: checkedLabel(commit, change.approval?.environment) };
-}
-
-// BuildProgress counts the services whose slice of the build passed its
-// check among the services being built.
-export interface BuildProgress {
-  readonly checked: number;
-  readonly total: number;
-}
-
-// buildProgress returns how far the build of the subject is, or undefined
-// when no build is under way or it is not divided by service.
-export function buildProgress(subject: StudioSubject): BuildProgress | undefined {
-  const build = subject.build?.build;
-  if (build === undefined || build.state !== "started" || build.slices === undefined || build.slices.length === 0) {
-    return undefined;
-  }
-  return {
-    checked: build.slices.filter((slice) => slice.state === "checked").length,
-    total: build.slices.length,
-  };
+  return checkedBadge(change.approval?.candidate_commit ?? candidateCommit(subject), change.approval?.environment);
 }
 
 // teamSize returns how many agents are on the project's team.
 export function teamSize(team: TeamSnapshot): number {
   return team.roles.length;
+}
+
+// confirmedDecisionKeys returns the keys of the decisions whose answer the
+// user confirmed.
+function confirmedDecisionKeys(studio: StudioSnapshotResult): Set<string> {
+  return new Set(
+    studio.decision_answers.filter((answer) => answer.status === "confirmed").map((answer) => answer.decision_key)
+  );
+}
+
+// architectWorking reports whether the Architect is at work.
+function architectWorking(team: TeamSnapshot): boolean {
+  return team.roles.some((role) => role.role === "guide" && (role.state === "working" || role.state === "starting"));
 }
 
 // skepticAtWork reports whether the Skeptic's review of this revision has
@@ -239,12 +297,18 @@ function candidateCommit(subject: StudioSubject): string | undefined {
   return build.taking.candidate_commit;
 }
 
-// checkedLabel formats "Checked · <short commit> (<environment>)", leaving
-// out what is not known.
-function checkedLabel(commit: string | undefined, environment?: string): string {
-  const parts = ["Checked"];
-  if (commit !== undefined) {
-    parts.push(commit.slice(0, 7) + (environment === undefined ? "" : " (" + environment + ")"));
+// checkedBadge labels a verified result "Checked · <short commit>
+// (<environment>)", leaving out what is not known.
+function checkedBadge(commit: string | undefined, environment?: string): SubjectBadge {
+  if (commit === undefined) {
+    return { tone: "success", label: "Checked", detail: "Verification passed." };
   }
-  return parts.join(" · ");
+  const short = commit.slice(0, 7);
+  return environment === undefined
+    ? { tone: "success", label: "Checked · " + short, detail: "Verification passed at commit " + short + "." }
+    : {
+        tone: "success",
+        label: "Checked · " + short + " (" + environment + ")",
+        detail: "Verification passed at commit " + short + " in the " + environment + " environment.",
+      };
 }
