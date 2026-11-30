@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -115,6 +116,14 @@ func (intake) Summarize(_ context.Context, args *genintake.SummarizePayload) (*g
 	return &genintake.ReviewSummary{ID:"summary-1", Detail:&detail}, view, nil
 }
 
+func (intake) RawReview(context.Context) (*genintake.ReviewRich, error) {
+	return &genintake.ReviewRich{Summary:"summary", HostData:&genintake.ReviewHostData{Value:"host value"}}, nil
+}
+
+func (service intake) CompactReview(ctx context.Context) (*genintake.ReviewRich, error) {
+	return service.RawReview(ctx)
+}
+
 func TestNativeMCP(t *testing.T) {
 	adapter := genmcp.NewMCPAdapter(genintake.NewEndpoints(intake{}), nil)
 	mux := goahttp.NewMuxer()
@@ -147,6 +156,13 @@ func TestNativeMCP(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	if value, ok := tiny.AsTiny(); !ok || value.ID != "summary-1" { t.Fatalf("tiny view: %+v, %v", value, ok) }
 
+	raw, err := client.RawReview(t.Context())
+	if err != nil || raw.Summary != "summary" || raw.HostData == nil || raw.HostData.Value != "host value" { t.Fatalf("raw review: %+v, %v", raw, err) }
+	compact, err := client.CompactReview(t.Context())
+	if err != nil || compact.Summary != "summary" { t.Fatalf("compact review: %+v, %v", compact, err) }
+	if _, present := reflect.TypeOf(compact).Elem().FieldByName("HostData"); present {
+		t.Fatal("structured result contains the host metadata field of the full type")
+	}
 	_, err = client.Toolset().CallTool(t.Context(), mcpruntime.CallRequest{Tool:"not_declared", Payload:[]byte("{}")})
 	if err == nil || !strings.Contains(err.Error(), "outside this C4 relationship") { t.Fatalf("undeclared tool: %v", err) }
 }
@@ -278,6 +294,17 @@ var ReviewQuery = Type("ReviewQuery", func() {
 	Required("incident_id", "query")
 })
 
+var ReviewHostData = Type("ReviewHostData", func() {
+	Attribute("value", String)
+	Required("value")
+})
+
+var ReviewRich = Type("ReviewRich", func() {
+	Attribute("summary", String)
+	Attribute("hostData", ReviewHostData)
+	Required("summary", "hostData")
+})
+
 var ReviewSummary = ResultType("application/vnd.highbay.review.summary", func() {
 	TypeName("ReviewSummary")
 	Attributes(func() {
@@ -307,6 +334,18 @@ Method("summarize", func() {
 	})
 	Result(ReviewSummary)
 	Tool("summarize", "Return the selected summary view.")
+})
+
+Method("raw_review", func() {
+	Result(ReviewRich)
+	Tool("raw_review", "Return the full review.")
+})
+
+Method("compact_review", func() {
+	Result(ReviewRich)
+	Tool("compact_review", "Return the structured summary.", func() {
+		ToolMetadata("hostData")
+	})
 })
 
 	`

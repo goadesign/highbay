@@ -173,7 +173,7 @@ func verifyIncidentClients(t *testing.T, evaluator *Evaluator, redisExecutable s
 	files[methods] = strings.Replace(files[methods], `Method("get_correlation", func() {`, c4NativeStreamMethods+`Method("get_correlation", func() {`, 1)
 	diagram := "diagram/model/model.go"
 	files[diagram] = strings.Replace(files[diagram], `Calls("get_correlation")`, `Calls("get_correlation", "follow", "submit", "exchange")`, 1)
-	files[diagram] = strings.Replace(files[diagram], `Calls("read_error_spans")`, `Calls("read_error_spans", "query_echo", "summarize")`, 1)
+	files[diagram] = strings.Replace(files[diagram], `Calls("read_error_spans")`, `Calls("read_error_spans", "query_echo", "summarize", "raw_review", "compact_review")`, 1)
 	intake := "services/intake/design/design.go"
 	files[intake] = strings.Replace(files[intake], `POST("/mcp")`, `POST("/organizations/{organization}/mcp")
 		Param("incident_id:organization")`, 1)
