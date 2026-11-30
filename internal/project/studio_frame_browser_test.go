@@ -44,6 +44,76 @@ type (
 	// studioFrameFacts mirrors studio_frame_harness.cjs stdout.
 	studioFrameFacts struct {
 		Cases []studioFrameCase `json:"cases"`
+		// Changes is what the frame did when the design changed while it
+		// was on screen.
+		Changes studioFrameChanges `json:"changes"`
+	}
+
+	// studioFrameChanges reports the frame against a design that changes
+	// under it: each part mounts one design, uses the frame, then mounts
+	// another over it, as the page does with each snapshot of the server.
+	studioFrameChanges struct {
+		// WalkBefore is a walk at its fourth moment. WalkShorter is the
+		// same walk once its example has two moments, with
+		// WalkShorterExpectedNow the steps of the second; and
+		// WalkWithoutExample once the flow has no example left.
+		WalkBefore             studioFrameWalkState `json:"walk_before"`
+		WalkShorter            studioFrameWalkState `json:"walk_shorter"`
+		WalkShorterExpectedNow []string             `json:"walk_shorter_expected_now"`
+		WalkWithoutExample     studioFrameWalkState `json:"walk_without_example"`
+		// TabStopsAfterDelete counts the steps the Tab key stops on once
+		// the step the keyboard was on is deleted; TabStopsAfterGain once
+		// a flow without steps gains its steps.
+		TabStopsAfterDelete int `json:"tab_stops_after_delete"`
+		TabStopsAfterGain   int `json:"tab_stops_after_gain"`
+		// FlowBeforeDecisions is the title of the flow first shown of two.
+		// AfterDecisions is the flow shown, and whether the keyboard is
+		// on an open decision, after pressing the count of decisions left
+		// when the open decision belongs to the second flow.
+		FlowBeforeDecisions string `json:"flow_before_decisions"`
+		AfterDecisions      struct {
+			Flow           string `json:"flow"`
+			OnOpenDecision bool   `json:"on_open_decision"`
+		} `json:"after_decisions"`
+		// DraftAnswer is what a decision shows for an answer the server
+		// holds as not confirmed yet; AnswerReplacedByEdit for one that an
+		// edit to the design replaced; AnswerReplacedByDecision for one
+		// that a later, confirmed decision replaced.
+		DraftAnswer              studioFrameHeldAnswer `json:"draft_answer"`
+		AnswerReplacedByEdit     studioFrameHeldAnswer `json:"answer_replaced_by_edit"`
+		AnswerReplacedByDecision studioFrameHeldAnswer `json:"answer_replaced_by_decision"`
+		// Errors lists what failed on the page meanwhile.
+		Errors []string `json:"errors"`
+	}
+
+	// studioFrameWalkState is where a walk stands on screen: what its
+	// position says, whether Next is disabled, the steps marked as
+	// happening, whether the flow says it has no example, and how many
+	// steps carry a mark of the walk.
+	studioFrameWalkState struct {
+		Position     string   `json:"position"`
+		NextDisabled bool     `json:"next_disabled"`
+		Now          []string `json:"now"`
+		SaysNone     bool     `json:"says_none"`
+		WalkedSteps  int      `json:"walked_steps"`
+	}
+
+	// studioFrameHeldAnswer is what a decision shows for the answer the
+	// server holds: the answer it should show, the answer it shows while
+	// the decision is not settled, the option its form has chosen, whether
+	// it offers its form and whether Answer can be pressed as it stands,
+	// everything it says, the answer it shows once settled, whether it
+	// counts as open, and whether the bar still counts decisions left.
+	studioFrameHeldAnswer struct {
+		Expected      string `json:"expected"`
+		Held          string `json:"held"`
+		Checked       string `json:"checked"`
+		Form          bool   `json:"form"`
+		CanAnswer     bool   `json:"can_answer"`
+		Says          string `json:"says"`
+		SettledAnswer string `json:"settled_answer"`
+		Open          bool   `json:"open"`
+		DecisionsLeft bool   `json:"decisions_left"`
 	}
 
 	// studioFrameCase is what the browser drew for one fixture at one
@@ -76,13 +146,111 @@ type (
 		ViewsCut   float64 `json:"views_cut"`
 		// HasSplit tells whether the Split toggle is offered.
 		HasSplit bool `json:"has_split"`
+		// FlowDrawn is "true" when the steps of the flow are drawn as a
+		// canvas, "false" when they are a plain list, and empty when no
+		// flow is on screen. FlowSteps counts the steps in the list, and
+		// ExpectedSteps those of the fixture's first flow.
+		// OverlappingSteps counts the pairs of steps drawn over each other.
+		// StepTabStops counts the steps the Tab key stops on.
+		FlowDrawn        string `json:"flow_drawn"`
+		FlowSteps        int    `json:"flow_steps"`
+		ExpectedSteps    int    `json:"expected_steps"`
+		OverlappingSteps int    `json:"overlapping_steps"`
+		StepTabStops     int    `json:"step_tab_stops"`
+		// Marks counts the marks of the steps drawn on the canvas (needs
+		// approval, outcome, decision), and CutMarks names those that are
+		// cut, as "step:mark".
+		Marks    int      `json:"marks"`
+		CutMarks []string `json:"cut_marks"`
 		// Errors lists what failed on the page.
 		Errors []string `json:"errors"`
 		// Keyboard is where the keyboard ended up when the frame was used
 		// without a pointer.
 		Keyboard studioFrameKeyboard `json:"keyboard"`
+		// Answer is what answering the first open decision did, and
+		// ExpectedAnswer what the page should have been handed ("" when
+		// no decision awaits the user).
+		Answer         studioFrameAnswer `json:"answer"`
+		ExpectedAnswer string            `json:"expected_answer"`
+		// Gesture is what asking to reword the first step did, and
+		// ExpectedGesture what the page should have been handed ("" when
+		// no step is on screen).
+		Gesture         studioFrameGesture `json:"gesture"`
+		ExpectedGesture string             `json:"expected_gesture"`
+		// Walk is what "Step through" did, and ExpectedWalk what the
+		// fixture's first walk holds.
+		Walk         studioFrameWalk         `json:"walk"`
+		ExpectedWalk studioFrameExpectedWalk `json:"expected_walk"`
 		// AfterSplit is the stage once Split was pressed, when offered.
 		AfterSplit *studioFrameSplit `json:"after_split,omitempty"`
+	}
+
+	// studioFrameAnswer reports answering a decision while the page keeps
+	// the answer, then refuses it, then takes it at the second press:
+	// whether a decision was offered, whether the Answer button waited for
+	// a choice, what the page was handed, what the decision says while the
+	// answer is sent and whether its form is hidden meanwhile, what it says
+	// once refused and whether it kept the choice and lets the user press
+	// again, how many answers the page was handed in all, and whether the
+	// decision still says it is sending, or still shows the refusal, once
+	// the page took the answer.
+	studioFrameAnswer struct {
+		Offered                 bool   `json:"offered"`
+		WaitedForChoice         bool   `json:"waited_for_choice"`
+		Action                  string `json:"action"`
+		Says                    string `json:"says"`
+		FormHiddenWhileSending  bool   `json:"form_hidden_while_sending"`
+		SaysRefusal             string `json:"says_refusal"`
+		KeepsChoiceAfterRefusal bool   `json:"keeps_choice_after_refusal"`
+		AnswersHanded           int    `json:"answers_handed"`
+		StillSending            bool   `json:"still_sending"`
+		RefusalCleared          bool   `json:"refusal_cleared"`
+	}
+
+	// studioFrameGesture reports a change asked on a step: whether it was
+	// offered, whether the panel took the keyboard and started from the
+	// step's wording, what the page was handed, whether the step then says
+	// it awaits the Architect, and whether the panel closed and the
+	// keyboard came back to the step. CutMarks names the marks that are
+	// cut once the step awaits the Architect. The page then refuses the
+	// change: SaysRefusal is what the flow says, and PendingAfterRefusal
+	// whether the step still says it awaits the Architect.
+	studioFrameGesture struct {
+		Offered                  bool     `json:"offered"`
+		PanelTakesKeyboard       bool     `json:"panel_takes_keyboard"`
+		StartsFromCurrentWording bool     `json:"starts_from_current_wording"`
+		Action                   string   `json:"action"`
+		SaysPending              bool     `json:"says_pending"`
+		KeyboardReturns          bool     `json:"keyboard_returns"`
+		PanelClosed              bool     `json:"panel_closed"`
+		CutMarks                 []string `json:"cut_marks"`
+		SaysRefusal              string   `json:"says_refusal"`
+		PendingAfterRefusal      bool     `json:"pending_after_refusal"`
+	}
+
+	// studioFrameWalk reports a walk of the flow on screen: whether it was
+	// offered, the steps marked as happening at its first two moments,
+	// what it says at the first, how many moments it has, whether the step
+	// happening was brought into view, and whether stopping cleared the
+	// marks.
+	studioFrameWalk struct {
+		Offered         bool     `json:"offered"`
+		First           []string `json:"first"`
+		Second          []string `json:"second"`
+		Says            string   `json:"says"`
+		Moments         int      `json:"moments"`
+		HappeningInView bool     `json:"happening_in_view"`
+		Stopped         bool     `json:"stopped"`
+	}
+
+	// studioFrameExpectedWalk is the first walk of a fixture's first flow:
+	// the steps of its first two moments, what its first step shows, and
+	// how many moments it has.
+	studioFrameExpectedWalk struct {
+		First   []string `json:"first"`
+		Second  []string `json:"second"`
+		Moments int      `json:"moments"`
+		Value   string   `json:"value"`
 	}
 
 	// studioFrameKeyboard reports what using the frame without a pointer
@@ -91,6 +259,19 @@ type (
 		// PaneTakesFocus tells whether a view pane, which scrolls, can
 		// take the keyboard.
 		PaneTakesFocus *bool `json:"pane_takes_focus,omitempty"`
+		// ArrowMovesStep tells whether the right arrow on the first step
+		// of a flow moved the keyboard to a step that follows it.
+		ArrowMovesStep *bool `json:"arrow_moves_step,omitempty"`
+		// ArrowOnControlStays tells whether an arrow pressed on the
+		// button inside a step left the keyboard on that button.
+		ArrowOnControlStays *bool `json:"arrow_on_control_stays,omitempty"`
+		// FirstStepClearOfNames tells whether the first step shows clear
+		// of the names that stay at the left edge of the canvas once the
+		// keyboard moves to it while it lay half under them.
+		// CanvasScrolls tells whether the canvas could be scrolled to
+		// put it there: a canvas that fits its pane does not scroll.
+		FirstStepClearOfNames *bool `json:"first_step_clear_of_names,omitempty"`
+		CanvasScrolls         *bool `json:"canvas_scrolls,omitempty"`
 		// ArrowMovesTab tells whether the right arrow on a view tab
 		// showed the next view and moved the keyboard to its tab.
 		ArrowMovesTab *bool `json:"arrow_moves_tab,omitempty"`
@@ -190,6 +371,89 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 			// move between views, and the count of decisions left leads
 			// to an open item on screen.
 			if expected.lifecycle != "welcome" {
+				// The flow is one list of steps, drawn as a canvas where
+				// the pane has 600px for it, with no step over another.
+				assert.Equal(t, c.ExpectedSteps, c.FlowSteps, "steps in the list")
+				if c.Width >= 600 {
+					assert.Equal(t, "true", c.FlowDrawn, "the flow is not drawn as a canvas")
+				} else {
+					assert.Equal(t, "false", c.FlowDrawn, "the flow is drawn as a canvas on a phone")
+				}
+				assert.Zero(t, c.OverlappingSteps, "steps drawn over each other")
+				// The Tab key stops on one step; the arrows move from there.
+				if c.ExpectedSteps > 0 {
+					assert.Equal(t, 1, c.StepTabStops, "steps the Tab key stops on")
+				}
+				if c.ExpectedSteps > 1 && assert.NotNil(t, c.Keyboard.ArrowMovesStep) {
+					assert.True(t, *c.Keyboard.ArrowMovesStep, "the right arrow does not move along the flow")
+				}
+				if c.ExpectedSteps > 0 && assert.NotNil(t, c.Keyboard.ArrowOnControlStays) {
+					assert.True(t, *c.Keyboard.ArrowOnControlStays, "an arrow on a step's button moves the keyboard away")
+				}
+				// On the canvas every mark of a step shows whole, and a
+				// step the keyboard comes back to is not under the names
+				// at the left edge.
+				if c.FlowDrawn == "true" && c.ExpectedSteps > 1 {
+					assert.Positive(t, c.Marks, "the fixture's steps carry no mark to check")
+					assert.Empty(t, c.CutMarks, "marks cut on the canvas")
+					if assert.NotNil(t, c.Keyboard.FirstStepClearOfNames) && assert.NotNil(t, c.Keyboard.CanvasScrolls) {
+						assert.True(t, *c.Keyboard.CanvasScrolls, "the canvas of the fixture's flow fits its pane: nothing to check")
+						assert.True(t, *c.Keyboard.FirstStepClearOfNames, "the first step shows under the names at the left")
+					}
+				}
+				// A decision that awaits the user is answered in place: the
+				// button waits for a choice, the page is handed the option
+				// chosen, and the decision says the answer is on its way.
+				if c.ExpectedAnswer != "" {
+					assert.True(t, c.Answer.Offered, "the open decision offers no answer")
+					assert.True(t, c.Answer.WaitedForChoice, "Answer can be pressed before a choice")
+					assert.Equal(t, c.ExpectedAnswer, c.Answer.Action, "what the page was handed")
+					assert.Contains(t, c.Answer.Says, "Sending your answer")
+					assert.True(t, c.Answer.FormHiddenWhileSending, "the form stays while the answer is sent")
+					// Refused, the decision says why, keeps the choice and
+					// lets the user press again; taken, it says neither.
+					assert.Contains(t, c.Answer.SaysRefusal, "the design moved on")
+					assert.True(t, c.Answer.KeepsChoiceAfterRefusal, "a refused answer loses the choice or locks the form")
+					assert.Equal(t, 2, c.Answer.AnswersHanded, "answers handed to the page")
+					assert.False(t, c.Answer.StillSending, "the decision still says it is sending")
+					assert.True(t, c.Answer.RefusalCleared, "the refusal stays once the answer is taken")
+				} else {
+					assert.False(t, c.Answer.Offered, "an answer is offered where no decision is open")
+				}
+				// A step offers to change it: the panel takes the keyboard,
+				// the page is handed the instruction for the Architect, the
+				// step says it awaits the Architect, and the keyboard
+				// comes back to it.
+				if c.ExpectedGesture != "" {
+					assert.True(t, c.Gesture.Offered, "the step offers no change")
+					assert.True(t, c.Gesture.PanelTakesKeyboard, "the change panel does not take the keyboard")
+					assert.True(t, c.Gesture.StartsFromCurrentWording, "rewording starts from an empty field")
+					assert.Equal(t, c.ExpectedGesture, c.Gesture.Action, "what the page was handed")
+					assert.True(t, c.Gesture.SaysPending, "the step does not say it awaits the Architect")
+					assert.True(t, c.Gesture.PanelClosed, "the change panel stays open after sending")
+					assert.True(t, c.Gesture.KeyboardReturns, "the keyboard does not come back to the step")
+					assert.Empty(t, c.Gesture.CutMarks, "marks cut once the step awaits the Architect")
+					// Refused, the flow says why and the step no longer
+					// awaits the Architect.
+					assert.Contains(t, c.Gesture.SaysRefusal, "the Architect is not in the team")
+					assert.False(t, c.Gesture.PendingAfterRefusal, "a refused change leaves the step awaiting the Architect")
+				} else {
+					assert.False(t, c.Gesture.Offered, "a change is offered without a step")
+				}
+				// Stepping through marks the steps of each moment as the
+				// fixture records them, says what the first one shows,
+				// keeps the step happening in view, and clears on stop.
+				if c.ExpectedWalk.Moments > 0 {
+					assert.True(t, c.Walk.Offered, "Step through is not offered")
+					assert.Equal(t, c.ExpectedWalk.Moments, c.Walk.Moments, "moments of the walk")
+					assert.ElementsMatch(t, c.ExpectedWalk.First, c.Walk.First, "steps happening at the first moment")
+					assert.ElementsMatch(t, c.ExpectedWalk.Second, c.Walk.Second, "steps happening at the second moment")
+					assert.Contains(t, c.Walk.Says, c.ExpectedWalk.Value, "what the first step shows")
+					assert.True(t, c.Walk.HappeningInView, "the step happening is out of view")
+					assert.True(t, c.Walk.Stopped, "stopping leaves steps marked")
+				} else {
+					assert.False(t, c.Walk.Offered, "Step through is offered without a walk")
+				}
 				if assert.NotNil(t, c.Keyboard.PaneTakesFocus) {
 					assert.True(t, *c.Keyboard.PaneTakesFocus, "a view pane cannot take the keyboard")
 				}
@@ -240,6 +504,61 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 			}
 		})
 	}
+
+	// The page mounts each snapshot of the server over the last one: what
+	// the frame remembers must hold against a design that changed.
+	t.Run("a design that changes under the frame", func(t *testing.T) {
+		changes := facts.Changes
+		assert.Empty(t, changes.Errors, "the page reported errors")
+
+		// A walk at its fourth moment stands at the last moment of an
+		// example that got shorter, and ends when the flow has none left.
+		assert.Equal(t, "Moment 4 of 5", changes.WalkBefore.Position)
+		assert.Equal(t, "Moment 2 of 2", changes.WalkShorter.Position)
+		assert.True(t, changes.WalkShorter.NextDisabled, "Next goes past the end of the shorter walk")
+		assert.Equal(t, changes.WalkShorterExpectedNow, changes.WalkShorter.Now, "steps happening at the last moment")
+		assert.True(t, changes.WalkWithoutExample.SaysNone, "the flow does not say it has no example left")
+		assert.Zero(t, changes.WalkWithoutExample.WalkedSteps, "steps still marked by a walk that ended")
+
+		// The Tab key keeps one step to stop on.
+		assert.Equal(t, 1, changes.TabStopsAfterDelete, "tab stops once the step the keyboard was on is deleted")
+		assert.Equal(t, 1, changes.TabStopsAfterGain, "tab stops once a flow without steps gains its steps")
+
+		// The count of decisions left leads to the open decision, in
+		// whichever flow it is.
+		assert.NotContains(t, changes.FlowBeforeDecisions, "Second flow")
+		assert.Contains(t, changes.AfterDecisions.Flow, "Second flow", "the flow of the open decision is not shown")
+		assert.True(t, changes.AfterDecisions.OnOpenDecision, "the keyboard is not on the open decision")
+
+		// A decision shows the answer the server holds. Not confirmed yet,
+		// its form starts from that answer.
+		assert.Equal(t, changes.DraftAnswer.Expected, changes.DraftAnswer.Held)
+		assert.Equal(t, changes.DraftAnswer.Expected, changes.DraftAnswer.Checked, "the option the form starts from")
+		assert.True(t, changes.DraftAnswer.Form, "an answer not confirmed yet cannot be changed")
+
+		// Replaced by an edit to the design, the server wants the answer
+		// again: the decision counts as open, offers its form on the old
+		// answer, and takes it as it stands. It names the edit in plain
+		// words.
+		edited := changes.AnswerReplacedByEdit
+		assert.True(t, edited.Open, "a replaced answer that must be given again does not count as open")
+		assert.True(t, edited.DecisionsLeft, "the bar counts no decision left")
+		assert.True(t, edited.Form, "a replaced answer cannot be given again")
+		assert.Equal(t, edited.Expected, edited.Checked, "the option the form starts from")
+		assert.True(t, edited.CanAnswer, "the old answer cannot be confirmed as it stands")
+		assert.Contains(t, edited.Says, "a later edit to the design")
+		assert.NotContains(t, edited.Says, "intervening_edit")
+
+		// Replaced by a later decision that is confirmed, the decision is
+		// settled: it shows its answer and what replaced it, and nothing
+		// awaits the user.
+		settled := changes.AnswerReplacedByDecision
+		assert.False(t, settled.Open, "a decision replaced by a settled one counts as open")
+		assert.False(t, settled.DecisionsLeft, "the bar still counts a decision left")
+		assert.False(t, settled.Form, "a settled decision shows its form unasked")
+		assert.Equal(t, settled.Expected, settled.SettledAnswer)
+		assert.Contains(t, settled.Says, "How old may a canary be to roll back by itself?")
+	})
 }
 
 // driveStudioFrame runs the harness on input and returns what it observed.

@@ -18,6 +18,7 @@ import type {
   StudioSnapshotResult,
   TeamSnapshot,
 } from "../types";
+import { addresses, decisionSettled } from "./decisions";
 
 // StudioSubject is everything the server returned about what the Studio
 // shows. change and build are null when the Studio shows the repository
@@ -138,30 +139,22 @@ export function lifecycle(subject: StudioSubject): Lifecycle {
 }
 
 // openDecisions returns the decisions the user has not settled: those with no
-// answer, and those whose answer is a draft, waits for the Architect, or was
-// overtaken by a change to the options.
+// answer, and those whose answer is a draft, waits for the Architect, was
+// overtaken by a change to the options, or was replaced without a later
+// settled decision taking its place.
 export function openDecisions(studio: StudioSnapshotResult): StudioDecisionItem[] {
-  const confirmed = confirmedDecisionKeys(studio);
-  return studio.decisions.filter((decision) => !confirmed.has(decision.key));
-}
-
-// decisionAnswer returns the confirmed answer of the decision with the given
-// key, or undefined while the decision is open.
-export function decisionAnswer(studio: StudioSnapshotResult, decisionKey: string): string | undefined {
-  return studio.decision_answers.find((answer) => answer.decision_key === decisionKey && answer.status === "confirmed")
-    ?.answer;
+  return studio.decisions.filter((decision) => !decisionSettled(studio, decision.key));
 }
 
 // unsettledReviewNotes returns the review notes that need a decision and
 // have none: not dismissed with a reason, and not addressed by a decision of
 // the design. A note addressed by a decision is settled with that decision.
 export function unsettledReviewNotes(studio: StudioSnapshotResult): SkepticFindingItem[] {
-  const decisions = new Set(studio.decisions.map((decision) => decision.key));
   return studio.skeptic_findings.filter(
     (finding) =>
       finding.status === "needs_decision" &&
       finding.dismissed_reason === undefined &&
-      (finding.addressed_by_decision_key === undefined || !decisions.has(finding.addressed_by_decision_key))
+      !studio.decisions.some((decision) => addresses(decision, finding))
   );
 }
 
@@ -319,14 +312,6 @@ function buildStatus(subject: StudioSubject, change: ChangeCardResult): Status {
     case "passed":
       return change.approval === undefined ? { kind: "verified" } : { kind: "approved" };
   }
-}
-
-// confirmedDecisionKeys returns the keys of the decisions whose answer the
-// user confirmed.
-function confirmedDecisionKeys(studio: StudioSnapshotResult): Set<string> {
-  return new Set(
-    studio.decision_answers.filter((answer) => answer.status === "confirmed").map((answer) => answer.decision_key)
-  );
 }
 
 // architectWorking reports whether the Architect is at work.

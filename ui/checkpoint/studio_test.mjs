@@ -128,11 +128,9 @@ test("a review still running is the only thing agreeing may waive", () => {
 
 test("a decision counts as open until its answer is confirmed", () => {
   const subject = fixture("6_ready_to_agree");
-  assert.equal(model.decisionAnswer(subject.studio, "rollback_gate"), subject.studio.decision_answers[0].answer);
   for (const status of ["draft", "pending_architect", "options_updated", "superseded"]) {
     subject.studio.decision_answers[0].status = status;
     assert.deepEqual(model.status(subject), { kind: "decisions", left: 1 }, status);
-    assert.equal(model.decisionAnswer(subject.studio, "rollback_gate"), undefined, status);
   }
   subject.studio.decision_answers = [];
   assert.equal(model.lifecycle(subject), "open_decisions");
@@ -144,8 +142,17 @@ test("a review note that needs a decision and has none keeps the design from bei
   assert.deepEqual(model.unsettledReviewNotes(subject.studio), []);
   assert.deepEqual(model.status(subject), { kind: "ready" });
 
-  // Pointing to no decision of the design, it awaits the user by itself.
+  // The decision and the note name each other; either name alone keeps the
+  // note settled.
   const note = subject.studio.skeptic_findings.find((finding) => finding.status === "needs_decision");
+  const decision = subject.studio.decisions.find((item) => item.addresses_finding_id === note.id);
+  delete note.addressed_by_decision_key;
+  assert.deepEqual(model.unsettledReviewNotes(subject.studio), []);
+  note.addressed_by_decision_key = decision.key;
+  delete decision.addresses_finding_id;
+  assert.deepEqual(model.unsettledReviewNotes(subject.studio), []);
+
+  // Pointing to no decision of the design, it awaits the user by itself.
   delete note.addressed_by_decision_key;
   assert.equal(model.decisionsLeft(subject.studio), 1);
   assert.deepEqual(model.status(subject), { kind: "decisions", left: 1 });
@@ -155,6 +162,27 @@ test("a review note that needs a decision and has none keeps the design from bei
 
   // Dismissed with a reason, it no longer does.
   note.dismissed_reason = "Handled by the deploy controller's own gate.";
+  assert.deepEqual(model.status(subject), { kind: "ready" });
+});
+
+test("an answer that was replaced awaits the user unless a settled decision took its place", () => {
+  const subject = fixture("6_ready_to_agree");
+  const [answer] = subject.studio.decision_answers;
+  assert.deepEqual(model.openDecisions(subject.studio), []);
+
+  // An edit to the design replaced the answer: the user answers again.
+  answer.status = "superseded";
+  answer.superseded_by = "intervening_edit";
+  assert.deepEqual(model.openDecisions(subject.studio).map((decision) => decision.key), [answer.decision_key]);
+  assert.deepEqual(model.status(subject), { kind: "decisions", left: 1 });
+  assert.deepEqual(model.primaryAction(subject), { kind: "agree_and_build", enabled: false });
+
+  // A later decision replaced it and is confirmed: nothing awaits the user.
+  const [decision] = subject.studio.decisions;
+  subject.studio.decisions.push({ ...decision, key: "rollback_window", addresses_finding_id: undefined });
+  subject.studio.decision_answers.push({ ...answer, decision_key: "rollback_window", status: "confirmed", superseded_by: undefined });
+  answer.superseded_by = "rollback_window";
+  assert.deepEqual(model.openDecisions(subject.studio), []);
   assert.deepEqual(model.status(subject), { kind: "ready" });
 });
 
@@ -337,7 +365,7 @@ test("the Studio sources use the generated types as they are", () => {
     [/:\s*any\b|<any>|\bas\s+any\b/, "any"],
     [/\)\s+as\s+|\bas\s+(const|unknown|never)\b|\bas\s+[A-Z][A-Za-z]*[<\[;,)]/, "a cast"],
   ];
-  for (const directory of ["src/studio", "src/fixtures"]) {
+  for (const directory of ["src/studio", "src/fixtures", "src/layout"]) {
     for (const file of fs.readdirSync(path.join(dirname, directory))) {
       if (!/\.tsx?$/.test(file)) {
         continue;

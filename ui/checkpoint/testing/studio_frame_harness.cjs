@@ -95,16 +95,72 @@ const DRAWN =
         0
       ),
       has_split: document.querySelector(".studio-split") !== null,
+      // The steps of the flow on screen: whether they are drawn as a
+      // canvas, how many the list holds, and how many pairs of them
+      // overlap.
+      flow_drawn: (document.querySelector(".studio-flow-canvas") || { dataset: {} }).dataset.drawn || "",
+      flow_steps: document.querySelectorAll("ol.studio-steps > li.studio-step").length,
+      // How many steps the Tab key stops on: one, whatever their number.
+      step_tab_stops: document.querySelectorAll('ol.studio-steps > li.studio-step[tabindex="0"]').length,
+      overlapping_steps: (() => {
+        const boxes = [...document.querySelectorAll("li.studio-step")].map((step) => step.getBoundingClientRect());
+        let pairs = 0;
+        boxes.forEach((a, i) =>
+          boxes.slice(i + 1).forEach((b) => {
+            if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) {
+              pairs += 1;
+            }
+          })
+        );
+        return pairs;
+      })(),
       errors: window.studioProto.errors.slice(),
     };
   }.toString() +
   ")()";
 
+// MARKS reads the marks of the steps drawn on the canvas (needs approval,
+// outcome, decision, pending): how many there are, and how many are cut. A
+// mark is cut when its own text is cut short, when it reaches outside
+// something that hides what overflows it, or when it reaches outside its
+// card; a decision or a pending change may hang up to 12px above or below
+// the card, in the gap the layout leaves there.
+const MARKS =
+  "(" +
+  function marks() {
+    const all = [...document.querySelectorAll('.studio-flow-canvas[data-drawn="true"] li.studio-step [data-mark]')];
+    const cut = all.filter((mark) => {
+      const box = mark.getBoundingClientRect();
+      const step = mark.closest("li.studio-step");
+      const card = step.getBoundingClientRect();
+      const outside = (around, slack) =>
+        box.left < around.left - 0.5 ||
+        box.right > around.right + 0.5 ||
+        box.top < around.top - slack - 0.5 ||
+        box.bottom > around.bottom + slack + 0.5;
+      if (box.width === 0 || mark.scrollWidth > mark.clientWidth + 1 || outside(card, 12)) {
+        return true;
+      }
+      for (let parent = mark.parentElement; parent !== step.parentElement; parent = parent.parentElement) {
+        const style = getComputedStyle(parent);
+        if ((style.overflowX !== "visible" || style.overflowY !== "visible") && outside(parent.getBoundingClientRect(), 0)) {
+          return true;
+        }
+      }
+      return false;
+    });
+    return { marks: all.length, cut: cut.map((mark) => mark.closest("li.studio-step").dataset.stepKey + ":" + mark.dataset.mark) };
+  }.toString() +
+  ")()";
+
 // KEYBOARD uses the frame as someone without a pointer would and reports
 // where the keyboard ends up: on a pane (which scrolls, so it must take
-// focus), on the next tab after the right arrow, on the open item after
-// pressing the count of decisions left, and on the Team pill after the
-// collapsed rail was reopened from its strip.
+// focus), on a following step after the right arrow, on the same control
+// after an arrow pressed on a control inside a step, clear of the names at
+// the left of the canvas when it moves to a step that lay under them, on the next
+// tab after the right arrow, on the open item after pressing the count of
+// decisions left, and on the Team pill after the collapsed rail was
+// reopened from its strip.
 const KEYBOARD =
   "(" +
   function keyboard() {
@@ -114,6 +170,34 @@ const KEYBOARD =
     if (pane) {
       pane.focus();
       facts.pane_takes_focus = document.activeElement === pane;
+    }
+    // The right arrow on the first step of a flow goes to a step that
+    // follows it.
+    const firstStep = document.querySelector("li.studio-step");
+    if (firstStep) {
+      firstStep.focus();
+      firstStep.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+      const active = document.activeElement;
+      facts.arrow_moves_step = active !== firstStep && active !== null && active.matches("li.studio-step");
+      // An arrow pressed on a control inside a step stays on that control.
+      const change = firstStep.querySelector(".studio-step-change");
+      if (change) {
+        change.focus();
+        change.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+        facts.arrow_on_control_stays = document.activeElement === change;
+      }
+      // On the canvas, a step the keyboard moves to shows clear of the names
+      // that stay at the left edge: the canvas is scrolled until the first
+      // step lies half under them, then the keyboard moves to it.
+      const names = document.querySelector(".studio-gutter-cell");
+      const scroller = document.querySelector(".studio-flow-scroll");
+      if (names && scroller) {
+        document.activeElement.blur();
+        scroller.scrollLeft = 120;
+        facts.canvas_scrolls = scroller.scrollLeft > 0;
+        firstStep.focus();
+        facts.first_step_clear_of_names = firstStep.getBoundingClientRect().left >= names.getBoundingClientRect().right - 0.5;
+      }
     }
     const firstTab = document.querySelector(".studio-tab");
     if (firstTab) {
@@ -167,6 +251,217 @@ const KEYBOARD =
   }.toString() +
   ")()";
 
+// WALK starts "Step through" on the flow on screen, goes one moment
+// forward, and stops. It reports the steps marked as happening at the first
+// two moments, what the walk says at the first, how many moments it has,
+// whether the step happening is brought into view, and whether stopping
+// clears the marks.
+const WALK =
+  "(" +
+  function walk() {
+    const settled = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const happening = () =>
+      [...document.querySelectorAll('li.studio-step[data-walk="now"]')].map((step) => step.dataset.stepKey);
+    const start = document.querySelector(".studio-walk-start");
+    if (!start) {
+      return { offered: false };
+    }
+    start.click();
+    return settled().then(() => {
+      const facts = {
+        offered: true,
+        first: happening(),
+        says: document.querySelector(".studio-walk-says").textContent,
+        moments: Number(document.querySelector(".studio-walk-slider").max) + 1,
+      };
+      document.querySelector(".studio-walk-next").click();
+      return settled()
+        .then(settled)
+        .then(() => {
+          facts.second = happening();
+          const step = document.querySelector('li.studio-step[data-walk="now"]');
+          const pane = step.closest(".studio-pane").getBoundingClientRect();
+          const box = step.getBoundingClientRect();
+          // In view: its top left corner is inside the pane.
+          facts.happening_in_view = box.left >= pane.left && box.left < pane.right && box.top >= pane.top && box.top < pane.bottom;
+          document.querySelector(".studio-walk-stop").click();
+          return settled();
+        })
+        .then(() => {
+          facts.stopped = document.querySelector("li.studio-step[data-walk]") === null;
+          return facts;
+        });
+    });
+  }.toString() +
+  ")()";
+
+// ANSWER answers the first decision that awaits the user: it chooses the
+// first option and presses Answer, while the page keeps the answer without
+// replying; the page then refuses the answer, the user presses Answer again,
+// and the page takes it. It reports whether the button waited for a choice,
+// what the page was handed, what the decision says while the answer is
+// sent, what it says and keeps once refused, and how it stands once taken.
+const ANSWER =
+  "(" +
+  function answer() {
+    const settled = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const panel = document.querySelector('.studio-decision[data-decision-key][data-open="true"]');
+    if (!panel) {
+      return { offered: false };
+    }
+    const proto = window.studioProto;
+    const button = () => panel.querySelector(".studio-decision-answer-button");
+    const text = (selector) => (panel.querySelector(selector) || { textContent: "" }).textContent;
+    const facts = { offered: true, waited_for_choice: button().disabled };
+    proto.hold = true;
+    panel.querySelector('input[type="radio"]').click();
+    return settled()
+      .then(() => {
+        button().click();
+        return settled();
+      })
+      .then(() => {
+        facts.action = proto.actions.find((action) => action.startsWith("answer:")) || "";
+        facts.says = text('[role="status"]');
+        facts.form_hidden_while_sending = panel.querySelector(".studio-decision-form") === null;
+        proto.settle("the design moved on");
+        return settled().then(settled);
+      })
+      .then(() => {
+        facts.says_refusal = text(".studio-decision-failure");
+        const first = panel.querySelector('input[type="radio"]');
+        facts.keeps_choice_after_refusal = first !== null && first.checked && button() !== null && !button().disabled;
+        if (!facts.keeps_choice_after_refusal) {
+          // The form is gone or locked: there is no second press to take.
+          return undefined;
+        }
+        button().click();
+        return settled().then(() => {
+          proto.settle();
+          return settled().then(settled);
+        });
+      })
+      .then(() => {
+        proto.hold = false;
+        facts.answers_handed = proto.actions.filter((action) => action.startsWith("answer:")).length;
+        facts.still_sending = panel.querySelector(".studio-decision-sending") !== null;
+        facts.refusal_cleared = panel.querySelector(".studio-decision-failure") === null;
+        return facts;
+      });
+  }.toString() +
+  ")()";
+
+// GESTURE asks for the first step of the flow to be reworded: it opens the
+// step's changes, chooses Reword, types new wording and sends, while the
+// page keeps the change without replying. It reports whether the panel took
+// the keyboard, what the page was handed, whether the step then says it
+// awaits the Architect, and whether the keyboard came back to the step.
+const GESTURE =
+  "(" +
+  function gesture() {
+    const settled = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const step = document.querySelector("li.studio-step");
+    if (!step) {
+      return { offered: false };
+    }
+    const facts = { offered: true };
+    window.studioProto.hold = true;
+    step.querySelector(".studio-step-change").click();
+    return settled()
+      .then(() => {
+        const panel = document.querySelector(".studio-step-actions");
+        facts.panel_takes_keyboard = panel !== null && panel.contains(document.activeElement);
+        panel.querySelector('[data-change="reword"]').click();
+        return settled();
+      })
+      .then(() => {
+        const field = document.querySelector(".studio-step-actions-words");
+        facts.starts_from_current_wording = field.value !== "";
+        // Typed as a user types: through the element's own value setter,
+        // then the event the page listens to.
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, "New wording");
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        return settled();
+      })
+      .then(() => {
+        document.querySelector(".studio-step-actions-send").click();
+        return settled();
+      })
+      .then(() => {
+        facts.action = window.studioProto.actions.find((action) => action.startsWith("gesture:")) || "";
+        facts.says_pending = step.textContent.includes("Pending Architect update");
+        facts.keyboard_returns = document.activeElement === step;
+        facts.panel_closed = document.querySelector(".studio-step-actions") === null;
+        return facts;
+      });
+  }.toString() +
+  ")()";
+
+// GESTURE_REFUSED has the page refuse the change GESTURE sent, and reports
+// what the flow then says and whether the step still awaits the Architect.
+const GESTURE_REFUSED =
+  "(" +
+  function refused() {
+    const settled = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const step = document.querySelector("li.studio-step");
+    window.studioProto.settle("the Architect is not in the team");
+    return settled()
+      .then(settled)
+      .then(() => {
+        window.studioProto.hold = false;
+        return {
+          says_refusal: (document.querySelector(".studio-flow-refused") || { textContent: "" }).textContent,
+          pending_after_refusal: step.textContent.includes("Pending Architect update"),
+        };
+      });
+  }.toString() +
+  ")()";
+
+// expectedGesture returns, from a fixture, what rewording the first step of
+// its first flow as "New wording" hands to the page, or "" without a step.
+// The step is named by the key of its flow and its own.
+function expectedGesture(studio) {
+  const flow = studio.flows[0];
+  const step = flow && flow.steps[0];
+  return step
+    ? "gesture:rename:step:" + flow.key + "/" + step.key + ":Reword the step \u201c" + step.summary + "\u201d as: New wording"
+    : "";
+}
+
+// expectedAnswer returns, from a fixture, what answering the first open
+// decision of its first flow with its first option hands to the page, or ""
+// when no decision awaits the user.
+function expectedAnswer(studio) {
+  const flow = studio.flows[0];
+  if (!flow) {
+    return "";
+  }
+  const confirmed = new Set(
+    studio.decision_answers.filter((answer) => answer.status === "confirmed").map((answer) => answer.decision_key)
+  );
+  const open = flow.decisions.find((decision) => !confirmed.has(decision.key));
+  return open ? "answer:" + open.key + ":" + open.options[0].label : "";
+}
+
+// expectedWalk returns, from a fixture, what the first walk of its first
+// flow holds: the steps of its first two moments, what its first step shows,
+// and how many moments it has.
+function expectedWalk(studio) {
+  const flow = studio.flows[0];
+  if (!flow) {
+    return { first: [], second: [], moments: 0, value: "" };
+  }
+  const ticks = studio.trace_ticks.filter((tick) => tick.flow_key === flow.key);
+  if (ticks.length === 0) {
+    return { first: [], second: [], moments: 0, value: "" };
+  }
+  const run = ticks
+    .filter((tick) => tick.example_key === ticks[0].example_key && tick.branch_label === ticks[0].branch_label)
+    .sort((a, b) => a.tick_index - b.tick_index);
+  const keys = (tick) => (tick ? tick.steps.map((cue) => cue.step_key) : []);
+  return { first: keys(run[0]), second: keys(run[1]), moments: run.length, value: run[0].steps[0].value_summary || "" };
+}
+
 // SPLIT presses Split and reads how the stage divides once the browser has
 // laid it out again. When Split collapsed the rail to fit two views side by
 // side, it then reopens the rail and reads how the stage divides with it.
@@ -197,6 +492,144 @@ const SPLIT =
   }.toString() +
   ")()";
 
+// changes checks the frame against a design that changes while the frame is
+// on screen: it mounts one design, uses the frame, then mounts another over
+// it, as the page does with each snapshot the server sends. It reports:
+//   - a walk under way when its example gets shorter, then when the flow
+//     loses every example;
+//   - how many steps the Tab key stops on after the step it was on is
+//     deleted, and after a flow without steps gains its steps;
+//   - which flow shows, and where the keyboard is, after pressing the count
+//     of decisions left when the open decision belongs to the second flow;
+//   - what a decision shows for an answer the server holds as a draft, for
+//     one an edit to the design replaced, and for one a later confirmed
+//     decision replaced;
+//   - what failed on the page meanwhile.
+async function changes(tab, page, fixtureText) {
+  const settle = () => evaluate(tab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
+  const mount = async (subject) => {
+    await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(JSON.stringify(subject)) + ")");
+    await settle();
+  };
+  const fresh = async (subject) => {
+    await navigate(tab, page);
+    await mount(subject);
+  };
+  const click = async (selector) => {
+    await evaluate(tab, "document.querySelector(" + JSON.stringify(selector) + ").click()");
+    await settle();
+  };
+  const ready = () => JSON.parse(fixtureText("6_ready_to_agree"));
+  const facts = { errors: [] };
+  const collect = async () => facts.errors.push(...(await evaluate(tab, "window.studioProto.errors.slice()")));
+  await setViewport(tab, 1440, 900, false);
+
+  // A walk at its fourth moment; the example then has two moments, then none.
+  await fresh(ready());
+  for (const control of [".studio-walk-start", ".studio-walk-next", ".studio-walk-next", ".studio-walk-next"]) {
+    await click(control);
+  }
+  const walk =
+    "(() => { const position = document.querySelector('.studio-walk-position'); const next = document.querySelector('.studio-walk-next');" +
+    " return { position: position ? position.textContent : '', next_disabled: next ? next.disabled : false," +
+    " now: [...document.querySelectorAll('li.studio-step[data-walk=\"now\"]')].map((step) => step.dataset.stepKey)," +
+    " says_none: document.querySelector('.studio-walk-none') !== null," +
+    " walked_steps: document.querySelectorAll('li.studio-step[data-walk]').length }; })()";
+  facts.walk_before = await evaluate(tab, walk);
+  const shorter = ready();
+  shorter.studio.trace_ticks = shorter.studio.trace_ticks.filter((tick) => tick.tick_index < 2);
+  await mount(shorter);
+  facts.walk_shorter = await evaluate(tab, walk);
+  facts.walk_shorter_expected_now = shorter.studio.trace_ticks.find((tick) => tick.tick_index === 1).steps.map((cue) => cue.step_key);
+  const without = ready();
+  without.studio.trace_ticks = [];
+  await mount(without);
+  facts.walk_without_example = await evaluate(tab, walk);
+  await collect();
+
+  // The keyboard is on the second step; the design then loses that step.
+  const tabStops = "document.querySelectorAll('ol.studio-steps > li.studio-step[tabindex=\"0\"]').length";
+  await fresh(ready());
+  await evaluate(tab, "document.querySelectorAll('li.studio-step')[1].focus()");
+  const fewer = ready();
+  fewer.studio.flows[0].steps.splice(1, 1);
+  await mount(fewer);
+  facts.tab_stops_after_delete = await evaluate(tab, tabStops);
+  // A flow without steps gains its steps.
+  const empty = ready();
+  empty.studio.flows[0].steps = [];
+  await fresh(empty);
+  await mount(ready());
+  facts.tab_stops_after_gain = await evaluate(tab, tabStops);
+  await collect();
+
+  // Two flows; the open decision belongs to the second, which is not shown.
+  const open = JSON.parse(fixtureText("4_open_decisions_skeptic"));
+  const second = structuredClone(open.studio.flows[0]);
+  second.key = "second_flow";
+  second.title = "Second flow";
+  open.studio.flows[0].decisions = [];
+  open.studio.flows.push(second);
+  for (const decision of [...open.studio.decisions, ...second.decisions]) {
+    decision.flow_key = "second_flow";
+  }
+  await fresh(open);
+  const shown =
+    "(() => { const title = document.querySelector('.studio-flow-title'); const active = document.activeElement;" +
+    " return { flow: title ? title.textContent : '', on_open_decision: active !== null && active.matches('.studio-decision[data-decision-key][data-open=\"true\"]') }; })()";
+  facts.flow_before_decisions = (await evaluate(tab, shown)).flow;
+  await click(".studio-status-link");
+  await settle();
+  facts.after_decisions = await evaluate(tab, shown);
+  await collect();
+
+  // The server holds an answer that is not confirmed yet, then one that
+  // another change replaced.
+  const answered = (status, extra) => {
+    const subject = JSON.parse(fixtureText("4_open_decisions_skeptic"));
+    const decision = subject.studio.decisions[0];
+    subject.studio.decision_answers = [
+      { decision_key: decision.key, answer: decision.options[1].label, seen_revision: "2".repeat(64), status, ...extra },
+    ];
+    return { subject, answer: decision.options[1].label };
+  };
+  // decision reads the first decision on screen: the answer it says the
+  // server holds, the option its form has chosen, whether it offers its
+  // form and whether Answer can be pressed as it stands, what it says, how
+  // it shows the answer of a settled decision, whether it counts as open,
+  // and whether the bar still counts decisions left.
+  const decision =
+    "(() => { const panel = document.querySelector('.studio-decision[data-decision-key]'); const text = (selector) => {" +
+    " const found = panel.querySelector(selector); return found ? found.textContent : ''; };" +
+    " const checked = panel.querySelector('input[type=\"radio\"]:checked'); const button = panel.querySelector('.studio-decision-answer-button');" +
+    " return { held: text('.studio-decision-held'), checked: checked ? checked.value : ''," +
+    " form: panel.querySelector('.studio-decision-form') !== null, can_answer: button !== null && !button.disabled," +
+    " says: panel.textContent, settled_answer: text('.studio-decision-answer span'), open: panel.dataset.open === 'true'," +
+    " decisions_left: document.querySelector('.studio-status-link') !== null }; })()";
+  const draft = answered("draft", {});
+  await fresh(draft.subject);
+  facts.draft_answer = { expected: draft.answer, ...(await evaluate(tab, decision)) };
+  // An edit to the design replaced the answer.
+  const edited = answered("superseded", { superseded_by: "intervening_edit" });
+  await fresh(edited.subject);
+  facts.answer_replaced_by_edit = { expected: edited.answer, ...(await evaluate(tab, decision)) };
+  // A later decision, confirmed, replaced the answer.
+  const later = answered("superseded", { superseded_by: "rollback_window" });
+  const first = later.subject.studio.decisions[0];
+  const window = { ...structuredClone(first), key: "rollback_window", prompt: "How old may a canary be to roll back by itself?" };
+  delete window.addresses_finding_id;
+  delete window.step_key;
+  later.subject.studio.decisions.push(window);
+  later.subject.studio.flows[0].decisions.push(structuredClone(window));
+  later.subject.studio.decision_answers.push({
+    decision_key: "rollback_window", answer: window.options[0].label, seen_revision: "2".repeat(64), status: "confirmed",
+  });
+  await fresh(later.subject);
+  facts.answer_replaced_by_decision = { expected: later.answer, ...(await evaluate(tab, decision)) };
+  await collect();
+  return facts;
+}
+
 async function main() {
   const input = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
   const page = pathToFileURL(await buildPage(input.out_dir)).href;
@@ -216,6 +649,9 @@ async function main() {
   for (const finding of ready.studio.skeptic_findings) {
     delete finding.addressed_by_decision_key;
   }
+  for (const decision of [...ready.studio.decisions, ...ready.studio.flows.flatMap((flow) => flow.decisions)]) {
+    delete decision.addresses_finding_id;
+  }
   runs.push({
     name: "6_review_note_without_decision",
     text: JSON.stringify(ready),
@@ -224,6 +660,7 @@ async function main() {
 
   const dt = await DevTools.connect(input.devtools);
   const cases = [];
+  let changed;
   try {
     const tab = await openTab(dt);
     // The page follows the system's color scheme: fix it, so that what is
@@ -239,12 +676,63 @@ async function main() {
         await navigate(tab, page);
         const timing = await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
         const drawn = await evaluate(tab, DRAWN);
+        const marks = await evaluate(tab, MARKS);
         if (input.capture_directory) {
           await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + ".png"));
+          // The end of the flow, where its outcome and its decisions sit,
+          // for people who review how the marks look.
+          const last = "[...document.querySelectorAll('li.studio-step')].at(-1)";
+          if (await evaluate(tab, last + " !== undefined")) {
+            await evaluate(tab, last + ".focus()");
+            await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_end.png"));
+            // The checks that follow start from the frame as first drawn.
+            await navigate(tab, page);
+            await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+          }
         }
-        const observed = { fixture: name, width, height, ...timing, ...drawn };
+        const flows = JSON.parse(text).studio.flows;
+        const observed = {
+          fixture: name,
+          width,
+          height,
+          ...timing,
+          ...drawn,
+          marks: marks.marks,
+          cut_marks: marks.cut,
+          // The first flow is the one shown.
+          expected_steps: flows.length === 0 ? 0 : flows[0].steps.length,
+        };
         observed.keyboard = await evaluate(tab, KEYBOARD);
         // Each check starts from the frame as first drawn.
+        await navigate(tab, page);
+        await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+        observed.expected_answer = expectedAnswer(JSON.parse(text).studio);
+        observed.answer = await evaluate(tab, ANSWER);
+        await navigate(tab, page);
+        await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+        observed.expected_gesture = expectedGesture(JSON.parse(text).studio);
+        observed.gesture = await evaluate(tab, GESTURE);
+        if (observed.gesture.offered) {
+          // The step now awaits the Architect: its marks, again.
+          observed.gesture.cut_marks = (await evaluate(tab, MARKS)).cut;
+          if (input.capture_directory) {
+            await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_pending.png"));
+          }
+          Object.assign(observed.gesture, await evaluate(tab, GESTURE_REFUSED));
+        }
+        await navigate(tab, page);
+        await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+        observed.expected_walk = expectedWalk(JSON.parse(text).studio);
+        observed.walk = await evaluate(tab, WALK);
+        if (input.capture_directory && observed.walk.offered) {
+          // A walk at its third moment, for people who review how it looks.
+          const settle = "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))";
+          for (const control of [".studio-walk-start", ".studio-walk-next", ".studio-walk-next"]) {
+            await evaluate(tab, "document.querySelector(" + JSON.stringify(control) + ").click()");
+            await evaluate(tab, settle);
+          }
+          await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_walk.png"));
+        }
         await navigate(tab, page);
         await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
         if (drawn.has_split) {
@@ -262,10 +750,11 @@ async function main() {
         cases.push(observed);
       }
     }
+    changed = await changes(tab, page, (name) => runs.find((run) => run.name === name).text);
   } finally {
     dt.close();
   }
-  process.stdout.write(JSON.stringify({ cases }));
+  process.stdout.write(JSON.stringify({ cases, changes: changed }));
 }
 
 main().catch((err) => {

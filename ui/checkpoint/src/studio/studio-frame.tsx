@@ -9,8 +9,8 @@
 // The frame owns only what the user chose on this screen (view, Split, rail,
 // surface). Everything it says about the work comes from studio-model.ts.
 
-import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { StudioDesignDiagnosticItem, TeamRoleState } from "../types";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import type { StudioDecisionItem, StudioDesignDiagnosticItem, TeamRoleState } from "../types";
 import { ROLE_TITLES, changeShortTitle, describeRoleChip } from "../components/role-labels";
 import { Alert, Badge, Button } from "../components/shadcn";
 import { splitCollapsesRail, stageLayout } from "./stage-layout";
@@ -19,12 +19,17 @@ import {
   type Status,
   type StudioSubject,
   lifecycle,
+  openDecisions,
   primaryAction,
   status,
   subjectBadge,
   teamSize,
+  unsettledReviewNotes,
 } from "./studio-model";
-import { DesignDocOutline, FlowsOutline, SystemOutline } from "./studio-outlines";
+import { FlowsView } from "./flows-view";
+import type { StudioGesture } from "./gestures";
+import { DesignDocOutline, SystemOutline } from "./studio-outlines";
+import { useElementWidth } from "./use-element-width";
 
 // StudioView names one of the three views of the stage.
 export type StudioView = "flows" | "system" | "doc";
@@ -58,11 +63,31 @@ export interface StudioFrameProps {
   onOpenWorkstreams?: () => void;
   // onStartChange runs when the user submits the first goal of a project.
   onStartChange?: (goal: string) => void;
+  // onAnswerDecision runs when the user answers a decision of the design,
+  // with the label of the option chosen or the user's own words. It may
+  // return a promise that settles when the server took or refused the
+  // answer; a rejection's message is shown to the user.
+  onAnswerDecision?: (decision: StudioDecisionItem, answer: string) => Promise<void> | void;
+  // onGesture runs when the user asks for a change on a step of a flow or
+  // on its area; the page hands it to the Architect. It may return a
+  // promise; a rejection's message is shown to the user as why the change
+  // was not sent.
+  onGesture?: (gesture: StudioGesture) => Promise<void> | void;
 }
 
 // StudioFrame renders the Studio for one subject.
-export function StudioFrame({ subject, projectName, onPrimaryAction, onOpenWorkstreams, onStartChange }: StudioFrameProps) {
+export function StudioFrame({
+  subject,
+  projectName,
+  onPrimaryAction,
+  onOpenWorkstreams,
+  onStartChange,
+  onAnswerDecision,
+  onGesture,
+}: StudioFrameProps) {
   const [view, setView] = useState<StudioView>("flows");
+  // flowKey is the flow the Flows view shows; the first flow while undefined.
+  const [flowKey, setFlowKey] = useState<string | undefined>(undefined);
   const [split, setSplit] = useState(false);
   const [railOpen, setRailOpen] = useState(true);
   const [surface, setSurface] = useState<StudioSurface>("design");
@@ -99,8 +124,14 @@ export function StudioFrame({ subject, projectName, onPrimaryAction, onOpenWorks
   };
 
   // showDecisions opens the Flows view on the first decision awaiting the
-  // user and moves the keyboard to it.
+  // user and moves the keyboard to it. A review note that needs a decision
+  // shows above every flow; a decision shows with its flow, so the view
+  // turns to the flow of the first open decision when no note comes first.
   const showDecisions = useCallback(() => {
+    const decision = openDecisions(subject.studio)[0];
+    if (unsettledReviewNotes(subject.studio).length === 0 && decision !== undefined) {
+      setFlowKey(decision.flow_key);
+    }
     setView("flows");
     setSplit(false);
     setSurface("design");
@@ -112,7 +143,7 @@ export function StudioFrame({ subject, projectName, onPrimaryAction, onOpenWorks
         first.focus();
       }
     });
-  }, []);
+  }, [subject.studio]);
 
   const panes: readonly StudioView[] = splitOn ? SPLIT_VIEWS : [view];
   const change = subject.change;
@@ -193,7 +224,16 @@ export function StudioFrame({ subject, projectName, onPrimaryAction, onOpenWorks
           ) : (
             <div className="studio-panes">
               {panes.map((pane) => (
-                <ViewPane key={pane} view={pane} subject={subject} labelled={splitOn} />
+                <ViewPane
+                  key={pane}
+                  view={pane}
+                  subject={subject}
+                  labelled={splitOn}
+                  flowKey={flowKey}
+                  onChooseFlow={setFlowKey}
+                  onAnswerDecision={onAnswerDecision}
+                  onGesture={onGesture}
+                />
               ))}
             </div>
           )}
@@ -497,7 +537,23 @@ function diagnosticText(diagnostic: StudioDesignDiagnosticItem): string {
 }
 
 // ViewPane renders one view of the stage as a tab panel.
-function ViewPane({ view, subject, labelled }: { view: StudioView; subject: StudioSubject; labelled: boolean }) {
+function ViewPane({
+  view,
+  subject,
+  labelled,
+  flowKey,
+  onChooseFlow,
+  onAnswerDecision,
+  onGesture,
+}: {
+  view: StudioView;
+  subject: StudioSubject;
+  labelled: boolean;
+  flowKey: string | undefined;
+  onChooseFlow: (flowKey: string) => void;
+  onAnswerDecision?: (decision: StudioDecisionItem, answer: string) => Promise<void> | void;
+  onGesture?: (gesture: StudioGesture) => Promise<void> | void;
+}) {
   const label = VIEW_TITLES.find(([name]) => name === view)?.[1] ?? "";
   return (
     <section
@@ -511,7 +567,15 @@ function ViewPane({ view, subject, labelled }: { view: StudioView; subject: Stud
       tabIndex={0}
     >
       {labelled && <h2 className="studio-pane-title">{label}</h2>}
-      {view === "flows" && <FlowsOutline studio={subject.studio} />}
+      {view === "flows" && (
+        <FlowsView
+          studio={subject.studio}
+          flowKey={flowKey}
+          onChooseFlow={onChooseFlow}
+          onAnswerDecision={onAnswerDecision}
+          onGesture={onGesture}
+        />
+      )}
       {view === "system" && <SystemOutline studio={subject.studio} />}
       {view === "doc" && <DesignDocOutline studio={subject.studio} />}
     </section>
@@ -692,22 +756,5 @@ function useViewportWidth(): number {
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
   }, []);
-  return width;
-}
-
-// useElementWidth returns the width of the element, kept current as it is
-// resized. It is 0 until the element is laid out.
-function useElementWidth(ref: React.RefObject<HTMLElement | null>): number {
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (!element) {
-      return;
-    }
-    setWidth(element.clientWidth);
-    const observer = new ResizeObserver(() => setWidth(element.clientWidth));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [ref]);
   return width;
 }
