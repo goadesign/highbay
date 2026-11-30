@@ -514,13 +514,18 @@ func (c *ControlPlane) completePendingBaseGeneration(
 }
 
 // verifyExportedSliceTest exports sliceCommit into a scratch tree and runs the
-// containerized check helper scoped to serviceKey so transplanted checked
-// slices never execute agent-written tests outside Highbay's check boundary.
+// containerized check helper scoped to serviceKey (with baseCommit's immutable
+// import inventory and go.mod) so transplanted checked slices pass both
+// importguard and containerized tests under the new base generation.
 func (c *ControlPlane) verifyExportedSliceTest(
-	ctx context.Context, repo, prefix, sliceCommit, serviceKey string,
+	ctx context.Context, repo, prefix, baseCommit, sliceCommit, serviceKey string,
 ) (retErr error) {
 	if c.checker == nil || c.checkWorkDir == "" {
 		return errors.New("check_project is not configured on this server")
+	}
+	invBytes, goModBytes, err := readStudioBaseCheckInputs(ctx, repo, prefix, baseCommit, serviceKey)
+	if err != nil {
+		return err
 	}
 	stageDir, err := os.MkdirTemp(c.cards.dir, "studio-recheck-*")
 	if err != nil {
@@ -551,19 +556,21 @@ func (c *ControlPlane) verifyExportedSliceTest(
 		return err
 	}
 	spec := checkHelperSpec{
-		Tool:            checkToolProject,
-		OpID:            op.id,
-		Dir:             op.dir,
-		GrantRoot:       op.grantRoot,
-		WorkspaceRel:    op.workspaceRel,
-		WorkspaceDev:    op.workspaceID.dev,
-		WorkspaceIno:    op.workspaceID.ino,
-		GoProxyEnv:      c.goProxyEnv,
-		ModuleCacheDir:  c.checkModuleCacheDir,
-		CheckTimeout:    c.checkTimeout,
-		StoredEvaluator: c.storedEvaluator(),
-		SliceServiceKey: serviceKey,
-		TraceContext:    map[string]string{},
+		Tool:                  checkToolProject,
+		OpID:                  op.id,
+		Dir:                   op.dir,
+		GrantRoot:             op.grantRoot,
+		WorkspaceRel:          op.workspaceRel,
+		WorkspaceDev:          op.workspaceID.dev,
+		WorkspaceIno:          op.workspaceID.ino,
+		GoProxyEnv:            c.goProxyEnv,
+		ModuleCacheDir:        c.checkModuleCacheDir,
+		CheckTimeout:          c.checkTimeout,
+		StoredEvaluator:       c.storedEvaluator(),
+		SliceServiceKey:       serviceKey,
+		StudioImportInventory: invBytes,
+		StudioBaseGoMod:       goModBytes,
+		TraceContext:          map[string]string{},
 	}
 	propagation.TraceContext{}.Inject(ctx, propagation.MapCarrier(spec.TraceContext))
 	result, err := c.startCheckHelper(ctx, spec, lock, op)

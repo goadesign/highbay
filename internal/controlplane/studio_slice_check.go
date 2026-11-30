@@ -6,6 +6,7 @@
 package controlplane
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -14,6 +15,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -22,6 +24,8 @@ import (
 	"go.opentelemetry.io/otel"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
@@ -40,6 +44,11 @@ type (
 		baseCommit string
 		// prefix is the repository-relative module directory prefix.
 		prefix string
+		// importInventory holds immutable gen/highbay_imports.json bytes from baseCommit.
+		importInventory []byte
+		// baseGoMod holds immutable go.mod bytes from baseCommit so check_project
+		// never runs package type-checking against a tampered working-tree go.mod.
+		baseGoMod []byte
 		// stageDir and treeDir hold the private exported commit tree when clean.
 		stageDir string
 		treeDir  string
@@ -153,8 +162,123 @@ func computeSliceProofDigest(attemptID string, baseGen int, serviceKey, sliceCom
 	return hex.EncodeToString(sum[:])
 }
 
+// studioImportGuardEnv constructs the offline, read-only Go environment for
+// running importguard.CheckService inside a check helper. It pins GOOS=linux
+// so host-side package loading matches the Linux download/test containers. When
+// the download container populated modCacheDir, GOMODCACHE points to it with
+// GOENV=off; otherwise host GOMODCACHE is retained offline (GOPROXY=off) so
+// mocked-container unit tests resolve cached modules without network access.
+func studioImportGuardEnv(modCacheDir, goCacheDir string) []string {
+	useModCache := false
+	if modCacheDir != "" {
+		if info, err := os.Stat(filepath.Join(modCacheDir, "cache", "download")); err == nil && info.IsDir() {
+			useModCache = true
+		}
+	}
+	base := os.Environ()
+	env := make([]string, 0, len(base)+10)
+	for _, entry := range base {
+		key, _, ok := strings.Cut(entry, "=")
+		if !ok {
+			continue
+		}
+		switch key {
+		case "GOPROXY", "CGO_ENABLED", "GOCACHE", "GOTELEMETRY", "GOWORK", "GOFLAGS", "GOTOOLCHAIN", "GOPACKAGESDRIVER", "GOOS", "GOARCH", "GO111MODULE", "GOEXPERIMENT", "GOENV":
+			continue
+		case "GOMODCACHE":
+			if useModCache {
+				continue
+			}
+		}
+		env = append(env, entry)
+	}
+	env = append(env,
+		"GOOS=linux",
+		"GO111MODULE=on",
+		"GOEXPERIMENT=",
+		"GOPROXY=off",
+		"CGO_ENABLED=0",
+		"GOCACHE="+goCacheDir,
+		"GOTELEMETRY=off",
+	)
+	if useModCache {
+		env = append(env, "GOENV=off", "GOMODCACHE="+modCacheDir)
+	}
+	return env
+}
+
+// scrubCheckGuardText removes check-helper scratch roots (including symlink-
+// resolved variants such as macOS /private/var) and any remaining host absolute
+// paths from importguard diagnostics before writing them to captured output.
+func scrubCheckGuardText(text, modRoot, opDir string) string {
+	clean := text
+	for _, root := range []string{modRoot, opDir} {
+		if root == "" {
+			continue
+		}
+		clean = strings.ReplaceAll(clean, root+string(filepath.Separator), "")
+		clean = strings.ReplaceAll(clean, root, ".")
+		if resolved, err := filepath.EvalSymlinks(root); err == nil && resolved != "" && resolved != root {
+			clean = strings.ReplaceAll(clean, resolved+string(filepath.Separator), "")
+			clean = strings.ReplaceAll(clean, resolved, ".")
+		}
+	}
+	return testwriter.WithoutAbsolutePaths(clean)
+}
+
+// formatImportGuardFinding formats one importguard.Finding for captured check
+// output without leaking host paths.
+func formatImportGuardFinding(f importguard.Finding) string {
+	loc := f.Package
+	if f.File != "" {
+		loc = f.File
+	}
+	if f.Symbol != "" {
+		loc += " (" + f.Symbol + ")"
+	}
+	return fmt.Sprintf("%s: %s", loc, f.Message)
+}
+
+// readStudioBaseCheckInputs reads immutable gen/highbay_imports.json and go.mod
+// from baseCommit and verifies that serviceKey is declared in the inventory.
+func readStudioBaseCheckInputs(
+	ctx context.Context, repo, prefix, baseCommit, serviceKey string,
+) (invBytes, goModBytes []byte, err error) {
+	if baseCommit == "" {
+		return nil, nil, errors.New("Studio build is missing base commit")
+	}
+	cleanPrefix := strings.Trim(filepath.ToSlash(prefix), "/")
+	invPath := path.Join(cleanPrefix, importguard.InventoryPath)
+	invBytes, hasInv, err := readGitBlob(ctx, repo, baseCommit, invPath)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !hasInv {
+		return nil, nil, fmt.Errorf("Studio base commit %s is missing %s", baseCommit[:min(12, len(baseCommit))], importguard.InventoryPath)
+	}
+	inv, err := importguard.ParseInventory(invBytes)
+	if err != nil {
+		return nil, nil, fmt.Errorf("parse Studio base %s: %w", importguard.InventoryPath, err)
+	}
+	if _, ok := inv[serviceKey]; !ok {
+		return nil, nil, fmt.Errorf("Studio base %s does not declare service %q", importguard.InventoryPath, serviceKey)
+	}
+	goModPath := path.Join(cleanPrefix, "go.mod")
+	goModBytes, hasGoMod, err := readGitBlob(ctx, repo, baseCommit, goModPath)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !hasGoMod {
+		return nil, nil, fmt.Errorf("Studio base commit %s is missing go.mod", baseCommit[:min(12, len(baseCommit))])
+	}
+	return invBytes, goModBytes, nil
+}
+
 // prepareStudioSliceCheckSnapshot inspects ready's slice working copy before
-// launching check_project. When the working copy is clean on sliceBranch, it
+// launching check_project. It reads immutable gen/highbay_imports.json and
+// go.mod from baseCommit so check_project enforces package boundaries and
+// external client mocks against the agreed base generation in both working-tree
+// and clean-commit modes. When the working copy is clean on sliceBranch, it
 // exports that exact immutable commit into a private scratch directory under
 // c.cards.dir so the check helper tests only the commit that can be sealed.
 func (c *ControlPlane) prepareStudioSliceCheckSnapshot(
@@ -172,7 +296,7 @@ func (c *ControlPlane) prepareStudioSliceCheckSnapshot(
 		return nil, err
 	}
 	if !hasCopy {
-		return nil, nil
+		return nil, errors.New("Studio slice working copy is missing")
 	}
 	facts, err := wc.Facts(work)
 	if err != nil {
@@ -182,16 +306,22 @@ func (c *ControlPlane) prepareStudioSliceCheckSnapshot(
 	sliceBranch := testwriter.SliceBranch(ready.build.file.Number, svc)
 	baseGen := ready.build.file.BaseGeneration
 	baseCommit := ready.build.file.BaseCommits[baseGen]
+	invBytes, goModBytes, err := readStudioBaseCheckInputs(work, ready.repo, prefix, baseCommit, svc)
+	if err != nil {
+		return nil, err
+	}
 	tipBytes, err := runGitRead(work, ready.repo, "rev-parse", "--verify", "refs/heads/"+sliceBranch+"^{commit}")
 	if err != nil {
 		return nil, err
 	}
 	headCommit := strings.TrimSpace(string(tipBytes))
 	snap := &studioSliceCheckSnapshot{
-		commit:     headCommit,
-		baseGen:    baseGen,
-		baseCommit: baseCommit,
-		prefix:     prefix,
+		commit:          headCommit,
+		baseGen:         baseGen,
+		baseCommit:      baseCommit,
+		prefix:          prefix,
+		importInventory: invBytes,
+		baseGoMod:       goModBytes,
 	}
 	if facts.UncommittedCount != 0 || facts.Detached || facts.Branch != sliceBranch || facts.Operation != "none" {
 		return snap, nil
@@ -477,4 +607,123 @@ func (c *ControlPlane) saveFailedSliceCheck(attemptID string, slot int, svc stri
 		saved.Slices[idx].LastCheckAt = &now
 	}
 	return c.cards.saveOpenBuild(saved)
+}
+
+// preflightStudioSliceRoot checks the copied Studio module snapshot before any
+// download container, Test Writer eval/ filter, or host package loader runs.
+// It verifies that root go.mod is present as a regular file byte-equal to the
+// Studio base generation's go.mod, refuses nested non-eval Go modules, refuses
+// go.work/go.work.sum workspace files, and refuses symbolic links anywhere
+// under modRoot so working-tree tampering cannot poison containers or leak
+// host files during host-side package loading.
+func (op *checkOperation) preflightStudioSliceRoot(
+	ctx context.Context,
+) (_ moduleOutcome, _ bool, retErr error) {
+	if err := ctx.Err(); err != nil {
+		return moduleOutcome{}, false, fmt.Errorf("check exceeded check timeout (%s) or was canceled before Studio preflight: %w", op.checkTimeout, err)
+	}
+	modRoot := filepath.Join(op.path("src"), filepath.FromSlash(op.moduleGrantRel(".")))
+	fail := func(msg string) (moduleOutcome, bool, error) {
+		fmt.Fprintf(op.out, "==> importguard .: checking Studio slice root invariants for service %s\n", op.sliceServiceKey)
+		start := op.out.size()
+		fmt.Fprintln(op.out, msg)
+		end := op.out.size()
+		fmt.Fprintln(op.out, "<== importguard .: exit 1")
+		return moduleOutcome{dir: ".", step: "importguard", exitCode: 1, start: start, end: end}, false, nil
+	}
+	if !slices.Contains(op.copy.modules, ".") {
+		return fail("go.mod: missing at Studio module root. Restore go.mod from the Studio base generation before checking again.")
+	}
+	for _, mod := range op.copy.modules {
+		if mod != "." && mod != scaffold.SuiteDir {
+			return fail(fmt.Sprintf("%s/go.mod: nested Go modules are not allowed inside a Studio build. Remove %s/go.mod and manage dependencies in root go.mod via update_dependencies.", mod, mod))
+		}
+	}
+	root, err := os.OpenRoot(modRoot)
+	if err != nil {
+		return moduleOutcome{}, false, fmt.Errorf("open copied Studio module for preflight: %w", err)
+	}
+	defer func() { retErr = errors.Join(retErr, root.Close()) }()
+
+	info, err := root.Lstat("go.mod")
+	if err != nil || !info.Mode().IsRegular() {
+		return fail("go.mod: differs from the Studio base generation. Revert direct go.mod edits or use update_dependencies before checking again.")
+	}
+	actualGoMod, err := root.ReadFile("go.mod")
+	if err != nil || !bytes.Equal(actualGoMod, op.studioBaseGoMod) {
+		return fail("go.mod: differs from the Studio base generation. Revert direct go.mod edits or use update_dependencies before checking again.")
+	}
+
+	var symlinkPath, goWorkPath string
+	walkErr := fs.WalkDir(root.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() && entry.Name() == ".git" {
+			return fs.SkipDir
+		}
+		if entry.Type()&fs.ModeSymlink != 0 {
+			symlinkPath = name
+			return fs.SkipAll
+		}
+		if !entry.IsDir() && (entry.Name() == "go.work" || entry.Name() == "go.work.sum") {
+			goWorkPath = name
+			return fs.SkipAll
+		}
+		return nil
+	})
+	if walkErr != nil {
+		return moduleOutcome{}, false, fmt.Errorf("inspect copied Studio snapshot for symbolic links and go.work: %w", walkErr)
+	}
+	if symlinkPath != "" {
+		return fail(fmt.Sprintf("%s: symbolic links are not allowed inside a Studio check snapshot. Remove the symbolic link before checking again.", symlinkPath))
+	}
+	if goWorkPath != "" {
+		return fail(fmt.Sprintf("%s: Go workspace files are not allowed inside a Studio build. Remove %s before checking again.", goWorkPath, goWorkPath))
+	}
+	return moduleOutcome{}, true, nil
+}
+
+// checkStudioImportGuard verifies Studio import boundaries, client signatures,
+// and external client mocks on modRoot inside the check helper's private copy
+// (the exact working-tree or immutable exported commit snapshot that go test
+// runs against). Preflight has already verified base go.mod equality and
+// absence of symlinks across modRoot, and this check never writes to modRoot.
+func (op *checkOperation) checkStudioImportGuard(
+	ctx context.Context, modRoot string,
+) (moduleOutcome, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return moduleOutcome{}, false, fmt.Errorf("check exceeded check timeout (%s) or was canceled before importguard of .: %w", op.checkTimeout, err)
+	}
+	fmt.Fprintf(op.out, "==> importguard .: checking Studio package boundaries and external client mocks for service %s\n", op.sliceServiceKey)
+	start := op.out.size()
+
+	inv, err := importguard.ParseInventory(op.studioImportInventory)
+	if err != nil {
+		return moduleOutcome{}, false, fmt.Errorf("parse Studio import inventory in check helper: %w", err)
+	}
+	guardCache := op.path("guard-gocache")
+	if err := os.MkdirAll(guardCache, 0o700); err != nil {
+		return moduleOutcome{}, false, fmt.Errorf("create importguard build cache: %w", err)
+	}
+	findings, err := importguard.CheckService(ctx, modRoot, studioImportGuardEnv(op.moduleCacheDir, guardCache), inv, op.sliceServiceKey)
+	if err != nil {
+		if ctx.Err() != nil {
+			return moduleOutcome{}, false, fmt.Errorf("check exceeded check timeout (%s) or was canceled during importguard of .: %w", op.checkTimeout, err)
+		}
+		fmt.Fprintln(op.out, scrubCheckGuardText(err.Error(), modRoot, op.dir))
+		end := op.out.size()
+		fmt.Fprintln(op.out, "<== importguard .: exit 1")
+		return moduleOutcome{dir: ".", step: "importguard", exitCode: 1, start: start, end: end}, false, nil
+	}
+	if len(findings) > 0 {
+		for _, f := range findings {
+			fmt.Fprintln(op.out, scrubCheckGuardText(formatImportGuardFinding(f), modRoot, op.dir))
+		}
+		end := op.out.size()
+		fmt.Fprintln(op.out, "<== importguard .: exit 1")
+		return moduleOutcome{dir: ".", step: "importguard", exitCode: 1, start: start, end: end}, false, nil
+	}
+	fmt.Fprintln(op.out, "<== importguard .: exit 0")
+	return moduleOutcome{}, true, nil
 }

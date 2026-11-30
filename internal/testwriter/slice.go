@@ -254,7 +254,10 @@ func IsSliceWritablePath(serviceKey, rel string) bool {
 	if sub == "cmd/"+serviceKey+"/main.go" {
 		return false
 	}
-	if strings.HasSuffix(path.Base(sub), "_gen.go") {
+	base := path.Base(sub)
+	if strings.HasSuffix(base, "_gen.go") ||
+		base == "go.mod" || base == "go.sum" ||
+		base == "go.work" || base == "go.work.sum" {
 		return false
 	}
 	return true

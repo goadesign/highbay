@@ -88,6 +88,12 @@ type (
 		// SliceServiceKey scopes check_project package targets to services/<key>/
 		// and shared non-service packages when checking a Studio service slice.
 		SliceServiceKey string `json:"slice_service_key,omitempty"`
+		// StudioImportInventory carries the immutable gen/highbay_imports.json
+		// bytes read from the Studio build's active base generation commit.
+		StudioImportInventory []byte `json:"studio_import_inventory,omitempty"`
+		// StudioBaseGoMod carries the immutable go.mod bytes from the Studio
+		// build's active base generation commit.
+		StudioBaseGoMod []byte `json:"studio_base_go_mod,omitempty"`
 		// TraceContext carries the W3C trace context of serve's request span,
 		// so the helper's spans are its children.
 		TraceContext map[string]string `json:"trace_context"`
@@ -289,19 +295,21 @@ func openCheckHelperOperation(spec checkHelperSpec, runner *candidate.ContainerR
 		return nil, nil, fmt.Errorf("descriptor %d is not the verified workspace", checkHelperWorkspaceFD)
 	}
 	op := &checkOperation{
-		id:              spec.OpID,
-		dir:             spec.Dir,
-		grantRoot:       spec.GrantRoot,
-		grantFD:         checkHelperGrantFD,
-		workspaceFD:     checkHelperWorkspaceFD,
-		workspaceID:     fileID{dev: spec.WorkspaceDev, ino: spec.WorkspaceIno},
-		workspaceRel:    spec.WorkspaceRel,
-		checker:         runner,
-		checkTimeout:    spec.CheckTimeout,
-		goProxyEnv:      spec.GoProxyEnv,
-		moduleCacheDir:  spec.ModuleCacheDir,
-		storedEvaluator: spec.StoredEvaluator,
-		sliceServiceKey: spec.SliceServiceKey,
+		id:                    spec.OpID,
+		dir:                   spec.Dir,
+		grantRoot:             spec.GrantRoot,
+		grantFD:               checkHelperGrantFD,
+		workspaceFD:           checkHelperWorkspaceFD,
+		workspaceID:           fileID{dev: spec.WorkspaceDev, ino: spec.WorkspaceIno},
+		workspaceRel:          spec.WorkspaceRel,
+		checker:               runner,
+		checkTimeout:          spec.CheckTimeout,
+		goProxyEnv:            spec.GoProxyEnv,
+		moduleCacheDir:        spec.ModuleCacheDir,
+		storedEvaluator:       spec.StoredEvaluator,
+		sliceServiceKey:       spec.SliceServiceKey,
+		studioImportInventory: spec.StudioImportInventory,
+		studioBaseGoMod:       spec.StudioBaseGoMod,
 	}
 	return op, os.NewFile(checkHelperDirFD, spec.Dir), nil
 }
@@ -456,6 +464,10 @@ func (c *ControlPlane) runCheckHelper(ctx context.Context, tool string) (res che
 		SliceServiceKey: ready.sliceServiceKey,
 		TraceContext:    map[string]string{},
 	}
+	if sliceSnap != nil {
+		spec.StudioImportInventory = sliceSnap.importInventory
+		spec.StudioBaseGoMod = sliceSnap.baseGoMod
+	}
 	propagation.TraceContext{}.Inject(ctx, propagation.MapCarrier(spec.TraceContext))
 	result, err := c.startCheckHelper(ctx, spec, lock, op)
 	if err == nil && result.Check != nil {
@@ -606,6 +618,8 @@ func (s checkHelperSpec) validate() error {
 		return fmt.Errorf("check helper workspace %q is not inside the grant", s.WorkspaceRel)
 	case s.CheckTimeout <= 0:
 		return fmt.Errorf("check helper timeout %s must be positive", s.CheckTimeout)
+	case s.Tool == checkToolProject && s.SliceServiceKey != "" && (len(s.StudioImportInventory) == 0 || len(s.StudioBaseGoMod) == 0):
+		return errors.New("Studio slice check helper requires base import inventory and base go.mod")
 	}
 	if s.ModuleCacheDir != "" {
 		return validateCheckModuleCacheDir(s.ModuleCacheDir, s.GrantRoot, filepath.Dir(s.Dir))

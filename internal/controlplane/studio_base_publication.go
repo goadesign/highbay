@@ -135,17 +135,18 @@ func compareGoVersions(a, b string) int {
 	return version.Compare(ga, gb)
 }
 
-// verifyExactGoModDirectives ensures godebug, exclude, retract, tool, and
-// ignore directives in nextFile match prevFile exactly so additive slice
-// updates cannot affect sibling services through non-require directives.
+// verifyExactGoModDirectives ensures effective godebug values (last value wins
+// per key in Go) and exclude, retract, tool, and ignore directives in nextFile
+// match prevFile so additive slice updates cannot affect sibling services
+// through non-require directives.
 func verifyExactGoModDirectives(prevFile, nextFile *modfile.File) error {
-	prevDebug := make(map[string]int, len(prevFile.Godebug))
+	prevDebug := make(map[string]string, len(prevFile.Godebug))
 	for _, g := range prevFile.Godebug {
-		prevDebug[g.Key+"="+g.Value]++
+		prevDebug[g.Key] = g.Value
 	}
-	nextDebug := make(map[string]int, len(nextFile.Godebug))
+	nextDebug := make(map[string]string, len(nextFile.Godebug))
 	for _, g := range nextFile.Godebug {
-		nextDebug[g.Key+"="+g.Value]++
+		nextDebug[g.Key] = g.Value
 	}
 	if !maps.Equal(prevDebug, nextDebug) {
 		return genhighbay.MakeUnprocessable(errors.New(
@@ -283,8 +284,8 @@ func (c *ControlPlane) transplantAndRecheckSlice(
 		return transplantedSliceOutcome{finding: "Transplanted slice violated owned path rules."}
 	}
 	outcome := transplantedSliceOutcome{sliceCommit: newCommit, treeDigest: treeDigest}
-	if err := c.verifyExportedSliceTest(ctx, repo, prefix, newCommit, sl.ServiceKey); err != nil {
-		outcome.finding = fmt.Sprintf("Slice %s failed go test under base_generation g%d: %v", sl.ServiceKey, nextGen, err)
+	if err := c.verifyExportedSliceTest(ctx, repo, prefix, nextBaseCommit, newCommit, sl.ServiceKey); err != nil {
+		outcome.finding = fmt.Sprintf("Slice %s failed checks under base_generation g%d: %v", sl.ServiceKey, nextGen, err)
 		return outcome
 	}
 	outcome.passed = true

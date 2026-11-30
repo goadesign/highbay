@@ -20,6 +20,9 @@ import (
 // checkServiceSources reads every package source below services/. Test data
 // and vendored packages keep Go's ordinary package-discovery semantics.
 func checkServiceSources(root *os.Root, inventory Inventory) ([]Finding, error) {
+	if info, err := root.Lstat("go.mod"); err == nil && info.Mode()&fs.ModeSymlink != 0 {
+		return nil, errors.New("checked go.mod is a symbolic link")
+	}
 	mod, err := root.ReadFile("go.mod")
 	if err != nil {
 		return nil, fmt.Errorf("read checked go.mod: %w", err)
@@ -27,6 +30,9 @@ func checkServiceSources(root *os.Root, inventory Inventory) ([]Finding, error) 
 	module := modfile.ModulePath(mod)
 	if module == "" {
 		return nil, errors.New("the checked go.mod must declare a module path")
+	}
+	if info, err := root.Lstat("services"); err == nil && info.Mode()&fs.ModeSymlink != 0 {
+		return nil, errors.New("service directory services is a symbolic link")
 	}
 	var findings []Finding
 	err = fs.WalkDir(root.FS(), "services", func(name string, entry fs.DirEntry, walkErr error) error {
