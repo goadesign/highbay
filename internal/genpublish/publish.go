@@ -132,6 +132,57 @@ func Publish(
 	return result, nil
 }
 
+// PublishExternalMocks writes only generated external client mocks under
+// services/<svc>/clients/<ext>/mocks/mock_gen.go through the module's held
+// root without touching gen/ or gen/highbay_manifest.json. It holds the same
+// exclusive module lock and enforces the same generated-provenance and
+// no-symlink checks as Publish.
+func PublishExternalMocks(
+	ctx context.Context, root *os.Root, mocks map[string][]byte,
+) (result Result, err error) {
+	names := slices.Sorted(maps.Keys(mocks))
+	for _, p := range names {
+		if !externalMockOutput(p) {
+			return result, fmt.Errorf("refusing to write %q: outside generated external client mock paths", p)
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return result, err
+	}
+	if len(names) == 0 {
+		return result, nil
+	}
+	module, err := root.Open(".")
+	if err != nil {
+		return result, err
+	}
+	defer func() { err = errors.Join(err, module.Close()) }()
+	if err := unix.Flock(int(module.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		return result, fmt.Errorf("lock generated publication: %w", err)
+	}
+	marked := make(map[string][]byte, len(names))
+	for _, name := range names {
+		if err := checkSideOutput(root, name); err != nil {
+			return result, err
+		}
+		content, err := markedContent(name, mocks[name])
+		if err != nil {
+			return result, err
+		}
+		marked[name] = content
+	}
+	if err := ctx.Err(); err != nil {
+		return result, err
+	}
+	for _, name := range names {
+		if err := writeSideFile(root, name, marked[name]); err != nil {
+			return result, err
+		}
+	}
+	result.WrittenFiles = names
+	return result, nil
+}
+
 // RemoveLeftoverStages removes from the module open at root the staging
 // directories that earlier publications left there because their process
 // died before cleaning up. Left in place, each one would be reported by every
@@ -175,4 +226,16 @@ func RemoveLeftoverStages(root *os.Root) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// externalMockOutput reports whether name is a generated external client mock
+// path of the form services/<svc>/clients/<ext>/mocks/mock_gen.go.
+func externalMockOutput(name string) bool {
+	if !fs.ValidPath(name) {
+		return false
+	}
+	parts := strings.Split(name, "/")
+	return len(parts) == 6 && parts[0] == "services" && parts[1] != "" &&
+		parts[2] == "clients" && parts[3] != "" &&
+		parts[4] == "mocks" && parts[5] == "mock_gen.go"
 }

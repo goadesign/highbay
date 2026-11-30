@@ -11,6 +11,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/testwriter"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -59,9 +60,9 @@ func (s *Server) ReadTeam(ctx context.Context) (*genhighbay.TeamSnapshot, error)
 // callback restores the prior accepted step on failure. Herdr and Chorus
 // still report liveness.
 func (s *Server) RecordRoleActivity(
-	role, changeID, activity string, build *controlplane.BuildIdentity,
+	role, callerID, changeID, activity string, build *controlplane.BuildIdentity,
 ) func(bool, string) {
-	return s.team.observed.recordRoleActivity(role, changeID, activity, build)
+	return s.team.observed.recordRoleActivity(role, callerID, changeID, activity, build)
 }
 
 // EnsureTeam is the existing management view of saved team metadata. It
@@ -77,7 +78,11 @@ func (s *Server) EnsureTeam(ctx context.Context) (*genproject.ProjectTeam, error
 	roles := make([]*genproject.ProjectTeamRole, 0, len(team.Roles))
 	for _, role := range team.Roles {
 		roles = append(roles, &genproject.ProjectTeamRole{
-			Role: role.Role, Handle: role.Handle, HasTerminal: role.HasTerminal, Running: activeTeamState(role.State),
+			Role:        role.Role,
+			ServiceKey:  cloneChoiceOption(role.ServiceKey),
+			Handle:      role.Handle,
+			HasTerminal: role.HasTerminal,
+			Running:     activeTeamState(role.State),
 		})
 	}
 	return &genproject.ProjectTeam{Team: team.Team, Roles: roles, Step: workersStep}, nil
@@ -90,22 +95,71 @@ func (s *Server) EnsureTeam(ctx context.Context) (*genproject.ProjectTeam, error
 func (s *Server) RegisterBuildRoles(ctx context.Context, folders controlplane.BuildFolders) error {
 	ctx, span := otel.Tracer("highbay/project").Start(ctx, "highbay.project.register_build_roles")
 	defer span.End()
-	var roles []agentRecord
+	type plannedBuilder struct {
+		slot   int
+		record agentRecord
+	}
+	var (
+		builders   []plannedBuilder
+		testWriter *agentRecord
+	)
 	switch value := folders.(type) {
 	case controlplane.BuilderOnly:
-		roles = []agentRecord{{Role: "builder", Folder: value.BuilderFolder}}
+		builders = []plannedBuilder{{slot: 0, record: agentRecord{Role: "builder", Folder: value.BuilderFolder}}}
 	case controlplane.BuilderAndTestWriter:
-		roles = []agentRecord{{Role: "builder", Folder: value.BuilderFolder}, {Role: "test_writer", Folder: value.TestWriterFolder}}
+		builders = []plannedBuilder{{slot: 0, record: agentRecord{Role: "builder", Folder: value.BuilderFolder}}}
+		testWriter = &agentRecord{Role: "test_writer", Folder: value.TestWriterFolder}
+	case controlplane.SliceBuilders:
+		if len(value.Builders) == 0 || len(value.Builders) > testwriter.MaxParallelBuilders {
+			err := errors.New("slice build registration requires between 1 and 4 builder slots")
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "invalid build role folders")
+			return err
+		}
+		seenSlots := map[int]bool{}
+		seenFolders := map[string]bool{}
+		for _, slot := range value.Builders {
+			validSlot := slot.Slot == 0 && len(value.Builders) == 1 ||
+				slot.Slot >= 1 && slot.Slot <= testwriter.MaxParallelBuilders
+			if !validSlot || slot.ServiceKey == "" || seenSlots[slot.Slot] || seenFolders[slot.Folder] {
+				err := errors.New("slice build registration requires unique builder slots, folders, and service keys")
+				span.RecordError(err)
+				span.SetStatus(codes.Error, "invalid build role folders")
+				return err
+			}
+			seenSlots[slot.Slot] = true
+			seenFolders[slot.Folder] = true
+			builders = append(builders, plannedBuilder{
+				slot:   slot.Slot,
+				record: agentRecord{Role: "builder", Folder: slot.Folder, ServiceKey: slot.ServiceKey},
+			})
+		}
+		if value.TestWriterFolder != "" {
+			testWriter = &agentRecord{Role: "test_writer", Folder: value.TestWriterFolder}
+		}
+	case controlplane.TestWriterOnly:
+		testWriter = &agentRecord{Role: "test_writer", Folder: value.TestWriterFolder}
 	default:
-		err := errors.New("build registration requires builder working folders")
+		err := errors.New("build registration requires worker working folders")
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "invalid build role folders")
 		return err
 	}
-	span.SetAttributes(attribute.Int("team.worker_roles", len(roles)))
+	workerCount := len(builders)
+	if testWriter != nil {
+		workerCount++
+	}
+	span.SetAttributes(attribute.Int("team.worker_roles", workerCount))
 	// Validate the complete constructed input before changing the registry.
-	for _, agent := range roles {
-		if err := validateAgent(teamName(agent.Role, s.state.Record.ID), agent); err != nil {
+	for _, b := range builders {
+		if err := validateAgent(builderSlotHandle(b.slot, s.state.Record.ID), b.record); err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "invalid build role folders")
+			return err
+		}
+	}
+	if testWriter != nil {
+		if err := validateAgent(teamName("test_writer", s.state.Record.ID), *testWriter); err != nil {
 			span.RecordError(err)
 			span.SetStatus(codes.Error, "invalid build role folders")
 			return err
@@ -113,12 +167,37 @@ func (s *Server) RegisterBuildRoles(ctx context.Context, folders controlplane.Bu
 	}
 	s.team.Lock()
 	defer s.team.Unlock()
-	for _, agent := range roles {
-		if _, err := s.registerAgent(teamName(agent.Role, s.state.Record.ID), agent); err != nil {
+	existingBuilders := s.countSavedRole("builder")
+	keptBuilders := make(map[string]bool, len(builders))
+	if len(builders) > 1 || len(builders) == 1 && builders[0].slot > 0 || existingBuilders > 1 {
+		// Prune stale builder slot handles before registering so Record.Agents
+		// never transiently exceeds MaxParallelBuilders or mixes slot-0 and slot-k handles.
+		targetHandles := make(map[string]bool, len(builders))
+		for _, b := range builders {
+			targetHandles[builderSlotHandle(b.slot, s.state.Record.ID)] = true
+		}
+		if err := s.removeBuildersExcept(targetHandles); err != nil {
+			return teamUnavailable(ctx, "remove_builders", "project_state")
+		}
+		existingBuilders = s.countSavedRole("builder")
+	}
+	for _, b := range builders {
+		handle := builderSlotHandle(b.slot, s.state.Record.ID)
+		matchSingle := len(builders) == 1 && b.slot == 0 && existingBuilders <= 1
+		savedHandle, err := s.registerSlotAgent(handle, matchSingle, b.record)
+		if err != nil {
 			return teamUnavailable(ctx, "register_role", "project_state")
 		}
+		keptBuilders[savedHandle] = true
 	}
-	if len(roles) == 1 {
+	if err := s.removeBuildersExcept(keptBuilders); err != nil {
+		return teamUnavailable(ctx, "remove_builders", "project_state")
+	}
+	if testWriter != nil {
+		if _, err := s.registerAgent(teamName("test_writer", s.state.Record.ID), *testWriter); err != nil {
+			return teamUnavailable(ctx, "register_role", "project_state")
+		}
+	} else {
 		if err := s.removeTestWriter(); err != nil {
 			return teamUnavailable(ctx, "remove_test_writer", "project_state")
 		}
@@ -199,6 +278,17 @@ func userTeamStep(cause string) string {
 	return "project team could not be prepared; try again"
 }
 
+// countRole counts how many registered entries in roles have roleName.
+func countRole(roles []teamRole, roleName string) int {
+	n := 0
+	for _, r := range roles {
+		if r.Role == roleName {
+			n++
+		}
+	}
+	return n
+}
+
 // currentTeam copies the saved record and its roles while concurrent
 // authentication and preference operations may be active. The team name is
 // the saved one, or the one the project will save at its first team start.
@@ -237,10 +327,89 @@ func (s *Server) teamResult(record Record, roles []teamRole, step string) *genhi
 	for _, role := range roles {
 		state := s.team.observed.roleState(now, role, s.team.dependencies.Shell)
 		result.Roles = append(result.Roles, &genhighbay.ProjectTeamRole{
-			Role: role.Role, Handle: role.Handle, HasTerminal: state.HasTerminal, Running: activeTeamState(state.State),
+			Role:        role.Role,
+			ServiceKey:  cloneChoiceOption(state.ServiceKey),
+			Handle:      role.Handle,
+			HasTerminal: state.HasTerminal,
+			Running:     activeTeamState(state.State),
 		})
 	}
 	return result
+}
+
+// resolveBuilderForService selects the registered Builder worker currently
+// assigned to serviceKey. When a live assignment reader is bound, its
+// WorkerSlices map is authoritative (empty or error fails closed so stale
+// assignments never authorize terminal or restart actions). Only when no live
+// assignment reader is configured does it fall back to observed or initial
+// persisted role bindings.
+func (s *Server) resolveBuilderForService(ctx context.Context, roles []teamRole, serviceKey string) (teamRole, bool) {
+	if serviceKey == "" {
+		return teamRole{}, false
+	}
+	if reader := s.team.assignments.Load(); reader != nil && *reader != nil {
+		assignments, err := (*reader)(ctx)
+		if err != nil {
+			return teamRole{}, false
+		}
+		for _, role := range roles {
+			if role.Role == "builder" && assignments.WorkerSlices[role.Handle] == serviceKey {
+				role.ServiceKey = serviceKey
+				return role, true
+			}
+		}
+		return teamRole{}, false
+	}
+	if slices, known := s.team.observed.workerSlices(); known {
+		for _, role := range roles {
+			if role.Role == "builder" && slices[role.Handle] == serviceKey {
+				role.ServiceKey = serviceKey
+				return role, true
+			}
+		}
+		return teamRole{}, false
+	}
+	for _, role := range roles {
+		if role.Role == "builder" && role.ServiceKey == serviceKey {
+			return role, true
+		}
+	}
+	return teamRole{}, false
+}
+
+// countSavedRole counts persisted entries of roleName in s.state.Record.Agents.
+func (s *Server) countSavedRole(roleName string) int {
+	s.state.mu.Lock()
+	defer s.state.mu.Unlock()
+	n := 0
+	for _, agent := range s.state.Record.Agents {
+		if agent.Role == roleName {
+			n++
+		}
+	}
+	return n
+}
+
+// removeBuildersExcept revokes and removes any persisted builder handles not in keep.
+// The team operation lock serializes this update with starting agents.
+func (s *Server) removeBuildersExcept(keep map[string]bool) error {
+	s.state.mu.Lock()
+	defer s.state.mu.Unlock()
+	changed := false
+	for handle, agent := range s.state.Record.Agents {
+		if agent.Role != "builder" || keep[handle] {
+			continue
+		}
+		if err := os.Remove(s.state.AgentFile(handle)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		delete(s.state.Record.Agents, handle)
+		changed = true
+	}
+	if !changed {
+		return nil
+	}
+	return s.state.save()
 }
 
 // chorusStatus says whether the latest Chorus read succeeded.

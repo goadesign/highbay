@@ -30,10 +30,12 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
 
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
@@ -83,18 +85,29 @@ type (
 		// verification settings, so check_project and update_dependencies
 		// include eval/.
 		StoredEvaluator bool `json:"stored_evaluator,omitempty"`
+		// SliceServiceKey scopes check_project package targets to services/<key>/
+		// and shared non-service packages when checking a Studio service slice.
+		SliceServiceKey string `json:"slice_service_key,omitempty"`
+		// StudioImportInventory carries the immutable gen/highbay_imports.json
+		// bytes read from the Studio build's active base generation commit.
+		StudioImportInventory []byte `json:"studio_import_inventory,omitempty"`
+		// StudioBaseGoMod carries the immutable go.mod bytes from the Studio
+		// build's active base generation commit.
+		StudioBaseGoMod []byte `json:"studio_base_go_mod,omitempty"`
 		// TraceContext carries the W3C trace context of serve's request span,
 		// so the helper's spans are its children.
 		TraceContext map[string]string `json:"trace_context"`
 	}
 
-	// checkHelperResult is the line a check helper writes on stdout. Exactly
-	// one field is set: the tool's result, or the error the caller gets.
+	// checkHelperResult carries the tool's result or caller-facing error.
+	// Studio dependency updates may also propose manifests for serve to commit.
 	checkHelperResult struct {
 		// Check is check_project's result.
 		Check *genhighbay.CheckProjectResult `json:"check,omitempty"`
 		// Update is update_dependencies' result.
 		Update *genhighbay.UpdateDependenciesResult `json:"update,omitempty"`
+		// StudioManifests holds a changed root manifest pair from private scratch.
+		StudioManifests map[string]string `json:"studio_manifests,omitempty"`
 		// Error is the operation's caller-facing error.
 		Error *checkHelperError `json:"error,omitempty"`
 	}
@@ -203,7 +216,7 @@ func RunCheckHelper(runner *candidate.ContainerRunner, tp trace.TracerProvider, 
 	case checkToolProject:
 		result.Check, err = op.checkProject(ctx)
 	case checkToolDependencies:
-		result.Update, err = op.updateDependencies(ctx)
+		result, err = op.updateDependencies(ctx)
 	}
 	if err != nil {
 		result = checkHelperResult{Error: newCheckHelperError(err)}
@@ -282,18 +295,21 @@ func openCheckHelperOperation(spec checkHelperSpec, runner *candidate.ContainerR
 		return nil, nil, fmt.Errorf("descriptor %d is not the verified workspace", checkHelperWorkspaceFD)
 	}
 	op := &checkOperation{
-		id:              spec.OpID,
-		dir:             spec.Dir,
-		grantRoot:       spec.GrantRoot,
-		grantFD:         checkHelperGrantFD,
-		workspaceFD:     checkHelperWorkspaceFD,
-		workspaceID:     fileID{dev: spec.WorkspaceDev, ino: spec.WorkspaceIno},
-		workspaceRel:    spec.WorkspaceRel,
-		checker:         runner,
-		checkTimeout:    spec.CheckTimeout,
-		goProxyEnv:      spec.GoProxyEnv,
-		moduleCacheDir:  spec.ModuleCacheDir,
-		storedEvaluator: spec.StoredEvaluator,
+		id:                    spec.OpID,
+		dir:                   spec.Dir,
+		grantRoot:             spec.GrantRoot,
+		grantFD:               checkHelperGrantFD,
+		workspaceFD:           checkHelperWorkspaceFD,
+		workspaceID:           fileID{dev: spec.WorkspaceDev, ino: spec.WorkspaceIno},
+		workspaceRel:          spec.WorkspaceRel,
+		checker:               runner,
+		checkTimeout:          spec.CheckTimeout,
+		goProxyEnv:            spec.GoProxyEnv,
+		moduleCacheDir:        spec.ModuleCacheDir,
+		storedEvaluator:       spec.StoredEvaluator,
+		sliceServiceKey:       spec.SliceServiceKey,
+		studioImportInventory: spec.StudioImportInventory,
+		studioBaseGoMod:       spec.StudioBaseGoMod,
 	}
 	return op, os.NewFile(checkHelperDirFD, spec.Dir), nil
 }
@@ -316,14 +332,22 @@ func decodeCheckHelperResult(raw []byte, tool string) (checkHelperResult, error)
 		return checkHelperResult{}, fmt.Errorf("decode the check result: %w", err)
 	}
 	switch {
-	case r.Error != nil && r.Check == nil && r.Update == nil && r.Error.Message != "":
+	case r.Error != nil && r.Check == nil && r.Update == nil && r.StudioManifests == nil && r.Error.Message != "":
 		return r, nil
-	case r.Check != nil && r.Update == nil && r.Error == nil && tool == checkToolProject:
+	case r.Check != nil && r.Update == nil && r.Error == nil && r.StudioManifests == nil && tool == checkToolProject:
 		return r, genhighbay.ValidateCheckProjectResultValue(r.Check)
 	case r.Update != nil && r.Check == nil && r.Error == nil && tool == checkToolDependencies:
+		for name := range r.StudioManifests {
+			if name != "go.mod" && name != "go.sum" {
+				return checkHelperResult{}, errors.New("the Studio dependency proposal contains an unexpected file")
+			}
+		}
+		if r.StudioManifests != nil && r.StudioManifests["go.mod"] == "" {
+			return checkHelperResult{}, errors.New("the Studio dependency proposal has no go.mod")
+		}
 		return r, genhighbay.ValidateUpdateDependenciesResultValue(r.Update)
 	}
-	return checkHelperResult{}, fmt.Errorf("the check result %s is not one %s result or error", raw, tool)
+	return checkHelperResult{}, fmt.Errorf("the check helper did not return one %s result or error", tool)
 }
 
 // newCheckHelperError carries err to serve, keeping a named service error's
@@ -349,29 +373,73 @@ func (e *engineUnavailableError) Unwrap() error { return e.ServiceError }
 // service error unchanged. Source copying and manifest publication stay in the
 // builder's copy rather than the user's project.
 func (c *ControlPlane) runCheckHelper(ctx context.Context, tool string) (res checkHelperResult, retErr error) {
+	principal, ok := PrincipalFromContext(ctx)
+	if !ok {
+		return checkHelperResult{}, errors.New("authenticated principal is required")
+	}
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
 	wsDir := c.activeWorkspaceDir
 	if err := ctx.Err(); err != nil {
 		return checkHelperResult{}, err
 	}
-	select {
-	case c.builderCopyTurn <- struct{}{}:
-	default:
-		return checkHelperResult{}, genhighbay.MakeWorkingCopyBusy(fmt.Errorf("The builder's working copy is in use; call %s again when the current operation finishes.", tool))
+	slot, releaseTurn, turnErr := c.acquireBuilderCallerTurn(
+		principal,
+		fmt.Sprintf("The builder's working copy is in use; call %s again when the current operation finishes.", tool),
+	)
+	if turnErr != nil {
+		return checkHelperResult{}, turnErr
 	}
-	defer func() { <-c.builderCopyTurn }()
-	ready, err := c.builderCopyReady(ctx, wsDir, tool)
+	defer releaseTurn()
+	if tool == checkToolDependencies {
+		c.mu.RLock()
+		open, openFound, openErr := c.cards.loadOpenBuild()
+		c.mu.RUnlock()
+		if openErr != nil {
+			return checkHelperResult{}, openErr
+		}
+		if openFound && open.StudioBuild {
+			c.baseGenMu.Lock()
+			defer c.baseGenMu.Unlock()
+			work, cancel := c.checkDeadline(context.WithoutCancel(ctx))
+			resumeErr := c.resumePendingBaseGeneration(work, wsDir)
+			cancel()
+			if resumeErr != nil {
+				return checkHelperResult{}, resumeErr
+			}
+		}
+	}
+	ready, err := c.builderCopyReadyForSlot(ctx, wsDir, tool, slot)
 	if err != nil {
 		return checkHelperResult{}, err
+	}
+	var sliceSnap *studioSliceCheckSnapshot
+	if tool == checkToolProject && ready.build.file.StudioBuild && ready.sliceServiceKey != "" {
+		sliceSnap, err = c.prepareStudioSliceCheckSnapshot(ctx, ready)
+		if err != nil {
+			return checkHelperResult{}, err
+		}
+		if sliceSnap != nil && sliceSnap.stageDir != "" {
+			defer func() {
+				if rmErr := os.RemoveAll(sliceSnap.stageDir); rmErr != nil {
+					otel.Handle(rmErr)
+				}
+			}()
+		}
 	}
 	_, project, err := openModuleRootWithIdentity(wsDir, c.boundWorkspaceDev, c.boundWorkspaceIno)
 	if err != nil {
 		return checkHelperResult{}, err
 	}
 	op := &checkOperation{id: newOperationID(), grantFD: -1, workspaceFD: -1}
-	if err := errors.Join(op.openBuilderLive(project, ready), project.Close()); err != nil {
-		return checkHelperResult{}, errors.Join(err, op.closeLive())
+	var openErr error
+	if sliceSnap != nil && sliceSnap.clean && sliceSnap.treeDir != "" {
+		openErr = errors.Join(op.openExportedSliceTree(sliceSnap.treeDir, sliceSnap.prefix), project.Close())
+	} else {
+		openErr = errors.Join(op.openBuilderLive(project, ready), project.Close())
+	}
+	if openErr != nil {
+		return checkHelperResult{}, errors.Join(openErr, op.closeLive())
 	}
 	// The helper receives its own copies of the held directories.
 	defer func() { retErr = errors.Join(retErr, op.closeLive()) }()
@@ -393,16 +461,55 @@ func (c *ControlPlane) runCheckHelper(ctx context.Context, tool string) (res che
 		ModuleCacheDir:  c.checkModuleCacheDir,
 		CheckTimeout:    c.checkTimeout,
 		StoredEvaluator: c.storedEvaluator(),
+		SliceServiceKey: ready.sliceServiceKey,
 		TraceContext:    map[string]string{},
+	}
+	if sliceSnap != nil {
+		spec.StudioImportInventory = sliceSnap.importInventory
+		spec.StudioBaseGoMod = sliceSnap.baseGoMod
 	}
 	propagation.TraceContext{}.Inject(ctx, propagation.MapCarrier(spec.TraceContext))
 	result, err := c.startCheckHelper(ctx, spec, lock, op)
 	if err == nil && result.Check != nil {
 		// The verdict belongs to the build whose copy was just checked, and
 		// is saved before the copy's turn passes to another check.
-		c.recordBuilderCheck(ctx, ready.build.file.StartedAt, result.Check.Passed)
+		if recErr := c.recordStudioSliceCheck(ctx, ready, sliceSnap, result.Check); recErr != nil {
+			return checkHelperResult{}, recErr
+		}
+	}
+	if err == nil && result.StudioManifests != nil {
+		if baseErr := c.finishStudioDependencyUpdate(ctx, ready, result.Update, result.StudioManifests); baseErr != nil {
+			return checkHelperResult{}, baseErr
+		}
 	}
 	return result, err
+}
+
+// openExportedSliceTree binds op to Highbay's private immutable export of a
+// clean slice commit so concurrent Builder edits or commits cannot alter the
+// sources tested inside the check container.
+func (op *checkOperation) openExportedSliceTree(treeDir, prefix string) error {
+	var err error
+	op.grantFD, err = unix.Openat(unix.AT_FDCWD, treeDir, openDirFlags, 0)
+	if err != nil {
+		return fmt.Errorf("open exported slice tree: %w", err)
+	}
+	rel := strings.Trim(filepath.ToSlash(prefix), "/")
+	if rel == "" {
+		rel = "."
+	}
+	op.workspaceRel = rel
+	op.workspaceFD, err = openDirAt(op.grantFD, op.workspaceRel)
+	if err != nil {
+		return fmt.Errorf("open exported slice module: %w", err)
+	}
+	var st unix.Stat_t
+	if err := unix.Fstat(op.workspaceFD, &st); err != nil {
+		return err
+	}
+	op.workspaceID = fileID{dev: uint64(st.Dev), ino: st.Ino}
+	op.grantRoot, err = abspath.FDPath(op.grantFD)
+	return err
 }
 
 // openBuilderLive holds the builder copy as grant and its module as workspace.
@@ -511,6 +618,8 @@ func (s checkHelperSpec) validate() error {
 		return fmt.Errorf("check helper workspace %q is not inside the grant", s.WorkspaceRel)
 	case s.CheckTimeout <= 0:
 		return fmt.Errorf("check helper timeout %s must be positive", s.CheckTimeout)
+	case s.Tool == checkToolProject && s.SliceServiceKey != "" && (len(s.StudioImportInventory) == 0 || len(s.StudioBaseGoMod) == 0):
+		return errors.New("Studio slice check helper requires base import inventory and base go.mod")
 	}
 	if s.ModuleCacheDir != "" {
 		return validateCheckModuleCacheDir(s.ModuleCacheDir, s.GrantRoot, filepath.Dir(s.Dir))

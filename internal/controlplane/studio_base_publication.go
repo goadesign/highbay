@@ -1,0 +1,339 @@
+// This file checks and publishes Git changes from accepted Studio base updates.
+package controlplane
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"go/version"
+	"maps"
+	"slices"
+	"strings"
+
+	"go.opentelemetry.io/otel"
+	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/semver"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testwriter"
+)
+
+// verifyPreservedGoModRequirements ensures an additive Studio slice
+// update_dependencies transition preserves the module path, go version (no
+// downgrades), toolchain, godebug, exclude, retract, tool, ignore, and exact
+// replace directives (forbidding added, removed, altered, or duplicated
+// replaces), and never drops or downgrades existing module requirements.
+func verifyPreservedGoModRequirements(prevGoMod []byte, nextGoMod string) error {
+	prevFile, err := modfile.Parse("go.mod", prevGoMod, nil)
+	if err != nil {
+		return fmt.Errorf("parse previous base go.mod: %w", err)
+	}
+	nextFile, err := modfile.Parse("go.mod", []byte(nextGoMod), nil)
+	if err != nil {
+		return genhighbay.MakeUnprocessable(fmt.Errorf("parse updated go.mod: %w", err))
+	}
+	if prevFile.Module != nil && (nextFile.Module == nil || nextFile.Module.Mod.Path != prevFile.Module.Mod.Path) {
+		return genhighbay.MakeUnprocessable(errors.New(
+			"update_dependencies on a Studio slice copy cannot change the module path",
+		))
+	}
+	if prevFile.Go != nil {
+		if nextFile.Go == nil {
+			return genhighbay.MakeUnprocessable(errors.New(
+				"update_dependencies on a Studio slice copy cannot remove the go version directive",
+			))
+		}
+		if compareGoVersions(nextFile.Go.Version, prevFile.Go.Version) < 0 {
+			return genhighbay.MakeUnprocessable(fmt.Errorf(
+				"update_dependencies on a Studio slice copy cannot downgrade go version from %s to %s",
+				prevFile.Go.Version, nextFile.Go.Version,
+			))
+		}
+	}
+	prevToolchain := ""
+	if prevFile.Toolchain != nil {
+		prevToolchain = prevFile.Toolchain.Name
+	}
+	nextToolchain := ""
+	if nextFile.Toolchain != nil {
+		nextToolchain = nextFile.Toolchain.Name
+	}
+	if nextToolchain != prevToolchain {
+		return genhighbay.MakeUnprocessable(errors.New(
+			"update_dependencies on a Studio slice copy cannot change the toolchain directive",
+		))
+	}
+	if err := verifyExactGoModDirectives(prevFile, nextFile); err != nil {
+		return err
+	}
+	nextReq := make(map[string]string, len(nextFile.Require))
+	for _, r := range nextFile.Require {
+		if existing, ok := nextReq[r.Mod.Path]; !ok || semver.Compare(r.Mod.Version, existing) > 0 {
+			nextReq[r.Mod.Path] = r.Mod.Version
+		}
+	}
+	for _, r := range prevFile.Require {
+		got, ok := nextReq[r.Mod.Path]
+		if !ok {
+			return genhighbay.MakeUnprocessable(fmt.Errorf(
+				"update_dependencies on a Studio slice copy may only add runtime dependencies and cannot remove existing requirement %s %s (which may be used by sibling services)",
+				r.Mod.Path, r.Mod.Version,
+			))
+		}
+		if semver.IsValid(r.Mod.Version) && semver.IsValid(got) && semver.Compare(got, r.Mod.Version) < 0 {
+			return genhighbay.MakeUnprocessable(fmt.Errorf(
+				"update_dependencies on a Studio slice copy cannot downgrade existing requirement %s from %s to %s",
+				r.Mod.Path, r.Mod.Version, got,
+			))
+		}
+	}
+	prevReplace := make(map[string]string, len(prevFile.Replace))
+	for _, rep := range prevFile.Replace {
+		key := rep.Old.Path + "@" + rep.Old.Version
+		prevReplace[key] = rep.New.Path + "@" + rep.New.Version
+	}
+	nextReplace := make(map[string]string, len(nextFile.Replace))
+	for _, rep := range nextFile.Replace {
+		key := rep.Old.Path + "@" + rep.Old.Version
+		if _, dup := nextReplace[key]; dup {
+			return genhighbay.MakeUnprocessable(fmt.Errorf(
+				"update_dependencies on a Studio slice copy cannot declare duplicate replace directive for %s",
+				rep.Old.Path,
+			))
+		}
+		nextReplace[key] = rep.New.Path + "@" + rep.New.Version
+	}
+	if len(nextReplace) != len(prevReplace) {
+		for _, rep := range nextFile.Replace {
+			key := rep.Old.Path + "@" + rep.Old.Version
+			if _, existed := prevReplace[key]; !existed {
+				return genhighbay.MakeUnprocessable(fmt.Errorf(
+					"update_dependencies on a Studio slice copy cannot add replace directive for %s",
+					rep.Old.Path,
+				))
+			}
+		}
+	}
+	for _, rep := range prevFile.Replace {
+		key := rep.Old.Path + "@" + rep.Old.Version
+		want := rep.New.Path + "@" + rep.New.Version
+		if nextReplace[key] != want {
+			return genhighbay.MakeUnprocessable(fmt.Errorf(
+				"update_dependencies on a Studio slice copy cannot alter existing replace directive for %s",
+				rep.Old.Path,
+			))
+		}
+	}
+	return nil
+}
+
+// compareGoVersions compares two go.mod Go version strings ("1.24", "1.24rc1",
+// "1.27.3") using stdlib go/version ordering.
+func compareGoVersions(a, b string) int {
+	ga := "go" + strings.TrimPrefix(a, "go")
+	gb := "go" + strings.TrimPrefix(b, "go")
+	return version.Compare(ga, gb)
+}
+
+// verifyExactGoModDirectives ensures effective godebug values (last value wins
+// per key in Go) and exclude, retract, tool, and ignore directives in nextFile
+// match prevFile so additive slice updates cannot affect sibling services
+// through non-require directives.
+func verifyExactGoModDirectives(prevFile, nextFile *modfile.File) error {
+	prevDebug := make(map[string]string, len(prevFile.Godebug))
+	for _, g := range prevFile.Godebug {
+		prevDebug[g.Key] = g.Value
+	}
+	nextDebug := make(map[string]string, len(nextFile.Godebug))
+	for _, g := range nextFile.Godebug {
+		nextDebug[g.Key] = g.Value
+	}
+	if !maps.Equal(prevDebug, nextDebug) {
+		return genhighbay.MakeUnprocessable(errors.New(
+			"update_dependencies on a Studio slice copy cannot alter godebug directives",
+		))
+	}
+	prevExcl := make(map[string]int, len(prevFile.Exclude))
+	for _, e := range prevFile.Exclude {
+		prevExcl[e.Mod.Path+"@"+e.Mod.Version]++
+	}
+	nextExcl := make(map[string]int, len(nextFile.Exclude))
+	for _, e := range nextFile.Exclude {
+		nextExcl[e.Mod.Path+"@"+e.Mod.Version]++
+	}
+	if !maps.Equal(prevExcl, nextExcl) {
+		return genhighbay.MakeUnprocessable(errors.New(
+			"update_dependencies on a Studio slice copy cannot alter exclude directives",
+		))
+	}
+	prevRetr := make(map[string]int, len(prevFile.Retract))
+	for _, r := range prevFile.Retract {
+		prevRetr[r.Low+".."+r.High]++
+	}
+	nextRetr := make(map[string]int, len(nextFile.Retract))
+	for _, r := range nextFile.Retract {
+		nextRetr[r.Low+".."+r.High]++
+	}
+	if !maps.Equal(prevRetr, nextRetr) {
+		return genhighbay.MakeUnprocessable(errors.New(
+			"update_dependencies on a Studio slice copy cannot alter retract directives",
+		))
+	}
+	prevTool := make(map[string]int, len(prevFile.Tool))
+	for _, t := range prevFile.Tool {
+		prevTool[t.Path]++
+	}
+	nextTool := make(map[string]int, len(nextFile.Tool))
+	for _, t := range nextFile.Tool {
+		nextTool[t.Path]++
+	}
+	if !maps.Equal(prevTool, nextTool) {
+		return genhighbay.MakeUnprocessable(errors.New(
+			"update_dependencies on a Studio slice copy cannot alter tool directives",
+		))
+	}
+	prevIgnore := make(map[string]int, len(prevFile.Ignore))
+	for _, ig := range prevFile.Ignore {
+		prevIgnore[ig.Path]++
+	}
+	nextIgnore := make(map[string]int, len(nextFile.Ignore))
+	for _, ig := range nextFile.Ignore {
+		nextIgnore[ig.Path]++
+	}
+	if !maps.Equal(prevIgnore, nextIgnore) {
+		return genhighbay.MakeUnprocessable(errors.New(
+			"update_dependencies on a Studio slice copy cannot alter ignore directives",
+		))
+	}
+	return nil
+}
+
+// publishPendingStudioBase serializes the immutable ref write with DropBuild,
+// which records the refs that exist when the build is dropped.
+func (c *ControlPlane) publishPendingStudioBase(
+	ctx context.Context, repo, prefix, attemptID string, nextGen int,
+) (string, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	saved, err := c.currentPendingStudioBase(attemptID, nextGen)
+	if err != nil {
+		return "", err
+	}
+	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
+	defer cancel()
+	pending := saved.PendingBaseGen
+	base, err := c.commitManifestBaseGeneration(
+		work, repo, prefix, saved.CurrentBaseCommit(), saved.Number, nextGen, pending.GoMod, pending.GoSum,
+	)
+	if err == nil {
+		return base, nil
+	}
+	// Git can publish the ref before an error or cancellation reaches us.
+	// Only a successful exact ref listing can establish that it is absent.
+	ref := "refs/heads/" + testwriter.BaseBranch(saved.Number, nextGen)
+	names, readErr := runGitRead(work, repo, "for-each-ref", "--format=%(refname)", ref)
+	if readErr == nil && !slices.Contains(strings.Split(string(names), "\n"), ref) {
+		saved.PendingBaseGen = nil
+		err = errors.Join(err, c.cards.saveOpenBuild(saved))
+	}
+	return "", err
+}
+
+// currentPendingStudioBase verifies the transition against the current build
+// and its drop provenance. The caller holds c.mu until Git and the record
+// changes it intends to make have finished.
+func (c *ControlPlane) currentPendingStudioBase(attemptID string, nextGen int) (buildFile, error) {
+	saved, found, err := c.cards.loadOpenBuild()
+	if err != nil {
+		return buildFile{}, err
+	}
+	if !found || saved.AttemptID != attemptID || saved.PendingBaseGen == nil ||
+		saved.PendingBaseGen.Generation != nextGen {
+		return buildFile{}, genhighbay.MakeConflict(errors.New("The shared Studio base changed. Read the current assignment before retrying."))
+	}
+	active, err := c.activeBuildFound(saved, found)
+	if err != nil {
+		return buildFile{}, err
+	}
+	if !active {
+		return buildFile{}, genhighbay.MakeNoBuild(errors.New("The user dropped this Studio build. Stop work on the dropped build."))
+	}
+	return saved, nil
+}
+
+// transplantAndRecheckSlice transplants sl.SliceCommit onto nextBaseCommit,
+// verifies ownership and tests on the immutable commit object. Branches and
+// worktrees stay available to the user while these checks run.
+func (c *ControlPlane) transplantAndRecheckSlice(
+	ctx context.Context,
+	repo, prefix string,
+	nextGen int,
+	prevBaseCommit, nextBaseCommit string,
+	sl sliceAssignment,
+) transplantedSliceOutcome {
+	newCommit, conflict, err := testwriter.TransplantOntoBase(ctx, repo, prevBaseCommit, nextBaseCommit, sl.SliceCommit)
+	if err != nil || conflict {
+		msg := "Transplant onto updated base_generation conflicted; rebase and re-run check_project."
+		if err != nil {
+			msg = fmt.Sprintf("Transplant onto updated base_generation failed: %v", err)
+		}
+		return transplantedSliceOutcome{passed: false, finding: msg}
+	}
+	_, disallowed, treeDigest, err := testwriter.CheckSliceOwnedPaths(ctx, repo, prefix, nextBaseCommit, newCommit, sl.ServiceKey)
+	if err != nil || len(disallowed) > 0 {
+		return transplantedSliceOutcome{finding: "Transplanted slice violated owned path rules."}
+	}
+	outcome := transplantedSliceOutcome{sliceCommit: newCommit, treeDigest: treeDigest}
+	if err := c.verifyExportedSliceTest(ctx, repo, prefix, nextBaseCommit, newCommit, sl.ServiceKey); err != nil {
+		outcome.finding = fmt.Sprintf("Slice %s failed checks under base_generation g%d: %v", sl.ServiceKey, nextGen, err)
+		return outcome
+	}
+	outcome.passed = true
+	return outcome
+}
+
+// publishTransplantedStudioSlice installs a checked proposal. A replay may
+// find an earlier checkout of the same validated tree with a different commit
+// timestamp. Its proof binds the commit actually on the branch.
+func publishTransplantedStudioSlice(
+	ctx context.Context,
+	workspace, repo, nextBase, branch, attemptID string,
+	nextGen int,
+	slice sliceAssignment,
+	outcome transplantedSliceOutcome,
+) transplantedSliceOutcome {
+	updated, syncErr := syncOrUpdateSliceBranch(ctx, workspace, repo, branch, slice.SliceCommit, outcome.sliceCommit)
+	if !updated {
+		ref := "refs/heads/" + branch
+		raw, readErr := runGitRead(ctx, repo, "show", "--no-patch", "--format=%H%n%T", "--end-of-options", ref)
+		fields := strings.Fields(string(raw))
+		if readErr == nil && len(fields) == 2 && fields[1] == outcome.treeDigest {
+			var ancestorErr error
+			updated, ancestorErr = buildCommitInHistory(ctx, repo, nextBase, fields[0])
+			if updated {
+				outcome.sliceCommit = fields[0]
+				syncErr = nil
+			} else {
+				syncErr = errors.Join(syncErr, ancestorErr)
+			}
+		} else {
+			syncErr = errors.Join(syncErr, readErr)
+		}
+	}
+	if syncErr != nil {
+		otel.Handle(syncErr)
+	}
+	outcome.branchUpdated = updated
+	if !updated {
+		outcome.passed = false
+		if outcome.finding == "" {
+			outcome.finding = "The checked slice could not move to the new base. Preserve your edits and check it again."
+		}
+	}
+	if outcome.passed {
+		outcome.proofDigest = computeSliceProofDigest(
+			attemptID, nextGen, slice.ServiceKey, outcome.sliceCommit, outcome.treeDigest, "transplant",
+		)
+	}
+	return outcome
+}

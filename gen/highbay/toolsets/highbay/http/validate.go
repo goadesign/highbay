@@ -575,6 +575,24 @@ func ValidateGetBuilderAssignmentResultTransport(body *GetBuilderAssignmentResul
 		}
 
 	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.SliceBranch != nil {
+		if utf8.RuneCountInString(*body.SliceBranch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.slice_branch", *body.SliceBranch, utf8.RuneCountInString(*body.SliceBranch), 1, true))
+		}
+	}
+	if body.BaseGeneration != nil {
+		if *body.BaseGeneration < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.base_generation", *body.BaseGeneration, 0, true))
+		}
+	}
+	if body.AssembledCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
 	return
 }
 
@@ -2276,6 +2294,24 @@ func ValidateBuilderAssignmentTransport(body *BuilderAssignmentTransport) (err e
 			}
 		}
 
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.SliceBranch != nil {
+		if utf8.RuneCountInString(*body.SliceBranch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.slice_branch", *body.SliceBranch, utf8.RuneCountInString(*body.SliceBranch), 1, true))
+		}
+	}
+	if body.BaseGeneration != nil {
+		if *body.BaseGeneration < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.base_generation", *body.BaseGeneration, 0, true))
+		}
+	}
+	if body.AssembledCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }
