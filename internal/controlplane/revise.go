@@ -84,8 +84,13 @@ func (c *ControlPlane) ReviseChange(
 	}
 
 	snapshot := refreshedSnapshot{
-		designSource: latest.designSource, stories: cloneStorySummaries(latest.stories),
-		architecture: latest.architecture, goMod: latest.goMod, madeFrom: latest.madeFrom,
+		designSource: latest.designSource,
+		designDeps:   latest.designDeps,
+		stories:      cloneStorySummaries(latest.stories),
+		architecture: latest.architecture,
+		systemEval:   latest.systemEval,
+		goMod:        latest.goMod,
+		madeFrom:     latest.madeFrom,
 	}
 	if p.StoryRefreshOpID != nil {
 		snapshot, err = c.adoptStoryRefresh(principal, *p.StoryRefreshOpID)
@@ -131,7 +136,7 @@ func (c *ControlPlane) ReviseChange(
 		PreservedBehaviors: preserved,
 		Stories:            storySummaryItemsOrNil(snapshot.stories),
 	}
-	rev, err := computeCanonicalRevision(revised, principal.ID, snapshot.designSource)
+	rev, err := computeCanonicalRevisionWithDeps(revised, principal.ID, snapshot.designSource, snapshot.designDeps)
 	if err != nil {
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1SafeFaultSummary(true, cp1FaultRevision)))
 		span.RecordError(err)
@@ -143,8 +148,14 @@ func (c *ControlPlane) ReviseChange(
 	// Phase 3: save under the write lock only if no other request changed the
 	// change since Phase 1.
 	next := storedRevision{
-		card: revised, designSource: snapshot.designSource, stories: snapshot.stories,
-		architecture: snapshot.architecture, goMod: snapshot.goMod, madeFrom: snapshot.madeFrom,
+		card:         revised,
+		designSource: snapshot.designSource,
+		designDeps:   snapshot.designDeps,
+		stories:      snapshot.stories,
+		architecture: snapshot.architecture,
+		systemEval:   snapshot.systemEval,
+		goMod:        snapshot.goMod,
+		madeFrom:     snapshot.madeFrom,
 	}
 	saved, err := c.saveRevision(span, principal, p, next)
 	if err != nil {
@@ -185,8 +196,18 @@ func (r storedChangeCard) latest() storedRevision {
 		return *r.proposed
 	}
 	return storedRevision{
-		card: r.card, designSource: r.designSource, stories: r.stories,
-		architecture: r.architecture, goMod: r.goMod, madeFrom: r.madeFrom,
+		card:                r.card,
+		designSource:        r.designSource,
+		designDeps:          r.designDeps,
+		stories:             r.stories,
+		architecture:        r.architecture,
+		systemEval:          r.systemEval,
+		goMod:               r.goMod,
+		madeFrom:            r.madeFrom,
+		skepticStatus:       r.skepticStatus,
+		skepticFindings:     r.skepticFindings,
+		decisionAnswers:     r.decisionAnswers,
+		verifiedTransitions: r.verifiedTransitions,
 	}
 }
 
@@ -268,32 +289,43 @@ func (c *ControlPlane) saveRevision(
 		// saved a newer module/history with the same hash after Phase 1, so
 		// omission preserves the complete latest group read under this lock.
 		latest := current.latest()
-		next.designSource, next.stories = latest.designSource, latest.stories
-		next.architecture, next.goMod, next.madeFrom = latest.architecture, latest.goMod, latest.madeFrom
+		next.designSource, next.designDeps, next.stories = latest.designSource, latest.designDeps, latest.stories
+		next.architecture, next.systemEval, next.goMod, next.madeFrom = latest.architecture, latest.systemEval, latest.goMod, latest.madeFrom
 		next.card.Stories = storySummaryItemsOrNil(next.stories)
 	}
 	if p.StoryRefreshOpID != nil {
 		if err := c.recordRefreshedSnapshot(span, refreshedSnapshot{
-			designSource: next.designSource, stories: next.stories, architecture: next.architecture,
+			designSource: next.designSource, designDeps: next.designDeps, stories: next.stories,
+			architecture: next.architecture, systemEval: next.systemEval,
 			goMod: next.goMod, madeFrom: next.madeFrom,
 		}); err != nil {
 			return storedChangeCard{}, err
 		}
 	}
-	// The answers the user chose on the revised revision are read under this
-	// lock, so an answer recorded while the guide was drafting still binds
-	// the revision: it must implement the ones the user is waiting for, keep
-	// accepting the others on the questions it keeps, and it starts with
-	// every answer that still fits.
-	revisedFrom := current.latest().card
+	priorRev := current.latest()
+	revisedFrom := priorRev.card
 	if err := checkRecordedAnswers(revisedFrom, current.answers, next.card.Ambiguities); err != nil {
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1RejectedAnalysisSummary(true)))
 		return storedChangeCard{}, genhighbay.MakeUnprocessable(fmt.Errorf("invalid analysis: %w", err))
 	}
+	applyRevisionStudioTransitions(priorRev, &next, p.StoryRefreshOpID != nil)
 	carried := carriedAnswers(revisedFrom, current.answers, next.card)
 	saved := storedChangeCard{
-		card: next.card, owner: principal.ID, designSource: next.designSource, stories: next.stories,
-		architecture: next.architecture, goMod: next.goMod, madeFrom: next.madeFrom, answers: carried,
+		card:                next.card,
+		owner:               principal.ID,
+		designSource:        next.designSource,
+		designDeps:          next.designDeps,
+		stories:             next.stories,
+		architecture:        next.architecture,
+		systemEval:          next.systemEval,
+		goMod:               next.goMod,
+		madeFrom:            next.madeFrom,
+		skepticStatus:       next.skepticStatus,
+		skepticFindings:     next.skepticFindings,
+		decisionAnswers:     next.decisionAnswers,
+		verifiedTransitions: next.verifiedTransitions,
+		diagramLayouts:      cloneRawMessageMap(current.diagramLayouts),
+		answers:             carried,
 	}
 	summary := "Revised Change Card (needs_confirmation)."
 	if current.card.Status == StatusConfirmed {
@@ -378,7 +410,7 @@ func proposedRevisionItem(record storedChangeCard) (*genhighbay.ProposedRevision
 	}
 	card := record.proposed.card
 	draftAnswers, pendingAnswers := record.answers.views(card.Ambiguities)
-	return &genhighbay.ProposedRevisionItem{
+	out := &genhighbay.ProposedRevisionItem{
 		Prompt:             card.Prompt,
 		RevisionNote:       card.RevisionNote,
 		Summary:            card.Summary,
@@ -390,7 +422,18 @@ func proposedRevisionItem(record storedChangeCard) (*genhighbay.ProposedRevision
 		DraftAnswers:       draftAnswers,
 		PendingAnswers:     pendingAnswers,
 		ChangedDesignFiles: changed,
-	}, nil
+	}
+	if record.proposed.skepticStatus != "" {
+		s := record.proposed.skepticStatus
+		out.SkepticStatus = &s
+	}
+	if len(record.proposed.skepticFindings) > 0 || record.proposed.skepticStatus != "" {
+		out.SkepticFindings = cloneSkepticFindings(record.proposed.skepticFindings)
+		if out.SkepticFindings == nil {
+			out.SkepticFindings = []*genhighbay.SkepticFindingItem{}
+		}
+	}
+	return out, nil
 }
 
 // changedDesignFiles returns, in path order, the design files that were

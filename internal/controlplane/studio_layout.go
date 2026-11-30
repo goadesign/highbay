@@ -1,0 +1,728 @@
+// This file owns C4 diagram layout persistence for System Studio: validating
+// ModelViewer ViewLayout JSON objects, saving per-view layouts onto a Change
+// Card or repository HEAD baseline_layout.json, writing baseline_layout.json
+// to diagram/layout.json in a clean Git working tree, and committing Change
+// Card diagram layouts into diagram/layout.json during MergeChange.
+package controlplane
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"math"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"syscall"
+	"time"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/modelsettings"
+)
+
+type (
+	// diagramLayoutPoint is one finite 2D coordinate inside a C4 ViewLayout.
+	diagramLayoutPoint struct {
+		// X is the horizontal canvas coordinate.
+		X *float64 `json:"x"`
+		// Y is the vertical canvas coordinate.
+		Y *float64 `json:"y"`
+	}
+)
+
+const (
+	// baselineLayoutFilename stores unwritten repository HEAD C4 view layouts
+	// inside the private cards directory.
+	baselineLayoutFilename = "baseline_layout.json"
+	// baselineLayoutTempFilename stages atomic writes to baselineLayoutFilename.
+	baselineLayoutTempFilename = "baseline_layout.json.tmp"
+	// diagramLayoutPath is the committed C4 layout file inside the repository.
+	diagramLayoutPath = "diagram/layout.json"
+	// diagramLayoutTempName stages atomic writes inside diagram/.
+	diagramLayoutTempName = ".highbay-layout-write.tmp"
+)
+
+// SaveDiagramLayout validates and persists a C4 ViewLayout JSON object for
+// p.ViewKey onto an owned Change Card (when p.ChangeID is set) or into
+// baseline_layout.json (when viewing repository HEAD).
+func (c *ControlPlane) SaveDiagramLayout(
+	ctx context.Context,
+	p *genhighbay.SaveDiagramLayoutPayload,
+) (*genhighbay.SaveDiagramLayoutResult, error) {
+	principal, ok := PrincipalFromContext(ctx)
+	if !ok {
+		return nil, errors.New("authenticated principal is required")
+	}
+	if err := genhighbay.ValidateSaveDiagramLayoutPayloadValue(p); err != nil {
+		return nil, genhighbay.MakeUnprocessable(err)
+	}
+	viewKey := strings.TrimSpace(p.ViewKey)
+	if viewKey == "" {
+		return nil, genhighbay.MakeUnprocessable(errors.New("view_key must not be blank"))
+	}
+	canonicalViewLayout, err := validateAndCanonicalizeViewLayout([]byte(p.ViewLayoutJSON))
+	if err != nil {
+		return nil, genhighbay.MakeUnprocessable(fmt.Errorf("invalid view_layout_json for view %q: %w", viewKey, err))
+	}
+
+	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.save_diagram_layout")
+	defer span.End()
+	span.SetAttributes(attribute.String("highbay.view_key", viewKey))
+
+	wsDir, _, _ := c.currentWorkspaceTarget()
+	var committedLayout map[string]json.RawMessage
+	if c.initPhase.Load() == nil {
+		repo, prefix, commit, commitErr := currentProjectCommit(ctx, wsDir)
+		if commitErr != nil {
+			return nil, commitErr
+		}
+		var layoutErr error
+		committedLayout, layoutErr = c.readCommittedOrWorkspaceDiagramLayout(ctx, wsDir, repo, prefix, commit)
+		if layoutErr != nil {
+			return nil, layoutErr
+		}
+	}
+
+	if p.ChangeID != nil {
+		changeID := *p.ChangeID
+		span.SetAttributes(attribute.String("highbay.change_id", changeID))
+
+		c.mu.Lock()
+		record, exists, loadErr := c.cards.load(changeID)
+		if loadErr != nil {
+			c.mu.Unlock()
+			span.RecordError(loadErr)
+			span.SetStatus(codes.Error, "load change card")
+			return nil, loadErr
+		}
+		if !exists {
+			c.mu.Unlock()
+			return nil, genhighbay.MakeNotFound(fmt.Errorf("unknown change_id %q", changeID))
+		}
+		if record.owner != principal.ID {
+			c.mu.Unlock()
+			return nil, genhighbay.MakeForbidden(fmt.Errorf("principal %q is not the owner of change_id %q", principal.ID, changeID))
+		}
+		if record.diagramLayouts == nil {
+			record.diagramLayouts = make(map[string]json.RawMessage, 1)
+		}
+		record.diagramLayouts[viewKey] = canonicalViewLayout
+		if saveErr := c.cards.save(record); saveErr != nil {
+			c.mu.Unlock()
+			span.RecordError(saveErr)
+			span.SetStatus(codes.Error, "save change card layout")
+			return nil, saveErr
+		}
+		savedLayouts := cloneRawMessageMap(record.diagramLayouts)
+		c.mu.Unlock()
+
+		merged, marshalErr := marshalMergedLayout(committedLayout, savedLayouts)
+		if marshalErr != nil {
+			return nil, marshalErr
+		}
+		return &genhighbay.SaveDiagramLayoutResult{
+			LayoutJSON:          merged,
+			BaselineLayoutDirty: false,
+		}, nil
+	}
+
+	if _, err := c.ownedTeam(ctx); err != nil {
+		return nil, err
+	}
+	c.mu.Lock()
+	baseline, err := c.loadBaselineLayoutMapLocked()
+	if err != nil {
+		c.mu.Unlock()
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "load baseline layout")
+		return nil, err
+	}
+	if baseline == nil {
+		baseline = make(map[string]json.RawMessage, 1)
+	}
+	baseline[viewKey] = canonicalViewLayout
+	if err := c.saveBaselineLayoutMapLocked(baseline); err != nil {
+		c.mu.Unlock()
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "save baseline layout")
+		return nil, err
+	}
+	savedBaseline := cloneRawMessageMap(baseline)
+	c.mu.Unlock()
+
+	merged, err := marshalMergedLayout(committedLayout, savedBaseline)
+	if err != nil {
+		return nil, err
+	}
+	return &genhighbay.SaveDiagramLayoutResult{
+		LayoutJSON:          merged,
+		BaselineLayoutDirty: true,
+	}, nil
+}
+
+// WriteBaselineLayout writes unwritten repository HEAD layouts from
+// baseline_layout.json into diagram/layout.json when the Git worktree is clean.
+func (c *ControlPlane) WriteBaselineLayout(ctx context.Context) (*genhighbay.WriteBaselineLayoutResult, error) {
+	if _, err := c.ownedTeam(ctx); err != nil {
+		return nil, err
+	}
+	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.write_baseline_layout")
+	defer span.End()
+
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
+	if c.serverCtx.Err() != nil {
+		return nil, genhighbay.MakeUnprocessable(errors.New("the control plane is shutting down"))
+	}
+	select {
+	case c.workingCopyTurn <- struct{}{}:
+	default:
+		return nil, genhighbay.MakeUnprocessable(errors.New("Highbay is currently updating the project working copy; try writing diagram/layout.json again when it finishes"))
+	}
+	defer func() { <-c.workingCopyTurn }()
+
+	c.mu.RLock()
+	initialBaseline, err := c.loadBaselineLayoutMapLocked()
+	c.mu.RUnlock()
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "load baseline layout")
+		return nil, err
+	}
+	if len(initialBaseline) == 0 {
+		return nil, genhighbay.MakeUnprocessable(errors.New("no unwritten baseline diagram layout changes exist"))
+	}
+
+	wsDir := c.activeWorkspaceDir
+	wsDev := c.boundWorkspaceDev
+	wsIno := c.boundWorkspaceIno
+
+	workCtx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
+	defer cancel()
+	repo, _, repoErr := resolveStarterRepo(workCtx, wsDir)
+	switch {
+	case errors.Is(repoErr, errNoRepository):
+		// Workspace has no Git repository yet; proceed with os.Root write.
+	case repoErr != nil:
+		return nil, genhighbay.MakeUnprocessable(repoErr)
+	default:
+		if err := checkMergeWorktree(workCtx, repo); err != nil {
+			return nil, err
+		}
+	}
+
+	_, project, err := openModuleRootWithIdentity(wsDir, wsDev, wsIno)
+	if err != nil {
+		return nil, genhighbay.MakeUnprocessable(err)
+	}
+	defer func() {
+		if closeErr := project.Close(); closeErr != nil {
+			span.RecordError(closeErr)
+		}
+	}()
+
+	existingLayout, err := readDiagramLayoutFromRoot(project)
+	if err != nil {
+		return nil, genhighbay.MakeUnprocessable(err)
+	}
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	baseline, err := c.loadBaselineLayoutMapLocked()
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "reload baseline layout")
+		return nil, err
+	}
+	if len(baseline) == 0 {
+		return nil, genhighbay.MakeUnprocessable(errors.New("no unwritten baseline diagram layout changes exist"))
+	}
+
+	if err := writeMergedDiagramLayoutToRoot(project, existingLayout, baseline); err != nil {
+		return nil, genhighbay.MakeUnprocessable(err)
+	}
+	if err := c.clearBaselineLayoutLocked(); err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "remove baseline layout staging file")
+		return nil, err
+	}
+	return &genhighbay.WriteBaselineLayoutResult{
+		Path:                diagramLayoutPath,
+		BaselineLayoutDirty: false,
+	}, nil
+}
+
+// validateAndCanonicalizeViewLayout validates one ModelViewer ViewLayout JSON
+// object (node {x, y} coordinates, "e-<key>" point arrays, and "e-<key>-deleted"
+// booleans) and returns its compact canonical JSON bytes.
+func validateAndCanonicalizeViewLayout(raw []byte) (json.RawMessage, error) {
+	entries, err := decodeStrictRawObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	normalized := make(map[string]any, len(entries))
+	for key, val := range entries {
+		if strings.TrimSpace(key) == "" {
+			return nil, errors.New("layout entry key must not be empty")
+		}
+		switch {
+		case strings.HasPrefix(key, "e-") && strings.HasSuffix(key, "-deleted"):
+			var deleted bool
+			if err := decodeStrictJSONValue(val, &deleted); err != nil {
+				return nil, fmt.Errorf("entry %q must be a boolean: %w", key, err)
+			}
+			normalized[key] = deleted
+		case strings.HasPrefix(key, "e-"):
+			var pts []diagramLayoutPoint
+			if err := decodeStrictJSONValue(val, &pts); err != nil {
+				return nil, fmt.Errorf("route %q must be an array of {x, y} points: %w", key, err)
+			}
+			cleanPts := make([]map[string]float64, len(pts))
+			for i, pt := range pts {
+				x, y, ptErr := validateFinitePoint(pt)
+				if ptErr != nil {
+					return nil, fmt.Errorf("route %q[%d]: %w", key, i, ptErr)
+				}
+				cleanPts[i] = map[string]float64{"x": x, "y": y}
+			}
+			normalized[key] = cleanPts
+		default:
+			var pt diagramLayoutPoint
+			if err := decodeStrictJSONValue(val, &pt); err != nil {
+				return nil, fmt.Errorf("element %q must be an {x, y} object: %w", key, err)
+			}
+			x, y, ptErr := validateFinitePoint(pt)
+			if ptErr != nil {
+				return nil, fmt.Errorf("element %q: %w", key, ptErr)
+			}
+			normalized[key] = map[string]float64{"x": x, "y": y}
+		}
+	}
+	encoded, err := json.Marshal(normalized)
+	if err != nil {
+		return nil, err
+	}
+	return json.RawMessage(encoded), nil
+}
+
+// decodeStrictRawObject strictly decodes raw as a top-level JSON object with no
+// trailing tokens.
+func decodeStrictRawObject(raw []byte) (map[string]json.RawMessage, error) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return nil, errors.New("expected a JSON object")
+	}
+	dec := json.NewDecoder(bytes.NewReader(trimmed))
+	var out map[string]json.RawMessage
+	if err := dec.Decode(&out); err != nil {
+		return nil, err
+	}
+	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		return nil, errors.New("unexpected trailing JSON data")
+	}
+	if out == nil {
+		return nil, errors.New("expected a non-null JSON object")
+	}
+	return out, nil
+}
+
+// decodeStrictJSONValue strictly decodes raw into dst with DisallowUnknownFields.
+func decodeStrictJSONValue(raw []byte, dst any) error {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(dst); err != nil {
+		return err
+	}
+	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		return errors.New("unexpected trailing JSON data")
+	}
+	return nil
+}
+
+// validateFinitePoint checks that pt specifies finite x and y coordinates.
+func validateFinitePoint(pt diagramLayoutPoint) (float64, float64, error) {
+	if pt.X == nil || pt.Y == nil {
+		return 0, 0, errors.New("x and y coordinates are required")
+	}
+	x, y := *pt.X, *pt.Y
+	if math.IsNaN(x) || math.IsInf(x, 0) || math.IsNaN(y) || math.IsInf(y, 0) {
+		return 0, 0, errors.New("x and y coordinates must be finite numbers")
+	}
+	return x, y, nil
+}
+
+// marshalMergedLayout merges override view layouts over base by view_key and
+// returns a serialized JSON object string.
+func marshalMergedLayout(base, override map[string]json.RawMessage) (string, error) {
+	if len(base) == 0 && len(override) == 0 {
+		return "{}", nil
+	}
+	merged := make(map[string]json.RawMessage, len(base)+len(override))
+	for k, v := range base {
+		merged[k] = slices.Clone(v)
+	}
+	for k, v := range override {
+		merged[k] = slices.Clone(v)
+	}
+	raw, err := json.Marshal(merged)
+	if err != nil {
+		return "", fmt.Errorf("encode diagram layout: %w", err)
+	}
+	return string(raw), nil
+}
+
+// marshalPrettyMergedLayout formats merged view layouts with 2-space indentation
+// and a trailing newline for committed diagram/layout.json files.
+func marshalPrettyMergedLayout(base, override map[string]json.RawMessage) ([]byte, error) {
+	merged := make(map[string]json.RawMessage, len(base)+len(override))
+	for k, v := range base {
+		merged[k] = v
+	}
+	for k, v := range override {
+		merged[k] = v
+	}
+	raw, err := json.MarshalIndent(merged, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("encode %s: %w", diagramLayoutPath, err)
+	}
+	return append(raw, '\n'), nil
+}
+
+// readDiagramLayoutFromRoot reads and parses diagram/layout.json inside project
+// without following symlinks, returning nil when absent.
+func readDiagramLayoutFromRoot(project *os.Root) (map[string]json.RawMessage, error) {
+	data, err := designeval.ReadRegularFile(project, diagramLayoutPath, maxLayoutFileBytes)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", diagramLayoutPath, err)
+	}
+	parsed, err := decodeStrictRawObject(data)
+	if err != nil {
+		return nil, fmt.Errorf("parse %s: %w", diagramLayoutPath, err)
+	}
+	return parsed, nil
+}
+
+// writeMergedDiagramLayoutToRoot merges overrides over existing by view_key and
+// atomically writes diagram/layout.json inside project using os.Root.
+func writeMergedDiagramLayoutToRoot(
+	project *os.Root,
+	existing, overrides map[string]json.RawMessage,
+) (retErr error) {
+	formatted, err := marshalPrettyMergedLayout(existing, overrides)
+	if err != nil {
+		return err
+	}
+	if info, statErr := project.Lstat("diagram"); statErr != nil {
+		if !errors.Is(statErr, fs.ErrNotExist) {
+			return fmt.Errorf("stat diagram directory: %w", statErr)
+		}
+		if mkErr := project.Mkdir("diagram", 0o755); mkErr != nil {
+			return fmt.Errorf("create diagram directory: %w", mkErr)
+		}
+	} else if !info.IsDir() {
+		return errors.New("diagram must be a regular directory, not a file or symbolic link")
+	}
+
+	dirRoot, err := openDraftFolder(project, "diagram")
+	if err != nil {
+		return err
+	}
+	defer func() {
+		retErr = errors.Join(retErr, dirRoot.Close())
+	}()
+	if rmErr := dirRoot.Remove(diagramLayoutTempName); rmErr != nil && !errors.Is(rmErr, fs.ErrNotExist) {
+		return fmt.Errorf("clean stale staging %s: %w", diagramLayoutPath, rmErr)
+	}
+	f, err := dirRoot.OpenFile(diagramLayoutTempName, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return fmt.Errorf("stage %s: %w", diagramLayoutPath, err)
+	}
+	_, writeErr := f.Write(formatted)
+	syncErr := f.Sync()
+	closeErr := f.Close()
+	if err := errors.Join(writeErr, syncErr, closeErr); err != nil {
+		return errors.Join(fmt.Errorf("write %s: %w", diagramLayoutPath, err), removeIfExistsInRoot(dirRoot, diagramLayoutTempName))
+	}
+	if err := dirRoot.Rename(diagramLayoutTempName, "layout.json"); err != nil {
+		return errors.Join(fmt.Errorf("publish %s: %w", diagramLayoutPath, err), removeIfExistsInRoot(dirRoot, diagramLayoutTempName))
+	}
+	return nil
+}
+
+// removeIfExistsInRoot removes name inside root, ignoring fs.ErrNotExist.
+func removeIfExistsInRoot(root *os.Root, name string) error {
+	err := root.Remove(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+// cloneRawMessageMap deep-copies a map of view_key to json.RawMessage.
+func cloneRawMessageMap(in map[string]json.RawMessage) map[string]json.RawMessage {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string]json.RawMessage, len(in))
+	for k, v := range in {
+		cp := make(json.RawMessage, len(v))
+		copy(cp, v)
+		out[k] = cp
+	}
+	return out
+}
+
+// diagramLayoutMatchesCommit reports whether diagram/layout.json at commit
+// already holds every view_key in diagramLayouts with identical canonical JSON.
+func diagramLayoutMatchesCommit(
+	ctx context.Context,
+	repo, commit, prefix string,
+	diagramLayouts map[string]json.RawMessage,
+) (bool, error) {
+	if len(diagramLayouts) == 0 {
+		return true, nil
+	}
+	raw, found, err := readGitBlob(ctx, repo, commit, prefix+diagramLayoutPath)
+	if err != nil || !found {
+		return false, err
+	}
+	existing, parseErr := decodeStrictRawObject(raw)
+	if parseErr != nil {
+		return false, nil
+	}
+	desired, marshalErr := marshalPrettyMergedLayout(existing, diagramLayouts)
+	if marshalErr != nil {
+		return false, marshalErr
+	}
+	return bytes.Equal(raw, desired), nil
+}
+
+// buildMergedLayoutCommit synthesizes a Git commit object parented at
+// parentCommit that merges overrides by view_key into diagram/layout.json
+// without touching the working tree until git merge fast-forwards onto it.
+func buildMergedLayoutCommit(
+	ctx context.Context,
+	repo, parentCommit, prefix, changeID string,
+	overrides map[string]json.RawMessage,
+) (commitOID string, changed bool, retErr error) {
+	if len(overrides) == 0 {
+		return "", false, nil
+	}
+	raw, found, err := readGitBlob(ctx, repo, parentCommit, prefix+diagramLayoutPath)
+	if err != nil {
+		return "", false, err
+	}
+	var existing map[string]json.RawMessage
+	if found {
+		existing, err = decodeStrictRawObject(raw)
+		if err != nil {
+			return "", false, fmt.Errorf("parse %s at %s: %w", diagramLayoutPath, parentCommit, err)
+		}
+	}
+	desired, err := marshalPrettyMergedLayout(existing, overrides)
+	if err != nil {
+		return "", false, err
+	}
+	if found && bytes.Equal(raw, desired) {
+		return "", false, nil
+	}
+
+	tmpDir, err := os.MkdirTemp("", "highbay-layout-index-*")
+	if err != nil {
+		return "", false, fmt.Errorf("create temporary Git index directory: %w", err)
+	}
+	defer func() {
+		retErr = errors.Join(retErr, os.RemoveAll(tmpDir))
+	}()
+	indexFile := filepath.Join(tmpDir, "index")
+
+	blobOID, err := runGitPlumbingWithStdin(ctx, repo, indexFile, desired, "hash-object", "-w", "--stdin")
+	if err != nil {
+		return "", false, err
+	}
+	if _, err := runGitPlumbingWithStdin(ctx, repo, indexFile, nil, "read-tree", parentCommit); err != nil {
+		return "", false, err
+	}
+	cacheSpec := fmt.Sprintf("100644,%s,%s", blobOID, prefix+diagramLayoutPath)
+	if _, err := runGitPlumbingWithStdin(ctx, repo, indexFile, nil, "update-index", "--add", "--cacheinfo", cacheSpec); err != nil {
+		return "", false, err
+	}
+	treeOID, err := runGitPlumbingWithStdin(ctx, repo, indexFile, nil, "write-tree")
+	if err != nil {
+		return "", false, err
+	}
+	commitOID, err = runGitPlumbingWithStdin(
+		ctx, repo, indexFile, nil,
+		"commit-tree", treeOID, "-p", parentCommit, "-m", "Save C4 diagram layout for "+changeID,
+	)
+	if err != nil {
+		return "", false, err
+	}
+	return commitOID, true, nil
+}
+
+// runGitPlumbingWithStdin executes a non-interactive Git plumbing command
+// against indexFile with sanitized environment variables.
+func runGitPlumbingWithStdin(
+	ctx context.Context,
+	repo, indexFile string,
+	stdinBytes []byte,
+	args ...string,
+) (string, error) {
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", repo, "--no-optional-locks", "--no-replace-objects", "--no-lazy-fetch"}, args...)...)
+	_, env := modelsettings.Split(cleanGitEnv())
+	cmd.Env = append(
+		env,
+		"GIT_INDEX_FILE="+indexFile,
+		"GIT_AUTHOR_NAME=Highbay",
+		"GIT_AUTHOR_EMAIL=highbay@example.com",
+		"GIT_COMMITTER_NAME=Highbay",
+		"GIT_COMMITTER_EMAIL=highbay@example.com",
+	)
+	cmd.WaitDelay = time.Second
+	if len(stdinBytes) > 0 {
+		cmd.Stdin = bytes.NewReader(stdinBytes)
+	}
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf("git %s: %w (%s)", args[0], err, strings.TrimSpace(string(out)))
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+// baselineLayoutVersionDigest returns the SHA-256 hex digest of
+// baseline_layout.json for ChangeList.Version, or "" when absent.
+func (c *ControlPlane) baselineLayoutVersionDigest() (string, error) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	m, err := c.loadBaselineLayoutMapLocked()
+	if err != nil || len(m) == 0 {
+		return "", err
+	}
+	raw, err := json.Marshal(m)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:]), nil
+}
+
+// loadBaselineLayoutMap loads <cards_dir>/baseline_layout.json under c.mu.RLock.
+func (c *ControlPlane) loadBaselineLayoutMap() (map[string]json.RawMessage, error) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.loadBaselineLayoutMapLocked()
+}
+
+// loadBaselineLayoutMapLocked reads <cards_dir>/baseline_layout.json while the
+// caller holds c.mu.
+func (c *ControlPlane) loadBaselineLayoutMapLocked() (map[string]json.RawMessage, error) {
+	if c.cards.lock == nil {
+		return nil, errCardsClosed
+	}
+	path := filepath.Join(c.cards.dir, baselineLayoutFilename)
+	raw, err := readCardRegularFileNoFollow(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", baselineLayoutFilename, err)
+	}
+	parsed, err := decodeStrictRawObject(raw)
+	if err != nil {
+		return nil, fmt.Errorf("decode %s: %w", baselineLayoutFilename, err)
+	}
+	return parsed, nil
+}
+
+// saveBaselineLayoutMapLocked atomically writes baseline to
+// <cards_dir>/baseline_layout.json while the caller holds c.mu.Lock.
+func (c *ControlPlane) saveBaselineLayoutMapLocked(baseline map[string]json.RawMessage) error {
+	if c.cards.lock == nil {
+		return errCardsClosed
+	}
+	raw, err := json.Marshal(baseline)
+	if err != nil {
+		return fmt.Errorf("encode %s: %w", baselineLayoutFilename, err)
+	}
+	tmpPath := filepath.Join(c.cards.dir, baselineLayoutTempFilename)
+	dstPath := filepath.Join(c.cards.dir, baselineLayoutFilename)
+	f, err := os.OpenFile(tmpPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC|syscall.O_NOFOLLOW, 0o600)
+	if err != nil {
+		return fmt.Errorf("open staging %s: %w", baselineLayoutFilename, err)
+	}
+	_, writeErr := f.Write(raw)
+	syncErr := f.Sync()
+	closeErr := f.Close()
+	if err := errors.Join(writeErr, syncErr, closeErr); err != nil {
+		return fmt.Errorf("write %s: %w", baselineLayoutFilename, err)
+	}
+	if err := os.Rename(tmpPath, dstPath); err != nil {
+		return fmt.Errorf("publish %s: %w", baselineLayoutFilename, err)
+	}
+	return syncDir(c.cards.dir)
+}
+
+// clearBaselineLayoutLocked removes <cards_dir>/baseline_layout.json once
+// written to diagram/layout.json while the caller holds c.mu.Lock.
+func (c *ControlPlane) clearBaselineLayoutLocked() error {
+	if c.cards.lock == nil {
+		return errCardsClosed
+	}
+	err := os.Remove(filepath.Join(c.cards.dir, baselineLayoutFilename))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return syncDir(c.cards.dir)
+}
+
+// readCommittedOrWorkspaceDiagramLayout reads diagram/layout.json from commit
+// when present, falling back to the bound workspace os.Root when uncommitted.
+func (c *ControlPlane) readCommittedOrWorkspaceDiagramLayout(
+	ctx context.Context,
+	wsDir, repo, prefix, commit string,
+) (layout map[string]json.RawMessage, retErr error) {
+	if commit != "" {
+		raw, found, err := readGitBlob(ctx, repo, commit, prefix+diagramLayoutPath)
+		if err != nil {
+			return nil, err
+		}
+		if found {
+			parsed, parseErr := decodeStrictRawObject(raw)
+			if parseErr != nil {
+				return nil, fmt.Errorf("parse committed %s: %w", diagramLayoutPath, parseErr)
+			}
+			return parsed, nil
+		}
+	}
+	_, wsDev, wsIno := c.currentWorkspaceTarget()
+	if wsDir == "" {
+		return nil, nil
+	}
+	_, project, err := openModuleRootWithIdentity(wsDir, wsDev, wsIno)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		retErr = errors.Join(retErr, project.Close())
+	}()
+	return readDiagramLayoutFromRoot(project)
+}

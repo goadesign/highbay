@@ -72,6 +72,19 @@ func ReadDraft(cleanDir string, root *os.Root) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	authoredExtra, _, err := designeval.ReadSystemDesignFromRoot(root)
+	if err != nil {
+		return nil, fmt.Errorf("draft %s: %w", cleanDir, err)
+	}
+	if design == nil && len(authoredExtra) > 0 {
+		design = make(map[string]string, len(authoredExtra))
+	}
+	for rel, content := range authoredExtra {
+		if strings.HasPrefix(rel, "design/") || hasVendorSegment(rel) {
+			continue
+		}
+		design[rel] = content
+	}
 	maps.Copy(files, design)
 	if err := designeval.ValidateUTF8Snapshot(files); err != nil {
 		return nil, fmt.Errorf("draft %s: %w", cleanDir, err)
@@ -85,13 +98,24 @@ func ReadDraft(cleanDir string, root *os.Root) (map[string]string, error) {
 	}
 	held := map[string]bool{}
 	for rel := range design {
-		held[path.Dir(rel)] = true
+		if strings.HasSuffix(rel, ".go") {
+			held[path.Dir(rel)] = true
+		}
 	}
 	// Every file is checked before refusing, so one refusal names every file
 	// and import the guide has to correct.
 	var problems []error
 	fset := token.NewFileSet()
 	for _, rel := range slices.Sorted(maps.Keys(design)) {
+		if strings.HasSuffix(rel, ".md") {
+			text, mdErr := Canonical(rel, design[rel])
+			if mdErr != nil {
+				problems = append(problems, mdErr)
+				continue
+			}
+			files[rel] = text
+			continue
+		}
 		file, text, err := parseCanonical(fset, filepath.Join(cleanDir, filepath.FromSlash(rel)), design[rel])
 		if err != nil {
 			problems = append(problems, err)
@@ -137,9 +161,14 @@ func importsNotHeld(fset *token.FileSet, file *ast.File, module string, held map
 		if !held[folder] {
 			problems = append(problems, fmt.Errorf(
 				"%s: imports %s, which the draft does not hold: of the project's packages, a design imports "+
-					"only those under design/, outside hidden, vendor and testdata folders and nested modules",
+					"only those under design/, services/*/design/ or diagram/, outside hidden, vendor and testdata folders and nested modules",
 				at, imported))
 		}
 	}
 	return problems
+}
+
+// hasVendorSegment reports whether cleanPath contains a "vendor" path segment.
+func hasVendorSegment(cleanPath string) bool {
+	return slices.Contains(strings.Split(cleanPath, "/"), "vendor")
 }

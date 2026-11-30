@@ -229,15 +229,31 @@ type (
 		owner string
 		// designSource is the Goa design source snapshot inspected at CP1.
 		designSource string
+		// designDeps maps each loaded design module to "<version_or_replace>#<sum>",
+		// bound into request_revision when non-empty.
+		designDeps map[string]string
 		// stories holds the evaluated domain Stories adopted for this revision,
 		// or nil when none were adopted.
 		stories []designeval.StorySummary
 		// architecture is the evaluated topology retained outside the revision hash.
 		architecture *savedArchitecture
+		// systemEval retains the evaluated 4-layer SystemEvaluation outside the revision hash.
+		systemEval *designeval.SystemEvaluation
 		// goMod is the module text evaluated with this revision.
 		goMod string
 		// madeFrom is this revision's immutable design provenance, absent on older cards.
 		madeFrom *madeFromSnapshot
+		// skepticStatus records the Skeptic review state of the revision in force.
+		skepticStatus string
+		// skepticFindings holds the server-owned Skeptic findings on the revision in force.
+		skepticFindings []*genhighbay.SkepticFindingItem
+		// decisionAnswers holds the revision-bound Studio Decision answers on the revision in force.
+		decisionAnswers []*genhighbay.DecisionAnswerStateItem
+		// verifiedTransitions holds chronological verified Decision transitions for supersession checks.
+		verifiedTransitions []designeval.VerifiedDecisionTransition
+		// diagramLayouts holds saved C4 ViewLayout JSON objects keyed by view_key,
+		// merged into diagram/layout.json at MergeChange.
+		diagramLayouts map[string]json.RawMessage
 		// savedAt is when the card store last wrote this card; zero for a
 		// record not yet saved. It is not part of request_revision.
 		savedAt time.Time
@@ -258,14 +274,26 @@ type (
 		card *genhighbay.ChangeCardResult
 		// designSource is the Goa design source the proposal was made from.
 		designSource string
+		// designDeps maps each loaded design module to "<version_or_replace>#<sum>".
+		designDeps map[string]string
 		// stories holds the proposal's evaluated domain Stories, or nil.
 		stories []designeval.StorySummary
 		// architecture is the evaluated topology retained outside the revision hash.
 		architecture *savedArchitecture
+		// systemEval retains the proposal's evaluated 4-layer SystemEvaluation.
+		systemEval *designeval.SystemEvaluation
 		// goMod is the module text evaluated with this revision.
 		goMod string
 		// madeFrom is this revision's immutable design provenance, absent on older cards.
 		madeFrom *madeFromSnapshot
+		// skepticStatus records the Skeptic review state of this proposed revision.
+		skepticStatus string
+		// skepticFindings holds the server-owned Skeptic findings on this proposed revision.
+		skepticFindings []*genhighbay.SkepticFindingItem
+		// decisionAnswers holds the revision-bound Studio Decision answers on this proposed revision.
+		decisionAnswers []*genhighbay.DecisionAnswerStateItem
+		// verifiedTransitions holds chronological verified Decision transitions up to this proposal.
+		verifiedTransitions []designeval.VerifiedDecisionTransition
 	}
 
 	// canonicalAnswerPair is a deterministic key/value entry for JSON hashing.
@@ -274,6 +302,15 @@ type (
 		ID string `json:"id"`
 		// Answer is the selected option value.
 		Answer string `json:"answer"`
+	}
+
+	// canonicalDepPair is a deterministic module/digest entry hashed into
+	// RequestRevision when a 4-layer revision binds transitive DesignDeps.
+	canonicalDepPair struct {
+		// Module is the Go module path loaded by the design packages.
+		Module string `json:"module"`
+		// Digest is "<effective_version_or_replace>#<go_sum_digest>".
+		Digest string `json:"digest"`
 	}
 
 	// canonicalCardRevision is the canonical JSON structure hashed to produce
@@ -290,6 +327,9 @@ type (
 		Prompt string `json:"prompt"`
 		// DesignSource is the Goa design source inspected at CP1.
 		DesignSource string `json:"design_source"`
+		// DesignDeps is the sorted slice of transitive design dependency digests,
+		// omitted when empty so pre-cutover fixtures retain exact digests.
+		DesignDeps []canonicalDepPair `json:"design_deps,omitempty"`
 		// Stories is the ordered slice of evaluated domain Stories adopted for
 		// this revision.
 		Stories []designeval.StorySummary `json:"stories"`
@@ -878,6 +918,10 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		return nil, genhighbay.MakeUnprocessable(fmt.Errorf("invalid analysis: %w", err))
 	}
 	status := StatusNeedsConfirmation
+	var skepticStatus string
+	if snapshot.systemEval != nil {
+		skepticStatus = "pending"
+	}
 
 	card := &genhighbay.ChangeCardResult{
 		ChangeID:           p.ChangeID,
@@ -889,7 +933,12 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		PreservedBehaviors: preserved,
 		Stories:            storySummaryItemsOrNil(snapshot.stories),
 	}
-	rev, err := computeCanonicalRevision(card, principal.ID, snapshot.designSource)
+	if skepticStatus != "" {
+		s := skepticStatus
+		card.SkepticStatus = &s
+		card.SkepticFindings = []*genhighbay.SkepticFindingItem{}
+	}
+	rev, err := computeCanonicalRevisionWithDeps(card, principal.ID, snapshot.designSource, snapshot.designDeps)
 	if err != nil {
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1SafeFaultSummary(false, cp1FaultRevision)))
 		span.RecordError(err)
@@ -921,11 +970,16 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		}
 	}
 	if err := c.cards.save(storedChangeCard{
-		card:         card,
-		owner:        principal.ID,
-		designSource: snapshot.designSource,
-		stories:      snapshot.stories,
-		architecture: snapshot.architecture, goMod: snapshot.goMod, madeFrom: snapshot.madeFrom,
+		card:          card,
+		owner:         principal.ID,
+		designSource:  snapshot.designSource,
+		designDeps:    snapshot.designDeps,
+		stories:       snapshot.stories,
+		architecture:  snapshot.architecture,
+		systemEval:    snapshot.systemEval,
+		goMod:         snapshot.goMod,
+		madeFrom:      snapshot.madeFrom,
+		skepticStatus: skepticStatus,
 	}); err != nil {
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1SafeFaultSummary(false, cp1FaultStorageSave)))
 		span.RecordError(err)
@@ -1166,8 +1220,19 @@ func StrictJSONRequestDecoder(r *http.Request) goahttp.Decoder {
 
 // computeCanonicalRevision computes a collision-free SHA-256 hex digest over
 // the canonical JSON encoding of the ChangeCardResult, its owner principal, and
-// its inspected design source.
+// its inspected design source without transitive DesignDeps.
 func computeCanonicalRevision(card *genhighbay.ChangeCardResult, owner, designSource string) (string, error) {
+	return computeCanonicalRevisionWithDeps(card, owner, designSource, nil)
+}
+
+// computeCanonicalRevisionWithDeps computes a collision-free SHA-256 hex digest
+// over the canonical JSON encoding of card, owner, designSource, and (when
+// non-empty) key-sorted transitive DesignDeps.
+func computeCanonicalRevisionWithDeps(
+	card *genhighbay.ChangeCardResult,
+	owner, designSource string,
+	designDeps map[string]string,
+) (string, error) {
 	keys := make([]string, 0, len(card.Answers))
 	for k := range card.Answers {
 		keys = append(keys, k)
@@ -1180,6 +1245,21 @@ func computeCanonicalRevision(card *genhighbay.ChangeCardResult, owner, designSo
 			Answer: card.Answers[k],
 		})
 	}
+	var deps []canonicalDepPair
+	if len(designDeps) > 0 {
+		depKeys := make([]string, 0, len(designDeps))
+		for k := range designDeps {
+			depKeys = append(depKeys, k)
+		}
+		slices.Sort(depKeys)
+		deps = make([]canonicalDepPair, 0, len(depKeys))
+		for _, k := range depKeys {
+			deps = append(deps, canonicalDepPair{
+				Module: k,
+				Digest: designDeps[k],
+			})
+		}
+	}
 	var confirmedBy string
 	if card.ConfirmedBy != nil {
 		confirmedBy = *card.ConfirmedBy
@@ -1190,6 +1270,7 @@ func computeCanonicalRevision(card *genhighbay.ChangeCardResult, owner, designSo
 		Status:             card.Status,
 		Prompt:             card.Prompt,
 		DesignSource:       designSource,
+		DesignDeps:         deps,
 		Stories:            canonicalStorySummariesFromItems(card.Stories),
 		Summary:            card.Summary,
 		Ambiguities:        card.Ambiguities,
