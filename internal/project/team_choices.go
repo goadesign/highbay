@@ -95,11 +95,11 @@ func (s *Server) resolveChoices(
 	s.state.mu.Unlock()
 	choices := make(map[string]*genhighbay.RoleAgentChoice, len(roster))
 	seed := make(map[string]*genhighbay.RoleAgentChoice, len(roster)+2)
-	if guideSaved, ok := saved["guide"]; ok && guideSaved.Client != "" {
+	if guideClient := s.team.observed.attachedGuideClient(); guideClient != "" {
+		seed["guide"] = &genhighbay.RoleAgentChoice{Client: guideClient}
+	} else if guideSaved, ok := saved["guide"]; ok && guideSaved.Client != "" {
 		g := genhighbay.RoleAgentChoice(guideSaved)
 		seed["guide"] = &g
-	} else if guideClient := s.team.observed.attachedGuideClient(); guideClient != "" {
-		seed["guide"] = &genhighbay.RoleAgentChoice{Client: guideClient}
 	}
 	if builderSaved, ok := saved["builder"]; ok && builderSaved.Client != "" {
 		b := genhighbay.RoleAgentChoice(builderSaved)

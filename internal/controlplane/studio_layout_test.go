@@ -31,8 +31,13 @@ type (
 		once sync.Once
 		// entries holds the committed repository files copied into per-test temp dirs.
 		entries []cachedFixtureTreeEntry
-		// headSnap holds the evaluated GetStudioSnapshot for incidents_v2.
+		// headSnap holds the evaluated GetStudioSnapshot for Day-1 incidents_v2.
 		headSnap *genhighbay.StudioSnapshotResult
+		// day2TraceTicks holds the evaluated TraceTicks for Day-2 incidents_v2
+		// (adding Example "sev2_cursor_pagination").
+		day2TraceTicks []*genhighbay.TraceTickItem
+		// day2StoriesSource holds the Day-2 design/stories/incidents.go text.
+		day2StoriesSource string
 		// err records any setup failure during one-time construction.
 		err error
 	}
@@ -249,6 +254,58 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 		WaiveSkeptic:    true,
 	})
 	require.ErrorContains(t, err, day2Snap.Agreement.Blockers[0].Message)
+
+	// When committed HEAD has an uncompilable 4-layer design, ProposeChange from
+	// a repaired draft evaluation still succeeds without aborting on HEAD's baseline.
+	require.NoError(t, os.WriteFile(
+		filepath.Join(repoDir, "design", "stories", "incidents.go"),
+		[]byte("package stories\nvar _ = BrokenSymbol\n"),
+		0o600,
+	))
+	productionBuildGit(t, repoDir, "add", "design/stories/incidents.go")
+	productionBuildGit(t, repoDir, "commit", "-m", "Simulate broken 4-layer HEAD")
+	// Refresh draft provenance on the broken HEAD commit via UpdateDraft after
+	// fixing the file in .highbay-draft, or directly inspect loadMadeFrom after UpdateDraft.
+	_, err = cp.UpdateDraft(guideCtx)
+	require.NoError(t, err)
+	brokenHeadList, hasBrokenList, err := cp.cards.loadMadeFrom()
+	require.NoError(t, err)
+	require.True(t, hasBrokenList)
+	opRepair := "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+	cp.storyRefreshMu.Lock()
+	cp.storyRefreshes[storyRefreshKey{owner: studioOwner, workspaceDir: wsDir, workspaceDev: wsDev, workspaceIno: wsIno}] = &storyRefreshOp{
+		id:             opRepair,
+		state:          storyRefreshStateSucceeded,
+		evalOutcome:    day2Eval.Outcome,
+		snapshotDigest: strings.Repeat("b", 64),
+		designSource:   encodedDay2,
+		designDeps:     map[string]string{"goa.design/goa/v3": "v3.26.2#h1:test"},
+		architecture: &savedArchitecture{
+			DesignDigest:  strings.Repeat("b", 64),
+			SystemName:    "incidents",
+			Containers:    []*genhighbay.C4ContainerItem{},
+			Edges:         []*genhighbay.C4EdgeItem{},
+			AgentPolicies: []*genhighbay.AgentPolicyItem{},
+			Tools:         []*genhighbay.ToolContractItem{},
+		},
+		systemEval: day2Eval,
+		goMod:      string(goModRaw),
+		listWrite:  brokenHeadList.Write,
+		madeFrom: &madeFromSnapshot{
+			Start:   brokenHeadList.Start,
+			Entries: brokenHeadList.Entries,
+		},
+	}
+	cp.storyRefreshMu.Unlock()
+
+	repairCard, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-repair-broken-head",
+		Prompt:           "Repair broken Story DSL at HEAD",
+		StoryRefreshOpID: &opRepair,
+		Analysis:         studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "chg-repair-broken-head", repairCard.ChangeID)
 }
 
 // TestWriteBaselineLayoutConcurrentAndUntrackedSafety verifies that
@@ -447,30 +504,12 @@ func TestStudioFixturesConformToGeneratedHTTPDecoders(t *testing.T) {
 		}
 	}
 	require.Len(t, jsonNames, 8)
-	updateFixtures := os.Getenv("HIGHBAY_UPDATE_STUDIO_FIXTURES") == "1"
 
 	for _, name := range jsonNames {
 		t.Run(name, func(t *testing.T) {
 			fixturePath := filepath.Join(fixturesDir, name)
 			raw, err := os.ReadFile(fixturePath)
 			require.NoError(t, err)
-			if updateFixtures && name != "1_empty_welcome.json" && name != "2_first_frame_story.json" {
-				var doc map[string]any
-				require.NoError(t, json.Unmarshal(raw, &doc))
-				studioMap, ok := doc["studio"].(map[string]any)
-				require.True(t, ok)
-				studioMap["model_json"] = liveSnap.ModelJSON
-				var liveStudioMap map[string]any
-				liveBytes, encErr := genhighbay.EncodeStudioSnapshotResult(liveSnap)
-				require.NoError(t, encErr)
-				require.NoError(t, json.Unmarshal(liveBytes, &liveStudioMap))
-				studioMap["trace_ticks"] = liveStudioMap["trace_ticks"]
-				updatedRaw, mErr := json.MarshalIndent(doc, "", "  ")
-				require.NoError(t, mErr)
-				updatedRaw = append(updatedRaw, '\n')
-				require.NoError(t, os.WriteFile(fixturePath, updatedRaw, 0o644))
-				raw = updatedRaw
-			}
 
 			var env studioFixtureEnvelope
 			require.NoError(t, json.Unmarshal(raw, &env))
@@ -481,9 +520,32 @@ func TestStudioFixturesConformToGeneratedHTTPDecoders(t *testing.T) {
 			if name == "1_empty_welcome.json" {
 				assert.Equal(t, "did_not_run", studio.SkepticStatus, "repository_head welcome fixture must use did_not_run")
 			}
-			if name != "1_empty_welcome.json" && name != "2_first_frame_story.json" {
+			if name == "8_verified_day2_diff.json" {
+				assert.Equal(t, liveSnap.ModelJSON, studio.ModelJSON, "day2 fixture model_json must match live EvaluateSystem(incidents_v2)")
+				assert.Equal(t, sharedIncidentsRepo.day2TraceTicks, studio.TraceTicks, "day2 fixture trace_ticks must match live Day-2 EvaluateSystem(incidents_v2)")
+				require.NotNil(t, studio.DesignDocs)
+				assert.Equal(t, sharedIncidentsRepo.day2StoriesSource, studio.DesignDocs.SourceFiles["design/stories/incidents.go"])
+			} else if name != "1_empty_welcome.json" && name != "2_first_frame_story.json" {
 				assert.Equal(t, liveSnap.ModelJSON, studio.ModelJSON, "fixture model_json must match live EvaluateSystem(incidents_v2)")
 				assert.Equal(t, liveSnap.TraceTicks, studio.TraceTicks, "fixture trace_ticks must match live EvaluateSystem(incidents_v2)")
+			}
+			if !studio.Stale {
+				tickExampleKeys := make(map[string]bool)
+				for _, tick := range studio.TraceTicks {
+					if tick != nil && tick.ExampleKey != nil {
+						tickExampleKeys[*tick.ExampleKey] = true
+					}
+				}
+				for _, flow := range studio.Flows {
+					if flow == nil || !flow.Complete {
+						continue
+					}
+					for _, ex := range flow.Examples {
+						if ex != nil {
+							assert.Truef(t, tickExampleKeys[ex.Key], "fixture %s flow %q example %q must have matching trace_ticks", name, flow.Key, ex.Key)
+						}
+					}
+				}
 			}
 			if studio.SubjectKind == "proposal" {
 				require.NotNil(t, studio.Agreement, "proposal fixtures must include server Agreement readiness")
@@ -616,6 +678,34 @@ func copyIncidentsRepo(t *testing.T) string {
 		}()
 		snapCtx := WithPrincipal(context.Background(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
 		sharedIncidentsRepo.headSnap, sharedIncidentsRepo.err = seedCP.GetStudioSnapshot(snapCtx, &genhighbay.GetStudioSnapshotPayload{})
+		if sharedIncidentsRepo.err != nil {
+			return
+		}
+		const day2ExampleBlock = "\n\t\tExample(\"sev2_cursor_pagination\", \"Day-2: Paginate >50 error spans via next_cursor without dropping release tags\", func() {\n" +
+			"\t\t\tInput(`POST /webhooks/alerts {\"service_slug\":\"checkout\",\"severity\":\"sev2\",\"symptom\":\"75 anomalous error spans\"}`)\n" +
+			"\t\t\tStepValue(\"agent_triages\", `read_error_spans(cursor=\"page_2\") -> 25 remaining spans inspected cleanly`)\n" +
+			"\t\t\tExpect(`All 75 spans paginated across 2 bounded windows before proposing rollback`)\n" +
+			"\t\t\tKind(\"deterministic\")\n" +
+			"\t\t})"
+		day2Authored := make(map[string]string, len(files))
+		for k, v := range files {
+			if k != "go.mod" && k != "go.sum" {
+				day2Authored[k] = v
+			}
+		}
+		origStories := day2Authored["design/stories/incidents.go"]
+		day2Stories := strings.TrimSuffix(origStories, "\t\t})\n\t})\n})\n") + "\t\t})" + day2ExampleBlock + "\n\t})\n})\n"
+		day2Authored["design/stories/incidents.go"] = day2Stories
+		sharedIncidentsRepo.day2StoriesSource = day2Stories
+		day2Eval, day2Err := seedCP.evaluator.EvaluateSystem(context.Background(), day2Authored, map[string]string{
+			"go.mod": tidied["go.mod"],
+			"go.sum": tidied["go.sum"],
+		})
+		if day2Err != nil {
+			sharedIncidentsRepo.err = day2Err
+			return
+		}
+		sharedIncidentsRepo.day2TraceTicks = day2Eval.TraceTicks
 	})
 	require.NoError(t, sharedIncidentsRepo.err)
 	dst := filepath.Join(t.TempDir(), "incidents")

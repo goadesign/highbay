@@ -25,7 +25,7 @@
           "expected_outcome": "All 75 spans paginated across 2 bounded windows before proposing rollback",
           "id": "check_01",
           "input_summary": "POST /webhooks/alerts {\"service_slug\":\"checkout\",\"severity\":\"sev2\",\"symptom\":\"75 anomalous error spans\"}",
-          "scenario": "Day-2: Paginate \u003e50 error spans via next_cursor without dropping release tags",
+          "scenario": "Day-2: Paginate >50 error spans via next_cursor without dropping release tags",
           "verification_kind": "deterministic"
         }
       ],
@@ -144,7 +144,7 @@
           "incidents",
           "error_spans"
         ],
-        "title": "Alert Ingestion \u0026 Live Timeline"
+        "title": "Alert Ingestion & Live Timeline"
       },
       {
         "container_key": "correlator",
@@ -240,7 +240,7 @@
       "source_files": {
         "design/design.go": "// Package design is the root Goa design package importing the three service\n// designs, Pulse stream/pool contracts, causal Stories, and C4 architecture model.\npackage design\n\nimport (\n\t_ \"example.com/incidents/design/stories\"\n\t_ \"example.com/incidents/diagram/model\"\n\t_ \"example.com/incidents/services/commander/design\"\n\t_ \"example.com/incidents/services/correlator/design\"\n\t_ \"example.com/incidents/services/intake/design\"\n\t. \"goa.design/goa/v3/dsl\"\n)\n\nvar _ = API(\"incidents\", func() {\n\tTitle(\"Incident Platform\")\n\tDescription(\"Multi-service live incident response and autonomous mitigation platform.\")\n})\n",
         "design/events.go": "// This file declares the Pulse event streams and consistent-hash worker pools\n// coordinating intake, correlator, and commander.\npackage design\n\nimport (\n\t\"example.com/incidents/design/shared\"\n\t\"github.com/goadesign/highbay/story/pulse\"\n\t. \"goa.design/goa/v3/dsl\"\n)\n\nvar _ = pulse.Stream(\"incident_events\", func() {\n\tDescription(\"Durable incident lifecycle stream consumed by correlator and live SSE timelines.\")\n\tpulse.MaxLen(10000)\n\tpulse.Event(\"incident.opened\", shared.IncidentOpenedEvent)\n\tpulse.Event(\"incident.correlated\", shared.IncidentCorrelatedEvent)\n\tpulse.Event(\"mitigation.completed\", shared.MitigationCompletedEvent)\n})\n\nvar _ = pulse.Pool(\"diagnostic_jobs\", func() {\n\tDescription(\"Consistent-hash worker pool running parallel deploy-diff and trace-anomaly jobs per incident.\")\n\tpulse.MaxQueuedJobs(256)\n\tpulse.RecoveryGrace(\"30s\")\n\tpulse.Job(\"diff_recent_deploy\", shared.DiagnosticJobPayload)\n\tpulse.Job(\"scan_trace_anomalies\", shared.DiagnosticJobPayload)\n})\n",
-        "design/stories/incidents.go": "// Package stories declares the causal domain flows, decisions, and concrete\n// examples for Live Incident Response \u0026 Autonomous Mitigation.\npackage stories\n\nimport . \"github.com/goadesign/highbay/story/dsl\"\n\nvar _ = Story(\"Live Incident Response\", func() {\n\tDescription(\"Ingests paging alerts, correlates deploy diffs and error spans in parallel, and gates autonomous canary rollbacks behind on-call confirmation.\")\n\n\tActor(\"alert_webhook\", \"Alert Webhook\", func() {\n\t\tDescription(\"Automated SLO burn-rate alert sender.\")\n\t})\n\tActor(\"oncall_engineer\", \"On-Call Engineer\", func() {\n\t\tDescription(\"Human responder who reviews evidence and confirms production rollbacks.\")\n\t})\n\n\tArea(\"alert_ingestion\", \"Alert Ingestion \u0026 Live Timeline\", func() {\n\t\tInContainer(\"intake\")\n\t\tOwnsState(\"incidents\", \"error_spans\")\n\t})\n\tArea(\"signal_correlation\", \"Signal Correlation\", func() {\n\t\tInContainer(\"correlator\")\n\t\tOwnsState(\"correlation_bundles\")\n\t})\n\tArea(\"autonomous_mitigation\", \"Autonomous Mitigation\", func() {\n\t\tInContainer(\"commander\")\n\t\tOwnsState(\"mitigation_runs\")\n\t})\n\n\tFlow(\"auto_triage_and_rollback\", \"Correlate alert spike and gate canary rollback\", func() {\n\t\tTrigger(\"webhook_arrives\", \"alert_webhook\", \"Paging webhook reports 5xx spike on checkout\", func() {\n\t\t\tInArea(\"alert_ingestion\")\n\t\t\tSees(\"SLO burn-rate alert payload\")\n\t\t\tCalls(\"intake\", \"ingest_alert\")\n\t\t})\n\n\t\tHappens(\"incident_opened\", \"Incident record opened and broadcast to incident_events\", func() {\n\t\t\tAfter(\"webhook_arrives\")\n\t\t\tInArea(\"alert_ingestion\")\n\t\t\tPublishes(\"incident_events\", \"incident.opened\")\n\t\t})\n\n\t\tHappens(\"jobs_dispatched\", \"Correlator fans out deploy-diff and trace-anomaly jobs\", func() {\n\t\t\tAfter(\"incident_opened\")\n\t\t\tInArea(\"signal_correlation\")\n\t\t\tDispatches(\"diagnostic_jobs\", \"diff_recent_deploy\")\n\t\t\tDispatches(\"diagnostic_jobs\", \"scan_trace_anomalies\")\n\t\t})\n\n\t\tReaction(\"diff_deploy_worker\", \"Worker diffs recent checkout canary deployment\", func() {\n\t\t\tWhen(\"jobs_dispatched\")\n\t\t\tInArea(\"signal_correlation\")\n\t\t\tProcesses(\"diagnostic_jobs\", \"diff_recent_deploy\")\n\t\t})\n\n\t\tReaction(\"scan_traces_worker\", \"Worker clusters anomalous error spans by release tag\", func() {\n\t\t\tWhen(\"jobs_dispatched\")\n\t\t\tInArea(\"signal_correlation\")\n\t\t\tProcesses(\"diagnostic_jobs\", \"scan_trace_anomalies\")\n\t\t})\n\n\t\tHappens(\"bundle_published\", \"Correlator publishes correlation bundle for suspect canary\", func() {\n\t\t\tAfter(\"diff_deploy_worker\", \"scan_traces_worker\")\n\t\t\tInArea(\"signal_correlation\")\n\t\t\tPublishes(\"incident_events\", \"incident.correlated\")\n\t\t})\n\n\t\tReaction(\"agent_triages\", \"Incident Commander inspects bounded error spans and proposes rollback\", func() {\n\t\t\tWhen(\"bundle_published\")\n\t\t\tInArea(\"autonomous_mitigation\")\n\t\t\tByAgent(\"incident-commander\")\n\t\t\tCalls(\"correlator\", \"get_correlation\")\n\t\t\tCalls(\"intake\", \"read_error_spans\")\n\t\t})\n\n\t\tReaction(\"execute_rollback\", \"Deploy controller rolls back suspect canary after responder confirmation\", func() {\n\t\t\tWhen(\"agent_triages\")\n\t\t\tInArea(\"autonomous_mitigation\")\n\t\t\tByAgent(\"incident-commander\")\n\t\t\tRequiresConfirmation()\n\t\t\tCalls(\"commander\", \"confirm_mitigation\")\n\t\t\tPublishes(\"incident_events\", \"mitigation.completed\")\n\t\t\tAsOutcome()\n\n\t\t\tDecision(\"rollback_gate\", \"Should canary rollback require human responder confirmation during Sev-1?\", func() {\n\t\t\t\tArchitectView(\"Require explicit responder confirmation so noisy telemetry spikes cannot trigger cascading rollbacks.\")\n\t\t\t\tAddressesFinding(\"finding_01\")\n\t\t\t\tOption(\"Always require on-call confirmation before rollback\", func() {\n\t\t\t\t\tNoStructuralChange()\n\t\t\t\t})\n\t\t\t\tDraftOption(\"Auto-rollback Sev-1 canaries under 5 minutes old\")\n\t\t\t})\n\t\t})\n\n\t\tBranch(\"responder_rejects_rollback\", func() {\n\t\t\tDescription(\"Responder rejects rollback and pins feature flag.\")\n\t\t\tHappens(\"rollback_rejected\", \"On-call engineer rejects rollback and keeps current release pinned\", func() {\n\t\t\t\tAfter(\"agent_triages\")\n\t\t\t\tInArea(\"autonomous_mitigation\")\n\t\t\t\tCalls(\"commander\", \"confirm_mitigation\")\n\t\t\t\tPublishes(\"incident_events\", \"mitigation.completed\")\n\t\t\t\tAsOutcome()\n\t\t\t})\n\t\t})\n\n\t\tExample(\"sev1_checkout_canary\", \"Sev-1 checkout 5xx spike after canary v2.14.0\", func() {\n\t\t\tInput(`POST /webhooks/alerts {\"service_slug\":\"checkout\",\"severity\":\"sev1\",\"symptom\":\"5xx rate 14.2%\"}`)\n\t\t\tStepValue(\"bundle_published\", `suspect_release=\"v2.14.0-canary\", error_rate_pct=14.2`)\n\t\t\tStepValue(\"agent_triages\", `read_error_spans(cursor=\"\") -\u003e 25 spans on v2.14.0-canary`)\n\t\t\tExpect(`Canary v2.14.0-canary rolled back after on-call confirmation; mitigation.completed published`)\n\t\t\tKind(\"deterministic\")\n\t\t})\n\t})\n})\n",
+        "design/stories/incidents.go": "// Package stories declares the causal domain flows, decisions, and concrete\n// examples for Live Incident Response & Autonomous Mitigation.\npackage stories\n\nimport . \"github.com/goadesign/highbay/story/dsl\"\n\nvar _ = Story(\"Live Incident Response\", func() {\n\tDescription(\"Ingests paging alerts, correlates deploy diffs and error spans in parallel, and gates autonomous canary rollbacks behind on-call confirmation.\")\n\n\tActor(\"alert_webhook\", \"Alert Webhook\", func() {\n\t\tDescription(\"Automated SLO burn-rate alert sender.\")\n\t})\n\tActor(\"oncall_engineer\", \"On-Call Engineer\", func() {\n\t\tDescription(\"Human responder who reviews evidence and confirms production rollbacks.\")\n\t})\n\n\tArea(\"alert_ingestion\", \"Alert Ingestion & Live Timeline\", func() {\n\t\tInContainer(\"intake\")\n\t\tOwnsState(\"incidents\", \"error_spans\")\n\t})\n\tArea(\"signal_correlation\", \"Signal Correlation\", func() {\n\t\tInContainer(\"correlator\")\n\t\tOwnsState(\"correlation_bundles\")\n\t})\n\tArea(\"autonomous_mitigation\", \"Autonomous Mitigation\", func() {\n\t\tInContainer(\"commander\")\n\t\tOwnsState(\"mitigation_runs\")\n\t})\n\n\tFlow(\"auto_triage_and_rollback\", \"Correlate alert spike and gate canary rollback\", func() {\n\t\tTrigger(\"webhook_arrives\", \"alert_webhook\", \"Paging webhook reports 5xx spike on checkout\", func() {\n\t\t\tInArea(\"alert_ingestion\")\n\t\t\tSees(\"SLO burn-rate alert payload\")\n\t\t\tCalls(\"intake\", \"ingest_alert\")\n\t\t})\n\n\t\tHappens(\"incident_opened\", \"Incident record opened and broadcast to incident_events\", func() {\n\t\t\tAfter(\"webhook_arrives\")\n\t\t\tInArea(\"alert_ingestion\")\n\t\t\tPublishes(\"incident_events\", \"incident.opened\")\n\t\t})\n\n\t\tHappens(\"jobs_dispatched\", \"Correlator fans out deploy-diff and trace-anomaly jobs\", func() {\n\t\t\tAfter(\"incident_opened\")\n\t\t\tInArea(\"signal_correlation\")\n\t\t\tDispatches(\"diagnostic_jobs\", \"diff_recent_deploy\")\n\t\t\tDispatches(\"diagnostic_jobs\", \"scan_trace_anomalies\")\n\t\t})\n\n\t\tReaction(\"diff_deploy_worker\", \"Worker diffs recent checkout canary deployment\", func() {\n\t\t\tWhen(\"jobs_dispatched\")\n\t\t\tInArea(\"signal_correlation\")\n\t\t\tProcesses(\"diagnostic_jobs\", \"diff_recent_deploy\")\n\t\t})\n\n\t\tReaction(\"scan_traces_worker\", \"Worker clusters anomalous error spans by release tag\", func() {\n\t\t\tWhen(\"jobs_dispatched\")\n\t\t\tInArea(\"signal_correlation\")\n\t\t\tProcesses(\"diagnostic_jobs\", \"scan_trace_anomalies\")\n\t\t})\n\n\t\tHappens(\"bundle_published\", \"Correlator publishes correlation bundle for suspect canary\", func() {\n\t\t\tAfter(\"diff_deploy_worker\", \"scan_traces_worker\")\n\t\t\tInArea(\"signal_correlation\")\n\t\t\tPublishes(\"incident_events\", \"incident.correlated\")\n\t\t})\n\n\t\tReaction(\"agent_triages\", \"Incident Commander inspects bounded error spans and proposes rollback\", func() {\n\t\t\tWhen(\"bundle_published\")\n\t\t\tInArea(\"autonomous_mitigation\")\n\t\t\tByAgent(\"incident-commander\")\n\t\t\tCalls(\"correlator\", \"get_correlation\")\n\t\t\tCalls(\"intake\", \"read_error_spans\")\n\t\t})\n\n\t\tReaction(\"execute_rollback\", \"Deploy controller rolls back suspect canary after responder confirmation\", func() {\n\t\t\tWhen(\"agent_triages\")\n\t\t\tInArea(\"autonomous_mitigation\")\n\t\t\tByAgent(\"incident-commander\")\n\t\t\tRequiresConfirmation()\n\t\t\tCalls(\"commander\", \"confirm_mitigation\")\n\t\t\tPublishes(\"incident_events\", \"mitigation.completed\")\n\t\t\tAsOutcome()\n\n\t\t\tDecision(\"rollback_gate\", \"Should canary rollback require human responder confirmation during Sev-1?\", func() {\n\t\t\t\tArchitectView(\"Require explicit responder confirmation so noisy telemetry spikes cannot trigger cascading rollbacks.\")\n\t\t\t\tAddressesFinding(\"finding_01\")\n\t\t\t\tOption(\"Always require on-call confirmation before rollback\", func() {\n\t\t\t\t\tNoStructuralChange()\n\t\t\t\t})\n\t\t\t\tDraftOption(\"Auto-rollback Sev-1 canaries under 5 minutes old\")\n\t\t\t})\n\t\t})\n\n\t\tBranch(\"responder_rejects_rollback\", func() {\n\t\t\tDescription(\"Responder rejects rollback and pins feature flag.\")\n\t\t\tHappens(\"rollback_rejected\", \"On-call engineer rejects rollback and keeps current release pinned\", func() {\n\t\t\t\tAfter(\"agent_triages\")\n\t\t\t\tInArea(\"autonomous_mitigation\")\n\t\t\t\tCalls(\"commander\", \"confirm_mitigation\")\n\t\t\t\tPublishes(\"incident_events\", \"mitigation.completed\")\n\t\t\t\tAsOutcome()\n\t\t\t})\n\t\t})\n\n\t\tExample(\"sev1_checkout_canary\", \"Sev-1 checkout 5xx spike after canary v2.14.0\", func() {\n\t\t\tInput(`POST /webhooks/alerts {\"service_slug\":\"checkout\",\"severity\":\"sev1\",\"symptom\":\"5xx rate 14.2%\"}`)\n\t\t\tStepValue(\"bundle_published\", `suspect_release=\"v2.14.0-canary\", error_rate_pct=14.2`)\n\t\t\tStepValue(\"agent_triages\", `read_error_spans(cursor=\"\") -> 25 spans on v2.14.0-canary`)\n\t\t\tExpect(`Canary v2.14.0-canary rolled back after on-call confirmation; mitigation.completed published`)\n\t\t\tKind(\"deterministic\")\n\t\t})\n\t\tExample(\"sev2_cursor_pagination\", \"Day-2: Paginate >50 error spans via next_cursor without dropping release tags\", func() {\n\t\t\tInput(`POST /webhooks/alerts {\"service_slug\":\"checkout\",\"severity\":\"sev2\",\"symptom\":\"75 anomalous error spans\"}`)\n\t\t\tStepValue(\"agent_triages\", `read_error_spans(cursor=\"page_2\") -> 25 remaining spans inspected cleanly`)\n\t\t\tExpect(`All 75 spans paginated across 2 bounded windows before proposing rollback`)\n\t\t\tKind(\"deterministic\")\n\t\t})\n\t})\n})\n",
         "diagram/model/model.go": "// Package model declares the C4 architecture topology of the Incident Platform.\npackage model\n\nimport (\n\tcommanderdesign \"example.com/incidents/services/commander/design\"\n\tcorrelatordesign \"example.com/incidents/services/correlator/design\"\n\tintakedesign \"example.com/incidents/services/intake/design\"\n\t. \"goa.design/model/dsl\"\n)\n\nvar _ = Design(\"Incident Platform\", \"AI-native live incident response and autonomous mitigation platform.\", func() {\n\tEnterprise(\"Operations\")\n\n\tDeployController := SoftwareSystem(\"Deploy Controller\", \"External deployment orchestrator that executes canary rollbacks.\", func() {\n\t\tExternal()\n\t})\n\n\tvar Intake, Correlator any\n\tPlatform := SoftwareSystem(\"Incident Platform\", \"Correlates alerts and coordinates confirmed mitigations.\", func() {\n\t\tCorrelator = Container(correlatordesign.CorrelatorService)\n\t\tIntake = Container(intakedesign.IntakeService, func() {\n\t\t\tUses(Correlator, \"Publishes incident.opened events\", \"Pulse Stream\")\n\t\t})\n\t\t_ = Container(commanderdesign.CommanderService, func() {\n\t\t\tUses(Correlator, \"Reads correlation bundles\", \"gRPC\")\n\t\t\tUses(Intake, \"Reads bounded error spans\", \"MCP\")\n\t\t\tUses(DeployController, \"Executes confirmed canary rollbacks\", \"HTTPS\")\n\t\t})\n\t})\n\n\tPerson(\"On-Call Engineer\", \"Reviews correlated telemetry and confirms production mitigations.\", func() {\n\t\tUses(\"Incident Platform/intake\", \"Streams live timeline and receives alerts\", \"HTTPS / SSE\")\n\t})\n\n\tViews(func() {\n\t\tSystemLandscapeView(\"landscape\", \"Incident Platform system context.\", func() {\n\t\t\tAddAll()\n\t\t})\n\t\tContainerView(Platform, \"containers\", \"Collaborating services inside the Incident Platform.\", func() {\n\t\t\tAddAll()\n\t\t})\n\t})\n})\n"
       }
     },
@@ -276,7 +276,7 @@
                     "detail": "deploy_controller",
                     "op": "adds_call",
                     "operation": "auto_rollback_canary",
-                    "summary": "Direct canary rollback call for canaries \u003c 5m old",
+                    "summary": "Direct canary rollback call for canaries < 5m old",
                     "target": "commander",
                     "transport": "http"
                   }
@@ -298,7 +298,7 @@
             "input": "POST /webhooks/alerts {\"service_slug\":\"checkout\",\"severity\":\"sev1\",\"symptom\":\"5xx rate 14.2%\"}",
             "key": "sev1_checkout_canary",
             "step_values": {
-              "agent_triages": "read_error_spans(cursor=\"\") -\u003e 25 spans on v2.14.0-canary",
+              "agent_triages": "read_error_spans(cursor=\"\") -> 25 spans on v2.14.0-canary",
               "bundle_published": "suspect_release=\"v2.14.0-canary\", error_rate_pct=14.2"
             },
             "title": "Sev-1 checkout 5xx spike after canary v2.14.0",
@@ -309,9 +309,9 @@
             "input": "POST /webhooks/alerts {\"service_slug\":\"checkout\",\"severity\":\"sev2\",\"symptom\":\"75 anomalous error spans\"}",
             "key": "sev2_cursor_pagination",
             "step_values": {
-              "agent_triages": "read_error_spans(cursor=\"page_2\") -\u003e 25 remaining spans inspected cleanly"
+              "agent_triages": "read_error_spans(cursor=\"page_2\") -> 25 remaining spans inspected cleanly"
             },
-            "title": "Day-2: Paginate \u003e50 error spans via next_cursor without dropping release tags",
+            "title": "Day-2: Paginate >50 error spans via next_cursor without dropping release tags",
             "verification_kind": "deterministic"
           }
         ],
@@ -1220,7 +1220,7 @@
             "contract_ref": "correlator.get_correlation, intake.read_error_spans",
             "step_key": "agent_triages",
             "unbound": false,
-            "value_summary": "read_error_spans(cursor=\"\") -\u003e 25 spans on v2.14.0-canary"
+            "value_summary": "read_error_spans(cursor=\"\") -> 25 spans on v2.14.0-canary"
           }
         ],
         "tick_index": 5
@@ -1360,7 +1360,7 @@
             "contract_ref": "correlator.get_correlation, intake.read_error_spans",
             "step_key": "agent_triages",
             "unbound": false,
-            "value_summary": "read_error_spans(cursor=\"\") -\u003e 25 spans on v2.14.0-canary"
+            "value_summary": "read_error_spans(cursor=\"\") -> 25 spans on v2.14.0-canary"
           }
         ],
         "tick_index": 5
@@ -1380,6 +1380,279 @@
             "step_key": "rollback_rejected",
             "unbound": false,
             "value_summary": "Canary v2.14.0-canary rolled back after on-call confirmation; mitigation.completed published"
+          }
+        ],
+        "tick_index": 6
+      },
+      {
+        "example_key": "sev2_cursor_pagination",
+        "flow_key": "auto_triage_and_rollback",
+        "steps": [
+          {
+            "area_key": "alert_ingestion",
+            "c4_edge_keys": [
+              "post_alert_webhook"
+            ],
+            "container_key": "intake",
+            "contract_ref": "intake.ingest_alert",
+            "step_key": "webhook_arrives",
+            "unbound": false,
+            "value_summary": "POST /webhooks/alerts {\"service_slug\":\"checkout\",\"severity\":\"sev2\",\"symptom\":\"75 anomalous error spans\"}"
+          }
+        ],
+        "tick_index": 0
+      },
+      {
+        "example_key": "sev2_cursor_pagination",
+        "flow_key": "auto_triage_and_rollback",
+        "steps": [
+          {
+            "area_key": "alert_ingestion",
+            "c4_edge_keys": [
+              "pub_incident_opened"
+            ],
+            "container_key": "intake",
+            "contract_ref": "incident_events.incident.opened",
+            "step_key": "incident_opened",
+            "unbound": false
+          }
+        ],
+        "tick_index": 1
+      },
+      {
+        "example_key": "sev2_cursor_pagination",
+        "flow_key": "auto_triage_and_rollback",
+        "steps": [
+          {
+            "area_key": "signal_correlation",
+            "c4_edge_keys": [
+              "pub_incident_correlated"
+            ],
+            "container_key": "correlator",
+            "contract_ref": "diagnostic_jobs.diff_recent_deploy, diagnostic_jobs.scan_trace_anomalies",
+            "step_key": "jobs_dispatched",
+            "unbound": false
+          }
+        ],
+        "tick_index": 2
+      },
+      {
+        "example_key": "sev2_cursor_pagination",
+        "flow_key": "auto_triage_and_rollback",
+        "steps": [
+          {
+            "area_key": "signal_correlation",
+            "c4_edge_keys": [
+              "pub_incident_correlated"
+            ],
+            "container_key": "correlator",
+            "contract_ref": "diagnostic_jobs.diff_recent_deploy",
+            "step_key": "diff_deploy_worker",
+            "unbound": false
+          },
+          {
+            "area_key": "signal_correlation",
+            "c4_edge_keys": [
+              "pub_incident_correlated"
+            ],
+            "container_key": "correlator",
+            "contract_ref": "diagnostic_jobs.scan_trace_anomalies",
+            "step_key": "scan_traces_worker",
+            "unbound": false
+          }
+        ],
+        "tick_index": 3
+      },
+      {
+        "example_key": "sev2_cursor_pagination",
+        "flow_key": "auto_triage_and_rollback",
+        "steps": [
+          {
+            "area_key": "signal_correlation",
+            "c4_edge_keys": [
+              "pub_incident_correlated"
+            ],
+            "container_key": "correlator",
+            "contract_ref": "incident_events.incident.correlated",
+            "step_key": "bundle_published",
+            "unbound": false
+          }
+        ],
+        "tick_index": 4
+      },
+      {
+        "example_key": "sev2_cursor_pagination",
+        "flow_key": "auto_triage_and_rollback",
+        "steps": [
+          {
+            "area_key": "autonomous_mitigation",
+            "c4_edge_keys": [
+              "read_correlation",
+              "read_spans_mcp"
+            ],
+            "container_key": "commander",
+            "contract_ref": "correlator.get_correlation, intake.read_error_spans",
+            "step_key": "agent_triages",
+            "unbound": false,
+            "value_summary": "read_error_spans(cursor=\"page_2\") -> 25 remaining spans inspected cleanly"
+          }
+        ],
+        "tick_index": 5
+      },
+      {
+        "example_key": "sev2_cursor_pagination",
+        "flow_key": "auto_triage_and_rollback",
+        "steps": [
+          {
+            "area_key": "autonomous_mitigation",
+            "c4_edge_keys": [
+              "pub_mitigation_completed"
+            ],
+            "container_key": "commander",
+            "contract_ref": "commander.confirm_mitigation, incident_events.mitigation.completed",
+            "step_key": "execute_rollback",
+            "unbound": false,
+            "value_summary": "All 75 spans paginated across 2 bounded windows before proposing rollback"
+          }
+        ],
+        "tick_index": 6
+      },
+      {
+        "branch_label": "responder_rejects_rollback",
+        "example_key": "sev2_cursor_pagination",
+        "flow_key": "auto_triage_and_rollback",
+        "steps": [
+          {
+            "area_key": "alert_ingestion",
+            "c4_edge_keys": [
+              "post_alert_webhook"
+            ],
+            "container_key": "intake",
+            "contract_ref": "intake.ingest_alert",
+            "step_key": "webhook_arrives",
+            "unbound": false,
+            "value_summary": "POST /webhooks/alerts {\"service_slug\":\"checkout\",\"severity\":\"sev2\",\"symptom\":\"75 anomalous error spans\"}"
+          }
+        ],
+        "tick_index": 0
+      },
+      {
+        "branch_label": "responder_rejects_rollback",
+        "example_key": "sev2_cursor_pagination",
+        "flow_key": "auto_triage_and_rollback",
+        "steps": [
+          {
+            "area_key": "alert_ingestion",
+            "c4_edge_keys": [
+              "pub_incident_opened"
+            ],
+            "container_key": "intake",
+            "contract_ref": "incident_events.incident.opened",
+            "step_key": "incident_opened",
+            "unbound": false
+          }
+        ],
+        "tick_index": 1
+      },
+      {
+        "branch_label": "responder_rejects_rollback",
+        "example_key": "sev2_cursor_pagination",
+        "flow_key": "auto_triage_and_rollback",
+        "steps": [
+          {
+            "area_key": "signal_correlation",
+            "c4_edge_keys": [
+              "pub_incident_correlated"
+            ],
+            "container_key": "correlator",
+            "contract_ref": "diagnostic_jobs.diff_recent_deploy, diagnostic_jobs.scan_trace_anomalies",
+            "step_key": "jobs_dispatched",
+            "unbound": false
+          }
+        ],
+        "tick_index": 2
+      },
+      {
+        "branch_label": "responder_rejects_rollback",
+        "example_key": "sev2_cursor_pagination",
+        "flow_key": "auto_triage_and_rollback",
+        "steps": [
+          {
+            "area_key": "signal_correlation",
+            "c4_edge_keys": [
+              "pub_incident_correlated"
+            ],
+            "container_key": "correlator",
+            "contract_ref": "diagnostic_jobs.diff_recent_deploy",
+            "step_key": "diff_deploy_worker",
+            "unbound": false
+          },
+          {
+            "area_key": "signal_correlation",
+            "c4_edge_keys": [
+              "pub_incident_correlated"
+            ],
+            "container_key": "correlator",
+            "contract_ref": "diagnostic_jobs.scan_trace_anomalies",
+            "step_key": "scan_traces_worker",
+            "unbound": false
+          }
+        ],
+        "tick_index": 3
+      },
+      {
+        "branch_label": "responder_rejects_rollback",
+        "example_key": "sev2_cursor_pagination",
+        "flow_key": "auto_triage_and_rollback",
+        "steps": [
+          {
+            "area_key": "signal_correlation",
+            "c4_edge_keys": [
+              "pub_incident_correlated"
+            ],
+            "container_key": "correlator",
+            "contract_ref": "incident_events.incident.correlated",
+            "step_key": "bundle_published",
+            "unbound": false
+          }
+        ],
+        "tick_index": 4
+      },
+      {
+        "branch_label": "responder_rejects_rollback",
+        "example_key": "sev2_cursor_pagination",
+        "flow_key": "auto_triage_and_rollback",
+        "steps": [
+          {
+            "area_key": "autonomous_mitigation",
+            "c4_edge_keys": [
+              "read_correlation",
+              "read_spans_mcp"
+            ],
+            "container_key": "commander",
+            "contract_ref": "correlator.get_correlation, intake.read_error_spans",
+            "step_key": "agent_triages",
+            "unbound": false,
+            "value_summary": "read_error_spans(cursor=\"page_2\") -> 25 remaining spans inspected cleanly"
+          }
+        ],
+        "tick_index": 5
+      },
+      {
+        "branch_label": "responder_rejects_rollback",
+        "example_key": "sev2_cursor_pagination",
+        "flow_key": "auto_triage_and_rollback",
+        "steps": [
+          {
+            "area_key": "autonomous_mitigation",
+            "c4_edge_keys": [
+              "pub_mitigation_completed"
+            ],
+            "container_key": "commander",
+            "contract_ref": "commander.confirm_mitigation, incident_events.mitigation.completed",
+            "step_key": "rollback_rejected",
+            "unbound": false,
+            "value_summary": "All 75 spans paginated across 2 bounded windows before proposing rollback"
           }
         ],
         "tick_index": 6

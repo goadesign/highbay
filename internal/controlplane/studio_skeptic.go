@@ -159,31 +159,44 @@ func linkSkepticFindingsToDecisions(
 
 // allTargetFingerprints computes deterministic SHA-256 JSON digests for every
 // addressable Flow, Step, Area, Service, Container, Decision, Stream, Pool, and
-// C4 Relationship key inside sysEval.
+// C4 Relationship key inside sysEval. When distinct Studio namespaces share a
+// bare identifier (for example Flow("intake") alongside Service("intake")),
+// allTargetFingerprints hashes their sorted kind-tagged digests together so a
+// modification in any namespace sharing that bare key marks earlier findings on
+// that key stale rather than letting a later namespace overwrite an earlier one.
 func allTargetFingerprints(sysEval *designeval.SystemEvaluation) map[string]string {
 	if sysEval == nil {
 		return nil
 	}
-	out := make(map[string]string)
+	entries := make(map[string][]string)
+	addEntry := func(key, kindTag, digest string) {
+		if key == "" || digest == "" {
+			return
+		}
+		entries[key] = append(entries[key], kindTag+":"+digest)
+	}
 	for _, area := range sysEval.Areas {
 		if area != nil && area.Key != "" {
-			out[area.Key] = jsonFingerprint(area)
+			fp := jsonFingerprint(area)
+			addEntry(area.Key, "area", fp)
+			addEntry("area:"+area.Key, "area", fp)
 		}
 	}
 	for _, flow := range sysEval.Flows {
 		if flow == nil || flow.Key == "" {
 			continue
 		}
-		out[flow.Key] = jsonFingerprint(flow)
+		flowFP := jsonFingerprint(flow)
+		addEntry(flow.Key, "flow", flowFP)
+		addEntry("flow:"+flow.Key, "flow", flowFP)
 		for _, step := range flow.Steps {
 			if step == nil || step.Key == "" {
 				continue
 			}
 			fp := jsonFingerprint(step)
-			if _, exists := out[step.Key]; !exists {
-				out[step.Key] = fp
-			}
-			out[flow.Key+"."+step.Key] = fp
+			addEntry(step.Key, "step/"+flow.Key, fp)
+			addEntry(flow.Key+"/"+step.Key, "step", fp)
+			addEntry(flow.Key+"."+step.Key, "step", fp)
 		}
 	}
 	for _, sc := range sysEval.ServiceContracts {
@@ -192,32 +205,41 @@ func allTargetFingerprints(sysEval *designeval.SystemEvaluation) map[string]stri
 		}
 		fp := jsonFingerprint(sc)
 		if sc.ServiceKey != "" {
-			out[sc.ServiceKey] = fp
+			addEntry(sc.ServiceKey, "service", fp)
+			addEntry("service:"+sc.ServiceKey, "service", fp)
 		}
 		if sc.ContainerKey != nil && *sc.ContainerKey != "" {
-			out[*sc.ContainerKey] = fp
+			addEntry(*sc.ContainerKey, "service_container/"+sc.ServiceKey, fp)
 		}
 	}
 	for key, cSnap := range sysEval.Structural.Containers {
 		if key != "" {
-			if _, exists := out[key]; !exists {
-				out[key] = jsonFingerprint(cSnap)
-			}
+			fp := jsonFingerprint(cSnap)
+			addEntry(key, "container", fp)
+			addEntry("container:"+key, "container", fp)
 		}
 	}
 	for _, dec := range sysEval.Decisions {
 		if dec != nil && dec.Key != "" {
-			out[dec.Key] = jsonFingerprint(dec)
+			fp := jsonFingerprint(dec)
+			addEntry(dec.Key, "decision/"+dec.FlowKey, fp)
+			if dec.FlowKey != "" {
+				addEntry(dec.FlowKey+"/"+dec.Key, "decision", fp)
+			}
 		}
 	}
 	for _, stream := range sysEval.PulseStreams {
 		if stream != nil && stream.Key != "" {
-			out[stream.Key] = jsonFingerprint(stream)
+			fp := jsonFingerprint(stream)
+			addEntry(stream.Key, "stream", fp)
+			addEntry("stream:"+stream.Key, "stream", fp)
 		}
 	}
 	for _, pool := range sysEval.PulsePools {
 		if pool != nil && pool.Key != "" {
-			out[pool.Key] = jsonFingerprint(pool)
+			fp := jsonFingerprint(pool)
+			addEntry(pool.Key, "pool", fp)
+			addEntry("pool:"+pool.Key, "pool", fp)
 		}
 	}
 	edgeLookups := make(map[string][]string)
@@ -230,7 +252,14 @@ func allTargetFingerprints(sysEval *designeval.SystemEvaluation) map[string]stri
 	}
 	for edgeKey, lookups := range edgeLookups {
 		slices.Sort(lookups)
-		out[edgeKey] = jsonFingerprint(lookups)
+		fp := jsonFingerprint(lookups)
+		addEntry(edgeKey, "edge", fp)
+		addEntry("edge:"+edgeKey, "edge", fp)
+	}
+	out := make(map[string]string, len(entries))
+	for key, list := range entries {
+		slices.Sort(list)
+		out[key] = jsonFingerprint(list)
 	}
 	return out
 }
@@ -378,12 +407,6 @@ func (c *ControlPlane) skepticReviewedStatus(ctx context.Context, owner string) 
 	snap, err := c.team.Service.ReadTeam(ctx)
 	if err == nil && snap != nil {
 		var guideClient, skepticClient string
-		if ch := snap.SavedChoices["guide"]; ch != nil {
-			guideClient = ch.Client
-		}
-		if ch := snap.SavedChoices["skeptic"]; ch != nil {
-			skepticClient = ch.Client
-		}
 		for _, role := range snap.Roles {
 			if role == nil || role.Choice == nil {
 				continue
@@ -393,6 +416,16 @@ func (c *ControlPlane) skepticReviewedStatus(ctx context.Context, owner string) 
 			}
 			if role.Role == "skeptic" && skepticClient == "" {
 				skepticClient = role.Choice.Client
+			}
+		}
+		if guideClient == "" {
+			if ch := snap.SavedChoices["guide"]; ch != nil {
+				guideClient = ch.Client
+			}
+		}
+		if skepticClient == "" {
+			if ch := snap.SavedChoices["skeptic"]; ch != nil {
+				skepticClient = ch.Client
 			}
 		}
 		if guideClient != "" && skepticClient != "" {

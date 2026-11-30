@@ -545,4 +545,50 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	assert.Equal(t, "needs_decision", replayRes.Findings[0].Status)
 	assert.False(t, replayRes.Findings[0].StaleTarget)
 	assert.Equal(t, cardR2.RequestRevision, replayRes.Findings[0].ReviewedRevision)
+
+	// Namespace collision: Flow("intake", ...) and Service("intake", ...) share
+	// bare key "intake". Revising ONLY Flow("intake") must still mark a late
+	// finding from the prior revision targeting "intake" as StaleTarget=true!
+	evalColl1 := baseStudioSystemEval()
+	evalColl1.Decisions = nil
+	evalColl1.Flows[0].Key = "intake"
+	opColl1 := seedStudioRefreshOp(t, cp, studioOwner, "44444444444444444444444444444445", "coll-1", evalColl1)
+	cardColl1, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-target-collision",
+		Prompt:           "Verify Flow and Service bare-key fingerprint accumulation",
+		StoryRefreshOpID: &opColl1,
+		Analysis:         studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+
+	evalColl2 := baseStudioSystemEval()
+	evalColl2.Decisions = nil
+	evalColl2.Flows[0].Key = "intake"
+	evalColl2.Flows[0].Title = "Updated intake flow title without touching Service(intake)"
+	opColl2 := seedStudioRefreshOp(t, cp, studioOwner, "55555555555555555555555555555556", "coll-2", evalColl2)
+	cardColl2, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+		ChangeID:         cardColl1.ChangeID,
+		RequestRevision:  cardColl1.RequestRevision,
+		Prompt:           "Verify Flow and Service bare-key fingerprint accumulation",
+		RevisionNote:     "Revised Flow(intake) only",
+		StoryRefreshOpID: &opColl2,
+		Analysis:         studioCP1RevisionAnalysis(cardColl1.Examples),
+	})
+	require.NoError(t, err)
+
+	collRes, err := cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID:         cardColl2.ChangeID,
+		ReviewedRevision: cardColl1.RequestRevision,
+		Findings: []*genhighbay.SkepticFindingInput{
+			{
+				TargetKey:   "intake",
+				Status:      "needs_decision",
+				Title:       "Intake flow retry ambiguity",
+				SkepticView: "Reviewed against Flow(intake) at R1 before R2 edited the flow.",
+			},
+		},
+	})
+	require.NoError(t, err)
+	require.Len(t, collRes.Findings, 1)
+	assert.True(t, collRes.Findings[0].StaleTarget, "editing Flow(intake) must mark bare 'intake' finding stale even when Service(intake) is unchanged")
 }

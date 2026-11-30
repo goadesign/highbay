@@ -601,7 +601,10 @@ func (c *ControlPlane) confirmLocked(
 			revDecOpts[rev] = opts
 		}
 	}
-	revOrder := recordRevisionOrder(record.revisionOrder, rev)
+	var revOrder []string
+	if base.systemEval != nil || len(record.revisionOrder) > 0 {
+		revOrder = recordRevisionOrder(record.revisionOrder, rev)
+	}
 	// Adopting empties the proposal slot; the adopted revision carries no
 	// approval, since the user has approved no result of it.
 	saved := storedChangeCard{
@@ -622,6 +625,7 @@ func (c *ControlPlane) confirmLocked(
 		revisionTargets:         revTargets,
 		revisionDecisionOptions: revDecOpts,
 		revisionOrder:           revOrder,
+		draftSeq:                base.draftSeq,
 		diagramLayouts:          cloneRawMessageMap(record.diagramLayouts),
 	}
 	if err := c.cards.save(saved); err != nil {

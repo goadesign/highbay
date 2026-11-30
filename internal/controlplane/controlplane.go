@@ -272,6 +272,8 @@ type (
 		// revisionOrder records saved request_revisions in chronological order so
 		// delayed Skeptic replays never overwrite newer revision findings.
 		revisionOrder []string
+		// draftSeq is the monotonic Architect draft sequence assigned on ProposeChange or ReviseChange.
+		draftSeq uint64
 		// diagramLayouts holds saved C4 ViewLayout JSON objects keyed by view_key,
 		// merged into diagram/layout.json at MergeChange.
 		diagramLayouts map[string]json.RawMessage
@@ -318,6 +320,8 @@ type (
 		pendingOptionChecks map[string]pendingDecisionOptionCheck
 		// verifiedTransitions holds chronological verified Decision transitions up to this proposal.
 		verifiedTransitions []designeval.VerifiedDecisionTransition
+		// draftSeq is the monotonic Architect draft sequence assigned on ReviseChange.
+		draftSeq uint64
 	}
 
 	// pendingDecisionOptionCheck records the exact OptionExpectation and
@@ -395,6 +399,8 @@ type (
 		mu sync.RWMutex
 		// cards saves pending and confirmed CP1 Change Cards by change_id.
 		cards *cardStore
+		// lastDraftSeq tracks the highest assigned Architect draft sequence under mu.
+		lastDraftSeq uint64
 		// answerSends admits one revise_answers message at a time, from the
 		// check of its answers through the posting of the message to the
 		// recording of the answers. Answers are therefore recorded in the
@@ -1028,7 +1034,9 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	var revTargets map[string]map[string]string
 	var revDecOpts map[string]map[string]string
 	var revOrder []string
+	var draftSeq uint64
 	if snapshot.systemEval != nil {
+		draftSeq = c.nextDraftSeqLocked()
 		revTargets = map[string]map[string]string{
 			rev: allTargetFingerprints(snapshot.systemEval),
 		}
@@ -1053,6 +1061,7 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		revisionTargets:         revTargets,
 		revisionDecisionOptions: revDecOpts,
 		revisionOrder:           revOrder,
+		draftSeq:                draftSeq,
 	}); err != nil {
 		unlockLocks()
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1SafeFaultSummary(false, cp1FaultStorageSave)))

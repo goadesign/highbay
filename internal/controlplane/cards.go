@@ -151,6 +151,9 @@ type (
 		RevisionDecisionOptions map[string]map[string]string `json:"revision_decision_options,omitempty"`
 		// RevisionOrder records saved request_revisions in chronological order.
 		RevisionOrder []string `json:"revision_order,omitempty"`
+		// DraftSeq is the monotonic Architect draft sequence assigned when this
+		// revision was proposed or revised from .highbay-draft.
+		DraftSeq uint64 `json:"draft_seq,omitempty"`
 		// DiagramLayouts maps C4 view_key to saved ViewLayout JSON objects.
 		DiagramLayouts map[string]json.RawMessage `json:"diagram_layouts,omitempty"`
 		// SavedAt is when save last wrote the file. It sits outside Card so
@@ -205,6 +208,9 @@ type (
 		PendingOptionChecks map[string]pendingDecisionOptionCheck `json:"pending_option_checks,omitempty"`
 		// VerifiedTransitions holds chronological verified Decision transitions up to this proposal.
 		VerifiedTransitions []designeval.VerifiedDecisionTransition `json:"verified_transitions,omitempty"`
+		// DraftSeq is the monotonic Architect draft sequence assigned when this
+		// proposal was revised from .highbay-draft.
+		DraftSeq uint64 `json:"draft_seq,omitempty"`
 	}
 )
 
@@ -351,6 +357,7 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 		revisionTargets:         cloneRevisionTargets(f.RevisionTargets),
 		revisionDecisionOptions: cloneRevisionTargets(f.RevisionDecisionOptions),
 		revisionOrder:           slices.Clone(f.RevisionOrder),
+		draftSeq:                f.DraftSeq,
 		diagramLayouts:          cloneRawMessageMap(f.DiagramLayouts),
 		savedAt:                 f.SavedAt,
 	}
@@ -393,6 +400,7 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 		decisionAnswers:     cloneDecisionAnswers(f.Proposed.DecisionAnswers),
 		pendingOptionChecks: maps.Clone(f.Proposed.PendingOptionChecks),
 		verifiedTransitions: slices.Clone(f.Proposed.VerifiedTransitions),
+		draftSeq:            f.Proposed.DraftSeq,
 	}
 	return withSavedAnswerDraft(label, record, f.AnswerDraft)
 }
@@ -513,6 +521,7 @@ func (s *cardStore) save(record storedChangeCard) error {
 		RevisionTargets:         cloneRevisionTargets(record.revisionTargets),
 		RevisionDecisionOptions: cloneRevisionTargets(record.revisionDecisionOptions),
 		RevisionOrder:           slices.Clone(record.revisionOrder),
+		DraftSeq:                record.draftSeq,
 		DiagramLayouts:          cloneRawMessageMap(record.diagramLayouts),
 		SavedAt:                 time.Now().UTC(),
 	}
@@ -531,6 +540,7 @@ func (s *cardStore) save(record storedChangeCard) error {
 			DecisionAnswers:     cloneDecisionAnswers(p.decisionAnswers),
 			PendingOptionChecks: maps.Clone(p.pendingOptionChecks),
 			VerifiedTransitions: slices.Clone(p.verifiedTransitions),
+			DraftSeq:            p.draftSeq,
 		}
 	}
 	if a := record.answers; a != nil {

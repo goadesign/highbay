@@ -587,11 +587,42 @@ func flowTouchesService(
 	return false
 }
 
-// isActiveWorkspaceProposal reports whether changeID is owner's most recently
-// saved unconfirmed or proposed Change Card in records, ensuring a failed
-// .highbay-draft refresh while drafting a newer card never contaminates an
-// older independent card.
+// isActiveWorkspaceProposal reports whether changeID is owner's active target
+// of .highbay-draft in records. When 4-layer Studio cards carry monotonic
+// draftSeq values (assigned exclusively on ProposeChange and ReviseChange, never
+// updated by Skeptic reviews, Decision answers, or layout saves), only the
+// unconfirmed proposal holding the maximum draftSeq across all of owner's cards
+// receives workspace refresh_story diagnostics.
 func isActiveWorkspaceProposal(records []storedChangeCard, owner, changeID string) bool {
+	var maxDraftSeq uint64
+	var targetDraftSeq uint64
+	var targetUnconfirmed bool
+	var foundTarget bool
+	for _, rec := range records {
+		if rec.owner != owner {
+			continue
+		}
+		maxDraftSeq = max(maxDraftSeq, rec.draftSeq)
+		if rec.proposed != nil {
+			maxDraftSeq = max(maxDraftSeq, rec.proposed.draftSeq)
+		}
+		if rec.card.ChangeID == changeID {
+			foundTarget = true
+			if rec.proposed != nil {
+				targetUnconfirmed = true
+				targetDraftSeq = rec.proposed.draftSeq
+			} else if rec.card.Status != StatusConfirmed {
+				targetUnconfirmed = true
+				targetDraftSeq = rec.draftSeq
+			}
+		}
+	}
+	if maxDraftSeq > 0 {
+		if !foundTarget {
+			return true
+		}
+		return targetUnconfirmed && targetDraftSeq == maxDraftSeq
+	}
 	var latestID string
 	var latestSaved storedChangeCard
 	for _, rec := range records {
@@ -607,6 +638,23 @@ func isActiveWorkspaceProposal(records []storedChangeCard, owner, changeID strin
 		}
 	}
 	return latestID == "" || latestID == changeID
+}
+
+// nextDraftSeqLocked returns the next monotonic Architect draft sequence number
+// for a 4-layer Studio proposal or revision. Callers hold c.mu.
+func (c *ControlPlane) nextDraftSeqLocked() uint64 {
+	if c.lastDraftSeq == 0 {
+		if records, err := c.cards.all(); err == nil {
+			for _, rec := range records {
+				c.lastDraftSeq = max(c.lastDraftSeq, rec.draftSeq)
+				if rec.proposed != nil {
+					c.lastDraftSeq = max(c.lastDraftSeq, rec.proposed.draftSeq)
+				}
+			}
+		}
+	}
+	c.lastDraftSeq++
+	return c.lastDraftSeq
 }
 
 // activeProposalOpState returns the bound workspace's Story refresh operation
@@ -637,8 +685,10 @@ func (c *ControlPlane) activeProposalOpStateLocked(
 }
 
 // evaluateProjectCommitBaseline evaluates the committed 4-layer system design
-// at commit once during ProposeChange, returning (nil, "", nil) when commit
-// holds no 4-layer Studio design and propagating actual Git or compiler errors.
+// at commit once during ProposeChange. It propagates actual Git, workspace, or
+// context errors, and returns (nil, "", nil) when commit lacks a compilable
+// 4-layer baseline (missing go.mod/go.sum or failing EvaluateSystem) so the
+// Architect can still propose a Change Card that repairs a broken HEAD.
 func (c *ControlPlane) evaluateProjectCommitBaseline(
 	ctx context.Context,
 	commit string,
@@ -668,20 +718,23 @@ func (c *ControlPlane) evaluateProjectCommitBaseline(
 	if err != nil {
 		return nil, "", err
 	}
-	if !hasMod {
-		return nil, "", nil
-	}
-	manifests := map[string]string{"go.mod": string(goModBytes)}
 	goSumBytes, hasSum, err := readGitBlob(ctx, repo, commit, prefix+"go.sum")
 	if err != nil {
 		return nil, "", err
 	}
-	if hasSum {
-		manifests["go.sum"] = string(goSumBytes)
+	if !hasMod || !hasSum {
+		return nil, "", nil
+	}
+	manifests := map[string]string{
+		"go.mod": string(goModBytes),
+		"go.sum": string(goSumBytes),
 	}
 	eval, err := c.evaluator.EvaluateSystem(ctx, authored, manifests)
 	if err != nil {
-		return nil, "", err
+		if ctx.Err() != nil {
+			return nil, "", ctx.Err()
+		}
+		return nil, "", nil
 	}
 	encodedAuthored, err := designSourceFromModuleSnapshot(authored)
 	if err != nil {

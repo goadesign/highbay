@@ -295,6 +295,56 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "confirmed", snapConfirmed.SubjectKind)
 	assert.Nil(t, snapConfirmed.Agreement, "agreement readiness must be omitted when subject_kind != proposal")
+
+	// Propose two independent cards A then B, fail workspace refresh_story while
+	// drafting B, and then submit a Skeptic review on A (updating A.SavedAt).
+	// B must remain blocked by the failed refresh while A becomes ready!
+	skepticCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "skeptic-1", Kind: CallerSkeptic})
+	evalClean := baseStudioSystemEval()
+	evalClean.Decisions = nil
+	opCardA := seedStudioRefreshOp(t, cp, studioOwner, "66666666666666666666666666666667", "card-a", evalClean)
+	cardA, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-draft-seq-a",
+		Prompt:           "Independent proposal A",
+		StoryRefreshOpID: &opCardA,
+		Analysis:         studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+
+	opCardB := seedStudioRefreshOp(t, cp, studioOwner, "77777777777777777777777777777778", "card-b", evalClean)
+	cardB, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-draft-seq-b",
+		Prompt:           "Newer active proposal B",
+		StoryRefreshOpID: &opCardB,
+		Analysis:         studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+
+	seedFailedStudioRefreshOp(t, cp, studioOwner, "88888888888888888888888888888889", "design/stories/incidents.go:42: broken draft B")
+	_, err = cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID:         cardA.ChangeID,
+		ReviewedRevision: cardA.RequestRevision,
+		Findings:         []*genhighbay.SkepticFindingInput{},
+	})
+	require.NoError(t, err)
+
+	snapA, err := cp.GetStudioSnapshot(userCtx, &genhighbay.GetStudioSnapshotPayload{ChangeID: &cardA.ChangeID})
+	require.NoError(t, err)
+	require.NotNil(t, snapA.Agreement)
+	assert.Equal(t, "ready", snapA.Agreement.State, "Skeptic review updating A.SavedAt must not transfer B's failed draft refresh onto A")
+
+	snapB, err := cp.GetStudioSnapshot(userCtx, &genhighbay.GetStudioSnapshotPayload{ChangeID: &cardB.ChangeID})
+	require.NoError(t, err)
+	require.NotNil(t, snapB.Agreement)
+	assert.Equal(t, "blocked", snapB.Agreement.State, "active draft target B must stay blocked by the failed workspace refresh")
+	_, err = cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+		ChangeID:        cardB.ChangeID,
+		RequestRevision: cardB.RequestRevision,
+		Answers:         map[string]string{},
+		Examples:        cardB.Examples,
+		WaiveSkeptic:    true,
+	})
+	require.ErrorContains(t, err, "broken draft B")
 }
 
 // seedStudioRefreshOp records a succeeded in-memory storyRefreshOp carrying sysEval.

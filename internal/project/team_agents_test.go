@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -507,9 +508,14 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		assert.Len(t, fakes.core.runs, 2)
 	})
 
-	t.Run("prefers distinct family when guide attached via AttachGuide without saved choice", func(t *testing.T) {
+	t.Run("prefers distinct family when guide attached via AttachGuide even over older saved choice", func(t *testing.T) {
 		server, fakes := teamServer(t)
 		fixtureAssignments(server, false)
+		server.state.mu.Lock()
+		server.state.Record.SavedChoices = map[string]roleChoice{
+			"guide": {Client: "codex", Program: "/bin/codex"},
+		}
+		server.state.mu.Unlock()
 
 		claudeClient := "claude"
 		_, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{
@@ -519,6 +525,8 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 
 		snapBefore, err := server.ReadTeam(t.Context())
 		require.NoError(t, err)
+		require.NotNil(t, snapBefore.SavedChoices["guide"])
+		assert.Equal(t, "codex", snapBefore.SavedChoices["guide"].Client, "saved guide preference must remain untouched")
 		var guideRole *genhighbay.TeamRoleState
 		for _, r := range snapBefore.Roles {
 			if r.Role == "guide" {
@@ -532,6 +540,14 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		require.NoError(t, server.EnsureSkeptic(t.Context()))
 		require.Len(t, fakes.core.runs, 1)
 		assert.Equal(t, "/bin/codex", fakes.core.runs[0].Argv[0], "attached claude guide must cause EnsureSkeptic to pick codex")
+
+		// Orphan skeptic-<id> directory for a removed project yields empty Record.ID without synthesizing project-<id>.
+		orphanDir := filepath.Join(filepath.Dir(server.state.Dir), "skeptic-"+strings.Repeat("b", 64), ".highbay-skeptic")
+		require.NoError(t, os.MkdirAll(orphanDir, 0o700))
+		orphanState, err := Discover(filepath.Dir(server.state.Dir), orphanDir)
+		require.NoError(t, err)
+		assert.Empty(t, orphanState.Record.ID)
+		assert.Empty(t, orphanState.Dir)
 	})
 
 	t.Run("falls back to sole installed family and posts unread review notice in Chorus", func(t *testing.T) {

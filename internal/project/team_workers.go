@@ -247,6 +247,22 @@ func sameBuild(a, b controlplane.BuildIdentity) bool {
 	return a.ChangeID == b.ChangeID && a.StartedAt.Equal(b.StartedAt)
 }
 
+// ensurePrivateSkepticFolder creates <root>/skeptic-<id>/.highbay-skeptic with
+// 0700 permissions and verifies both directories are private to this account.
+func ensurePrivateSkepticFolder(folder string) error {
+	parent := filepath.Dir(folder)
+	if err := os.MkdirAll(folder, 0o700); err != nil {
+		return &teamStateFailure{path: folder, dir: true, write: true, err: err}
+	}
+	if err := privateDirectory(parent); err != nil {
+		return &teamStateFailure{path: parent, dir: true, err: err}
+	}
+	if err := privateDirectory(folder); err != nil {
+		return &teamStateFailure{path: folder, dir: true, err: err}
+	}
+	return nil
+}
+
 // guide returns the registered guide, or the guide this project would
 // register: its handle is derived from the project, and it works in the
 // project folder.
@@ -505,22 +521,6 @@ func (s *Server) prepareWorkerTrust(
 		}
 		trace.SpanFromContext(ctx).AddEvent("team.worker_trust_failed")
 		return &controlplane.TeamPolicyRefusal{Kind: controlplane.PolicyConfigUnusable}
-	}
-	return nil
-}
-
-// ensurePrivateSkepticFolder creates <root>/skeptic-<id>/.highbay-skeptic with
-// 0700 permissions and verifies both directories are private to this account.
-func ensurePrivateSkepticFolder(folder string) error {
-	parent := filepath.Dir(folder)
-	if err := os.MkdirAll(folder, 0o700); err != nil {
-		return &teamStateFailure{path: folder, dir: true, write: true, err: err}
-	}
-	if err := privateDirectory(parent); err != nil {
-		return &teamStateFailure{path: parent, dir: true, err: err}
-	}
-	if err := privateDirectory(folder); err != nil {
-		return &teamStateFailure{path: folder, dir: true, err: err}
 	}
 	return nil
 }

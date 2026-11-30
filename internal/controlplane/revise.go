@@ -213,6 +213,7 @@ func (r storedChangeCard) latest() storedRevision {
 		decisionAnswers:     r.decisionAnswers,
 		pendingOptionChecks: maps.Clone(r.pendingOptionChecks),
 		verifiedTransitions: r.verifiedTransitions,
+		draftSeq:            r.draftSeq,
 	}
 }
 
@@ -324,6 +325,7 @@ func (c *ControlPlane) saveRevision(
 	revDecOpts := cloneRevisionTargets(current.revisionDecisionOptions)
 	var revOrder []string
 	if next.systemEval != nil {
+		next.draftSeq = c.nextDraftSeqLocked()
 		if revTargets == nil {
 			revTargets = make(map[string]map[string]string, 1)
 		}
@@ -359,6 +361,7 @@ func (c *ControlPlane) saveRevision(
 		revisionTargets:         revTargets,
 		revisionDecisionOptions: revDecOpts,
 		revisionOrder:           revOrder,
+		draftSeq:                next.draftSeq,
 		diagramLayouts:          cloneRawMessageMap(current.diagramLayouts),
 		answers:                 carried,
 	}

@@ -630,7 +630,7 @@ func discoverSkepticState(root, physical string) (*State, bool, error) {
 	if len(errs) > 0 {
 		return nil, false, errs[0]
 	}
-	return &State{Dir: filepath.Join(rootStored, "project-"+id)}, true, nil
+	return &State{}, true, nil
 }
 
 // validateRecord rejects missing or changed durable identity instead of silently creating another store.
