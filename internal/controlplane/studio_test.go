@@ -8,6 +8,7 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"maps"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -591,4 +592,92 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, collRes.Findings, 1)
 	assert.True(t, collRes.Findings[0].StaleTarget, "editing Flow(intake) must mark bare 'intake' finding stale even when Service(intake) is unchanged")
+
+	// C4 relationship transport switch (HTTP -> gRPC on the same caller/target/op
+	// and edge key) AND pure visual C4 relationships in ModelJSON must both mark
+	// prior findings targeting the changed edge StaleTarget=true!
+	edgeModelHTTP := `{"model":{"people":[{"id":"p1","key":"oncall","name":"On-Call","relationships":[{"id":"r_vis","key":"watch_ui","sourceId":"p1","destinationId":"c_in","description":"Views dashboard","technology":"HTTPS"}]}],"softwareSystems":[{"id":"s1","key":"platform","name":"Platform","containers":[{"id":"c_in","key":"intake","name":"Intake","serviceName":"intake"},{"id":"c_cmd","key":"commander","name":"Commander","serviceName":"commander","relationships":[{"id":"r_call","key":"read_intake","sourceId":"c_cmd","destinationId":"c_in","description":"Reads spans","technology":"HTTP","transport":"http","calls":["read_error_spans"]}]}]}]}}`
+	edgeModelGRPC := `{"model":{"people":[{"id":"p1","key":"oncall","name":"On-Call","relationships":[{"id":"r_vis","key":"watch_ui","sourceId":"p1","destinationId":"c_in","description":"Views dashboard","technology":"WSS"}]}],"softwareSystems":[{"id":"s1","key":"platform","name":"Platform","containers":[{"id":"c_in","key":"intake","name":"Intake","serviceName":"intake"},{"id":"c_cmd","key":"commander","name":"Commander","serviceName":"commander","relationships":[{"id":"r_call","key":"read_intake","sourceId":"c_cmd","destinationId":"c_in","description":"Reads spans","technology":"gRPC","transport":"grpc","calls":["read_error_spans"]}]}]}]}}`
+
+	evalEdge1 := baseStudioSystemEval()
+	evalEdge1.Decisions = nil
+	evalEdge1.ModelJSON = edgeModelHTTP
+	evalEdge1.Bindings.EdgeKeys = map[string][]string{
+		designeval.CallEdgeLookupKey("commander", "intake", "read_error_spans"): {"read_intake"},
+	}
+	evalEdge1.Structural.Calls[designeval.CallSnapKey("commander", "intake", "read_error_spans")] = designeval.CallSnap{
+		HTTP: "fp-http-v1",
+	}
+	opEdge1 := seedStudioRefreshOp(t, cp, studioOwner, "66666666666666666666666666666668", "edge-http", evalEdge1)
+	cardEdge1, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-edge-transport",
+		Prompt:           "Verify C4 edge transport and visual edge fingerprinting",
+		StoryRefreshOpID: &opEdge1,
+		Analysis:         studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+
+	// First check synthetic Bindings.EdgeKeys + Structural.Calls without ModelJSON (HTTP -> gRPC),
+	// AND visual edge change in ModelJSON on a third revision.
+	evalEdge2 := baseStudioSystemEval()
+	evalEdge2.Decisions = nil
+	evalEdge2.ModelJSON = edgeModelHTTP // identical ModelJSON except Structural.Calls switched HTTP->GRPC (synthetic probe case)
+	evalEdge2.Bindings.EdgeKeys = map[string][]string{
+		designeval.CallEdgeLookupKey("commander", "intake", "read_error_spans"): {"read_intake"},
+	}
+	evalEdge2.Structural.Calls[designeval.CallSnapKey("commander", "intake", "read_error_spans")] = designeval.CallSnap{
+		GRPC: "fp-grpc-v1",
+	}
+	opEdge2 := seedStudioRefreshOp(t, cp, studioOwner, "77777777777777777777777777777779", "edge-grpc-snap", evalEdge2)
+	cardEdge2, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+		ChangeID:         cardEdge1.ChangeID,
+		RequestRevision:  cardEdge1.RequestRevision,
+		Prompt:           "Verify C4 edge transport and visual edge fingerprinting",
+		RevisionNote:     "Switched read_intake transport to gRPC",
+		StoryRefreshOpID: &opEdge2,
+		Analysis:         studioCP1RevisionAnalysis(cardEdge1.Examples),
+	})
+	require.NoError(t, err)
+
+	edgeSnapRes, err := cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID:         cardEdge2.ChangeID,
+		ReviewedRevision: cardEdge1.RequestRevision,
+		Findings: []*genhighbay.SkepticFindingInput{
+			{
+				TargetKey:   "read_intake",
+				Status:      "needs_decision",
+				Title:       "HTTP bearer header missing on read_intake",
+				SkepticView: "HTTP call needs auth header.",
+			},
+			{
+				TargetKey:   "watch_ui",
+				Status:      "needs_decision",
+				Title:       "Browser session origin check on watch_ui",
+				SkepticView: "Visual C4 edge untouched between R1 and R2.",
+			},
+		},
+	})
+	require.NoError(t, err)
+	require.Len(t, edgeSnapRes.Findings, 2)
+	assert.True(t, edgeSnapRes.Findings[0].StaleTarget, "switching HTTP->gRPC on read_intake must mark HTTP finding stale")
+	assert.False(t, edgeSnapRes.Findings[1].StaleTarget, "untouched pure visual C4 edge watch_ui must carry forward active")
+
+	// Now revise watch_ui's technology (HTTPS -> WSS) in ModelJSON on R3 -> marks watch_ui stale!
+	evalEdge3 := baseStudioSystemEval()
+	evalEdge3.Decisions = nil
+	evalEdge3.ModelJSON = edgeModelGRPC
+	evalEdge3.Bindings.EdgeKeys = evalEdge2.Bindings.EdgeKeys
+	evalEdge3.Structural.Calls = maps.Clone(evalEdge2.Structural.Calls)
+	opEdge3 := seedStudioRefreshOp(t, cp, studioOwner, "8888888888888888888888888888888a", "edge-vis-wss", evalEdge3)
+	cardEdge3, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+		ChangeID:         cardEdge2.ChangeID,
+		RequestRevision:  cardEdge2.RequestRevision,
+		Prompt:           "Verify C4 edge transport and visual edge fingerprinting",
+		RevisionNote:     "Updated watch_ui technology to WSS",
+		StoryRefreshOpID: &opEdge3,
+		Analysis:         studioCP1RevisionAnalysis(cardEdge2.Examples),
+	})
+	require.NoError(t, err)
+	require.Len(t, cardEdge3.SkepticFindings, 2)
+	assert.True(t, cardEdge3.SkepticFindings[1].StaleTarget, "updating pure visual C4 edge watch_ui in ModelJSON must mark it stale")
 }

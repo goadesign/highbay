@@ -4,13 +4,17 @@
 package controlplane
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"reflect"
 	"slices"
 	"strconv"
 	"strings"
+
+	"goa.design/model/mdl"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
@@ -244,9 +248,10 @@ func allTargetFingerprints(sysEval *designeval.SystemEvaluation) map[string]stri
 	}
 	edgeLookups := make(map[string][]string)
 	for lookupKey, edgeKeys := range sysEval.Bindings.EdgeKeys {
+		enriched := enrichEdgeLookupWithCallSnap(lookupKey, sysEval.Structural.Calls)
 		for _, edgeKey := range edgeKeys {
 			if edgeKey != "" {
-				edgeLookups[edgeKey] = append(edgeLookups[edgeKey], lookupKey)
+				edgeLookups[edgeKey] = append(edgeLookups[edgeKey], enriched)
 			}
 		}
 	}
@@ -255,13 +260,169 @@ func allTargetFingerprints(sysEval *designeval.SystemEvaluation) map[string]stri
 		fp := jsonFingerprint(lookups)
 		addEntry(edgeKey, "edge", fp)
 		addEntry("edge:"+edgeKey, "edge", fp)
+		addEntry("relationship:"+edgeKey, "edge", fp)
 	}
+	addModelFingerprints(sysEval.ModelJSON, addEntry)
 	out := make(map[string]string, len(entries))
 	for key, list := range entries {
 		slices.Sort(list)
 		out[key] = jsonFingerprint(list)
 	}
 	return out
+}
+
+// enrichEdgeLookupWithCallSnap appends the Structural.Calls transport digest to
+// a "call:<caller>-><target>:<op>" Bindings.EdgeKeys lookup string so switching
+// an edge's protocol (for example HTTP -> gRPC) alters the edge's digest even
+// when caller, target, operation, and edge key stay identical.
+func enrichEdgeLookupWithCallSnap(lookupKey string, calls map[string]designeval.CallSnap) string {
+	afterCall, ok := strings.CutPrefix(lookupKey, "call:")
+	if !ok || len(calls) == 0 {
+		return lookupKey
+	}
+	callerEsc, rest, ok := strings.Cut(afterCall, "->")
+	if !ok {
+		return lookupKey
+	}
+	targetEsc, op, ok := strings.Cut(rest, ":")
+	if !ok {
+		return lookupKey
+	}
+	snap, exists := calls[callerEsc+"|"+targetEsc+"|"+op]
+	if !exists {
+		return lookupKey
+	}
+	return lookupKey + "#" + jsonFingerprint(snap)
+}
+
+// addModelFingerprints indexes every C4 Person, SoftwareSystem, Container,
+// Component, and Relationship (including pure visual C4 edges absent from
+// Bindings.EdgeKeys) from serialized ModelJSON into addEntry.
+func addModelFingerprints(modelJSON string, addEntry func(key, kindTag, digest string)) {
+	if strings.TrimSpace(modelJSON) == "" {
+		return
+	}
+	var design mdl.Design
+	if err := json.Unmarshal([]byte(modelJSON), &design); err != nil || design.Model == nil {
+		return
+	}
+	idToKey := make(map[string]string)
+	var allRels []*mdl.Relationship
+	for _, p := range design.Model.People {
+		if p == nil {
+			continue
+		}
+		key := cmp.Or(p.Key, p.ID)
+		idToKey[p.ID] = key
+		fp := jsonFingerprint(struct {
+			Name        string            `json:"name"`
+			Description string            `json:"description"`
+			Tags        string            `json:"tags"`
+			Properties  map[string]string `json:"properties"`
+		}{p.Name, p.Description, p.Tags, p.Properties})
+		addEntry(key, "c4_person", fp)
+		addEntry("person:"+key, "c4_person", fp)
+		allRels = append(allRels, p.Relationships...)
+	}
+	for _, sys := range design.Model.Systems {
+		if sys == nil {
+			continue
+		}
+		sysKey := cmp.Or(sys.Key, sys.ID)
+		idToKey[sys.ID] = sysKey
+		sysFP := jsonFingerprint(struct {
+			Name        string            `json:"name"`
+			Description string            `json:"description"`
+			Tags        string            `json:"tags"`
+			Properties  map[string]string `json:"properties"`
+		}{sys.Name, sys.Description, sys.Tags, sys.Properties})
+		addEntry(sysKey, "c4_system", sysFP)
+		addEntry("system:"+sysKey, "c4_system", sysFP)
+		allRels = append(allRels, sys.Relationships...)
+		for _, cont := range sys.Containers {
+			if cont == nil {
+				continue
+			}
+			contKey := cmp.Or(cont.Key, cont.ID)
+			idToKey[cont.ID] = contKey
+			contFP := jsonFingerprint(struct {
+				Name        string            `json:"name"`
+				Description string            `json:"description"`
+				Technology  string            `json:"technology"`
+				ServiceName string            `json:"service_name"`
+				Tags        string            `json:"tags"`
+				Properties  map[string]string `json:"properties"`
+			}{cont.Name, cont.Description, cont.Technology, cont.ServiceName, cont.Tags, cont.Properties})
+			addEntry(contKey, "c4_container", contFP)
+			addEntry("container:"+contKey, "c4_container", contFP)
+			allRels = append(allRels, cont.Relationships...)
+			for _, comp := range cont.Components {
+				if comp == nil {
+					continue
+				}
+				compKey := cmp.Or(comp.Key, comp.ID)
+				idToKey[comp.ID] = compKey
+				compFP := jsonFingerprint(struct {
+					Name        string            `json:"name"`
+					Description string            `json:"description"`
+					Technology  string            `json:"technology"`
+					Tags        string            `json:"tags"`
+					Properties  map[string]string `json:"properties"`
+				}{comp.Name, comp.Description, comp.Technology, comp.Tags, comp.Properties})
+				addEntry(compKey, "c4_component", compFP)
+				addEntry("component:"+compKey, "c4_component", compFP)
+				allRels = append(allRels, comp.Relationships...)
+			}
+		}
+	}
+	for _, rel := range allRels {
+		if rel == nil {
+			continue
+		}
+		edgeKey := cmp.Or(rel.Key, rel.ID)
+		if edgeKey == "" {
+			continue
+		}
+		srcKey := cmp.Or(idToKey[rel.SourceID], rel.SourceID)
+		dstKey := cmp.Or(idToKey[rel.DestinationID], rel.DestinationID)
+		fp := jsonFingerprint(struct {
+			SourceKey        string                   `json:"source"`
+			DestinationKey   string                   `json:"destination"`
+			Description      string                   `json:"description"`
+			Tags             string                   `json:"tags"`
+			URL              string                   `json:"url"`
+			Technology       string                   `json:"technology"`
+			InteractionStyle mdl.InteractionStyleKind `json:"interaction_style"`
+			Properties       map[string]string        `json:"properties"`
+			Transport        string                   `json:"transport"`
+			Calls            []string                 `json:"calls"`
+			Publishes        []*mdl.StreamTopics      `json:"publishes"`
+			Subscribes       []*mdl.StreamTopics      `json:"subscribes"`
+			Dispatches       []*mdl.PoolJobs          `json:"dispatches"`
+			Processes        []*mdl.PoolJobs          `json:"processes"`
+		}{
+			SourceKey:        srcKey,
+			DestinationKey:   dstKey,
+			Description:      rel.Description,
+			Tags:             rel.Tags,
+			URL:              rel.URL,
+			Technology:       rel.Technology,
+			InteractionStyle: rel.InteractionStyle,
+			Properties:       rel.Properties,
+			Transport:        rel.Transport,
+			Calls:            rel.Calls,
+			Publishes:        rel.Publishes,
+			Subscribes:       rel.Subscribes,
+			Dispatches:       rel.Dispatches,
+			Processes:        rel.Processes,
+		})
+		addEntry(edgeKey, "c4_rel", fp)
+		addEntry("edge:"+edgeKey, "c4_rel", fp)
+		addEntry("relationship:"+edgeKey, "c4_rel", fp)
+		if rel.ID != "" && rel.ID != edgeKey {
+			addEntry(rel.ID, "c4_rel", fp)
+		}
+	}
 }
 
 // targetKeyChangedOrRemoved reports whether targetKey was modified or removed
