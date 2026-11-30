@@ -6247,12 +6247,42 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("working_folder")},
 		JSONType:    "string",
-		Description: "Absolute path of the folder to build in: the project's folder inside your working copy .highbay-build, on the build's branch highbay/build-<n>. Run git and go there, never in the project folder.",
+		Description: "Absolute path of the folder to build in: the project's folder inside your working copy, on the build's branch. Run git and go there, never in the project folder.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("gowork_off")},
 		JSONType:    "boolean",
 		Description: "True when no go.work lies in working_folder or in a folder between it and the working copy's root: run every go command there as GOWORK=off go …, so a go.work of the project folder around your copy does not take it over.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Service key under services/<service_key>/ owned by this slice assignment in a 4-layer System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("slice_branch")},
+		JSONType:    "string",
+		Description: "Slice Git branch (highbay/build-<n>-<service_key>) checked out in working_folder when building a service slice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("base_generation")},
+		JSONType:    "integer",
+		Description: "Current immutable numbered base commit generation (highbay/base-<n>-g<k>) this assignment is bound to.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("assembled_commit")},
+		JSONType:    "string",
+		Description: "Assembled candidate commit on highbay/build-<n> once every service slice in the build is checked; pass this commit to verify_change.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings")},
+		JSONType:    "array",
+		Description: "Open check, ownership, rebase, or verification repair findings on this slice assignment.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Open check, ownership, rebase, or verification repair findings on this slice assignment.",
 	},
 }
 var getChangePayloadFields = []tools.FieldMetadata{
@@ -10422,12 +10452,42 @@ var listBuilderAssignmentsResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("working_folder")},
 		JSONType:    "string",
-		Description: "Absolute path of the folder to build in: the project's folder inside your working copy .highbay-build, on the build's branch highbay/build-<n>. Run git and go there, never in the project folder.",
+		Description: "Absolute path of the folder to build in: the project's folder inside your working copy, on the build's branch. Run git and go there, never in the project folder.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("gowork_off")},
 		JSONType:    "boolean",
 		Description: "True when no go.work lies in working_folder or in a folder between it and the working copy's root: run every go command there as GOWORK=off go …, so a go.work of the project folder around your copy does not take it over.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Service key under services/<service_key>/ owned by this slice assignment in a 4-layer System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("slice_branch")},
+		JSONType:    "string",
+		Description: "Slice Git branch (highbay/build-<n>-<service_key>) checked out in working_folder when building a service slice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("base_generation")},
+		JSONType:    "integer",
+		Description: "Current immutable numbered base commit generation (highbay/base-<n>-g<k>) this assignment is bound to.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("assembled_commit")},
+		JSONType:    "string",
+		Description: "Assembled candidate commit on highbay/build-<n> once every service slice in the build is checked; pass this commit to verify_change.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("findings")},
+		JSONType:    "array",
+		Description: "Open check, ownership, rebase, or verification repair findings on this slice assignment.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("findings"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Open check, ownership, rebase, or verification repair findings on this slice assignment.",
 	},
 }
 var listChangesPayloadFields = []tools.FieldMetadata{
@@ -17159,12 +17219,42 @@ var waitForBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("working_folder")},
 		JSONType:    "string",
-		Description: "Absolute path of the folder to build in: the project's folder inside your working copy .highbay-build, on the build's branch highbay/build-<n>. Run git and go there, never in the project folder.",
+		Description: "Absolute path of the folder to build in: the project's folder inside your working copy, on the build's branch. Run git and go there, never in the project folder.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("gowork_off")},
 		JSONType:    "boolean",
 		Description: "True when no go.work lies in working_folder or in a folder between it and the working copy's root: run every go command there as GOWORK=off go …, so a go.work of the project folder around your copy does not take it over.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Service key under services/<service_key>/ owned by this slice assignment in a 4-layer System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("slice_branch")},
+		JSONType:    "string",
+		Description: "Slice Git branch (highbay/build-<n>-<service_key>) checked out in working_folder when building a service slice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("base_generation")},
+		JSONType:    "integer",
+		Description: "Current immutable numbered base commit generation (highbay/base-<n>-g<k>) this assignment is bound to.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("assembled_commit")},
+		JSONType:    "string",
+		Description: "Assembled candidate commit on highbay/build-<n> once every service slice in the build is checked; pass this commit to verify_change.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("findings")},
+		JSONType:    "array",
+		Description: "Open check, ownership, rebase, or verification repair findings on this slice assignment.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("findings"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Open check, ownership, rebase, or verification repair findings on this slice assignment.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("version")},
@@ -22303,6 +22393,10 @@ func MarshalGetBuilderAssignmentResult(v *GetBuilderAssignmentResult) ([]byte, e
 		Read:            &in.Read,
 		WorkingFolder:   &in.WorkingFolder,
 		GoworkOff:       &in.GoworkOff,
+		ServiceKey:      in.ServiceKey,
+		SliceBranch:     in.SliceBranch,
+		BaseGeneration:  in.BaseGeneration,
+		AssembledCommit: in.AssembledCommit,
 	}
 	var writtenTestsValue toolhttp.WrittenTests
 	switch string(in.WrittenTests.Kind()) {
@@ -22335,6 +22429,12 @@ func MarshalGetBuilderAssignmentResult(v *GetBuilderAssignmentResult) ([]byte, e
 		writtenTestsValue = u
 	}
 	out.WrittenTests = &writtenTestsValue
+	if in.Findings != nil {
+		out.Findings = make([]string, len(in.Findings))
+		for i, val := range in.Findings {
+			out.Findings[i] = val
+		}
+	}
 	return json.Marshal(out)
 }
 
@@ -22365,6 +22465,10 @@ func UnmarshalGetBuilderAssignmentResult(data []byte) (*GetBuilderAssignmentResu
 		Read:            *in.Read,
 		WorkingFolder:   *in.WorkingFolder,
 		GoworkOff:       *in.GoworkOff,
+		ServiceKey:      in.ServiceKey,
+		SliceBranch:     in.SliceBranch,
+		BaseGeneration:  in.BaseGeneration,
+		AssembledCommit: in.AssembledCommit,
 	}
 	switch string(in.WrittenTests.Kind()) {
 	case "not_used":
@@ -22394,6 +22498,12 @@ func UnmarshalGetBuilderAssignmentResult(data []byte) (*GetBuilderAssignmentResu
 		u := out.WrittenTests
 		u.SetAccepted((*TestsAccepted)(obj))
 		out.WrittenTests = u
+	}
+	if in.Findings != nil {
+		out.Findings = make([]string, len(in.Findings))
+		for i, val := range in.Findings {
+			out.Findings[i] = val
+		}
 	}
 	return out, nil
 }
@@ -33991,10 +34101,31 @@ func validateListBuilderAssignmentsResultBuilderAssignmentTransportJSONValue(pat
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "assembled_commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Assembled candidate commit on highbay/build-<n> once every service slice in the build is checked; pass this commit to verify_change.",
+			); err != nil {
+				return err
+			}
+		case "base_generation":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Current immutable numbered base commit generation (highbay/base-<n>-g<k>) this assignment is bound to.",
+			); err != nil {
+				return err
+			}
 		case "change_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Change Card to build; get_change takes it.",
+			); err != nil {
+				return err
+			}
+		case "findings":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Open check, ownership, rebase, or verification repair findings on this slice assignment.",
 			); err != nil {
 				return err
 			}
@@ -34026,10 +34157,24 @@ func validateListBuilderAssignmentsResultBuilderAssignmentTransportJSONValue(pat
 			); err != nil {
 				return err
 			}
+		case "service_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Service key under services/<service_key>/ owned by this slice assignment in a 4-layer System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
+			); err != nil {
+				return err
+			}
+		case "slice_branch":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Slice Git branch (highbay/build-<n>-<service_key>) checked out in working_folder when building a service slice.",
+			); err != nil {
+				return err
+			}
 		case "working_folder":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Absolute path of the folder to build in: the project's folder inside your working copy .highbay-build, on the build's branch highbay/build-<n>. Run git and go there, never in the project folder.",
+				typed[key], "Absolute path of the folder to build in: the project's folder inside your working copy, on the build's branch. Run git and go there, never in the project folder.",
 			); err != nil {
 				return err
 			}
@@ -34042,11 +34187,16 @@ func validateListBuilderAssignmentsResultBuilderAssignmentTransportJSONValue(pat
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"assembled_commit",
+				"base_generation",
 				"change_id",
+				"findings",
 				"gowork_off",
 				"in_force",
 				"read",
 				"request_revision",
+				"service_key",
+				"slice_branch",
 				"working_folder",
 				"written_tests",
 			})
@@ -40703,6 +40853,10 @@ func decodeBuilderAssignmentTransportToBuilderAssignment(v *toolhttp.BuilderAssi
 		Read:            *v.Read,
 		WorkingFolder:   *v.WorkingFolder,
 		GoworkOff:       *v.GoworkOff,
+		ServiceKey:      v.ServiceKey,
+		SliceBranch:     v.SliceBranch,
+		BaseGeneration:  v.BaseGeneration,
+		AssembledCommit: v.AssembledCommit,
 	}
 	switch string(v.WrittenTests.Kind()) {
 	case "not_used":
@@ -40733,6 +40887,12 @@ func decodeBuilderAssignmentTransportToBuilderAssignment(v *toolhttp.BuilderAssi
 		u.SetAccepted((*TestsAccepted)(obj))
 		res.WrittenTests = u
 	}
+	if v.Findings != nil {
+		res.Findings = make([]string, len(v.Findings))
+		for i, val := range v.Findings {
+			res.Findings[i] = val
+		}
+	}
 
 	return res
 }
@@ -40744,6 +40904,10 @@ func encodeBuilderAssignmentToBuilderAssignmentTransport(v *BuilderAssignment) *
 		Read:            &v.Read,
 		WorkingFolder:   &v.WorkingFolder,
 		GoworkOff:       &v.GoworkOff,
+		ServiceKey:      v.ServiceKey,
+		SliceBranch:     v.SliceBranch,
+		BaseGeneration:  v.BaseGeneration,
+		AssembledCommit: v.AssembledCommit,
 	}
 	var writtenTestsValue toolhttp.WrittenTests
 	switch string(v.WrittenTests.Kind()) {
@@ -40776,6 +40940,12 @@ func encodeBuilderAssignmentToBuilderAssignmentTransport(v *BuilderAssignment) *
 		writtenTestsValue = u
 	}
 	res.WrittenTests = &writtenTestsValue
+	if v.Findings != nil {
+		res.Findings = make([]string, len(v.Findings))
+		for i, val := range v.Findings {
+			res.Findings[i] = val
+		}
+	}
 
 	return res
 }

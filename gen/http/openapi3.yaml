@@ -34,33 +34,57 @@ paths:
                                 $ref: '#/components/schemas/BuilderAssignmentWait'
                             example:
                                 assignments:
-                                    - change_id: Ab consequatur.
+                                    - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
+                                      base_generation: 1628134047506214004
+                                      change_id: Ab consequatur.
+                                      findings:
+                                        - Ut sint illum dolorem omnis.
+                                        - Dignissimos iste.
+                                        - Minus ex rem.
                                       gowork_off: false
                                       in_force: false
                                       read: true
                                       request_revision: Qui debitis libero suscipit.
+                                      service_key: "5"
+                                      slice_branch: "6"
                                       working_folder: Alias labore velit eveniet a molestiae vel.
                                       written_tests:
                                         checked_at: "1975-03-03T12:52:35Z"
                                         commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
                                         not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
                                         state: accepted
-                                    - change_id: Ab consequatur.
+                                    - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
+                                      base_generation: 1628134047506214004
+                                      change_id: Ab consequatur.
+                                      findings:
+                                        - Ut sint illum dolorem omnis.
+                                        - Dignissimos iste.
+                                        - Minus ex rem.
                                       gowork_off: false
                                       in_force: false
                                       read: true
                                       request_revision: Qui debitis libero suscipit.
+                                      service_key: "5"
+                                      slice_branch: "6"
                                       working_folder: Alias labore velit eveniet a molestiae vel.
                                       written_tests:
                                         checked_at: "1975-03-03T12:52:35Z"
                                         commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
                                         not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
                                         state: accepted
-                                    - change_id: Ab consequatur.
+                                    - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
+                                      base_generation: 1628134047506214004
+                                      change_id: Ab consequatur.
+                                      findings:
+                                        - Ut sint illum dolorem omnis.
+                                        - Dignissimos iste.
+                                        - Minus ex rem.
                                       gowork_off: false
                                       in_force: false
                                       read: true
                                       request_revision: Qui debitis libero suscipit.
+                                      service_key: "5"
+                                      slice_branch: "6"
                                       working_folder: Alias labore velit eveniet a molestiae vel.
                                       written_tests:
                                         checked_at: "1975-03-03T12:52:35Z"
@@ -182,33 +206,57 @@ paths:
                                 $ref: '#/components/schemas/BuilderAssignmentList'
                             example:
                                 assignments:
-                                    - change_id: Ab consequatur.
+                                    - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
+                                      base_generation: 1628134047506214004
+                                      change_id: Ab consequatur.
+                                      findings:
+                                        - Ut sint illum dolorem omnis.
+                                        - Dignissimos iste.
+                                        - Minus ex rem.
                                       gowork_off: false
                                       in_force: false
                                       read: true
                                       request_revision: Qui debitis libero suscipit.
+                                      service_key: "5"
+                                      slice_branch: "6"
                                       working_folder: Alias labore velit eveniet a molestiae vel.
                                       written_tests:
                                         checked_at: "1975-03-03T12:52:35Z"
                                         commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
                                         not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
                                         state: accepted
-                                    - change_id: Ab consequatur.
+                                    - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
+                                      base_generation: 1628134047506214004
+                                      change_id: Ab consequatur.
+                                      findings:
+                                        - Ut sint illum dolorem omnis.
+                                        - Dignissimos iste.
+                                        - Minus ex rem.
                                       gowork_off: false
                                       in_force: false
                                       read: true
                                       request_revision: Qui debitis libero suscipit.
+                                      service_key: "5"
+                                      slice_branch: "6"
                                       working_folder: Alias labore velit eveniet a molestiae vel.
                                       written_tests:
                                         checked_at: "1975-03-03T12:52:35Z"
                                         commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
                                         not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
                                         state: accepted
-                                    - change_id: Ab consequatur.
+                                    - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
+                                      base_generation: 1628134047506214004
+                                      change_id: Ab consequatur.
+                                      findings:
+                                        - Ut sint illum dolorem omnis.
+                                        - Dignissimos iste.
+                                        - Minus ex rem.
                                       gowork_off: false
                                       in_force: false
                                       read: true
                                       request_revision: Qui debitis libero suscipit.
+                                      service_key: "5"
+                                      slice_branch: "6"
                                       working_folder: Alias labore velit eveniet a molestiae vel.
                                       written_tests:
                                         checked_at: "1975-03-03T12:52:35Z"
@@ -254,11 +302,20 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/BuilderAssignment'
                             example:
+                                assembled_commit: c2f15a9d3c5ab1cccc93ec8e5a0617851ed58301
+                                base_generation: 8893007751136901634
                                 change_id: Officiis perspiciatis ipsum sequi a.
+                                findings:
+                                    - Accusamus velit voluptas id aut officiis.
+                                    - Et et dolores et.
+                                    - Ea rerum accusamus nesciunt ea aut.
+                                    - Culpa soluta.
                                 gowork_off: false
                                 in_force: false
                                 read: false
                                 request_revision: Et ad ipsa aut quod in.
+                                service_key: r6
+                                slice_branch: lt1
                                 working_folder: Tenetur autem rerum adipisci iusto sint magnam.
                                 written_tests:
                                     checked_at: "1975-03-03T12:52:35Z"
@@ -32073,10 +32130,31 @@ components:
         BuilderAssignment:
             type: object
             properties:
+                assembled_commit:
+                    type: string
+                    description: Assembled candidate commit on highbay/build-<n> once every service slice in the build is checked; pass this commit to verify_change.
+                    example: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                base_generation:
+                    type: integer
+                    description: Current immutable numbered base commit generation (highbay/base-<n>-g<k>) this assignment is bound to.
+                    example: 1628134047506214004
+                    format: int64
+                    minimum: 0
                 change_id:
                     type: string
                     description: Change Card to build; get_change takes it.
                     example: Ab consequatur.
+                findings:
+                    type: array
+                    items:
+                        type: string
+                        example: Ut sint illum dolorem omnis.
+                    description: Open check, ownership, rebase, or verification repair findings on this slice assignment.
+                    example:
+                        - Ut sint illum dolorem omnis.
+                        - Dignissimos iste.
+                        - Minus ex rem.
                 gowork_off:
                     type: boolean
                     description: 'True when no go.work lies in working_folder or in a folder between it and the working copy''s root: run every go command there as GOWORK=off go …, so a go.work of the project folder around your copy does not take it over.'
@@ -32093,9 +32171,19 @@ components:
                     type: string
                     description: Change Card revision to build; verify_change takes it.
                     example: Qui debitis libero suscipit.
+                service_key:
+                    type: string
+                    description: Service key under services/<service_key>/ owned by this slice assignment in a 4-layer System Studio build; modify only non-generated files under services/<service_key>/ outside design/.
+                    example: "5"
+                    minLength: 1
+                slice_branch:
+                    type: string
+                    description: Slice Git branch (highbay/build-<n>-<service_key>) checked out in working_folder when building a service slice.
+                    example: "6"
+                    minLength: 1
                 working_folder:
                     type: string
-                    description: 'Absolute path of the folder to build in: the project''s folder inside your working copy .highbay-build, on the build''s branch highbay/build-<n>. Run git and go there, never in the project folder.'
+                    description: 'Absolute path of the folder to build in: the project''s folder inside your working copy, on the build''s branch. Run git and go there, never in the project folder.'
                     example: Alias labore velit eveniet a molestiae vel.
                 written_tests:
                     type: object
@@ -32157,11 +32245,19 @@ components:
                             - state
             description: 'The builder''s assignment for the project''s open build: build this change at this revision in working_folder, your own working copy of the project on the build''s own branch, where generate_code, check_project and update_dependencies act and where verify_change looks for the candidate.'
             example:
+                assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
+                base_generation: 1628134047506214004
                 change_id: Ab consequatur.
+                findings:
+                    - Ut sint illum dolorem omnis.
+                    - Dignissimos iste.
+                    - Minus ex rem.
                 gowork_off: false
                 in_force: false
                 read: true
                 request_revision: Qui debitis libero suscipit.
+                service_key: "5"
+                slice_branch: "6"
                 working_folder: Alias labore velit eveniet a molestiae vel.
                 written_tests:
                     checked_at: "1975-03-03T12:52:35Z"
@@ -32185,33 +32281,57 @@ components:
                         $ref: '#/components/schemas/BuilderAssignment'
                     description: The open build's assignment while it needs this role; empty otherwise.
                     example:
-                        - change_id: Ab consequatur.
+                        - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
+                          base_generation: 1628134047506214004
+                          change_id: Ab consequatur.
+                          findings:
+                            - Ut sint illum dolorem omnis.
+                            - Dignissimos iste.
+                            - Minus ex rem.
                           gowork_off: false
                           in_force: false
                           read: true
                           request_revision: Qui debitis libero suscipit.
+                          service_key: "5"
+                          slice_branch: "6"
                           working_folder: Alias labore velit eveniet a molestiae vel.
                           written_tests:
                             checked_at: "1975-03-03T12:52:35Z"
                             commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
                             not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
                             state: accepted
-                        - change_id: Ab consequatur.
+                        - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
+                          base_generation: 1628134047506214004
+                          change_id: Ab consequatur.
+                          findings:
+                            - Ut sint illum dolorem omnis.
+                            - Dignissimos iste.
+                            - Minus ex rem.
                           gowork_off: false
                           in_force: false
                           read: true
                           request_revision: Qui debitis libero suscipit.
+                          service_key: "5"
+                          slice_branch: "6"
                           working_folder: Alias labore velit eveniet a molestiae vel.
                           written_tests:
                             checked_at: "1975-03-03T12:52:35Z"
                             commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
                             not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
                             state: accepted
-                        - change_id: Ab consequatur.
+                        - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
+                          base_generation: 1628134047506214004
+                          change_id: Ab consequatur.
+                          findings:
+                            - Ut sint illum dolorem omnis.
+                            - Dignissimos iste.
+                            - Minus ex rem.
                           gowork_off: false
                           in_force: false
                           read: true
                           request_revision: Qui debitis libero suscipit.
+                          service_key: "5"
+                          slice_branch: "6"
                           working_folder: Alias labore velit eveniet a molestiae vel.
                           written_tests:
                             checked_at: "1975-03-03T12:52:35Z"
@@ -32221,33 +32341,57 @@ components:
             description: The builder's assignment for the project's open build while that build needs the builder; empty otherwise.
             example:
                 assignments:
-                    - change_id: Ab consequatur.
+                    - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
+                      base_generation: 1628134047506214004
+                      change_id: Ab consequatur.
+                      findings:
+                        - Ut sint illum dolorem omnis.
+                        - Dignissimos iste.
+                        - Minus ex rem.
                       gowork_off: false
                       in_force: false
                       read: true
                       request_revision: Qui debitis libero suscipit.
+                      service_key: "5"
+                      slice_branch: "6"
                       working_folder: Alias labore velit eveniet a molestiae vel.
                       written_tests:
                         checked_at: "1975-03-03T12:52:35Z"
                         commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
                         not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
                         state: accepted
-                    - change_id: Ab consequatur.
+                    - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
+                      base_generation: 1628134047506214004
+                      change_id: Ab consequatur.
+                      findings:
+                        - Ut sint illum dolorem omnis.
+                        - Dignissimos iste.
+                        - Minus ex rem.
                       gowork_off: false
                       in_force: false
                       read: true
                       request_revision: Qui debitis libero suscipit.
+                      service_key: "5"
+                      slice_branch: "6"
                       working_folder: Alias labore velit eveniet a molestiae vel.
                       written_tests:
                         checked_at: "1975-03-03T12:52:35Z"
                         commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
                         not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
                         state: accepted
-                    - change_id: Ab consequatur.
+                    - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
+                      base_generation: 1628134047506214004
+                      change_id: Ab consequatur.
+                      findings:
+                        - Ut sint illum dolorem omnis.
+                        - Dignissimos iste.
+                        - Minus ex rem.
                       gowork_off: false
                       in_force: false
                       read: true
                       request_revision: Qui debitis libero suscipit.
+                      service_key: "5"
+                      slice_branch: "6"
                       working_folder: Alias labore velit eveniet a molestiae vel.
                       written_tests:
                         checked_at: "1975-03-03T12:52:35Z"
@@ -32265,33 +32409,57 @@ components:
                         $ref: '#/components/schemas/BuilderAssignment'
                     description: The open build's assignment while it needs this role, exactly as list_builder_assignments returns it; empty otherwise.
                     example:
-                        - change_id: Ab consequatur.
+                        - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
+                          base_generation: 1628134047506214004
+                          change_id: Ab consequatur.
+                          findings:
+                            - Ut sint illum dolorem omnis.
+                            - Dignissimos iste.
+                            - Minus ex rem.
                           gowork_off: false
                           in_force: false
                           read: true
                           request_revision: Qui debitis libero suscipit.
+                          service_key: "5"
+                          slice_branch: "6"
                           working_folder: Alias labore velit eveniet a molestiae vel.
                           written_tests:
                             checked_at: "1975-03-03T12:52:35Z"
                             commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
                             not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
                             state: accepted
-                        - change_id: Ab consequatur.
+                        - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
+                          base_generation: 1628134047506214004
+                          change_id: Ab consequatur.
+                          findings:
+                            - Ut sint illum dolorem omnis.
+                            - Dignissimos iste.
+                            - Minus ex rem.
                           gowork_off: false
                           in_force: false
                           read: true
                           request_revision: Qui debitis libero suscipit.
+                          service_key: "5"
+                          slice_branch: "6"
                           working_folder: Alias labore velit eveniet a molestiae vel.
                           written_tests:
                             checked_at: "1975-03-03T12:52:35Z"
                             commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
                             not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
                             state: accepted
-                        - change_id: Ab consequatur.
+                        - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
+                          base_generation: 1628134047506214004
+                          change_id: Ab consequatur.
+                          findings:
+                            - Ut sint illum dolorem omnis.
+                            - Dignissimos iste.
+                            - Minus ex rem.
                           gowork_off: false
                           in_force: false
                           read: true
                           request_revision: Qui debitis libero suscipit.
+                          service_key: "5"
+                          slice_branch: "6"
                           working_folder: Alias labore velit eveniet a molestiae vel.
                           written_tests:
                             checked_at: "1975-03-03T12:52:35Z"
@@ -32305,33 +32473,57 @@ components:
             description: The builder's assignment list when wait_for_builder_assignment returned, with the version that names it.
             example:
                 assignments:
-                    - change_id: Ab consequatur.
+                    - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
+                      base_generation: 1628134047506214004
+                      change_id: Ab consequatur.
+                      findings:
+                        - Ut sint illum dolorem omnis.
+                        - Dignissimos iste.
+                        - Minus ex rem.
                       gowork_off: false
                       in_force: false
                       read: true
                       request_revision: Qui debitis libero suscipit.
+                      service_key: "5"
+                      slice_branch: "6"
                       working_folder: Alias labore velit eveniet a molestiae vel.
                       written_tests:
                         checked_at: "1975-03-03T12:52:35Z"
                         commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
                         not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
                         state: accepted
-                    - change_id: Ab consequatur.
+                    - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
+                      base_generation: 1628134047506214004
+                      change_id: Ab consequatur.
+                      findings:
+                        - Ut sint illum dolorem omnis.
+                        - Dignissimos iste.
+                        - Minus ex rem.
                       gowork_off: false
                       in_force: false
                       read: true
                       request_revision: Qui debitis libero suscipit.
+                      service_key: "5"
+                      slice_branch: "6"
                       working_folder: Alias labore velit eveniet a molestiae vel.
                       written_tests:
                         checked_at: "1975-03-03T12:52:35Z"
                         commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
                         not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
                         state: accepted
-                    - change_id: Ab consequatur.
+                    - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
+                      base_generation: 1628134047506214004
+                      change_id: Ab consequatur.
+                      findings:
+                        - Ut sint illum dolorem omnis.
+                        - Dignissimos iste.
+                        - Minus ex rem.
                       gowork_off: false
                       in_force: false
                       read: true
                       request_revision: Qui debitis libero suscipit.
+                      service_key: "5"
+                      slice_branch: "6"
                       working_folder: Alias labore velit eveniet a molestiae vel.
                       written_tests:
                         checked_at: "1975-03-03T12:52:35Z"
