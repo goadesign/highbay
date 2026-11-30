@@ -27,12 +27,16 @@ export interface WorkstreamsProps {
   currentChangeId: string | null;
   onClose: () => void;
   onOpenChange?: (changeId: string) => void;
-  // onNewChange sends the Architect the user's request for a new change.
-  onNewChange?: (request: string) => Promise<void> | void;
+  // onNewChange sends the Architect the user's request for a new change and
+  // resolves to whether it was taken.
+  onNewChange?: (request: string) => Promise<boolean>;
   // newChangeDraft is the request the user is writing, kept by the frame so
   // that it survives closing the drawer; onNewChangeDraft keeps the edits.
+  // newChangeSending and newChangeFailure say how the last request went.
   newChangeDraft: string;
   onNewChangeDraft: (text: string) => void;
+  newChangeSending: boolean;
+  newChangeFailure?: string;
   // onSetBuildQueue receives the queue in its new order.
   onSetBuildQueue?: (changeIds: string[]) => Promise<void> | void;
   onSetBuildPaused?: (paused: boolean) => Promise<void> | void;
@@ -50,6 +54,8 @@ export function Workstreams({
   onNewChange,
   newChangeDraft,
   onNewChangeDraft,
+  newChangeSending,
+  newChangeFailure,
   onSetBuildQueue,
   onSetBuildPaused,
   onDropBuild,
@@ -64,7 +70,7 @@ export function Workstreams({
   const [stopping, setStopping] = useState<{ readonly changeId: string; readonly startedAt: string } | null>(null);
   // composing is true while the form of a new change is open; it opens
   // again with the drawer while a request is being written.
-  const [composing, setComposing] = useState(newChangeDraft !== "");
+  const [composing, setComposing] = useState(newChangeDraft !== "" || newChangeSending);
   useEffect(() => {
     drawer.current?.focus();
   }, []);
@@ -144,8 +150,13 @@ export function Workstreams({
         <NewChangeForm
           draft={newChangeDraft}
           onDraft={onNewChangeDraft}
-          onSend={onNewChange}
-          onSent={() => setComposing(false)}
+          sending={newChangeSending}
+          failure={newChangeFailure}
+          onSend={async (request) => {
+            if (await onNewChange(request)) {
+              setComposing(false);
+            }
+          }}
           onCancel={() => {
             onNewChangeDraft("");
             setComposing(false);

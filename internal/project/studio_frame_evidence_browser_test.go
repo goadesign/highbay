@@ -7,6 +7,7 @@
 package project
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -49,7 +50,7 @@ func checkStudioFrameEvidence(t *testing.T, e studioFrameEvidence) {
 	assert.True(t, e.Runs.Offered, "the build banner offers the evidence")
 	assert.Equal(t, 2, e.Runs.Listed)
 	assert.Contains(t, e.Runs.Verdict, "Verification failed: 1 of 2 required scenarios passed")
-	assert.Contains(t, e.Runs.Bound, "applies to the passed build's run")
+	assert.True(t, strings.HasPrefix(e.Runs.Bound, "Merging applies to the passed build's run"), e.Runs.Bound)
 	assert.True(t, e.Runs.LandOffered, "the passed build can still be merged")
 	assert.NotEmpty(t, e.Runs.Expected)
 	assert.Equal(t, e.Runs.Expected, e.Runs.Handed)

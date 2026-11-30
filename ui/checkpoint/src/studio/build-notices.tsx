@@ -107,7 +107,7 @@ export function BuildStartNotice({
         );
         actions = (
           <>
-            {handlers.onStartBuild !== undefined && !place.paused && (
+            {handlers.onStartBuild !== undefined && !place.paused && !place.anotherOpen && (
               <Button className="studio-build-retry" disabled={send.sending !== undefined} onClick={startNow}>
                 Retry build now
               </Button>
@@ -140,14 +140,16 @@ export function BuildStartNotice({
       }
       break;
     }
-    case "held":
+    case "held": {
+      // Build now is offered only while no other build is open.
+      const choices = handlers.onStartBuild !== undefined && !anotherOpen ? " Queue it, or build it now." : " Queue it.";
       text = (
         <p className="studio-build-summary">
           {change.approval !== undefined
             ? "An earlier result of this change was approved, and no build of it is open. Queue it when you want to verify and merge it."
             : current.stopped
-              ? "This build was stopped, and the plan is ready to build again. Queue it, or build it now."
-              : "This agreed change is not in the build queue, so nothing builds it. Queue it, or build it now."}
+              ? "This build was stopped, and the plan is ready to build again." + choices
+              : "This agreed change is not in the build queue, so nothing builds it." + choices}
         </p>
       );
       actions =
@@ -157,6 +159,7 @@ export function BuildStartNotice({
           </Button>
         ) : null;
       break;
+    }
   }
   return (
     <div className="studio-build-banner studio-build-start" role="status" data-start={current.kind}>
@@ -254,8 +257,12 @@ export function RestartBuild({
     return null;
   }
   const merged = build.taking.state === "merged";
-  // target names the build the confirmation is about.
+  // target names the build the confirmation is about; a question asked on
+  // another build is dropped, never shown again for this one.
   const target = [change.change_id, change.request_revision, build.started_at, build.taking.state].join(" ");
+  if (asked !== null && asked !== target) {
+    setAsked(null);
+  }
   const confirming = asked === target;
   return (
     <div className="studio-restart-build">

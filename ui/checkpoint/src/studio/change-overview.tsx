@@ -6,7 +6,7 @@
 // does not answer.
 
 import React, { useState } from "react";
-import { type StudioSubject, cardRevision } from "./studio-model";
+import { type StudioSubject, agreed, cardRevision } from "./studio-model";
 import { plural } from "./words";
 
 // ChangeOverview renders the overview of the change on screen, or nothing
@@ -15,7 +15,9 @@ import { plural } from "./words";
 // in view.
 export function ChangeOverview({ subject }: { subject: StudioSubject }) {
   const card = cardRevision(subject);
-  const questions = card?.ambiguities ?? [];
+  // The card keeps the questions of an agreed revision for the record; only
+  // a revision not agreed yet still has them to settle.
+  const questions = agreed(subject) ? [] : (card?.ambiguities ?? []);
   const [open, setOpen] = useState(questions.length > 0);
   if (card === undefined) {
     return null;

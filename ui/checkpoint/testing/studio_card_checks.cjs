@@ -17,7 +17,10 @@ const { navigate, evaluate, setViewport } = require("./browser_harness.cjs");
 //     the overview starts open, how many questions it lists, what the bar
 //     says, whether its button is disabled and why;
 //   - proposal: a revision with such a question proposed for the building
-//     fixture: whether Adopt is disabled and what the banner says first;
+//     fixture and reviewed: whether Adopt is disabled, what the banner says
+//     first, and whether the overview opens on the question;
+//   - agreed: the building fixture whose agreed card kept such a question:
+//     whether the overview stays closed and lists no question;
 //   - errors: what failed on the page meanwhile.
 async function cardChecks(tab, page, fixtureText) {
   const settle = () => evaluate(tab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
@@ -31,7 +34,7 @@ async function cardChecks(tab, page, fixtureText) {
   const count = (selector) => evaluate(tab, "document.querySelectorAll(" + JSON.stringify(selector) + ").length");
   const isOpen = () => evaluate(tab, "document.querySelector('.studio-change-overview').open");
   const fixture = (name) => JSON.parse(fixtureText(name));
-  const facts = { ready: {}, asked: {}, proposal: {}, errors: [] };
+  const facts = { ready: {}, asked: {}, agreed: {}, proposal: {}, errors: [] };
   const collect = async () => facts.errors.push(...(await evaluate(tab, "window.studioProto.errors.slice()")));
   await setViewport(tab, 1440, 900, false);
 
@@ -97,6 +100,22 @@ async function cardChecks(tab, page, fixtureText) {
     "(document.querySelector('.studio-revision-adopt') || { getAttribute: () => 'absent' }).getAttribute('aria-disabled')"
   );
   facts.proposal.wait = await text(".studio-revision-wait");
+  facts.proposal.overview_open = await isOpen();
+  facts.proposal.questions = await count(".studio-overview-questions li");
+  await collect();
+
+  // An agreed card keeps the questions of its agreed revision for the
+  // record: nothing is left to settle, and the overview stays one line.
+  const agreed = fixture("7_building_slices");
+  agreed.change.ambiguities = asked.change.ambiguities;
+  await fresh(agreed);
+  facts.agreed.overview_open = await isOpen();
+  facts.agreed.questions = await count(".studio-overview-questions li");
+  // Reviewing the proposal from there, without opening the page again, opens
+  // the overview on the proposal's question.
+  await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(JSON.stringify(reviewing)) + ")");
+  await settle();
+  facts.agreed.overview_open_on_review = await isOpen();
   await collect();
   return facts;
 }

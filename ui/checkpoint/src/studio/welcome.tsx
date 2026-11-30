@@ -27,11 +27,11 @@ export function Welcome({
   const hintId = useId();
   const trimmed = goal.trim();
   useUnsentDraft("First goal", goal);
-  const send = async () => {
+  const send = async (start: (goal: string) => Promise<void> | void) => {
     setSending(true);
     setFailure(undefined);
     try {
-      await onStartChange?.(trimmed);
+      await start(trimmed);
       setGoal("");
     } catch (problem) {
       setFailure(problem instanceof Error ? problem.message : String(problem));
@@ -44,8 +44,8 @@ export function Welcome({
       className="studio-welcome"
       onSubmit={(event) => {
         event.preventDefault();
-        if (trimmed !== "" && !sending) {
-          void send();
+        if (trimmed !== "" && !sending && onStartChange !== undefined) {
+          void send(onStartChange);
         }
       }}
     >
@@ -74,6 +74,7 @@ export function Welcome({
         className="highbay-input studio-welcome-goal"
         rows={5}
         value={goal}
+        readOnly={sending}
         aria-describedby={hintId}
         onChange={(event) => setGoal(event.target.value)}
         onKeyDown={(event) => {
@@ -98,7 +99,7 @@ export function Welcome({
           That did not go through: {failure}
         </p>
       )}
-      <Button variant="primary" type="submit" disabled={trimmed === "" || sending}>
+      <Button variant="primary" type="submit" disabled={trimmed === "" || sending || onStartChange === undefined}>
         Start designing
       </Button>
     </form>

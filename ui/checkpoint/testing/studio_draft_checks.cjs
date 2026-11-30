@@ -18,7 +18,11 @@ const { navigate, evaluate, setViewport } = require("./browser_harness.cjs");
 //     question written in the sheet and once it was sent, a first goal
 //     written and cleared (1_empty_welcome), a new change written, kept with
 //     the drawer closed and cancelled (7_building_slices), and an answer to a
-//     decision written in the user's own words (4_open_decisions_skeptic);
+//     decision written in the user's own words (4_open_decisions_skeptic), and
+//     a change asked on a step and not sent (6_ready_to_agree);
+//   - relationship: on the ready-to-agree fixture, the first relationship
+//     picked on the diagram: what its sheet asks about, its key, and what
+//     the page was handed for a question about it;
 //   - errors: what failed on the page meanwhile.
 async function draftChecks(tab, page, fixtureText) {
   const settle = () => evaluate(tab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
@@ -66,7 +70,7 @@ async function draftChecks(tab, page, fixtureText) {
   const warns = () =>
     evaluate(tab, "(() => { const event = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; })()");
   const fixture = (name) => JSON.parse(fixtureText(name));
-  const facts = { question: {}, unsent: {}, errors: [] };
+  const facts = { question: {}, relationship: {}, unsent: {}, errors: [] };
   const collect = async () => facts.errors.push(...(await evaluate(tab, "window.studioProto.errors.slice()")));
   await setViewport(tab, 1440, 900, false);
 
@@ -129,6 +133,34 @@ async function draftChecks(tab, page, fixtureText) {
   await fresh(fixture("4_open_decisions_skeptic"));
   await type(".studio-decision-own", "Ask the release manager");
   facts.unsent.answer_written = await warns();
+  await collect();
+
+  // A change asked on a step of a flow, written and not sent.
+  await fresh(fixture("6_ready_to_agree"));
+  await click(".studio-step-change");
+  await click('.studio-step-actions [data-change="add"]');
+  await type(".studio-step-actions-words", "Notify the on-call lead");
+  facts.unsent.step_written = await warns();
+  await collect();
+
+  // A question about a relationship of the diagram, picked on the diagram.
+  await fresh(fixture("6_ready_to_agree"));
+  await click("#studio-tab-system");
+  await waitFor("document.querySelectorAll('.studio-system-viewer g.edges g.edge').length > 0", 5000);
+  await evaluate(
+    tab,
+    "(() => { const edge = document.querySelector('.studio-system-viewer g.edges g.edge'); if (edge) { edge.dispatchEvent(new MouseEvent('click', { bubbles: true })); } })()"
+  );
+  await waitFor("document.querySelector('.studio-contract-question') !== null", 3000);
+  const edgeKey = await evaluate(tab, "(document.querySelector('.studio-contract-sheet') || { dataset: {} }).dataset.selectedKey || ''");
+  facts.relationship.asked_about = await text(".studio-contract-ask label");
+  await type(".studio-contract-question", "Why is this call synchronous?");
+  await click(".studio-contract-ask-send");
+  facts.relationship.handed = await evaluate(
+    tab,
+    "window.studioProto.actions.filter((action) => action.startsWith('gesture:ask_architect:relationship:'))"
+  );
+  facts.relationship.key = edgeKey;
   await collect();
   return facts;
 }
