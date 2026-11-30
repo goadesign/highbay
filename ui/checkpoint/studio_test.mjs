@@ -345,7 +345,7 @@ test("the Studio sources use the generated types as they are", () => {
     [/:\s*any\b|<any>|\bas\s+any\b/, "any"],
     [/\)\s+as\s+|\bas\s+(const|unknown|never)\b|\bas\s+[A-Z][A-Za-z]*[<\[;,)]/, "a cast"],
   ];
-  for (const directory of ["src/studio", "src/fixtures", "src/layout"]) {
+  for (const directory of ["src/studio", "src/studio-page", "src/fixtures", "src/layout"]) {
     for (const file of fs.readdirSync(path.join(dirname, directory))) {
       if (!/\.tsx?$/.test(file)) {
         continue;
