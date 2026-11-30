@@ -246,9 +246,11 @@ test("the status follows a build to its end", () => {
       state === "passed" ? passed : state === "dropped" ? { state, kept_branches: [] } : { state };
     return subject;
   };
-  // Queued: the user agreed and no build has started.
+  // Queued: the user agreed and no build has started. Without the build
+  // queue the page cannot say more.
   const queued = fixture("7_building_slices");
   queued.build.build = { state: "not_started" };
+  queued.workspace = null;
   assert.equal(model.lifecycle(queued), "building");
   assert.deepEqual(model.status(queued), { kind: "queued" });
   assert.deepEqual(model.primaryAction(queued), { kind: "none" });
@@ -276,12 +278,127 @@ test("the status follows a build to its end", () => {
   assert.equal(model.lifecycle(merged), "verified");
   assert.equal(model.subjectBadge(merged).label, "Checked");
 
-  // Dropped.
+  // Dropped, without the build queue.
   const dropped = taking("dropped");
   delete dropped.change.approval;
+  dropped.workspace = null;
   assert.equal(model.lifecycle(dropped), "building");
   assert.deepEqual(model.status(dropped), { kind: "dropped" });
   assert.deepEqual(model.primaryAction(dropped), { kind: "none" });
+});
+
+test("an agreed change that nothing builds says what gets its build going", () => {
+  // waiting is fixture 7 before its build started: the change is agreed, and
+  // another change's build is open.
+  const waiting = () => {
+    const subject = fixture("7_building_slices");
+    subject.build.build = { state: "not_started" };
+    return subject;
+  };
+  const queue = (subject) => subject.workspace.changes.build_queue;
+  const entry = (subject) => ({ change_id: subject.change.change_id, request_revision: subject.change.request_revision });
+
+  // Not in the queue: nothing builds it, so the button queues it.
+  const held = waiting();
+  assert.deepEqual(model.status(held), { kind: "held", stopped: false });
+  assert.deepEqual(model.primaryAction(held), { kind: "queue_build" });
+  assert.equal(model.queuePlace(held), undefined);
+
+  // In the queue behind two changes, while another build is open: it starts
+  // in turn, and nothing is left to press.
+  const third = waiting();
+  queue(third).push(entry(third));
+  assert.deepEqual(model.status(third), { kind: "queued", place: { position: 3, paused: false, anotherOpen: true } });
+  assert.deepEqual(model.primaryAction(third), { kind: "none" });
+
+  // First in the queue with no build open: the queue is starting it.
+  const first = waiting();
+  queue(first).unshift(entry(first));
+  delete first.workspace.changes.open_build;
+  assert.deepEqual(model.status(first), { kind: "queued", place: { position: 1, paused: false, anotherOpen: false } });
+
+  // Builds are paused: the button resumes them.
+  const paused = waiting();
+  queue(paused).unshift(entry(paused));
+  paused.workspace.changes.build_paused = true;
+  assert.deepEqual(model.status(paused).place, { position: 1, paused: true, anotherOpen: true });
+  assert.deepEqual(model.primaryAction(paused), { kind: "resume_builds" });
+
+  // The queue tried and failed to start it: the reason is kept, and the
+  // queue retries by itself, so the button has nothing to do.
+  const failed = waiting();
+  queue(failed).unshift({ ...entry(failed), last_error: "the base branch moved" });
+  assert.deepEqual(model.status(failed).place, {
+    position: 1,
+    paused: false,
+    anotherOpen: true,
+    error: "the base branch moved",
+  });
+  assert.deepEqual(model.primaryAction(failed), { kind: "none" });
+
+  // A plan drafted before an earlier build was stopped is refreshed first,
+  // whether or not the change is queued.
+  const stale = waiting();
+  stale.build.drafted_before_drop = true;
+  queue(stale).unshift(entry(stale));
+  assert.deepEqual(model.status(stale), { kind: "refresh" });
+  assert.deepEqual(model.primaryAction(stale), { kind: "ask_refresh" });
+
+  // A stopped build that is not queued again is held, and says it stopped.
+  const stopped = fixture("8_verified_day2_diff");
+  stopped.build.build.taking = { state: "dropped", kept_branches: [] };
+  delete stopped.change.approval;
+  assert.deepEqual(model.status(stopped), { kind: "held", stopped: true });
+  assert.deepEqual(model.primaryAction(stopped), { kind: "queue_build" });
+
+  // Looking at a revision proposed for the change, none of this applies.
+  const proposal = waiting();
+  proposal.studio.subject_kind = "proposal";
+  assert.deepEqual(model.primaryAction(proposal), { kind: "none" });
+});
+
+test("a build under way says when it cannot go on by itself", () => {
+  // Fixture 7 builds three services; its Tester's tests were accepted.
+  const building = () => fixture("7_building_slices");
+  assert.equal(model.buildSetup(building()), undefined);
+
+  // No Builder on the team: the setup did not finish.
+  const noBuilder = building();
+  noBuilder.team.roles = noBuilder.team.roles.filter((role) => role.role !== "builder");
+  assert.equal(model.buildSetup(noBuilder), "incomplete");
+
+  // No Tester on the team of a build that uses the Tester's tests: the setup
+  // did not finish, even once the tests were accepted.
+  const noTester = building();
+  noTester.team.roles = noTester.team.roles.filter((role) => role.role !== "test_writer");
+  assert.equal(model.buildSetup(noTester), "incomplete");
+  noTester.build.build.test_writer.tests = { state: "assigned" };
+  assert.equal(model.buildSetup(noTester), "incomplete");
+  // A build that uses no tests of the Tester's needs none.
+  noTester.build.build.test_writer.tests = { state: "not_used" };
+  assert.equal(model.buildSetup(noTester), undefined);
+
+  // One Builder ended: the agents must be started again.
+  const ended = building();
+  ended.team.roles.find((role) => role.role === "builder").state = "ended";
+  assert.equal(model.buildSetup(ended), "stopped");
+  for (const state of ["not_started", "error"]) {
+    const idle = building();
+    idle.team.roles.find((role) => role.role === "builder").state = state;
+    assert.equal(model.buildSetup(idle), "stopped", state);
+  }
+
+  // A Tester that stopped matters only while it still owes tests.
+  const testerEnded = building();
+  testerEnded.team.roles.find((role) => role.role === "test_writer").state = "ended";
+  assert.equal(model.buildSetup(testerEnded), undefined);
+  testerEnded.build.build.test_writer.tests = { state: "reported" };
+  assert.equal(model.buildSetup(testerEnded), "stopped");
+
+  // Only a build under way can be stuck.
+  const passed = fixture("8_verified_day2_diff");
+  passed.team.roles = [];
+  assert.equal(model.buildSetup(passed), undefined);
 });
 
 test("an evaluation under way is said before what it may change", () => {
@@ -651,7 +768,7 @@ test("the evidence sheet offers the request the bar's status calls for", () => {
   // A build of an earlier agreed revision is not this revision's build.
   const earlier = fixture("8_verified_day2_diff");
   earlier.build.build.in_force = false;
-  assert.equal(model.status(earlier).kind, "queued");
+  assert.equal(model.status(earlier).kind, "held");
   assert.match(reason(earlier), /not passed/);
 
   // Verified: the user approves the report of the passed build's run.

@@ -1,0 +1,154 @@
+//go:build browser && (darwin || linux)
+
+// This file holds what the Studio frame's browser test reports and checks
+// about agreed changes that nothing builds, or whose build cannot go on by
+// itself (studio_build_checks.cjs buildChecks): the bar's single button,
+// the notice above the views, and the request each hands the page.
+// studio_frame_browser_test.go drives the browser.
+package project
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
+
+type (
+	// studioFrameBuilds reports, for each case of buildChecks, what the bar
+	// and the notice said, what the page was handed, and the requests the
+	// fixture's change calls for.
+	studioFrameBuilds struct {
+		// Held is the change agreed and not in the build queue.
+		Held struct {
+			Bar               studioFrameBar `json:"bar"`
+			Notice            string         `json:"notice"`
+			BuildNowWhileOpen bool           `json:"build_now_while_open"`
+			Handed            []string       `json:"handed"`
+			Expected          []string       `json:"expected"`
+			BuildNow          bool           `json:"build_now"`
+			BuildNowHanded    []string       `json:"build_now_handed"`
+			BuildNowExpected  []string       `json:"build_now_expected"`
+		} `json:"held"`
+		// Paused is the change first in a paused queue.
+		Paused studioFrameBuildCase `json:"paused"`
+		// Failed is the change first in a queue that could not start it.
+		Failed struct {
+			Bar               studioFrameBar `json:"bar"`
+			Notice            string         `json:"notice"`
+			Handed            []string       `json:"handed"`
+			ExpectedStart     string         `json:"expected_start"`
+			ExpectedAskPrefix string         `json:"expected_ask_prefix"`
+			ExpectedAskSuffix string         `json:"expected_ask_suffix"`
+		} `json:"failed"`
+		// Refresh is a plan drafted before an earlier build was stopped.
+		Refresh studioFrameBuildCase `json:"refresh"`
+		// Incomplete is a build under way whose setup did not finish;
+		// StartWorkers is whether it offered to start the agents too.
+		Incomplete struct {
+			Notice       string   `json:"notice"`
+			StartWorkers bool     `json:"start_workers"`
+			Handed       []string `json:"handed"`
+			Expected     []string `json:"expected"`
+		} `json:"incomplete"`
+		// Stopped is a build under way whose Builder ended.
+		Stopped studioFrameBuildCase `json:"stopped"`
+		// Restart is restarting a build under way: what the button said,
+		// whether the confirmation showed, and whether it stayed once
+		// another build was open; what the page was handed; and what a
+		// merged change offers.
+		Restart struct {
+			Offered                string   `json:"offered"`
+			Asked                  bool     `json:"asked"`
+			AskedAfterAnotherBuild bool     `json:"asked_after_another_build"`
+			Handed                 []string `json:"handed"`
+			Expected               []string `json:"expected"`
+			MergedOffered          string   `json:"merged_offered"`
+		} `json:"restart"`
+		// Refused is the bar's request refused by the page: aria-busy while
+		// it was sent and after, and what the bar said.
+		Refused struct {
+			BusyWhileSent string `json:"busy_while_sent"`
+			Said          string `json:"said"`
+			BusyAfter     string `json:"busy_after"`
+		} `json:"refused"`
+		// Errors lists what failed on the page meanwhile.
+		Errors []string `json:"errors"`
+	}
+
+	// studioFrameBuildCase is one case of buildChecks: what the bar and the
+	// notice said, what the page was handed, and what the change calls for.
+	studioFrameBuildCase struct {
+		Bar      studioFrameBar `json:"bar"`
+		Notice   string         `json:"notice"`
+		Handed   []string       `json:"handed"`
+		Expected []string       `json:"expected"`
+	}
+
+	// studioFrameBar is the bar's status line and the label of its button.
+	studioFrameBar struct {
+		Status string `json:"status"`
+		Button string `json:"button"`
+	}
+)
+
+// checkStudioFrameBuilds checks that each state of an agreed change that
+// nothing builds offers the action that gets its build going, says why,
+// and hands the page the request the change calls for.
+func checkStudioFrameBuilds(t *testing.T, b studioFrameBuilds) {
+	t.Helper()
+	assert.Empty(t, b.Errors, "the page reported errors")
+
+	// Held out of the queue: the bar queues it at the end; Build now only
+	// while no other build is open.
+	assert.Equal(t, studioFrameBar{Status: "Agreed · not queued", Button: "Queue build"}, b.Held.Bar)
+	assert.Contains(t, b.Held.Notice, "not in the build queue")
+	assert.False(t, b.Held.BuildNowWhileOpen, "Build now while another build is open")
+	assert.NotEmpty(t, b.Held.Expected)
+	assert.Equal(t, b.Held.Expected, b.Held.Handed, "queue build")
+	assert.True(t, b.Held.BuildNow, "Build now with no build open")
+	assert.NotEmpty(t, b.Held.BuildNowExpected)
+	assert.Equal(t, b.Held.BuildNowExpected, b.Held.BuildNowHanded, "build now")
+
+	// A paused queue: the bar resumes it.
+	assert.Equal(t, studioFrameBar{Status: "Builds paused · #1 in queue", Button: "Resume builds"}, b.Paused.Bar)
+	assert.Contains(t, b.Paused.Notice, "while builds are paused")
+	assert.Equal(t, b.Paused.Expected, b.Paused.Handed, "resume builds")
+
+	// The queue could not start it: the reason, a retry and the Architect;
+	// the queue retries by itself, so the bar has no button.
+	assert.Equal(t, studioFrameBar{Status: "Build could not start"}, b.Failed.Bar)
+	assert.Contains(t, b.Failed.Notice, "the base branch moved")
+	if assert.Len(t, b.Failed.Handed, 2, "retry, then ask the Architect") {
+		assert.Equal(t, b.Failed.ExpectedStart, b.Failed.Handed[0])
+		assert.True(t, strings.HasPrefix(b.Failed.Handed[1], b.Failed.ExpectedAskPrefix), b.Failed.Handed[1])
+		assert.True(t, strings.HasSuffix(b.Failed.Handed[1], b.Failed.ExpectedAskSuffix), b.Failed.Handed[1])
+	}
+
+	// A plan drafted before a stopped build: the bar asks for a refresh.
+	assert.Equal(t, studioFrameBar{Status: "Plan needs a refresh", Button: "Ask Architect to refresh"}, b.Refresh.Bar)
+	assert.Contains(t, b.Refresh.Notice, "refresh the plan")
+	assert.Equal(t, b.Refresh.Expected, b.Refresh.Handed, "ask for a refresh")
+
+	// A setup that did not finish is retried, replacing the build on
+	// screen; stopped agents are started again.
+	assert.Contains(t, b.Incomplete.Notice, "needs a retry")
+	assert.False(t, b.Incomplete.StartWorkers, "start agents that are not on the team")
+	assert.NotEmpty(t, b.Incomplete.Expected)
+	assert.Equal(t, b.Incomplete.Expected, b.Incomplete.Handed, "retry build setup")
+	assert.Contains(t, b.Stopped.Notice, "agents are stopped")
+	assert.Equal(t, b.Stopped.Expected, b.Stopped.Handed, "start the agents")
+
+	// Restarting asks first, for that build only.
+	assert.Equal(t, "Restart build…", b.Restart.Offered)
+	assert.True(t, b.Restart.Asked, "the restart was confirmed first")
+	assert.False(t, b.Restart.AskedAfterAnotherBuild, "the question outlived its build")
+	assert.NotEmpty(t, b.Restart.Expected)
+	assert.Equal(t, b.Restart.Expected, b.Restart.Handed, "restart build")
+	assert.Equal(t, "Build again…", b.Restart.MergedOffered)
+
+	// A refused request is said under the bar, and the button works again.
+	assert.Equal(t, "true", b.Refused.BusyWhileSent)
+	assert.Equal(t, "That did not go through: the build queue is locked", b.Refused.Said)
+	assert.Equal(t, "false", b.Refused.BusyAfter)
+}

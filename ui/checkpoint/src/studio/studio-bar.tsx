@@ -5,7 +5,7 @@
 
 import React, { useRef } from "react";
 import { Button } from "../components/shadcn";
-import type { PrimaryAction, Status } from "./studio-model";
+import type { PrimaryAction, QueuePlace, Status } from "./studio-model";
 import { plural } from "./words";
 
 // StudioView names one of the three views of the stage.
@@ -115,7 +115,11 @@ function statusLabel(current: Exclude<Status, { kind: "none" } | { kind: "decisi
     case "ready":
       return "✓ Ready";
     case "queued":
-      return "Waiting to build";
+      return queuedLabel(current.place);
+    case "held":
+      return current.stopped ? "Build stopped · not queued" : "Agreed · not queued";
+    case "refresh":
+      return "Plan needs a refresh";
     case "building":
       return current.progress === undefined
         ? "Building…"
@@ -129,6 +133,18 @@ function statusLabel(current: Exclude<Status, { kind: "none" } | { kind: "decisi
     case "merged":
       return "✓ Merged";
   }
+}
+
+// queuedLabel words where a change waits in the build queue: whether the
+// queue failed to start it, is paused, or will start it in turn.
+function queuedLabel(place: QueuePlace | undefined): string {
+  if (place === undefined) {
+    return "Waiting to build";
+  }
+  if (place.error !== undefined) {
+    return "Build could not start";
+  }
+  return place.paused ? "Builds paused · #" + place.position + " in queue" : "Queued · #" + place.position;
 }
 
 // waitingReason says, for the primary button, why agreeing is not possible
@@ -165,22 +181,30 @@ function primaryLabel(action: Exclude<PrimaryAction, { kind: "none" }>): string 
       return "Approve & Merge…";
     case "merge":
       return "Merge…";
+    case "queue_build":
+      return "Queue build";
+    case "resume_builds":
+      return "Resume builds";
+    case "ask_refresh":
+      return "Ask Architect to refresh";
   }
 }
 
 // PrimaryButton renders the bar's single button, or nothing when no action
 // moves the work forward. While agreeing is not possible yet the button
 // stays in its place, drawn as an outline, and says why when focused or
-// pointed at.
+// pointed at. While its request runs (busy) it takes no second press.
 export function PrimaryButton({
   action,
   current,
   describedBy,
+  busy,
   onPress,
 }: {
   action: PrimaryAction;
   current: Status;
   describedBy: string;
+  busy: boolean;
   onPress?: (action: PrimaryAction, button: HTMLElement) => void;
 }) {
   if (action.kind === "none") {
@@ -192,11 +216,12 @@ export function PrimaryButton({
     <Button
       className="studio-primary"
       variant="primary"
-      aria-disabled={waiting}
+      aria-disabled={waiting || busy}
+      aria-busy={busy}
       aria-describedby={waiting ? describedBy : undefined}
       title={waiting ? waitingReason(current) : undefined}
       onClick={(event) => {
-        if (!waiting) {
+        if (!waiting && !busy) {
           onPress?.(action, event.currentTarget);
         }
       }}

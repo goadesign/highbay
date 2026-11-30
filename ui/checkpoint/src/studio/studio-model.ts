@@ -20,8 +20,10 @@ import type {
   TestFindings,
   VerificationReviewResult,
   SkepticFindingItem,
+  StartBuildRequest,
   StudioDecisionItem,
   StudioSnapshotResult,
+  TeamRoleState,
   TeamSnapshot,
 } from "../types";
 import { addresses, decisionSettled } from "./decisions";
@@ -98,7 +100,14 @@ export type Status =
   | { readonly kind: "issues"; readonly count: number; readonly architectWorking: boolean }
   | { readonly kind: "skeptic_reviewing" }
   | { readonly kind: "ready" }
-  | { readonly kind: "queued" }
+  // The agreed change waits for its build. place says where it stands in the
+  // build queue; it is absent while the page does not have the queue.
+  | { readonly kind: "queued"; readonly place?: QueuePlace }
+  // The agreed change is not in the build queue, so nothing builds it.
+  | { readonly kind: "held"; readonly stopped: boolean }
+  // An earlier build was stopped after this revision was drafted: the
+  // Architect must refresh the plan before it can build.
+  | { readonly kind: "refresh" }
   // progress is absent when the build is not divided by service.
   | { readonly kind: "building"; readonly progress?: BuildProgress }
   | { readonly kind: "dropped" }
@@ -107,16 +116,47 @@ export type Status =
   | { readonly kind: "approved" }
   | { readonly kind: "merged" };
 
+// QueuePlace is where an agreed change stands in the build queue: its
+// position, counted from 1, whether builds are paused, whether another
+// change's build is open (the queue starts the next build once that one
+// merges or stops), and why the queue could not start this change's build,
+// when it tried and failed.
+export interface QueuePlace {
+  readonly position: number;
+  readonly paused: boolean;
+  readonly anotherOpen: boolean;
+  readonly error?: string;
+}
+
 // PrimaryAction is the single button of the bar. agree_without_review
 // appears only when the Skeptic's review is the one thing still running:
 // agreeing then waives that review and nothing else. merge appears when the
-// approval is recorded and the merge did not go through with it.
+// approval is recorded and the merge did not go through with it. After
+// agreement, when nothing builds the change, the button is what gets the
+// build going: queue_build puts a change that is not in the build queue at
+// its end, resume_builds resumes the paused queue the change waits in, and
+// ask_refresh asks the Architect to refresh a plan drafted before an earlier
+// build was stopped.
 export type PrimaryAction =
   | { readonly kind: "none" }
   | { readonly kind: "agree_and_build"; readonly enabled: boolean }
   | { readonly kind: "agree_without_review" }
   | { readonly kind: "approve_and_merge" }
-  | { readonly kind: "merge" };
+  | { readonly kind: "merge" }
+  | { readonly kind: "queue_build" }
+  | { readonly kind: "resume_builds" }
+  | { readonly kind: "ask_refresh" };
+
+// BuildRequest asks the server to start the build of an agreed change
+// (start_build) at the revision in force. replaces names the build the page
+// showed when the user asked to build the change again; it is absent for a
+// change with no open build. The page adds the agents it chooses.
+export type BuildRequest = Readonly<Omit<StartBuildRequest, "choices">>;
+
+// BuildSetup says why a build under way cannot go on by itself: the server
+// saved it before its working copies were made or its agents registered
+// (incomplete), or an agent it needs is not running (stopped).
+export type BuildSetup = "incomplete" | "stopped";
 
 // SubjectBadge is the short label beside the system title that says what the
 // user is looking at. detail spells the label out for a tooltip.
@@ -219,7 +259,8 @@ export function buildProgress(subject: StudioSubject): BuildProgress | undefined
 // evaluation under way, services not drafted, specifications not written,
 // issues the evaluation reported; then the review still running. Only when
 // none of these remain is the design ready. After agreement the line follows
-// the build: queued, under way, dropped, verified, approved, merged.
+// the build: waiting for a refreshed plan, queued, held out of the queue,
+// under way, dropped, verified, approved, merged.
 export function status(subject: StudioSubject): Status {
   const { studio, change } = subject;
   const state = lifecycle(subject);
@@ -263,9 +304,11 @@ export function status(subject: StudioSubject): Status {
 
 // primaryAction returns the single button of the bar. Before agreement it is
 // "Agree & Build", enabled once nothing is needed; while only the Skeptic's
-// review is still running it becomes "Agree without review". After a passed
-// verification it is "Approve & Merge"; when the approval is recorded and
-// the merge did not go through with it, "Merge".
+// review is still running it becomes "Agree without review". After agreement,
+// while nothing builds the change, it is what gets the build going: queue it,
+// resume the paused queue it waits in, or ask the Architect to refresh the
+// plan. After a passed verification it is "Approve & Merge"; when the
+// approval is recorded and the merge did not go through with it, "Merge".
 export function primaryAction(subject: StudioSubject): PrimaryAction {
   // A revision proposed for an agreed change is adopted from its banner.
   if (proposedRevision(subject)) {
@@ -274,11 +317,17 @@ export function primaryAction(subject: StudioSubject): PrimaryAction {
   const current = status(subject);
   switch (current.kind) {
     case "none":
-    case "queued":
     case "building":
     case "dropped":
     case "merged":
       return { kind: "none" };
+    case "queued":
+      // A queue that is not paused starts the build by itself.
+      return current.place?.paused === true ? { kind: "resume_builds" } : { kind: "none" };
+    case "held":
+      return { kind: "queue_build" };
+    case "refresh":
+      return { kind: "ask_refresh" };
     case "verified":
       return { kind: "approve_and_merge" };
     case "approved":
@@ -371,12 +420,53 @@ export function teamSize(team: TeamSnapshot): number {
   return team.roles.length;
 }
 
+// queuePlace returns where the change on screen stands in the build queue,
+// or undefined when it is not in the queue or the page does not have the
+// queue.
+export function queuePlace(subject: StudioSubject): QueuePlace | undefined {
+  const changes = subject.workspace?.changes;
+  const changeId = subject.change?.change_id;
+  if (changes === undefined || changeId === undefined) {
+    return undefined;
+  }
+  const index = changes.build_queue.findIndex((entry) => entry.change_id === changeId);
+  if (index < 0) {
+    return undefined;
+  }
+  const error = changes.build_queue[index].last_error;
+  const place = { position: index + 1, paused: changes.build_paused, anotherOpen: changes.open_build !== undefined };
+  return error === undefined ? place : { ...place, error };
+}
+
+// buildSetup returns why the agreed build under way cannot go on by itself,
+// or undefined when nothing stops it. The build needs a Builder and, unless
+// it uses no tests of the Tester's, a Tester: one that is missing from the
+// team means its setup did not finish; one that is not running (never
+// started, ended, or failed) must be started again, except a Tester whose
+// tests were already accepted.
+export function buildSetup(subject: StudioSubject): BuildSetup | undefined {
+  const build = agreedBuild(subject);
+  if (build === undefined || build.taking.state !== "building") {
+    return undefined;
+  }
+  const roles = subject.team.roles;
+  const builders = roles.filter((role) => role.role === "builder");
+  const tester = roles.find((role) => role.role === "test_writer");
+  const tests = build.test_writer.tests.state;
+  if (builders.length === 0 || (tests !== "not_used" && tester === undefined)) {
+    return "incomplete";
+  }
+  const idle = (role: TeamRoleState) => role.state === "not_started" || role.state === "ended" || role.state === "error";
+  const testerIdle = tester !== undefined && tests !== "not_used" && tests !== "accepted" && idle(tester);
+  return builders.some(idle) || testerIdle ? "stopped" : undefined;
+}
+
 // buildStatus returns the status of a change the user agreed to, from the
 // state of its build and what became of its result.
 function buildStatus(subject: StudioSubject): Status {
   const build = agreedBuild(subject);
   if (build === undefined) {
-    return { kind: "queued" };
+    return waitingStatus(subject, false);
   }
   switch (build.taking.state) {
     case "building": {
@@ -384,12 +474,28 @@ function buildStatus(subject: StudioSubject): Status {
       return progress === undefined ? { kind: "building" } : { kind: "building", progress };
     }
     case "dropped":
-      return { kind: "dropped" };
+      return waitingStatus(subject, true);
     case "merged":
       return { kind: "merged" };
     case "passed":
       return coveringApproval(subject) === undefined ? { kind: "verified" } : { kind: "approved" };
   }
+}
+
+// waitingStatus returns the status of an agreed change that nothing builds:
+// it has no build yet, or its build was stopped (stopped). A plan drafted
+// before an earlier build was stopped must be refreshed first. Otherwise the
+// change waits in the build queue or is held out of it. Without the queue,
+// the page cannot tell, and says only that the change waits or was dropped.
+function waitingStatus(subject: StudioSubject, stopped: boolean): Status {
+  if (subject.build?.drafted_before_drop === true) {
+    return { kind: "refresh" };
+  }
+  if (subject.workspace === null) {
+    return stopped ? { kind: "dropped" } : { kind: "queued" };
+  }
+  const place = queuePlace(subject);
+  return place === undefined ? { kind: "held", stopped } : { kind: "queued", place };
 }
 
 // architectWorking reports whether the Architect is at work.

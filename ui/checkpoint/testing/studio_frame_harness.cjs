@@ -16,6 +16,7 @@ const { pathToFileURL } = require("node:url");
 const esbuild = require("esbuild");
 const { DevTools, openTab, navigate, evaluate, setViewport, captureScreenshot } = require("./browser_harness.cjs");
 const { expectedSystem, systemView, expectedDoc, designDoc, expectedPreview, previewOption, stageChecks } = require("./studio_view_checks.cjs");
+const { buildChecks } = require("./studio_build_checks.cjs");
 
 const pageSource = path.resolve(__dirname, "..");
 
@@ -681,6 +682,7 @@ async function main() {
   const cases = [];
   let changed;
   let stage;
+  let builds;
   try {
     const tab = await openTab(dt);
     // The page follows the system's color scheme: fix it, so that what is
@@ -806,10 +808,11 @@ async function main() {
     }
     changed = await changes(tab, page, (name) => runs.find((run) => run.name === name).text);
     stage = await stageChecks(tab, page, (name) => runs.find((run) => run.name === name).text);
+    builds = await buildChecks(tab, page, (name) => runs.find((run) => run.name === name).text);
   } finally {
     dt.close();
   }
-  process.stdout.write(JSON.stringify({ cases, changes: changed, stage }));
+  process.stdout.write(JSON.stringify({ cases, changes: changed, stage, builds }));
 }
 
 main().catch((err) => {

@@ -49,6 +49,9 @@ type (
 		Changes studioFrameChanges `json:"changes"`
 		// Stage is what the stage kept and passed between its views.
 		Stage studioFrameStage `json:"stage"`
+		// Builds is what the Studio offered for agreed changes that nothing
+		// builds or whose build cannot go on by itself.
+		Builds studioFrameBuilds `json:"builds"`
 	}
 
 	// studioFrameChanges reports the frame against a design that changes
@@ -734,6 +737,12 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 	// arrangement between them.
 	t.Run("what the stage keeps and passes between views", func(t *testing.T) {
 		checkStudioFrameStage(t, facts.Stage)
+	})
+
+	// An agreed change that nothing builds, or whose build cannot go on by
+	// itself, offers what gets its build going.
+	t.Run("what gets an agreed change's build going", func(t *testing.T) {
+		checkStudioFrameBuilds(t, facts.Builds)
 	})
 
 	// The page mounts each snapshot of the server over the last one: what

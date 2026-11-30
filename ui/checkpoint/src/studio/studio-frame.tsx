@@ -20,6 +20,7 @@ import type {
   ApproveAndMergePayload,
   ConfigureModelPayload,
   MergeChangePayload,
+  RefineChangeContext,
   SkepticFindingItem,
   StudioDecisionItem,
   StudioDecisionOptionItem,
@@ -28,6 +29,7 @@ import { changeShortTitle } from "../components/role-labels";
 import { Badge, Button } from "../components/shadcn";
 import { splitCollapsesRail, stageLayout } from "./stage-layout";
 import {
+  type BuildRequest,
   type PrimaryAction,
   type StudioSubject,
   lifecycle,
@@ -43,6 +45,7 @@ import type { StudioGesture } from "./gestures";
 import type { StudioPlace } from "./doc-refs";
 import { buildMarks } from "./build-overlays";
 import { StageNotices } from "./stage-notices";
+import { refreshRequest } from "./build-notices";
 import { type FlowWalk, walkHighlights } from "./step-through";
 import { TeamPanel, TeamStrip } from "./studio-team";
 import { EvidenceSheet } from "./evidence-sheet";
@@ -81,8 +84,11 @@ export interface StudioFrameProps {
   subject: StudioSubject;
   // projectName titles the Studio until the design names its system.
   projectName: string;
-  // onPrimaryAction runs when the user presses the bar's single button.
-  onPrimaryAction?: (action: PrimaryAction) => void;
+  // onPrimaryAction runs when the user presses the bar's single button to
+  // agree to the change (with or without the Skeptic's review). It may
+  // return a promise; a rejection's message is shown under the bar. The
+  // frame runs the bar's other actions itself, with the handlers below.
+  onPrimaryAction?: (action: PrimaryAction) => Promise<void> | void;
   // onOpenChange runs when the user opens another change from the
   // Workstreams drawer, with its ID; onNewChange when they start a new one.
   onOpenChange?: (changeId: string) => void;
@@ -101,6 +107,14 @@ export interface StudioFrameProps {
   onStopLiveTarget?: () => Promise<void> | void;
   onConfigureModel?: (payload: ConfigureModelPayload) => Promise<void> | void;
   onAskBuilder?: (text: string, serviceKey?: string) => Promise<void> | void;
+  // onStartBuild, onStartWorkers and onAskArchitect run the requests of the
+  // build notices: start the build of the agreed change, start the team's
+  // agents that are not running, and send the Architect a request about the
+  // change; see BuildHandlers. The bar's Ask Architect to refresh uses
+  // onAskArchitect too.
+  onStartBuild?: (request: BuildRequest) => Promise<void> | void;
+  onStartWorkers?: () => Promise<void> | void;
+  onAskArchitect?: (text: string, context: RefineChangeContext) => Promise<void> | void;
   // onDismissFinding runs when the user dismisses a review note of the
   // Checks drawer, with the reason they gave. It may return a promise; a
   // rejection's message is shown to the user.
@@ -153,6 +167,9 @@ export function StudioFrame({
   onStopLiveTarget,
   onConfigureModel,
   onAskBuilder,
+  onStartBuild,
+  onStartWorkers,
+  onAskArchitect,
   onDismissFinding,
   onApproveAndMerge,
   onMerge,
@@ -200,6 +217,10 @@ export function StudioFrame({
   const arrangement = stageLayout(viewportWidth, stageWidth, split);
   const railId = useId();
   const statusId = useId();
+  // pressing is true while the request of the bar's button runs; refused
+  // holds why the last one did not go through, for the subject it was about.
+  const [pressing, setPressing] = useState(false);
+  const [refused, setRefused] = useState<{ readonly subjectId: string; readonly message: string } | null>(null);
 
   const state = lifecycle(subject);
   const current = status(subject);
@@ -233,6 +254,56 @@ export function StudioFrame({
     } else {
       workstreamsButton.current?.focus();
     }
+  };
+
+  // barRequest returns the request the bar's button sends for an action, or
+  // undefined when the page gave no handler for it.
+  const barRequest = (pressed: PrimaryAction): (() => Promise<void> | void) | undefined => {
+    switch (pressed.kind) {
+      case "queue_build": {
+        const changes = subject.workspace?.changes;
+        const changeId = subject.change?.change_id;
+        return onSetBuildQueue === undefined || changes === undefined || changeId === undefined
+          ? undefined
+          : () => onSetBuildQueue([...changes.build_queue.map((entry) => entry.change_id), changeId]);
+      }
+      case "resume_builds":
+        return onSetBuildPaused === undefined ? undefined : () => onSetBuildPaused(false);
+      case "ask_refresh": {
+        const request = refreshRequest(subject);
+        return onAskArchitect === undefined || request === undefined
+          ? undefined
+          : () => onAskArchitect(request.text, request.context);
+      }
+      default:
+        return onPrimaryAction === undefined ? undefined : () => onPrimaryAction(pressed);
+    }
+  };
+
+  // pressBar runs what the bar's button does. Landing a change opens its
+  // evidence, where the sheet sends the request; every other action sends
+  // its request at once, and a refusal is said under the bar.
+  const pressBar = (pressed: PrimaryAction, button: HTMLElement) => {
+    if (pressed.kind === "approve_and_merge" || pressed.kind === "merge") {
+      openDrawer("evidence", button);
+      return;
+    }
+    const request = barRequest(pressed);
+    if (request === undefined || pressing) {
+      return;
+    }
+    const pressedOn = subjectId;
+    setPressing(true);
+    setRefused(null);
+    void (async () => {
+      try {
+        await request();
+      } catch (problem) {
+        setRefused({ subjectId: pressedOn, message: problem instanceof Error ? problem.message : String(problem) });
+      } finally {
+        setPressing(false);
+      }
+    })();
   };
 
   // toggleSplit turns Split on or off. Turning it on collapses the rail when
@@ -390,19 +461,7 @@ export function StudioFrame({
         )}
         <div className="studio-bar-end">
           <StatusText id={statusId} current={current} onShowDecisions={showDecisions} />
-          <PrimaryButton
-            action={action}
-            current={current}
-            describedBy={statusId}
-            onPress={(pressed, button) => {
-              // Landing a change opens its evidence; the sheet sends the request.
-              if (pressed.kind === "approve_and_merge" || pressed.kind === "merge") {
-                openDrawer("evidence", button);
-              } else {
-                onPrimaryAction?.(pressed);
-              }
-            }}
-          />
+          <PrimaryButton action={action} current={current} describedBy={statusId} busy={pressing} onPress={pressBar} />
           {!single && (
             <Button
               ref={teamPillRef}
@@ -470,11 +529,17 @@ export function StudioFrame({
               />
             </div>
           )}
+          {refused !== null && refused.subjectId === subjectId && (
+            <p className="studio-change-error studio-bar-refused" role="alert">
+              That did not go through: {refused.message}
+            </p>
+          )}
           <StageNotices
             subject={subject}
             current={current}
             onTryLive={(button) => openDrawer("live", button)}
             revision={{ onReview: onReviewRevision, onAdopt: onAdoptRevision, onDecline: onDeclineRevision }}
+            build={{ onStartBuild, onStartWorkers, onAskArchitect }}
           />
           {welcome ? (
             <Welcome onStartChange={onStartChange} />

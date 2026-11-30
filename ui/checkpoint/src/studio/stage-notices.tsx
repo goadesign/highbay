@@ -1,12 +1,13 @@
 // stage-notices.tsx shows, above the views of the stage, what the user must
 // know before reading them: a revision the Architect proposed while the
-// change is built, how far the build of the change is, that the newest
-// draft does not evaluate and the views show the previous design, and what
-// the evaluation reported.
+// change is built, what stands between an agreed change and its build, how
+// far the build of the change is, that the newest draft does not evaluate
+// and the views show the previous design, and what the evaluation reported.
 
 import React, { useId, useState } from "react";
 import type { StudioDesignDiagnosticItem } from "../types";
 import { Alert, Button } from "../components/shadcn";
+import { type BuildHandlers, BuildSetupNotice, BuildStartNotice, RestartBuild } from "./build-notices";
 import { type ServiceBuild, serviceBuilds, sliceBadge, testerFindings, testerWords } from "./build-overlays";
 import { type Status, type StudioSubject, agreedBuild } from "./studio-model";
 import { plural } from "./words";
@@ -21,6 +22,7 @@ export function StageNotices({
   current,
   onTryLive,
   revision,
+  build,
 }: {
   subject: StudioSubject;
   current: Status;
@@ -29,14 +31,10 @@ export function StageNotices({
   onTryLive?: (button: HTMLElement) => void;
   // revision holds the handlers of the Proposed Revision banner.
   revision: RevisionHandlers;
+  // build holds the handlers of the build notices.
+  build: BuildHandlers;
 }) {
   const diagnostics = subject.studio.diagnostics;
-  const banner = (
-    <>
-      <RevisionBanner subject={subject} handlers={revision} />
-      <BuildBanner subject={subject} onTryLive={onTryLive} />
-    </>
-  );
   if (current.kind === "errors") {
     // The revision banner stays: from a proposed revision whose draft does
     // not evaluate, the user can still go back to the build or decline it.
@@ -54,12 +52,28 @@ export function StageNotices({
       </div>
     );
   }
-  if (diagnostics.length === 0 && !building(subject) && subject.change?.proposed_revision === undefined) {
+  const waiting = current.kind === "queued" || current.kind === "held" || current.kind === "refresh";
+  const merged = current.kind === "merged" && build.onStartBuild !== undefined;
+  if (
+    diagnostics.length === 0 &&
+    !building(subject) &&
+    !waiting &&
+    !merged &&
+    subject.change?.proposed_revision === undefined
+  ) {
     return null;
   }
   return (
     <div className="studio-notices">
-      {banner}
+      <RevisionBanner subject={subject} handlers={revision} />
+      <BuildStartNotice subject={subject} current={current} handlers={build} />
+      <BuildBanner subject={subject} onTryLive={onTryLive} handlers={build} />
+      {merged && (
+        <div className="studio-build-banner" role="status">
+          <p className="studio-build-summary">This change is merged.</p>
+          <RestartBuild subject={subject} onStartBuild={build.onStartBuild} />
+        </div>
+      )}
       <DiagnosticList diagnostics={diagnostics} singular="issue" pluralNoun="issues" />
     </div>
   );
@@ -191,8 +205,17 @@ function building(subject: StudioSubject): boolean {
 // is divided by service, whether it passed otherwise, where the Tester's
 // tests stand, and which services need attention (a slice returned with
 // findings, or a Builder that needs the user). It offers to try the build
-// live. It shows nothing when no build is under way or passed.
-function BuildBanner({ subject, onTryLive }: { subject: StudioSubject; onTryLive?: (button: HTMLElement) => void }) {
+// live, to start again a build that cannot go on by itself, and to restart
+// the build. It shows nothing when no build is under way or passed.
+function BuildBanner({
+  subject,
+  onTryLive,
+  handlers,
+}: {
+  subject: StudioSubject;
+  onTryLive?: (button: HTMLElement) => void;
+  handlers: BuildHandlers;
+}) {
   const slices = serviceBuilds(subject);
   const build = subject.build?.build;
   if (build === undefined || build.state !== "started" || !building(subject)) {
@@ -246,6 +269,8 @@ function BuildBanner({ subject, onTryLive }: { subject: StudioSubject; onTryLive
           })}
         </ul>
       )}
+      <BuildSetupNotice subject={subject} handlers={handlers} />
+      <RestartBuild subject={subject} onStartBuild={handlers.onStartBuild} />
     </div>
   );
 }

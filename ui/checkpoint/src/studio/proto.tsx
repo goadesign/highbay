@@ -77,7 +77,7 @@ const studioProto: StudioProto = {
         <StudioFrame
           subject={subject}
           projectName="incidents"
-          onPrimaryAction={(action) => actions.push("primary:" + action.kind)}
+          onPrimaryAction={(action) => handed("primary:" + action.kind)}
           onOpenChange={(changeId) => actions.push("open:" + changeId)}
           onNewChange={() => actions.push("new-change")}
           onSetBuildQueue={(changeIds) => handed("queue:" + changeIds.join(","))}
@@ -86,6 +86,9 @@ const studioProto: StudioProto = {
           onStopLiveTarget={() => handed("stop-live")}
           onConfigureModel={(payload) => handed("model:" + JSON.stringify(payload))}
           onAskBuilder={(text, serviceKey) => handed("builder:" + (serviceKey ?? "") + ":" + text)}
+          onStartBuild={(request) => handed("start-build:" + JSON.stringify(request))}
+          onStartWorkers={() => handed("start-workers")}
+          onAskArchitect={(text, context) => handed("architect:" + JSON.stringify(context) + ":" + text)}
           onDismissFinding={(finding, reason) => handed("dismiss:" + finding.id + ":" + reason)}
           onApproveAndMerge={(payload) => handed("approve-merge:" + JSON.stringify(payload))}
           onMerge={(payload) => handed("merge:" + JSON.stringify(payload))}
