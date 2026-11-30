@@ -53,8 +53,15 @@ async function startChecks(tab, page, fixtureText) {
   const submit = (selector) => click(selector);
   const handed = () => evaluate(tab, "window.studioProto.actions.slice()");
   const hold = () => evaluate(tab, "window.studioProto.hold = true");
+  // reply answers the oldest request the page holds; with none held (the
+  // page sent nothing), what the page was handed says so.
   const reply = async (refusal) => {
-    await evaluate(tab, "window.studioProto.settle(" + (refusal === undefined ? "" : JSON.stringify(refusal)) + ")");
+    await evaluate(
+      tab,
+      "(() => { try { window.studioProto.settle(" +
+        (refusal === undefined ? "" : JSON.stringify(refusal)) +
+        "); } catch { /* nothing was sent */ } })()"
+    );
     await settle();
   };
   const escape = async (selector) => {
