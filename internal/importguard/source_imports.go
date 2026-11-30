@@ -130,8 +130,8 @@ func checkImport(imported, module, key, local string, service Service, wiring bo
 			return fmt.Sprintf("imports %s from another service. Call it through services/%s/clients", imported, key)
 		case !isDesign(local) && (authored || isService && isDesign(importedLocal)):
 			return fmt.Sprintf("imports authored design package %s. Runtime code uses the generated contract", imported)
-		case (isService && slices.ContainsFunc(strings.Split(importedLocal, "/"), isSkippedPackageName)) ||
-			(authored && slices.ContainsFunc(strings.Split(dependency, "/"), isSkippedPackageName)):
+		case (isService || authored || dependency == "gen" || strings.HasPrefix(dependency, "gen/")) &&
+			slices.ContainsFunc(strings.Split(dependency, "/"), isSkippedPackageName):
 			return fmt.Sprintf("imports %s from a directory intended for fixtures or ignored source", imported)
 		case isService || authored:
 			return ""

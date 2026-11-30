@@ -455,17 +455,22 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	require.NoError(t, err)
 	assert.Empty(t, compatFindings)
 
-	// Defense-in-depth: design/ and diagram/ imports with leading-dot segments
-	// are rejected by source_imports.go.
+	// Defense-in-depth: design/, diagram/, services/, and gen/ imports with
+	// leading-dot or ignored segments are rejected by source_imports.go.
 	dotDesignDir := t.TempDir()
 	writeFixture(t, dotDesignDir, "go.mod", "module example.org/incident\n\ngo 1.24\n")
-	writeFixture(t, dotDesignDir, "services/alpha/design/design.go", "package design\nimport _ \"example.org/incident/design/.evil\"\n")
+	writeFixture(t, dotDesignDir, "services/alpha/design/design.go",
+		"package design\nimport (\n\t_ \"example.org/incident/design/.evil\"\n\t_ \"example.org/incident/services/.evil/design\"\n)\n")
+	writeFixture(t, dotDesignDir, "services/alpha/service.go",
+		"package alpha\nimport _ \"example.org/incident/gen/alpha/.evil\"\n")
 	dotFindings, err := CheckService(t.Context(), dotDesignDir, os.Environ(), Inventory{
 		"alpha": {ServicePackage: "gen/alpha", Generated: []string{}, Clients: []string{}},
 	}, "alpha")
 	require.NoError(t, err)
-	require.Len(t, dotFindings, 1)
-	assert.Contains(t, dotFindings[0].Message, "ignored source")
+	require.Len(t, dotFindings, 3)
+	for _, f := range dotFindings {
+		assert.Contains(t, f.Message, "ignored source")
+	}
 
 	// Rejected symlink categories inside compatRoot.
 	writeFixture(t, compatDir, "services/beta/service.go", "package beta\n")
@@ -539,6 +544,44 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	require.NoError(t, os.Symlink("missing_dir", filepath.Join(compatDir, "services/alpha/clients/ledger/mocks")))
 	require.ErrorContains(t, checker.validate("services/alpha/clients/ledger/mocks"), "symbolic link")
 	require.NoError(t, os.Remove(filepath.Join(compatDir, "services/alpha/clients/ledger/mocks")))
+
+	// Symlink named .git, symlink traversing .git/.., trailing slash on regular
+	// file, and oversized dangling expansion chain (MEDIUM-1 / LOW-1 / LOW-2).
+	require.NoError(t, os.Symlink("fixture_target.txt", filepath.Join(compatDir, "services/alpha/.git")))
+	require.ErrorContains(t, checker.validate("services/alpha/.git"), ".git")
+	require.NoError(t, os.Remove(filepath.Join(compatDir, "services/alpha/.git")))
+
+	require.NoError(t, os.MkdirAll(filepath.Join(compatDir, ".git/objects"), 0o750))
+	require.NoError(t, os.Symlink("../../.git/objects/../../services/alpha/fixture_target.txt", filepath.Join(compatDir, "services/alpha/via_git")))
+	require.ErrorContains(t, checker.validate("services/alpha/via_git"), ".git")
+	require.NoError(t, os.Remove(filepath.Join(compatDir, "services/alpha/via_git")))
+	require.NoError(t, os.RemoveAll(filepath.Join(compatDir, ".git")))
+
+	require.NoError(t, os.Symlink("fixture_target.txt/", filepath.Join(compatDir, "services/alpha/file_slash")))
+	require.ErrorContains(t, checker.validate("services/alpha/file_slash"), "cannot be resolved")
+	require.NoError(t, os.Remove(filepath.Join(compatDir, "services/alpha/file_slash")))
+
+	longSuffix := strings.Repeat("/x", 300)
+	require.NoError(t, os.Symlink("missing", filepath.Join(compatDir, "services/alpha/exp_0")))
+	for i := 1; i <= 10; i++ {
+		prev := filepath.Join("exp_" + string(rune('0'+i-1)))
+		if i == 10 {
+			prev = "exp_9"
+		}
+		name := "exp_" + string(rune('0'+i))
+		if i == 10 {
+			name = "exp_10"
+		}
+		require.NoError(t, os.Symlink(prev+longSuffix, filepath.Join(compatDir, "services/alpha", name)))
+	}
+	require.ErrorContains(t, checker.validate("services/alpha/exp_10"), "maximum resolution length")
+	for i := 0; i <= 10; i++ {
+		name := "exp_" + string(rune('0'+i))
+		if i == 10 {
+			name = "exp_10"
+		}
+		require.NoError(t, os.Remove(filepath.Join(compatDir, "services/alpha", name)))
+	}
 
 	// Symlink loop and canceled context.
 	require.NoError(t, os.Symlink("loop_b", filepath.Join(compatDir, "services/alpha/loop_a")))
