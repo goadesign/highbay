@@ -179,8 +179,8 @@ func (e *Evaluator) EvaluateSuite(
 					return []string{"-out", filepath.Join(stateDir, "suite.json")}
 				},
 			},
-			func(stateDir string) error {
-				return readSuiteResult(stateDir, &result)
+			func(output programOutput) error {
+				return readSuiteResult(output.stateDir, &result)
 			})
 		result.DesignDeps = deps
 		return err
@@ -211,8 +211,8 @@ func (e *Evaluator) GenerateSuite(
 					return []string{"-sources", filepath.Join(stateDir, "sources.json"), "--cmd=$ highbay gen"}
 				},
 			},
-			func(stateDir string) error {
-				files, err := readSources(stateDir)
+			func(output programOutput) error {
+				files, err := readSources(output.stateDir)
 				if err != nil {
 					return err
 				}

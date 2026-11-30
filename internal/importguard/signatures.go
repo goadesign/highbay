@@ -100,7 +100,11 @@ func (check *signatureCheck) generatedType(t types.Type) string {
 		}
 	case *types.Struct:
 		for i := range v.NumFields() {
-			if leaked := check.generatedType(v.Field(i).Type()); leaked != "" {
+			field := v.Field(i)
+			if !field.Exported() && !field.Embedded() {
+				continue
+			}
+			if leaked := check.generatedType(field.Type()); leaked != "" {
 				return leaked
 			}
 		}

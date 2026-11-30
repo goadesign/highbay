@@ -21,8 +21,6 @@ type (
 	c4Generation struct {
 		// root owns the selected service contract and generated transport.
 		root *expr.RootExpr
-		// module is the target Go import prefix selected by Goa.
-		module string
 		// clients lists the caller-owned client packages from Model.
 		clients studioClients
 		// targets maps Model's client-facing keys to exact Goa service names.
@@ -123,7 +121,6 @@ func (g *c4Generation) bindEdge(
 
 // plan reserves copies of the selected client types and exact package imports.
 func (g *c4Generation) plan(plan *generator.Plan) error {
-	g.module = path.Dir(plan.Generation().GenPkg())
 	for _, id := range slices.Sorted(maps.Keys(g.clients)) {
 		client := g.clients[id]
 		switch client.Kind {
@@ -191,6 +188,10 @@ func (g *c4Generation) inventory(plan *generator.Plan, files []*codegen.File) (s
 	generation := plan.Generation()
 	module := path.Dir(generation.GenPkg()) + "/"
 	serviceData := plan.Service(g.root).Services()
+	serviceRoots := make(map[string]bool, len(g.services))
+	for name := range g.services {
+		serviceRoots[path.Join("gen", serviceData.Services[name].PathName)] = true
+	}
 	packages := make(map[expr.UserType][]string)
 	for original, declared := range generation.UserTypes() {
 		if strings.HasPrefix(declared.PackagePath(), generation.GenPkg()+"/") {
@@ -217,7 +218,7 @@ func (g *c4Generation) inventory(plan *generator.Plan, files []*codegen.File) (s
 		visit := func(a *expr.AttributeExpr) error {
 			if typ, ok := a.Type.(expr.UserType); ok {
 				for _, pkg := range packages[typ.Origin()] {
-					if pkg == root || !g.isServicePackage(pkg, serviceData.Services[name].PathName) {
+					if pkg == root || !serviceRoots[pkg] {
 						allowed[pkg] = true
 					}
 				}
@@ -249,15 +250,4 @@ func (g *c4Generation) inventory(plan *generator.Plan, files []*codegen.File) (s
 	}
 	payload, err := json.MarshalIndent(inventory, "", "  ")
 	return string(payload) + "\n", err
-}
-
-// isServicePackage identifies ordinary service roots that cannot be shared.
-func (g *c4Generation) isServicePackage(pkg, except string) bool {
-	for name := range g.services {
-		key := codegen.SnakeCase(name)
-		if key != except && pkg == path.Join("gen", key) {
-			return true
-		}
-	}
-	return false
 }

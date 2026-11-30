@@ -9,9 +9,3 @@ import _ "embed"
 //
 //go:embed inventory.go
 var GeneratorInventorySource string
-
-// GeneratorExternalMockSource renders a builder-owned client's mock in the
-// staged generator with the same code used by read-only checks.
-//
-//go:embed external_mock.go
-var GeneratorExternalMockSource string

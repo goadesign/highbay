@@ -174,11 +174,10 @@ const generateClients = `
 		})
 	}`
 
-// generateClientSources reads the authored external interfaces from the
-// staged module after the typed transport generation has finished.
+// generateClientSources returns scaffolds for external clients without source.
 const generateClientSources = `
 	if clients != nil {
-		if err := clients.addExternalSources(sources); err != nil {
+		if err := clients.addExternalScaffolds(sources); err != nil {
 			fail(err)
 		}
 	}`
@@ -279,15 +278,13 @@ func generateProgram(acceptance bool, studio studioGeneration) map[string]string
 				panic(err)
 			}
 			main := asMain(name, string(source))
-			if name == "c4_generate.go" || name == "c4_external.go" {
+			if name == "c4_generate.go" {
 				main = strings.ReplaceAll(main, "\n\t\"github.com/goadesign/highbay/internal/importguard\"\n", "\n")
 				main = strings.ReplaceAll(main, "importguard.", "")
 			}
 			files[name] = main
 		}
 		files["client_inventory.go"] = strings.Replace(importguard.GeneratorInventorySource,
-			"\npackage importguard\n", "\npackage main\n", 1)
-		files["external_mock.go"] = strings.Replace(importguard.GeneratorExternalMockSource,
 			"\npackage importguard\n", "\npackage main\n", 1)
 		if studio.pulse {
 			files["pulse_resource_types.go"] = pulseResourceSource

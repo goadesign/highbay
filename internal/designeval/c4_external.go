@@ -12,13 +12,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/goadesign/highbay/internal/importguard"
 	"goa.design/goa/v3/codegen"
 )
 
-// addExternalSources collects new author-owned clients and byte-for-byte mocks.
-// It runs in the staged module. The publisher applies create-only semantics.
-func (g *c4Generation) addExternalSources(sources map[string][]byte) error {
+// addExternalScaffolds collects client files when the staged module lacks one.
+// The publisher applies create-only semantics to these author-owned files.
+func (g *c4Generation) addExternalScaffolds(sources map[string][]byte) error {
 	for _, id := range slices.Sorted(maps.Keys(g.clients)) {
 		client := g.clients[id]
 		if client.Kind != "external" {
@@ -26,22 +25,17 @@ func (g *c4Generation) addExternalSources(sources map[string][]byte) error {
 		}
 		dir := path.Join("services", client.Caller, "clients", client.Package)
 		name := path.Join(dir, "client.go")
-		source, err := os.ReadFile(name)
+		_, err := os.Stat(name)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
-			source, err = scaffoldExternalClient(client)
+			source, err := scaffoldExternalClient(client)
 			if err != nil {
 				return fmt.Errorf("scaffold external client %s: %w", id, err)
 			}
 			sources[name] = source
 		case err != nil:
-			return fmt.Errorf("read external client %s: %w", id, err)
+			return fmt.Errorf("find external client %s: %w", id, err)
 		}
-		mock, err := importguard.ExternalMock(source, path.Join(g.module, dir))
-		if err != nil {
-			return fmt.Errorf("generate external client %s mocks: %w", id, err)
-		}
-		sources[path.Join(dir, "mocks/mock_gen.go")] = mock
 	}
 	return nil
 }

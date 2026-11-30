@@ -103,8 +103,12 @@ var _ = Design("Studio", func() {
 `,
 	})
 	const instrumentation = "go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
-	files["go.mod"] = strings.TrimSpace(files["go.mod"]) + "\nrequire " + instrumentation + " " + testmodule.HighbayVersion(t, instrumentation) + "\n"
-	files["runtime_deps.go"] = "package deps\nimport _ \"" + instrumentation + "\"\n"
+	const redis = "github.com/redis/go-redis/v9"
+	files["go.mod"] = strings.TrimSpace(files["go.mod"]) + "\n"
+	for _, module := range []string{instrumentation, redis} {
+		files["go.mod"] += "require " + module + " " + testmodule.HighbayVersion(t, module) + "\n"
+	}
+	files["runtime_deps.go"] = "package deps\nimport (\n_ \"" + instrumentation + "\"\n_ \"" + redis + "\"\n)\n"
 	files = testmodule.Tidy(t, files)
 	delete(files, "runtime_deps.go")
 	output, err := testEvaluator.Generate(t.Context(), files)
@@ -131,23 +135,32 @@ var _ = Design("Studio", func() {
 	require.NoError(t, err)
 
 	const authored = "services/gateway/clients/ledger/client.go"
-	const editedClient = "package ledger\n\ntype Statement struct { Label string }\ntype Client interface { Recent() (Statement, error) }\n"
+	const editedClient = `package ledger
+
+import "github.com/redis/go-redis/v9"
+
+type Client interface { Recent(redis.Options) (Statement, error) }
+`
 	require.NoError(t, root.WriteFile(authored, []byte(editedClient), 0o600))
+	require.NoError(t, root.WriteFile("services/gateway/clients/ledger/record.go", []byte(
+		"package ledger\n\ntype Statement struct { Label string }\n",
+	), 0o600))
 	live, err := ReadModuleSnapshotFromRoot(dir, root)
 	require.NoError(t, err)
 	repeated, err := testEvaluator.Generate(t.Context(), live)
 	require.NoError(t, err)
 	assert.NotContains(t, repeated, authored)
 	const ledgerMock = "services/gateway/clients/ledger/mocks/mock_gen.go"
-	assert.Contains(t, string(repeated[ledgerMock]), "Recent() (owner.Statement, error)")
+	assert.Contains(t, string(repeated[ledgerMock]), "Recent(arg0 redis.Options) (owner.Statement, error)")
 	_, err = genpublish.Publish(t.Context(), root, repeated)
 	require.NoError(t, err)
 	edited, err := root.ReadFile(authored)
 	require.NoError(t, err)
 	assert.Equal(t, editedClient, string(edited))
 
-	require.NoError(t, root.WriteFile("services/gateway/clients/correlator/client_test.go", []byte(c4HTTPConsumer), 0o600))
-	compile := exec.CommandContext(t.Context(), "go", "test", "-mod=mod", "./services/...")
+	require.NoError(t, root.Mkdir("proof", 0o750))
+	require.NoError(t, root.WriteFile("proof/client_test.go", []byte(c4HTTPConsumer), 0o600))
+	compile := exec.CommandContext(t.Context(), "go", "test", "-mod=mod", "./services/...", "./proof")
 	compile.Dir = dir
 	compile.Env = append(goEnv(), "GOWORK=off", "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
 	build, err := compile.CombinedOutput()

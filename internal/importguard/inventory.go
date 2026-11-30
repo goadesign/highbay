@@ -38,16 +38,29 @@ const InventoryPath = "gen/highbay_imports.json"
 // It returns an error for missing or invalid ownership data so the caller
 // cannot accept a service check using an incomplete contract.
 func ParseInventory(data []byte) (Inventory, error) {
-	var inventory Inventory
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&inventory); err != nil {
+	start, err := decoder.Token()
+	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", InventoryPath, err)
 	}
-	if inventory == nil || !errors.Is(decoder.Decode(new(json.RawMessage)), io.EOF) {
+	if start != json.Delim('{') {
 		return nil, fmt.Errorf("%s must contain one package inventory object", InventoryPath)
 	}
-	for name, svc := range inventory {
+	inventory := make(Inventory)
+	for decoder.More() {
+		member, err := decoder.Token()
+		if err != nil {
+			return nil, fmt.Errorf("read %s: %w", InventoryPath, err)
+		}
+		name := member.(string)
+		if _, duplicate := inventory[name]; duplicate {
+			return nil, fmt.Errorf("%s repeats service %q", InventoryPath, name)
+		}
+		var svc Service
+		if err := decoder.Decode(&svc); err != nil {
+			return nil, fmt.Errorf("read %s service %q: %w", InventoryPath, name, err)
+		}
 		if name == "." || !fs.ValidPath(name) || strings.Contains(name, "/") ||
 			svc.Generated == nil || svc.Clients == nil {
 			return nil, fmt.Errorf("%s has invalid package ownership for service %q", InventoryPath, name)
@@ -67,6 +80,13 @@ func ParseInventory(data []byte) (Inventory, error) {
 				return nil, fmt.Errorf("%s names undeclared external client package %q", InventoryPath, client)
 			}
 		}
+		inventory[name] = svc
+	}
+	if _, err := decoder.Token(); err != nil {
+		return nil, fmt.Errorf("read %s: %w", InventoryPath, err)
+	}
+	if !errors.Is(decoder.Decode(new(json.RawMessage)), io.EOF) {
+		return nil, fmt.Errorf("%s must contain one package inventory object", InventoryPath)
 	}
 	return inventory, nil
 }

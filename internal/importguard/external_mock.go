@@ -1,197 +1,168 @@
-// This file renders mocks from the builder-owned external client's interfaces.
-// Generation and a read-only check both use this same renderer.
+// This file renders the test implementation of an authored external client.
+// Go resolves its source types and their actual package names before rendering.
 package importguard
 
 import (
-	"bytes"
 	"fmt"
 	"go/ast"
 	"go/format"
 	"go/parser"
 	"go/token"
-	"path"
+	"go/types"
+	"maps"
 	"slices"
-	"strconv"
 	"strings"
 )
 
-// ExternalMock renders the test implementation of Client from one external
-// client.go. It only parses the source and returns the formatted Go bytes.
-func ExternalMock(source []byte, clientImport string) ([]byte, error) {
-	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, "client.go", source, parser.SkipObjectResolution)
-	if err != nil {
-		return nil, fmt.Errorf("parse external client: %w", err)
+type (
+	// externalMockMethod retains one checked method and its function slot.
+	externalMockMethod struct {
+		name, slot, arguments, values, result string
 	}
-	types := make(map[string]ast.Expr)
-	for _, declaration := range file.Decls {
-		group, ok := declaration.(*ast.GenDecl)
-		if !ok || group.Tok != token.TYPE {
-			continue
-		}
-		for _, spec := range group.Specs {
-			typ := spec.(*ast.TypeSpec)
-			types[typ.Name.Name] = typ.Type
-		}
+)
+
+// ExternalMock renders the mock for the caller's type-checked Client
+// interface. The package is the external client's ordinary Go package, so
+// sibling source files and third-party package identities resolve as in a build.
+func ExternalMock(pkg *types.Package) ([]byte, error) {
+	decl, ok := pkg.Scope().Lookup("Client").(*types.TypeName)
+	if !ok {
+		return nil, fmt.Errorf("external package %s must declare a Client interface", pkg.Path())
 	}
-	methods := make(map[string]*ast.FuncType)
-	if err := externalMockMethods(types, "Client", make(map[string]bool), methods); err != nil {
-		return nil, err
+	iface, ok := decl.Type().Underlying().(*types.Interface)
+	if !ok || !iface.IsMethodSet() {
+		return nil, fmt.Errorf("external package %s must declare Client as a method interface", pkg.Path())
+	}
+	if generic, ok := decl.Type().(interface{ TypeParams() *types.TypeParamList }); ok && generic.TypeParams().Len() > 0 {
+		return nil, fmt.Errorf("external package %s must declare Client without type parameters", pkg.Path())
 	}
 
-	var body strings.Builder
-	body.WriteString("// Client implements the authored external client interface.\ntype Client struct {\n")
-	type implementation struct {
-		name, arguments, values, result string
-	}
-	var implementations []implementation
-	var names []string
-	for name := range methods {
-		names = append(names, name)
-	}
-	slices.Sort(names)
-	used := make(map[string]bool)
-	for _, name := range names {
-		method := methods[name]
-		var args, values, results []string
-		if method.Params != nil {
-			for _, field := range method.Params.List {
-				ref, err := externalType(fset, field.Type, types, used)
-				if err != nil {
-					return nil, err
-				}
-				for range max(1, len(field.Names)) {
-					arg := fmt.Sprintf("arg%d", len(args))
-					args = append(args, arg+" "+ref)
-					if _, spread := field.Type.(*ast.Ellipsis); spread {
-						arg += "..."
-					}
-					values = append(values, arg)
-				}
-			}
+	imports := map[string]string{pkg.Path(): "owner"}
+	claimed := map[string]bool{"owner": true}
+	qualify := func(dependency *types.Package) string {
+		if name, ok := imports[dependency.Path()]; ok {
+			return name
 		}
-		if method.Results != nil {
-			for _, field := range method.Results.List {
-				ref, err := externalType(fset, field.Type, types, used)
-				if err != nil {
-					return nil, err
-				}
-				for range max(1, len(field.Names)) {
-					results = append(results, ref)
-				}
-			}
+		name := dependency.Name()
+		for n := 2; claimed[name]; n++ {
+			name = fmt.Sprintf("%s%d", dependency.Name(), n)
 		}
-		var result string
-		if len(results) == 1 {
-			result = " " + results[0]
-		} else if len(results) > 1 {
-			result = " (" + strings.Join(results, ", ") + ")"
-		}
-		row := implementation{name, strings.Join(args, ", "), strings.Join(values, ", "), result}
-		implementations = append(implementations, row)
-		fmt.Fprintf(&body, "%sFunc func(%s)%s\n", row.name, row.arguments, row.result)
+		imports[dependency.Path()] = name
+		claimed[name] = true
+		return name
 	}
-	body.WriteString("}\n\nvar _ owner.Client = (*Client)(nil)\n")
-	for _, row := range implementations {
-		fmt.Fprintf(&body, "\n// %s calls the function supplied by the test.\n", row.name)
-		fmt.Fprintf(&body, "func (c *Client) %s(%s)%s {\n", row.name, row.arguments, row.result)
-		if row.result != "" {
-			body.WriteString("return ")
-		}
-		fmt.Fprintf(&body, "c.%sFunc(%s)\n}\n", row.name, row.values)
+	reserved := make(map[string]bool, iface.NumMethods())
+	for i := range iface.NumMethods() {
+		reserved[iface.Method(i).Name()] = true
 	}
+	methods := make([]externalMockMethod, 0, iface.NumMethods())
+	for i := range iface.NumMethods() {
+		method := iface.Method(i)
+		if !method.Exported() {
+			return nil, fmt.Errorf("external client interface method %s must be exported for mocks", method.Name())
+		}
+		slot := method.Name() + "Func"
+		for reserved[slot] {
+			slot += "Func"
+		}
+		reserved[slot] = true
+		methods = append(methods, externalMethod(method, slot, qualify))
+	}
+
 	var out strings.Builder
 	out.WriteString("// Code generated by highbay; DO NOT EDIT.\n\npackage mocks\n\nimport (\n")
-	fmt.Fprintf(&out, "owner %q\n", clientImport)
-	for _, spec := range file.Imports {
-		value, err := strconv.Unquote(spec.Path.Value)
-		if err != nil {
-			return nil, err
-		}
-		alias := path.Base(value)
-		if spec.Name != nil {
-			alias = spec.Name.Name
-		}
-		if used[alias] {
-			fmt.Fprintf(&out, "%s %q\n", alias, value)
-		}
+	for _, dependency := range slices.Sorted(maps.Keys(imports)) {
+		fmt.Fprintf(&out, "%s %q\n", imports[dependency], dependency)
 	}
-	out.WriteString(")\n\n")
-	out.WriteString(body.String())
-	return format.Source([]byte(out.String()))
+	out.WriteString(")\n\n// Client implements the authored external client interface.\ntype Client struct {\n")
+	for _, method := range methods {
+		fmt.Fprintf(&out, "%s func(%s)%s\n", method.slot, method.arguments, method.result)
+	}
+	out.WriteString("}\n\nvar _ owner.Client = (*Client)(nil)\n")
+	for _, method := range methods {
+		fmt.Fprintf(&out, "\n// %s calls the function supplied by the test.\n", method.name)
+		fmt.Fprintf(&out, "func (c *Client) %s(%s)%s {\n", method.name, method.arguments, method.result)
+		if method.result != "" {
+			out.WriteString("return ")
+		}
+		fmt.Fprintf(&out, "c.%s(%s)\n}\n", method.slot, method.values)
+	}
+	source := []byte(out.String())
+	if err := validateMockReferences(source); err != nil {
+		return nil, err
+	}
+	return format.Source(source)
 }
 
-// externalMockMethods follows interface declarations in the external source.
-func externalMockMethods(
-	types map[string]ast.Expr, name string, visiting map[string]bool, methods map[string]*ast.FuncType,
-) error {
-	if visiting[name] {
-		return fmt.Errorf("external client interface %s embeds itself", name)
-	}
-	shape, ok := types[name].(*ast.InterfaceType)
-	if !ok {
-		return fmt.Errorf("external client.go must declare the %s interface", name)
-	}
-	visiting[name] = true
-	defer delete(visiting, name)
-	for _, field := range shape.Methods.List {
-		switch declaration := field.Type.(type) {
-		case *ast.FuncType:
-			name := field.Names[0].Name
-			if !ast.IsExported(name) {
-				return fmt.Errorf("external client interface method %s must be exported for mocks", name)
-			}
-			methods[name] = declaration
-		case *ast.Ident:
-			if err := externalMockMethods(types, declaration.Name, visiting, methods); err != nil {
-				return err
-			}
-		default:
-			return fmt.Errorf("external client.go must declare embedded client interfaces in the same file")
+// externalMethod uses Go's type syntax with a stable import alias for every
+// package. The mock forwards variadic arguments with the same calling shape.
+func externalMethod(method *types.Func, slot string, qualify types.Qualifier) externalMockMethod {
+	signature := method.Type().(*types.Signature)
+	params, results := signature.Params(), signature.Results()
+	args, values := make([]string, 0, params.Len()), make([]string, 0, params.Len())
+	for i := range params.Len() {
+		name := fmt.Sprintf("arg%d", i)
+		typ := params.At(i).Type()
+		if signature.Variadic() && i == params.Len()-1 {
+			args = append(args, name+" ..."+types.TypeString(typ.(*types.Slice).Elem(), qualify))
+			values = append(values, name+"...")
+		} else {
+			args = append(args, name+" "+types.TypeString(typ, qualify))
+			values = append(values, name)
 		}
+	}
+	var result string
+	if results.Len() == 1 {
+		result = " " + types.TypeString(results.At(0).Type(), qualify)
+	} else if results.Len() > 1 {
+		var refs []string
+		for i := range results.Len() {
+			refs = append(refs, types.TypeString(results.At(i).Type(), qualify))
+		}
+		result = " (" + strings.Join(refs, ", ") + ")"
+	}
+	return externalMockMethod{method.Name(), slot, strings.Join(args, ", "), strings.Join(values, ", "), result}
+}
+
+// validateMockReferences refuses names that exist only inside another Go
+// package. They cannot implement a method from the separate mocks package.
+func validateMockReferences(source []byte) error {
+	file, err := parser.ParseFile(token.NewFileSet(), "mock_gen.go", source, parser.SkipObjectResolution)
+	if err != nil {
+		return err
+	}
+	var hidden string
+	ast.Inspect(file, func(node ast.Node) bool {
+		if hidden != "" {
+			return false
+		}
+		switch expr := node.(type) {
+		case *ast.SelectorExpr:
+			if !expr.Sel.IsExported() {
+				hidden = expr.Sel.Name
+			}
+		case *ast.StructType:
+			hidden = privateField(expr.Fields)
+		case *ast.InterfaceType:
+			hidden = privateField(expr.Methods)
+		}
+		return hidden == ""
+	})
+	if hidden != "" {
+		return fmt.Errorf("external client signatures must use exported names; %q cannot be used from mocks", hidden)
 	}
 	return nil
 }
 
-// externalType qualifies named declarations from the client package and
-// retains imported selectors in a type rendered for the mock.
-func externalType(
-	fset *token.FileSet, root ast.Expr, local map[string]ast.Expr, used map[string]bool,
-) (string, error) {
-	var prefix []*ast.Ident
-	var visit func(ast.Node) bool
-	visit = func(node ast.Node) bool {
-		switch v := node.(type) {
-		case *ast.SelectorExpr:
-			if pkg, ok := v.X.(*ast.Ident); ok {
-				used[pkg.Name] = true
-			}
-			return false
-		case *ast.Field:
-			ast.Inspect(v.Type, visit)
-			return false
-		case *ast.Ident:
-			if _, ok := local[v.Name]; ok {
-				prefix = append(prefix, v)
+// privateField detects an unexported member of a structural type. An exported
+// named type can hide private members because callers refer to its name.
+func privateField(fields *ast.FieldList) string {
+	for _, field := range fields.List {
+		for _, name := range field.Names {
+			if !name.IsExported() {
+				return name.Name
 			}
 		}
-		return true
 	}
-	ast.Inspect(root, visit)
-
-	original := make([]string, len(prefix))
-	for i, id := range prefix {
-		original[i] = id.Name
-		id.Name = "owner." + id.Name
-	}
-	defer func() {
-		for i, id := range prefix {
-			id.Name = original[i]
-		}
-	}()
-	var out bytes.Buffer
-	if err := format.Node(&out, fset, root); err != nil {
-		return "", err
-	}
-	return out.String(), nil
+	return ""
 }
