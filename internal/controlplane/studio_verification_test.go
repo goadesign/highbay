@@ -604,6 +604,7 @@ func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *te
 		"services/alpha/design/x_gen.go": {mode: "100644", oid: strings.Repeat("3", 40)},
 		"services/ghost":                 {mode: "120000", oid: strings.Repeat("4", 40)},
 		"services/ghost/design":          {mode: "120000", oid: strings.Repeat("5", 40)},
+		"docs/design.md":                 {mode: "100644", oid: strings.Repeat("b", 40)},
 		"docs":                           {mode: "120000", oid: strings.Repeat("a", 40)},
 		"docs/design":                    {mode: "120000", oid: strings.Repeat("6", 40)},
 		"services/alpha/regular_impl.go": {mode: "100644", oid: strings.Repeat("7", 40)},
