@@ -321,6 +321,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"when one is in the project folder, tell the user what to correct there and wait",
 			"run the same formatter in the draft, refresh and revise",
 			"pass an empty analysis.ambiguities list ([]) on propose_change and revise_change",
+			"call refresh_story and read the result with get_story_refresh; after propose_change or revise_change saves a revision, inspect its evaluated System Studio twin by passing that card's ID and revision to get_studio_snapshot (calling get_studio_snapshot with no card ID reads the committed repository, never .highbay-draft)",
 		}},
 		{"skeptic", []string{
 			"You are the independent read-only Skeptic reviewing evaluated System Studio revisions",
