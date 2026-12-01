@@ -18,4 +18,7 @@ func TestSkillAsksSystemChoicesAsDecisions(t *testing.T) {
 	assert.Contains(t, md, "as Decisions in the Story when the project has a\n  system design (send `analysis.ambiguities: []`), or in the analysis's\n  `ambiguities` when it has none.")
 	assert.NotContains(t, md, "into the\n  analysis's `ambiguities` with concrete options")
 	assert.NotContains(t, md, "integration choice in `ambiguities`")
+	// Only a Change Card ambiguity's answer arrives in pending_answers.
+	assert.Contains(t, md, "When the user answers a Change Card ambiguity with another option or their\n  own words")
+	assert.NotContains(t, md, "When the user chooses another option or writes their own answer")
 }

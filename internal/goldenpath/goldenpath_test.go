@@ -61,7 +61,8 @@ func TestPlaybookAsksSystemChoicesAsDecisions(t *testing.T) {
 	// How an answer is settled is the server's rule: a structural option is
 	// checked on the revision that makes its changes; a draft option or the
 	// user's own words is declared as an option that changes nothing.
-	assert.Contains(t, md, "For an option with structural changes, revise the design so it makes exactly those changes")
+	assert.Contains(t, md, "For an option with structural changes, revise the design to apply the option's promised changes")
+	assert.NotContains(t, md, "so it makes exactly those changes")
 	assert.Contains(t, md, "For a `DraftOption` or the user's own words, revise the design to implement the answer and declare it as an `Option` with `NoStructuralChange()`")
 	assert.NotContains(t, md, "which revises the design so the Decision's options match it")
 	assert.NotContains(t, md, "Studio 4-layer systems")
