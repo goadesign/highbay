@@ -163,6 +163,7 @@ async function cardChecks(tab, page, fixtureText) {
   // A change that leaves the flows as they were says so on Flows and shows
   // its first changed element on the diagram, with its sheet.
   facts.day2.untouched = (await count(".studio-flows-untouched")) === 1;
+  facts.day2.untouched_lines = await count(".studio-flows-untouched li");
   if ((await count(".studio-flows-show-change")) === 1) {
     await evaluate(tab, "document.querySelector('.studio-flows-show-change').click()");
     const shown = Date.now() + 5000;
@@ -175,6 +176,7 @@ async function cardChecks(tab, page, fixtureText) {
   // The Design Doc's picker marks each document the change changes.
   await evaluate(tab, "document.getElementById('studio-tab-doc').click()");
   await settle();
+  facts.day2.doc_open = await evaluate(tab, "(document.querySelector('.studio-doc-picker') || { value: '' }).value");
   facts.day2.doc_options = await evaluate(
     tab,
     "[...document.querySelectorAll('.studio-doc-picker option')].filter((option) => / · (Added|Changed|Removed)$/.test(option.textContent)).map((option) => option.value)"
@@ -203,6 +205,7 @@ async function cardChecks(tab, page, fixtureText) {
     base: day2.studio.base_commit.slice(0, 7),
     counts: counted,
     doc_options: day2.studio.changes.filter((item) => item.kind === "doc").map((item) => item.key),
+    doc_open: (day2.studio.changes.find((item) => item.kind === "doc" && item.change !== "removed") || { key: "" }).key,
     untouched: !day2.studio.changes.some((item) => ["area", "flow", "step", "branch", "decision"].includes(item.kind)),
     shown_key: (
       day2.studio.changes.find(
@@ -211,8 +214,18 @@ async function cardChecks(tab, page, fixtureText) {
     ).key,
     flow_mark: flowChange === undefined ? "" : flowChange.change.charAt(0).toUpperCase() + flowChange.change.slice(1),
   };
+  // Compared, a change that changes nothing says so.
+  const unchanged = fixture("8_verified_day2_diff");
+  unchanged.studio.changes = [];
+  await fresh(unchanged);
+  facts.day2.nothing_summary = await text(".studio-change-overview summary");
   await fresh(ready);
   facts.day2.first_summary = await text(".studio-change-overview summary");
+  await collect();
+
+  // A design issue says that the Architect must fix it before agreeing.
+  await fresh(fixture("2_first_frame_story"));
+  facts.day2.issue_notice = await text(".studio-notices .studio-notice-details summary");
   await collect();
 
   // A change that touches the flow, its steps and a service's contract,

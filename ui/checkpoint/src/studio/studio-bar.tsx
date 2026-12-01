@@ -239,16 +239,18 @@ export function PrimaryButton({
   if (action.kind === "none" || onPress === undefined) {
     return null;
   }
-  const label = primaryLabel(action);
+  // A quiet button first asks to confirm, as its trailing "…" says.
+  const named = primaryLabel(action);
+  const label = quiet && !named.endsWith("…") ? named + "…" : named;
   const waiting = action.kind === "agree_and_build" && !action.enabled;
   return (
     <Button
       className="studio-primary"
-      variant={quiet ? "secondary" : "primary"}
+      variant={quiet ? "default" : "primary"}
       data-quiet={quiet ? "true" : undefined}
       aria-disabled={waiting || busy}
       aria-busy={busy}
-      aria-describedby={waiting ? describedBy : undefined}
+      aria-describedby={waiting || quiet ? describedBy : undefined}
       title={waiting ? waitingReason(current) : undefined}
       onClick={(event) => {
         if (!waiting && !busy) {

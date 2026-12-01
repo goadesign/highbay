@@ -181,8 +181,9 @@ async function systemView(tab, expected, whileSheetOpen, whenFirstDrawn = async 
 }
 
 // expectedDoc returns, from a fixture, what the Design Doc view shows first
-// and where its references lead: the path of the first file it can open (""
-// when it has none) and whether that file is a document; for that document,
+// and where its references lead: the path of the first document the change
+// on screen adds or changes, else of the first file it can open ("" when it
+// has none), and whether that file is a document; for that document,
 // how many references the server lists, the key that names on the diagram
 // the first service a reference names, and the first flow a reference names;
 // the first source file; and, for the first method of the first service that
@@ -199,7 +200,15 @@ function expectedDoc(studio) {
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([, file]) => file);
   const order = [index, ...servicePaths, ...decisions, ...docs.files, ...sources];
-  const first = order.find((file) => written.has(file) || sources.includes(file)) || "";
+  const changed = new Set(
+    studio.compared_with === "none"
+      ? []
+      : studio.changes.filter((item) => item.kind === "doc" && item.change !== "removed").map((item) => item.key)
+  );
+  const first =
+    order.find((file) => written.has(file) && changed.has(file)) ||
+    order.find((file) => written.has(file) || sources.includes(file)) ||
+    "";
   const refs = docs.refs.filter((ref) => ref.file === first);
   const key = (serviceKey) => {
     const contract = studio.service_contracts.find((item) => item.service_key === serviceKey);
@@ -802,6 +811,7 @@ async function stageChecks(tab, page, fixtureText) {
   facts.checks.status = await evaluate(tab, "(document.querySelector('.studio-status') || { textContent: '' }).textContent");
   facts.checks.handed_in_flow = await dismissIn(".studio-review-notes");
   await fresh(unsettled);
+  facts.checks.summary = await evaluate(tab, "document.querySelector('.studio-checks-summary').textContent");
   facts.checks.starts_closed = await evaluate(tab, "document.querySelector('.studio-checks').open === false");
   await click(".studio-checks-summary");
   facts.checks.listed = await evaluate(tab, "document.querySelectorAll('.studio-check').length");
@@ -825,6 +835,9 @@ async function stageChecks(tab, page, fixtureText) {
   facts.checks.asked_label = await evaluate(tab, "(document.querySelector('.studio-review-notes .studio-review-note-ask') || { textContent: '' }).textContent");
   facts.checks.asked_keyboard = await evaluate(tab, "document.activeElement !== null && document.activeElement.classList.contains('studio-review-note-ask')");
   facts.checks.expected_asked_note = waiting[0].title;
+  // Ready, the notes are all settled.
+  await fresh(fixture("6_ready_to_agree"));
+  facts.checks.ready_summary = await evaluate(tab, "(document.querySelector('.studio-checks-summary') || { textContent: '' }).textContent");
   // A new revision with the note still open offers to ask again.
   const nextRevision = structuredClone(unsettled);
   nextRevision.studio.request_revision = "4".repeat(64);
@@ -964,7 +977,8 @@ async function stageChecks(tab, page, fixtureText) {
     " status: (document.querySelector('.studio-status') || { textContent: '' }).textContent," +
     " confirm: (document.querySelector('.studio-pending-confirm') || { textContent: '' }).textContent," +
     " agreed: window.studioProto.actions.filter((action) => action.startsWith('primary:')).length," +
-    " quiet: (document.querySelector('.studio-primary') || { dataset: {} }).dataset.quiet === 'true' }))()";
+    " quiet: (document.querySelector('.studio-primary') || { dataset: {} }).dataset.quiet === 'true'," +
+    " label: (document.querySelector('.studio-primary') || { textContent: '' }).textContent }))()";
   const twoFlows = fixture("6_ready_to_agree");
   const firstFlow = twoFlows.studio.flows[0].key;
   const second = structuredClone(twoFlows.studio.flows[0]);
@@ -995,6 +1009,11 @@ async function stageChecks(tab, page, fixtureText) {
   facts.pending.revised = await evaluate(tab, pendingFacts);
   await click(".studio-primary");
   facts.pending.agreed_after_revision = await evaluate(tab, pendingFacts);
+  // A step change asked while the agreed change builds says what it does
+  // to the build.
+  await fresh(building);
+  await stepChange("reword", "Page the incident commander");
+  facts.pending.on_agreed = await evaluate(tab, "(document.querySelector('.studio-pending-notice') || { textContent: '' }).textContent");
   // Adopt on a proposed revision whose step change is pending.
   const proposing = withProposal();
   proposing.studio.request_revision = proposed;
@@ -1053,6 +1072,12 @@ async function stageChecks(tab, page, fixtureText) {
   await fresh(fixture("6_ready_to_agree"));
   const side = (name) =>
     "(document.querySelector('.studio-flow-more[data-side=\"" + name + "\"]') || { getAttribute: () => 'absent' }).getAttribute('aria-disabled')";
+  // covering counts the canvas controls drawn over a card.
+  const covering =
+    "(() => { const cards = [...document.querySelectorAll('.studio-flow-canvas .studio-step')].map((card) => card.getBoundingClientRect());" +
+    " return [...document.querySelectorAll('.studio-flow-more')].filter((control) => { const box = control.getBoundingClientRect();" +
+    " return box.width > 0 && cards.some((card) => box.left < card.right && card.left < box.right && box.top < card.bottom && card.top < box.bottom); }).length; })()";
+  facts.canvas.covering = await evaluate(tab, covering);
   facts.canvas.later_at_first = await evaluate(tab, side("later"));
   facts.canvas.earlier_at_first = await evaluate(tab, side("earlier"));
   await evaluate(
@@ -1077,6 +1102,13 @@ async function stageChecks(tab, page, fixtureText) {
     "[...document.querySelectorAll('.studio-flow-canvas[data-drawn=\"true\"] .studio-step-summary')]" +
       ".filter((title) => title.scrollHeight > title.clientHeight + 1).map((title) => title.textContent)"
   );
+  // The day-2 flow at the primary desktop size, whose first lane holds a
+  // card at the canvas's top right.
+  await setViewport(tab, 1280, 820, false);
+  await fresh(fixture("8_verified_day2_diff"));
+  facts.canvas.covering += await evaluate(tab, covering);
+  facts.canvas.day2_offered = await evaluate(tab, side("later"));
+  await setViewport(tab, 1440, 900, false);
   await collect();
   return facts;
 }

@@ -74,16 +74,27 @@ type studioFrameCard struct {
 		FlowMark     string   `json:"flow_mark"`
 		DocOptions   []string `json:"doc_options"`
 		Untouched    bool     `json:"untouched"`
-		ShownKey     string   `json:"shown_key"`
-		DiagramMarks int      `json:"diagram_marks"`
-		FirstSummary string   `json:"first_summary"`
-		Expected     struct {
+		// UntouchedLines counts the changes Flows lists when the change
+		// leaves the flows; DocOpen is the document the Design Doc opens
+		// on; IssueNotice is what a draft's design issue says above the
+		// views.
+		UntouchedLines int `json:"untouched_lines"`
+		// NothingSummary is the overview's line for a compared change that
+		// changes nothing.
+		NothingSummary string `json:"nothing_summary"`
+		DocOpen        string `json:"doc_open"`
+		IssueNotice    string `json:"issue_notice"`
+		ShownKey       string `json:"shown_key"`
+		DiagramMarks   int    `json:"diagram_marks"`
+		FirstSummary   string `json:"first_summary"`
+		Expected       struct {
 			Lines      int      `json:"lines"`
 			Base       string   `json:"base"`
 			Counts     string   `json:"counts"`
 			FlowMark   string   `json:"flow_mark"`
 			DocOptions []string `json:"doc_options"`
 			Untouched  bool     `json:"untouched"`
+			DocOpen    string   `json:"doc_open"`
 			ShownKey   string   `json:"shown_key"`
 		} `json:"expected"`
 	} `json:"day2"`
@@ -160,7 +171,7 @@ func checkStudioFrameCard(t *testing.T, c studioFrameCard) {
 	// each change against its base commit, and marks the flow and the
 	// diagram; a change compared with nothing says no count.
 	require.NotEmpty(t, c.Day2.Expected.Counts, "the day-2 fixture changes nothing")
-	assert.Contains(t, c.Day2.Summary, " · "+c.Day2.Expected.Counts, "the overview's summary line")
+	assert.Contains(t, c.Day2.Summary, " changes to the design ("+c.Day2.Expected.Counts+")", "the overview's summary line")
 	assert.False(t, c.Day2.OpenAtFirst, "the overview opens by itself and takes the views' room")
 	assert.Equal(t, "Compared with commit "+c.Day2.Expected.Base+".", c.Day2.ComparedWith)
 	assert.Equal(t, c.Day2.Expected.Lines, c.Day2.Lines, "changes listed")
@@ -169,9 +180,15 @@ func checkStudioFrameCard(t *testing.T, c studioFrameCard) {
 	assert.ElementsMatch(t, c.Day2.Expected.DocOptions, c.Day2.DocOptions, "documents marked in the Design Doc's picker")
 	require.True(t, c.Day2.Expected.Untouched, "the day-2 fixture changes its flows")
 	assert.True(t, c.Day2.Untouched, "Flows does not say the change leaves the flows as they were")
+	assert.Equal(t, c.Day2.Expected.Lines, c.Day2.UntouchedLines, "changes Flows lists when the change leaves the flows")
+	require.NotEmpty(t, c.Day2.Expected.DocOpen, "the day-2 fixture changes no document")
+	assert.Equal(t, c.Day2.Expected.DocOpen, c.Day2.DocOpen, "the document the Design Doc opens on")
+	assert.Equal(t, "1 issue the Architect must fix before you can agree", c.Day2.IssueNotice)
 	assert.Equal(t, c.Day2.Expected.ShownKey, c.Day2.ShownKey, "what Show what changed on the diagram selects")
 	assert.Positive(t, c.Day2.DiagramMarks, "marks the diagram draws")
 	assert.NotContains(t, c.Day2.FirstSummary, "·", "a change compared with nothing counts changes")
+	assert.Contains(t, c.Day2.NothingSummary, " · nothing changed", "a compared change that changes nothing")
+	assert.NotContains(t, c.Day2.NothingSummary, "0 changes", "a compared change that changes nothing")
 
 	// Each view marks what the change changes there, and lists what it
 	// removed, which is no longer drawn.

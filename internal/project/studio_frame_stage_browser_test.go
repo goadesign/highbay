@@ -131,8 +131,11 @@ type studioFrameStage struct {
 		// the note still open.
 		AskedAgainLabel string `json:"asked_again_label"`
 		// Status is what the bar said while only review notes awaited the
-		// user.
-		Status string `json:"status"`
+		// user; Summary is the Checks line then, and ReadySummary once the
+		// notes are all settled.
+		Status       string `json:"status"`
+		Summary      string `json:"summary"`
+		ReadySummary string `json:"ready_summary"`
 	} `json:"checks"`
 	// Pending reports what the Studio showed after changes asked on steps:
 	// after a question (AfterQuestion), after a reworded step and pressing
@@ -158,13 +161,20 @@ type studioFrameStage struct {
 		// AdoptAfterRevision is the Adopt confirmation once the proposal
 		// shows the change ("" when it went away).
 		AdoptAfterRevision string `json:"adopt_after_revision"`
+		// OnAgreed is what the page said after a step change was asked
+		// while the agreed change builds.
+		OnAgreed string `json:"on_agreed"`
 	} `json:"pending"`
-	// Canvas is what a flow wider than its pane offers at its edges: the
+	// Canvas is what a flow wider than its pane offers beside it: how many
+	// controls are drawn over a card (at 1440, and on the day-2 flow at
+	// 1280, where Day2Offered is Later steps' aria-disabled); the
 	// aria-disabled of Later steps and Earlier steps at first, whether
 	// pressing Later steps scrolled the canvas, Earlier steps' after it,
 	// Later steps' once pressed until the end and whether the keyboard
 	// stayed on it, and the titles a card cut short.
 	Canvas struct {
+		Covering       int      `json:"covering"`
+		Day2Offered    string   `json:"day2_offered"`
 		LaterAtFirst   string   `json:"later_at_first"`
 		EarlierAtFirst string   `json:"earlier_at_first"`
 		Scrolled       bool     `json:"scrolled"`
@@ -305,6 +315,8 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	assert.Equal(t, fmt.Sprintf("%d %s to settle →", stage.Checks.ExpectedAwaiting, notes), stage.Checks.Status,
 		"the bar's status while only review notes await the user")
 	assert.Equal(t, stage.Checks.ExpectedHanded, stage.Checks.HandedInFlow, "dismissals handed from the flows")
+	assert.Contains(t, stage.Checks.Summary, fmt.Sprintf(", %d to settle", stage.Checks.ExpectedAwaiting), "the Checks line's notes to settle")
+	assert.Contains(t, stage.Checks.ReadySummary, ", none to settle", "the Checks line when ready")
 	assert.True(t, stage.Checks.ReasonHasKeyboard, "opening the reason to dismiss a note does not move the keyboard to it")
 	assert.True(t, stage.Checks.EscapeKeyboardBack, "Escape does not give the keyboard back to Dismiss with reason")
 	if assert.Len(t, stage.Checks.Asked, 1, "requests handed to the Architect from a review note") {
@@ -337,12 +349,17 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	// While a change the user asked for is not in the design, the status
 	// leads and the button is drawn as a secondary one.
 	assert.True(t, pending.OtherFlow.Quiet, "the bar's button is drawn as the primary while a change is pending")
+	assert.Equal(t, "Agree & Build…", pending.OtherFlow.Label, "the quiet button does not say it asks first")
+	assert.Contains(t, pending.OnAgreed, "You asked the Architect to change 1 step", "a step change on an agreed change")
+	assert.Contains(t, pending.OnAgreed, "until you adopt that revision", "what a step change does to the build")
 	assert.False(t, pending.AfterQuestion.Quiet, "a question about a step quiets the bar's button")
 	assert.False(t, pending.Revised.Quiet, "the bar's button stays quiet once the design shows the change")
 
 	// A flow wider than its pane offers its later steps at its right edge;
 	// pressing it scrolls the canvas and offers the earlier ones, keeping
 	// the keyboard; no title is cut short.
+	assert.Zero(t, stage.Canvas.Covering, "canvas controls cover a card")
+	assert.Equal(t, "false", stage.Canvas.Day2Offered, "the day-2 flow at 1280 does not offer its later steps")
 	assert.Equal(t, "false", stage.Canvas.LaterAtFirst, "a flow wider than its pane does not offer its later steps")
 	assert.Equal(t, "true", stage.Canvas.EarlierAtFirst, "a flow at its start offers earlier steps")
 	assert.True(t, stage.Canvas.Scrolled, "Later steps did not scroll the canvas")
@@ -384,8 +401,10 @@ type studioFramePending struct {
 	Status  string `json:"status"`
 	Confirm string `json:"confirm"`
 	Agreed  int    `json:"agreed"`
-	// Quiet is whether the bar's button was drawn as a secondary button.
-	Quiet bool `json:"quiet"`
+	// Quiet is whether the bar's button was drawn as a secondary button,
+	// Label what it said.
+	Quiet bool   `json:"quiet"`
+	Label string `json:"label"`
 }
 
 // studioFrameNoteState is what the Checks drawer shows of a fixture's

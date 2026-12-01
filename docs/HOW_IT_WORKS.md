@@ -161,18 +161,24 @@ until a verification checks it. With a change open, its parts are:
   **Keeps working** and the examples the change is **Checked against**. When
   the change is compared with an earlier design (the commit it started
   from, or the revision agreed before a proposed one), the line also counts
-  what it changes, such as `· 1 changed, 1 added`, and the opened overview
+  what it changes, such as `· 2 changes to the design (1 changed, 1 added)`,
+  and the opened overview
   lists each change under **What it changes**, removed items included. The
   views mark the same changes **Added** or **Changed**: a flow's title, its
   steps and its Decisions, the diagram's elements and relationships, each
   service under **Services as a list**, the items of a contract sheet
   (methods, agents, agent tools, clients, event streams and job pools) and
-  the documents of the Design Doc. What a change removed is no longer drawn,
-  so each view lists it on a **Removed** line instead. When a change leaves
-  the flows as they were, Flows says so and, when the change adds or
-  changes something the diagram draws, offers **Show what changed on the
-  diagram**. Notices about the build and the latest evaluation sit above
-  the view you chose.
+  the documents of the Design Doc, which opens on the first document the
+  change adds or changes. What a change removed is no longer drawn, so each
+  view lists it on a **Removed** line instead. When a change leaves the
+  flows as they were, Flows says so and lists what it changes and, when the
+  change adds or changes something the diagram draws, offers **Show what
+  changed on the diagram**. Notices about the build and the latest
+  evaluation sit above the view you chose: an issue in the newest draft
+  says the Architect must fix it before you can agree, and a step change
+  you ask for on an agreed change says the Architect proposes it as a
+  revision, so the build and its checks stay those of the agreed revision
+  until you adopt it.
 - **The Team rail** on the right. At its top is the conversation with the
   Architect. While a build is open, **To:** also offers **Builder**, **Tester**
   and **Team**. Below it, each agent shows its state (**Starting**, **Working**, **Idle**,
@@ -180,7 +186,8 @@ until a verification checks it. With a change open, its parts are:
   **Status unavailable**), with a **Terminal** button when it has one. A
   Builder shows the service it builds, for example **Builder (intake)**. The
   **Checks** drawer at the bottom lists what the evaluation reported and the
-  Skeptic's review notes.
+  Skeptic's review notes, and says how many notes are left to settle, for
+  example **Checks: 2 review notes, 1 to settle**.
 - **The terminal drawer** under the stage, which shows the terminal of the
   agent you chose.
 
@@ -297,7 +304,8 @@ review notes wait, it says **1 review note to settle →**, and with both,
 **3 left to decide →**. While a change you asked for on a step is not in the
 design yet, a status that would invite you to agree or merge reads
 **Waiting for the Architect (1 step)** instead, and the button that would
-agree or merge is no longer highlighted. When you
+agree or merge is no longer highlighted and reads, for example,
+**Agree & Build…**: pressing it first asks you to confirm. When you
 press **Answer**, the page sends your answer with the revision you saw
 (`answer_decision`):
 
@@ -430,8 +438,8 @@ step says its kind, **Trigger**,
 **Outcome**, **Decision needed** or **Decided**. A card shows up to three
 lines of what happens and one line of the contracts the step uses; pointing
 at it shows the whole text. When the flow is wider than its pane,
-**Later steps →** and **← Earlier steps** at the top of the canvas scroll it
-sideways. Below 600 pixels of view width, the steps are a plain list.
+**Later steps →** and **← Earlier steps**, beside **▶ Step through** above
+the canvas, scroll it sideways. Below 600 pixels of view width, the steps are a plain list.
 
 **▶ Step through** walks the flow with one of its Examples, chosen under
 **Example**. **Back**, **Next** and the slider move through the moments, for

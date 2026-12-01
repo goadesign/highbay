@@ -40,7 +40,15 @@ export interface DesignDocViewProps {
 export function DesignDocView({ studio, path, onChoosePath, onGo }: DesignDocViewProps) {
   const entries = useMemo(() => docEntries(studio), [studio]);
   const pickerId = useId();
-  const open = entries.find((entry) => entry.path === path && !entry.pending)?.path ?? defaultDoc(entries);
+  // Until the user picks one, the view opens on the first document the
+  // change on screen adds or changes, else on the first document.
+  const open =
+    entries.find((entry) => entry.path === path && !entry.pending)?.path ??
+    entries.find((entry) => {
+      const mark = markOf(studio, "doc", entry.path);
+      return !entry.pending && (mark === "added" || mark === "changed");
+    })?.path ??
+    defaultDoc(entries);
   if (open === undefined) {
     return (
       <>

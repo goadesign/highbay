@@ -8,9 +8,10 @@
 
 import React, { useState } from "react";
 import type { RefineChangeContext } from "../types";
-import { Badge, Button } from "../components/shadcn";
+import { Button } from "../components/shadcn";
 import { architectRequest } from "./build-notices";
-import { MARK_TONES, MARK_WORDS, changeCountWords, changeCounts, changeLines, comparedWithWords } from "./change-marks";
+import { changeCountWords, changeCounts, changeLines, comparedWithWords } from "./change-marks";
+import { ChangeList } from "./change-list";
 import { type StudioSubject, agreed, cardRevision } from "./studio-model";
 import { plural } from "./words";
 
@@ -39,6 +40,8 @@ export function ChangeOverview({
     return null;
   }
   const counts = changeCounts(subject.studio);
+  // total counts what the change adds, changes and removes.
+  const total = counts === undefined ? 0 : counts.added + counts.changed + counts.removed;
   const against = comparedWithWords(subject.studio);
   const lines = changeLines(subject.studio);
   return (
@@ -49,7 +52,14 @@ export function ChangeOverview({
     >
       <summary>
         <span className="studio-overview-label">This change:</span> {card.summary}
-        {counts !== undefined && <span className="studio-overview-counts"> · {changeCountWords(counts)}</span>}
+        {counts !== undefined && (
+          <span className="studio-overview-counts">
+            {" · "}
+            {total === 0
+              ? changeCountWords(counts)
+              : plural(total, "change", "changes") + " to the design (" + changeCountWords(counts) + ")"}
+          </span>
+        )}
       </summary>
       <dl className="studio-overview-facts">
         <dt>What you asked for</dt>
@@ -62,17 +72,7 @@ export function ChangeOverview({
               {lines.length === 0 ? (
                 <p className="studio-overview-note">Nothing in the system changes.</p>
               ) : (
-                <ul className="studio-overview-changes">
-                  {lines.map((line, index) => (
-                    <li key={index} data-change={line.change}>
-                      <Badge variant={MARK_TONES[line.change]}>
-                        {MARK_WORDS[line.change]}
-                      </Badge>{" "}
-                      {line.kind}: {line.title}
-                      {line.within !== undefined && <span className="studio-overview-within"> (in {line.within})</span>}
-                    </li>
-                  ))}
-                </ul>
+                <ChangeList studio={subject.studio} className="studio-overview-changes" />
               )}
             </dd>
           </>

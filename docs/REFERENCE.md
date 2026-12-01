@@ -3575,11 +3575,15 @@ Architect**) is not in the design on screen yet, **Agree & Build**, **Agree
 without review**, **Approve & Merge…**, **Merge…** and the revision banner's
 **Adopt it** first ask you to confirm under the bar: `You asked the Architect
 to change <n> step(s) (<names>), and the design does not show that change
-yet.` Until then the bar draws such a button as a secondary one, so that
-the status leads. **Wait for the Architect** keeps the design as it is;
+yet.` Until then the bar draws such a button as a secondary one, its label
+ending in `…` (`Agree & Build…`), so that the status leads. **Wait for the Architect** keeps the design as it is;
 **Agree as it is**, **Review the merge** or **Adopt as it is** goes ahead.
 The question goes away by itself once the design shows the change or the
-action is no longer offered. The page keeps these requests for the change on screen only:
+action is no longer offered. On an agreed change, while the Architect has not proposed
+a revision yet, a notice above the views says the same and that `The
+Architect proposes it as a revision of this change: until you adopt that
+revision, the build and its checks here are of the agreed revision,
+without it.` The page keeps these requests for the change on screen only:
 another change, or the revision proposed for it, starts with none.
 
 ### Views
@@ -3591,8 +3595,8 @@ declared, badges such as `Needs approval`, `Outcome`, `Decision needed` and
 `Pending Architect update…` while the Architect works on an answer. A card
 shows up to three lines of what happens and one line of the contracts; the
 whole text is the card's tooltip. When the flow is wider than its pane,
-**Later steps →** and **← Earlier steps** at the top of the canvas scroll it
-by most of a pane; a side with nothing hidden keeps its control, out of
+**Later steps →** and **← Earlier steps**, beside **▶ Step through** above
+the canvas, scroll it by most of a pane; a side with nothing hidden keeps its control, out of
 sight and disabled, for the keyboard. With
 several flows, the `Flow` picker selects one; an unfinished flow carries
 `Incomplete`. A design without flows shows `No flow yet. The first flow
@@ -3662,8 +3666,13 @@ answer stands:
 
 The Studio calls the Skeptic's findings *review notes*. The **Checks**
 drawer at the bottom of the Team rail counts them with the design
-evaluation's diagnostics (`Checks: 2 issues · 1 review note`, or `errors`
-when the evaluation failed) and opens on each one. It names each diagnostic by
+evaluation's diagnostics (`Checks: 2 issues · 2 review notes, 1 to settle`,
+or `errors` when the evaluation failed) and opens on each one. The notes to
+settle are those the bar counts (`none to settle` when there are none); the
+others are settled by a Decision, dismissed, or need nothing from the user.
+Above the views, the newest draft's diagnostics read `<n> issue(s) the
+Architect must fix before you can agree`: the agreement gate counts each
+one. It names each diagnostic by
 its code:
 
 | Code | Shown as |
@@ -3704,8 +3713,9 @@ measured against: `none` for the design in the repository and a first
 change with no earlier design, `base_commit` (with `base_commit`) for a
 change compared with the commit it started from, and `confirmed_revision`
 for a revision proposed while the agreed one is built. When it is not
-`none`, the overview's line ends with the counts (`· <n> changed, <n>
-added, <n> removed`, or `· nothing changed`), and the opened overview's
+`none`, the overview's line ends with the counts (`· <n> changes to the
+design (<n> changed, <n> added, <n> removed)`, or `· nothing changed`), and
+the opened overview's
 `What it changes` says `Compared with commit <short sha>.` (or `the revision
 agreed before it`) and lists each item of `changes` as `<Added|Changed|
 Removed> <kind>: <title>`, with `(in <flow or service>)` for an item inside
@@ -3715,12 +3725,14 @@ its steps and its Decisions in **Flows**, the elements and relationships of
 service of **Services as a list**, the service, methods, agents, agent
 tools, clients, event streams and job pools of a contract sheet, and the
 documents of **Design Doc** (in the picker, `<title> · Changed`, and beside
-the open document's path). An item with `change: removed` is not in the
+the open document's path), which opens on the first document the subject
+adds or changes. An item with `change: removed` is not in the
 design on screen: each view lists the removed items of its part on a line
 led by `Removed` (`<kind>: <title>`), and the diagram draws no mark for
 them. When the subject changes nothing **Flows** draws (no area, flow,
 step, branch or Decision, and removes no example), **Flows** says `This
-change leaves the flows as they were…`; when the subject adds or changes an
+change leaves the flows as they were. What it changes:` and lists the
+subject's `changes` as the overview does; when the subject adds or changes an
 element or relationship a view of the diagram draws, it offers **Show what
 changed on the diagram**, which selects the first one (preferring one the
 view shown first draws), turns **System (C4)** to a view that draws it, and

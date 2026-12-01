@@ -10,8 +10,8 @@ import { Alert, Button } from "../components/shadcn";
 import { type BuildHandlers, BuildSetupNotice, BuildStartNotice, RestartBuild } from "./build-notices";
 import { type ServiceBuild, serviceBuilds, sliceBadge, testerFindings, testerWords } from "./build-overlays";
 import { runsOf } from "./evidence-model";
-import { PendingConfirm } from "./pending-confirm";
-import { type Status, type StudioSubject, agreedBuild } from "./studio-model";
+import { PendingConfirm, pendingWords } from "./pending-confirm";
+import { type Status, type StudioSubject, agreed, agreedBuild } from "./studio-model";
 import { plural } from "./words";
 
 // StageNotices shows, above the views, what the user must know before
@@ -64,7 +64,12 @@ export function StageNotices({
   }
   const waiting = current.kind === "queued" || current.kind === "held" || current.kind === "refresh";
   const merged = current.kind === "merged" && build.onStartBuild !== undefined;
+  // A step change asked on an agreed change comes back as a revision of it:
+  // until the user adopts that revision, the build and its checks are of
+  // the agreed revision. Once the revision is proposed, its banner says so.
+  const askedOnAgreed = pending.length > 0 && agreed(subject) && subject.change?.proposed_revision === undefined;
   if (
+    !askedOnAgreed &&
     diagnostics.length === 0 &&
     !building(subject) &&
     !waiting &&
@@ -84,7 +89,17 @@ export function StageNotices({
           <RestartBuild subject={subject} onStartBuild={build.onStartBuild} />
         </div>
       )}
-      <DiagnosticList diagnostics={diagnostics} singular="issue" pluralNoun="issues" />
+      {askedOnAgreed && (
+        <p className="studio-notice studio-pending-notice" role="status">
+          {pendingWords(pending)} The Architect proposes it as a revision of this change: until you adopt that revision,
+          the build and its checks here are of the agreed revision, without it.
+        </p>
+      )}
+      <DiagnosticList
+        diagnostics={diagnostics}
+        singular="issue the Architect must fix before you can agree"
+        pluralNoun="issues the Architect must fix before you can agree"
+      />
     </div>
   );
 }

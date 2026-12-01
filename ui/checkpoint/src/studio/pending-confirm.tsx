@@ -55,7 +55,7 @@ export function PendingConfirm({
 
 // pendingWords says which steps the user asked the Architect to change and
 // that the design does not show the change yet.
-function pendingWords(pending: readonly string[]): string {
+export function pendingWords(pending: readonly string[]): string {
   return (
     "You asked the Architect to change " +
     plural(pending.length, "step", "steps") +

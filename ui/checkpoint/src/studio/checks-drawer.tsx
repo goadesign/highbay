@@ -11,7 +11,7 @@ import { useUnsentDraft } from "./unsent";
 import type { SkepticFindingItem, StudioDesignDiagnosticItem } from "../types";
 import { Button } from "../components/shadcn";
 import { addresses, decisionSettled } from "./decisions";
-import { type StudioSubject, reviewNoteBlocks } from "./studio-model";
+import { type StudioSubject, reviewNoteBlocks, unsettledReviewNotes } from "./studio-model";
 import { plural } from "./words";
 
 // MAX_REASON is the longest reason the server records for a dismissal.
@@ -46,7 +46,14 @@ export function ChecksDrawer({ subject, onDismissFinding }: ChecksDrawerProps) {
     counts.push(plural(studio.diagnostics.length, failed ? "error" : "issue", failed ? "errors" : "issues"));
   }
   if (studio.skeptic_findings.length > 0) {
-    counts.push(plural(studio.skeptic_findings.length, "review note", "review notes"));
+    // The notes left to settle are those the bar counts; the others are
+    // settled by a Decision, dismissed, or need nothing from the user.
+    const open = unsettledReviewNotes(studio).length;
+    counts.push(
+      plural(studio.skeptic_findings.length, "review note", "review notes") +
+        ", " +
+        (open === 0 ? "none to settle" : open + " to settle")
+    );
   }
   if (counts.length === 0) {
     return null;

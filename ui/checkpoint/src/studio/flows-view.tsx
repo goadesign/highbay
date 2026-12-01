@@ -34,6 +34,7 @@ import { Badge, Button } from "../components/shadcn";
 import { CARD_WIDTH, type CardBox, type FlowLayout, GUTTER, edgePath, layoutFlow } from "../layout/flows-layout";
 import { MARK_TONES, MARK_WORDS, firstDiagramChange, flowsUntouched, markOf, removedItems } from "./change-marks";
 import { RemovedLine } from "./removed-line";
+import { ChangeList } from "./change-list";
 import type { StudioPlace } from "./doc-refs";
 import { ReviewNoteDismissal } from "./checks-drawer";
 import { DecisionPanel } from "./decision-panel";
@@ -176,15 +177,18 @@ export function FlowsView({
   return (
     <div className="studio-flows" ref={viewRef}>
       {untouched && (
-        <p className="studio-flows-untouched" role="note">
-          This change leaves the flows as they were; what it changes is listed under This change above
-          {changedElement !== undefined && " and marked on the diagram"}.{" "}
-          {changedElement !== undefined && onGo !== undefined && (
-            <Button className="studio-flows-show-change" onClick={() => onGo({ view: "system", selectedKey: changedElement })}>
-              Show what changed on the diagram
-            </Button>
-          )}
-        </p>
+        <div className="studio-flows-untouched" role="note">
+          <p>
+            This change leaves the flows as they were. What it changes
+            {changedElement !== undefined && ", also marked on the diagram"}:{" "}
+            {changedElement !== undefined && onGo !== undefined && (
+              <Button className="studio-flows-show-change" onClick={() => onGo({ view: "system", selectedKey: changedElement })}>
+                Show what changed on the diagram
+              </Button>
+            )}
+          </p>
+          <ChangeList studio={studio} className="studio-flows-changes" />
+        </div>
       )}
       <RemovedLine items={removedItems(studio, ["flow", "area"])} />
       {notes.length > 0 && (
@@ -440,7 +444,35 @@ function Flow({
           ))}
         </div>
       )}
-      <StepThrough flow={flow} runs={runs} walk={walk} onChange={onPlace} />
+      {/* Step through, and the controls that bring the canvas's hidden
+          steps into view: both stay while the canvas is wider than its
+          pane, so the keyboard keeps its place when one side has nothing
+          left to show. They sit beside the canvas, never on its cards. */}
+      <div className="studio-flow-controls">
+        <StepThrough flow={flow} runs={runs} walk={walk} onChange={onPlace} />
+        {drawn && hidden.wide && (
+          <div className="studio-flow-pager">
+            <button
+              type="button"
+              className="studio-flow-more"
+              data-side="earlier"
+              aria-disabled={!hidden.earlier}
+              onClick={() => hidden.earlier && reveal(-1)}
+            >
+              ← Earlier steps
+            </button>
+            <button
+              type="button"
+              className="studio-flow-more"
+              data-side="later"
+              aria-disabled={!hidden.later}
+              onClick={() => hidden.later && reveal(1)}
+            >
+              Later steps →
+            </button>
+          </div>
+        )}
+      </div>
       {refused !== undefined && (
         <p className="studio-flow-refused" role="alert">
           The change to <q>{refused.step}</q> was not sent: {refused.why}
@@ -578,31 +610,6 @@ function Flow({
             {drawn && <Gutter layout={layout} studio={studio} marks={marks} />}
           </div>
         </div>
-        {/* Both controls stay while the canvas is wider than its pane, so the
-            keyboard keeps its place when one side has nothing left to show. */}
-        {drawn && hidden.wide && (
-          <>
-            <button
-              type="button"
-              className="studio-flow-more"
-              data-side="earlier"
-              style={{ left: GUTTER + 8 }}
-              aria-disabled={!hidden.earlier}
-              onClick={() => hidden.earlier && reveal(-1)}
-            >
-              ← Earlier steps
-            </button>
-            <button
-              type="button"
-              className="studio-flow-more"
-              data-side="later"
-              aria-disabled={!hidden.later}
-              onClick={() => hidden.later && reveal(1)}
-            >
-              Later steps →
-            </button>
-          </>
-        )}
       </div>
     </section>
   );
