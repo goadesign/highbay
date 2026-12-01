@@ -14,6 +14,8 @@ The [Incidents example](../examples/incidents/README.md) follows every rule on t
 
 ## The 7 Golden Path Rules
 
+<a id="1-design-is-the-single-source-of-truth--standardized-layout-designgo--goa-gen"></a>
+
 ### 1. Design Is the Single Source of Truth (`design/`, `services/<svc>/design/`, `diagram/` → `highbay gen`)
 
 A Highbay **system** is one repository and one Go module holding one or more
@@ -68,6 +70,8 @@ to: Highbay's Tester preparation and report check do it during a build, and
 layout, named after the last element of the module path, with a test module
 in `eval/`.
 
+<a id="2-single-httpssemcp-edge-gateway-internal-grpc-services"></a>
+
 ### 2. Single HTTP/SSE/MCP Edge Gateway, Internal gRPC Services, Generated Clients
 - **One Edge Service**: Expose a single stateless HTTP/SSE/MCP edge service that terminates TLS, validates authentication tokens (`JWTAuth`, `OAuth2`, `APIKeyAuth`), enforces CORS, and streams real-time updates to clients.
 - **Internal gRPC Topology**: Internal services, domain backends, and model gateways communicate over generated Goa `gRPC` clients and servers with deadline propagation and strict schema validation.
@@ -83,7 +87,7 @@ No domain service or agent worker holds raw LLM provider API keys or calls exter
 Never trust an LLM to supply or preserve security principals, tenant IDs, or credentials:
 - **Edge Extraction & `Inject`**: Extract caller identity from verified tokens at the HTTP/MCP edge, store it in a typed Go context, and declare `Inject("tenant_id", "user_id")` on tools so those fields are stripped from model-visible JSON schemas and populated server-side by `ToolInterceptor.Inject`.
 - **Consumer-Side `BindField`**: When an agent consumes a broader internal service method, use `BindField` to narrow the model-facing input schema to only the arguments the LLM is allowed to choose.
-- **Off-Wire `ServerData`**: Keep audit metadata, citations, and UI artifacts in `ServerData` so they never bloat model context windows (only `ServerData` explicitly bridged via `NativeImage()` is attached to the model turn).
+- **Off-Wire `ServerData`**: Keep audit metadata, citations, and UI artifacts in `ServerData` so they never bloat model context windows (only evidence `ServerData` that declares `NativeImage()` reaches the model turn, as an image a registered host reader supplies).
 
 ### 5. Deterministic Service Toolsets (`BindTo`) vs. Agent-as-Tool (`Use(AgentToolset(...))`)
 - **Service Toolsets (`BindTo`)**: Keep CRUD operations, state transitions, and external API calls as deterministic Goa service methods bound via `BindTo`.
@@ -530,8 +534,9 @@ The Studio page keeps one waiting read (`wait_for_changes`) open. Its answer is 
 
 ### The Studio page
 
-The page's shell, `ui/checkpoint/src/app.tsx`, owns the browser session, the
-conversation, the terminal drawer and the menus, and mounts the Studio.
+The page's entry point, `ui/checkpoint/src/app.tsx`, signs the page in, follows
+the server's changes, owns the conversation, the terminal drawer and the
+menus, and mounts the Studio.
 `ui/checkpoint/src/studio-page/` reads what the Studio shows for the
 selection: the Studio snapshot and, for a Change Card, the card, its build, its
 verification runs, the review of its passed run, the Tester's findings, the
@@ -623,7 +628,10 @@ shares among its scenarios, and only those the design needs: one Redis when
 the system declares Pulse streams or pools, and one Temporal development server
 when it declares Goa-AI agents. Each scenario receives its own namespace,
 `sc-` followed by a random suffix, which prefixes its Pulse stream and pool
-names and is registered with Temporal. Highbay looks for `redis-server`, then
+names and is registered with Temporal. For Temporal, `verify/suite` starts the
+pinned server that `highbay up -temporal` installed in the folder
+`HIGHBAY_BUILD_TOOLS_DIR` names, or `temporal` on `PATH` when none is
+installed. Highbay looks for `redis-server`, then
 `valkey-server`, on `PATH` and requires version 7 or later. When neither is on
 `PATH`, the run fails with `resolve Pulse Redis: Pulse checks need
 redis-server or valkey-server 7 or later`; when one is found but older than 7,
