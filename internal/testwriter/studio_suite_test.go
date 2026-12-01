@@ -269,6 +269,9 @@ func (*Hooks) PingOK(context.Context) (eval.Result, error) {
 		tidyTree["eval/"+name] = string(raw)
 	}
 
+	// The project starts a second build with the published evaluator from a
+	// previous generation already committed, including the owned Story table.
+	tidyTree["eval/gen/highbay_manifest.json"] = "[\"design/story_tests.go\"]"
 	repo, _ := newProject(t, tidyTree)
 	wc, err := MakeCopy(t.Context(), repo, TestsRole, TestsRole.Branch(1), "HEAD")
 	require.NoError(t, err)
@@ -285,6 +288,9 @@ func (*Hooks) PingOK(context.Context) (eval.Result, error) {
 	require.NoError(t, err)
 	require.Len(t, required, 1)
 	assert.Equal(t, "PingOK", required[0].Hook)
+	publishedTable, err := os.ReadFile(filepath.Join(wc.Project(), "eval", designeval.StoryTestsPath))
+	require.NoError(t, err, "preparing a new assignment keeps the published Story table")
+	assert.Equal(t, string(table), string(publishedTable))
 
 	// 2. Clean acceptance package passes Check.
 	res, err := testChecker.Check(t.Context(), wc, studioSuite, TestsRole.Branch(1), "HEAD", stories)
