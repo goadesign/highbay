@@ -793,6 +793,9 @@ async function runStudioLayoutAndTerminalScenario(dt, input, facts) {
   await setViewport(tab, 1280, 820, false);
 
   if (input.capture_directory) {
+    // Before this, the scheme is the machine's own, which may be dark.
+    await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+    await sleep(40);
     await captureScreenshot(tab, path.join(input.capture_directory, "welcome-desktop-light.png"));
     await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] }, tab.sessionId);
     await sleep(40);
