@@ -34,8 +34,8 @@ var _ = Service("prompts", func() {
 		Description("List the prompt IDs registered by this live target so the evaluator can route prompt edits to it. Returns an empty list when this service has no registered prompts.")
 		Security(LiveKey)
 		Payload(func() {
+			// Missing keys reach APIKeyAuth and receive the same refusal as wrong keys.
 			APIKey("live_key", "key", String, "This live target's key.")
-			Required("key")
 		})
 		Result(func() {
 			Attribute("prompt_ids", ArrayOf(String, func() { MinLength(1) }), "IDs of prompts this process can edit.", func() {
@@ -65,7 +65,7 @@ var _ = Service("prompts", func() {
 			Attribute("template", String, "New prompt text, as a Go text/template.", func() {
 				MinLength(1)
 			})
-			Required("key", "prompt_id", "template")
+			Required("prompt_id", "template")
 		})
 		Result(func() {
 			Attribute("prompt_id", String, "The prompt whose text was replaced.")

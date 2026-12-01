@@ -23,7 +23,9 @@ import type {
   RefineChangeContext,
   SkepticFindingItem,
   StudioDecisionItem,
+  TeamRoleState,
   StudioDecisionOptionItem,
+  VerificationReviewResult,
 } from "../types";
 import { changeShortTitle } from "../components/role-labels";
 import { Badge, Button } from "../components/shadcn";
@@ -56,7 +58,7 @@ import { Workstreams } from "./workstreams";
 import { type Preview, ViewPane, shownPreview } from "./view-pane";
 import { Welcome } from "./welcome";
 import { useElementWidth } from "./use-element-width";
-import { useUnsentDraft } from "./unsent";
+import { useNewChange } from "./new-change";
 
 // Drawer names a drawer the frame opens over the stage.
 type Drawer = "workstreams" | "live" | "evidence";
@@ -136,6 +138,12 @@ export interface StudioFrameProps {
   // its passed build's run and the list of its runs. It may return a
   // promise; a rejection's message is shown in the sheet.
   onRefreshEvidence?: () => Promise<void> | void;
+  // checking is true while the page reads the subject again: landing the
+  // change waits for that read, which may change whether it can land.
+  checking?: boolean;
+  // onReadRun reads the review of a verification run the user chose in the
+  // evidence sheet; it rejects with the reason it could not be read.
+  onReadRun?: (runId: string, signal: AbortSignal) => Promise<VerificationReviewResult>;
   onReviewRevision?: (revision: string) => void;
   onAdoptRevision?: (revision: string) => Promise<void> | void;
   onDeclineRevision?: (revision: string) => Promise<void> | void;
@@ -157,6 +165,21 @@ export interface StudioFrameProps {
   onSaveLayout?: (viewKey: string, viewLayoutJson: string) => void;
   // onExportSvg runs when the user exports a view of the system's diagram.
   onExportSvg?: (viewKey: string, svg: string) => void;
+  // rail is the conversation with the Architect, shown at the top of the
+  // Team rail and of the Team surface of a small screen. menu holds the
+  // page's own controls (agent settings, support information), at the end
+  // of the bar. onOpenTerminal opens an agent's terminal from the button
+  // that asked, or closes it when it is the one open; terminalOpen names
+  // the role whose terminal is open, if any.
+  rail?: React.ReactNode;
+  menu?: React.ReactNode;
+  onOpenTerminal?: (role: TeamRoleState, invoker: HTMLElement) => void;
+  terminalOpen?: string;
+  // railWidth is the width in pixels the user gave the rail, null for the
+  // Studio's own. railMaximized gives the rail the whole width of a wide
+  // screen, as the conversation asks when the user maximizes it.
+  railWidth?: number | null;
+  railMaximized?: boolean;
   // onWriteBaselineLayout runs when the user asks to write the arrangement
   // of the repository's diagram to diagram/layout.json. The System view
   // offers it only for the design in the repository with an arrangement
@@ -184,6 +207,8 @@ export function StudioFrame({
   onApproveAndMerge,
   onMerge,
   onRefreshEvidence,
+  checking = false,
+  onReadRun,
   onReviewRevision,
   onAdoptRevision,
   onDeclineRevision,
@@ -193,6 +218,12 @@ export function StudioFrame({
   onSaveLayout,
   onExportSvg,
   onWriteBaselineLayout,
+  rail,
+  menu,
+  onOpenTerminal,
+  terminalOpen,
+  railWidth = null,
+  railMaximized = false,
 }: StudioFrameProps) {
   const [view, setView] = useState<StudioView>("flows");
   const subjectId = subject.change?.change_id ?? "repository_head";
@@ -227,49 +258,43 @@ export function StudioFrame({
   const [railOpen, setRailOpen] = useState(true);
   const [surface, setSurface] = useState<StudioSurface>("design");
   const stageRef = useRef<HTMLElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
+  // The width the user gave the rail replaces the Studio's own.
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (frame === null) {
+      return;
+    }
+    if (railWidth === null) {
+      frame.style.removeProperty("--studio-rail-custom-width");
+    } else {
+      frame.style.setProperty("--studio-rail-custom-width", railWidth + "px");
+    }
+  }, [railWidth]);
   const teamPillRef = useRef<HTMLButtonElement>(null);
   const viewportWidth = useViewportWidth();
   const stageWidth = useElementWidth(stageRef);
   const arrangement = stageLayout(viewportWidth, stageWidth, split);
   const railId = useId();
   const statusId = useId();
-  // pressing names the subject whose bar request is running; refused holds
+  // pressing names the subjects whose bar request is running; refused holds
   // why the last one did not go through, for the subject it was about. Both
   // belong to their subject: another subject's button is never busy with
-  // it, and a refusal is dropped once another subject is on screen.
-  const [pressing, setPressing] = useState<string | null>(null);
-  // newChangeDraft is the request for a new change the user is writing in
-  // the Workstreams drawer, kept while the drawer is closed.
-  const [newChangeDraft, setNewChangeDraft] = useState("");
-  useUnsentDraft(newChangeDraft.trim() !== "");
-  // newChangeSending and newChangeFailure are how the last request for a
-  // new change went. The frame keeps them, so that closing and opening the
-  // drawer again neither forgets a request under way nor sends it twice.
-  const [newChangeSending, setNewChangeSending] = useState(false);
-  const [newChangeFailure, setNewChangeFailure] = useState<string | undefined>(undefined);
-  // sendNewChange sends the request for a new change and reports whether
-  // it was taken. The draft is cleared only if it is still what was sent.
-  const sendNewChange = async (request: string): Promise<boolean> => {
-    if (onNewChange === undefined || newChangeSending) {
-      return false;
-    }
-    setNewChangeSending(true);
-    setNewChangeFailure(undefined);
-    try {
-      await onNewChange(request);
-      setNewChangeDraft((draft) => (draft.trim() === request ? "" : draft));
-      return true;
-    } catch (problem) {
-      setNewChangeFailure(problem instanceof Error ? problem.message : String(problem));
-      return false;
-    } finally {
-      setNewChangeSending(false);
-    }
-  };
+  // it, a refusal arriving once another subject is on screen is not said,
+  // and a refusal is dropped once another subject is on screen.
+  const [pressing, setPressing] = useState<ReadonlySet<string>>(new Set());
   const [refused, setRefused] = useState<{ readonly subjectId: string; readonly message: string } | null>(null);
   if (refused !== null && refused.subjectId !== subjectId) {
     setRefused(null);
   }
+  // shownSubject is the subject on screen, for requests that settle later.
+  const shownSubject = useRef(subjectId);
+  useEffect(() => {
+    shownSubject.current = subjectId;
+  }, [subjectId]);
+  // newChange is the request for a new change the user writes in the
+  // Workstreams drawer, kept while the drawer is closed.
+  const newChange = useNewChange(onNewChange);
 
   const state = lifecycle(subject);
   const current = status(subject);
@@ -329,6 +354,20 @@ export function StudioFrame({
     }
   };
 
+  // pressable is true when the page gave the handler the bar's button needs:
+  // landing a change needs the evidence sheet's request, every other action
+  // its own.
+  const pressable = (pressed: PrimaryAction): boolean => {
+    switch (pressed.kind) {
+      case "approve_and_merge":
+        return onApproveAndMerge !== undefined;
+      case "merge":
+        return onMerge !== undefined;
+      default:
+        return barRequest(pressed) !== undefined;
+    }
+  };
+
   // pressBar runs what the bar's button does. Landing a change opens its
   // evidence, where the sheet sends the request; every other action sends
   // its request at once, and a refusal is said under the bar.
@@ -338,19 +377,25 @@ export function StudioFrame({
       return;
     }
     const request = barRequest(pressed);
-    if (request === undefined || pressing === subjectId) {
+    if (request === undefined || pressing.has(subjectId)) {
       return;
     }
     const pressedOn = subjectId;
-    setPressing(pressedOn);
+    setPressing((running) => new Set(running).add(pressedOn));
     setRefused(null);
     void (async () => {
       try {
         await request();
       } catch (problem) {
-        setRefused({ subjectId: pressedOn, message: problem instanceof Error ? problem.message : String(problem) });
+        if (shownSubject.current === pressedOn) {
+          setRefused({ subjectId: pressedOn, message: problem instanceof Error ? problem.message : String(problem) });
+        }
       } finally {
-        setPressing((running) => (running === pressedOn ? null : running));
+        setPressing((running) => {
+          const still = new Set(running);
+          still.delete(pressedOn);
+          return still;
+        });
       }
     })();
   };
@@ -458,10 +503,12 @@ export function StudioFrame({
   return (
     <div
       className="studio"
+      data-subject={subjectId}
       data-lifecycle={state}
       data-surfaces={arrangement.surfaces}
       data-split={arrangement.split}
-      data-rail={railOpen ? "open" : "collapsed"}
+      ref={frameRef}
+      data-rail={railMaximized && !single ? "maximized" : railOpen ? "open" : "collapsed"}
       data-surface={single ? surface : undefined}
     >
       <header className="studio-bar" aria-label="Studio">
@@ -495,7 +542,7 @@ export function StudioFrame({
         {!welcome && (
           <div className="studio-views">
             <ViewTabs view={view} splitOn={splitOn} onSelect={selectView} />
-            {!single && (
+            {!single && !railMaximized && (
               <Button
                 className="studio-split"
                 variant="pill"
@@ -510,8 +557,10 @@ export function StudioFrame({
         )}
         <div className="studio-bar-end">
           <StatusText id={statusId} current={current} onShowDecisions={showDecisions} />
-          <PrimaryButton action={action} current={current} describedBy={statusId} busy={pressing === subjectId} onPress={pressBar} />
-          {!single && (
+          <PrimaryButton action={action} current={current} describedBy={statusId} busy={pressing.has(subjectId)} onPress={pressable(action) ? pressBar : undefined} />
+          {/* A maximized rail shows the team whatever the pill says; the
+              conversation's own control gives the stage back. */}
+          {!single && !railMaximized && (
             <Button
               ref={teamPillRef}
               className="studio-team-pill"
@@ -523,6 +572,7 @@ export function StudioFrame({
               Team ({teamSize(subject.team)})
             </Button>
           )}
+          {menu !== undefined && <div className="studio-bar-menu">{menu}</div>}
         </div>
       </header>
 
@@ -543,11 +593,7 @@ export function StudioFrame({
                         onOpenChange(changeId);
                       }
                 }
-                onNewChange={onNewChange === undefined ? undefined : sendNewChange}
-                newChangeDraft={newChangeDraft}
-                onNewChangeDraft={setNewChangeDraft}
-                newChangeSending={newChangeSending}
-                newChangeFailure={newChangeFailure}
+                newChange={newChange}
                 onSetBuildQueue={onSetBuildQueue}
                 onSetBuildPaused={onSetBuildPaused}
                 onDropBuild={onDropBuild}
@@ -563,6 +609,8 @@ export function StudioFrame({
                 onMerge={onMerge}
                 onRefresh={onRefreshEvidence}
                 onAskArchitect={onAskArchitect}
+                checking={checking}
+                onReadRun={onReadRun}
               />
             </div>
           )}
@@ -603,7 +651,11 @@ export function StudioFrame({
                   shown; a new subject starts them afresh. */}
               {VIEW_TITLES.filter(([name]) => panes.includes(name) || places.visited.has(name)).map(([name]) => (
                 <ViewPane
-                  key={subjectId + "/" + name}
+                  // Keyed by the kind of subject too (a change, or a proposal
+                  // of it), so that what is written on the change is not shown
+                  // on its proposal; a revision saved in the background keeps
+                  // what is being written.
+                  key={subjectId + "/" + subject.studio.subject_kind + "/" + name}
                   view={name}
                   shown={panes.includes(name)}
                   subject={subject}
@@ -634,12 +686,19 @@ export function StudioFrame({
           )}
         </main>
         <aside id={railId} className="studio-rail" aria-label="Team" hidden={single && surface === "design"}>
-          {single || railOpen ? (
-            <TeamPanel
-              subject={subject}
-              terminalsOnly={single && surface === "terminals"}
-              onDismissFinding={onDismissFinding}
-            />
+          {single || railOpen || railMaximized ? (
+            <>
+              {rail !== undefined && !(single && surface === "terminals") && (
+                <div className="studio-rail-conversation">{rail}</div>
+              )}
+              <TeamPanel
+                subject={subject}
+                terminalsOnly={single && surface === "terminals"}
+                onDismissFinding={onDismissFinding}
+                onOpenTerminal={onOpenTerminal}
+                terminalOpen={terminalOpen}
+              />
+            </>
           ) : (
             <TeamStrip
               roles={subject.team.roles}

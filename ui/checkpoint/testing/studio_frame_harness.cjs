@@ -644,6 +644,9 @@ async function changes(tab, page, fixtureText) {
   later.subject.studio.decision_answers.push({
     decision_key: "rollback_window", answer: window.options[0].label, seen_revision: "2".repeat(64), status: "confirmed",
   });
+  // The server's verdict: the replaced answer is settled by the confirmed
+  // decision, and so is the review note it addressed.
+  later.subject.studio.agreement = { state: "ready", blockers: [] };
   await fresh(later.subject);
   facts.answer_replaced_by_decision = { expected: later.answer, ...(await evaluate(tab, decision)) };
   await collect();
@@ -679,6 +682,14 @@ async function main() {
   for (const decision of [...ready.studio.decisions, ...ready.studio.flows.flatMap((flow) => flow.decisions)]) {
     delete decision.addresses_finding_id;
   }
+  // The server's verdict on that proposal: each note that needs a decision
+  // and has none waits for the user.
+  ready.studio.agreement = {
+    state: "blocked",
+    blockers: ready.studio.skeptic_findings
+      .filter((finding) => finding.status === "needs_decision" && finding.dismissed_reason === undefined)
+      .map((finding) => ({ kind: "review_note", target_key: finding.id, message: "Resolve " + finding.id })),
+  };
   runs.push({
     name: "6_review_note_without_decision",
     text: JSON.stringify(ready),

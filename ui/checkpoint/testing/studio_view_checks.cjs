@@ -715,6 +715,14 @@ async function stageChecks(tab, page, fixtureText) {
   // be dismissed on a proposal, not once the change is agreed.
   const unanswered = fixture("6_ready_to_agree");
   unanswered.studio.decision_answers = [];
+  // The server's verdict on that proposal: the decision and the note wait.
+  unanswered.studio.agreement = {
+    state: "blocked",
+    blockers: [
+      { kind: "decision", target_key: "rollback_gate", message: "Answer the rollback decision" },
+      { kind: "review_note", target_key: "finding_01", message: "Resolve the review note" },
+    ],
+  };
   const noteOf = async (subject) => {
     await fresh(subject);
     await click(".studio-checks-summary");
@@ -728,6 +736,8 @@ async function stageChecks(tab, page, fixtureText) {
   const agreedNotes = structuredClone(unanswered);
   agreedNotes.studio.subject_kind = "confirmed";
   agreedNotes.change.status = "confirmed";
+  // The server gives an agreed revision no agreement verdict.
+  delete agreedNotes.studio.agreement;
   facts.review.awaiting_agreed = await noteOf(agreedNotes);
   await collect();
 
@@ -739,15 +749,21 @@ async function stageChecks(tab, page, fixtureText) {
   for (const decision of [...unsettled.studio.decisions, ...unsettled.studio.flows.flatMap((flow) => flow.decisions)]) {
     delete decision.addresses_finding_id;
   }
+  // The server's verdict: every note that needs a decision waits for one.
+  const waiting = unsettled.studio.skeptic_findings.filter(
+    (finding) => finding.status === "needs_decision" && finding.dismissed_reason === undefined
+  );
+  unsettled.studio.agreement = {
+    state: "blocked",
+    blockers: waiting.map((finding) => ({ kind: "review_note", target_key: finding.id, message: "Resolve " + finding.id })),
+  };
   await fresh(unsettled);
   facts.checks.starts_closed = await evaluate(tab, "document.querySelector('.studio-checks').open === false");
   await click(".studio-checks-summary");
   facts.checks.listed = await evaluate(tab, "document.querySelectorAll('.studio-check').length");
   facts.checks.awaiting = await evaluate(tab, "document.querySelectorAll('.studio-check-state[data-awaiting=\"true\"]').length");
   facts.checks.expected_listed = unsettled.studio.diagnostics.length + unsettled.studio.skeptic_findings.length;
-  facts.checks.expected_awaiting = unsettled.studio.skeptic_findings.filter(
-    (finding) => finding.status === "needs_decision" && finding.dismissed_reason === undefined
-  ).length;
+  facts.checks.expected_awaiting = waiting.length;
   await click(".studio-check-dismiss");
   await evaluate(
     tab,

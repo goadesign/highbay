@@ -37,7 +37,6 @@ const PAGE_OPERATIONS = [
   "highbay#wait_for_changes",
   "highbay#get_change",
   "highbay#get_story_refresh",
-  "highbay#open_views",
   "highbay#set_build_queue",
   "highbay#set_build_paused",
   "highbay#start_build",
@@ -54,12 +53,9 @@ const PAGE_OPERATIONS = [
   "highbay#dismiss_team_notice",
   "highbay#confirm_intent",
   "highbay#decline_revision",
-  "highbay#approve_merge",
   "highbay#merge_change",
   "highbay#approve_and_merge",
-  "highbay#preview_architecture",
   "highbay#list_verifications",
-  "highbay#get_verification",
   "highbay#review_verification",
   "highbay#list_traces",
   "highbay#get_live_target",
@@ -803,7 +799,13 @@ async function buildArtifacts() {
 
   const xtermCssPath = path.join(__dirname, "node_modules/@xterm/xterm/css/xterm.css");
   const xtermCss = fs.existsSync(xtermCssPath) ? fs.readFileSync(xtermCssPath, "utf8").trim() + "\n" : "";
-  const stylesCss = (xtermCss + fs.readFileSync(path.join(__dirname, "src/styles.css"), "utf8")).trim();
+  // The page carries the shell's styles and the Studio's.
+  const stylesCss = (
+    xtermCss +
+    fs.readFileSync(path.join(__dirname, "src/styles.css"), "utf8") +
+    "\n" +
+    fs.readFileSync(path.join(__dirname, "src/studio/studio.css"), "utf8")
+  ).trim();
 
   const appBundle = await esbuild.build({
     entryPoints: [path.join(__dirname, "src/app.tsx")],
@@ -861,16 +863,9 @@ ${stylesCss}
   <div id="highbay-checkpoint-root" data-session="starting">
     <a id="highbay-skip-link" class="highbay-skip-link" href="#highbay-checkpoint-view">Skip to the current stage</a>
     <p id="highbay-checkpoint-status" class="highbay-visually-hidden" role="status" aria-live="polite">Opening Highbay...</p>
-    <header id="highbay-checkpoint-nav" aria-label="Workspace stages" hidden></header>
     <div id="highbay-checkpoint-notices"></div>
-    <div id="highbay-workspace-columns" class="highbay-workspace-grid" data-rail="hidden">
-      <div id="highbay-stage-column" class="highbay-stage-column">
-        <main id="highbay-checkpoint-view" data-stage="starting" aria-label="Workspace stage" tabindex="-1"></main>
-        <section id="highbay-terminal-region" aria-label="Role terminal" hidden></section>
-      </div>
-      <aside id="highbay-conversation-rail" aria-label="Team conversation" hidden></aside>
-    </div>
-    <aside id="highbay-trace-region" aria-label="Operation diagnostics" hidden></aside>
+    <div id="highbay-checkpoint-view" data-stage="starting" tabindex="-1"></div>
+    <section id="highbay-terminal-region" aria-label="Role terminal" hidden></section>
   </div>
   <script>${scriptText}</script>
 </body>

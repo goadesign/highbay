@@ -106,48 +106,6 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
   );
 });
 
-// ChoiceGroupProps binds visible options to the single saved or draft answer.
-interface ChoiceGroupProps {
-  label: string;
-  options: readonly string[];
-  selected: string;
-  disabled?: boolean;
-  onSelect: (option: string) => void;
-  optionAttributes?: (option: string) => { [name: `data-${string}`]: string };
-}
-
-// ChoiceGroup gives one Tab stop to a set of exclusive choices. Arrow keys
-// move focus within the group; Space, Enter, or Click selects an option.
-export function ChoiceGroup({ label, options, selected, disabled, onSelect, optionAttributes }: ChoiceGroupProps) {
-  const selectedIndex = Math.max(0, options.indexOf(selected));
-  function moveChoice(event: React.KeyboardEvent<HTMLDivElement>) {
-    const direction = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1
-      : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
-    if (direction === 0 || disabled) return;
-    const choices = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>(".shadcn-choice-option"));
-    const index = choices.findIndex((choice) => choice === event.target);
-    if (index < 0) return;
-    event.preventDefault();
-    const next = choices[(index + direction + choices.length) % choices.length];
-    next.focus();
-  }
-  return <div className="shadcn-choice-group" role="group" aria-label={label} onKeyDown={moveChoice}>
-    {options.map((option, index) => <ChoiceOption key={option} {...optionAttributes?.(option)}
-      selected={selected === option} tabIndex={index === selectedIndex ? 0 : -1}
-      disabled={disabled} onClick={() => onSelect(option)}>
-      {option}
-    </ChoiceOption>)}
-  </div>;
-}
-
-// ChoiceOption pairs a persistent selection indicator with the full option.
-function ChoiceOption({ selected, children, ...rest }: ButtonProps & { selected: boolean }) {
-  return <Button {...rest} variant="pill" className="shadcn-choice-option" aria-pressed={selected}>
-    <span className="shadcn-choice-indicator" aria-hidden="true" />
-    <span className="shadcn-choice-label">{children}</span>
-  </Button>;
-}
-
 // Separator places a quiet boundary between related sections.
 export function Separator() {
   return <hr className="shadcn-separator" />;

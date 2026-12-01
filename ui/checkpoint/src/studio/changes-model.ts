@@ -24,8 +24,10 @@ export interface ChangeRow {
 export interface ChangeGroups {
   // building is the change whose build is open, with when its build
   // started (the build is named by both when it is stopped). passed is true
-  // once that build passed its checks: it waits to be merged.
-  readonly building?: ChangeRow & { readonly startedAt: string; readonly passed: boolean };
+  // once that build passed its checks: it waits to be merged. earlier is true
+  // when that passed build is of a revision no longer in force, which can
+  // no longer be approved or merged.
+  readonly building?: ChangeRow & { readonly startedAt: string; readonly passed: boolean; readonly earlier: boolean };
   readonly queued: readonly ChangeRow[];
   readonly waiting: readonly ChangeRow[];
   readonly agreed: readonly ChangeRow[];
@@ -58,7 +60,10 @@ export function changeGroups(list: ChangeList, openBuild: ChangeBuild | null): C
     build?.state === "started" &&
     build.started_at === open.started_at &&
     build.taking.state === "passed";
-  const building = open === undefined ? undefined : { ...row(open.change_id), startedAt: open.started_at, passed };
+  // A passed build of a revision no longer in force cannot be approved or
+  // merged: the user adopted a newer revision of the change.
+  const earlier = passed && build?.state === "started" && !build.in_force;
+  const building = open === undefined ? undefined : { ...row(open.change_id), startedAt: open.started_at, passed, earlier };
   if (open !== undefined) {
     shown.add(open.change_id);
   }

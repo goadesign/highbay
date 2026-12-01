@@ -463,7 +463,7 @@ func baseStudioSystemEval() *designeval.SystemEvaluation {
 					},
 					{
 						Key:        "rollback_executed",
-						Kind:       "outcome",
+						Kind:       "reaction",
 						AreaKey:    &areaMitigate,
 						Summary:    "Confirmed canary rollback completes",
 						IsOutcome:  true,

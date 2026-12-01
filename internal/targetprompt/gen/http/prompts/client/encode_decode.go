@@ -44,8 +44,8 @@ func EncodeListPromptsRequest(encoder func(*http.Request) goahttp.Encoder) func(
 		if !ok {
 			return goahttp.ErrInvalidType("prompts", "list_prompts", "*prompts.ListPromptsPayload", v)
 		}
-		{
-			head := p.Key
+		if p.Key != nil {
+			head := *p.Key
 			req.Header.Set("X-Live-Target-Key", head)
 		}
 		return nil
@@ -149,8 +149,8 @@ func EncodeOverridePromptRequest(encoder func(*http.Request) goahttp.Encoder) fu
 		if !ok {
 			return goahttp.ErrInvalidType("prompts", "override_prompt", "*prompts.OverridePromptPayload", v)
 		}
-		{
-			head := p.Key
+		if p.Key != nil {
+			head := *p.Key
 			req.Header.Set("X-Live-Target-Key", head)
 		}
 		body := NewOverridePromptRequestBody(p)
