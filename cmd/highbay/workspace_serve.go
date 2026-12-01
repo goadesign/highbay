@@ -260,12 +260,11 @@ func (runtime projectRuntime) operatorRootCandidate(initialWorkspaceRoot string,
 	if cfgRoot == "" {
 		return "", errors.New("user configuration directory is empty; set HOME, or XDG_CONFIG_HOME on Linux, in the shell that runs highbay")
 	}
-	cand := filepath.Join(cfgRoot, "highbay", "operator")
-	excluded := append([]string{initialWorkspaceRoot}, extraDirs...)
-	phys, err := abspath.EvalMissing(cand)
+	phys, err := physicalOperatorRoot(cfgRoot)
 	if err != nil {
-		return "", fmt.Errorf("resolve operator storage root %s: %w", cand, err)
+		return "", err
 	}
+	excluded := append([]string{initialWorkspaceRoot}, extraDirs...)
 	inside, err := withinAnyDir(phys, excluded)
 	if err != nil {
 		return "", err
@@ -274,6 +273,17 @@ func (runtime projectRuntime) operatorRootCandidate(initialWorkspaceRoot string,
 		return "", fmt.Errorf("operator storage root %s must be outside the workspace (%s)", phys, initialWorkspaceRoot)
 	}
 	return phys, nil
+}
+
+// physicalOperatorRoot resolves the account's storage path, even before the
+// account has installed tools or started its first project.
+func physicalOperatorRoot(configDir string) (string, error) {
+	path := filepath.Join(configDir, "highbay", "operator")
+	root, err := abspath.EvalMissing(path)
+	if err != nil {
+		return "", fmt.Errorf("resolve operator storage root %s: %w", path, err)
+	}
+	return root, nil
 }
 
 // operatorRootError names the operator storage root dir that operatorRoot could not

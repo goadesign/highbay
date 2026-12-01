@@ -23,6 +23,28 @@ import (
 	"github.com/goadesign/highbay/internal/verify"
 )
 
+// TestStandaloneVerifyToolsEnvPreservesShellSelection covers a CLI run on PATH
+// without per-account configuration and a caller's explicit tool directory.
+func TestStandaloneVerifyToolsEnvPreservesShellSelection(t *testing.T) {
+	t.Setenv(verify.BuildToolsDirEnv, "")
+	require.NoError(t, os.Unsetenv(verify.BuildToolsDirEnv))
+	runtime := projectRuntime{configRoot: func() (string, error) {
+		return "", errors.New("no user configuration directory")
+	}}
+	env, err := runtime.standaloneVerifyToolsEnv()
+	require.NoError(t, err)
+	assert.Empty(t, env)
+
+	t.Setenv(verify.BuildToolsDirEnv, "/explicit/tools")
+	runtime.configRoot = func() (string, error) {
+		t.Fatal("an explicit selection needs no account configuration lookup")
+		return "", nil
+	}
+	env, err = runtime.standaloneVerifyToolsEnv()
+	require.NoError(t, err)
+	assert.Empty(t, env)
+}
+
 // TestParseVerifyFlagsBuildsTheExplicitPlan checks required inputs and every
 // supported spelling of the report-view flag without starting a run.
 func TestParseVerifyFlagsBuildsTheExplicitPlan(t *testing.T) {

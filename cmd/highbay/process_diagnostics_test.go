@@ -109,10 +109,15 @@ func assertProcessDiagnosticFiles(t *testing.T, plan verify.Plan, tc processDiag
 
 // TestProcessDiagnosticsStayPrivateInCLI preserves filename-only recovery after bookkeeping cleanup.
 func TestProcessDiagnosticsStayPrivateInCLI(t *testing.T) {
-	isolateLocalWork(t)
+	launchDir := isolateLocalWork(t)
+	t.Setenv(verify.BuildToolsDirEnv, "")
+	require.NoError(t, os.Unsetenv(verify.BuildToolsDirEnv))
 	for _, tc := range processDiagnosticSmokeCases(t) {
 		t.Run(tc.Name, func(t *testing.T) {
 			plan := processDiagnosticPlan(t, tc.Name)
+			// Standalone verification accepts explicit repos from the user's
+			// home directory, which can contain its configuration directory.
+			t.Chdir(launchDir)
 			err := testProjectRuntime().runVerify([]string{
 				"-candidate-repo", plan.CandidateRepo, "-candidate-commit", plan.CandidateCommit, "-candidate-module", "app", "-binary", "app=.",
 				"-suite-repo", plan.SuiteRepo, "-suite-commit", plan.SuiteCommit, "-suite-module", "eval", "-suite-command", ".",

@@ -117,15 +117,13 @@ func (runtime projectRuntime) runVerify(args []string) error {
 	}
 	defer os.RemoveAll(root)
 	runID := verifyrun.NewRunID()
-	// Verify uses the same pinned tools as highbay up. It inherits the shell
-	// environment, with no handed-over model settings.
-	toolsDir, err := runtime.localBuildToolsDir()
+	toolsEnv, err := runtime.standaloneVerifyToolsEnv()
 	if err != nil {
 		return err
 	}
 	supervisor, err := verifyrun.Start(root, verifyrun.Request{
 		RunID: runID, Owner: "cli", AcceptedAt: time.Now().UTC(), Timeout: timeout, Plan: plan,
-	}, self, nil, filepath.Join(plan.WorkDir, "gocache"), verify.BuildToolsDirEnv+"="+toolsDir)
+	}, self, nil, filepath.Join(plan.WorkDir, "gocache"), toolsEnv...)
 	if err != nil {
 		return err
 	}
@@ -161,6 +159,29 @@ func (runtime projectRuntime) runVerify(args []string) error {
 	err = writeVerifyReport(os.Stdout, state.Report, builderView)
 	writeVerifySummary(os.Stderr, state.Report, builderView)
 	return err
+}
+
+// standaloneVerifyToolsEnv supplies the account's installed tools to a plan
+// that has no project workspace. An explicit tool directory takes precedence.
+// Without a configuration directory, the run keeps the operator's environment
+// so an evaluator can still use its own tools on PATH.
+func (runtime projectRuntime) standaloneVerifyToolsEnv() ([]string, error) {
+	if _, explicit := os.LookupEnv(verify.BuildToolsDirEnv); explicit {
+		return nil, nil
+	}
+	configDir, err := runtime.configRoot()
+	if err != nil || configDir == "" {
+		return nil, nil
+	}
+	root, err := physicalOperatorRoot(configDir)
+	if err != nil {
+		return nil, err
+	}
+	tools, err := operatorBuildToolsDir(root)
+	if err != nil {
+		return nil, err
+	}
+	return []string{verify.BuildToolsDirEnv + "=" + tools}, nil
 }
 
 // writeVerifySummary writes one human-readable line about report to w, which
