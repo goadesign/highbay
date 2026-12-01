@@ -442,6 +442,57 @@
   color: var(--muted-foreground);
 }
 
+/* Under a line, what the item said before and says after the change, in
+   smaller type set off by a rule; the words that differ are tinted and,
+   for those who cannot tell the tints apart, struck out or underlined. */
+.studio-overview-changes li,
+.studio-flows-changes li {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.studio-change-detail {
+  display: grid;
+  gap: 0.1rem;
+  margin: 0;
+  padding-left: 0.6rem;
+  border-left: 2px solid var(--border);
+  color: var(--foreground);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.studio-change-detail > div {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.studio-change-detail dt {
+  color: var(--muted-foreground);
+}
+
+.studio-change-detail dd {
+  margin: 0;
+}
+
+.studio-change-detail del,
+.studio-change-detail ins {
+  border-radius: 2px;
+  color: inherit;
+}
+
+.studio-change-detail del {
+  background: var(--destructive-soft);
+  text-decoration-color: var(--destructive);
+}
+
+.studio-change-detail ins {
+  background: var(--success-soft);
+  text-decoration-color: var(--success);
+  text-underline-offset: 2px;
+}
+
 @media (max-width: 640px) {
   .studio-overview-facts {
     grid-template-columns: minmax(0, 1fr);

@@ -147,6 +147,13 @@ async function cardChecks(tab, page, fixtureText) {
   // A day-2 change says what it changes, against what, on every view.
   const day2 = fixture("8_verified_day2_diff");
   day2.studio.changes.push({ kind: "container", key: day2.studio.service_contracts[0].container_key || day2.studio.service_contracts[0].service_key, change: "changed", title: "Incident Intake" });
+  // A change that only puts lines in, one that only takes lines out, and a
+  // removed item with what it said.
+  day2.studio.changes.push(
+    { kind: "pool", key: "triage_jobs", change: "changed", title: "triage_jobs", after: "Retries a failed triage once." },
+    { kind: "stream", key: "incident_events", change: "changed", title: "incident_events", before: "Keeps events for a day." },
+    { kind: "pool", key: "paging_jobs", change: "removed", title: "paging_jobs", before: "Pages the on-call responder." }
+  );
   await fresh(day2);
   facts.day2.summary = await text(".studio-change-overview summary");
   facts.day2.open_at_first = await isOpen();
@@ -159,6 +166,26 @@ async function cardChecks(tab, page, fixtureText) {
     "[...document.querySelectorAll('.studio-overview-note')].map((note) => note.textContent).find((said) => said.startsWith('Compared with')) || ''"
   );
   facts.day2.lines = await count(".studio-overview-changes li");
+  // Each line says what the item said before and says after the change,
+  // the words that differ marked.
+  facts.day2.details = await evaluate(
+    tab,
+    `[...document.querySelectorAll(".studio-overview-changes li")].map((line) => {
+      const side = (name) => (line.querySelector('.studio-change-detail dd[data-side="' + name + '"]') || { textContent: "" }).textContent;
+      const label = (name) => (line.querySelector('.studio-change-detail dd[data-side="' + name + '"]') || { previousElementSibling: null }).previousElementSibling;
+      const single = line.querySelector("p.studio-change-detail");
+      return {
+        line: line.firstElementChild.textContent,
+        before: side("before"),
+        after: side("after"),
+        before_label: (label("before") || { textContent: "" }).textContent,
+        after_label: (label("after") || { textContent: "" }).textContent,
+        single: single === null ? "" : single.textContent,
+        taken_out: [...line.querySelectorAll("del")].map((part) => part.textContent),
+        put_in: [...line.querySelectorAll("ins")].map((part) => part.textContent),
+      };
+    })`
+  );
   facts.day2.flow_mark = await text(".studio-flow-title [data-mark=\"change\"]");
   // A change that leaves the flows as they were says so on Flows and shows
   // its first changed element on the diagram, with its sheet.
@@ -222,6 +249,7 @@ async function cardChecks(tab, page, fixtureText) {
       ) || { key: "" }
     ).key,
     flow_mark: flowChange === undefined ? "" : flowChange.change.charAt(0).toUpperCase() + flowChange.change.slice(1),
+    details: listedChanges.map((item) => ({ change: item.change, title: item.title, before: item.before || "", after: item.after || "" })),
   };
   // Compared, a change that changes nothing says so.
   const unchanged = fixture("8_verified_day2_diff");

@@ -163,7 +163,9 @@ until a verification checks it. With a change open, its parts are:
   from, or the revision agreed before a proposed one), the line also counts
   what it changes, such as `· 2 changes to the design (1 changed, 1 added)`,
   and the opened overview
-  lists each change under **What it changes**, removed items included. The
+  lists each change under **What it changes**, removed items included, with
+  what it said **Before** and says **After** the change, the words that
+  differ marked (for a document, the lines it takes out and puts in). The
   views mark the same changes **Added** or **Changed**: a flow's title, its
   steps and its Decisions, the diagram's elements and relationships, each
   service under **Services as a list**, the items of a contract sheet

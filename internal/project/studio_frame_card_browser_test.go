@@ -7,6 +7,7 @@
 package project
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -88,7 +89,21 @@ type studioFrameCard struct {
 		ShownKey       string `json:"shown_key"`
 		DiagramMarks   int    `json:"diagram_marks"`
 		FirstSummary   string `json:"first_summary"`
-		Expected       struct {
+		// Details is what each line of the overview's list says under it:
+		// what the item said before and says after the change, the labels
+		// of the two, the one text of an added or removed item, and the
+		// runs marked as taken out and put in.
+		Details []struct {
+			Line        string   `json:"line"`
+			Before      string   `json:"before"`
+			After       string   `json:"after"`
+			BeforeLabel string   `json:"before_label"`
+			AfterLabel  string   `json:"after_label"`
+			Single      string   `json:"single"`
+			TakenOut    []string `json:"taken_out"`
+			PutIn       []string `json:"put_in"`
+		} `json:"details"`
+		Expected struct {
 			Lines      int      `json:"lines"`
 			Base       string   `json:"base"`
 			Counts     string   `json:"counts"`
@@ -98,6 +113,14 @@ type studioFrameCard struct {
 			DocOpen    string   `json:"doc_open"`
 			Changes    int      `json:"changes"`
 			ShownKey   string   `json:"shown_key"`
+			// Details are the listed changes as the fixture reports them,
+			// in the order the overview lists them.
+			Details []struct {
+				Change string `json:"change"`
+				Title  string `json:"title"`
+				Before string `json:"before"`
+				After  string `json:"after"`
+			} `json:"details"`
 		} `json:"expected"`
 	} `json:"day2"`
 	// Marks is what each view draws for a change to the flow, a step and a
@@ -177,6 +200,39 @@ func checkStudioFrameCard(t *testing.T, c studioFrameCard) {
 	assert.False(t, c.Day2.OpenAtFirst, "the overview opens by itself and takes the views' room")
 	assert.Equal(t, "Compared with commit "+c.Day2.Expected.Base+".", c.Day2.ComparedWith)
 	assert.Equal(t, c.Day2.Expected.Lines, c.Day2.Lines, "changes listed")
+	require.Len(t, c.Day2.Details, len(c.Day2.Expected.Details), "the lines the overview lists")
+	shownBoth, shownMethod := false, false
+	for i, want := range c.Day2.Expected.Details {
+		got := c.Day2.Details[i]
+		require.Contains(t, got.Line, want.Title, "the overview's line %d", i)
+		switch {
+		case want.Before != "" && want.After != "":
+			shownBoth = true
+			assert.Equal(t, want.Before, got.Before, "what %q said before", want.Title)
+			assert.Equal(t, want.After, got.After, "what %q says after", want.Title)
+			assert.Equal(t, "Before", got.BeforeLabel, "the label of what %q said before", want.Title)
+			assert.Equal(t, "After", got.AfterLabel, "the label of what %q says after", want.Title)
+		case want.Change != "changed":
+			assert.Equal(t, want.Before+want.After, got.Single, "what the %s %q says", want.Change, want.Title)
+		case want.After != "":
+			assert.Equal(t, want.After, got.After, "what the change puts in %q", want.Title)
+			assert.Equal(t, "Adds", got.AfterLabel, "the label of what the change puts in %q", want.Title)
+		case want.Before != "":
+			assert.Equal(t, want.Before, got.Before, "what the change takes out of %q", want.Title)
+			assert.Equal(t, "Takes out", got.BeforeLabel, "the label of what the change takes out of %q", want.Title)
+		default:
+			assert.Empty(t, got.Before+got.After+got.Single, "%q, of which the server says nothing more", want.Title)
+		}
+		// The method gains an input: nothing of what it said is taken out,
+		// and only the new input is marked as put in.
+		if strings.Contains(got.Line, "Method: read_error_spans") {
+			shownMethod = true
+			assert.Empty(t, got.TakenOut, "words of read_error_spans marked as taken out")
+			assert.Equal(t, []string{", release_tag"}, got.PutIn, "words of read_error_spans marked as put in")
+		}
+	}
+	assert.True(t, shownBoth, "the day-2 fixture changes nothing with a before and an after")
+	assert.True(t, shownMethod, "the day-2 fixture does not change the method read_error_spans")
 	assert.Less(t, c.Day2.Expected.Lines, c.Day2.Expected.Changes, "the day-2 fixture changes no service with its container")
 	assert.Equal(t, c.Day2.Expected.FlowMark, c.Day2.FlowMark, "the flow's mark")
 	assert.NotEmpty(t, c.Day2.Expected.DocOptions, "the day-2 fixture changes no document")

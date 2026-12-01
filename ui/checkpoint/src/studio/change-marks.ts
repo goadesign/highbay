@@ -20,13 +20,17 @@ export interface ChangeCounts {
 }
 
 // ChangeLine is one change as the overview lists it: what happened, the kind
-// of item in plain words, its title, and the flow or service it belongs to
-// when it has one.
+// of item in plain words, its title, the flow or service it belongs to when
+// it has one, and what the item said before and says after the change when
+// the server says it (a changed document gives the lines it took out and
+// put in).
 export interface ChangeLine {
   readonly change: StudioChangeItem["change"];
   readonly kind: string;
   readonly title: string;
   readonly within?: string;
+  readonly before?: string;
+  readonly after?: string;
 }
 
 // KIND_WORDS names each kind of item in plain words.
@@ -109,7 +113,14 @@ export function changeCountWords(counts: ChangeCounts): string {
 export function changeLines(studio: StudioSnapshotResult): ChangeLine[] {
   return listedChanges(studio).map((item) => {
     const within = item.parent_key === undefined ? undefined : parentTitle(studio, item.kind, item.parent_key);
-    return { change: item.change, kind: KIND_WORDS[item.kind], title: item.title, ...(within === undefined ? {} : { within }) };
+    return {
+      change: item.change,
+      kind: KIND_WORDS[item.kind],
+      title: item.title,
+      ...(within === undefined ? {} : { within }),
+      ...(item.before === undefined ? {} : { before: item.before }),
+      ...(item.after === undefined ? {} : { after: item.after }),
+    };
   });
 }
 

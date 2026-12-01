@@ -3724,7 +3724,16 @@ the opened overview's
 agreed before it`) and lists each item of `changes` as `<Added|Changed|
 Removed> <kind>: <title>`, with `(in <flow or service>)` for an item inside
 one; a service and the container it runs, changed the same way, are one
-line and one count, as the service. The views mark the same items `Added` or `Changed`: a flow's title,
+line and one count, as the service. Under a line goes what the item said
+and says, when the server gives it: an item's `after` (an added item) or
+`before` (a removed one) as one line of text; for a changed item, `Before`
+and `After` rows with the words that differ marked (struck out on `Before`,
+underlined on `After`, each tinted). The server gives a changed item's
+whole summary on each side, or, for a document, the lines the change takes
+out (`before`) and puts in (`after`); a document change that only puts
+lines in, or only takes lines out, shows them on one row, `Adds` or
+`Takes out`. An item the server says nothing more about has its line
+alone. The views mark the same items `Added` or `Changed`: a flow's title,
 its steps and its Decisions in **Flows**, the elements and relationships of
 **System (C4)** (a previewed option shows its own changes instead), each
 service of **Services as a list**, the service, methods, agents, agent

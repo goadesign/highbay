@@ -782,6 +782,27 @@ test("an idle agent is called Idle wherever the page names it", () => {
   assert.equal(describeRoleChip(waiting, "guide", []).statusLabel, "Idle");
 });
 
+test("the words that differ between before and after are marked", () => {
+  const { wordDiff } = load("src/studio/text-diff.ts");
+  const runs = (parts) => parts.map((part) => (part.differs ? "[" + part.text + "]" : part.text)).join("");
+  // An input put in is marked on the after side alone, its comma with it.
+  const added = wordDiff("mcp_tool (responder_id, cursor) -> spans", "mcp_tool (responder_id, cursor, release_tag) -> spans");
+  assert.equal(runs(added.before), "mcp_tool (responder_id, cursor) -> spans");
+  assert.equal(runs(added.after), "mcp_tool (responder_id, cursor[, release_tag]) -> spans");
+  // A word replaced is marked on both sides; the words around it are not.
+  const replaced = wordDiff("paginates spans with BoundedResult", "filters and paginates windows with BoundedResult");
+  assert.equal(runs(replaced.before), "paginates [spans] with BoundedResult");
+  assert.equal(runs(replaced.after), "[filters and ]paginates [windows] with BoundedResult");
+  // Each side reads as its whole line, in any script.
+  const accents = wordDiff("Résumé de l’incident", "Résumé détaillé de l’incident");
+  assert.equal(accents.before.map((part) => part.text).join(""), "Résumé de l’incident");
+  assert.equal(runs(accents.after), "Résumé [détaillé ]de l’incident");
+  // A word is marked whole, not the letters it gained.
+  assert.equal(runs(wordDiff("one café", "one cafés").after), "one [cafés]");
+  // Lines with nothing in common are marked whole.
+  assert.deepEqual(wordDiff("a", "b"), { before: [{ text: "a", differs: true }], after: [{ text: "b", differs: true }] });
+});
+
 test("what a change does to the system is read as the server reports it", () => {
   const marks = load("src/studio/change-marks.ts");
   // A first change, or the design in the repository, compares with nothing.
@@ -826,6 +847,25 @@ test("what a change does to the system is read as the server reports it", () => 
   assert.deepEqual(lines[5], { change: "changed", kind: "Method", title: "read_error_spans", within: service.title });
   // A container whose service does not change the same way stays listed.
   assert.deepEqual(lines[3], { change: "changed", kind: "Container", title: "Incident Intake" });
+  // What an item said before and says after the change is carried as the
+  // server gives it, and only then.
+  day2.studio.changes[5] = { ...day2.studio.changes[5], before: "query (cursor)", after: "query (cursor, tag)" };
+  day2.studio.changes[1] = { ...day2.studio.changes[1], after: "alert -> two pages" };
+  assert.deepEqual(marks.changeLines(day2.studio)[5], {
+    change: "changed",
+    kind: "Method",
+    title: "read_error_spans",
+    within: service.title,
+    before: "query (cursor)",
+    after: "query (cursor, tag)",
+  });
+  assert.deepEqual(marks.changeLines(day2.studio)[1], {
+    change: "added",
+    kind: "Example",
+    title: "Paginate spans",
+    within: flow.title,
+    after: "alert -> two pages",
+  });
   // The diagram's marks are its drawn elements' and relationships' only, by
   // key: a removed container is not drawn and has none.
   assert.deepEqual(marks.diagramMarks(day2.studio), { intake: "changed", commander_reads_spans: "added" });
