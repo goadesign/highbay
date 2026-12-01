@@ -297,6 +297,11 @@ func RunReader(ctx context.Context, db *redis.Client, namespace string, handler 
 	if err != nil {
 		return err
 	}
+	// NewReader never creates a stream. A reader can start before any
+	// publisher has written to a fresh namespace, so establish it first.
+	if err := stream.Open(ctx); err != nil {
+		return err
+	}
 	reader, err := stream.NewReader(ctx, options.WithReaderStartAtOldest())
 	if err != nil {
 		return err
