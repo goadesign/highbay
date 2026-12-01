@@ -311,9 +311,8 @@ func (j *wholeJourney) buildSecondChange(t *testing.T) {
 
 // dropSecondBuild has the builder leave an uncommitted edit and an untracked
 // file in its copy, and the user drop build 2 on the page, naming the build
-// the page showed. The result reads dropped and names the builder's branch as
-// kept, because it holds a commit; Drop touches neither the copy nor the
-// branch. The builder's next generate_code is refused with the dropped text
+// the page showed. The result names the retained Studio refs. The Builder's
+// copy and its uncommitted work stay on the dropped slice. The builder's next generate_code is refused with the dropped text
 // and writes nothing, neither worker has work, and the guide's next refresh
 // says Highbay made the draft again from the project folder, which no longer
 // holds the dropped change's flow.
@@ -344,9 +343,11 @@ func (j *wholeJourney) dropSecondBuild(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, shown.StartedAt, build.StartedAt, "the result is the build the page showed")
 	kept := genhighbay.NewBuildTakingDropped(&genhighbay.BuildDropped{
-		KeptBranches: []string{testwriter.SliceBranch(2, "shop")},
+		KeptBranches: []string{testwriter.BaseBranch(2, 0), testwriter.SliceBranch(2, "shop"), testwriter.TestsRole.Branch(2)},
 	})
-	assert.Equal(t, kept, build.Taking, "the builder's branch holds a commit, the tests branch none")
+	assert.Equal(t, kept, build.Taking, "the Studio base, slice and tests refs remain available")
+	assert.Equal(t, journeyBranchTip(t, j.dir, testwriter.BaseBranch(2, 0)), j.testsBranch(t, 2),
+		"the Test Writer left no additional commit on its branch")
 	for who, read := range j.buildReads(t, ctx, journeyMuffinChangeID) {
 		assert.Equal(t, kept, read.Taking, "the %s reads the build dropped", who)
 	}
