@@ -64,7 +64,8 @@ The user engages as little or as much as they want:
 
 - **A little.** Accept the proposal and decide only the choices Highbay
   raises.
-- **Some.** Walk through the choices with the guide.
+- **Some.** Walk through the choices with the **Architect**, the coding
+  agent that drafts the design.
 - **A lot.** Reshape the architecture, by saying what to change or by
   editing the diagram, and have Highbay check the result.
 
@@ -72,7 +73,7 @@ Between the user's decisions the agent continues on its own. It stops for a
 decision only the user can make, and for a verdict.
 
 A second agent, the **Skeptic**, reviews every complete proposal and never
-edits it. It runs on a different coding agent from the guide when one is
+edits it. It runs on a different coding agent from the Architect when one is
 installed, and its review records when both run on the same one. Each of its
 notes names the flow, service or relationship it concerns. A note that needs
 the user's choice blocks agreement until the user decides it or dismisses it
@@ -95,7 +96,7 @@ proposal. A choice the playbook settles is not offered as a choice.
 
 ### Major work starts from what happens
 
-For a new platform or a major feature, the guide first drafts **flows** of
+For a new platform or a major feature, the Architect first drafts **flows** of
 what happens in the user's domain, from cause to effect, before the rest of
 the architecture takes shape. The method borrows Event Storming's causal
 discovery and leaves out its workshop ceremony. A small change that alters
@@ -106,10 +107,11 @@ no flow skips this step.
   **Reaction** responds to one. The interface does not use the method's own
   vocabulary, such as "domain event" or "aggregate".
 - **Flows come first.** The page shows the flows and the first decisions as
-  soon as the guide's Story evaluates, while the guide is still writing the
-  services, diagram and contracts. The user changes a step on the flow
-  itself, which sends the guide a request about that step, or by messaging
-  the guide. Either way the guide edits the source and Highbay redraws.
+  soon as the Architect's Story evaluates, while the Architect is still
+  writing the services, diagram and contracts. The user changes a step on
+  the flow itself, which sends the Architect a request about that step, or by
+  messaging the Architect. Either way the Architect edits the source and
+  Highbay redraws.
 - **Its flows become end-to-end tests.** A flow is a path from what starts it
   to an outcome. For example, an alert opens an incident, the correlator
   links a recent deploy, and the commander pauses for on-call approval
@@ -134,7 +136,7 @@ no flow skips this step.
   settles it. Each option declares what it would add, change or remove in
   the architecture, and the user can preview that before choosing. Steps
   belong to **Areas**, groups of business rules. Areas suggest where
-  boundaries could go; the user and the guide settle which Areas share a
+  boundaries could go; the user and the Architect settle which Areas share a
   service.
 - **It stays linked.** Each step names its Area and the call, event or job
   that carries it, so the flows stay a current view of the platform after
@@ -148,8 +150,8 @@ hook method the Tester implements for it; it writes no stub. This
 generation lives in Highbay and must remain easy to move if it later needs
 its own home.
 
-When the user changes the Story on the page or by telling the guide, the
-guide changes its source code. Highbay runs the changed Story code in the
+When the user changes the Story on the page or by telling the Architect,
+the Architect changes its source code. Highbay runs the changed Story code in the
 background and redraws the flows. Drafts and incomplete flows must still
 run without errors so the user can refine them in place. Each step in a
 flow has an explicit stable key: an on-call approval step can keep
@@ -242,14 +244,14 @@ The user changes the architecture in either of two ways, and the design
 code stays the source of truth for both.
 
 - **By saying.** The user selects an element or says what to change. The
-  guide edits the design code and the diagram redraws with the difference
+  Architect edits the design code and the diagram redraws with the difference
   marked.
 - **On the flows and the diagram.** The user adds, rewords, moves and
   removes flow steps, and adds, edits and removes diagram elements and
-  relationships, through gestures. A gesture gives the guide an instruction
+  relationships, through gestures. A gesture gives the Architect an instruction
   to edit the design code; Highbay evaluates that code and redraws the flows
   and the diagram. When the user moves an element to improve its layout,
-  Highbay saves the new position directly, without the guide. Highbay reuses
+  Highbay saves the new position directly, without the Architect. Highbay reuses
   Model's diagram editor, or pieces of it, where that is practical.
 
 ### Every view says what it shows
@@ -289,6 +291,7 @@ diagram.
   and Highbay needs a way to call the platform's API in that environment.
   None of these is decided.
 - **Diagram gestures.** A change requested on a flow step reaches the
-  guide as an instruction about that step, and the user can ask the guide
-  about any diagram element. How gestures that add, change or remove
-  diagram elements and relationships reach the guide is not decided.
+  Architect as an instruction about that step, and the user can ask the
+  Architect about any diagram element. How gestures that add, change or
+  remove diagram elements and relationships reach the Architect is not
+  decided.
