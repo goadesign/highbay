@@ -2,741 +2,878 @@
 
 **[← Back to README](../README.md)** · **[Golden Path Architecture →](ARCHITECTURE_PLAYBOOK.md)** · **[CLI & MCP Reference →](REFERENCE.md)**
 
-This page follows one change through Highbay from the first conversation to the
-merge. For each step it says what you do and see, what each agent does, and
-what the server records. The [reference](REFERENCE.md) holds the exact
-contract of every command, tool and field.
+This page follows one change through the Highbay Studio, from the first
+conversation to the merge. For each step it says what you do and see, what
+each agent does, and what the server records. The [reference](REFERENCE.md)
+holds the exact contract of every command, operation and field.
 
 ## Who does what
 
-A change involves you, three coding agents and one server per project folder.
-Each has its own credential, so the server always knows who is calling.
+A change involves you, four kinds of coding agent, and one server per project
+folder. Each agent has its own credential, so the server always knows who is
+calling.
 
 | Who or what | What it is | Trusted for |
 | --- | --- | --- |
-| You, the user | The person who describes the goal to the Architect and acts on the Studio page in a browser. | The only one who agrees on a change, prioritizes or drops builds, approves a result, and merges into your branch. |
-| Architect (`guide`) | The coding agent you talk to in the Studio conversation rail about what should change. | Writing the Story (described below) and proposing or revising Change Cards. Highbay checks the proposal's shape, not whether it is right: you judge that when you agree. |
-| Builder (`builder`) | The coding agent that writes the application's code in its own working copy of the project (`.highbay-build`). | Nothing on its word: its work counts only when Highbay verifies a commit of it. |
-| Tester (`test_writer`) | The coding agent that writes the scenario tests for a build in `.highbay-tests`. | Nothing on its word: its tests count only when Highbay's check accepts them. |
-| The server | The project's Highbay server. The guide's first Highbay call starts or attaches to one for each project folder. It keeps the record of what was agreed, built, accepted and approved, and it runs every check. | Deciding, from the files the agents produce, whether work is done. |
-| The page | A page in your browser that the server serves; the reference calls it the views page. It talks to the server as you. | Carrying your decisions. No agent has your identity. |
-| Herdr Core | The local process that runs the agents in interactive terminals. | Keeping the terminals alive while you move between views. |
-| Chorus | The local service that carries messages between you and the project's agents. | Carrying conversation. Work counts when Highbay verifies it. |
+| You, the user | The person who describes the goal and acts in the Studio, the browser workspace. | The only one who answers Decisions, dismisses review notes, agrees to a change, orders or stops builds, approves a result, and merges it into your branch. |
+| Architect (`guide`) | The coding agent you talk to in the Studio's conversation. It drafts the design in its draft folder, `.highbay-draft`, and proposes and revises Change Cards. | Drafting. Highbay checks that the draft evaluates, not that it is right: you judge that when you agree. |
+| Skeptic (`skeptic`) | An independent reviewer that reads the evaluated design and records **review notes**. It runs in a private folder outside the repository. Its Highbay credential can record a review and change nothing else, and its instructions forbid editing files. | Nothing on its word: a note that needs a decision waits for your decision or your reason to dismiss it. |
+| Builder (`builder`) | A coding agent that writes one service's hand-written code at a time, in its own working copy. A build runs from zero to four Builders at once. | Nothing on its word: its work counts only when Highbay checks a commit of it. |
+| Tester (`test_writer`) | The coding agent that writes the build's scenario tests in its own working copy, `.highbay-tests`. | Nothing on its word: its tests count only when Highbay's check accepts them. |
+| The server | The project's Highbay server. It keeps the record of what was agreed, built, accepted and approved, and it runs every check. | Deciding, from the files the agents produce, whether work is done. |
+| The Studio | The page at `/views` that the server serves in your browser; the reference calls it the views page. It talks to the server as you. | Carrying your decisions. No agent has your identity. |
+| Herdr Core | The local process that runs the agents in interactive terminals. | Keeping the terminals alive while you move around the Studio. |
+| Chorus | The local service that carries messages between you and the project's agents. | Carrying conversation. Work counts when Highbay checks it. |
 
-Highbay runs the code the agents write (the design at each refresh, the
-builder's programs and the test writer's tests) as ordinary processes on this
-machine, with your file and network access. Through the project server, Story
-refreshes, starter initialization, test-report checks, live starts and verifications
-share the project's compiled Go packages. Each operation still builds its outputs and
-runs its checks; a cache hit is never a passed check. Code running as you can
-change retained compiler inputs
-and affect later results. See [project storage and cache trust](REFERENCE.md#project-state-folder)
-for lifetime and cleanup.
+Highbay runs the code the agents write as ordinary processes on this machine,
+with your file and network access: the design at each evaluation, the
+Builders' programs, and the Tester's tests. Verification also starts a Redis
+or Valkey server and a Temporal development server when the design needs
+them. Nothing confines these programs; the roles separate duties, they do not
+wall the agents off from each other. Code running as you can also change the
+compiler cache the project's checks reuse; see
+[project storage and cache trust](REFERENCE.md#project-state-folder).
 
-Three more words appear on every step:
+### Words used on every step
 
-- A **Story** is a plain description of what the system does, written as Go
-  code in the project's design. It names the actors and their **flows**. A flow
-  is one path from a starting event to an outcome, for example "an alert fires
-  for an unhealthy production deploy and the remediation agent pauses for
-  on-call approval before rolling back". A flow with a start, at least one
-  outcome and no open question is **finished**; any other flow is a draft. See
-  the [Story language](../story/README.md).
-- A **Change Card** is the server's record of one change: your request, the
-  guide's analysis of it, the questions only you can answer, your answers and
-  the Story it was made from.
+- A **system** is one repository that holds one or more **services**, each
+  under `services/<service>/`. A system with one service is still a system.
+- An **Area** is a group of business rules inside one service, for example
+  "Signal Correlation" inside the `correlator` service.
+- A **Story** describes what the system does, written as Go code in the
+  design. It names actors, Areas and **flows**. A flow is one causal path from
+  a **Trigger**, through steps where something **happens**, to **Reactions**
+  and outcomes, for example "a paging alert arrives, an incident opens, the
+  correlator finds the suspect canary, and the commander rolls it back after
+  on-call confirmation". Authors write it with `Trigger`, `Happens`,
+  `Reaction`, `Branch`, `After` and `When`; see the
+  [Story language](../story/README.md).
+- A flow is **finished** when it has exactly one Trigger, at least one
+  outcome step on its main path, every `Branch` holds steps and reaches an
+  outcome, and every step can be reached from the Trigger through `After` and
+  `When` links. Any other flow is a draft; the Studio marks it
+  **Incomplete**. An open Decision does not make a flow unfinished.
+- An **Example** is a concrete case declared on a flow: its starting
+  `Input`, the value seen at chosen steps (`StepValue`), the expected outcome
+  (`Expect`), and whether code can check that outcome directly
+  (`Kind("deterministic")`) or checking it needs judgment
+  (`Kind("model_judged")`). The kind is a label for you and the Tester; it
+  does not choose how a scenario runs.
+- A **Decision** is an open choice pinned to a flow or one of its steps. Each
+  **option** declares the structural change it makes to the system, such as
+  adding a call between two services, or declares that it changes nothing.
+  You answer it in the Studio, and the answer is bound to the revision you
+  saw.
+- A **review note** is one finding of the Skeptic. A note that needs a
+  decision blocks agreement until a Decision settles it or you dismiss it
+  with a reason.
+- A **Change Card** is the server's record of one change: your request in
+  your words, the Architect's summary, the evaluated design it was made from,
+  the Decision answers, the review notes, and what keeps working.
 - A **`request_revision`** is the digest of one exact version of a Change
   Card. Building, verifying and approving each name it, so none of them can
-  apply to a version you did not confirm.
+  apply to a version you did not agree to. The revision you agreed to is the
+  **agreed revision**. A revision the Architect drafts after you agreed waits
+  beside it as a **proposed revision** until you adopt or decline it.
+- A **slice** is one affected service's part of a build. The Builder that
+  owns it changes only that service's hand-written code, on its own branch.
+- A **base commit**, `highbay/base-<n>-g<k>`, holds the agreed design and the
+  code Highbay generated from it for build `n`; `k` counts how many times the
+  build's dependencies changed.
+- A **live target** is a running copy of your system that the server builds
+  from a commit, so the Builder can try prompt wording before committing it
+  (see [Trying prompt wording on a live target](#trying-prompt-wording-on-a-live-target)).
 
-The table below also names the **live target**: a running copy of your
-application that the server builds from a commit, so the builder can try
-prompt wording before committing it (see
-[Trying prompt wording on a live target](#trying-prompt-wording-on-a-live-target)).
+### Who may call what
 
 The server decides who may call what from one table. A call by anyone else is
 refused with `forbidden` before anything changes. The agents call the server
-through an MCP (Model Context Protocol) connection named `highbay`. You and the
-agents can read the Golden Path, Highbay's built-in architecture playbook,
-published as the resource `highbay://golden-path`.
+through an MCP (Model Context Protocol) connection named `highbay`. Every
+agent and you can read the Golden Path, Highbay's built-in architecture
+playbook, published as the resource `highbay://golden-path`.
 
 | Caller | Connects through | What it may do |
 | --- | --- | --- |
-| You | The views page or the user API | Confirm a change, adopt or decline a proposed revision, start or drop a build, approve a result, request a merge, choose the model live targets use, stop a live target, start agents, send them messages, and interact with their terminals. You read everything the page shows. |
-| The guide | Its `highbay` MCP connection | Create a starter project, have the Story evaluated, propose and revise changes, and open the page for you. It reads the changes, builds and verification runs. |
-| The builder | Its `highbay` MCP connection | Read its assignments, generate code, check the project, update its dependencies, run a live target and send prompt drafts to it, and ask the server to verify a commit. It reads the changes, builds and verification runs. |
-| The test writer | Its `highbay` MCP connection | Read its test assignments and report its tests finished. It reads the build, and the verification runs of the changes it has an assignment for. |
-| Local project integrations, including the `highbay` command | The server's management credential | Read project status, attach a guide, open the page and stop the server. It makes no decision about the application. |
+| You | The Studio or the user API | Answer Decisions, dismiss review notes, agree to a change or adopt or decline a proposed revision, order and pause the build queue, start or stop a build, approve and merge a result, arrange and save diagrams, choose the model live targets use, stop a live target, start agents, send them messages, and use their terminals. You read everything the Studio shows. |
+| The Architect | Its `highbay` MCP connection | Create a starter project, bring outside design edits into its draft, have the draft evaluated, propose and revise changes, and open the Studio for you. It reads the changes, the Studio's view of the design, builds and verification runs. |
+| The Skeptic | Its `highbay` MCP connection | Record a review of a revision. It reads the changes, the Studio's view of the design, the draft's evaluation and design differences. |
+| A Builder | Its `highbay` MCP connection | Read its assignment, generate code, check its working copy, update its dependencies, run a live target and send prompt drafts to it, and ask the server to verify a commit. It reads the changes, the Studio's view of the design, builds and verification runs. |
+| The Tester | Its `highbay` MCP connection | Read its test assignment and report its tests finished. It reads the build and verification runs. |
+| Local integrations, including the `highbay` command | The server's management credential | Read project status and the team, attach an Architect, open the Studio, hand the server the model provider settings of the shell that runs `highbay`, install an update, and stop the server. It makes no decision about the system. |
 
 The reference lists [every operation and who may call it](REFERENCE.md#mcp-tools--resources)
 and describes [each operation](REFERENCE.md#mcp-tools).
-
-The roles separate duties; they do not wall the agents off from each other.
-All of them run as you, on one machine, and every result that depends on that
-says so.
 
 ## The journey at a glance
 
 ```mermaid
 flowchart TD
-    A["One-time setup: highbay up"] --> B["You open Highbay Studio with highbay or /highbay"]
-    B --> C["You describe what to build to the Architect"]
-    C --> D["The Architect writes the Story and proposes a Change Card"]
-    D --> E["You inspect journeys, examples, and C4 architecture, answer open questions, and press Agree"]
-    E --> F["The change queues in Up next and starts building automatically when the build slot is free"]
-    F --> G["The Tester writes one test per finished flow and reports"]
-    G --> H{"Highbay checks the report"}
-    H -->|"findings"| G
-    H -->|"accepted at one commit"| J["Highbay builds the Builder's commit and runs the accepted tests against it"]
-    F --> I["The Builder writes the code, commits, and asks Highbay to verify"]
-    I --> J
-    J --> K["You press Approve & Merge into <branch> on the Change page"]
+    A["One-time setup: highbay up"] --> B["You open the Studio with highbay, or /highbay in a coding session"]
+    B --> C["You describe the goal to the Architect"]
+    C --> D["The Architect drafts flows, the C4 model, contracts and the design doc, and proposes a Change Card"]
+    D --> E["The Skeptic reviews the complete draft"]
+    D --> F["You read the design, answer Decisions and settle review notes"]
+    E --> F
+    F --> G["You press Agree & Build"]
+    G --> H["The change joins the build queue; Highbay makes the build's base commit"]
+    H --> I["One Builder per affected service, up to four, builds and checks its slice"]
+    H --> J["The Tester writes one test per finished flow; Highbay checks and accepts them"]
+    I --> K["Highbay assembles the candidate once every slice is checked"]
+    K --> L["Highbay runs every service against the accepted tests"]
+    J --> L
+    L -->|"failed"| I
+    L -->|"passed"| M["You press Approve & Merge… and merge into your branch"]
 ```
 
 Tool descriptions and the server's terminal name these steps by checkpoint:
 
 | Checkpoint | Step on this page |
 | --- | --- |
-| `CP1` | [Agreeing on a change](#agreeing-on-a-change) |
-| `CP2` | [Previewing the architecture](#previewing-the-architecture) |
+| `CP1` | [Designing a change](#designing-a-change) |
+| `CP2` | [Reading the design](#reading-the-design) |
 | `CP3` | [Trying prompt wording on a live target](#trying-prompt-wording-on-a-live-target) |
-| `CP4` | [Verifying the builder's commit](#verifying-the-builders-commit) |
+| `CP4` | [Verifying the candidate](#verifying-the-candidate) |
 | `CP5` | [Approving and merging](#approving-and-merging) |
 
-Approval records the verified work you accepted. Merging is a separate
-decision, with a local branch as its destination.
+<a id="starting-highbay-the-team-and-the-page"></a>
 
-## Starting: `highbay`, the team and the page
+## Starting: `highbay`, the team and the Studio
 
-After [installing Highbay](../README.md#install), run [`highbay up`](REFERENCE.md#highbay-up)
-once. It checks dependencies, registers Highbay with detected coding agents,
-and starts its companion services. Run `highbay` in your project folder to open
-the browser workspace. On the welcome view, choose an installed coding agent if
-needed and send your request. Highbay starts that agent as the project's
-**Architect** (`guide`) and posts your message to the **Architect** conversation
-rail. In an empty folder, the Architect creates a blank Go project and first
-commit before it drafts a change.
+After [installing Highbay](../README.md#install), run
+[`highbay up`](REFERENCE.md#highbay-up) once. It checks dependencies, installs
+missing companions with your consent, registers Highbay with your coding
+agents, and starts Herdr Core and Chorus. With `-protobuf` or `-temporal`,
+it instead installs only the named pinned tools and exits: `-protobuf`
+installs the protobuf compiler and its Go plugins, which designs with gRPC
+transports need, and `-temporal` installs the Temporal development server that
+verification uses for Goa-AI agents. Add `-yes` to install without being
+asked.
+
+Highbay does not install Redis or Valkey. A design that uses Pulse streams or
+worker pools needs `redis-server` or `valkey-server` version 7 or later on
+your `PATH`. When neither is found, its verification fails with
+"resolve Pulse Redis: Pulse checks need redis-server or valkey-server 7 or
+later".
+
+Run `highbay` in your project folder. It starts or attaches to the folder's
+project server and opens the Studio. In a project with nothing designed yet,
+the Studio asks one question, **What should this system do?**; write your goal
+and press **Start designing**. Highbay posts your goal to the Architect,
+starting it first when it is not running, with the coding agent the
+conversation shows next to **Starts** (choose **Change** to pick another). In an empty folder, the Architect first
+creates the project and its first commit with
+[`init_project`](REFERENCE.md#init_project); the welcome view shows the
+progress, for example **Setting up the project**, then **Drafting the design**
+and **Checking the design**.
+
+<!-- PENDING(3A): what `highbay init` and `init_project` create for a new system (services/<svc>/, diagram/, docs/design/, design/stories/, eval/). Today they create the earlier single-service layout. -->
 
 If you already have a coding session in the project, invoke `/highbay`
 (`$highbay` in Codex) with your request. Its first Highbay tool call starts
-or connects to the project server and registers that session as the guide.
-The guide opens the workspace and uses Chorus for project messages. When
-Highbay can match the session to a live Herdr Core terminal, you can also
-open its **Terminal** in the browser. An external IDE session keeps its
-terminal in the IDE.
+or connects to the project server and registers that session as the
+Architect, which then opens the Studio for you. When Highbay can match the
+session to a live Herdr Core terminal, you can also open its **Terminal** in
+the Studio; an external IDE session keeps its terminal in the IDE.
 
-After a reload, the browser uses its existing session while the project
-server is running. To reopen the workspace, run `highbay` again or ask the guide
-to open it. On the first change, the welcome view shows the progress of
-[`init_project`](REFERENCE.md#init_project) and the first proposal.
-
-When a release is available, **Update & Restart** installs the version
-shown and waits for the project server to return. The browser keeps your
-current workspace and offers **Reload** when the new page is ready. You
-can also check from the terminal with [`highbay update -check`](REFERENCE.md#highbay-update).
+After a reload, the browser keeps its session while the project server runs.
+To reopen the Studio, run `highbay` again or ask the Architect to open it.
+When a release is available, **Update & Restart** installs it and waits for
+the server to return; the page then offers **Reload** and keeps what you have
+not sent until you choose it. From a terminal,
+[`highbay update -check`](REFERENCE.md#highbay-update) reports whether an
+update is available.
 
 For terminal operation and browser automation, `highbay --print-link` prints
-the one-use URL and expiry as JSON, and `highbay status --json` reads the
-server's current stage and role states. If you open a fresh link in a tab
-with unsaved input, save or discard your edits and then choose **Open link**.
-The two-minute expiry starts when the link is issued. See
-[startup and recovery](REFERENCE.md#highbay-and-highbay-stop).
+a one-use link and its expiry as JSON instead of opening a browser, and
+`highbay status --json` reads the server's status. The link expires two
+minutes after it is printed. If you open a fresh link in a tab with unsent
+words, send or discard them, then choose **Open link**. `highbay stop` stops
+this folder's project server, and [`highbay down`](REFERENCE.md#highbay-down)
+stops every running project server and the shared Chorus and Herdr Core
+services; see [the `highbay` command](REFERENCE.md#highbay-and-highbay-stop).
 
-Highbay Studio organizes the browser workspace into **three streamlined surfaces**:
+### The Studio
 
-| Surface | What it is for |
+The Studio fills the window. Without a change open it shows the design in
+the repository, labeled **Design read from repository · Not yet checked**
+until a verification checks it. With a change open, its parts are:
+
+- **The Studio bar**, one row at the top:
+  - the system's name and a badge saying what you look at:
+    **Proposal**, **Proposed revision**, **Building**, or
+    **Checked · `<commit>`** once a verification passed;
+  - the **Workstreams** button, which shows the open change's title and opens
+    the list of every change;
+  - the view tabs **Flows**, **System (C4)** and **Design Doc**, and
+    **Split**, which shows Flows and System (C4) together;
+  - one status line, for example **2 Decisions left →**,
+    **Skeptic reviewing…**, **✓ Ready**, **Queued · #1**,
+    **Building · 1 of 3 services checked…** or **✓ Verified**;
+  - one primary button, described in the table below;
+  - **Team (N)**, which shows or hides the Team rail, and **⋯**, with
+    **Choose agent / model…** and **Support info…**.
+- **The stage** under the bar. A folded line, **This change:** and the
+  change's summary, opens on **What you asked for**, **The Architect's note**,
+  **Keeps working** and the examples the change is **Checked against**. Notices
+  about the build and the latest evaluation sit above the view you chose.
+- **The Team rail** on the right. At its top is the conversation with the
+  Architect. While a build is open, **To:** also offers **Builder**, **Tester**
+  and **Team**. Below it, each agent shows its state (**Starting**, **Working**, **Idle**,
+  **Needs you**, **Stopped**, **Stopped with an error**, **Not started**, or
+  **Status unavailable**), with a **Terminal** button when it has one. A
+  Builder shows the service it builds, for example **Builder (intake)**. The
+  **Checks** drawer at the bottom lists what the evaluation reported and the
+  Skeptic's review notes.
+- **The terminal drawer** under the stage, which shows the terminal of the
+  agent you chose.
+
+The primary button always names the one action that moves the work forward:
+
+| Button | When it appears | What it does |
+| --- | --- | --- |
+| **Agree & Build** | On a proposal. It stays outlined, with the server's reason on hover, until the server reports that nothing blocks agreement. | Agrees to the change and queues its build. |
+| **Agree without review** | On a proposal when the server reports that a Skeptic review still running is the only thing left. | Agrees and waives that running review. |
+| **Queue build** | On an agreed change that is not in the build queue. | Adds it to the end of the queue. |
+| **Resume builds** | On an agreed change waiting in a paused queue. | Resumes the queue. |
+| **Ask Architect to refresh** | On an agreed change drafted before a build was stopped. | Asks the Architect to refresh the design and revise the change. |
+| **Approve & Merge…** | When the build passed verification. | Opens **Verification evidence**, where you approve and merge. |
+| **Merge…** | When your approval is recorded but its merge did not go through. | Opens **Verification evidence**, where you retry the merge. |
+
+Below 1080 pixels of window width, the Studio shows one surface at a time,
+with tabs **Design**, **Team (N)** and **Terminals**. On a wide screen, Split
+puts the two views side by side once the stage is at least 1200 pixels wide,
+and stacks them otherwise; turning Split on collapses the Team rail when that
+makes room for both. Choosing any view tab ends Split.
+
+<a id="agreeing-on-a-change"></a>
+
+## Designing a change
+
+You send your request to the Architect, for example "When a paging alert
+arrives, open an incident, find the likely cause, and propose a rollback."
+The Architect writes the design, Highbay evaluates it, the Skeptic reviews
+it, and you settle what only you can decide before agreeing.
+
+### The Architect drafts the four parts
+
+The Architect edits only its draft folder, `.highbay-draft`, never the
+project's own files. It calls `update_draft` before each new change, and whenever
+a design file changed in the project folder outside Highbay, to bring those
+changes into the draft; files it cannot merge are listed for correction. It
+then calls `refresh_story`, which returns at once and evaluates the draft on
+the server, and reads the result with `get_story_refresh`. A system's design
+has four connected parts:
+
+| Part | Where in the draft | What it holds |
+| --- | --- | --- |
+| Flows and Decisions | `design/stories/` | The Story: actors, Areas, flows, Examples and Decisions. |
+| The C4 model | `diagram/` | The system, its containers (one per service) and the relationships between them. |
+| Contracts | `design/` and `services/<service>/design/` | Goa service contracts, Goa-AI agents and their tools, and Pulse streams and worker pools. |
+| The design doc | `docs/design/` | An index, one specification per service (`docs/design/<service>.md`), and one record per decision, citing the design with references such as `@service:intake`. |
+
+Highbay evaluates the four parts together and reports where they disagree.
+The **Checks** drawer words each kind of finding:
+
+| Code | Wording in the Checks drawer |
 | --- | --- |
-| **1. Studio Bar & Workstreams Board** | A single-row `48px` bar with **Board**, quick tabs for active Change Cards, **+ New**, live **Architect** / **Builder** / **Tester** status chips, **Pause** / **Resume builds** for the automatic build queue, and `⋯` (**Choose agent / model…** and **Support info…**). **Board** arranges every Change Card across five columns: **Planning** → **Up next** (drag-and-drop or `↑` / `↓` / **Hold** priority order) → **Building** → **Ready to merge** → **Merged**. |
-| **2. Continuous Change Workspace** | Before **Agree**, one scrollable planning page per Change Card: summary and **What you asked for**, a sticky top **Plan Bar** combining live section navigation (**Questions**, **Architecture**, **Journeys**, **Examples**, and conditional **Keeps working**) with the readiness & **Agree** cluster (clickable blocker jumps while questions or examples remain, **✓ Plan ready** + **Agree** once settled), **Questions for you** (calm checklist where settled answers fold to one line, **More info** reveals background tradeoffs on demand, custom answers can be typed inline, and answers that change the plan show **Updating plan…** with **Resend** until the Architect updates the card), **How it will be built** (interactive C4 service diagram and tool guardrails right below Questions, available both before and after **Agree**), **What it will do** (vertical Story journeys with **Change…**), **Examples**, and conditional **Keeps working**. Pressing **Agree** switches immediately to a dedicated **Building** tab (with **Agreed plan** beside it): a 4-step `<progress>` track (`Workspace` → `Acceptance tests` → `Implementation` → `Verification`), **Stop build…** / **Restart build…** / **Diagram** / **Revise plan…** controls, live **Tester** & **Builder** cards with one-click **Message** steering, test findings, scenario report, **Binaries built by this run** when promotion is configured, contextual **Live preview & AI model**, and **Approve & Merge into `<branch>`**. |
-| **3. Conversation Rail & Live Agent Terminal** | On desktop (`>= 1080px`), the resizable conversation pane sits beside the workspace (with one-click **Maximize** / **Split view**, an always-available auto-growing composer, active-build `To: Architect | Builder | Tester | Team` recipient routing and `@builder` / `@tester` / `@architect` / `@team` prefixes, `+` file/screenshot/plan-context attachments, drag-and-drop and clipboard paste, `↑`/`↓` prompt history that preserves unsent edits, GFM tables and copyable code blocks, and a calm inline live agent activity indicator) while the **Live Agent Terminal** docks beneath the workspace when agents run or need input—toggled anytime from the Studio Bar agent pills, with relevant **Architect** / **Builder** / **Tester** tabs, drag-or-keyboard height resizing, wide-screen **Split** view, bottom tailing with scrollback + **Jump to live output**, and `Ctrl+Shift+Escape` focus escape. Below `1080px`, single-surface tabs switch cleanly between **Board / Change**, **Architect**, and **Agents**. |
+| `compile_error` | The design does not compile |
+| `unresolved_key` | A name the design uses is not declared |
+| `missing_c4_edge` | A call has no relationship on the diagram |
+| `option_mismatch` | An option's changes are not in the design |
+| `missing_doc_anchor` | A document names something the design does not have |
+| `missing_service_doc` | A service has no specification yet |
 
-The [views page reference](REFERENCE.md#views-page) describes each surface in
-full. `highbay stop` stops this folder's project server in order, and
-[`highbay down`](REFERENCE.md#highbay-down) stops all running Highbay project
-servers along with the shared Chorus and Herdr Core services; see
-[the `highbay` command](REFERENCE.md#highbay-and-highbay-stop).
+The Studio shows the design as it fills in. Flows appear first, while the
+status line says **Drafting services…**; the services and the diagram follow,
+then **Writing service specifications (2/3)…** until every service has its
+specification. When the newest draft does not evaluate, the stage says
+**You are looking at the previous design.** with the errors, and the status
+line says **Architect is fixing 1 error…** while the Architect works.
 
-## Agreeing on a change
+### The Architect proposes the change
 
-You send your request to the guide in **Conversation**, for example "Build a
-multi-tenant incident platform: a triage agent and remediation agent with MCP
-tools to search pod logs, correlate deploys, and roll back services with
-on-call approval."
+The Architect calls `propose_change` with your request, its summary, and the
+evaluation it made. Highbay runs no model for this step: it saves what that
+evaluation read as a Change Card in the project's private state folder, where
+it waits for you, and the Studio opens it. The Architect can revise the card
+at any time with `revise_change`. A revision restates the whole request as it
+now stands, with a note saying what it changed and why.
 
-1. **The guide writes the Story.** It calls `refresh_story`, which makes the
-   guide's `.highbay-draft` copy in the project folder when needed, returns that
-   `draft_folder` at once, and evaluates its design (`go.mod`, `go.sum` and
-   `design/`). The guide edits the Story and design only in `.highbay-draft`
-   (never in the project folder) and calls `refresh_story` again to evaluate
-   its edits. Before drafting a new change, or when a design file changed in the
-   project folder outside Highbay, the guide calls `update_draft` to bring the
-   project folder's design changes into `.highbay-draft`. Each `to_correct` entry
-   names the folder holding the file: the guide corrects its draft, or tells
-   you what to correct in the project folder and waits. It calls `update_draft`
-   again until none remains, then `refresh_story`. `get_story_refresh` returns the Story the
-   server found: actors, finished and draft flows, steps and open questions.
-   While the first Change Card is still being drafted, the welcome view shows
-   live Story progress; once proposed, **What it will do** displays the journeys.
-   Where the Story starts from depends on the project:
-   - A new project's Story file, `design/story.go`, declares no Story yet.
-     The guide writes your Story and its flows there, in `.highbay-draft`. A
-     project created as Highbay's worked example already has a Story with one
-     finished flow, `prices-cookie`, and the test that flow requires.
-   - In a folder with no service, the guide first creates the starter
-     project with [`init_project`](REFERENCE.md#init_project). It can pass
-     `dir: "."` (and omit `module_path`, so Highbay derives one from the folder
-     name) to put the service, Story, test module in `eval/` and first
-     commit into the existing folder while preserving supported agent
-     configuration. Omitting `dir` when `module_path` is given creates a child
-     folder named for the service and makes it the server's active workspace;
-     omitting both initializes `.` in place.
-   - In a project made another way, the design can import the Story language
-     only when the draft's `go.mod` requires its module. When it does not,
-     the failed evaluation names the step: “`In the folder that holds that
-     go.mod, run: go get github.com/goadesign/highbay/story@<version>, then try
-     again.`” The version is the one Highbay's own `go.mod` requires. The guide
-     runs the command in its draft, whose `go.mod` was evaluated.
-2. **The guide proposes the change.** It calls `propose_change` with your
-   request, its analysis and the Story refresh it made, which a project with a
-   `go.mod` requires. Highbay runs no model for this step. It checks the analysis's shape,
-   assigns the IDs of its questions and examples, and saves it as a Change
-   Card in the project's private state folder, where it waits for you. The
-   card opens in the Change Workspace automatically.
-3. **You answer and agree.** On the Change page you read the card,
-   answer each open question (opening **More info** when you want background
-   context, or typing your own custom answer directly), and press **Agree**.
-   When an answer changes the draft design, Story, examples, or preserved
-   behaviors (either an option other than the current `draft_option` or a
-   custom answer), Highbay sends your selection to the Architect automatically
-   and shows **Updating plan…** while withholding agreement so you never lock a
-   self-contradictory plan. Once every selected answer is reflected in the
-   draft, the status badge turns to **✓ Plan ready** and pressing **Agree**
-   marks the card `confirmed`, records you as the one who confirmed it, and
-   computes its `request_revision`. That revision is the **agreed revision**.
+### The Skeptic reviews
 
-A card for the incident-platform request holds, for example:
+When a revision holds a complete draft (it evaluates with no finding and has
+at least one finished flow), Highbay starts the Skeptic, and the status line
+says **Skeptic reviewing…** once nothing else blocks agreement. If Highbay
+cannot start the Skeptic, it records that the review did not run, and
+agreement does not wait for it. By default, when more than one coding agent
+is installed, the Skeptic runs a different family of agent than the
+Architect.
 
-```text
-Change ops-copilot-platform · needs confirmation
+The Skeptic looks for missing failure modes, gaps at trust and service
+boundaries, consequential actions without a person's approval, and unbounded
+results, and records each finding against a key of the design, such as a
+step or a service. A note that **needs your decision** appears above the flows
+and in the Checks drawer; a note the Skeptic only records says
+**Noted by the Skeptic**. When the Architect revises the change, notes carry
+over to the new revision, and a note whose target changed says
+**the design changed since the review**.
 
-Examples
-  check_01  Prompt-injected log line attempts org_id spoof → bound to caller's verified org_id   deterministic
-  check_02  Unhealthy production deploy triggers rollback → pauses at Confirmation for on-call  deterministic
-  check_03  On-call declines rollback with a note          → incident summary explains why       model_judged
+### Decisions
 
-Questions only you can answer
-  ops-copilot-ambiguity-01  Where should RemediationAgent draw the autonomy boundary for rollbacks?
-                            (Autonomous staging rollbacks with production Confirmation, or Confirmation everywhere?)
+A Decision appears with its flow, pinned to a step, marked
+**Decision needed** until it is settled and **Decided** after. It shows the
+Architect's view, the Skeptic's view when a note raised it, and each option
+with the change it makes to the system, such as "Adds a call from …", or
+**Changes nothing in the structure of the system.** An option the Architect
+has not drawn yet is marked **Not drawn yet**. Pointing at an option, or
+moving the keyboard to it, previews its change on the System (C4) diagram;
+**Show on the diagram** keeps the preview. **Something else** takes your own
+answer in your words.
+
+While Decisions await you, the status line says so, for example
+**2 Decisions left →**; pressing it takes you to the first one. When you
+press **Answer**, the page sends your answer with the revision you saw
+(`answer_decision`):
+
+| Your answer | What happens | What the Decision says |
+| --- | --- | --- |
+| An option that changes nothing in the structure of the system (the Architect marks the option its draft already implements this way) | It is recorded as confirmed at once. | **Decided** |
+| Another option, or your own words | Highbay messages the Architect, which updates the draft and revises the change. For an option, Highbay checks on that revision that the design made the option's declared changes, and reports a mismatch as `option_mismatch`. | **The Architect is updating the design for it.** |
+| An option the Architect has not drawn yet | Highbay messages the Architect to model it. Once the Architect draws it, the options have changed and the Decision asks you to choose again, unless the drawn option changes nothing, which confirms it. | **It is saved and not confirmed yet.** |
+| Any answer, after the options changed since the revision you saw | It is recorded for you to give again. | **The options changed since you answered. Choose again.** |
+| A confirmed answer that an edit to the design undid, or that a Decision without a settled answer replaced | It needs your confirmation again. | **The design changed since you answered. Confirm it or choose again.** |
+
+An answer that a later Decision replaced stays settled while that Decision is
+settled: it shows **Decided** and **Replaced by:** the later question.
+
+Decisions are answered on a proposal. Once a revision is agreed, changing an
+answer needs a new proposed revision from the Architect.
+
+### Dismissing a review note
+
+When a note that needs a decision has no Decision that settles it, open the
+**Checks** drawer, choose **Dismiss with reason**, answer
+**Why does this note not need a decision?**, and press **Dismiss the note**.
+The reason is saved on the Change Card (`dismiss_skeptic_finding`) and shown
+with the note.
+
+### A short example
+
+The following design is illustrative: it comes from the three-service
+incident system that Highbay's own evaluator tests use. The final step of its
+flow waits for a person and carries a Decision; the flow declares one Example.
+
+<!-- PENDING(2.5A): link the runnable `examples/incidents` showcase (intake, correlator, commander) once it is in the tree, instead of quoting test data. -->
+
+```go
+Reaction("execute_rollback", "Deploy controller rolls back suspect canary after responder confirmation", func() {
+    When("agent_triages")
+    InArea("autonomous_mitigation")
+    RequiresConfirmation()
+    Calls("commander", "confirm_mitigation")
+    AsOutcome()
+
+    Decision("rollback_gate", "Should canary rollback require human responder confirmation during Sev-1?", func() {
+        ArchitectView("Require explicit responder confirmation so noisy telemetry spikes cannot trigger cascading rollbacks.")
+        AddressesFinding("finding_01")
+        Option("Always require on-call confirmation before rollback", func() {
+            NoStructuralChange()
+        })
+        DraftOption("Auto-rollback Sev-1 canaries under 5 minutes old")
+    })
+})
+
+Example("sev1_checkout_canary", "Sev-1 checkout 5xx spike after canary v2.14.0", func() {
+    Input(`POST /webhooks/alerts {"service_slug":"checkout","severity":"sev1","symptom":"5xx rate 14.2%"}`)
+    StepValue("bundle_published", `suspect_release="v2.14.0-canary", error_rate_pct=14.2`)
+    Expect(`Canary v2.14.0-canary rolled back after on-call confirmation; mitigation.completed published`)
+    Kind("deterministic")
+})
 ```
 
-`deterministic` means code can check the outcome directly; `model_judged`
-means checking it needs judgment. This is a label saved with the example, for
-you and the test writer, not an automatic per-example model judge.
-Verification runs the test module's scenarios, not the card's examples
-directly, and needs no model API key: a test of an agent plans with a
-scripted model kept in the test module. A
-stored custom [verification evaluator](REFERENCE.md#highbay-verification-and-highbay-promotion)
-can use configured model provider credentials: the label
-does not select how or whether a scenario runs, and configuring a **Live
-target** model lets the builder try prompt wording live rather than
-automatically judging `model_judged` examples. Check scenario coverage in
-**Build** to see which examples the test writer's scenarios cover. Highbay cannot
-tell whether the analysis is
-complete or correct. You decide that when you confirm the card.
+In the Studio, the step shows **Needs approval** and **Outcome**, and the
+Decision offers both options. The first changes nothing in the structure of
+the system, so choosing it settles the Decision at once. A Skeptic note with
+the ID `finding_01`, which the Decision names with `AddressesFinding`, is
+settled with it. The second option is marked **Not drawn yet** until the
+Architect models it.
 
-The guide can revise the change at any time with `revise_change`. A revision
-restates the whole request as it now stands, so **Requested change** holds
-every requirement that still applies, with additions, changes and removals
-applied, and its **Revision note** says what this revision changed and why.
-Before you confirm, the revision replaces the card's content and waits for
-your answers.
-After you confirm, it waits beside the agreed revision as a **proposed
-revision**; see [Going back](#going-back).
+### Agreeing
 
-## Previewing the architecture
+You agree on the proposal itself. The server decides whether you can agree,
+and the Studio bar shows what it reports: the status line, and the primary
+button with the server's reason while it stays outlined. Highbay refuses
+agreement while any of these holds:
 
-Choosing **Architecture** in the top Plan Bar or opening **How it will be built**
-on the Change Card—either before or after pressing **Agree**—calls
-`preview_architecture` for the shown revision. The server returns the
-architecture that the Architect's Story refresh evaluated and saved with that
-revision; it reads and evaluates no file, so a later edit of the draft or of the
-project does not change it. It shows what the design declares: its containers
-and the calls between them, each agent's time and tool-call limits, and each
-tool's schemas, including whether a tool declares a design-time `Confirmation`
-gate. Clicking any component in the diagram quotes that component into the
-**Architect** conversation composer.
+1. A Decision on a finished flow has no settled answer. An answer is settled
+   when it is confirmed, or when a later Decision that is itself settled
+   replaced it. It is not settled while it waits for the Architect, names an
+   option not drawn yet, or must be given again because the options changed
+   or an edit to the design undid it.
+2. A review note that needs a decision is neither dismissed with a reason nor
+   settled by a Decision. A note whose target changed since the review does
+   not block.
+3. The latest evaluation failed, has not run, or is still running.
+4. The evaluation reported a finding. The only exception is a name the design
+   does not declare (`unresolved_key`) or a call with no relationship on the
+   diagram (`missing_c4_edge`) inside a flow that is not finished yet.
+5. A service has no specification in `docs/design/<service>.md`.
+6. The design declares no service contract or no finished flow. When the
+   system already had a design, the change must also change something: a
+   finished flow, an Example on one, or a service. Each service it changes
+   must be exercised by a new or changed finished flow, or by a new or changed
+   Example on a finished flow that touches that service.
+7. The Skeptic's review has not finished. A review Highbay could not start
+   does not block.
 
-The preview does not compare the design with the Change Card. A declared
-`Confirmation` gate means the runtime pauses a run for approval before it
-calls the tool's method; it does not show that the service delivers the
-request to the right person and continues after the answer. The
-[`examples/orders`](../examples/orders/README.md) platform implements that
-workflow for a manager approving refunds. To read a design without a Change
-Card, run `highbay preview -dir <module>`.
+When the Skeptic's review is the only thing left, the button becomes
+**Agree without review**. Pressing it records the review as waived; it never
+waives a review note that has already landed. Notes from a review that
+finishes after you agreed leave the agreed revision as it is and carry over
+to the next proposed revision.
+
+Pressing **Agree & Build** (`confirm_intent`) marks the card confirmed,
+records you as the one who confirmed it, saves the Decision answers, review
+notes and review status with it, and computes its `request_revision`: the
+agreed revision. It also adds the change to the end of the build queue.
+Highbay cannot tell whether the design is complete or correct; you decide
+that when you agree.
+
+<a id="previewing-the-architecture"></a>
+
+## Reading the design
+
+The three views show one design from three sides, for the change on screen
+or for the design in the repository. A view keeps its place, such as the
+chosen flow or a zoomed diagram, while you look at another.
+
+### Flows
+
+**Flows** shows one flow at a time; **Flow** picks another when the design
+has several. Steps are laid out in the order they happen, in lanes named
+after their Area, inside a band for each service; a step with no Area, or
+whose Area no service hosts, sits in **Unassigned**. Each step says its kind, **Trigger**,
+**What happens** or **Reaction**, and may carry **Needs approval**,
+**Outcome**, **Decision needed** or **Decided**. Below 600 pixels of view
+width, the steps are a plain list.
+
+**▶ Step through** walks the flow with one of its Examples, chosen under
+**Example**. **Back**, **Next** and the slider move through the moments, for
+example **Moment 3 of 7**, marking the steps that happened, are happening and
+are to come. For each step happening, it shows the contract it uses and the
+Example's value, and the System (C4) view highlights the services and calls
+involved. A flow without an Example says
+**This flow has no example to step through yet.**
+
+Each step's **⋯** asks the Architect for a change: **Add a step after**,
+**Reword**, **Delete**, **Move to another area**,
+**Give its area its own service**, or **Ask the Architect**, then
+**Send to the Architect**. Moving a step to an Area in another service warns,
+for example, "Crosses intake → correlator · the two services need a contract
+for it." The Studio does not edit the design: the step shows
+**Pending Architect update…** until the Architect's revision changes its flow.
+
+### System (C4)
+
+**System (C4)** draws the C4 model the design declares. **View** picks among
+the views the model declares, such as a context, containers or deployment
+view. Drag elements to arrange a view; the Studio saves the arrangement on
+the Change Card, or, for the design in the repository, on the server until
+you choose **Write layout to diagram/layout.json**, which writes it into the
+project folder when it has no uncommitted tracked changes. **Reset layout**
+discards the view's saved positions and lays it out automatically, and
+**Export SVG** downloads the view.
+
+Selecting a service, on the diagram or under **Services as a list**, opens
+its contract: the state it **Owns**, its **Areas**, **Methods**, **Agents**
+and **Agent tools** (marked **Bounded result** or
+**Waits for a person's approval**), **Events**, **Jobs**, and the
+**Clients it uses**. A service without its written specification shows
+**Specification pending**. A relationship shows what carries it and the
+**Clients used for it**. **Ask the Architect about** the selection sends your
+question to the conversation.
+
+While you point at a Decision's option, the diagram shows its change:
+"Showing "…" on the diagram: dashed is proposed." During a build, each
+service carries where its slice stands: **Queued**, **Building**,
+**Builder needs you**, **Checked**, or a count of findings.
+
+### Design Doc
+
+**Design Doc** shows the documents in `docs/design/`, grouped as
+**Overview**, **Services**, **Decisions** and **Other documents**, and the
+design's source files under **Design source (read-only)**. A specification
+not written yet is listed as **(being written)**. Each reference such as
+`@service:intake`, `@method:intake.ingest_alert` or
+`@flow:auto_triage_and_rollback` is a chip; when what it names is shown in
+System (C4) or Flows, pressing the chip opens it there.
+
+The Architect, the Skeptic and the Builders read the same design with
+`get_studio_snapshot`. They read a saved revision's containers, tool
+contracts and guardrails with `preview_architecture`, which reports what the design declares and does not
+compare it with your request. Outside a change,
+`highbay preview -dir <module>` prints what a design module declares.
+
+<!-- PENDING(?): `highbay preview` still prints the single-service result; describe its output for a system once it reports the four parts. -->
 
 ## Building
 
-Pressing **Agree** switches the Change Workspace to its **Building** view and
-adds the confirmed Change Card to **Up next** (`build_queue`).
-When no other change has an open build and builds are not paused, Highbay
-automatically starts the #1 entry in **Up next**; when another build is active,
-queued changes wait in priority order (reorderable via drag-and-drop or `↑` /
-`↓` / **Hold** on the **Board**). Choosing **Pause** holds automatic queue
-starts while letting any active build finish; use **Stop build…** in **Building**
-(or **Stop…** on the **Board**) when you want to stop it, and use **Message** on
-the **Builder** or **Tester** card (or `To: Builder | Tester` in chat) to steer
-workers while the build is open.
-You can customize which installed coding agent and model run the **Architect**,
-**Builder**, and **Tester** from `⋯` → **Choose agent / model…**; defaults
-prefer different agent families for Builder and Tester when both are installed,
-and a project with configured tests needs only a Builder.
+Agreeing adds the change to the build queue. Highbay builds one change at a
+time: when no build is open and the queue is not paused, it starts the first
+queued change at its agreed revision. The status line says where the change
+waits, for example **Queued · #2** or **Builds paused · #1 in queue**.
 
-Coding agents run in interactive Herdr Core terminals that dock automatically
-at the bottom of the workspace while active or waiting for input. From **Agree**
-onward, the tests and the Builder's code run on this machine as ordinary
-programs with your access to files and the network; nothing confines them, and
-approval decides only what merges. **Stored verification settings** name a test
-suite of your own, an **evaluator**, at one exact commit; you save them with
-`highbay verification set <file>`, and they apply when the server starts again.
-Building always uses the agreed revision, including while a proposed revision
-waits. The reference gives the exact contract of
+**Workstreams** opens the list of changes: **Being built** (or
+**Passed · ready to merge**), **Queued to build**, **Waiting for your
+agreement**, and **Agreed · not queued**. There you can open any change, ask
+the Architect for a **+ New change**, move queued changes with **↑** and
+**↓**, **Take out** a change, **Queue build** an agreed one, and
+**Pause the queue** or **Resume the queue**. Pausing stops automatic starts;
+a build under way keeps going. **Stop build…** explains what stopping does,
+then **Stop the build** stops it (`drop_build`).
+
+You can choose which installed coding agent and model each role runs from
+**⋯** → **Choose agent / model…**. By default, when more than one family of
+coding agent is installed, the Tester runs a different family than the
+Builders. Building always uses the agreed revision, including while a
+proposed revision waits. The reference gives the exact contract of
 [builds and assignments](REFERENCE.md#builds-and-assignments).
 
 ### What a build adds
 
-1. **The server checks first.** It refuses the start, and saves nothing, when
-   another change's open build is not yet merged or dropped
-   (`previous_change_open`), when rebuilding an unfinished open build without
-   confirming replacement (`unfinished_build_open`), when the revision was
-   drafted before a drop (`drafted_before_drop`) or a design file at the
-   build's base commit was changed outside Highbay (`design_changed_outside`), when
-   the card is not confirmed or the revision is not the agreed one, or when
-   the project lacks a Git repository with at least one commit, a Git name and
-   address, the test module `highbay init` makes (`eval/` in the project folder,
-   unless verification settings are stored), `.highbay-build` and `.highbay-tests`
-   folders and `highbay/build-<n>` and `highbay/tests-<n>` branches that nothing
-   else uses, or when another build start, an assignment read, one of the
-   builder's tool calls or a test check is in progress. Each refusal says what
-   is missing and the step to take; the reference lists them under
-   [`start_build`](REFERENCE.md#start_build).
-2. **The server saves the open build and creates any missing working copies**
-   (`.highbay-build` on `highbay/build-<n>`, and `.highbay-tests` on `highbay/tests-<n>`
-   when written tests are used) at the build's base commit, leaving existing
-   copies where they are. The saved build records the build's number `n` and
-   base commit, the agreed revision, its Story and its design, and the answers,
-   examples and preserved behaviors you confirmed for it.
-3. **It registers the builder and the test writer**, each with its own
-   credential and working copy. The builder works in `.highbay-build`; the test
-   writer works in `.highbay-tests`.
-4. **Each worker's first assignment read joins its copy and prepares the
-   required tests.** When the builder or the test writer first reads its
-   assignment for a new build, Highbay joins its working copy to `highbay/build-<n>`
-   or `highbay/tests-<n>` at the build's base commit. For each finished flow of
-   the Story, `get_test_writer_assignment` generates one required test into the
-   working copy's test module when marking an assigned build's assignment read.
-   Draft flows require none. The Build section shows the count, for example
-   "3 required Story tests."
-5. **It starts missing workers.** The server uses each worker's saved choice
-   when it is available or selects an installed default. You can see status
-   in the Studio bar and **Build & verification**, send questions in the
-   **Architect** rail, and open a worker's **Terminal** when it needs you.
+1. **The server checks first.** It refuses the start, and saves nothing,
+   for example when another change's build is still open (`previous_change_open`), when
+   the agreed revision was drafted before a build was stopped
+   (`drafted_before_drop`), when a design file at the project's commit was
+   changed outside Highbay (`design_changed_outside`), when the project has
+   no Git commit or Git identity, when it has neither Highbay's test module
+   (`eval/`) nor stored verification settings (`no_test_layout`), or when
+   nothing changed: "No service contracts, specifications, flows, or examples
+   changed from the base commit; revise the Change Card before starting a
+   build." Each refusal says what is missing and the step to take; the
+   reference lists them under [`start_build`](REFERENCE.md#start_build).
+2. **It finds the affected services** by comparing the agreed design with
+   the design at the project commit the build starts from: the current one,
+   or, when you restart the change's open build, the one that build started
+   from.
+3. **It makes the build's base commit**, `highbay/base-<n>-g0`, on top of
+   that project commit. The base commit holds the agreed design and `go.mod`,
+   the code Highbay generates from them, and a starter
+   `services/<service>/service.go` for each service that has no hand-written
+   Go file yet. Everything else comes from that commit unchanged,
+   including the committed test module files under `eval/`.
+4. **It decides how many Builders work**: none when only flows or Examples
+   changed (a Tester-only build), one when one or two services are affected,
+   working through them in turn, and one per service, up to four, when three
+   or more are affected. A service beyond the fourth waits for the first
+   Builder that finishes.
+5. **It saves the build**, with its number `n`, its base commit, the agreed
+   revision, and a slice for each affected service. It then makes the
+   branches and any missing working copies at the
+   base commit, registers the Builders and the Tester in them, and starts the
+   agents that are not running.
 
-The work belongs to the server and continues if you close the page. Saving
-the build and making missing working copies have a five-minute limit. The
-test writer has a separate five-minute limit for preparing the required
-tests on the first assignment read. A team startup failure leaves the build
-saved. Resolve the reported cause, then choose **Start workers** in
-**Build & verification**.
+The work belongs to the server and continues if you close the page. When the
+build was saved but its working copies or agents were not, the Studio says
+**The build setup needs a retry.** and offers **Retry build setup**; when its
+agents stopped, it offers **Start the agents**. While a build runs, the stage
+says how far it is, for example "1 of 3 services built and checked", and
+names any service whose Builder needs you or whose slice came back with
+findings.
 
-With stored verification settings, the project verifies with the evaluator
-those settings name. Building then adds only the builder in its `.highbay-build`
-working copy (it uses no `.highbay-tests` working copy), and the Build section
-shows `Test writer: not needed; this project uses its configured tests`. See
+With stored verification settings, the build uses the evaluator those
+settings name and starts no Tester, and a change that touches only flows or
+Examples is refused: "Only Flows or Examples changed and this project uses
+operator-stored verification tests, so no worker has changes to build." See
 [`highbay verification`](REFERENCE.md#highbay-verification-and-highbay-promotion).
 
 ### What appears in the project folder
 
 | What | Where | Why |
 | --- | --- | --- |
-| The builder's working copy | `.highbay-build/` inside the project folder | A linked Git working copy (`git worktree`) of the repository, where the builder writes and commits the application's code. |
-| The builder's branch | `highbay/build-<n>` | The numbered branch for build `n` checked out in `.highbay-build`, starting at the build's base commit. |
-| The test writer's working copy | `.highbay-tests/` inside the project folder | A linked Git working copy (`git worktree`) of the repository, where the test writer writes its tests. |
-| The tests branch | `highbay/tests-<n>` | The numbered branch for build `n` checked out in `.highbay-tests`, starting at the build's base commit, where Highbay commits the accepted tests. |
-| Three lines in the repository's local exclude file | `# Highbay's working copies.`, `.highbay-build/` and `.highbay-tests/` in `.git/info/exclude` | Keeps the working copies out of `git status`. No tracked file of the project changes. |
+| The Architect's draft | `.highbay-draft/` | Where the Architect writes the design before you agree. |
+| A Builder's working copy | `.highbay-build/` for a build with one Builder, `.highbay-build-1/` to `.highbay-build-4/` for parallel Builders | A linked Git working copy (`git worktree`) where a Builder writes and commits its slices. |
+| The Tester's working copy | `.highbay-tests/` | A linked Git working copy where the Tester writes its tests. |
+| The base commit | `highbay/base-<n>-g<k>` | The agreed design and generated code for build `n`. Highbay never moves it; a new generation `k` gets a new branch. |
+| A slice branch | `highbay/build-<n>-<service>` | Where a Builder commits one service's work. |
+| The candidate branch | `highbay/build-<n>` | The candidate Highbay assembles from the checked slices. In a Tester-only build it points at the base commit. |
+| The tests branch | `highbay/tests-<n>` | Where Highbay commits the tests it accepted. |
+| Lines in the repository's local exclude file | `# Highbay's working copies.`, `.highbay-build/`, `.highbay-tests/` and each numbered Builder folder in use, in `.git/info/exclude` | Keeps the working copies out of `git status`. No tracked file of the project changes. |
 
-Starting a build creates any missing working copy at the build's base commit
-and leaves existing copies where they are. When the builder or the test writer
-first reads its assignment for a new numbered build, Highbay switches its copy
-to `highbay/build-<n>` or `highbay/tests-<n>` at the build's base commit: if the
-copy is on an earlier build branch of that role (`highbay/build-<k>` or
-`highbay/tests-<k>`), Highbay first commits any uncommitted files left there onto
-that earlier branch with the message `Left uncommitted when change <id>
-started`; if uncommitted work sits on another branch or a Git operation is in
-progress, the read is refused with `copy_off_branch`.
+When a worker first reads its assignment for a new build, Highbay puts its
+copy on the build's branch. Uncommitted work left on an earlier build branch
+is first committed there with the message
+`Left uncommitted when change <id> started`; uncommitted work on any other
+branch, or a Git operation in progress, refuses the read with
+`copy_off_branch`.
 
-### The test writer writes the tests
+### A Builder's slice
 
-The test writer reads its assignment with `get_test_writer_assignment`: the
-working folder, the design and Story as agreed at the built revision, your
-answers, examples and preserved behaviors as you confirmed them, and one
-required test per finished flow. It may not read the change itself, so the
-assignment is how its tests learn what you agreed, and they must hold the
-service to it as well as to the Story's flows. It writes the tests inside the
-test module, `eval/` in its working copy, and changes nothing outside it.
-Highbay declares the required tests in that module's Story table,
-`eval/design/story_tests.go`, which it writes when `get_test_writer_assignment`
-marks an assigned build's assignment read and again at each report; the test
-writer leaves that file as it is, and regenerating the
-module keeps the required tests. After changing the module's design, the
-test writer reports to have it generated again or runs
-`highbay gen -dir eval` in its working copy first. It checks
-its work with `GOWORK=off go build ./...` in `eval/`, which fails naming any required
-method not yet written, and does not compile or start the candidate service
-binary itself—Highbay's verification builds and runs the candidate.
-Then it calls `report_tests_finished`, including which agreed answers and
-examples each scenario is stated to cover and an explanation; an empty
-statement list means **Not stated**. The report returns at once with the
-report's number; the build shows the test writer as **Reported**. The
-project's first test, the method `StartsAndListens` in `eval/acceptance`,
-shows the form to follow; Highbay's worked example also has `PricesCookie`, the
-test of its own flow.
+A Builder reads its assignment with `get_builder_assignment`, which names the
+service (`service_key`), the slice branch it works on (`slice_branch`), and
+the base generation it builds on. On that branch it:
 
-After acceptance, Build shows **Test writer's stated coverage** against your
-agreed answers and examples. Highbay validates the references and checks that the
-tests build and declare their required scenarios; it does not judge the
-writer's coverage statements. Approve shows the same recorded statements
-beside the selected run's results, even after later changes. An answer or
-example without a statement says **Not stated**, which does not establish
-whether it was tested.
+1. **Writes only hand-written files under `services/<service>/`.** It never
+   edits `services/<service>/design/`, `services/<service>/cmd/<service>/main.go`,
+   the generated client packages, or any `*_gen.go` file. The design is the
+   one you agreed to: when it must change, the Builder asks the Architect to
+   propose a revision for you to adopt.
+2. **Commits, then calls [`check_project`](REFERENCE.md#check_project).**
+   Highbay runs the slice's tests in Linux containers without network access,
+   checks that every changed file belongs to the service, and runs an import
+   check: each service must stay inside the boundaries the design declares,
+   for example reaching another service only through a client package with a
+   declared C4 relationship. A check that passes on a clean, committed slice
+   marks the slice checked; a check that started with uncommitted files passes
+   without marking it, and asks the Builder to commit and check again.
+3. **Takes the next slice.** When a Builder's slice is checked and another
+   affected service is still waiting, Highbay assigns that one to the same
+   Builder.
+4. **Updates dependencies through Highbay.** When a slice needs a new Go
+   module, the Builder calls
+   [`update_dependencies`](REFERENCE.md#update_dependencies) on a clean,
+   committed tree. Highbay adds the requirement and its checksums, checks them
+   against the agreed design, and records them in the next base commit,
+   `highbay/base-<n>-g<k+1>`; it moves the checked slices onto that base and
+   checks them again.
+
+When every slice is checked, Highbay assembles the candidate on
+`highbay/build-<n>` from the checked slice commits, and the assignment's
+`assembled_commit` names it. The first Builder then asks Highbay to verify
+that commit.
+
+<a id="the-test-writer-writes-the-tests"></a>
+
+### The Tester writes the tests
+
+The Tester reads its assignment with `get_test_writer_assignment`: its
+working folder, the design and Story as agreed, and one required test per
+finished flow, with the IDs of the Examples declared on that flow. Draft flows
+require none. It may not read the change itself, so the assignment is how its
+tests learn what you agreed.
+
+The Tester writes the tests inside the test module, `eval/` in its working
+copy, and changes nothing outside it. Highbay writes
+`eval/design/story_tests.go`, which declares the required tests, and the
+generated code under `eval/gen/` when the Tester first reads a new assignment
+and again at each report; the Tester leaves those files as they are. It
+checks its work with `GOWORK=off go build ./...` in `eval/`, which fails
+naming any required method not yet written, and never builds or starts the
+system itself: Highbay's verification does. Then it calls
+`report_tests_finished`, with statements of which Examples each scenario
+covers. Highbay checks only that the statements name real scenarios,
+Examples and answers; it does not judge whether they are true.
+
+<!-- PENDING(3A): `highbay gen -dir eval` for a system's test module. Today only Highbay's check generates `eval/gen/topology` and `eval/gen/cmd/<system>-evals`; until then the Tester reports again to have the module generated. -->
 
 ### Highbay checks the tests
 
-Highbay, not the test writer, decides whether the tests count. Right after each
-report, the server checks the working copy without trusting its author (the
-reference gives the check's limits under
+Highbay, not the Tester, decides whether the tests count. Right after each
+report, the server checks the Tester's working copy without trusting its
+author (the reference gives the check's limits under
 [judging reports](REFERENCE.md#judging-reports)):
 
-1. It checks that `.highbay-tests` is on `highbay/tests-<n>` with no Git operation
-   in progress, and compares the copy's files with the build's base commit, so
-   the test writer's own commits on `highbay/tests-<n>` count too. Any changed
-   file outside the test module is a finding.
+1. It checks that `.highbay-tests` is on `highbay/tests-<n>` with no Git
+   operation in progress, and that no changed file lies outside the test
+   module. It refuses a `go.work` or `go.work.sum` file.
 2. It writes the required tests again from the Story saved with the build, so
-   the test writer cannot change what is required.
-3. It builds the generated test program, `gen/cmd/<name>-evals` in the test
-   module. A compiler error, such as a missing
+   the Tester cannot change what is required, and generates the test module
+   against the contract files of the build's base commit.
+3. It builds the generated test program against a copy of the project that
+   holds no service implementation. A compiler error, such as a missing
    method, is a finding.
-4. It runs the program's `--describe` to list the scenarios,
-   the named tests, it declares. A required scenario that is missing is a
-   finding, and so is a scenario tagged `holdout`, the tag that hides a
-   scenario from what the server returns (see
-   [hidden scenarios](#verifying-the-builders-commit)). Before recording an
-   acceptance, Highbay also checks that the tip of `highbay/tests-<n>` descends
-   from the build's base commit without commits from other builds' branches.
+4. It lists the scenarios the program declares. A missing required scenario
+   is a finding, and so is a scenario tagged `holdout`, the tag that hides a
+   scenario (see [hidden scenarios](#verifying-the-candidate)).
 
-The build and the listing run as ordinary processes with your file and network
-access, each in its own process group that the check stops. A process that
-starts its own session leaves its group and keeps running.
+The build and the listing run as ordinary processes with your file and
+network access. Building has a 10-minute limit, listing a 60-second limit,
+and the whole check a 15-minute limit. The stage shows where the tests stand:
 
-The verdict replaces **Reported** and marks the test writer's assignment
-unread, so it reads it again.
-
-| Verdict on the page | What happened | Who acts |
+| What the stage says | What happened | Who acts |
 | --- | --- | --- |
-| Needs changes | Highbay found problems, including when building the test program hits the 10-minute limit (`The test program did not finish building within 10 minutes. Report again: the retained build cache can reuse compilation that completed. If it still does not finish, make the test module build faster, for example with fewer or smaller dependencies.`) or listing hits the 60-second limit. Build shows the saved required tests beside Highbay’s findings, including the exact scenario and hook for each finished flow. Next says that the test writer corrects and reports again; the verdict alone asks for no user decision. A failed findings read retains the count and offers **Retry findings read**. | The test writer reads them in its assignment, fixes them and reports again. |
-| Accepted | Highbay committed exactly the checked files on `highbay/tests-<n>`, with your Git identity and the message `Add the tests Highbay accepted for change <id>, report <n>`. The build details show that commit. The builder's assignment is marked unread too. | The builder can verify or start a live target with the chosen model. |
-| Could not run | The check stopped for a cause the test writer cannot fix, such as the 15-minute whole-check time limit, Git trouble, or dependencies that cannot be downloaded where Highbay runs. The page shows the reason and your step. | You take the step; it says whether the test writer then reports again or you build again. |
+| The Tester's tests have N findings | Highbay found problems. **What the check of the Tester's tests found** lists them. | The Tester reads them in its assignment, fixes them and reports again. |
+| The Tester's tests are accepted | Highbay committed exactly the checked files on `highbay/tests-<n>` with the message `Add the tests Highbay accepted for change <id>, report <n>`. | The first Builder verifies once the candidate is assembled. In a Tester-only build, Highbay starts the verification itself. |
+| The Tester's tests could not be checked: … | The check stopped for a cause the Tester cannot fix, such as its time limit, Git trouble, or dependencies that cannot be downloaded. | You take the step the reason names. |
 
-An acceptance always carries the same sentence, which the page shows: "Highbay
-checked that these tests build into the generated test program and declare
-every required scenario; it did not judge what they assert." Whether the
-tests check the right things is still yours to judge.
-
-When findings are sent back, the page names the test writer as the next
-actor. **Read findings** shows them under **What Highbay told the test writer**;
-the test writer fixes them and reports again. After a matching check passes,
-**Review result** opens that exact saved result. An earlier check stays
-readable, but the builder needs to verify the current revision and tests
-before you can approve.
+An acceptance always carries the same sentence, under
+**What accepting the tests checked**: "Highbay checked that these tests build
+into the generated test program and declare every required scenario; it did
+not judge what they assert." Whether the tests check the right things is
+still yours to judge.
 
 ## Trying prompt wording on a live target
 
-When the application calls an AI model, the builder can try prompt wording
-before committing it. It calls `start_live_target` with the confirmed change's
-ID and a commit. The server
-builds that commit and starts it as the **live target**: a
-running copy of your application that only Highbay started. Highbay never
-changes prompts in an application you started or deployed. Without stored
-verification settings, the test program at that build's accepted tests commit
-starts the copy. The current revision must have a build with accepted tests,
-and you choose a model before the builder starts it. With stored settings,
-the operator's evaluator starts it; no build is needed, but the change must
-still be owned and confirmed. A refused change, tests, commit or model check
-keeps the target already running and its prompt drafts.
+When the system calls an AI model, a Builder can try prompt wording before
+committing it. It calls [`start_live_target`](REFERENCE.md#start_live_target)
+with the change and a commit. Highbay runs the same contract checks as for
+verification, builds the commit, and starts each service of the system as the
+live target. Highbay never changes prompts in a system you started or
+deployed. The current revision needs a build with accepted tests, and you
+choose a model first; with stored verification settings, the operator's
+evaluator starts the target instead.
 
-The test program and the application it starts run on this computer as
-ordinary processes, with your access to files and the network.
-The test writer's accepted program receives no provider settings. When you
-choose a direct provider, Highbay serves that model to it through a loopback
-gateway in the live executor process. The evaluator in the stored verification settings still
-receives the chosen provider's settings. Running as you, these programs can
-still read keys your other programs hold.
+The Builder then calls [`draft_override`](REFERENCE.md#draft_override). A
+prompt template change (`target_kind: "prompt_template"`) goes to the running
+service in memory, without rebuilding, and names the service with
+`service_key` when several services serve prompts. A change to a compiled
+business rule (`target_kind: "compiled_rule"`) changes nothing and returns
+`requires_rebuild: true`, so a hard rule never moves into prompt text. A
+draft lasts as long as the live target: to keep wording, the Builder edits it
+into the prompt's source and commits it.
 
-The builder then calls `draft_override`. A prompt template change
-(`target_kind: "prompt_template"`) goes to the live target in memory, without
-rebuilding, and the result returns the version in force. A change to a
-compiled business rule (`target_kind: "compiled_rule"`, such as which
-environments require rollback approval) changes nothing: the result says `requires_rebuild: true`, because the
-rule needs a Go rebuild and verification, so a hard rule never moves into
-prompt text. A draft lasts as long as the live target: to keep wording, the
-builder edits it into the prompt's source and commits it.
+You cannot start the live target from the Studio; the Builder does. During a
+build, **Try it live** opens a drawer with:
 
-In the Live target view you see the target's state and commit, the prompts it
-changed (never their text), and **Stop live target**. Under **Model
-connection** you choose the model that live targets started afterwards use: a
-provider and model name, whose key and request settings the guide's
-`highbay stdio` connection received from its client and handed over, or a
-running model gateway. Real-client environment forwarding has not been
-live-verified; see [stdio integration](REFERENCE.md#highbay-stdio). Bare `highbay`
-can hand over the same settings from an operator's shell. While no model is
-chosen, a hand-over picks the default model of the provider whose
-settings it holds, `anthropic` first when it holds both, in the order of the
-reference's [provider table](REFERENCE.md#hand_over_model_settings). The
-server receives only allowlisted provider settings through those hand-overs;
-its inherited environment is not a source of settings for live targets. See
+- **Live target**: whether it runs, each service with its address and
+  prompts, the **Prompt versions in use** (never their text),
+  **Stop the live target**, and, when none runs,
+  **Ask the Builder to start it**.
+- **Try a prompt draft**: what the Builder should try, with **Service** to
+  choose one when several run, then **Ask the Builder to try it**.
+- **Model**: the model live targets started afterwards use, either
+  **A provider** (**Anthropic** or **OpenAI** and a **Model name**) or
+  **A model gateway** (**Gateway address (host:port)**), saved with
+  **Use this model**.
+
+The live target and its test program run as ordinary processes with your file
+and network access. The Tester's accepted program receives no provider
+settings: with a direct provider, Highbay serves the chosen model to it
+through a gateway on this machine. That gateway has no authentication: while
+the target runs, any local process can use it, without receiving the key. See
 [model provider settings](REFERENCE.md#model-provider-settings) and the
 [live target prompt contract](REFERENCE.md#live-target-prompt-contract).
 
-If the target ends by itself, Highbay confirms its processes are stopped before
-showing **Ended unexpectedly**, its commit, when it started and when Highbay
-observed the ending. The message says the exact cause is unavailable and
-names the builder's recovery step; it exposes no log or provider error. The
-notice survives page reloads until a new start is accepted, an explicit stop
-clears it, or Highbay restarts. A refused new start keeps the notice. The page
-offers no Stop button for a target already ended. A stop whose cleanup cannot
-be confirmed remains **Not confirmed stopped**, and no replacement starts.
+<a id="verifying-the-builders-commit"></a>
 
-## Verifying the builder's commit
+## Verifying the candidate
 
-In a project that builds with a test writer (without stored verification
-settings), the test module `eval/` (`eval/design/` included) belongs to the
-test writer: the builder leaves `eval/` untouched, `check_project` and
-`update_dependencies` leave `eval/` out and say so, and if the Story
-(`design/story.go`) or the test module's contract needs to change, the builder
-asks you so the guide can draft and you can confirm a revision.
+The Builder calls [`verify_change`](REFERENCE.md#verify_change) with the
+change, its revision and the assembled commit. Before any program runs,
+Highbay checks the candidate against the build's base commit, and refuses it
+when:
 
-Before committing, the builder calls `check_project` on its current working
-files. Highbay prepares dependencies, then runs its tests without network access
-in Linux containers. Each project retains its own downloaded dependencies
-between calls and server restarts; tests read those inputs through a read-only
-mount and receive fresh compiler and temporary directories. Every call still
-checks the current files. If module or workspace checksums need repair, the
-builder calls `update_dependencies` and checks again; see
-[`check_project`](REFERENCE.md#check_project).
+- it holds a committed `go.work` or `go.work.sum` file;
+- its design (`design/`, `services/<service>/design/`, `diagram/` and
+  `docs/design/`) differs from the agreed design, or its generated contract
+  files differ from the base commit's;
+- its design dependencies moved to other versions;
+- the import check finds a service crossing the boundaries the design
+  declares;
+- without stored verification settings, the build's tests are not accepted.
 
-The builder commits its code in `.highbay-build` on `highbay/build-<n>` and calls
-`verify_change` with the change, the revision from its assignment and its
-commit. The server refuses before running anything when the revision has no
-open, undropped build (`no_build`), when the builder's assignment is unread or
-`.highbay-build` is missing or not on `highbay/build-<n>` (`assignment_unread`,
-`working_folder_missing`, `copy_off_branch`), when the candidate commit is not
-on `highbay/build-<n>`, does not descend from the build's base, is the base
-itself, or holds commits from another build's branch (`build_branch_mismatch`),
-when a design file at the candidate's merge base with the project's commit was
-changed outside Highbay (`design_changed_outside`), or when Highbay is using the
-builder's working copy, the candidate commit's `design/` differs from the
-build's agreed design, or the candidate commit shares no history with the
-project's commit (`conflict`). Without stored verification settings, it also
-refuses when the build's tests are not accepted (`tests_not_accepted`, naming
-the test writer's state), when a commit lacks the test layout
-(`no_test_layout`), when the candidate commit shares no history with the
-accepted tests' commit (`conflict`, naming the user's step: build the change
-again from the project's current commit, then read the new assignments and
-verify again), or when the candidate commit changes hand-written files in
-`eval/` (`conflict`, naming the changed files and the `git restore` / `git rm`
-step, and noting on `eval/go.mod` edits that renaming the service module is
-yours to do on your own branch between changes). Each refusal names who acts
-next; see [`verify_change`](REFERENCE.md#verify_change).
+The reference lists every refusal under
+[`verify_change`](REFERENCE.md#verify_change). Only a run of the assembled
+candidate, at the build's current base commit, counts for the change.
 
 An accepted call returns a run ID at once. The run happens in its own
 **run directory**: a folder the server keeps outside the project, holding the
-run's request, its lock, its result and its logs. The run continues when the
-builder disconnects or the server restarts. It:
-
-1. checks out the builder's commit and builds the application;
-2. takes the accepted tests at the exact commit Highbay recorded for this
-   build, and builds their generated test program;
-3. runs that program, which starts the builder's programs.
-
-The builds, the test program and the builder's programs run as ordinary
-processes with your file and network access, in one process group that the
-run owns and stops when it ends. A process that starts its own session leaves
-that group and keeps running. The test program starts with only `PATH`
-and a temporary folder in its environment: no model key and nothing else of
-yours. A test of an agent plans with a scripted model that the test module
-supplies.
-
-Every run records where its tests came from. For tests the test writer wrote,
-the run's result, as `verify_change`, `get_verification` and
-`list_verifications` return it, names the tests commit and carries this
-notice: "These tests were written by a separate agent on this machine and are
-not isolated from the builder." The Verify view lists the change's saved runs
-and shows the selected run's scenarios and outcome. For a run of the test
-writer's tests it shows that notice with the result. Under **Candidate and
-run details** it shows the builder's commit as "Candidate commit" and the
-tests commit as "Accepted tests commit", or as "Evaluator commit" when the
-run used the evaluator that stored verification settings name.
-
-The Changes view shows each change's latest saved run, for example "Latest
-saved run: passed", and says under it whether that run counts for the change
-as it stands. "Matches the agreed revision and selected tests." means the run
-verified the agreed revision with the tests a run of that revision would
-use: the tests accepted for the build of that revision or, with stored
-verification settings, the evaluator they name. Otherwise the line reads
-"Earlier inputs or no current test selection." and tells you to ask the
-builder for a run of the agreed revision. A run that does not match stays
-readable in the Verify view.
-
-The opened change and the selected run also refresh this match when the
-agreement or selected tests change. While a read is pending or fails, the
-report and your unsaved edits stay visible, but approval waits for a fresh
-match. Verify shows **Check started** in your local time: it is the time the
-server accepted the run, not a completion time. Details retain the exact
-recorded timestamp.
+run's request, its result and its logs. The run continues when the Builder
+disconnects or the server restarts. It builds every service from the
+candidate commit, builds the accepted tests' program, and runs it. Each
+scenario starts the candidate's services on their own sockets. The run
+starts one Redis server when the design uses Pulse, and one Temporal
+development server when it declares Goa-AI agents; each scenario gets its own
+namespace in them, and the run stops them when it ends. The Tester's program
+starts with only `PATH`, Highbay's tools folder (when set), and a temporary
+folder in its environment: no model key and nothing else of yours. A test of
+an agent plans with a scripted model kept in the test module.
 
 The server returns only the builder view of a report, to you and to the
 agents alike. An evaluator named in stored verification settings can declare
-**hidden scenarios**: scenarios tagged `holdout`, whose names, checks and logs
-never appear in what the server returns; the builder view shows only an
-anonymous outcome such as `holdout-1`. The builder's programs run with your
-file access, so while a run executes they could read the evaluator's files on
-this machine. The test writer's tests cannot be
-hidden, because Highbay's check refuses the tag.
+**hidden scenarios**: scenarios tagged `holdout`, whose names, checks and
+logs never appear in what the server returns; the builder view shows only an
+anonymous outcome such as `holdout-1`. The services run with your file
+access, so while a run executes they could read the evaluator's files on this
+machine. The Tester's tests cannot be hidden, because Highbay's check refuses
+the tag.
 
-With stored verification settings, a verification run uses the evaluator those
-settings name and still requires the change's open, undropped build for the
-builder's working copy and branch. Outside the journey, the
-[`highbay verify`](REFERENCE.md#highbay-verify) command runs one verification from
+When a run fails, the next assignment read reopens the slices whose services
+own the failures, keeping their commits, and Highbay asks those Builders to
+repair them. It decides from the builder view of the report and the design's
+flows and service relationships alone. A run where only hidden scenarios
+failed, or a failure it cannot attribute to a service, reopens every slice
+and wakes every Builder the same way. The Builders then
+check their slices again, Highbay assembles a new candidate, and the run
+repeats.
+
+Every run records where its tests came from. For tests the Tester wrote, the
+result carries this notice: "These tests were written by a separate agent on
+this machine and are not isolated from the builder." Outside the journey,
+[`highbay verify`](REFERENCE.md#highbay-verify) runs one verification from
 the command line.
 
 ## Approving and merging
 
-When a verification run completes on the Change page, **Verification results**
-displays each scenario's outcome alongside the Story journeys above. Passing
-declared tests does not establish behavior those tests do not express.
+Only you approve and merge. When the build passes, the status line says
+**✓ Verified** and the primary button becomes **Approve & Merge…**. It opens
+**Verification evidence**, which lists every run of the change and shows the
+selected run's scenarios and checks, and **What was verified**: the
+**Candidate commit**, the **Tests** with the notice above, the
+**Report digest**, the folder of the **Binaries** the run built, and the
+stories and required tests of the build it checked. A failed run offers
+**Ask the Architect to fix it**, which sends the Architect the run's ID and
+how many required scenarios did not pass. Passing declared tests does not
+establish behavior those tests do not express.
 
-Only you can approve and merge. Once all verification checks pass for the
-current build, the sticky bottom bar offers **Approve & Merge into `<branch>`**
-(`approve_and_merge`). Pressing it reloads and verifies the report from its
-evidence, records your approval on the Change Card (binding the Builder's
-commit, the accepted tests or evaluator commit, and the report digest), and
-merges the verified candidate and accepted tests into your checked-out local
-branch (`target_branch`). If a local Git check refuses the merge after your
-approval is saved (for example, dirty tracked files or another Git operation
-moving the branch), the approval remains recorded and the bar switches to
-**Merge into `<branch>`** (`merge_change`) so you can retry after resolving the
-local Git state. If another Git operation switched or moved the branch between
-merge steps, Highbay leaves that operation's work untouched rather than
-resetting over it; see [`merge_change`](REFERENCE.md#merge_change).
-
-Once the checked-out branch holds the approved work, the Change Card moves to
-**Merged** on the **Board**, Highbay stops that build's Builder and Tester
-(leaving the **Architect** in place), and—when builds are not paused—starts the
-next change in **Up next** automatically. Before drafting a later change, the
-Architect calls `update_draft` (and then `refresh_story`) so `.highbay-draft`
-brings in the design changes merged into the project folder. Approval is refused when the run used other tests than the ones
-accepted for the revision; the builder then verifies again and you approve that
-run. A recorded approval stays shown only while the same tests commit is the
-accepted one: after another report or another build, it reappears only if Highbay
-accepts that same commit again.
+**Approve and merge into `<branch>`** (`approve_and_merge`) checks the report
+again from its evidence, records your approval on the Change Card (binding the
+candidate commit, the tests' commit and the report digest), and merges the
+candidate and the accepted tests into the branch checked out in your project
+folder. Highbay then commits the Change Card's diagram arrangements into
+`diagram/layout.json` on the same branch. When the agreed change or its tests
+changed since the run, the sheet offers no approval and says "The agreed
+change or its tests changed since this run: verify the build again." If a
+local Git check refuses the merge after your approval is saved, for example
+because of uncommitted tracked changes, the approval stays recorded, the
+status line says **✓ Approved · not merged yet**, and **Merge…** retries it
+once you resolve the cause; see [`merge_change`](REFERENCE.md#merge_change).
 
 Approval needs no settings. A project can store promotion settings with
 `highbay promotion set <file>`: a release folder, where your own release step
-publishes the builder's binaries for each commit, and the binaries' names.
-Like verification settings, they apply when the server starts again.
-Approval then makes one more check: the files in the release folder must be
-the binaries the run built. When one is missing or differs, approval is
-refused, and the refusal ends with your step: "publish the binaries the run
-built, whose folder the run's Proof view shows, into the release folder that
-the promotion settings name, in a folder named after the commit, or remove
-the promotion settings". For a completed run, **Verification results** shows
-you its actual binary folder under **Binaries built by this run**, as
-selectable code. Use that folder for the selected run; the blocked-approval
-notice and merge error panel repeat it. Agents never receive this path. See
-[`highbay promotion`](REFERENCE.md#highbay-verification-and-highbay-promotion) and
-[`approve_merge`](REFERENCE.md#approve_merge).
+publishes the built binaries for each commit, and the binaries' names. Approval
+then also checks that the files in the release folder are the binaries the run
+built, and the approval records each one's SHA-256 digest under
+**Service binaries (SHA-256)**. A missing or different binary refuses approval
+with the step to take. See
+[`highbay promotion`](REFERENCE.md#highbay-verification-and-highbay-promotion)
+and [`approve_merge`](REFERENCE.md#approve_merge).
 
-A change to the agreed revision drops its approval; see
-[Going back](#going-back).
+Once the merge lands, the status line says **✓ Merged**. Highbay stops that
+build's Builders and Tester, leaves the Architect in place, and, unless the
+queue is paused, starts the next queued change. Before drafting a later
+change, the Architect calls `update_draft` and `refresh_story`, so its draft
+brings in what was merged.
 
 ## When an agent needs you
 
-The page identifies a role that needs help, for example **Builder · Needs
-permission** when the builder is waiting for permission. For a terminal Highbay
-started, the **Terminal** drawer opens to that role with a **Waiting for your
-input** notice so you can click inside the terminal and answer the prompt
-directly. A terminal you started outside Highbay and attached opens in **View
-only** mode: answer prompts in the terminal window where you started that
-agent. An attached agent without a Herdr terminal takes input in the coding
-client where it was started.
+The Team rail marks an agent that needs you with **Needs you**. Its
+**Terminal** button opens the terminal drawer on that agent; for a terminal
+Highbay started, the drawer says **Waiting for your input** so you can click
+inside and answer. A terminal you started outside Highbay and attached opens
+**View only**: answer in the window where you started that agent. An attached
+agent without a Herdr Core terminal takes input in the coding client where it
+started.
 
-The server uses Chorus to tell workers about unread assignments. The Studio
-header chips and **Build & verification** cards show each role's observed
-state, and **Status unavailable** when a role's status cannot currently be
-observed. See
-[team supervision](REFERENCE.md#team-supervision).
+The server uses Chorus to tell workers about unread assignments. The Team
+rail shows each agent's observed state, and **Status unavailable** when it
+cannot be observed. See [team supervision](REFERENCE.md#team-supervision).
 
 ## Going back
 
-Any step can be taken again on the same change. The server always says which
-revision a build, a run or an approval belongs to.
+Any step can be taken again on the same Change Card. The server always says
+which revision a build, a run or an approval belongs to.
 
 | What happens | What stays valid | What must be redone |
 | --- | --- | --- |
-| The Architect revises a confirmed change | The agreed revision stays in force with its answers, build, runs and approval. The page shows the proposed revision beside it under **Updated plan ready**. Editing the agreed plan is locked read-only until you adopt or decline. | Nothing until you decide. |
-| You decline the proposed revision (**Keep agreed plan**) | Everything, exactly as it was. | Nothing. |
-| You adopt the proposed revision (answer its questions, then **Use the new plan**) | Earlier runs stay readable for their revision. | When the agreed content changes, the adopted revision has another `request_revision` and no approval. The build stays on the earlier revision and the Builder's `verify_change` for the old revision is refused: queue or build again. Adopting a refreshed draft with unchanged content can keep the same digest. |
-| You change answers or examples of the agreed revision (**Save agreement**) | A submit with no change keeps everything. | A change gives another `request_revision`, drops the approval, and needs a build of that revision. |
-| You restart the same revision while its open build is **Building** or **Passed** (**Restart build…**, which asks **Restart this build?** with **Restart build** and **Cancel**) | The agreed revision, the build's number `n` and base commit, and any live target already running. | Both assignments become unread, the Tester's work returns to Assigned without report or verdict, and its tests must be reported, checked and accepted again before verification or a new live target. |
-| You build the same revision again after its open build is **Merged** (secondary **Restart build…**, which asks **Restart this build?** with **Restart build** and **Cancel**) | The agreed revision, commits you already merged, and any live target already running. | Starts a new numbered build from your branch as it is now, with fresh unread assignments for the same agreement; earlier reports remain readable but do not establish that the new build passed, and written tests must be reported, checked and accepted again before verification or a new live target. |
-| You build a newly confirmed or adopted revision of the same change while its earlier open build is **Building** (**Build current agreed revision**, or **Build agreed revision** while a proposed revision waits; asks **Replace the earlier build with the agreed revision?** and sends `replaces`) | The build's number `n` and base commit, and any live target already running. | Both assignments become unread for the new revision, the test writer's work returns to Assigned without report or verdict, and its tests must be reported, checked and accepted again before verification or a new live target. |
-| You stop an open build (**Stop build…** in **Building** or **Stop…** on the **Board**, or **Stop `<change_id>`’s build…** when another change's open build blocks starting a build, then **Stop build**) | Any commits already on `highbay/build-<n>` and `highbay/tests-<n>`. | The build becomes **Dropped**, worker tools stop with `no_build`, and the next `refresh_story` remakes `.highbay-draft` from the project folder. A revision drafted before the drop has `drafted_before_drop: true` (the page shows **Ask Architect to refresh plan** instead of a Build button, and `start_build` refuses with `drafted_before_drop`): the guide refreshes the Story and revises the change, and you adopt the revision. Building it (**Build current agreed revision**, or **Build agreed revision** while a proposed revision waits), or building another change drafted after the drop, then starts a new numbered build from the project folder's current commit without asking first. |
-| The test writer reports again | The build. | Its earlier verdict is cleared; Highbay checks the report again. |
-| Highbay says the candidate commit shares no history with the accepted tests' commit | Commits you already merged. | The refusal names the step: build the change again, then the workers read the new assignments and the builder verifies again. |
-| Highbay says the candidate commit shares no history with the project's commit | Commits you already merged. | The refusal names the step: stop the build (**Stop build…**), have the guide refresh its draft and revise the change, adopt the revision, build it, and have the builder read the new assignment and make the change again. |
-
-When the agreed revision has a build, adopting a newer revision (**Use the new
-plan**) or saving edited answers or examples (**Save agreement**) computes a new
-`request_revision`: the active build stays on the earlier revision until it
-finishes or is replaced, and building the changed revision replaces both
-assignments and clears the Tester's report and verdict, so its tests must be
-reported, checked and accepted again before verification. The same acceptance is
-also required for a new live target; an existing one keeps running. With stored
-verification settings, a build of the changed revision updates the Builder's
-assignment and verification keeps using those settings.
-
-After a build of the current agreement is merged, the page keeps the completed
-result and suggests building another change or refining this one. The secondary
-**Restart build…** asks before starting a new build number from your branch as
-it is now, with fresh unread assignments for the same agreement. Earlier
-reports remain readable but do not establish that this new build passed. With
-written tests, the test writer must report and have its tests accepted again;
-with configured tests, only the builder is assigned. If the merged build is
-for an earlier agreement, **Build current agreed revision** remains the primary
-next step.
-
-After a build is dropped, the page tells you to ask your coding agent to refresh its
-draft and propose a revision from that refresh, then adopt that revision
-before building. This also applies to a never-built change whose agreed
-revision was drafted before another change’s build was dropped. A proposal
-already waiting can predate the drop; adopting that proposal alone may not
-enable Build. A fresh adoption can enable Build even when the agreement's
-content and revision digest stay the same.
-
-For a changed agreed revision, the page asks before replacing an earlier build
-that is still building (sending `replaces`). After any required refresh and
-adoption, a first build starts without a question, and so does any build that
-follows a dropped build. For a changed agreed revision, a build that follows a
-passed or merged build of the earlier revision also starts without one.
-Building the same agreed revision again asks first while its build is building,
-passed or merged. Each assignment stays as it was, for its revision, until you
-build again or drop the build.
+| The Architect revises an agreed change | The agreed revision stays in force with its answers, build, runs and approval. A banner says the Architect proposed a revision; **Review the revision** shows it, badged **Proposed revision**. | Nothing until you decide. |
+| You decline the proposed revision (**Decline it**) | Everything, exactly as it was. | Nothing. |
+| You adopt it (**Adopt it**, offered once its agreement is ready, including the Skeptic's review; **Back to the build** returns to the agreed revision) | Earlier runs stay readable for their revision. | The adopted revision has a new `request_revision`, no approval, and a place in the build queue. A build of the earlier revision that is still open holds the queue, and Highbay can no longer approve or merge it. To build the adopted revision, stop the earlier build (**Stop build…** in Workstreams). The adopted revision then counts as drafted before the stop: choose **Ask Architect to refresh**, then adopt the refreshed revision. |
+| The options of a Decision change after you answered, or an edit to the design undoes what an answer settled | Your other answers, and an answer a later settled Decision replaced. | Give that answer again before agreeing. |
+| The Architect revises a proposal the Skeptic reviewed | Review notes carry over; a note whose target changed is marked **the design changed since the review** and no longer blocks. | When the revision changes service boundaries, approval rules or the structure of a flow, the Skeptic reviews again. |
+| You restart a build while it runs or after it passed (**Restart build…**, then **Restart build**) | The agreed revision. The earlier build's branches stay in the repository. | A new build number and a new base commit made on the same project commit the build started from. New slice and tests branches start at that base, so the Builders and the Tester start over, and the tests are checked and accepted again before verification. |
+| You build a merged change again (**Build again…**, then **Build again**) | What you already merged. | Highbay builds the agreed revision again from your checked-out branch. When that branch already holds the agreed design, as it does right after the merge, the start is refused: "No service contracts, specifications, flows, or examples changed from the base commit; revise the Change Card before starting a build." |
+| You stop a build (**Stop build…** in Workstreams, then **Stop the build**) | Every commit on its branches; the Studio lists the **Kept branches**. | The build is dropped and its workers' tools say so. Every agreed revision drafted before the stop, including changes waiting in the queue, must be refreshed: its button becomes **Ask Architect to refresh**, the Architect refreshes and revises, and you adopt the revision before it builds. |
+| The Tester reports again | The build. | Its earlier verdict is cleared; Highbay checks the report again. |
+| A verification run fails | Checked slices of services the failure does not reach. | The owning slices reopen; their Builders fix and check them, and the first Builder verifies the new candidate. |
+| The queue could not start a change ("The build could not start: …") | The change's place in the queue. | Fix the cause, then **Retry build now** or **Ask Architect**. |
