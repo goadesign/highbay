@@ -172,13 +172,12 @@ func TestIncidentsLiveCopyAppliesADraftThroughTheProjectServer(t *testing.T) {
 	proposed, err := genhighbay.DecodeChangeCardResult(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client, "propose_change", args))
 	require.NoError(t, err)
 
-	waive := true
 	args, err = genhighbay.EncodeConfirmIntentPayload(&genhighbay.ConfirmIntentPayload{
-		ChangeID:            proposed.ChangeID,
-		RequestRevision:     proposed.RequestRevision,
-		Answers:             map[string]string{},
-		Examples:            []*genhighbay.ExampleItem{},
-		WaiveRunningSkeptic: &waive,
+		ChangeID:        proposed.ChangeID,
+		RequestRevision: proposed.RequestRevision,
+		Answers:         map[string]string{},
+		Examples:        []*genhighbay.ExampleItem{},
+		WaiveSkeptic:    true,
 	})
 	require.NoError(t, err)
 	card, err := genhighbay.DecodeChangeCardResult(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client, "confirm_intent", args))
@@ -224,7 +223,7 @@ func TestIncidentsLiveCopyAppliesADraftThroughTheProjectServer(t *testing.T) {
 
 	liveStatus, err := cp.GetLiveTarget(controlplane.WithPrincipal(t.Context(), controlplane.Principal{ID: "operator@example.com", CallerID: "user", Kind: controlplane.CallerUser}))
 	require.NoError(t, err)
-	running, ok := liveStatus.Target.AsRunning()
+	running, ok := liveStatus.LiveTarget.AsRunning()
 	require.True(t, ok)
 	var commanderURL string
 	for _, svc := range running.Services {
