@@ -48,7 +48,11 @@ func NewListPromptsEndpoint(s Service, authAPIKeyFn security.AuthAPIKeyFunc) goa
 			Scopes:         []string{},
 			RequiredScopes: []string{},
 		}
-		ctx, err = authAPIKeyFn(ctx, string(p.Key), &sc)
+		var key string
+		if p.Key != nil {
+			key = string(*p.Key)
+		}
+		ctx, err = authAPIKeyFn(ctx, key, &sc)
 		if err != nil {
 			return nil, err
 		}
@@ -67,7 +71,11 @@ func NewOverridePromptEndpoint(s Service, authAPIKeyFn security.AuthAPIKeyFunc) 
 			Scopes:         []string{},
 			RequiredScopes: []string{},
 		}
-		ctx, err = authAPIKeyFn(ctx, string(p.Key), &sc)
+		var key string
+		if p.Key != nil {
+			key = string(*p.Key)
+		}
+		ctx, err = authAPIKeyFn(ctx, key, &sc)
 		if err != nil {
 			return nil, err
 		}

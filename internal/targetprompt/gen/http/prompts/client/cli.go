@@ -20,12 +20,11 @@ import (
 // BuildListPromptsPayload builds the payload for the prompts list_prompts
 // endpoint from CLI flags.
 func BuildListPromptsPayload(promptsListPromptsKey *string) (*prompts.ListPromptsPayload, error) {
-	var key string
+	var key *string
 	{
-		if promptsListPromptsKey == nil {
-			return nil, fmt.Errorf("missing required flag --key")
+		if promptsListPromptsKey != nil {
+			key = promptsListPromptsKey
 		}
-		key = *promptsListPromptsKey
 	}
 	v := &prompts.ListPromptsPayload{}
 	v.Key = key
@@ -60,12 +59,11 @@ func BuildOverridePromptPayload(promptsOverridePromptBody *string, promptsOverri
 			return nil, err
 		}
 	}
-	var key string
+	var key *string
 	{
-		if promptsOverridePromptKey == nil {
-			return nil, fmt.Errorf("missing required flag --key")
+		if promptsOverridePromptKey != nil {
+			key = promptsOverridePromptKey
 		}
-		key = *promptsOverridePromptKey
 	}
 	v := &prompts.OverridePromptPayload{}
 	if body.Template != nil {

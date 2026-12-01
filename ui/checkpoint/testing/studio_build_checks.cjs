@@ -22,7 +22,11 @@ const { navigate, evaluate, setViewport } = require("./browser_harness.cjs");
 //   - incomplete and stopped: a build under way whose setup did not finish,
 //     and whose Builder ended (whether it offered to start the agents);
 //   - restart: restarting a build under way, whether the confirmation
-//     closes once another build is open, and what a merged change offers;
+//     closes once another build is open, and what a merged change offers,
+//     with and without services;
+//   - earlier: an open build of an earlier revision of the change, which
+//     holds the queue: what the notice says, and building the adopted
+//     revision in its place after confirming;
 //   - refused: what the bar says when the page refuses its request;
 //   - scoped: that a change's notice request, restart question, bar request
 //     and refusal stay with that change when another is shown, also while
@@ -57,6 +61,7 @@ async function buildChecks(tab, page, fixtureText) {
     incomplete: {},
     stopped: {},
     restart: {},
+    earlier: {},
     refused: {},
     scoped: {},
     errors: [],
@@ -197,6 +202,31 @@ async function buildChecks(tab, page, fixtureText) {
   merged.build.build.taking = { state: "merged" };
   await fresh(merged);
   facts.restart.merged_offered = await text(".studio-restart-ask");
+  merged.studio.service_contracts = [];
+  await fresh(merged);
+  facts.restart.merged_offered_without_services = await text(".studio-restart-ask");
+  await collect();
+
+  // The user adopted a newer revision while the build of the earlier one
+  // was open: the notice says that build holds the queue and can no longer
+  // be merged, and builds the adopted revision in its place once confirmed.
+  const earlier = fixture("8_verified_day2_diff");
+  earlier.build.build.in_force = false;
+  await fresh(earlier);
+  facts.earlier.notice = await text('.studio-build-start[data-start="earlier"] .studio-build-summary');
+  facts.earlier.offered = await text(".studio-build-adopted");
+  await click(".studio-build-adopted");
+  facts.earlier.asked = await present(".studio-build-adopted-send");
+  await click(".studio-build-adopted-send");
+  facts.earlier.handed = await handed();
+  facts.earlier.expected = [
+    "start-build:" +
+      JSON.stringify({
+        change_id: earlier.change.change_id,
+        request_revision: earlier.change.request_revision,
+        replaces: { change_id: earlier.change.change_id, started_at: earlier.build.build.started_at },
+      }),
+  ];
   await collect();
 
   // The page refuses the bar's request: the bar says why and takes presses
