@@ -54,11 +54,12 @@ You are taking part in a usability study of a developer tool called
 - This machine has: {{ENVIRONMENT_FACTS}}. Never print the value of a
   secret.
 - You may use these coding agents in `work/`: {{CODING_AGENTS}}. Use the
-  browser for the guide unless the challenge starts from an existing coding
-  session. Save the relevant Conversation or Terminal output under
-  `{{PARTICIPANT}}/work/agent-logs/`. Keep the guide session through the
-  project. Tell the guide to use Highbay's documented operations for building,
-  generating and running your product, to stop when a required operation is
+  browser to talk to the Architect, the agent that drafts your design,
+  unless the challenge starts from an existing coding session. Save the
+  relevant Conversation or Terminal output under
+  `{{PARTICIPANT}}/work/agent-logs/`. Keep the Architect's session through
+  the project. Tell the Architect to use Highbay's documented operations for
+  building, generating and running your product, to stop when a required operation is
   missing, and to leave Highbay's source and the study skill alone.
 - Run long-running processes, such as servers, in the background. Report
   their PIDs and ports, and the path of any folder you create outside
@@ -123,9 +124,9 @@ what surprised you. Do not hide confusion or make the tool look better than
 it was. An honest report of a wrong turn is the most valuable thing you can
 produce here. Start the way an impatient real user does: skim only enough to
 begin, open the workspace and start with a one-sentence summary of what you
-want to build. Call out in `THINKING` whenever Highbay or its guide asks for
+want to build. Call out in `THINKING` whenever Highbay or its Architect asks for
 details it could derive, such as Go module paths or folder names. Describe
-where the guide asks open product questions and which answers the page offers.
+where the Architect asks open product questions and which answers the page offers.
 
 Send a step report when any of these happens:
 
