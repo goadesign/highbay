@@ -50,12 +50,9 @@ func (c *studioCompiler) finishContainerSnapshots(services []evaluatedService) e
 		}
 		service := c.services[declared.ServiceKey]
 		entry.Service = service
-		entry.Declarations = make(map[string]string, len(declared.MethodKeys)+2)
+		entry.Declarations = make(map[string]string, len(declared.MethodKeys)+1)
 		prefix := "Service:" + service.ServiceKey
 		entry.Declarations[prefix] = c.out.Declarations[prefix]
-		if genDecl := c.out.Declarations["ServiceGenerated:"+service.ServiceKey]; genDecl != "" {
-			entry.Declarations["ServiceGenerated:"+service.ServiceKey] = genDecl
-		}
 		for _, name := range declared.MethodKeys {
 			decl := prefix + "/Method:" + name
 			entry.Declarations[decl] = c.out.Declarations[decl]

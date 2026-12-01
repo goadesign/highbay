@@ -120,8 +120,8 @@ func computeStudioChanges(
 	beforeEval, afterEval *designeval.SystemEvaluation,
 	beforeDocs, afterDocs *genhighbay.StudioDesignDocsItem,
 ) []*genhighbay.StudioChangeItem {
-	before := collectStudioDiffEntries(beforeEval, beforeDocs)
-	after := collectStudioDiffEntries(afterEval, afterDocs)
+	before := collectStudioDiffEntries(beforeEval, afterEval, beforeDocs)
+	after := collectStudioDiffEntries(afterEval, beforeEval, afterDocs)
 	changes := []*genhighbay.StudioChangeItem{}
 
 	for id, afterEntry := range after {
@@ -173,7 +173,7 @@ func newStudioChangeItem(entry studioDiffEntry, changeKind string) *genhighbay.S
 // collectStudioDiffEntries indexes every comparable item across C4, Areas,
 // Flows, Decisions, ServiceContracts, Pulse topology, and Design Docs.
 func collectStudioDiffEntries(
-	sysEval *designeval.SystemEvaluation,
+	sysEval, peerEval *designeval.SystemEvaluation,
 	docs *genhighbay.StudioDesignDocsItem,
 ) map[studioDiffKey]studioDiffEntry {
 	out := make(map[studioDiffKey]studioDiffEntry)
@@ -186,7 +186,7 @@ func collectStudioDiffEntries(
 	}
 
 	if sysEval != nil {
-		collectC4ModelDiffEntries(sysEval, put)
+		collectC4ModelDiffEntries(sysEval, peerEval, put)
 		for _, area := range sysEval.Areas {
 			if area == nil || area.Key == "" {
 				continue
@@ -289,7 +289,7 @@ func collectStudioDiffEntries(
 				kind:        "service",
 				key:         sc.ServiceKey,
 				title:       sc.Title,
-				fingerprint: serviceContractDiffFingerprint(sysEval, sc),
+				fingerprint: serviceContractDiffFingerprint(sysEval, peerEval, sc),
 			})
 			methodsByName := make(map[string][]*genhighbay.StudioMethodSummaryItem)
 			var methodNames []string
@@ -440,7 +440,7 @@ func collectStudioDiffEntries(
 // payload/result schema or HTTP/gRPC/MCP transport edits mark the service and
 // its C4 container changed.
 func serviceContractDiffFingerprint(
-	sysEval *designeval.SystemEvaluation,
+	sysEval, peerEval *designeval.SystemEvaluation,
 	sc *genhighbay.StudioServiceContractItem,
 ) string {
 	decls := make(map[string]string)
@@ -450,7 +450,8 @@ func serviceContractDiffFingerprint(
 			decls[prefix] = svcDecl
 		}
 		genKey := "ServiceGenerated:" + sc.ServiceKey
-		if genDecl := sysEval.Declarations[genKey]; genDecl != "" {
+		if genDecl := sysEval.Declarations[genKey]; genDecl != "" &&
+			peerEval != nil && peerEval.Declarations[genKey] != "" {
 			decls[genKey] = genDecl
 		}
 		methodPrefix := prefix + "/Method:"
@@ -515,7 +516,7 @@ func serviceContractDiffFingerprint(
 // (enriched with Structural.Containers and bound ServiceContract digests),
 // Components, and Relationships from ModelJSON via walkC4ModelJSON.
 func collectC4ModelDiffEntries(
-	sysEval *designeval.SystemEvaluation,
+	sysEval, peerEval *designeval.SystemEvaluation,
 	put func(studioDiffEntry),
 ) {
 	if sysEval == nil || strings.TrimSpace(sysEval.ModelJSON) == "" {
@@ -526,7 +527,7 @@ func collectC4ModelDiffEntries(
 		if sc != nil && sc.ContainerKey != nil && *sc.ContainerKey != "" {
 			containerContractFP[*sc.ContainerKey] = append(
 				containerContractFP[*sc.ContainerKey],
-				serviceContractDiffFingerprint(sysEval, sc),
+				serviceContractDiffFingerprint(sysEval, peerEval, sc),
 			)
 		}
 	}

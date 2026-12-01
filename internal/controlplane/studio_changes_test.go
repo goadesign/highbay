@@ -413,6 +413,10 @@ func TestComputeStudioChangesDetectsCompilerDeclarationMultiTransportAndLocation
 		got := indexChangesForTest(computeStudioChanges(beforeGen, afterGen, nil, nil))
 		assert.Equal(t, "changed", got["service:/alpha"])
 		assert.Equal(t, "changed", got["container:sys/alpha"])
+
+		// Mixed stored pre-ServiceGenerated evaluation vs fresh evaluation must not mark unchanged services.
+		assert.Empty(t, computeStudioChanges(base, afterGen, nil, nil))
+		assert.Empty(t, computeStudioChanges(beforeGen, base, nil, nil))
 	})
 
 	t.Run("Person and SoftwareSystem Location External toggle marks both changed", func(t *testing.T) {

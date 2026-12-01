@@ -222,6 +222,8 @@ func ownsGeneratedServicePath(rel string, info studioServicePkg) bool {
 			strings.HasPrefix(rest, "views/") ||
 			strings.HasPrefix(rest, "toolsets/") ||
 			strings.HasPrefix(rest, "agents/") ||
+			strings.HasPrefix(rest, "prompts/") ||
+			strings.HasPrefix(rest, "completions/") ||
 			strings.HasPrefix(rest, "registry/") {
 			return true
 		}

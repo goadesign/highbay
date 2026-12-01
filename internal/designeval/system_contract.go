@@ -387,6 +387,12 @@ func sameServiceSliceInputs(
 	if !jsonValueEqual(beforeContract, afterContract) {
 		return false
 	}
+	genKey := "ServiceGenerated:" + afterContract.ServiceKey
+	beforeGen := before.Declarations[genKey]
+	afterGen := after.Declarations[genKey]
+	if beforeGen != "" && afterGen != "" && beforeGen != afterGen {
+		return false
+	}
 	if afterKey != "" && !sameContainerCalls(before.Structural.Calls, after.Structural.Calls, afterKey) {
 		return false
 	}
