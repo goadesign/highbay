@@ -531,9 +531,12 @@ as the slice's proof and marks the slice `checked`. A check that starts with
 uncommitted files can pass, but records nothing until the Builder commits and
 checks again. When a Builder's slice is checked and another slice waits, the
 same Builder receives it and reads its assignment again to switch branches.
-When every slice is checked, Highbay merges the checked slice commits onto the
-current base commit and moves `highbay/build-<n>` to the result, the assembled
-commit; the Builder of the first slot then verifies it.
+A failed check sets the slice to `needs_changes` with its findings. When the
+last slice passes, Highbay merges the checked slice commits onto the current
+base commit and moves `highbay/build-<n>` to the result, the assembled commit,
+before it saves that slice as checked; when the merge fails, the slice stays
+`active` and its next check retries. The Builder of the first slot then
+verifies the assembled commit.
 
 A Builder that needs a new runtime library calls `update_dependencies`. Highbay
 checks that the new `go.mod` and `go.sum` keep the agreed design, the

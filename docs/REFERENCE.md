@@ -1280,10 +1280,10 @@ When the evaluated design is a system's, Highbay also evaluates the design of
 the project commit the draft started from, the baseline the
 [agreement check](#confirm_intent) compares against (a commit whose design
 does not compile leaves no baseline and refuses nothing), and sets
-`skeptic_status` to `pending`. When the saved revision's evaluation succeeded
-with no diagnostic, Highbay starts the Skeptic; otherwise `skeptic_status`
-stays `pending` until a later revision clears every diagnostic (see
-[`submit_design_review`](#submit_design_review)).
+`skeptic_status` to `pending`. When the saved revision's evaluation reports
+no diagnostic that blocks agreement, Highbay starts the Skeptic; otherwise
+`skeptic_status` stays `pending` until a later revision clears those
+diagnostics (see [`submit_design_review`](#submit_design_review)).
 
 | Refusal | When |
 | --- | --- |
@@ -1578,14 +1578,15 @@ read), `findings`. **Output:** `SubmitDesignReviewResult` (`change_id`,
 `revise_change` with a structural change, set `skeptic_status` to `pending`.
 Highbay decides whether to start the Skeptic only when one of them saves the
 revision, and only for the project owner's team. When that revision's
-evaluation succeeded with no diagnostic (and at least one flow is finished,
-when it has flows), Highbay starts the Skeptic, with the saved choice or an
+evaluation reports no diagnostic that blocks agreement (and at least one
+flow is finished, when it has flows), Highbay starts the Skeptic, with the saved choice or an
 installed agent of another family than the Architect's when one exists, and
 sets `running`; if it cannot start one, it sets `did_not_run`. When the
-evaluation has any diagnostic at that moment, including one the
-[agreement gate](#agreement-gate) does not count, nothing starts the
-Skeptic later: `skeptic_status` stays `pending` until a later revision, and
-the gate reports `skeptic_running`, which only `waive_skeptic` clears. The Skeptic works in a private folder outside the
+evaluation has a diagnostic that blocks agreement at that moment, nothing
+starts the Skeptic later: `skeptic_status` stays `pending` until a later
+revision. Findings the [agreement gate](#agreement-gate) does not count,
+such as `unresolved_key` on an unfinished flow, do not keep it from
+starting. The Skeptic works in a private folder outside the
 repository and may only read: its tools are `list_changes`, `get_change`,
 `get_story_refresh`, `get_studio_snapshot`, `preview_architecture`, `diff`,
 the Golden Path and `submit_design_review`.
@@ -2032,7 +2033,9 @@ output with [`read_check_output`](#read_check_output). When the message says
    `services/<service_key>/design/`, `services/<service_key>/cmd/<service_key>/main.go`,
    `*_gen.go` files, generated internal client packages or Go module files.
    The message names the paths and how to restore them. A failed check
-   leaves the slice `active` and becomes its `findings`.
+   sets the slice to `needs_changes` with its `findings`; a later passing
+   check of uncommitted files clears them and returns the slice to
+   `active` without sealing it.
 6. A passing check of a clean slice branch that descends from the current
    base marks the slice `checked` at that commit (`slice_commit`). A passing
    check with uncommitted files records nothing: the message asks the
@@ -2043,8 +2046,9 @@ output with [`read_check_output`](#read_check_output). When the message says
    [assignment](#list_builder_assignments-and-get_builder_assignment)). The
    message then says `Verified slice <service> at <commit> and assembled
    candidate commit <commit> on highbay/build-<n>.`; otherwise it says the
-   slice waits for its siblings. When the assembly fails, the call fails and
-   the build stops progressing (see [Slices](#studio-builds)). When a queued slice is waiting, the
+   slice waits for its siblings. Highbay assembles before it saves the
+   last slice as checked, so when the assembly fails the call fails, the
+   slice stays `active`, and calling `check_project` again retries it. When a queued slice is waiting, the
    message names it and asks the Builder to call `get_builder_assignment`.
 
 The project retains downloaded modules and toolchains in its private
@@ -2061,6 +2065,7 @@ cleanup never removes the retained directory. Projects keep separate caches.
 | Refusal | When |
 | --- | --- |
 | `no_build` (`409`), `assignment_unread` (`409`), `copy_off_branch` (`409`), `working_folder_missing` (`409`), `working_copy_busy` (`409`) | As for `generate_code`. |
+| `conflict` (`409`) | On a system's build: every slice assigned to this Builder's slot is already verified at the current base generation (wait for the sibling slices and the tests, then call `verify_change`); for `update_dependencies`, also when the open build or the shared base changed while dependencies were resolved (read the current assignment, then retry). |
 | `unprocessable` (`422`) | The Builder's working folder has no Go module. |
 | `unavailable` (`503`) | `docker` is missing, the engine does not answer or is not local, or the image cannot be pulled. Start Docker and call again: the server looks Docker up on every call. An engine other than the default needs `DOCKER_HOST` or the Docker context in the server's environment. |
 | An error naming a path or a container | The files changed while they were copied, or a container's removal could not be confirmed (`docker rm -f <name>`). The server checks again at every stop and start. |
@@ -2712,16 +2717,17 @@ slice moves onto the latest one.
 **Slices.** Each affected service has one slice, worked on its own branch
 `highbay/build-<n>-<service_key>`, which starts at the current base commit.
 Highbay hands slices out in service-key order. A slice is `active` while a
-Builder owns it, `queued` while it waits for one, and `checked` once a
+Builder owns it, `queued` while it waits for one, `needs_changes` after its
+last check failed, and `checked` once a
 [`check_project`](#check_project-on-a-slice) of its committed branch passed.
 When a Builder's slice is checked, its next queued slice becomes active on
 the same Builder, which calls `get_builder_assignment` to switch to it. When
 every slice is checked, Highbay merges them onto the base commit into the
 *assembled commit* on `highbay/build-<n>`, which the first Builder verifies
-with [`verify_change`](#verify_change). When assembling the checked slices
-fails, the build stops progressing: the Builders can change nothing more
-and verification is refused. The user stops the build (**Stop the build**) or
-builds the change again to start over.
+with [`verify_change`](#verify_change). Highbay assembles before it saves
+the last slice as checked, so when assembling fails, for example because
+of a Git error, that slice stays `active` and its Builder's next
+`check_project` retries the assembly.
 
 <a id="studio-repair"></a>
 
@@ -3035,7 +3041,7 @@ Each entry of `slices` (`BuilderSliceProgressItem`) has:
 | Field | Meaning |
 | --- | --- |
 | `service_key` | The service under `services/<service_key>/`. |
-| `state` | `active` (a Builder owns it), `queued` (it waits for a Builder) or `checked` (its committed branch passed `check_project`). |
+| `state` | `active` (a Builder owns it), `queued` (it waits for a Builder), `needs_changes` (its last check failed; `findings` says why) or `checked` (its committed branch passed `check_project`). |
 | `worker_handle`, `branch` | The Builder that owns or finished it, and its branch `highbay/build-<n>-<service_key>`. |
 | `base_generation` | The base commit generation the slice is on. |
 | `slice_commit` | The checked commit, when `checked`. |
@@ -3730,8 +3736,8 @@ the adopted revision**; **Keep it** cancels).
 
 While the build runs, the stage notice counts the slices (`N of M services
 built and checked`), and **Flows** and **System (C4)** badge each service with
-its slice state: `Queued`, `Building` (also after a failed check),
-`Builder needs you` or `Checked`. When the Tester's tests need changes, the page reads
+its slice state: `Queued`, `Building`, `Builder needs you`, `1 finding` or
+`N findings` after a failed check, or `Checked`. When the Tester's tests need changes, the page reads
 [`get_test_findings`](#get_test_findings) and lists them under `What the
 check of the Tester's tests found`.
 

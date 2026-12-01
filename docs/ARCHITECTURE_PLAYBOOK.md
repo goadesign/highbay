@@ -149,7 +149,7 @@ The project's team has four roles. Each name below is followed by the role's
 name on the wire, which tool policies and records use:
 
 - **The Architect** (`guide`) is the agent the user talks to. Working in its `.highbay-draft` copy inside the project folder (never in the project folder itself), it writes the four design parts, evaluates the draft with `refresh_story`, and proposes and revises Change Cards. It declares each open choice as a **Decision** on a flow or step, with options that state their structural changes.
-- **The Skeptic** (`skeptic`) is an independent, read-only reviewer. Highbay starts it when the Architect proposes or revises a change whose evaluation succeeded with no diagnostic and, when the Story has flows, at least one finished flow. It prefers a different coding-agent family from the Architect's, works in a private folder outside the project, reads the evaluated design with `get_studio_snapshot`, and records its findings with `submit_design_review`. The Studio calls these findings **review notes**. Its instructions and tool permissions make it read-only; like every agent, it runs as the user and is not sandboxed.
+- **The Skeptic** (`skeptic`) is an independent, read-only reviewer. Highbay starts it when the Architect proposes or revises a change whose evaluation reports no diagnostic that blocks agreement and, when the Story has flows, at least one finished flow. It prefers a different coding-agent family from the Architect's, works in a private folder outside the project, reads the evaluated design with `get_studio_snapshot`, and records its findings with `submit_design_review`. The Studio calls these findings **review notes**. Its instructions and tool permissions make it read-only; like every agent, it runs as the user and is not sandboxed.
 - **The Builders** (`builder`) write the hand-written code of the services a build changes. Each Builder works on one service at a time, a **slice**, on the branch `highbay/build-<n>-<service_key>`. A build has 0 to 4 Builders.
 - **The Tester** (`test_writer`) writes one scenario test per finished flow in the `eval/` module, in its own working copy.
 
@@ -467,12 +467,16 @@ other packages (not those under `services/`, `eval/`, `design/`, `diagram/`,
 guard for that service, and checks that the slice changed only the paths it
 owns. A check that passes on a clean commit records that commit as the
 slice's proof and marks the slice `checked`; a check of uncommitted files
-passes without sealing anything. When the slice is checked and another slice
-is queued, the same Builder receives it. When every slice is checked, the
-control plane merges the checked slice commits onto the current base commit
-and moves `highbay/build-<n>` to the result, the **assembled commit**, with a
-check that the branch did not move meanwhile. The Builder of the first slot
-then calls `verify_change` with that commit.
+passes without sealing anything and clears earlier findings. A failed check
+sets the slice to `needs_changes` with its findings. When the slice is checked
+and another slice is queued, the same Builder receives it. When the last slice
+passes, the control plane merges the checked slice commits onto the current
+base commit outside its lock, then, under the lock and only while the build is
+still open with the same base and slice commits, moves `highbay/build-<n>` to
+the result, the **assembled commit**, with a check that the branch did not move
+meanwhile. It saves that slice as checked only after the move, so a failed
+merge or move saves nothing and the slice's next `check_project` retries. The
+Builder of the first slot then calls `verify_change` with that commit.
 
 **Base advances.** When a Builder adds a runtime library with
 `update_dependencies`, the check helper returns the proposed root manifests

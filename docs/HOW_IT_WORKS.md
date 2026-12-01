@@ -320,8 +320,9 @@ now stands, with a note saying what it changed and why.
 
 ### The Skeptic reviews
 
-When a revision holds a complete draft (it evaluates with no finding and has
-at least one finished flow), Highbay starts the Skeptic, and the status line
+When a revision holds a complete draft (its evaluation reports no finding
+that blocks agreement, and it has at least one finished flow), Highbay starts
+the Skeptic, and the status line
 says **Skeptic reviewing…** once nothing else blocks agreement. If Highbay
 cannot start the Skeptic, it records that the review did not run, and
 agreement does not wait for it. By default, when more than one coding agent
