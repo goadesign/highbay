@@ -1130,7 +1130,7 @@ sends `analysis`:
 | --- | --- |
 | `summary` | The change in plain words. |
 | `ambiguities` | The questions only the user can answer, each a one-sentence `question` with at least two distinct one-line `options`, an optional `explanation` of what the decision controls and its tradeoffs (at most 600 characters, shown when the user asks for more), and an optional `draft_option` (the exact string in `options` that the evaluated draft design, Story, examples and preserved behaviors already implement when the choice changes them; omitted when every option fits the current draft); empty when nothing is open. |
-| `examples` | At least one concrete example: `scenario`, `input_summary`, `expected_outcome`, and `verification_kind` (`deterministic` or `model_judged`). `verification_kind` is a saved label for people and the test writer. Verification runs the scenarios of the selected suite, the tests Highbay accepted for the build or, with stored [verification settings](#highbay-verification-and-highbay-promotion), the operator's evaluator; the label does not select how or whether one runs. |
+| `examples` | Concrete examples (`scenario`, `input_summary`, `expected_outcome`, and `verification_kind`: `deterministic` or `model_judged`). Pre-Studio cards require at least one card-level example; Studio 4-layer cards (backed by a `design/stories` evaluation) may pass an empty list (`[]`) when acceptance examples live on Story flows (`required_tests[].example_ids`). `verification_kind` is a saved label for people and the test writer. Verification runs the scenarios of the selected suite, the tests Highbay accepted for the build or, with stored [verification settings](#highbay-verification-and-highbay-promotion), the operator's evaluator; the label does not select how or whether one runs. |
 | `preserved_behaviors` | The behaviors the change must keep, possibly none. |
 
 Highbay numbers the questions `<change_id>-ambiguity-NN` and the examples
@@ -1221,7 +1221,9 @@ The user's **Agree**, **Save agreement**, and **Use the new plan** actions on
 the views page. It
 confirms a waiting card, refines an agreed card, or adopts the proposed
 revision named by `request_revision`. `answers` maps every open question's
-`id` to exactly one of its `options`, character for character. Adopting makes
+`id` to exactly one of its `options`, character for character. `examples`
+requires at least one entry on pre-Studio cards and may be `[]` on Studio
+4-layer cards whose examples live on Story flows. Adopting makes
 the proposed revision the agreed one, records the user in `confirmed_by`, and
 carries over no approval. Changed answers or examples give the card another
 `request_revision` and clear its approval; a submission that changes nothing
@@ -2431,7 +2433,9 @@ when the open build was dropped), `copy_off_branch` (`409`),
 stated**). **Output:** `TestWriterAssignmentItem`.
 
 Each statement has `scenario` (the exact declared test name), `question_ids`
-(from the assignment's `answers[].id`), `example_ids` (from `examples[].id`),
+(from the assignment's `answers[].id`), `example_ids` (from the assignment's
+card-level `examples[].id` or, on Studio 4-layer builds, flow-owned example IDs
+declared on that statement's own Story scenario in `required_tests[].example_ids`),
 and `explanation` (what the writer says its interaction or assertion exercises).
 Both ID arrays are required, and at least one must name a requirement. One
 scenario has one statement; a requirement may be named by several scenarios.
