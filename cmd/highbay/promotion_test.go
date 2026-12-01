@@ -267,7 +267,7 @@ var _ = Service("orders", func() {
 	require.NotNil(t, got.UnverifiedApproval)
 	assert.Equal(t, approved.Approval, got.UnverifiedApproval.Approval)
 	assert.Contains(t, got.UnverifiedApproval.Reason, "because the release binaries could not be read")
-	assert.Contains(t, got.UnverifiedApproval.Reason, "Check current approval")
+	assert.Contains(t, got.UnverifiedApproval.Reason, "Check again in Verification evidence")
 	assert.NotContains(t, got.UnverifiedApproval.Reason, release)
 
 	require.NoError(t, os.RemoveAll(filepath.Join(release, commit)))
@@ -283,7 +283,7 @@ var _ = Service("orders", func() {
 		ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: commit, ReportDigest: report.digest,
 	})
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "publish the binaries the run built, whose folder the run's Proof view shows, into the release folder that the promotion settings name, in a folder named after the commit, or remove the promotion settings")
+	assert.Contains(t, err.Error(), "publish the binaries the run built, whose folder the run's Verification evidence shows, into the release folder that the promotion settings name, in a folder named after the commit, or remove the promotion settings")
 	assert.NotContains(t, err.Error(), "/")
 	assert.NotContains(t, err.Error(), release)
 }

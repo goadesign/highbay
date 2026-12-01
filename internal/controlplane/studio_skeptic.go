@@ -517,11 +517,17 @@ func cloneSingleSkepticFinding(in *genhighbay.SkepticFindingItem) *genhighbay.Sk
 	return &cp
 }
 
-// isCompleteStudioDraft reports whether sysEval represents a complete 4-layer
+// isCompleteStudioDraft reports whether sysEval represents a complete System
 // Studio draft eligible to trigger an independent Skeptic pass (succeeded with
-// zero diagnostics and, when Flows exist, at least one complete Flow).
+// zero non-exempt diagnostics and, when Flows exist, at least one complete Flow).
 func isCompleteStudioDraft(sysEval *designeval.SystemEvaluation) bool {
-	if sysEval == nil || sysEval.Outcome != designeval.OutcomeSucceeded || len(sysEval.Diagnostics) > 0 {
+	if sysEval == nil {
+		return false
+	}
+	if sysEval.Outcome != designeval.OutcomeSucceeded && sysEval.Outcome != designeval.OutcomeSucceededWithDiagnostics {
+		return false
+	}
+	if hasNonExemptStudioDiagnostics(sysEval) {
 		return false
 	}
 	if len(sysEval.Flows) == 0 {

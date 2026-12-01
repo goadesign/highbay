@@ -119,9 +119,21 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 	var dirtyErr *goa.ServiceError
 	require.ErrorAs(t, err, &dirtyErr)
 	assert.Equal(t, "dirty_worktree", dirtyErr.GoaErrorName())
+	assert.Contains(t, dirtyErr.Error(), "before writing diagram/layout.json:")
 
-	// Restoring the tracked file permits WriteBaselineLayout to write diagram/layout.json.
+	// Restoring the tracked file while an in-progress Git merge exists still
+	// refuses WriteBaselineLayout with dirty_worktree rather than an undeclared error.
 	require.NoError(t, os.WriteFile(readmePath, origGoMod, 0o600))
+	mergeHeadPath := strings.TrimSpace(productionBuildGit(t, repoDir, "rev-parse", "--path-format=absolute", "--git-path", "MERGE_HEAD"))
+	require.NoError(t, os.WriteFile(mergeHeadPath, []byte(*snap.HeadCommit+"\n"), 0o600))
+	_, err = cp.WriteBaselineLayout(userCtx)
+	var inProgressErr *goa.ServiceError
+	require.ErrorAs(t, err, &inProgressErr)
+	assert.Equal(t, "dirty_worktree", inProgressErr.GoaErrorName())
+	assert.Contains(t, inProgressErr.Error(), "before writing diagram/layout.json.")
+	require.NoError(t, os.Remove(mergeHeadPath))
+
+	// With tracked files clean and no Git operation active, WriteBaselineLayout writes diagram/layout.json.
 	written, err := cp.WriteBaselineLayout(userCtx)
 	require.NoError(t, err)
 	assert.Equal(t, "diagram/layout.json", written.Path)

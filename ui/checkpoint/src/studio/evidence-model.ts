@@ -112,12 +112,19 @@ export function runsOf(subject: StudioSubject): readonly VerificationStatusResul
 }
 
 // mayChangeOnRead reports whether reading the evidence again may change what
-// the sheet offers for a passed build not yet approved: its run's review is
-// not loaded, or the approval it reports is blocked, unverified, or just
-// recorded. The page reads the review again; the sheet cannot.
+// the sheet offers for a change not yet covered by a verified approval: a saved
+// approval could not be verified on this read, or a passed build's review is
+// not loaded, blocked, unverified, or just recorded. The page reads the subject
+// again; the sheet cannot.
 export function mayChangeOnRead(subject: StudioSubject): boolean {
+  if (coveringApproval(subject) !== undefined) {
+    return false;
+  }
+  if (subject.change?.unverified_approval != null) {
+    return true;
+  }
   const taking = agreedBuild(subject)?.taking;
-  if (taking?.state !== "passed" || coveringApproval(subject) !== undefined) {
+  if (taking?.state !== "passed") {
     return false;
   }
   const review = subject.workspace?.verification ?? null;

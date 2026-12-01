@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -624,6 +625,66 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 			badBuild := codecOpenBuild()
 			badBuild.Stories = badStories
 			require.ErrorContains(t, validateOpenBuild(badBuild), tc.want)
+		})
+	}
+}
+
+// TestValidateStudioOpenBuildSliceInvariants verifies the persisted slice state
+// invariants enforced when loading or saving a System Studio buildFile.
+func TestValidateStudioOpenBuildSliceInvariants(t *testing.T) {
+	commit := strings.Repeat("a", 40)
+	tree := strings.Repeat("b", 40)
+	baseBuild := func(sl sliceAssignment) buildFile {
+		b := codecOpenBuild()
+		b.StudioBuild = true
+		b.AttemptID = "attempt-1"
+		b.Answers = []*genhighbay.ConfirmedAnswer{}
+		b.Examples = []*genhighbay.ExampleItem{}
+		b.PreservedBehaviors = []string{}
+		b.BaseGeneration = 0
+		b.BaseCommits = map[int]string{0: commit}
+		b.WorkerSlots = []savedBuilderWorkerSlot{{Slot: 0, Handle: "builder-1"}}
+		b.Slices = []sliceAssignment{sl}
+		return b
+	}
+
+	for _, tc := range []struct {
+		name string
+		sl   sliceAssignment
+		want string
+	}{
+		{
+			name: "valid_needs_changes",
+			sl:   sliceAssignment{ServiceKey: "alpha", State: "needs_changes", WorkerSlot: 0, FindingCount: 1, Findings: []string{"test failed"}},
+		},
+		{
+			name: "needs_changes_without_findings_rejected",
+			sl:   sliceAssignment{ServiceKey: "alpha", State: "needs_changes", WorkerSlot: 0, FindingCount: 0},
+			want: "needs_changes slice requires assigned worker_slot, empty checked commit, and nonempty findings",
+		},
+		{
+			name: "needs_changes_with_slice_commit_rejected",
+			sl:   sliceAssignment{ServiceKey: "alpha", State: "needs_changes", WorkerSlot: 0, SliceCommit: commit, FindingCount: 1, Findings: []string{"err"}},
+			want: "needs_changes slice requires assigned worker_slot, empty checked commit, and nonempty findings",
+		},
+		{
+			name: "active_with_findings_rejected",
+			sl:   sliceAssignment{ServiceKey: "alpha", State: "active", WorkerSlot: 0, FindingCount: 1, Findings: []string{"stale"}},
+			want: "active slice requires assigned worker_slot, empty checked commit, and zero findings",
+		},
+		{
+			name: "checked_with_findings_rejected",
+			sl:   sliceAssignment{ServiceKey: "alpha", State: "checked", WorkerSlot: 0, SliceCommit: commit, TreeDigest: tree, ProofDigest: "p", FindingCount: 1, Findings: []string{"stale"}},
+			want: "checked slice requires valid slice_commit, tree_digest, proof_digest, and zero findings",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := validateOpenBuild(baseBuild(tc.sl))
+			if tc.want == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.ErrorContains(t, err, tc.want)
 		})
 	}
 }

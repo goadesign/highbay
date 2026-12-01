@@ -466,7 +466,7 @@ func (c *ControlPlane) StartTeamAgents(ctx context.Context, p *genhighbay.StartT
 	result, err := team.StartAgents(ctx, p.Choices)
 	var policy *TeamPolicyRefusal
 	if errors.As(err, &policy) {
-		return nil, genhighbay.MakeUnprocessable(errors.New(policy.Step("then choose Start workers again.")))
+		return nil, genhighbay.MakeUnprocessable(errors.New(policy.Step("then choose Start the agents again.")))
 	}
 	return result, err
 }
