@@ -194,17 +194,14 @@ func IsCommitID(commit string) bool {
 // the CP4 report bound to everything that was tested. The report is also
 // written to ReportDir as <digest>.json.
 //
-// Both builds compile offline through candidate: they download nothing
-// (GOPROXY=off, -mod=readonly) and use the toolchain and module cache
-// prepareBuild resolved. A build is an ordinary process of the user, so a
-// committed link or replace directive that leaves the checkout reads the
-// user's files; the suite's module may replace sibling modules in its own
-// checkout. Run refuses a WorkDir that already has contents. The suite is
-// checked out only after the candidate is built. Workspace settings and
-// workspace package-loading output are discarded because they may contain
-// operator secrets. Checkout, standalone dependency and toolchain operations,
-// and evaluator protocol diagnostics stay in private evidence files; outward
-// errors name those files without quoting their output.
+// Both builds compile offline (GOPROXY=off, -mod=readonly, GOWORK=off) with
+// the dependencies and toolchain prepareBuild resolves for each module. A
+// module can replace dependencies with siblings in its checkout. Go builds
+// are ordinary processes of the user, so a committed link or replace can
+// also read files outside the checkout. Run requires an empty work directory
+// and checks out the suite after building the candidate. Checkout, dependency
+// download, toolchain lookup and evaluator protocol diagnostics stay in
+// private evidence files. Errors name the files without quoting their output.
 // Compiler failures retain bounded build-output excerpts.
 //
 // Run starts its builds, the suite and the candidates the suite runs in the

@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestModuleDownloadKeepsDiagnosticsPrivate retains standalone/written download
+// TestModuleDownloadKeepsDiagnosticsPrivate retains candidate and suite download
 // evidence while returning only a static failure, status and private filename.
 func TestModuleDownloadKeepsDiagnosticsPrivate(t *testing.T) {
 	const user = "FAKE_PROXY_USER_300"
