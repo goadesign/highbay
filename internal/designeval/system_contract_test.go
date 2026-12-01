@@ -30,7 +30,7 @@ func TestSystemContractPathClassification(t *testing.T) {
 		{"docs/design/index.md", true},
 		{"docs/design/intake.md", true},
 		{"docs/design/decisions/rollback_gate.md", true},
-		{"docs/design.md", true},
+		{"docs/design.md", false},
 		{"diagram/design.json", false},
 		{"diagram/layout.json", false},
 		{"diagram/arch.svg", false},

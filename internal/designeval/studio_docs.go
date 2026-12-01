@@ -30,17 +30,13 @@ func (c *studioCompiler) bindDocs(authored map[string]string) {
 	for _, service := range c.out.ServiceContracts {
 		service.DocFile = optionalStudioText(parsed.ServiceDocs[service.ServiceKey])
 	}
-	legacy := true
 	for path, content := range authored {
 		if !strings.HasSuffix(path, ".go") {
 			continue
 		}
 		doc.SourceFiles[path] = content
-		if strings.HasPrefix(path, "services/") || strings.HasPrefix(path, "diagram/") {
-			legacy = false
-		}
 	}
-	for _, entry := range designdoc.Validate(parsed, c.docSymbols(), legacy) {
+	for _, entry := range designdoc.Validate(parsed, c.docSymbols()) {
 		item := &genhighbay.StudioDesignDiagnosticItem{
 			Code: entry.Code, TargetKey: optionalStudioText(entry.TargetKey),
 			File: optionalStudioText(entry.File), Message: entry.Message,
