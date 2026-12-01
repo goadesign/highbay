@@ -1013,11 +1013,22 @@ func TestCP1WorkspaceDesignSourceProvenanceAcrossProposeReviseAndReopen(t *testi
 	assert.Equal(t, finalPreview, reopened, "saved architecture survives restart with both folders still changed")
 }
 
-// Generate returns a single stub generated Go source file for g.pkg.
-func (g *fakeInitGenerator) Generate(_ context.Context, _ map[string]string) (map[string][]byte, error) {
-	return map[string][]byte{
+// Generate returns stub API sources and, for a Studio system, its implementation package.
+func (g *fakeInitGenerator) Generate(_ context.Context, files map[string]string) (map[string][]byte, error) {
+	sources := map[string][]byte{
 		"gen/" + g.pkg + "/service.go": []byte("package " + g.pkg + "\n"),
-	}, nil
+	}
+	if _, studio := files["diagram/model/model.go"]; studio {
+		sources["services/"+g.pkg+"/dependencies_gen.go"] = []byte("package " + g.pkg + "\n\ntype Dependencies struct{}\n")
+	}
+	return sources, nil
+}
+
+// GenerateSystemSuite returns a stub file for the adjacent evaluator module.
+func (g *fakeInitGenerator) GenerateSystemSuite(
+	ctx context.Context, _, _ *os.Root, files map[string]string, _ string,
+) (map[string][]byte, error) {
+	return g.Generate(ctx, files)
 }
 
 // Close satisfies scaffold.Generator.

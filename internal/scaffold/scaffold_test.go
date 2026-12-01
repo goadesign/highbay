@@ -210,7 +210,12 @@ func TestInitLeavesNothingWhenAStepFails(t *testing.T) {
 	full, err := os.ReadFile(step.Log)
 	require.NoError(t, err, "the failed step's log is kept")
 	assert.Len(t, full, 5000+len("internal/service/service.go:3: boom"))
-	assert.Equal(t, [][]string{{"go", "mod", "tidy"}, {"go", "mod", "tidy"}, step.Args}, ran)
+	assert.Equal(t, [][]string{
+		{"go", "mod", "tidy"},
+		{"go", "get", "github.com/goadesign/highbay@" + published},
+		{"go", "mod", "tidy"},
+		step.Args,
+	}, ran)
 	assertOnly(t, parent)
 }
 
@@ -271,70 +276,34 @@ func TestInitStopsAndCleansUpWhenCanceled(t *testing.T) {
 	assertOnly(t, parent)
 }
 
-// TestInitWritesABlankProjectByDefault checks what Init writes when Example is
-// not set: a service with no methods and no agent, a Story file that declares
-// no Story, a command that takes only -listen, and a test module whose one
-// scenario starts the program and whose live hooks refuse. Nothing of the
-// worked example is written. The Go command and the generator are stand-ins;
-// the generator writes no guide for coding agents, as goa-ai writes none for
-// a design without an agent.
+// TestInitWritesABlankProjectByDefault checks the template inputs sent to the
+// compiler and the paths the first commit stages. The real launcher and suite
+// run in TestInitCreatesAProjectWhoseSuitePasses.
 func TestInitWritesABlankProjectByDefault(t *testing.T) {
-	parent := t.TempDir()
-	dir := filepath.Join(parent, "bakery")
+	dir := filepath.Join(t.TempDir(), "bakery")
 	run := func(_ context.Context, dir, _ string, args ...string) error { return fakeGo(dir, args) }
 	gen := &fakeGenerator{pkgs: []string{"bakery"}}
-	name, err := Init(t.Context(), Options{Dir: dir, WorkDir: t.TempDir(), Module: "example.com/bakery", HighbayVersion: published}, run, gen)
+	name, err := Init(t.Context(), Options{
+		Dir: dir, WorkDir: t.TempDir(), Module: "example.com/bakery", HighbayVersion: published,
+	}, run, gen)
 	require.NoError(t, err)
 	assert.Equal(t, "bakery", name)
-	require.Len(t, gen.inputs, 2, "one generation per module")
-	assert.Equal(t, []string{"design/design.go", "design/model.go", "design/story.go", "go.mod", "go.sum"}, slices.Sorted(maps.Keys(gen.inputs[0])))
+	require.Len(t, gen.inputs, 2)
 	assert.Equal(t, []string{
-		"acceptance/acceptance.go", "design/design.go", "design/story_tests.go", "go.mod", "go.sum",
-	}, slices.Sorted(maps.Keys(gen.inputs[1])), "the test module is generated with its acceptance package and Story table")
+		"design/design.go", "design/stories/story.go", "diagram/model/model.go", "go.mod", "go.sum",
+		"services/bakery/design/design.go",
+	}, slices.Sorted(maps.Keys(gen.inputs[0])))
+	assert.Equal(t, []string{
+		"acceptance/acceptance.go", "design/design.go", "go.mod", "go.sum",
+	}, slices.Sorted(maps.Keys(gen.inputs[1])))
+	assert.Equal(t, "example.com/bakery", gen.suiteParent)
+	assert.Contains(t, gen.inputs[1]["go.mod"], "replace example.com/bakery => ..")
+	assert.Contains(t, gen.inputs[1]["design/design.go"], `_ "example.com/bakery/design"`)
+	assert.Equal(t, []string{"starts_and_listens"}, scenarioNames(gen.inputs[1]["design/design.go"]))
+	assert.NotContains(t, gen.inputs[0]["services/bakery/design/design.go"], "Method(")
 	assertOnly(t, dir, FirstCommitPaths(false)...)
 	assertOnly(t, filepath.Join(dir, "eval"), "go.mod", "go.sum", "design", "gen", "acceptance")
 	assertReadmeStagesTheProject(t, dir)
-
-	read := func(rel string) string {
-		raw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel)))
-		require.NoError(t, err)
-		assert.NotContains(t, string(raw), "[[", "%s: every template field is rendered", rel)
-		return string(raw)
-	}
-	design := read("design/design.go")
-	assert.Contains(t, design, `Service("bakery"`)
-	for _, absent := range []string{"Method(", "Agent(", "Toolset(", "Security("} {
-		assert.NotContains(t, design, absent, "the blank service declares nothing to call")
-	}
-	main := read("cmd/bakery/main.go")
-	assert.Equal(t, 1, strings.Count(main, "flag.String("), "the command takes only -listen")
-	assert.Contains(t, main, `flag.String("listen"`)
-	assert.NotContains(t, main, "example.com/bakery/", "the command imports no project package yet")
-	evalDesign := read("eval/design/design.go")
-	assert.Equal(t, []string{"starts_and_listens"}, scenarioNames(evalDesign))
-	acceptance := read("eval/acceptance/acceptance.go")
-	assert.Contains(t, acceptance, "func (h *Hooks) StartsAndListens(ctx context.Context) (res eval.Result, err error)")
-	assert.Contains(t, acceptance, `Args:     []string{"-listen", loopback.String() + ":0"},`,
-		"the scenario starts the program with -listen alone and lets it choose the port")
-	assert.Contains(t, acceptance, `var loopback = netip.MustParseAddr("127.0.0.1")`)
-	assert.Contains(t, main, `fmt.Println("listening on", ln.Addr())`, "the program reports the address it bound, which the scenario dials")
-	assert.Less(t, strings.Index(main, "net.Listen("), strings.Index(main, `fmt.Println("listening on"`), "only after binding it")
-	for _, refuses := range []string{
-		"func Live(context.Context, candidate.Artifact, string, model.Provider) (suite.LiveTarget, error) {\n\treturn suite.LiveTarget{}, errNoPrompt\n}",
-		"func LiveThroughGateway(context.Context, candidate.Artifact, string, string) (suite.LiveTarget, error) {\n\treturn suite.LiveTarget{}, errNoPrompt\n}",
-	} {
-		assert.Contains(t, acceptance, refuses, "a service that calls no model has no live copy")
-	}
-	readme := read("README.md")
-	assert.Contains(t, readme, "`starts_and_listens`", "the README names the one scenario")
-	assert.Contains(t, readme, "-suite-command ./gen/cmd/bakery-evals")
-	first := between(t, readme, "## Next steps", "For each change:")
-	assertInOrder(t, first, "git commit -m", "\nhighbay\n```", "views page")
-	for _, f := range []string{design, read("design/model.go"), read("design/story.go"), main, evalDesign, acceptance, readme} {
-		for _, example := range []string{"price", "Price", "helper", "catalog", "cookie", "model-gateway", "override_prompt"} {
-			assert.NotContains(t, f, example, "the blank project holds nothing of the worked example")
-		}
-	}
 }
 
 func TestInitWritesTheProjectWithTheServiceName(t *testing.T) {
@@ -444,7 +413,7 @@ func TestInitImportsThePackageGoaGenerated(t *testing.T) {
 	assert.Contains(t, string(design), `Service("errors"`, "the DSL keeps the service name")
 }
 
-func TestInitRequiresExactlyOneGeneratedService(t *testing.T) {
+func TestInitRequiresExactlyOneLegacyGeneratedService(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		pkgs    []string
@@ -458,7 +427,7 @@ func TestInitRequiresExactlyOneGeneratedService(t *testing.T) {
 			run := func(_ context.Context, moduleDir, _ string, args ...string) error {
 				return fakeGo(moduleDir, args)
 			}
-			_, err := Init(t.Context(), Options{Dir: filepath.Join(parent, "shop"), WorkDir: t.TempDir(), Module: "example.com/shop", HighbayVersion: published}, run, &fakeGenerator{pkgs: tc.pkgs})
+			_, err := Init(t.Context(), Options{Dir: filepath.Join(parent, "shop"), WorkDir: t.TempDir(), Module: "example.com/shop", HighbayVersion: published, Example: true}, run, &fakeGenerator{pkgs: tc.pkgs})
 			require.ErrorContains(t, err, tc.wantErr)
 			assertOnly(t, parent)
 		})
@@ -665,7 +634,7 @@ func TestPrepareCommitsInitialScaffoldAndStripsRedirectingGitEnv(t *testing.T) {
 	gitPrefix := "git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c core.worktree= -c init.templateDir= -c core.attributesFile=/dev/null -c core.autocrlf=false -c core.safecrlf=false"
 	repoPrefix := gitPrefix + " --git-dir=.git --work-tree=."
 	assert.Equal(t, []string{
-		"go mod tidy", "go mod tidy", "go vet ./...", "go test ./...",
+		"go mod tidy", "go get github.com/goadesign/highbay@" + published, "go mod tidy", "go vet ./...", "go test ./...",
 		"go mod tidy", "go get github.com/goadesign/highbay@" + published, "go mod tidy", "go vet ./...", "go test ./...",
 		gitPrefix + " init --template=",
 		repoPrefix + " add -A",
@@ -850,6 +819,8 @@ type fakeGenerator struct {
 	onGenerate func(n int)
 	// inputs records each Generate call's files.
 	inputs []map[string]string
+	// suiteParent records which parent the Studio compiler was asked to use.
+	suiteParent string
 	// closes counts Close calls.
 	closes int
 }
@@ -866,11 +837,25 @@ func (g *fakeGenerator) Generate(_ context.Context, files map[string]string) (ma
 	out := map[string][]byte{}
 	for _, pkg := range g.pkgs {
 		out["gen/"+pkg+"/service.go"] = []byte("package " + pkg + "\n")
+		// Default starters read the implementation package from the generated
+		// dependencies declaration before writing the business factory.
+		if _, studio := files["diagram/model/model.go"]; studio {
+			out["services/"+pkg+"/dependencies_gen.go"] = []byte("package " + pkg + "\n\ntype Dependencies struct{}\n")
+		}
 	}
 	for p, content := range g.extra {
 		out[p] = []byte(content)
 	}
 	return out, nil
+}
+
+// GenerateSystemSuite records the parent and delegates the synthetic output
+// to Generate so test cases can count or interrupt either generation step.
+func (g *fakeGenerator) GenerateSystemSuite(
+	ctx context.Context, _, _ *os.Root, files map[string]string, parentModule string,
+) (map[string][]byte, error) {
+	g.suiteParent = parentModule
+	return g.Generate(ctx, files)
 }
 
 // Close counts the call and returns closeErr.

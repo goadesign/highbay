@@ -77,12 +77,12 @@ func TestGenMatchesGoaGenByteForByte(t *testing.T) {
 func TestHighbayInitBlankProjectCommitsAndRegeneratesUnchanged(t *testing.T) {
 	isolateLocalWork(t)
 	workspace := t.TempDir()
-	dir := filepath.Join(workspace, "shop")
+	dir := filepath.Join(workspace, "index")
 	var printed strings.Builder
 	require.NoError(t, runInit([]string{
-		"-dir", dir, "-module", "example.com/shop", "-highbay-version", starterHighbayVersion,
+		"-dir", dir, "-module", "example.com/index", "-highbay-version", testmodule.StudioHighbayVersion,
 	}, &printed))
-	assert.Contains(t, printed.String(), "Created the shop service as a blank project")
+	assert.Contains(t, printed.String(), "Created the index service as a blank project")
 	commands := printedFirstCommit(t, printed.String())
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
@@ -94,10 +94,12 @@ func TestHighbayInitBlankProjectCommitsAndRegeneratesUnchanged(t *testing.T) {
 	assert.Empty(t, runTestGit(t, dir, "status", "--porcelain", "--untracked-files=all"),
 		"the printed commands commit every file the blank project has")
 
+	require.FileExists(t, filepath.Join(dir, "services", "index", "cmd", "index", "main.go"))
+	require.FileExists(t, filepath.Join(dir, "eval", "gen", "topology", "cluster_gen.go"))
 	created := files(t, dir, ".")
 	assert.NotContains(t, created, quickstartGuide, "the blank design declares no agent, so goa-ai writes no guide")
 	assert.NotContains(t, created, "internal/service/service.go", "nothing of the worked example is written by default")
-	assert.Contains(t, created["eval/gen/evals/shop_acceptance/suite.go"], "StartsAndListens(context.Context) (eval.Result, error)",
+	assert.Contains(t, created["eval/gen/evals/index_acceptance/suite.go"], "StartsAndListens(context.Context) (eval.Result, error)",
 		"the blank project's suite has the one test that the program starts")
 	for _, module := range []string{dir, filepath.Join(dir, "eval")} {
 		var out bytes.Buffer

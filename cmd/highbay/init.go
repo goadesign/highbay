@@ -48,21 +48,21 @@ server; README.md shows the highbay verify command for the evaluator suite.
 
 const (
 	// initCreatedBlank says what `highbay init` created by default.
-	initCreatedBlank = "Created the %s service as a blank project: no methods yet, an empty Story (design/story.go) and an evaluator suite (eval/) with one test that the program starts."
+	initCreatedBlank = "Created the %s service as a blank project: no methods yet, an empty Story (design/stories/) and an evaluator suite (eval/) with one test that the program starts."
 	// initCreatedExample says what `highbay init -example` created.
 	initCreatedExample = "Created the %s service as Highbay's worked example: a price-answering service with a helper agent, its Story (design/story.go) and its evaluator suite (eval/)."
 )
 
 // init creates a starter project with scaffold.Init and prints the commands
 // that commit it and start Highbay in it. The project is blank unless -example
-// asks for the worked example. The evaluator module requires the
-// Highbay version this binary was built from unless -highbay-version names
-// another exact version. SIGINT and SIGTERM cancel it, leaving -dir unchanged.
+// asks for the worked example. The starter uses the Highbay version this
+// binary was built from unless -highbay-version names an exact version.
+// SIGINT and SIGTERM cancel it, leaving -dir unchanged.
 func (runtime projectRuntime) init(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("init", flag.ContinueOnError)
 	dir := fs.String("dir", "", "directory to create; it must not exist (required)")
 	modulePath := fs.String("module", "", "Go module path of the new service, such as example.com/shop; its last element names the service (required)")
-	version := fs.String("highbay-version", "", "exact github.com/goadesign/highbay version the evaluator suite requires (default: the version of this highbay binary)")
+	version := fs.String("highbay-version", "", "exact github.com/goadesign/highbay version the project requires (default: the version of this highbay binary)")
 	yes := fs.Bool("yes", false, "Install missing pinned build tools if the starter requires them")
 	example := fs.Bool("example", false, "create Highbay's worked example, a price-answering service with a helper agent, instead of a blank project")
 	if err := fs.Parse(args); err != nil {
@@ -77,7 +77,7 @@ func (runtime projectRuntime) init(args []string, stdout io.Writer) error {
 	if *version == "" {
 		*version = highbayBuildVersion()
 		if !scaffold.ValidVersion(*version) {
-			return fmt.Errorf("this highbay binary has no exact module version (%q); pass -highbay-version with a published version such as v0.0.0-20261125231720-7e4be2233e61", buildVersion())
+			return fmt.Errorf("this highbay binary has no exact module version (%q); pass -highbay-version with the exact published version to use", buildVersion())
 		}
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

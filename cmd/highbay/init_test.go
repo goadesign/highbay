@@ -29,7 +29,7 @@ func TestInitNextStepsGiveAWorkingFirstRunPath(t *testing.T) {
 	}{
 		{name: "blank", created: initCreatedBlank,
 			first:  "Created the bakery service as a blank project: no methods yet,",
-			staged: "git add .gitignore README.md go.mod go.sum design gen cmd eval"},
+			staged: "git add .gitignore README.md go.mod go.sum design diagram docs gen services eval"},
 		{name: "worked example", example: true, created: initCreatedExample,
 			first:  "Created the bakery service as Highbay's worked example:",
 			staged: "git add .gitignore README.md AGENTS_QUICKSTART.md go.mod go.sum design gen internal cmd eval"},

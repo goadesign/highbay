@@ -110,39 +110,3 @@ func TestStarterStoryMatchesTheShippedStory(t *testing.T) {
 	}
 	assert.NotContains(t, story, "Question(", "no flow of the starter is unfinished")
 }
-
-// TestBlankStarterShipsAnEmptyStory checks the blank project's Story: its
-// design/story.go declares no Story but imports the Story language, which
-// keeps the module's requirement on it at Highbay's version through go mod
-// tidy, and its test module's Story table, rendered from no flow, requires no
-// test. The Go command and the generator are stand-ins.
-func TestBlankStarterShipsAnEmptyStory(t *testing.T) {
-	raw, err := templatesFS.ReadFile(blankVariant.templates + "/candidate/design/story.go.tmpl")
-	require.NoError(t, err)
-	assert.Empty(t, blankVariant.story)
-	assert.NotContains(t, string(raw), "Story(", "the template declares no Story")
-	assert.NotContains(t, string(raw), "Flow(")
-
-	dir := filepath.Join(t.TempDir(), "shop")
-	run := func(_ context.Context, moduleDir, _ string, args ...string) error { return fakeGo(moduleDir, args) }
-	gen := &fakeGenerator{pkgs: []string{"shop"}, extra: map[string]string{quickstartGuide: "guide\n"}}
-	_, err = Init(t.Context(), Options{
-		Dir: dir, WorkDir: t.TempDir(), Module: "example.com/shop", HighbayVersion: published,
-	}, run, gen)
-	require.NoError(t, err)
-	d, err := newData(Options{Module: "example.com/shop", HighbayVersion: published})
-	require.NoError(t, err)
-	goMod, err := os.ReadFile(filepath.Join(dir, "go.mod"))
-	require.NoError(t, err)
-	assert.Contains(t, string(goMod), storyModule+" "+d.StoryVersion, "the project requires the Story language Highbay evaluates")
-	require.Len(t, gen.inputs, 2)
-	assert.Contains(t, gen.inputs[0]["design/story.go"], `import _ "github.com/goadesign/highbay/story/dsl"`)
-
-	want, requiredTests, err := designeval.StoryTests(os.DirFS(filepath.Join(dir, "eval")), nil)
-	require.NoError(t, err)
-	assert.Empty(t, requiredTests, "a Story with no finished flow requires no test")
-	assert.Equal(t, string(want), gen.inputs[1][designeval.StoryTestsPath], "the test module is generated with its empty table")
-	shipped, err := os.ReadFile(filepath.Join(dir, "eval", filepath.FromSlash(designeval.StoryTestsPath)))
-	require.NoError(t, err)
-	assert.Equal(t, string(want), string(shipped), "the project holds the table the generator saw")
-}

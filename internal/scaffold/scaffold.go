@@ -22,6 +22,8 @@ import (
 	"errors"
 	"fmt"
 	"go/format"
+	"go/parser"
+	"go/token"
 	"io"
 	"io/fs"
 	"os"
@@ -60,9 +62,8 @@ type (
 		// Module is the candidate's Go module path, such as
 		// example.com/shop. Its last element names the service.
 		Module string
-		// HighbayVersion is the exact github.com/goadesign/highbay version the
-		// evaluator module requires, such as
-		// v0.0.0-20261125231720-7e4be2233e61.
+		// HighbayVersion is the exact github.com/goadesign/highbay version
+		// required by the generated starter modules that import Highbay.
 		HighbayVersion string
 		// Example selects the worked example instead of the blank project:
 		// a price-answering service with a helper agent, a model gateway, a
@@ -80,10 +81,9 @@ type (
 		OnPhase func(phase string) error
 	}
 
-	// Layout names the command packages of one starter project, which the
-	// project server builds: the candidate Init writes in the project
-	// directory, and the evaluator suite's program the generator writes in
-	// its SuiteDir module (GeneratedSuiteCommand).
+	// Layout holds the starter service name and the legacy single-service
+	// candidate command. Studio verification takes its commands from
+	// the generated service inventory.
 	Layout struct {
 		// Service is the candidate service and binary name, the last element
 		// of the module path, such as "shop".
@@ -98,14 +98,17 @@ type (
 	// exited. Init uses RunCommand; tests substitute their own.
 	Runner func(ctx context.Context, dir, logPath string, args ...string) error
 
-	// Generator runs Goa for a module snapshot in its own workspace.
-	// *designeval.Evaluator implements it and runs the design as an ordinary
-	// OS process. Generate takes go.mod, go.sum and design files by
-	// module-relative path and returns the generated files by relative path.
-	// It reads its staged snapshot rather than Init's staging directory.
-	// Init owns the Generator it is given and closes it before returning.
+	// Generator supplies the generated files for the two starter modules.
+	// Generate takes a module's manifests and authored Go sources.
+	// GenerateSystemSuite additionally reads the adjacent system's authored
+	// design through its held root. Both return paths
+	// relative to the module being generated. *designeval.Evaluator runs the
+	// design in its own workspace. Init owns and closes the Generator.
 	Generator interface {
 		Generate(ctx context.Context, files map[string]string) (map[string][]byte, error)
+		GenerateSystemSuite(
+			ctx context.Context, parent, suite *os.Root, files map[string]string, parentModule string,
+		) (map[string][]byte, error)
 		Close() error
 	}
 
@@ -138,6 +141,9 @@ type (
 		// templates is the folder in templatesFS holding its candidate/ and
 		// eval/ template trees.
 		templates string
+		// studio selects the system and adjacent evaluator contract used by
+		// the blank starter while the worked example still uses the legacy layout.
+		studio bool
 		// story summarizes the Story its design/story.go declares, as an
 		// evaluation reports it. Init renders the test module's Story table
 		// from it, as a build renders it from the evaluated Story, so the
@@ -153,10 +159,6 @@ type (
 		dir string
 		// templates is the template directory holding its files.
 		templates string
-		// path is the module path.
-		path string
-		// requireHighbay is set for the evaluator module, which pins Highbay.
-		requireHighbay bool
 		// label names the module in the phases reported to the user.
 		label string
 	}
@@ -222,9 +224,8 @@ var (
 	// commit ID.
 	commitHexPattern = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 
-	// blankVariant is the default project. Its Story declares nothing, so
-	// its Story table has no rows.
-	blankVariant = variant{templates: "templates/blank"}
+	// blankVariant is the default Studio project. Its Story has no flows.
+	blankVariant = variant{templates: "templates/blank", studio: true}
 
 	// exampleVariant is the worked example. Its Story
 	// (templates/example/candidate/design/story.go.tmpl) has one finished
@@ -280,7 +281,7 @@ func FirstCommitPaths(example bool) []string {
 	if example {
 		return []string{".gitignore", "README.md", quickstartGuide, "go.mod", "go.sum", "design", "gen", "internal", "cmd", "eval"}
 	}
-	return []string{".gitignore", "README.md", "go.mod", "go.sum", "design", "gen", "cmd", "eval"}
+	return []string{".gitignore", "README.md", "go.mod", "go.sum", "design", "diagram", "docs", "gen", "services", "eval"}
 }
 
 // RunCommand runs args in dir as its own process group with GOWORK=off, so a
@@ -338,13 +339,10 @@ func HighbayVersion(info *debug.BuildInfo) string {
 	return ""
 }
 
-// LayoutForModule validates a Go module path and returns the service and command
-// names of its starter project. Starter generation, workspace initialization
-// and the generator use the same rule, designeval.ValidServiceName: the last
-// path element must contain lowercase letters and digits, start with a letter,
-// and be neither a Go keyword nor main. For example, example.com/shop returns
-// service shop and candidate command ./cmd/shop. Invalid module paths or
-// service names return an error without running tooling.
+// LayoutForModule validates a Go module path and derives the starter's
+// service name from its last element. For example, example.com/shop gives
+// shop and, for the legacy layout, the command ./cmd/shop. Invalid module
+// paths or service names return an error without running tooling.
 func LayoutForModule(modulePath string) (Layout, error) {
 	if err := module.CheckPath(modulePath); err != nil {
 		return Layout{}, fmt.Errorf("%q: %w", modulePath, err)
@@ -362,8 +360,8 @@ func LayoutForModule(modulePath string) (Layout, error) {
 // StarterLayout parses a starter project's go.mod and SuiteDir/go.mod, which
 // the caller read from one commit, without running Go tooling or project code.
 // It checks that the root module path ends in a valid service name and that
-// the suite module is <module>/eval, and returns the command packages Init
-// writes for that module path.
+// the suite module is <module>/eval. Its result includes the candidate
+// command path used by the legacy single-service layout.
 func StarterLayout(rootGoMod, evalGoMod []byte) (Layout, error) {
 	rootMod, err := modfile.ParseLax("go.mod", rootGoMod, nil)
 	if err != nil {
@@ -543,43 +541,40 @@ func newData(o Options) (data, error) {
 	return d, nil
 }
 
-// build creates both modules of variant v under root. For each module it writes go.mod and
-// design/ (for the test module with its Story table, writeStoryTests),
-// resolves the design's dependencies, writes the test module's
-// acceptance package, generates code with gen, writes the remaining files,
-// tidies again, vets, and runs `go test ./...`
-// (which compiles and checks every package in the candidate module and runs
-// the non-e2e package tests in the evaluator module without starting a live
-// model-backed CP4 verification run). The evaluator module pins the exact
-// Highbay version with go get before generation: the final tidy then keeps that
-// version instead of picking another, and the code is generated with whatever
-// Goa versions it requires. The acceptance package is one of the facts that
-// make the test module a Highbay test module, so the generator, which writes the
-// test program only for such a module, sees it: it is written with the
-// service package the service module's generation named, the package the
-// test module's design declares too, and the test module's own generation
-// must name the same one.
+// build renders the design, resolves dependencies, generates code, then vets
+// and tests each of the two staged modules. The Studio evaluator compiles
+// against the adjacent system's generated contract. The legacy example still
+// supplies a standalone evaluator design and Story table.
 func build(
 	ctx context.Context, root, logs string, d data, v variant, run Runner, gen Generator,
 	phase func(string) error, omitReadme bool,
 ) error {
 	for _, m := range []moduleStep{
-		{dir: ".", templates: v.templates + "/candidate", path: d.Module, label: "service"},
-		{dir: SuiteDir, templates: v.templates + "/eval", path: d.Module + "/" + SuiteDir, requireHighbay: true, label: "test module"},
+		{dir: ".", templates: v.templates + "/candidate", label: "service"},
+		{dir: SuiteDir, templates: v.templates + "/eval", label: "test module"},
 	} {
 		dir := filepath.Join(root, m.dir)
-		designFiles, err := render(dir, m.templates, d, isDesignFile)
+		isSuite := m.dir == SuiteDir
+		designFiles, err := render(dir, m.templates, d, func(p string) bool {
+			// The overview also specifies a service named index.
+			return isDesignFile(p) && (d.Name != "index" || p != "docs/design/_name_.md.tmpl")
+		})
 		if err != nil {
 			return err
 		}
-		if m.requireHighbay {
+		// The design documents belong to the authored system. Only Go
+		// sources and manifests are inputs to standalone code generation.
+		designFiles = slices.DeleteFunc(designFiles, func(name string) bool {
+			return strings.HasSuffix(name, ".md")
+		})
+		if isSuite && !v.studio {
 			if err := writeStoryTests(dir, v.story); err != nil {
 				return err
 			}
 			designFiles = append(designFiles, designeval.StoryTestsPath)
 		}
 		steps := [][]string{{"go", "mod", "tidy"}}
-		if m.requireHighbay {
+		if isSuite || v.studio {
 			// Pinning Highbay first may raise Goa or Goa-AI to what this Highbay
 			// version requires, so generation runs once with the final
 			// versions.
@@ -592,30 +587,56 @@ func build(
 			return err
 		}
 		inputs := designFiles
-		if m.requireHighbay {
+		if isSuite {
 			acceptance, err := render(dir, m.templates, d, isAcceptanceFile)
 			if err != nil {
 				return err
 			}
-			inputs = append(slices.Clone(designFiles), acceptance...)
+			inputs = append(inputs, acceptance...)
 		}
 		if err := phase("Generating the " + m.label + "'s code"); err != nil {
 			return err
 		}
-		if err := generate(ctx, dir, m.dir, inputs, gen); err != nil {
+		compile := gen.Generate
+		if isSuite && v.studio {
+			compile = func(ctx context.Context, files map[string]string) (_ map[string][]byte, retErr error) {
+				parent, err := os.OpenRoot(root)
+				if err != nil {
+					return nil, err
+				}
+				defer func() { retErr = errors.Join(retErr, parent.Close()) }()
+				suite, err := parent.OpenRoot(SuiteDir)
+				if err != nil {
+					return nil, err
+				}
+				defer func() { retErr = errors.Join(retErr, suite.Close()) }()
+				return gen.GenerateSystemSuite(ctx, parent, suite, files, d.Module)
+			}
+		}
+		if err := generate(ctx, dir, m.dir, inputs, compile); err != nil {
 			return err
 		}
-		pkg, err := generatedServicePackage(dir)
-		if err != nil {
-			return err
+		switch {
+		case !v.studio:
+			pkg, err := generatedServicePackage(dir)
+			if err != nil {
+				return err
+			}
+			if isSuite && pkg != d.Pkg {
+				return fmt.Errorf("the test module's generated service package %q is not the service module's %q, "+
+					"which its acceptance package was written with", pkg, d.Pkg)
+			}
+			d.Pkg = pkg
+		case !isSuite:
+			file := filepath.Join(dir, "services", d.Name, "dependencies_gen.go")
+			dependencies, err := parser.ParseFile(token.NewFileSet(), file, nil, parser.PackageClauseOnly)
+			if err != nil {
+				return fmt.Errorf("read generated implementation package for %s: %w", d.Name, err)
+			}
+			d.Pkg = dependencies.Name.Name
 		}
-		if m.requireHighbay && pkg != d.Pkg {
-			return fmt.Errorf("the test module's generated service package %q is not the service module's %q, "+
-				"which its acceptance package was written with", pkg, d.Pkg)
-		}
-		d.Pkg = pkg
 		written := func(p string) bool {
-			return !isDesignFile(p) && !(m.requireHighbay && isAcceptanceFile(p)) &&
+			return !isDesignFile(p) && !(isSuite && isAcceptanceFile(p)) &&
 				!(omitReadme && m.dir == "." && p == "README.md.tmpl")
 		}
 		if _, err := render(dir, m.templates, d, written); err != nil {
@@ -757,7 +778,10 @@ func writeStoryTests(dir string, story []designeval.StorySummary) error {
 // writes the generated files into dir.
 // The same publisher serves init, standalone generation and the project
 // server, so a newly generated starter can be regenerated byte for byte.
-func generate(ctx context.Context, dir, moduleDir string, inputs []string, gen Generator) error {
+func generate(
+	ctx context.Context, dir, moduleDir string, inputs []string,
+	compile func(context.Context, map[string]string) (map[string][]byte, error),
+) error {
 	files := map[string]string{}
 	for _, name := range append(slices.Clone(inputs), "go.sum") {
 		b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(name)))
@@ -766,7 +790,7 @@ func generate(ctx context.Context, dir, moduleDir string, inputs []string, gen G
 		}
 		files[name] = string(b)
 	}
-	generated, err := gen.Generate(ctx, files)
+	generated, err := compile(ctx, files)
 	if err != nil {
 		return fmt.Errorf("generate code for module %s: %w", moduleDir, err)
 	}
@@ -842,10 +866,10 @@ func generatedServicePackage(dir string) (string, error) {
 	return path.Base(path.Dir(matches[0])), nil
 }
 
-// isDesignFile reports whether a template path is written before generation:
-// go.mod and the design package.
+// isDesignFile reports whether a template provides module or authored design
+// inputs the generator needs before it can produce the service commands.
 func isDesignFile(p string) bool {
-	return p == "go.mod.tmpl" || strings.HasPrefix(p, "design/")
+	return p == "go.mod.tmpl" || designeval.IsAuthoredDesignPath(strings.TrimSuffix(p, ".tmpl"))
 }
 
 // isAcceptanceFile reports whether a template path belongs to the test
