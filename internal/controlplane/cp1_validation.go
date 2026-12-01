@@ -489,21 +489,7 @@ func (c *ControlPlane) confirmLocked(
 	}
 	// base is the revision these answers and examples confirm: the proposal
 	// when the request adopts it, otherwise the revision in force.
-	base := storedRevision{
-		card:                record.card,
-		designSource:        record.designSource,
-		designDeps:          record.designDeps,
-		stories:             record.stories,
-		architecture:        record.architecture,
-		systemEval:          record.systemEval,
-		goMod:               record.goMod,
-		madeFrom:            record.madeFrom,
-		skepticStatus:       record.skepticStatus,
-		skepticFindings:     record.skepticFindings,
-		decisionAnswers:     record.decisionAnswers,
-		pendingOptionChecks: maps.Clone(record.pendingOptionChecks),
-		verifiedTransitions: record.verifiedTransitions,
-	}
+	base := record.revisionInForce()
 	adopting := record.proposed != nil && record.proposed.card.RequestRevision == p.RequestRevision
 	switch {
 	case adopting:
@@ -618,6 +604,9 @@ func (c *ControlPlane) confirmLocked(
 		systemEval:              base.systemEval,
 		goMod:                   base.goMod,
 		madeFrom:                base.madeFrom,
+		baselineCommit:          base.baselineCommit,
+		baselineDesignSource:    base.baselineDesignSource,
+		baselineEval:            base.baselineEval,
 		skepticStatus:           effectiveSkepticStatus,
 		skepticFindings:         cloneSkepticFindings(base.skepticFindings),
 		decisionAnswers:         cloneDecisionAnswers(base.decisionAnswers),

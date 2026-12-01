@@ -124,12 +124,11 @@ type (
 		GoMod string `json:"go_mod,omitempty"`
 		// MadeFrom keeps the revision's own provenance, independent of later drops.
 		MadeFrom *madeFromSnapshot `json:"made_from,omitempty"`
-		// BaselineDesignSource holds the committed 4-layer DesignSource at
-		// MadeFrom.Start.ProjectCommit for initial unconfirmed Day-2 cards.
-		BaselineDesignSource string `json:"baseline_design_source,omitempty"`
-		// BaselineEval holds the evaluated 4-layer SystemEvaluation at
-		// MadeFrom.Start.ProjectCommit for initial unconfirmed Day-2 cards.
-		BaselineEval *designeval.SystemEvaluation `json:"baseline_eval,omitempty"`
+		// BaselineCommit identifies the commit read when evaluating the draft's baseline.
+		BaselineCommit string `json:"baseline_commit,omitempty"`
+		// BaselineDesignSource and BaselineEval hold that commit's authored and evaluated design.
+		BaselineDesignSource string                       `json:"baseline_design_source,omitempty"`
+		BaselineEval         *designeval.SystemEvaluation `json:"baseline_eval,omitempty"`
 		// SkepticStatus records the Skeptic review state of the revision in force.
 		SkepticStatus string `json:"skeptic_status,omitempty"`
 		// SkepticFindings holds the server-owned Skeptic findings on the revision in force.
@@ -198,6 +197,12 @@ type (
 		GoMod string `json:"go_mod,omitempty"`
 		// MadeFrom keeps the revision's own provenance, independent of later drops.
 		MadeFrom *madeFromSnapshot `json:"made_from,omitempty"`
+		// BaselineCommit is saved here only when the proposal uses a different
+		// project commit from the revision in force.
+		BaselineCommit string `json:"baseline_commit,omitempty"`
+		// BaselineDesignSource and BaselineEval hold the proposal's own baseline if different.
+		BaselineDesignSource string                       `json:"baseline_design_source,omitempty"`
+		BaselineEval         *designeval.SystemEvaluation `json:"baseline_eval,omitempty"`
 		// SkepticStatus records the Skeptic review state of this proposed revision.
 		SkepticStatus string `json:"skeptic_status,omitempty"`
 		// SkepticFindings holds the server-owned Skeptic findings on this proposed revision.
@@ -333,6 +338,9 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 	if err := validateRevisionMetadata(f.Architecture, f.GoMod, f.MadeFrom); err != nil {
 		return storedChangeCard{}, fmt.Errorf("change card %q metadata: %w", label, err)
 	}
+	if !baselineCommitMatchesDraft(f.BaselineCommit, f.MadeFrom) {
+		return storedChangeCard{}, fmt.Errorf("change card %q baseline commit does not match its draft", label)
+	}
 	if f.SavedAt.IsZero() {
 		return storedChangeCard{}, fmt.Errorf("change card %q has no saved time", label)
 	}
@@ -346,6 +354,7 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 		systemEval:              f.SystemEval,
 		goMod:                   f.GoMod,
 		madeFrom:                f.MadeFrom,
+		baselineCommit:          f.BaselineCommit,
 		baselineDesignSource:    f.BaselineDesignSource,
 		baselineEval:            f.BaselineEval,
 		skepticStatus:           f.SkepticStatus,
@@ -386,23 +395,42 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 	if err := validateRevisionMetadata(f.Proposed.Architecture, f.Proposed.GoMod, f.Proposed.MadeFrom); err != nil {
 		return storedChangeCard{}, fmt.Errorf("proposed revision metadata: %w", err)
 	}
+	if !baselineCommitMatchesDraft(f.Proposed.BaselineCommit, f.Proposed.MadeFrom) {
+		return storedChangeCard{}, fmt.Errorf("proposed revision of %q baseline commit does not match its draft", label)
+	}
+	baselineCommit := f.Proposed.BaselineCommit
+	baselineSource, baselineEval := f.Proposed.BaselineDesignSource, f.Proposed.BaselineEval
+	if baselineCommit == "" && record.baselineCommit != "" &&
+		baselineCommitMatchesDraft(record.baselineCommit, f.Proposed.MadeFrom) {
+		baselineCommit = record.baselineCommit
+		baselineSource, baselineEval = record.baselineDesignSource, record.baselineEval
+	}
 	record.proposed = &storedRevision{
-		card:                proposal,
-		designSource:        f.Proposed.DesignSource,
-		designDeps:          maps.Clone(f.Proposed.DesignDeps),
-		stories:             proposalStories,
-		architecture:        f.Proposed.Architecture,
-		systemEval:          f.Proposed.SystemEval,
-		goMod:               f.Proposed.GoMod,
-		madeFrom:            f.Proposed.MadeFrom,
-		skepticStatus:       f.Proposed.SkepticStatus,
-		skepticFindings:     cloneSkepticFindings(f.Proposed.SkepticFindings),
-		decisionAnswers:     cloneDecisionAnswers(f.Proposed.DecisionAnswers),
-		pendingOptionChecks: maps.Clone(f.Proposed.PendingOptionChecks),
-		verifiedTransitions: slices.Clone(f.Proposed.VerifiedTransitions),
-		draftSeq:            f.Proposed.DraftSeq,
+		card:                 proposal,
+		designSource:         f.Proposed.DesignSource,
+		designDeps:           maps.Clone(f.Proposed.DesignDeps),
+		stories:              proposalStories,
+		architecture:         f.Proposed.Architecture,
+		systemEval:           f.Proposed.SystemEval,
+		goMod:                f.Proposed.GoMod,
+		madeFrom:             f.Proposed.MadeFrom,
+		baselineCommit:       baselineCommit,
+		baselineDesignSource: baselineSource,
+		baselineEval:         baselineEval,
+		skepticStatus:        f.Proposed.SkepticStatus,
+		skepticFindings:      cloneSkepticFindings(f.Proposed.SkepticFindings),
+		decisionAnswers:      cloneDecisionAnswers(f.Proposed.DecisionAnswers),
+		pendingOptionChecks:  maps.Clone(f.Proposed.PendingOptionChecks),
+		verifiedTransitions:  slices.Clone(f.Proposed.VerifiedTransitions),
+		draftSeq:             f.Proposed.DraftSeq,
 	}
 	return withSavedAnswerDraft(label, record, f.AnswerDraft)
+}
+
+// baselineCommitMatchesDraft accepts omitted metadata from older cards.
+// A pinned baseline must name the exact project commit the draft came from.
+func baselineCommitMatchesDraft(commit string, draft *madeFromSnapshot) bool {
+	return commit == "" || (draft != nil && commit == draft.Start.ProjectCommit)
 }
 
 // withSavedAnswerDraft returns record with the answers saved beside it, after
@@ -495,9 +523,15 @@ func (s *cardStore) save(record storedChangeCard) error {
 	if err := validateRevisionMetadata(record.architecture, record.goMod, record.madeFrom); err != nil {
 		return fmt.Errorf("change card %q metadata: %w", record.card.ChangeID, err)
 	}
+	if !baselineCommitMatchesDraft(record.baselineCommit, record.madeFrom) {
+		return fmt.Errorf("change card %q baseline commit does not match its draft", record.card.ChangeID)
+	}
 	if p := record.proposed; p != nil {
 		if err := validateRevisionMetadata(p.architecture, p.goMod, p.madeFrom); err != nil {
 			return fmt.Errorf("proposed revision metadata: %w", err)
+		}
+		if !baselineCommitMatchesDraft(p.baselineCommit, p.madeFrom) {
+			return fmt.Errorf("proposed revision of %q baseline commit does not match its draft", record.card.ChangeID)
 		}
 	}
 	file := cardFile{
@@ -510,6 +544,7 @@ func (s *cardStore) save(record storedChangeCard) error {
 		SystemEval:              record.systemEval,
 		GoMod:                   record.goMod,
 		MadeFrom:                record.madeFrom,
+		BaselineCommit:          record.baselineCommit,
 		BaselineDesignSource:    record.baselineDesignSource,
 		BaselineEval:            record.baselineEval,
 		SkepticStatus:           record.skepticStatus,
@@ -541,6 +576,11 @@ func (s *cardStore) save(record storedChangeCard) error {
 			PendingOptionChecks: maps.Clone(p.pendingOptionChecks),
 			VerifiedTransitions: slices.Clone(p.verifiedTransitions),
 			DraftSeq:            p.draftSeq,
+		}
+		if p.baselineCommit != record.baselineCommit {
+			file.Proposed.BaselineCommit = p.baselineCommit
+			file.Proposed.BaselineDesignSource = p.baselineDesignSource
+			file.Proposed.BaselineEval = p.baselineEval
 		}
 	}
 	if a := record.answers; a != nil {

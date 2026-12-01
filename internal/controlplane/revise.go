@@ -146,17 +146,37 @@ func (c *ControlPlane) ReviseChange(
 	}
 	revised.RequestRevision = rev
 
+	baselineCommit := latest.baselineCommit
+	baselineSource, baselineEval := latest.baselineDesignSource, latest.baselineEval
+	if p.StoryRefreshOpID != nil {
+		switch {
+		case snapshot.systemEval == nil || snapshot.madeFrom == nil:
+			baselineCommit, baselineSource, baselineEval = "", "", nil
+		case snapshot.madeFrom.Start.ProjectCommit != baselineCommit:
+			baselineCommit = snapshot.madeFrom.Start.ProjectCommit
+			baselineEval, baselineSource, err = c.evaluateProjectCommitBaseline(ctx, baselineCommit)
+			if err != nil {
+				span.RecordError(err)
+				span.SetStatus(codes.Error, "evaluate baseline commit for cp1 revision")
+				return nil, err
+			}
+		}
+	}
+
 	// Phase 3: save under the write lock only if no other request changed the
 	// change since Phase 1.
 	next := storedRevision{
-		card:         revised,
-		designSource: snapshot.designSource,
-		designDeps:   snapshot.designDeps,
-		stories:      snapshot.stories,
-		architecture: snapshot.architecture,
-		systemEval:   snapshot.systemEval,
-		goMod:        snapshot.goMod,
-		madeFrom:     snapshot.madeFrom,
+		card:                 revised,
+		designSource:         snapshot.designSource,
+		designDeps:           snapshot.designDeps,
+		stories:              snapshot.stories,
+		architecture:         snapshot.architecture,
+		systemEval:           snapshot.systemEval,
+		goMod:                snapshot.goMod,
+		madeFrom:             snapshot.madeFrom,
+		baselineCommit:       baselineCommit,
+		baselineDesignSource: baselineSource,
+		baselineEval:         baselineEval,
 	}
 	saved, err := c.saveRevision(span, principal, p, next)
 	if err != nil {
@@ -199,21 +219,29 @@ func (r storedChangeCard) latest() storedRevision {
 	if r.proposed != nil {
 		return *r.proposed
 	}
+	return r.revisionInForce()
+}
+
+// revisionInForce returns the complete saved revision without a waiting proposal.
+func (r storedChangeCard) revisionInForce() storedRevision {
 	return storedRevision{
-		card:                r.card,
-		designSource:        r.designSource,
-		designDeps:          r.designDeps,
-		stories:             r.stories,
-		architecture:        r.architecture,
-		systemEval:          r.systemEval,
-		goMod:               r.goMod,
-		madeFrom:            r.madeFrom,
-		skepticStatus:       r.skepticStatus,
-		skepticFindings:     r.skepticFindings,
-		decisionAnswers:     r.decisionAnswers,
-		pendingOptionChecks: maps.Clone(r.pendingOptionChecks),
-		verifiedTransitions: r.verifiedTransitions,
-		draftSeq:            r.draftSeq,
+		card:                 r.card,
+		designSource:         r.designSource,
+		designDeps:           r.designDeps,
+		stories:              r.stories,
+		architecture:         r.architecture,
+		systemEval:           r.systemEval,
+		goMod:                r.goMod,
+		madeFrom:             r.madeFrom,
+		baselineCommit:       r.baselineCommit,
+		baselineDesignSource: r.baselineDesignSource,
+		baselineEval:         r.baselineEval,
+		skepticStatus:        r.skepticStatus,
+		skepticFindings:      r.skepticFindings,
+		decisionAnswers:      r.decisionAnswers,
+		pendingOptionChecks:  maps.Clone(r.pendingOptionChecks),
+		verifiedTransitions:  r.verifiedTransitions,
+		draftSeq:             r.draftSeq,
 	}
 }
 
@@ -297,6 +325,7 @@ func (c *ControlPlane) saveRevision(
 		latest := current.latest()
 		next.designSource, next.designDeps, next.stories = latest.designSource, latest.designDeps, latest.stories
 		next.architecture, next.systemEval, next.goMod, next.madeFrom = latest.architecture, latest.systemEval, latest.goMod, latest.madeFrom
+		next.baselineCommit, next.baselineDesignSource, next.baselineEval = latest.baselineCommit, latest.baselineDesignSource, latest.baselineEval
 		next.card.Stories = storySummaryItemsOrNil(next.stories)
 	}
 	if p.StoryRefreshOpID != nil && next.madeFrom != nil {
@@ -351,8 +380,9 @@ func (c *ControlPlane) saveRevision(
 		systemEval:              next.systemEval,
 		goMod:                   next.goMod,
 		madeFrom:                next.madeFrom,
-		baselineDesignSource:    current.baselineDesignSource,
-		baselineEval:            current.baselineEval,
+		baselineCommit:          next.baselineCommit,
+		baselineDesignSource:    next.baselineDesignSource,
+		baselineEval:            next.baselineEval,
 		skepticStatus:           next.skepticStatus,
 		skepticFindings:         next.skepticFindings,
 		decisionAnswers:         next.decisionAnswers,

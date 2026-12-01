@@ -18,36 +18,6 @@ import (
 	"github.com/goadesign/highbay/internal/designeval"
 )
 
-// studioAgreementBaseline selects the design to compare with a revision.
-// The caller holds c.mu, so the card and any Drop come from the same state.
-func (c *ControlPlane) studioAgreementBaseline(
-	record storedChangeCard, base storedRevision, adopting bool,
-) (*designeval.SystemEvaluation, map[string]string, error) {
-	if adopting && record.systemEval != nil {
-		// Re-adopting an unchanged design evaluated in the current post-Drop
-		// draft needs no second design change. The new evaluation must still
-		// satisfy the Agreement checks, including having a finished Flow.
-		if base.madeFrom != nil && base.madeFrom.Start.Dropped != nil &&
-			record.designSource == base.designSource && record.goMod == base.goMod &&
-			maps.Equal(record.designDeps, base.designDeps) {
-			provenance, _, err := c.cards.loadMadeFrom()
-			if err != nil {
-				return nil, nil, err
-			}
-			if draftedBeforeDrop(record, provenance) && base.madeFrom.Start.Write == provenance.Start.Write {
-				return nil, nil, nil
-			}
-		}
-		authored, err := decodeDesignSource(record.designSource)
-		return record.systemEval, authored, err
-	}
-	if !adopting && record.card.Status != StatusConfirmed && record.baselineEval != nil {
-		authored, err := decodeDesignSource(record.baselineDesignSource)
-		return record.baselineEval, authored, err
-	}
-	return nil, nil, nil
-}
-
 // validateStudioAgreementGate enforces the 4-layer System Studio Agreement
 // rules before ConfirmIntent adopts or confirms base: zero evaluation errors or
 // diagnostics on declared Services, Containers, Docs, and finished Flows,
@@ -733,11 +703,44 @@ func (c *ControlPlane) activeProposalOpStateLocked(
 	return c.storyOpStateAt(owner, wsDir, wsDev, wsIno)
 }
 
+// studioAgreementBaseline selects the design to compare against for Agreement.
+// The caller holds c.mu, so the card and any Drop come from the same state.
+func (c *ControlPlane) studioAgreementBaseline(
+	record storedChangeCard, base storedRevision, adopting bool,
+) (*designeval.SystemEvaluation, map[string]string, error) {
+	if adopting && record.systemEval != nil {
+		// Recovery compares an unchanged agreed design with the commit the
+		// new draft came from. Without a usable baseline, it must still show
+		// a change from the previous agreement.
+		usableBaseline := base.baselineDesignSource == "" ||
+			(base.baselineEval != nil && base.baselineEval.Outcome != designeval.OutcomeFailed)
+		if base.madeFrom != nil && base.madeFrom.Start.Dropped != nil &&
+			base.baselineCommit != "" && usableBaseline &&
+			record.designSource == base.designSource && record.goMod == base.goMod &&
+			maps.Equal(record.designDeps, base.designDeps) {
+			provenance, _, err := c.cards.loadMadeFrom()
+			if err != nil {
+				return nil, nil, err
+			}
+			if draftedBeforeDrop(record, provenance) && base.madeFrom.Start.Write == provenance.Start.Write {
+				authored, err := decodeDesignSource(base.baselineDesignSource)
+				return base.baselineEval, authored, err
+			}
+		}
+		authored, err := decodeDesignSource(record.designSource)
+		return record.systemEval, authored, err
+	}
+	if !adopting && record.card.Status != StatusConfirmed && base.baselineEval != nil {
+		authored, err := decodeDesignSource(base.baselineDesignSource)
+		return base.baselineEval, authored, err
+	}
+	return nil, nil, nil
+}
+
 // evaluateProjectCommitBaseline evaluates the committed 4-layer system design
 // at commit once during ProposeChange. It propagates actual Git, workspace, or
-// context errors, and returns (nil, "", nil) when commit lacks a compilable
-// 4-layer baseline (missing go.mod/go.sum or failing EvaluateSystem) so the
-// Architect can still propose a Change Card that repairs a broken HEAD.
+// context errors. It keeps the committed authored design when evaluation fails,
+// so recovery can distinguish a new system from one that needs repair.
 func (c *ControlPlane) evaluateProjectCommitBaseline(
 	ctx context.Context,
 	commit string,
@@ -763,6 +766,10 @@ func (c *ControlPlane) evaluateProjectCommitBaseline(
 	if len(authored) == 0 {
 		return nil, "", nil
 	}
+	encodedAuthored, err := designSourceFromModuleSnapshot(authored)
+	if err != nil {
+		return nil, "", err
+	}
 	goModBytes, hasMod, err := readGitBlob(ctx, repo, commit, prefix+"go.mod")
 	if err != nil {
 		return nil, "", err
@@ -772,7 +779,7 @@ func (c *ControlPlane) evaluateProjectCommitBaseline(
 		return nil, "", err
 	}
 	if !hasMod || !hasSum {
-		return nil, "", nil
+		return nil, encodedAuthored, nil
 	}
 	manifests := map[string]string{
 		"go.mod": string(goModBytes),
@@ -783,11 +790,7 @@ func (c *ControlPlane) evaluateProjectCommitBaseline(
 		if ctx.Err() != nil {
 			return nil, "", ctx.Err()
 		}
-		return nil, "", nil
-	}
-	encodedAuthored, err := designSourceFromModuleSnapshot(authored)
-	if err != nil {
-		return nil, "", err
+		return nil, encodedAuthored, nil
 	}
 	return eval, encodedAuthored, nil
 }

@@ -247,11 +247,11 @@ type (
 		goMod string
 		// madeFrom is this revision's immutable design provenance, absent on older cards.
 		madeFrom *madeFromSnapshot
-		// baselineDesignSource holds the committed 4-layer DesignSource at
-		// madeFrom.Start.ProjectCommit for initial unconfirmed Day-2 cards.
+		// baselineCommit identifies the commit whose design was read for Agreement.
+		baselineCommit string
+		// baselineDesignSource is the authored design at baselineCommit, empty for a new system.
 		baselineDesignSource string
-		// baselineEval holds the evaluated 4-layer SystemEvaluation at
-		// madeFrom.Start.ProjectCommit for initial unconfirmed Day-2 cards.
+		// baselineEval is the evaluated design at baselineCommit when it could be evaluated.
 		baselineEval *designeval.SystemEvaluation
 		// skepticStatus records the Skeptic review state of the revision in force.
 		skepticStatus string
@@ -313,6 +313,11 @@ type (
 		goMod string
 		// madeFrom is this revision's immutable design provenance, absent on older cards.
 		madeFrom *madeFromSnapshot
+		// baselineCommit identifies the commit checked for this revision's Agreement.
+		baselineCommit string
+		// baselineDesignSource and baselineEval describe baselineCommit's design.
+		baselineDesignSource string
+		baselineEval         *designeval.SystemEvaluation
 		// skepticStatus records the Skeptic review state of this proposed revision.
 		skepticStatus string
 		// skepticFindings holds the server-owned Skeptic findings on this proposed revision.
@@ -1018,9 +1023,10 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	card.RequestRevision = rev
 
 	var baselineEval *designeval.SystemEvaluation
-	var baselineDesignSource string
+	var baselineCommit, baselineDesignSource string
 	if snapshot.systemEval != nil && snapshot.madeFrom != nil && snapshot.madeFrom.Start.ProjectCommit != "" {
-		evalBase, srcBase, baseErr := c.evaluateProjectCommitBaseline(ctx, snapshot.madeFrom.Start.ProjectCommit)
+		baselineCommit = snapshot.madeFrom.Start.ProjectCommit
+		evalBase, srcBase, baseErr := c.evaluateProjectCommitBaseline(ctx, baselineCommit)
 		if baseErr != nil {
 			span.RecordError(baseErr)
 			span.SetStatus(codes.Error, "evaluate baseline commit for cp1 change card")
@@ -1083,6 +1089,7 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		systemEval:              snapshot.systemEval,
 		goMod:                   snapshot.goMod,
 		madeFrom:                snapshot.madeFrom,
+		baselineCommit:          baselineCommit,
 		baselineDesignSource:    baselineDesignSource,
 		baselineEval:            baselineEval,
 		skepticStatus:           skepticStatus,

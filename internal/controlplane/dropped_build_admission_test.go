@@ -18,12 +18,24 @@ func TestDroppedBuildSameRevisionRecovery(t *testing.T) {
 	t.Parallel()
 	t.Run("new system", func(t *testing.T) {
 		t.Parallel()
-		exerciseDroppedBuildSameRevisionRecovery(t, false)
+		exerciseDroppedBuildSameRevisionRecovery(t, false, "")
 	})
 	t.Run("existing system", func(t *testing.T) {
 		t.Parallel()
-		exerciseDroppedBuildSameRevisionRecovery(t, true)
+		exerciseDroppedBuildSameRevisionRecovery(t, true, "")
 	})
+}
+
+// TestDroppedBuildRecoveryChecksTheNewBase confirms that reusing an
+// agreed design still needs a meaningful change against the new project commit.
+func TestDroppedBuildRecoveryChecksTheNewBase(t *testing.T) {
+	t.Parallel()
+	for _, projectUpdate := range []string{"beta contract changed", "design already committed"} {
+		t.Run(projectUpdate, func(t *testing.T) {
+			t.Parallel()
+			exerciseDroppedBuildSameRevisionRecovery(t, false, projectUpdate)
+		})
+	}
 }
 
 // TestDraftedBeforeDropMatchesOnlyAgreedProvenance covers the strict generation
@@ -64,7 +76,7 @@ func TestDraftedBeforeDropMatchesOnlyAgreedProvenance(t *testing.T) {
 
 // exerciseDroppedBuildSameRevisionRecovery uses the real draft evaluator and
 // build producer on either a first change or a change to a committed design.
-func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool) {
+func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool, projectUpdate string) {
 	t.Helper()
 	workspace, _, cp := newStudioBuildHarness(t)
 	guide := asCaller(studioOwner, CallerGuide)
@@ -80,10 +92,16 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool)
 	}
 	base := productionBuildGit(t, workspace, "rev-parse", "HEAD")
 	card := confirmStudioChange(t, cp, "same-revision", base, files, goMod, dependencies, evaluation)
-	_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
-		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-	})
-	require.NoError(t, err)
+	if projectUpdate == "" {
+		_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
+			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+		})
+		require.NoError(t, err)
+	} else {
+		// Admission and generation belong to the successful replay tests. The
+		// denial cases start with a saved build and exercise Drop and Agreement.
+		saveAssignedBuildFixture(t, cp, card)
+	}
 	observed, err := cp.GetStoryRefresh(guide)
 	require.NoError(t, err)
 	require.NotNil(t, observed.OpID)
@@ -144,6 +162,16 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool)
 	read(false)
 	// A waiting pre-drop proposal cannot repair provenance.
 	stale := revise(nil)
+	if projectUpdate != "" {
+		published := maps.Clone(files)
+		if projectUpdate == "beta contract changed" {
+			const betaService = "services/beta/design/design.go"
+			published[betaService] = strings.Replace(published[betaService], "/beta/ping", "/beta/status", 1)
+		}
+		writeWorkspaceFiles(t, workspace, published)
+		productionBuildGit(t, workspace, "add", "--", "design", "diagram", "docs/design", "services")
+		productionBuildGit(t, workspace, "commit", "-m", projectUpdate)
+	}
 	dropped, err := cp.DropBuild(user, &genhighbay.DropBuildPayload{
 		ChangeID: card.ChangeID, StartedAt: verdictTime(original.StartedAt),
 	})
@@ -170,6 +198,33 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool)
 	require.NotEqual(t, *observed.OpID, *refreshed.OpID)
 	revised := revise(refreshed.OpID)
 	read(true) // A refreshed proposal still waits beside the stale agreement.
+	saved := loadMetadataRecord(t, cp, card.ChangeID)
+	require.NotNil(t, saved.proposed)
+	assert.Equal(t, productionBuildGit(t, workspace, "rev-parse", "HEAD"), saved.proposed.baselineCommit)
+	assert.Equal(t, base, saved.baselineCommit)
+	if existingDesign {
+		// A reload shares the already evaluated baseline when both revisions
+		// name the same commit. A different commit was covered above.
+		require.NotNil(t, saved.baselineEval)
+		assert.Same(t, saved.baselineEval, saved.proposed.baselineEval)
+		assertRefuseChangedDropRecoveryInputs(t, cp, saved)
+	}
+	if projectUpdate != "" {
+		assert.Equal(t, "blocked", readAgreement(revised))
+		_, err = confirm(revised)
+		assertRefused(t, err, "unprocessable")
+		want := "modifies no finished Flow, Flow Example, or service contract"
+		if projectUpdate == "beta contract changed" {
+			want = "Day-2 change modifies service \"beta\""
+		}
+		assert.ErrorContains(t, err, want)
+		stillWaiting, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
+		require.NoError(t, err)
+		assert.Equal(t, card.RequestRevision, stillWaiting.RequestRevision)
+		require.NotNil(t, stillWaiting.ProposedRevision)
+		assert.Equal(t, revised.ProposedRevision.RequestRevision, stillWaiting.ProposedRevision.RequestRevision)
+		return
+	}
 	assert.Equal(t, "ready", readAgreement(revised))
 	adopted, err := confirm(revised)
 	require.NoError(t, err, "the same design can be agreed on after a new post-drop refresh")
@@ -205,4 +260,40 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool)
 	assert.Equal(t, original.Number+1, next.Number)
 	assert.Equal(t, productionBuildGit(t, workspace, "rev-parse", "HEAD"), next.Base)
 	assert.NotEqual(t, original.StartedAt, next.StartedAt)
+}
+
+// assertRefuseChangedDropRecoveryInputs verifies that only exact, current
+// replay selects the committed design, without rerunning the compiler.
+func assertRefuseChangedDropRecoveryInputs(t *testing.T, cp *ControlPlane, saved storedChangeCard) {
+	t.Helper()
+	for _, tc := range []struct {
+		name   string
+		change func(*storedRevision)
+	}{
+		{"edited design", func(next *storedRevision) {
+			next.designSource = strings.Replace(next.designSource, "Alpha recorded item", "Alpha stored item", 1)
+		}},
+		{"changed module manifest", func(next *storedRevision) {
+			next.goMod += "\n// Additional module guidance.\n"
+		}},
+		{"different dependency graph", func(next *storedRevision) {
+			next.designDeps = maps.Clone(next.designDeps)
+			next.designDeps["example.com/another-module"] = "v1.0.0"
+		}},
+		{"earlier draft generation", func(next *storedRevision) {
+			older := *next.madeFrom
+			older.Start.Write--
+			next.madeFrom = &older
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			target := *saved.proposed
+			tc.change(&target)
+			cp.mu.RLock()
+			comparison, _, err := cp.studioAgreementBaseline(saved, target, true)
+			cp.mu.RUnlock()
+			require.NoError(t, err)
+			assert.Same(t, saved.systemEval, comparison)
+		})
+	}
 }

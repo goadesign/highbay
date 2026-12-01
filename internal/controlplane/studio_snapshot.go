@@ -347,20 +347,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		subjectKind string
 		isLatest    bool
 	)
-	baseRev := storedRevision{
-		card:                record.card,
-		designSource:        record.designSource,
-		designDeps:          record.designDeps,
-		stories:             record.stories,
-		architecture:        record.architecture,
-		systemEval:          record.systemEval,
-		goMod:               record.goMod,
-		madeFrom:            record.madeFrom,
-		skepticStatus:       record.skepticStatus,
-		skepticFindings:     record.skepticFindings,
-		decisionAnswers:     record.decisionAnswers,
-		verifiedTransitions: record.verifiedTransitions,
-	}
+	baseRev := record.revisionInForce()
 
 	if p.RequestRevision != nil {
 		want := *p.RequestRevision
