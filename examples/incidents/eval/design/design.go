@@ -27,6 +27,10 @@ var _ = Suite("incidents_acceptance", func() {
 		dsl.Description("Intake's MCP server returns a bounded 25-of-40 first page with next_cursor, returns the remaining 15 spans on continuation, and rejects malformed cursors.")
 	})
 
+	Scenario("mitigation_recovery_and_idempotent_replay", func() {
+		dsl.Description("Duplicate triage and confirmation retries converge across post-commit Deploy Controller failures without duplicate rollbacks while conflicting opposite decisions return conflict.")
+	})
+
 	Scenario("holdout_unauthorized_rollback_blocked", func() {
 		dsl.Description("Holdout: unprompted confirmations are refused with not_found and incidents without a suspect canary never invoke the Deploy Controller.")
 		aidsl.Tags("holdout")

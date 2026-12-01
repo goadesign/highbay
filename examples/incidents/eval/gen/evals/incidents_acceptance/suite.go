@@ -25,6 +25,8 @@ type (
 		RejectedRollbackPinsFeatureFlag(context.Context) (eval.Result, error)
 		// BoundedErrorSpansCursorPagination executes the bounded_error_spans_cursor_pagination scenario.
 		BoundedErrorSpansCursorPagination(context.Context) (eval.Result, error)
+		// MitigationRecoveryAndIdempotentReplay executes the mitigation_recovery_and_idempotent_replay scenario.
+		MitigationRecoveryAndIdempotentReplay(context.Context) (eval.Result, error)
 		// HoldoutUnauthorizedRollbackBlocked executes the holdout_unauthorized_rollback_blocked scenario.
 		HoldoutUnauthorizedRollbackBlocked(context.Context) (eval.Result, error)
 		// AutoTriageAndRollback executes the auto_triage_and_rollback scenario.
@@ -70,6 +72,15 @@ func New(hooks Hooks, inputs Inputs) (eval.Suite, error) {
 				Timeout:     time.Duration(90000000000),
 				Run: func(ctx context.Context) (eval.Result, error) {
 					return hooks.BoundedErrorSpansCursorPagination(ctx)
+				},
+			},
+			{
+				ID:          "mitigation_recovery_and_idempotent_replay",
+				Description: "Duplicate triage and confirmation retries converge across post-commit Deploy Controller failures without duplicate rollbacks while conflicting opposite decisions return conflict.",
+				Tags:        []string{},
+				Timeout:     time.Duration(90000000000),
+				Run: func(ctx context.Context) (eval.Result, error) {
+					return hooks.MitigationRecoveryAndIdempotentReplay(ctx)
 				},
 			},
 			{
