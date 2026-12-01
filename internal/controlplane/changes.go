@@ -413,10 +413,7 @@ func (c *ControlPlane) verificationInputsCurrent(
 		if plan.Tests == verify.TestsWritten && plan.BaseCommit != build.testsBaseCommit() {
 			return false
 		}
-		if req.StoryContext.State != verifyrun.StoryRecorded ||
-			req.StoryContext.BuildNumber != build.Number ||
-			req.StoryContext.AttemptID == "" || req.StoryContext.AttemptID != build.AttemptID ||
-			req.StoryContext.BaseGeneration == nil || *req.StoryContext.BaseGeneration != build.BaseGeneration {
+		if !studioRunMatchesBuildIdentity(build, req) {
 			return false
 		}
 	}
@@ -433,4 +430,16 @@ func (c *ControlPlane) verificationInputsCurrent(
 	default:
 		return false
 	}
+}
+
+// studioRunMatchesBuildIdentity reports whether req carries the exact recorded
+// Studio build provenance (build number, start time, attempt ID, base
+// generation, and accepted-at bound) matching build.
+func studioRunMatchesBuildIdentity(build buildFile, req verifyrun.Request) bool {
+	return !req.AcceptedAt.Before(build.StartedAt) &&
+		req.StoryContext.State == verifyrun.StoryRecorded &&
+		req.StoryContext.BuildNumber == build.Number &&
+		req.StoryContext.BuildStartedAt.Equal(build.StartedAt) &&
+		req.StoryContext.AttemptID != "" && req.StoryContext.AttemptID == build.AttemptID &&
+		req.StoryContext.BaseGeneration != nil && *req.StoryContext.BaseGeneration == build.BaseGeneration
 }

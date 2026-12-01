@@ -174,7 +174,11 @@ func (c *ControlPlane) mergeApproved(
 	if err != nil || !now.file.StartedAt.Equal(held.file.StartedAt) ||
 		saved.SuiteCommit != card.Approval.SuiteCommit || !maps.Equal(saved.Artifacts, card.Approval.Artifacts) ||
 		selection.commit != card.Approval.SuiteCommit ||
-		(selection.source == verify.TestsWritten) != writtenTests {
+		(selection.source == verify.TestsWritten) != writtenTests ||
+		(now.file.StudioBuild && (now.file.AttemptID != held.file.AttemptID ||
+			now.file.BaseGeneration != held.file.BaseGeneration ||
+			now.file.AssembledCommit != card.Approval.CandidateCommit ||
+			(!now.file.TestWriterOnly && !allSlicesCheckedAt(now.file)))) {
 		return nil, BuildIdentity{}, mergeNotApproved()
 	}
 	result, err := c.mergeIntoCurrentBranch(work, repo, prefix, p.TargetBranch, verify.Plan{
@@ -207,6 +211,10 @@ func (c *ControlPlane) mergeBuild(principal Principal, p *genhighbay.MergeChange
 	saved := held.record.card.Approval
 	if !held.inForce || held.file.RequestRevision != p.RequestRevision || saved == nil ||
 		saved.CandidateCommit != p.CandidateCommit || saved.ReportDigest != p.ReportDigest {
+		return heldBuild{}, mergeNotApproved()
+	}
+	if held.file.StudioBuild && (held.file.AssembledCommit != p.CandidateCommit ||
+		(!held.file.TestWriterOnly && !allSlicesCheckedAt(held.file))) {
 		return heldBuild{}, mergeNotApproved()
 	}
 	return held, nil

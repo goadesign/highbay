@@ -114,15 +114,30 @@ func (c *ControlPlane) reviewRunApproval(
 	}
 	c.mu.RLock()
 	record, err := c.ownedCard(principal, req.ChangeID)
+	var (
+		openBuild    buildFile
+		openFound    bool
+		openErr      error
+		studioRunCur = true
+	)
+	if err == nil {
+		openBuild, openFound, openErr = c.cards.loadOpenBuild()
+		if openErr == nil && openFound && openBuild.ChangeID == req.ChangeID && openBuild.StudioBuild {
+			studioRunCur = c.verificationInputsCurrent(record, openBuild, true, req)
+		}
+	}
 	c.mu.RUnlock()
 	if err != nil {
 		return genhighbay.Approval{}, err
+	}
+	if openErr != nil {
+		return genhighbay.Approval{}, openErr
 	}
 	card, err := c.currentCard(ctx, record)
 	if err != nil {
 		return genhighbay.Approval{}, err
 	}
-	if card.RequestRevision == req.Plan.RequestRevision {
+	if studioRunCur && card.RequestRevision == req.Plan.RequestRevision {
 		var saved *genhighbay.ApprovalItem
 		if card.Approval != nil {
 			saved = card.Approval
@@ -136,12 +151,21 @@ func (c *ControlPlane) reviewRunApproval(
 			c.mu.RLock()
 			now, readErr := c.ownedCard(principal, req.ChangeID)
 			var tests string
+			nowStudioCur := true
 			if readErr == nil {
 				var selection testSelection
 				selection, readErr = c.testsChoice(principal, req.ChangeID, req.Plan.RequestRevision)
 				tests = selection.commit
 			}
-			unchanged := readErr == nil && now.card.RequestRevision == req.Plan.RequestRevision &&
+			if readErr == nil {
+				nowBuild, nowFound, bErr := c.cards.loadOpenBuild()
+				if bErr != nil {
+					readErr = bErr
+				} else if nowFound && nowBuild.ChangeID == req.ChangeID && nowBuild.StudioBuild {
+					nowStudioCur = c.verificationInputsCurrent(now, nowBuild, true, req)
+				}
+			}
+			unchanged := readErr == nil && nowStudioCur && now.card.RequestRevision == req.Plan.RequestRevision &&
 				now.card.Approval != nil && now.card.Approval.ReportDigest == saved.ReportDigest &&
 				tests == saved.SuiteCommit
 			c.mu.RUnlock()
@@ -167,7 +191,7 @@ func (c *ControlPlane) reviewRunApproval(
 		err = loadErr
 		var checked approvalChecks
 		if err == nil {
-			checked, err = c.checkApprovalReport(ctx, payload, inputs, report)
+			checked, err = c.checkApprovalReport(ctx, principal, payload, inputs, report, &req)
 		}
 		if err == nil {
 			c.mu.RLock()

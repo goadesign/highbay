@@ -22,9 +22,16 @@ func (c *ControlPlane) eligibleBuildRuns(owner string, saved buildFile) ([]verif
 	}
 	var passed []verifyrun.Run
 	for _, run := range runs {
-		if run.Request.Plan.RequestRevision == saved.RequestRevision && !run.Request.AcceptedAt.Before(saved.StartedAt) && run.State.Kind == verifyrun.StateCompleted && run.State.Report.Passed {
-			passed = append(passed, run)
+		if run.Request.Plan.RequestRevision != saved.RequestRevision ||
+			run.Request.AcceptedAt.Before(saved.StartedAt) ||
+			run.State.Kind != verifyrun.StateCompleted ||
+			!run.State.Report.Passed {
+			continue
 		}
+		if saved.StudioBuild && !studioRunMatchesBuildIdentity(saved, run.Request) {
+			continue
+		}
+		passed = append(passed, run)
 	}
 	return passed, nil
 }

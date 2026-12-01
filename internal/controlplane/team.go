@@ -724,7 +724,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			!result.VerificationInFlight && !result.LatestRunPassed &&
 			latestFailedRun != nil && latestFailedRun.Request.RunID != saved.LastRepairedRunID &&
 			allSlicesCheckedAt(saved) && saved.AssembledCommit != "" {
-			repairUnread, err = studioVerificationRepairUnread(saved, *latestFailedRun)
+			repairUnread, err = studioVerificationRepairUnread(saved, build.record, *latestFailedRun)
 			if err != nil {
 				return TeamAssignments{}, err
 			}

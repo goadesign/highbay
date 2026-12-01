@@ -419,7 +419,7 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 			Report: makeReport(true, false, "", "services/triage/handler.go missed escalation"),
 		},
 	}
-	holdoutUnread, err := studioVerificationRepairUnread(saved, holdoutRun)
+	holdoutUnread, err := studioVerificationRepairUnread(saved, rec, holdoutRun)
 	require.NoError(t, err)
 	require.Len(t, holdoutUnread, 2, "holdout-only failure must wake every Builder slot")
 	assert.Equal(t, "builder-1-abc", holdoutUnread[0].Handle)
@@ -435,7 +435,7 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 			Report: makeReport(false, true, "services/triage/service.go returned 500", ""),
 		},
 	}
-	publicUnread, err := studioVerificationRepairUnread(saved, publicTriageRun)
+	publicUnread, err := studioVerificationRepairUnread(saved, rec, publicTriageRun)
 	require.NoError(t, err)
 	require.Len(t, publicUnread, 1, "public failure referencing services/triage/ wakes only triage's Builder")
 	assert.Equal(t, "builder-2-abc", publicUnread[0].Handle)
@@ -447,7 +447,7 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 		Request: currentReq,
 		State:   verifyrun.State{Kind: verifyrun.StateNotCompleted},
 	}
-	notDoneUnread, err := studioVerificationRepairUnread(saved, notDoneRun)
+	notDoneUnread, err := studioVerificationRepairUnread(saved, rec, notDoneRun)
 	require.NoError(t, err)
 	require.Len(t, notDoneUnread, 2)
 	assert.Equal(t, NoticeVerificationRepair, notDoneUnread[0].NoticeKind)

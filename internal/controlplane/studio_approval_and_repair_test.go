@@ -1,0 +1,654 @@
+// This file tests two Slice 2B-3 Studio verification contracts:
+//   - per-scenario public failure repair routing (mixed path-attributed and
+//     unattributed public failures never leave failing slices sealed, while
+//     conclusive Story flow service membership narrows unpathed failures); and
+//   - Studio report provenance binding on ReviewVerification, ApproveMerge,
+//     GetChange, and MergeChange (requiring build number, start time, attempt
+//     ID, base generation, candidate commit, and tests binding, rechecked under
+//     the control-plane lock at acceptance).
+package controlplane
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"goa.design/goa-ai/eval"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/verify"
+	"github.com/goadesign/highbay/internal/verifyrun"
+)
+
+// TestStudioMixedPublicFailureRepairRouting verifies per-scenario attribution:
+//  1. A mixed failure with one services/triage/ path failure and one
+//     unattributed HTTP 500 failure wakes and reopens EVERY slice (never
+//     leaving the unattributed failing slice sealed).
+//  2. When record.systemEval conclusively maps the unpathed Story scenario to
+//     intake (and a Pulse subscriber triage when applicable), only participating
+//     slices reopen while unrelated audit remains checked.
+//  3. When a Story flow has an unbound non-actor step, attribution is
+//     inconclusive and repair safely falls back to reopening every slice.
+func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
+	t.Parallel()
+
+	runsDir := t.TempDir()
+	reportDir := t.TempDir()
+	cp := newBuildControlPlane(t, Options{
+		BuildCacheDir:   t.TempDir(),
+		RunsDir:         runsDir,
+		WrittenTestRuns: &WrittenTestRuns{ReportDir: reportDir, Timeout: time.Minute},
+	})
+	card := buildableChange(t, cp, "chg-mixed-public-repair")
+	g0 := strings.Repeat("1", 40)
+	assembled := strings.Repeat("2", 40)
+	testsCommit := strings.Repeat("3", 40)
+	startedAt := time.Date(2026, 11, 2, 10, 0, 0, 0, time.UTC)
+	t1 := startedAt.Add(1 * time.Minute)
+	t2 := startedAt.Add(2 * time.Minute)
+	t3 := startedAt.Add(3 * time.Minute)
+
+	cp.mu.RLock()
+	rec, found, err := cp.cards.load(card.ChangeID)
+	cp.mu.RUnlock()
+	require.NoError(t, err)
+	require.True(t, found)
+
+	madeFrom := madeFromSnapshot{Start: madeFromStart{Write: 1, ProjectCommit: g0}}
+	if rec.madeFrom != nil {
+		madeFrom = *rec.madeFrom
+	}
+	stories := []designeval.StorySummary{{
+		Name:   "Incidents",
+		Actors: []designeval.StoryActor{{Key: "caller", Title: "Caller"}},
+		Flows: []designeval.StoryFlow{
+			{
+				Key: "intake-accepts-alert", Title: "Intake accepts alert", Complete: true,
+				Steps: []designeval.StoryStep{
+					{Key: "send", ActorKey: "caller", Summary: "Caller sends alert", Kind: "start"},
+					{Key: "accepted", ActorKey: "caller", Summary: "Alert accepted", Kind: "outcome"},
+				},
+			},
+			{
+				Key: "intake-fans-out", Title: "Intake fans out alert", Complete: true,
+				Steps: []designeval.StoryStep{
+					{Key: "send", ActorKey: "caller", Summary: "Caller sends alert", Kind: "start"},
+					{Key: "queued", ActorKey: "caller", Summary: "Triage receives event", Kind: "outcome"},
+				},
+			},
+			{
+				Key: "unbound-flow", Title: "Unbound flow", Complete: true,
+				Steps: []designeval.StoryStep{
+					{Key: "send", ActorKey: "caller", Summary: "Caller starts", Kind: "start"},
+					{Key: "done", ActorKey: "caller", Summary: "Done", Kind: "outcome"},
+				},
+			},
+		},
+	}}
+
+	baseSaved := buildFile{
+		ChangeID:        card.ChangeID,
+		RequestRevision: card.RequestRevision,
+		StartedAt:       startedAt,
+		Number:          1,
+		Base:            g0,
+		GoMod:           "module example.com/mixed\n\ngo 1.24\n",
+		MadeFrom:        madeFrom,
+		Roles:           buildRolesBuilderAndTestWriter,
+		Stories:         stories,
+		Builder:         builderAssignment{Read: true},
+		TestWriter:      testWriterAssignment{State: testsAccepted, Commit: testsCommit, CheckedAt: t1, Read: true},
+		StudioBuild:     true,
+		AttemptID:       "attempt-mixed",
+		BaseGeneration:  1,
+		BaseCommits:     map[int]string{0: g0, 1: g0},
+		AssembledCommit: assembled,
+		WorkerSlots: []savedBuilderWorkerSlot{
+			{Slot: 1, Handle: "builder-1"},
+			{Slot: 2, Handle: "builder-2"},
+			{Slot: 3, Handle: "builder-3"},
+		},
+		Slices: []sliceAssignment{
+			{
+				ServiceKey: "intake", State: "checked", WorkerSlot: 1, WorkerHandle: "builder-1",
+				BaseGeneration: 1, SliceCommit: strings.Repeat("4", 40), TreeDigest: strings.Repeat("5", 40),
+				ProofDigest: strings.Repeat("6", 64), LastCheckAt: &t1, Read: true,
+			},
+			{
+				ServiceKey: "triage", State: "checked", WorkerSlot: 2, WorkerHandle: "builder-2",
+				BaseGeneration: 1, SliceCommit: strings.Repeat("7", 40), TreeDigest: strings.Repeat("8", 40),
+				ProofDigest: strings.Repeat("9", 64), LastCheckAt: &t2, Read: true,
+			},
+			{
+				ServiceKey: "audit", State: "checked", WorkerSlot: 3, WorkerHandle: "builder-3",
+				BaseGeneration: 1, SliceCommit: strings.Repeat("a", 40), TreeDigest: strings.Repeat("b", 40),
+				ProofDigest: strings.Repeat("c", 64), LastCheckAt: &t3, Read: true,
+			},
+		},
+	}
+
+	strPtr := func(s string) *string { return &s }
+	sysEval := &designeval.SystemEvaluation{
+		Outcome: designeval.OutcomeSucceeded,
+		Bindings: designeval.CrossLayerBindings{
+			AreaContainers: map[string]string{
+				"intake_area": "intake_ctr",
+				"triage_area": "triage_ctr",
+				"audit_area":  "audit_ctr",
+			},
+		},
+		ServiceContracts: []*genhighbay.StudioServiceContractItem{
+			{ServiceKey: "intake", ContainerKey: strPtr("intake_ctr"), Title: "Intake"},
+			{
+				ServiceKey:   "triage",
+				ContainerKey: strPtr("triage_ctr"),
+				Title:        "Triage",
+				Subscribes:   []*genhighbay.StudioFlowStreamEventItem{{StreamKey: "alerts", Topic: "created"}},
+			},
+			{ServiceKey: "audit", ContainerKey: strPtr("audit_ctr"), Title: "Audit"},
+		},
+		Flows: []*genhighbay.StudioFlowItem{
+			{
+				Key: "intake-accepts-alert", Title: "Intake accepts alert", Complete: true,
+				Steps: []*genhighbay.StudioFlowStepItem{
+					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller")},
+					{Key: "accepted", Kind: "happens", AreaKey: strPtr("intake_area"), IsOutcome: true},
+				},
+			},
+			{
+				Key: "intake-fans-out", Title: "Intake fans out alert", Complete: true,
+				Steps: []*genhighbay.StudioFlowStepItem{
+					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller")},
+					{
+						Key:       "queued",
+						Kind:      "happens",
+						AreaKey:   strPtr("intake_area"),
+						Publishes: []*genhighbay.StudioFlowStreamEventItem{{StreamKey: "alerts", Topic: "created"}},
+						IsOutcome: true,
+					},
+				},
+			},
+			{
+				Key: "unbound-flow", Title: "Unbound flow", Complete: true,
+				Steps: []*genhighbay.StudioFlowStepItem{
+					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller")},
+					{Key: "done", Kind: "happens", AreaKey: strPtr("missing_area"), IsOutcome: true},
+				},
+			},
+		},
+	}
+
+	gen1 := 1
+	ownerPrincipal := Principal{ID: "alice@example.com", CallerID: "builder-1", Kind: CallerBuilder}
+	makeMixedRun := func(runID string, accepted time.Time, scenarios []eval.ScenarioReport) verifyrun.Run {
+		t.Helper()
+		suiteScenarios := make([]verify.Scenario, len(scenarios))
+		for i, sc := range scenarios {
+			suiteScenarios[i] = verify.Scenario{ID: sc.ID}
+		}
+		rep, rErr := verify.Assemble(
+			verify.Binding{
+				CandidateCommit: assembled, RequestRevision: card.RequestRevision,
+				SuiteID: "mixed_suite", SuiteCommit: testsCommit,
+				Artifacts: map[string]string{"intake": "a", "triage": "b", "audit": "c"}, Environment: "sim",
+			},
+			verify.Suite{ID: "mixed_suite", Environment: "sim", Scenarios: suiteScenarios},
+			eval.Report{SuiteID: "mixed_suite", Passed: false, Scenarios: scenarios},
+			1,
+		)
+		require.NoError(t, rErr)
+		return verifyrun.Run{
+			Request: verifyrun.Request{
+				RunID: runID, Owner: ownerPrincipal.ID, ChangeID: card.ChangeID, AcceptedAt: accepted,
+				Plan: verify.Plan{
+					CandidateCommit: assembled, BaseCommit: g0, RequestRevision: card.RequestRevision,
+					SuiteCommit: testsCommit, Tests: verify.TestsWritten, ReportDir: reportDir,
+				},
+				StoryContext: verifyrun.StoryContext{
+					State: verifyrun.StoryRecorded, BuildNumber: 1, BuildStartedAt: startedAt,
+					AttemptID: "attempt-mixed", BaseGeneration: &gen1, Stories: stories,
+				},
+			},
+			State: verifyrun.State{Kind: verifyrun.StateCompleted, Report: rep},
+		}
+	}
+
+	saveState := func(b buildFile, evalSnap *designeval.SystemEvaluation) {
+		t.Helper()
+		cp.mu.Lock()
+		r, ok, lErr := cp.cards.load(card.ChangeID)
+		require.NoError(t, lErr)
+		require.True(t, ok)
+		r.systemEval = evalSnap
+		require.NoError(t, cp.cards.save(r))
+		require.NoError(t, cp.cards.saveOpenBuild(b))
+		cp.mu.Unlock()
+	}
+
+	// Case 1: Mixed public failure where Scenario 1 matches services/triage/ and
+	// Scenario 2 fails with unattributed "expected HTTP 201, received HTTP 500"
+	// (no systemEval / custom scenario ID). Must wake and reopen ALL slices so
+	// intake is never stranded in "checked".
+	saveState(baseSaved, nil)
+	mixedUnattributed := makeMixedRun(strings.Repeat("1", 32), startedAt.Add(4*time.Minute), []eval.ScenarioReport{
+		{
+			ID: "triage_panic", StartedAt: startedAt.Add(4 * time.Minute), Passed: false,
+			Result: &eval.Result{Checks: []eval.Check{{Name: "triage", Passed: false, Diagnostic: "services/triage/service.go returned 500"}}},
+		},
+		{
+			ID: "custom_intake_http", StartedAt: startedAt.Add(4 * time.Minute), Passed: false,
+			Result: &eval.Result{Checks: []eval.Check{{Name: "http", Passed: false, Diagnostic: "expected HTTP 201, received HTTP 500"}}},
+		},
+	})
+	writeStudioRunOnDisk(t, runsDir, reportDir, mixedUnattributed)
+
+	unread, err := studioVerificationRepairUnread(baseSaved, rec, mixedUnattributed)
+	require.NoError(t, err)
+	require.Len(t, unread, 3, "any unattributed failed public scenario must wake every Builder slot")
+
+	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID))
+	cp.mu.RLock()
+	reopenedAll, found, err := cp.cards.loadOpenBuild()
+	cp.mu.RUnlock()
+	require.NoError(t, err)
+	require.True(t, found)
+	for _, sl := range reopenedAll.Slices {
+		assert.Equal(t, "active", sl.State, "slice %s must reopen on unattributed mixed public failure", sl.ServiceKey)
+		assert.Equal(t, NoticeVerificationRepair, sl.RepairNoticeKind)
+	}
+
+	// Case 2: Mixed public failure where Scenario 1 names services/triage/ and
+	// Scenario 2 (intake_accepts_alert) fails with unpathed HTTP 500 while
+	// record.systemEval conclusively binds intake_accepts_alert ONLY to intake.
+	// Both intake and triage reopen; clean unrelated audit stays checked.
+	saveState(baseSaved, sysEval)
+	mixedConclusive := makeMixedRun(strings.Repeat("2", 32), startedAt.Add(5*time.Minute), []eval.ScenarioReport{
+		{
+			ID: "triage_panic", StartedAt: startedAt.Add(5 * time.Minute), Passed: false,
+			Result: &eval.Result{Checks: []eval.Check{{Name: "triage", Passed: false, Diagnostic: "services/triage/service.go returned 500"}}},
+		},
+		{
+			ID: "intake_accepts_alert", StartedAt: startedAt.Add(5 * time.Minute), Passed: false,
+			Result: &eval.Result{Checks: []eval.Check{{Name: "http", Passed: false, Diagnostic: "expected HTTP 201, received HTTP 500"}}},
+		},
+	})
+	writeStudioRunOnDisk(t, runsDir, reportDir, mixedConclusive)
+
+	recWithEval := rec
+	recWithEval.systemEval = sysEval
+	unreadNarrow, err := studioVerificationRepairUnread(baseSaved, recWithEval, mixedConclusive)
+	require.NoError(t, err)
+	require.Len(t, unreadNarrow, 2, "conclusively attributed mixed failure wakes only intake and triage")
+	assert.Equal(t, "builder-1", unreadNarrow[0].Handle)
+	assert.Equal(t, "builder-2", unreadNarrow[1].Handle)
+
+	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID))
+	cp.mu.RLock()
+	reopenedNarrow, found, err := cp.cards.loadOpenBuild()
+	cp.mu.RUnlock()
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, "active", reopenedNarrow.Slices[0].State, "intake must reopen via Story flow ownership")
+	assert.Equal(t, "active", reopenedNarrow.Slices[1].State, "triage must reopen via services/triage/ path")
+	assert.Equal(t, "checked", reopenedNarrow.Slices[2].State, "unrelated clean audit stays checked")
+
+	// Case 3: Unpathed failure on a Story flow that publishes a Pulse event
+	// subscribed by triage attributes to BOTH intake and triage, keeping audit checked.
+	saveState(baseSaved, sysEval)
+	pulseRun := makeMixedRun(strings.Repeat("3", 32), startedAt.Add(6*time.Minute), []eval.ScenarioReport{
+		{
+			ID: "intake_fans_out", StartedAt: startedAt.Add(6 * time.Minute), Passed: false,
+			Result: &eval.Result{Checks: []eval.Check{{Name: "delivery", Passed: false, Diagnostic: "expected triage delivery within 2s"}}},
+		},
+	})
+	writeStudioRunOnDisk(t, runsDir, reportDir, pulseRun)
+	noticeKind, targetSvcs, targetSlots := studioFailedRepairTargets(baseSaved, recWithEval, pulseRun)
+	assert.Equal(t, NoticeVerificationRepair, noticeKind)
+	assert.Equal(t, []string{"intake", "triage"}, targetSvcs)
+	assert.Len(t, targetSlots, 2)
+
+	// Case 4: Unpathed failure on a Story flow with an unbound Area falls back
+	// to reopening every slice rather than dropping the unattributed failure.
+	saveState(baseSaved, sysEval)
+	unboundRun := makeMixedRun(strings.Repeat("4", 32), startedAt.Add(7*time.Minute), []eval.ScenarioReport{
+		{
+			ID: "triage_panic", StartedAt: startedAt.Add(7 * time.Minute), Passed: false,
+			Result: &eval.Result{Checks: []eval.Check{{Name: "triage", Passed: false, Diagnostic: "services/triage/service.go returned 500"}}},
+		},
+		{
+			ID: "unbound_flow", StartedAt: startedAt.Add(7 * time.Minute), Passed: false,
+			Result: &eval.Result{Checks: []eval.Check{{Name: "unbound", Passed: false, Diagnostic: "expected 200, got 500"}}},
+		},
+	})
+	writeStudioRunOnDisk(t, runsDir, reportDir, unboundRun)
+	_, unboundSvcs, unboundSlots := studioFailedRepairTargets(baseSaved, recWithEval, unboundRun)
+	assert.Equal(t, []string{"intake", "triage", "audit"}, unboundSvcs)
+	assert.Len(t, unboundSlots, 3)
+}
+
+// TestReviewStudioApprovalRequiresCurrentRunBinding exercises the real owner
+// ReviewVerification, ApproveMerge, GetChange, and MergeChange boundaries on a
+// Studio build:
+//  1. A pre-update run lacking attempt_id/base_generation (or mismatched
+//     attempt_id, base_generation, build_number, build_started_at, or
+//     StoryNotRecorded) reports InputsCurrent=false and Approval=blocked on
+//     ReviewVerification and is rejected with unprocessable on ApproveMerge
+//     without persisting approval.
+//  2. A current bound Studio run reports InputsCurrent=true and
+//     Approval=available, approves cleanly on ApproveMerge, and then reports
+//     Approval=recorded on ReviewVerification while the stale pre-update run
+//     remains blocked.
+//  3. Advancing BaseGeneration (as update_dependencies does) immediately hides
+//     the prior approval on GetChange, blocks ReviewVerification, and refuses
+//     MergeChange with not_approved.
+//  4. A concurrent BaseGeneration advance during unlocked artifact reads is
+//     caught at acceptance by both ReviewVerification (blocked) and
+//     ApproveMerge (conflict, zero persisted approval).
+func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
+	t.Parallel()
+
+	f := newReviewFixture(t)
+	user := asCaller("alice@example.com", CallerUser)
+	commit := f.req.Plan.CandidateCommit
+
+	// Convert the fixture's real open build into a Studio build with one checked
+	// slice whose AssembledCommit matches the real Git candidate on highbay/build-1.
+	cp := f.cp
+	cp.mu.Lock()
+	build, found, err := cp.cards.loadOpenBuild()
+	require.NoError(t, err)
+	require.True(t, found)
+	build.StudioBuild = true
+	build.AttemptID = "attempt-current"
+	build.BaseGeneration = 1
+	build.BaseCommits = map[int]string{0: build.Base, 1: build.Base}
+	build.AssembledCommit = commit
+	build.WorkerSlots = []savedBuilderWorkerSlot{{Slot: 1, Handle: "builder-1"}}
+	now := time.Now().UTC()
+	build.Slices = []sliceAssignment{{
+		ServiceKey: "orders", State: "checked", WorkerSlot: 1, WorkerHandle: "builder-1",
+		BaseGeneration: 1, SliceCommit: commit, TreeDigest: strings.Repeat("a", 40),
+		ProofDigest: strings.Repeat("b", 64), LastCheckAt: &now, Read: true,
+	}}
+	require.NoError(t, cp.cards.saveOpenBuild(build))
+	cp.mu.Unlock()
+
+	writeRun := func(req verifyrun.Request, rep verify.Report) {
+		t.Helper()
+		dir := filepath.Join(f.cfg.RunsDir, req.RunID)
+		require.NoError(t, os.MkdirAll(dir, 0o700))
+		for name, val := range map[string]any{
+			"request.json": req,
+			"result.json":  verifyrun.Result{Kind: verifyrun.ResultReport, ReportDigest: rep.Digest},
+		} {
+			raw, mErr := json.Marshal(val)
+			require.NoError(t, mErr)
+			require.NoError(t, os.WriteFile(filepath.Join(dir, name), raw, 0o600))
+		}
+		repRaw, mErr := json.Marshal(rep)
+		require.NoError(t, mErr)
+		require.NoError(t, os.WriteFile(filepath.Join(f.cfg.Plan.ReportDir, rep.Digest+".json"), repRaw, 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "lock"), nil, 0o600))
+	}
+
+	// 1. Pre-update run from newReviewFixture lacks attempt_id and base_generation.
+	staleReview, err := cp.ReviewVerification(user, &genhighbay.GetVerificationPayload{RunID: f.req.RunID})
+	require.NoError(t, err)
+	assert.False(t, staleReview.InputsCurrent, "pre-update Studio run lacking attempt_id/base_generation must not be InputsCurrent")
+	assert.Equal(t, genhighbay.ApprovalKindBlocked, staleReview.Review.Approval.Kind(), "ReviewVerification must block approval on pre-update Studio run")
+
+	_, err = cp.ApproveMerge(user, reviewApprovalPayload(f))
+	require.Error(t, err, "ApproveMerge must refuse stale pre-update Studio digest")
+	assert.Equal(t, "unprocessable", goaErrorName(err))
+	cardAfterStale, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: f.card.ChangeID})
+	require.NoError(t, err)
+	assert.Nil(t, cardAfterStale.Approval, "refused ApproveMerge must persist no approval")
+
+	// 2. Stale runs with wrong attempt_id, wrong base_generation, wrong build_number,
+	// wrong build_started_at, or StoryNotRecorded are all blocked at both boundaries.
+	gen0 := 0
+	gen1 := 1
+	for _, tc := range []struct {
+		name string
+		ctx  verifyrun.StoryContext
+	}{
+		{
+			name: "wrong attempt_id",
+			ctx: verifyrun.StoryContext{
+				State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
+				AttemptID: "attempt-old", BaseGeneration: &gen1,
+			},
+		},
+		{
+			name: "wrong base_generation",
+			ctx: verifyrun.StoryContext{
+				State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
+				AttemptID: build.AttemptID, BaseGeneration: &gen0,
+			},
+		},
+		{
+			name: "wrong build_number",
+			ctx: verifyrun.StoryContext{
+				State: verifyrun.StoryRecorded, BuildNumber: build.Number + 1, BuildStartedAt: build.StartedAt,
+				AttemptID: build.AttemptID, BaseGeneration: &gen1,
+			},
+		},
+		{
+			name: "wrong build_started_at",
+			ctx: verifyrun.StoryContext{
+				State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt.Add(-time.Second),
+				AttemptID: build.AttemptID, BaseGeneration: &gen1,
+			},
+		},
+		{
+			name: "story_not_recorded",
+			ctx:  verifyrun.StoryContext{State: verifyrun.StoryNotRecorded},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rep := passingReport(t, f.card.RequestRevision, commit, reportSpec{
+				SuiteID:     "orders_" + strings.ReplaceAll(tc.name, " ", "_"),
+				SuiteCommit: f.cfg.Plan.SuiteCommit, Environment: "sim", Artifacts: f.target.artifacts,
+			})
+			f.target.report = rep
+			req := f.req
+			req.RunID = verifyrun.NewRunID()
+			req.AcceptedAt = build.StartedAt.Add(time.Second)
+			req.StoryContext = tc.ctx
+			writeRun(req, rep)
+
+			rev, rErr := cp.ReviewVerification(user, &genhighbay.GetVerificationPayload{RunID: req.RunID})
+			require.NoError(t, rErr)
+			assert.False(t, rev.InputsCurrent)
+			assert.Equal(t, genhighbay.ApprovalKindBlocked, rev.Review.Approval.Kind())
+
+			_, aErr := cp.ApproveMerge(user, &genhighbay.ApproveMergePayload{
+				ChangeID: f.card.ChangeID, RequestRevision: f.card.RequestRevision,
+				CandidateCommit: commit, ReportDigest: rep.Digest,
+			})
+			require.Error(t, aErr)
+			assert.Equal(t, "unprocessable", goaErrorName(aErr))
+		})
+	}
+
+	// 3. A current bound Studio run (matching build number, start time, attempt_id,
+	// base_generation, candidate, and suite) is available and approves cleanly.
+	currentReport := passingReport(t, f.card.RequestRevision, commit, reportSpec{
+		SuiteID: "orders_current_studio", SuiteCommit: f.cfg.Plan.SuiteCommit,
+		Environment: "sim", Artifacts: f.target.artifacts,
+	})
+	f.target.report = currentReport
+	currentReq := f.req
+	currentReq.RunID = verifyrun.NewRunID()
+	currentReq.AcceptedAt = build.StartedAt.Add(2 * time.Second)
+	currentReq.StoryContext = verifyrun.StoryContext{
+		State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
+		AttemptID: build.AttemptID, BaseGeneration: &gen1,
+	}
+	writeRun(currentReq, currentReport)
+
+	currentReview, err := cp.ReviewVerification(user, &genhighbay.GetVerificationPayload{RunID: currentReq.RunID})
+	require.NoError(t, err)
+	assert.True(t, currentReview.InputsCurrent)
+	assert.Equal(t, genhighbay.ApprovalKindAvailable, currentReview.Review.Approval.Kind())
+
+	currentPayload := &genhighbay.ApproveMergePayload{
+		ChangeID: f.card.ChangeID, RequestRevision: f.card.RequestRevision,
+		CandidateCommit: commit, ReportDigest: currentReport.Digest,
+	}
+	approvedCard, err := cp.ApproveMerge(user, currentPayload)
+	require.NoError(t, err)
+	require.NotNil(t, approvedCard.Approval)
+	assert.Equal(t, currentReport.Digest, approvedCard.Approval.ReportDigest)
+
+	recordedReview, err := cp.ReviewVerification(user, &genhighbay.GetVerificationPayload{RunID: currentReq.RunID})
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.ApprovalKindRecorded, recordedReview.Review.Approval.Kind())
+
+	// The stale pre-update run remains blocked even after a valid run is approved.
+	f.target.report = f.report
+	staleAgain, err := cp.ReviewVerification(user, &genhighbay.GetVerificationPayload{RunID: f.req.RunID})
+	require.NoError(t, err)
+	assert.False(t, staleAgain.InputsCurrent)
+	assert.Equal(t, genhighbay.ApprovalKindBlocked, staleAgain.Review.Approval.Kind())
+
+	// 4. Advancing BaseGeneration (g1 -> g2) invalidates the prior g1 approval on
+	// GetChange, ReviewVerification, and MergeChange.
+	f.target.report = currentReport
+	cp.mu.Lock()
+	build.BaseGeneration = 2
+	build.BaseCommits[2] = build.Base
+	build.Slices[0].BaseGeneration = 2
+	require.NoError(t, cp.cards.saveOpenBuild(build))
+	cp.mu.Unlock()
+
+	cardAfterBump, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: f.card.ChangeID})
+	require.NoError(t, err)
+	assert.Nil(t, cardAfterBump.Approval, "advancing BaseGeneration must hide the superseded g1 approval")
+
+	reviewAfterBump, err := cp.ReviewVerification(user, &genhighbay.GetVerificationPayload{RunID: currentReq.RunID})
+	require.NoError(t, err)
+	assert.False(t, reviewAfterBump.InputsCurrent)
+	assert.Equal(t, genhighbay.ApprovalKindBlocked, reviewAfterBump.Review.Approval.Kind())
+
+	_, mergeErr := cp.MergeChange(user, &genhighbay.MergeChangePayload{
+		ChangeID: f.card.ChangeID, RequestRevision: f.card.RequestRevision,
+		CandidateCommit: commit, ReportDigest: currentReport.Digest, TargetBranch: "main",
+	})
+	require.Error(t, mergeErr)
+	assert.Equal(t, "not_approved", goaErrorName(mergeErr))
+
+	// 5. Concurrent BaseGeneration advance during unlocked artifact read is caught
+	// at acceptance by both ReviewVerification and ApproveMerge.
+	g2Report := passingReport(t, f.card.RequestRevision, commit, reportSpec{
+		SuiteID: "orders_g2_race", SuiteCommit: f.cfg.Plan.SuiteCommit,
+		Environment: "sim", Artifacts: f.target.artifacts,
+	})
+	f.target.report = g2Report
+	gen2 := 2
+	g2Req := f.req
+	g2Req.RunID = verifyrun.NewRunID()
+	g2Req.AcceptedAt = build.StartedAt.Add(3 * time.Second)
+	g2Req.StoryContext = verifyrun.StoryContext{
+		State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
+		AttemptID: build.AttemptID, BaseGeneration: &gen2,
+	}
+	writeRun(g2Req, g2Report)
+
+	// Clear the old g1 approval on disk so ApproveMerge starts clean.
+	cp.mu.Lock()
+	rec, ok, err := cp.cards.load(f.card.ChangeID)
+	require.NoError(t, err)
+	require.True(t, ok)
+	rec.card.Approval = nil
+	require.NoError(t, cp.cards.save(rec))
+	cp.mu.Unlock()
+
+	reading, release := make(chan struct{}), make(chan struct{})
+	releaseArtifacts := sync.OnceFunc(func() { close(release) })
+	defer releaseArtifacts()
+	f.target.artifactsReading, f.target.artifactsRelease = reading, release
+
+	approveDone := make(chan error, 1)
+	go func() {
+		_, aErr := cp.ApproveMerge(user, &genhighbay.ApproveMergePayload{
+			ChangeID: f.card.ChangeID, RequestRevision: f.card.RequestRevision,
+			CandidateCommit: commit, ReportDigest: g2Report.Digest,
+		})
+		approveDone <- aErr
+	}()
+
+	select {
+	case <-reading:
+	case <-time.After(10 * time.Second):
+		releaseArtifacts()
+		t.Fatal("approve never reached artifact read")
+	}
+	cp.mu.Lock()
+	build.BaseGeneration = 3
+	build.BaseCommits[3] = build.Base
+	build.Slices[0].BaseGeneration = 3
+	require.NoError(t, cp.cards.saveOpenBuild(build))
+	cp.mu.Unlock()
+	releaseArtifacts()
+
+	raceErr := <-approveDone
+	require.Error(t, raceErr, "concurrent BaseGeneration advance during unlocked reads must refuse ApproveMerge")
+	assert.Equal(t, "conflict", goaErrorName(raceErr))
+
+	f.target.artifactsReading, f.target.artifactsRelease = nil, nil
+	cardAfterRace, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: f.card.ChangeID})
+	require.NoError(t, err)
+	assert.Nil(t, cardAfterRace.Approval, "concurrently superseded ApproveMerge must persist no approval")
+
+	// Also verify ReviewVerification catches concurrent BaseGeneration advance at acceptance.
+	g3Report := passingReport(t, f.card.RequestRevision, commit, reportSpec{
+		SuiteID: "orders_g3_review_race", SuiteCommit: f.cfg.Plan.SuiteCommit,
+		Environment: "sim", Artifacts: f.target.artifacts,
+	})
+	f.target.report = g3Report
+	gen3 := 3
+	g3Req := f.req
+	g3Req.RunID = verifyrun.NewRunID()
+	g3Req.AcceptedAt = build.StartedAt.Add(4 * time.Second)
+	g3Req.StoryContext = verifyrun.StoryContext{
+		State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
+		AttemptID: build.AttemptID, BaseGeneration: &gen3,
+	}
+	writeRun(g3Req, g3Report)
+
+	revReading, revRelease := make(chan struct{}), make(chan struct{})
+	releaseRev := sync.OnceFunc(func() { close(revRelease) })
+	defer releaseRev()
+	f.target.artifactsReading, f.target.artifactsRelease = revReading, revRelease
+	revResCh := make(chan *genhighbay.VerificationReviewResult, 1)
+	revErrCh := make(chan error, 1)
+	go func() {
+		res, rErr := cp.ReviewVerification(user, &genhighbay.GetVerificationPayload{RunID: g3Req.RunID})
+		revResCh <- res
+		revErrCh <- rErr
+	}()
+	select {
+	case <-revReading:
+	case <-time.After(10 * time.Second):
+		releaseRev()
+		t.Fatal("review never reached artifact read")
+	}
+	cp.mu.Lock()
+	build.BaseGeneration = 4
+	build.BaseCommits[4] = build.Base
+	build.Slices[0].BaseGeneration = 4
+	require.NoError(t, cp.cards.saveOpenBuild(build))
+	cp.mu.Unlock()
+	releaseRev()
+	revRes := <-revResCh
+	require.NoError(t, <-revErrCh)
+	assert.Equal(t, genhighbay.ApprovalKindBlocked, revRes.Review.Approval.Kind(), "concurrent BaseGeneration advance during review must block approval offer")
+}
