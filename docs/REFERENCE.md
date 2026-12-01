@@ -891,9 +891,9 @@ services.
    serves until interrupted or until the target ends. A program without
    `Live` exits 2 with `this evaluator suite does not support --live`.
 
-<!-- PENDING(2.5A): link the incidents example's generated evaluator and its
-acceptance package as a complete example once examples/incidents and its eval
-module are in the tree. -->
+For a complete example, see the Incidents example's test module:
+`examples/incidents/eval/acceptance` and its generated
+`examples/incidents/eval/gen/cmd/incidents-evals`.
 
 <a id="hbay-approve"></a>
 ### `highbay approve`
@@ -1800,9 +1800,9 @@ functions.
 | `services/<svc>/` (other files) | The service's hand-written implementation, such as `services/<svc>/service.go` with `New(ctx, Dependencies)`. | That service's Builder |
 | `eval/` | The test module (see [the system's test module](#system-test-module)). | The Tester and Highbay |
 
-<!-- PENDING(2.5A): link the incidents example (intake, correlator,
-commander) as the reference system once examples/incidents and its eval
-module are in the tree. -->
+The [Incidents example](../examples/incidents/README.md) is a complete
+system in this layout, with three services: `intake`, `correlator` and
+`commander`.
 
 Evaluation checks the parts against each other, in this order:
 
@@ -2144,8 +2144,8 @@ the Architect proposed or revised with evaluated: the C4 `containers` and
 and evaluates no file. It reports what the design declares; it does not
 compare it with the change. A tool's `requires_confirmation` shows a design
 declares a confirmation gate, not that the application delivers it.
-<!-- PENDING(2.5A): point to the incidents example's implemented confirmation
-gate once examples/incidents is in the tree. -->
+The Incidents example's `commander` service implements one: its rollback
+waits until the on-call engineer answers through `confirm_mitigation`.
 For a system, [`get_studio_snapshot`](#get_studio_snapshot) gives the full
 evaluated design: flows, Decisions, service contracts and the C4 model.
 
@@ -3479,8 +3479,8 @@ registry to route `draft_override` to the service that owns the prompt.
   is recognized only as a whole, not header by header.
 <!-- PENDING(3A): name the starter's test module that implements this
 contract (highbay init -example) and the prompt it replaces. -->
-<!-- PENDING(2.5A): name the incidents example's service that implements this
-contract and the prompt it replaces. -->
+In the Incidents example, the `commander` service implements it for its
+agent's system prompt, `commander.incident-commander.system`.
 
 Changing this contract breaks every target that implements it.
 
@@ -3884,10 +3884,19 @@ variable set, Highbay sends nothing.
 
 ### Reference system
 
-<!-- PENDING(2.5A): describe examples/incidents, a three-service system
-(intake, correlator and commander) with its design, its C4 model, its design
-doc, its services' implementations and its eval/ module, once they are in the
-tree. The same design exists today only as compiler test data. -->
+[`examples/incidents`](../examples/incidents/README.md) is a complete
+three-service system built in the Studio layout:
+
+| Service | What it shows |
+| --- | --- |
+| `intake` | An HTTP/SSE edge and MCP server; `read_error_spans` returns `BoundedResult` pages. |
+| `correlator` | A gRPC service that consumes the `incident_events` stream and runs jobs on the `diagnostic_jobs` worker pool. |
+| `commander` | A Goa-AI agent whose rollback tool takes `responder_id` by `Inject` and waits at `Confirmation`, calling an external Deploy Controller with an idempotency key. |
+
+Its design, C4 model and design doc are in `design/`, `diagram/` and
+`docs/design/`, and its test module in `examples/incidents/eval` runs the
+Story's flow, three contract scenarios and one hidden scenario against all
+three services.
 
 ### Repository checks
 
@@ -4131,8 +4140,6 @@ go test -race -count=1 -timeout 5m -tags browser -run '^TestTeamAndBuildAtPhoneW
 
 ### Project layout
 
-<!-- PENDING(2.5A): list examples/incidents under examples/ once it is in the tree. -->
-
 ```text
 .
 ├── .github/workflows/ci.yml     # Complete Linux PR checks, reused by integration
@@ -4150,7 +4157,7 @@ go test -race -count=1 -timeout 5m -tags browser -run '^TestTeamAndBuildAtPhoneW
 │   ├── agent_choices.go, agent_workflow.go, model_settings.go
 │   └── targetprompt/            # The live target prompt contract
 ├── docs/                        # How it works, reference, architecture playbook, product direction, Story test design
-├── examples/                    # Runnable example systems
+├── examples/incidents/          # The Incidents example system and its eval/ test module
 ├── gen/                         # Generated HTTP, JSON-RPC and MCP code (never edited by hand)
 ├── internal/
 │   ├── controlplane/            # Change Cards, the Studio, builds and slices, judging reports, checks, live target, verification, approval, operation policy, views page

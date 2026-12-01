@@ -93,7 +93,9 @@ var _ = Story("Live Incident Response", func() {
 				Option("Always require on-call confirmation before rollback", func() {
 					NoStructuralChange()
 				})
-				DraftOption("Auto-rollback Sev-1 canaries under 5 minutes old")
+				Option("Auto-rollback Sev-1 canaries under 5 minutes old", func() {
+					ChangesContainer("commander", "Execute Sev-1 canary rollbacks automatically without responder confirmation")
+				})
 			})
 		})
 
@@ -118,7 +120,8 @@ var _ = Story("Live Incident Response", func() {
 })
 ```
 
-<!-- PENDING(2.5A): replace the trimmed testdata excerpt with a link to examples/incidents (intake, correlator, commander) once its runnable example and eval module land. -->
+The excerpt is trimmed from the
+[Incidents example](../examples/incidents/design/stories/incidents.go).
 
 A flow is made of steps. The Studio's Flows view labels them **Trigger**,
 **What happens** and **Reaction**:

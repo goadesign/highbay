@@ -21,8 +21,6 @@
 build and verify it against what you agreed. Services, MCP servers and AI
 agents, with their plumbing generated rather than prompted.**
 
-<!-- PENDING(2.5A): restore a measured generated-code share once it is measured on examples/incidents. -->
-
 Left alone, coding agents wire every repository and feature differently, and a
 growing platform turns into mismatched services. With Highbay, your coding
 agent designs the platform with you in the browser: the flows of what happens
@@ -49,7 +47,10 @@ Antigravity, Windsurf, Copilot, and VS Code.
   HTTP, gRPC and MCP servers, OpenAPI 3 specs, request validation, each
   service's `main`, and a typed client for every call one service makes to
   another, derived from the C4 model. An import check keeps services from
-  reaching into each other's code.
+  reaching into each other's code. In the
+  [Incidents example](examples/incidents/README.md), files Highbay generates
+  hold 92% of the system module's non-blank, non-test Go lines; the
+  hand-written service code is about 6% and the design about 2%.
 - **Agree on the design, then verify the build against it.** Open choices
   are Decisions pinned to the flows, each with a preview of what it changes.
   The Skeptic flags gaps before you agree. One Builder per affected service,
@@ -130,12 +131,13 @@ you do.
 ## The agreement is code
 
 What you agree on is Go source in your repository, which Highbay evaluates as
-a whole. These excerpts illustrate the incident platform above.
-
-<!-- PENDING(2.5A): replace these excerpts with links into examples/incidents once it ships. -->
+a whole. These excerpts come from the
+[Incidents example](examples/incidents/README.md), the incident platform above
+built as three services: `intake`, `correlator` and `commander`.
 
 ```go
-// design/stories/incidents.go: one step of a flow, with the open choice pinned to it.
+// examples/incidents/design/stories/incidents.go: one step of a flow,
+// with the open choice pinned to it.
 Reaction("execute_rollback", "Deploy controller rolls back suspect canary after responder confirmation", func() {
 	When("agent_triages")
 	InArea("autonomous_mitigation")
@@ -149,13 +151,15 @@ Reaction("execute_rollback", "Deploy controller rolls back suspect canary after 
 		Option("Always require on-call confirmation before rollback", func() {
 			NoStructuralChange()
 		})
-		DraftOption("Auto-rollback Sev-1 canaries under 5 minutes old")
+		Option("Auto-rollback Sev-1 canaries under 5 minutes old", func() {
+			ChangesContainer("commander", "Execute Sev-1 canary rollbacks automatically without responder confirmation")
+		})
 	})
 })
 ```
 
 ```go
-// diagram/model/model.go: the commander calls the correlator over gRPC.
+// examples/incidents/diagram/model/model.go: the commander calls the correlator over gRPC.
 // Highbay generates the commander's client for exactly these operations.
 _ = Container(commanderdesign.CommanderService, "Incident Commander", func() {
 	Key("commander")
@@ -167,7 +171,7 @@ _ = Container(commanderdesign.CommanderService, "Incident Commander", func() {
 ```
 
 ```go
-// services/commander/design/design.go: the agent's rollback tool.
+// examples/incidents/services/commander/design/design.go: the agent's rollback tool.
 Tool("execute_canary_rollback", "Roll back a suspect canary release after human responder confirmation.", func() {
 	Args(func() { /* responder_id, incident_id, suspect_release */ })
 	Return(MitigationOutcome)
@@ -178,7 +182,7 @@ Tool("execute_canary_rollback", "Roll back a suspect canary release after human 
 	Confirmation(func() {
 		Title("Confirm canary rollback")
 		PromptTemplate(`Roll back release {{ .suspect_release }} for incident {{ .incident_id }}?`)
-		DeniedResultTemplate(`{"incident_id":{{ json .incident_id }},"status":"rejected"}`)
+		DeniedResultTemplate(`{"incident_id":{{ json .incident_id }},"status":"no_action_needed"}`)
 	})
 })
 ```
@@ -390,7 +394,14 @@ highbay gen -dir incidents
 highbay help
 ```
 
-<!-- PENDING(2.5A): link examples/incidents and its test suite here, with what the suite covers. -->
+The [Incidents example](examples/incidents/README.md) is a complete
+three-service system with its own test suite in `examples/incidents/eval`. The
+suite runs the Story's flow, three contract scenarios and one hidden scenario
+against all three services, each scenario with its own Redis and Temporal
+namespaces, and checks the live prompt path. From a checkout,
+`highbay gen -dir examples/incidents` regenerates the system, and
+`highbay gen -dir examples/incidents/eval` its test module.
+
 The [reference](docs/REFERENCE.md#highbay-verify) covers `highbay verify` and
 `highbay approve`, which check a commit against a test suite outside any
 server.
@@ -407,10 +418,10 @@ server.
   rules every agent follows, and who owns what in Highbay.
 - **[Story flows and the tests a build requires](docs/STORY_TEST_DESIGN.md)**:
   for contributors, how flows become tests and how Highbay checks them.
+- **[Incidents example](examples/incidents/README.md)**: a complete
+  three-service system with its test suite.
 - **[Product direction](docs/PRODUCT_DIRECTION.md)**: what Highbay is meant to
   be and for whom.
-
-<!-- PENDING(2.5A): add the Incidents example to this list. -->
 
 > **Why the name?** A high bay is a tall factory hall where large things are
 > assembled and inspected before they leave. Highbay does the same for a

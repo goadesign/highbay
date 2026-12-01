@@ -360,11 +360,10 @@ with the note.
 
 ### A short example
 
-The following design is illustrative: it comes from the three-service
-incident system that Highbay's own evaluator tests use. The final step of its
-flow waits for a person and carries a Decision; the flow declares one Example.
-
-<!-- PENDING(2.5A): link the runnable `examples/incidents` showcase (intake, correlator, commander) once it is in the tree, instead of quoting test data. -->
+The following design comes from the
+[Incidents example](../examples/incidents/README.md), a three-service
+incident system. The final step of its flow waits for a person and carries a
+Decision; the flow declares one Example.
 
 ```go
 Reaction("execute_rollback", "Deploy controller rolls back suspect canary after responder confirmation", func() {
@@ -380,7 +379,9 @@ Reaction("execute_rollback", "Deploy controller rolls back suspect canary after 
         Option("Always require on-call confirmation before rollback", func() {
             NoStructuralChange()
         })
-        DraftOption("Auto-rollback Sev-1 canaries under 5 minutes old")
+        Option("Auto-rollback Sev-1 canaries under 5 minutes old", func() {
+            ChangesContainer("commander", "Execute Sev-1 canary rollbacks automatically without responder confirmation")
+        })
     })
 })
 
@@ -396,8 +397,9 @@ In the Studio, the step shows **Needs approval** and **Outcome**, and the
 Decision offers both options. The first changes nothing in the structure of
 the system, so choosing it settles the Decision at once. A Skeptic note with
 the ID `finding_01`, which the Decision names with `AddressesFinding`, is
-settled with it. The second option is marked **Not drawn yet** until the
-Architect models it.
+settled with it. The second option would change the `commander` service;
+focusing it previews that change on the diagram, and choosing it asks the
+Architect to make it.
 
 ### Agreeing
 

@@ -8,7 +8,7 @@ Highbay embeds a single-source-of-truth **Golden Path Playbook** ([`internal/gol
 
 This page has two readers. A platform author follows [the seven rules](#the-7-golden-path-rules) and [the tools behind them](#how-the-goa-design-suite-fits-together). A contributor to Highbay finds [who owns what in Highbay](#who-owns-what-in-highbay).
 
-<!-- PENDING(2.5A): link examples/incidents (services intake, correlator and commander) as the reference system once its runnable example and eval module land. -->
+The [Incidents example](../examples/incidents/README.md) follows every rule on this page with three services, `intake`, `correlator` and `commander`, and its own test module.
 
 ---
 
