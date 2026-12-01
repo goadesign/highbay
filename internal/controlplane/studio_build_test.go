@@ -69,7 +69,10 @@ type (
 	}
 )
 
-var studioBuildSeed sharedStudioBuildSeed
+var (
+	// studioBuildSeed memoizes the shared multi-service Studio repository and evaluations.
+	studioBuildSeed sharedStudioBuildSeed
+)
 
 // TestStudioBuildTwoServicesSequentialAndOwnership verifies that |S| == 2
 // registers 1 sequential Builder worker (.highbay-build) + Tester (.highbay-tests),
@@ -556,14 +559,18 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 	cardsDir := cp.cards.dir
 	cp.mu.Lock()
 	saved, found, err := cp.cards.loadOpenBuild()
+	var saveOpenErr error
+	if err == nil && found {
+		saved.PendingBaseGen = &pendingBaseGeneration{
+			Generation: 2,
+			GoMod:      saved.GoMod + "// recovered g2\n",
+		}
+		saveOpenErr = cp.cards.saveOpenBuild(saved)
+	}
+	cp.mu.Unlock()
 	require.NoError(t, err)
 	require.True(t, found)
-	saved.PendingBaseGen = &pendingBaseGeneration{
-		Generation: 2,
-		GoMod:      saved.GoMod + "// recovered g2\n",
-	}
-	require.NoError(t, cp.cards.saveOpenBuild(saved))
-	cp.mu.Unlock()
+	require.NoError(t, saveOpenErr)
 	require.NoError(t, cp.Close())
 
 	reopened, err := New(Options{
@@ -1026,37 +1033,50 @@ func confirmStudioChange(
 	_, committed, err := committedDraftDesign(t.Context(), wsDir)
 	require.NoError(t, err)
 
+	canonicalCommitted := make(map[string]string, len(committed))
+	for file, text := range committed {
+		canonical, cErr := designversion.Canonical(file, text)
+		require.NoError(t, cErr)
+		canonicalCommitted[file] = canonical
+	}
+
 	cp.mu.Lock()
 	prov, provExists, provErr := cp.cards.loadMadeFrom()
-	require.NoError(t, provErr)
-	if !provExists || prov.Start.ProjectCommit != baseCommit || len(prov.Entries) == 0 {
+	if provErr == nil && (!provExists || prov.Start.ProjectCommit != baseCommit || len(prov.Entries) == 0) {
 		prov.Write++
-		original := map[string]string{}
-		entries := map[string][]madeFromVersion{}
-		for file, text := range committed {
-			canonical, cErr := designversion.Canonical(file, text)
-			require.NoError(t, cErr)
+		original := make(map[string]string, len(canonicalCommitted))
+		entries := make(map[string][]madeFromVersion, len(canonicalCommitted))
+		for file, canonical := range canonicalCommitted {
 			ver, sErr := cp.cards.saveDesignVersionForPath(file, canonical)
-			require.NoError(t, sErr)
+			if sErr != nil {
+				provErr = sErr
+				break
+			}
 			original[file] = ver
 			entries[file] = []madeFromVersion{{Version: ver, Entered: prov.Write}}
 		}
-		prov.Start = madeFromStart{
-			Write:          prov.Write,
-			ProjectCommit:  baseCommit,
-			FolderVersions: original,
-			Dropped:        prov.Start.Dropped,
+		if provErr == nil {
+			prov.Start = madeFromStart{
+				Write:          prov.Write,
+				ProjectCommit:  baseCommit,
+				FolderVersions: original,
+				Dropped:        prov.Start.Dropped,
+			}
+			prov.Entries = entries
+			prov.Taken = nil
+			prov.Pending = nil
+			provErr = cp.cards.saveMadeFrom(prov)
 		}
-		prov.Entries = entries
-		prov.Taken = nil
-		prov.Pending = nil
-		require.NoError(t, cp.cards.saveMadeFrom(prov))
 	}
-	snapMadeFrom := cloneMadeFromSnapshot(&madeFromSnapshot{
-		Start:   prov.Start,
-		Entries: prov.Entries,
-	})
+	var snapMadeFrom *madeFromSnapshot
+	if provErr == nil {
+		snapMadeFrom = cloneMadeFromSnapshot(&madeFromSnapshot{
+			Start:   prov.Start,
+			Entries: prov.Entries,
+		})
+	}
 	cp.mu.Unlock()
+	require.NoError(t, provErr)
 
 	opID := strings.ReplaceAll(changeID, "-", "")
 	if len(opID) < 32 {

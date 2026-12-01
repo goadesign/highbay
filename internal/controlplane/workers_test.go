@@ -29,7 +29,7 @@ import (
 // branch.
 func TestAssignmentReadJoinsCopyToBuild(t *testing.T) {
 	t.Parallel()
-	repo, project, cp, _ := reviewProject(t, Options{})
+	repo, project, cp := reviewProject(t, Options{})
 	user := asCaller("alice@example.com", CallerUser)
 	builder := asCaller("alice@example.com", CallerBuilder)
 	writer := asCaller("alice@example.com", CallerTestWriter)
@@ -118,7 +118,7 @@ func TestAssignmentReadJoinsCopyToBuild(t *testing.T) {
 // message) and MCP, and pins B2's stop text on builderCopyReady and GetTestFindings.
 func TestAssignmentReadRefusesBusyAndDroppedBuilds(t *testing.T) {
 	t.Parallel()
-	_, project, cp, _ := reviewProject(t, Options{})
+	_, project, cp := reviewProject(t, Options{})
 	user := asCaller("alice@example.com", CallerUser)
 	builder := asCaller("alice@example.com", CallerBuilder)
 	writer := asCaller("alice@example.com", CallerTestWriter)
@@ -200,7 +200,7 @@ func TestAssignmentReadRefusesBusyAndDroppedBuilds(t *testing.T) {
 // before and after a join for both roles.
 func TestWorkerRefusalsCoverUnreadMissingAndOffBranch(t *testing.T) {
 	t.Parallel()
-	repo, project, cp, _ := reviewProject(t, Options{})
+	repo, project, cp := reviewProject(t, Options{})
 	user := asCaller("alice@example.com", CallerUser)
 	builder := asCaller("alice@example.com", CallerBuilder)
 	writer := asCaller("alice@example.com", CallerTestWriter)
@@ -354,7 +354,7 @@ func TestWorkerRefusalsCoverUnreadMissingAndOffBranch(t *testing.T) {
 //   - typed CopyOffBranch facts over HTTP (409 Conflict) and MCP.
 func TestAssignmentReadEditedDuringJoinAndStoppedBeforeOrAfterSwitch(t *testing.T) {
 	t.Parallel()
-	repo, project, cp, _ := reviewProject(t, Options{})
+	repo, project, cp := reviewProject(t, Options{})
 	user := asCaller("alice@example.com", CallerUser)
 	builder := asCaller("alice@example.com", CallerBuilder)
 	writer := asCaller("alice@example.com", CallerTestWriter)
@@ -566,7 +566,7 @@ func TestReviewN1N2(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			repo, project, cp, _ := reviewProject(t, Options{})
+			repo, project, cp := reviewProject(t, Options{})
 			user := asCaller("alice@example.com", CallerUser)
 			builder := asCaller("alice@example.com", CallerBuilder)
 			writer := asCaller("alice@example.com", CallerTestWriter)
@@ -666,7 +666,7 @@ func TestReviewN1N2(t *testing.T) {
 // runs); the builder's read joins, the test writer's is busy, the next joins.
 func TestReviewBuilderReadDuringATestsCheck(t *testing.T) {
 	t.Parallel()
-	_, project, cp, _ := reviewProject(t, Options{})
+	_, project, cp := reviewProject(t, Options{})
 	user := asCaller("alice@example.com", CallerUser)
 	builder := asCaller("alice@example.com", CallerBuilder)
 	writer := asCaller("alice@example.com", CallerTestWriter)
@@ -707,7 +707,7 @@ func TestReviewBuilderReadDuringATestsCheck(t *testing.T) {
 // file byte-identical and wakes no checker.
 func TestReviewReportRefusalsWriteNothing(t *testing.T) {
 	t.Parallel()
-	_, project, cp, _ := reviewProject(t, Options{})
+	_, project, cp := reviewProject(t, Options{})
 	writer := asCaller("alice@example.com", CallerTestWriter)
 	c1 := freshBuildableAfterDrop(t, cp, "c1")
 	saveStudioWorkerBuildFixture(t, cp, c1)
@@ -743,7 +743,7 @@ func TestReviewReportRefusalsWriteNothing(t *testing.T) {
 func TestAssignmentReadQ3DropAndReplacementDuringJoinAndQ10FailedPrepare(t *testing.T) {
 	t.Parallel()
 	t.Run("Q3 drop and replacement during Join", func(t *testing.T) {
-		repo, project, cp, _ := reviewProject(t, Options{})
+		repo, project, cp := reviewProject(t, Options{})
 		user := asCaller("alice@example.com", CallerUser)
 		builder := asCaller("alice@example.com", CallerBuilder)
 		writer := asCaller("alice@example.com", CallerTestWriter)
@@ -847,7 +847,7 @@ func TestAssignmentReadQ3DropAndReplacementDuringJoinAndQ10FailedPrepare(t *test
 			{name: "needs_changes", prepErr: &testwriter.AuthorError{Finding: testwriter.Finding{Kind: testwriter.FindingBuild, Message: "broken go.mod"}}, wantKind: genhighbay.TestsKindNeedsChanges},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
-				_, project, cp, _ := reviewProject(t, Options{})
+				_, project, cp := reviewProject(t, Options{})
 				writer := asCaller("alice@example.com", CallerTestWriter)
 				c1 := freshBuildableAfterDrop(t, cp, "c1")
 				saveStudioWorkerBuildFixture(t, cp, c1)
