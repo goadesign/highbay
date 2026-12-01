@@ -3636,7 +3636,12 @@ appears here once the Architect describes what the system does.`
   gesture; the Architect revises the design. The page never edits the design.
 
 **System (C4)** draws the C4 model with the `View` picker, **Reset layout** and
-**Export SVG** (a download in the browser; nothing goes to the server).
+**Export SVG** (a download in the browser; nothing goes to the server). A
+view opens fitted to the pane but never smaller than a readable size; a view
+larger than that opens at its top left and scrolls. **Zoom in**, **Zoom out**
+and **Show the whole diagram** at the diagram's bottom right, and the `+`,
+`-` and `0` keys, change the zoom; **Show the whole diagram** fits the whole
+view whatever its size.
 Dragging elements or resetting the layout saves it with
 [`save_diagram_layout`](#save_diagram_layout): on a Change Card into that
 card's layout, on the repository's design into the project's baseline layout.

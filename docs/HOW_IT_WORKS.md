@@ -436,7 +436,10 @@ for it." The Studio does not edit the design: the step shows
 
 **System (C4)** draws the C4 model the design declares. **View** picks among
 the views the model declares, such as a context, containers or deployment
-view. Drag elements to arrange a view; the Studio saves the arrangement on
+view. A view opens at a size you can read; when it is larger than the pane,
+it opens at its top and you scroll or drag to see the rest. **Zoom in**,
+**Zoom out** and **Show the whole diagram**, at the diagram's bottom right,
+or the `+`, `-` and `0` keys change the zoom. Drag elements to arrange a view; the Studio saves the arrangement on
 the Change Card, or, for the design in the repository, on the server until
 you choose **Write layout to diagram/layout.json**, which writes it into the
 project folder when it has no uncommitted tracked changes. **Reset layout**

@@ -100,6 +100,11 @@ async function systemView(tab, expected, whileSheetOpen) {
   // The view may have changed size with what it said: let it settle before
   // reading where an element is.
   await pause(250);
+  // A reset view opens at a readable size and may hold elements below the
+  // pane: show it whole, as a user does with the viewer's own button, so
+  // the element to drag is on screen.
+  await evaluate(tab, "document.querySelector('.studio-system-viewer .mdl-zoom button[aria-label=\"Show the whole diagram\"]').click()");
+  await pause(250);
   const from = await evaluate(
     tab,
     "(() => { const box = document.querySelector('.studio-system-viewer g.node').getBoundingClientRect();" +
