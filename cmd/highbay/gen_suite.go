@@ -67,10 +67,9 @@ func generateStudioSuite(
 		first := system.Diagnostics[0]
 		return nil, fmt.Errorf("the Studio system design has a diagnostic (%s): %s", first.Code, first.Message)
 	}
-	closure, err := designeval.ReadSystemGeneratedFromRoot(parent)
-	if err != nil {
-		return nil, fmt.Errorf("read the generated Studio system contract: %w", err)
-	}
+	closure := make(map[string]string)
+	// Suite generation loads the authored DSL. The generated evaluator
+	// imports published Go contracts only when it is compiled later.
 	for name, content := range authored {
 		if designeval.IsContractClosurePath(name) {
 			closure[name] = content

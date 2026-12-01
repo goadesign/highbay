@@ -25,13 +25,20 @@ func TestGenStudioSuiteUsesItsParent(t *testing.T) {
 		t.Skip("uses the Go toolchain to compile the system design and suite")
 	}
 	parent, eval := stageStudioGenFixture(t)
+	staleGen := filepath.Join(parent, "gen")
+	staleDiagram := filepath.Join(parent, "diagram", "design.json")
+	require.NoError(t, os.WriteFile(staleGen, []byte("stale generated output"), 0o644))
+	require.NoError(t, os.Mkdir(staleDiagram, 0o755))
 	t.Chdir(parent)
 	args := []string{"-dir", "eval"}
 	var output bytes.Buffer
 	require.NoError(t, runGen(args, &output, io.Discard))
 	assert.Contains(t, output.String(), "The evaluator was generated")
 	assert.NotContains(t, output.String(), "Next: highbay preview")
-	require.NoDirExists(t, filepath.Join(parent, "gen"), "publishes only inside the suite module")
+	remainingGen, err := os.ReadFile(staleGen)
+	require.NoError(t, err)
+	assert.Equal(t, "stale generated output", string(remainingGen))
+	assert.DirExists(t, staleDiagram, "publishes only inside the suite module")
 	generated := files(t, eval, "gen")
 	assert.Contains(t, generated, "gen/topology/cluster_gen.go")
 	assert.Contains(t, generated, "gen/cmd/incidents-evals/main.go")
