@@ -156,10 +156,10 @@ on unfinished flows do not block Agreement.
 In the example, `execute_rollback` follows `agent_triages`, so the flow is
 finished only while the trimmed steps connect `agent_triages` to
 `webhook_arrives`. A `Happens` step with no `After` link would leave the flow
-unfinished. `Question` belongs to an older form of the Story language that this
-page does not describe.
-
-<!-- PENDING(?): remove the Question clause from the finished-flow rule if the legacy StartsWith/Step/Outcome/Question helpers are deleted. -->
+unfinished. The Story language also keeps the `StartsWith`, `Step`, `Outcome`
+and `Question` helpers, which this page does not use. A `Question` declares an
+unresolved question on a flow or one of its steps; while any remains, the
+flow is unfinished (rule 1).
 
 Every actor, Area, flow, step, example and Decision has a stable key matching
 `^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$`. Titles and summaries can change without
@@ -475,8 +475,8 @@ The Tester's read joins `.highbay-tests` to `highbay/tests-<n>`:
 - When the branch does not exist yet, Highbay creates it at
   `highbay/base-<n>-g0` and switches the copy to it. A copy with nothing
   uncommitted joins from any branch. A copy with uncommitted work on an
-  earlier tests branch (`highbay/tests-<k>`, or `highbay/tests`, the one
-  branch earlier versions of Highbay used) first gets that work committed
+  earlier tests branch (`highbay/tests-<k>`, or the unnumbered
+  `highbay/tests`) first gets that work committed
   there, with the message `Left uncommitted when change <change_id> started`.
   A copy with uncommitted work on any other branch, or with a Git operation in
   progress, is refused with `copy_off_branch`.
@@ -747,8 +747,9 @@ run records where its tests came from, as `test_source`: `evaluator` for the
 stored settings' suite, or `written_tests` with the tests commit and the
 notice "These tests were written by a separate agent on this machine and are
 not isolated from the builder." The Studio shows that notice with the run's
-evidence. A test program the Tester wrote runs with only `PATH` and a private
-`TMPDIR`, and no model key; it and the service programs it starts run as
+evidence. A test program the Tester wrote runs with only `PATH`, a private
+`TMPDIR` and `HIGHBAY_BUILD_TOOLS_DIR` (the account's folder of pinned tools),
+and no model key; it and the service programs it starts run as
 ordinary processes with the user's file and network access. A run keeps its
 revision and its tests after the change is revised or the server restarts.
 
@@ -759,8 +760,10 @@ among its scenarios, and only those the design needs: one Redis when the
 system declares Pulse streams or pools, and one Temporal development server
 when it declares Goa-AI agents. Each scenario receives its own namespace,
 `sc-` followed by a random suffix, which prefixes its Pulse stream and pool
-names and is registered with Temporal. Highbay does not install Redis or
-Valkey: it looks for `redis-server`, then `valkey-server`, on `PATH` and
+names and is registered with Temporal. For Temporal, the run starts the
+pinned server that `highbay up -temporal` installed in the folder
+`HIGHBAY_BUILD_TOOLS_DIR` names, or `temporal` on `PATH` when none is
+installed. Highbay does not install Redis or Valkey: it looks for `redis-server`, then `valkey-server`, on `PATH` and
 requires version 7 or later. When neither is on `PATH`, the run fails with
 `resolve Pulse Redis: Pulse checks need redis-server or valkey-server 7 or
 later`; when one is found but older than 7, the error names that program and
