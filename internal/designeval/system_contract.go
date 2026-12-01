@@ -250,6 +250,46 @@ func ReadSystemDesignFromRoot(root *os.Root) (authored, manifests map[string]str
 	return authored, manifests, nil
 }
 
+// ReadSystemGeneratedFromRoot reads the generated part of the system contract
+// for a local suite compilation. Generation may start from an authored-only
+// checkout. When generated outputs exist, the suite can import them without
+// loading service implementation packages or sibling modules.
+func ReadSystemGeneratedFromRoot(root *os.Root) (map[string]string, error) {
+	files := make(map[string]string)
+	for _, top := range []string{"gen", "diagram/design.json"} {
+		err := fs.WalkDir(root.FS(), top, func(rel string, entry fs.DirEntry, walkErr error) error {
+			if rel == top && errors.Is(walkErr, fs.ErrNotExist) {
+				return nil
+			}
+			if walkErr != nil {
+				return walkErr
+			}
+			if rel == top && entry.IsDir() != (top == "gen") {
+				return fmt.Errorf("%s is not a valid generated contract path", rel)
+			}
+			if entry.IsDir() {
+				if !IsContractClosureDirPath(rel) {
+					return fs.SkipDir
+				}
+				return nil
+			}
+			if !IsContractClosurePath(rel) {
+				return nil
+			}
+			data, err := readSnapshotFileBytes(root.Name(), root, rel)
+			if err != nil {
+				return err
+			}
+			files[rel] = string(data)
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	return files, nil
+}
+
 // AffectedServices derives the sorted list of service keys whose C4 container,
 // Goa/Agent/MCP contracts, isolated client inputs, Flow Examples, or modular
 // docs/design/<svc>.md specification changed between before and after.

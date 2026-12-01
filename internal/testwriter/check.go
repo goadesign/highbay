@@ -896,8 +896,9 @@ func openFolder(dir *os.Root, name, walked string) (*os.Root, error) {
 // generate renders the suite module's Story table (designeval.StoryTestsPath)
 // from stories, generates the module with that table in place of whatever
 // the author left at its path, so the author's version never counts, then
-// writes the table (writeStoryTests) and the generated folder, and returns the
-// required scenarios. A generation that fails writes neither, so a working
+// publishes the table and the generated folder, and returns the required
+// scenarios. Studio includes the table in the same generated-file publication
+// as the CLI. A generation that fails writes neither, so a working
 // copy whose preparation failed stays as it was and a later build can still
 // bring it forward; only a link at the table's path is replaced first,
 // because a module snapshot holds only regular files. The module is at the
@@ -1001,10 +1002,16 @@ func (c *Checker) generate(
 			"and it must keep its %s package, which provides Name, Hooks, New, Live and LiveThroughGateway.",
 			s.Command, designeval.TestModuleDir, designeval.AcceptancePackage))
 	}
-	if err := writeTable(); err != nil {
+	if studioBase != nil {
+		generated[designeval.StoryTestsPath] = table
+	} else if err := writeTable(); err != nil {
 		return nil, err
 	}
 	if err := publish(ctx, root, generated); err != nil {
+		if studioBase != nil && errors.Is(err, genpublish.ErrHandwrittenOutput) {
+			return nil, author(err, fmt.Sprintf("%s/%s is not a Highbay-generated table. Move your file to another name, then report again.",
+				modulePath, designeval.StoryTestsPath))
+		}
 		return nil, err
 	}
 	return required, nil
