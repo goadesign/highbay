@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -44,6 +45,9 @@ type (
 		day2TraceTicks []*genhighbay.TraceTickItem
 		// day2StoriesSource holds the Day-2 design/stories/incidents.go text.
 		day2StoriesSource string
+		// day2Services holds the services a build of the Day-2 change works
+		// on (designeval.AffectedServices of the Day-1 and Day-2 designs).
+		day2Services []string
 		// err records any setup failure during one-time construction.
 		err error
 	}
@@ -716,6 +720,22 @@ func TestStudioFixturesConformToGeneratedHTTPDecoders(t *testing.T) {
 				assert.Equal(t, "base_commit", studio.ComparedWith)
 				require.NotNil(t, studio.BaseCommit)
 				assert.Equal(t, computeStudioChanges(sharedIncidentsRepo.headEval, sharedIncidentsRepo.day2Eval, nil, nil), studio.Changes)
+				// The build's slices are the services a build of this change
+				// works on, so the fixture's build cannot drift from its changes.
+				var build struct {
+					Build struct {
+						Slices []struct {
+							ServiceKey string `json:"service_key"`
+						} `json:"slices"`
+					} `json:"build"`
+				}
+				require.NoError(t, json.Unmarshal(env.Build, &build))
+				sliced := make([]string, 0, len(build.Build.Slices))
+				for _, slice := range build.Build.Slices {
+					sliced = append(sliced, slice.ServiceKey)
+				}
+				require.NotEmpty(t, sharedIncidentsRepo.day2Services, "the Day-2 change affects no service")
+				assert.ElementsMatch(t, sharedIncidentsRepo.day2Services, sliced, "day2 fixture build slices must be the services the change affects")
 			} else {
 				assert.Equal(t, "none", studio.ComparedWith)
 				assert.Empty(t, studio.Changes)
@@ -927,6 +947,7 @@ func copyIncidentsRepo(t *testing.T) string {
 			return
 		}
 		sharedIncidentsRepo.headEval = headEval
+		headAuthored := maps.Clone(day2Authored)
 		origStories := day2Authored["design/stories/incidents.go"]
 		day2Stories := strings.TrimSuffix(origStories, "\t\t})\n\t})\n})\n") + "\t\t})" + day2ExampleBlock + "\n\t})\n})\n"
 		day2Authored["design/stories/incidents.go"] = day2Stories
@@ -964,6 +985,7 @@ func copyIncidentsRepo(t *testing.T) string {
 		}
 		sharedIncidentsRepo.day2Eval = day2Eval
 		sharedIncidentsRepo.day2TraceTicks = day2Eval.TraceTicks
+		sharedIncidentsRepo.day2Services = designeval.AffectedServices(headEval, day2Eval, headAuthored, day2Authored)
 	})
 	require.NoError(t, sharedIncidentsRepo.err)
 	dst := filepath.Join(t.TempDir(), "incidents")

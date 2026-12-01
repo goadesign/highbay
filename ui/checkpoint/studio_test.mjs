@@ -351,7 +351,7 @@ test("the repository's design is labeled by whether it was checked", () => {
 
 test("a build says how many services passed their check", () => {
   assert.deepEqual(model.buildProgress(fixture("7_building_slices")), { checked: 1, total: 3 });
-  assert.deepEqual(model.buildProgress(fixture("8_verified_day2_diff")), { checked: 1, total: 1 });
+  assert.deepEqual(model.buildProgress(fixture("8_verified_day2_diff")), { checked: 3, total: 3 });
   assert.equal(model.buildProgress(fixture("6_ready_to_agree")), undefined);
 });
 
