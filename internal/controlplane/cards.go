@@ -124,11 +124,14 @@ type (
 		GoMod string `json:"go_mod,omitempty"`
 		// MadeFrom keeps the revision's own provenance, independent of later drops.
 		MadeFrom *madeFromSnapshot `json:"made_from,omitempty"`
+		// BaselineCommit holds the 40-hex repository commit SHA from which
+		// BaselineDesignSource and BaselineEval were evaluated for Day-2 cards.
+		BaselineCommit string `json:"baseline_commit,omitempty"`
 		// BaselineDesignSource holds the committed 4-layer DesignSource at
-		// MadeFrom.Start.ProjectCommit for initial unconfirmed Day-2 cards.
+		// BaselineCommit for Day-2 cards (both unconfirmed and confirmed).
 		BaselineDesignSource string `json:"baseline_design_source,omitempty"`
 		// BaselineEval holds the evaluated 4-layer SystemEvaluation at
-		// MadeFrom.Start.ProjectCommit for initial unconfirmed Day-2 cards.
+		// BaselineCommit for Day-2 cards (both unconfirmed and confirmed).
 		BaselineEval *designeval.SystemEvaluation `json:"baseline_eval,omitempty"`
 		// SkepticStatus records the Skeptic review state of the revision in force.
 		SkepticStatus string `json:"skeptic_status,omitempty"`
@@ -198,6 +201,15 @@ type (
 		GoMod string `json:"go_mod,omitempty"`
 		// MadeFrom keeps the revision's own provenance, independent of later drops.
 		MadeFrom *madeFromSnapshot `json:"made_from,omitempty"`
+		// BaselineCommit holds the 40-hex repository commit SHA from which
+		// BaselineDesignSource and BaselineEval were evaluated for this proposal.
+		BaselineCommit string `json:"baseline_commit,omitempty"`
+		// BaselineDesignSource holds the committed 4-layer DesignSource at
+		// BaselineCommit for this proposal when a prior baseline existed.
+		BaselineDesignSource string `json:"baseline_design_source,omitempty"`
+		// BaselineEval holds the evaluated 4-layer SystemEvaluation at
+		// BaselineCommit for this proposal when a prior baseline existed.
+		BaselineEval *designeval.SystemEvaluation `json:"baseline_eval,omitempty"`
 		// SkepticStatus records the Skeptic review state of this proposed revision.
 		SkepticStatus string `json:"skeptic_status,omitempty"`
 		// SkepticFindings holds the server-owned Skeptic findings on this proposed revision.
@@ -346,6 +358,7 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 		systemEval:              f.SystemEval,
 		goMod:                   f.GoMod,
 		madeFrom:                f.MadeFrom,
+		baselineCommit:          f.BaselineCommit,
 		baselineDesignSource:    f.BaselineDesignSource,
 		baselineEval:            f.BaselineEval,
 		skepticStatus:           f.SkepticStatus,
@@ -387,20 +400,23 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 		return storedChangeCard{}, fmt.Errorf("proposed revision metadata: %w", err)
 	}
 	record.proposed = &storedRevision{
-		card:                proposal,
-		designSource:        f.Proposed.DesignSource,
-		designDeps:          maps.Clone(f.Proposed.DesignDeps),
-		stories:             proposalStories,
-		architecture:        f.Proposed.Architecture,
-		systemEval:          f.Proposed.SystemEval,
-		goMod:               f.Proposed.GoMod,
-		madeFrom:            f.Proposed.MadeFrom,
-		skepticStatus:       f.Proposed.SkepticStatus,
-		skepticFindings:     cloneSkepticFindings(f.Proposed.SkepticFindings),
-		decisionAnswers:     cloneDecisionAnswers(f.Proposed.DecisionAnswers),
-		pendingOptionChecks: maps.Clone(f.Proposed.PendingOptionChecks),
-		verifiedTransitions: slices.Clone(f.Proposed.VerifiedTransitions),
-		draftSeq:            f.Proposed.DraftSeq,
+		card:                 proposal,
+		designSource:         f.Proposed.DesignSource,
+		designDeps:           maps.Clone(f.Proposed.DesignDeps),
+		stories:              proposalStories,
+		architecture:         f.Proposed.Architecture,
+		systemEval:           f.Proposed.SystemEval,
+		goMod:                f.Proposed.GoMod,
+		madeFrom:             f.Proposed.MadeFrom,
+		baselineCommit:       f.Proposed.BaselineCommit,
+		baselineDesignSource: f.Proposed.BaselineDesignSource,
+		baselineEval:         f.Proposed.BaselineEval,
+		skepticStatus:        f.Proposed.SkepticStatus,
+		skepticFindings:      cloneSkepticFindings(f.Proposed.SkepticFindings),
+		decisionAnswers:      cloneDecisionAnswers(f.Proposed.DecisionAnswers),
+		pendingOptionChecks:  maps.Clone(f.Proposed.PendingOptionChecks),
+		verifiedTransitions:  slices.Clone(f.Proposed.VerifiedTransitions),
+		draftSeq:             f.Proposed.DraftSeq,
 	}
 	return withSavedAnswerDraft(label, record, f.AnswerDraft)
 }
@@ -510,6 +526,7 @@ func (s *cardStore) save(record storedChangeCard) error {
 		SystemEval:              record.systemEval,
 		GoMod:                   record.goMod,
 		MadeFrom:                record.madeFrom,
+		BaselineCommit:          record.baselineCommit,
 		BaselineDesignSource:    record.baselineDesignSource,
 		BaselineEval:            record.baselineEval,
 		SkepticStatus:           record.skepticStatus,
@@ -527,20 +544,23 @@ func (s *cardStore) save(record storedChangeCard) error {
 	}
 	if p := record.proposed; p != nil {
 		file.Proposed = &proposedFile{
-			Card:                savedCardOf(p.card),
-			DesignSource:        p.designSource,
-			DesignDeps:          maps.Clone(p.designDeps),
-			Stories:             persistedStories(p.card, p.stories),
-			Architecture:        p.architecture,
-			SystemEval:          p.systemEval,
-			GoMod:               p.goMod,
-			MadeFrom:            p.madeFrom,
-			SkepticStatus:       p.skepticStatus,
-			SkepticFindings:     cloneSkepticFindings(p.skepticFindings),
-			DecisionAnswers:     cloneDecisionAnswers(p.decisionAnswers),
-			PendingOptionChecks: maps.Clone(p.pendingOptionChecks),
-			VerifiedTransitions: slices.Clone(p.verifiedTransitions),
-			DraftSeq:            p.draftSeq,
+			Card:                 savedCardOf(p.card),
+			DesignSource:         p.designSource,
+			DesignDeps:           maps.Clone(p.designDeps),
+			Stories:              persistedStories(p.card, p.stories),
+			Architecture:         p.architecture,
+			SystemEval:           p.systemEval,
+			GoMod:                p.goMod,
+			MadeFrom:             p.madeFrom,
+			BaselineCommit:       p.baselineCommit,
+			BaselineDesignSource: p.baselineDesignSource,
+			BaselineEval:         p.baselineEval,
+			SkepticStatus:        p.skepticStatus,
+			SkepticFindings:      cloneSkepticFindings(p.skepticFindings),
+			DecisionAnswers:      cloneDecisionAnswers(p.decisionAnswers),
+			PendingOptionChecks:  maps.Clone(p.pendingOptionChecks),
+			VerifiedTransitions:  slices.Clone(p.verifiedTransitions),
+			DraftSeq:             p.draftSeq,
 		}
 	}
 	if a := record.answers; a != nil {

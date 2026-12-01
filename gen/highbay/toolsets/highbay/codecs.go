@@ -9344,6 +9344,51 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		JSONType:    "string",
 		Description: "Read-only authored Go files under design/, services/*/design/, and diagram/.",
 	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("compared_with")},
+		JSONType:    "string",
+		Description: "Comparison baseline used to compute changes: none when viewing repository_head or an initial greenfield Change Card with no prior baseline; base_commit when comparing against the Change Card's starting repository commit; confirmed_revision when comparing a waiting mid-build Proposed Revision against the agreed revision in force.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("base_commit")},
+		JSONType:    "string",
+		Description: "Repository commit SHA compared against when compared_with is base_commit.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes")},
+		JSONType:    "array",
+		Description: "Added, changed, and removed items relative to compared_with (empty when compared_with is none or nothing changed).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Added, changed, and removed items relative to compared_with (empty when compared_with is none or nothing changed).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("kind")},
+		JSONType:    "string",
+		Description: "Domain item category.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("key")},
+		JSONType:    "string",
+		Description: "Item key within its kind (or parent_key scope).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("parent_key")},
+		JSONType:    "string",
+		Description: "Enclosing Flow key for step, branch, decision, or example; Service key for method, agent, tool, or client; SoftwareSystem key for container; or Container key for component.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Diff classification against the comparison baseline.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Display title or summary (baseline title when change is removed, current title otherwise).",
+	},
 }
 var getTestWriterAssignmentPayloadFields = []tools.FieldMetadata{
 	{
@@ -23241,6 +23286,8 @@ func MarshalGetStudioSnapshotResult(v *GetStudioSnapshotResult) ([]byte, error) 
 		LayoutJSON:          &in.LayoutJSON,
 		BaselineLayoutDirty: &in.BaselineLayoutDirty,
 		SkepticStatus:       &in.SkepticStatus,
+		ComparedWith:        &in.ComparedWith,
+		BaseCommit:          in.BaseCommit,
 	}
 	out.Diagnostics = make([]*toolhttp.StudioDesignDiagnosticItemTransport, len(in.Diagnostics))
 	for i, val := range in.Diagnostics {
@@ -23326,6 +23373,14 @@ func MarshalGetStudioSnapshotResult(v *GetStudioSnapshotResult) ([]byte, error) 
 		out.PulsePools[i] = encodeStudioPulsePoolItemToStudioPulsePoolItemTransport(val)
 	}
 	out.DesignDocs = encodeStudioDesignDocsItemToStudioDesignDocsItemTransport(in.DesignDocs)
+	out.Changes = make([]*toolhttp.StudioChangeItemTransport, len(in.Changes))
+	for i, val := range in.Changes {
+		if val == nil {
+			out.Changes[i] = nil
+			continue
+		}
+		out.Changes[i] = encodeStudioChangeItemToStudioChangeItemTransport(val)
+	}
 	return json.Marshal(out)
 }
 
@@ -23361,6 +23416,8 @@ func UnmarshalGetStudioSnapshotResult(data []byte) (*GetStudioSnapshotResult, er
 		LayoutJSON:          *in.LayoutJSON,
 		BaselineLayoutDirty: *in.BaselineLayoutDirty,
 		SkepticStatus:       *in.SkepticStatus,
+		ComparedWith:        *in.ComparedWith,
+		BaseCommit:          in.BaseCommit,
 	}
 	out.Diagnostics = make([]*StudioDesignDiagnosticItem, len(in.Diagnostics))
 	for i, val := range in.Diagnostics {
@@ -23446,6 +23503,14 @@ func UnmarshalGetStudioSnapshotResult(data []byte) (*GetStudioSnapshotResult, er
 		out.PulsePools[i] = decodeStudioPulsePoolItemTransportToStudioPulsePoolItem(val)
 	}
 	out.DesignDocs = decodeStudioDesignDocsItemTransportToStudioDesignDocsItem(in.DesignDocs)
+	out.Changes = make([]*StudioChangeItem, len(in.Changes))
+	for i, val := range in.Changes {
+		if val == nil {
+			out.Changes[i] = nil
+			continue
+		}
+		out.Changes[i] = decodeStudioChangeItemTransportToStudioChangeItem(val)
+	}
 	return out, nil
 }
 
@@ -35667,6 +35732,13 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 			); err != nil {
 				return err
 			}
+		case "base_commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Repository commit SHA compared against when compared_with is base_commit.",
+			); err != nil {
+				return err
+			}
 		case "baseline_layout_dirty":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -35678,6 +35750,20 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Bound Change Card ID when subject_kind is proposal or confirmed.",
+			); err != nil {
+				return err
+			}
+		case "changes":
+			if err := validateGetStudioSnapshotResultRootChangesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Added, changed, and removed items relative to compared_with (empty when compared_with is none or nothing changed).",
+			); err != nil {
+				return err
+			}
+		case "compared_with":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Comparison baseline used to compute changes: none when viewing repository_head or an initial greenfield Change Card with no prior baseline; base_commit when comparing against the Change Card's starting repository commit; confirmed_revision when comparing a waiting mid-build Proposed Revision against the agreed revision in force.",
 			); err != nil {
 				return err
 			}
@@ -35818,8 +35904,11 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 			return unknownJSONFieldError(path, key, []string{
 				"agreement",
 				"areas",
+				"base_commit",
 				"baseline_layout_dirty",
 				"change_id",
+				"changes",
+				"compared_with",
 				"decision_answers",
 				"decisions",
 				"design_docs",
@@ -36050,6 +36139,98 @@ func validateGetStudioSnapshotResultStudioAreaItemTransportJSONValue(path string
 				"description",
 				"key",
 				"owned_state",
+				"title",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultRootChangesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultRootChangesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioChangeItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioChangeItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioChangeItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Diff classification against the comparison baseline.",
+			); err != nil {
+				return err
+			}
+		case "key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Item key within its kind (or parent_key scope).",
+			); err != nil {
+				return err
+			}
+		case "kind":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Domain item category.",
+			); err != nil {
+				return err
+			}
+		case "parent_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Enclosing Flow key for step, branch, decision, or example; Service key for method, agent, tool, or client; SoftwareSystem key for container; or Container key for component.",
+			); err != nil {
+				return err
+			}
+		case "title":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Display title or summary (baseline title when change is removed, current title otherwise).",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change",
+				"key",
+				"kind",
+				"parent_key",
 				"title",
 			})
 		}
@@ -40369,6 +40550,17 @@ func decodeStudioDesignDocRefItemTransportToStudioDesignDocRefItem(v *toolhttp.S
 
 	return res
 }
+func decodeStudioChangeItemTransportToStudioChangeItem(v *toolhttp.StudioChangeItemTransport) *StudioChangeItem {
+	res := &StudioChangeItem{
+		Kind:      *v.Kind,
+		Key:       *v.Key,
+		ParentKey: v.ParentKey,
+		Change:    *v.Change,
+		Title:     *v.Title,
+	}
+
+	return res
+}
 func encodeStudioAreaItemToStudioAreaItemTransport(v *StudioAreaItem) *toolhttp.StudioAreaItemTransport {
 	res := &toolhttp.StudioAreaItemTransport{
 		Key:          &v.Key,
@@ -40903,6 +41095,17 @@ func encodeStudioDesignDocRefItemToStudioDesignDocRefItemTransport(v *StudioDesi
 		Line:   &v.Line,
 		Kind:   &v.Kind,
 		Target: &v.Target,
+	}
+
+	return res
+}
+func encodeStudioChangeItemToStudioChangeItemTransport(v *StudioChangeItem) *toolhttp.StudioChangeItemTransport {
+	res := &toolhttp.StudioChangeItemTransport{
+		Kind:      &v.Kind,
+		Key:       &v.Key,
+		ParentKey: v.ParentKey,
+		Change:    &v.Change,
+		Title:     &v.Title,
 	}
 
 	return res

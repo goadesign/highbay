@@ -146,17 +146,57 @@ func (c *ControlPlane) ReviseChange(
 	}
 	revised.RequestRevision = rev
 
+	baselineCommit := latest.baselineCommit
+	baselineDesignSource := latest.baselineDesignSource
+	baselineEval := latest.baselineEval
+	if baselineCommit == "" && baselineEval != nil && latest.madeFrom != nil {
+		baselineCommit = latest.madeFrom.Start.ProjectCommit
+	}
+	if p.StoryRefreshOpID != nil {
+		var startCommit string
+		if snapshot.madeFrom != nil {
+			startCommit = snapshot.madeFrom.Start.ProjectCommit
+		}
+		switch {
+		case snapshot.systemEval == nil || startCommit == "":
+			baselineCommit = ""
+			baselineDesignSource = ""
+			baselineEval = nil
+		case baselineEval != nil && baselineCommit == startCommit:
+			// Reuse already-evaluated baseline for unchanged starting commit.
+		default:
+			evalBase, srcBase, baseErr := c.evaluateProjectCommitBaseline(ctx, startCommit)
+			if baseErr != nil {
+				span.RecordError(baseErr)
+				span.SetStatus(codes.Error, "evaluate baseline commit for revised cp1 change card")
+				return nil, baseErr
+			}
+			if evalBase != nil {
+				baselineCommit = startCommit
+				baselineDesignSource = srcBase
+				baselineEval = evalBase
+			} else {
+				baselineCommit = ""
+				baselineDesignSource = ""
+				baselineEval = nil
+			}
+		}
+	}
+
 	// Phase 3: save under the write lock only if no other request changed the
 	// change since Phase 1.
 	next := storedRevision{
-		card:         revised,
-		designSource: snapshot.designSource,
-		designDeps:   snapshot.designDeps,
-		stories:      snapshot.stories,
-		architecture: snapshot.architecture,
-		systemEval:   snapshot.systemEval,
-		goMod:        snapshot.goMod,
-		madeFrom:     snapshot.madeFrom,
+		card:                 revised,
+		designSource:         snapshot.designSource,
+		designDeps:           snapshot.designDeps,
+		stories:              snapshot.stories,
+		architecture:         snapshot.architecture,
+		systemEval:           snapshot.systemEval,
+		goMod:                snapshot.goMod,
+		madeFrom:             snapshot.madeFrom,
+		baselineCommit:       baselineCommit,
+		baselineDesignSource: baselineDesignSource,
+		baselineEval:         baselineEval,
 	}
 	saved, err := c.saveRevision(span, principal, p, next)
 	if err != nil {
@@ -200,20 +240,23 @@ func (r storedChangeCard) latest() storedRevision {
 		return *r.proposed
 	}
 	return storedRevision{
-		card:                r.card,
-		designSource:        r.designSource,
-		designDeps:          r.designDeps,
-		stories:             r.stories,
-		architecture:        r.architecture,
-		systemEval:          r.systemEval,
-		goMod:               r.goMod,
-		madeFrom:            r.madeFrom,
-		skepticStatus:       r.skepticStatus,
-		skepticFindings:     r.skepticFindings,
-		decisionAnswers:     r.decisionAnswers,
-		pendingOptionChecks: maps.Clone(r.pendingOptionChecks),
-		verifiedTransitions: r.verifiedTransitions,
-		draftSeq:            r.draftSeq,
+		card:                 r.card,
+		designSource:         r.designSource,
+		designDeps:           r.designDeps,
+		stories:              r.stories,
+		architecture:         r.architecture,
+		systemEval:           r.systemEval,
+		goMod:                r.goMod,
+		madeFrom:             r.madeFrom,
+		baselineCommit:       r.baselineCommit,
+		baselineDesignSource: r.baselineDesignSource,
+		baselineEval:         r.baselineEval,
+		skepticStatus:        r.skepticStatus,
+		skepticFindings:      r.skepticFindings,
+		decisionAnswers:      r.decisionAnswers,
+		pendingOptionChecks:  maps.Clone(r.pendingOptionChecks),
+		verifiedTransitions:  r.verifiedTransitions,
+		draftSeq:             r.draftSeq,
 	}
 }
 
@@ -297,6 +340,7 @@ func (c *ControlPlane) saveRevision(
 		latest := current.latest()
 		next.designSource, next.designDeps, next.stories = latest.designSource, latest.designDeps, latest.stories
 		next.architecture, next.systemEval, next.goMod, next.madeFrom = latest.architecture, latest.systemEval, latest.goMod, latest.madeFrom
+		next.baselineCommit, next.baselineDesignSource, next.baselineEval = latest.baselineCommit, latest.baselineDesignSource, latest.baselineEval
 		next.card.Stories = storySummaryItemsOrNil(next.stories)
 	}
 	if p.StoryRefreshOpID != nil && next.madeFrom != nil {
@@ -351,8 +395,9 @@ func (c *ControlPlane) saveRevision(
 		systemEval:              next.systemEval,
 		goMod:                   next.goMod,
 		madeFrom:                next.madeFrom,
-		baselineDesignSource:    current.baselineDesignSource,
-		baselineEval:            current.baselineEval,
+		baselineCommit:          next.baselineCommit,
+		baselineDesignSource:    next.baselineDesignSource,
+		baselineEval:            next.baselineEval,
 		skepticStatus:           next.skepticStatus,
 		skepticFindings:         next.skepticFindings,
 		decisionAnswers:         next.decisionAnswers,

@@ -25,7 +25,7 @@
           "expected_outcome": "All 75 spans paginated across 2 bounded windows before proposing rollback",
           "id": "check_01",
           "input_summary": "POST /webhooks/alerts {\"service_slug\":\"checkout\",\"severity\":\"sev2\",\"symptom\":\"75 anomalous error spans\"}",
-          "scenario": "Day-2: Paginate >50 error spans via next_cursor without dropping release tags",
+          "scenario": "Day-2: Paginate \u003e50 error spans via next_cursor without dropping release tags",
           "verification_kind": "deterministic"
         }
       ],
@@ -144,7 +144,7 @@
           "incidents",
           "error_spans"
         ],
-        "title": "Alert Ingestion & Live Timeline"
+        "title": "Alert Ingestion \u0026 Live Timeline"
       },
       {
         "container_key": "correlator",
@@ -165,8 +165,71 @@
         "title": "Autonomous Mitigation"
       }
     ],
+    "base_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "baseline_layout_dirty": false,
     "change_id": "chg-day2-span-filter",
+    "changes": [
+      {
+        "change": "changed",
+        "key": "commander",
+        "kind": "container",
+        "parent_key": "incident_platform",
+        "title": "Incident Commander"
+      },
+      {
+        "change": "changed",
+        "key": "intake",
+        "kind": "container",
+        "parent_key": "incident_platform",
+        "title": "Incident Intake"
+      },
+      {
+        "change": "changed",
+        "key": "read_spans_mcp",
+        "kind": "relationship",
+        "title": "commander -\u003e intake: Reads bounded error spans"
+      },
+      {
+        "change": "added",
+        "key": "sev2_cursor_pagination",
+        "kind": "example",
+        "parent_key": "auto_triage_and_rollback",
+        "title": "Day-2: Paginate \u003e50 error spans via next_cursor without dropping release tags"
+      },
+      {
+        "change": "changed",
+        "key": "commander",
+        "kind": "service",
+        "title": "Incident Commander"
+      },
+      {
+        "change": "changed",
+        "key": "intake",
+        "kind": "service",
+        "title": "Incident Intake"
+      },
+      {
+        "change": "changed",
+        "key": "read_error_spans",
+        "kind": "method",
+        "parent_key": "intake",
+        "title": "read_error_spans"
+      },
+      {
+        "change": "changed",
+        "key": "commander.incident_commander/intake-telemetry.read_error_spans",
+        "kind": "tool",
+        "parent_key": "commander",
+        "title": "read_error_spans"
+      },
+      {
+        "change": "changed",
+        "key": "docs/design/intake.md",
+        "kind": "doc",
+        "title": "docs/design/intake.md"
+      }
+    ],
+    "compared_with": "base_commit",
     "decision_answers": [
       {
         "answer": "Always require on-call confirmation before rollback",
@@ -196,7 +259,7 @@
                 "detail": "deploy_controller",
                 "op": "adds_call",
                 "operation": "auto_rollback_canary",
-                "summary": "Direct canary rollback call for canaries < 5m old",
+                "summary": "Direct canary rollback call for canaries \u003c 5m old",
                 "target": "commander",
                 "transport": "http"
               }
@@ -224,13 +287,115 @@
       ],
       "has_modular_index": true,
       "markdown_files": {
-        "docs/design/commander.md": "# Incident Commander Service\n\n@service:commander hosts the durable `incident-commander` Goa-AI agent (`MaxToolCalls(8)`, `TimeBudget(\"2m\")`) and owns `mitigation_runs`:\n\n1. @method:commander.triage_incident starts or resumes triage, calling @method:correlator.get_correlation via @client:commander.correlator and @method:intake.read_error_spans via @client:commander.intake.\n2. `execute_canary_rollback` pauses at Goa-AI `Confirmation` until an on-call responder calls @method:commander.confirm_mitigation, then invokes @client:commander.deploy_controller and publishes @event:incident_events.mitigation.completed.\n",
+        "docs/design/commander.md": "# Incident Commander Service\n\n@service:commander hosts the durable `incident-commander` Goa-AI agent (`MaxToolCalls(8)`, `TimeBudget(\"2m\")`) and owns `mitigation_runs`:\n\n1. @method:commander.triage_incident starts or resumes triage, calling @method:correlator.get_correlation via @client:commander.correlator and @method:intake.read_error_spans via @client:commander.intake.\n2. `execute_canary_rollback` pauses at Goa-AI `Confirmation` until an on-call responder calls @method:commander.confirm_mitigation, then invokes @client:commander.deployctrl and publishes @event:incident_events.mitigation.completed.\n",
         "docs/design/correlator.md": "# Signal Correlator Service\n\n@service:correlator owns `correlation_bundles` and bridges asynchronous Pulse event streams with consistent-hash diagnostic workers:\n\n1. Subscribes to @event:incident_events.incident.opened and dispatches `diff_recent_deploy` and `scan_trace_anomalies` onto the `diagnostic_jobs` pool partitioned by `incident_id` (`RecoveryGrace(\"30s\")`).\n2. Once both workers report, publishes @event:incident_events.incident.correlated and serves gRPC reads via @method:correlator.get_correlation.\n",
-        "docs/design/decisions/rollback_gate.md": "# Decision: Canary Rollback Confirmation Gate (`rollback_gate`)\n\nIn @flow:auto_triage_and_rollback, @service:commander requires explicit responder confirmation via @method:commander.confirm_mitigation before calling @client:commander.deploy_controller, preventing transient upstream 5xx bursts from triggering unreviewed production rollbacks.\n",
+        "docs/design/decisions/rollback_gate.md": "# Decision: Canary Rollback Confirmation Gate (`rollback_gate`)\n\nIn @flow:auto_triage_and_rollback, @service:commander requires explicit responder confirmation via @method:commander.confirm_mitigation before calling @client:commander.deployctrl, preventing transient upstream 5xx bursts from triggering unreviewed production rollbacks.\n",
         "docs/design/index.md": "# Incident Platform System Design\n\nThe Incident Platform coordinates automated alert intake, parallel signal correlation, and human-confirmed canary rollbacks across three collaborating services:\n\n- @service:intake receives SLO burn-rate webhooks via @method:intake.ingest_alert, streams live updates via @method:intake.stream_timeline, and serves bounded OpenTelemetry error spans over MCP via @method:intake.read_error_spans.\n- @service:correlator consumes @event:incident_events.incident.opened, fans out `diff_recent_deploy` and `scan_trace_anomalies` jobs on the `diagnostic_jobs` worker pool, and serves synthesized correlation bundles via @method:correlator.get_correlation.\n- @service:commander runs the durable `incident-commander` Goa-AI agent across @flow:auto_triage_and_rollback, reading correlation bundles through @client:commander.correlator and bounded error spans through @client:commander.intake before gating canary rollbacks behind @method:commander.confirm_mitigation.\n",
-        "docs/design/intake.md": "# Incident Intake Service\n\n@service:intake owns the `incidents` and `error_spans` stores at the public HTTP/SSE and MCP edge:\n\n1. **Webhook Ingestion:** @method:intake.ingest_alert deduplicates incoming alert webhooks by `(service_slug, symptom)` and publishes @event:incident_events.incident.opened.\n2. **Live Responder Stream:** @method:intake.stream_timeline streams Server-Sent Events as @flow:auto_triage_and_rollback advances through correlation and confirmation.\n3. **Bounded Telemetry MCP Tool:** @method:intake.read_error_spans injects `responder_id` from run context (`Inject`) and paginates spans with `BoundedResult` so the commander agent never loads unbounded span windows into model context.\n"
+        "docs/design/intake.md": "# Incident Intake Service\n\n@service:intake owns the `incidents` and `error_spans` stores at the public HTTP/SSE and MCP edge:\n\n1. **Webhook Ingestion:** @method:intake.ingest_alert deduplicates incoming alert webhooks by `(service_slug, symptom)` and publishes @event:incident_events.incident.opened.\n2. **Live Responder Stream:** @method:intake.stream_timeline streams Server-Sent Events as @flow:auto_triage_and_rollback advances through correlation and confirmation.\n3. **Bounded Telemetry MCP Tool:** @method:intake.read_error_spans injects `responder_id` from run context (`Inject`) and filters spans by optional `release_tag` and paginates windows with `BoundedResult` so the commander agent never loads unbounded span windows into model context.\n"
       },
       "refs": [
+        {
+          "file": "docs/design/commander.md",
+          "kind": "service",
+          "line": 3,
+          "target": "commander"
+        },
+        {
+          "file": "docs/design/commander.md",
+          "kind": "method",
+          "line": 5,
+          "target": "commander.triage_incident"
+        },
+        {
+          "file": "docs/design/commander.md",
+          "kind": "method",
+          "line": 5,
+          "target": "correlator.get_correlation"
+        },
+        {
+          "file": "docs/design/commander.md",
+          "kind": "client",
+          "line": 5,
+          "target": "commander.correlator"
+        },
+        {
+          "file": "docs/design/commander.md",
+          "kind": "method",
+          "line": 5,
+          "target": "intake.read_error_spans"
+        },
+        {
+          "file": "docs/design/commander.md",
+          "kind": "client",
+          "line": 5,
+          "target": "commander.intake"
+        },
+        {
+          "file": "docs/design/commander.md",
+          "kind": "method",
+          "line": 6,
+          "target": "commander.confirm_mitigation"
+        },
+        {
+          "file": "docs/design/commander.md",
+          "kind": "client",
+          "line": 6,
+          "target": "commander.deployctrl"
+        },
+        {
+          "file": "docs/design/commander.md",
+          "kind": "event",
+          "line": 6,
+          "target": "incident_events.mitigation.completed"
+        },
+        {
+          "file": "docs/design/correlator.md",
+          "kind": "service",
+          "line": 3,
+          "target": "correlator"
+        },
+        {
+          "file": "docs/design/correlator.md",
+          "kind": "event",
+          "line": 5,
+          "target": "incident_events.incident.opened"
+        },
+        {
+          "file": "docs/design/correlator.md",
+          "kind": "event",
+          "line": 6,
+          "target": "incident_events.incident.correlated"
+        },
+        {
+          "file": "docs/design/correlator.md",
+          "kind": "method",
+          "line": 6,
+          "target": "correlator.get_correlation"
+        },
+        {
+          "file": "docs/design/decisions/rollback_gate.md",
+          "kind": "flow",
+          "line": 3,
+          "target": "auto_triage_and_rollback"
+        },
+        {
+          "file": "docs/design/decisions/rollback_gate.md",
+          "kind": "service",
+          "line": 3,
+          "target": "commander"
+        },
+        {
+          "file": "docs/design/decisions/rollback_gate.md",
+          "kind": "method",
+          "line": 3,
+          "target": "commander.confirm_mitigation"
+        },
+        {
+          "file": "docs/design/decisions/rollback_gate.md",
+          "kind": "client",
+          "line": 3,
+          "target": "commander.deployctrl"
+        },
         {
           "file": "docs/design/index.md",
           "kind": "service",
@@ -245,6 +410,18 @@
         },
         {
           "file": "docs/design/index.md",
+          "kind": "method",
+          "line": 5,
+          "target": "intake.stream_timeline"
+        },
+        {
+          "file": "docs/design/index.md",
+          "kind": "method",
+          "line": 5,
+          "target": "intake.read_error_spans"
+        },
+        {
+          "file": "docs/design/index.md",
           "kind": "service",
           "line": 6,
           "target": "correlator"
@@ -254,6 +431,12 @@
           "kind": "event",
           "line": 6,
           "target": "incident_events.incident.opened"
+        },
+        {
+          "file": "docs/design/index.md",
+          "kind": "method",
+          "line": 6,
+          "target": "correlator.get_correlation"
         },
         {
           "file": "docs/design/index.md",
@@ -272,6 +455,54 @@
           "kind": "client",
           "line": 7,
           "target": "commander.correlator"
+        },
+        {
+          "file": "docs/design/index.md",
+          "kind": "client",
+          "line": 7,
+          "target": "commander.intake"
+        },
+        {
+          "file": "docs/design/index.md",
+          "kind": "method",
+          "line": 7,
+          "target": "commander.confirm_mitigation"
+        },
+        {
+          "file": "docs/design/intake.md",
+          "kind": "service",
+          "line": 3,
+          "target": "intake"
+        },
+        {
+          "file": "docs/design/intake.md",
+          "kind": "method",
+          "line": 5,
+          "target": "intake.ingest_alert"
+        },
+        {
+          "file": "docs/design/intake.md",
+          "kind": "event",
+          "line": 5,
+          "target": "incident_events.incident.opened"
+        },
+        {
+          "file": "docs/design/intake.md",
+          "kind": "method",
+          "line": 6,
+          "target": "intake.stream_timeline"
+        },
+        {
+          "file": "docs/design/intake.md",
+          "kind": "flow",
+          "line": 6,
+          "target": "auto_triage_and_rollback"
+        },
+        {
+          "file": "docs/design/intake.md",
+          "kind": "method",
+          "line": 7,
+          "target": "intake.read_error_spans"
         }
       ],
       "service_docs": {
@@ -282,8 +513,12 @@
       "source_files": {
         "design/design.go": "// Package design is the root Goa design package importing the three service\n// designs, Pulse stream/pool contracts, causal Stories, and C4 architecture model.\npackage design\n\nimport (\n\t_ \"example.com/incidents/design/stories\"\n\t_ \"example.com/incidents/diagram/model\"\n\t_ \"example.com/incidents/services/commander/design\"\n\t_ \"example.com/incidents/services/correlator/design\"\n\t_ \"example.com/incidents/services/intake/design\"\n\t. \"goa.design/goa/v3/dsl\"\n)\n\nvar _ = API(\"incidents\", func() {\n\tTitle(\"Incident Platform\")\n\tDescription(\"Multi-service live incident response and autonomous mitigation platform.\")\n})\n",
         "design/events.go": "// This file declares the Pulse event streams and consistent-hash worker pools\n// coordinating intake, correlator, and commander.\npackage design\n\nimport (\n\t\"example.com/incidents/design/shared\"\n\t\"github.com/goadesign/highbay/story/pulse\"\n\t. \"goa.design/goa/v3/dsl\"\n)\n\nvar _ = pulse.Stream(\"incident_events\", func() {\n\tDescription(\"Durable incident lifecycle stream consumed by correlator and live SSE timelines.\")\n\tpulse.MaxLen(10000)\n\tpulse.Event(\"incident.opened\", shared.IncidentOpenedEvent)\n\tpulse.Event(\"incident.correlated\", shared.IncidentCorrelatedEvent)\n\tpulse.Event(\"mitigation.completed\", shared.MitigationCompletedEvent)\n})\n\nvar _ = pulse.Pool(\"diagnostic_jobs\", func() {\n\tDescription(\"Consistent-hash worker pool running parallel deploy-diff and trace-anomaly jobs per incident.\")\n\tpulse.MaxQueuedJobs(256)\n\tpulse.RecoveryGrace(\"30s\")\n\tpulse.Job(\"diff_recent_deploy\", shared.DiagnosticJobPayload)\n\tpulse.Job(\"scan_trace_anomalies\", shared.DiagnosticJobPayload)\n})\n",
-        "design/stories/incidents.go": "// Package stories declares the causal domain flows, decisions, and concrete\n// examples for Live Incident Response & Autonomous Mitigation.\npackage stories\n\nimport . \"github.com/goadesign/highbay/story/dsl\"\n\nvar _ = Story(\"Live Incident Response\", func() {\n\tDescription(\"Ingests paging alerts, correlates deploy diffs and error spans in parallel, and gates autonomous canary rollbacks behind on-call confirmation.\")\n\n\tActor(\"alert_webhook\", \"Alert Webhook\", func() {\n\t\tDescription(\"Automated SLO burn-rate alert sender.\")\n\t})\n\tActor(\"oncall_engineer\", \"On-Call Engineer\", func() {\n\t\tDescription(\"Human responder who reviews evidence and confirms production rollbacks.\")\n\t})\n\n\tArea(\"alert_ingestion\", \"Alert Ingestion & Live Timeline\", func() {\n\t\tInContainer(\"intake\")\n\t\tOwnsState(\"incidents\", \"error_spans\")\n\t})\n\tArea(\"signal_correlation\", \"Signal Correlation\", func() {\n\t\tInContainer(\"correlator\")\n\t\tOwnsState(\"correlation_bundles\")\n\t})\n\tArea(\"autonomous_mitigation\", \"Autonomous Mitigation\", func() {\n\t\tInContainer(\"commander\")\n\t\tOwnsState(\"mitigation_runs\")\n\t})\n\n\tFlow(\"auto_triage_and_rollback\", \"Correlate alert spike and gate canary rollback\", func() {\n\t\tTrigger(\"webhook_arrives\", \"alert_webhook\", \"Paging webhook reports 5xx spike on checkout\", func() {\n\t\t\tInArea(\"alert_ingestion\")\n\t\t\tSees(\"SLO burn-rate alert payload\")\n\t\t\tCalls(\"intake\", \"ingest_alert\")\n\t\t})\n\n\t\tHappens(\"incident_opened\", \"Incident record opened and broadcast to incident_events\", func() {\n\t\t\tAfter(\"webhook_arrives\")\n\t\t\tInArea(\"alert_ingestion\")\n\t\t\tPublishes(\"incident_events\", \"incident.opened\")\n\t\t})\n\n\t\tHappens(\"jobs_dispatched\", \"Correlator fans out deploy-diff and trace-anomaly jobs\", func() {\n\t\t\tAfter(\"incident_opened\")\n\t\t\tInArea(\"signal_correlation\")\n\t\t\tDispatches(\"diagnostic_jobs\", \"diff_recent_deploy\")\n\t\t\tDispatches(\"diagnostic_jobs\", \"scan_trace_anomalies\")\n\t\t})\n\n\t\tReaction(\"diff_deploy_worker\", \"Worker diffs recent checkout canary deployment\", func() {\n\t\t\tWhen(\"jobs_dispatched\")\n\t\t\tInArea(\"signal_correlation\")\n\t\t\tProcesses(\"diagnostic_jobs\", \"diff_recent_deploy\")\n\t\t})\n\n\t\tReaction(\"scan_traces_worker\", \"Worker clusters anomalous error spans by release tag\", func() {\n\t\t\tWhen(\"jobs_dispatched\")\n\t\t\tInArea(\"signal_correlation\")\n\t\t\tProcesses(\"diagnostic_jobs\", \"scan_trace_anomalies\")\n\t\t})\n\n\t\tHappens(\"bundle_published\", \"Correlator publishes correlation bundle for suspect canary\", func() {\n\t\t\tAfter(\"diff_deploy_worker\", \"scan_traces_worker\")\n\t\t\tInArea(\"signal_correlation\")\n\t\t\tPublishes(\"incident_events\", \"incident.correlated\")\n\t\t})\n\n\t\tReaction(\"agent_triages\", \"Incident Commander inspects bounded error spans and proposes rollback\", func() {\n\t\t\tWhen(\"bundle_published\")\n\t\t\tInArea(\"autonomous_mitigation\")\n\t\t\tByAgent(\"incident-commander\")\n\t\t\tCalls(\"correlator\", \"get_correlation\")\n\t\t\tCalls(\"intake\", \"read_error_spans\")\n\t\t})\n\n\t\tReaction(\"execute_rollback\", \"Deploy controller rolls back suspect canary after responder confirmation\", func() {\n\t\t\tWhen(\"agent_triages\")\n\t\t\tInArea(\"autonomous_mitigation\")\n\t\t\tByAgent(\"incident-commander\")\n\t\t\tRequiresConfirmation()\n\t\t\tCalls(\"commander\", \"confirm_mitigation\")\n\t\t\tPublishes(\"incident_events\", \"mitigation.completed\")\n\t\t\tAsOutcome()\n\n\t\t\tDecision(\"rollback_gate\", \"Should canary rollback require human responder confirmation during Sev-1?\", func() {\n\t\t\t\tArchitectView(\"Require explicit responder confirmation so noisy telemetry spikes cannot trigger cascading rollbacks.\")\n\t\t\t\tAddressesFinding(\"finding_01\")\n\t\t\t\tOption(\"Always require on-call confirmation before rollback\", func() {\n\t\t\t\t\tNoStructuralChange()\n\t\t\t\t})\n\t\t\t\tDraftOption(\"Auto-rollback Sev-1 canaries under 5 minutes old\")\n\t\t\t})\n\t\t})\n\n\t\tBranch(\"responder_rejects_rollback\", func() {\n\t\t\tDescription(\"Responder rejects rollback and pins feature flag.\")\n\t\t\tHappens(\"rollback_rejected\", \"On-call engineer rejects rollback and keeps current release pinned\", func() {\n\t\t\t\tAfter(\"agent_triages\")\n\t\t\t\tInArea(\"autonomous_mitigation\")\n\t\t\t\tCalls(\"commander\", \"confirm_mitigation\")\n\t\t\t\tPublishes(\"incident_events\", \"mitigation.completed\")\n\t\t\t\tAsOutcome()\n\t\t\t})\n\t\t})\n\n\t\tExample(\"sev1_checkout_canary\", \"Sev-1 checkout 5xx spike after canary v2.14.0\", func() {\n\t\t\tInput(`POST /webhooks/alerts {\"service_slug\":\"checkout\",\"severity\":\"sev1\",\"symptom\":\"5xx rate 14.2%\"}`)\n\t\t\tStepValue(\"bundle_published\", `suspect_release=\"v2.14.0-canary\", error_rate_pct=14.2`)\n\t\t\tStepValue(\"agent_triages\", `read_error_spans(cursor=\"\") -> 25 spans on v2.14.0-canary`)\n\t\t\tExpect(`Canary v2.14.0-canary rolled back after on-call confirmation; mitigation.completed published`)\n\t\t\tKind(\"deterministic\")\n\t\t})\n\t\tExample(\"sev2_cursor_pagination\", \"Day-2: Paginate >50 error spans via next_cursor without dropping release tags\", func() {\n\t\t\tInput(`POST /webhooks/alerts {\"service_slug\":\"checkout\",\"severity\":\"sev2\",\"symptom\":\"75 anomalous error spans\"}`)\n\t\t\tStepValue(\"agent_triages\", `read_error_spans(cursor=\"page_2\") -> 25 remaining spans inspected cleanly`)\n\t\t\tExpect(`All 75 spans paginated across 2 bounded windows before proposing rollback`)\n\t\t\tKind(\"deterministic\")\n\t\t})\n\t})\n})\n",
-        "diagram/model/model.go": "// Package model declares the C4 architecture topology of the Incident Platform.\npackage model\n\nimport (\n\tcommanderdesign \"example.com/incidents/services/commander/design\"\n\tcorrelatordesign \"example.com/incidents/services/correlator/design\"\n\tintakedesign \"example.com/incidents/services/intake/design\"\n\t. \"goa.design/model/dsl\"\n)\n\nvar _ = Design(\"Incident Platform\", \"AI-native live incident response and autonomous mitigation platform.\", func() {\n\tEnterprise(\"Operations\")\n\n\tDeployController := SoftwareSystem(\"Deploy Controller\", \"External deployment orchestrator that executes canary rollbacks.\", func() {\n\t\tExternal()\n\t})\n\n\tvar Intake, Correlator any\n\tPlatform := SoftwareSystem(\"Incident Platform\", \"Correlates alerts and coordinates confirmed mitigations.\", func() {\n\t\tCorrelator = Container(correlatordesign.CorrelatorService)\n\t\tIntake = Container(intakedesign.IntakeService, func() {\n\t\t\tUses(Correlator, \"Publishes incident.opened events\", \"Pulse Stream\")\n\t\t})\n\t\t_ = Container(commanderdesign.CommanderService, func() {\n\t\t\tUses(Correlator, \"Reads correlation bundles\", \"gRPC\")\n\t\t\tUses(Intake, \"Reads bounded error spans\", \"MCP\")\n\t\t\tUses(DeployController, \"Executes confirmed canary rollbacks\", \"HTTPS\")\n\t\t})\n\t})\n\n\tPerson(\"On-Call Engineer\", \"Reviews correlated telemetry and confirms production mitigations.\", func() {\n\t\tUses(\"Incident Platform/intake\", \"Streams live timeline and receives alerts\", \"HTTPS / SSE\")\n\t})\n\n\tViews(func() {\n\t\tSystemLandscapeView(\"landscape\", \"Incident Platform system context.\", func() {\n\t\t\tAddAll()\n\t\t})\n\t\tContainerView(Platform, \"containers\", \"Collaborating services inside the Incident Platform.\", func() {\n\t\t\tAddAll()\n\t\t})\n\t})\n})\n"
+        "design/shared/types.go": "// Package shared defines domain value types shared across the Incident Platform\n// services (intake, correlator, commander) and Pulse event/job payloads.\npackage shared\n\nimport . \"goa.design/goa/v3/dsl\"\n\n// IncidentOpenedEvent is published to the incident_events Pulse stream when\n// intake accepts an alert webhook.\nvar IncidentOpenedEvent = Type(\"IncidentOpenedEvent\", func() {\n\tDescription(\"Alert event published when an incoming paging webhook opens or updates an incident.\")\n\tField(1, \"incident_id\", String, \"Stable incident identifier.\", func() { MinLength(1) })\n\tField(2, \"service_slug\", String, \"Affected production service.\", func() { MinLength(1) })\n\tField(3, \"severity\", String, \"Alert severity.\", func() { Enum(\"sev1\", \"sev2\", \"sev3\") })\n\tField(4, \"symptom\", String, \"Short alert headline.\", func() { MinLength(1) })\n\tRequired(\"incident_id\", \"service_slug\", \"severity\", \"symptom\")\n})\n\n// IncidentCorrelatedEvent is published when correlator merges deploy diffs and\n// error-trace anomalies into a correlation bundle.\nvar IncidentCorrelatedEvent = Type(\"IncidentCorrelatedEvent\", func() {\n\tDescription(\"Correlation summary published once deploy-diff and trace-anomaly workers finish.\")\n\tField(1, \"incident_id\", String, \"Incident identifier.\", func() { MinLength(1) })\n\tField(2, \"suspect_release\", String, \"Suspect canary release version when identified.\")\n\tField(3, \"error_rate_pct\", Float64, \"Observed 5xx error rate percentage.\")\n\tField(4, \"summary\", String, \"Synthesized diagnostic summary.\", func() { MinLength(1) })\n\tRequired(\"incident_id\", \"error_rate_pct\", \"summary\")\n})\n\n// MitigationCompletedEvent is published when commander completes or aborts a\n// confirmed mitigation action.\nvar MitigationCompletedEvent = Type(\"MitigationCompletedEvent\", func() {\n\tDescription(\"Terminal mitigation outcome published to live timeline subscribers.\")\n\tField(1, \"incident_id\", String, \"Incident identifier.\", func() { MinLength(1) })\n\tField(2, \"action\", String, \"Executed or rejected mitigation action.\", func() {\n\t\tEnum(\"canary_rollback\", \"flag_kill_switch\", \"rejected\")\n\t})\n\tField(3, \"status\", String, \"Execution outcome.\", func() {\n\t\tEnum(\"rolled_back\", \"flag_pinned\", \"rejected_by_responder\")\n\t})\n\tRequired(\"incident_id\", \"action\", \"status\")\n})\n\n// DiagnosticJobPayload is dispatched onto the diagnostic_jobs Pulse worker pool.\nvar DiagnosticJobPayload = Type(\"DiagnosticJobPayload\", func() {\n\tDescription(\"Consistent-hash diagnostic worker job payload for deploy-diff or trace-anomaly inspection.\")\n\tField(1, \"incident_id\", String, \"Incident identifier used as partition key.\", func() { MinLength(1) })\n\tField(2, \"service_slug\", String, \"Target service to inspect.\", func() { MinLength(1) })\n\tField(3, \"window_minutes\", Int, \"Lookback window in minutes.\", func() { Minimum(1); Maximum(120) })\n\tRequired(\"incident_id\", \"service_slug\", \"window_minutes\")\n})\n\n// ErrorSpanItem summarizes one anomalous OpenTelemetry error span returned by intake's MCP server.\nvar ErrorSpanItem = Type(\"ErrorSpanItem\", func() {\n\tDescription(\"Single error span summary inspected by the Incident Commander agent.\")\n\tField(1, \"trace_id\", String, \"Hex OpenTelemetry trace ID.\", func() { MinLength(1) })\n\tField(2, \"operation\", String, \"Failing RPC or HTTP operation.\", func() { MinLength(1) })\n\tField(3, \"release\", String, \"Service release tag on the span.\", func() { MinLength(1) })\n\tField(4, \"error_message\", String, \"Recorded span exception summary.\", func() { MinLength(1) })\n\tRequired(\"trace_id\", \"operation\", \"release\", \"error_message\")\n})\n",
+        "design/stories/incidents.go": "// Package stories declares the causal domain flows, decisions, and concrete\n// examples for Live Incident Response \u0026 Autonomous Mitigation.\npackage stories\n\nimport . \"github.com/goadesign/highbay/story/dsl\"\n\nvar _ = Story(\"Live Incident Response\", func() {\n\tDescription(\"Ingests paging alerts, correlates deploy diffs and error spans in parallel, and gates autonomous canary rollbacks behind on-call confirmation.\")\n\n\tActor(\"alert_webhook\", \"Alert Webhook\", func() {\n\t\tDescription(\"Automated SLO burn-rate alert sender.\")\n\t})\n\tActor(\"oncall_engineer\", \"On-Call Engineer\", func() {\n\t\tDescription(\"Human responder who reviews evidence and confirms production rollbacks.\")\n\t})\n\n\tArea(\"alert_ingestion\", \"Alert Ingestion \u0026 Live Timeline\", func() {\n\t\tInContainer(\"intake\")\n\t\tOwnsState(\"incidents\", \"error_spans\")\n\t})\n\tArea(\"signal_correlation\", \"Signal Correlation\", func() {\n\t\tInContainer(\"correlator\")\n\t\tOwnsState(\"correlation_bundles\")\n\t})\n\tArea(\"autonomous_mitigation\", \"Autonomous Mitigation\", func() {\n\t\tInContainer(\"commander\")\n\t\tOwnsState(\"mitigation_runs\")\n\t})\n\n\tFlow(\"auto_triage_and_rollback\", \"Correlate alert spike and gate canary rollback\", func() {\n\t\tTrigger(\"webhook_arrives\", \"alert_webhook\", \"Paging webhook reports 5xx spike on checkout\", func() {\n\t\t\tInArea(\"alert_ingestion\")\n\t\t\tSees(\"SLO burn-rate alert payload\")\n\t\t\tCalls(\"intake\", \"ingest_alert\")\n\t\t})\n\n\t\tHappens(\"incident_opened\", \"Incident record opened and broadcast to incident_events\", func() {\n\t\t\tAfter(\"webhook_arrives\")\n\t\t\tInArea(\"alert_ingestion\")\n\t\t\tPublishes(\"incident_events\", \"incident.opened\")\n\t\t})\n\n\t\tHappens(\"jobs_dispatched\", \"Correlator fans out deploy-diff and trace-anomaly jobs\", func() {\n\t\t\tAfter(\"incident_opened\")\n\t\t\tInArea(\"signal_correlation\")\n\t\t\tDispatches(\"diagnostic_jobs\", \"diff_recent_deploy\")\n\t\t\tDispatches(\"diagnostic_jobs\", \"scan_trace_anomalies\")\n\t\t})\n\n\t\tReaction(\"diff_deploy_worker\", \"Worker diffs recent checkout canary deployment\", func() {\n\t\t\tWhen(\"jobs_dispatched\")\n\t\t\tInArea(\"signal_correlation\")\n\t\t\tProcesses(\"diagnostic_jobs\", \"diff_recent_deploy\")\n\t\t})\n\n\t\tReaction(\"scan_traces_worker\", \"Worker clusters anomalous error spans by release tag\", func() {\n\t\t\tWhen(\"jobs_dispatched\")\n\t\t\tInArea(\"signal_correlation\")\n\t\t\tProcesses(\"diagnostic_jobs\", \"scan_trace_anomalies\")\n\t\t})\n\n\t\tHappens(\"bundle_published\", \"Correlator publishes correlation bundle for suspect canary\", func() {\n\t\t\tAfter(\"diff_deploy_worker\", \"scan_traces_worker\")\n\t\t\tInArea(\"signal_correlation\")\n\t\t\tPublishes(\"incident_events\", \"incident.correlated\")\n\t\t})\n\n\t\tReaction(\"agent_triages\", \"Incident Commander inspects bounded error spans and proposes rollback\", func() {\n\t\t\tWhen(\"bundle_published\")\n\t\t\tInArea(\"autonomous_mitigation\")\n\t\t\tByAgent(\"incident-commander\")\n\t\t\tCalls(\"correlator\", \"get_correlation\")\n\t\t\tCalls(\"intake\", \"read_error_spans\")\n\t\t})\n\n\t\tReaction(\"execute_rollback\", \"Deploy controller rolls back suspect canary after responder confirmation\", func() {\n\t\t\tWhen(\"agent_triages\")\n\t\t\tInArea(\"autonomous_mitigation\")\n\t\t\tByAgent(\"incident-commander\")\n\t\t\tRequiresConfirmation()\n\t\t\tCalls(\"commander\", \"confirm_mitigation\")\n\t\t\tPublishes(\"incident_events\", \"mitigation.completed\")\n\t\t\tAsOutcome()\n\n\t\t\tDecision(\"rollback_gate\", \"Should canary rollback require human responder confirmation during Sev-1?\", func() {\n\t\t\t\tArchitectView(\"Require explicit responder confirmation so noisy telemetry spikes cannot trigger cascading rollbacks.\")\n\t\t\t\tAddressesFinding(\"finding_01\")\n\t\t\t\tOption(\"Always require on-call confirmation before rollback\", func() {\n\t\t\t\t\tNoStructuralChange()\n\t\t\t\t})\n\t\t\t\tDraftOption(\"Auto-rollback Sev-1 canaries under 5 minutes old\")\n\t\t\t})\n\t\t})\n\n\t\tBranch(\"responder_rejects_rollback\", func() {\n\t\t\tDescription(\"Responder rejects rollback and pins feature flag.\")\n\t\t\tHappens(\"rollback_rejected\", \"On-call engineer rejects rollback and keeps current release pinned\", func() {\n\t\t\t\tAfter(\"agent_triages\")\n\t\t\t\tInArea(\"autonomous_mitigation\")\n\t\t\t\tCalls(\"commander\", \"confirm_mitigation\")\n\t\t\t\tPublishes(\"incident_events\", \"mitigation.completed\")\n\t\t\t\tAsOutcome()\n\t\t\t})\n\t\t})\n\n\t\tExample(\"sev1_checkout_canary\", \"Sev-1 checkout 5xx spike after canary v2.14.0\", func() {\n\t\t\tInput(`POST /webhooks/alerts {\"service_slug\":\"checkout\",\"severity\":\"sev1\",\"symptom\":\"5xx rate 14.2%\"}`)\n\t\t\tStepValue(\"bundle_published\", `suspect_release=\"v2.14.0-canary\", error_rate_pct=14.2`)\n\t\t\tStepValue(\"agent_triages\", `read_error_spans(cursor=\"\") -\u003e 25 spans on v2.14.0-canary`)\n\t\t\tExpect(`Canary v2.14.0-canary rolled back after on-call confirmation; mitigation.completed published`)\n\t\t\tKind(\"deterministic\")\n\t\t})\n\t\tExample(\"sev2_cursor_pagination\", \"Day-2: Paginate \u003e50 error spans via next_cursor without dropping release tags\", func() {\n\t\t\tInput(`POST /webhooks/alerts {\"service_slug\":\"checkout\",\"severity\":\"sev2\",\"symptom\":\"75 anomalous error spans\"}`)\n\t\t\tStepValue(\"agent_triages\", `read_error_spans(cursor=\"page_2\") -\u003e 25 remaining spans inspected cleanly`)\n\t\t\tExpect(`All 75 spans paginated across 2 bounded windows before proposing rollback`)\n\t\t\tKind(\"deterministic\")\n\t\t})\n\t})\n})\n",
+        "diagram/model/model.go": "// Package model declares the C4 architecture topology of the Incident Platform.\npackage model\n\nimport (\n\tcommanderdesign \"example.com/incidents/services/commander/design\"\n\tcorrelatordesign \"example.com/incidents/services/correlator/design\"\n\tintakedesign \"example.com/incidents/services/intake/design\"\n\t. \"goa.design/model/dsl\"\n)\n\nvar _ = Design(\"Incident Platform\", \"AI-native live incident response and autonomous mitigation platform.\", func() {\n\tEnterprise(\"Operations\")\n\n\tDeployController := SoftwareSystem(\"Deploy Controller\", \"External deployment orchestrator that executes canary rollbacks.\", func() {\n\t\tKey(\"deploy_controller\")\n\t\tExternal()\n\t})\n\n\tvar Intake, Correlator any\n\tPlatform := SoftwareSystem(\"Incident Platform\", \"Correlates alerts and coordinates confirmed mitigations.\", func() {\n\t\tKey(\"incident_platform\")\n\n\t\tCorrelator = Container(correlatordesign.CorrelatorService, \"Signal Correlator\", func() {\n\t\t\tKey(\"correlator\")\n\t\t\tUses(\"Incident Platform/Incident Intake\", \"Consumes new incident events\", \"Pulse Stream\", func() {\n\t\t\t\tKey(\"sub_incident_opened\")\n\t\t\t\tSubscribes(\"incident_events\", \"incident.opened\")\n\t\t\t})\n\t\t\tUses(\"Incident Platform/Incident Commander\", \"Publishes correlated incident bundles\", \"Pulse Stream\", func() {\n\t\t\t\tKey(\"pub_incident_correlated\")\n\t\t\t\tPublishes(\"incident_events\", \"incident.correlated\")\n\t\t\t\tDispatches(\"diagnostic_jobs\", \"diff_recent_deploy\", \"scan_trace_anomalies\")\n\t\t\t\tProcesses(\"diagnostic_jobs\", \"diff_recent_deploy\", \"scan_trace_anomalies\")\n\t\t\t})\n\t\t})\n\n\t\tIntake = Container(intakedesign.IntakeService, \"Incident Intake\", func() {\n\t\t\tKey(\"intake\")\n\t\t\tUses(Correlator, \"Publishes incident.opened events\", \"Pulse Stream\", func() {\n\t\t\t\tKey(\"pub_incident_opened\")\n\t\t\t\tPublishes(\"incident_events\", \"incident.opened\")\n\t\t\t})\n\t\t})\n\n\t\t_ = Container(commanderdesign.CommanderService, \"Incident Commander\", func() {\n\t\t\tKey(\"commander\")\n\t\t\tUses(Correlator, \"Reads correlation bundles\", \"gRPC\", func() {\n\t\t\t\tKey(\"read_correlation\")\n\t\t\t\tTransport(\"grpc\")\n\t\t\t\tCalls(\"get_correlation\")\n\t\t\t})\n\t\t\tUses(Intake, \"Reads bounded error spans\", \"MCP\", func() {\n\t\t\t\tKey(\"read_spans_mcp\")\n\t\t\t\tTransport(\"mcp\")\n\t\t\t\tCalls(\"read_error_spans\")\n\t\t\t})\n\t\t\tUses(Intake, \"Publishes completed mitigation for the incident timeline\", \"Pulse Stream\", func() {\n\t\t\t\tKey(\"pub_mitigation_completed\")\n\t\t\t\tPublishes(\"incident_events\", \"mitigation.completed\")\n\t\t\t})\n\t\t\tUses(DeployController, \"Executes confirmed canary rollbacks\", \"HTTPS\", func() {\n\t\t\t\tKey(\"exec_rollback\")\n\t\t\t\tProp(\"clientPackage\", \"deployctrl\")\n\t\t\t\tTransport(\"http\")\n\t\t\t\tCalls(\"execute_canary_rollback\")\n\t\t\t})\n\t\t})\n\t})\n\tSoftwareSystem(\"Paging Service\", \"Sends service-level objective alerts to Incident Intake.\", func() {\n\t\tKey(\"alert_webhook\")\n\t\tExternal()\n\t\tUses(Intake, \"Posts an alert webhook\", \"HTTPS\", func() {\n\t\t\tKey(\"post_alert_webhook\")\n\t\t\tTransport(\"http\")\n\t\t\tCalls(\"ingest_alert\")\n\t\t})\n\t})\n\n\tPerson(\"On-Call Engineer\", \"Reviews correlated telemetry and confirms production mitigations.\", func() {\n\t\tKey(\"oncall_engineer\")\n\t\tUses(\"Incident Platform/Incident Intake\", \"Streams live timeline and receives alerts\", \"HTTPS / SSE\", func() {\n\t\t\tKey(\"watch_timeline\")\n\t\t\tTransport(\"http\")\n\t\t\tCalls(\"ingest_alert\", \"stream_timeline\")\n\t\t})\n\t})\n\n\tViews(func() {\n\t\tSystemLandscapeView(\"landscape\", \"Incident Platform system context.\", func() {\n\t\t\tAddAll()\n\t\t})\n\t\tContainerView(Platform, \"containers\", \"Collaborating services inside the Incident Platform.\", func() {\n\t\t\tAddAll()\n\t\t})\n\t})\n})\n",
+        "services/commander/design/design.go": "// Package design declares the Incident Commander internal gRPC service and\n// durable Goa-AI Agent gating canary rollbacks behind human Confirmation.\npackage design\n\nimport (\n\tintakedesign \"example.com/incidents/services/intake/design\"\n\t. \"goa.design/goa-ai/dsl\"\n\t. \"goa.design/goa/v3/dsl\"\n)\n\n// MitigationOutcome reports the result of a rollback or flag kill-switch decision.\nvar MitigationOutcome = Type(\"MitigationOutcome\", func() {\n\tDescription(\"Outcome of executing or rejecting a proposed incident mitigation.\")\n\tField(1, \"incident_id\", String, \"Incident identifier.\", func() { MinLength(1) })\n\tField(2, \"status\", String, \"Mitigation state.\", func() {\n\t\tEnum(\"awaiting_confirmation\", \"rolled_back\", \"flag_pinned\", \"rejected\")\n\t})\n\tField(3, \"release\", String, \"Rolled-back release or pinned flag target.\")\n\tRequired(\"incident_id\", \"status\")\n})\n\n// CommanderTools declares the side-effecting mitigation tools gated by Confirmation.\nvar CommanderTools = Toolset(\"commander-mitigations\", func() {\n\tDescription(\"Mitigation actions against the production deploy controller.\")\n\n\tTool(\"execute_canary_rollback\", \"Roll back a suspect canary release after human responder confirmation.\", func() {\n\t\tArgs(func() {\n\t\t\tAttribute(\"responder_id\", String, \"Responder or run identity.\", func() { MinLength(1) })\n\t\t\tAttribute(\"incident_id\", String, \"Incident identifier.\", func() { MinLength(1) })\n\t\t\tAttribute(\"suspect_release\", String, \"Canary release tag to roll back.\", func() { MinLength(1) })\n\t\t\tRequired(\"responder_id\", \"incident_id\", \"suspect_release\")\n\t\t})\n\t\tReturn(MitigationOutcome)\n\t\tBindTo(\"commander\", \"execute_canary_rollback\")\n\t\tInject(\"responder_id\")\n\t\tConfirmation(func() {\n\t\t\tTitle(\"Confirm canary rollback\")\n\t\t\tPromptTemplate(`Roll back release {{ .suspect_release }} for incident {{ .incident_id }}?`)\n\t\t\tDeniedResultTemplate(`{\"incident_id\":{{ json .incident_id }},\"status\":\"rejected\"}`)\n\t\t})\n\t})\n})\n\n// CommanderService hosts the durable Incident Commander Goa-AI agent and gRPC triage endpoints.\nvar CommanderService = Service(\"commander\", func() {\n\tDescription(\"Runs the durable Incident Commander Goa-AI agent, inspects error spans via intake MCP, and gates production rollbacks on human confirmation.\")\n\n\tError(\"not_found\", ErrorResult, \"No triage run exists for this incident.\")\n\n\tGRPC(func() {\n\t\tResponse(\"not_found\", CodeNotFound)\n\t})\n\n\tMethod(\"triage_incident\", func() {\n\t\tDescription(\"Start or resume durable AI triage for a correlated incident.\")\n\t\tPayload(func() {\n\t\t\tField(1, \"incident_id\", String, \"Incident identifier.\", func() { MinLength(1) })\n\t\t\tField(2, \"responder_id\", String, \"On-call responder identity.\", func() { MinLength(1) })\n\t\t\tRequired(\"incident_id\", \"responder_id\")\n\t\t})\n\t\tResult(MitigationOutcome)\n\t\tGRPC(func() {\n\t\t\tResponse(CodeOK)\n\t\t})\n\t})\n\n\tMethod(\"confirm_mitigation\", func() {\n\t\tDescription(\"Record the on-call engineer's approval or rejection of a pending rollback.\")\n\t\tPayload(func() {\n\t\t\tField(1, \"incident_id\", String, \"Incident identifier.\", func() { MinLength(1) })\n\t\t\tField(2, \"approved\", Boolean, \"True to execute canary rollback; false to pin feature flag instead.\")\n\t\t\tRequired(\"incident_id\", \"approved\")\n\t\t})\n\t\tResult(MitigationOutcome)\n\t\tGRPC(func() {\n\t\t\tResponse(CodeOK)\n\t\t})\n\t})\n\n\tMethod(\"execute_canary_rollback\", func() {\n\t\tDescription(\"Internal agent tool target invoking the deploy controller after confirmation.\")\n\t\tPayload(func() {\n\t\t\tField(1, \"responder_id\", String, \"Responder identity.\", func() { MinLength(1) })\n\t\t\tField(2, \"incident_id\", String, \"Incident identifier.\", func() { MinLength(1) })\n\t\t\tField(3, \"suspect_release\", String, \"Release tag to roll back.\", func() { MinLength(1) })\n\t\t\tRequired(\"responder_id\", \"incident_id\", \"suspect_release\")\n\t\t})\n\t\tResult(MitigationOutcome)\n\t})\n\n\tAgent(\"incident-commander\", \"Investigates correlated incidents and proposes confirmed mitigations.\", func() {\n\t\tUse(intakedesign.IntakeMCPTools)\n\t\tUse(CommanderTools)\n\t\tSystemPrompt(`You are the Incident Commander agent.\nInspect bounded error spans via read_error_spans and review the correlation bundle before proposing any mitigation.\nNever execute a canary rollback without human responder confirmation.`, func() {\n\t\t\tDescription(\"Core safety and investigation instructions for Incident Commander.\")\n\t\t})\n\t\tRunPolicy(func() {\n\t\t\tDefaultCaps(MaxToolCalls(8), MaxRecoveryTurns(2))\n\t\t\tTimeBudget(\"2m\")\n\t\t})\n\t})\n})\n",
+        "services/correlator/design/design.go": "// Package design declares the Signal Correlator internal gRPC service.\npackage design\n\nimport . \"goa.design/goa/v3/dsl\"\n\n// CorrelationBundle summarizes deploy-diff and trace-anomaly evidence for one incident.\nvar CorrelationBundle = Type(\"CorrelationBundle\", func() {\n\tDescription(\"Synthesized deploy-diff and trace-anomaly evidence for an incident.\")\n\tField(1, \"incident_id\", String, \"Incident identifier.\", func() { MinLength(1) })\n\tField(2, \"suspect_release\", String, \"Suspect canary release tag when identified.\")\n\tField(3, \"changed_flag\", String, \"Recently toggled feature flag key when identified.\")\n\tField(4, \"error_rate_pct\", Float64, \"Observed 5xx error rate percentage.\")\n\tField(5, \"ready\", Boolean, \"True once both deploy-diff and trace-anomaly jobs have reported.\")\n\tRequired(\"incident_id\", \"error_rate_pct\", \"ready\")\n})\n\n// CorrelatorService is the internal gRPC correlation service backed by Pulse streams and worker pools.\nvar CorrelatorService = Service(\"correlator\", func() {\n\tDescription(\"Subscribes to incident_events, fans out parallel deploy-diff and trace-anomaly pool jobs, and serves correlation bundles over gRPC.\")\n\n\tError(\"not_found\", ErrorResult, \"No correlation bundle exists for this incident.\")\n\n\tGRPC(func() {\n\t\tResponse(\"not_found\", CodeNotFound)\n\t})\n\n\tMethod(\"get_correlation\", func() {\n\t\tDescription(\"Return the current deploy-diff and trace-anomaly correlation bundle for an incident.\")\n\t\tPayload(func() {\n\t\t\tField(1, \"incident_id\", String, \"Incident identifier.\", func() { MinLength(1) })\n\t\t\tRequired(\"incident_id\")\n\t\t})\n\t\tResult(CorrelationBundle)\n\t\tGRPC(func() {\n\t\t\tResponse(CodeOK)\n\t\t})\n\t})\n})\n",
+        "services/intake/design/design.go": "// Package design declares the Incident Intake HTTP/SSE edge gateway and MCP\n// responder server (BoundedResult read_error_spans + Inject responder_id).\npackage design\n\nimport (\n\t\"example.com/incidents/design/shared\"\n\t. \"goa.design/goa-ai/dsl\"\n\t. \"goa.design/goa/v3/dsl\"\n)\n\n// TimelineEvent is streamed over Server-Sent Events to connected responders.\nvar TimelineEvent = Type(\"TimelineEvent\", func() {\n\tDescription(\"Live incident timeline update delivered over Server-Sent Events.\")\n\tAttribute(\"incident_id\", String, \"Incident identifier.\", func() { MinLength(1) })\n\tAttribute(\"stage\", String, \"Lifecycle stage.\", func() {\n\t\tEnum(\"opened\", \"correlated\", \"awaiting_confirmation\", \"mitigated\")\n\t})\n\tAttribute(\"summary\", String, \"Human-readable status line.\", func() { MinLength(1) })\n\tRequired(\"incident_id\", \"stage\", \"summary\")\n})\n\n// IntakeMCPTools exposes bounded telemetry queries over MCP to commander.\nvar IntakeMCPTools = Toolset(\"intake-telemetry\", func() {\n\tDescription(\"Bounded error-span inspection tools exposed by intake's MCP server.\")\n\n\tTool(\"read_error_spans\", \"Read a bounded page of recent error spans for an incident.\", func() {\n\t\tArgs(func() {\n\t\t\tAttribute(\"responder_id\", String, \"Authenticated responder or agent run identity.\", func() { MinLength(1) })\n\t\t\tAttribute(\"incident_id\", String, \"Incident whose error spans are requested.\", func() { MinLength(1) })\n\t\t\tAttribute(\"cursor\", String, \"Opaque pagination cursor.\")\n\t\t\tAttribute(\"release_tag\", String, \"Optional release tag filter.\")\n\t\t\tRequired(\"responder_id\", \"incident_id\")\n\t\t})\n\t\tReturn(func() {\n\t\t\tAttribute(\"spans\", ArrayOf(shared.ErrorSpanItem), \"Error spans in this bounded window.\")\n\t\t\tRequired(\"spans\")\n\t\t})\n\t\tBindTo(\"intake\", \"read_error_spans\")\n\t\tInject(\"responder_id\")\n\t\tBoundedResult(func() {\n\t\t\tCursor(\"cursor\")\n\t\t\tNextCursor(\"next_cursor\")\n\t\t})\n\t})\n})\n\n// IntakeService is the public HTTP/SSE webhook gateway and MCP server.\nvar IntakeService = Service(\"intake\", func() {\n\tDescription(\"Receives alert webhooks, streams live SSE incident timelines, and serves bounded error-span MCP tools.\")\n\tMCP(\"intake-mcp\", \"1.0.0\")\n\n\tError(\"not_found\", ErrorResult, \"No incident exists with the requested identifier.\")\n\tError(\"invalid_alert\", ErrorResult, \"The webhook payload failed validation.\")\n\n\tHTTP(func() {\n\t\tResponse(\"not_found\", StatusNotFound)\n\t\tResponse(\"invalid_alert\", StatusUnprocessableEntity)\n\t})\n\n\tJSONRPC(func() {\n\t\tPOST(\"/mcp\")\n\t})\n\n\tMethod(\"ingest_alert\", func() {\n\t\tDescription(\"Accept an alert webhook, open or deduplicate the incident, and publish incident.opened.\")\n\t\tPayload(func() {\n\t\t\tAttribute(\"service_slug\", String, \"Affected production service.\", func() { MinLength(1) })\n\t\t\tAttribute(\"severity\", String, \"Alert severity.\", func() { Enum(\"sev1\", \"sev2\", \"sev3\") })\n\t\t\tAttribute(\"symptom\", String, \"Short alert headline.\", func() { MinLength(1) })\n\t\t\tRequired(\"service_slug\", \"severity\", \"symptom\")\n\t\t})\n\t\tResult(func() {\n\t\t\tAttribute(\"incident_id\", String, \"Assigned or deduplicated incident ID.\", func() { MinLength(1) })\n\t\t\tAttribute(\"status\", String, \"Initial incident status.\", func() { Enum(\"opened\", \"deduplicated\") })\n\t\t\tRequired(\"incident_id\", \"status\")\n\t\t})\n\t\tHTTP(func() {\n\t\t\tPOST(\"/webhooks/alerts\")\n\t\t\tResponse(StatusAccepted)\n\t\t})\n\t})\n\n\tMethod(\"stream_timeline\", func() {\n\t\tDescription(\"Stream live incident correlation and mitigation updates over Server-Sent Events.\")\n\t\tPayload(func() {\n\t\t\tAttribute(\"incident_id\", String, \"Incident to watch.\", func() { MinLength(1) })\n\t\t\tRequired(\"incident_id\")\n\t\t})\n\t\tStreamingResult(TimelineEvent)\n\t\tHTTP(func() {\n\t\t\tGET(\"/incidents/{incident_id}/events\")\n\t\t\tServerSentEvents()\n\t\t\tResponse(StatusOK)\n\t\t})\n\t})\n\n\tMethod(\"read_error_spans\", func() {\n\t\tDescription(\"Return a bounded page of recent error spans for an incident.\")\n\t\tPayload(func() {\n\t\t\tAttribute(\"responder_id\", String, \"Authenticated responder identity.\", func() { MinLength(1) })\n\t\t\tAttribute(\"incident_id\", String, \"Incident identifier.\", func() { MinLength(1) })\n\t\t\tAttribute(\"cursor\", String, \"Pagination cursor.\")\n\t\t\tAttribute(\"release_tag\", String, \"Optional release tag filter.\")\n\t\t\tRequired(\"responder_id\", \"incident_id\")\n\t\t})\n\t\tResult(func() {\n\t\t\tAttribute(\"spans\", ArrayOf(shared.ErrorSpanItem), \"Error spans on this page.\")\n\t\t\tAttribute(\"returned\", Int, \"Count of spans on this page.\")\n\t\t\tAttribute(\"total\", Int, \"Total matching error spans.\")\n\t\t\tAttribute(\"truncated\", Boolean, \"True when additional spans remain.\")\n\t\t\tAttribute(\"next_cursor\", String, \"Cursor for the next page.\")\n\t\t\tRequired(\"spans\", \"returned\", \"total\", \"truncated\")\n\t\t})\n\t\tTool(\"read_error_spans\", \"Read a bounded page of error spans from intake's telemetry store.\")\n\t\tJSONRPC(func() {})\n\t})\n\n\tExport(IntakeMCPTools)\n})\n"
       }
     },
     "diagnostics": [],
@@ -318,7 +553,7 @@
                     "detail": "deploy_controller",
                     "op": "adds_call",
                     "operation": "auto_rollback_canary",
-                    "summary": "Direct canary rollback call for canaries < 5m old",
+                    "summary": "Direct canary rollback call for canaries \u003c 5m old",
                     "target": "commander",
                     "transport": "http"
                   }
@@ -340,7 +575,7 @@
             "input": "POST /webhooks/alerts {\"service_slug\":\"checkout\",\"severity\":\"sev1\",\"symptom\":\"5xx rate 14.2%\"}",
             "key": "sev1_checkout_canary",
             "step_values": {
-              "agent_triages": "read_error_spans(cursor=\"\") -> 25 spans on v2.14.0-canary",
+              "agent_triages": "read_error_spans(cursor=\"\") -\u003e 25 spans on v2.14.0-canary",
               "bundle_published": "suspect_release=\"v2.14.0-canary\", error_rate_pct=14.2"
             },
             "title": "Sev-1 checkout 5xx spike after canary v2.14.0",
@@ -351,9 +586,9 @@
             "input": "POST /webhooks/alerts {\"service_slug\":\"checkout\",\"severity\":\"sev2\",\"symptom\":\"75 anomalous error spans\"}",
             "key": "sev2_cursor_pagination",
             "step_values": {
-              "agent_triages": "read_error_spans(cursor=\"page_2\") -> 25 remaining spans inspected cleanly"
+              "agent_triages": "read_error_spans(cursor=\"page_2\") -\u003e 25 remaining spans inspected cleanly"
             },
-            "title": "Day-2: Paginate >50 error spans via next_cursor without dropping release tags",
+            "title": "Day-2: Paginate \u003e50 error spans via next_cursor without dropping release tags",
             "verification_kind": "deterministic"
           }
         ],
@@ -605,100 +840,34 @@
         "agent_tools": [],
         "agents": [],
         "area_keys": [
-          "alert_ingestion"
-        ],
-        "clients": [
-          {
-            "caller_service": "intake",
-            "doc_symbol": "@client:intake.incidentevents",
-            "kind": "pulse_stream",
-            "operations": [
-              "incident.opened"
-            ],
-            "package_name": "incidentevents",
-            "target_key": "incident_events"
-          }
-        ],
-        "container_key": "intake",
-        "description": "Receives alert webhooks, streams live SSE incident timelines, and serves bounded error-span MCP tools.",
-        "dispatches": [],
-        "doc_file": "docs/design/intake.md",
-        "methods": [
-          {
-            "description": "Accept an alert webhook and publish incident.opened.",
-            "doc_symbol": "@method:intake.ingest_alert",
-            "errors": [
-              "invalid_alert"
-            ],
-            "kind": "http",
-            "name": "ingest_alert",
-            "payload_summary": "{ service_slug, severity, symptom }",
-            "result_summary": "{ incident_id, status }"
-          },
-          {
-            "description": "Stream live incident timeline updates over SSE.",
-            "doc_symbol": "@method:intake.stream_timeline",
-            "errors": [
-              "not_found"
-            ],
-            "kind": "http_sse",
-            "name": "stream_timeline",
-            "payload_summary": "{ incident_id }",
-            "result_summary": "SSE TimelineEvent"
-          },
-          {
-            "description": "Read a bounded page of error spans.",
-            "doc_symbol": "@method:intake.read_error_spans",
-            "errors": [
-              "not_found"
-            ],
-            "kind": "mcp_tool",
-            "name": "read_error_spans",
-            "payload_summary": "{ responder_id (Inject), incident_id, cursor }",
-            "result_summary": "BoundedResult { spans[] }"
-          }
-        ],
-        "owned_state": [
-          "incidents",
-          "error_spans"
-        ],
-        "processes": [],
-        "publishes": [
-          {
-            "stream_key": "incident_events",
-            "topic": "incident.opened"
-          }
-        ],
-        "service_key": "intake",
-        "subscribes": [],
-        "title": "Incident Intake",
-        "transports": [
-          "http",
-          "sse",
-          "mcp"
-        ]
-      },
-      {
-        "agent_tools": [],
-        "agents": [],
-        "area_keys": [
           "signal_correlation"
         ],
         "clients": [
           {
             "caller_service": "correlator",
-            "doc_symbol": "@client:correlator.diagnosticjobs",
+            "doc_symbol": "@client:correlator.diagnostic_jobs",
             "kind": "pulse_pool",
             "operations": [
               "diff_recent_deploy",
               "scan_trace_anomalies"
             ],
-            "package_name": "diagnosticjobs",
+            "package_name": "diagnostic_jobs",
             "target_key": "diagnostic_jobs"
+          },
+          {
+            "caller_service": "correlator",
+            "doc_symbol": "@client:correlator.incident_events",
+            "kind": "pulse_stream",
+            "operations": [
+              "incident.correlated",
+              "incident.opened"
+            ],
+            "package_name": "incident_events",
+            "target_key": "incident_events"
           }
         ],
         "container_key": "correlator",
-        "description": "Subscribes to incident_events, fans out parallel deploy-diff and trace-anomaly jobs, and serves correlation bundles over gRPC.",
+        "description": "Subscribes to incident_events, fans out parallel deploy-diff and trace-anomaly pool jobs, and serves correlation bundles over gRPC.",
         "dispatches": [
           {
             "job_type": "diff_recent_deploy",
@@ -712,15 +881,15 @@
         "doc_file": "docs/design/correlator.md",
         "methods": [
           {
-            "description": "Return synthesized deploy-diff and trace-anomaly correlation bundle.",
+            "description": "Return the current deploy-diff and trace-anomaly correlation bundle for an incident.",
             "doc_symbol": "@method:correlator.get_correlation",
             "errors": [
               "not_found"
             ],
             "kind": "grpc",
             "name": "get_correlation",
-            "payload_summary": "{ incident_id }",
-            "result_summary": "CorrelationBundle"
+            "payload_summary": "incident_id",
+            "result_summary": "incident_id, suspect_release, changed_flag, error_rate_pct, ready"
           }
         ],
         "owned_state": [
@@ -751,45 +920,128 @@
         ],
         "title": "Signal Correlator",
         "transports": [
-          "grpc"
+          "grpc",
+          "pulse"
+        ]
+      },
+      {
+        "agent_tools": [],
+        "agents": [],
+        "area_keys": [
+          "alert_ingestion"
+        ],
+        "clients": [
+          {
+            "caller_service": "intake",
+            "doc_symbol": "@client:intake.incident_events",
+            "kind": "pulse_stream",
+            "operations": [
+              "incident.opened"
+            ],
+            "package_name": "incident_events",
+            "target_key": "incident_events"
+          }
+        ],
+        "container_key": "intake",
+        "description": "Receives alert webhooks, streams live SSE incident timelines, and serves bounded error-span MCP tools.",
+        "dispatches": [],
+        "doc_file": "docs/design/intake.md",
+        "methods": [
+          {
+            "description": "Accept an alert webhook, open or deduplicate the incident, and publish incident.opened.",
+            "doc_symbol": "@method:intake.ingest_alert",
+            "errors": [
+              "not_found",
+              "invalid_alert"
+            ],
+            "kind": "http",
+            "name": "ingest_alert",
+            "payload_summary": "service_slug, severity, symptom",
+            "result_summary": "incident_id, status"
+          },
+          {
+            "description": "Stream live incident correlation and mitigation updates over Server-Sent Events.",
+            "doc_symbol": "@method:intake.stream_timeline",
+            "errors": [
+              "not_found",
+              "invalid_alert"
+            ],
+            "kind": "http_sse",
+            "name": "stream_timeline",
+            "payload_summary": "incident_id",
+            "result_summary": "incident_id, stage, summary"
+          },
+          {
+            "description": "Read a bounded page of error spans from intake's telemetry store.",
+            "doc_symbol": "@method:intake.read_error_spans",
+            "errors": [
+              "not_found",
+              "invalid_alert"
+            ],
+            "kind": "mcp_tool",
+            "name": "read_error_spans",
+            "payload_summary": "responder_id, incident_id, cursor, release_tag",
+            "result_summary": "spans, returned, total, truncated, next_cursor"
+          }
+        ],
+        "owned_state": [
+          "incidents",
+          "error_spans"
+        ],
+        "processes": [],
+        "publishes": [
+          {
+            "stream_key": "incident_events",
+            "topic": "incident.opened"
+          }
+        ],
+        "service_key": "intake",
+        "subscribes": [],
+        "title": "Incident Intake",
+        "transports": [
+          "http",
+          "sse",
+          "mcp",
+          "pulse"
         ]
       },
       {
         "agent_tools": [
           {
-            "args_schema": "{\"type\":\"object\"}",
-            "bounded_result": true,
-            "description": "Read a bounded page of recent error spans for an incident.",
-            "id": "intake-telemetry.read_error_spans",
-            "injected_fields": [
-              "responder_id"
-            ],
-            "name": "read_error_spans",
-            "requires_confirmation": false,
-            "requires_ui": false,
-            "return_schema": "{\"type\":\"object\"}",
-            "toolset": "intake-telemetry"
-          },
-          {
-            "args_schema": "{\"type\":\"object\"}",
+            "args_schema": "{\n          \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n          \"additionalProperties\": false,\n          \"properties\": {\n            \"incident_id\": {\n              \"description\": \"Incident identifier.\",\n              \"minLength\": 1,\n              \"type\": \"string\"\n            },\n            \"suspect_release\": {\n              \"description\": \"Canary release tag to roll back.\",\n              \"minLength\": 1,\n              \"type\": \"string\"\n            }\n          },\n          \"required\": [\n            \"incident_id\",\n            \"suspect_release\"\n          ],\n          \"type\": \"object\"\n        }",
             "bounded_result": false,
             "description": "Roll back a suspect canary release after human responder confirmation.",
-            "id": "commander-mitigations.execute_canary_rollback",
+            "id": "commander.incident_commander/commander-mitigations.execute_canary_rollback",
             "injected_fields": [
               "responder_id"
             ],
             "name": "execute_canary_rollback",
             "requires_confirmation": true,
             "requires_ui": false,
-            "return_schema": "{\"type\":\"object\"}",
-            "toolset": "commander-mitigations"
+            "return_schema": "{\n          \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n          \"additionalProperties\": false,\n          \"description\": \"Outcome of executing or rejecting a proposed incident mitigation.\",\n          \"properties\": {\n            \"incident_id\": {\n              \"description\": \"Incident identifier.\",\n              \"minLength\": 1,\n              \"type\": \"string\"\n            },\n            \"release\": {\n              \"description\": \"Rolled-back release or pinned flag target.\",\n              \"type\": \"string\"\n            },\n            \"status\": {\n              \"description\": \"Mitigation state.\",\n              \"enum\": [\n                \"awaiting_confirmation\",\n                \"rolled_back\",\n                \"flag_pinned\",\n                \"rejected\"\n              ],\n              \"type\": \"string\"\n            }\n          },\n          \"required\": [\n            \"incident_id\",\n            \"status\"\n          ],\n          \"type\": \"object\"\n        }",
+            "toolset": "commander.commander-mitigations"
+          },
+          {
+            "args_schema": "{\n          \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n          \"additionalProperties\": false,\n          \"properties\": {\n            \"cursor\": {\n              \"description\": \"Opaque pagination cursor.\",\n              \"type\": \"string\"\n            },\n            \"incident_id\": {\n              \"description\": \"Incident whose error spans are requested.\",\n              \"minLength\": 1,\n              \"type\": \"string\"\n            },\n            \"release_tag\": {\n              \"description\": \"Optional release tag filter.\",\n              \"type\": \"string\"\n            }\n          },\n          \"required\": [\n            \"incident_id\"\n          ],\n          \"type\": \"object\"\n        }",
+            "bounded_result": true,
+            "description": "Read a bounded page of recent error spans for an incident.",
+            "id": "commander.incident_commander/intake-telemetry.read_error_spans",
+            "injected_fields": [
+              "responder_id"
+            ],
+            "name": "read_error_spans",
+            "requires_confirmation": false,
+            "requires_ui": false,
+            "return_schema": "{\n          \"$defs\": {\n            \"ErrorSpanItem\": {\n              \"additionalProperties\": false,\n              \"description\": \"Single error span summary inspected by the Incident Commander agent.\",\n              \"properties\": {\n                \"error_message\": {\n                  \"description\": \"Recorded span exception summary.\",\n                  \"minLength\": 1,\n                  \"type\": \"string\"\n                },\n                \"operation\": {\n                  \"description\": \"Failing RPC or HTTP operation.\",\n                  \"minLength\": 1,\n                  \"type\": \"string\"\n                },\n                \"release\": {\n                  \"description\": \"Service release tag on the span.\",\n                  \"minLength\": 1,\n                  \"type\": \"string\"\n                },\n                \"trace_id\": {\n                  \"description\": \"Hex OpenTelemetry trace ID.\",\n                  \"minLength\": 1,\n                  \"type\": \"string\"\n                }\n              },\n              \"required\": [\n                \"trace_id\",\n                \"operation\",\n                \"release\",\n                \"error_message\"\n              ],\n              \"title\": \"ErrorSpanItem\",\n              \"type\": \"object\"\n            }\n          },\n          \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n          \"additionalProperties\": false,\n          \"properties\": {\n            \"next_cursor\": {\n              \"description\": \"Continuation reference for the next page.\",\n              \"type\": \"string\"\n            },\n            \"refinement_hint\": {\n              \"description\": \"Short guidance on how to narrow the request when the result is truncated.\",\n              \"type\": \"string\"\n            },\n            \"returned\": {\n              \"description\": \"Number of items returned in this response after applying tool limits.\",\n              \"type\": \"integer\"\n            },\n            \"spans\": {\n              \"description\": \"Error spans in this bounded window.\",\n              \"items\": {\n                \"$ref\": \"#/$defs/ErrorSpanItem\"\n              },\n              \"type\": \"array\"\n            },\n            \"total\": {\n              \"description\": \"Total number of matching items before truncation.\",\n              \"type\": \"integer\"\n            },\n            \"truncated\": {\n              \"description\": \"True when this result is partial because tool limits or caps were applied.\",\n              \"type\": \"boolean\"\n            }\n          },\n          \"required\": [\n            \"returned\",\n            \"spans\",\n            \"total\",\n            \"truncated\"\n          ],\n          \"type\": \"object\"\n        }",
+            "text_only_args_schema": "{\n          \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n          \"additionalProperties\": false,\n          \"properties\": {\n            \"cursor\": {\n              \"description\": \"Opaque pagination cursor.\",\n              \"type\": \"string\"\n            },\n            \"incident_id\": {\n              \"description\": \"Incident whose error spans are requested.\",\n              \"minLength\": 1,\n              \"type\": \"string\"\n            },\n            \"release_tag\": {\n              \"description\": \"Optional release tag filter.\",\n              \"type\": \"string\"\n            }\n          },\n          \"required\": [\n            \"incident_id\"\n          ],\n          \"type\": \"object\"\n        }",
+            "toolset": "intake.intake-telemetry"
           }
         ],
         "agents": [
           {
-            "agent_id": "incident-commander",
-            "cache_after_system": true,
-            "cache_after_tools": true,
+            "agent_id": "agent:commander.incident-commander",
+            "cache_after_system": false,
+            "cache_after_tools": false,
             "compress_at_turns": 0,
             "keep_recent_turns": 0,
             "max_execution_seconds": 120,
@@ -813,6 +1065,26 @@
           },
           {
             "caller_service": "commander",
+            "doc_symbol": "@client:commander.deployctrl",
+            "kind": "external",
+            "operations": [
+              "execute_canary_rollback"
+            ],
+            "package_name": "deployctrl",
+            "target_key": "deploy_controller"
+          },
+          {
+            "caller_service": "commander",
+            "doc_symbol": "@client:commander.incident_events",
+            "kind": "pulse_stream",
+            "operations": [
+              "mitigation.completed"
+            ],
+            "package_name": "incident_events",
+            "target_key": "incident_events"
+          },
+          {
+            "caller_service": "commander",
             "doc_symbol": "@client:commander.intake",
             "kind": "mcp",
             "operations": [
@@ -820,20 +1092,10 @@
             ],
             "package_name": "intake",
             "target_key": "intake"
-          },
-          {
-            "caller_service": "commander",
-            "doc_symbol": "@client:commander.deploy_controller",
-            "kind": "external",
-            "operations": [
-              "execute_canary_rollback"
-            ],
-            "package_name": "deploy_controller",
-            "target_key": "deploy_controller"
           }
         ],
         "container_key": "commander",
-        "description": "Runs the durable Incident Commander Goa-AI agent and gates canary rollbacks on human confirmation.",
+        "description": "Runs the durable Incident Commander Goa-AI agent, inspects error spans via intake MCP, and gates production rollbacks on human confirmation.",
         "dispatches": [],
         "doc_file": "docs/design/commander.md",
         "methods": [
@@ -845,19 +1107,19 @@
             ],
             "kind": "grpc",
             "name": "triage_incident",
-            "payload_summary": "{ incident_id, responder_id }",
-            "result_summary": "MitigationOutcome"
+            "payload_summary": "incident_id, responder_id",
+            "result_summary": "incident_id, status, release"
           },
           {
-            "description": "Record responder approval or rejection of a pending rollback.",
+            "description": "Record the on-call engineer's approval or rejection of a pending rollback.",
             "doc_symbol": "@method:commander.confirm_mitigation",
             "errors": [
               "not_found"
             ],
             "kind": "grpc",
             "name": "confirm_mitigation",
-            "payload_summary": "{ incident_id, approved }",
-            "result_summary": "MitigationOutcome"
+            "payload_summary": "incident_id, approved",
+            "result_summary": "incident_id, status, release"
           }
         ],
         "owned_state": [
@@ -871,15 +1133,11 @@
           }
         ],
         "service_key": "commander",
-        "subscribes": [
-          {
-            "stream_key": "incident_events",
-            "topic": "incident.correlated"
-          }
-        ],
+        "subscribes": [],
         "title": "Incident Commander",
         "transports": [
-          "grpc"
+          "grpc",
+          "pulse"
         ]
       }
     ],
@@ -1262,7 +1520,7 @@
             "contract_ref": "correlator.get_correlation, intake.read_error_spans",
             "step_key": "agent_triages",
             "unbound": false,
-            "value_summary": "read_error_spans(cursor=\"\") -> 25 spans on v2.14.0-canary"
+            "value_summary": "read_error_spans(cursor=\"\") -\u003e 25 spans on v2.14.0-canary"
           }
         ],
         "tick_index": 5
@@ -1402,7 +1660,7 @@
             "contract_ref": "correlator.get_correlation, intake.read_error_spans",
             "step_key": "agent_triages",
             "unbound": false,
-            "value_summary": "read_error_spans(cursor=\"\") -> 25 spans on v2.14.0-canary"
+            "value_summary": "read_error_spans(cursor=\"\") -\u003e 25 spans on v2.14.0-canary"
           }
         ],
         "tick_index": 5
@@ -1536,7 +1794,7 @@
             "contract_ref": "correlator.get_correlation, intake.read_error_spans",
             "step_key": "agent_triages",
             "unbound": false,
-            "value_summary": "read_error_spans(cursor=\"page_2\") -> 25 remaining spans inspected cleanly"
+            "value_summary": "read_error_spans(cursor=\"page_2\") -\u003e 25 remaining spans inspected cleanly"
           }
         ],
         "tick_index": 5
@@ -1675,7 +1933,7 @@
             "contract_ref": "correlator.get_correlation, intake.read_error_spans",
             "step_key": "agent_triages",
             "unbound": false,
-            "value_summary": "read_error_spans(cursor=\"page_2\") -> 25 remaining spans inspected cleanly"
+            "value_summary": "read_error_spans(cursor=\"page_2\") -\u003e 25 remaining spans inspected cleanly"
           }
         ],
         "tick_index": 5

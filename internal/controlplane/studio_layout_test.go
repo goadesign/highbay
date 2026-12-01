@@ -35,6 +35,10 @@ type (
 		entries []cachedFixtureTreeEntry
 		// headSnap holds the evaluated GetStudioSnapshot for Day-1 incidents_v2.
 		headSnap *genhighbay.StudioSnapshotResult
+		// headEval holds the evaluated SystemEvaluation for Day-1 incidents_v2.
+		headEval *designeval.SystemEvaluation
+		// day2Eval holds the evaluated SystemEvaluation for Day-2 incidents_v2.
+		day2Eval *designeval.SystemEvaluation
 		// day2TraceTicks holds the evaluated TraceTicks for Day-2 incidents_v2
 		// (adding Example "sev2_cursor_pagination").
 		day2TraceTicks []*genhighbay.TraceTickItem
@@ -709,9 +713,20 @@ func TestStudioFixturesConformToGeneratedHTTPDecoders(t *testing.T) {
 				assert.Equal(t, sharedIncidentsRepo.day2TraceTicks, studio.TraceTicks, "day2 fixture trace_ticks must match live Day-2 EvaluateSystem(incidents_v2)")
 				require.NotNil(t, studio.DesignDocs)
 				assert.Equal(t, sharedIncidentsRepo.day2StoriesSource, studio.DesignDocs.SourceFiles["design/stories/incidents.go"])
-			} else if name != "1_empty_welcome.json" && name != "2_first_frame_story.json" {
-				assert.Equal(t, liveSnap.ModelJSON, studio.ModelJSON, "fixture model_json must match live EvaluateSystem(incidents_v2)")
-				assert.Equal(t, liveSnap.TraceTicks, studio.TraceTicks, "fixture trace_ticks must match live EvaluateSystem(incidents_v2)")
+				assert.Equal(t, "base_commit", studio.ComparedWith)
+				require.NotNil(t, studio.BaseCommit)
+				assert.Equal(t, computeStudioChanges(sharedIncidentsRepo.headEval, sharedIncidentsRepo.day2Eval, nil, nil), studio.Changes)
+			} else {
+				assert.Equal(t, "none", studio.ComparedWith)
+				assert.Empty(t, studio.Changes)
+				if name != "1_empty_welcome.json" && name != "2_first_frame_story.json" {
+					assert.Equal(t, liveSnap.ModelJSON, studio.ModelJSON, "fixture model_json must match live EvaluateSystem(incidents_v2)")
+					assert.Equal(t, liveSnap.TraceTicks, studio.TraceTicks, "fixture trace_ticks must match live EvaluateSystem(incidents_v2)")
+				}
+			}
+			if studio.DesignDocs != nil && len(studio.DesignDocs.MarkdownFiles) > 0 {
+				reparsed := studioDesignDocsFromAuthored(studio.DesignDocs.MarkdownFiles)
+				assert.Equal(t, reparsed.Refs, studio.DesignDocs.Refs, "fixture %s design_docs.refs must match designdoc.Parse", name)
 			}
 			if !studio.Stale {
 				tickExampleKeys := make(map[string]bool)
@@ -903,10 +918,42 @@ func copyIncidentsRepo(t *testing.T) string {
 				day2Authored[k] = v
 			}
 		}
+		headEval, headEvalErr := seedCP.evaluator.EvaluateSystem(context.Background(), day2Authored, map[string]string{
+			"go.mod": tidied["go.mod"],
+			"go.sum": tidied["go.sum"],
+		})
+		if headEvalErr != nil {
+			sharedIncidentsRepo.err = headEvalErr
+			return
+		}
+		sharedIncidentsRepo.headEval = headEval
 		origStories := day2Authored["design/stories/incidents.go"]
 		day2Stories := strings.TrimSuffix(origStories, "\t\t})\n\t})\n})\n") + "\t\t})" + day2ExampleBlock + "\n\t})\n})\n"
 		day2Authored["design/stories/incidents.go"] = day2Stories
 		sharedIncidentsRepo.day2StoriesSource = day2Stories
+
+		origIntakeDesign := day2Authored["services/intake/design/design.go"]
+		day2IntakeDesign := strings.Replace(
+			origIntakeDesign,
+			"Attribute(\"cursor\", String, \"Opaque pagination cursor.\")",
+			"Attribute(\"cursor\", String, \"Opaque pagination cursor.\")\n\t\t\tAttribute(\"release_tag\", String, \"Optional release tag filter.\")",
+			1,
+		)
+		day2IntakeDesign = strings.Replace(
+			day2IntakeDesign,
+			"Attribute(\"cursor\", String, \"Pagination cursor.\")",
+			"Attribute(\"cursor\", String, \"Pagination cursor.\")\n\t\t\tAttribute(\"release_tag\", String, \"Optional release tag filter.\")",
+			1,
+		)
+		day2Authored["services/intake/design/design.go"] = day2IntakeDesign
+
+		day2Authored["docs/design/intake.md"] = strings.Replace(
+			day2Authored["docs/design/intake.md"],
+			"paginates spans with `BoundedResult`",
+			"filters spans by optional `release_tag` and paginates windows with `BoundedResult`",
+			1,
+		)
+
 		day2Eval, day2Err := seedCP.evaluator.EvaluateSystem(context.Background(), day2Authored, map[string]string{
 			"go.mod": tidied["go.mod"],
 			"go.sum": tidied["go.sum"],
@@ -915,6 +962,7 @@ func copyIncidentsRepo(t *testing.T) string {
 			sharedIncidentsRepo.err = day2Err
 			return
 		}
+		sharedIncidentsRepo.day2Eval = day2Eval
 		sharedIncidentsRepo.day2TraceTicks = day2Eval.TraceTicks
 	})
 	require.NoError(t, sharedIncidentsRepo.err)

@@ -77,6 +77,8 @@ func buildStudioSnapshotFromEval(
 		PulseStreams:        []*genhighbay.StudioPulseStreamItem{},
 		PulsePools:          []*genhighbay.StudioPulsePoolItem{},
 		DesignDocs:          emptyStudioDesignDocs(),
+		ComparedWith:        "none",
+		Changes:             []*genhighbay.StudioChangeItem{},
 	}
 	if fallbackDocs != nil {
 		res.DesignDocs = fallbackDocs
@@ -346,18 +348,21 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		isLatest    bool
 	)
 	baseRev := storedRevision{
-		card:                record.card,
-		designSource:        record.designSource,
-		designDeps:          record.designDeps,
-		stories:             record.stories,
-		architecture:        record.architecture,
-		systemEval:          record.systemEval,
-		goMod:               record.goMod,
-		madeFrom:            record.madeFrom,
-		skepticStatus:       record.skepticStatus,
-		skepticFindings:     record.skepticFindings,
-		decisionAnswers:     record.decisionAnswers,
-		verifiedTransitions: record.verifiedTransitions,
+		card:                 record.card,
+		designSource:         record.designSource,
+		designDeps:           record.designDeps,
+		stories:              record.stories,
+		architecture:         record.architecture,
+		systemEval:           record.systemEval,
+		goMod:                record.goMod,
+		madeFrom:             record.madeFrom,
+		baselineCommit:       record.baselineCommit,
+		baselineDesignSource: record.baselineDesignSource,
+		baselineEval:         record.baselineEval,
+		skepticStatus:        record.skepticStatus,
+		skepticFindings:      record.skepticFindings,
+		decisionAnswers:      record.decisionAnswers,
+		verifiedTransitions:  record.verifiedTransitions,
 	}
 
 	if p.RequestRevision != nil {
@@ -488,6 +493,9 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 			res.Diagnostics,
 			skepticStatus,
 		)
+	}
+	if err := populateStudioSnapshotChanges(res, record, targetRev); err != nil {
+		return nil, err
 	}
 	cid := targetRev.card.ChangeID
 	rev := targetRev.card.RequestRevision

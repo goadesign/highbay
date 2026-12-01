@@ -669,6 +669,17 @@ type (
 		PulsePools []*StudioPulsePoolItem
 		// Modular docs/design/ specifications and read-only Go design source tree.
 		DesignDocs *StudioDesignDocsItem
+		// Comparison baseline used to compute changes: none when viewing
+		// repository_head or an initial greenfield Change Card with no prior baseline;
+		// base_commit when comparing against the Change Card's starting repository
+		// commit; confirmed_revision when comparing a waiting mid-build Proposed
+		// Revision against the agreed revision in force.
+		ComparedWith string
+		// Repository commit SHA compared against when compared_with is base_commit.
+		BaseCommit *string
+		// Added, changed, and removed items relative to compared_with (empty when
+		// compared_with is none or nothing changed).
+		Changes []*StudioChangeItem
 	}
 	// GetTestWriterAssignmentPayload defines the JSON payload for the highbay.get_test_writer_assignment tool.
 	GetTestWriterAssignmentPayload = struct {
@@ -2275,6 +2286,22 @@ type (
 		ContainerKey *string
 		// Durable tables, state records, or stores owned exclusively by this Area.
 		OwnedState []string
+	}
+	// StudioChangeItem is a nested type used by the generated JSON contract.
+	StudioChangeItem = struct {
+		// Domain item category.
+		Kind string
+		// Item key within its kind (or parent_key scope).
+		Key string
+		// Enclosing Flow key for step, branch, decision, or example; Service key for
+		// method, agent, tool, or client; SoftwareSystem key for container; or
+		// Container key for component.
+		ParentKey *string
+		// Diff classification against the comparison baseline.
+		Change string
+		// Display title or summary (baseline title when change is removed, current
+		// title otherwise).
+		Title string
 	}
 	// StudioClientPackageItem is a nested type used by the generated JSON contract.
 	StudioClientPackageItem = struct {

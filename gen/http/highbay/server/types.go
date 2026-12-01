@@ -1890,6 +1890,17 @@ type GetStudioSnapshotResponseBody struct {
 	PulsePools []*StudioPulsePoolItemResponseBody `form:"pulse_pools" json:"pulse_pools" xml:"pulse_pools"`
 	// Modular docs/design/ specifications and read-only Go design source tree.
 	DesignDocs *StudioDesignDocsItemResponseBody `form:"design_docs" json:"design_docs" xml:"design_docs"`
+	// Comparison baseline used to compute changes: none when viewing
+	// repository_head or an initial greenfield Change Card with no prior baseline;
+	// base_commit when comparing against the Change Card's starting repository
+	// commit; confirmed_revision when comparing a waiting mid-build Proposed
+	// Revision against the agreed revision in force.
+	ComparedWith string `form:"compared_with" json:"compared_with" xml:"compared_with"`
+	// Repository commit SHA compared against when compared_with is base_commit.
+	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
+	// Added, changed, and removed items relative to compared_with (empty when
+	// compared_with is none or nothing changed).
+	Changes []*StudioChangeItemResponseBody `form:"changes" json:"changes" xml:"changes"`
 }
 
 // AnswerDecisionResponseBody is the type of the "highbay" service
@@ -1945,6 +1956,17 @@ type AnswerDecisionResponseBody struct {
 	PulsePools []*StudioPulsePoolItemResponseBody `form:"pulse_pools" json:"pulse_pools" xml:"pulse_pools"`
 	// Modular docs/design/ specifications and read-only Go design source tree.
 	DesignDocs *StudioDesignDocsItemResponseBody `form:"design_docs" json:"design_docs" xml:"design_docs"`
+	// Comparison baseline used to compute changes: none when viewing
+	// repository_head or an initial greenfield Change Card with no prior baseline;
+	// base_commit when comparing against the Change Card's starting repository
+	// commit; confirmed_revision when comparing a waiting mid-build Proposed
+	// Revision against the agreed revision in force.
+	ComparedWith string `form:"compared_with" json:"compared_with" xml:"compared_with"`
+	// Repository commit SHA compared against when compared_with is base_commit.
+	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
+	// Added, changed, and removed items relative to compared_with (empty when
+	// compared_with is none or nothing changed).
+	Changes []*StudioChangeItemResponseBody `form:"changes" json:"changes" xml:"changes"`
 }
 
 // DismissSkepticFindingResponseBody is the type of the "highbay" service
@@ -8218,6 +8240,23 @@ type StudioDesignDocRefItemResponseBody struct {
 	Kind string `form:"kind" json:"kind" xml:"kind"`
 	// Referenced target identifier.
 	Target string `form:"target" json:"target" xml:"target"`
+}
+
+// StudioChangeItemResponseBody is used to define fields on response body types.
+type StudioChangeItemResponseBody struct {
+	// Domain item category.
+	Kind string `form:"kind" json:"kind" xml:"kind"`
+	// Item key within its kind (or parent_key scope).
+	Key string `form:"key" json:"key" xml:"key"`
+	// Enclosing Flow key for step, branch, decision, or example; Service key for
+	// method, agent, tool, or client; SoftwareSystem key for container; or
+	// Container key for component.
+	ParentKey *string `form:"parent_key,omitempty" json:"parent_key,omitempty" xml:"parent_key,omitempty"`
+	// Diff classification against the comparison baseline.
+	Change string `form:"change" json:"change" xml:"change"`
+	// Display title or summary (baseline title when change is removed, current
+	// title otherwise).
+	Title string `form:"title" json:"title" xml:"title"`
 }
 
 // CP1AnalysisRequestBody is used to define fields on request body types.
@@ -14690,6 +14729,8 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshotResult) *GetStu
 		LayoutJSON:          res.LayoutJSON,
 		BaselineLayoutDirty: res.BaselineLayoutDirty,
 		SkepticStatus:       res.SkepticStatus,
+		ComparedWith:        res.ComparedWith,
+		BaseCommit:          res.BaseCommit,
 	}
 	if res.Diagnostics != nil {
 		body.Diagnostics = make([]*StudioDesignDiagnosticItemResponseBody, len(res.Diagnostics))
@@ -14816,6 +14857,18 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshotResult) *GetStu
 	}
 	if res.DesignDocs != nil {
 		body.DesignDocs = marshalHighbayStudioDesignDocsItemToStudioDesignDocsItemResponseBody(res.DesignDocs)
+	}
+	if res.Changes != nil {
+		body.Changes = make([]*StudioChangeItemResponseBody, len(res.Changes))
+		for i, val := range res.Changes {
+			if val == nil {
+				body.Changes[i] = nil
+				continue
+			}
+			body.Changes[i] = marshalHighbayStudioChangeItemToStudioChangeItemResponseBody(val)
+		}
+	} else {
+		body.Changes = []*StudioChangeItemResponseBody{}
 	}
 	return body
 }
@@ -14835,6 +14888,8 @@ func NewAnswerDecisionResponseBody(res *highbay.StudioSnapshotResult) *AnswerDec
 		LayoutJSON:          res.LayoutJSON,
 		BaselineLayoutDirty: res.BaselineLayoutDirty,
 		SkepticStatus:       res.SkepticStatus,
+		ComparedWith:        res.ComparedWith,
+		BaseCommit:          res.BaseCommit,
 	}
 	if res.Diagnostics != nil {
 		body.Diagnostics = make([]*StudioDesignDiagnosticItemResponseBody, len(res.Diagnostics))
@@ -14961,6 +15016,18 @@ func NewAnswerDecisionResponseBody(res *highbay.StudioSnapshotResult) *AnswerDec
 	}
 	if res.DesignDocs != nil {
 		body.DesignDocs = marshalHighbayStudioDesignDocsItemToStudioDesignDocsItemResponseBody(res.DesignDocs)
+	}
+	if res.Changes != nil {
+		body.Changes = make([]*StudioChangeItemResponseBody, len(res.Changes))
+		for i, val := range res.Changes {
+			if val == nil {
+				body.Changes[i] = nil
+				continue
+			}
+			body.Changes[i] = marshalHighbayStudioChangeItemToStudioChangeItemResponseBody(val)
+		}
+	} else {
+		body.Changes = []*StudioChangeItemResponseBody{}
 	}
 	return body
 }

@@ -299,6 +299,43 @@ func enrichEdgeLookupWithCallSnap(lookupKey string, calls map[string]designeval.
 // Component, and Relationship (including pure visual C4 edges absent from
 // Bindings.EdgeKeys) from serialized ModelJSON into addEntry.
 func addModelFingerprints(modelJSON string, addEntry func(key, kindTag, digest string)) {
+	walkC4ModelJSON(
+		modelJSON,
+		func(kind, key, _, _, baseDigest string) {
+			switch kind {
+			case "person":
+				addEntry(key, "c4_person", baseDigest)
+				addEntry("person:"+key, "c4_person", baseDigest)
+			case "software_system":
+				addEntry(key, "c4_system", baseDigest)
+				addEntry("system:"+key, "c4_system", baseDigest)
+			case "container":
+				addEntry(key, "c4_container", baseDigest)
+				addEntry("container:"+key, "c4_container", baseDigest)
+			case "component":
+				addEntry(key, "c4_component", baseDigest)
+				addEntry("component:"+key, "c4_component", baseDigest)
+			}
+		},
+		func(edgeKey, rawID, _, _, _, baseDigest string) {
+			addEntry(edgeKey, "c4_rel", baseDigest)
+			addEntry("edge:"+edgeKey, "c4_rel", baseDigest)
+			addEntry("relationship:"+edgeKey, "c4_rel", baseDigest)
+			if rawID != "" && rawID != edgeKey {
+				addEntry(rawID, "c4_rel", baseDigest)
+			}
+		},
+	)
+}
+
+// walkC4ModelJSON parses serialized ModelJSON once and invokes onElement for
+// each C4 Person, SoftwareSystem, Container, and Component and onRelationship
+// for each C4 Relationship with resolved element keys and canonical C4 digests.
+func walkC4ModelJSON(
+	modelJSON string,
+	onElement func(kind, key, parentKey, title, baseDigest string),
+	onRelationship func(edgeKey, rawID, srcKey, dstKey, description, baseDigest string),
+) {
 	if strings.TrimSpace(modelJSON) == "" {
 		return
 	}
@@ -317,11 +354,13 @@ func addModelFingerprints(modelJSON string, addEntry func(key, kindTag, digest s
 		fp := jsonFingerprint(struct {
 			Name        string            `json:"name"`
 			Description string            `json:"description"`
+			Location    mdl.LocationKind  `json:"location"`
 			Tags        string            `json:"tags"`
 			Properties  map[string]string `json:"properties"`
-		}{p.Name, p.Description, p.Tags, p.Properties})
-		addEntry(key, "c4_person", fp)
-		addEntry("person:"+key, "c4_person", fp)
+		}{p.Name, p.Description, p.Location, p.Tags, p.Properties})
+		if onElement != nil {
+			onElement("person", key, "", p.Name, fp)
+		}
 		allRels = append(allRels, p.Relationships...)
 	}
 	for _, sys := range design.Model.Systems {
@@ -333,11 +372,13 @@ func addModelFingerprints(modelJSON string, addEntry func(key, kindTag, digest s
 		sysFP := jsonFingerprint(struct {
 			Name        string            `json:"name"`
 			Description string            `json:"description"`
+			Location    mdl.LocationKind  `json:"location"`
 			Tags        string            `json:"tags"`
 			Properties  map[string]string `json:"properties"`
-		}{sys.Name, sys.Description, sys.Tags, sys.Properties})
-		addEntry(sysKey, "c4_system", sysFP)
-		addEntry("system:"+sysKey, "c4_system", sysFP)
+		}{sys.Name, sys.Description, sys.Location, sys.Tags, sys.Properties})
+		if onElement != nil {
+			onElement("software_system", sysKey, "", sys.Name, sysFP)
+		}
 		allRels = append(allRels, sys.Relationships...)
 		for _, cont := range sys.Containers {
 			if cont == nil {
@@ -353,8 +394,9 @@ func addModelFingerprints(modelJSON string, addEntry func(key, kindTag, digest s
 				Tags        string            `json:"tags"`
 				Properties  map[string]string `json:"properties"`
 			}{cont.Name, cont.Description, cont.Technology, cont.ServiceName, cont.Tags, cont.Properties})
-			addEntry(contKey, "c4_container", contFP)
-			addEntry("container:"+contKey, "c4_container", contFP)
+			if onElement != nil {
+				onElement("container", contKey, sysKey, cont.Name, contFP)
+			}
 			allRels = append(allRels, cont.Relationships...)
 			for _, comp := range cont.Components {
 				if comp == nil {
@@ -369,11 +411,15 @@ func addModelFingerprints(modelJSON string, addEntry func(key, kindTag, digest s
 					Tags        string            `json:"tags"`
 					Properties  map[string]string `json:"properties"`
 				}{comp.Name, comp.Description, comp.Technology, comp.Tags, comp.Properties})
-				addEntry(compKey, "c4_component", compFP)
-				addEntry("component:"+compKey, "c4_component", compFP)
+				if onElement != nil {
+					onElement("component", compKey, contKey, comp.Name, compFP)
+				}
 				allRels = append(allRels, comp.Relationships...)
 			}
 		}
+	}
+	if onRelationship == nil {
+		return
 	}
 	for _, rel := range allRels {
 		if rel == nil {
@@ -416,12 +462,7 @@ func addModelFingerprints(modelJSON string, addEntry func(key, kindTag, digest s
 			Dispatches:       rel.Dispatches,
 			Processes:        rel.Processes,
 		})
-		addEntry(edgeKey, "c4_rel", fp)
-		addEntry("edge:"+edgeKey, "c4_rel", fp)
-		addEntry("relationship:"+edgeKey, "c4_rel", fp)
-		if rel.ID != "" && rel.ID != edgeKey {
-			addEntry(rel.ID, "c4_rel", fp)
-		}
+		onRelationship(edgeKey, rel.ID, srcKey, dstKey, rel.Description, fp)
 	}
 }
 
