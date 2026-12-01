@@ -528,7 +528,7 @@ export interface StudioAreaItem {
 export interface StudioChangeItem {
   change: "added" | "changed" | "removed";
   key: string;
-  kind: "person" | "software_system" | "container" | "component" | "relationship" | "area" | "flow" | "step" | "branch" | "example" | "service" | "method" | "agent" | "tool" | "client" | "stream" | "pool" | "doc";
+  kind: "person" | "software_system" | "container" | "component" | "relationship" | "area" | "flow" | "step" | "branch" | "decision" | "example" | "service" | "method" | "agent" | "tool" | "client" | "stream" | "pool" | "doc";
   parent_key?: string;
   title: string;
 }
@@ -4403,6 +4403,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "flow",
           "step",
           "branch",
+          "decision",
           "example",
           "service",
           "method",

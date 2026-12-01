@@ -6106,18 +6106,18 @@ paths:
                                         - Quia illum.
                                         - Odit consequatur consequuntur alias.
                                       title: "y"
-                                base_commit: p
+                                base_commit: fdd1a750baaa6ddd6cad5be49172aa9515ed5274
                                 baseline_layout_dirty: false
                                 change_id: Consectetur illo.
                                 changes:
                                     - change: changed
                                       key: "y"
-                                      kind: doc
+                                      kind: decision
                                       parent_key: s
                                       title: 6tj
                                     - change: changed
                                       key: "y"
-                                      kind: doc
+                                      kind: decision
                                       parent_key: s
                                       title: 6tj
                                 compared_with: confirmed_revision
@@ -26425,28 +26425,28 @@ paths:
                                         - Quia illum.
                                         - Odit consequatur consequuntur alias.
                                       title: "y"
-                                base_commit: db
+                                base_commit: e9f99b4f5bdf6e95c4e4130f6b9ce92731603a2d
                                 baseline_layout_dirty: true
                                 change_id: Est saepe nulla vitae sit.
                                 changes:
                                     - change: changed
                                       key: "y"
-                                      kind: doc
+                                      kind: decision
                                       parent_key: s
                                       title: 6tj
                                     - change: changed
                                       key: "y"
-                                      kind: doc
+                                      kind: decision
                                       parent_key: s
                                       title: 6tj
                                     - change: changed
                                       key: "y"
-                                      kind: doc
+                                      kind: decision
                                       parent_key: s
                                       title: 6tj
                                     - change: changed
                                       key: "y"
-                                      kind: doc
+                                      kind: decision
                                       parent_key: s
                                       title: 6tj
                                 compared_with: confirmed_revision
@@ -47373,7 +47373,7 @@ components:
                 kind:
                     type: string
                     description: Domain item category.
-                    example: doc
+                    example: decision
                     enum:
                         - person
                         - software_system
@@ -47384,6 +47384,7 @@ components:
                         - flow
                         - step
                         - branch
+                        - decision
                         - example
                         - service
                         - method
@@ -47395,7 +47396,7 @@ components:
                         - doc
                 parent_key:
                     type: string
-                    description: Enclosing Flow key for step, branch, or example; Service key for method, agent, tool, or client; SoftwareSystem key for container; or Container key for component.
+                    description: Enclosing Flow key for step, branch, decision, or example; Service key for method, agent, tool, or client; SoftwareSystem key for container; or Container key for component.
                     example: s
                     minLength: 1
                 title:
@@ -47403,11 +47404,11 @@ components:
                     description: Display title or summary (baseline title when change is removed, current title otherwise).
                     example: 6tj
                     minLength: 1
-            description: One added, changed, or removed element, relationship, flow, step, contract, or design document relative to the snapshot's comparison baseline.
+            description: One added, changed, or removed element, relationship, flow, step, decision, contract, or design document relative to the snapshot's comparison baseline.
             example:
                 change: changed
                 key: "y"
-                kind: doc
+                kind: decision
                 parent_key: s
                 title: 6tj
             required:
@@ -49541,8 +49542,8 @@ components:
                 base_commit:
                     type: string
                     description: Repository commit SHA compared against when compared_with is base_commit.
-                    example: db
-                    minLength: 1
+                    example: e9f99b4f5bdf6e95c4e4130f6b9ce92731603a2d
+                    pattern: ^[0-9a-f]{40}$
                 baseline_layout_dirty:
                     type: boolean
                     description: True when viewing repository_head with unsaved drags in baseline_layout.json ready to write to diagram/layout.json.
@@ -49559,22 +49560,22 @@ components:
                     example:
                         - change: changed
                           key: "y"
-                          kind: doc
+                          kind: decision
                           parent_key: s
                           title: 6tj
                         - change: changed
                           key: "y"
-                          kind: doc
+                          kind: decision
                           parent_key: s
                           title: 6tj
                         - change: changed
                           key: "y"
-                          kind: doc
+                          kind: decision
                           parent_key: s
                           title: 6tj
                         - change: changed
                           key: "y"
-                          kind: doc
+                          kind: decision
                           parent_key: s
                           title: 6tj
                 compared_with:
@@ -51228,28 +51229,28 @@ components:
                         - Quia illum.
                         - Odit consequatur consequuntur alias.
                       title: "y"
-                base_commit: db
+                base_commit: e9f99b4f5bdf6e95c4e4130f6b9ce92731603a2d
                 baseline_layout_dirty: true
                 change_id: Est saepe nulla vitae sit.
                 changes:
                     - change: changed
                       key: "y"
-                      kind: doc
+                      kind: decision
                       parent_key: s
                       title: 6tj
                     - change: changed
                       key: "y"
-                      kind: doc
+                      kind: decision
                       parent_key: s
                       title: 6tj
                     - change: changed
                       key: "y"
-                      kind: doc
+                      kind: decision
                       parent_key: s
                       title: 6tj
                     - change: changed
                       key: "y"
-                      kind: doc
+                      kind: decision
                       parent_key: s
                       title: 6tj
                 compared_with: confirmed_revision

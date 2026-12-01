@@ -2698,9 +2698,9 @@ type (
 		Kind *string `json:"kind"`
 		// Item key within its kind (or parent_key scope).
 		Key *string `json:"key"`
-		// Enclosing Flow key for step, branch, or example; Service key for method,
-		// agent, tool, or client; SoftwareSystem key for container; or Container key
-		// for component.
+		// Enclosing Flow key for step, branch, decision, or example; Service key for
+		// method, agent, tool, or client; SoftwareSystem key for container; or
+		// Container key for component.
 		ParentKey *string `json:"parent_key,omitempty"`
 		// Diff classification against the comparison baseline.
 		Change *string `json:"change"`

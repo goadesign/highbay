@@ -20,6 +20,7 @@
 import React, { useEffect, useId, useState } from "react";
 import type { DecisionAnswerStateItem, StudioDecisionItem, StudioDecisionOptionItem, StudioSnapshotResult } from "../types";
 import { Badge, Button } from "../components/shadcn";
+import { MARK_TONES, MARK_WORDS, markOf } from "./change-marks";
 import { type Picked, addresses, answerState, decisionSettled, deltaText, pickedFrom, replacedBy } from "./decisions";
 import { optionPreview } from "./option-preview";
 import { useUnsentDraft } from "./unsent";
@@ -49,6 +50,8 @@ export function DecisionPanel({ decision, studio, onAnswer, onPreview, onRelease
   const name = useId();
   const state = answerState(studio, decision.key);
   const settled = decisionSettled(studio, decision.key);
+  // changeMark is what the change on screen does to the decision, if anything.
+  const changeMark = markOf(studio, "decision", decision.key, decision.flow_key);
   const [changing, setChanging] = useState(false);
   // edited is what the user picked or typed since the form last showed the
   // server's answer; it is undefined while the form shows that answer.
@@ -101,6 +104,11 @@ export function DecisionPanel({ decision, studio, onAnswer, onPreview, onRelease
   return (
     <div className="studio-decision" data-decision-key={decision.key} data-open={settled ? "false" : "true"}>
       <Badge variant={settled ? "success" : "warning"}>{settled ? "Decided" : "Decision needed"}</Badge>
+      {changeMark !== undefined && (
+        <Badge variant={MARK_TONES[changeMark]} data-mark="change" title="What this change does to the decision.">
+          {MARK_WORDS[changeMark]}
+        </Badge>
+      )}
       <span className="studio-decision-prompt">{decision.prompt}</span>
       {decision.architect_view !== undefined && (
         <p className="studio-decision-view">

@@ -5751,9 +5751,9 @@ type GetStudioSnapshotResultStudioChangeItemTransport struct {
 	Kind *string `json:"kind"`
 	// Item key within its kind (or parent_key scope).
 	Key *string `json:"key"`
-	// Enclosing Flow key for step, branch, or example; Service key for method,
-	// agent, tool, or client; SoftwareSystem key for container; or Container key
-	// for component.
+	// Enclosing Flow key for step, branch, decision, or example; Service key for
+	// method, agent, tool, or client; SoftwareSystem key for container; or
+	// Container key for component.
 	ParentKey *string `json:"parent_key,omitempty"`
 	// Diff classification against the comparison baseline.
 	Change *string `json:"change"`
@@ -5780,8 +5780,8 @@ func ValidateGetStudioSnapshotResultStudioChangeItemTransport(value *GetStudioSn
 		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
 	}
 	if value.Kind != nil {
-		if !(*value.Kind == "person" || *value.Kind == "software_system" || *value.Kind == "container" || *value.Kind == "component" || *value.Kind == "relationship" || *value.Kind == "area" || *value.Kind == "flow" || *value.Kind == "step" || *value.Kind == "branch" || *value.Kind == "example" || *value.Kind == "service" || *value.Kind == "method" || *value.Kind == "agent" || *value.Kind == "tool" || *value.Kind == "client" || *value.Kind == "stream" || *value.Kind == "pool" || *value.Kind == "doc") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"person", "software_system", "container", "component", "relationship", "area", "flow", "step", "branch", "example", "service", "method", "agent", "tool", "client", "stream", "pool", "doc"}))
+		if !(*value.Kind == "person" || *value.Kind == "software_system" || *value.Kind == "container" || *value.Kind == "component" || *value.Kind == "relationship" || *value.Kind == "area" || *value.Kind == "flow" || *value.Kind == "step" || *value.Kind == "branch" || *value.Kind == "decision" || *value.Kind == "example" || *value.Kind == "service" || *value.Kind == "method" || *value.Kind == "agent" || *value.Kind == "tool" || *value.Kind == "client" || *value.Kind == "stream" || *value.Kind == "pool" || *value.Kind == "doc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"person", "software_system", "container", "component", "relationship", "area", "flow", "step", "branch", "decision", "example", "service", "method", "agent", "tool", "client", "stream", "pool", "doc"}))
 		}
 	}
 	if value.Key != nil {
@@ -7284,9 +7284,7 @@ func ValidateGetStudioSnapshotResultTransport(value *GetStudioSnapshotResultTran
 		}
 	}
 	if value.BaseCommit != nil {
-		if utf8.RuneCountInString(*value.BaseCommit) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.base_commit", *value.BaseCommit, utf8.RuneCountInString(*value.BaseCommit), 1, true))
-		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", *value.BaseCommit, "^[0-9a-f]{40}$"))
 	}
 	for _, e := range value.Changes {
 		if e != nil {

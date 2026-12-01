@@ -939,9 +939,7 @@ func ValidateGetStudioSnapshotResultTransport(body *GetStudioSnapshotResultTrans
 		}
 	}
 	if body.BaseCommit != nil {
-		if utf8.RuneCountInString(*body.BaseCommit) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.base_commit", *body.BaseCommit, utf8.RuneCountInString(*body.BaseCommit), 1, true))
-		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", *body.BaseCommit, "^[0-9a-f]{40}$"))
 	}
 	for _, e := range body.Changes {
 		if e != nil {
@@ -3666,8 +3664,8 @@ func ValidateStudioChangeItemTransport(body *StudioChangeItemTransport) (err err
 		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "person" || *body.Kind == "software_system" || *body.Kind == "container" || *body.Kind == "component" || *body.Kind == "relationship" || *body.Kind == "area" || *body.Kind == "flow" || *body.Kind == "step" || *body.Kind == "branch" || *body.Kind == "example" || *body.Kind == "service" || *body.Kind == "method" || *body.Kind == "agent" || *body.Kind == "tool" || *body.Kind == "client" || *body.Kind == "stream" || *body.Kind == "pool" || *body.Kind == "doc") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"person", "software_system", "container", "component", "relationship", "area", "flow", "step", "branch", "example", "service", "method", "agent", "tool", "client", "stream", "pool", "doc"}))
+		if !(*body.Kind == "person" || *body.Kind == "software_system" || *body.Kind == "container" || *body.Kind == "component" || *body.Kind == "relationship" || *body.Kind == "area" || *body.Kind == "flow" || *body.Kind == "step" || *body.Kind == "branch" || *body.Kind == "decision" || *body.Kind == "example" || *body.Kind == "service" || *body.Kind == "method" || *body.Kind == "agent" || *body.Kind == "tool" || *body.Kind == "client" || *body.Kind == "stream" || *body.Kind == "pool" || *body.Kind == "doc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"person", "software_system", "container", "component", "relationship", "area", "flow", "step", "branch", "decision", "example", "service", "method", "agent", "tool", "client", "stream", "pool", "doc"}))
 		}
 	}
 	if body.Key != nil {

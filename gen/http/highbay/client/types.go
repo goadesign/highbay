@@ -8248,9 +8248,9 @@ type StudioChangeItemResponseBody struct {
 	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
 	// Item key within its kind (or parent_key scope).
 	Key *string `form:"key,omitempty" json:"key,omitempty" xml:"key,omitempty"`
-	// Enclosing Flow key for step, branch, or example; Service key for method,
-	// agent, tool, or client; SoftwareSystem key for container; or Container key
-	// for component.
+	// Enclosing Flow key for step, branch, decision, or example; Service key for
+	// method, agent, tool, or client; SoftwareSystem key for container; or
+	// Container key for component.
 	ParentKey *string `form:"parent_key,omitempty" json:"parent_key,omitempty" xml:"parent_key,omitempty"`
 	// Diff classification against the comparison baseline.
 	Change *string `form:"change,omitempty" json:"change,omitempty" xml:"change,omitempty"`
@@ -21354,9 +21354,7 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 		}
 	}
 	if body.BaseCommit != nil {
-		if utf8.RuneCountInString(*body.BaseCommit) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.base_commit", *body.BaseCommit, utf8.RuneCountInString(*body.BaseCommit), 1, true))
-		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", *body.BaseCommit, "^[0-9a-f]{40}$"))
 	}
 	for _, e := range body.Changes {
 		if e != nil {
@@ -21535,9 +21533,7 @@ func ValidateAnswerDecisionResponseBody(body *AnswerDecisionResponseBody) (err e
 		}
 	}
 	if body.BaseCommit != nil {
-		if utf8.RuneCountInString(*body.BaseCommit) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.base_commit", *body.BaseCommit, utf8.RuneCountInString(*body.BaseCommit), 1, true))
-		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", *body.BaseCommit, "^[0-9a-f]{40}$"))
 	}
 	for _, e := range body.Changes {
 		if e != nil {
@@ -33579,8 +33575,8 @@ func ValidateStudioChangeItemResponseBody(body *StudioChangeItemResponseBody) (e
 		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "person" || *body.Kind == "software_system" || *body.Kind == "container" || *body.Kind == "component" || *body.Kind == "relationship" || *body.Kind == "area" || *body.Kind == "flow" || *body.Kind == "step" || *body.Kind == "branch" || *body.Kind == "example" || *body.Kind == "service" || *body.Kind == "method" || *body.Kind == "agent" || *body.Kind == "tool" || *body.Kind == "client" || *body.Kind == "stream" || *body.Kind == "pool" || *body.Kind == "doc") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"person", "software_system", "container", "component", "relationship", "area", "flow", "step", "branch", "example", "service", "method", "agent", "tool", "client", "stream", "pool", "doc"}))
+		if !(*body.Kind == "person" || *body.Kind == "software_system" || *body.Kind == "container" || *body.Kind == "component" || *body.Kind == "relationship" || *body.Kind == "area" || *body.Kind == "flow" || *body.Kind == "step" || *body.Kind == "branch" || *body.Kind == "decision" || *body.Kind == "example" || *body.Kind == "service" || *body.Kind == "method" || *body.Kind == "agent" || *body.Kind == "tool" || *body.Kind == "client" || *body.Kind == "stream" || *body.Kind == "pool" || *body.Kind == "doc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"person", "software_system", "container", "component", "relationship", "area", "flow", "step", "branch", "decision", "example", "service", "method", "agent", "tool", "client", "stream", "pool", "doc"}))
 		}
 	}
 	if body.Key != nil {
@@ -33622,8 +33618,8 @@ func validateStudioChangeItemResponseBody(body *StudioChangeItemResponseBody, pa
 		err = goa.MergeErrors(err, goa.MissingFieldError("title", path))
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "person" || *body.Kind == "software_system" || *body.Kind == "container" || *body.Kind == "component" || *body.Kind == "relationship" || *body.Kind == "area" || *body.Kind == "flow" || *body.Kind == "step" || *body.Kind == "branch" || *body.Kind == "example" || *body.Kind == "service" || *body.Kind == "method" || *body.Kind == "agent" || *body.Kind == "tool" || *body.Kind == "client" || *body.Kind == "stream" || *body.Kind == "pool" || *body.Kind == "doc") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"person", "software_system", "container", "component", "relationship", "area", "flow", "step", "branch", "example", "service", "method", "agent", "tool", "client", "stream", "pool", "doc"}))
+		if !(*body.Kind == "person" || *body.Kind == "software_system" || *body.Kind == "container" || *body.Kind == "component" || *body.Kind == "relationship" || *body.Kind == "area" || *body.Kind == "flow" || *body.Kind == "step" || *body.Kind == "branch" || *body.Kind == "decision" || *body.Kind == "example" || *body.Kind == "service" || *body.Kind == "method" || *body.Kind == "agent" || *body.Kind == "tool" || *body.Kind == "client" || *body.Kind == "stream" || *body.Kind == "pool" || *body.Kind == "doc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"person", "software_system", "container", "component", "relationship", "area", "flow", "step", "branch", "decision", "example", "service", "method", "agent", "tool", "client", "stream", "pool", "doc"}))
 		}
 	}
 	if body.Key != nil {

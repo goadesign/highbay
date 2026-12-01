@@ -247,11 +247,14 @@ type (
 		goMod string
 		// madeFrom is this revision's immutable design provenance, absent on older cards.
 		madeFrom *madeFromSnapshot
+		// baselineCommit is the 40-hex repository commit SHA from which
+		// baselineDesignSource and baselineEval were evaluated for Day-2 cards.
+		baselineCommit string
 		// baselineDesignSource holds the committed 4-layer DesignSource at
-		// madeFrom.Start.ProjectCommit for initial unconfirmed Day-2 cards.
+		// baselineCommit for Day-2 cards (both unconfirmed and confirmed).
 		baselineDesignSource string
 		// baselineEval holds the evaluated 4-layer SystemEvaluation at
-		// madeFrom.Start.ProjectCommit for initial unconfirmed Day-2 cards.
+		// baselineCommit for Day-2 cards (both unconfirmed and confirmed).
 		baselineEval *designeval.SystemEvaluation
 		// skepticStatus records the Skeptic review state of the revision in force.
 		skepticStatus string
@@ -313,6 +316,15 @@ type (
 		goMod string
 		// madeFrom is this revision's immutable design provenance, absent on older cards.
 		madeFrom *madeFromSnapshot
+		// baselineCommit is the 40-hex repository commit SHA from which
+		// baselineDesignSource and baselineEval were evaluated for this revision.
+		baselineCommit string
+		// baselineDesignSource holds the committed 4-layer DesignSource at
+		// baselineCommit for this revision when a prior baseline existed.
+		baselineDesignSource string
+		// baselineEval holds the evaluated 4-layer SystemEvaluation at
+		// baselineCommit for this revision when a prior baseline existed.
+		baselineEval *designeval.SystemEvaluation
 		// skepticStatus records the Skeptic review state of this proposed revision.
 		skepticStatus string
 		// skepticFindings holds the server-owned Skeptic findings on this proposed revision.
@@ -1017,17 +1029,22 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	}
 	card.RequestRevision = rev
 
+	var baselineCommit string
 	var baselineEval *designeval.SystemEvaluation
 	var baselineDesignSource string
 	if snapshot.systemEval != nil && snapshot.madeFrom != nil && snapshot.madeFrom.Start.ProjectCommit != "" {
-		evalBase, srcBase, baseErr := c.evaluateProjectCommitBaseline(ctx, snapshot.madeFrom.Start.ProjectCommit)
+		startCommit := snapshot.madeFrom.Start.ProjectCommit
+		evalBase, srcBase, baseErr := c.evaluateProjectCommitBaseline(ctx, startCommit)
 		if baseErr != nil {
 			span.RecordError(baseErr)
 			span.SetStatus(codes.Error, "evaluate baseline commit for cp1 change card")
 			return nil, baseErr
 		}
-		baselineEval = evalBase
-		baselineDesignSource = srcBase
+		if evalBase != nil {
+			baselineCommit = startCommit
+			baselineEval = evalBase
+			baselineDesignSource = srcBase
+		}
 	}
 
 	unlockLocks := func() {
@@ -1083,6 +1100,7 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		systemEval:              snapshot.systemEval,
 		goMod:                   snapshot.goMod,
 		madeFrom:                snapshot.madeFrom,
+		baselineCommit:          baselineCommit,
 		baselineDesignSource:    baselineDesignSource,
 		baselineEval:            baselineEval,
 		skepticStatus:           skepticStatus,

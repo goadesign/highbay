@@ -9377,7 +9377,7 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("parent_key")},
 		JSONType:    "string",
-		Description: "Enclosing Flow key for step, branch, or example; Service key for method, agent, tool, or client; SoftwareSystem key for container; or Container key for component.",
+		Description: "Enclosing Flow key for step, branch, decision, or example; Service key for method, agent, tool, or client; SoftwareSystem key for container; or Container key for component.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("change")},
@@ -36214,7 +36214,7 @@ func validateGetStudioSnapshotResultStudioChangeItemTransportJSONValue(path stri
 		case "parent_key":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Enclosing Flow key for step, branch, or example; Service key for method, agent, tool, or client; SoftwareSystem key for container; or Container key for component.",
+				typed[key], "Enclosing Flow key for step, branch, decision, or example; Service key for method, agent, tool, or client; SoftwareSystem key for container; or Container key for component.",
 			); err != nil {
 				return err
 			}

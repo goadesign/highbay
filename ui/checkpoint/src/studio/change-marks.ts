@@ -40,6 +40,7 @@ const KIND_WORDS: Readonly<Record<ChangeKind, string>> = {
   step: "Step",
   branch: "Branch",
   example: "Example",
+  decision: "Decision",
   service: "Service",
   method: "Method",
   agent: "Agent",
@@ -150,6 +151,7 @@ function parentTitle(studio: StudioSnapshotResult, kind: ChangeKind, parentKey: 
     case "step":
     case "branch":
     case "example":
+    case "decision":
       return studio.flows.find((flow) => flow.key === parentKey)?.title;
     case "method":
     case "agent":
