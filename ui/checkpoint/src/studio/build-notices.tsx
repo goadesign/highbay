@@ -10,7 +10,16 @@ import React, { useState } from "react";
 import type { RefineChangeContext } from "../types";
 import { changeShortTitle } from "../components/role-labels";
 import { Button } from "../components/shadcn";
-import { type BuildRequest, type QueuePlace, type Status, type StudioSubject, agreedBuild, buildSetup } from "./studio-model";
+import {
+  type BuildRequest,
+  type QueuePlace,
+  type StartedBuild,
+  type Status,
+  type StudioSubject,
+  agreedBuild,
+  buildSetup,
+  earlierBuild,
+} from "./studio-model";
 
 // BuildHandlers are the page's handlers of the build notices. onStartBuild
 // starts the build of the agreed change (start_build); onStartWorkers starts
@@ -60,6 +69,12 @@ export function BuildStartNotice({
   const change = subject.change;
   if (change === null || (current.kind !== "refresh" && current.kind !== "queued" && current.kind !== "held")) {
     return null;
+  }
+  // An open build of an earlier revision of this change holds the queue: it
+  // is what stands between the adopted revision and its build.
+  const earlier = current.kind === "refresh" ? undefined : earlierBuild(subject);
+  if (earlier !== undefined) {
+    return <EarlierBuildNotice subject={subject} build={earlier} onStartBuild={handlers.onStartBuild} />;
   }
   const startNow = () => {
     const start = handlers.onStartBuild;
@@ -170,6 +185,75 @@ export function BuildStartNotice({
   );
 }
 
+// EarlierBuildNotice says that an open build of an earlier revision of the
+// agreed change holds the build queue and can no longer be approved or
+// merged, and offers to build the adopted revision in its place
+// (start_build replacing that build). The user confirms first; the
+// confirmation belongs to the build it was asked on.
+function EarlierBuildNotice({
+  subject,
+  build,
+  onStartBuild,
+}: {
+  subject: StudioSubject;
+  build: StartedBuild;
+  onStartBuild?: (request: BuildRequest) => Promise<void> | void;
+}) {
+  const send = useSend();
+  const [asked, setAsked] = useState<string | null>(null);
+  const change = subject.change;
+  if (change === null) {
+    return null;
+  }
+  const target = [change.change_id, change.request_revision, build.started_at].join(" ");
+  if (asked !== null && asked !== target) {
+    setAsked(null);
+  }
+  const confirming = asked === target;
+  const replace = () => {
+    if (onStartBuild !== undefined) {
+      setAsked(null);
+      void send.run("Building the adopted revision", () =>
+        onStartBuild({
+          change_id: change.change_id,
+          request_revision: change.request_revision,
+          replaces: { change_id: change.change_id, started_at: build.started_at },
+        })
+      );
+    }
+  };
+  return (
+    <div className="studio-build-banner studio-build-start" role="status" data-start="earlier">
+      <p className="studio-build-summary">
+        {build.taking.state === "passed"
+          ? "A build of an earlier revision of this change passed and is still open, so the build queue waits for it. It can no longer be approved or merged, because you adopted a newer revision."
+          : "A build of an earlier revision of this change is still open, so the build queue waits for it. It can no longer be approved or merged, because you adopted a newer revision."}
+      </p>
+      <SendState state={send} />
+      {onStartBuild !== undefined &&
+        (confirming ? (
+          <div className="studio-change-actions" role="group" aria-label="Build the adopted revision">
+            <p className="studio-change-detail">
+              Build the adopted revision? A new build replaces the open one, and its Builders and Tester start over. The earlier build's branches stay in the repository.
+            </p>
+            <Button className="studio-build-adopted-send" disabled={send.sending !== undefined} onClick={replace}>
+              Build the adopted revision
+            </Button>
+            <Button variant="ghost" onClick={() => setAsked(null)}>
+              Keep it
+            </Button>
+          </div>
+        ) : (
+          <div className="studio-change-actions">
+            <Button className="studio-build-adopted" disabled={send.sending !== undefined} onClick={() => setAsked(target)}>
+              Build the adopted revision…
+            </Button>
+          </div>
+        ))}
+    </div>
+  );
+}
+
 // BuildSetupNotice says, while the agreed change is built, that the build
 // cannot go on by itself: its setup did not finish, or its agents stopped.
 // It offers to retry the setup (start_build again, replacing the build on
@@ -257,6 +341,12 @@ export function RestartBuild({
     return null;
   }
   const merged = build.taking.state === "merged";
+  // Once a system's build is merged, the checked-out branch holds the agreed
+  // design, so the server refuses to build the same revision again: the next
+  // step is a revision or another change.
+  if (merged && subject.studio.service_contracts.length > 0) {
+    return null;
+  }
   // target names the build the confirmation is about; a question asked on
   // another build is dropped, never shown again for this one.
   const target = [change.change_id, change.request_revision, build.started_at, build.taking.state].join(" ");

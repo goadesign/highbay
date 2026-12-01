@@ -140,7 +140,15 @@ export function Workstreams({
       ) : (
         <>
           {groups.building !== undefined && (
-            <Group title={groups.building.passed ? "Passed · ready to merge" : "Being built"}>
+            <Group
+              title={
+                groups.building.earlier
+                  ? "Passed · earlier revision"
+                  : groups.building.passed
+                    ? "Passed · ready to merge"
+                    : "Being built"
+              }
+            >
               {row(
                 groups.building,
                 onDropBuild === undefined ? undefined : stopping !== null &&
