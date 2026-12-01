@@ -113,21 +113,17 @@ var InitProjectResult = Type("InitProjectResult", func() {
 	Required("dir", "module_path", "service_name", "commit")
 })
 
-// GenerateCodePayload selects the module of the builder's working folder to regenerate.
+// GenerateCodePayload is the empty request for the caller's assigned slice.
 var GenerateCodePayload = Type("GenerateCodePayload", func() {
-	Description("Selects the module of the builder's working folder to regenerate: candidate, the application, whose design/ Highbay first writes from the open build; or eval, the test module, regenerated from its own design.")
-	Attribute("target", String, "Module to regenerate: candidate (the application, the default when omitted) or eval (the test module).", func() { Enum("candidate", "eval") })
+	Description("Refreshes the external-client mocks for the calling builder's assigned service slice.")
 })
 
-// GenerateCodeResult reports the generated files actually published locally.
+// GenerateCodeResult reports the external-client mock files written by Highbay.
 var GenerateCodeResult = Type("GenerateCodeResult", func() {
-	Description("Generated files written in the selected local module and warnings about auxiliary work. Generation compiles the design only; it does not build the application or run tests.")
-	Attribute("target", String, "Module that received the generated files.", func() {
-		Enum("candidate", "eval")
-	})
-	Attribute("files_written", ArrayOf(String), "Sorted paths relative to the selected module that were written, including AGENTS_QUICKSTART.md when produced and written successfully.")
-	Attribute("warnings", ArrayOf(String), "Problems that did not prevent gen/ publication, such as incomplete cleanup or a guide that could not be written.")
-	Required("target", "files_written", "warnings")
+	Description("The files Highbay wrote for the assigned service and any warnings from publication.")
+	Attribute("files_written", ArrayOf(String), "Sorted mock paths relative to the working folder.")
+	Attribute("warnings", ArrayOf(String), "Publication warnings that do not prevent using the generated mocks.")
+	Required("files_written", "warnings")
 })
 
 // CheckProjectResult reports one check_project operation.
@@ -161,7 +157,7 @@ var CheckOutputPage = Type("CheckOutputPage", func() {
 var UpdateDependenciesResult = Type("UpdateDependenciesResult", func() {
 	Description("Go module manifests written to the working folder after dependency resolution in a protected copy. For a Studio slice, the shared root manifests appear here once the working copy has moved to the new base.")
 	Attribute("op_id", String, "Operation identifier; pass it to read_check_output to read the full output.")
-	Attribute("files_written", ArrayOf(String), "Working-folder-relative go.mod, go.sum and go.work.sum files whose bytes changed and were written.")
+	Attribute("files_written", ArrayOf(String), "Working-folder-relative go.mod and go.sum files whose bytes changed and were written.")
 	Attribute("message", String, "At most 16 KiB: what was updated, and Go's message for any module that could not be.")
 	Required("op_id", "files_written", "message")
 })
@@ -972,7 +968,7 @@ var _ = Service("highbay", func() {
 		Error("working_folder_missing", ErrorResult, "Your working folder is missing; ask the user to build this change again on the views page.")
 		Error("build_branch_mismatch", ErrorResult, "The candidate is not on your build's branch, does not descend from the build's base, is the base itself, or holds a commit of another build's branch that the base lacks. The message names the commit and, for another build's work, its branch and the files it changed, and states the goal: your branch and working copy hold none of that work.")
 		Error("design_changed_outside", ErrorResult, "A design file at the candidate's merge base with the project's commit is not a version the revision was made from: it was changed outside Highbay. The message names the file and the commit. When the change is uncommitted, the user commits the design change in the project folder, then asks the guide to call update_draft, refresh_story and revise_change.")
-		Tool("verify_change", "Start CP4 verification of a candidate commit for the agreed revision; returns a run_id to read with get_verification. On a System Studio slice build, pass assembled_commit from get_builder_assignment once every service slice is checked (and, without stored verification settings, Highbay accepted the build's tests); on a single-package build, pass your committed highbay/build-<n> tip carrying the agreed design generate_code wrote. A refusal states what Highbay found and the goal: put your work right with git and verify again.")
+		Tool("verify_change", "Start CP4 verification of the current candidate commit for the agreed revision. On a Studio build with Builder slices, pass assembled_commit from get_builder_assignment after all slices pass their checks. If the project uses written tests, Highbay must first accept the Tester’s report. Read the returned run_id with get_verification.")
 		HTTP(func() {
 			POST("/changes/{change_id}/verifications")
 			Response(StatusOK)
@@ -1108,33 +1104,32 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("generate_code", func() {
-		Description("Write the open build's agreed design into the builder's working folder and regenerate its code. On a System Studio slice build, contracts under gen/ and services/<service_key>/ are pre-generated onto highbay/base-<n>-g<k> when the build starts, target candidate refreshes only generated external-client mocks under services/<service_key>/clients/<ext>/mocks/mock_gen.go, and target eval is refused with unprocessable. On a single-package build, Highbay replaces, creates or removes the Go files under the builder's design/ so that design/ holds exactly the build's design source (never a test file or testdata; a linked design/ is refused), then compares each module the design imports with the go.mod the revision was made from: when the builder's go.mod lacks a module or requires an older version, the call names go get <module>@<version> and go mod tidy, prefixed GOWORK=off when the assignment's gowork_off is true, writes design/ and generates nothing until they are run. A differing replace directive for a module the design imports is also named, including the saved replacement line or the fact that none was saved, so the builder corrects go.mod before calling again. Otherwise it compiles and runs the design as an ordinary process with the user's file and network access and atomically replaces gen/, preserving top-level user files and leaving go.mod and go.sum unchanged. With target eval on a single-package build, it regenerates the working folder's eval/ module from its own design. Return the written paths and warnings; a warning after gen/ publication still means generation succeeded. It compiles the design only; it does not build the application or run tests.")
+		Description("Read the calling builder's assigned service slice and refresh its generated external-client mocks. Highbay reads the external-client inventory and Go module manifests from the build base, then writes the mock files from the working copy's client interfaces. It returns the files written and any publication warnings.")
 		Payload(GenerateCodePayload)
 		Result(GenerateCodeResult)
 		builderCopyRefusals()
-		Error("conflict", ErrorResult, "The open build is for a revision that is no longer the change's revision in force, or all Studio service slices assigned to this Builder slot are already verified.")
-		Error("missing_modules", ErrorResult, "The builder's go.mod lacks a module the agreed design imports, requires an older version than the revision was made with, or has a differing replace directive. design/ was written and gen/ was not; the message names each required go get, go mod tidy or replacement correction in the working folder.")
-		Error("unprocessable", ErrorResult, "The selected module of the working folder is absent, replaced, or invalid, or target eval was requested on a System Studio slice build; correct its files or target and call again.")
-		Tool("generate_code", "On a single-package build, write the agreed design into design/ of your working folder and regenerate gen/ (or use target eval to regenerate eval/). On a System Studio slice build, contracts are already generated onto slice_branch, and generate_code (target candidate) refreshes only external-client mocks under services/<service_key>/clients/<ext>/mocks/mock_gen.go when external client interfaces change (target eval is refused). Never edit design/ or gen/ yourself. When it names go get and go mod tidy, run exactly what it names in your working folder, then call generate_code again. This compiles the design only; run check_project before verify_change.")
+		Error("conflict", ErrorResult, "The open build is for an earlier agreed revision or the caller has no active service slice at the current build base.")
+		Error("unprocessable", ErrorResult, "The assigned working copy or one of its external-client interfaces cannot be read or used to generate a mock.")
+		Tool("generate_code", "Refresh the generated external-client mocks for your assigned service slice after changing an external-client interface. Use the returned file paths to see which mocks were written.")
 		HTTP(func() {
 			POST("/workspace/generate")
+			Body(GenerateCodePayload)
 			Response(StatusOK)
 			builderCopyRefusalResponses()
 			Response("conflict", StatusConflict)
-			Response("missing_modules", StatusUnprocessableEntity)
 			Response("unprocessable", StatusUnprocessableEntity)
 		})
 	})
 
 	Method("check_project", func() {
-		Description("Copy the builder's working folder's live files (or, on a clean committed Studio service slice, export the slice commit at its base_generation) into a protected per-operation copy and run go test in a Linux container with no network (scoped to services/<service_key>/... and importguard on a Studio slice, or ./... otherwise, leaving out the starter test module when no stored verification settings exist). Nothing in the working folder changes. On a clean Studio slice commit that passes, Highbay records the verified slice, assigns the next queued slice if any, and assembles highbay/build-<n> once every slice is checked. Returns passed and a bounded message; read the full output with read_check_output.")
+		Description("Check the builder’s assigned working copy in a per-operation copy using Go modules with GOWORK=off and a Linux container with no network. A Studio slice runs tests under services/<service_key>/ and validates service imports. Highbay records a passing check of the clean slice commit at the current build base, assigns any next queued slice, and assembles highbay/build-<n> when all slices are checked. The returned result includes passed and a bounded message. Read the full output with read_check_output.")
 		Result(CheckProjectResult)
 		builderCopyRefusals()
 		Error("conflict", ErrorResult, "All Studio service slices assigned to this Builder slot are already verified at the current base_generation; wait for sibling slices and tests to finish before calling verify_change.")
 		Error("unprocessable", ErrorResult, "The working folder contains no Go module.")
 		Error("not_implemented", ErrorResult, "This control plane has no check runner configured.")
 		Error("unavailable", ErrorResult, "No local Docker engine is usable: docker is missing, the engine does not answer or is not local, or the Go image cannot be pulled.")
-		Tool("check_project", "Run your working folder's Go tests in an isolated Linux container (without stored verification settings, leaving out the starter test module whose tests the test writer writes). On a Studio slice build, commit your changes under services/<service_key>/ on slice_branch first so a passing check_project seals the slice and assembles assembled_commit once all slices pass. Returns passed and a message with the first failure; when it says the output was cut, read the rest with read_check_output(op_id). If the message says go.sum or go.work.sum needs entries or go.mod needs an update, call update_dependencies and check again.")
+		Tool("check_project", "Run Go tests in a Linux container. Commit your changes under services/<service_key>/ on the branch in your assignment before checking a Studio slice for assembly. A passing check of that commit records the slice. Read more output with read_check_output(op_id). If the check reports missing Go requirements or checksums, call update_dependencies before checking again.")
 		HTTP(func() {
 			POST("/workspace/check")
 			Response(StatusOK)
@@ -1147,14 +1142,14 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("update_dependencies", func() {
-		Description("Resolve Go dependencies in a protected copy of the builder's working folder inside Linux containers. For a Studio service slice, add root requirements and checksums, validate them against the agreed design, and record them in the shared base before moving a clean working copy. For other modules, run go mod tidy and write changed manifests through verified handles. Without stored verification settings, leave out the starter test module that belongs to the test writer. Refuses as generate_code does when the build or assignment is unavailable or the copy is off its branch.")
+		Description("Resolve Go dependencies in a protected copy using GOWORK=off in a Linux container. Highbay validates changes to a Studio service slice’s root go.mod and go.sum against the agreed design, records them in the build base, and advances a clean working copy. Other assigned modules use go mod tidy and write changed module manifests back. When the test writer owns eval/, the Builder’s operation skips it.")
 		Result(UpdateDependenciesResult)
 		builderCopyRefusals()
 		Error("conflict", ErrorResult, "All Studio service slices assigned to this Builder slot are already verified, or the open build or shared Studio base changed while resolving dependencies; read the current assignment before retrying.")
 		Error("unprocessable", ErrorResult, "The working folder contains no Go module.")
 		Error("not_implemented", ErrorResult, "This control plane has no check runner configured.")
 		Error("unavailable", ErrorResult, "No local Docker engine is usable: docker is missing, the engine does not answer or is not local, or the Go image cannot be pulled.")
-		Tool("update_dependencies", "Resolve missing Go requirements or checksums reported by check_project for your working folder. No input. On a Studio slice, Highbay validates root changes and advances the shared base. The message tells you whether your working copy moved to the new base. If it still has edits, commit your service changes before calling check_project again. Other modules use go mod tidy and write changed manifests to your working folder. Without stored verification settings, the starter test module belongs to the test writer and is left out. The tool requires an open build and a current assignment.")
+		Tool("update_dependencies", "Resolve missing Go requirements or checksums that check_project reported. Read your current assignment first. For a Studio slice the result tells you whether Highbay advanced your working copy to the new build base. Commit your service changes before checking the slice for assembly.")
 		HTTP(func() {
 			POST("/workspace/dependencies")
 			Response(StatusOK)

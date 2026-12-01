@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/internal/designeval"
 )
 
 // This file holds the Checkpoint 1 checks applied to the caller's analysis and
@@ -490,24 +489,7 @@ func (c *ControlPlane) confirmLocked(
 	}
 	// base is the revision these answers and examples confirm: the proposal
 	// when the request adopts it, otherwise the revision in force.
-	base := storedRevision{
-		card:                 record.card,
-		designSource:         record.designSource,
-		designDeps:           record.designDeps,
-		stories:              record.stories,
-		architecture:         record.architecture,
-		systemEval:           record.systemEval,
-		goMod:                record.goMod,
-		madeFrom:             record.madeFrom,
-		baselineCommit:       record.baselineCommit,
-		baselineDesignSource: record.baselineDesignSource,
-		baselineEval:         record.baselineEval,
-		skepticStatus:        record.skepticStatus,
-		skepticFindings:      record.skepticFindings,
-		decisionAnswers:      record.decisionAnswers,
-		pendingOptionChecks:  maps.Clone(record.pendingOptionChecks),
-		verifiedTransitions:  record.verifiedTransitions,
-	}
+	base := record.revisionInForce()
 	adopting := record.proposed != nil && record.proposed.card.RequestRevision == p.RequestRevision
 	switch {
 	case adopting:
@@ -522,23 +504,9 @@ func (c *ControlPlane) confirmLocked(
 		return storedChangeCard{}, false, genhighbay.MakeConflict(fmt.Errorf("request_revision mismatch for %q: got %q, want %q", p.ChangeID, p.RequestRevision, record.latest().card.RequestRevision))
 	}
 	existing := base.card
-	var effectiveBaseEval *designeval.SystemEvaluation
-	var effectiveBaseAuthored map[string]string
-	switch {
-	case adopting && record.systemEval != nil:
-		decoded, decErr := decodeDesignSource(record.designSource)
-		if decErr != nil {
-			return storedChangeCard{}, false, decErr
-		}
-		effectiveBaseEval = record.systemEval
-		effectiveBaseAuthored = decoded
-	case !adopting && record.card.Status != StatusConfirmed && record.baselineEval != nil:
-		decoded, decErr := decodeDesignSource(record.baselineDesignSource)
-		if decErr != nil {
-			return storedChangeCard{}, false, decErr
-		}
-		effectiveBaseEval = record.baselineEval
-		effectiveBaseAuthored = decoded
+	effectiveBaseEval, effectiveBaseAuthored, err := c.studioAgreementBaseline(record, base, adopting)
+	if err != nil {
+		return storedChangeCard{}, false, err
 	}
 
 	var opState, opDiag string

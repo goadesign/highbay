@@ -533,12 +533,10 @@ func BuildGenerateCodePayload(highbayGenerateCodeBody *string) (*highbay.Generat
 		}
 		err = json.Unmarshal([]byte(*highbayGenerateCodeBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"target\": \"eval\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "{}")
 		}
 	}
-	v := &highbay.GenerateCodePayload{
-		Target: body.Target,
-	}
+	v := &highbay.GenerateCodePayload{}
 
 	return v, nil
 }

@@ -575,10 +575,7 @@ func TestTeamAssignmentGenerations(t *testing.T) {
 		Team: &TeamBinding{Owner: "alice@example.com", Service: f}}
 	cp := newBuildControlPlane(t, opts)
 	card := buildableChange(t, cp, "alice@example.com")
-	_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{
-		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-	})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, card)
 	require.NoError(t, cp.Close())
 	cp = newBuildControlPlane(t, opts)
 	first, err := cp.assignmentGenerations(t.Context())
@@ -597,14 +594,20 @@ func TestTeamAssignmentGenerations(t *testing.T) {
 	assert.False(t, builds[0].file.TestWriter.Read)
 	// A later request revision does not automatically erase an earlier assignment.
 	cp.mu.Lock()
-	record, found, err := cp.cards.load("alice@example.com")
-	require.NoError(t, err)
-	require.True(t, found)
-	record.card.Prompt = "Changed request"
-	record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, record.designSource)
-	require.NoError(t, err)
-	require.NoError(t, cp.cards.save(record))
+	record, found, loadErr := cp.cards.load("alice@example.com")
+	var revErr, saveErr error
+	if loadErr == nil && found {
+		record.card.Prompt = "Changed request"
+		record.card.RequestRevision, revErr = computeCanonicalRevision(record.card, record.owner, record.designSource)
+		if revErr == nil {
+			saveErr = cp.cards.save(record)
+		}
+	}
 	cp.mu.Unlock()
+	require.NoError(t, loadErr)
+	require.True(t, found)
+	require.NoError(t, revErr)
+	require.NoError(t, saveErr)
 	stale, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, first, stale)
@@ -642,13 +645,12 @@ func TestTeamAssignmentGenerationsMatchBuildWork(t *testing.T) {
 			cp := newBuildControlPlane(t, opts)
 			card := buildableChange(t, cp, "chg")
 			user := asCaller("alice@example.com", CallerUser)
-			started, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-			require.NoError(t, err)
+			saveAssignedBuildFixture(t, cp, card)
 			read, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "chg"})
 			require.NoError(t, err)
 			build, ok := read.Build.AsStarted()
 			require.True(t, ok)
-			assert.Equal(t, started.Build, build)
+			assert.Equal(t, card.RequestRevision, build.RequestRevision)
 			wantTests := genhighbay.TestsKindAssigned
 			wantRoles := []string{"builder", "test_writer"}
 			if stored {
@@ -904,10 +906,7 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	// 2. Starting a build gives both roles work; dropping it clears both and
 	// refuses single reads with not_found.
 	dropCard := buildableChange(t, cp, "dropped-chg")
-	droppedStart, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
-		ChangeID: dropCard.ChangeID, RequestRevision: dropCard.RequestRevision,
-	})
-	require.NoError(t, err)
+	droppedStart := saveAssignedBuildFixture(t, cp, dropCard)
 	active, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.True(t, active.BuilderHasWork)
@@ -918,7 +917,7 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	require.Len(t, active.Unread, 2)
 
 	_, err = cp.DropBuild(user, &genhighbay.DropBuildPayload{
-		ChangeID: dropCard.ChangeID, StartedAt: droppedStart.Build.StartedAt,
+		ChangeID: dropCard.ChangeID, StartedAt: droppedStart.StartedAt.Format(time.RFC3339Nano),
 	})
 	require.NoError(t, err)
 	afterDrop, err := cp.assignmentGenerations(t.Context())
@@ -943,20 +942,9 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	// assigned, reported, needs_changes, and could_not_run all count as work;
 	// accepted does not.
 	card := buildableChange(t, cp, "chg")
-	provenance, found, err := cp.cards.loadMadeFrom()
-	require.NoError(t, err)
-	require.True(t, found)
-	meta := loadMetadataRecord(t, cp, "chg")
-	meta.madeFrom.Start = provenance.Start
-	meta.madeFrom.Entries = nil
-	saveMetadataRecord(t, cp, meta)
-	started, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
-		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-	})
-	require.NoError(t, err)
+	started := saveAssignedBuildFixture(t, cp, card)
 	makeBuildFixtureBuilderCopy(t, cp)
-	startedAt, err := time.Parse(time.RFC3339Nano, started.Build.StartedAt)
-	require.NoError(t, err)
+	startedAt := started.StartedAt
 
 	// Reading the test writer's assignment clears Unread for test_writer while
 	// keeping TestWriterHasWork and ListTestWriterAssignments non-empty.
@@ -1195,10 +1183,7 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	// giving both roles work and unread assignments again (even while the card
 	// still holds its saved approval).
 	time.Sleep(15 * time.Millisecond)
-	rebuilt, err := startBuildAgain(t, cp, user, "chg", card.RequestRevision)
-	require.NoError(t, err)
-	assert.False(t, rebuilt.Build.Builder.Read)
-	assert.False(t, rebuilt.Build.TestWriter.Read)
+	saveAssignedBuildFixture(t, cp, card)
 	afterRebuild, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.True(t, afterRebuild.BuilderHasWork)

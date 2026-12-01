@@ -382,7 +382,7 @@ func readCheckOperationOwner(dir, id string) (checkOwner, bool, error) {
 // no nested modules, no go.work, validated in-root non-Go symlinks) and read-only
 // importguard checks on Studio builds, leaves out the starter test module eval when the project's
 // tests belong to the test writer, runs go list -deps -test then go test for
-// every remaining module (with GOWORK=off on Studio slices), and finishes the
+// every remaining module with GOWORK=off, and finishes the
 // operation directory. Errors are the caller-facing errors, already joined
 // with the output ID by finish.
 func (op *checkOperation) checkProject(ctx context.Context) (*genhighbay.CheckProjectResult, error) {
@@ -421,8 +421,6 @@ func (op *checkOperation) checkProject(ctx context.Context) (*genhighbay.CheckPr
 			testEnv := []string{"GOPROXY=off"}
 			if op.sliceServiceKey != "" && mod == "." {
 				targets = sliceTestTargets(modRoot, op.sliceServiceKey)
-				downloadEnv = append(slices.Clone(op.goProxyEnv), "GOWORK=off")
-				testEnv = []string{"GOPROXY=off", "GOWORK=off"}
 			}
 			// Preparation needs no package listing: it can bury Go's earlier
 			// diagnostics outside the bounded failure message.
@@ -549,6 +547,7 @@ func (op *checkOperation) runGo(ctx context.Context, mod, step, network string, 
 		"GOPATH=" + containerWork + "/gopath",
 		"GOMODCACHE=" + containerModCache,
 		"GOTOOLCHAIN=auto",
+		"GOWORK=off",
 		"GOTELEMETRY=off",
 		"PATH=/usr/local/go/bin:/usr/bin:/bin",
 	}, extraEnv...)
@@ -702,7 +701,7 @@ func (op *checkOperation) message(failures []moduleOutcome, leftOutTestModule bo
 	b.WriteString(note)
 	switch f.step {
 	case "download":
-		fmt.Fprintf(&b, ". Dependencies for %s could not be prepared (go list exited %d). If Go reports a missing go.sum or go.work.sum entry, or a go.mod update, call update_dependencies and check again.", f.dir, f.exitCode)
+		fmt.Fprintf(&b, ". Dependencies for %s could not be prepared (go list exited %d). If Go reports a missing go.sum entry, or a go.mod update, call update_dependencies and check again.", f.dir, f.exitCode)
 	case "importguard":
 		fmt.Fprintf(&b, ". %s failed Studio package boundary and external client mock checks.", f.dir)
 	default:

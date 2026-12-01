@@ -1,5 +1,4 @@
-// This file regenerates the application or public local eval/ module through
-// the server's held workspace and the same publisher used by highbay gen.
+// This file refreshes external-client mocks in the builder's assigned slice.
 package controlplane
 
 import (
@@ -10,7 +9,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"strings"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -19,24 +17,16 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
-	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/internal/importguard"
-	"github.com/goadesign/highbay/internal/shquote"
 )
 
-// GenerateCode writes the open build's agreed design in the builder's copy,
-// compiles an isolated design snapshot, and publishes the generated files. On a
-// Studio slice copy, contracts and gen/ are immutable on the build base, so
-// GenerateCode reads the base commit's gen/highbay_imports.json and refreshes
-// only the assigned service's external client mocks
-// (services/<svc>/clients/<ext>/mocks/mock_gen.go) without touching design/,
-// gen/, or sibling services. It holds the workspace lock, builder turn and root
-// handles through publication and cleanup, so a new assignment cannot move the
-// copy while it still writes. This operation leaves application build and tests
-// to check_project.
+// GenerateCode refreshes the caller's assigned service's external-client
+// mocks using the build base's import inventory and module manifests. It
+// holds the workspace lock, the builder's turn and the opened module through
+// publication so another assignment cannot move the working copy mid-call.
 func (c *ControlPlane) GenerateCode(
-	ctx context.Context, p *genhighbay.GenerateCodePayload,
+	ctx context.Context, _ *genhighbay.GenerateCodePayload,
 ) (res *genhighbay.GenerateCodeResult, retErr error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
@@ -44,11 +34,6 @@ func (c *ControlPlane) GenerateCode(
 	}
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.generate_code")
 	defer span.End()
-	target := "candidate"
-	if p.Target != nil {
-		target = *p.Target
-	}
-	span.SetAttributes(attribute.String("highbay.generation.target", target))
 
 	c.workspaceMu.Lock()
 	defer c.workspaceMu.Unlock()
@@ -100,9 +85,9 @@ func (c *ControlPlane) GenerateCode(
 	if !ready.build.inForce {
 		return nil, genhighbay.MakeConflict(errors.New("The open build is for an earlier agreed revision; ask the user to build the current agreed revision on the views page."))
 	}
-	if ready.build.file.StudioBuild && target == "eval" {
-		return nil, genhighbay.MakeUnprocessable(errors.New(
-			"generate_code(target: \"eval\") is not permitted from a Studio Builder slice copy; the Test Writer owns eval/.",
+	if ready.sliceServiceKey == "" {
+		return nil, genhighbay.MakeConflict(errors.New(
+			"generate_code requires an active service slice assignment. Call get_builder_assignment first.",
 		))
 	}
 	moduleDir, workspace, err := openBuildGenerationRoot(project, ready.folder)
@@ -110,85 +95,9 @@ func (c *ControlPlane) GenerateCode(
 		return nil, genhighbay.MakeUnprocessable(fmt.Errorf("open the builder's module: %w", err))
 	}
 	roots = append(roots, workspace)
-	if ready.build.file.StudioBuild {
-		if ready.sliceServiceKey == "" {
-			return nil, genhighbay.MakeConflict(errors.New(
-				"generate_code on a Studio build requires an active service slice assignment; call get_builder_assignment first.",
-			))
-		}
-		baseCommit := ready.build.file.BaseCommits[ready.build.file.BaseGeneration]
-		return c.generateStudioSliceExternalMocks(genCtx, span, workspace, moduleDir, ready.sliceServiceKey, baseCommit, target)
-	}
-	module := workspace
-	var agreed map[string]string
-	if target == "eval" {
-		module, err = openGenerationEvalModule(workspace)
-		if err != nil {
-			span.AddEvent("generation_refused", trace.WithAttributes(attribute.String("reason", "invalid_eval_module")))
-			return nil, genhighbay.MakeUnprocessable(err)
-		}
-		roots = append(roots, module)
-		moduleDir = filepath.Join(moduleDir, "eval")
-	} else {
-		agreed, err = decodeDesignSource(ready.build.file.DesignSource)
-		if err != nil {
-			return nil, failGenerateFault(span, "the build's saved design could not be read", err)
-		}
-		if err := writeBuildDesign(genCtx, module, agreed); err != nil {
-			return nil, genhighbay.MakeUnprocessable(fmt.Errorf("write the agreed design in your working folder: %w", err))
-		}
-	}
-	if err := reportProgress(genCtx, 0, 3, "Reading the local "+target+" module"); err != nil {
-		return nil, failGenerateFault(span, "could not report code-generation progress; call again", err)
-	}
-	files, err := designeval.ReadModuleSnapshotFromRoot(moduleDir, module)
-	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "read local generation module")
-		return nil, genhighbay.MakeUnprocessable(fmt.Errorf("could not read the local %s module: %w", target, err))
-	}
-	if _, ok := files["go.mod"]; !ok {
-		return nil, genhighbay.MakeUnprocessable(fmt.Errorf("the local %s module has no go.mod; create or restore it before generating code", target))
-	}
-	if target != "eval" {
-		if err := buildGenerationModules(agreed, ready.build.file.GoMod, files["go.mod"], ready.folder, ready.goWork); err != nil {
-			return nil, recordBuildError(span, err, "compare generation modules")
-		}
-	}
-	if err := reportProgress(genCtx, 1, 3, "Compiling the design snapshot and generating code"); err != nil {
-		return nil, failGenerateFault(span, "could not report code-generation progress; call again", err)
-	}
-	generated, err := c.evaluator.Generate(genCtx, files)
-	if err != nil {
-		message := designeval.GenerationDiagnostic(err) + "\nCorrect any reported local design or dependency problem, or ask the server operator to address compiler setup, storage, or dependency access. Then call generate_code again on the same server."
-		return nil, failGenerateFault(span, message, err)
-	}
-	if err := reportProgress(genCtx, 2, 3, "Publishing generated files"); err != nil {
-		return nil, failGenerateFault(span, "could not report code-generation progress; call again", err)
-	}
-	if err := c.serverCtx.Err(); err != nil {
-		return nil, failGenerateFault(span, "code generation was canceled; call again on a running server", err)
-	}
-	published, err := genpublish.Publish(genCtx, module, generated)
-	if err != nil {
-		return nil, failGenerateFault(span, "generated publication did not finish; inspect the server trace, then call generate_code again", err)
-	}
-	res = &genhighbay.GenerateCodeResult{
-		Target: target, FilesWritten: published.WrittenFiles, Warnings: published.Warnings,
-	}
-	// The service requires both lists even when publication returned no entries.
-	if len(res.FilesWritten) == 0 {
-		res.FilesWritten = []string{}
-	}
-	if len(res.Warnings) == 0 {
-		res.Warnings = []string{}
-	}
-	span.AddEvent("generated_files_published", trace.WithAttributes(attribute.Int("files_written", len(res.FilesWritten))))
-	if err := reportProgress(genCtx, 3, 3, "Generated files updated; application build and tests still need to run"); err != nil {
-		span.RecordError(err)
-		res.Warnings = append(res.Warnings, "gen/ was updated; the final progress notification could not be delivered")
-	}
-	return res, nil
+	return c.generateStudioSliceExternalMocks(
+		genCtx, span, workspace, moduleDir, ready.sliceServiceKey, ready.build.file.CurrentBaseCommit(),
+	)
 }
 
 // openBuildGenerationRoot walks from the held project without following any
@@ -233,62 +142,6 @@ func openBuildGenerationRoot(
 	return dir, root, nil
 }
 
-// openGenerationEvalModule opens only the public eval/ child of the held
-// workspace. The opened handle must identify the same non-symlink directory
-// inspected through that parent, so replacement cannot redirect generation.
-func openGenerationEvalModule(workspace *os.Root) (*os.Root, error) {
-	info, err := workspace.Lstat("eval")
-	if err != nil {
-		return nil, fmt.Errorf("the local eval/ module is unavailable; create or restore its directory: %w", err)
-	}
-	if !info.IsDir() {
-		return nil, errors.New("the local eval/ module must be a real directory, not a symbolic link or file")
-	}
-	root, err := workspace.OpenRoot("eval")
-	if err != nil {
-		return nil, fmt.Errorf("open the local eval/ module: %w", err)
-	}
-	held, err := root.Stat(".")
-	if err != nil || !os.SameFile(info, held) {
-		return nil, errors.Join(errors.New("the local eval/ module changed while opening it; restore it and call again"), err, root.Close())
-	}
-	return root, nil
-}
-
-// buildGenerationModules returns builder-owned dependency corrections without
-// changing either manifest. The saved module is a constructed build invariant;
-// malformed builder files remain actionable user input.
-func buildGenerationModules(
-	design map[string]string, savedText, builderText, folder, goWork string,
-) error {
-	saved, err := designversion.Requirements(savedText)
-	if err != nil {
-		return fmt.Errorf("read the build's saved module: %w", err)
-	}
-	builder, err := designversion.Requirements(builderText)
-	if err != nil {
-		return genhighbay.MakeUnprocessable(fmt.Errorf("correct go.mod in your working folder: %w", err))
-	}
-	missing, replacements, err := designversion.MissingModules(design, saved, builder)
-	if err != nil {
-		return fmt.Errorf("read the build's design imports: %w", err)
-	}
-	if len(missing) == 0 && len(replacements) == 0 {
-		return nil
-	}
-	prefix := "GOWORK=off "
-	if goWork != "off" {
-		prefix = "GOWORK=" + shquote.Quote(goWork) + " "
-	}
-	steps := replacements
-	for _, required := range missing {
-		steps = append(steps, prefix+"go get "+shquote.Quote(required.String()))
-	}
-	steps = append(steps, prefix+"go mod tidy")
-	return genhighbay.MakeMissingModules(fmt.Errorf("The agreed design was written in %s; gen/ was not changed. Correct the dependencies in that working folder, then call generate_code again:\n%s",
-		shquote.Quote(folder), strings.Join(steps, "\n")))
-}
-
 // failGenerateFault records an operation's raw failure on its span and returns
 // the owner-selected recovery message as a server fault. The caller chooses
 // which diagnostic details to include.
@@ -309,7 +162,7 @@ func (c *ControlPlane) generateStudioSliceExternalMocks(
 	ctx context.Context,
 	span trace.Span,
 	module *os.Root,
-	moduleDir, serviceKey, baseCommit, target string,
+	moduleDir, serviceKey, baseCommit string,
 ) (*genhighbay.GenerateCodeResult, error) {
 	if baseCommit == "" {
 		return nil, genhighbay.MakeConflict(errors.New(
@@ -347,7 +200,7 @@ func (c *ControlPlane) generateStudioSliceExternalMocks(
 	}
 	if len(svcInv.ExternalClients) == 0 {
 		res := &genhighbay.GenerateCodeResult{
-			Target: target, FilesWritten: []string{}, Warnings: []string{},
+			FilesWritten: []string{}, Warnings: []string{},
 		}
 		if err := reportProgress(ctx, 3, 3, "Service "+serviceKey+" declares no external clients; no mocks to update"); err != nil {
 			span.RecordError(err)
@@ -422,7 +275,7 @@ func (c *ControlPlane) generateStudioSliceExternalMocks(
 		return nil, failGenerateFault(span, "external mock publication did not finish; inspect the server trace, then call generate_code again", err)
 	}
 	res := &genhighbay.GenerateCodeResult{
-		Target: target, FilesWritten: published.WrittenFiles, Warnings: published.Warnings,
+		FilesWritten: published.WrittenFiles, Warnings: published.Warnings,
 	}
 	if len(res.FilesWritten) == 0 {
 		res.FilesWritten = []string{}

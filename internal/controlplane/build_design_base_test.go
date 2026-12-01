@@ -13,10 +13,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestBuildAdmitsANewDraftFileAndRejectsLaterRemovalAndRevert demonstrates
-// derived initial absence with actual draft/provenance/Build owners. The copy
-// and team are the existing deterministic fixtures; no candidate is executed.
-func TestBuildAdmitsANewDraftFileAndRejectsLaterRemovalAndRevert(t *testing.T) {
+// TestBuildBaseAdmitsANewDraftFileAndRejectsLaterRemovalAndRevert demonstrates
+// derived initial absence through the draft, confirmation and base check.
+func TestBuildBaseAdmitsANewDraftFileAndRejectsLaterRemovalAndRevert(t *testing.T) {
 	t.Parallel()
 	project := t.TempDir()
 	writeWorkspaceFiles(t, project, validWorkspaceStub("package design\nvar A=0\n"))
@@ -30,19 +29,18 @@ func TestBuildAdmitsANewDraftFileAndRejectsLaterRemovalAndRevert(t *testing.T) {
 	assert.NotContains(t, record.madeFrom.Start.FolderVersions, newFile)
 	_, explicit := enteredVersion(record.madeFrom.Entries[newFile], absentDesignVersion)
 	assert.False(t, explicit, "the real revision writer does not manufacture explicit initial absence")
-	card, err := cp.ConfirmIntent(asCaller("alice@example.com", CallerUser), &genhighbay.ConfirmIntentPayload{ChangeID: "chg", RequestRevision: record.card.RequestRevision, Answers: map[string]string{}, Examples: record.card.Examples})
+	_, err := cp.ConfirmIntent(asCaller("alice@example.com", CallerUser), &genhighbay.ConfirmIntentPayload{ChangeID: "chg", RequestRevision: record.card.RequestRevision, Answers: map[string]string{}, Examples: record.card.Examples})
 	require.NoError(t, err)
-	started, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-	require.NoError(t, err)
-	assert.NotNil(t, started.Build)
-	_, err = os.Stat(filepath.Join(project, newFile))
-	assert.ErrorIs(t, err, os.ErrNotExist, "building does not write the guide's design into the user's folder")
 	immutable := loadMetadataRecord(t, cp, "chg").madeFrom
+	head := strings.TrimSpace(gitForLayoutTest(t, project, "rev-parse", "HEAD"))
+	require.NoError(t, checkDesignBase(t.Context(), project, head, immutable))
+	_, err = os.Stat(filepath.Join(project, newFile))
+	assert.ErrorIs(t, err, os.ErrNotExist, "checking the base keeps the draft out of the user's folder")
 	writeWorkspaceFiles(t, project, map[string]string{newFile: text})
 	commitProjectDesign(t, project, newFile)
 	require.NoError(t, os.Remove(filepath.Join(project, newFile)))
 	commitProjectDesign(t, project, newFile)
-	head := strings.TrimSpace(gitForLayoutTest(t, project, "rev-parse", "HEAD"))
+	head = strings.TrimSpace(gitForLayoutTest(t, project, "rev-parse", "HEAD"))
 	assert.ErrorContains(t, checkDesignBase(t.Context(), project, head, immutable), "changed outside Highbay")
 	_, err = cp.UpdateDraft(asCaller("alice@example.com", CallerGuide))
 	require.NoError(t, err)
@@ -85,15 +83,15 @@ func TestBuildBaseRefusalHasNoStartEffects(t *testing.T) {
 // replacing the immutable group that passed the base check during preflight.
 func TestBuildRechecksTheSameHashProvenance(t *testing.T) {
 	t.Parallel()
-	cp := newBuildControlPlane(t, Options{})
-	card := buildableChange(t, cp, "chg")
+	repo, _, cp := newStudioBuildHarness(t)
+	card := confirmTwoServiceBuild(t, cp, repo, "chg")
 	cp.buildIdentityCheck = func(context.Context, string) error {
 		record := loadMetadataRecord(t, cp, "chg")
 		record.madeFrom.Entries["design/unrelated.go"] = []madeFromVersion{{Version: strings.Repeat("e", 64), Entered: 1}}
 		saveMetadataRecord(t, cp, record)
 		return nil
 	}
-	_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
+	_, err := cp.StartBuild(asCaller(studioOwner, CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
 	require.Error(t, err)
 	assert.ErrorContains(t, err, "provenance changed")
 	assertNoBuildSaved(t, cp, "chg")

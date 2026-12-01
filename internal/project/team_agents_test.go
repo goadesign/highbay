@@ -34,7 +34,7 @@ func errorName(err error) string {
 func buildTeam(t *testing.T, server *Server) (builder, tests string) {
 	t.Helper()
 	builder, tests = t.TempDir(), t.TempDir()
-	require.NoError(t, server.RegisterBuildRoles(t.Context(), controlplane.BuilderAndTestWriter{BuilderFolder: builder, TestWriterFolder: tests}))
+	require.NoError(t, server.RegisterBuildRoles(t.Context(), singleSliceFolders(builder, tests)))
 	fixtureAssignments(server, true)
 	return builder, tests
 }

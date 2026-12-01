@@ -460,7 +460,9 @@ func TestStdioBindsToARealProjectServer(t *testing.T) {
 		filepath.Join(workspace, "shop", ".highbay-build", "app"),
 	} {
 		require.NoError(t, os.MkdirAll(filepath.Join(builder, "sub"), 0o755))
-		require.NoError(t, management.RegisterBuildRoles(t.Context(), controlplane.BuilderOnly{BuilderFolder: builder}))
+		require.NoError(t, management.RegisterBuildRoles(t.Context(), controlplane.SliceBuilders{
+			Builders: []controlplane.BuilderWorkerSlot{{Folder: builder, ServiceKey: "shop"}},
+		}))
 		worker, err := newStdioSession(runtime, filepath.Join(builder, "sub"), "", io.Discard)
 		require.NoError(t, err)
 		require.Equal(t, controlplane.CallerBuilder, worker.role)

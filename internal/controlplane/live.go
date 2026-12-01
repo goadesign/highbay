@@ -422,11 +422,9 @@ func (c *ControlPlane) livePlan(
 			return VerificationConfig{}, "", gateErr
 		}
 	}
-	studioBase := ""
-	if hasStudioBuild {
-		studioBase = studioBuild.testsBaseCommit()
-	}
-	cfg, planErr := c.verificationPlanForTests(ctx, candidateCommit, revision, selection.commit, studioBase, err)
+	cfg, planErr := c.verificationPlanForTests(
+		ctx, candidateCommit, revision, selection.commit, selection.build.testsBaseCommit(), err,
+	)
 	return cfg, gateKey, planErr
 }
 

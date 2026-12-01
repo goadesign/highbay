@@ -1,22 +1,11 @@
-// This file is compiled twice: as part of package designeval and, with its
-// package clause changed to main, as a source file of the generation program
-// that Evaluator.Generate builds. It holds the one rule that recognizes a
-// Highbay test module and names the program the generator writes for it:
-// scaffold uses it for the starter's layout, and the generation program for
-// what it writes, so the two cannot name different packages. A module is a
-// Highbay test module, for which the generator writes the program, when three
-// facts hold: its path is <service module>/eval (TestModuleService), its
-// design declares exactly one evaluation suite, and it has an acceptance
-// package (HasAcceptancePackage), which provides the five names the program
-// calls. A path alone never makes someone's module Highbay's. The generation
-// program is compiled in its own harness module, which cannot import another
-// package of Highbay's module, so this file imports only the standard library.
+// This file defines the module and command paths shared by the local starter
+// and the C4 evaluator generator. The generator compiles it inside its own
+// harness, so these rules depend only on the standard library.
 package designeval
 
 import (
 	"go/token"
 	"path"
-	"strings"
 )
 
 const (
@@ -24,9 +13,8 @@ const (
 	// Highbay's test module: highbay init makes the module <service module>/eval
 	// there.
 	TestModuleDir = "eval"
-	// AcceptancePackage is the folder, inside a Highbay test module, of the
-	// author's package that provides the names the generated program calls:
-	// Name, Hooks, New, Live and LiveThroughGateway.
+	// AcceptancePackage is the evaluator module's package of authored Hooks
+	// and the New function that constructs them with its generated harness.
 	AcceptancePackage = "acceptance"
 )
 
@@ -60,18 +48,6 @@ func TestModuleService(modulePath string) (string, bool) {
 		return "", false
 	}
 	return service, true
-}
-
-// HasAcceptancePackage reports whether the module whose files are keyed by
-// slash path relative to its root has an acceptance package: a non-test Go
-// file directly in AcceptancePackage.
-func HasAcceptancePackage(files map[string]string) bool {
-	for p := range files {
-		if path.Dir(p) == AcceptancePackage && strings.HasSuffix(p, ".go") && !strings.HasSuffix(p, "_test.go") {
-			return true
-		}
-	}
-	return false
 }
 
 // SuiteCommandPackage returns the package, relative to the test module, of

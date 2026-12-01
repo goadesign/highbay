@@ -619,7 +619,7 @@ func committedDesignAt(ctx context.Context, dir, repo, prefix, commit string) (m
 func committedDesignFiles(ctx context.Context, dir, repo, prefix, commit string) (map[string]string, error) {
 	out, err := runGitRead(
 		ctx, repo, "ls-tree", "-r", "-z", commit, "--",
-		prefix+"design", prefix+"diagram", prefix+"docs/design", prefix+"docs/design.md", prefix+"services",
+		prefix+"design", prefix+"diagram", prefix+"docs/design", prefix+"services",
 	)
 	if err != nil {
 		return nil, err

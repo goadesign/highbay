@@ -331,14 +331,16 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	changeID := *p.ChangeID
 	c.mu.RLock()
 	record, exists, err := c.cards.load(changeID)
-	c.mu.RUnlock()
 	if err != nil {
+		c.mu.RUnlock()
 		return nil, err
 	}
 	if !exists {
+		c.mu.RUnlock()
 		return nil, genhighbay.MakeNotFound(fmt.Errorf("unknown change_id %q", changeID))
 	}
 	if record.owner != principal.ID {
+		c.mu.RUnlock()
 		return nil, genhighbay.MakeForbidden(fmt.Errorf("principal %q is not the owner of change_id %q", principal.ID, changeID))
 	}
 
@@ -346,24 +348,9 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		targetRev   storedRevision
 		subjectKind string
 		isLatest    bool
+		adopting    bool
 	)
-	baseRev := storedRevision{
-		card:                 record.card,
-		designSource:         record.designSource,
-		designDeps:           record.designDeps,
-		stories:              record.stories,
-		architecture:         record.architecture,
-		systemEval:           record.systemEval,
-		goMod:                record.goMod,
-		madeFrom:             record.madeFrom,
-		baselineCommit:       record.baselineCommit,
-		baselineDesignSource: record.baselineDesignSource,
-		baselineEval:         record.baselineEval,
-		skepticStatus:        record.skepticStatus,
-		skepticFindings:      record.skepticFindings,
-		decisionAnswers:      record.decisionAnswers,
-		verifiedTransitions:  record.verifiedTransitions,
-	}
+	baseRev := record.revisionInForce()
 
 	if p.RequestRevision != nil {
 		want := *p.RequestRevision
@@ -372,6 +359,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 			targetRev = *record.proposed
 			subjectKind = "proposal"
 			isLatest = true
+			adopting = true
 		case record.card.RequestRevision == want:
 			targetRev = baseRev
 			if record.card.Status == StatusConfirmed {
@@ -381,18 +369,38 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 			}
 			isLatest = record.proposed == nil
 		default:
+			c.mu.RUnlock()
 			return nil, genhighbay.MakeConflict(fmt.Errorf(
 				"request_revision %q names neither the revision in force nor the waiting proposed revision of %q",
 				want, changeID,
 			))
 		}
-	} else {
-		targetRev = record.latest()
+	} else if record.proposed != nil {
+		targetRev = *record.proposed
+		subjectKind = "proposal"
 		isLatest = true
-		if record.proposed == nil && record.card.Status == StatusConfirmed {
+		adopting = true
+	} else {
+		targetRev = baseRev
+		isLatest = true
+		if record.card.Status == StatusConfirmed {
 			subjectKind = "confirmed"
 		} else {
 			subjectKind = "proposal"
+		}
+	}
+
+	// Capture the comparison baseline under c.mu before Drop can replace draft provenance.
+	comparedWith, baseCommit, baselineEval, baselineDesignSource, err := c.studioComparisonBaseline(record, targetRev, adopting)
+	c.mu.RUnlock()
+	if err != nil {
+		return nil, err
+	}
+	var baselineAuthored map[string]string
+	if subjectKind == "proposal" && baselineEval != nil {
+		baselineAuthored, err = decodeDesignSource(baselineDesignSource)
+		if err != nil {
+			return nil, err
 		}
 	}
 
@@ -468,23 +476,6 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		fallbackDocs,
 	)
 	if subjectKind == "proposal" {
-		var baselineEval *designeval.SystemEvaluation
-		var baselineAuthored map[string]string
-		if record.proposed != nil && targetRev.card.RequestRevision == record.proposed.card.RequestRevision && record.systemEval != nil {
-			decoded, decErr := decodeDesignSource(record.designSource)
-			if decErr != nil {
-				return nil, decErr
-			}
-			baselineEval = record.systemEval
-			baselineAuthored = decoded
-		} else if record.proposed == nil && record.card.Status != StatusConfirmed && record.baselineEval != nil {
-			decoded, decErr := decodeDesignSource(record.baselineDesignSource)
-			if decErr != nil {
-				return nil, decErr
-			}
-			baselineEval = record.baselineEval
-			baselineAuthored = decoded
-		}
 		res.Agreement = computeStudioAgreementReadiness(
 			targetRev,
 			baselineEval,
@@ -494,7 +485,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 			skepticStatus,
 		)
 	}
-	if err := populateStudioSnapshotChanges(res, record, targetRev); err != nil {
+	if err := populateStudioSnapshotChanges(res, targetRev, comparedWith, baseCommit, baselineEval, baselineDesignSource); err != nil {
 		return nil, err
 	}
 	cid := targetRev.card.ChangeID

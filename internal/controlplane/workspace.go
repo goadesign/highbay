@@ -435,7 +435,7 @@ func openModuleRootWithIdentity(dir string, expectedDev, expectedIno uint64) (st
 
 // designSourceFromModuleSnapshot extracts the authored 4-layer design entries
 // ({design/**/*.go, services/*/design/**/*.go, diagram/**/*.go,
-// docs/design/**/*.md, docs/design.md}) from a canonical draft snapshot and
+// docs/design/**/*.md}) from a canonical draft snapshot and
 // encodes them with encodeDesignSource.
 func designSourceFromModuleSnapshot(files map[string]string) (string, error) {
 	var designFiles map[string]string

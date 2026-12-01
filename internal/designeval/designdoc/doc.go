@@ -35,12 +35,10 @@ type (
 
 	// ParsedDocs holds the parsed design document inventory and extracted @symbol anchors.
 	ParsedDocs struct {
-		// Files lists the sorted repository-relative Markdown paths under docs/design* included in the snapshot.
+		// Files lists the sorted repository-relative Markdown paths under docs/design/ included in the snapshot.
 		Files []string `json:"files"`
 		// HasModularIndex reports whether docs/design/index.md exists and is non-empty.
 		HasModularIndex bool `json:"has_modular_index"`
-		// HasLegacyDoc reports whether temporary pre-cutover docs/design.md exists and is non-empty.
-		HasLegacyDoc bool `json:"has_legacy_doc"`
 		// ServiceDocs maps each service key to its non-empty specification path.
 		// The overview can specify the index service with @service:index.
 		ServiceDocs map[string]string `json:"service_docs"`
@@ -130,15 +128,13 @@ func Parse(files map[string]string) *ParsedDocs {
 
 	for _, rawPath := range rawKeys {
 		clean := path.Clean(strings.TrimPrefix(rawPath, "./"))
-		if !isDesignDocPath(clean) {
+		if !strings.HasPrefix(clean, "docs/design/") || !strings.HasSuffix(clean, ".md") {
 			continue
 		}
 		content := files[rawPath]
 		cleanFiles[clean] = content
 		trimmed := strings.TrimSpace(content)
 		switch {
-		case clean == "docs/design.md":
-			out.HasLegacyDoc = trimmed != ""
 		case clean == modularIndexPath:
 			out.HasModularIndex = trimmed != ""
 		case strings.HasPrefix(clean, "docs/design/decisions/"):
@@ -173,10 +169,9 @@ func Parse(files map[string]string) *ParsedDocs {
 	return out
 }
 
-// Validate checks parsed design documents against symbols. When legacySingleDoc
-// is true (temporary bridge for pre-cutover in-repo fixtures), docs/design.md
-// satisfies file presence while any @symbol anchors present are still verified.
-func Validate(parsed *ParsedDocs, symbols SymbolInventory, legacySingleDoc bool) []Diagnostic {
+// Validate checks the modular overview, service specifications, and their
+// references against the symbols declared by the evaluated system.
+func Validate(parsed *ParsedDocs, symbols SymbolInventory) []Diagnostic {
 	if parsed == nil {
 		parsed = &ParsedDocs{}
 	}
@@ -192,10 +187,6 @@ func Validate(parsed *ParsedDocs, symbols SymbolInventory, legacySingleDoc bool)
 				Message:   fmt.Sprintf("%s:%d references @%s:%s, which is not declared in the evaluated design", ref.File, ref.Line, ref.Kind, ref.Target),
 			})
 		}
-	}
-
-	if legacySingleDoc && parsed.HasLegacyDoc && !parsed.HasModularIndex && len(parsed.ServiceDocs) == 0 {
-		return sortDiagnostics(diags)
 	}
 
 	serviceKeys := make([]string, 0, len(symbols.Services))
@@ -250,14 +241,6 @@ func Validate(parsed *ParsedDocs, symbols SymbolInventory, legacySingleDoc bool)
 	}
 
 	return sortDiagnostics(diags)
-}
-
-// isDesignDocPath reports whether cleanPath is docs/design.md or a Markdown file under docs/design/.
-func isDesignDocPath(cleanPath string) bool {
-	if cleanPath == "docs/design.md" {
-		return true
-	}
-	return strings.HasPrefix(cleanPath, "docs/design/") && strings.HasSuffix(cleanPath, ".md")
 }
 
 // extractRefs parses content as CommonMark + GFM and walks the AST, extracting

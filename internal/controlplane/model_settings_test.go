@@ -560,8 +560,7 @@ func TestWrittenTestRunsReceiveNoProviderSettings(t *testing.T) {
 		Openai:    map[string]string{"OPENAI_API_KEY": sentinelOpenAIKey},
 	})
 	card := saveBuildStoryCard(t, cp, "chg", StatusConfirmed, refundStory("Refund over the limit waits"))
-	_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, card)
 	acceptTests(t, cp, "chg", repo.tests)
 	readBuilderCandidateFixture(t, cp, card, repo.candidate)
 	run, err := cp.VerifyChange(asCaller("alice@example.com", CallerBuilder), &genhighbay.VerifyChangePayload{

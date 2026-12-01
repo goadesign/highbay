@@ -81,9 +81,8 @@ type (
 		OnPhase func(phase string) error
 	}
 
-	// Layout holds the starter service name and the legacy single-service
-	// candidate command. Studio verification takes its commands from
-	// the generated service inventory.
+	// Layout describes the service and command generated for a starter.
+	// Written verification reads all commands from the build's inventory.
 	Layout struct {
 		// Service is the candidate service and binary name, the last element
 		// of the module path, such as "shop".

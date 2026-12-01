@@ -90,6 +90,8 @@ func TestCopyGrantCopiesLiveTree(t *testing.T) {
 	writeTree(t, grant, map[string]string{
 		"go.mod":                      "module example.com/shop\n",
 		"go.sum":                      "sum\n",
+		"go.work":                     "go 1.27.3\n\nuse .\n",
+		"go.work.sum":                 "workspace checksum\n",
 		"main_test.go":                "package main\n",
 		"bin/ignored.out":             "generated\n",
 		".gitignore":                  "bin/\n",
@@ -112,13 +114,15 @@ func TestCopyGrantCopiesLiveTree(t *testing.T) {
 	assert.Equal(t, []string{".", "eval"}, got.modules)
 	assert.Equal(t, []string{
 		".gitignore", "_tools/go.mod", "bin/ignored.out", "eval/acceptance/a_test.go", "eval/go.mod",
-		"go.mod", "go.sum", "hosts-link", "main_test.go", "reports/public-fixture.json",
+		"go.mod", "go.sum", "go.work", "go.work.sum", "hosts-link", "main_test.go", "reports/public-fixture.json",
 		"testdata/fixture.json", "testdata/mod/go.mod",
 	}, copiedFiles(t, dst))
 	link, err := os.Readlink(filepath.Join(dst, "hosts-link"))
 	require.NoError(t, err)
 	assert.Equal(t, "/etc/hosts", link, "symlinks keep their raw target")
 	assert.Equal(t, "sum\n", string(got.manifests["go.sum"]))
+	assert.NotContains(t, got.manifests, "go.work")
+	assert.NotContains(t, got.manifests, "go.work.sum")
 	assert.Equal(t, "module example.com/shop/eval\n", string(got.manifests["eval/go.mod"]))
 }
 

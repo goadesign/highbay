@@ -593,7 +593,7 @@ func verificationConfig(t *testing.T) *VerificationConfig {
 		Plan: verify.Plan{
 			CandidateRepo: "/repos/candidate", CandidateModule: ".", Binaries: map[string]string{"orders": "./cmd/orders"},
 			SuiteRepo: "/repos/suite", SuiteCommit: strings.Repeat("b", 40), SuiteModule: "eval",
-			SuiteCommand: "./cmd/orders-evals", ReportDir: t.TempDir(),
+			SuiteCommand: "./cmd/fixture-evals", ReportDir: t.TempDir(),
 		},
 		// The supervisor exits at once; these tests cover acceptance and
 		// reading, and verifyrun's own tests run the real lifecycle.

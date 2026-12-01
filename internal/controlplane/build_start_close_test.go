@@ -23,7 +23,7 @@ func TestStartBuildCloseDrainsAfterCancellation(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		cards := t.TempDir()
 		cp := newBuildControlPlane(t, Options{CardsDir: cards})
-		card := buildableChange(t, cp, "chg")
+		saveMarkingReadBuild(t, cp, buildableChange(t, cp, "chg"))
 		entered, canceled := make(chan struct{}), make(chan struct{})
 		release := make(chan struct{})
 		releaseGeneration := sync.OnceFunc(func() { close(release) })
@@ -37,10 +37,6 @@ func TestStartBuildCloseDrainsAfterCancellation(t *testing.T) {
 			return errors.New("generation subprocess exited after cancellation")
 		}
 		cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return copy, nil }
-		_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{
-			ChangeID: "chg", RequestRevision: card.RequestRevision,
-		})
-		require.NoError(t, err)
 		type outcome struct {
 			result *genhighbay.TestWriterAssignment
 			err    error

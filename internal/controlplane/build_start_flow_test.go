@@ -17,10 +17,8 @@ import (
 	"unicode/utf8"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/scaffold"
-	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -29,76 +27,28 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
 
-// TestStartBuildOrdersItsOwners observes the saved record at role registration,
-// the saved Story at generation, and the released turn at the window boundary.
-func TestStartBuildOrdersItsOwners(t *testing.T) {
+// TestMarkingReadPreparesTheAgreedStory verifies the test writer receives
+// the saved design and folder and prepares tests from the saved Stories.
+func TestMarkingReadPreparesTheAgreedStory(t *testing.T) {
 	t.Parallel()
-	f := &teamServiceFixture{}
-	cp := newBuildControlPlane(t, Options{Team: &TeamBinding{Owner: "alice@example.com", Service: f}})
-	card := saveBuildStoryCard(t, cp, "chg", StatusConfirmed, refundStory("Agreed flow"))
-	cp.mu.Lock()
-	record, _, err := cp.cards.load("chg")
-	require.NoError(t, err)
-	record.designSource = `{"design/design.go":"package design // agreed\n"}`
-	record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, record.designSource)
-	require.NoError(t, err)
-	err = cp.cards.save(record)
-	cp.mu.Unlock()
-	require.NoError(t, err)
-	card = attachBuildSnapshot(t, cp, "chg")
-	record = loadMetadataRecord(t, cp, "chg")
-	var events []string
+	cp := newBuildControlPlane(t, Options{})
+	saveMarkingReadBuild(t, cp, saveBuildStoryCard(t, cp, "chg", StatusConfirmed, refundStory("Agreed flow")))
+	saved := mustOpenBuildFile(t, cp)
 	copy := &buildCopyFixture{folder: fixtureTestWriterFolder(t, cp)}
 	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
-		if len(events) == 0 {
-			assertNoBuildSaved(t, cp, "chg")
-		}
-		events = append(events, "open")
 		return copy, nil
 	}
-	f.register = func(_ context.Context, folders BuildFolders) error {
-		events = append(events, "register")
-		workspace, _, _ := cp.currentWorkspaceTarget()
-		assert.Equal(t, BuilderAndTestWriter{
-			BuilderFolder:    filepath.Join(workspace, testwriter.BuilderRole.Folder),
-			TestWriterFolder: copy.folder,
-		}, folders)
-		saved, found, err := cp.cards.loadOpenBuild()
-		require.NoError(t, err)
-		require.True(t, found, "registration follows the durable save")
-		assert.Equal(t, record.designSource, saved.DesignSource)
-		assert.Equal(t, refundStory("Agreed flow"), saved.Stories)
-		assert.Equal(t, testsAssigned, saved.TestWriter.State)
-		return nil
-	}
+	prepared := false
 	copy.prepare = func(_ context.Context, stories []designeval.StorySummary) error {
-		events = append(events, "prepare")
-		assert.Equal(t, refundStory("Agreed flow"), stories)
+		prepared = true
+		assert.NotEmpty(t, stories)
+		assert.Equal(t, saved.Stories, stories)
 		return nil
 	}
-	f.start = func(ctx context.Context) (*genhighbay.ProjectTeam, error) {
-		events = append(events, "start")
-		select {
-		case cp.workingCopyTurn <- struct{}{}:
-			<-cp.workingCopyTurn
-		default:
-			t.Error("window work retained the copy turn")
-		}
-		_, err := cp.GetBuild(ctx, &genhighbay.GetBuildPayload{ChangeID: "chg"})
-		assert.NoError(t, err, "window work retains neither the card lock nor the phase deadline")
-		_, bounded := ctx.Deadline()
-		assert.False(t, bounded, "StartAgents receives its own server-owned lifetime")
-		return &genhighbay.ProjectTeam{Team: "team", Roles: []*genhighbay.ProjectTeamRole{}, Step: "Read the fixture assignments."}, nil
-	}
-	result, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-	require.NoError(t, err)
-	assert.Equal(t, []string{"open", "register", "start"}, events)
-	assert.Equal(t, 1, result.Build.RequiredTestCount)
-	assert.Equal(t, genhighbay.TeamKindReady, result.Team.Kind())
 	assignment, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
 	require.NoError(t, err)
-	assert.Equal(t, []string{"open", "register", "start", "open", "prepare"}, events)
-	assert.Equal(t, record.designSource, assignment.DesignSource)
+	assert.True(t, prepared)
+	assert.Equal(t, saved.DesignSource, assignment.DesignSource)
 	assert.Equal(t, copy.folder, assignment.WorkingFolder)
 }
 
@@ -110,7 +60,7 @@ func TestStartBuildKeepsPostSaveOutcomes(t *testing.T) {
 	for _, scenario := range []string{"author", "operational", "reported during generation"} {
 		t.Run(scenario, func(t *testing.T) {
 			cp := newBuildControlPlane(t, Options{})
-			card := buildableChange(t, cp, "chg")
+			card := saveMarkingReadBuild(t, cp, buildableChange(t, cp, "chg"))
 			copy := &buildCopyFixture{folder: fixtureTestWriterFolder(t, cp)}
 			cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return copy, nil }
 			copy.prepare = func(context.Context, []designeval.StorySummary) error {
@@ -123,8 +73,7 @@ func TestStartBuildKeepsPostSaveOutcomes(t *testing.T) {
 				}
 				return &testwriter.AuthorError{Finding: testwriter.Finding{Kind: testwriter.FindingGeneration, Message: "The test design does not compile."}}
 			}
-			_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-			require.NoError(t, err)
+
 			assignment, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
 			require.NoError(t, err, "a preparation failure on the marking read never refuses the read")
 			saved := mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), "chg")
@@ -207,13 +156,11 @@ func TestAPreparationThatCouldNotRunSaysWhatFailed(t *testing.T) {
 			provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
 			t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
 			cp := newBuildControlPlane(t, Options{TracerProvider: provider})
-			card := buildableChange(t, cp, "chg")
+			saveMarkingReadBuild(t, cp, buildableChange(t, cp, "chg"))
 			copy := &buildCopyFixture{folder: fixtureTestWriterFolder(t, cp)}
 			cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return copy, nil }
 			copy.prepare = func(context.Context, []designeval.StorySummary) error { return tc.prepareErr }
 
-			_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-			require.NoError(t, err)
 			assignment, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
 			require.NoError(t, err, "a failed preparation never refuses the marking read")
 			failure, ok := assignment.Progress.Tests.AsCouldNotRun()
@@ -243,49 +190,39 @@ func TestAPreparationThatCouldNotRunSaysWhatFailed(t *testing.T) {
 	}
 }
 
-// TestStartBuildRefusalsReachTheHTTPConsumer exercises all seven ordinary named
-// errors, their status, actionable suffix, and the absence of saved/team effects.
+// TestStartBuildRefusalsReachTheHTTPConsumer exercises named preflight
+// errors through generated HTTP. Copy inspection refusals have their own test.
 func TestStartBuildRefusalsReachTheHTTPConsumer(t *testing.T) {
 	t.Parallel()
-	for _, name := range []string{"not_repository", "no_commit", "no_test_layout", "git_identity_missing", "copy_folder_in_use", "tests_branch_in_use", "working_copy_busy"} {
+	for _, name := range []string{"not_repository", "no_commit", "no_test_layout", "git_identity_missing", "working_copy_busy"} {
 		t.Run(name, func(t *testing.T) {
 			cp := newBuildControlPlane(t, Options{})
 			card := buildableChange(t, cp, "chg")
 			workspace, _, _ := cp.currentWorkspaceTarget()
 			step := ""
-			var branchMessage string
-			var openErr error
 			switch name {
-			case "not_repository":
-				openErr = testwriter.ErrNotRepository
-				step = "run git init in the project folder and commit its files, then try again"
-			case "no_commit":
-				openErr = testwriter.ErrNoCommit
-				step = "commit the project's files, then try again"
+			case "not_repository", "no_commit":
+				require.NoError(t, os.Rename(filepath.Join(workspace, ".git"), filepath.Join(t.TempDir(), "original.git")))
+				if name == "no_commit" {
+					productionBuildGit(t, workspace, "init", "--quiet")
+					step = "commit the project's files, then try again"
+				} else {
+					step = "run git init in the project folder and commit its files, then try again"
+				}
 			case "no_test_layout":
 				require.NoError(t, os.Remove(filepath.Join(workspace, scaffold.SuiteDir, "go.mod")))
 				step = "Store verification settings, then build again."
 			case "git_identity_missing":
 				cp.buildIdentityCheck = func(context.Context, string) error { return testwriter.ErrIdentityMissing }
 				step = "configure Git's name and address, then try again"
-			case "copy_folder_in_use":
-				openErr = fmt.Errorf("the project's %s entry is not Highbay's working copy (%s is not a folder): move it out of the project, then try again: %w",
-					testwriter.Folder, shquote.Quote(filepath.Join(workspace, testwriter.Folder)), testwriter.ErrFolderInUse)
-				step = "move it out of the project, then try again"
-			case "tests_branch_in_use":
-				openErr = fmt.Errorf("%w: %s has it checked out; switch that folder to another branch, then try again", testwriter.ErrBranchInUse, shquote.Quote(filepath.Join(workspace, "other working copy")))
-				branchMessage = openErr.Error()
-				step = "switch that folder to another branch, then try again"
 			case "working_copy_busy":
 				cp.workingCopyTurn <- struct{}{}
 				defer func() { <-cp.workingCopyTurn }()
 				step = "Start the build again when that has ended."
 			}
 			cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
-				if openErr == nil {
-					t.Fatal("a refused preflight opened the working copy")
-				}
-				return nil, openErr
+				t.Fatal("a refused preflight opened the working copy")
+				return nil, errors.New("unexpected copy")
 			}
 			server := httptest.NewServer(NewHTTPHandler(cp, func(*http.Request) (Principal, error) {
 				return Principal{ID: "alice@example.com", Kind: CallerUser}, nil
@@ -297,12 +234,6 @@ func TestStartBuildRefusalsReachTheHTTPConsumer(t *testing.T) {
 			require.NoError(t, json.Unmarshal([]byte(body), &refusal))
 			assert.Equal(t, name, refusal.Name)
 			assert.True(t, strings.HasSuffix(refusal.Message, step), refusal.Message)
-			if name == "copy_folder_in_use" {
-				assert.Contains(t, refusal.Message, shquote.Quote(filepath.Join(workspace, testwriter.Folder)))
-			}
-			if name == "tests_branch_in_use" {
-				assert.Equal(t, branchMessage, refusal.Message, "the library's recovery text is propagated unchanged")
-			}
 			assertNoBuildSaved(t, cp, "chg")
 			assert.Empty(t, cp.team.Service.(*teamServiceFixture).calls)
 		})
@@ -328,86 +259,75 @@ func TestStartBuildOwnerPrecedesTheTurn(t *testing.T) {
 // turns.
 func TestStartBuildStoredEvaluatorBypassesWriterPrerequisites(t *testing.T) {
 	t.Parallel()
-	f := &teamServiceFixture{}
-	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(),
-		Verification: &VerificationConfig{RunsDir: t.TempDir()},
-		Team:         &TeamBinding{Owner: "alice@example.com", Service: f},
+	repo, team, cp := newStudioBuildHarness(t, func(opts *Options) {
+		opts.Verification = &VerificationConfig{RunsDir: t.TempDir()}
+		if opts.BuildCacheDir == "" {
+			opts.BuildCacheDir = t.TempDir()
+		}
 	})
-	card := buildableChange(t, cp, "chg")
-	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
-		t.Error("stored evaluator opened a writer copy")
-		return nil, testwriter.ErrNotRepository
-	}
-	f.register = func(_ context.Context, folders BuildFolders) error {
-		workspace, _, _ := cp.currentWorkspaceTarget()
-		assert.Equal(t, BuilderOnly{BuilderFolder: filepath.Join(workspace, testwriter.BuilderRole.Folder)}, folders)
-		return nil
-	}
+	card := confirmTwoServiceBuild(t, cp, repo, "chg")
+	user := asCaller(studioOwner, CallerUser)
+	payload := &genhighbay.StartBuildPayload{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision}
+	// An invalid test-writer copy must neither be inspected nor replaced.
+	writerFolder := filepath.Join(repo, testwriter.TestsRole.Folder)
+	require.NoError(t, os.WriteFile(writerFolder, []byte("keep this file"), 0o600))
 	cp.buildIdentityCheck = func(context.Context, string) error {
 		return testwriter.ErrIdentityMissing
 	}
-	_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
+	_, err := cp.StartBuild(user, payload)
 	assertRefused(t, err, "git_identity_missing")
 	assertNoBuildSaved(t, cp, "chg")
 	cp.buildIdentityCheck = func(context.Context, string) error { return nil }
 
 	cp.builderCopyTurn <- struct{}{}
-	_, err = cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
+	_, err = cp.StartBuild(user, payload)
 	assertRefused(t, err, "working_copy_busy")
 	assert.ErrorContains(t, err, "builder is reading its assignment")
 	assertNoBuildSaved(t, cp, "chg")
 	<-cp.builderCopyTurn
 
 	cp.workingCopyTurn <- struct{}{}
-	_, err = cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
+	_, err = cp.StartBuild(user, payload)
 	assertRefused(t, err, "working_copy_busy")
 	assert.NotContains(t, err.Error(), "test check")
 	assertNoBuildSaved(t, cp, "chg")
 	<-cp.workingCopyTurn
-	result, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
+	result, err := cp.StartBuild(user, payload)
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.TestsKindNotUsed, result.Build.TestWriter.Tests.Kind())
-	assert.Equal(t, []string{"register", "start"}, f.calls)
+	folders, ok := team.lastRegisteredFolders().(SliceBuilders)
+	require.True(t, ok)
+	require.Len(t, folders.Builders, 1)
+	assert.Empty(t, folders.TestWriterFolder)
+	assert.Equal(t, testwriter.SliceBranch(1, "alpha"),
+		productionBuildGit(t, folders.Builders[0].Folder, "symbolic-ref", "--short", "HEAD"))
+	assert.Equal(t, buildRolesBuilderOnly, mustOpenBuildFile(t, cp).Roles)
+	content, err := os.ReadFile(writerFolder)
+	require.NoError(t, err)
+	assert.Equal(t, "keep this file", string(content))
 }
 
-// TestStartBuildTeamWarningsKeepTheSavedBuild checks that a team that cannot
-// become ready after registration leaves the build saved, and that the
-// owner's typed cause selects the step start_build returns.
+// TestStartBuildTeamWarningsKeepTheSavedBuild checks that a team failure
+// after registration leaves the saved build and returns its recovery step.
 func TestStartBuildTeamWarningsKeepTheSavedBuild(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct {
-		name string
-		err  error
-		// step is the exact step expected, or empty when only the kind matters.
-		step string
-	}{
-		{name: "unavailable", err: genhighbay.MakeTeamUnavailable(errors.New("fixture unavailable"))},
-		{
-			name: "unavailable herdr-core",
-			err:  genhighbay.MakeTeamUnavailable(&genproject.TeamUnavailable{Name: "team_unavailable", Cause: "hc"}),
-			step: buildTeamStep("hc"),
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			f := &teamServiceFixture{start: func(context.Context) (*genhighbay.ProjectTeam, error) { return nil, tc.err }}
-			cp := newBuildControlPlane(t, Options{Team: &TeamBinding{Owner: "alice@example.com", Service: f}})
-			card := buildableChange(t, cp, "chg")
-			result, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-			require.NoError(t, err)
-			unavailable, ok := result.Team.AsUnavailable()
-			require.True(t, ok, "the team outcome is %s", result.Team.Kind())
-			if tc.step != "" {
-				assert.Equal(t, tc.step, string(unavailable.Step))
-			}
-			assert.Equal(t, []string{"register", "start"}, f.calls)
-			assert.Equal(t, result.Build, mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), "chg"))
-			assert.NotContains(t, string(readBuildFile(t, cp, "chg")), string(unavailable.Step),
-				"the team's failure is answered, never saved with the build")
-		})
+	repo, team, cp := newStudioBuildHarness(t)
+	card := confirmTwoServiceBuild(t, cp, repo, "chg")
+	team.start = func(context.Context) (*genhighbay.ProjectTeam, error) {
+		return nil, genhighbay.MakeTeamUnavailable(errors.New("fixture unavailable"))
 	}
+	user := asCaller(studioOwner, CallerUser)
+	result, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision})
+	require.NoError(t, err)
+	unavailable, ok := result.Team.AsUnavailable()
+	require.True(t, ok, "the team outcome is %s", result.Team.Kind())
+	assert.NotEmpty(t, unavailable.Step)
+	assert.Equal(t, result.Build, mustStartedBuild(t, cp, user, card.ChangeID))
+	assert.NotContains(t, string(readBuildFile(t, cp, card.ChangeID)), string(unavailable.Step),
+		"the team's failure is answered, never saved with the build")
 }
 
-// TestStartBuildOwnsItsAcceptedLifetime drives the real start and marking read
+// TestStartBuildOwnsItsAcceptedLifetime drives the marking read of a saved build
 // while the client disconnects or the server stops after saving. Close drains
 // accepted preparation before stores close; reopening proves the interrupted
 // verdict and role mode persisted.
@@ -417,7 +337,7 @@ func TestStartBuildOwnsItsAcceptedLifetime(t *testing.T) {
 		t.Run(fmt.Sprint("server_stop=", stopServer), func(t *testing.T) {
 			cards := t.TempDir()
 			cp := newBuildControlPlane(t, Options{CardsDir: cards})
-			card := buildableChange(t, cp, "chg")
+			saveMarkingReadBuild(t, cp, buildableChange(t, cp, "chg"))
 			entered := make(chan context.Context, 1)
 			release := make(chan struct{})
 			copy := &buildCopyFixture{folder: fixtureTestWriterFolder(t, cp), prepare: func(ctx context.Context, _ []designeval.StorySummary) error {
@@ -432,9 +352,6 @@ func TestStartBuildOwnsItsAcceptedLifetime(t *testing.T) {
 				}
 			}}
 			cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return copy, nil }
-			started, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-			require.NoError(t, err)
-			assert.Equal(t, genhighbay.TeamKindReady, started.Team.Kind())
 
 			request, disconnect := context.WithCancel(asCaller("alice@example.com", CallerTestWriter))
 			defer disconnect()
@@ -491,7 +408,7 @@ func TestStartBuildDeadlineBoundaries(t *testing.T) {
 					assert.Equal(t, 5*time.Minute, limit)
 					return context.WithTimeout(ctx, limit)
 				}
-				card := buildableChange(t, cp, "chg")
+				saveMarkingReadBuild(t, cp, buildableChange(t, cp, "chg"))
 				copy := &buildCopyFixture{folder: fixtureTestWriterFolder(t, cp)}
 				cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return copy, nil }
 				copy.prepare = func(ctx context.Context, _ []designeval.StorySummary) error {
@@ -504,9 +421,7 @@ func TestStartBuildDeadlineBoundaries(t *testing.T) {
 					}
 					return nil
 				}
-				_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-				require.NoError(t, err)
-				assert.Equal(t, []string{"register", "start"}, cp.team.Service.(*teamServiceFixture).calls)
+
 				assignment, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
 				require.NoError(t, err)
 				want := genhighbay.TestsKindCouldNotRun

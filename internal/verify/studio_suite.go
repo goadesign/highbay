@@ -531,11 +531,11 @@ func (r *runner) prepareWrittenStudioSuite(
 		return "", stageError(StageCheckout, "Cleaning raw suite staging directories failed.", err)
 	}
 
-	baseToolchain, err := r.prepareGoBuild(ctx, "suite-base", stagedParentDir, p.WorkDir, "off", nil)
+	baseToolchain, err := r.prepareBuild(ctx, "suite-base", stagedParentDir, p.WorkDir)
 	if err != nil {
 		return "", stageError(StageBuild, summarySuiteBuild, err)
 	}
-	suiteToolchain, err := r.prepareGoBuild(ctx, "suite", suiteModuleDir, p.WorkDir, "off", []string{p.SuiteCommand})
+	suiteToolchain, err := r.prepareBuild(ctx, "suite", suiteModuleDir, p.WorkDir)
 	if err != nil {
 		return "", stageError(StageBuild, summarySuiteBuild, err)
 	}

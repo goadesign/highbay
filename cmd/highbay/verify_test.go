@@ -260,7 +260,7 @@ func TestWriteVerifySummaryKeepsJSONOnStdoutAndHoldoutsHidden(t *testing.T) {
 		"-binary", "orders=./cmd/orders",
 		"-suite-repo", "/repos/suite",
 		"-suite-commit", strings.Repeat("2", 40),
-		"-suite-command", "./cmd/orders-evals",
+		"-suite-command", "./cmd/fixture-evals",
 		"-request-revision", "rev-1",
 		"-work-dir", "/private/work",
 		"-report-dir", "/private/reports",
@@ -387,26 +387,6 @@ func TestRunPrintsHelpAndDispatchesCommands(t *testing.T) {
 			}
 		})
 	}
-}
-
-func captureStderr(t *testing.T, fn func()) string {
-	t.Helper()
-	r, w, err := os.Pipe()
-	require.NoError(t, err)
-	t.Cleanup(func() {
-		_ = r.Close()
-		_ = w.Close()
-	})
-	saved := os.Stderr
-	os.Stderr = w
-	func() {
-		defer func() { os.Stderr = saved }()
-		fn()
-	}()
-	require.NoError(t, w.Close())
-	out, err := io.ReadAll(r)
-	require.NoError(t, err)
-	return string(out)
 }
 
 // without returns a copy of args with every occurrence of the flag named name

@@ -250,11 +250,9 @@ func (c *ControlPlane) verificationPlan(
 	c.mu.RLock()
 	selection, err := c.testsChoice(principal, changeID, revision)
 	c.mu.RUnlock()
-	studioBase := ""
-	if selection.build.StudioBuild {
-		studioBase = selection.build.testsBaseCommit()
-	}
-	cfg, err := c.verificationPlanForTests(ctx, candidateCommit, revision, selection.commit, studioBase, err)
+	cfg, err := c.verificationPlanForTests(
+		ctx, candidateCommit, revision, selection.commit, selection.build.testsBaseCommit(), err,
+	)
 	if err != nil {
 		return VerificationConfig{}, nil, err
 	}
@@ -394,13 +392,13 @@ func checkCandidateDesign(
 }
 
 // candidateDesignRefusal names differing candidate files and the builder's
-// existing generation recovery without exposing raw parser/read diagnostics.
+// recovery step without exposing raw parser or read diagnostics.
 func candidateDesignRefusal(candidate string, files []string) error {
 	names := make([]string, len(files))
 	for i, file := range files {
 		names[i] = testwriter.ShownName(file)
 	}
-	return genhighbay.MakeConflict(fmt.Errorf("candidate commit %s differs from this build's agreed design in %s: call generate_code, commit the agreed design, and call verify_change again", candidate, strings.Join(names, ", ")))
+	return genhighbay.MakeConflict(fmt.Errorf("candidate commit %s differs from this build's agreed design in %s. Restore the design the user agreed to, commit it, and call verify_change again. If that design is unavailable, ask the user to build a refreshed revision", candidate, strings.Join(names, ", ")))
 }
 
 // candidateBuildRefusal gives the builder the branch and working-copy repair
@@ -603,7 +601,7 @@ func (c *ControlPlane) starterPlanAt(ctx context.Context, candidateCommit, tests
 			return verify.Plan{}, &layoutRefusal{reason: refusedMissingTests, commit: testsCommit, actor: testsActor}
 		}
 	}
-	if studioBaseCommit != "" {
+	if studioBaseCommit != candidateCommit && studioBaseCommit != testsCommit {
 		exists, err := commitExists(ctx, repoRoot, studioBaseCommit)
 		if err != nil {
 			return verify.Plan{}, err
@@ -617,28 +615,17 @@ func (c *ControlPlane) starterPlanAt(ctx context.Context, candidateCommit, tests
 	// "services/shop" and "services/shop/eval" for one nested in it.
 	candidateModule := path.Clean("./" + prefix)
 	testModule := path.Join(candidateModule, scaffold.SuiteDir)
-	candidate, err := starterLayoutAt(ctx, repoRoot, candidateCommit, candidateModule, testModule, builderActs)
+	if _, err := starterLayoutAt(ctx, repoRoot, candidateCommit, candidateModule, testModule, builderActs); err != nil {
+		return verify.Plan{}, err
+	}
+	binaries, err := studioServiceBinariesAt(ctx, repoRoot, prefix, studioBaseCommit)
 	if err != nil {
 		return verify.Plan{}, err
 	}
-	var binaries map[string]string
-	if studioBaseCommit != "" {
-		binaries, err = studioServiceBinariesAt(ctx, repoRoot, prefix, studioBaseCommit)
-		if err != nil {
+	for _, svc := range slices.Sorted(maps.Keys(binaries)) {
+		if err := requireLayoutTree(ctx, repoRoot, candidateCommit, path.Join(candidateModule, binaries[svc]), builderActs); err != nil {
 			return verify.Plan{}, err
 		}
-		for _, svc := range slices.Sorted(maps.Keys(binaries)) {
-			if err := requireLayoutTree(ctx, repoRoot, candidateCommit, path.Join(candidateModule, binaries[svc]), builderActs); err != nil {
-				return verify.Plan{}, err
-			}
-		}
-	} else {
-		// A build recorded before Studio uses the command from its saved layout.
-		command := "./cmd/" + candidate.Service
-		if err := requireLayoutTree(ctx, repoRoot, candidateCommit, path.Join(candidateModule, command), builderActs); err != nil {
-			return verify.Plan{}, err
-		}
-		binaries = map[string]string{candidate.Service: command}
 	}
 	tests, err := starterLayoutAt(ctx, repoRoot, testsCommit, candidateModule, testModule, testsActor)
 	if err != nil {

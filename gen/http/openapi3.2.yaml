@@ -42,7 +42,6 @@ paths:
                                         - Ut sint illum dolorem omnis.
                                         - Dignissimos iste.
                                         - Minus ex rem.
-                                      gowork_off: false
                                       in_force: false
                                       read: true
                                       request_revision: Qui debitis libero suscipit.
@@ -61,7 +60,6 @@ paths:
                                         - Ut sint illum dolorem omnis.
                                         - Dignissimos iste.
                                         - Minus ex rem.
-                                      gowork_off: false
                                       in_force: false
                                       read: true
                                       request_revision: Qui debitis libero suscipit.
@@ -80,7 +78,6 @@ paths:
                                         - Ut sint illum dolorem omnis.
                                         - Dignissimos iste.
                                         - Minus ex rem.
-                                      gowork_off: false
                                       in_force: false
                                       read: true
                                       request_revision: Qui debitis libero suscipit.
@@ -214,7 +211,6 @@ paths:
                                         - Ut sint illum dolorem omnis.
                                         - Dignissimos iste.
                                         - Minus ex rem.
-                                      gowork_off: false
                                       in_force: false
                                       read: true
                                       request_revision: Qui debitis libero suscipit.
@@ -233,7 +229,6 @@ paths:
                                         - Ut sint illum dolorem omnis.
                                         - Dignissimos iste.
                                         - Minus ex rem.
-                                      gowork_off: false
                                       in_force: false
                                       read: true
                                       request_revision: Qui debitis libero suscipit.
@@ -252,7 +247,6 @@ paths:
                                         - Ut sint illum dolorem omnis.
                                         - Dignissimos iste.
                                         - Minus ex rem.
-                                      gowork_off: false
                                       in_force: false
                                       read: true
                                       request_revision: Qui debitis libero suscipit.
@@ -311,7 +305,6 @@ paths:
                                     - Et et dolores et.
                                     - Ea rerum accusamus nesciunt ea aut.
                                     - Culpa soluta.
-                                gowork_off: false
                                 in_force: false
                                 read: false
                                 request_revision: Et ad ipsa aut quod in.
@@ -5058,7 +5051,7 @@ paths:
             tags:
                 - highbay
             summary: start_build highbay
-            description: 'The user starts building a confirmed change at its agreed revision, the one in force, on the project owner''s bound team. A project has one open build. Building another change is refused with previous_change_open until the user has merged a passed run of the open build into the branch checked out in the project folder or dropped it with drop_build. Building the open build''s own change again keeps its number and base and replaces its assignments; while no verification of it has passed, replaces must name the open build the page showed, else unfinished_build_open; once that build is merged or dropped, building its change again starts a new build. Highbay first checks, without effects, merge or drop, a revision drafted before a drop, and the agreed design against the project''s commit; numbers a new build one more than any highbay/build-<n> or highbay/tests-<n> branch and the open build; and saves it with its base (and, on a System Studio build, synthesizes immutable base commit highbay/base-<n>-g0 with generated contracts and per-service slice assignments) by one rename. Then it makes missing working copies (1..4 .highbay-build / .highbay-build-1..4 slice copies on highbay/build-<n>-<service_key> or .highbay-build on highbay/build-<n>, plus .highbay-tests when a test writer is used, or .highbay-tests alone for Flow/Example-only Studio changes) and registers the active worker slots. Build moves no existing copy: each joins its branch when its worker first reads the assignment. A refused start saves nothing; after the save, a server stop leaves the build saved, and building again makes any missing copy and registers the roles. After the start''s turns are released, bringing the team up has its own 45-second limit. get_build reads the saved build without this start''s transient team outcome.'
+            description: Start a build of the confirmed change’s agreed revision. The project can have one open build. Merge a passed result or drop the open build before building another change. To rebuild the open change before any verification passes, supply replaces naming the build shown by get_build. Highbay checks the agreed draft against the project commit, generates contracts at highbay/base-<n>-g0, and saves the build and its assignments. It then makes missing copies and registers workers. Builders work on highbay/build-<n>-<service_key> branches. The Tester uses .highbay-tests for written tests. A change limited to Flows or Examples can have just a Tester. Existing copies join their assigned branch when the worker first reads the assignment. A refusal before saving leaves no build. If setup stops after saving, start the build again to finish setup. Read the saved result with get_build.
             operationId: highbay#start_build
             parameters:
                 - name: change_id
@@ -29213,7 +29206,7 @@ paths:
             tags:
                 - highbay
             summary: check_project highbay
-            description: Copy the builder's working folder's live files (or, on a clean committed Studio service slice, export the slice commit at its base_generation) into a protected per-operation copy and run go test in a Linux container with no network (scoped to services/<service_key>/... and importguard on a Studio slice, or ./... otherwise, leaving out the starter test module when no stored verification settings exist). Nothing in the working folder changes. On a clean Studio slice commit that passes, Highbay records the verified slice, assigns the next queued slice if any, and assembles highbay/build-<n> once every slice is checked. Returns passed and a bounded message; read the full output with read_check_output.
+            description: Check the builder’s assigned working copy in a per-operation copy using Go modules with GOWORK=off and a Linux container with no network. A Studio slice runs tests under services/<service_key>/ and validates service imports. Highbay records a passing check of the clean slice commit at the current build base, assigns any next queued slice, and assembles highbay/build-<n> when all slices are checked. The returned result includes passed and a bounded message. Read the full output with read_check_output.
             operationId: highbay#check_project
             responses:
                 "200":
@@ -29423,7 +29416,7 @@ paths:
             tags:
                 - highbay
             summary: update_dependencies highbay
-            description: Resolve Go dependencies in a protected copy of the builder's working folder inside Linux containers. For a Studio service slice, add root requirements and checksums, validate them against the agreed design, and record them in the shared base before moving a clean working copy. For other modules, run go mod tidy and write changed manifests through verified handles. Without stored verification settings, leave out the starter test module that belongs to the test writer. Refuses as generate_code does when the build or assignment is unavailable or the copy is off its branch.
+            description: Resolve Go dependencies in a protected copy using GOWORK=off in a Linux container. Highbay validates changes to a Studio service slice’s root go.mod and go.sum against the agreed design, records them in the build base, and advances a clean working copy. Other assigned modules use go mod tidy and write changed module manifests back. When the test writer owns eval/, the Builder’s operation skips it.
             operationId: highbay#update_dependencies
             responses:
                 "200":
@@ -29655,17 +29648,16 @@ paths:
             tags:
                 - highbay
             summary: generate_code highbay
-            description: 'Write the open build''s agreed design into the builder''s working folder and regenerate its code. On a System Studio slice build, contracts under gen/ and services/<service_key>/ are pre-generated onto highbay/base-<n>-g<k> when the build starts, target candidate refreshes only generated external-client mocks under services/<service_key>/clients/<ext>/mocks/mock_gen.go, and target eval is refused with unprocessable. On a single-package build, Highbay replaces, creates or removes the Go files under the builder''s design/ so that design/ holds exactly the build''s design source (never a test file or testdata; a linked design/ is refused), then compares each module the design imports with the go.mod the revision was made from: when the builder''s go.mod lacks a module or requires an older version, the call names go get <module>@<version> and go mod tidy, prefixed GOWORK=off when the assignment''s gowork_off is true, writes design/ and generates nothing until they are run. A differing replace directive for a module the design imports is also named, including the saved replacement line or the fact that none was saved, so the builder corrects go.mod before calling again. Otherwise it compiles and runs the design as an ordinary process with the user''s file and network access and atomically replaces gen/, preserving top-level user files and leaving go.mod and go.sum unchanged. With target eval on a single-package build, it regenerates the working folder''s eval/ module from its own design. Return the written paths and warnings; a warning after gen/ publication still means generation succeeded. It compiles the design only; it does not build the application or run tests.'
+            description: Read the calling builder's assigned service slice and refresh its generated external-client mocks. Highbay reads the external-client inventory and Go module manifests from the build base, then writes the mock files from the working copy's client interfaces. It returns the files written and any publication warnings.
             operationId: highbay#generate_code
             requestBody:
-                description: Request body for generate_code.
+                description: Refreshes the external-client mocks for the calling builder's assigned service slice.
                 required: true
                 content:
                     application/json:
                         schema:
                             $ref: '#/components/schemas/GenerateCodePayload'
-                        example:
-                            target: eval
+                        example: {}
             responses:
                 "200":
                     description: OK response.
@@ -29677,7 +29669,6 @@ paths:
                                 files_written:
                                     - Modi at est harum odio repellendus illo.
                                     - Alias et fugit porro blanditiis dolores minus.
-                                target: candidate
                                 warnings:
                                     - Maxime sit.
                                     - Rerum tempore debitis ex harum.
@@ -29707,7 +29698,7 @@ paths:
 
                         working_folder_missing: Your working folder is missing; ask the user to build this change again on the views page.
 
-                        conflict: The open build is for a revision that is no longer the change's revision in force, or all Studio service slices assigned to this Builder slot are already verified.
+                        conflict: The open build is for an earlier agreed revision or the caller has no active service slice at the current build base.
                     content:
                         application/json:
                             schema:
@@ -29768,31 +29759,18 @@ paths:
                                         temporary: false
                                         timeout: false
                 "422":
-                    description: |-
-                        missing_modules: The builder's go.mod lacks a module the agreed design imports, requires an older version than the revision was made with, or has a differing replace directive. design/ was written and gen/ was not; the message names each required go get, go mod tidy or replacement correction in the working folder.
-
-                        unprocessable: The selected module of the working folder is absent, replaced, or invalid, or target eval was requested on a System Studio slice build; correct its files or target and call again.
+                    description: 'unprocessable: The assigned working copy or one of its external-client interfaces cannot be read or used to generate a mock.'
                     content:
                         application/vnd.goa.error:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                            examples:
-                                missing_modules:
-                                    value:
-                                        fault: false
-                                        id: 123abc
-                                        message: parameter 'p' must be an integer
-                                        name: missing_modules
-                                        temporary: false
-                                        timeout: false
-                                unprocessable:
-                                    value:
-                                        fault: false
-                                        id: 123abc
-                                        message: parameter 'p' must be an integer
-                                        name: unprocessable
-                                        temporary: false
-                                        timeout: false
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
     /workspace/init:
         post:
             tags:
@@ -32317,10 +32295,6 @@ components:
                         - Ut sint illum dolorem omnis.
                         - Dignissimos iste.
                         - Minus ex rem.
-                gowork_off:
-                    type: boolean
-                    description: 'True when no go.work lies in working_folder or in a folder between it and the working copy''s root: run every go command there as GOWORK=off go …, so a go.work of the project folder around your copy does not take it over.'
-                    example: false
                 in_force:
                     type: boolean
                     description: True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; verify_change refuses this earlier revision, and the assignment stays as it is until the user builds again.
@@ -32414,7 +32388,6 @@ components:
                     - Ut sint illum dolorem omnis.
                     - Dignissimos iste.
                     - Minus ex rem.
-                gowork_off: false
                 in_force: false
                 read: true
                 request_revision: Qui debitis libero suscipit.
@@ -32432,7 +32405,6 @@ components:
                 - in_force
                 - read
                 - working_folder
-                - gowork_off
                 - written_tests
         BuilderAssignmentList:
             type: object
@@ -32450,7 +32422,6 @@ components:
                             - Ut sint illum dolorem omnis.
                             - Dignissimos iste.
                             - Minus ex rem.
-                          gowork_off: false
                           in_force: false
                           read: true
                           request_revision: Qui debitis libero suscipit.
@@ -32469,7 +32440,6 @@ components:
                             - Ut sint illum dolorem omnis.
                             - Dignissimos iste.
                             - Minus ex rem.
-                          gowork_off: false
                           in_force: false
                           read: true
                           request_revision: Qui debitis libero suscipit.
@@ -32488,7 +32458,6 @@ components:
                             - Ut sint illum dolorem omnis.
                             - Dignissimos iste.
                             - Minus ex rem.
-                          gowork_off: false
                           in_force: false
                           read: true
                           request_revision: Qui debitis libero suscipit.
@@ -32510,7 +32479,6 @@ components:
                         - Ut sint illum dolorem omnis.
                         - Dignissimos iste.
                         - Minus ex rem.
-                      gowork_off: false
                       in_force: false
                       read: true
                       request_revision: Qui debitis libero suscipit.
@@ -32529,7 +32497,6 @@ components:
                         - Ut sint illum dolorem omnis.
                         - Dignissimos iste.
                         - Minus ex rem.
-                      gowork_off: false
                       in_force: false
                       read: true
                       request_revision: Qui debitis libero suscipit.
@@ -32548,7 +32515,6 @@ components:
                         - Ut sint illum dolorem omnis.
                         - Dignissimos iste.
                         - Minus ex rem.
-                      gowork_off: false
                       in_force: false
                       read: true
                       request_revision: Qui debitis libero suscipit.
@@ -32578,7 +32544,6 @@ components:
                             - Ut sint illum dolorem omnis.
                             - Dignissimos iste.
                             - Minus ex rem.
-                          gowork_off: false
                           in_force: false
                           read: true
                           request_revision: Qui debitis libero suscipit.
@@ -32597,7 +32562,6 @@ components:
                             - Ut sint illum dolorem omnis.
                             - Dignissimos iste.
                             - Minus ex rem.
-                          gowork_off: false
                           in_force: false
                           read: true
                           request_revision: Qui debitis libero suscipit.
@@ -32616,7 +32580,6 @@ components:
                             - Ut sint illum dolorem omnis.
                             - Dignissimos iste.
                             - Minus ex rem.
-                          gowork_off: false
                           in_force: false
                           read: true
                           request_revision: Qui debitis libero suscipit.
@@ -32642,7 +32605,6 @@ components:
                         - Ut sint illum dolorem omnis.
                         - Dignissimos iste.
                         - Minus ex rem.
-                      gowork_off: false
                       in_force: false
                       read: true
                       request_revision: Qui debitis libero suscipit.
@@ -32661,7 +32623,6 @@ components:
                         - Ut sint illum dolorem omnis.
                         - Dignissimos iste.
                         - Minus ex rem.
-                      gowork_off: false
                       in_force: false
                       read: true
                       request_revision: Qui debitis libero suscipit.
@@ -32680,7 +32641,6 @@ components:
                         - Ut sint illum dolorem omnis.
                         - Dignissimos iste.
                         - Minus ex rem.
-                      gowork_off: false
                       in_force: false
                       read: true
                       request_revision: Qui debitis libero suscipit.
@@ -37588,7 +37548,7 @@ components:
                     example: Repellat autem incidunt maxime et explicabo et.
                 build_branch:
                     type: string
-                    description: The build's own branch, highbay/build-<n> or highbay/tests-<n>; absent before the copy joined the build.
+                    description: The worker's branch, highbay/build-<n>-<service_key> or highbay/tests-<n>. Absent until the copy joins the build.
                     example: Sit quidem.
                 message:
                     type: string
@@ -38121,17 +38081,8 @@ components:
                 - link
         GenerateCodePayload:
             type: object
-            properties:
-                target:
-                    type: string
-                    description: 'Module to regenerate: candidate (the application, the default when omitted) or eval (the test module).'
-                    example: eval
-                    enum:
-                        - candidate
-                        - eval
-            description: Request body for generate_code.
-            example:
-                target: eval
+            description: Refreshes the external-client mocks for the calling builder's assigned service slice.
+            example: {}
         GenerateCodeResult:
             type: object
             properties:
@@ -38140,39 +38091,30 @@ components:
                     items:
                         type: string
                         example: Modi at est harum odio repellendus illo.
-                    description: Sorted paths relative to the selected module that were written, including AGENTS_QUICKSTART.md when produced and written successfully.
+                    description: Sorted mock paths relative to the working folder.
                     example:
                         - Modi at est harum odio repellendus illo.
                         - Alias et fugit porro blanditiis dolores minus.
-                target:
-                    type: string
-                    description: Module that received the generated files.
-                    example: candidate
-                    enum:
-                        - candidate
-                        - eval
                 warnings:
                     type: array
                     items:
                         type: string
                         example: Maxime sit.
-                    description: Problems that did not prevent gen/ publication, such as incomplete cleanup or a guide that could not be written.
+                    description: Publication warnings that do not prevent using the generated mocks.
                     example:
                         - Maxime sit.
                         - Rerum tempore debitis ex harum.
                         - Dolores rerum voluptatibus iure consequatur qui qui.
-            description: Generated files written in the selected local module and warnings about auxiliary work. Generation compiles the design only; it does not build the application or run tests.
+            description: The files Highbay wrote for the assigned service and any warnings from publication.
             example:
                 files_written:
                     - Modi at est harum odio repellendus illo.
                     - Alias et fugit porro blanditiis dolores minus.
-                target: candidate
                 warnings:
                     - Maxime sit.
                     - Rerum tempore debitis ex harum.
                     - Dolores rerum voluptatibus iure consequatur qui qui.
             required:
-                - target
                 - files_written
                 - warnings
         HandOverModelSettingsPayload:
@@ -57192,7 +57134,7 @@ components:
                     items:
                         type: string
                         example: Et minima ex ut inventore.
-                    description: Working-folder-relative go.mod, go.sum and go.work.sum files whose bytes changed and were written.
+                    description: Working-folder-relative go.mod and go.sum files whose bytes changed and were written.
                     example:
                         - Et minima ex ut inventore.
                         - Dolorem voluptatem reprehenderit pariatur expedita quam velit.

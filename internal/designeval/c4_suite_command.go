@@ -10,6 +10,9 @@ import (
 	"goa.design/goa/v3/codegen"
 )
 
+// suiteCommandEnvironment identifies the generated evaluator's dependency profile.
+const suiteCommandEnvironment = "scripted-model"
+
 // c4SuiteCommandSource is rendered only for a suite whose base declares a
 // C4 topology. The --describe path constructs no runtime process.
 const c4SuiteCommandSource = `// environment names the profile exercised by the scenarios.
@@ -61,6 +64,21 @@ func startLive(ctx context.Context, pinned map[string]candidate.Artifact, key st
 	live, err := harness.StartLive(ctx, key{{ if or .Agents .LiveOptions }}, options{{ end }}{{ if .Agents }}, address{{ end }})
 	if err != nil { return suite.LiveTarget{}, errors.Join(err, harness.Close()) }
 	return live, nil
+}
+`
+
+// liveProviderSource constructs the selected live-model provider for the evaluator.
+const liveProviderSource = `
+// liveProvider builds the selected provider from its inherited API key.
+func liveProvider(providerName, modelName string, getenv func(string) string) (model.Provider, error) {
+	switch providerName {
+	case "anthropic":
+		return anthropic.NewProviderFromAPIKey(getenv("ANTHROPIC_API_KEY"), modelName)
+	case "openai":
+		return openai.NewProviderFromAPIKey(getenv("OPENAI_API_KEY"), modelName)
+	default:
+		return nil, fmt.Errorf("unsupported model provider %q for the live target", providerName)
+	}
 }
 `
 

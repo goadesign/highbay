@@ -67,53 +67,34 @@ var (
 )
 
 // populateStudioSnapshotChanges fills ComparedWith, BaseCommit, and Changes on
-// res from stored evaluations and design sources without invoking the compiler.
+// res from the pre-selected baseline evaluation and design source without invoking the compiler.
 func populateStudioSnapshotChanges(
 	res *genhighbay.StudioSnapshotResult,
-	record storedChangeCard,
 	targetRev storedRevision,
+	comparedWith, baseCommit string,
+	baseEval *designeval.SystemEvaluation,
+	baseDesignSource string,
 ) error {
-	if targetRev.systemEval == nil {
+	if targetRev.systemEval == nil || baseEval == nil {
 		return nil
 	}
-	if record.proposed != nil &&
-		targetRev.card.RequestRevision == record.proposed.card.RequestRevision &&
-		record.card.Status == StatusConfirmed &&
-		record.systemEval != nil {
-		baseDocs, err := studioDocsForEvalOrSource(record.systemEval, record.designSource)
+	switch comparedWith {
+	case "confirmed_revision":
+		baseDocs, err := studioDocsForEvalOrSource(baseEval, baseDesignSource)
 		if err != nil {
 			return err
 		}
 		res.ComparedWith = "confirmed_revision"
-		res.Changes = computeStudioChanges(record.systemEval, targetRev.systemEval, baseDocs, res.DesignDocs)
-		return nil
-	}
-
-	baseEval := targetRev.baselineEval
-	baseSrc := targetRev.baselineDesignSource
-	baseCommit := targetRev.baselineCommit
-	if baseEval == nil && record.baselineEval != nil {
-		baseEval = record.baselineEval
-		baseSrc = record.baselineDesignSource
-		baseCommit = record.baselineCommit
-	}
-	if baseCommit == "" {
-		if targetRev.madeFrom != nil && targetRev.madeFrom.Start.ProjectCommit != "" {
-			baseCommit = targetRev.madeFrom.Start.ProjectCommit
-		} else if record.madeFrom != nil && record.madeFrom.Start.ProjectCommit != "" {
-			baseCommit = record.madeFrom.Start.ProjectCommit
+		res.Changes = computeStudioChanges(baseEval, targetRev.systemEval, baseDocs, res.DesignDocs)
+	case "base_commit":
+		baseDocs, err := studioDocsForEvalOrSource(baseEval, baseDesignSource)
+		if err != nil {
+			return err
 		}
+		res.ComparedWith = "base_commit"
+		res.BaseCommit = &baseCommit
+		res.Changes = computeStudioChanges(baseEval, targetRev.systemEval, baseDocs, res.DesignDocs)
 	}
-	if baseEval == nil || !commitIDPattern.MatchString(baseCommit) {
-		return nil
-	}
-	baseDocs, err := studioDocsForEvalOrSource(baseEval, baseSrc)
-	if err != nil {
-		return err
-	}
-	res.ComparedWith = "base_commit"
-	res.BaseCommit = &baseCommit
-	res.Changes = computeStudioChanges(baseEval, targetRev.systemEval, baseDocs, res.DesignDocs)
 	return nil
 }
 
@@ -455,22 +436,42 @@ func collectStudioDiffEntries(
 }
 
 // serviceContractDiffFingerprint hashes sc together with its compiler-evaluated
-// Goa service, method, and Pulse payload declarations so payload/result field
-// type or validation edits mark the service and its C4 container changed.
+// Goa service, method, generated transport, and Pulse payload declarations so
+// payload/result schema or HTTP/gRPC/MCP transport edits mark the service and
+// its C4 container changed.
 func serviceContractDiffFingerprint(
 	sysEval *designeval.SystemEvaluation,
 	sc *genhighbay.StudioServiceContractItem,
 ) string {
 	decls := make(map[string]string)
 	if sysEval != nil && len(sysEval.Declarations) > 0 {
+		serviceKeys := make([]string, 0, len(sysEval.ServiceContracts)+1)
+		for _, item := range sysEval.ServiceContracts {
+			if item != nil && item.ServiceKey != "" {
+				serviceKeys = append(serviceKeys, item.ServiceKey)
+			}
+		}
+		serviceKeys = append(serviceKeys, sc.ServiceKey)
+		genPrefixes := designeval.GeneratedServicePrefixes(serviceKeys)[sc.ServiceKey]
+
 		prefix := "Service:" + sc.ServiceKey
 		if svcDecl := sysEval.Declarations[prefix]; svcDecl != "" {
 			decls[prefix] = svcDecl
 		}
 		methodPrefix := prefix + "/Method:"
 		for k, v := range sysEval.Declarations {
-			if strings.HasPrefix(k, methodPrefix) && v != "" {
+			if v == "" {
+				continue
+			}
+			if strings.HasPrefix(k, methodPrefix) {
 				decls[k] = v
+				continue
+			}
+			for _, genPrefix := range genPrefixes {
+				if strings.HasPrefix(k, genPrefix) {
+					decls[k] = v
+					break
+				}
 			}
 		}
 		streamsByKey := make(map[string]*genhighbay.StudioPulseStreamItem, len(sysEval.PulseStreams))

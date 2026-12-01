@@ -479,9 +479,8 @@ func (c *Client) InitProject(ctx context.Context, p *InitProjectPayload) (res *I
 //   - "assignment_unread" (type *goa.ServiceError): A build started after your last read of your assignment: stop your current work, then call get_builder_assignment for its change.
 //   - "copy_off_branch" (type *CopyOffBranch): Your working copy is not on the build's branch: the message states its branch, the build's branch and what is uncommitted, and the goal. Put your work there with git, commit it, and call again.
 //   - "working_folder_missing" (type *goa.ServiceError): Your working folder is missing; ask the user to build this change again on the views page.
-//   - "conflict" (type *goa.ServiceError): The open build is for a revision that is no longer the change's revision in force, or all Studio service slices assigned to this Builder slot are already verified.
-//   - "missing_modules" (type *goa.ServiceError): The builder's go.mod lacks a module the agreed design imports, requires an older version than the revision was made with, or has a differing replace directive. design/ was written and gen/ was not; the message names each required go get, go mod tidy or replacement correction in the working folder.
-//   - "unprocessable" (type *goa.ServiceError): The selected module of the working folder is absent, replaced, or invalid, or target eval was requested on a System Studio slice build; correct its files or target and call again.
+//   - "conflict" (type *goa.ServiceError): The open build is for an earlier agreed revision or the caller has no active service slice at the current build base.
+//   - "unprocessable" (type *goa.ServiceError): The assigned working copy or one of its external-client interfaces cannot be read or used to generate a mock.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) GenerateCode(ctx context.Context, p *GenerateCodePayload) (res *GenerateCodeResult, err error) {

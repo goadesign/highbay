@@ -382,19 +382,12 @@ type (
 	}
 	// GenerateCodePayload defines the JSON payload for the highbay.generate_code tool.
 	GenerateCodePayload = struct {
-		// Module to regenerate: candidate (the application, the default when omitted)
-		// or eval (the test module).
-		Target *string
 	}
 	// GenerateCodeResult defines the JSON result for the highbay.generate_code tool.
 	GenerateCodeResult = struct {
-		// Module that received the generated files.
-		Target string
-		// Sorted paths relative to the selected module that were written, including
-		// AGENTS_QUICKSTART.md when produced and written successfully.
+		// Sorted mock paths relative to the working folder.
 		FilesWritten []string
-		// Problems that did not prevent gen/ publication, such as incomplete cleanup
-		// or a guide that could not be written.
+		// Publication warnings that do not prevent using the generated mocks.
 		Warnings []string
 	}
 	// GetBuildPayload defines the JSON payload for the highbay.get_build tool.
@@ -450,10 +443,6 @@ type (
 		// working copy, on the build's branch. Run git and go there, never in the
 		// project folder.
 		WorkingFolder string
-		// True when no go.work lies in working_folder or in a folder between it and
-		// the working copy's root: run every go command there as GOWORK=off go …, so a
-		// go.work of the project folder around your copy does not take it over.
-		GoworkOff bool
 		// Service key under services/<service_key>/ owned by this slice assignment in
 		// a System Studio build; modify only non-generated files under
 		// services/<service_key>/ outside design/.
@@ -1341,8 +1330,8 @@ type (
 	UpdateDependenciesResult = struct {
 		// Operation identifier; pass it to read_check_output to read the full output.
 		OpID string
-		// Working-folder-relative go.mod, go.sum and go.work.sum files whose bytes
-		// changed and were written.
+		// Working-folder-relative go.mod and go.sum files whose bytes changed and were
+		// written.
 		FilesWritten []string
 		// At most 16 KiB: what was updated, and Go's message for any module that could
 		// not be.
@@ -1575,10 +1564,6 @@ type (
 		// working copy, on the build's branch. Run git and go there, never in the
 		// project folder.
 		WorkingFolder string
-		// True when no go.work lies in working_folder or in a folder between it and
-		// the working copy's root: run every go command there as GOWORK=off go …, so a
-		// go.work of the project folder around your copy does not take it over.
-		GoworkOff bool
 		// Service key under services/<service_key>/ owned by this slice assignment in
 		// a System Studio build; modify only non-generated files under
 		// services/<service_key>/ outside design/.

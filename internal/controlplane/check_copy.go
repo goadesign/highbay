@@ -28,9 +28,8 @@ type (
 		// modules are workspace-relative module directories, in lexical
 		// order, such as "." and "eval".
 		modules []string
-		// manifests maps a grant-relative slash path of each copied go.mod,
-		// go.sum, go.work and go.work.sum to the bytes read from the live
-		// file during the copy.
+		// manifests maps each copied go.mod and go.sum to the bytes read
+		// from its grant-relative path in the live tree.
 		manifests map[string][]byte
 		// skipped lists grant-relative paths of entries that are neither
 		// regular files, directories nor symlinks (sockets, devices), which a
@@ -221,7 +220,7 @@ func (c *grantCopier) copyFile(f *os.File, rel, target string, perm fs.FileMode)
 	var w io.Writer = out
 	var manifest *strings.Builder
 	switch path.Base(rel) {
-	case "go.mod", "go.sum", "go.work", "go.work.sum":
+	case "go.mod", "go.sum":
 		manifest = &strings.Builder{}
 		w = io.MultiWriter(out, manifest)
 	}

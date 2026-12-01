@@ -147,38 +147,21 @@ func (c *ControlPlane) ReviseChange(
 	revised.RequestRevision = rev
 
 	baselineCommit := latest.baselineCommit
-	baselineDesignSource := latest.baselineDesignSource
-	baselineEval := latest.baselineEval
+	baselineSource, baselineEval := latest.baselineDesignSource, latest.baselineEval
 	if baselineCommit == "" && baselineEval != nil && latest.madeFrom != nil {
 		baselineCommit = latest.madeFrom.Start.ProjectCommit
 	}
 	if p.StoryRefreshOpID != nil {
-		var startCommit string
-		if snapshot.madeFrom != nil {
-			startCommit = snapshot.madeFrom.Start.ProjectCommit
-		}
 		switch {
-		case snapshot.systemEval == nil || startCommit == "":
-			baselineCommit = ""
-			baselineDesignSource = ""
-			baselineEval = nil
-		case baselineEval != nil && baselineCommit == startCommit:
-			// Reuse already-evaluated baseline for unchanged starting commit.
-		default:
-			evalBase, srcBase, baseErr := c.evaluateProjectCommitBaseline(ctx, startCommit)
-			if baseErr != nil {
-				span.RecordError(baseErr)
-				span.SetStatus(codes.Error, "evaluate baseline commit for revised cp1 change card")
-				return nil, baseErr
-			}
-			if evalBase != nil {
-				baselineCommit = startCommit
-				baselineDesignSource = srcBase
-				baselineEval = evalBase
-			} else {
-				baselineCommit = ""
-				baselineDesignSource = ""
-				baselineEval = nil
+		case snapshot.systemEval == nil || snapshot.madeFrom == nil || snapshot.madeFrom.Start.ProjectCommit == "":
+			baselineCommit, baselineSource, baselineEval = "", "", nil
+		case snapshot.madeFrom.Start.ProjectCommit != baselineCommit:
+			baselineCommit = snapshot.madeFrom.Start.ProjectCommit
+			baselineEval, baselineSource, err = c.evaluateProjectCommitBaseline(ctx, baselineCommit)
+			if err != nil {
+				span.RecordError(err)
+				span.SetStatus(codes.Error, "evaluate baseline commit for cp1 revision")
+				return nil, err
 			}
 		}
 	}
@@ -195,7 +178,7 @@ func (c *ControlPlane) ReviseChange(
 		goMod:                snapshot.goMod,
 		madeFrom:             snapshot.madeFrom,
 		baselineCommit:       baselineCommit,
-		baselineDesignSource: baselineDesignSource,
+		baselineDesignSource: baselineSource,
 		baselineEval:         baselineEval,
 	}
 	saved, err := c.saveRevision(span, principal, p, next)
@@ -239,6 +222,11 @@ func (r storedChangeCard) latest() storedRevision {
 	if r.proposed != nil {
 		return *r.proposed
 	}
+	return r.revisionInForce()
+}
+
+// revisionInForce returns the complete saved revision without a waiting proposal.
+func (r storedChangeCard) revisionInForce() storedRevision {
 	return storedRevision{
 		card:                 r.card,
 		designSource:         r.designSource,

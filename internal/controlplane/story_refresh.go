@@ -291,22 +291,8 @@ func (c *ControlPlane) runStoryRefresh(
 	defer span.End()
 
 	started := time.Now()
-	useFourLayer := isFourLayerSystemSnapshot(files)
-
-	var (
-		res     designeval.Result
-		sysEval *designeval.SystemEvaluation
-		err     error
-	)
-	if useFourLayer {
-		authored, manifests := splitAuthoredAndManifests(files)
-		sysEval, err = c.evaluator.EvaluateSystem(spanCtx, authored, manifests)
-		if sysEval != nil {
-			res = sysEval.Result
-		}
-	} else {
-		res, err = c.evaluator.Evaluate(spanCtx, files)
-	}
+	authored, manifests := splitAuthoredAndManifests(files)
+	sysEval, err := c.evaluator.EvaluateSystem(spanCtx, authored, manifests)
 	durationMS := time.Since(started).Milliseconds()
 	frame := "frame_2"
 	if sysEval != nil && sysEval.ModelJSON == "" && len(sysEval.ServiceContracts) == 0 {
@@ -315,7 +301,6 @@ func (c *ControlPlane) runStoryRefresh(
 	span.SetAttributes(
 		attribute.String("highbay.refresh.frame", frame),
 		attribute.Int64("highbay.refresh.duration_ms", durationMS),
-		attribute.Bool("highbay.refresh.four_layer", useFourLayer),
 	)
 	timedOut := errors.Is(context.Cause(evalCtx), context.DeadlineExceeded) ||
 		errors.Is(err, context.DeadlineExceeded)
@@ -338,7 +323,7 @@ func (c *ControlPlane) runStoryRefresh(
 		op.diagnostic = storyRefreshDiagnostic(err, timeout, timedOut)
 		return
 	}
-	if sysEval != nil && sysEval.Outcome == designeval.OutcomeFailed {
+	if sysEval.Outcome == designeval.OutcomeFailed {
 		op.state = storyRefreshStateFailed
 		op.evalOutcome = designeval.OutcomeFailed
 		op.stories = nil
@@ -347,13 +332,10 @@ func (c *ControlPlane) runStoryRefresh(
 		return
 	}
 	op.state = storyRefreshStateSucceeded
-	if sysEval != nil {
-		op.evalOutcome = sysEval.Outcome
-		op.systemEval = sysEval
-		op.designDeps = maps.Clone(sysEval.DesignDeps)
-	} else {
-		op.evalOutcome = designeval.OutcomeSucceeded
-	}
+	op.evalOutcome = sysEval.Outcome
+	op.systemEval = sysEval
+	op.designDeps = maps.Clone(sysEval.DesignDeps)
+	res := sysEval.Result
 	op.stories = cloneStorySummaries(res.Stories)
 	op.architecture = &savedArchitecture{
 		DesignDigest: op.snapshotDigest, SystemName: res.SystemName,
@@ -424,30 +406,6 @@ func (c *ControlPlane) adoptStoryRefresh(
 		goMod:        op.goMod,
 		madeFrom:     cloneMadeFromSnapshot(op.madeFrom),
 	}, nil
-}
-
-// isFourLayerSystemSnapshot reports whether files declares 4-layer System Studio
-// artifacts (services/*/design, diagram/, docs/design/, design/stories/,
-// design/events.go, or causal Story/Pulse expressions).
-func isFourLayerSystemSnapshot(files map[string]string) bool {
-	for rel, content := range files {
-		switch {
-		case strings.HasPrefix(rel, "services/"),
-			strings.HasPrefix(rel, "diagram/"),
-			strings.HasPrefix(rel, "docs/"),
-			strings.HasPrefix(rel, "design/stories/"),
-			rel == "design/events.go":
-			return true
-		case strings.HasPrefix(rel, "design/") && strings.HasSuffix(rel, ".go"):
-			if strings.Contains(content, "story/pulse") ||
-				strings.Contains(content, "Area(") ||
-				strings.Contains(content, "Trigger(") ||
-				strings.Contains(content, "Decision(") {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // splitAuthoredAndManifests separates ReadDraft's combined snapshot into

@@ -371,7 +371,7 @@ func NewEvaluatorWithCache(tempParentDir, buildCacheDir string) (*Evaluator, err
 // names is read. Its dependencies are resolved only from its go.mod and
 // go.sum, and evaluation fails rather than use different versions (see
 // prepareHarnessModule). The evaluator program is then compiled with
-// candidate.Build, offline, and run with candidate.Run, each in its own
+// candidate.BuildModule, offline, and run with candidate.Run, each in its own
 // process group. The design's code runs as an ordinary process with the
 // user's file and network access.
 func (e *Evaluator) Evaluate(ctx context.Context, files map[string]string) (Result, error) {
@@ -414,7 +414,7 @@ func (e *Evaluator) Close() error {
 }
 
 // Summary returns a one-line count of what r declares, such as
-// `"orders": 3 container(s), 2 boundary edge(s), 1 agent policy(s), 4 tool contract(s)`.
+// `"incidents": 3 container(s), 2 boundary edge(s), 1 agent policy(s), 4 tool contract(s)`.
 // The system name is Go-quoted, so the line stays a single line whatever the
 // design names its system. `highbay preview` prints it to stderr, and
 // preview_architecture returns it as its banner.
@@ -447,8 +447,7 @@ func (e *stuckGroupError) Unwrap() error {
 
 // generate runs one generation in a temporary directory of its own, with
 // workDir as the build's TMPDIR and buildCacheDir as its package cache. It returns
-// generated files keyed by module-relative path. The program learns whether
-// the module has an acceptance package.
+// generated files keyed by module-relative path.
 func generate(
 	ctx context.Context, files map[string]string, workDir, buildCacheDir string,
 	resolveProtobuf func(context.Context) (string, error),
@@ -462,7 +461,7 @@ func generate(
 	_, err := runProgram(ctx, files, workDir, buildCacheDir,
 		func(loaded map[string]bool) map[string]string {
 			model := studioDiagram && loaded[harnessModelModule]
-			return generateProgram(HasAcceptancePackage(files), studioGeneration{
+			return generateProgram(studioGeneration{
 				model: model, clients: model && studioServices, pulse: loaded[harnessStoryModule],
 			})
 		},
@@ -566,7 +565,7 @@ func evaluateWithMatrix(
 // runProgram stages the module snapshot, compiles program (the main
 // package's files by name for the target's loaded module set, whose
 // {{DESIGN_IMPORT}} and {{GEN_IMPORT}} name the target's packages) with
-// candidate.Build against the target's own dependency versions, and runs it
+// candidate.BuildModule against the target's own dependency versions, and runs it
 // with candidate.Run, each in its own process group
 // (runInGroup). collect then reads the program's output from stateDir.
 // Everything happens in a temporary directory of its own, with workDir as the
@@ -679,7 +678,7 @@ func runProgram(
 	rawBin := filepath.Join(outDir, "designeval-bin")
 	buildLog := filepath.Join(tmpDir, "build.log")
 	phase = phaseCompile
-	if err := candidate.Build(ctx, candidate.BuildSpec{
+	if err := candidate.BuildModule(ctx, candidate.BuildSpec{
 		SourceDir:     buildDir,
 		ModuleDir:     buildDir,
 		Package:       ".",

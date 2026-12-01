@@ -427,22 +427,15 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	GenerateCodePayloadTransport struct {
-		// Module to regenerate: candidate (the application, the default when omitted)
-		// or eval (the test module).
-		Target *string `json:"target,omitempty"`
 	}
 	// GenerateCodeResultTransport is the internal JSON transport type for GenerateCodeResult.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	GenerateCodeResultTransport struct {
-		// Module that received the generated files.
-		Target *string `json:"target"`
-		// Sorted paths relative to the selected module that were written, including
-		// AGENTS_QUICKSTART.md when produced and written successfully.
+		// Sorted mock paths relative to the working folder.
 		FilesWritten []string `json:"files_written"`
-		// Problems that did not prevent gen/ publication, such as incomplete cleanup
-		// or a guide that could not be written.
+		// Publication warnings that do not prevent using the generated mocks.
 		Warnings []string `json:"warnings"`
 	}
 	// GetBuildPayloadTransport is the internal JSON transport type for GetBuildPayload.
@@ -510,10 +503,6 @@ type (
 		// working copy, on the build's branch. Run git and go there, never in the
 		// project folder.
 		WorkingFolder *string `json:"working_folder"`
-		// True when no go.work lies in working_folder or in a folder between it and
-		// the working copy's root: run every go command there as GOWORK=off go …, so a
-		// go.work of the project folder around your copy does not take it over.
-		GoworkOff *bool `json:"gowork_off"`
 		// Service key under services/<service_key>/ owned by this slice assignment in
 		// a System Studio build; modify only non-generated files under
 		// services/<service_key>/ outside design/.
@@ -1545,8 +1534,8 @@ type (
 	UpdateDependenciesResultTransport struct {
 		// Operation identifier; pass it to read_check_output to read the full output.
 		OpID *string `json:"op_id"`
-		// Working-folder-relative go.mod, go.sum and go.work.sum files whose bytes
-		// changed and were written.
+		// Working-folder-relative go.mod and go.sum files whose bytes changed and were
+		// written.
 		FilesWritten []string `json:"files_written"`
 		// At most 16 KiB: what was updated, and Go's message for any module that could
 		// not be.
@@ -1836,10 +1825,6 @@ type (
 		// working copy, on the build's branch. Run git and go there, never in the
 		// project folder.
 		WorkingFolder *string `json:"working_folder"`
-		// True when no go.work lies in working_folder or in a folder between it and
-		// the working copy's root: run every go command there as GOWORK=off go …, so a
-		// go.work of the project folder around your copy does not take it over.
-		GoworkOff *bool `json:"gowork_off"`
 		// Service key under services/<service_key>/ owned by this slice assignment in
 		// a System Studio build; modify only non-generated files under
 		// services/<service_key>/ outside design/.

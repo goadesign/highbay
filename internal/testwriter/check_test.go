@@ -327,9 +327,8 @@ func TestCheckIgnoresTheCopysOwnRepository(t *testing.T) {
 // suites, then none, each with a Story that requires tests and with one that
 // requires none: the Story table Check writes says the module must declare
 // exactly one evaluation suite and how many it declares, never a build error
-// about a missing package. A module whose acceptance package was deleted, and one whose path
-// is outside Highbay's test layout, get no generated program, and Check says
-// what makes a module a Highbay test module.
+// about a missing package. Check reports a deleted acceptance package at build
+// time and rejects a module path outside the system's evaluator layout.
 func TestCheckWantsExactlyOneEvaluationSuite(t *testing.T) {
 	t.Parallel()
 	skipInShortMode(t)
@@ -377,9 +376,9 @@ var _ = Suite("second", func() {
 		v, err := testChecker.Check(t.Context(), wc, fixtureSuite, branch, start, refundStories)
 		require.NoError(t, err)
 		require.Len(t, v.Findings, 1, "%+v", v.Findings)
-		assert.Equal(t, FindingGeneration, v.Findings[0].Kind)
-		assert.Contains(t, v.Findings[0].Message, "Highbay generated no test program at ./gen/cmd/shop-evals")
-		assert.Contains(t, v.Findings[0].Message, "keep its acceptance package")
+		assert.Equal(t, FindingBuild, v.Findings[0].Kind)
+		assert.Contains(t, v.Findings[0].Message, "The suite command does not compile")
+		assert.Contains(t, v.Findings[0].Message, "example.com/shop/eval/acceptance")
 		assertNoAbsolutePath(t, v.Findings)
 	})
 	t.Run("a module outside the test layout", func(t *testing.T) {
@@ -393,7 +392,7 @@ var _ = Suite("second", func() {
 		require.NoError(t, err)
 		require.Len(t, v.Findings, 1, "%+v", v.Findings)
 		assert.Equal(t, FindingGeneration, v.Findings[0].Kind)
-		assert.Contains(t, v.Findings[0].Message, "Highbay generated no test program at ./gen/cmd/shop-evals")
+		assert.Contains(t, v.Findings[0].Message, "suite go.mod must declare module example.com/shop/eval")
 		assertNoAbsolutePath(t, v.Findings)
 	})
 }
@@ -526,49 +525,119 @@ func skipInShortMode(t *testing.T) {
 	}
 }
 
-// publishedHighbay is a Highbay version on the module proxy whose suite contract
-// has everything the generated program calls; the starter's tests use the
-// same one. The fixture requires it as a starter does, because generation
-// refuses a replacement by a local folder.
-const publishedHighbay = testmodule.PublishedHighbayVersion
-
-// fixtureProject returns a project's files holding the fixture's test module
-// under eval/, as a test writer would start from: generated without a Story,
-// so with the generated program, and with an acceptance package providing the
-// five names the program calls. The module requires publishedHighbay for the
-// suite contract the program uses. The checks compile their own changed copies.
+// fixtureProject prepares one Studio system and its adjacent evaluator. Tests
+// get private copies of the resulting tree and share the base's design digests.
 func fixtureProject(t *testing.T) map[string]string {
 	t.Helper()
 	fixture.mu.Lock()
 	defer fixture.mu.Unlock()
 	if fixture.files == nil {
-		design := testmodule.Module(t, "example.com/shop/eval", "", map[string]string{"design/design.go": fixtureDesign})
-		// The acceptance package imports generated code, so it joins after
-		// tidying; the generator needs it to write the program.
-		design["acceptance/acceptance.go"] = fixtureAcceptance(quietInit)
-		generated, err := testEvaluator.Generate(t.Context(), design)
-		require.NoError(t, err)
-		require.Contains(t, generated, "gen/cmd/shop-evals/main.go", "the generator writes the program")
-		module := maps.Clone(design)
-		for p, b := range generated {
-			module[p] = string(b)
+		const module = "example.com/shop"
+		const api = `package design
+import (
+ _ "example.com/shop/diagram/model"
+ . "goa.design/goa/v3/dsl"
+)
+var _ = API("shop", func() { Description("Shop fixture.") })
+`
+		const service = `package design
+import . "goa.design/goa/v3/dsl"
+var ServiceDef = Service("shop", func() {
+ Description("Shop service.")
+ Method("ping", func() {
+  Result(String)
+  HTTP(func() { GET("/ping"); Response(StatusOK) })
+ })
+})
+`
+		const diagram = `package model
+import (
+ shop "example.com/shop/services/shop/design"
+ . "goa.design/model/dsl"
+)
+var _ = Design("Shop", "Shop fixture.", func() {
+ SoftwareSystem("Shop", "System under test.", func() {
+  Key("shop_system")
+  Container(shop.ServiceDef, "Shop service.", func() { Key("shop") })
+ })
+})
+`
+		authored := map[string]string{
+			"design/design.go": api, "services/shop/design/design.go": service, "diagram/model/model.go": diagram,
 		}
-		module["go.mod"] = strings.Replace(module["go.mod"], "require (",
-			"require (\n\tgithub.com/goadesign/highbay "+publishedHighbay, 1)
-		module = testmodule.Tidy(t, module)
-		files := map[string]string{"README.md": "shop\n"}
-		for p, content := range module {
-			files["eval/"+p] = content
+		parent := testmodule.Module(t, module, "", authored)
+		manifests := map[string]string{"go.mod": parent["go.mod"], "go.sum": parent["go.sum"]}
+		parent["docs/design/index.md"] = "# Shop\n"
+		parent["docs/design/shop.md"] = "# Shop service\n\n@service:shop answers health checks.\n"
+		for name, content := range parent {
+			if strings.HasPrefix(name, "docs/design/") {
+				authored[name] = content
+			}
+		}
+		system, err := testEvaluator.EvaluateSystem(t.Context(), authored, manifests)
+		require.NoError(t, err)
+		require.Empty(t, system.Diagnostics)
+		fixtureSuite.DesignDeps = system.DesignDeps
+		delete(authored, "docs/design/index.md")
+		delete(authored, "docs/design/shop.md")
+		closure := designeval.ContractFilesClosure{Files: authored, Manifests: manifests, DesignDeps: system.DesignDeps}
+
+		stage := t.TempDir()
+		for name, content := range parent {
+			writeFixtureFile(t, stage, name, content)
+		}
+		evalDir := filepath.Join(stage, "eval")
+		goMod := "module " + module + "/eval\n\ngo 1.27.3\n\nrequire (\n" +
+			"\t" + module + " v0.0.0\n" +
+			"\tgoa.design/goa/v3 " + testmodule.HighbayVersion(t, "goa.design/goa/v3") + "\n" +
+			"\tgoa.design/goa-ai " + testmodule.HighbayVersion(t, "goa.design/goa-ai") + "\n" +
+			")\n\nreplace " + module + " => ..\n"
+		design := strings.Replace(fixtureDesign, "import (", "import (\n\t_ \""+module+"/design\"", 1)
+		writeFixtureFile(t, evalDir, "go.mod", goMod)
+		writeFixtureFile(t, evalDir, "design/design.go", design)
+		runGoModTidyInDir(t, evalDir)
+		snapshot := map[string]string{"design/design.go": design, "acceptance/acceptance.go": fixtureAcceptance(quietInit)}
+		for _, name := range []string{"go.mod", "go.sum"} {
+			raw, err := os.ReadFile(filepath.Join(evalDir, name))
+			require.NoError(t, err)
+			snapshot[name] = string(raw)
+		}
+		generated, err := testEvaluator.GenerateSuite(t.Context(), closure, snapshot)
+		require.NoError(t, err)
+		require.Contains(t, generated, "gen/cmd/shop-evals/main.go")
+		for name, content := range generated {
+			snapshot[name] = string(content)
+		}
+		snapshot["go.mod"] += "\nrequire github.com/goadesign/highbay " + testmodule.StudioHighbayVersion + "\n"
+		for name, content := range snapshot {
+			writeFixtureFile(t, evalDir, name, content)
+		}
+		runGoModTidyInDir(t, evalDir)
+		for _, name := range []string{"go.mod", "go.sum"} {
+			raw, err := os.ReadFile(filepath.Join(evalDir, name))
+			require.NoError(t, err)
+			snapshot[name] = string(raw)
+		}
+		files := maps.Clone(parent)
+		files["README.md"] = "shop\n"
+		for name, content := range snapshot {
+			files["eval/"+name] = content
 		}
 		fixture.files = files
 	}
 	return maps.Clone(fixture.files)
 }
 
-// fixtureAcceptance returns the fixture's acceptance package: the five names
-// the generated program calls, the hand-written scenario's hook, the named
-// flow methods, and an init function with initBody, which runs whenever the
-// program starts, also to list its tests.
+// writeFixtureFile writes one module source or manifest into private staging.
+func writeFixtureFile(t *testing.T, root, name, content string) {
+	t.Helper()
+	file := filepath.Join(root, filepath.FromSlash(name))
+	require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+	require.NoError(t, os.WriteFile(file, []byte(content), 0o600))
+}
+
+// fixtureAcceptance gives the generated program its hooks. Its init function
+// runs whenever the program starts, including when it lists the scenarios.
 func fixtureAcceptance(initBody string, methods ...string) string {
 	var b strings.Builder
 	b.WriteString(`// Package acceptance holds the fixture's scenario hooks.
@@ -576,35 +645,18 @@ package acceptance
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 
+	gentopology "example.com/shop/eval/gen/topology"
 	"goa.design/goa-ai/eval"
-	"goa.design/goa-ai/runtime/agent/model"
-
-	"github.com/goadesign/highbay/verify/candidate"
-	"github.com/goadesign/highbay/verify/suite"
 )
-
-// Name is the name the program under test is bound as.
-const Name = "shop"
 
 // Hooks implements the generated shop_acceptance hooks.
 type Hooks struct{}
 
-// New returns the hooks for the pinned program under test.
-func New(candidate.Artifact) *Hooks { return &Hooks{} }
-
-// Live starts no live target: the fixture has none.
-func Live(context.Context, candidate.Artifact, string, model.Provider) (suite.LiveTarget, error) {
-	return suite.LiveTarget{}, errors.New("the fixture has no live target")
-}
-
-// LiveThroughGateway starts no live target: the fixture has none.
-func LiveThroughGateway(context.Context, candidate.Artifact, string, string) (suite.LiveTarget, error) {
-	return suite.LiveTarget{}, errors.New("the fixture has no live target")
-}
+// New returns the fixture's evaluator hooks.
+func New(*gentopology.Harness) *Hooks { return &Hooks{} }
 
 // init runs whenever the program starts.
 func init() {
