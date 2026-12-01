@@ -333,7 +333,10 @@ stored verification settings for another suite keeps whatever table its test
 module last received: no Tester has work there and a report is refused, and
 the operator may delete the table.
 
-<!-- PENDING(3A): document highbay gen -dir eval for a system's eval module. Today it does not generate eval/gen/topology or eval/gen/cmd/<system>-evals; only the Tester's preparation and report check do. -->
+From a shell, `highbay gen -dir eval` writes the same Story table and
+`eval/gen/` from the system's authored design at `..`; it refuses while that
+design reports any diagnostic. The reference gives its contract under
+[the system's test module](REFERENCE.md#system-test-module).
 
 <a id="the-test-writers-working-copy"></a>
 

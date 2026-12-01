@@ -646,7 +646,7 @@ requirements so you can run `go mod tidy`.
 | --- | --- |
 | Declares a Model design in `diagram/` | `diagram/design.json` for the C4 views. A system with service designs under `services/<svc>/design/` also gets the typed clients declared by C4 relationships under `services/<caller>/clients/<package>/` and `gen/highbay_imports.json`, which records each service's generated import paths for the [import check](#import-check). Each client has private request and result types and a `mocks/` package (`mocks/mock_gen.go`). |
 | Declares agents | `AGENTS_QUICKSTART.md`, Goa-AI's guide to the design's agents and tools. Highbay replaces its parts that name commands to run with steps that use Highbay's operations, and replaces its evaluation section when the design declares no evaluation suite. |
-| Is a Highbay test module generated from its own design: its path is `<module>/eval`, its design declares exactly one evaluation suite, and it has an `acceptance` package | The program `gen/cmd/<service>-evals/main.go`, built from the generated tests and the `acceptance` package's `Name`, `Hooks`, `New`, `Live` and `LiveThroughGateway`, for one binary named `acceptance.Name`. A missing scenario method then fails to compile. Every run declares the environment `scripted-model`. `AGENTS_QUICKSTART.md` gains a section naming those five names. A system's test module is generated differently; see [the system's test module](#system-test-module). <!-- PENDING(3A): revisit this row when highbay gen -dir eval generates a system's test module. --> |
+| Is a Highbay test module generated from its own design: its path is `<module>/eval`, its design declares exactly one evaluation suite, and it has an `acceptance` package | The program `gen/cmd/<service>-evals/main.go`, built from the generated tests and the `acceptance` package's `Name`, `Hooks`, `New`, `Live` and `LiveThroughGateway`, for one binary named `acceptance.Name`. A missing scenario method then fails to compile. Every run declares the environment `scripted-model`. `AGENTS_QUICKSTART.md` gains a section naming those five names. A system's test module is generated from the system instead; see [the system's test module](#system-test-module). |
 
 Each kind of C4 relationship gives the caller one client package:
 
@@ -716,10 +716,21 @@ build's base commit: they write the Story table `eval/design/story_tests.go`
 and `eval/gen/`, including `eval/gen/topology/cluster_gen.go` and the
 evaluator program `eval/gen/cmd/<system>-evals/main.go`.
 
-<!-- PENDING(3A): document `highbay gen -dir eval` on a system's eval/ module
-once it produces the same topology package and evaluator program as the
-Tester check. Today `highbay gen` generates a module only from that module's
-own design, which does not hold the system's services. -->
+`highbay gen -dir eval` generates the same files from a shell. It takes this
+path when `eval/go.mod` names the module `<system>/eval` and replaces
+`<system>` with `..`. It reads the system's authored design at `..`, writes
+the Story table from the system's finished flows, and generates `eval/gen/`;
+it reads none of the system's generated files, so they need not be current.
+It refuses, changing nothing, when:
+
+- the module at `..` is another one: `the module at .. is "<module>", but
+  eval/go.mod names "<system>"`;
+- the system's module path does not end in a valid service name;
+- the system's design reports any diagnostic: `the Studio system design has
+  a diagnostic (<code>): <message>`.
+
+It then prints `The evaluator was generated. Run GOWORK=off go test ./... in
+<dir> to check the acceptance package against it.`
 
 The generated `gen/topology` package starts an isolated copy of the services
 for each scenario. The Tester supplies fake handlers for outbound external
@@ -3138,10 +3149,9 @@ and then reports. It leaves the Story table, `eval/design/story_tests.go`,
 as it is: Highbay writes it from the agreed Story and generates `eval/gen/` when
 `get_test_writer_assignment` marks an assigned build's assignment read, and
 again at each report. After changing the test module's design, the Tester
-reports, and Highbay generates the module again.
-<!-- PENDING(3A): once `highbay gen -dir eval` generates a system's test
-module with its topology package and evaluator program, say that the Tester
-can run it in working_folder before reporting. -->
+reports, and Highbay generates the module again; it can also run `highbay gen
+-dir eval` in `working_folder` first, which writes the same files (see [the
+system's test module](#system-test-module)).
 Reading an assignment marks
 it read. `get_test_writer_assignment` refuses with `not_found` (`404`) when
 there is no usable test assignment for this change, and with `no_build` (`409`,

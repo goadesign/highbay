@@ -666,7 +666,9 @@ system itself: Highbay's verification does. Then it calls
 covers. Highbay checks only that the statements name real scenarios,
 Examples and answers; it does not judge whether they are true.
 
-<!-- PENDING(3A): `highbay gen -dir eval` for a system's test module. Today only Highbay's check generates `eval/gen/topology` and `eval/gen/cmd/<system>-evals`; until then the Tester reports again to have the module generated. -->
+After changing the test module's design, the Tester reports again, or first
+runs `highbay gen -dir eval` in its working copy, which generates the same
+files from the system the module belongs to.
 
 ### Highbay checks the tests
 
