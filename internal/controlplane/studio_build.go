@@ -736,7 +736,11 @@ func (c *ControlPlane) synthesizeStudioBaseZero(
 	if err != nil {
 		return "", fmt.Errorf("read staged g0 module snapshot: %w", err)
 	}
-	generated, err := c.evaluator.Generate(ctx, files)
+	generate := c.studioGenerate
+	if generate == nil {
+		generate = c.evaluator.Generate
+	}
+	generated, err := generate(ctx, files)
 	if err != nil {
 		return "", fmt.Errorf("generate g0 contracts and clients: %w", err)
 	}

@@ -540,6 +540,8 @@ type (
 		liveState
 		// buildCopyFactory replaces the copy owner only in deterministic start tests.
 		buildCopyFactory func(context.Context, string, scaffold.Layout) (buildCopy, error)
+		// studioGenerate replaces g0 code generation only in deterministic Studio start tests.
+		studioGenerate func(context.Context, map[string]string) (map[string][]byte, error)
 		// buildIdentityCheck replaces the host identity check in tests.
 		buildIdentityCheck func(context.Context, string) error
 		// builderCopyTurn reserves the builder's copy independently of test checks.
