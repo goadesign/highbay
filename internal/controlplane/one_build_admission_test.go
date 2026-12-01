@@ -181,20 +181,14 @@ func TestBuildAndTeamStartSurfaceBoundedPolicyRefusal(t *testing.T) {
 
 	for _, tc := range refusals {
 		t.Run(tc.name, func(t *testing.T) {
-			team := &teamServiceFixture{
-				start: func(context.Context) (*genhighbay.ProjectTeam, error) {
-					return nil, tc.refusal
-				},
-				send: func(context.Context, *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error) {
-					return nil, fmt.Errorf("start the guide: %w", tc.refusal)
-				},
-				restartErr: fmt.Errorf("restart the role: %w", tc.refusal),
+			repo, team, cp := newStudioBuildHarness(t)
+			team.start = func(context.Context) (*genhighbay.ProjectTeam, error) { return nil, tc.refusal }
+			team.send = func(context.Context, *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error) {
+				return nil, fmt.Errorf("start the guide: %w", tc.refusal)
 			}
-			cp := newBuildControlPlane(t, Options{
-				Team: &TeamBinding{Owner: "alice@example.com", Service: team},
-			})
-			card := buildableChange(t, cp, "x")
-			user := asCaller("alice@example.com", CallerUser)
+			team.restartErr = fmt.Errorf("restart the role: %w", tc.refusal)
+			card := confirmTwoServiceBuild(t, cp, repo, "x")
+			user := asCaller(studioOwner, CallerUser)
 
 			started, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
 				ChangeID:        "x",

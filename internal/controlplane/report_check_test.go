@@ -32,7 +32,6 @@ import (
 	genclient "github.com/goadesign/highbay/gen/http/highbay/client"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/scaffold"
-	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
@@ -486,13 +485,21 @@ func TestABuildStartIsRefusedDuringACheck(t *testing.T) {
 		<-release
 		return testwriter.Verdict{}, nil
 	}}
-	cp, revision := newReportFixture(t, Options{}, tests)
-	readBothAssignments(t, cp)
+	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
+		opts.Team.Owner = "alice@example.com"
+	})
+	card := confirmTwoServiceBuild(t, cp, repo, "chg")
 	user := asCaller("alice@example.com", CallerUser)
-	start := &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: revision}
-	reportTests(t, cp, revision)
-	receive(t, checking)
+	start := &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision}
 	_, err := cp.StartBuild(user, start)
+	require.NoError(t, err)
+	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return tests, nil }
+	_, err = cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter),
+		&genhighbay.GetTestWriterAssignmentPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	reportTests(t, cp, card.RequestRevision)
+	receive(t, checking)
+	_, err = cp.StartBuild(user, start)
 	assertRefused(t, err, "working_copy_busy")
 	close(release)
 	waitForTests(t, cp, genhighbay.TestsKindAccepted)
@@ -552,15 +559,7 @@ func TestAStoppedServerSavesNothingAndARestartedOneJudges(t *testing.T) {
 // report, with the module's finding for the test writer to fix.
 func TestAReportIsJudgedThroughTheProductionCopy(t *testing.T) {
 	t.Parallel()
-	eval := map[string]string{
-		"go.mod":           fmt.Sprintf("module example.com/shop/eval\n\ngo 1.27.3\n\nrequire goa.design/goa/v3 %s\n", testmodule.HighbayVersion(t, "goa.design/goa/v3")),
-		"design/design.go": buildProbeDesign,
-	}
-	_, project := productionBuildProject(t, ".", eval)
-	cp := newControlPlane(t, Options{
-		WorkspaceDir: project, Team: &TeamBinding{Owner: "alice@example.com", Service: &teamServiceFixture{}},
-	})
-	card := buildableChange(t, cp, "chg")
+	_, project, cp, card := studioProjectWithoutEvaluatorSums(t, ".", "alice@example.com")
 	started, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{
 		ChangeID: "chg", RequestRevision: card.RequestRevision,
 	})
@@ -892,10 +891,7 @@ func TestARecordWithAnOnBranchLockRetriesOnlyRecord(t *testing.T) {
 		repo, project, cp, _ := reviewProject(t, Options{})
 		cp.reports.retry = 20 * time.Millisecond
 		c1 := buildableChange(t, cp, "chg")
-		_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{
-			ChangeID: "chg", RequestRevision: c1.RequestRevision,
-		})
-		require.NoError(t, err)
+		saveStudioWorkerBuildFixture(t, cp, c1)
 		testsDir := filepath.Join(project, testwriter.TestsRole.Folder)
 		testsGitDir := productionBuildGit(t, testsDir, "rev-parse", "--path-format=absolute", "--git-dir")
 		lockFile := filepath.Join(testsGitDir, "index.lock")
@@ -955,10 +951,7 @@ func TestARecordWithAnOnBranchLockRetriesOnlyRecord(t *testing.T) {
 		repo, project, cp, _ := reviewProject(t, Options{})
 		cp.reports.retry = 20 * time.Millisecond
 		c1 := buildableChange(t, cp, "chg")
-		_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{
-			ChangeID: "chg", RequestRevision: c1.RequestRevision,
-		})
-		require.NoError(t, err)
+		saveStudioWorkerBuildFixture(t, cp, c1)
 		testsDir := filepath.Join(project, testwriter.TestsRole.Folder)
 		testsGitDir := productionBuildGit(t, testsDir, "rev-parse", "--path-format=absolute", "--git-dir")
 		lockFile := filepath.Join(testsGitDir, "index.lock")
@@ -1060,16 +1053,14 @@ func newReportFixture(t *testing.T, opts Options, copy *standInCopy) (*ControlPl
 	t.Helper()
 	cp := newBuildControlPlane(t, opts)
 	card := buildableChange(t, cp, "chg")
-	saved := fixtureOpenBuild(t, cp, card, buildRolesBuilderAndTestWriter)
-	cp.mu.Lock()
-	saveErr := cp.cards.saveOpenBuild(saved)
-	cp.mu.Unlock()
-	require.NoError(t, saveErr)
-	// Keep the check/record stand-in, but let the pre-Record owner inspect a
-	// real numbered copy and its real branch, including the valid tip at B.
-	_, err := testwriter.MakeCopy(t.Context(), cp.currentWorkspaceDir(), testwriter.TestsRole,
-		testwriter.TestsRole.Branch(saved.Number), saved.Base)
-	require.NoError(t, err)
+	saved := saveAssignedBuildFixture(t, cp, card)
+	if !cp.storedEvaluator() {
+		// The checker uses the stand-in, but reads the actual numbered copy
+		// and branch tip before recording its verdict.
+		_, err := testwriter.MakeCopy(t.Context(), cp.currentWorkspaceDir(), testwriter.TestsRole,
+			testwriter.TestsRole.Branch(saved.Number), saved.Base)
+		require.NoError(t, err)
+	}
 	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return copy, nil }
 	return cp, card.RequestRevision
 }

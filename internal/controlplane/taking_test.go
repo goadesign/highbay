@@ -10,7 +10,6 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
 	"github.com/stretchr/testify/assert"
@@ -103,21 +102,20 @@ func TestDropRefusesStalePageKeepsTheOpenBuild(t *testing.T) {
 // preflight, and the second admission check refuses without saving a build.
 func TestDropDuringStartPreservesBuild(t *testing.T) {
 	t.Parallel()
-	cp := newBuildControlPlane(t, Options{})
-	card := buildableChange(t, cp, "x")
-	user := asCaller("alice@example.com", CallerUser)
+	repo, _, cp := newStudioBuildHarness(t)
+	card := confirmTwoServiceBuild(t, cp, repo, "x")
+	user := asCaller(studioOwner, CallerUser)
 	first, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "x", RequestRevision: card.RequestRevision})
 	require.NoError(t, err)
 	before := readBuildFile(t, cp, "x")
 	entered, release := make(chan struct{}), make(chan struct{})
-	factory := cp.buildCopyFactory
-	cp.buildCopyFactory = func(ctx context.Context, folder string, layout scaffold.Layout) (buildCopy, error) {
+	cp.buildIdentityCheck = func(ctx context.Context, _ string) error {
 		close(entered)
 		select {
 		case <-release:
-			return factory(ctx, folder, layout)
+			return nil
 		case <-ctx.Done():
-			return nil, ctx.Err()
+			return ctx.Err()
 		}
 	}
 	result := make(chan error, 1)
@@ -255,18 +253,16 @@ func TestWrittenRunNeedsBothCommits(t *testing.T) {
 func TestOlderPassedRunCanEstablishMerged(t *testing.T) {
 	t.Parallel()
 	cfg := verificationConfig(t)
-	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: cfg})
-	card := buildableChange(t, cp, "x")
-	y := buildableChange(t, cp, "y")
+	workspace, _, cp := newStudioBuildHarness(t, func(opts *Options) {
+		opts.Team.Owner = "alice@example.com"
+		opts.Verification = cfg
+		if opts.BuildCacheDir == "" {
+			opts.BuildCacheDir = t.TempDir()
+		}
+	})
+	card := confirmTwoServiceBuild(t, cp, workspace, "x")
 	user := asCaller("alice@example.com", CallerUser)
-	_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "x", RequestRevision: card.RequestRevision})
-	require.NoError(t, err)
-	cp.mu.RLock()
-	saved, found, err := cp.cards.loadOpenBuild()
-	cp.mu.RUnlock()
-	require.NoError(t, err)
-	require.True(t, found)
-	workspace, _, _ := cp.currentWorkspaceTarget()
+	saved := saveAssignedBuildFixture(t, cp, card)
 	productionBuildGit(t, workspace, "switch", "--quiet", "-c", "highbay/build-1")
 	require.NoError(t, os.WriteFile(filepath.Join(workspace, "old.txt"), []byte("old\n"), 0o600))
 	productionBuildGit(t, workspace, "add", "old.txt")
@@ -312,6 +308,7 @@ func TestOlderPassedRunCanEstablishMerged(t *testing.T) {
 	assert.False(t, afterMerged.TestWriterHasWork)
 	assert.Empty(t, afterMerged.Unread)
 	project := productionBuildGit(t, workspace, "rev-parse", "HEAD")
+	y := confirmTwoServiceBuild(t, cp, workspace, "y")
 	_, err = cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "y", RequestRevision: y.RequestRevision})
 	require.NoError(t, err)
 	cp.mu.RLock()
@@ -358,29 +355,21 @@ func TestDropGuidanceSeesMergeOnlyChanges(t *testing.T) {
 // even when no worker ever created a numbered branch.
 func TestDropBeforeAnyAssignmentAdvancesTheNextNumber(t *testing.T) {
 	t.Parallel()
-	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: verificationConfig(t)})
-	card := buildableChange(t, cp, "x")
-	y := buildableChange(t, cp, "y")
-	user := asCaller("alice@example.com", CallerUser)
-	first, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "x", RequestRevision: card.RequestRevision})
-	require.NoError(t, err)
-	dropped, err := cp.DropBuild(user, &genhighbay.DropBuildPayload{ChangeID: "x", StartedAt: first.Build.StartedAt})
+	repo, _, cp := newStudioBuildHarness(t)
+	card := confirmTwoServiceBuild(t, cp, repo, "x")
+	user := asCaller(studioOwner, CallerUser)
+	first := saveAssignedBuildFixture(t, cp, card)
+	dropped, err := cp.DropBuild(user, &genhighbay.DropBuildPayload{ChangeID: "x", StartedAt: first.StartedAt.Format(time.RFC3339Nano)})
 	require.NoError(t, err)
 	started, ok := dropped.Build.AsStarted()
 	require.True(t, ok)
 	info, ok := started.Taking.AsDropped()
 	require.True(t, ok)
 	assert.Empty(t, info.KeptBranches)
-	provenance, found, err := cp.cards.loadMadeFrom()
-	require.NoError(t, err)
-	require.True(t, found)
-	record := loadMetadataRecord(t, cp, "y")
-	record.madeFrom.Start = provenance.Start
-	record.madeFrom.Entries = nil
-	saveMetadataRecord(t, cp, record)
+	y := confirmTwoServiceBuild(t, cp, repo, "y")
 	second, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "y", RequestRevision: y.RequestRevision})
 	require.NoError(t, err)
-	assert.NotEqual(t, first.Build.StartedAt, second.Build.StartedAt)
+	assert.NotEqual(t, first.StartedAt.Format(time.RFC3339Nano), second.Build.StartedAt)
 	cp.mu.RLock()
 	saved, found, err := cp.cards.loadOpenBuild()
 	cp.mu.RUnlock()

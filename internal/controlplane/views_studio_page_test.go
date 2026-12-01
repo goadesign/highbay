@@ -437,19 +437,18 @@ func TestViewsPageBuildingAndSteeringUX(t *testing.T) {
 	cp.changesWait, cp.changesPoll = 400*time.Millisecond, 20*time.Millisecond
 	card := saveBuildStoryCard(t, cp, "chg-building", StatusNeedsConfirmation, refundStory("Refund over the limit"))
 	user := asCaller(pageOwner, CallerUser)
-	_, err := cp.SetBuildPaused(user, &genhighbay.SetBuildPausedPayload{Paused: false})
-	require.NoError(t, err)
 	ps := startPageServer(t, cp)
-	// The user agrees elsewhere: an old-format card is agreed through the
-	// server, which starts its queued build.
+	// The owner agrees in another session. A saved open build then gives
+	// this page the worker recipients it follows during the build.
 	ps.act("agree", func() {
-		_, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		confirmed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 			ChangeID:        card.ChangeID,
 			RequestRevision: card.RequestRevision,
 			Answers:         map[string]string{},
 			Examples:        card.Examples,
 		})
 		require.NoError(t, err)
+		saveAssignedBuildFixture(t, cp, confirmed)
 	})
 	runPageScript(t, ps, nil, viewsPageScriptHelpers+`
 const page = await openPage(origin, { link: input.link });

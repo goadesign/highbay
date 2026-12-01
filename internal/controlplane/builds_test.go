@@ -89,26 +89,29 @@ func TestStartBuildRefusesUnconfirmedAndStaleRevisions(t *testing.T) {
 // same revision also starts over.
 func TestBuildingAgainReplacesTheBuildAndClearsReads(t *testing.T) {
 	t.Parallel()
-	cp := newBuildControlPlane(t, Options{})
+	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
+		opts.Team.Owner = "alice@example.com"
+	})
 	user := asCaller("alice@example.com", CallerUser)
 	builder := asCaller("alice@example.com", CallerBuilder)
 	tests := asCaller("alice@example.com", CallerTestWriter)
-	first := buildableChange(t, cp, "chg")
+	first := confirmTwoServiceBuild(t, cp, repo, "chg")
 	_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: first.RequestRevision})
 	require.NoError(t, err)
 
-	makeBuildFixtureBuilderCopy(t, cp)
 	listed, err := cp.ListBuilderAssignments(builder)
 	require.NoError(t, err)
 	require.Len(t, listed.Assignments, 1)
 	assert.False(t, listed.Assignments[0].Read, "listing records no read")
 	full, err := cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "chg"})
 	require.NoError(t, err)
-	assert.Equal(t, &genhighbay.BuilderAssignment{
-		ChangeID: "chg", RequestRevision: first.RequestRevision, InForce: true, Read: true,
-		WrittenTests:  genhighbay.NewWrittenTestsNotYetAccepted(&genhighbay.TestsNotYetAccepted{}),
-		WorkingFolder: filepath.Join(cp.activeWorkspaceDir, testwriter.BuilderRole.Folder),
-	}, full)
+	assert.Equal(t, first.RequestRevision, full.RequestRevision)
+	assert.True(t, full.InForce)
+	assert.True(t, full.Read)
+	assert.Equal(t, genhighbay.WrittenTestsKindNotYetAccepted, full.WrittenTests.Kind())
+	assert.Equal(t, filepath.Join(cp.activeWorkspaceDir, testwriter.BuilderRole.Folder), full.WorkingFolder)
+	require.NotNil(t, full.ServiceKey)
+	assert.Equal(t, "alpha", *full.ServiceKey)
 	build := mustStartedBuild(t, cp, user, "chg")
 	assert.True(t, build.Builder.Read, "reading in full records the builder's read")
 	assert.False(t, build.TestWriter.Read, "the builder's read is not the test writer's")
@@ -577,7 +580,7 @@ func TestBuildFileIsDecodedStrictly(t *testing.T) {
 
 // TestBuildOperationsFollowTheRoleTable calls every build operation as each
 // caller over HTTP and over MCP, and lists each caller's tools: only the user
-// starts builds, every caller with a role reads them, each agent role reaches
+// reaches build admission, every caller with a role reads builds, each agent reaches
 // only its own assignments, refused calls change nothing, and a tool is
 // listed exactly for the callers the table allows.
 func TestBuildOperationsFollowTheRoleTable(t *testing.T) {
@@ -607,8 +610,11 @@ func TestBuildOperationsFollowTheRoleTable(t *testing.T) {
 	}
 	assertNoBuildSaved(t, cp, "chg")
 	status, body := httpCall(t, srv.URL, "user", http.MethodPost, "/changes/chg/build", revision)
-	require.Equal(t, http.StatusOK, status, body)
+	require.Equal(t, http.StatusUnprocessableEntity, status, body)
+	assert.Contains(t, body, "The agreed revision has no evaluated system services")
+	assertNoBuildSaved(t, cp, "chg")
 
+	saveAssignedBuildFixture(t, cp, card)
 	makeBuildFixtureBuilderCopy(t, cp)
 	// callers lists the fixture tokens the contract allows, independently of
 	// the policy table under test.

@@ -94,17 +94,16 @@ func TestOneBuildPassRemainsReadableAfterItsBranchMovesOrDisappears(t *testing.T
 	for _, action := range []string{"moved", "deleted"} {
 		t.Run(action, func(t *testing.T) {
 			cfg := verificationConfig(t)
-			cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: cfg})
-			card := buildableChange(t, cp, "x")
+			workspace, _, cp := newStudioBuildHarness(t, func(opts *Options) {
+				opts.Team.Owner = "alice@example.com"
+				opts.Verification = cfg
+				if opts.BuildCacheDir == "" {
+					opts.BuildCacheDir = t.TempDir()
+				}
+			})
+			card := confirmTwoServiceBuild(t, cp, workspace, "x")
 			user := asCaller("alice@example.com", CallerUser)
-			first, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "x", RequestRevision: card.RequestRevision})
-			require.NoError(t, err)
-			cp.mu.RLock()
-			saved, found, err := cp.cards.loadOpenBuild()
-			cp.mu.RUnlock()
-			require.NoError(t, err)
-			require.True(t, found)
-			workspace, _, _ := cp.currentWorkspaceTarget()
+			saved := saveAssignedBuildFixture(t, cp, card)
 			productionBuildGit(t, workspace, "switch", "--quiet", "-c", "fixture-candidate")
 			require.NoError(t, os.WriteFile(filepath.Join(workspace, "candidate.txt"), []byte("candidate change\n"), 0o600))
 			productionBuildGit(t, workspace, "add", "--", "candidate.txt")
@@ -138,7 +137,7 @@ func TestOneBuildPassRemainsReadableAfterItsBranchMovesOrDisappears(t *testing.T
 			assert.Equal(t, before.Version, after.Version)
 			restarted, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "x", RequestRevision: card.RequestRevision})
 			require.NoError(t, err, "the matching pass permits restart without replaces")
-			assert.NotEqual(t, first.Build.StartedAt, restarted.Build.StartedAt)
+			assert.NotEqual(t, saved.StartedAt.Format(time.RFC3339Nano), restarted.Build.StartedAt)
 		})
 	}
 }

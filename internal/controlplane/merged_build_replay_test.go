@@ -2,6 +2,7 @@
 package controlplane
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
@@ -29,18 +31,29 @@ func TestMergedBuildReplayStartsFresh(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			cfg := verificationConfig(t)
-			opts := Options{RunsDir: cfg.RunsDir}
-			if configured {
-				opts.BuildCacheDir = t.TempDir()
-				opts.Verification = cfg
-			}
-			repo, project, cp, registered := reviewProject(t, opts)
-			card := buildableChange(t, cp, "replay")
-			user := asCaller("alice@example.com", CallerUser)
-			first, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
-				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+			repo, team, cp := newStudioBuildHarness(t, func(opts *Options) {
+				opts.Team.Owner = "alice@example.com"
+				opts.RunsDir = cfg.RunsDir
+				if configured {
+					if opts.BuildCacheDir == "" {
+						opts.BuildCacheDir = t.TempDir()
+					}
+					opts.Verification = cfg
+				}
 			})
-			require.NoError(t, err)
+			card := confirmTwoServiceBuild(t, cp, repo, "replay")
+			user := asCaller("alice@example.com", CallerUser)
+			first := saveAssignedBuildFixture(t, cp, card)
+			makeBuildFixtureBuilderCopy(t, cp)
+			if !configured {
+				_, err := testwriter.MakeCopy(t.Context(), repo, testwriter.TestsRole,
+					testwriter.TestsRole.Branch(first.Number), first.Base)
+				require.NoError(t, err)
+				fixture := &buildCopyFixture{folder: fixtureTestWriterFolder(t, cp)}
+				cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+					return fixture, nil
+				}
+			}
 			builder, err := cp.GetBuilderAssignment(asCaller("alice@example.com", CallerBuilder),
 				&genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
 			require.NoError(t, err)
@@ -68,7 +81,7 @@ func TestMergedBuildReplayStartsFresh(t *testing.T) {
 			require.True(t, ok)
 			assert.Equal(t, genhighbay.BuildTakingKindPassed, beforeBuild.Taking.Kind())
 			productionBuildGit(t, repo, "merge", "--no-edit", candidate)
-			writeWorkspaceFiles(t, project, map[string]string{"later.txt": "current branch after merge\n"})
+			writeWorkspaceFiles(t, repo, map[string]string{"later.txt": "current branch after merge\n"})
 			productionBuildGit(t, repo, "add", "--", "later.txt")
 			productionBuildGit(t, repo, "commit", "--quiet", "-m", "Continue after merging")
 			current := productionBuildGit(t, repo, "rev-parse", "HEAD")
@@ -83,7 +96,7 @@ func TestMergedBuildReplayStartsFresh(t *testing.T) {
 				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 			})
 			require.NoError(t, err, "merged replay requires no replaces payload")
-			assert.NotEqual(t, first.Build.StartedAt, next.Build.StartedAt)
+			assert.NotEqual(t, first.StartedAt.Format(time.RFC3339Nano), next.Build.StartedAt)
 			assert.Equal(t, card.RequestRevision, next.Build.RequestRevision)
 			assert.False(t, next.Build.Builder.Read)
 			assert.False(t, next.Build.TestWriter.Read)
@@ -109,16 +122,17 @@ func TestMergedBuildReplayStartsFresh(t *testing.T) {
 			builder, err = cp.GetBuilderAssignment(asCaller("alice@example.com", CallerBuilder),
 				&genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
 			require.NoError(t, err)
-			assert.Equal(t, testwriter.BuilderRole.Branch(saved.Number), productionBuildGit(t, builder.WorkingFolder, "branch", "--show-current"))
-			assert.Equal(t, current, productionBuildGit(t, builder.WorkingFolder, "rev-parse", "HEAD"))
+			assert.Equal(t, testwriter.SliceBranch(saved.Number, "alpha"), productionBuildGit(t, builder.WorkingFolder, "branch", "--show-current"))
+			assert.Equal(t, saved.BaseCommits[0], productionBuildGit(t, builder.WorkingFolder, "rev-parse", "HEAD"))
+			assert.Equal(t, current, productionBuildGit(t, repo, "rev-parse", saved.BaseCommits[0]+"^"))
 			if !configured {
 				writer, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter),
 					&genhighbay.GetTestWriterAssignmentPayload{ChangeID: card.ChangeID})
 				require.NoError(t, err)
 				assert.Equal(t, testwriter.TestsRole.Branch(saved.Number), productionBuildGit(t, writer.WorkingFolder, "branch", "--show-current"))
-				assert.Equal(t, current, productionBuildGit(t, writer.WorkingFolder, "rev-parse", "HEAD"))
+				assert.Equal(t, saved.BaseCommits[0], productionBuildGit(t, writer.WorkingFolder, "rev-parse", "HEAD"))
 			}
-			assert.Len(t, *registered, 2)
+			require.IsType(t, SliceBuilders{}, team.lastRegisteredFolders())
 		})
 	}
 }

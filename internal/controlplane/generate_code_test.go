@@ -5,8 +5,6 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -20,18 +18,6 @@ import (
 
 // generationDoer authenticates test requests through the real ingress handler.
 type generationDoer struct{ client *http.Client }
-
-// generationDesign declares only a small Goa HTTP service; no model is needed.
-const generationDesign = `package design
-import . "goa.design/goa/v3/dsl"
-var _ = Service("orders", func() {
-	Method("get_order", func() {
-		Payload(String)
-		Result(String)
-		HTTP(func() { GET("/orders/{id}") })
-	})
-})
-`
 
 // TestGenerateCodeRequestRejectsLegacyTarget checks the generated HTTP and MCP
 // ingress. A request to regenerate eval must never enter the mock refresher.
@@ -49,7 +35,6 @@ func TestGenerateCodeRequestRejectsLegacyTarget(t *testing.T) {
 		assert.ErrorContains(t, err, `unknown field "target"`)
 	})
 	t.Run("MCP", func(t *testing.T) {
-
 		adapter := genmcphighbay.NewMCPAdapter(&genhighbay.Endpoints{
 			GenerateCode: func(context.Context, any) (any, error) {
 				t.Fatal("the request reached the endpoint before validation")
@@ -74,14 +59,4 @@ func TestGenerateCodeRequestRejectsLegacyTarget(t *testing.T) {
 func (d generationDoer) Do(request *http.Request) (*http.Response, error) {
 	request.Header.Set("Authorization", "Bearer generation-token-builder")
 	return d.client.Do(request)
-}
-
-// writeGenerationFiles lays out trusted test fixtures only in t.TempDir roots.
-func writeGenerationFiles(t *testing.T, dir string, files map[string]string) {
-	t.Helper()
-	for name, content := range files {
-		full := filepath.Join(dir, filepath.FromSlash(name))
-		require.NoError(t, os.MkdirAll(filepath.Dir(full), 0o755))
-		require.NoError(t, os.WriteFile(full, []byte(content), 0o644))
-	}
 }

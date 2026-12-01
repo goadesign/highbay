@@ -990,7 +990,7 @@ func newStudioBuildHarness(
 	cp, err := New(opts)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, cp.Close()) })
-	pauseCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
+	pauseCtx := asCaller(opts.Team.Owner, CallerUser)
 	_, err = cp.SetBuildPaused(pauseCtx, &genhighbay.SetBuildPausedPayload{Paused: true})
 	require.NoError(t, err)
 	return repo, tracker, cp
@@ -1065,7 +1065,7 @@ func confirmStudioChange(
 		opID = opID[:32]
 	}
 	key := storyRefreshKey{
-		owner:        studioOwner,
+		owner:        cp.team.Owner,
 		workspaceDir: wsDir,
 		workspaceDev: wsDev,
 		workspaceIno: wsIno,
@@ -1089,8 +1089,8 @@ func confirmStudioChange(
 	}
 	cp.storyRefreshMu.Unlock()
 
-	guideCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "guide-1", Kind: CallerGuide})
-	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
+	guideCtx := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, CallerID: "guide-1", Kind: CallerGuide})
+	userCtx := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, CallerID: cp.team.Owner, Kind: CallerUser})
 
 	card, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
 		ChangeID:         changeID,

@@ -44,23 +44,9 @@ var reviewEval = map[string]string{
 // reports its missing go.sum without changing the original repository.
 func TestStartBuildUsesTheProductionCopy(t *testing.T) {
 	t.Parallel()
-	files, system, deps, goMod := studioTwoServiceDesign(t)
 	for _, subdir := range []string{".", "apps/shop"} {
 		t.Run(subdir, func(t *testing.T) {
-			eval := map[string]string{
-				"go.mod":           "module example.com/studiobuild/eval\n\ngo 1.27.3\n\nreplace example.com/studiobuild => ..\n",
-				"design/design.go": "package design\n",
-			}
-			repo, project := productionBuildProject(t, subdir, eval)
-			writeWorkspaceFiles(t, project, map[string]string{"go.mod": goMod, "go.sum": studioBuildSeed.goSum})
-			productionBuildGit(t, project, "add", "go.mod", "go.sum")
-			productionBuildGit(t, repo, "commit", "--quiet", "-m", "Pin the system module")
-			team := &teamServiceFixture{}
-			cp := newControlPlane(t, Options{
-				WorkspaceDir: project, Team: &TeamBinding{Owner: studioOwner, Service: team},
-			})
-			base := productionBuildGit(t, repo, "rev-parse", "HEAD")
-			card := confirmStudioChange(t, cp, "chg", base, files, goMod, deps, system)
+			repo, project, cp, card := studioProjectWithoutEvaluatorSums(t, subdir, studioOwner)
 			ready, err := cp.StartBuild(asCaller(studioOwner, CallerUser), &genhighbay.StartBuildPayload{
 				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 			})
@@ -262,6 +248,29 @@ func TestMakeCopyFailsAfterTheSave(t *testing.T) {
 
 // cachedProductionBuildProjects memoizes initialized Git repositories by subdir and eval files.
 var cachedProductionBuildProjects sync.Map
+
+// studioProjectWithoutEvaluatorSums provides the agreed system and a test
+// module that cannot prepare or check until its author adds go.sum.
+func studioProjectWithoutEvaluatorSums(t *testing.T, subdir, owner string) (
+	string, string, *ControlPlane, *genhighbay.ChangeCardResult,
+) {
+	t.Helper()
+	files, system, deps, goMod := studioTwoServiceDesign(t)
+	eval := map[string]string{
+		"go.mod":           "module example.com/studiobuild/eval\n\ngo 1.27.3\n\nreplace example.com/studiobuild => ..\n",
+		"design/design.go": "package design\n",
+	}
+	repo, project := productionBuildProject(t, subdir, eval)
+	writeWorkspaceFiles(t, project, map[string]string{"go.mod": goMod, "go.sum": studioBuildSeed.goSum})
+	productionBuildGit(t, project, "add", "go.mod", "go.sum")
+	productionBuildGit(t, repo, "commit", "--quiet", "-m", "Pin the system module")
+	cp := newControlPlane(t, Options{
+		WorkspaceDir: project, Team: &TeamBinding{Owner: owner, Service: &teamServiceFixture{}},
+	})
+	base := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	card := confirmStudioChange(t, cp, "chg", base, files, goMod, deps, system)
+	return repo, project, cp, card
+}
 
 // productionBuildProject creates and commits only trusted fixture files, with
 // explicit local identity and no hooks/signing, for the real production owners.

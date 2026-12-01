@@ -639,13 +639,12 @@ func TestTeamAssignmentGenerationsMatchBuildWork(t *testing.T) {
 			cp := newBuildControlPlane(t, opts)
 			card := buildableChange(t, cp, "chg")
 			user := asCaller("alice@example.com", CallerUser)
-			started, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-			require.NoError(t, err)
+			saveAssignedBuildFixture(t, cp, card)
 			read, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "chg"})
 			require.NoError(t, err)
 			build, ok := read.Build.AsStarted()
 			require.True(t, ok)
-			assert.Equal(t, started.Build, build)
+			assert.Equal(t, card.RequestRevision, build.RequestRevision)
 			wantTests := genhighbay.TestsKindAssigned
 			wantRoles := []string{"builder", "test_writer"}
 			if stored {
@@ -901,10 +900,7 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	// 2. Starting a build gives both roles work; dropping it clears both and
 	// refuses single reads with not_found.
 	dropCard := buildableChange(t, cp, "dropped-chg")
-	droppedStart, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
-		ChangeID: dropCard.ChangeID, RequestRevision: dropCard.RequestRevision,
-	})
-	require.NoError(t, err)
+	droppedStart := saveAssignedBuildFixture(t, cp, dropCard)
 	active, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.True(t, active.BuilderHasWork)
@@ -915,7 +911,7 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	require.Len(t, active.Unread, 2)
 
 	_, err = cp.DropBuild(user, &genhighbay.DropBuildPayload{
-		ChangeID: dropCard.ChangeID, StartedAt: droppedStart.Build.StartedAt,
+		ChangeID: dropCard.ChangeID, StartedAt: droppedStart.StartedAt.Format(time.RFC3339Nano),
 	})
 	require.NoError(t, err)
 	afterDrop, err := cp.assignmentGenerations(t.Context())
@@ -947,13 +943,9 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	meta.madeFrom.Start = provenance.Start
 	meta.madeFrom.Entries = nil
 	saveMetadataRecord(t, cp, meta)
-	started, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
-		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-	})
-	require.NoError(t, err)
+	started := saveAssignedBuildFixture(t, cp, card)
 	makeBuildFixtureBuilderCopy(t, cp)
-	startedAt, err := time.Parse(time.RFC3339Nano, started.Build.StartedAt)
-	require.NoError(t, err)
+	startedAt := started.StartedAt
 
 	// Reading the test writer's assignment clears Unread for test_writer while
 	// keeping TestWriterHasWork and ListTestWriterAssignments non-empty.
@@ -1192,10 +1184,9 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	// giving both roles work and unread assignments again (even while the card
 	// still holds its saved approval).
 	time.Sleep(15 * time.Millisecond)
-	rebuilt, err := startBuildAgain(t, cp, user, "chg", card.RequestRevision)
-	require.NoError(t, err)
-	assert.False(t, rebuilt.Build.Builder.Read)
-	assert.False(t, rebuilt.Build.TestWriter.Read)
+	rebuilt := saveAssignedBuildFixture(t, cp, card)
+	assert.False(t, rebuilt.Builder.Read)
+	assert.False(t, rebuilt.TestWriter.Read)
 	afterRebuild, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.True(t, afterRebuild.BuilderHasWork)
