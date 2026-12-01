@@ -7,7 +7,10 @@
 
 .studio {
   --studio-bar-height: 48px;
-  --studio-rail-width: clamp(368px, 31vw, 520px);
+  /* The rail is as wide as the user made it (--studio-rail-custom-width,
+     set on the element) or as the Studio's own width, never so wide that
+     the stage has no room; a collapsed rail ignores both. */
+  --studio-rail-width: min(var(--studio-rail-custom-width, clamp(368px, 31vw, 520px)), calc(100vw - 320px));
   --studio-measure: 78ch;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
@@ -279,6 +282,7 @@
   justify-items: start;
   padding: 1.5rem;
   color: var(--muted-foreground);
+  overflow-wrap: anywhere;
 }
 
 .studio-page-notice {
@@ -289,9 +293,8 @@
 /* Above the Studio, while it still shows what it read before, the page's
    lines take one row each. */
 .studio-page-lines > .studio-page-status {
-  grid-auto-flow: column;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: start;
   padding: 0.4rem 1rem;
 }
 
@@ -1617,7 +1620,11 @@ button.studio-doc-ref:focus-visible {
   margin: 0;
 }
 
-.studio-revision-adopt[aria-disabled="true"] {
+/* A send that keeps its place, focusable, but cannot be pressed now looks
+   disabled. */
+.studio-revision-adopt[aria-disabled="true"],
+.studio-new-change-send[aria-disabled="true"],
+.studio-contract-ask-send[aria-disabled="true"] {
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -2094,7 +2101,12 @@ button.studio-doc-ref:focus-visible {
     max-width: calc(58% - 0.75rem);
   }
 
+  /* The change shares the second row with the status, at its left, both
+     spanning the row so that neither squeezes the other into a column. */
   .studio[data-surfaces="single"] .studio-workstreams {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-self: start;
     width: auto;
     max-width: 42%;
   }

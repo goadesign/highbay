@@ -124,6 +124,19 @@ export function StudioPage(props: StudioPageProps) {
   // again because the page handed in a new list object of the same version.
   const current = useRef({ changes, team });
   current.current = { changes, team };
+  // following is whether the page follows the server's changes now; outages
+  // counts the times it stopped. While it does not, what the Studio shows
+  // is not current, and only a read that started and ended while it
+  // followed, with no outage between, makes it current again.
+  const following = useRef(props.following);
+  following.current = props.following;
+  const outages = useRef(0);
+  useEffect(() => {
+    if (!props.following) {
+      outages.current += 1;
+      setLoaded((last) => (last !== null && last.current ? { ...last, current: false } : last));
+    }
+  }, [props.following]);
 
   // read reads the selection again, stopping any read still under way. It
   // depends on what the selection names, not on the object that carries it.
@@ -138,13 +151,19 @@ export function StudioPage(props: StudioPageProps) {
     const namedKey = selectionKey(named);
     // What the Studio shows stops being current once the user leaves it.
     setLoaded((last) => (last !== null && last.key !== namedKey && last.current ? { ...last, current: false } : last));
+    const followedAtStart = following.current;
+    const outagesAtStart = outages.current;
     const result = await loadSubject(send, named, current.current.changes, current.current.team, controller.signal);
     if (controller.signal.aborted || (!result.ok && result.kind === "aborted")) {
       return;
     }
     setReading(false);
     if (result.ok) {
-      setLoaded({ key: namedKey, subject: result.subject, current: true });
+      setLoaded({
+        key: namedKey,
+        subject: result.subject,
+        current: followedAtStart && following.current && outages.current === outagesAtStart,
+      });
       setFailed(null);
       // A layout notice belongs to the subject it was about.
       setNotice((last) => (last !== null && last.key !== namedKey ? null : last));
@@ -190,7 +209,7 @@ export function StudioPage(props: StudioPageProps) {
           The design could not be read: {failed.message}
           {loaded !== null && " The Studio shows what it read before, without its actions, until it reads the design again."}
         </p>
-        <button type="button" className="highbay-btn" onClick={() => void read()}>
+        <button type="button" className="highbay-btn" disabled={reading || !props.following} onClick={() => void read()}>
           Retry
         </button>
       </div>
@@ -200,7 +219,7 @@ export function StudioPage(props: StudioPageProps) {
       <PageFrame projectName={props.projectName} menu={props.menu} rail={props.rail}>
         {failure ?? (
           <p className="studio-page-status" role="status">
-            Loading the design…
+            {props.following ? "Loading the design…" : "The design is read once the page follows the Highbay server."}
           </p>
         )}
       </PageFrame>
@@ -260,7 +279,7 @@ export function StudioPage(props: StudioPageProps) {
   ) => {
     await sendOrThrow(op, request);
     onChanged();
-    if (latest.current.key === shownKey) {
+    if (latest.current.key === shownKey && selection.revision !== undefined) {
       onSelect({ changeId: id });
     } else {
       void latest.current.read();
@@ -365,6 +384,11 @@ export function StudioPage(props: StudioPageProps) {
             Opening {selection.changeId === null ? "the design in the repository" : "the change"}…
           </p>
         )}
+        {failure === undefined && props.following && shownKey === key && !loaded.current && (
+          <p className="studio-page-status" role="status">
+            Reading the design again…
+          </p>
+        )}
         {failure === undefined && !props.following && (
           <p className="studio-page-status" role="status">
             The Studio offers no actions while the page cannot follow the Highbay server.
@@ -417,6 +441,8 @@ function PageFrame({
   children: React.ReactNode;
 }) {
   return (
+    // The rail stays open, never maximized: a maximized rail would hide the
+    // stage, which says what the page waits for or why it could not read.
     <div className="studio studio-page-frame" data-rail="open">
       <header className="studio-bar" aria-label="Studio">
         <div className="studio-bar-identity">

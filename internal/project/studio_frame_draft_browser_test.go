@@ -39,6 +39,7 @@ type studioFrameDrafts struct {
 		NewChangeCancelled    bool `json:"new_change_cancelled"`
 		AnswerWritten         bool `json:"answer_written"`
 		StepWritten           bool `json:"step_written"`
+		LiveDraftWritten      bool `json:"live_draft_written"`
 	} `json:"unsent"`
 	// Relationship is a question about a relationship picked on the diagram.
 	Relationship struct {
@@ -77,6 +78,7 @@ func checkStudioFrameDrafts(t *testing.T, d studioFrameDrafts) {
 	assert.False(t, u.NewChangeCancelled, "a cancelled new change")
 	assert.True(t, u.AnswerWritten, "an answer in the user's own words")
 	assert.True(t, u.StepWritten, "a change asked on a step")
+	assert.True(t, u.LiveDraftWritten, "a prompt draft for the Builder in Try it live")
 
 	r := d.Relationship
 	assert.Contains(t, r.AskedAbout, "Ask the Architect about the relationship")

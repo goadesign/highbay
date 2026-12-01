@@ -859,6 +859,36 @@ async function runStudioLayoutAndTerminalScenario(dt, input, facts) {
     })()`
   );
 
+  // A rail the user widened still collapses to its strip of agents.
+  const railCollapse = await evaluate(
+    tab,
+    `(async () => {
+      const frames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const resizer = document.getElementById("highbay-conversation-resizer");
+      const pill = document.querySelector(".studio-team-pill");
+      if (resizer === null || pill === null) {
+        return { widened: false, collapsed_width: -1 };
+      }
+      for (let step = 0; step < 4; step++) {
+        resizer.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
+      }
+      await frames();
+      const widened = document.querySelector(".studio").style.getPropertyValue("--studio-rail-custom-width") !== "";
+      pill.click();
+      await frames();
+      const collapsed = document.querySelector(".studio-rail").getBoundingClientRect().width;
+      document.querySelector(".studio-team-pill").click();
+      await frames();
+      document.getElementById("highbay-conversation-resizer")?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })
+      );
+      await frames();
+      return { widened, collapsed_width: Math.round(collapsed) };
+    })()`
+  );
+  desktopGeometry.rail_widened = railCollapse.widened;
+  desktopGeometry.collapsed_rail_width = railCollapse.collapsed_width;
+
   if (input.capture_directory) {
     await captureScreenshot(tab, path.join(input.capture_directory, "agree-desktop-light.png"));
     await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] }, tab.sessionId);
@@ -915,7 +945,8 @@ async function runStudioLayoutAndTerminalScenario(dt, input, facts) {
         architect_tab_switched: Boolean(archVisible),
         menu_in_first_row:
           menuRect !== undefined && identityRect !== undefined && Math.abs(menuRect.top - identityRect.top) < 16 && menuRect.left > identityRect.right,
-        menu_popover_inside: popoverInside
+        menu_popover_inside: popoverInside,
+        workstreams_width: Math.round(document.querySelector(".studio-workstreams")?.getBoundingClientRect().width ?? 0)
       };
     })()`
   );

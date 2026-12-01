@@ -143,6 +143,13 @@ async function draftChecks(tab, page, fixtureText) {
   facts.unsent.step_written = await warns();
   await collect();
 
+  // A prompt draft for the Builder in Try it live, written and not sent.
+  await fresh(fixture("8_verified_day2_diff"));
+  await click(".studio-try-live");
+  await type(".studio-live-draft-words", "Page the secondary when nobody acknowledges");
+  facts.unsent.live_draft_written = await warns();
+  await collect();
+
   // A question about a relationship of the diagram, picked on the diagram.
   await fresh(fixture("6_ready_to_agree"));
   await click("#studio-tab-system");

@@ -188,6 +188,39 @@ page.close();
 `)
 }
 
+// TestViewsPageStudioWaitsForItsReadAfterAnOutage verifies that once the
+// page follows the server again after a wait outage, the Studio offers no
+// action on what it read before the outage until its read after it
+// completes, and says it reads the design again meanwhile.
+func TestViewsPageStudioWaitsForItsReadAfterAnOutage(t *testing.T) {
+	_, ps := studioSeamsSetup(t)
+	runPageScript(t, ps, nil, viewsPageScriptHelpers+studioLandingScriptHelpers+`
+const page = await openPage(origin, { link: input.link });
+await until(() => page.$(".studio-workstreams"), "the Studio did not show the project");
+await openChange(page, "chg-a");
+await until(() => bar(page, "chg-a")?.textContent === "Agree without review", "chg-a offered no Agree");
+await settled(page);
+await control(origin, "hold", { key: "GET /changes/chg-a" });
+await control(origin, "reply", {
+  key: "GET /change-updates",
+  status: 503,
+  body: { name: "unavailable", id: "wait-503", message: "The update channel is temporarily unavailable.", temporary: true, timeout: false, fault: false },
+});
+await until(() => page.status().includes("Reconnecting") && !bar(page, "chg-a"), "the outage left the Studio's actions offered");
+await until(
+  () => page.status() === "This page is up to date with the Highbay server again." &&
+    page.requests.some((r) => r.path === "/changes/chg-a" && r.status === undefined && !r.aborted),
+  "the page did not follow the server again and read chg-a",
+  15000
+);
+expect(!bar(page, "chg-a"), "following the server again offered chg-a's actions before reading it");
+expect(page.text(".studio-page-lines").includes("Reading the design again"), "the Studio did not say it reads the design again");
+await control(origin, "release", { key: "GET /changes/chg-a" });
+await until(() => bar(page, "chg-a")?.textContent === "Agree without review", "chg-a did not offer its actions once read after the outage");
+page.close();
+`)
+}
+
 // TestViewsPageStudioKeepsTheUsersSelection verifies that declining a
 // proposal returns to its change only while the user stays on it: a
 // decline that settles after the user opened another change leaves that

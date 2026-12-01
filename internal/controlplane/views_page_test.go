@@ -1024,13 +1024,13 @@ const resizer = page.$("#highbay-conversation-resizer");
 expect(resizer && resizer.getAttribute("role") === "separator", "conversation resizer separator missing");
 resizer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
 await until(
-  () => studio().style.getPropertyValue("--studio-rail-width") !== "",
-  "ArrowLeft on conversation resizer did not widen --studio-rail-width"
+  () => studio().style.getPropertyValue("--studio-rail-custom-width") !== "",
+  "ArrowLeft on conversation resizer did not widen --studio-rail-custom-width"
 );
 resizer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
 await until(
-  () => studio().style.getPropertyValue("--studio-rail-width") === "",
-  "Enter on conversation resizer did not reset --studio-rail-width"
+  () => studio().style.getPropertyValue("--studio-rail-custom-width") === "",
+  "Enter on conversation resizer did not reset --studio-rail-custom-width"
 );
 
 const maxBtn = page.$("#highbay-conversation-maximize");

@@ -9,6 +9,7 @@ import React, { useEffect, useId, useRef, useState } from "react";
 import type { ConfigureModelPayload, LiveTargetStatus, ModelConnection } from "../types";
 import { Button } from "../components/shadcn";
 import { liveWords, modelWords } from "./live-model";
+import { useUnsentDraft } from "./unsent";
 
 // Provider is a model provider the agents can call directly.
 type Provider = NonNullable<ConfigureModelPayload["provider"]>;
@@ -61,6 +62,8 @@ export function TryLive({ live, model, onClose, onStopLiveTarget, onConfigureMod
   }, [model, edited]);
   // The request for a prompt draft, and the service it is about.
   const [draft, setDraft] = useState("");
+  // A prompt draft written and not sent counts as unsent words.
+  useUnsentDraft("Prompt draft for the Builder", draft);
   const [draftService, setDraftService] = useState("");
   useEffect(() => {
     drawer.current?.focus();
@@ -184,13 +187,15 @@ export function TryLive({ live, model, onClose, onStopLiveTarget, onConfigureMod
         </div>
       </div>
 
-      {running !== undefined && onAskBuilder !== undefined && (
+      {/* Without a handler (while what the Studio shows may be stale) the
+          draft stays and cannot be sent. */}
+      {running !== undefined && (
         <form
           className="studio-live-part studio-live-draft"
           onSubmit={(event) => {
             event.preventDefault();
             const words = draft.trim();
-            if (words !== "") {
+            if (words !== "" && onAskBuilder !== undefined) {
               void send(
                 "Asking the Builder",
                 () =>
@@ -231,7 +236,11 @@ export function TryLive({ live, model, onClose, onStopLiveTarget, onConfigureMod
               onChange={(event) => setDraft(event.target.value)}
             />
           </label>
-          <Button className="studio-live-draft-send" type="submit" disabled={draft.trim() === "" || sending !== undefined}>
+          <Button
+            className="studio-live-draft-send"
+            type="submit"
+            disabled={draft.trim() === "" || sending !== undefined || onAskBuilder === undefined}
+          >
             Ask the Builder to try it
           </Button>
         </form>
@@ -240,82 +249,85 @@ export function TryLive({ live, model, onClose, onStopLiveTarget, onConfigureMod
       <div className="studio-live-part">
         <h3 className="studio-change-group-title">Model</h3>
         <p className="studio-live-model">{modelWords(model)}</p>
-        {onConfigureModel !== undefined && (
-          <form
-            className="studio-live-model-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const payload: ConfigureModelPayload | undefined =
-                mode === "direct"
-                  ? modelName.trim() === ""
-                    ? undefined
-                    : { provider, model_name: modelName.trim() }
-                  : gateway.trim() === ""
-                    ? undefined
-                    : { gateway_addr: gateway.trim() };
-              if (payload !== undefined) {
-                void send("Changing the model", () => onConfigureModel(payload), "The model was changed.");
-              }
-            }}
-          >
-            <div className="studio-change-actions" role="group" aria-label="How the agents reach the model">
-              <Button variant="pill" aria-pressed={mode === "direct"} onClick={() => choose("direct")}>
-                A provider
-              </Button>
-              <Button variant="pill" aria-pressed={mode === "gateway"} onClick={() => choose("gateway")}>
-                A model gateway
-              </Button>
-            </div>
-            {mode === "direct" ? (
-              <>
-                <label className="studio-live-field">
-                  Provider
-                  <select
-                    className="highbay-input"
-                    value={provider}
-                    onChange={(event) => {
-                      setEdited(true);
-                      setProvider(event.target.value === "openai" ? "openai" : "anthropic");
-                    }}
-                  >
-                    <option value="anthropic">Anthropic</option>
-                    <option value="openai">OpenAI</option>
-                  </select>
-                </label>
-                <label className="studio-live-field">
-                  Model name
-                  <input
-                    className="highbay-input studio-live-model-name"
-                    value={modelName}
-                    onChange={(event) => {
-                      setEdited(true);
-                      setModelName(event.target.value);
-                    }}
-                  />
-                </label>
-              </>
-            ) : (
+        {/* Without a handler the settings stay and cannot be saved. */}
+        <form
+          className="studio-live-model-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const payload: ConfigureModelPayload | undefined =
+              mode === "direct"
+                ? modelName.trim() === ""
+                  ? undefined
+                  : { provider, model_name: modelName.trim() }
+                : gateway.trim() === ""
+                  ? undefined
+                  : { gateway_addr: gateway.trim() };
+            if (payload !== undefined && onConfigureModel !== undefined) {
+              void send("Changing the model", () => onConfigureModel(payload), "The model was changed.");
+            }
+          }}
+        >
+          <div className="studio-change-actions" role="group" aria-label="How the agents reach the model">
+            <Button variant="pill" aria-pressed={mode === "direct"} onClick={() => choose("direct")}>
+              A provider
+            </Button>
+            <Button variant="pill" aria-pressed={mode === "gateway"} onClick={() => choose("gateway")}>
+              A model gateway
+            </Button>
+          </div>
+          {mode === "direct" ? (
+            <>
               <label className="studio-live-field">
-                Gateway address (host:port)
-                <input
-                  className="highbay-input studio-live-gateway"
-                  value={gateway}
+                Provider
+                <select
+                  className="highbay-input"
+                  value={provider}
                   onChange={(event) => {
                     setEdited(true);
-                    setGateway(event.target.value);
+                    setProvider(event.target.value === "openai" ? "openai" : "anthropic");
+                  }}
+                >
+                  <option value="anthropic">Anthropic</option>
+                  <option value="openai">OpenAI</option>
+                </select>
+              </label>
+              <label className="studio-live-field">
+                Model name
+                <input
+                  className="highbay-input studio-live-model-name"
+                  value={modelName}
+                  onChange={(event) => {
+                    setEdited(true);
+                    setModelName(event.target.value);
                   }}
                 />
               </label>
-            )}
-            <Button
-              className="studio-live-model-save"
-              type="submit"
-              disabled={(mode === "direct" ? modelName.trim() === "" : gateway.trim() === "") || sending !== undefined}
-            >
-              Use this model
-            </Button>
-          </form>
-        )}
+            </>
+          ) : (
+            <label className="studio-live-field">
+              Gateway address (host:port)
+              <input
+                className="highbay-input studio-live-gateway"
+                value={gateway}
+                onChange={(event) => {
+                  setEdited(true);
+                  setGateway(event.target.value);
+                }}
+              />
+            </label>
+          )}
+          <Button
+            className="studio-live-model-save"
+            type="submit"
+            disabled={
+              (mode === "direct" ? modelName.trim() === "" : gateway.trim() === "") ||
+              sending !== undefined ||
+              onConfigureModel === undefined
+            }
+          >
+            Use this model
+          </Button>
+        </form>
       </div>
     </section>
   );

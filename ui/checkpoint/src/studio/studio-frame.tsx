@@ -266,9 +266,9 @@ export function StudioFrame({
       return;
     }
     if (railWidth === null) {
-      frame.style.removeProperty("--studio-rail-width");
+      frame.style.removeProperty("--studio-rail-custom-width");
     } else {
-      frame.style.setProperty("--studio-rail-width", railWidth + "px");
+      frame.style.setProperty("--studio-rail-custom-width", railWidth + "px");
     }
   }, [railWidth]);
   const teamPillRef = useRef<HTMLButtonElement>(null);
@@ -651,7 +651,9 @@ export function StudioFrame({
                   shown; a new subject starts them afresh. */}
               {VIEW_TITLES.filter(([name]) => panes.includes(name) || places.visited.has(name)).map(([name]) => (
                 <ViewPane
-                  key={subjectId + "/" + name}
+                  // Keyed by the revision on screen too, so that what is being
+                  // written on one revision is not shown on another.
+                  key={subjectId + "@" + (subject.studio.request_revision ?? "") + "/" + name}
                   view={name}
                   shown={panes.includes(name)}
                   subject={subject}
