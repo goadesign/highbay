@@ -35,11 +35,11 @@ func TestEvaluateProgramSpecializesStoryLoading(t *testing.T) {
 	require.Len(t, withStory, 2)
 	assert.Contains(t, withStory["main.go"], "Stories       []storySummary")
 	assert.Contains(t, withStory["main.go"], "hadGoaAPI := goaexpr.Root.API != nil || len(goaexpr.Root.Services) > 0")
-	assert.Contains(t, withStory["main.go"], "out.Stories = storySummaries()")
+	assert.Contains(t, withStory["main.go"], "out.Stories = storySummaries(timelineStepKind)")
 	assert.Contains(t, withStory["main.go"], "if (hadGoaAPI || len(out.Stories) == 0) && api != nil")
 	assert.Contains(t, withStory["story.go"], `storyexpr "github.com/goadesign/highbay/story/expr"`)
 	assert.True(t, strings.HasPrefix(withStory["story.go"], "package main\n"), "story_reader.go becomes the program's story.go")
-	assert.Contains(t, withStory["story.go"], "func storySummaries() []storySummary {")
+	assert.Contains(t, withStory["story.go"], "func storySummaries(")
 }
 
 func TestEvaluateObservesStoryOnlyAndCombinedDesigns(t *testing.T) {

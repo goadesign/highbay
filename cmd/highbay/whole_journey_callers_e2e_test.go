@@ -337,24 +337,33 @@ func (j *wholeJourney) scriptedAgent(t *testing.T, role string) (*genmcphighbay.
 		if row.Role != role {
 			continue
 		}
-		address, err := url.Parse(state.Origin())
-		require.NoError(t, err)
-		path := state.AgentFile(handle)
-		info, err := os.Stat(path)
-		require.NoError(t, err)
-		assert.Equal(t, os.FileMode(0o600), info.Mode().Perm(), "only the owner reads a credential")
-		credential, err := os.ReadFile(path)
-		require.NoError(t, err)
-		doer := credentialDoer{
-			client: &http.Client{},
-			header: http.Header{"Authorization": {"Bearer " + string(credential)}},
-		}
-		transport := genmcpclient.NewClient(address.Scheme, address.Host, doer,
-			goahttp.RequestEncoder, goahttp.ResponseDecoder, false)
-		return &genmcphighbay.Client{ToolsCallEndpoint: transport.ToolsCall()}, row.Folder
+		return journeyAgentByHandle(t, state, handle)
 	}
 	t.Fatalf("the project has no registered %s", role)
 	return nil, ""
+}
+
+// journeyAgentByHandle binds one registered handle's current credential and
+// working folder, including when several Builder slots share the same role.
+func journeyAgentByHandle(t *testing.T, state *project.State, handle string) (*genmcphighbay.Client, string) {
+	t.Helper()
+	row, found := state.Record.Agents[handle]
+	require.True(t, found, "the project has no registered handle %q", handle)
+	address, err := url.Parse(state.Origin())
+	require.NoError(t, err)
+	path := state.AgentFile(handle)
+	info, err := os.Stat(path)
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm(), "only the owner reads a credential")
+	credential, err := os.ReadFile(path)
+	require.NoError(t, err)
+	doer := credentialDoer{
+		client: &http.Client{},
+		header: http.Header{"Authorization": {"Bearer " + string(credential)}},
+	}
+	transport := genmcpclient.NewClient(address.Scheme, address.Host, doer,
+		goahttp.RequestEncoder, goahttp.ResponseDecoder, false)
+	return &genmcphighbay.Client{ToolsCallEndpoint: transport.ToolsCall()}, row.Folder
 }
 
 // reportTests has the test writer report its tests finished for change at
