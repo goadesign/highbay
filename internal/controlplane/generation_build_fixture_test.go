@@ -108,8 +108,8 @@ func generationConfirmBuild(
 		Answers: map[string]string{}, Examples: examples,
 	})
 	require.NoError(t, err)
-	_, err = startBuildAgain(t, cp, user, confirmed.ChangeID, confirmed.RequestRevision)
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, confirmed)
+	makeBuildFixtureBuilderCopy(t, cp)
 	assignment, err := cp.GetBuilderAssignment(asCaller("developer@example.com", CallerBuilder),
 		&genhighbay.GetBuilderAssignmentPayload{ChangeID: confirmed.ChangeID})
 	require.NoError(t, err)

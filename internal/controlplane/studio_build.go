@@ -92,16 +92,6 @@ func studioFlowsOrExamplesChanged(beforeEval *designeval.SystemEvaluation, recor
 	return false
 }
 
-// hasStudioDesignFiles reports whether authored contains 4-layer Studio paths.
-func hasStudioDesignFiles(authored map[string]string) bool {
-	for p := range authored {
-		if strings.HasPrefix(p, "diagram/") || strings.HasPrefix(p, "services/") || strings.HasPrefix(p, "docs/design") {
-			return true
-		}
-	}
-	return false
-}
-
 // teamIDSuffix extracts the 12-char project ID suffix from an existing role handle
 // or team name when available.
 func teamIDSuffix(snap *genhighbay.TeamSnapshot) string {
@@ -411,7 +401,7 @@ func (c *ControlPlane) startStudioBuild(
 	if readBeforeErr != nil {
 		return nil, recordBuildError(span, errors.Join(readBeforeErr, stageRoot.Close()), "read base system design")
 	}
-	if hasStudioDesignFiles(beforeAuthored) && beforeManifests["go.mod"] != "" {
+	if len(beforeAuthored) > 0 && beforeManifests["go.mod"] != "" {
 		evalRes, evalErr := c.evaluator.EvaluateSystem(work, beforeAuthored, beforeManifests)
 		if evalErr == nil && evalRes.Outcome != designeval.OutcomeFailed {
 			beforeEval = evalRes
@@ -445,13 +435,13 @@ func (c *ControlPlane) startStudioBuild(
 		genErr = closeErr
 	}
 	if genErr != nil {
-		return nil, recordBuildError(span, genErr, "synthesize Studio base g0")
+		return nil, recordBuildError(span, buildStartError(work, workspace, genErr), "synthesize Studio base g0")
 	}
 
 	workerCount := studioWorkerCount(len(affected))
 	slots, err := c.planStudioWorkerSlots(work, team, workerCount)
 	if err != nil {
-		return nil, recordBuildError(span, err, "plan Studio worker slots")
+		return nil, recordBuildError(span, buildStartError(work, workspace, err), "plan Studio worker slots")
 	}
 
 	// Inspect target Builder slot copies and Tester copy before saving buildFile.

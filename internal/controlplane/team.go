@@ -82,15 +82,6 @@ type (
 	BuildFolders interface {
 		buildFolders()
 	}
-	// BuilderOnly admits the builder when stored verification settings supply tests.
-	BuilderOnly struct {
-		BuilderFolder string
-	}
-	// BuilderAndTestWriter admits both roles with their independently owned folders.
-	BuilderAndTestWriter struct {
-		BuilderFolder    string
-		TestWriterFolder string
-	}
 	// BuilderWorkerSlot binds one Builder working copy slot (0 for a single
 	// builder copy, 1..4 for parallel slice copies) to its initial service key.
 	BuilderWorkerSlot struct {
@@ -545,12 +536,6 @@ func assignmentGeneration(identity any) (string, error) {
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:]), nil
 }
-
-// buildFolders seals the builder-only case to this package.
-func (BuilderOnly) buildFolders() {}
-
-// buildFolders seals the builder-and-test-writer case to this package.
-func (BuilderAndTestWriter) buildFolders() {}
 
 // buildFolders seals the Studio slice-builders case to this package.
 func (SliceBuilders) buildFolders() {}

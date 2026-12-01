@@ -67,7 +67,6 @@ func main() {
 	flag.Parse()
 
 	codegen.RegisterPluginLast("highbay-quickstart", "gen", nil, highbayQuickstart)
-	codegen.RegisterPluginLast("highbay-suite-command", "gen", nil, highbaySuiteCommand({{ACCEPTANCE_PACKAGE}}))
 	if err := eval.RunDSL(); err != nil {
 		fail(err)
 	}
@@ -215,14 +214,10 @@ func fail(err error) {
 }
 `
 
-// generateProgram returns the generation program's files: main.go from
-// generateMainTemplate; quickstart.go, suite_command.go and test_layout.go
-// (the highbayQuickstart and highbaySuiteCommand plugins and the layout rule they
-// use, with their package clauses changed to main); and
-// quickstart_sections.go, which declares quickstartSections as Go string
-// literals, with testProgramSection, because the program cannot read this
-// package's embedded files.
-func generateProgram(acceptance bool, studio studioGeneration) map[string]string {
+// generateProgram compiles the generator and its quickstart section text in a
+// temporary module. It includes C4 source and command rules when the target
+// declares service-backed containers.
+func generateProgram(studio studioGeneration) map[string]string {
 	asMain := func(name, source string) string {
 		_, body, ok := strings.Cut(source, "\npackage designeval\n")
 		if !ok {
@@ -235,8 +230,7 @@ func generateProgram(acceptance bool, studio studioGeneration) map[string]string
 	for _, name := range slices.Sorted(maps.Keys(quickstartSections)) {
 		fmt.Fprintf(&sections, "\t%s: %s,\n", strconv.Quote(name), strconv.Quote(quickstartSections[name]))
 	}
-	sections.WriteString("}\n\n")
-	fmt.Fprintf(&sections, "var testProgramSection = %s\n", strconv.Quote(testProgramSection))
+	sections.WriteString("}\n")
 	var model, modelOutput, clientPlugin, clientSources string
 	if studio.model {
 		model, modelOutput = "model := evaluatedStudioModel()", generateModelOutput
@@ -256,7 +250,6 @@ func generateProgram(acceptance bool, studio studioGeneration) map[string]string
 	}
 	files := map[string]string{
 		"main.go": strings.NewReplacer(
-			"{{ACCEPTANCE_PACKAGE}}", strconv.FormatBool(acceptance),
 			"{{PROTOBUF_REQUIRED_EXIT}}", strconv.Itoa(protobufRequiredExit),
 			"{{STUDIO_MODEL}}", model,
 			"{{STUDIO_CLIENTS}}", clientPlugin,
@@ -264,14 +257,13 @@ func generateProgram(acceptance bool, studio studioGeneration) map[string]string
 			"{{STUDIO_MODEL_OUTPUT}}", modelOutput,
 		).Replace(generateMainTemplate),
 		"quickstart.go":          asMain("quickstart.go", quickstartSource),
-		"suite_command.go":       asMain("suite_command.go", suiteCommandSourceFile),
-		"test_layout.go":         asMain("test_layout.go", testLayoutSource),
 		"quickstart_sections.go": sections.String(),
 	}
 	if studio.model {
 		files["model_output.go"] = modelOutputSource
 	}
 	if studio.clients {
+		files["test_layout.go"] = asMain("test_layout.go", testLayoutSource)
 		files["c4_http_contract.go"] = asMain("c4_http_contract.go", c4HTTPContractSource)
 		entries, err := c4GeneratorFiles.ReadDir(".")
 		if err != nil {

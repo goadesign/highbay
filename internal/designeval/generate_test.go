@@ -406,65 +406,6 @@ func (h *Hooks) InstantStoreCredit(ctx context.Context) (eval.Result, error) {
 	}, scenarioIDs(decl2))
 }
 
-// TestGenerateWithAnEmptyStoryTableAddsNoScenario generates a standalone
-// evaluator with a Story table that has no row, for no Story and for a Story
-// with only drafts: gen/ is what the module generates without a table, and
-// only the test program's section in AGENTS_QUICKSTART.md says what the table
-// declares.
-func TestGenerateWithAnEmptyStoryTableAddsNoScenario(t *testing.T) {
-	if testing.Short() {
-		t.Skip("runs the Go toolchain; the full suite (go test without -short) covers it")
-	}
-	files := legacyEvalModule(t)
-	files["acceptance/hooks.go"] = "package acceptance\n"
-	plain, err := testEvaluator.Generate(t.Context(), files)
-	require.NoError(t, err)
-	const sentence = "`design/story_tests.go` declares one scenario per finished flow"
-	assert.NotContains(t, string(plain[quickstartPath]), sentence, "a module without a table is not told about one")
-
-	cases := []struct {
-		name         string
-		stories      []StorySummary
-		wantExcluded []StoryDraft
-	}{
-		{
-			name:    "nil stories",
-			stories: nil,
-		},
-		{
-			name: "only incomplete drafts",
-			stories: []StorySummary{
-				{
-					Name: "Refunds",
-					Flows: []StoryFlow{
-						{Key: "draft-one", Title: "First draft", Complete: false},
-						{Key: "draft-two", Title: "Second draft", Complete: false},
-					},
-				},
-			},
-			wantExcluded: []StoryDraft{
-				{Story: "Refunds", Key: "draft-one"},
-				{Story: "Refunds", Key: "draft-two"},
-			},
-		},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			got, err := generateWithTable(t, files, tc.stories, testEvaluator.Generate)
-			require.NoError(t, err)
-			assert.Empty(t, got.Included)
-			assert.Equal(t, tc.wantExcluded, got.Excluded)
-			assert.Contains(t, string(got.Files[quickstartPath]), sentence)
-			withoutGuide := func(files map[string][]byte) map[string][]byte {
-				out := maps.Clone(files)
-				delete(out, quickstartPath)
-				return out
-			}
-			assert.Equal(t, withoutGuide(plain), withoutGuide(got.Files))
-		})
-	}
-}
-
 // TestGenerateWithAStoryTableRejectsFlowCollisionsAndSuiteCountErrors names
 // both flows of a collision before generating, a flow that collides with a
 // scenario written by hand, and a design with no suite or two, whether or not

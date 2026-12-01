@@ -161,6 +161,7 @@ func TestALeftoverStagingFolderFailsNeitherPrepareNorCheck(t *testing.T) {
 func TestALinkWithAStagingFoldersNameIsTheAuthorsFinding(t *testing.T) {
 	t.Parallel()
 	files := map[string]string{
+		"go.mod":                "module example.com/shop\n\ngo 1.24\n",
 		"eval/go.mod":           "module example.com/shop/eval\n\ngo 1.24\n",
 		"eval/design/design.go": "package design\n",
 	}

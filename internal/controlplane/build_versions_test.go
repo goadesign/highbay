@@ -35,11 +35,9 @@ func TestChangeVersionFollowsBuildReadsAndReports(t *testing.T) {
 		run     func() error
 	}{
 		{name: "start", changed: true, run: func() error {
-			_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-			if err == nil {
-				makeBuildFixtureBuilderCopy(t, cp)
-			}
-			return err
+			saveAssignedBuildFixture(t, cp, card)
+			makeBuildFixtureBuilderCopy(t, cp)
+			return nil
 		}},
 		{name: "build read", run: func() error {
 			build, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "chg"})
@@ -77,8 +75,8 @@ func TestChangeVersionFollowsBuildReadsAndReports(t *testing.T) {
 			return err
 		}},
 		{name: "same revision starts again", changed: true, run: func() error {
-			_, err := startBuildAgain(t, cp, user, "chg", card.RequestRevision)
-			return err
+			saveAssignedBuildFixture(t, cp, card)
+			return nil
 		}},
 		{name: "writer read after restart", changed: true, run: func() error {
 			_, err := cp.GetTestWriterAssignment(writer, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
@@ -124,8 +122,7 @@ func TestChangeVersionReadsOnlyOwnersBuilds(t *testing.T) {
 	cp := newBuildControlPlane(t, Options{TracerProvider: provider})
 	user := asCaller("alice@example.com", CallerUser)
 	card := buildableChange(t, cp, "chg")
-	_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, card)
 	before, err := cp.ListChanges(user)
 	require.NoError(t, err)
 	saveProposedCardFixture(t, cp, "bob@example.com", "bob", "Refunds up to $50 are instant.", refundAnalysis("Refunds up to $50 are instant."))

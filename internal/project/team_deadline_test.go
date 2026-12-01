@@ -7,7 +7,6 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -37,7 +36,7 @@ func TestTeamStartDeadlineBoundary(t *testing.T) {
 				server, err := NewServer(state, func() {}, deps)
 				require.NoError(t, err)
 				fixtureAssignments(server, false)
-				require.NoError(t, server.RegisterBuildRoles(t.Context(), controlplane.BuilderOnly{BuilderFolder: state.Record.Directory}))
+				require.NoError(t, server.RegisterBuildRoles(t.Context(), singleSliceFolders(state.Record.Directory, "")))
 				var accepted context.Context
 				server.team.withTimeout = func(ctx context.Context, limit time.Duration) (context.Context, context.CancelFunc) {
 					assert.Equal(t, teamStartTimeout, limit)
@@ -88,7 +87,7 @@ func TestTeamStartServerLifetime(t *testing.T) {
 		server, err := NewServer(state, func() {}, deps)
 		require.NoError(t, err)
 		fixtureAssignments(server, false)
-		require.NoError(t, server.RegisterBuildRoles(t.Context(), controlplane.BuilderOnly{BuilderFolder: state.Record.Directory}))
+		require.NoError(t, server.RegisterBuildRoles(t.Context(), singleSliceFolders(state.Record.Directory, "")))
 		_, err = server.StartAgents(t.Context(), nil)
 		assert.Error(t, err)
 		assert.ErrorIs(t, host.readError, context.Canceled)

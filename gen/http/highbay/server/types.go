@@ -217,9 +217,6 @@ type InitProjectRequestBody struct {
 // GenerateCodeRequestBody is the type of the "highbay" service "generate_code"
 // endpoint HTTP request body.
 type GenerateCodeRequestBody struct {
-	// Module to regenerate: candidate (the application, the default when omitted)
-	// or eval (the test module).
-	Target *string `form:"target,omitempty" json:"target,omitempty" xml:"target,omitempty"`
 }
 
 // ReadCheckOutputRequestBody is the type of the "highbay" service
@@ -1128,13 +1125,9 @@ type InitProjectResponseBody struct {
 // GenerateCodeResponseBody is the type of the "highbay" service
 // "generate_code" endpoint HTTP response body.
 type GenerateCodeResponseBody struct {
-	// Module that received the generated files.
-	Target string `form:"target" json:"target" xml:"target"`
-	// Sorted paths relative to the selected module that were written, including
-	// AGENTS_QUICKSTART.md when produced and written successfully.
+	// Sorted mock paths relative to the working folder.
 	FilesWritten []string `form:"files_written" json:"files_written" xml:"files_written"`
-	// Problems that did not prevent gen/ publication, such as incomplete cleanup
-	// or a guide that could not be written.
+	// Publication warnings that do not prevent using the generated mocks.
 	Warnings []string `form:"warnings" json:"warnings" xml:"warnings"`
 }
 
@@ -1155,8 +1148,8 @@ type CheckProjectResponseBody struct {
 type UpdateDependenciesResponseBody struct {
 	// Operation identifier; pass it to read_check_output to read the full output.
 	OpID string `form:"op_id" json:"op_id" xml:"op_id"`
-	// Working-folder-relative go.mod, go.sum and go.work.sum files whose bytes
-	// changed and were written.
+	// Working-folder-relative go.mod and go.sum files whose bytes changed and were
+	// written.
 	FilesWritten []string `form:"files_written" json:"files_written" xml:"files_written"`
 	// At most 16 KiB: what was updated, and Go's message for any module that could
 	// not be.
@@ -1586,10 +1579,6 @@ type GetBuilderAssignmentResponseBody struct {
 	// working copy, on the build's branch. Run git and go there, never in the
 	// project folder.
 	WorkingFolder string `form:"working_folder" json:"working_folder" xml:"working_folder"`
-	// True when no go.work lies in working_folder or in a folder between it and
-	// the working copy's root: run every go command there as GOWORK=off go …, so a
-	// go.work of the project folder around your copy does not take it over.
-	GoworkOff bool `form:"gowork_off" json:"gowork_off" xml:"gowork_off"`
 	// Service key under services/<service_key>/ owned by this slice assignment in
 	// a System Studio build; modify only non-generated files under
 	// services/<service_key>/ outside design/.
@@ -2975,8 +2964,8 @@ type VerifyChangeCopyOffBranchResponseBody struct {
 	// The branch checked out in the copy, as message shows it; absent when the
 	// copy is detached.
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
-	// The build's own branch, highbay/build-<n> or highbay/tests-<n>; absent
-	// before the copy joined the build.
+	// The worker's branch, highbay/build-<n>-<service_key> or highbay/tests-<n>.
+	// Absent until the copy joins the build.
 	BuildBranch *string `form:"build_branch,omitempty" json:"build_branch,omitempty" xml:"build_branch,omitempty"`
 	// The Git operation in progress in the copy, read from the folder the
 	// project's repository keeps for it. A bisect is none.
@@ -3585,8 +3574,8 @@ type GenerateCodeCopyOffBranchResponseBody struct {
 	// The branch checked out in the copy, as message shows it; absent when the
 	// copy is detached.
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
-	// The build's own branch, highbay/build-<n> or highbay/tests-<n>; absent
-	// before the copy joined the build.
+	// The worker's branch, highbay/build-<n>-<service_key> or highbay/tests-<n>.
+	// Absent until the copy joins the build.
 	BuildBranch *string `form:"build_branch,omitempty" json:"build_branch,omitempty" xml:"build_branch,omitempty"`
 	// The Git operation in progress in the copy, read from the folder the
 	// project's repository keeps for it. A bisect is none.
@@ -3596,24 +3585,6 @@ type GenerateCodeCopyOffBranchResponseBody struct {
 	Uncommitted []string `form:"uncommitted" json:"uncommitted" xml:"uncommitted"`
 	// How many paths of the copy are uncommitted in all.
 	UncommittedCount int `form:"uncommitted_count" json:"uncommitted_count" xml:"uncommitted_count"`
-}
-
-// GenerateCodeMissingModulesResponseBody is the type of the "highbay" service
-// "generate_code" endpoint HTTP response body for the "missing_modules" error.
-type GenerateCodeMissingModulesResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
 // GenerateCodeUnprocessableResponseBody is the type of the "highbay" service
@@ -3757,8 +3728,8 @@ type CheckProjectCopyOffBranchResponseBody struct {
 	// The branch checked out in the copy, as message shows it; absent when the
 	// copy is detached.
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
-	// The build's own branch, highbay/build-<n> or highbay/tests-<n>; absent
-	// before the copy joined the build.
+	// The worker's branch, highbay/build-<n>-<service_key> or highbay/tests-<n>.
+	// Absent until the copy joins the build.
 	BuildBranch *string `form:"build_branch,omitempty" json:"build_branch,omitempty" xml:"build_branch,omitempty"`
 	// The Git operation in progress in the copy, read from the folder the
 	// project's repository keeps for it. A bisect is none.
@@ -3948,8 +3919,8 @@ type UpdateDependenciesCopyOffBranchResponseBody struct {
 	// The branch checked out in the copy, as message shows it; absent when the
 	// copy is detached.
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
-	// The build's own branch, highbay/build-<n> or highbay/tests-<n>; absent
-	// before the copy joined the build.
+	// The worker's branch, highbay/build-<n>-<service_key> or highbay/tests-<n>.
+	// Absent until the copy joins the build.
 	BuildBranch *string `form:"build_branch,omitempty" json:"build_branch,omitempty" xml:"build_branch,omitempty"`
 	// The Git operation in progress in the copy, read from the folder the
 	// project's repository keeps for it. A bisect is none.
@@ -5729,8 +5700,8 @@ type GetBuilderAssignmentCopyOffBranchResponseBody struct {
 	// The branch checked out in the copy, as message shows it; absent when the
 	// copy is detached.
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
-	// The build's own branch, highbay/build-<n> or highbay/tests-<n>; absent
-	// before the copy joined the build.
+	// The worker's branch, highbay/build-<n>-<service_key> or highbay/tests-<n>.
+	// Absent until the copy joins the build.
 	BuildBranch *string `form:"build_branch,omitempty" json:"build_branch,omitempty" xml:"build_branch,omitempty"`
 	// The Git operation in progress in the copy, read from the folder the
 	// project's repository keeps for it. A bisect is none.
@@ -5888,8 +5859,8 @@ type GetTestWriterAssignmentCopyOffBranchResponseBody struct {
 	// The branch checked out in the copy, as message shows it; absent when the
 	// copy is detached.
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
-	// The build's own branch, highbay/build-<n> or highbay/tests-<n>; absent
-	// before the copy joined the build.
+	// The worker's branch, highbay/build-<n>-<service_key> or highbay/tests-<n>.
+	// Absent until the copy joins the build.
 	BuildBranch *string `form:"build_branch,omitempty" json:"build_branch,omitempty" xml:"build_branch,omitempty"`
 	// The Git operation in progress in the copy, read from the folder the
 	// project's repository keeps for it. A bisect is none.
@@ -6045,8 +6016,8 @@ type ReportTestsFinishedCopyOffBranchResponseBody struct {
 	// The branch checked out in the copy, as message shows it; absent when the
 	// copy is detached.
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
-	// The build's own branch, highbay/build-<n> or highbay/tests-<n>; absent
-	// before the copy joined the build.
+	// The worker's branch, highbay/build-<n>-<service_key> or highbay/tests-<n>.
+	// Absent until the copy joins the build.
 	BuildBranch *string `form:"build_branch,omitempty" json:"build_branch,omitempty" xml:"build_branch,omitempty"`
 	// The Git operation in progress in the copy, read from the folder the
 	// project's repository keeps for it. A bisect is none.
@@ -7702,10 +7673,6 @@ type BuilderAssignmentResponseBody struct {
 	// working copy, on the build's branch. Run git and go there, never in the
 	// project folder.
 	WorkingFolder string `form:"working_folder" json:"working_folder" xml:"working_folder"`
-	// True when no go.work lies in working_folder or in a folder between it and
-	// the working copy's root: run every go command there as GOWORK=off go …, so a
-	// go.work of the project folder around your copy does not take it over.
-	GoworkOff bool `form:"gowork_off" json:"gowork_off" xml:"gowork_off"`
 	// Service key under services/<service_key>/ owned by this slice assignment in
 	// a System Studio build; modify only non-generated files under
 	// services/<service_key>/ outside design/.
@@ -13694,9 +13661,7 @@ func NewInitProjectResponseBody(res *highbay.InitProjectResult) *InitProjectResp
 // NewGenerateCodeResponseBody builds the HTTP response body from the result of
 // the "generate_code" endpoint of the "highbay" service.
 func NewGenerateCodeResponseBody(res *highbay.GenerateCodeResult) *GenerateCodeResponseBody {
-	body := &GenerateCodeResponseBody{
-		Target: res.Target,
-	}
+	body := &GenerateCodeResponseBody{}
 	if res.FilesWritten != nil {
 		body.FilesWritten = make([]string, len(res.FilesWritten))
 		for i, val := range res.FilesWritten {
@@ -14326,7 +14291,6 @@ func NewGetBuilderAssignmentResponseBody(res *highbay.BuilderAssignment) *GetBui
 		InForce:         res.InForce,
 		Read:            res.Read,
 		WorkingFolder:   res.WorkingFolder,
-		GoworkOff:       res.GoworkOff,
 		ServiceKey:      res.ServiceKey,
 		SliceBranch:     res.SliceBranch,
 		BaseGeneration:  res.BaseGeneration,
@@ -16295,20 +16259,6 @@ func NewGenerateCodeCopyOffBranchResponseBody(res *highbay.CopyOffBranch) *Gener
 		}
 	} else {
 		body.Uncommitted = []string{}
-	}
-	return body
-}
-
-// NewGenerateCodeMissingModulesResponseBody builds the HTTP response body from
-// the result of the "generate_code" endpoint of the "highbay" service.
-func NewGenerateCodeMissingModulesResponseBody(res *goa.ServiceError) *GenerateCodeMissingModulesResponseBody {
-	body := &GenerateCodeMissingModulesResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
 	}
 	return body
 }
@@ -18881,9 +18831,7 @@ func NewInitProjectPayload(body *InitProjectRequestBody) *highbay.InitProjectPay
 // NewGenerateCodePayload builds a highbay service generate_code endpoint
 // payload.
 func NewGenerateCodePayload(body *GenerateCodeRequestBody) *highbay.GenerateCodePayload {
-	v := &highbay.GenerateCodePayload{
-		Target: body.Target,
-	}
+	v := &highbay.GenerateCodePayload{}
 
 	return v
 }
@@ -19606,17 +19554,6 @@ func ValidateInitProjectRequestBody(body *InitProjectRequestBody) (err error) {
 	if body.ModulePath != nil {
 		if utf8.RuneCountInString(*body.ModulePath) < 3 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.module_path", *body.ModulePath, utf8.RuneCountInString(*body.ModulePath), 3, true))
-		}
-	}
-	return
-}
-
-// ValidateGenerateCodeRequestBody runs the validations defined on
-// GenerateCodeRequestBody
-func ValidateGenerateCodeRequestBody(body *GenerateCodeRequestBody) (err error) {
-	if body.Target != nil {
-		if !(*body.Target == "candidate" || *body.Target == "eval") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.target", *body.Target, []any{"candidate", "eval"}))
 		}
 	}
 	return

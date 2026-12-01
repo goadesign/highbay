@@ -2809,9 +2809,6 @@ func ValidateDraftOverrideResultTransport(value *DraftOverrideResultTransport) (
 
 // GenerateCodePayloadTransport stores JSON fields until they have been validated.
 type GenerateCodePayloadTransport struct {
-	// Module to regenerate: candidate (the application, the default when omitted)
-	// or eval (the test module).
-	Target *string `json:"target,omitempty"`
 }
 
 // ValidateGenerateCodePayloadTransport checks decoded JSON before it becomes a service value.
@@ -2819,23 +2816,15 @@ func ValidateGenerateCodePayloadTransport(value *GenerateCodePayloadTransport) (
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.Target != nil {
-		if !(*value.Target == "candidate" || *value.Target == "eval") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.target", *value.Target, []any{"candidate", "eval"}))
-		}
-	}
+
 	return err
 }
 
 // GenerateCodeResultTransport stores JSON fields until they have been validated.
 type GenerateCodeResultTransport struct {
-	// Module that received the generated files.
-	Target *string `json:"target"`
-	// Sorted paths relative to the selected module that were written, including
-	// AGENTS_QUICKSTART.md when produced and written successfully.
+	// Sorted mock paths relative to the working folder.
 	FilesWritten []string `json:"files_written"`
-	// Problems that did not prevent gen/ publication, such as incomplete cleanup
-	// or a guide that could not be written.
+	// Publication warnings that do not prevent using the generated mocks.
 	Warnings []string `json:"warnings"`
 }
 
@@ -2844,19 +2833,11 @@ func ValidateGenerateCodeResultTransport(value *GenerateCodeResultTransport) (er
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.Target == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
-	}
 	if value.FilesWritten == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("files_written", "body"))
 	}
 	if value.Warnings == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("warnings", "body"))
-	}
-	if value.Target != nil {
-		if !(*value.Target == "candidate" || *value.Target == "eval") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.target", *value.Target, []any{"candidate", "eval"}))
-		}
 	}
 	return err
 }
@@ -3910,10 +3891,6 @@ type GetBuilderAssignmentResultTransport struct {
 	// working copy, on the build's branch. Run git and go there, never in the
 	// project folder.
 	WorkingFolder *string `json:"working_folder"`
-	// True when no go.work lies in working_folder or in a folder between it and
-	// the working copy's root: run every go command there as GOWORK=off go …, so a
-	// go.work of the project folder around your copy does not take it over.
-	GoworkOff *bool `json:"gowork_off"`
 	// Service key under services/<service_key>/ owned by this slice assignment in
 	// a System Studio build; modify only non-generated files under
 	// services/<service_key>/ outside design/.
@@ -3951,9 +3928,6 @@ func ValidateGetBuilderAssignmentResultTransport(value *GetBuilderAssignmentResu
 	}
 	if value.WorkingFolder == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("working_folder", "body"))
-	}
-	if value.GoworkOff == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("gowork_off", "body"))
 	}
 	if value.WrittenTests == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("written_tests", "body"))
@@ -8493,10 +8467,6 @@ type ListBuilderAssignmentsResultBuilderAssignmentTransport struct {
 	// working copy, on the build's branch. Run git and go there, never in the
 	// project folder.
 	WorkingFolder *string `json:"working_folder"`
-	// True when no go.work lies in working_folder or in a folder between it and
-	// the working copy's root: run every go command there as GOWORK=off go …, so a
-	// go.work of the project folder around your copy does not take it over.
-	GoworkOff *bool `json:"gowork_off"`
 	// Service key under services/<service_key>/ owned by this slice assignment in
 	// a System Studio build; modify only non-generated files under
 	// services/<service_key>/ outside design/.
@@ -8534,9 +8504,6 @@ func ValidateListBuilderAssignmentsResultBuilderAssignmentTransport(value *ListB
 	}
 	if value.WorkingFolder == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("working_folder", "body"))
-	}
-	if value.GoworkOff == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("gowork_off", "body"))
 	}
 	if value.WrittenTests == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("written_tests", "body"))
@@ -14621,8 +14588,8 @@ func ValidateSubmitDesignReviewResultTransport(value *SubmitDesignReviewResultTr
 type UpdateDependenciesResultTransport struct {
 	// Operation identifier; pass it to read_check_output to read the full output.
 	OpID *string `json:"op_id"`
-	// Working-folder-relative go.mod, go.sum and go.work.sum files whose bytes
-	// changed and were written.
+	// Working-folder-relative go.mod and go.sum files whose bytes changed and were
+	// written.
 	FilesWritten []string `json:"files_written"`
 	// At most 16 KiB: what was updated, and Go's message for any module that could
 	// not be.
@@ -15206,10 +15173,6 @@ type WaitForBuilderAssignmentResultBuilderAssignmentTransport struct {
 	// working copy, on the build's branch. Run git and go there, never in the
 	// project folder.
 	WorkingFolder *string `json:"working_folder"`
-	// True when no go.work lies in working_folder or in a folder between it and
-	// the working copy's root: run every go command there as GOWORK=off go …, so a
-	// go.work of the project folder around your copy does not take it over.
-	GoworkOff *bool `json:"gowork_off"`
 	// Service key under services/<service_key>/ owned by this slice assignment in
 	// a System Studio build; modify only non-generated files under
 	// services/<service_key>/ outside design/.
@@ -15247,9 +15210,6 @@ func ValidateWaitForBuilderAssignmentResultBuilderAssignmentTransport(value *Wai
 	}
 	if value.WorkingFolder == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("working_folder", "body"))
-	}
-	if value.GoworkOff == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("gowork_off", "body"))
 	}
 	if value.WrittenTests == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("written_tests", "body"))
@@ -20720,9 +20680,7 @@ func DecodeGenerateCodePayload(data []byte) (out *highbay.GenerateCodePayload, e
 		return out, fmt.Errorf("validate GenerateCodePayload JSON: %w", err)
 	}
 	{
-		out = &highbay.GenerateCodePayload{
-			Target: body.Target,
-		}
+		out = &highbay.GenerateCodePayload{}
 	}
 	return out, nil
 }
@@ -20731,9 +20689,7 @@ func DecodeGenerateCodePayload(data []byte) (out *highbay.GenerateCodePayload, e
 func EncodeGenerateCodeResult(in *highbay.GenerateCodeResult) ([]byte, error) {
 	var body *GenerateCodeResultTransport
 	{
-		body = &GenerateCodeResultTransport{
-			Target: &in.Target,
-		}
+		body = &GenerateCodeResultTransport{}
 		body.FilesWritten = make([]string, len(in.FilesWritten))
 		for i, val := range in.FilesWritten {
 			body.FilesWritten[i] = val
@@ -20854,7 +20810,6 @@ func EncodeGetBuilderAssignmentResult(in *highbay.BuilderAssignment) ([]byte, er
 			InForce:         &in.InForce,
 			Read:            &in.Read,
 			WorkingFolder:   &in.WorkingFolder,
-			GoworkOff:       &in.GoworkOff,
 			ServiceKey:      in.ServiceKey,
 			SliceBranch:     in.SliceBranch,
 			BaseGeneration:  in.BaseGeneration,
@@ -23942,7 +23897,6 @@ func encodeBuilderAssignmentToListBuilderAssignmentsResultBuilderAssignmentTrans
 		InForce:         &v.InForce,
 		Read:            &v.Read,
 		WorkingFolder:   &v.WorkingFolder,
-		GoworkOff:       &v.GoworkOff,
 		ServiceKey:      v.ServiceKey,
 		SliceBranch:     v.SliceBranch,
 		BaseGeneration:  v.BaseGeneration,
@@ -23996,7 +23950,6 @@ func encodeBuilderAssignmentToWaitForBuilderAssignmentResultBuilderAssignmentTra
 		InForce:         &v.InForce,
 		Read:            &v.Read,
 		WorkingFolder:   &v.WorkingFolder,
-		GoworkOff:       &v.GoworkOff,
 		ServiceKey:      v.ServiceKey,
 		SliceBranch:     v.SliceBranch,
 		BaseGeneration:  v.BaseGeneration,

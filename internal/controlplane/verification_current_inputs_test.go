@@ -72,8 +72,7 @@ func TestVerificationCurrentInputsFollowWrittenSelection(t *testing.T) {
 	check(false, false) // Written verification requires a usable build.
 	start := func() {
 		t.Helper()
-		_, err := startBuildAgain(t, cp, user, card.ChangeID, card.RequestRevision)
-		require.NoError(t, err)
+		saveAssignedBuildFixture(t, cp, card)
 	}
 	start()
 	check(false, false)
@@ -347,8 +346,7 @@ func TestDroppedWrittenBuildMakesVerificationInputsNonCurrent(t *testing.T) {
 	runID := strings.Repeat("a", 32)
 	writeListedRun(t, runs, "alice@example.com", card, runID, time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC), true)
 	setListedRunSource(t, runs, runID, verify.TestsWritten)
-	first, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision})
-	require.NoError(t, err)
+	first := saveAssignedBuildFixture(t, cp, card)
 	saveListedTestState(t, cp, card.ChangeID, testsAccepted, strings.Repeat("2", 40))
 	check := func(want bool) {
 		t.Helper()
@@ -366,7 +364,9 @@ func TestDroppedWrittenBuildMakesVerificationInputsNonCurrent(t *testing.T) {
 		assert.Equal(t, want, changes.Changes[0].LatestVerification.InputsCurrent)
 	}
 	check(true)
-	_, err = cp.DropBuild(user, &genhighbay.DropBuildPayload{ChangeID: card.ChangeID, StartedAt: first.Build.StartedAt})
+	_, err := cp.DropBuild(user, &genhighbay.DropBuildPayload{
+		ChangeID: card.ChangeID, StartedAt: first.StartedAt.Format(time.RFC3339Nano),
+	})
 	require.NoError(t, err)
 	check(false)
 }

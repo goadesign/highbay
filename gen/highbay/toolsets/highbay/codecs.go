@@ -4943,43 +4943,33 @@ var draftOverrideResultFields = []tools.FieldMetadata{
 var generateCodePayloadFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "Selects the module of the builder's working folder to regenerate: candidate, the application, whose design/ Highbay first writes from the open build; or eval, the test module, regenerated from its own design.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("target")},
-		JSONType:    "string",
-		Description: "Module to regenerate: candidate (the application, the default when omitted) or eval (the test module).",
+		Description: "Refreshes the external-client mocks for the calling builder's assigned service slice.",
 	},
 }
 var generateCodeResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "Generated files written in the selected local module and warnings about auxiliary work. Generation compiles the design only; it does not build the application or run tests.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("target")},
-		JSONType:    "string",
-		Description: "Module that received the generated files.",
+		Description: "The files Highbay wrote for the assigned service and any warnings from publication.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("files_written")},
 		JSONType:    "array",
-		Description: "Sorted paths relative to the selected module that were written, including AGENTS_QUICKSTART.md when produced and written successfully.",
+		Description: "Sorted mock paths relative to the working folder.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("files_written"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Sorted paths relative to the selected module that were written, including AGENTS_QUICKSTART.md when produced and written successfully.",
+		Description: "Sorted mock paths relative to the working folder.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("warnings")},
 		JSONType:    "array",
-		Description: "Problems that did not prevent gen/ publication, such as incomplete cleanup or a guide that could not be written.",
+		Description: "Publication warnings that do not prevent using the generated mocks.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("warnings"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Problems that did not prevent gen/ publication, such as incomplete cleanup or a guide that could not be written.",
+		Description: "Publication warnings that do not prevent using the generated mocks.",
 	},
 }
 var getBuildPayloadFields = []tools.FieldMetadata{
@@ -6270,11 +6260,6 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("working_folder")},
 		JSONType:    "string",
 		Description: "Absolute path of the folder to build in: the project's folder inside your working copy, on the build's branch. Run git and go there, never in the project folder.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("gowork_off")},
-		JSONType:    "boolean",
-		Description: "True when no go.work lies in working_folder or in a folder between it and the working copy's root: run every go command there as GOWORK=off go …, so a go.work of the project folder around your copy does not take it over.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("service_key")},
@@ -10530,11 +10515,6 @@ var listBuilderAssignmentsResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("working_folder")},
 		JSONType:    "string",
 		Description: "Absolute path of the folder to build in: the project's folder inside your working copy, on the build's branch. Run git and go there, never in the project folder.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("gowork_off")},
-		JSONType:    "boolean",
-		Description: "True when no go.work lies in working_folder or in a folder between it and the working copy's root: run every go command there as GOWORK=off go …, so a go.work of the project folder around your copy does not take it over.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("service_key")},
@@ -16712,12 +16692,12 @@ var updateDependenciesResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("files_written")},
 		JSONType:    "array",
-		Description: "Working-folder-relative go.mod, go.sum and go.work.sum files whose bytes changed and were written.",
+		Description: "Working-folder-relative go.mod and go.sum files whose bytes changed and were written.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("files_written"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Working-folder-relative go.mod, go.sum and go.work.sum files whose bytes changed and were written.",
+		Description: "Working-folder-relative go.mod and go.sum files whose bytes changed and were written.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("message")},
@@ -17374,11 +17354,6 @@ var waitForBuilderAssignmentResultFields = []tools.FieldMetadata{
 		Description: "Absolute path of the folder to build in: the project's folder inside your working copy, on the build's branch. Run git and go there, never in the project folder.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("gowork_off")},
-		JSONType:    "boolean",
-		Description: "True when no go.work lies in working_folder or in a folder between it and the working copy's root: run every go command there as GOWORK=off go …, so a go.work of the project folder around your copy does not take it over.",
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("service_key")},
 		JSONType:    "string",
 		Description: "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
@@ -17894,23 +17869,6 @@ func enrichDraftOverrideResultValidationError(err error) error {
 	m := make(map[string]string)
 	for _, is := range issues {
 		if field, ok := tools.LookupFieldMetadata(draftOverrideResultFields, is.Field); ok && field.Description != "" {
-			m[is.Field] = field.Description
-		}
-	}
-	return tools.NewValidationError(ve.Error(), issues, m)
-}
-func enrichGenerateCodePayloadValidationError(err error) error {
-	var ve *tools.ValidationError
-	if !errors.As(err, &ve) {
-		return err
-	}
-	issues := ve.Issues()
-	if len(issues) == 0 {
-		return err
-	}
-	m := make(map[string]string)
-	for _, is := range issues {
-		if field, ok := tools.LookupFieldMetadata(generateCodePayloadFields, is.Field); ok && field.Description != "" {
 			m[is.Field] = field.Description
 		}
 	}
@@ -22278,35 +22236,27 @@ func MarshalGenerateCodePayload(v *GenerateCodePayload) ([]byte, error) {
 	in := v
 	_ = in
 	var out *toolhttp.GenerateCodePayloadTransport
-	out = &toolhttp.GenerateCodePayloadTransport{
-		Target: in.Target,
-	}
+	out = &toolhttp.GenerateCodePayloadTransport{}
 	return json.Marshal(out)
 }
 
 // UnmarshalGenerateCodePayload deserializes JSON into *GenerateCodePayload.
 func UnmarshalGenerateCodePayload(data []byte) (*GenerateCodePayload, error) {
 	if len(data) == 0 {
-		return nil, fmt.Errorf("generateCodePayload JSON is empty")
+		var v *GenerateCodePayload
+		return v, nil
 	}
 	var tv toolhttp.GenerateCodePayloadTransport
-	if err := validateGenerateCodePayloadJSON(data); err != nil {
+	if err := validateStopLiveTargetPayloadJSON(data); err != nil {
 		return nil, invalidGenerateCodePayloadFieldTypeError(err)
 	}
 	if err := json.Unmarshal(data, &tv); err != nil {
 		return nil, invalidGenerateCodePayloadFieldTypeError(err)
 	}
-	if err := toolhttp.ValidateGenerateCodePayloadTransport(&tv); err != nil {
-		err = newValidationError(err)
-		err = enrichGenerateCodePayloadValidationError(err)
-		return nil, err
-	}
 	in := &tv
 	_ = in
 	var out *GenerateCodePayload
-	out = &GenerateCodePayload{
-		Target: in.Target,
-	}
+	out = &GenerateCodePayload{}
 	return out, nil
 }
 
@@ -22318,9 +22268,7 @@ func MarshalGenerateCodeResult(v *GenerateCodeResult) ([]byte, error) {
 	in := v
 	_ = in
 	var out *toolhttp.GenerateCodeResultTransport
-	out = &toolhttp.GenerateCodeResultTransport{
-		Target: &in.Target,
-	}
+	out = &toolhttp.GenerateCodeResultTransport{}
 	out.FilesWritten = make([]string, len(in.FilesWritten))
 	for i, val := range in.FilesWritten {
 		out.FilesWritten[i] = val
@@ -22352,9 +22300,7 @@ func UnmarshalGenerateCodeResult(data []byte) (*GenerateCodeResult, error) {
 	in := &tv
 	_ = in
 	var out *GenerateCodeResult
-	out = &GenerateCodeResult{
-		Target: *in.Target,
-	}
+	out = &GenerateCodeResult{}
 	out.FilesWritten = make([]string, len(in.FilesWritten))
 	for i, val := range in.FilesWritten {
 		out.FilesWritten[i] = val
@@ -22544,7 +22490,6 @@ func MarshalGetBuilderAssignmentResult(v *GetBuilderAssignmentResult) ([]byte, e
 		InForce:         &in.InForce,
 		Read:            &in.Read,
 		WorkingFolder:   &in.WorkingFolder,
-		GoworkOff:       &in.GoworkOff,
 		ServiceKey:      in.ServiceKey,
 		SliceBranch:     in.SliceBranch,
 		BaseGeneration:  in.BaseGeneration,
@@ -22616,7 +22561,6 @@ func UnmarshalGetBuilderAssignmentResult(data []byte) (*GetBuilderAssignmentResu
 		InForce:         *in.InForce,
 		Read:            *in.Read,
 		WorkingFolder:   *in.WorkingFolder,
-		GoworkOff:       *in.GoworkOff,
 		ServiceKey:      in.ServiceKey,
 		SliceBranch:     in.SliceBranch,
 		BaseGeneration:  in.BaseGeneration,
@@ -26790,16 +26734,6 @@ func validateInitProjectResultJSON(data []byte) error {
 		return err
 	}
 	return validateInitProjectResultJSONValue("", root, "")
-}
-
-// validateGenerateCodePayloadJSON parses one JSON document and checks the exact value
-// shapes known from this generated Goa type.
-func validateGenerateCodePayloadJSON(data []byte) error {
-	root, err := readStrictToolJSON(data)
-	if err != nil {
-		return err
-	}
-	return validateGenerateCodePayloadJSONValue("", root, "")
 }
 
 // validateGenerateCodeResultJSON parses one JSON document and checks the exact value
@@ -31858,42 +31792,6 @@ func validateInitProjectResultJSONValue(path string, value any, description stri
 	return nil
 }
 
-// validateGenerateCodePayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGenerateCodePayloadJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "target":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Module to regenerate: candidate (the application, the default when omitted) or eval (the test module).",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"target",
-			})
-		}
-	}
-	return nil
-}
-
 // validateGenerateCodeResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateGenerateCodeResultJSONValue(path string, value any, description string) error {
 	field := path
@@ -31917,28 +31815,20 @@ func validateGenerateCodeResultJSONValue(path string, value any, description str
 		case "files_written":
 			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Sorted paths relative to the selected module that were written, including AGENTS_QUICKSTART.md when produced and written successfully.",
-			); err != nil {
-				return err
-			}
-		case "target":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Module that received the generated files.",
+				typed[key], "Sorted mock paths relative to the working folder.",
 			); err != nil {
 				return err
 			}
 		case "warnings":
 			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Problems that did not prevent gen/ publication, such as incomplete cleanup or a guide that could not be written.",
+				typed[key], "Publication warnings that do not prevent using the generated mocks.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"files_written",
-				"target",
 				"warnings",
 			})
 		}
@@ -32021,7 +31911,7 @@ func validateUpdateDependenciesResultJSONValue(path string, value any, descripti
 		case "files_written":
 			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Working-folder-relative go.mod, go.sum and go.work.sum files whose bytes changed and were written.",
+				typed[key], "Working-folder-relative go.mod and go.sum files whose bytes changed and were written.",
 			); err != nil {
 				return err
 			}
@@ -34441,13 +34331,6 @@ func validateListBuilderAssignmentsResultBuilderAssignmentTransportJSONValue(pat
 			); err != nil {
 				return err
 			}
-		case "gowork_off":
-			if err := validateBooleanJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "True when no go.work lies in working_folder or in a folder between it and the working copy's root: run every go command there as GOWORK=off go …, so a go.work of the project folder around your copy does not take it over.",
-			); err != nil {
-				return err
-			}
 		case "in_force":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -34503,7 +34386,6 @@ func validateListBuilderAssignmentsResultBuilderAssignmentTransportJSONValue(pat
 				"base_generation",
 				"change_id",
 				"findings",
-				"gowork_off",
 				"in_force",
 				"read",
 				"request_revision",
@@ -41078,7 +40960,6 @@ func decodeBuilderAssignmentTransportToBuilderAssignment(v *toolhttp.BuilderAssi
 		InForce:         *v.InForce,
 		Read:            *v.Read,
 		WorkingFolder:   *v.WorkingFolder,
-		GoworkOff:       *v.GoworkOff,
 		ServiceKey:      v.ServiceKey,
 		SliceBranch:     v.SliceBranch,
 		BaseGeneration:  v.BaseGeneration,
@@ -41129,7 +41010,6 @@ func encodeBuilderAssignmentToBuilderAssignmentTransport(v *BuilderAssignment) *
 		InForce:         &v.InForce,
 		Read:            &v.Read,
 		WorkingFolder:   &v.WorkingFolder,
-		GoworkOff:       &v.GoworkOff,
 		ServiceKey:      v.ServiceKey,
 		SliceBranch:     v.SliceBranch,
 		BaseGeneration:  v.BaseGeneration,

@@ -85,15 +85,15 @@ func TestBuildBaseRefusalHasNoStartEffects(t *testing.T) {
 // replacing the immutable group that passed the base check during preflight.
 func TestBuildRechecksTheSameHashProvenance(t *testing.T) {
 	t.Parallel()
-	cp := newBuildControlPlane(t, Options{})
-	card := buildableChange(t, cp, "chg")
+	repo, _, cp := newStudioBuildHarness(t)
+	card := confirmTwoServiceBuild(t, cp, repo, "chg")
 	cp.buildIdentityCheck = func(context.Context, string) error {
 		record := loadMetadataRecord(t, cp, "chg")
 		record.madeFrom.Entries["design/unrelated.go"] = []madeFromVersion{{Version: strings.Repeat("e", 64), Entered: 1}}
 		saveMetadataRecord(t, cp, record)
 		return nil
 	}
-	_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
+	_, err := cp.StartBuild(asCaller(studioOwner, CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
 	require.Error(t, err)
 	assert.ErrorContains(t, err, "provenance changed")
 	assertNoBuildSaved(t, cp, "chg")

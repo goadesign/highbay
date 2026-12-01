@@ -6,6 +6,7 @@
 package controlplane
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path"
@@ -17,6 +18,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/verify"
 )
 
@@ -45,18 +47,19 @@ func TestStarterPlanReadsTheCommittedLayout(t *testing.T) {
 			writeStarterAt(t, project, tc.module)
 			head := commitAllForLayoutTest(t, repo)
 
-			plan, err := planServer(t, project).starterPlanAt(t.Context(), head, head, "", testWriterActs)
+			plan, err := planServer(t, project).starterPlanAt(t.Context(), head, head, head, testWriterActs)
 			require.NoError(t, err)
 			assert.Equal(t, verify.Plan{
 				CandidateRepo:   repo,
 				CandidateCommit: head,
 				CandidateModule: tc.wantModule,
-				Binaries:        map[string]string{tc.wantService: "./cmd/" + tc.wantService},
+				Binaries:        map[string]string{tc.wantService: "./services/" + tc.wantService + "/cmd/" + tc.wantService},
 				SuiteRepo:       repo,
 				SuiteCommit:     head,
 				SuiteModule:     path.Join(tc.wantModule, "eval"),
 				SuiteCommand:    "./gen/cmd/" + tc.wantService + "-evals",
 				Tests:           verify.TestsWritten,
+				BaseCommit:      head,
 			}, plan)
 		})
 	}
@@ -64,20 +67,20 @@ func TestStarterPlanReadsTheCommittedLayout(t *testing.T) {
 	t.Run("the candidate's programs come from its own commit", func(t *testing.T) {
 		repo := realTempDir(t)
 		gitForLayoutTest(t, repo, "init", "-q")
-		writeStarterAt(t, repo, "example.com/orders")
-		require.NoError(t, os.RemoveAll(filepath.Join(repo, "cmd")))
+		writeStarterAt(t, repo, "example.com/shop")
+		require.NoError(t, os.RemoveAll(filepath.Join(repo, "services")))
 		tests := commitAllForLayoutTest(t, repo)
 		writeTree(t, repo, map[string]string{
-			"cmd/orders/main.go":   "package main\n",
-			"cmd/orders/refund.go": "package main\n",
+			"services/shop/cmd/shop/main.go":   "package main\n",
+			"services/shop/cmd/shop/refund.go": "package main\n",
 		})
 		require.NoError(t, os.RemoveAll(filepath.Join(repo, "eval", "gen")))
 		candidate := commitAllForLayoutTest(t, repo)
 
-		plan, err := planServer(t, repo).starterPlanAt(t.Context(), candidate, tests, "", testWriterActs)
+		plan, err := planServer(t, repo).starterPlanAt(t.Context(), candidate, tests, tests, testWriterActs)
 		require.NoError(t, err)
-		assert.Equal(t, map[string]string{"orders": "./cmd/orders"}, plan.Binaries, "the tests' commit has no cmd/orders")
-		assert.Equal(t, "./gen/cmd/orders-evals", plan.SuiteCommand, "the candidate commit has no eval/gen")
+		assert.Equal(t, map[string]string{"shop": "./services/shop/cmd/shop"}, plan.Binaries, "the tests' commit has no services/shop/cmd/shop")
+		assert.Equal(t, "./gen/cmd/shop-evals", plan.SuiteCommand, "the candidate commit has no eval/gen")
 		assert.Equal(t, candidate, plan.CandidateCommit)
 		assert.Equal(t, tests, plan.SuiteCommit)
 	})
@@ -85,14 +88,12 @@ func TestStarterPlanReadsTheCommittedLayout(t *testing.T) {
 	t.Run("candidate module rename is refused because it changes eval/go.mod", func(t *testing.T) {
 		repo := realTempDir(t)
 		gitForLayoutTest(t, repo, "init", "-q")
-		writeStarterAt(t, repo, "example.com/orders")
-		tests := commitAllForLayoutTest(t, repo)
-		require.NoError(t, os.RemoveAll(filepath.Join(repo, "cmd")))
-		require.NoError(t, os.RemoveAll(filepath.Join(repo, "eval")))
 		writeStarterAt(t, repo, "example.com/shop")
+		tests := commitAllForLayoutTest(t, repo)
+		writeStarterAt(t, repo, "example.com/renamed")
 		candidate := commitAllForLayoutTest(t, repo)
 
-		_, err := planServer(t, repo).starterPlanAt(t.Context(), candidate, tests, "", testWriterActs)
+		_, err := planServer(t, repo).starterPlanAt(t.Context(), candidate, tests, tests, testWriterActs)
 		var refusal *layoutRefusal
 		require.ErrorAs(t, err, &refusal)
 		assert.Equal(t, refusedTestModuleChanged, refusal.reason)
@@ -114,11 +115,11 @@ func TestStarterPlanReadsTheCommittedLayout(t *testing.T) {
 		writeStarterAt(t, repo, "example.com/shop")
 		head := commitAllForLayoutTest(t, repo)
 		require.NoError(t, os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module example.com/other\n"), 0o600))
-		require.NoError(t, os.RemoveAll(filepath.Join(repo, "cmd")))
+		require.NoError(t, os.RemoveAll(filepath.Join(repo, "services")))
 
-		plan, err := planServer(t, repo).starterPlanAt(t.Context(), head, head, "", testWriterActs)
+		plan, err := planServer(t, repo).starterPlanAt(t.Context(), head, head, head, testWriterActs)
 		require.NoError(t, err)
-		assert.Equal(t, map[string]string{"shop": "./cmd/shop"}, plan.Binaries)
+		assert.Equal(t, map[string]string{"shop": "./services/shop/cmd/shop"}, plan.Binaries)
 	})
 
 	t.Run("linked worktree reads its own checkout's repository", func(t *testing.T) {
@@ -131,7 +132,7 @@ func TestStarterPlanReadsTheCommittedLayout(t *testing.T) {
 		require.NoError(t, os.WriteFile(filepath.Join(worktree, "eval", "NOTES"), []byte("feature tests\n"), 0o600))
 		head := commitAllForLayoutTest(t, worktree)
 
-		plan, err := planServer(t, worktree).starterPlanAt(t.Context(), head, head, "", testWriterActs)
+		plan, err := planServer(t, worktree).starterPlanAt(t.Context(), head, head, head, testWriterActs)
 		require.NoError(t, err)
 		assert.Equal(t, worktree, plan.CandidateRepo)
 		assert.Equal(t, head, plan.SuiteCommit)
@@ -149,9 +150,9 @@ func TestStarterPlanReadsTheCommittedLayout(t *testing.T) {
 		cp := planServer(t, repo)
 		t.Setenv("GIT_DIR", filepath.Join(other, ".git"))
 
-		plan, err := cp.starterPlanAt(t.Context(), head, head, "", testWriterActs)
+		plan, err := cp.starterPlanAt(t.Context(), head, head, head, testWriterActs)
 		require.NoError(t, err)
-		assert.Equal(t, map[string]string{"shop": "./cmd/shop"}, plan.Binaries)
+		assert.Equal(t, map[string]string{"shop": "./services/shop/cmd/shop"}, plan.Binaries)
 	})
 }
 
@@ -188,6 +189,33 @@ func TestTestModuleChangedPathsPreserveGitNames(t *testing.T) {
 	unchanged, err := changedTestModuleFiles(t.Context(), repo, candidate, candidate, "eval")
 	require.NoError(t, err)
 	assert.Empty(t, unchanged)
+}
+
+// TestWrittenVerificationRefusesRetiredCommandLayout exercises a saved
+// build whose repository has a top-level command but no service inventory.
+// Written verification must use the build's service inventory.
+func TestWrittenVerificationRefusesRetiredCommandLayout(t *testing.T) {
+	t.Parallel()
+	workspace := realTempDir(t)
+	gitForLayoutTest(t, workspace, "init", "-q")
+	writeTree(t, workspace, map[string]string{
+		"go.mod":                          "module example.com/shop\n\ngo 1.27.3\n",
+		"cmd/shop/main.go":                "package main\n",
+		"eval/go.mod":                     "module example.com/shop/eval\n\ngo 1.27.3\n",
+		"eval/gen/cmd/shop-evals/main.go": "package main\n",
+	})
+	head := commitAllForLayoutTest(t, workspace)
+	cp := newBuildControlPlane(t, Options{
+		WorkspaceDir: workspace, BuildCacheDir: t.TempDir(), RunsDir: t.TempDir(),
+		WrittenTestRuns: &WrittenTestRuns{ReportDir: t.TempDir(), Timeout: time.Minute},
+	})
+	card := buildableChange(t, cp, "chg")
+	saveAssignedBuildFixture(t, cp, card)
+	acceptTests(t, cp, card.ChangeID, head)
+	_, _, err := cp.verificationPlan(t.Context(), Principal{ID: "alice@example.com"},
+		card.ChangeID, card.RequestRevision, head)
+	assertRefused(t, err, "no_test_layout")
+	assert.ErrorContains(t, err, importguard.InventoryPath)
 }
 
 // TestStarterPlanRefusesUnusableRepositories checks that each repository or
@@ -279,9 +307,9 @@ func TestStarterPlanRefusesUnusableRepositories(t *testing.T) {
 		{
 			name: "service command never committed",
 			prepare: func(t *testing.T) (string, string) {
-				return committedStarter(t, func(repo string) { require.NoError(t, os.RemoveAll(filepath.Join(repo, "cmd"))) })
+				return committedStarter(t, func(repo string) { require.NoError(t, os.RemoveAll(filepath.Join(repo, "services"))) })
 			},
-			refusal: &layoutRefusal{reason: refusedNoLayout, actor: builderActs, missing: "it has no folder cmd/shop"},
+			refusal: &layoutRefusal{reason: refusedNoLayout, actor: builderActs, missing: "it has no folder services/shop/cmd/shop"},
 		},
 		{
 			name: "committed go.mod larger than a layout read allows",
@@ -325,7 +353,7 @@ func TestStarterPlanRefusesUnusableRepositories(t *testing.T) {
 			if tc.after != nil {
 				tc.after(t, workspace)
 			}
-			_, err := cp.starterPlanAt(t.Context(), commit, commit, "", builderActs)
+			_, err := cp.starterPlanAt(t.Context(), commit, commit, commit, builderActs)
 			require.Error(t, err)
 			var refusal *layoutRefusal
 			if tc.refusal == nil {
@@ -360,17 +388,28 @@ func planServer(t *testing.T, workspace string) *ControlPlane {
 }
 
 // writeStarterAt writes the files the plan reads from a starter `highbay init`
-// made for modulePath in dir: both go.mod files, the service's command and
-// the tests' generated entry point.
+// made for modulePath in dir: both manifests, the inventory and both commands.
 func writeStarterAt(t *testing.T, dir, modulePath string) {
 	t.Helper()
 	name := path.Base(modulePath)
 	writeTree(t, dir, map[string]string{
-		"go.mod":                   "module " + modulePath + "\n\ngo 1.26\n",
-		"cmd/" + name + "/main.go": "package main\n",
-		"eval/go.mod":              "module " + modulePath + "/eval\n\ngo 1.26\n",
-		"eval/gen/cmd/" + name + "-evals/main.go": "package main\n",
+		"go.mod": "module " + modulePath + "\n\ngo 1.26\n",
+		"services/" + name + "/cmd/" + name + "/main.go": "package main\n",
+		importguard.InventoryPath:                        fixtureServiceInventory(t, name),
+		"eval/go.mod":                                    "module " + modulePath + "/eval\n\ngo 1.26\n",
+		"eval/gen/cmd/" + name + "-evals/main.go":        "package main\n",
 	})
+}
+
+// fixtureServiceInventory is the minimal generated ownership entry a written
+// plan reads at the agreed system's base.
+func fixtureServiceInventory(t *testing.T, service string) string {
+	t.Helper()
+	data, err := json.Marshal(importguard.Inventory{
+		service: {ServicePackage: "gen/" + service, Generated: []string{}, Clients: []string{}},
+	})
+	require.NoError(t, err)
+	return string(data)
 }
 
 // commitAllForLayoutTest commits every file in repo and returns the new

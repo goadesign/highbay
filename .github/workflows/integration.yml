@@ -384,13 +384,13 @@ jobs:
         include:
           - suite: verifier
             module: .
-            args: -tags=e2e -run '^Test(RunVerifiesTheIncidentsReference|RunGivesWrittenTestsOnlyTheirRunsEnvironment|PrepareUsesCommittedNestedWorkspace|PrepareWrittenSuiteIgnoresBothWorkspaces)$' ./internal/verify
+            args: -tags=e2e -run '^Test(RunVerifiesTheIncidentsReference|RunGivesWrittenTestsOnlyTheirRunsEnvironment|PrepareUsesCommittedModuleReplacements)$' ./internal/verify
             test_timeout: 20m
             job_timeout: 25
           - suite: verifier-linux
             os: ubuntu-latest
             module: .
-            args: -tags=e2e -run '^Test(RunVerifiesTheIncidentsReference|RunGivesWrittenTestsOnlyTheirRunsEnvironment|PrepareUsesCommittedNestedWorkspace|PrepareWrittenSuiteIgnoresBothWorkspaces)$' ./internal/verify
+            args: -tags=e2e -run '^Test(RunVerifiesTheIncidentsReference|RunGivesWrittenTestsOnlyTheirRunsEnvironment|PrepareUsesCommittedModuleReplacements)$' ./internal/verify
             test_timeout: 20m
             job_timeout: 25
           - suite: generation

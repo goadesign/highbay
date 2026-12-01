@@ -448,12 +448,15 @@ func TestQueueRetriesAFaultWithoutBlamingTheEntry(t *testing.T) {
 func TestAQueuedStartRechecksTheProjectAfterABranchSwitch(t *testing.T) {
 	t.Parallel()
 	cfg := verificationConfig(t)
-	cp := newBuildControlPlane(t, Options{Verification: cfg})
-	first := buildableChange(t, cp, "previous")
-	started, err := cp.StartBuild(agreedUser, &genhighbay.StartBuildPayload{
-		ChangeID: first.ChangeID, RequestRevision: first.RequestRevision,
+	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
+		opts.Verification = cfg
+		if opts.BuildCacheDir == "" {
+			opts.BuildCacheDir = t.TempDir()
+		}
 	})
-	require.NoError(t, err)
+	user := asCaller(studioOwner, CallerUser)
+	first := confirmTwoServiceBuild(t, cp, repo, "previous")
+	started := saveAssignedBuildFixture(t, cp, first)
 	workspace, _, _ := cp.currentWorkspaceTarget()
 	originalBranch := productionBuildGit(t, workspace, "branch", "--show-current")
 	productionBuildGit(t, workspace, "branch", "user-topic", "HEAD")
@@ -464,14 +467,13 @@ func TestAQueuedStartRechecksTheProjectAfterABranchSwitch(t *testing.T) {
 	candidate := productionBuildGit(t, workspace, "rev-parse", "HEAD")
 	productionBuildGit(t, workspace, "switch", "--quiet", originalBranch)
 	productionBuildGit(t, workspace, "merge", "--ff-only", candidate)
-	at, err := time.Parse(time.RFC3339Nano, started.Build.StartedAt)
-	require.NoError(t, err)
-	writeListedRunAt(t, cfg.RunsDir, agreedOwner, first, strings.Repeat("a", 32), at.Add(time.Nanosecond), true, candidate)
+	at := started.StartedAt
+	writeListedRunAt(t, cfg.RunsDir, studioOwner, first, strings.Repeat("a", 32), at.Add(time.Nanosecond), true, candidate)
 
-	before, err := cp.ListChanges(agreedUser)
+	before, err := cp.ListChanges(user)
 	require.NoError(t, err)
 	require.Nil(t, before.OpenBuild, "the previous build is merged on the original branch")
-	next := buildableChange(t, cp, "next")
+	next := confirmTwoServiceBuild(t, cp, repo, "next")
 	switched := make(chan error, 1)
 	var once sync.Once
 	cp.buildIdentityCheck = func(ctx context.Context, workspace string) error {
@@ -480,7 +482,7 @@ func TestAQueuedStartRechecksTheProjectAfterABranchSwitch(t *testing.T) {
 		})
 		return nil
 	}
-	_, err = cp.SetBuildPaused(agreedUser, &genhighbay.SetBuildPausedPayload{Paused: false})
+	_, err = cp.SetBuildPaused(user, &genhighbay.SetBuildPausedPayload{Paused: false})
 	require.NoError(t, err)
 	select {
 	case err := <-switched:
@@ -490,7 +492,7 @@ func TestAQueuedStartRechecksTheProjectAfterABranchSwitch(t *testing.T) {
 	}
 	require.Eventually(t, func() bool { return len(cp.builderCopyTurn) == 0 }, 10*time.Second, 10*time.Millisecond)
 	assert.Equal(t, "user-topic", productionBuildGit(t, workspace, "branch", "--show-current"))
-	after, err := cp.ListChanges(agreedUser)
+	after, err := cp.ListChanges(user)
 	require.NoError(t, err)
 	require.NotNil(t, after.OpenBuild)
 	assert.Equal(t, first.ChangeID, after.OpenBuild.ChangeID, "the previous build holds the queue on the switched branch")

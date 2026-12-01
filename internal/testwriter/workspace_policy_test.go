@@ -79,7 +79,7 @@ func TestWrittenCheckUsesStandaloneModulePolicy(t *testing.T) {
 			}
 			t.Cleanup(func() { assert.NoError(t, candidate.RemoveStore(filepath.Join(tmp, "store"))) })
 			var keep bool
-			scenarios, findings, err := checker.listScenarios(t.Context(), wc, base, tmp, src, "eval", ".", &keep)
+			scenarios, findings, err := checker.listScenarios(t.Context(), wc, base, tmp, src, "eval", ".", nil, &keep)
 			require.NoError(t, err)
 			assert.False(t, keep)
 			if badDependency {

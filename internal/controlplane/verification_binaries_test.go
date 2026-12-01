@@ -38,9 +38,7 @@ func TestVerificationBinariesVisibility(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			cp, card, runsDir, runID := binariesReadFixture(t)
 			if tc.kind == CallerTestWriter {
-				_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser),
-					&genhighbay.StartBuildPayload{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision})
-				require.NoError(t, err, "the test writer must hold an actual assignment")
+				saveAssignedBuildFixture(t, cp, card)
 			}
 			calls := 0
 			cp.resolvePromotionTarget = func(context.Context, string) (PromotionTarget, error) {

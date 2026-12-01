@@ -118,17 +118,6 @@ func (op *checkOperation) updateDependencies(ctx context.Context) (checkHelperRe
 			failures = append(failures, f)
 		}
 	}
-	if op.hasGoWork() {
-		for _, mod := range op.copy.modules {
-			// Resolve workspace sums without a package listing that could
-			// displace Go's diagnostics from the bounded failure message.
-			if f, ok, err := op.runGo(ctx, mod, "download", "bridge", false, op.goProxyEnv, "list", "-deps", "-test", `-f={{""}}`, "./..."); err != nil {
-				return checkHelperResult{}, op.finish(err)
-			} else if !ok {
-				failures = append(failures, f)
-			}
-		}
-	}
 	var studioManifests map[string]string
 	var studioStatus string
 	rootFailed := slices.ContainsFunc(failures, func(f moduleOutcome) bool { return f.dir == "." })
@@ -228,19 +217,8 @@ func (op *checkOperation) leaveOutStarterTestModule() bool {
 	return true
 }
 
-// hasGoWork reports whether the copy holds a go.work file.
-func (op *checkOperation) hasGoWork() bool {
-	for rel := range op.copy.manifests {
-		if path.Base(rel) == "go.work" {
-			return true
-		}
-	}
-	return false
-}
-
 // publishManifests writes each changed manifest of every module whose tidy
-// succeeded, plus changed go.work.sum files, to the live grant, one file at
-// a time. Before each file it checks ctx: once the operation is canceled no
+// succeeded to the live grant, one file at a time. Before each file it checks ctx: once the operation is canceled no
 // new file is written, while a write already begun finishes. Each file
 // written or refused is logged to the output as it happens, so the output
 // stays truthful if the helper is killed between files. It returns an
@@ -261,11 +239,6 @@ func (op *checkOperation) publishManifests(ctx context.Context, failures []modul
 		}
 		base := op.moduleGrantRel(mod)
 		candidates = append(candidates, path.Join(base, "go.mod"), path.Join(base, "go.sum"))
-	}
-	for rel := range op.copy.manifests {
-		if path.Base(rel) == "go.work" {
-			candidates = append(candidates, path.Join(path.Dir(rel), "go.work.sum"))
-		}
 	}
 	slices.Sort(candidates)
 	candidates = slices.Compact(candidates)

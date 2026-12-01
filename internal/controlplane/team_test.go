@@ -575,10 +575,7 @@ func TestTeamAssignmentGenerations(t *testing.T) {
 		Team: &TeamBinding{Owner: "alice@example.com", Service: f}}
 	cp := newBuildControlPlane(t, opts)
 	card := buildableChange(t, cp, "alice@example.com")
-	_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{
-		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-	})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, card)
 	require.NoError(t, cp.Close())
 	cp = newBuildControlPlane(t, opts)
 	first, err := cp.assignmentGenerations(t.Context())

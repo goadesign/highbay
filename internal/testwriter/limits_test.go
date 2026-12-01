@@ -140,7 +140,7 @@ func TestCheckNamesFilesChangedOutsideTheTestModule(t *testing.T) {
 	})
 	t.Run("a replace ref", func(t *testing.T) {
 		t.Parallel()
-		repo, _ := newProject(t, map[string]string{"README.md": "shop\n", "eval/go.mod": "module example.com/shop/eval\n"})
+		repo, _ := newProject(t, map[string]string{"README.md": "shop\n", "go.mod": "module example.com/shop\n", "eval/go.mod": "module example.com/shop/eval\n"})
 		base := runGit(t, repo, "rev-parse", "HEAD")
 		wc, err := MakeCopy(t.Context(), repo, TestsRole, branch, "HEAD")
 		require.NoError(t, err)
@@ -159,7 +159,7 @@ func TestCheckNamesFilesChangedOutsideTheTestModule(t *testing.T) {
 	})
 	t.Run("more than the bound", func(t *testing.T) {
 		t.Parallel()
-		repo, _ := newProject(t, map[string]string{"README.md": "shop\n", "eval/go.mod": "module example.com/shop/eval\n"})
+		repo, _ := newProject(t, map[string]string{"README.md": "shop\n", "go.mod": "module example.com/shop\n", "eval/go.mod": "module example.com/shop/eval\n"})
 		base := runGit(t, repo, "rev-parse", "HEAD")
 		wc, err := MakeCopy(t.Context(), repo, TestsRole, branch, "HEAD")
 		require.NoError(t, err)
@@ -188,6 +188,7 @@ func TestTheOutsideModuleFindingNamesTheCommitToRestoreTo(t *testing.T) {
 	branch := TestsRole.Branch(1)
 	repo, _ := newProject(t, map[string]string{
 		"README.md": "shop\n", "services/shop/docs/a.md": "a\n", "services/shop/docs/b [c]*.md": "b\n",
+		"services/shop/go.mod":      "module example.com/shop\n",
 		"services/shop/eval/go.mod": "module example.com/shop/eval\n",
 	})
 	base := runGit(t, repo, "rev-parse", "HEAD")
@@ -247,7 +248,7 @@ func TestTheOutsideModuleFindingNamesTheCommitToRestoreTo(t *testing.T) {
 func TestCheckStopsWhenTheHistoryIsReplaced(t *testing.T) {
 	t.Parallel()
 	branch := TestsRole.Branch(1)
-	repo, _ := newProject(t, map[string]string{"README.md": "shop\n", "eval/go.mod": "module example.com/shop/eval\n"})
+	repo, _ := newProject(t, map[string]string{"README.md": "shop\n", "go.mod": "module example.com/shop\n", "eval/go.mod": "module example.com/shop/eval\n"})
 	base := runGit(t, repo, "rev-parse", "HEAD")
 	wc, err := MakeCopy(t.Context(), repo, TestsRole, branch, "HEAD")
 	require.NoError(t, err)
@@ -293,7 +294,7 @@ func TestCheckStopsWhenTheHistoryIsReplaced(t *testing.T) {
 // for the test writer when an operation is in progress.
 func TestWorkingCopyFindingText(t *testing.T) {
 	t.Parallel()
-	repo, _ := newProject(t, map[string]string{"README.md": "shop\n", "eval/go.mod": "module example.com/shop/eval\n"})
+	repo, _ := newProject(t, map[string]string{"README.md": "shop\n", "go.mod": "module example.com/shop\n", "eval/go.mod": "module example.com/shop/eval\n"})
 	base := runGit(t, repo, "rev-parse", "HEAD")
 	branch := TestsRole.Branch(1)
 	wc, err := MakeCopy(t.Context(), repo, TestsRole, branch, base)

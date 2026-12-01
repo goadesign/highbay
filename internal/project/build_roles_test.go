@@ -21,6 +21,15 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// singleSliceFolders registers one builder for the shop service and admits
+// a test writer when its working folder was supplied by the build.
+func singleSliceFolders(builder, tester string) controlplane.SliceBuilders {
+	return controlplane.SliceBuilders{
+		Builders:         []controlplane.BuilderWorkerSlot{{Folder: builder, ServiceKey: "shop"}},
+		TestWriterFolder: tester,
+	}
+}
+
 // TestBuildRegistrationPersistsFoldersAndCredentials exercises admission, restart and authentication.
 func TestBuildRegistrationPersistsFoldersAndCredentials(t *testing.T) {
 	for _, storedEvaluator := range []bool{false, true} {
@@ -45,9 +54,9 @@ func TestBuildRegistrationPersistsFoldersAndCredentials(t *testing.T) {
 				credentials[handle], err = os.ReadFile(state.AgentFile(handle))
 				require.NoError(t, err)
 			}
-			var folders controlplane.BuildFolders = controlplane.BuilderOnly{BuilderFolder: builder}
+			folders := singleSliceFolders(builder, "")
 			if !storedEvaluator {
-				folders = controlplane.BuilderAndTestWriter{BuilderFolder: builder, TestWriterFolder: tests}
+				folders.TestWriterFolder = tests
 			}
 			for attempt := 0; attempt < 2; attempt++ {
 				err := server.RegisterBuildRoles(t.Context(), folders)
@@ -55,7 +64,7 @@ func TestBuildRegistrationPersistsFoldersAndCredentials(t *testing.T) {
 				assert.Len(t, state.Record.Agents, len(credentials))
 			}
 			assert.Equal(t, agentRecord{Role: "guide", Folder: state.Record.Directory}, state.Record.Agents["custom-guide"])
-			assert.Equal(t, agentRecord{Role: "builder", Folder: builder}, state.Record.Agents["custom-builder"])
+			assert.Equal(t, agentRecord{Role: "builder", Folder: builder, ServiceKey: "shop"}, state.Record.Agents["custom-builder"])
 			if !storedEvaluator {
 				assert.Equal(t, agentRecord{Role: "test_writer", Folder: tests}, state.Record.Agents["custom-tests"])
 			}
@@ -86,14 +95,14 @@ func TestBuildRegistrationNeverCallsHerdrCore(t *testing.T) {
 	fakes.core.dialErr = errors.New("hc is not installed")
 	server, err := NewServer(state, func() {}, deps)
 	require.NoError(t, err)
-	folders := controlplane.BuilderAndTestWriter{BuilderFolder: state.Record.Directory, TestWriterFolder: t.TempDir()}
+	folders := singleSliceFolders(state.Record.Directory, t.TempDir())
 	for range 2 {
 		require.NoError(t, server.RegisterBuildRoles(t.Context(), folders))
 	}
 	loaded, err := Discover(filepath.Dir(state.Dir), state.Record.Directory)
 	require.NoError(t, err)
 	require.Len(t, loaded.Record.Agents, 2)
-	assert.Equal(t, folders.BuilderFolder, loaded.Record.Agents[teamName("builder", state.Record.ID)].Folder)
+	assert.Equal(t, folders.Builders[0].Folder, loaded.Record.Agents[teamName("builder", state.Record.ID)].Folder)
 	assert.Equal(t, folders.TestWriterFolder, loaded.Record.Agents[teamName("test_writer", state.Record.ID)].Folder)
 	assert.Zero(t, fakes.core.dials, "registration must never dial herdr-core")
 }
@@ -106,9 +115,9 @@ func TestBuildRegistrationRejectsInvalidConstructedFolders(t *testing.T) {
 	require.NoError(t, err)
 	for _, folders := range []controlplane.BuildFolders{
 		nil,
-		controlplane.BuilderOnly{},
-		controlplane.BuilderOnly{BuilderFolder: "relative"},
-		controlplane.BuilderAndTestWriter{BuilderFolder: state.Record.Directory, TestWriterFolder: "relative"},
+		controlplane.SliceBuilders{},
+		singleSliceFolders("relative", ""),
+		singleSliceFolders(state.Record.Directory, "relative"),
 	} {
 		err := server.RegisterBuildRoles(t.Context(), folders)
 		assert.Error(t, err)
@@ -124,7 +133,7 @@ func TestBuildRegistrationCompletesAfterPhaseCancellation(t *testing.T) {
 	require.NoError(t, err)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	require.NoError(t, server.RegisterBuildRoles(ctx, controlplane.BuilderAndTestWriter{BuilderFolder: state.Record.Directory, TestWriterFolder: t.TempDir()}))
+	require.NoError(t, server.RegisterBuildRoles(ctx, singleSliceFolders(state.Record.Directory, t.TempDir())))
 	assert.Len(t, state.Record.Agents, 2)
 }
 
@@ -134,7 +143,7 @@ func TestBuilderOnlyRevokesTestWriter(t *testing.T) {
 	deps := fixtureTeamDependencies(state)
 	server, err := NewServer(state, func() {}, deps)
 	require.NoError(t, err)
-	require.NoError(t, server.RegisterBuildRoles(t.Context(), controlplane.BuilderAndTestWriter{BuilderFolder: state.Record.Directory, TestWriterFolder: t.TempDir()}))
+	require.NoError(t, server.RegisterBuildRoles(t.Context(), singleSliceFolders(state.Record.Directory, t.TempDir())))
 
 	writer := teamName("test_writer", state.Record.ID)
 	credential, err := os.ReadFile(state.AgentFile(writer))
@@ -146,7 +155,7 @@ func TestBuilderOnlyRevokesTestWriter(t *testing.T) {
 			require.NoError(t, err)
 		}
 	}
-	require.NoError(t, server.RegisterBuildRoles(t.Context(), controlplane.BuilderOnly{BuilderFolder: state.Record.Directory}))
+	require.NoError(t, server.RegisterBuildRoles(t.Context(), singleSliceFolders(state.Record.Directory, "")))
 	_, err = os.Stat(state.AgentFile(writer))
 	assert.ErrorIs(t, err, os.ErrNotExist)
 	assert.NotContains(t, state.Record.Agents, writer)
@@ -164,7 +173,7 @@ func TestBuilderOnlyRevokesTestWriter(t *testing.T) {
 	assert.Equal(t, state.Record, loaded.Record)
 
 	// Returning to Highbay's tests admits a fresh credential; revocation stays final.
-	require.NoError(t, server.RegisterBuildRoles(t.Context(), controlplane.BuilderAndTestWriter{BuilderFolder: state.Record.Directory, TestWriterFolder: t.TempDir()}))
+	require.NoError(t, server.RegisterBuildRoles(t.Context(), singleSliceFolders(state.Record.Directory, t.TempDir())))
 	freshCredential, err := os.ReadFile(state.AgentFile(writer))
 	require.NoError(t, err)
 	assert.NotEqual(t, credential, freshCredential)
@@ -186,7 +195,7 @@ func TestTeamOperationsSerialize(t *testing.T) {
 	var workers sync.WaitGroup
 	for range 6 {
 		workers.Go(func() {
-			err := server.RegisterBuildRoles(t.Context(), controlplane.BuilderOnly{BuilderFolder: state.Record.Directory})
+			err := server.RegisterBuildRoles(t.Context(), singleSliceFolders(state.Record.Directory, ""))
 			assert.NoError(t, err)
 		})
 		workers.Go(func() {
@@ -238,7 +247,7 @@ func TestFirstMessagesNameOnlyAllowedOperations(t *testing.T) {
 			if role == "skeptic" && (operation == "reviewed_revision" || operation == "target_key" || operation == "skeptic_view" || operation == "needs_decision" || operation == "model_reviewed") {
 				continue
 			}
-			if role == "builder" && (operation == "working_folder" || operation == "gowork_off" || operation == "since_version" ||
+			if role == "builder" && (operation == "working_folder" || operation == "since_version" ||
 				operation == "service_key" || operation == "slice_branch" || operation == "base_generation" || operation == "assembled_commit") {
 				continue
 			}
@@ -324,8 +333,8 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"Read each new assignment with get_builder_assignment before any other work",
 			"Then run git status: implementation files you authored or generated for this build are expected current work.",
 			"If you find unexpected files or work from an earlier build, stop and tell the user before carrying it forward.",
-			"it writes the agreed design into design/ and regenerates gen/; never edit either",
-			"When your assignment's gowork_off is true",
+			"call generate_code only when external client mocks",
+			"Run every Go command with GOWORK=off.",
 			"Never merge, cherry-pick or copy files from another highbay/ branch",
 			"While you wait for that, do not stop and do not wait for a message: call wait_for_builder_assignment, passing the version it returned as since_version",
 			"when your client does not offer that tool, call list_builder_assignments about every 30 seconds instead",

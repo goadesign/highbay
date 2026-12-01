@@ -2861,7 +2861,6 @@ func EncodeGenerateCodeRequest(encoder func(*http.Request) goahttp.Encoder) func
 //   - "working_folder_missing" (type *goa.ServiceError): http.StatusConflict
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "copy_off_branch" (type *highbay.CopyOffBranch): http.StatusConflict
-//   - "missing_modules" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
@@ -2996,43 +2995,19 @@ func DecodeGenerateCodeResponse(decoder func(*http.Response) goahttp.Decoder, re
 				return nil, goahttp.ErrInvalidResponse("highbay", "generate_code", resp.StatusCode, string(body))
 			}
 		case http.StatusUnprocessableEntity:
-			en := resp.Header.Get("goa-error")
-			switch en {
-			case "missing_modules":
-				var (
-					body GenerateCodeMissingModulesResponseBody
-					err  error
-				)
-				err = decoder(resp).Decode(&body)
-				if err != nil {
-					return nil, goahttp.ErrDecodingError("highbay", "generate_code", err)
-				}
-				err = ValidateGenerateCodeMissingModulesResponseBody(&body)
-				if err != nil {
-					return nil, goahttp.ErrValidationError("highbay", "generate_code", err)
-				}
-				return nil, NewGenerateCodeMissingModules(&body)
-			case "unprocessable":
-				var (
-					body GenerateCodeUnprocessableResponseBody
-					err  error
-				)
-				err = decoder(resp).Decode(&body)
-				if err != nil {
-					return nil, goahttp.ErrDecodingError("highbay", "generate_code", err)
-				}
-				err = ValidateGenerateCodeUnprocessableResponseBody(&body)
-				if err != nil {
-					return nil, goahttp.ErrValidationError("highbay", "generate_code", err)
-				}
-				return nil, NewGenerateCodeUnprocessable(&body)
-			default:
-				body, err := io.ReadAll(resp.Body)
-				if err != nil {
-					return nil, goahttp.ErrDecodingError("highbay", "generate_code", err)
-				}
-				return nil, goahttp.ErrInvalidResponse("highbay", "generate_code", resp.StatusCode, string(body))
+			var (
+				body GenerateCodeUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "generate_code", err)
 			}
+			err = ValidateGenerateCodeUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "generate_code", err)
+			}
+			return nil, NewGenerateCodeUnprocessable(&body)
 		case http.StatusForbidden:
 			var (
 				body GenerateCodeForbiddenResponseBody
@@ -10843,7 +10818,6 @@ func unmarshalBuilderAssignmentResponseBodyToHighbayBuilderAssignment(v *Builder
 		InForce:         *v.InForce,
 		Read:            *v.Read,
 		WorkingFolder:   *v.WorkingFolder,
-		GoworkOff:       *v.GoworkOff,
 		ServiceKey:      v.ServiceKey,
 		SliceBranch:     v.SliceBranch,
 		BaseGeneration:  v.BaseGeneration,

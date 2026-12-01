@@ -260,7 +260,7 @@ func TestWriteVerifySummaryKeepsJSONOnStdoutAndHoldoutsHidden(t *testing.T) {
 		"-binary", "orders=./cmd/orders",
 		"-suite-repo", "/repos/suite",
 		"-suite-commit", strings.Repeat("2", 40),
-		"-suite-command", "./cmd/orders-evals",
+		"-suite-command", "./cmd/fixture-evals",
 		"-request-revision", "rev-1",
 		"-work-dir", "/private/work",
 		"-report-dir", "/private/reports",

@@ -25,8 +25,7 @@ func TestTestWriterAssignmentHoldsTheAgreedTerms(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	agreed := confirmAgreedTerms(t, cp, "chg")
-	_, err := cp.StartBuild(agreedUser, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: agreed.RequestRevision})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, agreed)
 	wantAnswers := []*genhighbay.ConfirmedAnswer{
 		{ID: "chg-ambiguity-01", Question: "Does the limit include tax?", Answer: "without_tax"},
 		{ID: "chg-ambiguity-02", Question: "Where does an instant refund go?", Answer: "original_payment"},
@@ -132,8 +131,7 @@ func TestOnlyTheTestWriterReadsTheAgreedTerms(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	agreed := confirmAgreedTerms(t, cp, "chg")
-	_, err := cp.StartBuild(agreedUser, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: agreed.RequestRevision})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, agreed)
 	endpoints := genhighbay.NewEndpoints(cp)
 	applyOperationPolicy(endpoints, cp.tracer("test"), cp.beginOperationActivity)
 	for _, kind := range []CallerKind{CallerUser, CallerGuide, CallerBuilder, CallerManagement, CallerTestWriter} {
@@ -186,8 +184,7 @@ func TestBuildWithoutAgreedTermsAsksToBuildAgain(t *testing.T) {
 	assert.Contains(t, err.Error(), "the user builds this change again on the views page")
 	assert.Equal(t, before, readBuildFile(t, cp, "chg"), "a refused read records nothing")
 
-	_, err = startBuildAgain(t, cp, agreedUser, "chg", agreed.RequestRevision)
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, agreed)
 	assignment, err := cp.GetTestWriterAssignment(agreedTestWriter, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
 	require.NoError(t, err)
 	assert.Equal(t, agreed.Examples, assignment.Examples)

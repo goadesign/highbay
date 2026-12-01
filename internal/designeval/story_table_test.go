@@ -1,7 +1,6 @@
 package designeval
 
 import (
-	"bytes"
 	"errors"
 	"go/ast"
 	"go/parser"
@@ -9,7 +8,6 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
-	"text/template"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -148,34 +146,5 @@ func TestStoryTestsRendersTheTable(t *testing.T) {
 			}
 			assert.Equal(t, tc.wantRows, rows)
 		})
-	}
-}
-
-// TestStoryTableRootIsRecognized checks that the name the test-program section
-// looks for is the Story table root's own name.
-func TestStoryTableRootIsRecognized(t *testing.T) {
-	t.Parallel()
-	assert.Equal(t, storyTableRootName, (&storyScenarioRoot{}).EvalName())
-}
-
-// TestTestProgramSectionDescribesTheStoryTable renders the test-program
-// section with and without a Story table: only a module that has one is told
-// what it declares and that regenerating keeps it, and no text says
-// regenerating drops a test.
-func TestTestProgramSectionDescribesTheStoryTable(t *testing.T) {
-	t.Parallel()
-	section := template.Must(template.New("section").Parse(testProgramSection))
-	for _, storyTests := range []bool{false, true} {
-		var out bytes.Buffer
-		require.NoError(t, section.Execute(&out, suiteCommandData{
-			Service: "shop", Suite: "shop_acceptance", Command: "./gen/cmd/shop-evals",
-			Environment: suiteCommandEnvironment, StoryTests: storyTests,
-		}))
-		text := out.String()
-		assert.Equal(t, storyTests, strings.Contains(text, "`design/story_tests.go` declares one scenario per finished flow"), text)
-		assert.Equal(t, storyTests, strings.Contains(text, "Regenerating this module keeps those scenarios."), text)
-		assert.NotContains(t, text, "drop")
-		assert.NotContains(t, text, "\n\n\n", "paragraphs stay one blank line apart")
-		assert.Contains(t, text, "environment `scripted-model`.\n\n", "the paragraph before stays a paragraph")
 	}
 }

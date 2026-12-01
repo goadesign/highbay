@@ -172,7 +172,7 @@ run_selected ./internal/project \
 # Repository/worktree path confinement and the owned command/output boundary.
 run_selected ./internal/verify \
   TestCheckoutRecordsTheExactCommitInEitherObjectFormat \
-  TestPrepareBuildDownloadsWhatTheModulesGoWorkNeeds \
+  TestPrepareBuildsExplicitModulesWithGoWorkOff \
   TestPrepareBuildFetchesModulesWhateverGitEnvironmentItInherits \
   TestProcessDiagnosticsStayPrivate \
   TestResolveInsideFollowsLinksAndStaysInside \

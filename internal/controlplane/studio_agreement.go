@@ -729,7 +729,7 @@ func (c *ControlPlane) evaluateProjectCommitBaseline(
 	if err != nil {
 		return nil, "", err
 	}
-	if !isFourLayerSystemSnapshot(authored) {
+	if len(authored) == 0 {
 		return nil, "", nil
 	}
 	goModBytes, hasMod, err := readGitBlob(ctx, repo, commit, prefix+"go.mod")

@@ -1053,20 +1053,21 @@ func TestARecordWithAnOnBranchLockRetriesOnlyRecord(t *testing.T) {
 
 // newReportFixture returns a control plane with options opts and a bound
 // team, so it runs its report checker, in which alice's change "chg" is
-// confirmed and built, and the built revision. After the start, the checker
-// opens copy as the test writer's working copy: the start itself wrote the
-// required tests into the fixture's own copy, and the checker reads the
-// factory only once a report wakes it.
+// confirmed and has a saved build at the returned revision. The report
+// checker reads the stand-in once a report wakes it. The underlying numbered
+// Git copy still supplies the branch and candidate tips the checker validates.
 func newReportFixture(t *testing.T, opts Options, copy *standInCopy) (*ControlPlane, string) {
 	t.Helper()
 	cp := newBuildControlPlane(t, opts)
 	card := buildableChange(t, cp, "chg")
-	_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-	require.NoError(t, err)
-	saved := mustOpenBuildFile(t, cp)
+	saved := fixtureOpenBuild(t, cp, card, buildRolesBuilderAndTestWriter)
+	cp.mu.Lock()
+	saveErr := cp.cards.saveOpenBuild(saved)
+	cp.mu.Unlock()
+	require.NoError(t, saveErr)
 	// Keep the check/record stand-in, but let the pre-Record owner inspect a
 	// real numbered copy and its real branch, including the valid tip at B.
-	_, err = testwriter.MakeCopy(t.Context(), cp.currentWorkspaceDir(), testwriter.TestsRole,
+	_, err := testwriter.MakeCopy(t.Context(), cp.currentWorkspaceDir(), testwriter.TestsRole,
 		testwriter.TestsRole.Branch(saved.Number), saved.Base)
 	require.NoError(t, err)
 	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return copy, nil }

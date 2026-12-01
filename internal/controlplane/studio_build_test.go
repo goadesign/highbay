@@ -88,11 +88,50 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	card := confirmStudioChange(t, cp, "chg-two-svc", head, twoFiles, goMod, twoDeps, twoEval)
 
 	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
+	register := team.register
+	team.register = func(ctx context.Context, folders BuildFolders) error {
+		require.True(t, cp.mu.TryRLock(), "role registration must not hold the card lock")
+		saved, found, err := cp.cards.loadOpenBuild()
+		cp.mu.RUnlock()
+		require.NoError(t, err)
+		require.True(t, found, "role registration follows the durable save")
+		assert.True(t, saved.StudioBuild)
+		assert.NotEmpty(t, saved.AttemptID)
+		assert.Len(t, saved.Slices, 2)
+		return register(ctx, folders)
+	}
+	team.start = func(ctx context.Context) (*genhighbay.ProjectTeam, error) {
+		release, obtained := cp.acquireAllBuilderSlotTurns()
+		require.True(t, obtained, "window work must release every builder slot turn")
+		release()
+		select {
+		case cp.workingCopyTurn <- struct{}{}:
+			<-cp.workingCopyTurn
+		default:
+			t.Error("window work retained the copy turn")
+		}
+		require.True(t, cp.mu.TryRLock(), "window work must release the card lock")
+		cp.mu.RUnlock()
+		_, getErr := cp.GetBuild(userCtx, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
+		assert.NoError(t, getErr)
+		_, bounded := ctx.Deadline()
+		assert.False(t, bounded, "StartAgents receives its own server-owned lifetime")
+		return &genhighbay.ProjectTeam{Team: "team", Roles: []*genhighbay.ProjectTeamRole{}, Step: "Read the fixture assignments."}, nil
+	}
 	startRes, err := cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
 		ChangeID:        card.ChangeID,
 		RequestRevision: card.RequestRevision,
 	})
 	require.NoError(t, err)
+	assert.Equal(t, card.RequestRevision, startRes.Build.RequestRevision)
+	assert.True(t, startRes.Build.InForce)
+	assert.False(t, startRes.Build.Builder.Read)
+	assert.False(t, startRes.Build.TestWriter.Read)
+	assert.Equal(t, genhighbay.TestsKindAssigned, startRes.Build.TestWriter.Tests.Kind())
+	startedAt, err := time.Parse(time.RFC3339Nano, startRes.Build.StartedAt)
+	require.NoError(t, err)
+	assert.WithinDuration(t, time.Now(), startedAt, time.Minute)
+	assert.Equal(t, startRes.Build, mustStartedBuild(t, cp, userCtx, card.ChangeID))
 	require.NotNil(t, startRes.Build.BaseGeneration)
 	assert.Equal(t, 0, *startRes.Build.BaseGeneration)
 	require.Len(t, startRes.Build.Slices, 2)
@@ -890,7 +929,9 @@ func studioFiveServiceDesign(t *testing.T) (map[string]string, *designeval.Syste
 }
 
 // newStudioBuildHarness creates a fresh Git workspace and ControlPlane for Studio build tests.
-func newStudioBuildHarness(t *testing.T) (string, *studioTeamTracker, *ControlPlane) {
+func newStudioBuildHarness(
+	t *testing.T, configure ...func(*Options),
+) (string, *studioTeamTracker, *ControlPlane) {
 	t.Helper()
 	initStudioBuildSeed(t)
 	baseDir := realTempDir(t)
@@ -943,6 +984,9 @@ func newStudioBuildHarness(t *testing.T) (string, *studioTeamTracker, *ControlPl
 		CheckTimeout:  3 * time.Minute,
 		BuildCacheDir: os.Getenv("HIGHBAY_TEST_BUILD_CACHE"),
 	}
+	for _, set := range configure {
+		set(&opts)
+	}
 	cp, err := New(opts)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, cp.Close()) })
@@ -950,6 +994,15 @@ func newStudioBuildHarness(t *testing.T) (string, *studioTeamTracker, *ControlPl
 	_, err = cp.SetBuildPaused(pauseCtx, &genhighbay.SetBuildPausedPayload{Paused: true})
 	require.NoError(t, err)
 	return repo, tracker, cp
+}
+
+// confirmTwoServiceBuild gives a preflight or start test a card with two
+// evaluated service contracts at the workspace's current commit.
+func confirmTwoServiceBuild(t *testing.T, cp *ControlPlane, repo, changeID string) *genhighbay.ChangeCardResult {
+	t.Helper()
+	files, evaluation, dependencies, goMod := studioTwoServiceDesign(t)
+	base := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	return confirmStudioChange(t, cp, changeID, base, files, goMod, dependencies, evaluation)
 }
 
 // confirmStudioChange seeds a StoryRefreshOp with authored design + SystemEvaluation,

@@ -217,9 +217,6 @@ type InitProjectRequestBody struct {
 // GenerateCodeRequestBody is the type of the "highbay" service "generate_code"
 // endpoint HTTP request body.
 type GenerateCodeRequestBody struct {
-	// Module to regenerate: candidate (the application, the default when omitted)
-	// or eval (the test module).
-	Target *string `form:"target,omitempty" json:"target,omitempty" xml:"target,omitempty"`
 }
 
 // ReadCheckOutputRequestBody is the type of the "highbay" service
@@ -1128,13 +1125,9 @@ type InitProjectResponseBody struct {
 // GenerateCodeResponseBody is the type of the "highbay" service
 // "generate_code" endpoint HTTP response body.
 type GenerateCodeResponseBody struct {
-	// Module that received the generated files.
-	Target *string `form:"target,omitempty" json:"target,omitempty" xml:"target,omitempty"`
-	// Sorted paths relative to the selected module that were written, including
-	// AGENTS_QUICKSTART.md when produced and written successfully.
+	// Sorted mock paths relative to the working folder.
 	FilesWritten []string `form:"files_written,omitempty" json:"files_written,omitempty" xml:"files_written,omitempty"`
-	// Problems that did not prevent gen/ publication, such as incomplete cleanup
-	// or a guide that could not be written.
+	// Publication warnings that do not prevent using the generated mocks.
 	Warnings []string `form:"warnings,omitempty" json:"warnings,omitempty" xml:"warnings,omitempty"`
 }
 
@@ -1155,8 +1148,8 @@ type CheckProjectResponseBody struct {
 type UpdateDependenciesResponseBody struct {
 	// Operation identifier; pass it to read_check_output to read the full output.
 	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
-	// Working-folder-relative go.mod, go.sum and go.work.sum files whose bytes
-	// changed and were written.
+	// Working-folder-relative go.mod and go.sum files whose bytes changed and were
+	// written.
 	FilesWritten []string `form:"files_written,omitempty" json:"files_written,omitempty" xml:"files_written,omitempty"`
 	// At most 16 KiB: what was updated, and Go's message for any module that could
 	// not be.
@@ -1586,10 +1579,6 @@ type GetBuilderAssignmentResponseBody struct {
 	// working copy, on the build's branch. Run git and go there, never in the
 	// project folder.
 	WorkingFolder *string `form:"working_folder,omitempty" json:"working_folder,omitempty" xml:"working_folder,omitempty"`
-	// True when no go.work lies in working_folder or in a folder between it and
-	// the working copy's root: run every go command there as GOWORK=off go …, so a
-	// go.work of the project folder around your copy does not take it over.
-	GoworkOff *bool `form:"gowork_off,omitempty" json:"gowork_off,omitempty" xml:"gowork_off,omitempty"`
 	// Service key under services/<service_key>/ owned by this slice assignment in
 	// a System Studio build; modify only non-generated files under
 	// services/<service_key>/ outside design/.
@@ -2975,8 +2964,8 @@ type VerifyChangeCopyOffBranchResponseBody struct {
 	// The branch checked out in the copy, as message shows it; absent when the
 	// copy is detached.
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
-	// The build's own branch, highbay/build-<n> or highbay/tests-<n>; absent
-	// before the copy joined the build.
+	// The worker's branch, highbay/build-<n>-<service_key> or highbay/tests-<n>.
+	// Absent until the copy joins the build.
 	BuildBranch *string `form:"build_branch,omitempty" json:"build_branch,omitempty" xml:"build_branch,omitempty"`
 	// The Git operation in progress in the copy, read from the folder the
 	// project's repository keeps for it. A bisect is none.
@@ -3585,8 +3574,8 @@ type GenerateCodeCopyOffBranchResponseBody struct {
 	// The branch checked out in the copy, as message shows it; absent when the
 	// copy is detached.
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
-	// The build's own branch, highbay/build-<n> or highbay/tests-<n>; absent
-	// before the copy joined the build.
+	// The worker's branch, highbay/build-<n>-<service_key> or highbay/tests-<n>.
+	// Absent until the copy joins the build.
 	BuildBranch *string `form:"build_branch,omitempty" json:"build_branch,omitempty" xml:"build_branch,omitempty"`
 	// The Git operation in progress in the copy, read from the folder the
 	// project's repository keeps for it. A bisect is none.
@@ -3596,24 +3585,6 @@ type GenerateCodeCopyOffBranchResponseBody struct {
 	Uncommitted []string `form:"uncommitted,omitempty" json:"uncommitted,omitempty" xml:"uncommitted,omitempty"`
 	// How many paths of the copy are uncommitted in all.
 	UncommittedCount *int `form:"uncommitted_count,omitempty" json:"uncommitted_count,omitempty" xml:"uncommitted_count,omitempty"`
-}
-
-// GenerateCodeMissingModulesResponseBody is the type of the "highbay" service
-// "generate_code" endpoint HTTP response body for the "missing_modules" error.
-type GenerateCodeMissingModulesResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
 // GenerateCodeUnprocessableResponseBody is the type of the "highbay" service
@@ -3757,8 +3728,8 @@ type CheckProjectCopyOffBranchResponseBody struct {
 	// The branch checked out in the copy, as message shows it; absent when the
 	// copy is detached.
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
-	// The build's own branch, highbay/build-<n> or highbay/tests-<n>; absent
-	// before the copy joined the build.
+	// The worker's branch, highbay/build-<n>-<service_key> or highbay/tests-<n>.
+	// Absent until the copy joins the build.
 	BuildBranch *string `form:"build_branch,omitempty" json:"build_branch,omitempty" xml:"build_branch,omitempty"`
 	// The Git operation in progress in the copy, read from the folder the
 	// project's repository keeps for it. A bisect is none.
@@ -3948,8 +3919,8 @@ type UpdateDependenciesCopyOffBranchResponseBody struct {
 	// The branch checked out in the copy, as message shows it; absent when the
 	// copy is detached.
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
-	// The build's own branch, highbay/build-<n> or highbay/tests-<n>; absent
-	// before the copy joined the build.
+	// The worker's branch, highbay/build-<n>-<service_key> or highbay/tests-<n>.
+	// Absent until the copy joins the build.
 	BuildBranch *string `form:"build_branch,omitempty" json:"build_branch,omitempty" xml:"build_branch,omitempty"`
 	// The Git operation in progress in the copy, read from the folder the
 	// project's repository keeps for it. A bisect is none.
@@ -5729,8 +5700,8 @@ type GetBuilderAssignmentCopyOffBranchResponseBody struct {
 	// The branch checked out in the copy, as message shows it; absent when the
 	// copy is detached.
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
-	// The build's own branch, highbay/build-<n> or highbay/tests-<n>; absent
-	// before the copy joined the build.
+	// The worker's branch, highbay/build-<n>-<service_key> or highbay/tests-<n>.
+	// Absent until the copy joins the build.
 	BuildBranch *string `form:"build_branch,omitempty" json:"build_branch,omitempty" xml:"build_branch,omitempty"`
 	// The Git operation in progress in the copy, read from the folder the
 	// project's repository keeps for it. A bisect is none.
@@ -5888,8 +5859,8 @@ type GetTestWriterAssignmentCopyOffBranchResponseBody struct {
 	// The branch checked out in the copy, as message shows it; absent when the
 	// copy is detached.
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
-	// The build's own branch, highbay/build-<n> or highbay/tests-<n>; absent
-	// before the copy joined the build.
+	// The worker's branch, highbay/build-<n>-<service_key> or highbay/tests-<n>.
+	// Absent until the copy joins the build.
 	BuildBranch *string `form:"build_branch,omitempty" json:"build_branch,omitempty" xml:"build_branch,omitempty"`
 	// The Git operation in progress in the copy, read from the folder the
 	// project's repository keeps for it. A bisect is none.
@@ -6045,8 +6016,8 @@ type ReportTestsFinishedCopyOffBranchResponseBody struct {
 	// The branch checked out in the copy, as message shows it; absent when the
 	// copy is detached.
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
-	// The build's own branch, highbay/build-<n> or highbay/tests-<n>; absent
-	// before the copy joined the build.
+	// The worker's branch, highbay/build-<n>-<service_key> or highbay/tests-<n>.
+	// Absent until the copy joins the build.
 	BuildBranch *string `form:"build_branch,omitempty" json:"build_branch,omitempty" xml:"build_branch,omitempty"`
 	// The Git operation in progress in the copy, read from the folder the
 	// project's repository keeps for it. A bisect is none.
@@ -7702,10 +7673,6 @@ type BuilderAssignmentResponseBody struct {
 	// working copy, on the build's branch. Run git and go there, never in the
 	// project folder.
 	WorkingFolder *string `form:"working_folder,omitempty" json:"working_folder,omitempty" xml:"working_folder,omitempty"`
-	// True when no go.work lies in working_folder or in a folder between it and
-	// the working copy's root: run every go command there as GOWORK=off go …, so a
-	// go.work of the project folder around your copy does not take it over.
-	GoworkOff *bool `form:"gowork_off,omitempty" json:"gowork_off,omitempty" xml:"gowork_off,omitempty"`
 	// Service key under services/<service_key>/ owned by this slice assignment in
 	// a System Studio build; modify only non-generated files under
 	// services/<service_key>/ outside design/.
@@ -12830,9 +12797,7 @@ func NewInitProjectRequestBody(p *highbay.InitProjectPayload) *InitProjectReques
 // NewGenerateCodeRequestBody builds the HTTP request body from the payload of
 // the "generate_code" endpoint of the "highbay" service.
 func NewGenerateCodeRequestBody(p *highbay.GenerateCodePayload) *GenerateCodeRequestBody {
-	body := &GenerateCodeRequestBody{
-		Target: p.Target,
-	}
+	body := &GenerateCodeRequestBody{}
 	return body
 }
 
@@ -15310,9 +15275,7 @@ func NewInitProjectForbidden(body *InitProjectForbiddenResponseBody) *goa.Servic
 // NewGenerateCodeResultOK builds a "highbay" service "generate_code" endpoint
 // result from a HTTP "OK" response.
 func NewGenerateCodeResultOK(body *GenerateCodeResponseBody) *highbay.GenerateCodeResult {
-	v := &highbay.GenerateCodeResult{
-		Target: *body.Target,
-	}
+	v := &highbay.GenerateCodeResult{}
 	v.FilesWritten = make([]string, len(body.FilesWritten))
 	for i, val := range body.FilesWritten {
 		v.FilesWritten[i] = val
@@ -15414,21 +15377,6 @@ func NewGenerateCodeCopyOffBranch(body *GenerateCodeCopyOffBranchResponseBody) *
 	v.Uncommitted = make([]string, len(body.Uncommitted))
 	for i, val := range body.Uncommitted {
 		v.Uncommitted[i] = val
-	}
-
-	return v
-}
-
-// NewGenerateCodeMissingModules builds a highbay service generate_code
-// endpoint missing_modules error.
-func NewGenerateCodeMissingModules(body *GenerateCodeMissingModulesResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
 	}
 
 	return v
@@ -17644,7 +17592,6 @@ func NewGetBuilderAssignmentBuilderAssignmentOK(body *GetBuilderAssignmentRespon
 		InForce:         *body.InForce,
 		Read:            *body.Read,
 		WorkingFolder:   *body.WorkingFolder,
-		GoworkOff:       *body.GoworkOff,
 		ServiceKey:      body.ServiceKey,
 		SliceBranch:     body.SliceBranch,
 		BaseGeneration:  body.BaseGeneration,
@@ -20009,19 +19956,11 @@ func ValidateInitProjectResponseBody(body *InitProjectResponseBody) (err error) 
 // ValidateGenerateCodeResponseBody runs the validations defined on
 // GenerateCodeResponseBody
 func ValidateGenerateCodeResponseBody(body *GenerateCodeResponseBody) (err error) {
-	if body.Target == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
-	}
 	if body.FilesWritten == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("files_written", "body"))
 	}
 	if body.Warnings == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("warnings", "body"))
-	}
-	if body.Target != nil {
-		if !(*body.Target == "candidate" || *body.Target == "eval") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.target", *body.Target, []any{"candidate", "eval"}))
-		}
 	}
 	return
 }
@@ -20750,9 +20689,6 @@ func ValidateGetBuilderAssignmentResponseBody(body *GetBuilderAssignmentResponse
 	}
 	if body.WorkingFolder == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("working_folder", "body"))
-	}
-	if body.GoworkOff == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("gowork_off", "body"))
 	}
 	if body.WrittenTests == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("written_tests", "body"))
@@ -23586,30 +23522,6 @@ func ValidateGenerateCodeCopyOffBranchResponseBody(body *GenerateCodeCopyOffBran
 		if *body.UncommittedCount < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.uncommitted_count", *body.UncommittedCount, 0, true))
 		}
-	}
-	return
-}
-
-// ValidateGenerateCodeMissingModulesResponseBody runs the validations defined
-// on GenerateCodeMissingModulesResponseBody
-func ValidateGenerateCodeMissingModulesResponseBody(body *GenerateCodeMissingModulesResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
 	}
 	return
 }
@@ -31207,9 +31119,6 @@ func ValidateBuilderAssignmentResponseBody(body *BuilderAssignmentResponseBody) 
 	if body.WorkingFolder == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("working_folder", "body"))
 	}
-	if body.GoworkOff == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("gowork_off", "body"))
-	}
 	if body.WrittenTests == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("written_tests", "body"))
 	}
@@ -31268,9 +31177,6 @@ func validateBuilderAssignmentResponseBody(body *BuilderAssignmentResponseBody, 
 	}
 	if body.WorkingFolder == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("working_folder", path))
-	}
-	if body.GoworkOff == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("gowork_off", path))
 	}
 	if body.WrittenTests == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("written_tests", path))

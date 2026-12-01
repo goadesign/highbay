@@ -250,11 +250,9 @@ func (c *ControlPlane) verificationPlan(
 	c.mu.RLock()
 	selection, err := c.testsChoice(principal, changeID, revision)
 	c.mu.RUnlock()
-	studioBase := ""
-	if selection.build.StudioBuild {
-		studioBase = selection.build.testsBaseCommit()
-	}
-	cfg, err := c.verificationPlanForTests(ctx, candidateCommit, revision, selection.commit, studioBase, err)
+	cfg, err := c.verificationPlanForTests(
+		ctx, candidateCommit, revision, selection.commit, selection.build.testsBaseCommit(), err,
+	)
 	if err != nil {
 		return VerificationConfig{}, nil, err
 	}
@@ -603,7 +601,7 @@ func (c *ControlPlane) starterPlanAt(ctx context.Context, candidateCommit, tests
 			return verify.Plan{}, &layoutRefusal{reason: refusedMissingTests, commit: testsCommit, actor: testsActor}
 		}
 	}
-	if studioBaseCommit != "" {
+	if studioBaseCommit != candidateCommit && studioBaseCommit != testsCommit {
 		exists, err := commitExists(ctx, repoRoot, studioBaseCommit)
 		if err != nil {
 			return verify.Plan{}, err
@@ -617,28 +615,17 @@ func (c *ControlPlane) starterPlanAt(ctx context.Context, candidateCommit, tests
 	// "services/shop" and "services/shop/eval" for one nested in it.
 	candidateModule := path.Clean("./" + prefix)
 	testModule := path.Join(candidateModule, scaffold.SuiteDir)
-	candidate, err := starterLayoutAt(ctx, repoRoot, candidateCommit, candidateModule, testModule, builderActs)
+	if _, err := starterLayoutAt(ctx, repoRoot, candidateCommit, candidateModule, testModule, builderActs); err != nil {
+		return verify.Plan{}, err
+	}
+	binaries, err := studioServiceBinariesAt(ctx, repoRoot, prefix, studioBaseCommit)
 	if err != nil {
 		return verify.Plan{}, err
 	}
-	var binaries map[string]string
-	if studioBaseCommit != "" {
-		binaries, err = studioServiceBinariesAt(ctx, repoRoot, prefix, studioBaseCommit)
-		if err != nil {
+	for _, svc := range slices.Sorted(maps.Keys(binaries)) {
+		if err := requireLayoutTree(ctx, repoRoot, candidateCommit, path.Join(candidateModule, binaries[svc]), builderActs); err != nil {
 			return verify.Plan{}, err
 		}
-		for _, svc := range slices.Sorted(maps.Keys(binaries)) {
-			if err := requireLayoutTree(ctx, repoRoot, candidateCommit, path.Join(candidateModule, binaries[svc]), builderActs); err != nil {
-				return verify.Plan{}, err
-			}
-		}
-	} else {
-		// A build recorded before Studio uses the command from its saved layout.
-		command := "./cmd/" + candidate.Service
-		if err := requireLayoutTree(ctx, repoRoot, candidateCommit, path.Join(candidateModule, command), builderActs); err != nil {
-			return verify.Plan{}, err
-		}
-		binaries = map[string]string{candidate.Service: command}
 	}
 	tests, err := starterLayoutAt(ctx, repoRoot, testsCommit, candidateModule, testModule, testsActor)
 	if err != nil {

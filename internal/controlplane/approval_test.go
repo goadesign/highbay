@@ -725,13 +725,11 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 				}
 				cp := newBuildControlPlane(t, opts)
 				card := saveBuildStoryCard(t, cp, "chg", StatusConfirmed, refundStory("Refund over the limit waits"))
-				user := asCaller("alice@example.com", CallerUser)
 				if tc.stored {
 					saveStoredBuildFixture(t, cp, card)
 				}
 				if tc.startBuild {
-					_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-					require.NoError(t, err)
+					saveAssignedBuildFixture(t, cp, card)
 				}
 				if tc.tw != nil {
 					saveTestWriter(t, cp, "chg", *tc.tw)
@@ -828,8 +826,7 @@ func TestSavedApprovalStaysValidOnlyWhileChosenTestsMatch(t *testing.T) {
 	})
 	card := saveBuildStoryCard(t, cp, "chg", StatusConfirmed, refundStory("Refund over the limit waits"))
 	user := asCaller("alice@example.com", CallerUser)
-	_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, card)
 	acceptTests(t, cp, "chg", commitT)
 	candidate := commitBuilderCandidateFixture(t, cp, card)
 
@@ -864,8 +861,7 @@ func TestSavedApprovalStaysValidOnlyWhileChosenTestsMatch(t *testing.T) {
 	assert.Nil(t, read.UnverifiedApproval)
 
 	// 3. Rebuild and accept T again -> returned.
-	_, err = startBuildAgain(t, cp, user, "chg", card.RequestRevision)
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, card)
 	read, err = cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: "chg"})
 	require.NoError(t, err)
 	assert.Nil(t, read.Approval, "hidden while the rebuilt tests are not yet accepted")
@@ -900,8 +896,7 @@ func TestApproveMergeRejectsAcceptanceChangedDuringReportLoad(t *testing.T) {
 	})
 	card := saveBuildStoryCard(t, cp, "chg", StatusConfirmed, refundStory("Refund over the limit waits"))
 	user := asCaller("alice@example.com", CallerUser)
-	_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, card)
 	acceptTests(t, cp, "chg", commitT)
 	candidate := commitBuilderCandidateFixture(t, cp, card)
 	target.report = passingReport(t, card.RequestRevision, candidate, reportSpec{
@@ -919,7 +914,7 @@ func TestApproveMergeRejectsAcceptanceChangedDuringReportLoad(t *testing.T) {
 	acceptTests(t, cp, "chg", commitU)
 	close(target.release)
 
-	err = <-errc
+	err := <-errc
 	assertRefusalSays(t, err, "conflict", "the accepted tests changed while approving: approve again")
 	saved, ok, err := cp.cards.load("chg")
 	require.NoError(t, err)
