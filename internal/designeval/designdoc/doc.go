@@ -227,6 +227,9 @@ func Validate(parsed *ParsedDocs, symbols SymbolInventory, legacySingleDoc bool)
 	for _, svc := range serviceKeys {
 		expectedFile := "docs/design/" + svc + ".md"
 		docFile, ok := parsed.ServiceDocs[svc]
+		if !ok && svc == "index" && parsed.HasModularIndex {
+			docFile, ok = modularIndexPath, true
+		}
 		if !ok {
 			diags = append(diags, Diagnostic{
 				Code:      CodeMissingServiceDoc,

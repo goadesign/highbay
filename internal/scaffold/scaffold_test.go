@@ -119,7 +119,7 @@ func TestLayoutForModulePreservesStarterNames(t *testing.T) {
 			t.Parallel()
 			got, err := LayoutForModule("example.com/" + name)
 			require.NoError(t, err)
-			assert.Equal(t, Layout{Service: name, CandidatePackage: "./cmd/" + name}, got)
+			assert.Equal(t, Layout{Service: name, CandidatePackage: "./services/" + name + "/cmd/" + name}, got)
 		})
 	}
 	for _, modulePath := range []string{
@@ -213,6 +213,7 @@ func TestInitLeavesNothingWhenAStepFails(t *testing.T) {
 	assert.Equal(t, [][]string{
 		{"go", "mod", "tidy"},
 		{"go", "get", "github.com/goadesign/highbay@" + published},
+		{"go", "mod", "download", "all"},
 		{"go", "mod", "tidy"},
 		step.Args,
 	}, ran)
@@ -322,8 +323,8 @@ func TestInitWritesTheProjectWithTheServiceName(t *testing.T) {
 	assertOnly(t, tmp)
 	assert.Equal(t, "bakery", name)
 	assert.Equal(t, []string{
-		"go mod tidy", "go get github.com/goadesign/highbay@" + published, "go mod tidy", "go vet ./...", "go test ./...",
-		"go mod tidy", "go get github.com/goadesign/highbay@" + published, "go mod tidy", "go vet ./...", "go test ./...",
+		"go mod tidy", "go get github.com/goadesign/highbay@" + published, "go mod download all", "go mod tidy", "go vet ./...", "go test ./...",
+		"go mod tidy", "go get github.com/goadesign/highbay@" + published, "go mod download all", "go mod tidy", "go vet ./...", "go test ./...",
 	}, ran, "no command generates code on the host")
 	require.Len(t, gen.inputs, 2, "one generation per module")
 	assert.Equal(t, []string{
@@ -468,9 +469,10 @@ func TestInitReadmeFirstRunSnippetsMatchTheProject(t *testing.T) {
 	assertInOrder(t, first, "git commit -m", "\nhighbay\n```", "views page")
 	steps := between(t, readme, "For each change:", "## Project files")
 	assertInOrder(t, steps, "The guide", "agree", "The builder reads", "`check_project`",
-		"The builder commits", "`verify_change`")
+		"The builder commits", "`check_project` again", "`assembled_commit`", "`get_builder_assignment`", "`verify_change`")
 	draft := between(t, readme, "## Try a prompt change", "## Verify a commit")
-	assertInOrder(t, draft, "`start_live_target`", "`draft_override`", "`check_project`", "commit")
+	assertInOrder(t, draft, "`start_live_target`", "`draft_override`", "`check_project`",
+		"Commit the change", "`check_project` again", "`assembled_commit`", "`get_builder_assignment`", "`verify_change`")
 	assert.Contains(t, readme, "-binary bakery=./services/bakery/cmd/bakery")
 	assert.Contains(t, readme, "-suite-command ./gen/cmd/bakery-evals")
 	assert.Contains(t, readme, "-report-dir \"$REPORT_DIR\" -builder-view")
@@ -569,8 +571,8 @@ func TestPrepareCommitsInitialScaffoldAndStripsRedirectingGitEnv(t *testing.T) {
 	gitPrefix := "git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c core.worktree= -c init.templateDir= -c core.attributesFile=/dev/null -c core.autocrlf=false -c core.safecrlf=false"
 	repoPrefix := gitPrefix + " --git-dir=.git --work-tree=."
 	assert.Equal(t, []string{
-		"go mod tidy", "go get github.com/goadesign/highbay@" + published, "go mod tidy", "go vet ./...", "go test ./...",
-		"go mod tidy", "go get github.com/goadesign/highbay@" + published, "go mod tidy", "go vet ./...", "go test ./...",
+		"go mod tidy", "go get github.com/goadesign/highbay@" + published, "go mod download all", "go mod tidy", "go vet ./...", "go test ./...",
+		"go mod tidy", "go get github.com/goadesign/highbay@" + published, "go mod download all", "go mod tidy", "go vet ./...", "go test ./...",
 		gitPrefix + " init --template=",
 		repoPrefix + " add -A",
 		repoPrefix + " commit --no-verify -m Initial scaffold",
@@ -658,13 +660,13 @@ func TestStarterLayoutValidatesModulesAndDerivesPaths(t *testing.T) {
 			name:      "standard starter module pair",
 			rootGoMod: "module example.com/shop\n\ngo 1.26\n",
 			evalGoMod: "module example.com/shop/eval\n\ngo 1.26\n",
-			want:      Layout{Service: "shop", CandidatePackage: "./cmd/shop"},
+			want:      Layout{Service: "shop", CandidatePackage: "./services/shop/cmd/shop"},
 		},
 		{
 			name:      "service name reserved in generated Go code",
 			rootGoMod: "module example.com/errors\n\ngo 1.26\n",
 			evalGoMod: "module example.com/errors/eval\n\ngo 1.26\n",
-			want:      Layout{Service: "errors", CandidatePackage: "./cmd/errors"},
+			want:      Layout{Service: "errors", CandidatePackage: "./services/errors/cmd/errors"},
 		},
 		{
 			name:      "missing root module directive",

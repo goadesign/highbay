@@ -34,8 +34,10 @@ For each change:
 2. You start the build there. The builder writes the service in its own
    working copy and, without stored verification settings, a test writer
    writes the tests the Story requires in `eval/`.
-3. The builder checks its uncommitted files with `check_project`, commits on
-   its own branch and calls `verify_change`.
+3. The builder runs `check_project` on its uncommitted files, commits on its
+   own branch, and runs `check_project` again with a clean working copy.
+   After Highbay records the checks, the builder reads `assembled_commit`
+   from `get_builder_assignment` and supplies it to `verify_change`.
 4. When a verification passes, you review its result and approve it on the
    views page.
 

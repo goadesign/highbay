@@ -33,8 +33,10 @@ For each change:
 3. The builder runs `check_project` on the uncommitted files. It can use
    `read_check_output` to see a failed command's output and
    `update_dependencies` to resolve module changes before checking again.
-4. The builder commits the checked change and calls `verify_change` for
-   the agreed revision. Review its verification result in Highbay.
+4. The builder commits the checked change and runs `check_project` again
+   with a clean working copy. After Highbay records the checks, the builder
+   reads `assembled_commit` from `get_builder_assignment` and supplies it
+   to `verify_change` for the agreed revision. Review the result in Highbay.
 
 See the [MCP tools reference](https://github.com/goadesign/highbay/blob/main/docs/REFERENCE.md#mcp-tools).
 
@@ -68,18 +70,19 @@ commit and the build's evaluator is ready, it can start a live copy with
 `[[.Name]].helper.system`. The next question uses the draft and the text
 expires when the live copy stops.
 
-To keep the wording, edit the planner's system prompt, run `check_project`,
-and commit the change before verifying it. The running service and the
-model gateway keep their existing responsibilities. The gateway holds the
-provider credentials. The live service takes a separate key for
-`PUT /prompts/{prompt_id}` through the `X-Live-Target-Key` header.
+To keep the wording, edit the planner's system prompt and run `check_project`.
+Commit the change and run `check_project` again with a clean working copy.
+Read `assembled_commit` from `get_builder_assignment` and supply it to
+`verify_change` for the agreed revision. The gateway holds the provider
+credentials. The live service takes a separate key for `PUT /prompts/{prompt_id}`
+through the `X-Live-Target-Key` header.
 
 ## Verify a commit from a terminal
 
 The pricing scenarios use a local Temporal server and a scripted model, so
-they can exercise the service without provider credentials. Install the
-project's build tools or make the Temporal CLI available on `PATH` before
-running the evaluator from a terminal.
+they can exercise the service without provider credentials. Run
+`highbay up -temporal -yes` to install the pinned Temporal CLI. Highbay can
+also use a Temporal CLI on `PATH`.
 
 ```sh
 # Keep the evaluator's working files and report outside the repository.

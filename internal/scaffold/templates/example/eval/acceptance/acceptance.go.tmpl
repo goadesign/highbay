@@ -49,7 +49,8 @@ func (h *Hooks) UnknownItem(ctx context.Context) (eval.Result, error) {
 	return h.ask(ctx, "How much is coffee?", "[scripted] I could not find a price for coffee.", false)
 }
 
-
+// ask starts a fresh pricing service for one scenario and checks how the
+// helper uses the catalog result to answer the caller's question.
 func (h *Hooks) ask(ctx context.Context, question, want string, wantKnown bool) (res eval.Result, err error) {
 	scriptedModel := scripted.New()
 	scenario, err := h.harness.StartScenario(ctx, gentopology.ScenarioOptions{Model: scriptedModel})
@@ -71,6 +72,8 @@ func (h *Hooks) ask(ctx context.Context, question, want string, wantKnown bool) 
 		check("answer", out.Answer == want, "answer is %q, want %q", out.Answer, want),
 		check("tool_called_then_answered", len(ex) == 2 && ex[0].Answer == "" && ex[1].CallID == ex[0].CallID && ex[1].Result != "",
 			"model exchanges %+v: want one lookup_price call, then an answer from that call's result", ex),
+		check("system_prompt", len(ex) == 2 && ex[0].System != "" && ex[1].System == ex[0].System,
+			"want the same nonempty system prompt in both model exchanges"),
 		check("tool_result_known", len(ex) == 2 && ex[1].Known == wantKnown,
 			"lookup_price result %+v, want known=%t", ex, wantKnown),
 	}

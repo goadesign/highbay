@@ -120,7 +120,8 @@ func TestInPlaceInitConflictsBeforeWAL(t *testing.T) {
 	t.Parallel()
 	for _, name := range []string{
 		".git", ".gitignore", "AGENTS_QUICKSTART.md", ".highbay-work", ".Highbay-draft", "go.mod",
-		"go.sum", "go.work", "go.work.sum", "helper.go", "Helper.GO", "cmd", "design", "eval", "gen", "internal",
+		"go.sum", "go.work", "go.work.sum", "helper.go", "Helper.GO", "cmd", "design", "diagram",
+		"docs", "eval", "gen", "internal", "services",
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

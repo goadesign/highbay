@@ -58,10 +58,22 @@ func journeyChangeArgs(change string) []byte {
 
 // journeyReportArgs returns report_tests_finished's arguments for revision
 // of change.
-func journeyReportArgs(t *testing.T, change, revision string) []byte {
+func (j *wholeJourney) journeyReportArgs(t *testing.T, change, revision string) []byte {
 	t.Helper()
+	coverage := make([]*genhighbaytools.TestCoverageStatement, 0, len(j.required))
+	for _, required := range j.required {
+		ids := make([]genhighbaytools.TestCoverageReference, 0, len(required.ExampleIds))
+		for _, id := range required.ExampleIds {
+			ids = append(ids, genhighbaytools.TestCoverageReference(id))
+		}
+		coverage = append(coverage, &genhighbaytools.TestCoverageStatement{
+			Scenario:    genhighbaytools.TestCoverageReference(required.Scenario),
+			QuestionIds: []genhighbaytools.TestCoverageReference{}, ExampleIds: ids,
+			Explanation: "Ask the shop for the item in the example and check the catalog price.",
+		})
+	}
 	raw, err := genhighbaytools.MarshalReportTestsFinishedPayload(&genhighbaytools.ReportTestsFinishedPayload{
-		ChangeID: change, RequestRevision: revision, CoverageStatements: []*genhighbaytools.TestCoverageStatement{},
+		ChangeID: change, RequestRevision: revision, CoverageStatements: coverage,
 	})
 	require.NoError(t, err)
 	return raw
@@ -376,7 +388,7 @@ func (j *wholeJourney) reportTests(
 ) *genhighbay.StartedBuild {
 	t.Helper()
 	item, err := genhighbay.DecodeTestWriterAssignmentItem(trustedSuiteCall(t, ctx, j.testWriter,
-		"report_tests_finished", journeyReportArgs(t, change, revision)))
+		"report_tests_finished", j.journeyReportArgs(t, change, revision)))
 	require.NoError(t, err)
 	require.Equal(t, genhighbay.TestsKindReported, item.Progress.Tests.Kind(), "a report returns at once")
 	require.Equal(t, report, item.Progress.Report)

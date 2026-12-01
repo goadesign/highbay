@@ -93,7 +93,7 @@ func runVerifyRun(args []string) error {
 // any, and fails with the reason. Any other run that ends without a report
 // prints nothing and fails with where it stopped and the full error. SIGINT,
 // SIGTERM and SIGHUP cancel the run, and -timeout, when given, ends it.
-func runVerify(args []string) error {
+func (runtime projectRuntime) runVerify(args []string) error {
 	plan, timeout, builderView, err := parseVerifyFlags(args)
 	if err != nil {
 		return err
@@ -117,11 +117,15 @@ func runVerify(args []string) error {
 	}
 	defer os.RemoveAll(root)
 	runID := verifyrun.NewRunID()
-	// The operator's own shell environment reaches the run unchanged, so
-	// no handed-over settings are added.
+	// Verify uses the same pinned tools as highbay up. It inherits the shell
+	// environment, with no handed-over model settings.
+	toolsDir, err := runtime.localBuildToolsDir()
+	if err != nil {
+		return err
+	}
 	supervisor, err := verifyrun.Start(root, verifyrun.Request{
 		RunID: runID, Owner: "cli", AcceptedAt: time.Now().UTC(), Timeout: timeout, Plan: plan,
-	}, self, nil, filepath.Join(plan.WorkDir, "gocache"))
+	}, self, nil, filepath.Join(plan.WorkDir, "gocache"), verify.BuildToolsDirEnv+"="+toolsDir)
 	if err != nil {
 		return err
 	}

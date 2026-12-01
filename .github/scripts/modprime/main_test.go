@@ -46,6 +46,7 @@ func TestPrimeProfilesCoverAllFixtureVersionsWithoutInitialGoSum(t *testing.T) {
 	combined := allGoMods.String()
 	for _, want := range []string{
 		"github.com/goadesign/highbay " + testmodule.PublishedHighbayVersion,
+		"github.com/goadesign/highbay " + testmodule.StudioHighbayVersion,
 		"github.com/goadesign/highbay/story " + testmodule.HighbayVersion(t, "github.com/goadesign/highbay/story"),
 		"goa.design/goa/v3 " + testmodule.HighbayVersion(t, "goa.design/goa/v3"),
 		"goa.design/goa/v3 " + testmodule.CompleteSourcesGoaVersion,
@@ -64,6 +65,13 @@ func TestPrimeProfilesCoverAllFixtureVersionsWithoutInitialGoSum(t *testing.T) {
 	designs := allDesigns.String()
 	for _, pkg := range []string{
 		`"github.com/goadesign/highbay/verify/suite"`,
+		`"github.com/goadesign/highbay/verify/service"`,
+		`"github.com/goadesign/highbay/verify/targetprompt"`,
+		`"go.temporal.io/sdk/client"`,
+		`"goa.design/clue/clue"`,
+		`"goa.design/clue/health"`,
+		`"goa.design/goa-ai/runtime/agent/engine/temporal"`,
+		`"goa.design/pulse/pool"`,
 		`"goa.design/goa-ai/features/model/anthropic"`,
 		`"goa.design/goa-ai/features/model/openai"`,
 		`"goa.design/goa/v3/codegen/generator"`,

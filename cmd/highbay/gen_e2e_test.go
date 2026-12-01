@@ -24,7 +24,6 @@ import (
 	goahttp "goa.design/goa/v3/http"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	genhttpclient "github.com/goadesign/highbay/gen/http/highbay/client"
 	genmcpclient "github.com/goadesign/highbay/gen/jsonrpc/mcp_highbay/client"
 	genmcphighbay "github.com/goadesign/highbay/gen/mcp_highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
@@ -220,16 +219,15 @@ func TestGenOnAFreshStarterChangesNothingAndKeepsModulesApart(t *testing.T) {
 
 	// Without stored verification settings, the initializing server verifies
 	// only a change whose build has accepted tests, so a change nobody built
-	// is refused. One native journey then proves a server restarted with the
-	// operator's settings builds, starts and verifies the builder's later
-	// commit B against the evaluator at commit A. Which commits a run of
-	// accepted tests or a live copy uses is covered by the control plane's
-	// tests on a fixture repository.
+	// is refused. TestStudioStoredEvaluatorJourney covers verification with
+	// operator settings after a Studio build.
 	commentPath := filepath.Join(evalDir, "design", "design.go")
 	source, err := os.ReadFile(commentPath)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(commentPath, append(source, []byte("\n// Builder-only comment; evaluator behavior stays unchanged.\n")...), 0o644))
-	candidateCommit := trustedSuiteCommit(t, dir)
+	runTestGit(t, dir, "add", "--", "eval/design/design.go")
+	runTestGit(t, dir, "commit", "-qm", "Add evaluator design comment")
+	candidateCommit := strings.TrimSpace(runTestGit(t, dir, "rev-parse", "HEAD"))
 	require.NotEqual(t, initialized.Commit, candidateCommit)
 	// The refusal below needs a change with no build, so the operator holds the
 	// build queue: agreeing would otherwise start the change's build.
@@ -309,47 +307,6 @@ func TestGenOnAFreshStarterChangesNothingAndKeepsModulesApart(t *testing.T) {
 		assert.Equal(t, before, files(t, dir, e.other), "regenerating %s leaves %s unchanged", e.module, e.other)
 	}
 
-	t.Run("existing_project_keeps_the_operator_evaluator", func(t *testing.T) {
-		testPreStudioOperatorEvaluator(t, gatewayAddr)
-	})
-}
-
-// testPreStudioOperatorEvaluator keeps the stored evaluator and promotion
-// journey on the already shipped layout. Its builder deliberately edits the
-// evaluator folder, which a Studio service slice has no permission to write.
-func testPreStudioOperatorEvaluator(t *testing.T, gatewayAddr string) {
-	t.Helper()
-	isolateLocalWork(t)
-	dir := filepath.Join(t.TempDir(), "shop")
-	commit := initPreStudioStarter(t, dir, true)
-	writeStarterVerification(t, dir, dir, "example.com/shop", commit)
-	promotion := writeStarterPromotion(t, dir, "shop")
-	opts, err := serveOptions(os.Environ(), dir)
-	require.NoError(t, err)
-	opts.BuildCacheDir = testmodule.CompilerCache(t)
-	opts.Team = fixtureWorkflowTeam("operator@example.com")
-	cp, err := controlplane.New(opts)
-	require.NoError(t, err)
-	t.Cleanup(func() { closeRetaining(cp, dir, opts.CardsDir, opts.RunsDir) })
-	operator := controlplane.WithPrincipal(t.Context(), controlplane.Principal{
-		ID: "operator@example.com", CallerID: "user", Kind: controlplane.CallerUser,
-	})
-	_, err = cp.ConfigureModel(operator, &genhighbay.ConfigureModelPayload{GatewayAddr: &gatewayAddr})
-	require.NoError(t, err)
-	auth := workflowAuthenticator(map[string]controlplane.Principal{
-		"test-token": {ID: "operator@example.com"},
-	})
-	srv := httptest.NewServer(controlplane.NewHTTPHandler(cp, auth))
-	t.Cleanup(srv.Close)
-	serverURL, err := url.Parse(srv.URL)
-	require.NoError(t, err)
-	doer := &bearerDoer{client: srv.Client(), token: "test-token"}
-	wire := genmcpclient.NewClient(serverURL.Scheme, serverURL.Host, doer, goahttp.RequestEncoder, goahttp.ResponseDecoder, false)
-	client := &genmcphighbay.Client{ToolsCallEndpoint: wire.ToolsCall()}
-	userTransport := genhttpclient.NewClient(serverURL.Scheme, serverURL.Host, doer,
-		goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
-	user := &genhighbay.Client{StartBuildEndpoint: userTransport.StartBuild(), SetBuildPausedEndpoint: userTransport.SetBuildPaused()}
-	assertTrustedSuiteJourney(t, client, user, dir, opts.CardsDir, opts.RunsDir, commit, "trusted-suite", promotion)
 }
 
 // normalized returns every file under gen/ and the agent guide, with header

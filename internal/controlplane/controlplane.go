@@ -162,6 +162,9 @@ type (
 		// verifies with it and needs no build; New refuses it together with
 		// WrittenTestRuns, because a project verifies with one source.
 		Verification *VerificationConfig
+		// VerificationEnv overlays host-owned settings on the verification
+		// executor's inherited environment, such as the installed tools directory.
+		VerificationEnv []string
 		// RunsDir is the protected verification runs directory used by
 		// get_verification, list_verifications, and init_project when
 		// Verification is nil. WrittenTestRuns requires it.
@@ -430,6 +433,8 @@ type (
 		// no verification, the stored evaluator, or each change's accepted
 		// tests. Every reader switches on it.
 		verifier verifier
+		// verificationEnv supplies host-owned environment entries to each run.
+		verificationEnv []string
 		// runsDir is the protected verification runs directory: RunsDir, or
 		// the stored evaluator's when RunsDir is empty.
 		runsDir string
@@ -749,6 +754,7 @@ func newWithWorkspaceGitTimeout(
 		promotionTarget:        opts.PromotionTarget,
 		resolvePromotionTarget: opts.ResolvePromotionTarget,
 		verifier:               verif,
+		verificationEnv:        slices.Clone(opts.VerificationEnv),
 		runsDir:                runsDir,
 		buildCacheDir:          opts.BuildCacheDir,
 		checkModuleCacheDir:    opts.CheckModuleCacheDir,

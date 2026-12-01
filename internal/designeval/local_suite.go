@@ -3,6 +3,7 @@ package designeval
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"strings"
@@ -11,11 +12,23 @@ import (
 // GenerateSystemSuite uses the adjacent system's authored design and
 // finished Story flows to compile its evaluator. The caller holds both roots
 // while compilation runs and publishes the returned eval-relative paths,
-// including the generated Story table. The supplied files are owned by this call,
-// which adds the table before compilation. An error leaves both modules untouched.
+// including the generated Story table. The evaluator directory must be the
+// immediate, non-symlink eval child of parent. The supplied files and both
+// modules remain untouched.
 func (e *Evaluator) GenerateSystemSuite(
 	ctx context.Context, parent, suite *os.Root, files map[string]string, parentModule string,
 ) (map[string][]byte, error) {
+	adjacent, err := parent.Lstat(TestModuleDir)
+	if err != nil {
+		return nil, fmt.Errorf("read the adjacent eval directory: %w", err)
+	}
+	held, err := suite.Stat(".")
+	if err != nil {
+		return nil, fmt.Errorf("read the evaluator directory: %w", err)
+	}
+	if !adjacent.IsDir() || !os.SameFile(adjacent, held) {
+		return nil, fmt.Errorf("the evaluator must be the adjacent eval directory of the Studio system")
+	}
 	service, ok := TestModuleService(parentModule + "/" + TestModuleDir)
 	if !ok {
 		return nil, fmt.Errorf("the Studio system module %q must end in a valid service name", parentModule)
@@ -51,10 +64,12 @@ func (e *Evaluator) GenerateSystemSuite(
 	if err != nil {
 		return nil, fmt.Errorf("render the evaluator's Story tests: %w", err)
 	}
-	files[StoryTestsPath] = string(table)
+	suiteFiles := make(map[string]string, len(files)+1)
+	maps.Copy(suiteFiles, files)
+	suiteFiles[StoryTestsPath] = string(table)
 	generated, err := e.GenerateSuite(ctx, ContractFilesClosure{
 		Files: closure, Manifests: manifests, DesignDeps: system.DesignDeps,
-	}, files)
+	}, suiteFiles)
 	if err != nil {
 		return nil, fmt.Errorf("generate the Studio evaluator: %w", err)
 	}

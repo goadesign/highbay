@@ -109,10 +109,11 @@ func assertProcessDiagnosticFiles(t *testing.T, plan verify.Plan, tc processDiag
 
 // TestProcessDiagnosticsStayPrivateInCLI preserves filename-only recovery after bookkeeping cleanup.
 func TestProcessDiagnosticsStayPrivateInCLI(t *testing.T) {
+	isolateLocalWork(t)
 	for _, tc := range processDiagnosticSmokeCases(t) {
 		t.Run(tc.Name, func(t *testing.T) {
 			plan := processDiagnosticPlan(t, tc.Name)
-			err := runVerify([]string{
+			err := testProjectRuntime().runVerify([]string{
 				"-candidate-repo", plan.CandidateRepo, "-candidate-commit", plan.CandidateCommit, "-candidate-module", "app", "-binary", "app=.",
 				"-suite-repo", plan.SuiteRepo, "-suite-commit", plan.SuiteCommit, "-suite-module", "eval", "-suite-command", ".",
 				"-request-revision", plan.RequestRevision, "-work-dir", plan.WorkDir, "-report-dir", plan.ReportDir, "-timeout", "20s",

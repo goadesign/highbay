@@ -36,10 +36,11 @@ Next, make the first commit and start Highbay in the project:
 highbay starts the project's server and opens its views page in your browser,
 where you confirm changes and approve results.
 
-README.md in the project explains each change's steps, building and testing
-with check_project before committing, and verifying a candidate commit against
-the confirmed Change Card's request_revision. Coding agents read the
-architecture and evaluator guide at highbay://golden-path. Tool inputs and results:
+README.md in the project explains each change's steps. Run
+check_project before committing, then check the clean committed slice again.
+Use get_builder_assignment for the assembled_commit and verify it against the
+confirmed Change Card's request_revision. Coding agents read the architecture
+and evaluator guide at highbay://golden-path. Tool inputs and results:
 https://github.com/goadesign/highbay/blob/main/docs/REFERENCE.md#mcp-tools
 
 Operator tools: highbay verify and highbay approve check a commit outside the

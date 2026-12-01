@@ -188,7 +188,7 @@ const (
 	// highbayModule is Highbay's module path.
 	highbayModule = "github.com/goadesign/highbay"
 	// storyModule is the path of the Story language's module, which the
-	// starter's design/story.go imports.
+	// starter's design/stories package imports.
 	storyModule = "github.com/goadesign/highbay/story"
 	// stopGrace is how long a canceled command's process group gets to exit
 	// after SIGTERM.
@@ -315,7 +315,7 @@ func HighbayVersion(info *debug.BuildInfo) string {
 
 // LayoutForModule validates a Go module path and derives the starter's
 // service name from its last element. For example, example.com/shop gives
-// shop and, for the legacy layout, the command ./cmd/shop. Invalid module
+// shop and the command ./services/shop/cmd/shop. Invalid module
 // paths or service names return an error without running tooling.
 func LayoutForModule(modulePath string) (Layout, error) {
 	if err := module.CheckPath(modulePath); err != nil {
@@ -327,15 +327,15 @@ func LayoutForModule(modulePath string) (Layout, error) {
 	}
 	return Layout{
 		Service:          name,
-		CandidatePackage: "./cmd/" + name,
+		CandidatePackage: "./services/" + name + "/cmd/" + name,
 	}, nil
 }
 
 // StarterLayout parses a starter project's go.mod and SuiteDir/go.mod, which
 // the caller read from one commit, without running Go tooling or project code.
 // It checks that the root module path ends in a valid service name and that
-// the suite module is <module>/eval. Its result includes the candidate
-// command path used by the legacy single-service layout.
+// the suite module is <module>/eval. Its result includes the Studio service
+// command path for a starter with one service.
 func StarterLayout(rootGoMod, evalGoMod []byte) (Layout, error) {
 	rootMod, err := modfile.ParseLax("go.mod", rootGoMod, nil)
 	if err != nil {
@@ -541,10 +541,12 @@ func build(
 			return strings.HasSuffix(name, ".md")
 		})
 		// The service command and evaluator both use this Highbay runtime.
-		// Resolve its dependencies before generation so it selects the final versions.
+		// Download the selected modules after pinning, so generation can load
+		// their packages with readonly manifests even when go get upgraded one.
 		steps := [][]string{
 			{"go", "mod", "tidy"},
 			{"go", "get", highbayModule + "@" + d.HighbayVersion},
+			{"go", "mod", "download", "all"},
 		}
 		if err := phase("Resolving the " + m.label + "'s Go modules"); err != nil {
 			return err
