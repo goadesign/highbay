@@ -210,6 +210,29 @@ test("a review still running does not waive specifications that are not written"
   assert.deepEqual(model.primaryAction(subject), { kind: "agree_and_build", enabled: false });
 });
 
+test("a proposal without services that the server would accept is not waiting for services", () => {
+  const subject = fixture("6_ready_to_agree");
+  subject.studio.service_contracts = [];
+  assert.notEqual(model.lifecycle(subject), "first_frame");
+  assert.deepEqual(model.status(subject), { kind: "ready" });
+  assert.deepEqual(model.primaryAction(subject), { kind: "agree_and_build", enabled: true });
+  verdict(subject, "skeptic_running", ["skeptic_running"]);
+  assert.deepEqual(model.primaryAction(subject), { kind: "agree_without_review" });
+  // While the server still blocks it, it is the first frame.
+  verdict(subject, "blocked", ["missing_flow_or_example"]);
+  assert.equal(model.lifecycle(subject), "first_frame");
+  assert.deepEqual(model.status(subject), { kind: "drafting_services" });
+});
+
+test("a verdict that blocks never reads as ready, even when its blocker names nothing on screen", () => {
+  const unnamed = verdict(fixture("6_ready_to_agree"), "blocked", ["decision"]);
+  assert.deepEqual(model.status(unnamed), { kind: "issues", count: 1, architectWorking: false });
+  assert.deepEqual(model.primaryAction(unnamed), { kind: "agree_and_build", enabled: false });
+  const unknown = verdict(fixture("6_ready_to_agree"), "blocked", ["review_note", "a_note_the_page_does_not_have"]);
+  assert.notDeepEqual(model.status(unknown), { kind: "ready" });
+  assert.deepEqual(model.primaryAction(unknown), { kind: "agree_and_build", enabled: false });
+});
+
 test("each blocker the server reports says what the team still owes", () => {
   // Diagnostics the server counts.
   const withIssues = verdict(fixture("6_ready_to_agree"), "blocked", ["diagnostic", "intake"], ["diagnostic", "commander"]);

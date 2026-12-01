@@ -212,7 +212,9 @@ export function lifecycle(subject: StudioSubject): Lifecycle {
   if (agreed(subject)) {
     return verifiedCommit(subject) === undefined && !merged(subject) ? "building" : "verified";
   }
-  if (studio.service_contracts.length === 0) {
+  // A proposal without services is the first frame while the server still
+  // blocks it; one the server would accept is not waiting for services.
+  if (studio.service_contracts.length === 0 && studio.agreement?.state !== "ready" && studio.agreement?.state !== "skeptic_running") {
     return "first_frame";
   }
   // Questions of the earlier card format await the user too, though the
@@ -336,6 +338,11 @@ export function status(subject: StudioSubject): Status {
   const issues = blockers(studio).filter((item) => item.kind === "diagnostic" || item.kind === "missing_flow_or_example").length;
   if (issues > 0) {
     return { kind: "issues", count: issues, architectWorking: architectWorking(subject.team) };
+  }
+  // A verdict that still blocks never reads as ready, even when a blocker
+  // names nothing the page shows.
+  if (studio.agreement.state === "blocked") {
+    return { kind: "issues", count: Math.max(blockers(studio).length, 1), architectWorking: architectWorking(subject.team) };
   }
   if (studio.agreement.state === "skeptic_running") {
     return { kind: "skeptic_reviewing" };
