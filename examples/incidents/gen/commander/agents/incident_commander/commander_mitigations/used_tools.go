@@ -18,23 +18,14 @@ import (
 // Use these tool names when creating requests.
 const (
 	ExecuteCanaryRollback tools.Ident = "commander-mitigations.execute_canary_rollback"
-	PinFeatureFlag        tools.Ident = "commander-mitigations.pin_feature_flag"
 )
 
 // These aliases expose each tool's generated input and result types.
 type ExecuteCanaryRollbackPayload = commander_mitigationsspecs.ExecuteCanaryRollbackPayload
 type ExecuteCanaryRollbackResult = commander_mitigationsspecs.ExecuteCanaryRollbackResult
-type PinFeatureFlagPayload = commander_mitigationsspecs.PinFeatureFlagPayload
-type PinFeatureFlagResult = commander_mitigationsspecs.PinFeatureFlagResult
 
 // NewExecuteCanaryRollbackCall builds a request for commander-mitigations.execute_canary_rollback.
 // The runtime assigns the request ID.
 func NewExecuteCanaryRollbackCall(args *ExecuteCanaryRollbackPayload) (planner.ToolRequest, error) {
 	return planner.NewToolRequest(commander_mitigationsspecs.ExecuteCanaryRollbackTool(), args)
-}
-
-// NewPinFeatureFlagCall builds a request for commander-mitigations.pin_feature_flag.
-// The runtime assigns the request ID.
-func NewPinFeatureFlagCall(args *PinFeatureFlagPayload) (planner.ToolRequest, error) {
-	return planner.NewToolRequest(commander_mitigationsspecs.PinFeatureFlagTool(), args)
 }

@@ -11,14 +11,13 @@ import (
 	"goa.design/goa-ai/runtime/agent/model"
 )
 
-func TestScriptedModelTriageTurnsAndPinFlagOverride(t *testing.T) {
+func TestScriptedModelTriageTurnsAndObserveOnlyOverride(t *testing.T) {
 	t.Parallel()
 
 	p := New()
 	advertised := []*model.ToolDefinition{
 		{Name: "intake-telemetry.read_error_spans"},
 		{Name: "commander-mitigations.execute_canary_rollback"},
-		{Name: "commander-mitigations.pin_feature_flag"},
 	}
 
 	// Turn 1: requests bounded error spans first.
@@ -59,14 +58,17 @@ func TestScriptedModelTriageTurnsAndPinFlagOverride(t *testing.T) {
 	require.NoError(t, err)
 	drainStream(t, st2)
 	assert.Equal(t, "tool_use", st2.Response().StopReason)
+	tu, ok := st2.Response().Content[0].Parts[0].(model.ToolUsePart)
+	require.True(t, ok)
+	assert.Equal(t, "commander-mitigations.execute_canary_rollback", tu.Name)
 
-	// Live prompt override with changed_flag: PIN_FLAG_ONLY calls structured pin_feature_flag.
-	stPin, err := p.Stream(t.Context(), &model.Request{
+	// Live prompt override: OBSERVE_ONLY summarizes spans and skips rollback proposal.
+	stObserve, err := p.Stream(t.Context(), &model.Request{
 		Tools: advertised,
 		Messages: []*model.Message{
 			{
 				Role:  model.ConversationRoleSystem,
-				Parts: []model.Part{model.TextPart{Text: "PIN_FLAG_ONLY during freeze window"}},
+				Parts: []model.Part{model.TextPart{Text: "OBSERVE_ONLY during freeze window"}},
 			},
 			{
 				Role:  model.ConversationRoleUser,
@@ -84,39 +86,9 @@ func TestScriptedModelTriageTurnsAndPinFlagOverride(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
-	drainStream(t, stPin)
-	assert.Equal(t, "tool_use", stPin.Response().StopReason)
-	tu, ok := stPin.Response().Content[0].Parts[0].(model.ToolUsePart)
-	require.True(t, ok)
-	assert.Equal(t, "commander-mitigations.pin_feature_flag", tu.Name)
-
-	// Live prompt override without changed_flag: PIN_FLAG_ONLY ends turn without rollback.
-	stNoFlag, err := p.Stream(t.Context(), &model.Request{
-		Tools: advertised,
-		Messages: []*model.Message{
-			{
-				Role:  model.ConversationRoleSystem,
-				Parts: []model.Part{model.TextPart{Text: "PIN_FLAG_ONLY during freeze window"}},
-			},
-			{
-				Role:  model.ConversationRoleUser,
-				Parts: []model.Part{model.TextPart{Text: "Triage inc-0001 suspect_release=v2.14.0-canary changed_flag=none"}},
-			},
-			{
-				Role: model.ConversationRoleUser,
-				Parts: []model.Part{model.ToolResultPart{
-					ToolUseID: "call-read-spans",
-					Content: map[string]any{
-						"spans": []map[string]any{{"release": "v2.14.0-canary"}},
-					},
-				}},
-			},
-		},
-	})
-	require.NoError(t, err)
-	drainStream(t, stNoFlag)
-	assert.Equal(t, "end_turn", stNoFlag.Response().StopReason)
-	assert.Contains(t, stNoFlag.Response().Content[0].Text(), "rollback skipped")
+	drainStream(t, stObserve)
+	assert.Equal(t, "end_turn", stObserve.Response().StopReason)
+	assert.Contains(t, stObserve.Response().Content[0].Text(), "without proposing rollback")
 }
 
 // drainStream reads every chunk until io.EOF.

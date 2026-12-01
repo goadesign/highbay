@@ -31,8 +31,8 @@ func NewClient(ingestAlert, streamTimeline, readErrorSpans goa.Endpoint) *Client
 
 // IngestAlert calls the "ingest_alert" endpoint of the "intake" service.
 // IngestAlert may return the following errors:
-//   - "not_found" (type *goa.ServiceError): No incident exists with the requested identifier.
 //   - "invalid_alert" (type *goa.ServiceError): The webhook payload failed validation.
+//   - "not_found" (type *goa.ServiceError): No incident exists with the requested identifier.
 //   - error: internal error
 func (c *Client) IngestAlert(ctx context.Context, p *IngestAlertPayload) (res *IngestAlertResult, err error) {
 	var ires any
@@ -46,7 +46,6 @@ func (c *Client) IngestAlert(ctx context.Context, p *IngestAlertPayload) (res *I
 // StreamTimeline calls the "stream_timeline" endpoint of the "intake" service.
 // StreamTimeline may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No incident exists with the requested identifier.
-//   - "invalid_alert" (type *goa.ServiceError): The webhook payload failed validation.
 //   - error: internal error
 func (c *Client) StreamTimeline(ctx context.Context, p *StreamTimelinePayload) (res StreamTimelineClientStream, err error) {
 	var ires any
@@ -59,9 +58,8 @@ func (c *Client) StreamTimeline(ctx context.Context, p *StreamTimelinePayload) (
 
 // ReadErrorSpans calls the "read_error_spans" endpoint of the "intake" service.
 // ReadErrorSpans may return the following errors:
-//   - "invalid_cursor" (type *goa.ServiceError): The pagination cursor is malformed or negative.
+//   - "invalid_cursor" (type *goa.ServiceError): The pagination cursor is malformed, negative, or past the end of the incident's error spans.
 //   - "not_found" (type *goa.ServiceError): No incident exists with the requested identifier.
-//   - "invalid_alert" (type *goa.ServiceError): The webhook payload failed validation.
 //   - error: internal error
 func (c *Client) ReadErrorSpans(ctx context.Context, p *ReadErrorSpansPayload) (res *ReadErrorSpansResult, err error) {
 	var ires any

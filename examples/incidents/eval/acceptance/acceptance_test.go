@@ -159,8 +159,18 @@ func TestIncidentsAcceptanceSuiteAndLiveTarget(t *testing.T) {
 	require.Contains(t, ready.Services, "commander")
 	assert.Contains(t, ready.Services["commander"].PromptIDs, "commander.incident-commander.system")
 
-	// Apply a live prompt override on commander and verify GET /prompts + intake webhook handling on the live cluster.
-	putBody := strings.NewReader(`{"template":"PIN_FLAG_ONLY during live rehearsal"}`)
+	// Verify unauthenticated prompt updates are rejected with 401, then apply a live prompt override.
+	unauthReq, err := http.NewRequestWithContext(ctx, http.MethodPut,
+		ready.Services["commander"].URL+"/prompts/commander.incident-commander.system",
+		strings.NewReader(`{"template":"OBSERVE_ONLY during live rehearsal"}`))
+	require.NoError(t, err)
+	unauthReq.Header.Set("Content-Type", "application/json")
+	unauthResp, err := http.DefaultClient.Do(unauthReq)
+	require.NoError(t, err)
+	require.NoError(t, unauthResp.Body.Close())
+	assert.Equal(t, http.StatusUnauthorized, unauthResp.StatusCode)
+
+	putBody := strings.NewReader(`{"template":"OBSERVE_ONLY during live rehearsal"}`)
 	putReq, err := http.NewRequestWithContext(ctx, http.MethodPut,
 		ready.Services["commander"].URL+"/prompts/commander.incident-commander.system", putBody)
 	require.NoError(t, err)

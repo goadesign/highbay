@@ -468,10 +468,6 @@ cfg := <agentpkg>.<AgentConfig>{Planner: myPlanner}
   * Bound to service method `ExecuteCanaryRollback`; its validation and errors apply.
   * Server-injected (never ask the model for these): `responder_id`
   * Requires confirmation before it runs
-* **Tool: `commander-mitigations.pin_feature_flag`**
-* *Pin a suspect feature flag off in the deploy controller without rolling back a release.*
-  * Bound to service method `PinFeatureFlag`; its validation and errors apply.
-  * Server-injected (never ask the model for these): `responder_id`
 * **`intake.intake-telemetry`** 
 * **Tool: `intake-telemetry.read_error_spans`**
 * *Read a bounded page of recent error spans for an incident.*

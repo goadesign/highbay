@@ -55,8 +55,8 @@ func EncodeIngestAlertRequest(encoder func(*http.Request) goahttp.Encoder) func(
 // intake ingest_alert endpoint. restoreBody controls whether the response body
 // should be restored after having been read.
 // DecodeIngestAlertResponse may return the following errors:
-//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
 //   - "invalid_alert" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
 //   - error: internal error
 func DecodeIngestAlertResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
 	return func(resp *http.Response) (result any, decodeErr error) {
@@ -94,20 +94,6 @@ func DecodeIngestAlertResponse(decoder func(*http.Response) goahttp.Decoder, res
 			}
 			res := NewIngestAlertResultAccepted(&body)
 			return res, nil
-		case http.StatusNotFound:
-			var (
-				body IngestAlertNotFoundResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("intake", "ingest_alert", err)
-			}
-			err = ValidateIngestAlertNotFoundResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("intake", "ingest_alert", err)
-			}
-			return nil, NewIngestAlertNotFound(&body)
 		case http.StatusUnprocessableEntity:
 			var (
 				body IngestAlertInvalidAlertResponseBody
@@ -122,6 +108,20 @@ func DecodeIngestAlertResponse(decoder func(*http.Response) goahttp.Decoder, res
 				return nil, goahttp.ErrValidationError("intake", "ingest_alert", err)
 			}
 			return nil, NewIngestAlertInvalidAlert(&body)
+		case http.StatusNotFound:
+			var (
+				body IngestAlertNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("intake", "ingest_alert", err)
+			}
+			err = ValidateIngestAlertNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("intake", "ingest_alert", err)
+			}
+			return nil, NewIngestAlertNotFound(&body)
 		default:
 			body, err := io.ReadAll(resp.Body)
 			if err != nil {
@@ -164,7 +164,6 @@ func (c *Client) BuildStreamTimelineRequest(ctx context.Context, v any) (*http.R
 // body should be restored after having been read.
 // DecodeStreamTimelineResponse may return the following errors:
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
-//   - "invalid_alert" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - error: internal error
 func DecodeStreamTimelineResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
 	return func(resp *http.Response) (result any, decodeErr error) {
@@ -216,20 +215,6 @@ func DecodeStreamTimelineResponse(decoder func(*http.Response) goahttp.Decoder, 
 				return nil, goahttp.ErrValidationError("intake", "stream_timeline", err)
 			}
 			return nil, NewStreamTimelineNotFound(&body)
-		case http.StatusUnprocessableEntity:
-			var (
-				body StreamTimelineInvalidAlertResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("intake", "stream_timeline", err)
-			}
-			err = ValidateStreamTimelineInvalidAlertResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("intake", "stream_timeline", err)
-			}
-			return nil, NewStreamTimelineInvalidAlert(&body)
 		default:
 			body, err := io.ReadAll(resp.Body)
 			if err != nil {

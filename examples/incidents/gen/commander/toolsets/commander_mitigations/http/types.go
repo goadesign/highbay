@@ -30,26 +30,4 @@ type (
 		// Rolled-back release or pinned flag target.
 		Release *string `json:"release,omitempty"`
 	}
-	// PinFeatureFlagPayloadTransport is the internal JSON transport type for PinFeatureFlagPayload.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	PinFeatureFlagPayloadTransport struct {
-		// Incident identifier.
-		IncidentID *string `json:"incident_id"`
-		// Feature flag key to pin off.
-		FlagKey *string `json:"flag_key"`
-	}
-	// PinFeatureFlagResultTransport is the internal JSON transport type for PinFeatureFlagResult.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	PinFeatureFlagResultTransport struct {
-		// Incident identifier.
-		IncidentID *string `json:"incident_id"`
-		// Mitigation state.
-		Status *string `json:"status"`
-		// Rolled-back release or pinned flag target.
-		Release *string `json:"release,omitempty"`
-	}
 )

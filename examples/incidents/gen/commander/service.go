@@ -29,9 +29,6 @@ type Service interface {
 	ConfirmMitigation(context.Context, *ConfirmMitigationPayload) (res *MitigationOutcome, err error)
 	// Internal agent tool target invoking the deploy controller after confirmation.
 	ExecuteCanaryRollback(context.Context, *ExecuteCanaryRollbackPayload) (res *MitigationOutcome, err error)
-	// Internal agent tool target pinning a suspect feature flag off in the deploy
-	// controller.
-	PinFeatureFlag(context.Context, *PinFeatureFlagPayload) (res *MitigationOutcome, err error)
 }
 
 // APIName is the name of the API as defined in the design.
@@ -48,7 +45,7 @@ const ServiceName = "commander"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [4]string{"triage_incident", "confirm_mitigation", "execute_canary_rollback", "pin_feature_flag"}
+var MethodNames = [3]string{"triage_incident", "confirm_mitigation", "execute_canary_rollback"}
 
 // ConfirmMitigationPayload is the payload type of the commander service
 // confirm_mitigation method.
@@ -64,7 +61,7 @@ type ConfirmMitigationPayload struct {
 // ExecuteCanaryRollbackPayload is the payload type of the commander service
 // execute_canary_rollback method.
 type ExecuteCanaryRollbackPayload struct {
-	// Responder identity.
+	// Caller-supplied on-call responder identity.
 	ResponderID string
 	// Incident identifier.
 	IncidentID string
@@ -81,17 +78,6 @@ type MitigationOutcome struct {
 	Status string
 	// Rolled-back release or pinned flag target.
 	Release *string
-}
-
-// PinFeatureFlagPayload is the payload type of the commander service
-// pin_feature_flag method.
-type PinFeatureFlagPayload struct {
-	// Responder identity.
-	ResponderID string
-	// Incident identifier.
-	IncidentID string
-	// Feature flag key to pin off.
-	FlagKey string
 }
 
 // TriageIncidentPayload is the payload type of the commander service

@@ -47,11 +47,9 @@ var IntakeService = Service("intake", func() {
 	MCP("intake-mcp", "1.0.0")
 
 	Error("not_found", ErrorResult, "No incident exists with the requested identifier.")
-	Error("invalid_alert", ErrorResult, "The webhook payload failed validation.")
 
 	HTTP(func() {
 		Response("not_found", StatusNotFound)
-		Response("invalid_alert", StatusUnprocessableEntity)
 	})
 
 	JSONRPC(func() {
@@ -60,6 +58,7 @@ var IntakeService = Service("intake", func() {
 
 	Method("ingest_alert", func() {
 		Description("Accept an alert webhook, open or deduplicate the incident, and publish incident.opened.")
+		Error("invalid_alert", ErrorResult, "The webhook payload failed validation.")
 		Payload(func() {
 			Attribute("service_slug", String, "Affected production service.", func() { MinLength(1) })
 			Attribute("severity", String, "Alert severity.", func() { Enum("sev1", "sev2", "sev3") })
@@ -74,6 +73,7 @@ var IntakeService = Service("intake", func() {
 		HTTP(func() {
 			POST("/webhooks/alerts")
 			Response(StatusAccepted)
+			Response("invalid_alert", StatusUnprocessableEntity)
 		})
 	})
 
@@ -93,7 +93,7 @@ var IntakeService = Service("intake", func() {
 
 	Method("read_error_spans", func() {
 		Description("Return a bounded page of recent error spans for an incident.")
-		Error("invalid_cursor", ErrorResult, "The pagination cursor is malformed or negative.")
+		Error("invalid_cursor", ErrorResult, "The pagination cursor is malformed, negative, or past the end of the incident's error spans.")
 		Payload(func() {
 			Attribute("incident_id", String, "Incident identifier.", func() { MinLength(1) })
 			Attribute("cursor", String, "Pagination cursor.")

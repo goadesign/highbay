@@ -162,8 +162,6 @@ func NewIncidentCommanderIntakeTelemetryExec(opts ...ExecOpt) runtime.ToolCallEx
 							return planner.FailureDomainRejection, true
 						case "not_found":
 							return planner.FailureDomainRejection, true
-						case "invalid_alert":
-							return planner.FailureDomainRejection, true
 						default:
 							return "", false
 						}

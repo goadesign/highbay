@@ -112,8 +112,6 @@ func (p *Provider) HandleToolCall(ctx context.Context, msg toolregistry.ToolCall
 						return planner.FailureDomainRejection, true
 					case "not_found":
 						return planner.FailureDomainRejection, true
-					case "invalid_alert":
-						return planner.FailureDomainRejection, true
 					default:
 						return "", false
 					}

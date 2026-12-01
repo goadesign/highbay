@@ -45,24 +45,6 @@ type StreamTimelineResponseBody struct {
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
 }
 
-// IngestAlertNotFoundResponseBody is the type of the "intake" service
-// "ingest_alert" endpoint HTTP response body for the "not_found" error.
-type IngestAlertNotFoundResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
 // IngestAlertInvalidAlertResponseBody is the type of the "intake" service
 // "ingest_alert" endpoint HTTP response body for the "invalid_alert" error.
 type IngestAlertInvalidAlertResponseBody struct {
@@ -81,9 +63,9 @@ type IngestAlertInvalidAlertResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
-// StreamTimelineNotFoundResponseBody is the type of the "intake" service
-// "stream_timeline" endpoint HTTP response body for the "not_found" error.
-type StreamTimelineNotFoundResponseBody struct {
+// IngestAlertNotFoundResponseBody is the type of the "intake" service
+// "ingest_alert" endpoint HTTP response body for the "not_found" error.
+type IngestAlertNotFoundResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -99,9 +81,9 @@ type StreamTimelineNotFoundResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
-// StreamTimelineInvalidAlertResponseBody is the type of the "intake" service
-// "stream_timeline" endpoint HTTP response body for the "invalid_alert" error.
-type StreamTimelineInvalidAlertResponseBody struct {
+// StreamTimelineNotFoundResponseBody is the type of the "intake" service
+// "stream_timeline" endpoint HTTP response body for the "not_found" error.
+type StreamTimelineNotFoundResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -139,9 +121,9 @@ func NewIngestAlertResultAccepted(body *IngestAlertResponseBody) *intake.IngestA
 	return v
 }
 
-// NewIngestAlertNotFound builds a intake service ingest_alert endpoint
-// not_found error.
-func NewIngestAlertNotFound(body *IngestAlertNotFoundResponseBody) *goa.ServiceError {
+// NewIngestAlertInvalidAlert builds a intake service ingest_alert endpoint
+// invalid_alert error.
+func NewIngestAlertInvalidAlert(body *IngestAlertInvalidAlertResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -154,9 +136,9 @@ func NewIngestAlertNotFound(body *IngestAlertNotFoundResponseBody) *goa.ServiceE
 	return v
 }
 
-// NewIngestAlertInvalidAlert builds a intake service ingest_alert endpoint
-// invalid_alert error.
-func NewIngestAlertInvalidAlert(body *IngestAlertInvalidAlertResponseBody) *goa.ServiceError {
+// NewIngestAlertNotFound builds a intake service ingest_alert endpoint
+// not_found error.
+func NewIngestAlertNotFound(body *IngestAlertNotFoundResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -184,21 +166,6 @@ func NewStreamTimelineTimelineEventOK(body *StreamTimelineResponseBody) *intake.
 // NewStreamTimelineNotFound builds a intake service stream_timeline endpoint
 // not_found error.
 func NewStreamTimelineNotFound(body *StreamTimelineNotFoundResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewStreamTimelineInvalidAlert builds a intake service stream_timeline
-// endpoint invalid_alert error.
-func NewStreamTimelineInvalidAlert(body *StreamTimelineInvalidAlertResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -263,30 +230,6 @@ func ValidateStreamTimelineResponseBody(body *StreamTimelineResponseBody) (err e
 	return
 }
 
-// ValidateIngestAlertNotFoundResponseBody runs the validations defined on
-// IngestAlertNotFoundResponseBody
-func ValidateIngestAlertNotFoundResponseBody(body *IngestAlertNotFoundResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
 // ValidateIngestAlertInvalidAlertResponseBody runs the validations defined on
 // IngestAlertInvalidAlertResponseBody
 func ValidateIngestAlertInvalidAlertResponseBody(body *IngestAlertInvalidAlertResponseBody) (err error) {
@@ -311,9 +254,9 @@ func ValidateIngestAlertInvalidAlertResponseBody(body *IngestAlertInvalidAlertRe
 	return
 }
 
-// ValidateStreamTimelineNotFoundResponseBody runs the validations defined on
-// StreamTimelineNotFoundResponseBody
-func ValidateStreamTimelineNotFoundResponseBody(body *StreamTimelineNotFoundResponseBody) (err error) {
+// ValidateIngestAlertNotFoundResponseBody runs the validations defined on
+// IngestAlertNotFoundResponseBody
+func ValidateIngestAlertNotFoundResponseBody(body *IngestAlertNotFoundResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -335,9 +278,9 @@ func ValidateStreamTimelineNotFoundResponseBody(body *StreamTimelineNotFoundResp
 	return
 }
 
-// ValidateStreamTimelineInvalidAlertResponseBody runs the validations defined
-// on StreamTimelineInvalidAlertResponseBody
-func ValidateStreamTimelineInvalidAlertResponseBody(body *StreamTimelineInvalidAlertResponseBody) (err error) {
+// ValidateStreamTimelineNotFoundResponseBody runs the validations defined on
+// StreamTimelineNotFoundResponseBody
+func ValidateStreamTimelineNotFoundResponseBody(body *StreamTimelineNotFoundResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}

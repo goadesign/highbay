@@ -45,24 +45,6 @@ type StreamTimelineResponseBody struct {
 	Summary string `form:"summary" json:"summary" xml:"summary"`
 }
 
-// IngestAlertNotFoundResponseBody is the type of the "intake" service
-// "ingest_alert" endpoint HTTP response body for the "not_found" error.
-type IngestAlertNotFoundResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
 // IngestAlertInvalidAlertResponseBody is the type of the "intake" service
 // "ingest_alert" endpoint HTTP response body for the "invalid_alert" error.
 type IngestAlertInvalidAlertResponseBody struct {
@@ -81,9 +63,9 @@ type IngestAlertInvalidAlertResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
-// StreamTimelineNotFoundResponseBody is the type of the "intake" service
-// "stream_timeline" endpoint HTTP response body for the "not_found" error.
-type StreamTimelineNotFoundResponseBody struct {
+// IngestAlertNotFoundResponseBody is the type of the "intake" service
+// "ingest_alert" endpoint HTTP response body for the "not_found" error.
+type IngestAlertNotFoundResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -99,9 +81,9 @@ type StreamTimelineNotFoundResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
-// StreamTimelineInvalidAlertResponseBody is the type of the "intake" service
-// "stream_timeline" endpoint HTTP response body for the "invalid_alert" error.
-type StreamTimelineInvalidAlertResponseBody struct {
+// StreamTimelineNotFoundResponseBody is the type of the "intake" service
+// "stream_timeline" endpoint HTTP response body for the "not_found" error.
+type StreamTimelineNotFoundResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -138,20 +120,6 @@ func NewStreamTimelineResponseBody(res *intake.TimelineEvent) *StreamTimelineRes
 	return body
 }
 
-// NewIngestAlertNotFoundResponseBody builds the HTTP response body from the
-// result of the "ingest_alert" endpoint of the "intake" service.
-func NewIngestAlertNotFoundResponseBody(res *goa.ServiceError) *IngestAlertNotFoundResponseBody {
-	body := &IngestAlertNotFoundResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
 // NewIngestAlertInvalidAlertResponseBody builds the HTTP response body from
 // the result of the "ingest_alert" endpoint of the "intake" service.
 func NewIngestAlertInvalidAlertResponseBody(res *goa.ServiceError) *IngestAlertInvalidAlertResponseBody {
@@ -166,10 +134,10 @@ func NewIngestAlertInvalidAlertResponseBody(res *goa.ServiceError) *IngestAlertI
 	return body
 }
 
-// NewStreamTimelineNotFoundResponseBody builds the HTTP response body from the
-// result of the "stream_timeline" endpoint of the "intake" service.
-func NewStreamTimelineNotFoundResponseBody(res *goa.ServiceError) *StreamTimelineNotFoundResponseBody {
-	body := &StreamTimelineNotFoundResponseBody{
+// NewIngestAlertNotFoundResponseBody builds the HTTP response body from the
+// result of the "ingest_alert" endpoint of the "intake" service.
+func NewIngestAlertNotFoundResponseBody(res *goa.ServiceError) *IngestAlertNotFoundResponseBody {
+	body := &IngestAlertNotFoundResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -180,10 +148,10 @@ func NewStreamTimelineNotFoundResponseBody(res *goa.ServiceError) *StreamTimelin
 	return body
 }
 
-// NewStreamTimelineInvalidAlertResponseBody builds the HTTP response body from
-// the result of the "stream_timeline" endpoint of the "intake" service.
-func NewStreamTimelineInvalidAlertResponseBody(res *goa.ServiceError) *StreamTimelineInvalidAlertResponseBody {
-	body := &StreamTimelineInvalidAlertResponseBody{
+// NewStreamTimelineNotFoundResponseBody builds the HTTP response body from the
+// result of the "stream_timeline" endpoint of the "intake" service.
+func NewStreamTimelineNotFoundResponseBody(res *goa.ServiceError) *StreamTimelineNotFoundResponseBody {
+	body := &StreamTimelineNotFoundResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,

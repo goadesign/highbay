@@ -40,24 +40,6 @@ func ExecuteCanaryRollbackResultCodec() tools.JSONCodec[*ExecuteCanaryRollbackRe
 	}
 }
 
-// PinFeatureFlagPayloadCodec returns a fresh codec for *PinFeatureFlagPayload.
-// Prefer DecodePinFeatureFlag when decoding tool calls: FromJSON alone
-// leaves Inject()-ed fields unset.
-func PinFeatureFlagPayloadCodec() tools.JSONCodec[*PinFeatureFlagPayload] {
-	return tools.JSONCodec[*PinFeatureFlagPayload]{
-		ToJSON:   MarshalPinFeatureFlagPayload,
-		FromJSON: UnmarshalPinFeatureFlagPayload,
-	}
-}
-
-// PinFeatureFlagResultCodec returns a fresh codec for *PinFeatureFlagResult.
-func PinFeatureFlagResultCodec() tools.JSONCodec[*PinFeatureFlagResult] {
-	return tools.JSONCodec[*PinFeatureFlagResult]{
-		ToJSON:   MarshalPinFeatureFlagResult,
-		FromJSON: UnmarshalPinFeatureFlagResult,
-	}
-}
-
 var (
 	// executeCanaryRollbackPayloadCodec provides an untyped codec for *ExecuteCanaryRollbackPayload.
 	executeCanaryRollbackPayloadCodec = tools.JSONCodec[any]{
@@ -85,32 +67,6 @@ var (
 			return UnmarshalExecuteCanaryRollbackResult(data)
 		},
 	}
-	// pinFeatureFlagPayloadCodec provides an untyped codec for *PinFeatureFlagPayload.
-	pinFeatureFlagPayloadCodec = tools.JSONCodec[any]{
-		ToJSON: func(v any) ([]byte, error) {
-			// Prefer typed marshal when the value matches the expected type.
-			if typed, ok := v.(*PinFeatureFlagPayload); ok {
-				return MarshalPinFeatureFlagPayload(typed)
-			}
-			return nil, fmt.Errorf("invalid value type for *PinFeatureFlagPayload: %T", v)
-		},
-		FromJSON: func(data []byte) (any, error) {
-			return UnmarshalPinFeatureFlagPayload(data)
-		},
-	}
-	// pinFeatureFlagResultCodec provides an untyped codec for *PinFeatureFlagResult.
-	pinFeatureFlagResultCodec = tools.JSONCodec[any]{
-		ToJSON: func(v any) ([]byte, error) {
-			// Prefer typed marshal when the value matches the expected type.
-			if typed, ok := v.(*PinFeatureFlagResult); ok {
-				return MarshalPinFeatureFlagResult(typed)
-			}
-			return nil, fmt.Errorf("invalid value type for *PinFeatureFlagResult: %T", v)
-		},
-		FromJSON: func(data []byte) (any, error) {
-			return UnmarshalPinFeatureFlagResult(data)
-		},
-	}
 )
 var executeCanaryRollbackPayloadFields = []tools.FieldMetadata{
 	{
@@ -128,42 +84,6 @@ var executeCanaryRollbackPayloadFields = []tools.FieldMetadata{
 	},
 }
 var executeCanaryRollbackResultFields = []tools.FieldMetadata{
-	{
-		JSONType:    "object",
-		Description: "Outcome of executing, rejecting, or concluding incident mitigation.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("incident_id")},
-		JSONType:    "string",
-		Description: "Incident identifier.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("status")},
-		JSONType:    "string",
-		Description: "Mitigation state.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("release")},
-		JSONType:    "string",
-		Description: "Rolled-back release or pinned flag target.",
-	},
-}
-var pinFeatureFlagPayloadFields = []tools.FieldMetadata{
-	{
-		JSONType: "object",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("incident_id")},
-		JSONType:    "string",
-		Description: "Incident identifier.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("flag_key")},
-		JSONType:    "string",
-		Description: "Feature flag key to pin off.",
-	},
-}
-var pinFeatureFlagResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
 		Description: "Outcome of executing, rejecting, or concluding incident mitigation.",
@@ -250,40 +170,6 @@ func enrichExecuteCanaryRollbackResultValidationError(err error) error {
 	}
 	return tools.NewValidationError(ve.Error(), issues, m)
 }
-func enrichPinFeatureFlagPayloadValidationError(err error) error {
-	var ve *tools.ValidationError
-	if !errors.As(err, &ve) {
-		return err
-	}
-	issues := ve.Issues()
-	if len(issues) == 0 {
-		return err
-	}
-	m := make(map[string]string)
-	for _, is := range issues {
-		if field, ok := tools.LookupFieldMetadata(pinFeatureFlagPayloadFields, is.Field); ok && field.Description != "" {
-			m[is.Field] = field.Description
-		}
-	}
-	return tools.NewValidationError(ve.Error(), issues, m)
-}
-func enrichPinFeatureFlagResultValidationError(err error) error {
-	var ve *tools.ValidationError
-	if !errors.As(err, &ve) {
-		return err
-	}
-	issues := ve.Issues()
-	if len(issues) == 0 {
-		return err
-	}
-	m := make(map[string]string)
-	for _, is := range issues {
-		if field, ok := tools.LookupFieldMetadata(pinFeatureFlagResultFields, is.Field); ok && field.Description != "" {
-			m[is.Field] = field.Description
-		}
-	}
-	return tools.NewValidationError(ve.Error(), issues, m)
-}
 func invalidExecuteCanaryRollbackPayloadFieldTypeError(err error) error {
 	var typeErr *json.UnmarshalTypeError
 	if !errors.As(err, &typeErr) {
@@ -326,68 +212,6 @@ func invalidExecuteCanaryRollbackResultFieldTypeError(err error) error {
 		field = "$payload"
 	}
 	metadata, ok := tools.LookupFieldMetadata(executeCanaryRollbackResultFields, field)
-	if !ok || metadata.JSONType == "" {
-		return err
-	}
-	actual := generatedUnmarshalJSONType(typeErr.Value)
-	if actual == "" {
-		return err
-	}
-	return tools.NewValidationError(
-		err.Error(),
-		[]*tools.FieldIssue{
-			{
-				Field:            field,
-				Constraint:       "invalid_field_type",
-				ExpectedJSONType: metadata.JSONType,
-				ActualJSONType:   actual,
-			},
-		},
-		nil,
-	)
-}
-func invalidPinFeatureFlagPayloadFieldTypeError(err error) error {
-	var typeErr *json.UnmarshalTypeError
-	if !errors.As(err, &typeErr) {
-		return err
-	}
-	field := typeErr.Field
-	field = strings.TrimPrefix(field, "PinFeatureFlagPayloadTransport.")
-	if field == "" {
-		field = "$payload"
-	}
-	metadata, ok := tools.LookupFieldMetadata(pinFeatureFlagPayloadFields, field)
-	if !ok || metadata.JSONType == "" {
-		return err
-	}
-	actual := generatedUnmarshalJSONType(typeErr.Value)
-	if actual == "" {
-		return err
-	}
-	return tools.NewValidationError(
-		err.Error(),
-		[]*tools.FieldIssue{
-			{
-				Field:            field,
-				Constraint:       "invalid_field_type",
-				ExpectedJSONType: metadata.JSONType,
-				ActualJSONType:   actual,
-			},
-		},
-		nil,
-	)
-}
-func invalidPinFeatureFlagResultFieldTypeError(err error) error {
-	var typeErr *json.UnmarshalTypeError
-	if !errors.As(err, &typeErr) {
-		return err
-	}
-	field := typeErr.Field
-	field = strings.TrimPrefix(field, "PinFeatureFlagResultTransport.")
-	if field == "" {
-		field = "$payload"
-	}
-	metadata, ok := tools.LookupFieldMetadata(pinFeatureFlagResultFields, field)
 	if !ok || metadata.JSONType == "" {
 		return err
 	}
@@ -495,92 +319,6 @@ func UnmarshalExecuteCanaryRollbackResult(data []byte) (*ExecuteCanaryRollbackRe
 	return out, nil
 }
 
-// MarshalPinFeatureFlagPayload serializes *PinFeatureFlagPayload into JSON.
-func MarshalPinFeatureFlagPayload(v *PinFeatureFlagPayload) ([]byte, error) {
-	if v == nil {
-		return nil, fmt.Errorf("pinFeatureFlagPayload is nil")
-	}
-	in := v
-	_ = in
-	var out *toolhttp.PinFeatureFlagPayloadTransport
-	out = &toolhttp.PinFeatureFlagPayloadTransport{
-		IncidentID: &in.IncidentID,
-		FlagKey:    &in.FlagKey,
-	}
-	return json.Marshal(out)
-}
-
-// UnmarshalPinFeatureFlagPayload deserializes JSON into *PinFeatureFlagPayload.
-func UnmarshalPinFeatureFlagPayload(data []byte) (*PinFeatureFlagPayload, error) {
-	if len(data) == 0 {
-		return nil, fmt.Errorf("pinFeatureFlagPayload JSON is empty")
-	}
-	var tv toolhttp.PinFeatureFlagPayloadTransport
-	if err := validatePinFeatureFlagPayloadJSON(data); err != nil {
-		return nil, invalidPinFeatureFlagPayloadFieldTypeError(err)
-	}
-	if err := json.Unmarshal(data, &tv); err != nil {
-		return nil, invalidPinFeatureFlagPayloadFieldTypeError(err)
-	}
-	if err := toolhttp.ValidatePinFeatureFlagPayloadTransport(&tv); err != nil {
-		err = newValidationError(err)
-		err = enrichPinFeatureFlagPayloadValidationError(err)
-		return nil, err
-	}
-	in := &tv
-	_ = in
-	var out *PinFeatureFlagPayload
-	out = &PinFeatureFlagPayload{
-		IncidentID: *in.IncidentID,
-		FlagKey:    *in.FlagKey,
-	}
-	return out, nil
-}
-
-// MarshalPinFeatureFlagResult serializes *PinFeatureFlagResult into JSON.
-func MarshalPinFeatureFlagResult(v *PinFeatureFlagResult) ([]byte, error) {
-	if v == nil {
-		return nil, fmt.Errorf("pinFeatureFlagResult is nil")
-	}
-	in := v
-	_ = in
-	var out *toolhttp.PinFeatureFlagResultTransport
-	out = &toolhttp.PinFeatureFlagResultTransport{
-		IncidentID: &in.IncidentID,
-		Status:     &in.Status,
-		Release:    in.Release,
-	}
-	return json.Marshal(out)
-}
-
-// UnmarshalPinFeatureFlagResult deserializes JSON into *PinFeatureFlagResult.
-func UnmarshalPinFeatureFlagResult(data []byte) (*PinFeatureFlagResult, error) {
-	if len(data) == 0 {
-		return nil, fmt.Errorf("pinFeatureFlagResult JSON is empty")
-	}
-	var tv toolhttp.PinFeatureFlagResultTransport
-	if err := validateExecuteCanaryRollbackResultJSON(data); err != nil {
-		return nil, invalidPinFeatureFlagResultFieldTypeError(err)
-	}
-	if err := json.Unmarshal(data, &tv); err != nil {
-		return nil, invalidPinFeatureFlagResultFieldTypeError(err)
-	}
-	if err := toolhttp.ValidatePinFeatureFlagResultTransport(&tv); err != nil {
-		err = newValidationError(err)
-		err = enrichPinFeatureFlagResultValidationError(err)
-		return nil, err
-	}
-	in := &tv
-	_ = in
-	var out *PinFeatureFlagResult
-	out = &PinFeatureFlagResult{
-		IncidentID: *in.IncidentID,
-		Status:     *in.Status,
-		Release:    in.Release,
-	}
-	return out, nil
-}
-
 // validateExecuteCanaryRollbackPayloadJSON parses one JSON document and checks the exact value
 // shapes known from this generated Goa type.
 func validateExecuteCanaryRollbackPayloadJSON(data []byte) error {
@@ -599,16 +337,6 @@ func validateExecuteCanaryRollbackResultJSON(data []byte) error {
 		return err
 	}
 	return validateExecuteCanaryRollbackResultJSONValue("", root, "")
-}
-
-// validatePinFeatureFlagPayloadJSON parses one JSON document and checks the exact value
-// shapes known from this generated Goa type.
-func validatePinFeatureFlagPayloadJSON(data []byte) error {
-	root, err := readStrictToolJSON(data)
-	if err != nil {
-		return err
-	}
-	return validatePinFeatureFlagPayloadJSONValue("", root, "")
 }
 
 // readStrictToolJSON checks the complete JSON document for malformed text and
@@ -839,50 +567,6 @@ func validateExecuteCanaryRollbackResultJSONValue(path string, value any, descri
 				"incident_id",
 				"release",
 				"status",
-			})
-		}
-	}
-	return nil
-}
-
-// validatePinFeatureFlagPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validatePinFeatureFlagPayloadJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "flag_key":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Feature flag key to pin off.",
-			); err != nil {
-				return err
-			}
-		case "incident_id":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Incident identifier.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"flag_key",
-				"incident_id",
 			})
 		}
 	}

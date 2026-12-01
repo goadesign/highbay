@@ -8,12 +8,15 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strings"
 	"time"
 
 	gentopology "github.com/goadesign/highbay/examples/incidents/eval/gen/topology"
 	gencommander "github.com/goadesign/highbay/examples/incidents/gen/commander"
 	genintake "github.com/goadesign/highbay/examples/incidents/gen/intake"
+	genintakemcp "github.com/goadesign/highbay/examples/incidents/gen/intake/toolsets/intake_mcp"
 	"goa.design/goa-ai/eval"
+	mcpruntime "goa.design/goa-ai/runtime/mcp"
 )
 
 type (
@@ -283,15 +286,15 @@ func (h *Hooks) BoundedErrorSpansCursorPagination(ctx context.Context) (res eval
 		return eval.Result{}, fmt.Errorf("ingest alert: %w", err)
 	}
 
-	page1, err := c.callReadErrorSpans(ctx, &genintake.ReadErrorSpansPayload{
+	page1, err := c.callReadErrorSpans(ctx, &genintakemcp.ReadErrorSpansPayload{
 		IncidentID: opened.IncidentID,
 	})
 	if err != nil {
 		return eval.Result{}, fmt.Errorf("read page 1 over MCP: %w", err)
 	}
-	var page2 *genintake.ReadErrorSpansResult
+	var page2 *genintakemcp.ReadErrorSpansResult
 	if page1.NextCursor != nil {
-		page2, err = c.callReadErrorSpans(ctx, &genintake.ReadErrorSpansPayload{
+		page2, err = c.callReadErrorSpans(ctx, &genintakemcp.ReadErrorSpansPayload{
 			IncidentID: opened.IncidentID,
 			Cursor:     page1.NextCursor,
 		})
@@ -321,9 +324,14 @@ func (h *Hooks) BoundedErrorSpansCursorPagination(ctx context.Context) (res eval
 	disjoint = disjoint && len(seen) == 40
 
 	bad := "not-an-offset"
-	_, badCursorErr := c.callReadErrorSpans(ctx, &genintake.ReadErrorSpansPayload{
+	_, badCursorErr := c.callReadErrorSpans(ctx, &genintakemcp.ReadErrorSpansPayload{
 		IncidentID: opened.IncidentID,
 		Cursor:     &bad,
+	})
+	pastEnd := "40"
+	_, pastEndErr := c.callReadErrorSpans(ctx, &genintakemcp.ReadErrorSpansPayload{
+		IncidentID: opened.IncidentID,
+		Cursor:     &pastEnd,
 	})
 
 	return eval.Result{
@@ -335,7 +343,9 @@ func (h *Hooks) BoundedErrorSpansCursorPagination(ctx context.Context) (res eval
 				"page2=%+v", page2),
 			check("pages_cover_40_disjoint_traces", disjoint,
 				"expected 40 disjoint TraceIDs across pages 1 and 2, unique=%d", len(seen)),
-			check("invalid_cursor_rejected", badCursorErr != nil, "expected error for invalid cursor"),
+			check("invalid_cursor_rejected",
+				isInvalidCursorMCPError(badCursorErr) && isInvalidCursorMCPError(pastEndErr),
+				"expected MCP invalid_cursor execution error for malformed (%v) and past-end (%v) cursors", badCursorErr, pastEndErr),
 		},
 	}, nil
 }
@@ -459,4 +469,11 @@ func deref(p *string) string {
 		return ""
 	}
 	return *p
+}
+
+// isInvalidCursorMCPError verifies that err is an MCP tool execution error
+// reporting an invalid pagination cursor rather than an unrelated failure.
+func isInvalidCursorMCPError(err error) bool {
+	var mcpErr *mcpruntime.ToolExecutionError
+	return errors.As(err, &mcpErr) && strings.Contains(mcpErr.Error(), "cursor")
 }

@@ -49,11 +49,10 @@ func (s *memoryTimelineStream) Close() error {
 	return nil
 }
 
-// TestIngestAlertDeduplicatesAndReopensAfterMitigation verifies that duplicate
-// alerts for the same active (service_slug, symptom) return status=deduplicated
-// without publishing a second incident.opened event, and that mitigation clears
-// the active deduplication key.
-func TestIngestAlertDeduplicatesAndReopensAfterMitigation(t *testing.T) {
+// TestIngestAlertDeduplicatesRejectsBlankAndReopensAfterMitigation verifies
+// blank-field rejection (invalid_alert), duplicate alert deduplication, and
+// deduplication key cleanup after mitigation completes.
+func TestIngestAlertDeduplicatesRejectsBlankAndReopensAfterMitigation(t *testing.T) {
 	var published []*incidentevents.IncidentOpenedEvent
 	var reader incidentevents.Handler
 	pub := &eventmocks.Publisher{
@@ -69,6 +68,13 @@ func TestIngestAlertDeduplicatesAndReopensAfterMitigation(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, closeFn()) })
 	require.NotNil(t, reader)
+
+	_, blankErr := svc.IngestAlert(t.Context(), &genintake.IngestAlertPayload{
+		ServiceSlug: "   ", Severity: "sev1", Symptom: "5xx spike",
+	})
+	var se *goa.ServiceError
+	require.ErrorAs(t, blankErr, &se)
+	assert.Equal(t, "invalid_alert", se.Name)
 
 	first, err := svc.IngestAlert(t.Context(), &genintake.IngestAlertPayload{
 		ServiceSlug: "checkout", Severity: "sev1", Symptom: "5xx rate 14.2%",
@@ -98,23 +104,25 @@ func TestIngestAlertDeduplicatesAndReopensAfterMitigation(t *testing.T) {
 	assert.Len(t, published, 2)
 }
 
-// TestIngestAlertHidesUnpublishedIncidentAndRollsBackOnFailure verifies that
-// ReadErrorSpans, StreamTimeline, and concurrent duplicate alerts never observe
-// an uncommitted incident while PublishIncidentOpened is in flight or after it fails.
-func TestIngestAlertHidesUnpublishedIncidentAndRollsBackOnFailure(t *testing.T) {
-	publishEntered := make(chan string, 1)
-	releasePublish := make(chan error, 1)
-	pubCalls := 0
+// TestIngestAlertCoordinatesConcurrentWaitersOnFailureAndSuccess verifies that:
+//  1. Unpublished incidents stay hidden from ReadErrorSpans and StreamTimeline.
+//  2. A concurrent duplicate blocked on wait.done retries and opens a new
+//     incident when the leader's publish fails, and deduplicates without a
+//     second publish when the leader's publish succeeds.
+func TestIngestAlertCoordinatesConcurrentWaitersOnFailureAndSuccess(t *testing.T) {
+	publishEntered := make(chan string, 2)
+	releasePublish := make(chan error, 2)
 	var pubMu sync.Mutex
+	pubCalls := 0
 	pub := &eventmocks.Publisher{
 		PublishIncidentOpenedFunc: func(_ context.Context, ev *incidentevents.IncidentOpenedEvent) (string, error) {
 			pubMu.Lock()
 			pubCalls++
 			callNum := pubCalls
 			pubMu.Unlock()
-			if callNum == 1 {
+			if callNum <= 2 {
 				publishEntered <- ev.IncidentID
-				return "", <-releasePublish
+				return "evt-coord", <-releasePublish
 			}
 			return "evt-ok", nil
 		},
@@ -126,17 +134,21 @@ func TestIngestAlertHidesUnpublishedIncidentAndRollsBackOnFailure(t *testing.T) 
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, closeFn()) })
 
-	firstDone := make(chan error, 1)
+	type callResult struct {
+		res *genintake.IngestAlertResult
+		err error
+	}
+	firstDone := make(chan callResult, 1)
 	go func() {
-		_, callErr := svc.IngestAlert(t.Context(), &genintake.IngestAlertPayload{
+		res, callErr := svc.IngestAlert(t.Context(), &genintake.IngestAlertPayload{
 			ServiceSlug: "checkout", Severity: "sev1", Symptom: "5xx spike",
 		})
-		firstDone <- callErr
+		firstDone <- callResult{res: res, err: callErr}
 	}()
 
 	candidateID := <-publishEntered
 
-	// While PublishIncidentOpened is still in flight, readers must see not_found.
+	// While PublishIncidentOpened is in flight, readers must see not_found.
 	_, readErr := svc.ReadErrorSpans(t.Context(), &genintake.ReadErrorSpansPayload{IncidentID: candidateID})
 	var se *goa.ServiceError
 	require.ErrorAs(t, readErr, &se)
@@ -146,26 +158,60 @@ func TestIngestAlertHidesUnpublishedIncidentAndRollsBackOnFailure(t *testing.T) 
 	require.ErrorAs(t, streamErr, &se)
 	assert.Equal(t, "not_found", se.Name)
 
-	// A concurrent duplicate waits on the inflight publish, then retries cleanly once the first fails.
-	dupDone := make(chan *genintake.IngestAlertResult, 1)
+	// Start two concurrent duplicates while call 1 is still blocked in PublishIncidentOpened.
+	dupEntered := make(chan struct{})
+	dup1Done := make(chan callResult, 1)
 	go func() {
-		res, dupErr := svc.IngestAlert(t.Context(), &genintake.IngestAlertPayload{
+		close(dupEntered)
+		res, callErr := svc.IngestAlert(t.Context(), &genintake.IngestAlertPayload{
 			ServiceSlug: "checkout", Severity: "sev1", Symptom: "5xx spike",
 		})
-		require.NoError(t, dupErr)
-		dupDone <- res
+		dup1Done <- callResult{res: res, err: callErr}
 	}()
+	<-dupEntered
+	// Yield briefly while holding the leader blocked so dup1 parks on <-wait.done.
+	time.Sleep(15 * time.Millisecond)
 
+	// Fail call 1: dup1 must wake from <-wait.done, loop via continue, and enter call 2.
 	releasePublish <- errors.New("pulse unavailable")
-	require.ErrorContains(t, <-firstDone, "pulse unavailable")
+	firstOut := <-firstDone
+	require.ErrorContains(t, firstOut.err, "pulse unavailable")
 
-	recovered := <-dupDone
-	assert.Equal(t, "opened", recovered.Status)
-	assert.NotEqual(t, candidateID, recovered.IncidentID)
+	// dup1 is now the leader on call 2; attach dup2 while call 2 is blocked to test waiter success.
+	secondCandidateID := <-publishEntered
+	assert.NotEqual(t, candidateID, secondCandidateID)
+
+	dup2Entered := make(chan struct{})
+	dup2Done := make(chan callResult, 1)
+	go func() {
+		close(dup2Entered)
+		res, callErr := svc.IngestAlert(t.Context(), &genintake.IngestAlertPayload{
+			ServiceSlug: "checkout", Severity: "sev1", Symptom: "5xx spike",
+		})
+		dup2Done <- callResult{res: res, err: callErr}
+	}()
+	<-dup2Entered
+	time.Sleep(15 * time.Millisecond)
+
+	// Succeed call 2: dup1 returns "opened" and dup2 returns "deduplicated" with no call 3.
+	releasePublish <- nil
+	out1 := <-dup1Done
+	out2 := <-dup2Done
+	require.NoError(t, out1.err)
+	require.NoError(t, out2.err)
+	assert.Equal(t, "opened", out1.res.Status)
+	assert.Equal(t, secondCandidateID, out1.res.IncidentID)
+	assert.Equal(t, "deduplicated", out2.res.Status)
+	assert.Equal(t, secondCandidateID, out2.res.IncidentID)
+
+	pubMu.Lock()
+	totalPubs := pubCalls
+	pubMu.Unlock()
+	assert.Equal(t, 2, totalPubs, "deduplicated waiter must not publish a third incident.opened")
 }
 
 // TestReadErrorSpansPaginatesBoundedResults verifies non-overlapping cursor
-// pagination and invalid_cursor rejection on the MCP error-span query.
+// pagination and invalid_cursor rejection (malformed, negative, and past-end).
 func TestReadErrorSpansPaginatesBoundedResults(t *testing.T) {
 	pub := &eventmocks.Publisher{
 		PublishIncidentOpenedFunc: func(context.Context, *incidentevents.IncidentOpenedEvent) (string, error) {
@@ -216,13 +262,15 @@ func TestReadErrorSpansPaginatesBoundedResults(t *testing.T) {
 	}
 	assert.Len(t, seen, checkoutTotalSpans)
 
-	badCursor := "not-a-number"
-	_, err = svc.ReadErrorSpans(t.Context(), &genintake.ReadErrorSpansPayload{
-		IncidentID: opened.IncidentID, Cursor: &badCursor,
-	})
-	var se *goa.ServiceError
-	require.ErrorAs(t, err, &se)
-	assert.Equal(t, "invalid_cursor", se.Name)
+	for _, bad := range []string{"not-a-number", "-1", "40", "999"} {
+		badCursor := bad
+		_, err = svc.ReadErrorSpans(t.Context(), &genintake.ReadErrorSpansPayload{
+			IncidentID: opened.IncidentID, Cursor: &badCursor,
+		})
+		var se *goa.ServiceError
+		require.ErrorAs(t, err, &se, "cursor %q must return ServiceError", bad)
+		assert.Equal(t, "invalid_cursor", se.Name, "cursor %q must return invalid_cursor", bad)
+	}
 }
 
 // TestStreamTimelineDeliversLivePulseUpdatesAndIdempotentReplays verifies that

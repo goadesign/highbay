@@ -10,7 +10,7 @@ package commander_mitigations
 type (
 	// ExecuteCanaryRollbackPayload defines the JSON payload for the commander-mitigations.execute_canary_rollback tool.
 	ExecuteCanaryRollbackPayload = struct {
-		// Authenticated responder identity.
+		// Caller-supplied on-call responder identity.
 		ResponderID string
 		// Incident identifier.
 		IncidentID string
@@ -19,24 +19,6 @@ type (
 	}
 	// ExecuteCanaryRollbackResult defines the JSON result for the commander-mitigations.execute_canary_rollback tool.
 	ExecuteCanaryRollbackResult = struct {
-		// Incident identifier.
-		IncidentID string
-		// Mitigation state.
-		Status string
-		// Rolled-back release or pinned flag target.
-		Release *string
-	}
-	// PinFeatureFlagPayload defines the JSON payload for the commander-mitigations.pin_feature_flag tool.
-	PinFeatureFlagPayload = struct {
-		// Authenticated responder identity.
-		ResponderID string
-		// Incident identifier.
-		IncidentID string
-		// Feature flag key to pin off.
-		FlagKey string
-	}
-	// PinFeatureFlagResult defines the JSON result for the commander-mitigations.pin_feature_flag tool.
-	PinFeatureFlagResult = struct {
 		// Incident identifier.
 		IncidentID string
 		// Mitigation state.

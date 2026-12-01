@@ -31,26 +31,4 @@ func InitExecuteCanaryRollbackToolResult(in *commander.MitigationOutcome) *Execu
 	return out
 }
 
-// InitPinFeatureFlagMethodPayload converts *PinFeatureFlagPayload to *commander.PinFeatureFlagPayload.
-func InitPinFeatureFlagMethodPayload(in *PinFeatureFlagPayload) *commander.PinFeatureFlagPayload {
-	var out *commander.PinFeatureFlagPayload
-	out = &commander.PinFeatureFlagPayload{
-		ResponderID: in.ResponderID,
-		IncidentID:  in.IncidentID,
-		FlagKey:     in.FlagKey,
-	}
-	return out
-}
-
-// InitPinFeatureFlagToolResult converts *commander.MitigationOutcome to *PinFeatureFlagResult.
-func InitPinFeatureFlagToolResult(in *commander.MitigationOutcome) *PinFeatureFlagResult {
-	var out *PinFeatureFlagResult
-	out = &PinFeatureFlagResult{
-		IncidentID: in.IncidentID,
-		Status:     in.Status,
-		Release:    in.Release,
-	}
-	return out
-}
-
 // Helper transform functions

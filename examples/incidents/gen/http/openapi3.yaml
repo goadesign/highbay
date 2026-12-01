@@ -49,19 +49,6 @@ paths:
                                 name: not_found
                                 temporary: false
                                 timeout: false
-                "422":
-                    description: 'invalid_alert: The webhook payload failed validation.'
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: invalid_alert
-                                temporary: false
-                                timeout: false
     /webhooks/alerts:
         post:
             tags:
@@ -144,7 +131,7 @@ components:
                 timeout:
                     type: boolean
                     description: Is the error a timeout?
-                    example: true
+                    example: false
             description: Error response result type
             example:
                 fault: true
@@ -152,7 +139,7 @@ components:
                 message: parameter 'p' must be an integer
                 name: bad_request
                 temporary: true
-                timeout: true
+                timeout: false
             required:
                 - name
                 - id

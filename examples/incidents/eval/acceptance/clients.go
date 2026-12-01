@@ -4,7 +4,6 @@ package acceptance
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -20,6 +19,7 @@ import (
 	gencorrelatorgrpc "github.com/goadesign/highbay/examples/incidents/gen/grpc/correlator/client"
 	genintakehttp "github.com/goadesign/highbay/examples/incidents/gen/http/intake/client"
 	genintake "github.com/goadesign/highbay/examples/incidents/gen/intake"
+	genintakemcp "github.com/goadesign/highbay/examples/incidents/gen/intake/toolsets/intake_mcp"
 	genmcpintake "github.com/goadesign/highbay/examples/incidents/gen/jsonrpc/mcp_intake/client"
 	"github.com/goadesign/highbay/verify/suite"
 	"goa.design/goa-ai/eval"
@@ -192,7 +192,7 @@ func startScenarioClients(ctx context.Context, h *gentopology.Harness) (_ *scena
 	}
 	clients.conns = append(clients.conns, cmdConn)
 	cmdWire := gencommandergrpc.NewClient(cmdConn)
-	clients.commander = gencommander.NewClient(cmdWire.TriageIncident(), cmdWire.ConfirmMitigation(), nil, nil)
+	clients.commander = gencommander.NewClient(cmdWire.TriageIncident(), cmdWire.ConfirmMitigation(), nil)
 
 	return clients, nil
 }
@@ -224,16 +224,9 @@ func (c *scenarioClients) waitCorrelationReady(ctx context.Context, incidentID s
 }
 
 // callReadErrorSpans invokes intake's read_error_spans MCP tool over JSON-RPC
-// using the generated intake payload and result contracts.
-func (c *scenarioClients) callReadErrorSpans(ctx context.Context, req *genintake.ReadErrorSpansPayload) (*genintake.ReadErrorSpansResult, error) {
-	payload := struct {
-		IncidentID string  `json:"incident_id"`
-		Cursor     *string `json:"cursor,omitempty"`
-	}{
-		IncidentID: req.IncidentID,
-		Cursor:     req.Cursor,
-	}
-	raw, err := json.Marshal(payload)
+// using the generated intake_mcp payload and result codecs directly.
+func (c *scenarioClients) callReadErrorSpans(ctx context.Context, req *genintakemcp.ReadErrorSpansPayload) (*genintakemcp.ReadErrorSpansResult, error) {
+	raw, err := genintakemcp.ReadErrorSpansPayloadCodec().ToJSON(req)
 	if err != nil {
 		return nil, err
 	}
@@ -244,37 +237,11 @@ func (c *scenarioClients) callReadErrorSpans(ctx context.Context, req *genintake
 	if err != nil {
 		return nil, err
 	}
-	var wire struct {
-		Spans []struct {
-			TraceID      string `json:"trace_id"`
-			Operation    string `json:"operation"`
-			Release      string `json:"release"`
-			ErrorMessage string `json:"error_message"`
-		} `json:"spans"`
-		Returned   int     `json:"returned"`
-		Total      int     `json:"total"`
-		Truncated  bool    `json:"truncated"`
-		NextCursor *string `json:"next_cursor"`
-	}
-	if err := json.Unmarshal(reply.StructuredContent, &wire); err != nil {
+	res, err := genintakemcp.ReadErrorSpansResultCodec().FromJSON(reply.StructuredContent)
+	if err != nil {
 		return nil, fmt.Errorf("decode read_error_spans result: %w", err)
 	}
-	spans := make([]*genintake.ErrorSpanItem, len(wire.Spans))
-	for i, s := range wire.Spans {
-		spans[i] = &genintake.ErrorSpanItem{
-			TraceID:      s.TraceID,
-			Operation:    s.Operation,
-			Release:      s.Release,
-			ErrorMessage: s.ErrorMessage,
-		}
-	}
-	return &genintake.ReadErrorSpansResult{
-		Spans:      spans,
-		Returned:   wire.Returned,
-		Total:      wire.Total,
-		Truncated:  wire.Truncated,
-		NextCursor: wire.NextCursor,
-	}, nil
+	return res, nil
 }
 
 // close shuts down gRPC client connections and stops the scenario's processes.

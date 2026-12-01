@@ -19,8 +19,6 @@ func ToolSchema(name tools.Ident) (*genregistry.ToolSchema, bool) {
 	switch name {
 	case "commander-mitigations.execute_canary_rollback":
 		return declarations.schema1(), true
-	case "commander-mitigations.pin_feature_flag":
-		return declarations.schema11(), true
 	default:
 		return nil, false
 	}

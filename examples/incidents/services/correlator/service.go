@@ -135,16 +135,28 @@ func (s *Service) HandleIncidentOpened(ctx context.Context, _ string, value *inc
 	deployKey := deployJobKey(value.IncidentID)
 	traceKey := traceJobKey(value.IncidentID)
 
-	dispatchCtx, cancelDispatch := context.WithTimeout(ctx, ioTimeout)
-	deployErr := s.dispatcher.DispatchDiffRecentDeploy(dispatchCtx, deployKey, job)
-	traceErr := s.dispatcher.DispatchScanTraceAnomalies(dispatchCtx, traceKey, job)
-	cancelDispatch()
+	deployCtx, cancelDeploy := context.WithTimeout(ctx, ioTimeout)
+	deployErr := s.dispatcher.DispatchDiffRecentDeploy(deployCtx, deployKey, job)
+	cancelDeploy()
+
+	traceCtx, cancelTrace := context.WithTimeout(ctx, ioTimeout)
+	traceErr := s.dispatcher.DispatchScanTraceAnomalies(traceCtx, traceKey, job)
+	cancelTrace()
 
 	if err := errors.Join(deployErr, traceErr); err != nil {
+		var cleanupErr error
+		stopCtx, cancelStop := context.WithTimeout(context.WithoutCancel(ctx), ioTimeout)
+		if deployErr == nil {
+			cleanupErr = errors.Join(cleanupErr, s.dispatcher.Stop(stopCtx, deployKey))
+		}
+		if traceErr == nil {
+			cleanupErr = errors.Join(cleanupErr, s.dispatcher.Stop(stopCtx, traceKey))
+		}
+		cancelStop()
 		s.mu.Lock()
 		st.dispatched = false
 		s.mu.Unlock()
-		return fmt.Errorf("dispatch diagnostic jobs for %s: %w", value.IncidentID, err)
+		return fmt.Errorf("dispatch diagnostic jobs for %s: %w", value.IncidentID, errors.Join(err, cleanupErr))
 	}
 
 	stopCtx, cancelStop := context.WithTimeout(context.WithoutCancel(ctx), ioTimeout)

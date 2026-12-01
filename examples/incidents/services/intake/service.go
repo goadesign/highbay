@@ -190,7 +190,6 @@ func (s *Service) IngestAlert(ctx context.Context, p *genintake.IngestAlertPaylo
 		delete(s.inflight, key)
 		if pubErr != nil {
 			delete(s.incidents, id)
-			close(rec.notify)
 			wait.err = fmt.Errorf("publish incident.opened for %s: %w", id, pubErr)
 			close(wait.done)
 			s.mu.Unlock()
@@ -269,8 +268,8 @@ func (s *Service) ReadErrorSpans(_ context.Context, p *genintake.ReadErrorSpansP
 	s.mu.Unlock()
 
 	total := len(allSpans)
-	if offset > total {
-		offset = total
+	if offset > 0 && offset >= total {
+		return nil, genintake.MakeInvalidCursor(fmt.Errorf("pagination cursor %d is out of range for %d error spans", offset, total))
 	}
 	end := min(offset+errorSpanPageSize, total)
 	page := make([]*genintake.ErrorSpanItem, end-offset)

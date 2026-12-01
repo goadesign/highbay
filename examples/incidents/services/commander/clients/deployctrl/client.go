@@ -1,6 +1,6 @@
 // Package deployctrl wraps the external Deploy Controller HTTP API for the
 // Incident Commander service. It isolates transport and wire types from the
-// service's business logic.
+// service's business logic and validates returned status fields at the HTTP edge.
 package deployctrl
 
 import (
@@ -31,7 +31,7 @@ type (
 	RollbackRequest struct {
 		// IncidentID is the incident identifier used as an idempotency key.
 		IncidentID string `json:"incident_id"`
-		// ResponderID is the authenticated responder authorizing the rollback.
+		// ResponderID is the on-call responder identity authorizing the rollback.
 		ResponderID string `json:"responder_id"`
 		// SuspectRelease is the canary release tag to roll back.
 		SuspectRelease string `json:"suspect_release"`
@@ -51,7 +51,7 @@ type (
 	FlagPinRequest struct {
 		// IncidentID is the incident identifier used as an idempotency key.
 		IncidentID string `json:"incident_id"`
-		// ResponderID is the authenticated responder authorizing the flag pin.
+		// ResponderID is the on-call responder identity authorizing the flag pin.
 		ResponderID string `json:"responder_id"`
 		// FlagKey is the feature flag key to pin off.
 		FlagKey string `json:"flag_key"`
@@ -69,7 +69,7 @@ type (
 
 	// httpClient calls the external Deploy Controller over HTTP with a bounded timeout.
 	httpClient struct {
-		// baseURL is the normalized http:// origin of the Deploy Controller.
+		// baseURL is the normalized http(s):// origin of the Deploy Controller.
 		baseURL string
 		// client sends bounded-timeout HTTP requests to the Deploy Controller.
 		client *http.Client
@@ -91,20 +91,34 @@ func New(addr string) Client {
 	}
 }
 
-// ExecuteCanaryRollback posts a rollback request to POST /rollbacks.
+// ExecuteCanaryRollback posts a rollback request to POST /rollbacks and verifies
+// that the Deploy Controller confirmed status="rolled_back" with a non-empty release.
 func (c *httpClient) ExecuteCanaryRollback(ctx context.Context, req RollbackRequest) (RollbackResult, error) {
 	var out RollbackResult
 	if err := c.postJSON(ctx, "/rollbacks", req, &out); err != nil {
 		return RollbackResult{}, err
 	}
+	if out.Status != "rolled_back" || strings.TrimSpace(out.Release) == "" {
+		return RollbackResult{}, fmt.Errorf(
+			"deploy controller /rollbacks returned unexpected outcome (status=%q, release=%q)",
+			out.Status, out.Release,
+		)
+	}
 	return out, nil
 }
 
-// PinFeatureFlag posts a feature-flag kill-switch request to POST /flags/pin.
+// PinFeatureFlag posts a feature-flag kill-switch request to POST /flags/pin and
+// verifies that the Deploy Controller confirmed status="flag_pinned" with a non-empty flag_key.
 func (c *httpClient) PinFeatureFlag(ctx context.Context, req FlagPinRequest) (FlagPinResult, error) {
 	var out FlagPinResult
 	if err := c.postJSON(ctx, "/flags/pin", req, &out); err != nil {
 		return FlagPinResult{}, err
+	}
+	if out.Status != "flag_pinned" || strings.TrimSpace(out.FlagKey) == "" {
+		return FlagPinResult{}, fmt.Errorf(
+			"deploy controller /flags/pin returned unexpected outcome (status=%q, flag_key=%q)",
+			out.Status, out.FlagKey,
+		)
 	}
 	return out, nil
 }

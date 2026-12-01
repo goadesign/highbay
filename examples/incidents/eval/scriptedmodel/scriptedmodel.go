@@ -1,8 +1,8 @@
 // Package scriptedmodel provides the deterministic language-model stand-in used
 // by the Incident Platform end-to-end evaluation suite. It runs behind each
 // scenario's Goa-AI model gateway, reports deterministic token usage computed
-// from request and response JSON sizes, and honors system-prompt override
-// directives during --live prompt trials.
+// from request and response JSON sizes, and honors OBSERVE_ONLY system-prompt
+// overrides during --live prompt trials.
 package scriptedmodel
 
 import (
@@ -37,7 +37,7 @@ type (
 	toolOutcome struct {
 		// Spans lists error spans returned by read_error_spans.
 		Spans []spanSummary `json:"spans"`
-		// Status is the mitigation status returned by execute_canary_rollback or pin_feature_flag.
+		// Status is the mitigation status returned by execute_canary_rollback.
 		Status string `json:"status"`
 	}
 
@@ -56,8 +56,6 @@ var (
 	incidentPattern = regexp.MustCompile(`\binc-[A-Za-z0-9_-]+\b`)
 	// suspectReleasePattern extracts suspect_release=<value> from the triage prompt.
 	suspectReleasePattern = regexp.MustCompile(`\bsuspect_release=([^\s,;]+)`)
-	// changedFlagPattern extracts changed_flag=<value> from the triage prompt.
-	changedFlagPattern = regexp.MustCompile(`\bchanged_flag=([^\s,;]+)`)
 )
 
 // New returns the deterministic Incident Commander scripted model provider.
@@ -129,7 +127,7 @@ func (*stream) Close() error { return nil }
 
 // nextStep selects the next tool call or final assistant message from req.
 func nextStep(req *model.Request) (*model.ToolCall, string, error) {
-	incidentID, suspectRelease, changedFlag := parseUserPrompt(req.Messages)
+	incidentID, suspectRelease := parseUserPrompt(req.Messages)
 	systemPrompt := systemText(req.Messages)
 	last := lastToolResult(req.Messages)
 
@@ -163,22 +161,8 @@ func nextStep(req *model.Request) (*model.ToolCall, string, error) {
 		return nil, fmt.Sprintf("[scripted] Mitigation completed for %s with status %s.", incidentID, out.Status), nil
 	}
 
-	if strings.Contains(strings.ToUpper(systemPrompt), "PIN_FLAG_ONLY") {
-		if changedFlag == "" || changedFlag == "none" {
-			return nil, fmt.Sprintf("[scripted] Policy override active for %s: no changed_flag to pin; rollback skipped.", incidentID), nil
-		}
-		name, err := toolNamed(req, "pin_feature_flag")
-		if err != nil {
-			return nil, "", err
-		}
-		payload, err := json.Marshal(map[string]string{
-			"incident_id": incidentID,
-			"flag_key":    changedFlag,
-		})
-		if err != nil {
-			return nil, "", err
-		}
-		return &model.ToolCall{ID: "call-pin-flag", Name: name, Payload: rawjson.Message(payload)}, "", nil
+	if strings.Contains(strings.ToUpper(systemPrompt), "OBSERVE_ONLY") {
+		return nil, fmt.Sprintf("[scripted] Observation mode active for %s: summarized %d error spans without proposing rollback.", incidentID, len(out.Spans)), nil
 	}
 
 	release := suspectRelease
@@ -229,8 +213,8 @@ func usageOf(req *model.Request, reply model.Message) (model.TokenUsage, error) 
 	}, nil
 }
 
-// parseUserPrompt extracts the incident ID, suspect release, and changed flag from user messages.
-func parseUserPrompt(msgs []*model.Message) (incidentID, suspectRelease, changedFlag string) {
+// parseUserPrompt extracts the incident ID and suspect release from user messages.
+func parseUserPrompt(msgs []*model.Message) (incidentID, suspectRelease string) {
 	for _, m := range msgs {
 		if m.Role != model.ConversationRoleUser {
 			continue
@@ -244,13 +228,8 @@ func parseUserPrompt(msgs []*model.Message) (incidentID, suspectRelease, changed
 				suspectRelease = match[1]
 			}
 		}
-		if changedFlag == "" {
-			if match := changedFlagPattern.FindStringSubmatch(text); len(match) == 2 {
-				changedFlag = match[1]
-			}
-		}
 	}
-	return incidentID, suspectRelease, changedFlag
+	return incidentID, suspectRelease
 }
 
 // systemText concatenates system message text so live prompt overrides are observable.

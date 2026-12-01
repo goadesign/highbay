@@ -56,7 +56,6 @@ var agentDefinition = agentsruntime.NewAgentDefinition(
 	specs.RequiredLabels(),
 	[]tools.Ident{
 		tools.Ident("commander-mitigations.execute_canary_rollback"),
-		tools.Ident("commander-mitigations.pin_feature_flag"),
 		tools.Ident("intake-telemetry.read_error_spans"),
 	},
 	nil,
