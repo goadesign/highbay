@@ -7,6 +7,7 @@ package controlplane
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -495,49 +496,64 @@ func (c *ControlPlane) recordStudioSliceCheck(
 		return nil
 	}
 	passedTrue := true
-	saved.Slices[idx].State = "checked"
-	saved.Slices[idx].BaseGeneration = baseGen
-	saved.Slices[idx].PendingBaseGen = nil
-	saved.Slices[idx].SliceCommit = checkedCommit
-	saved.Slices[idx].TreeDigest = treeDigest
-	saved.Slices[idx].ProofDigest = proof
-	saved.Slices[idx].FindingCount = 0
-	saved.Slices[idx].Findings = nil
-	saved.Slices[idx].RepairNoticeKind = ""
-	saved.Slices[idx].LastCheckPassed = &passedTrue
-	saved.Slices[idx].LastCheckAt = &now
+	applyCheckedSlice := func(sl *sliceAssignment) {
+		sl.State = "checked"
+		sl.BaseGeneration = baseGen
+		sl.PendingBaseGen = nil
+		sl.SliceCommit = checkedCommit
+		sl.TreeDigest = treeDigest
+		sl.ProofDigest = proof
+		sl.FindingCount = 0
+		sl.Findings = nil
+		sl.RepairNoticeKind = ""
+		sl.LastCheckPassed = &passedTrue
+		sl.LastCheckAt = &now
+	}
+	applyCheckedSlice(&saved.Slices[idx])
 
 	nextClaimed := ""
 	nextBaseCommit := saved.BaseCommits[saved.BaseGeneration]
 	workerHandle := saved.Slices[idx].WorkerHandle
-	for q := range saved.Slices {
-		if saved.Slices[q].State == "queued" {
-			saved.Slices[q].State = "active"
-			saved.Slices[q].WorkerSlot = ready.slot
-			saved.Slices[q].WorkerHandle = workerHandle
-			if saved.Slices[q].PendingBaseGen == nil {
-				saved.Slices[q].BaseGeneration = saved.BaseGeneration
-			} else if bc := saved.BaseCommits[saved.Slices[q].BaseGeneration]; bc != "" {
-				nextBaseCommit = bc
+	claimNextQueued := func(target *buildFile) (string, string) {
+		baseCommit := target.BaseCommits[target.BaseGeneration]
+		for q := range target.Slices {
+			if target.Slices[q].State == "queued" {
+				if target.Slices[q].FindingCount > 0 && len(target.Slices[q].Findings) > 0 {
+					target.Slices[q].State = "needs_changes"
+				} else {
+					target.Slices[q].State = "active"
+					target.Slices[q].FindingCount = 0
+					target.Slices[q].Findings = nil
+				}
+				target.Slices[q].WorkerSlot = ready.slot
+				target.Slices[q].WorkerHandle = workerHandle
+				if target.Slices[q].PendingBaseGen == nil {
+					target.Slices[q].BaseGeneration = target.BaseGeneration
+				} else if bc := target.BaseCommits[target.Slices[q].BaseGeneration]; bc != "" {
+					baseCommit = bc
+				}
+				target.Slices[q].Read = false
+				target.Slices[q].RepairNoticeKind = ""
+				return target.Slices[q].ServiceKey, baseCommit
 			}
-			saved.Slices[q].Read = false
-			saved.Slices[q].RepairNoticeKind = ""
-			nextClaimed = saved.Slices[q].ServiceKey
-			break
 		}
+		return "", baseCommit
 	}
-	needAssemble := allSlicesCheckedAt(saved)
-	if saveErr := c.cards.saveOpenBuild(saved); saveErr != nil {
-		c.mu.Unlock()
-		return saveErr
+	nextClaimed, nextBaseCommit = claimNextQueued(&saved)
+	needAssemble := nextClaimed == "" && allSlicesCheckedAt(saved)
+	if !needAssemble {
+		if saveErr := c.cards.saveOpenBuild(saved); saveErr != nil {
+			c.mu.Unlock()
+			return saveErr
+		}
 	}
 	c.mu.Unlock()
 
-	if nextClaimed != "" {
-		nextBranch := testwriter.SliceBranch(saved.Number, nextClaimed)
+	ensureQueuedSliceBranch := func(claimed, baseCommit string, buildNum int) error {
+		nextBranch := testwriter.SliceBranch(buildNum, claimed)
 		if !copyBranchExists(work, ready.repo, nextBranch) {
-			zeroOID := strings.Repeat("0", len(nextBaseCommit))
-			if _, refErr := runGitWrite(work, ready.repo, "update-ref", "refs/heads/"+nextBranch, nextBaseCommit, zeroOID); refErr != nil {
+			zeroOID := strings.Repeat("0", len(baseCommit))
+			if _, refErr := runGitWrite(work, ready.repo, "update-ref", "refs/heads/"+nextBranch, baseCommit, zeroOID); refErr != nil {
 				if !copyBranchExists(work, ready.repo, nextBranch) {
 					return refErr
 				}
@@ -545,12 +561,20 @@ func (c *ControlPlane) recordStudioSliceCheck(
 		}
 		check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
 			" Verified slice %s at %s. Assigned next queued slice %q on %s — call get_builder_assignment to switch your working copy.",
-			svc, checkedCommit[:12], nextClaimed, nextBranch,
+			svc, checkedCommit[:12], claimed, nextBranch,
 		)
 		return nil
 	}
 
+	if nextClaimed != "" {
+		return ensureQueuedSliceBranch(nextClaimed, nextBaseCommit, saved.Number)
+	}
+
 	if needAssemble {
+		// Assemble the candidate commit before persisting the final "checked"
+		// slice state so a transient Git assembly failure leaves this slice
+		// assigned for retry rather than stranding allSlicesCheckedAt with an
+		// empty AssembledCommit.
 		assembled, asmErr := assembleStudioCandidate(work, ready.repo, saved)
 		if asmErr != nil {
 			return fmt.Errorf("assemble Studio candidate after slice %s passed: %w", svc, asmErr)
@@ -561,34 +585,89 @@ func (c *ControlPlane) recordStudioSliceCheck(
 			c.mu.Unlock()
 			return latErr
 		}
-		if latFound && latest.AttemptID == saved.AttemptID && latest.BaseGeneration == baseGen && latest.PendingBaseGen == nil && allSlicesCheckedAt(latest) {
+		if !latFound || latest.AttemptID != saved.AttemptID {
+			c.mu.Unlock()
+			return nil
+		}
+		if latest.BaseGeneration != baseGen || latest.PendingBaseGen != nil {
+			target := latest.BaseGeneration
+			if latest.PendingBaseGen != nil {
+				target = latest.PendingBaseGen.Generation
+			}
+			if latIdx := activeSliceIndexForSlot(latest, ready.slot); latIdx >= 0 && latest.Slices[latIdx].ServiceKey == svc {
+				latest.Slices[latIdx].PendingBaseGen = &target
+				latest.Slices[latIdx].Read = false
+				if saveErr := c.cards.saveOpenBuild(latest); saveErr != nil {
+					c.mu.Unlock()
+					return saveErr
+				}
+			}
+			c.mu.Unlock()
+			check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
+				" Studio base generation is advancing to %s while check_project ran; call check_project again to rebase and verify against %s.",
+				testwriter.BaseBranch(latest.Number, target),
+				testwriter.BaseBranch(latest.Number, target),
+			)
+			return nil
+		}
+		latIdx := activeSliceIndexForSlot(latest, ready.slot)
+		if latIdx < 0 || latest.Slices[latIdx].ServiceKey != svc {
+			c.mu.Unlock()
+			return nil
+		}
+		applyCheckedSlice(&latest.Slices[latIdx])
+		latClaimed, latBaseCommit := claimNextQueued(&latest)
+		assembledSaved := false
+		if latClaimed == "" && allSlicesCheckedAt(latest) && sameCheckedSliceCommits(latest, saved) {
 			latest.AssembledCommit = assembled
 			latest.Builder.LastCheckPassed = &passedTrue
 			latest.Builder.LastCheckAt = &now
 			if ready.slot != verifierBuilderSlot(latest) {
 				latest.Builder.Read = false
 			}
-			if saveErr := c.cards.saveOpenBuild(latest); saveErr != nil {
-				c.mu.Unlock()
-				return saveErr
-			}
+			assembledSaved = true
+		}
+		if saveErr := c.cards.saveOpenBuild(latest); saveErr != nil {
+			c.mu.Unlock()
+			return saveErr
 		}
 		c.mu.Unlock()
-		check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
-			" Verified slice %s at %s and assembled candidate commit %s on %s.",
-			svc, checkedCommit[:12], assembled[:12], testwriter.BuilderRole.Branch(saved.Number),
-		)
-	} else {
-		check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
-			" Verified slice %s at %s; waiting for sibling slices to finish before assembling %s.",
-			svc, checkedCommit[:12], testwriter.BuilderRole.Branch(saved.Number),
-		)
+		if latClaimed != "" {
+			return ensureQueuedSliceBranch(latClaimed, latBaseCommit, latest.Number)
+		}
+		if assembledSaved {
+			check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
+				" Verified slice %s at %s and assembled candidate commit %s on %s.",
+				svc, checkedCommit[:12], assembled[:12], testwriter.BuilderRole.Branch(latest.Number),
+			)
+			return nil
+		}
 	}
+
+	check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
+		" Verified slice %s at %s; waiting for sibling slices to finish before assembling %s.",
+		svc, checkedCommit[:12], testwriter.BuilderRole.Branch(saved.Number),
+	)
 	return nil
 }
 
+// sameCheckedSliceCommits reports whether latest and expected carry identical
+// checked slice commits across all slices in the build.
+func sameCheckedSliceCommits(latest, expected buildFile) bool {
+	if len(latest.Slices) != len(expected.Slices) {
+		return false
+	}
+	for i := range latest.Slices {
+		if latest.Slices[i].ServiceKey != expected.Slices[i].ServiceKey ||
+			latest.Slices[i].SliceCommit != expected.Slices[i].SliceCommit {
+			return false
+		}
+	}
+	return true
+}
+
 // saveFailedSliceCheck records a failed check_project verdict and finding text
-// on the active slice.
+// on the active slice, transitioning it to needs_changes on the same worker slot.
 func (c *ControlPlane) saveFailedSliceCheck(attemptID string, slot int, svc string, findingCount int, finding string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -601,10 +680,9 @@ func (c *ControlPlane) saveFailedSliceCheck(attemptID string, slot int, svc stri
 	saved.Builder.LastCheckPassed = &passedFalse
 	saved.Builder.LastCheckAt = &now
 	if idx := activeSliceIndexForSlot(saved, slot); idx >= 0 && saved.Slices[idx].ServiceKey == svc {
+		saved.Slices[idx].State = "needs_changes"
 		saved.Slices[idx].FindingCount = max(1, findingCount)
-		if finding != "" {
-			saved.Slices[idx].Findings = []string{finding}
-		}
+		saved.Slices[idx].Findings = []string{cmp.Or(finding, "check_project failed; read_check_output has the details.")}
 		saved.Slices[idx].LastCheckPassed = &passedFalse
 		saved.Slices[idx].LastCheckAt = &now
 	}

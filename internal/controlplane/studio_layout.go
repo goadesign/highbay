@@ -253,7 +253,7 @@ func (c *ControlPlane) WriteBaselineLayout(ctx context.Context) (*genhighbay.Wri
 		return nil, genhighbay.MakeUnprocessable(repoErr)
 	default:
 		hasRepo = true
-		if err := checkMergeWorktree(workCtx, repo); err != nil {
+		if err := checkBaselineLayoutWorktree(workCtx, repo); err != nil {
 			return nil, err
 		}
 		headOut, headErr := runGitRead(workCtx, repo, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")

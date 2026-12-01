@@ -197,7 +197,7 @@ func (c *Client) ReviseChange(ctx context.Context, p *ReviseChangePayload) (res 
 // ConfirmIntent may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
 //   - "conflict" (type *goa.ServiceError): request_revision names neither the card's revision nor a waiting proposal's, or it names the confirmed revision while a proposal waits (adopt or decline the proposal first); read the change with get_change.
-//   - "unprocessable" (type *goa.ServiceError): The submitted answers or examples did not satisfy the Change Card's requirements; the message states which check failed.
+//   - "unprocessable" (type *goa.ServiceError): The submitted answers, examples, or System Studio Agreement gate checks did not pass (such as an unresolved Decision on a finished Flow, an unaddressed non-stale Skeptic needs_decision finding, a system design diagnostic or missing service specification, missing Flow or Example coverage, or an unwaived pending/running Skeptic review); the message states which check failed.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) ConfirmIntent(ctx context.Context, p *ConfirmIntentPayload) (res *ChangeCardResult, err error) {
@@ -327,7 +327,7 @@ func (c *Client) GetLiveTarget(ctx context.Context) (res *LiveTargetStatus, err 
 // VerifyChange calls the "verify_change" endpoint of the "highbay" service.
 // VerifyChange may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
-//   - "conflict" (type *goa.ServiceError): The Change Card is not confirmed or its request_revision does not match, the candidate commit is not in the project's repository, the project folder was replaced after the server started, the candidate's design/ files differ from the build's design source (the message names them; call generate_code, commit and verify again), or (without stored verification settings) the candidate changes hand-written files in the test module.
+//   - "conflict" (type *goa.ServiceError): The Change Card is not confirmed or its request_revision does not match, the candidate commit is not in the project's repository or (on a Studio slice build) is not the current assembled_commit after all slices pass check_project, the project folder was replaced after the server started, the candidate's authored design files differ from the build's design source, or (without stored verification settings) the candidate changes hand-written files in the test module.
 //   - "no_build" (type *goa.ServiceError): No build of this change is open (the user built another change or none), the user dropped it, or the open build is for another revision of the change. The message names what Highbay found and the user's step.
 //   - "tests_not_accepted" (type *goa.ServiceError): Without stored verification settings: Highbay has not accepted the tests of the change's build. The message names the test writer's state and who acts, and ends with the step.
 //   - "no_test_layout" (type *goa.ServiceError): Without stored verification settings: a commit lacks the test layout highbay init makes, the accepted tests' commit is no longer in the project's repository, or the project folder is not in a git repository. The message names the commit or folder and what is missing, and ends with the step.
@@ -479,7 +479,7 @@ func (c *Client) InitProject(ctx context.Context, p *InitProjectPayload) (res *I
 //   - "assignment_unread" (type *goa.ServiceError): A build started after your last read of your assignment: stop your current work, then call get_builder_assignment for its change.
 //   - "copy_off_branch" (type *CopyOffBranch): Your working copy is not on the build's branch: the message states its branch, the build's branch and what is uncommitted, and the goal. Put your work there with git, commit it, and call again.
 //   - "working_folder_missing" (type *goa.ServiceError): Your working folder is missing; ask the user to build this change again on the views page.
-//   - "conflict" (type *goa.ServiceError): The open build is for a revision that is no longer the change's revision in force; the user builds again.
+//   - "conflict" (type *goa.ServiceError): The open build is for a revision that is no longer the change's revision in force, or is a System Studio slice build whose contracts were already generated onto highbay/base-<n>-g<k>.
 //   - "missing_modules" (type *goa.ServiceError): The builder's go.mod lacks a module the agreed design imports, requires an older version than the revision was made with, or has a differing replace directive. design/ was written and gen/ was not; the message names each required go get, go mod tidy or replacement correction in the working folder.
 //   - "unprocessable" (type *goa.ServiceError): The selected module of the working folder is absent, replaced, or invalid; correct its files and call again.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
@@ -500,6 +500,7 @@ func (c *Client) GenerateCode(ctx context.Context, p *GenerateCodePayload) (res 
 //   - "assignment_unread" (type *goa.ServiceError): A build started after your last read of your assignment: stop your current work, then call get_builder_assignment for its change.
 //   - "copy_off_branch" (type *CopyOffBranch): Your working copy is not on the build's branch: the message states its branch, the build's branch and what is uncommitted, and the goal. Put your work there with git, commit it, and call again.
 //   - "working_folder_missing" (type *goa.ServiceError): Your working folder is missing; ask the user to build this change again on the views page.
+//   - "conflict" (type *goa.ServiceError): All Studio service slices assigned to this Builder slot are already verified at the current base_generation; wait for sibling slices and tests to finish before calling verify_change.
 //   - "unprocessable" (type *goa.ServiceError): The working folder contains no Go module.
 //   - "not_implemented" (type *goa.ServiceError): This control plane has no check runner configured.
 //   - "unavailable" (type *goa.ServiceError): No local Docker engine is usable: docker is missing, the engine does not answer or is not local, or the Go image cannot be pulled.
@@ -522,6 +523,7 @@ func (c *Client) CheckProject(ctx context.Context) (res *CheckProjectResult, err
 //   - "assignment_unread" (type *goa.ServiceError): A build started after your last read of your assignment: stop your current work, then call get_builder_assignment for its change.
 //   - "copy_off_branch" (type *CopyOffBranch): Your working copy is not on the build's branch: the message states its branch, the build's branch and what is uncommitted, and the goal. Put your work there with git, commit it, and call again.
 //   - "working_folder_missing" (type *goa.ServiceError): Your working folder is missing; ask the user to build this change again on the views page.
+//   - "conflict" (type *goa.ServiceError): All Studio service slices assigned to this Builder slot are already verified, or the open build or shared Studio base changed while resolving dependencies; read the current assignment before retrying.
 //   - "unprocessable" (type *goa.ServiceError): The working folder contains no Go module.
 //   - "not_implemented" (type *goa.ServiceError): This control plane has no check runner configured.
 //   - "unavailable" (type *goa.ServiceError): No local Docker engine is usable: docker is missing, the engine does not answer or is not local, or the Go image cannot be pulled.
@@ -569,7 +571,7 @@ func (c *Client) ListTraces(ctx context.Context, p *ListTracesPayload) (res *Tra
 
 // RefreshStory calls the "refresh_story" endpoint of the "highbay" service.
 // RefreshStory may return the following errors:
-//   - "unprocessable" (type *goa.ServiceError): The project folder holds no go.mod (run init_project or create go.mod), a draft file Go cannot parse or that imports the project outside design/ (the message names the file and line), or the draft is a link or a file rather than a folder.
+//   - "unprocessable" (type *goa.ServiceError): The project folder holds no go.mod (run init_project or create go.mod), an authored Go design file under design/, services/*/design/, or diagram/ cannot be parsed or imports a project package outside those design directories (the message names the file and line), a docs/design/ or diagram/layout.json entry is invalid, or the draft is a link or a file rather than a folder.
 //   - "unavailable" (type *goa.ServiceError): The control plane is shutting down and is no longer starting Story refresh operations.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error

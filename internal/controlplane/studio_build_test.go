@@ -138,6 +138,19 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 		require.NoError(t, os.RemoveAll(filepath.Join(assign1.WorkingFolder, "services", "alpha", "cmd")))
 	}
 
+	// Failed CheckProject transitions alpha to needs_changes while keeping it assigned on slot 0.
+	afterBadBuild, err := cp.GetBuild(userCtx, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	afterBadStarted, ok := afterBadBuild.Build.AsStarted()
+	require.True(t, ok)
+	assert.Equal(t, "needs_changes", afterBadStarted.Slices[0].State)
+	assert.GreaterOrEqual(t, afterBadStarted.Slices[0].FindingCount, 1)
+	needsChangesAssign, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	require.NotNil(t, needsChangesAssign.ServiceKey)
+	assert.Equal(t, "alpha", *needsChangesAssign.ServiceKey)
+	assert.NotEmpty(t, needsChangesAssign.Findings)
+
 	// 2. Valid uncommitted edit in services/alpha/handler.go passes working-tree check
 	// without sealing SliceCommit yet.
 	alphaHandler := filepath.Join(assign1.WorkingFolder, "services", "alpha", "handler.go")
@@ -171,6 +184,25 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	require.NoError(t, os.WriteFile(betaHandler, []byte("package beta\n\nconst Ready = true\n"), 0o600))
 	productionBuildGit(t, assign2.WorkingFolder, "add", "services/beta/handler.go")
 	productionBuildGit(t, assign2.WorkingFolder, "commit", "-m", "Implement beta")
+
+	// A Git ref lock failure during candidate assembly leaves beta active and
+	// retryable rather than stranding allSlicesCheckedAt with empty AssembledCommit.
+	buildLockPath := strings.TrimSpace(productionBuildGit(
+		t, repo, "rev-parse", "--path-format=absolute", "--git-path", "refs/heads/"+testwriter.BuilderRole.Branch(1)+".lock",
+	))
+	require.NoError(t, os.MkdirAll(filepath.Dir(buildLockPath), 0o700))
+	require.NoError(t, os.WriteFile(buildLockPath, []byte("locked\n"), 0o600))
+	_, asmFailErr := cp.CheckProject(builderCtx)
+	require.ErrorContains(t, asmFailErr, "assemble Studio candidate after slice beta passed")
+	afterAsmFail, err := cp.GetBuild(userCtx, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	asmFailStarted, ok := afterAsmFail.Build.AsStarted()
+	require.True(t, ok)
+	assert.Equal(t, "active", asmFailStarted.Slices[1].State, "failed assembly must not persist checked slice without AssembledCommit")
+	asmFailAssign, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	assert.Nil(t, asmFailAssign.AssembledCommit)
+	require.NoError(t, os.Remove(buildLockPath))
 
 	sealedBeta, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)

@@ -283,7 +283,7 @@ var _ = Service("orders", func() {
 		ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: commit, ReportDigest: report.digest,
 	})
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "publish the binaries the run built, whose folder the run's Proof view shows, into the release folder that the promotion settings name, in a folder named after the commit, or remove the promotion settings")
+	assert.Contains(t, err.Error(), "publish the binaries the run built, whose folder the run's Verification Evidence shows, into the release folder that the promotion settings name, in a folder named after the commit, or remove the promotion settings")
 	assert.NotContains(t, err.Error(), "/")
 	assert.NotContains(t, err.Error(), release)
 }

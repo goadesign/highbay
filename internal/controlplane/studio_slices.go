@@ -36,11 +36,18 @@ func resolveBuilderSlot(saved buildFile, callerID string) (int, bool) {
 	return 0, false
 }
 
-// activeSliceIndexForSlot returns the index in saved.Slices currently active on
-// slot, or -1 when that worker slot has finished all queued work.
+// isWorkingSliceState reports whether state represents an assigned slice still
+// being implemented or repaired on a Builder worker slot ("active" or "needs_changes").
+func isWorkingSliceState(state string) bool {
+	return state == "active" || state == "needs_changes"
+}
+
+// activeSliceIndexForSlot returns the index in saved.Slices currently assigned
+// for work on slot ("active" or "needs_changes"), or -1 when that worker slot
+// has finished all queued work.
 func activeSliceIndexForSlot(saved buildFile, slot int) int {
 	for i := range saved.Slices {
-		if saved.Slices[i].State == "active" && saved.Slices[i].WorkerSlot == slot {
+		if isWorkingSliceState(saved.Slices[i].State) && saved.Slices[i].WorkerSlot == slot {
 			return i
 		}
 	}
@@ -157,10 +164,10 @@ func allSlicesCheckedAt(saved buildFile) bool {
 	return true
 }
 
-// allActiveSlicesRead reports whether every currently active slice has been read.
+// allActiveSlicesRead reports whether every currently assigned working slice has been read.
 func allActiveSlicesRead(saved buildFile) bool {
 	for _, sl := range saved.Slices {
-		if sl.State == "active" && !sl.Read {
+		if isWorkingSliceState(sl.State) && !sl.Read {
 			return false
 		}
 	}

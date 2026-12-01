@@ -626,6 +626,8 @@ func (c *ControlPlane) maybeReopenStudioSlicesForRepair(
 		sl.SliceCommit = ""
 		sl.TreeDigest = ""
 		sl.ProofDigest = ""
+		sl.FindingCount = 0
+		sl.Findings = nil
 		sl.PendingBaseGen = nil
 		sl.LastCheckPassed = nil
 		sl.LastCheckAt = nil

@@ -1192,9 +1192,9 @@ type ListTracesResponseBody struct {
 // "refresh_story" endpoint HTTP response body.
 type RefreshStoryResponseBody struct {
 	// Absolute path intended for the guide's draft, .highbay-draft in the project
-	// folder, whose go.mod, go.sum and design/ refresh_story reads. When state is
-	// none, this path does not mean the folder exists; refresh_story makes it when
-	// needed.
+	// folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and
+	// docs/design/ refresh_story reads. When state is none, this path does not
+	// mean the folder exists; refresh_story makes it when needed.
 	DraftFolder *string `form:"draft_folder,omitempty" json:"draft_folder,omitempty" xml:"draft_folder,omitempty"`
 	// Identifier of the owner's current Story refresh operation for the guide's
 	// draft; present when state is running, succeeded, or failed. Pass it as
@@ -1203,6 +1203,11 @@ type RefreshStoryResponseBody struct {
 	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
 	// Current operation state: none, running, succeeded, or failed.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// System evaluation outcome when state is succeeded or failed: succeeded when
+	// zero diagnostics remain, succeeded_with_diagnostics when non-fatal
+	// cross-layer diagnostics were reported in diagnostics, or failed when
+	// compilation failed.
+	EvalOutcome *string `form:"eval_outcome,omitempty" json:"eval_outcome,omitempty" xml:"eval_outcome,omitempty"`
 	// Canonical SHA-256 digest of the draft snapshot read when this refresh
 	// started; present when state is running, succeeded, or failed.
 	SnapshotDigest *string `form:"snapshot_digest,omitempty" json:"snapshot_digest,omitempty" xml:"snapshot_digest,omitempty"`
@@ -1210,6 +1215,10 @@ type RefreshStoryResponseBody struct {
 	// when the design declares no Stories or when state is none, running, or
 	// failed).
 	Stories []*StorySummaryItemResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
+	// Structured system design evaluation diagnostics (missing service docs,
+	// unresolved Story keys, missing C4 relationships, or compile errors) when
+	// reported; omitted when none exist.
+	Diagnostics []*StudioDesignDiagnosticItemResponseBody `form:"diagnostics,omitempty" json:"diagnostics,omitempty" xml:"diagnostics,omitempty"`
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string `form:"diagnostic,omitempty" json:"diagnostic,omitempty" xml:"diagnostic,omitempty"`
 	// Summary of the current Story refresh state and next action. After a dropped
@@ -1222,9 +1231,9 @@ type RefreshStoryResponseBody struct {
 // "get_story_refresh" endpoint HTTP response body.
 type GetStoryRefreshResponseBody struct {
 	// Absolute path intended for the guide's draft, .highbay-draft in the project
-	// folder, whose go.mod, go.sum and design/ refresh_story reads. When state is
-	// none, this path does not mean the folder exists; refresh_story makes it when
-	// needed.
+	// folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and
+	// docs/design/ refresh_story reads. When state is none, this path does not
+	// mean the folder exists; refresh_story makes it when needed.
 	DraftFolder *string `form:"draft_folder,omitempty" json:"draft_folder,omitempty" xml:"draft_folder,omitempty"`
 	// Identifier of the owner's current Story refresh operation for the guide's
 	// draft; present when state is running, succeeded, or failed. Pass it as
@@ -1233,6 +1242,11 @@ type GetStoryRefreshResponseBody struct {
 	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
 	// Current operation state: none, running, succeeded, or failed.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// System evaluation outcome when state is succeeded or failed: succeeded when
+	// zero diagnostics remain, succeeded_with_diagnostics when non-fatal
+	// cross-layer diagnostics were reported in diagnostics, or failed when
+	// compilation failed.
+	EvalOutcome *string `form:"eval_outcome,omitempty" json:"eval_outcome,omitempty" xml:"eval_outcome,omitempty"`
 	// Canonical SHA-256 digest of the draft snapshot read when this refresh
 	// started; present when state is running, succeeded, or failed.
 	SnapshotDigest *string `form:"snapshot_digest,omitempty" json:"snapshot_digest,omitempty" xml:"snapshot_digest,omitempty"`
@@ -1240,6 +1254,10 @@ type GetStoryRefreshResponseBody struct {
 	// when the design declares no Stories or when state is none, running, or
 	// failed).
 	Stories []*StorySummaryItemResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
+	// Structured system design evaluation diagnostics (missing service docs,
+	// unresolved Story keys, missing C4 relationships, or compile errors) when
+	// reported; omitted when none exist.
+	Diagnostics []*StudioDesignDiagnosticItemResponseBody `form:"diagnostics,omitempty" json:"diagnostics,omitempty" xml:"diagnostics,omitempty"`
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string `form:"diagnostic,omitempty" json:"diagnostic,omitempty" xml:"diagnostic,omitempty"`
 	// Summary of the current Story refresh state and next action. After a dropped
@@ -3709,6 +3727,24 @@ type CheckProjectWorkingFolderMissingResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// CheckProjectConflictResponseBody is the type of the "highbay" service
+// "check_project" endpoint HTTP response body for the "conflict" error.
+type CheckProjectConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // CheckProjectCopyOffBranchResponseBody is the type of the "highbay" service
 // "check_project" endpoint HTTP response body for the "copy_off_branch" error.
 type CheckProjectCopyOffBranchResponseBody struct {
@@ -3866,6 +3902,24 @@ type UpdateDependenciesAssignmentUnreadResponseBody struct {
 // "highbay" service "update_dependencies" endpoint HTTP response body for the
 // "working_folder_missing" error.
 type UpdateDependenciesWorkingFolderMissingResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// UpdateDependenciesConflictResponseBody is the type of the "highbay" service
+// "update_dependencies" endpoint HTTP response body for the "conflict" error.
+type UpdateDependenciesConflictResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -6666,7 +6720,8 @@ type StoryQuestionItemResponseBody struct {
 type SkepticFindingItemResponseBody struct {
 	// Server-assigned stable finding identifier (for example finding_01).
 	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Key of the targeted Flow, Step, Area, Container, or Relationship.
+	// Key of the targeted Flow, Step, Decision, Area, Service, Container,
+	// Relationship, Stream, or Pool.
 	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
 	// needs_decision or model_reviewed.
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
@@ -6786,11 +6841,11 @@ type ProposedRevisionItemResponseBody struct {
 	// its draft_option; they then appear in that revision's draft_answers. Never
 	// part of request_revision.
 	PendingAnswers map[string]string `form:"pending_answers,omitempty" json:"pending_answers,omitempty" xml:"pending_answers,omitempty"`
-	// Paths of the design/*.go files that differ between the design source the
-	// confirmed revision was made from and the one this revision was made from
-	// (added, removed or changed), in path order; empty when both were made from
-	// the same design files. Adopting the revision binds it to its own design
-	// source.
+	// Paths of the authored design files (design/, services/*/design/, diagram/,
+	// and docs/design/) that differ between the design source the confirmed
+	// revision was made from and the one this revision was made from (added,
+	// removed or changed), in path order; empty when both were made from the same
+	// design files. Adopting the revision binds it to its own design source.
 	ChangedDesignFiles []string `form:"changed_design_files,omitempty" json:"changed_design_files,omitempty" xml:"changed_design_files,omitempty"`
 }
 
@@ -7126,10 +7181,29 @@ type TraceSpanResponseBody struct {
 	Shortened *bool `form:"shortened,omitempty" json:"shortened,omitempty" xml:"shortened,omitempty"`
 }
 
+// StudioDesignDiagnosticItemResponseBody is used to define fields on response
+// body types.
+type StudioDesignDiagnosticItemResponseBody struct {
+	// Diagnostic category.
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Repository-relative file path when known.
+	File *string `form:"file,omitempty" json:"file,omitempty" xml:"file,omitempty"`
+	// 1-based line number when known.
+	Line *int `form:"line,omitempty" json:"line,omitempty" xml:"line,omitempty"`
+	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
+	// flow-scoped binding.
+	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
+	// Referenced service, edge, decision, or @symbol key.
+	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
+	// Plain-English explanation and fix guidance.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // DraftCorrectionResponseBody is used to define fields on response body types.
 type DraftCorrectionResponseBody struct {
-	// Path relative to the folder that folder names, such as design/types.go or
-	// go.mod.
+	// Path relative to the folder that folder names, such as design/types.go,
+	// services/orders/design/design.go, diagram/model/model.go,
+	// docs/design/orders.md, or go.mod.
 	Path *string `form:"path,omitempty" json:"path,omitempty" xml:"path,omitempty"`
 	// Which folder holds the file to correct: draft_folder is the guide's draft,
 	// at the result's draft_folder; project_folder is the user's project folder,
@@ -7744,24 +7818,6 @@ type RunApprovalAvailableResponseBody struct {
 type RunApprovalBlockedResponseBody struct {
 	// Owner's safe explanation and enabling step.
 	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
-}
-
-// StudioDesignDiagnosticItemResponseBody is used to define fields on response
-// body types.
-type StudioDesignDiagnosticItemResponseBody struct {
-	// Diagnostic category.
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
-	// Repository-relative file path when known.
-	File *string `form:"file,omitempty" json:"file,omitempty" xml:"file,omitempty"`
-	// 1-based line number when known.
-	Line *int `form:"line,omitempty" json:"line,omitempty" xml:"line,omitempty"`
-	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
-	// flow-scoped binding.
-	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
-	// Referenced service, edge, decision, or @symbol key.
-	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
-	// Plain-English explanation and fix guidance.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
 // StudioAreaItemResponseBody is used to define fields on response body types.
@@ -8473,7 +8529,8 @@ type TestCoverageStatementRequestBody struct {
 // SkepticFindingInputRequestBody is used to define fields on request body
 // types.
 type SkepticFindingInputRequestBody struct {
-	// Key of the Flow, Step, Area, Container, or Relationship examined.
+	// Key of the Flow, Step, Decision, Area, Service, Container, Relationship,
+	// Stream, or Pool examined.
 	TargetKey string `form:"target_key" json:"target_key" xml:"target_key"`
 	// Finding classification: needs_decision requires a Decision resolution or
 	// explicit user dismissal before Agreement; model_reviewed records an examined
@@ -15479,6 +15536,21 @@ func NewCheckProjectWorkingFolderMissing(body *CheckProjectWorkingFolderMissingR
 	return v
 }
 
+// NewCheckProjectConflict builds a highbay service check_project endpoint
+// conflict error.
+func NewCheckProjectConflict(body *CheckProjectConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewCheckProjectCopyOffBranch builds a highbay service check_project endpoint
 // copy_off_branch error.
 func NewCheckProjectCopyOffBranch(body *CheckProjectCopyOffBranchResponseBody) *highbay.CopyOffBranch {
@@ -15621,6 +15693,21 @@ func NewUpdateDependenciesAssignmentUnread(body *UpdateDependenciesAssignmentUnr
 // NewUpdateDependenciesWorkingFolderMissing builds a highbay service
 // update_dependencies endpoint working_folder_missing error.
 func NewUpdateDependenciesWorkingFolderMissing(body *UpdateDependenciesWorkingFolderMissingResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewUpdateDependenciesConflict builds a highbay service update_dependencies
+// endpoint conflict error.
+func NewUpdateDependenciesConflict(body *UpdateDependenciesConflictResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -15841,6 +15928,7 @@ func NewRefreshStoryStoryRefreshResultOK(body *RefreshStoryResponseBody) *highba
 		DraftFolder:    *body.DraftFolder,
 		OpID:           body.OpID,
 		State:          *body.State,
+		EvalOutcome:    body.EvalOutcome,
 		SnapshotDigest: body.SnapshotDigest,
 		Diagnostic:     body.Diagnostic,
 		Message:        *body.Message,
@@ -15852,6 +15940,16 @@ func NewRefreshStoryStoryRefreshResultOK(body *RefreshStoryResponseBody) *highba
 			continue
 		}
 		v.Stories[i] = unmarshalStorySummaryItemResponseBodyToHighbayStorySummaryItem(val)
+	}
+	if body.Diagnostics != nil {
+		v.Diagnostics = make([]*highbay.StudioDesignDiagnosticItem, len(body.Diagnostics))
+		for i, val := range body.Diagnostics {
+			if val == nil {
+				v.Diagnostics[i] = nil
+				continue
+			}
+			v.Diagnostics[i] = unmarshalStudioDesignDiagnosticItemResponseBodyToHighbayStudioDesignDiagnosticItem(val)
+		}
 	}
 
 	return v
@@ -15909,6 +16007,7 @@ func NewGetStoryRefreshResultOK(body *GetStoryRefreshResponseBody) *highbay.Stor
 		DraftFolder:    *body.DraftFolder,
 		OpID:           body.OpID,
 		State:          *body.State,
+		EvalOutcome:    body.EvalOutcome,
 		SnapshotDigest: body.SnapshotDigest,
 		Diagnostic:     body.Diagnostic,
 		Message:        *body.Message,
@@ -15920,6 +16019,16 @@ func NewGetStoryRefreshResultOK(body *GetStoryRefreshResponseBody) *highbay.Stor
 			continue
 		}
 		v.Stories[i] = unmarshalStorySummaryItemResponseBodyToHighbayStorySummaryItem(val)
+	}
+	if body.Diagnostics != nil {
+		v.Diagnostics = make([]*highbay.StudioDesignDiagnosticItem, len(body.Diagnostics))
+		for i, val := range body.Diagnostics {
+			if val == nil {
+				v.Diagnostics[i] = nil
+				continue
+			}
+			v.Diagnostics[i] = unmarshalStudioDesignDiagnosticItemResponseBodyToHighbayStudioDesignDiagnosticItem(val)
+		}
 	}
 
 	return v
@@ -20005,9 +20114,21 @@ func ValidateRefreshStoryResponseBody(body *RefreshStoryResponseBody) (err error
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"none", "running", "succeeded", "failed"}))
 		}
 	}
+	if body.EvalOutcome != nil {
+		if !(*body.EvalOutcome == "succeeded" || *body.EvalOutcome == "succeeded_with_diagnostics" || *body.EvalOutcome == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.eval_outcome", *body.EvalOutcome, []any{"succeeded", "succeeded_with_diagnostics", "failed"}))
+		}
+	}
 	for _, e := range body.Stories {
 		if e != nil {
 			if err2 := validateStorySummaryItemResponseBody(e, "body.stories[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Diagnostics {
+		if e != nil {
+			if err2 := validateStudioDesignDiagnosticItemResponseBody(e, "body.diagnostics[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -20035,9 +20156,21 @@ func ValidateGetStoryRefreshResponseBody(body *GetStoryRefreshResponseBody) (err
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"none", "running", "succeeded", "failed"}))
 		}
 	}
+	if body.EvalOutcome != nil {
+		if !(*body.EvalOutcome == "succeeded" || *body.EvalOutcome == "succeeded_with_diagnostics" || *body.EvalOutcome == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.eval_outcome", *body.EvalOutcome, []any{"succeeded", "succeeded_with_diagnostics", "failed"}))
+		}
+	}
 	for _, e := range body.Stories {
 		if e != nil {
 			if err2 := validateStorySummaryItemResponseBody(e, "body.stories[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Diagnostics {
+		if e != nil {
+			if err2 := validateStudioDesignDiagnosticItemResponseBody(e, "body.diagnostics[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -23623,6 +23756,30 @@ func ValidateCheckProjectWorkingFolderMissingResponseBody(body *CheckProjectWork
 	return
 }
 
+// ValidateCheckProjectConflictResponseBody runs the validations defined on
+// CheckProjectConflictResponseBody
+func ValidateCheckProjectConflictResponseBody(body *CheckProjectConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateCheckProjectCopyOffBranchResponseBody runs the validations defined
 // on CheckProjectCopyOffBranchResponseBody
 func ValidateCheckProjectCopyOffBranchResponseBody(body *CheckProjectCopyOffBranchResponseBody) (err error) {
@@ -23828,6 +23985,30 @@ func ValidateUpdateDependenciesAssignmentUnreadResponseBody(body *UpdateDependen
 // ValidateUpdateDependenciesWorkingFolderMissingResponseBody runs the
 // validations defined on UpdateDependenciesWorkingFolderMissingResponseBody
 func ValidateUpdateDependenciesWorkingFolderMissingResponseBody(body *UpdateDependenciesWorkingFolderMissingResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateUpdateDependenciesConflictResponseBody runs the validations defined
+// on UpdateDependenciesConflictResponseBody
+func ValidateUpdateDependenciesConflictResponseBody(body *UpdateDependenciesConflictResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -29199,6 +29380,71 @@ func validateTraceSpanResponseBody(body *TraceSpanResponseBody, path string) (er
 	return
 }
 
+// ValidateStudioDesignDiagnosticItemResponseBody runs the validations defined
+// on StudioDesignDiagnosticItem
+func ValidateStudioDesignDiagnosticItemResponseBody(body *StudioDesignDiagnosticItemResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Code != nil {
+		if !(*body.Code == "compile_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
+		}
+	}
+	if body.Line != nil {
+		if *body.Line < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.line", *body.Line, 1, true))
+		}
+	}
+	if body.FlowKey != nil {
+		if utf8.RuneCountInString(*body.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *body.FlowKey, utf8.RuneCountInString(*body.FlowKey), 1, true))
+		}
+	}
+	if body.Message != nil {
+		if utf8.RuneCountInString(*body.Message) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.message", *body.Message, utf8.RuneCountInString(*body.Message), 1, true))
+		}
+	}
+	return
+}
+
+// validateStudioDesignDiagnosticItemResponseBody checks
+// StudioDesignDiagnosticItem and reports errors using the path supplied by its
+// caller
+func validateStudioDesignDiagnosticItemResponseBody(body *StudioDesignDiagnosticItemResponseBody, path string) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", path))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", path))
+	}
+	if body.Code != nil {
+		if !(*body.Code == "compile_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".code", *body.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
+		}
+	}
+	if body.Line != nil {
+		if *body.Line < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".line", *body.Line, 1, true))
+		}
+	}
+	if body.FlowKey != nil {
+		if utf8.RuneCountInString(*body.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".flow_key", *body.FlowKey, utf8.RuneCountInString(*body.FlowKey), 1, true))
+		}
+	}
+	if body.Message != nil {
+		if utf8.RuneCountInString(*body.Message) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".message", *body.Message, utf8.RuneCountInString(*body.Message), 1, true))
+		}
+	}
+	return
+}
+
 // ValidateDraftCorrectionResponseBody runs the validations defined on
 // DraftCorrection
 func ValidateDraftCorrectionResponseBody(body *DraftCorrectionResponseBody) (err error) {
@@ -31532,71 +31778,6 @@ func validateRunApprovalBlockedResponseBody(body *RunApprovalBlockedResponseBody
 	if body.Reason != nil {
 		if utf8.RuneCountInString(*body.Reason) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1, true))
-		}
-	}
-	return
-}
-
-// ValidateStudioDesignDiagnosticItemResponseBody runs the validations defined
-// on StudioDesignDiagnosticItem
-func ValidateStudioDesignDiagnosticItemResponseBody(body *StudioDesignDiagnosticItemResponseBody) (err error) {
-	if body.Code == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Code != nil {
-		if !(*body.Code == "compile_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
-		}
-	}
-	if body.Line != nil {
-		if *body.Line < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.line", *body.Line, 1, true))
-		}
-	}
-	if body.FlowKey != nil {
-		if utf8.RuneCountInString(*body.FlowKey) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *body.FlowKey, utf8.RuneCountInString(*body.FlowKey), 1, true))
-		}
-	}
-	if body.Message != nil {
-		if utf8.RuneCountInString(*body.Message) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.message", *body.Message, utf8.RuneCountInString(*body.Message), 1, true))
-		}
-	}
-	return
-}
-
-// validateStudioDesignDiagnosticItemResponseBody checks
-// StudioDesignDiagnosticItem and reports errors using the path supplied by its
-// caller
-func validateStudioDesignDiagnosticItemResponseBody(body *StudioDesignDiagnosticItemResponseBody, path string) (err error) {
-	if body.Code == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("code", path))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", path))
-	}
-	if body.Code != nil {
-		if !(*body.Code == "compile_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".code", *body.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
-		}
-	}
-	if body.Line != nil {
-		if *body.Line < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".line", *body.Line, 1, true))
-		}
-	}
-	if body.FlowKey != nil {
-		if utf8.RuneCountInString(*body.FlowKey) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".flow_key", *body.FlowKey, utf8.RuneCountInString(*body.FlowKey), 1, true))
-		}
-	}
-	if body.Message != nil {
-		if utf8.RuneCountInString(*body.Message) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".message", *body.Message, utf8.RuneCountInString(*body.Message), 1, true))
 		}
 	}
 	return

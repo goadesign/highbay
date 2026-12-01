@@ -580,7 +580,7 @@ func buildTeamOutcome(team *genhighbay.ProjectTeam, err error) genhighbay.Team {
 	if errors.As(err, &policy) {
 		return genhighbay.NewTeamUnavailable(&genhighbay.BuildTeamUnavailable{
 			Step: genhighbay.BuildStartStep(policy.Step(
-				"then use Team → Start workers on the views page to start the team agents for this saved build.",
+				"then choose Start the agents on the views page to start the team agents for this saved build.",
 			)),
 		})
 	}
@@ -595,11 +595,11 @@ func buildTeamOutcome(team *genhighbay.ProjectTeam, err error) genhighbay.Team {
 }
 
 // buildTeamStep is a saved build's step for one team failure cause: what
-// could not be used, its repair, and then Team → Start workers on the views
+// could not be used, its repair, and then Start the agents on the views
 // page, which starts the team for the saved build without building again. An unknown cause, including
 // none, asks for that retry alone. Each step fits BuildStartStep.
 func buildTeamStep(cause string) string {
-	const retry = "then use Team → Start workers on the views page to start the team agents for this saved build."
+	const retry = "then choose Start the agents on the views page to start the team agents for this saved build."
 	switch cause {
 	case "stopping":
 		return "The project server is stopping. Run highbay in the project folder, or ask your coding agent to open Highbay views; " +
@@ -617,7 +617,7 @@ func buildTeamStep(cause string) string {
 		return "A team role's working folder could not be read. Make sure this account can open " +
 			"the project folder and its build working folders, " + retry
 	}
-	return "The project team could not be prepared. Use Team → Start workers on the views page to start the team agents for this saved build."
+	return "The project team could not be prepared. Choose Start the agents on the views page to start the team agents for this saved build."
 }
 
 // checkProjectTip returns errQueueTurnChanged when the project's HEAD is no

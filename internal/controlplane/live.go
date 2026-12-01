@@ -215,7 +215,7 @@ const (
 	// enabling step is start_live_target.
 	msgNoLiveTarget = "No live target is running, so nothing changed. Call start_live_target with change_id from list_builder_assignments and a candidate commit first; draft_override then sends prompt text to that target."
 	// msgLiveModelRequired names the user's step before written tests can run.
-	msgLiveModelRequired = "No model is chosen for a written-tests live target. Ask the user to choose a model under Live target on the views page, then call start_live_target again."
+	msgLiveModelRequired = "No model is chosen for a written-tests live target. Ask the user to choose a model under Try Live on the views page, then call start_live_target again."
 	// msgLiveEnded records only confirmed facts; process output cannot establish a cause.
 	msgLiveEnded = "The live connection ended unexpectedly; the exact cause is unavailable. The builder can check the program's startup and start a live target again from a corrected commit."
 )

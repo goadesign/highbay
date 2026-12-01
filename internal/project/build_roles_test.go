@@ -311,6 +311,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"never edit the project folder or copy design files between it and the draft",
 			"when one is in the project folder, tell the user what to correct there and wait",
 			"run the same formatter in the draft, refresh and revise",
+			"pass an empty analysis.ambiguities list ([]) on propose_change and revise_change",
 		}},
 		{"skeptic", []string{
 			"You are the independent read-only Skeptic reviewing evaluated 4-layer System Studio revisions",

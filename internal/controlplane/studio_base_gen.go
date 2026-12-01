@@ -82,7 +82,7 @@ func applyCommittedBaseGeneration(
 				sl.BaseGeneration = nextGen
 				sl.PendingBaseGen = nil
 			}
-		case "active":
+		case "active", "needs_changes":
 			if rebasedCallerSlot >= 0 && sl.WorkerSlot == rebasedCallerSlot {
 				sl.BaseGeneration = nextGen
 				sl.PendingBaseGen = nil
@@ -137,7 +137,7 @@ func applyCommittedBaseGeneration(
 func assignIdleBuilderSlotsToQueuedSlices(saved *buildFile) {
 	busySlots := make(map[int]bool, len(saved.WorkerSlots))
 	for _, sl := range saved.Slices {
-		if sl.State == "active" && sl.WorkerSlot >= 0 {
+		if isWorkingSliceState(sl.State) && sl.WorkerSlot >= 0 {
 			busySlots[sl.WorkerSlot] = true
 		}
 	}
@@ -147,7 +147,11 @@ func assignIdleBuilderSlotsToQueuedSlices(saved *buildFile) {
 		}
 		for i := range saved.Slices {
 			if saved.Slices[i].State == "queued" {
-				saved.Slices[i].State = "active"
+				if saved.Slices[i].FindingCount > 0 && len(saved.Slices[i].Findings) > 0 {
+					saved.Slices[i].State = "needs_changes"
+				} else {
+					saved.Slices[i].State = "active"
+				}
 				saved.Slices[i].WorkerSlot = ws.Slot
 				saved.Slices[i].WorkerHandle = ws.Handle
 				if saved.Slices[i].PendingBaseGen == nil {

@@ -576,9 +576,9 @@ type (
 	// GetStoryRefreshResult defines the JSON result for the highbay.get_story_refresh tool.
 	GetStoryRefreshResult = struct {
 		// Absolute path intended for the guide's draft, .highbay-draft in the project
-		// folder, whose go.mod, go.sum and design/ refresh_story reads. When state is
-		// none, this path does not mean the folder exists; refresh_story makes it when
-		// needed.
+		// folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and
+		// docs/design/ refresh_story reads. When state is none, this path does not
+		// mean the folder exists; refresh_story makes it when needed.
 		DraftFolder string
 		// Identifier of the owner's current Story refresh operation for the guide's
 		// draft; present when state is running, succeeded, or failed. Pass it as
@@ -587,6 +587,11 @@ type (
 		OpID *string
 		// Current operation state: none, running, succeeded, or failed.
 		State string
+		// System evaluation outcome when state is succeeded or failed: succeeded when
+		// zero diagnostics remain, succeeded_with_diagnostics when non-fatal
+		// cross-layer diagnostics were reported in diagnostics, or failed when
+		// compilation failed.
+		EvalOutcome *string
 		// Canonical SHA-256 digest of the draft snapshot read when this refresh
 		// started; present when state is running, succeeded, or failed.
 		SnapshotDigest *string
@@ -594,6 +599,10 @@ type (
 		// when the design declares no Stories or when state is none, running, or
 		// failed).
 		Stories []*StorySummaryItem
+		// Structured system design evaluation diagnostics (missing service docs,
+		// unresolved Story keys, missing C4 relationships, or compile errors) when
+		// reported; omitted when none exist.
+		Diagnostics []*StudioDesignDiagnosticItem
 		// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 		Diagnostic *string
 		// Summary of the current Story refresh state and next action. After a dropped
@@ -1056,9 +1065,9 @@ type (
 	// RefreshStoryResult defines the JSON result for the highbay.refresh_story tool.
 	RefreshStoryResult = struct {
 		// Absolute path intended for the guide's draft, .highbay-draft in the project
-		// folder, whose go.mod, go.sum and design/ refresh_story reads. When state is
-		// none, this path does not mean the folder exists; refresh_story makes it when
-		// needed.
+		// folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and
+		// docs/design/ refresh_story reads. When state is none, this path does not
+		// mean the folder exists; refresh_story makes it when needed.
 		DraftFolder string
 		// Identifier of the owner's current Story refresh operation for the guide's
 		// draft; present when state is running, succeeded, or failed. Pass it as
@@ -1067,6 +1076,11 @@ type (
 		OpID *string
 		// Current operation state: none, running, succeeded, or failed.
 		State string
+		// System evaluation outcome when state is succeeded or failed: succeeded when
+		// zero diagnostics remain, succeeded_with_diagnostics when non-fatal
+		// cross-layer diagnostics were reported in diagnostics, or failed when
+		// compilation failed.
+		EvalOutcome *string
 		// Canonical SHA-256 digest of the draft snapshot read when this refresh
 		// started; present when state is running, succeeded, or failed.
 		SnapshotDigest *string
@@ -1074,6 +1088,10 @@ type (
 		// when the design declares no Stories or when state is none, running, or
 		// failed).
 		Stories []*StorySummaryItem
+		// Structured system design evaluation diagnostics (missing service docs,
+		// unresolved Story keys, missing C4 relationships, or compile errors) when
+		// reported; omitted when none exist.
+		Diagnostics []*StudioDesignDiagnosticItem
 		// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 		Diagnostic *string
 		// Summary of the current Story refresh state and next action. After a dropped
@@ -1823,8 +1841,9 @@ type (
 	}
 	// DraftCorrection is a nested type used by the generated JSON contract.
 	DraftCorrection = struct {
-		// Path relative to the folder that folder names, such as design/types.go or
-		// go.mod.
+		// Path relative to the folder that folder names, such as design/types.go,
+		// services/orders/design/design.go, diagram/model/model.go,
+		// docs/design/orders.md, or go.mod.
 		Path string
 		// Which folder holds the file to correct: draft_folder is the guide's draft,
 		// at the result's draft_folder; project_folder is the user's project folder,
@@ -1980,11 +1999,11 @@ type (
 		// its draft_option; they then appear in that revision's draft_answers. Never
 		// part of request_revision.
 		PendingAnswers map[string]string
-		// Paths of the design/*.go files that differ between the design source the
-		// confirmed revision was made from and the one this revision was made from
-		// (added, removed or changed), in path order; empty when both were made from
-		// the same design files. Adopting the revision binds it to its own design
-		// source.
+		// Paths of the authored design files (design/, services/*/design/, diagram/,
+		// and docs/design/) that differ between the design source the confirmed
+		// revision was made from and the one this revision was made from (added,
+		// removed or changed), in path order; empty when both were made from the same
+		// design files. Adopting the revision binds it to its own design source.
 		ChangedDesignFiles []string
 	}
 	// QueuedBuildItem is a nested type used by the generated JSON contract.
@@ -2078,7 +2097,8 @@ type (
 	}
 	// SkepticFindingInput is a nested type used by the generated JSON contract.
 	SkepticFindingInput = struct {
-		// Key of the Flow, Step, Area, Container, or Relationship examined.
+		// Key of the Flow, Step, Decision, Area, Service, Container, Relationship,
+		// Stream, or Pool examined.
 		TargetKey string
 		// Finding classification: needs_decision requires a Decision resolution or
 		// explicit user dismissal before Agreement; model_reviewed records an examined
@@ -2094,7 +2114,8 @@ type (
 	SkepticFindingItem = struct {
 		// Server-assigned stable finding identifier (for example finding_01).
 		ID string
-		// Key of the targeted Flow, Step, Area, Container, or Relationship.
+		// Key of the targeted Flow, Step, Decision, Area, Service, Container,
+		// Relationship, Stream, or Pool.
 		TargetKey string
 		// needs_decision or model_reviewed.
 		Status string

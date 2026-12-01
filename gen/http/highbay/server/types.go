@@ -1192,9 +1192,9 @@ type ListTracesResponseBody struct {
 // "refresh_story" endpoint HTTP response body.
 type RefreshStoryResponseBody struct {
 	// Absolute path intended for the guide's draft, .highbay-draft in the project
-	// folder, whose go.mod, go.sum and design/ refresh_story reads. When state is
-	// none, this path does not mean the folder exists; refresh_story makes it when
-	// needed.
+	// folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and
+	// docs/design/ refresh_story reads. When state is none, this path does not
+	// mean the folder exists; refresh_story makes it when needed.
 	DraftFolder string `form:"draft_folder" json:"draft_folder" xml:"draft_folder"`
 	// Identifier of the owner's current Story refresh operation for the guide's
 	// draft; present when state is running, succeeded, or failed. Pass it as
@@ -1203,6 +1203,11 @@ type RefreshStoryResponseBody struct {
 	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
 	// Current operation state: none, running, succeeded, or failed.
 	State string `form:"state" json:"state" xml:"state"`
+	// System evaluation outcome when state is succeeded or failed: succeeded when
+	// zero diagnostics remain, succeeded_with_diagnostics when non-fatal
+	// cross-layer diagnostics were reported in diagnostics, or failed when
+	// compilation failed.
+	EvalOutcome *string `form:"eval_outcome,omitempty" json:"eval_outcome,omitempty" xml:"eval_outcome,omitempty"`
 	// Canonical SHA-256 digest of the draft snapshot read when this refresh
 	// started; present when state is running, succeeded, or failed.
 	SnapshotDigest *string `form:"snapshot_digest,omitempty" json:"snapshot_digest,omitempty" xml:"snapshot_digest,omitempty"`
@@ -1210,6 +1215,10 @@ type RefreshStoryResponseBody struct {
 	// when the design declares no Stories or when state is none, running, or
 	// failed).
 	Stories []*StorySummaryItemResponseBody `form:"stories" json:"stories" xml:"stories"`
+	// Structured system design evaluation diagnostics (missing service docs,
+	// unresolved Story keys, missing C4 relationships, or compile errors) when
+	// reported; omitted when none exist.
+	Diagnostics []*StudioDesignDiagnosticItemResponseBody `form:"diagnostics,omitempty" json:"diagnostics,omitempty" xml:"diagnostics,omitempty"`
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string `form:"diagnostic,omitempty" json:"diagnostic,omitempty" xml:"diagnostic,omitempty"`
 	// Summary of the current Story refresh state and next action. After a dropped
@@ -1222,9 +1231,9 @@ type RefreshStoryResponseBody struct {
 // "get_story_refresh" endpoint HTTP response body.
 type GetStoryRefreshResponseBody struct {
 	// Absolute path intended for the guide's draft, .highbay-draft in the project
-	// folder, whose go.mod, go.sum and design/ refresh_story reads. When state is
-	// none, this path does not mean the folder exists; refresh_story makes it when
-	// needed.
+	// folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and
+	// docs/design/ refresh_story reads. When state is none, this path does not
+	// mean the folder exists; refresh_story makes it when needed.
 	DraftFolder string `form:"draft_folder" json:"draft_folder" xml:"draft_folder"`
 	// Identifier of the owner's current Story refresh operation for the guide's
 	// draft; present when state is running, succeeded, or failed. Pass it as
@@ -1233,6 +1242,11 @@ type GetStoryRefreshResponseBody struct {
 	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
 	// Current operation state: none, running, succeeded, or failed.
 	State string `form:"state" json:"state" xml:"state"`
+	// System evaluation outcome when state is succeeded or failed: succeeded when
+	// zero diagnostics remain, succeeded_with_diagnostics when non-fatal
+	// cross-layer diagnostics were reported in diagnostics, or failed when
+	// compilation failed.
+	EvalOutcome *string `form:"eval_outcome,omitempty" json:"eval_outcome,omitempty" xml:"eval_outcome,omitempty"`
 	// Canonical SHA-256 digest of the draft snapshot read when this refresh
 	// started; present when state is running, succeeded, or failed.
 	SnapshotDigest *string `form:"snapshot_digest,omitempty" json:"snapshot_digest,omitempty" xml:"snapshot_digest,omitempty"`
@@ -1240,6 +1254,10 @@ type GetStoryRefreshResponseBody struct {
 	// when the design declares no Stories or when state is none, running, or
 	// failed).
 	Stories []*StorySummaryItemResponseBody `form:"stories" json:"stories" xml:"stories"`
+	// Structured system design evaluation diagnostics (missing service docs,
+	// unresolved Story keys, missing C4 relationships, or compile errors) when
+	// reported; omitted when none exist.
+	Diagnostics []*StudioDesignDiagnosticItemResponseBody `form:"diagnostics,omitempty" json:"diagnostics,omitempty" xml:"diagnostics,omitempty"`
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string `form:"diagnostic,omitempty" json:"diagnostic,omitempty" xml:"diagnostic,omitempty"`
 	// Summary of the current Story refresh state and next action. After a dropped
@@ -3709,6 +3727,24 @@ type CheckProjectWorkingFolderMissingResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// CheckProjectConflictResponseBody is the type of the "highbay" service
+// "check_project" endpoint HTTP response body for the "conflict" error.
+type CheckProjectConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // CheckProjectCopyOffBranchResponseBody is the type of the "highbay" service
 // "check_project" endpoint HTTP response body for the "copy_off_branch" error.
 type CheckProjectCopyOffBranchResponseBody struct {
@@ -3866,6 +3902,24 @@ type UpdateDependenciesAssignmentUnreadResponseBody struct {
 // "highbay" service "update_dependencies" endpoint HTTP response body for the
 // "working_folder_missing" error.
 type UpdateDependenciesWorkingFolderMissingResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// UpdateDependenciesConflictResponseBody is the type of the "highbay" service
+// "update_dependencies" endpoint HTTP response body for the "conflict" error.
+type UpdateDependenciesConflictResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -6666,7 +6720,8 @@ type StoryQuestionItemResponseBody struct {
 type SkepticFindingItemResponseBody struct {
 	// Server-assigned stable finding identifier (for example finding_01).
 	ID string `form:"id" json:"id" xml:"id"`
-	// Key of the targeted Flow, Step, Area, Container, or Relationship.
+	// Key of the targeted Flow, Step, Decision, Area, Service, Container,
+	// Relationship, Stream, or Pool.
 	TargetKey string `form:"target_key" json:"target_key" xml:"target_key"`
 	// needs_decision or model_reviewed.
 	Status string `form:"status" json:"status" xml:"status"`
@@ -6786,11 +6841,11 @@ type ProposedRevisionItemResponseBody struct {
 	// its draft_option; they then appear in that revision's draft_answers. Never
 	// part of request_revision.
 	PendingAnswers map[string]string `form:"pending_answers,omitempty" json:"pending_answers,omitempty" xml:"pending_answers,omitempty"`
-	// Paths of the design/*.go files that differ between the design source the
-	// confirmed revision was made from and the one this revision was made from
-	// (added, removed or changed), in path order; empty when both were made from
-	// the same design files. Adopting the revision binds it to its own design
-	// source.
+	// Paths of the authored design files (design/, services/*/design/, diagram/,
+	// and docs/design/) that differ between the design source the confirmed
+	// revision was made from and the one this revision was made from (added,
+	// removed or changed), in path order; empty when both were made from the same
+	// design files. Adopting the revision binds it to its own design source.
 	ChangedDesignFiles []string `form:"changed_design_files" json:"changed_design_files" xml:"changed_design_files"`
 }
 
@@ -7126,10 +7181,29 @@ type TraceSpanResponseBody struct {
 	Shortened bool `form:"shortened" json:"shortened" xml:"shortened"`
 }
 
+// StudioDesignDiagnosticItemResponseBody is used to define fields on response
+// body types.
+type StudioDesignDiagnosticItemResponseBody struct {
+	// Diagnostic category.
+	Code string `form:"code" json:"code" xml:"code"`
+	// Repository-relative file path when known.
+	File *string `form:"file,omitempty" json:"file,omitempty" xml:"file,omitempty"`
+	// 1-based line number when known.
+	Line *int `form:"line,omitempty" json:"line,omitempty" xml:"line,omitempty"`
+	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
+	// flow-scoped binding.
+	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
+	// Referenced service, edge, decision, or @symbol key.
+	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
+	// Plain-English explanation and fix guidance.
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // DraftCorrectionResponseBody is used to define fields on response body types.
 type DraftCorrectionResponseBody struct {
-	// Path relative to the folder that folder names, such as design/types.go or
-	// go.mod.
+	// Path relative to the folder that folder names, such as design/types.go,
+	// services/orders/design/design.go, diagram/model/model.go,
+	// docs/design/orders.md, or go.mod.
 	Path string `form:"path" json:"path" xml:"path"`
 	// Which folder holds the file to correct: draft_folder is the guide's draft,
 	// at the result's draft_folder; project_folder is the user's project folder,
@@ -7744,24 +7818,6 @@ type RunApprovalAvailableResponseBody struct {
 type RunApprovalBlockedResponseBody struct {
 	// Owner's safe explanation and enabling step.
 	Reason string `form:"reason" json:"reason" xml:"reason"`
-}
-
-// StudioDesignDiagnosticItemResponseBody is used to define fields on response
-// body types.
-type StudioDesignDiagnosticItemResponseBody struct {
-	// Diagnostic category.
-	Code string `form:"code" json:"code" xml:"code"`
-	// Repository-relative file path when known.
-	File *string `form:"file,omitempty" json:"file,omitempty" xml:"file,omitempty"`
-	// 1-based line number when known.
-	Line *int `form:"line,omitempty" json:"line,omitempty" xml:"line,omitempty"`
-	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
-	// flow-scoped binding.
-	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
-	// Referenced service, edge, decision, or @symbol key.
-	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
-	// Plain-English explanation and fix guidance.
-	Message string `form:"message" json:"message" xml:"message"`
 }
 
 // StudioAreaItemResponseBody is used to define fields on response body types.
@@ -8473,7 +8529,8 @@ type TestCoverageStatementRequestBody struct {
 // SkepticFindingInputRequestBody is used to define fields on request body
 // types.
 type SkepticFindingInputRequestBody struct {
-	// Key of the Flow, Step, Area, Container, or Relationship examined.
+	// Key of the Flow, Step, Decision, Area, Service, Container, Relationship,
+	// Stream, or Pool examined.
 	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
 	// Finding classification: needs_decision requires a Decision resolution or
 	// explicit user dismissal before Agreement; model_reviewed records an examined
@@ -13729,6 +13786,7 @@ func NewRefreshStoryResponseBody(res *highbay.StoryRefreshResult) *RefreshStoryR
 		DraftFolder:    res.DraftFolder,
 		OpID:           res.OpID,
 		State:          res.State,
+		EvalOutcome:    res.EvalOutcome,
 		SnapshotDigest: res.SnapshotDigest,
 		Diagnostic:     res.Diagnostic,
 		Message:        res.Message,
@@ -13744,6 +13802,16 @@ func NewRefreshStoryResponseBody(res *highbay.StoryRefreshResult) *RefreshStoryR
 		}
 	} else {
 		body.Stories = []*StorySummaryItemResponseBody{}
+	}
+	if res.Diagnostics != nil {
+		body.Diagnostics = make([]*StudioDesignDiagnosticItemResponseBody, len(res.Diagnostics))
+		for i, val := range res.Diagnostics {
+			if val == nil {
+				body.Diagnostics[i] = nil
+				continue
+			}
+			body.Diagnostics[i] = marshalHighbayStudioDesignDiagnosticItemToStudioDesignDiagnosticItemResponseBody(val)
+		}
 	}
 	return body
 }
@@ -13755,6 +13823,7 @@ func NewGetStoryRefreshResponseBody(res *highbay.StoryRefreshResult) *GetStoryRe
 		DraftFolder:    res.DraftFolder,
 		OpID:           res.OpID,
 		State:          res.State,
+		EvalOutcome:    res.EvalOutcome,
 		SnapshotDigest: res.SnapshotDigest,
 		Diagnostic:     res.Diagnostic,
 		Message:        res.Message,
@@ -13770,6 +13839,16 @@ func NewGetStoryRefreshResponseBody(res *highbay.StoryRefreshResult) *GetStoryRe
 		}
 	} else {
 		body.Stories = []*StorySummaryItemResponseBody{}
+	}
+	if res.Diagnostics != nil {
+		body.Diagnostics = make([]*StudioDesignDiagnosticItemResponseBody, len(res.Diagnostics))
+		for i, val := range res.Diagnostics {
+			if val == nil {
+				body.Diagnostics[i] = nil
+				continue
+			}
+			body.Diagnostics[i] = marshalHighbayStudioDesignDiagnosticItemToStudioDesignDiagnosticItemResponseBody(val)
+		}
 	}
 	return body
 }
@@ -16315,6 +16394,20 @@ func NewCheckProjectWorkingFolderMissingResponseBody(res *goa.ServiceError) *Che
 	return body
 }
 
+// NewCheckProjectConflictResponseBody builds the HTTP response body from the
+// result of the "check_project" endpoint of the "highbay" service.
+func NewCheckProjectConflictResponseBody(res *goa.ServiceError) *CheckProjectConflictResponseBody {
+	body := &CheckProjectConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewCheckProjectCopyOffBranchResponseBody builds the HTTP response body from
 // the result of the "check_project" endpoint of the "highbay" service.
 func NewCheckProjectCopyOffBranchResponseBody(res *highbay.CopyOffBranch) *CheckProjectCopyOffBranchResponseBody {
@@ -16442,6 +16535,20 @@ func NewUpdateDependenciesAssignmentUnreadResponseBody(res *goa.ServiceError) *U
 // "highbay" service.
 func NewUpdateDependenciesWorkingFolderMissingResponseBody(res *goa.ServiceError) *UpdateDependenciesWorkingFolderMissingResponseBody {
 	body := &UpdateDependenciesWorkingFolderMissingResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewUpdateDependenciesConflictResponseBody builds the HTTP response body from
+// the result of the "update_dependencies" endpoint of the "highbay" service.
+func NewUpdateDependenciesConflictResponseBody(res *goa.ServiceError) *UpdateDependenciesConflictResponseBody {
+	body := &UpdateDependenciesConflictResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
