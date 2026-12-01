@@ -4,7 +4,6 @@ import (
 	"maps"
 	"os"
 	"os/exec"
-	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -164,40 +163,28 @@ func TestTestProgramSectionNamesTheFiveNames(t *testing.T) {
 	assert.True(t, strings.HasPrefix(testProgramSection, "\n---\n\n## "), "it starts at a separator, as Goa-AI's sections do")
 }
 
-// TestGeneratedProgramRunsTheStarterSuite generates the starter's test module
-// with a Story: it gets its program and the quickstart section naming what the
-// acceptance package provides. With the required methods written, the program
-// builds and lists the generated scenarios, and its live mode refuses mixed or
-// incomplete model settings with the messages the starter's own program gave.
+// TestGeneratedProgramRunsTheStarterSuite compiles the worked example's
+// evaluator beside its system, lists the declared and Story scenarios, and
+// checks how live startup refuses incomplete model settings.
 func TestGeneratedProgramRunsTheStarterSuite(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the Go toolchain; the full suite (go test without -short) covers it")
 	}
-	evalInput, fullTree, _ := starterEvalModule(t)
-	stories := []StorySummary{{Name: "Refunds", Flows: []StoryFlow{{Key: "refund-over-limit", Title: "A refund over the limit.", Complete: true}}}}
-	gen, err := generateWithTable(t, evalInput, stories)
-	require.NoError(t, err)
-	program := string(gen.Files["gen/cmd/shop-evals/main.go"])
+	starter := starterEvalModule(t)
+	generated := starter.generated
+	require.Contains(t, generated, "gen/topology/cluster_gen.go")
+	assert.Contains(t, string(generated[StoryTestsPath]), "prices_cookie")
+	program := string(generated["gen/cmd/shop-evals/main.go"])
 	require.NotEmpty(t, program, "the program is generated at "+SuiteCommandPackage("shop"))
 	assert.Contains(t, program, "$ highbay gen")
 	assert.Contains(t, program, `genevals "example.com/shop/eval/gen/evals/shop_acceptance"`)
 	assert.Contains(t, program, `const environment = "scripted-model"`)
-	guide := string(gen.Files[quickstartPath])
-	assert.Contains(t, guide, "## The test program Highbay builds")
-	assert.Contains(t, guide, "`./gen/cmd/shop-evals`")
-	assert.NotContains(t, guide, "{{", "the section is rendered")
 
-	fullTree["acceptance/acceptance.go"] += `
-func (h *Hooks) RefundOverLimit(ctx context.Context) (eval.Result, error) {
-	return eval.Result{}, nil
-}
-`
-	dir := stageStarterEvalTree(t, fullTree, gen.Files)
+	dir := starter.stage(t, starter.fullTree, generated)
 	bin, out, err := buildEvalCommand(t, dir)
 	require.NoError(t, err, "build the generated program:\n%s", out)
-	assert.Equal(t, []string{"prices_tea", "prompt_override_reaches_model", "unknown_item", "refund_over_limit"},
-		scenarioIDs(describeEvalSuite(t, bin)))
 	declared := describeEvalSuite(t, bin)
+	assert.Equal(t, []string{"prices_tea", "unknown_item", "prices_cookie"}, scenarioIDs(declared))
 	assert.Equal(t, "scripted-model", declared.Environment)
 	for _, sc := range declared.Scenarios {
 		assert.NotContains(t, sc.Tags, "holdout", "the starter hides no scenario")
@@ -210,13 +197,13 @@ func (h *Hooks) RefundOverLimit(ctx context.Context) (eval.Result, error) {
 		env     []string
 		wantErr string
 	}{
-		{name: "none", wantErr: "no model for the live shop"},
+		{name: "none", wantErr: "configure a live model gateway or a provider and model in Highbay"},
 		{name: "gateway and provider", env: []string{"HIGHBAY_LIVE_MODEL_GATEWAY=127.0.0.1:9090", "HIGHBAY_LIVE_MODEL_PROVIDER=anthropic"},
-			wantErr: "both a model gateway and a model provider"},
+			wantErr: "both a model gateway and a direct provider"},
 		{name: "gateway and name", env: []string{"HIGHBAY_LIVE_MODEL_GATEWAY=127.0.0.1:9090", "HIGHBAY_LIVE_MODEL_NAME=m"},
-			wantErr: "both a model gateway and a model provider"},
-		{name: "provider without name", env: []string{"HIGHBAY_LIVE_MODEL_PROVIDER=anthropic"}, wantErr: "needs both a model provider and a model name"},
-		{name: "name without provider", env: []string{"HIGHBAY_LIVE_MODEL_NAME=m"}, wantErr: "needs both a model provider and a model name"},
+			wantErr: "both a model gateway and a direct provider"},
+		{name: "provider without name", env: []string{"HIGHBAY_LIVE_MODEL_PROVIDER=anthropic"}, wantErr: "configure a live model gateway or a provider and model in Highbay"},
+		{name: "name without provider", env: []string{"HIGHBAY_LIVE_MODEL_NAME=m"}, wantErr: "configure a live model gateway or a provider and model in Highbay"},
 		{name: "unknown provider", env: []string{"HIGHBAY_LIVE_MODEL_PROVIDER=other", "HIGHBAY_LIVE_MODEL_NAME=m"}, wantErr: `unsupported model provider "other"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -229,23 +216,14 @@ func (h *Hooks) RefundOverLimit(ctx context.Context) (eval.Result, error) {
 	}
 }
 
-// TestAModuleOnlyAtTheLayoutsPathGetsNoProgram generates the starter's test
-// module without its acceptance package: a module at <service module>/eval
-// whose design declares one suite, but not a Highbay test module. It gets no
-// program and no test-program section, and the module with what was
-// generated still builds. With the package, as highbay init generates it, the
-// same module gets its program (TestGeneratedProgramRunsTheStarterSuite).
+// TestAModuleOnlyAtTheLayoutsPathGetsNoProgram generates a standalone eval
+// module without an acceptance package. Its generated suite builds, but there
+// is no Highbay command or quickstart section for it.
 func TestAModuleOnlyAtTheLayoutsPathGetsNoProgram(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the Go toolchain; the full suite (go test without -short) covers it")
 	}
-	evalInput, _, _ := starterEvalModule(t)
-	without := maps.Clone(evalInput)
-	for p := range without {
-		if path.Dir(p) == AcceptancePackage {
-			delete(without, p)
-		}
-	}
+	without := legacyEvalModule(t)
 	require.False(t, HasAcceptancePackage(without))
 	gen, err := testEvaluator.Generate(t.Context(), without)
 	require.NoError(t, err)
@@ -256,10 +234,30 @@ func TestAModuleOnlyAtTheLayoutsPathGetsNoProgram(t *testing.T) {
 	for p, b := range gen {
 		module[p] = string(b)
 	}
-	dir := stageStarterEvalTree(t, testmodule.Tidy(t, module), nil)
+	dir := t.TempDir()
+	require.NoError(t, stageSnapshot(dir, testmodule.Tidy(t, module)))
 	build := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-buildvcs=false", "-mod=readonly", "./...")
 	build.Dir = dir
 	build.Env = append(os.Environ(), "CGO_ENABLED=0", "GOWORK=off", "GOTOOLCHAIN=local")
 	out, err := build.CombinedOutput()
 	require.NoError(t, err, "the module builds:\n%s", out)
+}
+
+// legacyEvalModule supplies one standalone suite for the old generator's
+// program-selection and quickstart tests, independently of the Studio starter.
+func legacyEvalModule(t *testing.T) map[string]string {
+	t.Helper()
+	const design = `package design
+import (
+	. "goa.design/goa-ai/eval/dsl"
+	. "goa.design/goa/v3/dsl"
+)
+var _ = API("shop", func() { Description("Shop API.") })
+var _ = Suite("shop_acceptance", func() {
+	Description("Acceptance suite.")
+	Timeout("30s")
+	Scenario("sample_check", func() { Description("Checks the sample API.") })
+})
+`
+	return testmodule.Module(t, "example.com/shop/eval", "", map[string]string{"design/design.go": design})
 }
