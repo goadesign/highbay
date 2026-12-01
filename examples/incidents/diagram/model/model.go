@@ -59,11 +59,11 @@ var _ = Design("Incident Platform", "AI-native live incident response and autono
 				Key("pub_mitigation_completed")
 				Publishes("incident_events", "mitigation.completed")
 			})
-			Uses(DeployController, "Executes confirmed canary rollbacks", "HTTPS", func() {
+			Uses(DeployController, "Executes confirmed canary rollbacks and feature-flag kill switches", "HTTPS", func() {
 				Key("exec_rollback")
 				Prop("clientPackage", "deployctrl")
 				Transport("http")
-				Calls("execute_canary_rollback")
+				Calls("execute_canary_rollback", "pin_feature_flag")
 			})
 		})
 	})

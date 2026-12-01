@@ -3,7 +3,7 @@ module github.com/goadesign/highbay/examples/incidents/eval
 go 1.27.3
 
 require (
-	github.com/goadesign/highbay v0.0.0-20261201064157-662ad70bd022
+	github.com/goadesign/highbay v0.0.0-20261201083930-98843d7e1ecd
 	github.com/goadesign/highbay/examples/incidents v0.0.0
 	github.com/stretchr/testify v1.12.1
 	goa.design/goa-ai v0.90.1-0.20261130065755-5c966801c82a

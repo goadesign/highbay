@@ -217,7 +217,7 @@ func commanderUsage() {
 	fmt.Fprintln(os.Stderr, `Runs the durable Incident Commander Goa-AI agent, inspects error spans via intake MCP, and gates production rollbacks on human confirmation.`)
 	fmt.Fprintf(os.Stderr, "Usage:\n    %s [globalflags] commander COMMAND [flags]\n\n", os.Args[0])
 	fmt.Fprintln(os.Stderr, "COMMAND:")
-	fmt.Fprintln(os.Stderr, `    triage-incident: Start or resume durable AI triage for a correlated incident.`)
+	fmt.Fprintln(os.Stderr, `    triage-incident: Start durable AI triage for a correlated incident.`)
 	fmt.Fprintln(os.Stderr, `    confirm-mitigation: Record the on-call engineer's approval or rejection of a pending rollback.`)
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Additional help:")
@@ -231,7 +231,7 @@ func commanderTriageIncidentUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Start or resume durable AI triage for a correlated incident.`)
+	fmt.Fprintln(os.Stderr, `Start durable AI triage for a correlated incident.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -message JSON: `)
@@ -256,5 +256,5 @@ func commanderConfirmMitigationUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "commander confirm-mitigation --message '{\n      \"approved\": false,\n      \"incident_id\": \"yed\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "commander confirm-mitigation --message '{\n      \"approved\": false,\n      \"incident_id\": \"yed\",\n      \"responder_id\": \"ep\"\n   }'")
 }

@@ -26,16 +26,16 @@ var IncidentCorrelatedEvent = Type("IncidentCorrelatedEvent", func() {
 	Required("incident_id", "error_rate_pct", "summary")
 })
 
-// MitigationCompletedEvent is published when commander completes or aborts a
-// confirmed mitigation action.
+// MitigationCompletedEvent is published when commander completes or concludes a
+// triage and mitigation workflow.
 var MitigationCompletedEvent = Type("MitigationCompletedEvent", func() {
 	Description("Terminal mitigation outcome published to live timeline subscribers.")
 	Field(1, "incident_id", String, "Incident identifier.", func() { MinLength(1) })
-	Field(2, "action", String, "Executed or rejected mitigation action.", func() {
-		Enum("canary_rollback", "flag_kill_switch", "rejected")
+	Field(2, "action", String, "Executed mitigation or terminal no-mitigation action.", func() {
+		Enum("canary_rollback", "flag_kill_switch", "no_mitigation")
 	})
 	Field(3, "status", String, "Execution outcome.", func() {
-		Enum("rolled_back", "flag_pinned", "rejected_by_responder")
+		Enum("rolled_back", "flag_pinned", "no_action_needed")
 	})
 	Required("incident_id", "action", "status")
 })

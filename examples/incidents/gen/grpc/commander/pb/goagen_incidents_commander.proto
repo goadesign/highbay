@@ -14,7 +14,7 @@ option go_package = "/commanderpb";
 // Runs the durable Incident Commander Goa-AI agent, inspects error spans via
 // intake MCP, and gates production rollbacks on human confirmation.
 service Commander {
-	// Start or resume durable AI triage for a correlated incident.
+	// Start durable AI triage for a correlated incident.
 	rpc TriageIncident (.commander.TriageIncidentRequest) returns (.commander.TriageIncidentResponse);
 	// Record the on-call engineer's approval or rejection of a pending rollback.
 	rpc ConfirmMitigation (.commander.ConfirmMitigationRequest) returns (.commander.ConfirmMitigationResponse);
@@ -41,6 +41,8 @@ message ConfirmMitigationRequest {
 	optional string incident_id = 1;
 	// True to execute canary rollback; false to pin feature flag instead.
 	optional bool approved = 2;
+	// On-call responder confirming or rejecting the rollback.
+	optional string responder_id = 3;
 }
 
 message ConfirmMitigationResponse {

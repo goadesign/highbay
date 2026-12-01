@@ -18,14 +18,16 @@ type Client struct {
 	TriageIncidentEndpoint        goa.Endpoint
 	ConfirmMitigationEndpoint     goa.Endpoint
 	ExecuteCanaryRollbackEndpoint goa.Endpoint
+	PinFeatureFlagEndpoint        goa.Endpoint
 }
 
 // NewClient initializes a "commander" service client given the endpoints.
-func NewClient(triageIncident, confirmMitigation, executeCanaryRollback goa.Endpoint) *Client {
+func NewClient(triageIncident, confirmMitigation, executeCanaryRollback, pinFeatureFlag goa.Endpoint) *Client {
 	return &Client{
 		TriageIncidentEndpoint:        triageIncident,
 		ConfirmMitigationEndpoint:     confirmMitigation,
 		ExecuteCanaryRollbackEndpoint: executeCanaryRollback,
+		PinFeatureFlagEndpoint:        pinFeatureFlag,
 	}
 }
 
@@ -65,6 +67,20 @@ func (c *Client) ConfirmMitigation(ctx context.Context, p *ConfirmMitigationPayl
 func (c *Client) ExecuteCanaryRollback(ctx context.Context, p *ExecuteCanaryRollbackPayload) (res *MitigationOutcome, err error) {
 	var ires any
 	ires, err = c.ExecuteCanaryRollbackEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*MitigationOutcome), nil
+}
+
+// PinFeatureFlag calls the "pin_feature_flag" endpoint of the "commander"
+// service.
+// PinFeatureFlag may return the following errors:
+//   - "not_found" (type *goa.ServiceError): No triage run exists for this incident.
+//   - error: internal error
+func (c *Client) PinFeatureFlag(ctx context.Context, p *PinFeatureFlagPayload) (res *MitigationOutcome, err error) {
+	var ires any
+	ires, err = c.PinFeatureFlagEndpoint(ctx, p)
 	if err != nil {
 		return
 	}

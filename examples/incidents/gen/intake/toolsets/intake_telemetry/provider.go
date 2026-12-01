@@ -16,7 +16,6 @@ import (
 	"goa.design/goa-ai/runtime/agent"
 	planner "goa.design/goa-ai/runtime/agent/planner"
 	run "goa.design/goa-ai/runtime/agent/run"
-	tools "goa.design/goa-ai/runtime/agent/tools"
 	"goa.design/goa-ai/runtime/toolregistry"
 	goa "goa.design/goa/v3/pkg"
 )
@@ -75,15 +74,6 @@ func (p *Provider) HandleToolCall(ctx context.Context, msg toolregistry.ToolCall
 	if err := toolregistry.ValidateExecution(msg.Meta.ExecutionSequence, msg.Meta.ExecutionContinuation, msg.Meta.TextOnly); err != nil {
 		return toolregistry.NewToolResultErrorMessage(msg.RegistrationToken, msg.ToolUseID, "invalid_call", err.Error()), nil
 	}
-	meta := tools.ToolCallMeta{
-		TextOnly:         msg.Meta.TextOnly,
-		RunID:            msg.Meta.RunID,
-		SessionID:        msg.Meta.SessionID,
-		TurnID:           msg.Meta.TurnID,
-		ToolCallID:       msg.Meta.ToolCallID,
-		ParentToolCallID: msg.Meta.ParentToolCallID,
-		Labels:           msg.Meta.Labels,
-	}
 	switch msg.Tool {
 	case ReadErrorSpans:
 		if msg.Meta.ExecutionContinuation != nil || msg.Meta.ExecutionSequence != 0 {
@@ -107,9 +97,6 @@ func (p *Provider) HandleToolCall(ctx context.Context, msg toolregistry.ToolCall
 			}
 			return toolregistry.NewToolResultErrorMessage(msg.RegistrationToken, msg.ToolUseID, "invalid_arguments", err.Error()), nil
 		}
-		if err := InjectReadErrorSpans(args, meta, meta.Labels); err != nil {
-			return toolregistry.NewToolResultErrorMessage(msg.RegistrationToken, msg.ToolUseID, "invalid_arguments", err.Error()), nil
-		}
 		methodIn := InitReadErrorSpansMethodPayload(args)
 		methodOut, err := p.svc.ReadErrorSpans(ctx, methodIn)
 		if err != nil {
@@ -121,6 +108,8 @@ func (p *Provider) HandleToolCall(ctx context.Context, msg toolregistry.ToolCall
 				err,
 				func(name string) (planner.FailureKind, bool) {
 					switch name {
+					case "invalid_cursor":
+						return planner.FailureDomainRejection, true
 					case "not_found":
 						return planner.FailureDomainRejection, true
 					case "invalid_alert":

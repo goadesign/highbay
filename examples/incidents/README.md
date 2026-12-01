@@ -6,22 +6,22 @@ generated with Highbay Studio:
 - **`intake`** (`services/intake`): public HTTP/SSE edge gateway and MCP
   telemetry server. Deduplicates paging alert webhooks, streams live incident
   timelines over Server-Sent Events as Pulse events arrive, and serves bounded
-  pages of OpenTelemetry error spans over MCP with runtime-injected
-  `responder_id`.
+  pages of OpenTelemetry error spans over MCP (`BoundedResult`).
 - **`correlator`** (`services/correlator`): internal gRPC service subscribing
   to `incident_events`, fanning out parallel `diff_recent_deploy` and
   `scan_trace_anomalies` jobs onto the `diagnostic_jobs` consistent-hash Pulse
-  worker pool, and publishing `incident.correlated` once both jobs report.
+  worker pool, stopping completed pool jobs cleanly, and publishing
+  `incident.correlated` once both jobs report.
 - **`commander`** (`services/commander`): internal gRPC service hosting the
   durable `incident-commander` Goa-AI agent. Reads correlation bundles from
   `correlator` over gRPC, inspects bounded error spans from `intake` over MCP,
-  and pauses at Goa-AI `Confirmation` before invoking the external Deploy
-  Controller (`services/commander/clients/deployctrl`).
+  injects `responder_id` via `Inject`, and pauses at Goa-AI `Confirmation`
+  before invoking the external Deploy Controller (`services/commander/clients/deployctrl`).
 
 ## Repository Layout
 
-- `diagram/model/model.go` & `diagram/views.go`: C4 architecture model declaring
-  containers, transports, Pulse streams/pools, and `Uses` relationships.
+- `diagram/model/model.go`: C4 architecture model declaring containers,
+  transports, Pulse streams/pools, views, and `Uses` relationships.
 - `design/`: Root Goa API declaration, shared types, Pulse topology, and causal
   story flows (`design/stories/incidents.go`).
 - `docs/design/`: Modular `@symbol`-verified system design document and

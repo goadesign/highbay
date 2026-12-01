@@ -10,8 +10,6 @@ package intake_telemetry
 type (
 	// ReadErrorSpansPayload defines the JSON payload for the intake-telemetry.read_error_spans tool.
 	ReadErrorSpansPayload = struct {
-		// Authenticated responder or agent run identity.
-		ResponderID string
 		// Incident whose error spans are requested.
 		IncidentID string
 		// Opaque pagination cursor.

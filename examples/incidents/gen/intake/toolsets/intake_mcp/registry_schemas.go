@@ -35,8 +35,8 @@ func (declarations registryDeclarations) schema1() *genregistry.ToolSchema {
 	return &genregistry.ToolSchema{
 		Name:                   "intake-mcp.read_error_spans",
 		Description:            &registryText1,
-		PayloadSchema:          []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cursor\":{\"description\":\"Pagination cursor.\",\"type\":\"string\"},\"incident_id\":{\"description\":\"Incident identifier.\",\"minLength\":1,\"type\":\"string\"},\"responder_id\":{\"description\":\"Authenticated responder identity.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"responder_id\",\"incident_id\"],\"type\":\"object\"}"),
-		ExecutionPayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cursor\":{\"description\":\"Pagination cursor.\",\"type\":\"string\"},\"incident_id\":{\"description\":\"Incident identifier.\",\"minLength\":1,\"type\":\"string\"},\"responder_id\":{\"description\":\"Authenticated responder identity.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"responder_id\",\"incident_id\"],\"type\":\"object\"}"),
+		PayloadSchema:          []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cursor\":{\"description\":\"Pagination cursor.\",\"type\":\"string\"},\"incident_id\":{\"description\":\"Incident identifier.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"incident_id\"],\"type\":\"object\"}"),
+		ExecutionPayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cursor\":{\"description\":\"Pagination cursor.\",\"type\":\"string\"},\"incident_id\":{\"description\":\"Incident identifier.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"incident_id\"],\"type\":\"object\"}"),
 		ResultSchema:           []byte("{\"$defs\":{\"ErrorSpanItem\":{\"additionalProperties\":false,\"description\":\"Single error span summary inspected by the Incident Commander agent.\",\"properties\":{\"error_message\":{\"description\":\"Recorded span exception summary.\",\"minLength\":1,\"type\":\"string\"},\"operation\":{\"description\":\"Failing RPC or HTTP operation.\",\"minLength\":1,\"type\":\"string\"},\"release\":{\"description\":\"Service release tag on the span.\",\"minLength\":1,\"type\":\"string\"},\"trace_id\":{\"description\":\"Hex OpenTelemetry trace ID.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"trace_id\",\"operation\",\"release\",\"error_message\"],\"title\":\"ErrorSpanItem\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"next_cursor\":{\"description\":\"Cursor for the next page.\",\"type\":\"string\"},\"returned\":{\"description\":\"Count of spans on this page.\",\"format\":\"int64\",\"type\":\"integer\"},\"spans\":{\"description\":\"Error spans on this page.\",\"items\":{\"$ref\":\"#/$defs/ErrorSpanItem\"},\"type\":\"array\"},\"total\":{\"description\":\"Total matching error spans.\",\"format\":\"int64\",\"type\":\"integer\"},\"truncated\":{\"description\":\"True when additional spans remain.\",\"type\":\"boolean\"}},\"required\":[\"spans\",\"returned\",\"total\",\"truncated\"],\"type\":\"object\"}"),
 		ConsumerContract: &genregistry.ConsumerContract{
 			Kind:  "service",
@@ -47,17 +47,17 @@ func (declarations registryDeclarations) schema1() *genregistry.ToolSchema {
 			},
 			RequiresUI: false,
 			TextOnly: &genregistry.TextOnlyToolContract{
-				ExecutionSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cursor\":{\"description\":\"Pagination cursor.\",\"type\":\"string\"},\"incident_id\":{\"description\":\"Incident identifier.\",\"minLength\":1,\"type\":\"string\"},\"responder_id\":{\"description\":\"Authenticated responder identity.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"responder_id\",\"incident_id\"],\"type\":\"object\"}"),
+				ExecutionSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cursor\":{\"description\":\"Pagination cursor.\",\"type\":\"string\"},\"incident_id\":{\"description\":\"Incident identifier.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"incident_id\"],\"type\":\"object\"}"),
 				Description:     "Read a bounded page of error spans from intake's telemetry store.",
 				Search: &genregistry.ToolSearchDocument{
 					Length: 20,
 					Terms:  map[string]int{"a": 1, "bounded": 1, "error": 3, "from": 1, "intake": 2, "mcp": 1, "of": 1, "page": 1, "read": 3, "s": 1, "spans": 3, "store": 1, "telemetry": 1},
 				},
-				PayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cursor\":{\"description\":\"Pagination cursor.\",\"type\":\"string\"},\"incident_id\":{\"description\":\"Incident identifier.\",\"minLength\":1,\"type\":\"string\"},\"responder_id\":{\"description\":\"Authenticated responder identity.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"responder_id\",\"incident_id\"],\"type\":\"object\"}"),
-				Payload:       declarations.metadata19(),
+				PayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cursor\":{\"description\":\"Pagination cursor.\",\"type\":\"string\"},\"incident_id\":{\"description\":\"Incident identifier.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"incident_id\"],\"type\":\"object\"}"),
+				Payload:       declarations.metadata18(),
 			},
 			Payload: declarations.metadata2(),
-			Result:  declarations.metadata7(),
+			Result:  declarations.metadata6(),
 		},
 	}
 }
@@ -67,12 +67,11 @@ func (declarations registryDeclarations) metadata2() *genregistry.ToolTypeMetada
 	registryText1 := "ReadErrorSpansPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
-		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cursor\":{\"description\":\"Pagination cursor.\",\"type\":\"string\"},\"incident_id\":{\"description\":\"Incident identifier.\",\"minLength\":1,\"type\":\"string\"},\"responder_id\":{\"description\":\"Authenticated responder identity.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"responder_id\",\"incident_id\"],\"type\":\"object\"}"),
+		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cursor\":{\"description\":\"Pagination cursor.\",\"type\":\"string\"},\"incident_id\":{\"description\":\"Incident identifier.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"incident_id\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
 			declarations.field3(),
 			declarations.field4(),
 			declarations.field5(),
-			declarations.field6(),
 		},
 	}
 }
@@ -88,19 +87,6 @@ func (registryDeclarations) field3() *genregistry.ToolFieldMetadata {
 // field4 constructs one generated field declaration.
 func (registryDeclarations) field4() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
-	registryText2 := "Authenticated responder identity."
-	return &genregistry.ToolFieldMetadata{
-		Path: []*genregistry.ToolFieldPathSegment{
-			{Segment: genregistry.NewToolFieldSegmentField("responder_id")},
-		},
-		JSONType:    &registryText1,
-		Description: &registryText2,
-	}
-}
-
-// field5 constructs one generated field declaration.
-func (registryDeclarations) field5() *genregistry.ToolFieldMetadata {
-	registryText1 := "string"
 	registryText2 := "Incident identifier."
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -111,8 +97,8 @@ func (registryDeclarations) field5() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field6 constructs one generated field declaration.
-func (registryDeclarations) field6() *genregistry.ToolFieldMetadata {
+// field5 constructs one generated field declaration.
+func (registryDeclarations) field5() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Pagination cursor."
 	return &genregistry.ToolFieldMetadata{
@@ -124,13 +110,14 @@ func (registryDeclarations) field6() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata7 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata7() *genregistry.ToolTypeMetadata {
+// metadata6 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata6() *genregistry.ToolTypeMetadata {
 	registryText1 := "ReadErrorSpansResult"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$defs\":{\"ErrorSpanItem\":{\"additionalProperties\":false,\"description\":\"Single error span summary inspected by the Incident Commander agent.\",\"properties\":{\"error_message\":{\"description\":\"Recorded span exception summary.\",\"minLength\":1,\"type\":\"string\"},\"operation\":{\"description\":\"Failing RPC or HTTP operation.\",\"minLength\":1,\"type\":\"string\"},\"release\":{\"description\":\"Service release tag on the span.\",\"minLength\":1,\"type\":\"string\"},\"trace_id\":{\"description\":\"Hex OpenTelemetry trace ID.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"trace_id\",\"operation\",\"release\",\"error_message\"],\"title\":\"ErrorSpanItem\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"next_cursor\":{\"description\":\"Cursor for the next page.\",\"type\":\"string\"},\"returned\":{\"description\":\"Count of spans on this page.\",\"format\":\"int64\",\"type\":\"integer\"},\"spans\":{\"description\":\"Error spans on this page.\",\"items\":{\"$ref\":\"#/$defs/ErrorSpanItem\"},\"type\":\"array\"},\"total\":{\"description\":\"Total matching error spans.\",\"format\":\"int64\",\"type\":\"integer\"},\"truncated\":{\"description\":\"True when additional spans remain.\",\"type\":\"boolean\"}},\"required\":[\"spans\",\"returned\",\"total\",\"truncated\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
+			declarations.field7(),
 			declarations.field8(),
 			declarations.field9(),
 			declarations.field10(),
@@ -141,21 +128,20 @@ func (declarations registryDeclarations) metadata7() *genregistry.ToolTypeMetada
 			declarations.field15(),
 			declarations.field16(),
 			declarations.field17(),
-			declarations.field18(),
 		},
 	}
 }
 
-// field8 constructs one generated field declaration.
-func (registryDeclarations) field8() *genregistry.ToolFieldMetadata {
+// field7 constructs one generated field declaration.
+func (registryDeclarations) field7() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// field9 constructs one generated field declaration.
-func (registryDeclarations) field9() *genregistry.ToolFieldMetadata {
+// field8 constructs one generated field declaration.
+func (registryDeclarations) field8() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Error spans on this page."
 	return &genregistry.ToolFieldMetadata{
@@ -167,8 +153,8 @@ func (registryDeclarations) field9() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field10 constructs one generated field declaration.
-func (registryDeclarations) field10() *genregistry.ToolFieldMetadata {
+// field9 constructs one generated field declaration.
+func (registryDeclarations) field9() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Error spans on this page."
 	return &genregistry.ToolFieldMetadata{
@@ -181,8 +167,8 @@ func (registryDeclarations) field10() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field11 constructs one generated field declaration.
-func (registryDeclarations) field11() *genregistry.ToolFieldMetadata {
+// field10 constructs one generated field declaration.
+func (registryDeclarations) field10() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Hex OpenTelemetry trace ID."
 	return &genregistry.ToolFieldMetadata{
@@ -196,8 +182,8 @@ func (registryDeclarations) field11() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field12 constructs one generated field declaration.
-func (registryDeclarations) field12() *genregistry.ToolFieldMetadata {
+// field11 constructs one generated field declaration.
+func (registryDeclarations) field11() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Failing RPC or HTTP operation."
 	return &genregistry.ToolFieldMetadata{
@@ -211,8 +197,8 @@ func (registryDeclarations) field12() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field13 constructs one generated field declaration.
-func (registryDeclarations) field13() *genregistry.ToolFieldMetadata {
+// field12 constructs one generated field declaration.
+func (registryDeclarations) field12() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Service release tag on the span."
 	return &genregistry.ToolFieldMetadata{
@@ -226,8 +212,8 @@ func (registryDeclarations) field13() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field14 constructs one generated field declaration.
-func (registryDeclarations) field14() *genregistry.ToolFieldMetadata {
+// field13 constructs one generated field declaration.
+func (registryDeclarations) field13() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Recorded span exception summary."
 	return &genregistry.ToolFieldMetadata{
@@ -241,8 +227,8 @@ func (registryDeclarations) field14() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field15 constructs one generated field declaration.
-func (registryDeclarations) field15() *genregistry.ToolFieldMetadata {
+// field14 constructs one generated field declaration.
+func (registryDeclarations) field14() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Count of spans on this page."
 	return &genregistry.ToolFieldMetadata{
@@ -254,8 +240,8 @@ func (registryDeclarations) field15() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field16 constructs one generated field declaration.
-func (registryDeclarations) field16() *genregistry.ToolFieldMetadata {
+// field15 constructs one generated field declaration.
+func (registryDeclarations) field15() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Total matching error spans."
 	return &genregistry.ToolFieldMetadata{
@@ -267,8 +253,8 @@ func (registryDeclarations) field16() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field17 constructs one generated field declaration.
-func (registryDeclarations) field17() *genregistry.ToolFieldMetadata {
+// field16 constructs one generated field declaration.
+func (registryDeclarations) field16() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "True when additional spans remain."
 	return &genregistry.ToolFieldMetadata{
@@ -280,8 +266,8 @@ func (registryDeclarations) field17() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field18 constructs one generated field declaration.
-func (registryDeclarations) field18() *genregistry.ToolFieldMetadata {
+// field17 constructs one generated field declaration.
+func (registryDeclarations) field17() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Cursor for the next page."
 	return &genregistry.ToolFieldMetadata{
@@ -293,44 +279,30 @@ func (registryDeclarations) field18() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata19 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata19() *genregistry.ToolTypeMetadata {
+// metadata18 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata18() *genregistry.ToolTypeMetadata {
 	registryText1 := "ReadErrorSpansPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
-		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cursor\":{\"description\":\"Pagination cursor.\",\"type\":\"string\"},\"incident_id\":{\"description\":\"Incident identifier.\",\"minLength\":1,\"type\":\"string\"},\"responder_id\":{\"description\":\"Authenticated responder identity.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"responder_id\",\"incident_id\"],\"type\":\"object\"}"),
+		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cursor\":{\"description\":\"Pagination cursor.\",\"type\":\"string\"},\"incident_id\":{\"description\":\"Incident identifier.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"incident_id\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
+			declarations.field19(),
 			declarations.field20(),
 			declarations.field21(),
-			declarations.field22(),
-			declarations.field23(),
 		},
 	}
 }
 
-// field20 constructs one generated field declaration.
-func (registryDeclarations) field20() *genregistry.ToolFieldMetadata {
+// field19 constructs one generated field declaration.
+func (registryDeclarations) field19() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// field21 constructs one generated field declaration.
-func (registryDeclarations) field21() *genregistry.ToolFieldMetadata {
-	registryText1 := "string"
-	registryText2 := "Authenticated responder identity."
-	return &genregistry.ToolFieldMetadata{
-		Path: []*genregistry.ToolFieldPathSegment{
-			{Segment: genregistry.NewToolFieldSegmentField("responder_id")},
-		},
-		JSONType:    &registryText1,
-		Description: &registryText2,
-	}
-}
-
-// field22 constructs one generated field declaration.
-func (registryDeclarations) field22() *genregistry.ToolFieldMetadata {
+// field20 constructs one generated field declaration.
+func (registryDeclarations) field20() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Incident identifier."
 	return &genregistry.ToolFieldMetadata{
@@ -342,8 +314,8 @@ func (registryDeclarations) field22() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field23 constructs one generated field declaration.
-func (registryDeclarations) field23() *genregistry.ToolFieldMetadata {
+// field21 constructs one generated field declaration.
+func (registryDeclarations) field21() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Pagination cursor."
 	return &genregistry.ToolFieldMetadata{

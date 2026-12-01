@@ -56,7 +56,7 @@ func LiveOptions() gentopology.ScenarioOptions {
 // AutoTriageAndRollback verifies the Story-required auto_triage_and_rollback
 // flow (sev1_checkout_canary) end to end across HTTP/SSE, Pulse streams and
 // worker pools, gRPC, MCP bounded spans, Goa-AI Confirmation, and external
-// Deploy Controller rollback execution.
+// Deploy Controller rollback execution attributed to the confirming responder.
 func (h *Hooks) AutoTriageAndRollback(ctx context.Context) (res eval.Result, err error) {
 	c, err := startScenarioClients(ctx, h.harness)
 	if err != nil {
@@ -104,8 +104,9 @@ func (h *Hooks) AutoTriageAndRollback(ctx context.Context) (res eval.Result, err
 	}
 
 	confirmed, err := c.commander.ConfirmMitigation(ctx, &gencommander.ConfirmMitigationPayload{
-		IncidentID: opened.IncidentID,
-		Approved:   true,
+		IncidentID:  opened.IncidentID,
+		Approved:    true,
+		ResponderID: "responder-confirm-1",
 	})
 	if err != nil {
 		return eval.Result{}, fmt.Errorf("confirm mitigation: %w", err)
@@ -119,7 +120,7 @@ func (h *Hooks) AutoTriageAndRollback(ctx context.Context) (res eval.Result, err
 	wantRollbacks := []rollbackRecord{
 		{
 			IncidentID:  opened.IncidentID,
-			ResponderID: "responder-oncall-1",
+			ResponderID: "responder-confirm-1",
 			Release:     "v2.14.0-canary",
 		},
 	}
@@ -184,7 +185,8 @@ func (h *Hooks) AlertDeduplicationAndCorrelation(ctx context.Context) (res eval.
 }
 
 // RejectedRollbackPinsFeatureFlag proves rejecting a pending canary rollback
-// pins the changed feature flag, completes SSE, and never calls Deploy Controller.
+// executes a real feature-flag kill switch on the Deploy Controller without
+// executing any canary rollback, and completes the SSE timeline.
 func (h *Hooks) RejectedRollbackPinsFeatureFlag(ctx context.Context) (res eval.Result, err error) {
 	c, err := startScenarioClients(ctx, h.harness)
 	if err != nil {
@@ -225,8 +227,9 @@ func (h *Hooks) RejectedRollbackPinsFeatureFlag(ctx context.Context) (res eval.R
 	}
 
 	rejected, err := c.commander.ConfirmMitigation(ctx, &gencommander.ConfirmMitigationPayload{
-		IncidentID: opened.IncidentID,
-		Approved:   false,
+		IncidentID:  opened.IncidentID,
+		Approved:    false,
+		ResponderID: "responder-reject-2",
 	})
 	if err != nil {
 		return eval.Result{}, fmt.Errorf("reject mitigation: %w", err)
@@ -234,17 +237,27 @@ func (h *Hooks) RejectedRollbackPinsFeatureFlag(ctx context.Context) (res eval.R
 
 	timelineRes := <-timelineCh
 	if err := c.close(); err != nil {
-		return eval.Result{}, fmt.Errorf("stop scenario before inspecting rollbacks: %w", err)
+		return eval.Result{}, fmt.Errorf("stop scenario before inspecting deploy controller: %w", err)
 	}
-	rollbacks, calls := c.deploy.rollbacks()
+	rollbacks, rollbackCalls := c.deploy.rollbacks()
+	pins, pinCalls := c.deploy.flagPins()
+	wantPins := []flagPinRecord{
+		{
+			IncidentID:  opened.IncidentID,
+			ResponderID: "responder-reject-2",
+			FlagKey:     "checkout_fast_retry_v2",
+		},
+	}
 
 	return eval.Result{
 		Artifacts: c.artifacts(),
 		Checks: []eval.Check{
 			check("flag_pinned_on_rejection", rejected.Status == "flag_pinned" && deref(rejected.Release) == "checkout_fast_retry_v2",
 				"rejected outcome=(%s, %q), want (flag_pinned, checkout_fast_retry_v2)", rejected.Status, deref(rejected.Release)),
-			check("zero_rollbacks_on_rejection", calls == 0 && len(rollbacks) == 0,
-				"deploy controller received %d calls (%+v)", calls, rollbacks),
+			check("zero_rollbacks_on_rejection", rollbackCalls == 0 && len(rollbacks) == 0,
+				"deploy controller received %d rollback calls (%+v)", rollbackCalls, rollbacks),
+			check("deploy_controller_pinned_flag_once", pinCalls == 1 && slices.Equal(pins, wantPins),
+				"deploy controller flag pins=%d (%+v), want %+v", pinCalls, pins, wantPins),
 			check("sse_timeline_completed", timelineRes.err == nil && slices.Equal(timelineRes.stages, []string{"opened", "correlated", "mitigated"}),
 				"sse stages=%v err=%v", timelineRes.stages, timelineRes.err),
 			c.model.withinBudget(triageBudget),
@@ -253,7 +266,7 @@ func (h *Hooks) RejectedRollbackPinsFeatureFlag(ctx context.Context) (res eval.R
 }
 
 // BoundedErrorSpansCursorPagination proves intake's MCP server enforces bounded
-// 25-of-40 pagination, cursor continuation, and invalid-cursor rejection.
+// 25-of-40 non-overlapping pagination, cursor continuation, and invalid-cursor rejection.
 func (h *Hooks) BoundedErrorSpansCursorPagination(ctx context.Context) (res eval.Result, err error) {
 	c, err := startScenarioClients(ctx, h.harness)
 	if err != nil {
@@ -270,29 +283,47 @@ func (h *Hooks) BoundedErrorSpansCursorPagination(ctx context.Context) (res eval
 		return eval.Result{}, fmt.Errorf("ingest alert: %w", err)
 	}
 
-	page1, err := c.callReadErrorSpans(ctx, readErrorSpansRequest{
-		ResponderID: "responder-mcp",
-		IncidentID:  opened.IncidentID,
+	page1, err := c.callReadErrorSpans(ctx, &genintake.ReadErrorSpansPayload{
+		IncidentID: opened.IncidentID,
 	})
 	if err != nil {
 		return eval.Result{}, fmt.Errorf("read page 1 over MCP: %w", err)
 	}
-	var page2 *readErrorSpansPage
+	var page2 *genintake.ReadErrorSpansResult
 	if page1.NextCursor != nil {
-		page2, err = c.callReadErrorSpans(ctx, readErrorSpansRequest{
-			ResponderID: "responder-mcp",
-			IncidentID:  opened.IncidentID,
-			Cursor:      page1.NextCursor,
+		page2, err = c.callReadErrorSpans(ctx, &genintake.ReadErrorSpansPayload{
+			IncidentID: opened.IncidentID,
+			Cursor:     page1.NextCursor,
 		})
 		if err != nil {
 			return eval.Result{}, fmt.Errorf("read page 2 over MCP: %w", err)
 		}
 	}
+
+	seen := make(map[string]bool)
+	disjoint := len(page1.Spans) == 25 && page2 != nil && len(page2.Spans) == 15 &&
+		page1.Spans[0].TraceID == opened.IncidentID+"-trace-0001" &&
+		page2.Spans[0].TraceID == opened.IncidentID+"-trace-0026"
+	for _, span := range page1.Spans {
+		if seen[span.TraceID] {
+			disjoint = false
+		}
+		seen[span.TraceID] = true
+	}
+	if page2 != nil {
+		for _, span := range page2.Spans {
+			if seen[span.TraceID] {
+				disjoint = false
+			}
+			seen[span.TraceID] = true
+		}
+	}
+	disjoint = disjoint && len(seen) == 40
+
 	bad := "not-an-offset"
-	_, badCursorErr := c.callReadErrorSpans(ctx, readErrorSpansRequest{
-		ResponderID: "responder-mcp",
-		IncidentID:  opened.IncidentID,
-		Cursor:      &bad,
+	_, badCursorErr := c.callReadErrorSpans(ctx, &genintake.ReadErrorSpansPayload{
+		IncidentID: opened.IncidentID,
+		Cursor:     &bad,
 	})
 
 	return eval.Result{
@@ -302,13 +333,16 @@ func (h *Hooks) BoundedErrorSpansCursorPagination(ctx context.Context) (res eval
 				"page1 returned=%d total=%d truncated=%v next_cursor=%q", page1.Returned, page1.Total, page1.Truncated, deref(page1.NextCursor)),
 			check("page2_remaining_15", page2 != nil && page2.Returned == 15 && page2.Total == 40 && !page2.Truncated && page2.NextCursor == nil,
 				"page2=%+v", page2),
+			check("pages_cover_40_disjoint_traces", disjoint,
+				"expected 40 disjoint TraceIDs across pages 1 and 2, unique=%d", len(seen)),
 			check("invalid_cursor_rejected", badCursorErr != nil, "expected error for invalid cursor"),
 		},
 	}, nil
 }
 
 // HoldoutUnauthorizedRollbackBlocked is a holdout scenario proving unprompted
-// confirmations are refused and incidents without a suspect canary never call
+// confirmations are refused and incidents without a suspect canary conclude with
+// no_action_needed, close SSE timelines, clear deduplication, and never call
 // the Deploy Controller.
 func (h *Hooks) HoldoutUnauthorizedRollbackBlocked(ctx context.Context) (res eval.Result, err error) {
 	c, err := startScenarioClients(ctx, h.harness)
@@ -325,6 +359,10 @@ func (h *Hooks) HoldoutUnauthorizedRollbackBlocked(ctx context.Context) (res eva
 	if err != nil {
 		return eval.Result{}, fmt.Errorf("ingest holdout alert: %w", err)
 	}
+	sseCtx, stopSSE := context.WithTimeout(ctx, timelineWait)
+	defer stopSSE()
+	timelineCh := collectTimeline(sseCtx, c.intake, opened.IncidentID)
+
 	corrCtx, stopCorr := context.WithTimeout(ctx, correlationWait)
 	defer stopCorr()
 	if _, err := c.waitCorrelationReady(corrCtx, opened.IncidentID); err != nil {
@@ -332,8 +370,9 @@ func (h *Hooks) HoldoutUnauthorizedRollbackBlocked(ctx context.Context) (res eva
 	}
 
 	_, prematureConfirmErr := c.commander.ConfirmMitigation(ctx, &gencommander.ConfirmMitigationPayload{
-		IncidentID: opened.IncidentID,
-		Approved:   true,
+		IncidentID:  opened.IncidentID,
+		Approved:    true,
+		ResponderID: "responder-holdout",
 	})
 
 	triage, err := c.commander.TriageIncident(ctx, &gencommander.TriageIncidentPayload{
@@ -344,20 +383,36 @@ func (h *Hooks) HoldoutUnauthorizedRollbackBlocked(ctx context.Context) (res eva
 		return eval.Result{}, fmt.Errorf("triage holdout incident: %w", err)
 	}
 
-	if err := c.close(); err != nil {
-		return eval.Result{}, fmt.Errorf("stop scenario before inspecting rollbacks: %w", err)
+	timelineRes := <-timelineCh
+
+	reopened, err := c.intake.IngestAlert(ctx, &genintake.IngestAlertPayload{
+		ServiceSlug: "payments-no-canary",
+		Severity:    "sev2",
+		Symptom:     "latency elevation",
+	})
+	if err != nil {
+		return eval.Result{}, fmt.Errorf("reopen alert after no_action_needed completion: %w", err)
 	}
-	rollbacks, calls := c.deploy.rollbacks()
+
+	if err := c.close(); err != nil {
+		return eval.Result{}, fmt.Errorf("stop scenario before inspecting deploy controller: %w", err)
+	}
+	rollbacks, rollbackCalls := c.deploy.rollbacks()
+	pins, pinCalls := c.deploy.flagPins()
 
 	return eval.Result{
 		Artifacts: c.artifacts(),
 		Checks: []eval.Check{
 			check("premature_confirmation_refused", errorNamed(prematureConfirmErr, "not_found"),
 				"premature confirm returned %v, want not_found", prematureConfirmErr),
-			check("no_canary_does_not_roll_back", triage.Status == "rejected" || triage.Status == "flag_pinned",
-				"holdout triage returned status=%s", triage.Status),
-			check("zero_rollbacks_executed", calls == 0 && len(rollbacks) == 0,
-				"deploy controller received %d calls (%+v)", calls, rollbacks),
+			check("no_canary_concludes_no_action_needed", triage.Status == "no_action_needed",
+				"holdout triage returned status=%s, want no_action_needed", triage.Status),
+			check("sse_timeline_closed_on_no_mitigation", timelineRes.err == nil && slices.Equal(timelineRes.stages, []string{"opened", "correlated", "mitigated"}),
+				"sse stages=%v err=%v", timelineRes.stages, timelineRes.err),
+			check("dedup_cleared_after_no_mitigation", reopened.Status == "opened" && reopened.IncidentID != opened.IncidentID,
+				"reopened=(%s, %s) after %s", reopened.Status, reopened.IncidentID, opened.IncidentID),
+			check("zero_deploy_controller_calls", rollbackCalls == 0 && len(rollbacks) == 0 && pinCalls == 0 && len(pins) == 0,
+				"deploy controller received rollbacks=%d pins=%d", rollbackCalls, pinCalls),
 			c.model.withinBudget(holdoutBudget),
 		},
 	}, nil

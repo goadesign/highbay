@@ -25,6 +25,17 @@ type ExecuteRollbackRequestBody struct {
 	SuspectRelease *string `form:"suspect_release,omitempty" json:"suspect_release,omitempty" xml:"suspect_release,omitempty"`
 }
 
+// PinFeatureFlagRequestBody is the type of the "deploy_controller" service
+// "pin_feature_flag" endpoint HTTP request body.
+type PinFeatureFlagRequestBody struct {
+	// Incident identifier.
+	IncidentID *string `form:"incident_id,omitempty" json:"incident_id,omitempty" xml:"incident_id,omitempty"`
+	// Responder identity authorizing the flag pin.
+	ResponderID *string `form:"responder_id,omitempty" json:"responder_id,omitempty" xml:"responder_id,omitempty"`
+	// Feature flag key to pin off.
+	FlagKey *string `form:"flag_key,omitempty" json:"flag_key,omitempty" xml:"flag_key,omitempty"`
+}
+
 // ExecuteRollbackResponseBody is the type of the "deploy_controller" service
 // "execute_rollback" endpoint HTTP response body.
 type ExecuteRollbackResponseBody struct {
@@ -34,6 +45,17 @@ type ExecuteRollbackResponseBody struct {
 	Status string `form:"status" json:"status" xml:"status"`
 	// Release rolled back.
 	Release string `form:"release" json:"release" xml:"release"`
+}
+
+// PinFeatureFlagResponseBody is the type of the "deploy_controller" service
+// "pin_feature_flag" endpoint HTTP response body.
+type PinFeatureFlagResponseBody struct {
+	// Mitigated incident identifier.
+	IncidentID string `form:"incident_id" json:"incident_id" xml:"incident_id"`
+	// Resulting mitigation status.
+	Status string `form:"status" json:"status" xml:"status"`
+	// Pinned feature flag key.
+	FlagKey string `form:"flag_key" json:"flag_key" xml:"flag_key"`
 }
 
 // NewExecuteRollbackResponseBody builds the HTTP response body from the result
@@ -47,6 +69,17 @@ func NewExecuteRollbackResponseBody(res *deploycontroller.ExecuteRollbackResult)
 	return body
 }
 
+// NewPinFeatureFlagResponseBody builds the HTTP response body from the result
+// of the "pin_feature_flag" endpoint of the "deploy_controller" service.
+func NewPinFeatureFlagResponseBody(res *deploycontroller.PinFeatureFlagResult) *PinFeatureFlagResponseBody {
+	body := &PinFeatureFlagResponseBody{
+		IncidentID: res.IncidentID,
+		Status:     res.Status,
+		FlagKey:    res.FlagKey,
+	}
+	return body
+}
+
 // NewExecuteRollbackPayload builds a deploy_controller service
 // execute_rollback endpoint payload.
 func NewExecuteRollbackPayload(body *ExecuteRollbackRequestBody) *deploycontroller.ExecuteRollbackPayload {
@@ -54,6 +87,18 @@ func NewExecuteRollbackPayload(body *ExecuteRollbackRequestBody) *deploycontroll
 		IncidentID:     *body.IncidentID,
 		ResponderID:    *body.ResponderID,
 		SuspectRelease: *body.SuspectRelease,
+	}
+
+	return v
+}
+
+// NewPinFeatureFlagPayload builds a deploy_controller service pin_feature_flag
+// endpoint payload.
+func NewPinFeatureFlagPayload(body *PinFeatureFlagRequestBody) *deploycontroller.PinFeatureFlagPayload {
+	v := &deploycontroller.PinFeatureFlagPayload{
+		IncidentID:  *body.IncidentID,
+		ResponderID: *body.ResponderID,
+		FlagKey:     *body.FlagKey,
 	}
 
 	return v
@@ -84,6 +129,36 @@ func ValidateExecuteRollbackRequestBody(body *ExecuteRollbackRequestBody) (err e
 	if body.SuspectRelease != nil {
 		if utf8.RuneCountInString(*body.SuspectRelease) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.suspect_release", *body.SuspectRelease, utf8.RuneCountInString(*body.SuspectRelease), 1, true))
+		}
+	}
+	return
+}
+
+// ValidatePinFeatureFlagRequestBody runs the validations defined on
+// PinFeatureFlagRequestBody
+func ValidatePinFeatureFlagRequestBody(body *PinFeatureFlagRequestBody) (err error) {
+	if body.IncidentID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("incident_id", "body"))
+	}
+	if body.ResponderID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("responder_id", "body"))
+	}
+	if body.FlagKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flag_key", "body"))
+	}
+	if body.IncidentID != nil {
+		if utf8.RuneCountInString(*body.IncidentID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.incident_id", *body.IncidentID, utf8.RuneCountInString(*body.IncidentID), 1, true))
+		}
+	}
+	if body.ResponderID != nil {
+		if utf8.RuneCountInString(*body.ResponderID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.responder_id", *body.ResponderID, utf8.RuneCountInString(*body.ResponderID), 1, true))
+		}
+	}
+	if body.FlagKey != nil {
+		if utf8.RuneCountInString(*body.FlagKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flag_key", *body.FlagKey, utf8.RuneCountInString(*body.FlagKey), 1, true))
 		}
 	}
 	return

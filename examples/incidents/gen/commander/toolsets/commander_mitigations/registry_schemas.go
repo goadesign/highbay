@@ -28,6 +28,7 @@ func ToolSchemas() []*genregistry.ToolSchema {
 	declarations := registryDeclarations{}
 	return []*genregistry.ToolSchema{
 		declarations.schema1(),
+		declarations.schema11(),
 	}
 } // schema1 constructs one generated schema declaration.
 func (declarations registryDeclarations) schema1() *genregistry.ToolSchema {
@@ -38,7 +39,7 @@ func (declarations registryDeclarations) schema1() *genregistry.ToolSchema {
 		Description:            &registryText1,
 		PayloadSchema:          []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"incident_id\":{\"description\":\"Incident identifier.\",\"minLength\":1,\"type\":\"string\"},\"suspect_release\":{\"description\":\"Canary release tag to roll back.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"incident_id\",\"suspect_release\"],\"type\":\"object\"}"),
 		ExecutionPayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"incident_id\":{\"description\":\"Incident identifier.\",\"minLength\":1,\"type\":\"string\"},\"suspect_release\":{\"description\":\"Canary release tag to roll back.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"incident_id\",\"suspect_release\"],\"type\":\"object\"}"),
-		ResultSchema:           []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Outcome of executing or rejecting a proposed incident mitigation.\",\"properties\":{\"incident_id\":{\"description\":\"Incident identifier.\",\"minLength\":1,\"type\":\"string\"},\"release\":{\"description\":\"Rolled-back release or pinned flag target.\",\"type\":\"string\"},\"status\":{\"description\":\"Mitigation state.\",\"enum\":[\"awaiting_confirmation\",\"rolled_back\",\"flag_pinned\",\"rejected\"],\"type\":\"string\"}},\"required\":[\"incident_id\",\"status\"],\"type\":\"object\"}"),
+		ResultSchema:           []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Outcome of executing, rejecting, or concluding incident mitigation.\",\"properties\":{\"incident_id\":{\"description\":\"Incident identifier.\",\"minLength\":1,\"type\":\"string\"},\"release\":{\"description\":\"Rolled-back release or pinned flag target.\",\"type\":\"string\"},\"status\":{\"description\":\"Mitigation state.\",\"enum\":[\"awaiting_confirmation\",\"rolled_back\",\"flag_pinned\",\"no_action_needed\"],\"type\":\"string\"}},\"required\":[\"incident_id\",\"status\"],\"type\":\"object\"}"),
 		ConsumerContract: &genregistry.ConsumerContract{
 			Kind:  "service",
 			Title: "Execute Canary Rollback",
@@ -53,7 +54,7 @@ func (declarations registryDeclarations) schema1() *genregistry.ToolSchema {
 			Confirmation: &genregistry.ToolConfirmation{
 				Title:                &registryText2,
 				PromptTemplate:       "Roll back release {{ .suspect_release }} for incident {{ .incident_id }}?",
-				DeniedResultTemplate: "{\"incident_id\":{{ json .incident_id }},\"status\":\"rejected\"}",
+				DeniedResultTemplate: "{\"incident_id\":{{ json .incident_id }},\"status\":\"no_action_needed\"}",
 			},
 		},
 	}
@@ -112,7 +113,7 @@ func (declarations registryDeclarations) metadata6() *genregistry.ToolTypeMetada
 	registryText1 := "ExecuteCanaryRollbackResult"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
-		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Outcome of executing or rejecting a proposed incident mitigation.\",\"properties\":{\"incident_id\":{\"description\":\"Incident identifier.\",\"minLength\":1,\"type\":\"string\"},\"release\":{\"description\":\"Rolled-back release or pinned flag target.\",\"type\":\"string\"},\"status\":{\"description\":\"Mitigation state.\",\"enum\":[\"awaiting_confirmation\",\"rolled_back\",\"flag_pinned\",\"rejected\"],\"type\":\"string\"}},\"required\":[\"incident_id\",\"status\"],\"type\":\"object\"}"),
+		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Outcome of executing, rejecting, or concluding incident mitigation.\",\"properties\":{\"incident_id\":{\"description\":\"Incident identifier.\",\"minLength\":1,\"type\":\"string\"},\"release\":{\"description\":\"Rolled-back release or pinned flag target.\",\"type\":\"string\"},\"status\":{\"description\":\"Mitigation state.\",\"enum\":[\"awaiting_confirmation\",\"rolled_back\",\"flag_pinned\",\"no_action_needed\"],\"type\":\"string\"}},\"required\":[\"incident_id\",\"status\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
 			declarations.field7(),
 			declarations.field8(),
@@ -125,7 +126,7 @@ func (declarations registryDeclarations) metadata6() *genregistry.ToolTypeMetada
 // field7 constructs one generated field declaration.
 func (registryDeclarations) field7() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
-	registryText2 := "Outcome of executing or rejecting a proposed incident mitigation."
+	registryText2 := "Outcome of executing, rejecting, or concluding incident mitigation."
 	return &genregistry.ToolFieldMetadata{
 		JSONType:    &registryText1,
 		Description: &registryText2,
@@ -165,6 +166,200 @@ func (registryDeclarations) field10() *genregistry.ToolFieldMetadata {
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
 			{Segment: genregistry.NewToolFieldSegmentField("release")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// schema11 constructs one generated schema declaration.
+func (declarations registryDeclarations) schema11() *genregistry.ToolSchema {
+	registryText1 := "Pin a suspect feature flag off in the deploy controller without rolling back a release."
+	return &genregistry.ToolSchema{
+		Name:                   "commander-mitigations.pin_feature_flag",
+		Description:            &registryText1,
+		PayloadSchema:          []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"flag_key\":{\"description\":\"Feature flag key to pin off.\",\"minLength\":1,\"type\":\"string\"},\"incident_id\":{\"description\":\"Incident identifier.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"incident_id\",\"flag_key\"],\"type\":\"object\"}"),
+		ExecutionPayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"flag_key\":{\"description\":\"Feature flag key to pin off.\",\"minLength\":1,\"type\":\"string\"},\"incident_id\":{\"description\":\"Incident identifier.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"incident_id\",\"flag_key\"],\"type\":\"object\"}"),
+		ResultSchema:           []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Outcome of executing, rejecting, or concluding incident mitigation.\",\"properties\":{\"incident_id\":{\"description\":\"Incident identifier.\",\"minLength\":1,\"type\":\"string\"},\"release\":{\"description\":\"Rolled-back release or pinned flag target.\",\"type\":\"string\"},\"status\":{\"description\":\"Mitigation state.\",\"enum\":[\"awaiting_confirmation\",\"rolled_back\",\"flag_pinned\",\"no_action_needed\"],\"type\":\"string\"}},\"required\":[\"incident_id\",\"status\"],\"type\":\"object\"}"),
+		ConsumerContract: &genregistry.ConsumerContract{
+			Kind:  "service",
+			Title: "Pin Feature Flag",
+			Search: &genregistry.ToolSearchDocument{
+				Length: 23,
+				Terms:  map[string]int{"a": 2, "back": 1, "commander": 1, "controller": 1, "deploy": 1, "feature": 3, "flag": 3, "in": 1, "mitigations": 1, "off": 1, "pin": 3, "release": 1, "rolling": 1, "suspect": 1, "the": 1, "without": 1},
+			},
+			RequiresUI: false,
+			TextOnly: &genregistry.TextOnlyToolContract{
+				ExecutionSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"flag_key\":{\"description\":\"Feature flag key to pin off.\",\"minLength\":1,\"type\":\"string\"},\"incident_id\":{\"description\":\"Incident identifier.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"incident_id\",\"flag_key\"],\"type\":\"object\"}"),
+				Description:     "Pin a suspect feature flag off in the deploy controller without rolling back a release.",
+				Search: &genregistry.ToolSearchDocument{
+					Length: 23,
+					Terms:  map[string]int{"a": 2, "back": 1, "commander": 1, "controller": 1, "deploy": 1, "feature": 3, "flag": 3, "in": 1, "mitigations": 1, "off": 1, "pin": 3, "release": 1, "rolling": 1, "suspect": 1, "the": 1, "without": 1},
+				},
+				PayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"flag_key\":{\"description\":\"Feature flag key to pin off.\",\"minLength\":1,\"type\":\"string\"},\"incident_id\":{\"description\":\"Incident identifier.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"incident_id\",\"flag_key\"],\"type\":\"object\"}"),
+				Payload:       declarations.metadata21(),
+			},
+			Payload:        declarations.metadata12(),
+			Result:         declarations.metadata16(),
+			RequiredLabels: []string{"responder_id"},
+		},
+	}
+}
+
+// metadata12 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata12() *genregistry.ToolTypeMetadata {
+	registryText1 := "PinFeatureFlagPayload"
+	return &genregistry.ToolTypeMetadata{
+		Name:                     &registryText1,
+		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"flag_key\":{\"description\":\"Feature flag key to pin off.\",\"minLength\":1,\"type\":\"string\"},\"incident_id\":{\"description\":\"Incident identifier.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"incident_id\",\"flag_key\"],\"type\":\"object\"}"),
+		Fields: []*genregistry.ToolFieldMetadata{
+			declarations.field13(),
+			declarations.field14(),
+			declarations.field15(),
+		},
+	}
+}
+
+// field13 constructs one generated field declaration.
+func (registryDeclarations) field13() *genregistry.ToolFieldMetadata {
+	registryText1 := "object"
+	return &genregistry.ToolFieldMetadata{
+		JSONType: &registryText1,
+	}
+}
+
+// field14 constructs one generated field declaration.
+func (registryDeclarations) field14() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
+	registryText2 := "Incident identifier."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("incident_id")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field15 constructs one generated field declaration.
+func (registryDeclarations) field15() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
+	registryText2 := "Feature flag key to pin off."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("flag_key")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// metadata16 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata16() *genregistry.ToolTypeMetadata {
+	registryText1 := "PinFeatureFlagResult"
+	return &genregistry.ToolTypeMetadata{
+		Name:                     &registryText1,
+		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Outcome of executing, rejecting, or concluding incident mitigation.\",\"properties\":{\"incident_id\":{\"description\":\"Incident identifier.\",\"minLength\":1,\"type\":\"string\"},\"release\":{\"description\":\"Rolled-back release or pinned flag target.\",\"type\":\"string\"},\"status\":{\"description\":\"Mitigation state.\",\"enum\":[\"awaiting_confirmation\",\"rolled_back\",\"flag_pinned\",\"no_action_needed\"],\"type\":\"string\"}},\"required\":[\"incident_id\",\"status\"],\"type\":\"object\"}"),
+		Fields: []*genregistry.ToolFieldMetadata{
+			declarations.field17(),
+			declarations.field18(),
+			declarations.field19(),
+			declarations.field20(),
+		},
+	}
+}
+
+// field17 constructs one generated field declaration.
+func (registryDeclarations) field17() *genregistry.ToolFieldMetadata {
+	registryText1 := "object"
+	registryText2 := "Outcome of executing, rejecting, or concluding incident mitigation."
+	return &genregistry.ToolFieldMetadata{
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field18 constructs one generated field declaration.
+func (registryDeclarations) field18() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
+	registryText2 := "Incident identifier."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("incident_id")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field19 constructs one generated field declaration.
+func (registryDeclarations) field19() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
+	registryText2 := "Mitigation state."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("status")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field20 constructs one generated field declaration.
+func (registryDeclarations) field20() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
+	registryText2 := "Rolled-back release or pinned flag target."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("release")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// metadata21 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata21() *genregistry.ToolTypeMetadata {
+	registryText1 := "PinFeatureFlagPayload"
+	return &genregistry.ToolTypeMetadata{
+		Name:                     &registryText1,
+		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"flag_key\":{\"description\":\"Feature flag key to pin off.\",\"minLength\":1,\"type\":\"string\"},\"incident_id\":{\"description\":\"Incident identifier.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"incident_id\",\"flag_key\"],\"type\":\"object\"}"),
+		Fields: []*genregistry.ToolFieldMetadata{
+			declarations.field22(),
+			declarations.field23(),
+			declarations.field24(),
+		},
+	}
+}
+
+// field22 constructs one generated field declaration.
+func (registryDeclarations) field22() *genregistry.ToolFieldMetadata {
+	registryText1 := "object"
+	return &genregistry.ToolFieldMetadata{
+		JSONType: &registryText1,
+	}
+}
+
+// field23 constructs one generated field declaration.
+func (registryDeclarations) field23() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
+	registryText2 := "Incident identifier."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("incident_id")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field24 constructs one generated field declaration.
+func (registryDeclarations) field24() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
+	registryText2 := "Feature flag key to pin off."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("flag_key")},
 		},
 		JSONType:    &registryText1,
 		Description: &registryText2,

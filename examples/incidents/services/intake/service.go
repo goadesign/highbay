@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	genintake "github.com/goadesign/highbay/examples/incidents/gen/intake"
 	incidentevents "github.com/goadesign/highbay/examples/incidents/services/intake/clients/incident_events"
@@ -23,18 +24,32 @@ type (
 		// publisher broadcasts incident.opened events to the incident_events stream.
 		publisher incidentevents.Publisher
 
-		// mu guards all mutable incident, timeline, and deduplication state.
+		// mu guards all mutable incident, timeline, inflight, and deduplication state.
 		mu sync.Mutex
 		// nextSeq allocates monotonic incident identifiers.
 		nextSeq int
 		// incidents maps each incident ID to its stored record and timeline.
 		incidents map[string]*incidentRecord
-		// activeByKey maps active "(service_slug, symptom)" keys to open incident IDs.
+		// activeByKey maps published "(service_slug, symptom)" keys to open incident IDs.
 		activeByKey map[string]string
+		// inflight coordinates concurrent IngestAlert calls publishing the same key.
+		inflight map[string]*inflightOpen
 		// closed marks that the service has begun shutting down.
 		closed bool
 		// shutdown closes once the service releases resources, unblocking SSE streams.
 		shutdown chan struct{}
+	}
+
+	// inflightOpen tracks an in-progress incident.opened stream publish so
+	// concurrent duplicate alerts wait for publication instead of double-opening
+	// or exposing an uncommitted incident ID.
+	inflightOpen struct {
+		// done closes once PublishIncidentOpened succeeds or fails.
+		done chan struct{}
+		// id is the candidate incident identifier being published.
+		id string
+		// err holds any publication failure observed by the leader.
+		err error
 	}
 
 	// incidentRecord holds one incident's metadata, bounded error spans, and
@@ -50,6 +65,10 @@ type (
 		severity string
 		// symptom records the alert headline.
 		symptom string
+		// published becomes true only after incident.opened has been written to Pulse,
+		// preventing HTTP/MCP readers from observing uncommitted incidents while
+		// still capturing fast downstream stream events.
+		published bool
 		// spans holds the error spans associated with this incident for paging.
 		spans []*genintake.ErrorSpanItem
 		// timeline holds ordered timeline events delivered to SSE subscribers.
@@ -71,6 +90,8 @@ const (
 	checkoutTotalSpans = 40
 	// defaultTotalSpans is the number of error spans seeded for non-checkout incidents.
 	defaultTotalSpans = 12
+	// publishTimeout bounds each incident.opened write to the Pulse stream.
+	publishTimeout = 10 * time.Second
 )
 
 // New constructs the intake service, registers its incident_events Pulse reader,
@@ -86,6 +107,7 @@ func New(_ context.Context, deps Dependencies) (genintake.Service, func() error,
 		publisher:   deps.IncidentEventsPublisher,
 		incidents:   make(map[string]*incidentRecord),
 		activeByKey: make(map[string]string),
+		inflight:    make(map[string]*inflightOpen),
 		shutdown:    make(chan struct{}),
 	}
 	deps.IncidentEventsRegisterReader(svc)
@@ -93,7 +115,8 @@ func New(_ context.Context, deps Dependencies) (genintake.Service, func() error,
 }
 
 // IngestAlert accepts an alert webhook, opens or deduplicates an active incident
-// for the (service_slug, symptom) pair, and publishes incident.opened for new incidents.
+// for the (service_slug, symptom) pair, and publishes incident.opened before
+// exposing the new incident to readers or deduplicating callers.
 func (s *Service) IngestAlert(ctx context.Context, p *genintake.IngestAlertPayload) (*genintake.IngestAlertResult, error) {
 	serviceSlug := strings.TrimSpace(p.ServiceSlug)
 	symptom := strings.TrimSpace(p.Symptom)
@@ -102,57 +125,89 @@ func (s *Service) IngestAlert(ctx context.Context, p *genintake.IngestAlertPaylo
 	}
 	key := dedupKey(serviceSlug, symptom)
 
-	s.mu.Lock()
-	if existingID, ok := s.activeByKey[key]; ok {
+	for {
+		s.mu.Lock()
+		if existingID, ok := s.activeByKey[key]; ok {
+			s.mu.Unlock()
+			return &genintake.IngestAlertResult{
+				IncidentID: existingID,
+				Status:     "deduplicated",
+			}, nil
+		}
+		if wait, ok := s.inflight[key]; ok {
+			s.mu.Unlock()
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-wait.done:
+			}
+			if wait.err != nil {
+				continue
+			}
+			return &genintake.IngestAlertResult{
+				IncidentID: wait.id,
+				Status:     "deduplicated",
+			}, nil
+		}
+
+		s.nextSeq++
+		id := fmt.Sprintf("inc-%04d", s.nextSeq)
+		rec := &incidentRecord{
+			id:          id,
+			dedupKey:    key,
+			serviceSlug: serviceSlug,
+			severity:    p.Severity,
+			symptom:     symptom,
+			spans:       seedErrorSpans(id, serviceSlug, symptom),
+			timeline: []*genintake.TimelineEvent{
+				{
+					IncidentID: id,
+					Stage:      "opened",
+					Summary:    fmt.Sprintf("%s alert opened on %s: %s", p.Severity, serviceSlug, symptom),
+				},
+			},
+			seenEvents: make(map[string]bool),
+			notify:     make(chan struct{}),
+		}
+		wait := &inflightOpen{
+			done: make(chan struct{}),
+			id:   id,
+		}
+		s.incidents[id] = rec
+		s.inflight[key] = wait
 		s.mu.Unlock()
+
+		pubCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), publishTimeout)
+		_, pubErr := s.publisher.PublishIncidentOpened(pubCtx, &incidentevents.IncidentOpenedEvent{
+			IncidentID:  id,
+			ServiceSlug: serviceSlug,
+			Severity:    p.Severity,
+			Symptom:     symptom,
+		})
+		cancel()
+
+		s.mu.Lock()
+		delete(s.inflight, key)
+		if pubErr != nil {
+			delete(s.incidents, id)
+			close(rec.notify)
+			wait.err = fmt.Errorf("publish incident.opened for %s: %w", id, pubErr)
+			close(wait.done)
+			s.mu.Unlock()
+			return nil, wait.err
+		}
+		rec.published = true
+		if !rec.mitigated {
+			s.activeByKey[key] = id
+		}
+		close(wait.done)
+		s.mu.Unlock()
+
 		return &genintake.IngestAlertResult{
-			IncidentID: existingID,
-			Status:     "deduplicated",
+			IncidentID: id,
+			Status:     "opened",
 		}, nil
 	}
-	s.nextSeq++
-	id := fmt.Sprintf("inc-%04d", s.nextSeq)
-	rec := &incidentRecord{
-		id:          id,
-		dedupKey:    key,
-		serviceSlug: serviceSlug,
-		severity:    p.Severity,
-		symptom:     symptom,
-		spans:       seedErrorSpans(id, serviceSlug, symptom),
-		timeline: []*genintake.TimelineEvent{
-			{
-				IncidentID: id,
-				Stage:      "opened",
-				Summary:    fmt.Sprintf("%s alert opened on %s: %s", p.Severity, serviceSlug, symptom),
-			},
-		},
-		seenEvents: make(map[string]bool),
-		notify:     make(chan struct{}),
-	}
-	s.incidents[id] = rec
-	s.activeByKey[key] = id
-	s.mu.Unlock()
-
-	_, err := s.publisher.PublishIncidentOpened(ctx, &incidentevents.IncidentOpenedEvent{
-		IncidentID:  id,
-		ServiceSlug: serviceSlug,
-		Severity:    p.Severity,
-		Symptom:     symptom,
-	})
-	if err != nil {
-		s.mu.Lock()
-		if s.activeByKey[key] == id {
-			delete(s.activeByKey, key)
-		}
-		delete(s.incidents, id)
-		close(rec.notify)
-		s.mu.Unlock()
-		return nil, fmt.Errorf("publish incident.opened for %s: %w", id, err)
-	}
-	return &genintake.IngestAlertResult{
-		IncidentID: id,
-		Status:     "opened",
-	}, nil
 }
 
 // StreamTimeline streams existing and live incident timeline events over
@@ -160,8 +215,9 @@ func (s *Service) IngestAlert(ctx context.Context, p *genintake.IngestAlertPaylo
 func (s *Service) StreamTimeline(ctx context.Context, p *genintake.StreamTimelinePayload, stream genintake.StreamTimelineServerStream) error {
 	s.mu.Lock()
 	rec, ok := s.incidents[p.IncidentID]
+	visible := ok && rec.published
 	s.mu.Unlock()
-	if !ok {
+	if !visible {
 		return genintake.MakeNotFound(fmt.Errorf("incident %s not found", p.IncidentID))
 	}
 
@@ -193,23 +249,19 @@ func (s *Service) StreamTimeline(ctx context.Context, p *genintake.StreamTimelin
 }
 
 // ReadErrorSpans returns one bounded page of error spans for the requested incident.
-// The responder_id field is populated by Goa-AI's Inject contract on MCP tool calls.
 func (s *Service) ReadErrorSpans(_ context.Context, p *genintake.ReadErrorSpansPayload) (*genintake.ReadErrorSpansResult, error) {
-	if strings.TrimSpace(p.ResponderID) == "" {
-		return nil, genintake.MakeInvalidAlert(errors.New("responder_id must not be blank"))
-	}
 	offset := 0
 	if p.Cursor != nil && *p.Cursor != "" {
 		parsed, err := strconv.Atoi(*p.Cursor)
 		if err != nil || parsed < 0 {
-			return nil, genintake.MakeInvalidAlert(fmt.Errorf("invalid pagination cursor %q", *p.Cursor))
+			return nil, genintake.MakeInvalidCursor(fmt.Errorf("invalid pagination cursor %q", *p.Cursor))
 		}
 		offset = parsed
 	}
 
 	s.mu.Lock()
 	rec, ok := s.incidents[p.IncidentID]
-	if !ok {
+	if !ok || !rec.published {
 		s.mu.Unlock()
 		return nil, genintake.MakeNotFound(fmt.Errorf("incident %s not found", p.IncidentID))
 	}

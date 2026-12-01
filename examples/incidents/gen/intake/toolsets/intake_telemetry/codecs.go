@@ -18,13 +18,11 @@ import (
 	utf8 "unicode/utf8"
 
 	toolhttp "github.com/goadesign/highbay/examples/incidents/gen/intake/toolsets/intake_telemetry/http"
-	tools "goa.design/goa-ai/runtime/agent/tools"
+	"goa.design/goa-ai/runtime/agent/tools"
 	goa "goa.design/goa/v3/pkg"
 )
 
 // ReadErrorSpansPayloadCodec returns a fresh codec for *ReadErrorSpansPayload.
-// Prefer DecodeReadErrorSpans when decoding tool calls: FromJSON alone
-// leaves Inject()-ed fields unset.
 func ReadErrorSpansPayloadCodec() tools.JSONCodec[*ReadErrorSpansPayload] {
 	return tools.JSONCodec[*ReadErrorSpansPayload]{
 		ToJSON:   MarshalReadErrorSpansPayload,

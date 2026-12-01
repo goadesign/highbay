@@ -19,6 +19,7 @@ import (
 func Specs() []tools.ToolSpec {
 	specs := make([]tools.ToolSpec, 0)
 	specs = append(specs, commander_mitigations.SpecExecuteCanaryRollback())
+	specs = append(specs, commander_mitigations.SpecPinFeatureFlag())
 	specs = append(specs, intake_telemetry.SpecReadErrorSpans())
 	return specs
 }
@@ -27,6 +28,7 @@ func Specs() []tools.ToolSpec {
 func Names() []tools.Ident {
 	return []tools.Ident{
 		commander_mitigations.ExecuteCanaryRollback,
+		commander_mitigations.PinFeatureFlag,
 		intake_telemetry.ReadErrorSpans,
 	}
 }
@@ -44,6 +46,8 @@ func Spec(name tools.Ident) (tools.ToolSpec, bool) {
 	switch name {
 	case tools.Ident("commander-mitigations.execute_canary_rollback"):
 		return commander_mitigations.Spec(commander_mitigations.ExecuteCanaryRollback)
+	case tools.Ident("commander-mitigations.pin_feature_flag"):
+		return commander_mitigations.Spec(commander_mitigations.PinFeatureFlag)
 	case tools.Ident("intake-telemetry.read_error_spans"):
 		return intake_telemetry.Spec(intake_telemetry.ReadErrorSpans)
 	default:
@@ -57,6 +61,8 @@ func Spec(name tools.Ident) (tools.ToolSpec, bool) {
 func ToolSchema(name tools.Ident) (*genregistry.ToolSchema, bool) {
 	switch name {
 	case tools.Ident("commander-mitigations.execute_canary_rollback"):
+		return commander_mitigations.ToolSchema(name)
+	case tools.Ident("commander-mitigations.pin_feature_flag"):
 		return commander_mitigations.ToolSchema(name)
 	case tools.Ident("intake-telemetry.read_error_spans"):
 		return intake_telemetry.ToolSchema(name)
@@ -72,6 +78,13 @@ func Metadata() []policy.ToolMetadata {
 			ID:          tools.Ident("commander-mitigations.execute_canary_rollback"),
 			Title:       "Execute Canary Rollback",
 			Description: "Roll back a suspect canary release after human responder confirmation.",
+			Tags:        []string{},
+			BudgetClass: policy.ToolBudgetClassBudgeted,
+		},
+		{
+			ID:          tools.Ident("commander-mitigations.pin_feature_flag"),
+			Title:       "Pin Feature Flag",
+			Description: "Pin a suspect feature flag off in the deploy controller without rolling back a release.",
 			Tags:        []string{},
 			BudgetClass: policy.ToolBudgetClassBudgeted,
 		},
@@ -93,6 +106,14 @@ func MetadataByName(name tools.Ident) (policy.ToolMetadata, bool) {
 			ID:          tools.Ident("commander-mitigations.execute_canary_rollback"),
 			Title:       "Execute Canary Rollback",
 			Description: "Roll back a suspect canary release after human responder confirmation.",
+			Tags:        []string{},
+			BudgetClass: policy.ToolBudgetClassBudgeted,
+		}, true
+	case tools.Ident("commander-mitigations.pin_feature_flag"):
+		return policy.ToolMetadata{
+			ID:          tools.Ident("commander-mitigations.pin_feature_flag"),
+			Title:       "Pin Feature Flag",
+			Description: "Pin a suspect feature flag off in the deploy controller without rolling back a release.",
 			Tags:        []string{},
 			BudgetClass: policy.ToolBudgetClassBudgeted,
 		}, true

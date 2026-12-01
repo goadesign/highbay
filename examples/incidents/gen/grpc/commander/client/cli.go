@@ -49,7 +49,7 @@ func BuildConfirmMitigationPayload(commanderConfirmMitigationMessage *string) (*
 		if commanderConfirmMitigationMessage != nil {
 			err = protojson.Unmarshal([]byte(*commanderConfirmMitigationMessage), &message)
 			if err != nil {
-				return nil, fmt.Errorf("invalid JSON for message, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"approved\": false,\n      \"incident_id\": \"yed\"\n   }'")
+				return nil, fmt.Errorf("invalid JSON for message, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"approved\": false,\n      \"incident_id\": \"yed\",\n      \"responder_id\": \"ep\"\n   }'")
 			}
 		}
 	}
@@ -58,8 +58,9 @@ func BuildConfirmMitigationPayload(commanderConfirmMitigationMessage *string) (*
 		return zero, err
 	}
 	v := &commander.ConfirmMitigationPayload{
-		IncidentID: *message.IncidentId,
-		Approved:   *message.Approved,
+		IncidentID:  *message.IncidentId,
+		Approved:    *message.Approved,
+		ResponderID: *message.ResponderId,
 	}
 
 	return v, nil

@@ -99,3 +99,84 @@ func DecodeExecuteRollbackResponse(decoder func(*http.Response) goahttp.Decoder,
 		}
 	}
 }
+
+// BuildPinFeatureFlagRequest instantiates a HTTP request object with method
+// and path set to call the "deploy_controller" service "pin_feature_flag"
+// endpoint
+func (c *Client) BuildPinFeatureFlagRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: PinFeatureFlagDeployControllerPath()}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("deploy_controller", "pin_feature_flag", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodePinFeatureFlagRequest returns an encoder for requests sent to the
+// deploy_controller pin_feature_flag server.
+func EncodePinFeatureFlagRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*deploycontroller.PinFeatureFlagPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("deploy_controller", "pin_feature_flag", "*deploycontroller.PinFeatureFlagPayload", v)
+		}
+		body := NewPinFeatureFlagRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("deploy_controller", "pin_feature_flag", err)
+		}
+		return nil
+	}
+}
+
+// DecodePinFeatureFlagResponse returns a decoder for responses returned by the
+// deploy_controller pin_feature_flag endpoint. restoreBody controls whether
+// the response body should be restored after having been read.
+func DecodePinFeatureFlagResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("deploy_controller", "pin_feature_flag", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("deploy_controller", "pin_feature_flag", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body PinFeatureFlagResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("deploy_controller", "pin_feature_flag", err)
+			}
+			err = ValidatePinFeatureFlagResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("deploy_controller", "pin_feature_flag", err)
+			}
+			res := NewPinFeatureFlagResultOK(&body)
+			return res, nil
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("deploy_controller", "pin_feature_flag", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("deploy_controller", "pin_feature_flag", resp.StatusCode, string(body))
+		}
+	}
+}

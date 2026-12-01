@@ -29,8 +29,6 @@ type ErrorSpanItem struct {
 
 // ReadErrorSpansPayload is the client representation of ReadErrorSpansPayload.
 type ReadErrorSpansPayload struct {
-	// Authenticated responder identity.
-	ResponderID string `json:"responder_id"`
 	// Incident identifier.
 	IncidentID string `json:"incident_id"`
 	// Pagination cursor.

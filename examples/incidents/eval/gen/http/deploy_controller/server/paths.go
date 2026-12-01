@@ -11,3 +11,8 @@ package server
 func ExecuteRollbackDeployControllerPath() string {
 	return "/rollbacks"
 }
+
+// PinFeatureFlagDeployControllerPath returns the URL path to the deploy_controller service pin_feature_flag HTTP endpoint.
+func PinFeatureFlagDeployControllerPath() string {
+	return "/flags/pin"
+}

@@ -42,35 +42,26 @@ type (
 		Release string
 	}
 
+	// flagPinRecord captures one feature-flag kill switch received by the fake
+	// Deploy Controller during a scenario.
+	flagPinRecord struct {
+		// IncidentID is the incident whose feature flag was pinned off.
+		IncidentID string
+		// ResponderID is the responder who authorized the flag pin.
+		ResponderID string
+		// FlagKey is the feature flag key pinned off.
+		FlagKey string
+	}
+
 	// fakeDeployController implements gendeploycontroller.Service in memory for a
 	// single scenario or live run.
 	fakeDeployController struct {
-		// mu guards records.
+		// mu guards records and pins.
 		mu sync.Mutex
 		// records stores executed rollbacks in arrival order.
 		records []rollbackRecord
-	}
-
-	// readErrorSpansRequest supplies parameters to intake's read_error_spans MCP tool.
-	readErrorSpansRequest struct {
-		// ResponderID is the caller's responder identity.
-		ResponderID string `json:"responder_id"`
-		// IncidentID is the incident identifier.
-		IncidentID string `json:"incident_id"`
-		// Cursor is the optional pagination offset from a prior page.
-		Cursor *string `json:"cursor,omitempty"`
-	}
-
-	// readErrorSpansPage decodes the structured MCP result of read_error_spans.
-	readErrorSpansPage struct {
-		// Returned is the count of spans on this page.
-		Returned int `json:"returned"`
-		// Total is the total count of matching spans.
-		Total int `json:"total"`
-		// Truncated is true when more spans follow.
-		Truncated bool `json:"truncated"`
-		// NextCursor is the offset token for the next page when Truncated is true.
-		NextCursor *string `json:"next_cursor"`
+		// pins stores executed feature-flag kill switches in arrival order.
+		pins []flagPinRecord
 	}
 
 	// scenarioClients bundles the started topology scenario, typed service
@@ -86,7 +77,7 @@ type (
 		correlator *gencorrelator.Client
 		// commander calls commander's gRPC endpoints.
 		commander *gencommander.Client
-		// deploy inspects recorded Deploy Controller rollbacks.
+		// deploy inspects recorded Deploy Controller rollbacks and flag pins.
 		deploy *fakeDeployController
 		// model tracks token usage across Incident Commander turns.
 		model *meteredProvider
@@ -118,12 +109,37 @@ func (f *fakeDeployController) ExecuteRollback(_ context.Context, p *gendeployco
 	}, nil
 }
 
+// PinFeatureFlag records the feature-flag kill switch and returns its outcome.
+func (f *fakeDeployController) PinFeatureFlag(_ context.Context, p *gendeploycontroller.PinFeatureFlagPayload) (*gendeploycontroller.PinFeatureFlagResult, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.pins = append(f.pins, flagPinRecord{
+		IncidentID:  p.IncidentID,
+		ResponderID: p.ResponderID,
+		FlagKey:     p.FlagKey,
+	})
+	return &gendeploycontroller.PinFeatureFlagResult{
+		IncidentID: p.IncidentID,
+		Status:     "flag_pinned",
+		FlagKey:    p.FlagKey,
+	}, nil
+}
+
 // rollbacks returns a copy of all recorded rollbacks and the total call count.
 func (f *fakeDeployController) rollbacks() ([]rollbackRecord, int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	out := make([]rollbackRecord, len(f.records))
 	copy(out, f.records)
+	return out, len(out)
+}
+
+// flagPins returns a copy of all recorded feature-flag pins and the total call count.
+func (f *fakeDeployController) flagPins() ([]flagPinRecord, int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := make([]flagPinRecord, len(f.pins))
+	copy(out, f.pins)
 	return out, len(out)
 }
 
@@ -176,7 +192,7 @@ func startScenarioClients(ctx context.Context, h *gentopology.Harness) (_ *scena
 	}
 	clients.conns = append(clients.conns, cmdConn)
 	cmdWire := gencommandergrpc.NewClient(cmdConn)
-	clients.commander = gencommander.NewClient(cmdWire.TriageIncident(), cmdWire.ConfirmMitigation(), nil)
+	clients.commander = gencommander.NewClient(cmdWire.TriageIncident(), cmdWire.ConfirmMitigation(), nil, nil)
 
 	return clients, nil
 }
@@ -207,9 +223,17 @@ func (c *scenarioClients) waitCorrelationReady(ctx context.Context, incidentID s
 	}
 }
 
-// callReadErrorSpans invokes intake's read_error_spans MCP tool over JSON-RPC.
-func (c *scenarioClients) callReadErrorSpans(ctx context.Context, req readErrorSpansRequest) (*readErrorSpansPage, error) {
-	raw, err := json.Marshal(req)
+// callReadErrorSpans invokes intake's read_error_spans MCP tool over JSON-RPC
+// using the generated intake payload and result contracts.
+func (c *scenarioClients) callReadErrorSpans(ctx context.Context, req *genintake.ReadErrorSpansPayload) (*genintake.ReadErrorSpansResult, error) {
+	payload := struct {
+		IncidentID string  `json:"incident_id"`
+		Cursor     *string `json:"cursor,omitempty"`
+	}{
+		IncidentID: req.IncidentID,
+		Cursor:     req.Cursor,
+	}
+	raw, err := json.Marshal(payload)
 	if err != nil {
 		return nil, err
 	}
@@ -220,11 +244,37 @@ func (c *scenarioClients) callReadErrorSpans(ctx context.Context, req readErrorS
 	if err != nil {
 		return nil, err
 	}
-	var page readErrorSpansPage
-	if err := json.Unmarshal(reply.StructuredContent, &page); err != nil {
+	var wire struct {
+		Spans []struct {
+			TraceID      string `json:"trace_id"`
+			Operation    string `json:"operation"`
+			Release      string `json:"release"`
+			ErrorMessage string `json:"error_message"`
+		} `json:"spans"`
+		Returned   int     `json:"returned"`
+		Total      int     `json:"total"`
+		Truncated  bool    `json:"truncated"`
+		NextCursor *string `json:"next_cursor"`
+	}
+	if err := json.Unmarshal(reply.StructuredContent, &wire); err != nil {
 		return nil, fmt.Errorf("decode read_error_spans result: %w", err)
 	}
-	return &page, nil
+	spans := make([]*genintake.ErrorSpanItem, len(wire.Spans))
+	for i, s := range wire.Spans {
+		spans[i] = &genintake.ErrorSpanItem{
+			TraceID:      s.TraceID,
+			Operation:    s.Operation,
+			Release:      s.Release,
+			ErrorMessage: s.ErrorMessage,
+		}
+	}
+	return &genintake.ReadErrorSpansResult{
+		Spans:      spans,
+		Returned:   wire.Returned,
+		Total:      wire.Total,
+		Truncated:  wire.Truncated,
+		NextCursor: wire.NextCursor,
+	}, nil
 }
 
 // close shuts down gRPC client connections and stops the scenario's processes.

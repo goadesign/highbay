@@ -18,6 +18,7 @@ type Endpoints struct {
 	TriageIncident        goa.Endpoint
 	ConfirmMitigation     goa.Endpoint
 	ExecuteCanaryRollback goa.Endpoint
+	PinFeatureFlag        goa.Endpoint
 }
 
 // NewEndpoints wraps the methods of the "commander" service with endpoints.
@@ -26,6 +27,7 @@ func NewEndpoints(s Service) *Endpoints {
 		TriageIncident:        NewTriageIncidentEndpoint(s),
 		ConfirmMitigation:     NewConfirmMitigationEndpoint(s),
 		ExecuteCanaryRollback: NewExecuteCanaryRollbackEndpoint(s),
+		PinFeatureFlag:        NewPinFeatureFlagEndpoint(s),
 	}
 }
 
@@ -34,6 +36,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.TriageIncident = m(e.TriageIncident)
 	e.ConfirmMitigation = m(e.ConfirmMitigation)
 	e.ExecuteCanaryRollback = m(e.ExecuteCanaryRollback)
+	e.PinFeatureFlag = m(e.PinFeatureFlag)
 }
 
 // NewTriageIncidentEndpoint returns an endpoint function that calls the method
@@ -60,5 +63,14 @@ func NewExecuteCanaryRollbackEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*ExecuteCanaryRollbackPayload)
 		return s.ExecuteCanaryRollback(ctx, p)
+	}
+}
+
+// NewPinFeatureFlagEndpoint returns an endpoint function that calls the method
+// "pin_feature_flag" of service "commander".
+func NewPinFeatureFlagEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*PinFeatureFlagPayload)
+		return s.PinFeatureFlag(ctx, p)
 	}
 }

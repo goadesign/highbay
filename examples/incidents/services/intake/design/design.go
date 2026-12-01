@@ -1,5 +1,5 @@
 // Package design declares the Incident Intake HTTP/SSE edge gateway and MCP
-// responder server (BoundedResult read_error_spans + Inject responder_id).
+// responder server (BoundedResult read_error_spans).
 package design
 
 import (
@@ -25,17 +25,15 @@ var IntakeMCPTools = Toolset("intake-telemetry", func() {
 
 	Tool("read_error_spans", "Read a bounded page of recent error spans for an incident.", func() {
 		Args(func() {
-			Attribute("responder_id", String, "Authenticated responder or agent run identity.", func() { MinLength(1) })
 			Attribute("incident_id", String, "Incident whose error spans are requested.", func() { MinLength(1) })
 			Attribute("cursor", String, "Opaque pagination cursor.")
-			Required("responder_id", "incident_id")
+			Required("incident_id")
 		})
 		Return(func() {
 			Attribute("spans", ArrayOf(shared.ErrorSpanItem), "Error spans in this bounded window.")
 			Required("spans")
 		})
 		BindTo("intake", "read_error_spans")
-		Inject("responder_id")
 		BoundedResult(func() {
 			Cursor("cursor")
 			NextCursor("next_cursor")
@@ -95,11 +93,11 @@ var IntakeService = Service("intake", func() {
 
 	Method("read_error_spans", func() {
 		Description("Return a bounded page of recent error spans for an incident.")
+		Error("invalid_cursor", ErrorResult, "The pagination cursor is malformed or negative.")
 		Payload(func() {
-			Attribute("responder_id", String, "Authenticated responder identity.", func() { MinLength(1) })
 			Attribute("incident_id", String, "Incident identifier.", func() { MinLength(1) })
 			Attribute("cursor", String, "Pagination cursor.")
-			Required("responder_id", "incident_id")
+			Required("incident_id")
 		})
 		Result(func() {
 			Attribute("spans", ArrayOf(shared.ErrorSpanItem), "Error spans on this page.")
@@ -110,7 +108,9 @@ var IntakeService = Service("intake", func() {
 			Required("spans", "returned", "total", "truncated")
 		})
 		Tool("read_error_spans", "Read a bounded page of error spans from intake's telemetry store.")
-		JSONRPC(func() {})
+		JSONRPC(func() {
+			Response("invalid_cursor", RPCInvalidParams)
+		})
 	})
 
 	Export(IntakeMCPTools)

@@ -98,12 +98,25 @@ func TestIngestAlertDeduplicatesAndReopensAfterMitigation(t *testing.T) {
 	assert.Len(t, published, 2)
 }
 
-// TestIngestAlertPublishFailureDoesNotLeakDeduplication verifies that a failed
-// Pulse publish rolls back the uncommitted incident record.
-func TestIngestAlertPublishFailureDoesNotLeakDeduplication(t *testing.T) {
+// TestIngestAlertHidesUnpublishedIncidentAndRollsBackOnFailure verifies that
+// ReadErrorSpans, StreamTimeline, and concurrent duplicate alerts never observe
+// an uncommitted incident while PublishIncidentOpened is in flight or after it fails.
+func TestIngestAlertHidesUnpublishedIncidentAndRollsBackOnFailure(t *testing.T) {
+	publishEntered := make(chan string, 1)
+	releasePublish := make(chan error, 1)
+	pubCalls := 0
+	var pubMu sync.Mutex
 	pub := &eventmocks.Publisher{
-		PublishIncidentOpenedFunc: func(context.Context, *incidentevents.IncidentOpenedEvent) (string, error) {
-			return "", errors.New("pulse unavailable")
+		PublishIncidentOpenedFunc: func(_ context.Context, ev *incidentevents.IncidentOpenedEvent) (string, error) {
+			pubMu.Lock()
+			pubCalls++
+			callNum := pubCalls
+			pubMu.Unlock()
+			if callNum == 1 {
+				publishEntered <- ev.IncidentID
+				return "", <-releasePublish
+			}
+			return "evt-ok", nil
 		},
 	}
 	svc, closeFn, err := New(t.Context(), Dependencies{
@@ -113,14 +126,46 @@ func TestIngestAlertPublishFailureDoesNotLeakDeduplication(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, closeFn()) })
 
-	_, err = svc.IngestAlert(t.Context(), &genintake.IngestAlertPayload{
-		ServiceSlug: "checkout", Severity: "sev1", Symptom: "5xx spike",
-	})
-	require.ErrorContains(t, err, "pulse unavailable")
+	firstDone := make(chan error, 1)
+	go func() {
+		_, callErr := svc.IngestAlert(t.Context(), &genintake.IngestAlertPayload{
+			ServiceSlug: "checkout", Severity: "sev1", Symptom: "5xx spike",
+		})
+		firstDone <- callErr
+	}()
+
+	candidateID := <-publishEntered
+
+	// While PublishIncidentOpened is still in flight, readers must see not_found.
+	_, readErr := svc.ReadErrorSpans(t.Context(), &genintake.ReadErrorSpansPayload{IncidentID: candidateID})
+	var se *goa.ServiceError
+	require.ErrorAs(t, readErr, &se)
+	assert.Equal(t, "not_found", se.Name)
+
+	streamErr := svc.StreamTimeline(t.Context(), &genintake.StreamTimelinePayload{IncidentID: candidateID}, &memoryTimelineStream{})
+	require.ErrorAs(t, streamErr, &se)
+	assert.Equal(t, "not_found", se.Name)
+
+	// A concurrent duplicate waits on the inflight publish, then retries cleanly once the first fails.
+	dupDone := make(chan *genintake.IngestAlertResult, 1)
+	go func() {
+		res, dupErr := svc.IngestAlert(t.Context(), &genintake.IngestAlertPayload{
+			ServiceSlug: "checkout", Severity: "sev1", Symptom: "5xx spike",
+		})
+		require.NoError(t, dupErr)
+		dupDone <- res
+	}()
+
+	releasePublish <- errors.New("pulse unavailable")
+	require.ErrorContains(t, <-firstDone, "pulse unavailable")
+
+	recovered := <-dupDone
+	assert.Equal(t, "opened", recovered.Status)
+	assert.NotEqual(t, candidateID, recovered.IncidentID)
 }
 
-// TestReadErrorSpansPaginatesBoundedResults verifies cursor pagination and
-// input validation on the MCP error-span query.
+// TestReadErrorSpansPaginatesBoundedResults verifies non-overlapping cursor
+// pagination and invalid_cursor rejection on the MCP error-span query.
 func TestReadErrorSpansPaginatesBoundedResults(t *testing.T) {
 	pub := &eventmocks.Publisher{
 		PublishIncidentOpenedFunc: func(context.Context, *incidentevents.IncidentOpenedEvent) (string, error) {
@@ -140,30 +185,44 @@ func TestReadErrorSpansPaginatesBoundedResults(t *testing.T) {
 	require.NoError(t, err)
 
 	page1, err := svc.ReadErrorSpans(t.Context(), &genintake.ReadErrorSpansPayload{
-		ResponderID: "responder-1", IncidentID: opened.IncidentID,
+		IncidentID: opened.IncidentID,
 	})
 	require.NoError(t, err)
+	require.Len(t, page1.Spans, errorSpanPageSize)
 	assert.Equal(t, errorSpanPageSize, page1.Returned)
 	assert.Equal(t, checkoutTotalSpans, page1.Total)
 	assert.True(t, page1.Truncated)
 	require.NotNil(t, page1.NextCursor)
+	assert.Equal(t, opened.IncidentID+"-trace-0001", page1.Spans[0].TraceID)
 	assert.Equal(t, "v2.14.0-canary", page1.Spans[0].Release)
 
 	page2, err := svc.ReadErrorSpans(t.Context(), &genintake.ReadErrorSpansPayload{
-		ResponderID: "responder-1", IncidentID: opened.IncidentID, Cursor: page1.NextCursor,
+		IncidentID: opened.IncidentID, Cursor: page1.NextCursor,
 	})
 	require.NoError(t, err)
+	require.Len(t, page2.Spans, checkoutTotalSpans-errorSpanPageSize)
 	assert.Equal(t, checkoutTotalSpans-errorSpanPageSize, page2.Returned)
 	assert.False(t, page2.Truncated)
 	assert.Nil(t, page2.NextCursor)
+	assert.Equal(t, opened.IncidentID+"-trace-0026", page2.Spans[0].TraceID)
+
+	seen := make(map[string]bool, checkoutTotalSpans)
+	for _, span := range page1.Spans {
+		seen[span.TraceID] = true
+	}
+	for _, span := range page2.Spans {
+		assert.False(t, seen[span.TraceID], "duplicate TraceID across pages: %s", span.TraceID)
+		seen[span.TraceID] = true
+	}
+	assert.Len(t, seen, checkoutTotalSpans)
 
 	badCursor := "not-a-number"
 	_, err = svc.ReadErrorSpans(t.Context(), &genintake.ReadErrorSpansPayload{
-		ResponderID: "responder-1", IncidentID: opened.IncidentID, Cursor: &badCursor,
+		IncidentID: opened.IncidentID, Cursor: &badCursor,
 	})
 	var se *goa.ServiceError
 	require.ErrorAs(t, err, &se)
-	assert.Equal(t, "invalid_alert", se.Name)
+	assert.Equal(t, "invalid_cursor", se.Name)
 }
 
 // TestStreamTimelineDeliversLivePulseUpdatesAndIdempotentReplays verifies that

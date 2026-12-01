@@ -14,13 +14,14 @@ import (
 	goa "goa.design/goa/v3/pkg"
 )
 
-// TestCorrelatorFansOutJobsAndPublishesOnceBothComplete verifies that
-// incident.opened dispatches both diagnostic jobs, GetCorrelation reports
-// Ready=false until both finish, and incident.correlated publishes once.
-func TestCorrelatorFansOutJobsAndPublishesOnceBothComplete(t *testing.T) {
+// TestCorrelatorFansOutJobsStopsKeysAndPublishesOnceBothComplete verifies that
+// incident.opened dispatches and releases both diagnostic job keys, GetCorrelation
+// reports Ready=false until both finish, and incident.correlated publishes once.
+func TestCorrelatorFansOutJobsStopsKeysAndPublishesOnceBothComplete(t *testing.T) {
 	var (
 		dispatchedDeploy []string
 		dispatchedTrace  []string
+		stoppedKeys      []string
 		published        []*incidentevents.IncidentCorrelatedEvent
 		reader           incidentevents.Handler
 		worker           diagnosticjobs.JobHandler
@@ -35,7 +36,10 @@ func TestCorrelatorFansOutJobsAndPublishesOnceBothComplete(t *testing.T) {
 				dispatchedTrace = append(dispatchedTrace, id)
 				return nil
 			},
-			StopFunc: func(context.Context, string) error { return nil },
+			StopFunc: func(_ context.Context, key string) error {
+				stoppedKeys = append(stoppedKeys, key)
+				return nil
+			},
 		},
 		DiagnosticJobsRegisterWorker: func(h diagnosticjobs.JobHandler) { worker = h },
 		IncidentEventsPublisher: &eventmocks.Publisher{
@@ -58,6 +62,7 @@ func TestCorrelatorFansOutJobsAndPublishesOnceBothComplete(t *testing.T) {
 	require.NoError(t, reader.HandleIncidentOpened(t.Context(), "evt-1", opened))
 	assert.Equal(t, []string{"inc-0001:diff_recent_deploy"}, dispatchedDeploy)
 	assert.Equal(t, []string{"inc-0001:scan_trace_anomalies"}, dispatchedTrace)
+	assert.Equal(t, []string{"inc-0001:diff_recent_deploy", "inc-0001:scan_trace_anomalies"}, stoppedKeys)
 
 	job := &diagnosticjobs.DiagnosticJobPayload{IncidentID: "inc-0001", ServiceSlug: "checkout", WindowMinutes: 15}
 	require.NoError(t, worker.StartDiffRecentDeploy(t.Context(), dispatchedDeploy[0], job))

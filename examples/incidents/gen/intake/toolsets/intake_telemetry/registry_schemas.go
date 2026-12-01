@@ -56,9 +56,8 @@ func (declarations registryDeclarations) schema1() *genregistry.ToolSchema {
 				PayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cursor\":{\"description\":\"Opaque pagination cursor.\",\"type\":\"string\"},\"incident_id\":{\"description\":\"Incident whose error spans are requested.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"incident_id\"],\"type\":\"object\"}"),
 				Payload:       declarations.metadata14(),
 			},
-			Payload:        declarations.metadata2(),
-			Result:         declarations.metadata6(),
-			RequiredLabels: []string{"responder_id"},
+			Payload: declarations.metadata2(),
+			Result:  declarations.metadata6(),
 			Bounds: &genregistry.ToolBounds{
 				Paging: &genregistry.ToolPaging{
 					RetainedFields:  []string{},

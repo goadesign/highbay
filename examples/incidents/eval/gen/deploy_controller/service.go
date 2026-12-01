@@ -9,10 +9,13 @@ package deploycontroller
 
 import "context"
 
-// Scenario-local loopback HTTP server recording confirmed canary rollbacks.
+// Scenario-local loopback HTTP server recording confirmed canary rollbacks and
+// feature-flag kill switches.
 type Service interface {
 	// Record and execute a confirmed canary rollback.
 	ExecuteRollback(context.Context, *ExecuteRollbackPayload) (res *ExecuteRollbackResult, err error)
+	// Pin a suspect feature flag off without rolling back a release.
+	PinFeatureFlag(context.Context, *PinFeatureFlagPayload) (res *PinFeatureFlagResult, err error)
 }
 
 // APIName is the name of the API as defined in the design.
@@ -29,7 +32,7 @@ const ServiceName = "deploy_controller"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [1]string{"execute_rollback"}
+var MethodNames = [2]string{"execute_rollback", "pin_feature_flag"}
 
 // ExecuteRollbackPayload is the payload type of the deploy_controller service
 // execute_rollback method.
@@ -51,4 +54,26 @@ type ExecuteRollbackResult struct {
 	Status string
 	// Release rolled back.
 	Release string
+}
+
+// PinFeatureFlagPayload is the payload type of the deploy_controller service
+// pin_feature_flag method.
+type PinFeatureFlagPayload struct {
+	// Incident identifier.
+	IncidentID string
+	// Responder identity authorizing the flag pin.
+	ResponderID string
+	// Feature flag key to pin off.
+	FlagKey string
+}
+
+// PinFeatureFlagResult is the result type of the deploy_controller service
+// pin_feature_flag method.
+type PinFeatureFlagResult struct {
+	// Mitigated incident identifier.
+	IncidentID string
+	// Resulting mitigation status.
+	Status string
+	// Pinned feature flag key.
+	FlagKey string
 }

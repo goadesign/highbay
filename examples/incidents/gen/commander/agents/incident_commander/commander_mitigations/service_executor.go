@@ -31,6 +31,7 @@ import (
 type (
 	seCfg struct {
 		executeCanaryRollbackCaller func(context.Context, any) (any, error)
+		pinFeatureFlagCaller        func(context.Context, any) (any, error)
 		mapPayload                  func(tools.Ident, any, *runtime.ToolCallMeta) (any, error)
 		mapResult                   func(tools.Ident, any, *runtime.ToolCallMeta) (any, error)
 		injectors                   []ToolInterceptor
@@ -84,6 +85,9 @@ func WithClient(client *commander.Client) ExecOpt {
 		c.executeCanaryRollbackCaller = func(ctx context.Context, args any) (any, error) {
 			return client.ExecuteCanaryRollback(ctx, args.(*commander.ExecuteCanaryRollbackPayload))
 		}
+		c.pinFeatureFlagCaller = func(ctx context.Context, args any) (any, error) {
+			return client.PinFeatureFlag(ctx, args.(*commander.PinFeatureFlagPayload))
+		}
 	})
 }
 
@@ -91,6 +95,13 @@ func WithClient(client *commander.Client) ExecOpt {
 func WithExecuteCanaryRollback(f func(context.Context, any) (any, error)) ExecOpt {
 	return execOptFunc(func(c *seCfg) {
 		c.executeCanaryRollbackCaller = f
+	})
+}
+
+// WithPinFeatureFlag sets the caller for commander-mitigations.pin_feature_flag.
+func WithPinFeatureFlag(f func(context.Context, any) (any, error)) ExecOpt {
+	return execOptFunc(func(c *seCfg) {
+		c.pinFeatureFlagCaller = f
 	})
 }
 
@@ -105,6 +116,9 @@ func NewIncidentCommanderCommanderMitigationsExec(opts ...ExecOpt) runtime.ToolC
 	}
 	if cfg.executeCanaryRollbackCaller == nil {
 		panic(fmt.Errorf("service executor missing caller for tool %q", "commander-mitigations.execute_canary_rollback"))
+	}
+	if cfg.pinFeatureFlagCaller == nil {
+		panic(fmt.Errorf("service executor missing caller for tool %q", "commander-mitigations.pin_feature_flag"))
 	}
 	return runtime.ToolCallExecutorFunc(func(ctx context.Context, meta *runtime.ToolCallMeta, call *runtime.ToolCall) (*runtime.ToolExecutionResult, error) {
 		if call == nil {
@@ -183,6 +197,80 @@ func NewIncidentCommanderCommanderMitigationsExec(opts ...ExecOpt) runtime.ToolC
 				}
 			} else {
 				result = commander_mitigationsspecs.InitExecuteCanaryRollbackToolResult(methodOut.(*commander.MitigationOutcome))
+			}
+			return runtime.Executed(&planner.ToolResult{
+				Name:   call.Name,
+				Result: result,
+			}), nil
+		case tools.Ident("commander-mitigations.pin_feature_flag"):
+			if call.ExecutionContinuation != nil || call.ExecutionSequence != 0 {
+				return runtime.Executed(invalidServiceToolCall(call, errors.New("tool does not accept input continuation"))), nil
+			}
+			var toolArgs any
+			{
+				val, err := commander_mitigationsspecs.PinFeatureFlagPayloadCodec().FromJSON(call.Payload)
+				if err != nil {
+					return runtime.Executed(invalidServiceToolCall(
+						call,
+						err,
+					)), nil
+				}
+				if err := commander_mitigationsspecs.InjectPinFeatureFlag(val, *meta, call.Labels); err != nil {
+					return runtime.Executed(failedServiceCallResult(
+						call,
+						err,
+					)), nil
+				}
+				toolArgs = val
+			}
+			var methodIn any
+			if cfg.mapPayload != nil {
+				var err error
+				methodIn, err = cfg.mapPayload(call.Name, toolArgs, meta)
+				if err != nil {
+					return runtime.Executed(failedServiceCallResult(
+						call,
+						err,
+					)), nil
+				}
+			} else {
+				methodIn = commander_mitigationsspecs.InitPinFeatureFlagMethodPayload(toolArgs.(*commander_mitigationsspecs.PinFeatureFlagPayload))
+			}
+			for _, inj := range cfg.injectors {
+				if err := inj.Inject(ctx, methodIn, meta); err != nil {
+					return runtime.Executed(failedServiceCallResult(
+						call,
+						err,
+					)), nil
+				}
+			}
+			methodOut, err := cfg.pinFeatureFlagCaller(ctx, methodIn)
+			if err != nil {
+				return runtime.Executed(failedServiceCallResult(
+					call,
+					err,
+					func(name string) (planner.FailureKind, bool) {
+						switch name {
+						case "not_found":
+							return planner.FailureDomainRejection, true
+						default:
+							return "", false
+						}
+					},
+				)), nil
+			}
+			var result any
+			if cfg.mapResult != nil {
+				var e error
+				result, e = cfg.mapResult(call.Name, methodOut, meta)
+				if e != nil {
+					return runtime.Executed(failedServiceCallResult(
+						call,
+						e,
+					)), nil
+				}
+			} else {
+				result = commander_mitigationsspecs.InitPinFeatureFlagToolResult(methodOut.(*commander.MitigationOutcome))
 			}
 			return runtime.Executed(&planner.ToolResult{
 				Name:   call.Name,

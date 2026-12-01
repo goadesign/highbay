@@ -16,6 +16,7 @@ import (
 // Endpoints wraps the "deploy_controller" service endpoints.
 type Endpoints struct {
 	ExecuteRollback goa.Endpoint
+	PinFeatureFlag  goa.Endpoint
 }
 
 // NewEndpoints wraps the methods of the "deploy_controller" service with
@@ -23,6 +24,7 @@ type Endpoints struct {
 func NewEndpoints(s Service) *Endpoints {
 	return &Endpoints{
 		ExecuteRollback: NewExecuteRollbackEndpoint(s),
+		PinFeatureFlag:  NewPinFeatureFlagEndpoint(s),
 	}
 }
 
@@ -30,6 +32,7 @@ func NewEndpoints(s Service) *Endpoints {
 // endpoints.
 func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ExecuteRollback = m(e.ExecuteRollback)
+	e.PinFeatureFlag = m(e.PinFeatureFlag)
 }
 
 // NewExecuteRollbackEndpoint returns an endpoint function that calls the
@@ -38,5 +41,14 @@ func NewExecuteRollbackEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*ExecuteRollbackPayload)
 		return s.ExecuteRollback(ctx, p)
+	}
+}
+
+// NewPinFeatureFlagEndpoint returns an endpoint function that calls the method
+// "pin_feature_flag" of service "deploy_controller".
+func NewPinFeatureFlagEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*PinFeatureFlagPayload)
+		return s.PinFeatureFlag(ctx, p)
 	}
 }

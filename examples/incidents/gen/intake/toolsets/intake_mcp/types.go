@@ -10,8 +10,6 @@ package intake_mcp
 type (
 	// ReadErrorSpansPayload defines the JSON payload for the intake-mcp.read_error_spans tool.
 	ReadErrorSpansPayload = struct {
-		// Authenticated responder identity.
-		ResponderID string
 		// Incident identifier.
 		IncidentID string
 		// Pagination cursor.

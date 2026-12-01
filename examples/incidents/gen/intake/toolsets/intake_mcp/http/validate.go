@@ -15,16 +15,8 @@ import (
 
 // ValidateReadErrorSpansPayloadTransport runs the validations defined on ReadErrorSpansPayloadTransport.
 func ValidateReadErrorSpansPayloadTransport(body *ReadErrorSpansPayloadTransport) (err error) {
-	if body.ResponderID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("responder_id", "body"))
-	}
 	if body.IncidentID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("incident_id", "body"))
-	}
-	if body.ResponderID != nil {
-		if utf8.RuneCountInString(*body.ResponderID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.responder_id", *body.ResponderID, utf8.RuneCountInString(*body.ResponderID), 1, true))
-		}
 	}
 	if body.IncidentID != nil {
 		if utf8.RuneCountInString(*body.IncidentID) < 1 {

@@ -159,7 +159,7 @@ func TestIncidentsAcceptanceSuiteAndLiveTarget(t *testing.T) {
 	require.Contains(t, ready.Services, "commander")
 	assert.Contains(t, ready.Services["commander"].PromptIDs, "commander.incident-commander.system")
 
-	// Apply a live prompt override on commander and verify intake accepts alerts on the live cluster.
+	// Apply a live prompt override on commander and verify GET /prompts + intake webhook handling on the live cluster.
 	putBody := strings.NewReader(`{"template":"PIN_FLAG_ONLY during live rehearsal"}`)
 	putReq, err := http.NewRequestWithContext(ctx, http.MethodPut,
 		ready.Services["commander"].URL+"/prompts/commander.incident-commander.system", putBody)
@@ -176,6 +176,10 @@ func TestIncidentsAcceptanceSuiteAndLiveTarget(t *testing.T) {
 	assert.Equal(t, http.StatusOK, putResp.StatusCode)
 	assert.Equal(t, "commander.incident-commander.system", overrideResult.PromptID)
 	assert.NotEmpty(t, overrideResult.Version)
+
+	ids, err := suite.DiscoverPromptIDs(ctx, ready.Services["commander"].URL, liveKey)
+	require.NoError(t, err)
+	assert.Contains(t, ids, "commander.incident-commander.system")
 
 	intakeHost := strings.TrimPrefix(ready.URL, "http://")
 	intakeWire := genintakehttp.NewClient("http", intakeHost, http.DefaultClient, goahttp.RequestEncoder, goahttp.ResponseDecoder, false)

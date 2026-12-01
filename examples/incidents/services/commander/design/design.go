@@ -8,24 +8,25 @@ import (
 	. "goa.design/goa/v3/dsl"
 )
 
-// MitigationOutcome reports the result of a rollback or flag kill-switch decision.
+// MitigationOutcome reports the result of a rollback, flag kill-switch, or
+// no-mitigation triage decision.
 var MitigationOutcome = Type("MitigationOutcome", func() {
-	Description("Outcome of executing or rejecting a proposed incident mitigation.")
+	Description("Outcome of executing, rejecting, or concluding incident mitigation.")
 	Field(1, "incident_id", String, "Incident identifier.", func() { MinLength(1) })
 	Field(2, "status", String, "Mitigation state.", func() {
-		Enum("awaiting_confirmation", "rolled_back", "flag_pinned", "rejected")
+		Enum("awaiting_confirmation", "rolled_back", "flag_pinned", "no_action_needed")
 	})
 	Field(3, "release", String, "Rolled-back release or pinned flag target.")
 	Required("incident_id", "status")
 })
 
-// CommanderTools declares the side-effecting mitigation tools gated by Confirmation.
+// CommanderTools declares the mitigation tools against the Deploy Controller.
 var CommanderTools = Toolset("commander-mitigations", func() {
 	Description("Mitigation actions against the production deploy controller.")
 
 	Tool("execute_canary_rollback", "Roll back a suspect canary release after human responder confirmation.", func() {
 		Args(func() {
-			Attribute("responder_id", String, "Responder or run identity.", func() { MinLength(1) })
+			Attribute("responder_id", String, "Authenticated responder identity.", func() { MinLength(1) })
 			Attribute("incident_id", String, "Incident identifier.", func() { MinLength(1) })
 			Attribute("suspect_release", String, "Canary release tag to roll back.", func() { MinLength(1) })
 			Required("responder_id", "incident_id", "suspect_release")
@@ -36,8 +37,20 @@ var CommanderTools = Toolset("commander-mitigations", func() {
 		Confirmation(func() {
 			Title("Confirm canary rollback")
 			PromptTemplate(`Roll back release {{ .suspect_release }} for incident {{ .incident_id }}?`)
-			DeniedResultTemplate(`{"incident_id":{{ json .incident_id }},"status":"rejected"}`)
+			DeniedResultTemplate(`{"incident_id":{{ json .incident_id }},"status":"no_action_needed"}`)
 		})
+	})
+
+	Tool("pin_feature_flag", "Pin a suspect feature flag off in the deploy controller without rolling back a release.", func() {
+		Args(func() {
+			Attribute("responder_id", String, "Authenticated responder identity.", func() { MinLength(1) })
+			Attribute("incident_id", String, "Incident identifier.", func() { MinLength(1) })
+			Attribute("flag_key", String, "Feature flag key to pin off.", func() { MinLength(1) })
+			Required("responder_id", "incident_id", "flag_key")
+		})
+		Return(MitigationOutcome)
+		BindTo("commander", "pin_feature_flag")
+		Inject("responder_id")
 	})
 })
 
@@ -52,7 +65,7 @@ var CommanderService = Service("commander", func() {
 	})
 
 	Method("triage_incident", func() {
-		Description("Start or resume durable AI triage for a correlated incident.")
+		Description("Start durable AI triage for a correlated incident.")
 		Payload(func() {
 			Field(1, "incident_id", String, "Incident identifier.", func() { MinLength(1) })
 			Field(2, "responder_id", String, "On-call responder identity.", func() { MinLength(1) })
@@ -69,7 +82,8 @@ var CommanderService = Service("commander", func() {
 		Payload(func() {
 			Field(1, "incident_id", String, "Incident identifier.", func() { MinLength(1) })
 			Field(2, "approved", Boolean, "True to execute canary rollback; false to pin feature flag instead.")
-			Required("incident_id", "approved")
+			Field(3, "responder_id", String, "On-call responder confirming or rejecting the rollback.", func() { MinLength(1) })
+			Required("incident_id", "approved", "responder_id")
 		})
 		Result(MitigationOutcome)
 		GRPC(func() {
@@ -84,6 +98,17 @@ var CommanderService = Service("commander", func() {
 			Field(2, "incident_id", String, "Incident identifier.", func() { MinLength(1) })
 			Field(3, "suspect_release", String, "Release tag to roll back.", func() { MinLength(1) })
 			Required("responder_id", "incident_id", "suspect_release")
+		})
+		Result(MitigationOutcome)
+	})
+
+	Method("pin_feature_flag", func() {
+		Description("Internal agent tool target pinning a suspect feature flag off in the deploy controller.")
+		Payload(func() {
+			Field(1, "responder_id", String, "Responder identity.", func() { MinLength(1) })
+			Field(2, "incident_id", String, "Incident identifier.", func() { MinLength(1) })
+			Field(3, "flag_key", String, "Feature flag key to pin off.", func() { MinLength(1) })
+			Required("responder_id", "incident_id", "flag_key")
 		})
 		Result(MitigationOutcome)
 	})

@@ -65,7 +65,7 @@
                             },
                             {
                                 "id": "5rih4v",
-                                "description": "Executes confirmed canary rollbacks",
+                                "description": "Executes confirmed canary rollbacks and feature-flag kill switches",
                                 "tags": "Relationship",
                                 "sourceId": "1m3fd6a",
                                 "destinationId": "1421poi",
@@ -219,7 +219,7 @@
                     },
                     {
                         "id": "5rih4v",
-                        "description": "Executes confirmed canary rollbacks"
+                        "description": "Executes confirmed canary rollbacks and feature-flag kill switches"
                     },
                     {
                         "id": "7mbfge",

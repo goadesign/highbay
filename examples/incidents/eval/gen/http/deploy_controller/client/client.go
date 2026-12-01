@@ -21,6 +21,10 @@ type Client struct {
 	// execute_rollback endpoint.
 	ExecuteRollbackDoer goahttp.Doer
 
+	// PinFeatureFlag Doer is the HTTP client used to make requests to the
+	// pin_feature_flag endpoint.
+	PinFeatureFlagDoer goahttp.Doer
+
 	// RestoreResponseBody controls whether the response bodies are reset after
 	// decoding so they can be read again.
 	RestoreResponseBody bool
@@ -43,6 +47,7 @@ func NewClient(
 ) *Client {
 	return &Client{
 		ExecuteRollbackDoer: doer,
+		PinFeatureFlagDoer:  doer,
 		RestoreResponseBody: restoreBody,
 		scheme:              scheme,
 		host:                host,
@@ -70,6 +75,30 @@ func (c *Client) ExecuteRollback() goa.Endpoint {
 		resp, err := c.ExecuteRollbackDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("deploy_controller", "execute_rollback", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// PinFeatureFlag returns an endpoint that makes HTTP requests to the
+// deploy_controller service pin_feature_flag server.
+func (c *Client) PinFeatureFlag() goa.Endpoint {
+	var (
+		encodeRequest  = EncodePinFeatureFlagRequest(c.encoder)
+		decodeResponse = DecodePinFeatureFlagResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildPinFeatureFlagRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.PinFeatureFlagDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("deploy_controller", "pin_feature_flag", err)
 		}
 		return decodeResponse(resp)
 	}

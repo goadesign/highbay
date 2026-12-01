@@ -71,11 +71,6 @@ var readErrorSpansPayloadFields = []tools.FieldMetadata{
 		JSONType: "object",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("responder_id")},
-		JSONType:    "string",
-		Description: "Authenticated responder identity.",
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("incident_id")},
 		JSONType:    "string",
 		Description: "Incident identifier.",
@@ -279,9 +274,8 @@ func MarshalReadErrorSpansPayload(v *ReadErrorSpansPayload) ([]byte, error) {
 	_ = in
 	var out *toolhttp.ReadErrorSpansPayloadTransport
 	out = &toolhttp.ReadErrorSpansPayloadTransport{
-		ResponderID: &in.ResponderID,
-		IncidentID:  &in.IncidentID,
-		Cursor:      in.Cursor,
+		IncidentID: &in.IncidentID,
+		Cursor:     in.Cursor,
 	}
 	return json.Marshal(out)
 }
@@ -307,9 +301,8 @@ func UnmarshalReadErrorSpansPayload(data []byte) (*ReadErrorSpansPayload, error)
 	_ = in
 	var out *ReadErrorSpansPayload
 	out = &ReadErrorSpansPayload{
-		ResponderID: *in.ResponderID,
-		IncidentID:  *in.IncidentID,
-		Cursor:      in.Cursor,
+		IncidentID: *in.IncidentID,
+		Cursor:     in.Cursor,
 	}
 	return out, nil
 }
@@ -552,18 +545,10 @@ func validateReadErrorSpansPayloadJSONValue(path string, value any, description 
 			); err != nil {
 				return err
 			}
-		case "responder_id":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Authenticated responder identity.",
-			); err != nil {
-				return err
-			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"cursor",
 				"incident_id",
-				"responder_id",
 			})
 		}
 	}

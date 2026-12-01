@@ -23,12 +23,15 @@ import (
 // Runs the durable Incident Commander Goa-AI agent, inspects error spans via
 // intake MCP, and gates production rollbacks on human confirmation.
 type Service interface {
-	// Start or resume durable AI triage for a correlated incident.
+	// Start durable AI triage for a correlated incident.
 	TriageIncident(context.Context, *TriageIncidentPayload) (res *MitigationOutcome, err error)
 	// Record the on-call engineer's approval or rejection of a pending rollback.
 	ConfirmMitigation(context.Context, *ConfirmMitigationPayload) (res *MitigationOutcome, err error)
 	// Internal agent tool target invoking the deploy controller after confirmation.
 	ExecuteCanaryRollback(context.Context, *ExecuteCanaryRollbackPayload) (res *MitigationOutcome, err error)
+	// Internal agent tool target pinning a suspect feature flag off in the deploy
+	// controller.
+	PinFeatureFlag(context.Context, *PinFeatureFlagPayload) (res *MitigationOutcome, err error)
 }
 
 // APIName is the name of the API as defined in the design.
@@ -45,7 +48,7 @@ const ServiceName = "commander"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [3]string{"triage_incident", "confirm_mitigation", "execute_canary_rollback"}
+var MethodNames = [4]string{"triage_incident", "confirm_mitigation", "execute_canary_rollback", "pin_feature_flag"}
 
 // ConfirmMitigationPayload is the payload type of the commander service
 // confirm_mitigation method.
@@ -54,6 +57,8 @@ type ConfirmMitigationPayload struct {
 	IncidentID string
 	// True to execute canary rollback; false to pin feature flag instead.
 	Approved bool
+	// On-call responder confirming or rejecting the rollback.
+	ResponderID string
 }
 
 // ExecuteCanaryRollbackPayload is the payload type of the commander service
@@ -76,6 +81,17 @@ type MitigationOutcome struct {
 	Status string
 	// Rolled-back release or pinned flag target.
 	Release *string
+}
+
+// PinFeatureFlagPayload is the payload type of the commander service
+// pin_feature_flag method.
+type PinFeatureFlagPayload struct {
+	// Responder identity.
+	ResponderID string
+	// Incident identifier.
+	IncidentID string
+	// Feature flag key to pin off.
+	FlagKey string
 }
 
 // TriageIncidentPayload is the payload type of the commander service
@@ -119,8 +135,8 @@ func validatejsonMitigationOutcomeTransport(value *jsonMitigationOutcomeTranspor
 		}
 	}
 	if value.Status != nil {
-		if !(*value.Status == "awaiting_confirmation" || *value.Status == "rolled_back" || *value.Status == "flag_pinned" || *value.Status == "rejected") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"awaiting_confirmation", "rolled_back", "flag_pinned", "rejected"}))
+		if !(*value.Status == "awaiting_confirmation" || *value.Status == "rolled_back" || *value.Status == "flag_pinned" || *value.Status == "no_action_needed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"awaiting_confirmation", "rolled_back", "flag_pinned", "no_action_needed"}))
 		}
 	}
 	return err
@@ -131,8 +147,8 @@ func validateMitigationOutcomeOriginal(value *MitigationOutcome) (err error) {
 	if utf8.RuneCountInString(value.IncidentID) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.incident_id", value.IncidentID, utf8.RuneCountInString(value.IncidentID), 1, true))
 	}
-	if !(value.Status == "awaiting_confirmation" || value.Status == "rolled_back" || value.Status == "flag_pinned" || value.Status == "rejected") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"awaiting_confirmation", "rolled_back", "flag_pinned", "rejected"}))
+	if !(value.Status == "awaiting_confirmation" || value.Status == "rolled_back" || value.Status == "flag_pinned" || value.Status == "no_action_needed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"awaiting_confirmation", "rolled_back", "flag_pinned", "no_action_needed"}))
 	}
 	return err
 }

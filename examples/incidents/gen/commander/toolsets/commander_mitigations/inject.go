@@ -56,3 +56,45 @@ func DecodeExecuteCanaryRollback(payload []byte, meta tools.ToolCallMeta, labels
 	}
 	return p, nil
 }
+
+// InjectPinFeatureFlag fills the fields that Inject() marked on the
+// commander-mitigations.pin_feature_flag tool input. It copies call information from meta and
+// reads named values from labels. Missing or invalid values return an error
+// that names the tool and field.
+//
+// Generated executors call this after decoding and before running the tool.
+// The model never supplies these fields.
+func InjectPinFeatureFlag(p *PinFeatureFlagPayload, meta tools.ToolCallMeta, labels map[string]string) error {
+	{
+		v, ok := labels["responder_id"]
+		if !ok {
+			return fmt.Errorf("tool %q: required label %q is missing; call WithLabels(%q, ...) at run start", "commander-mitigations.pin_feature_flag", "responder_id", "responder_id")
+		}
+		var err error
+		if utf8.RuneCountInString(v) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("responder_id", v, utf8.RuneCountInString(v), 1, true))
+		}
+		if err != nil {
+			return fmt.Errorf("tool %q: injected field %q failed validation: %w", "commander-mitigations.pin_feature_flag", "responder_id", err)
+		}
+		p.ResponderID = v
+	}
+	return nil
+}
+
+// DecodePinFeatureFlag decodes payload into a PinFeatureFlagPayload and fills
+// the fields supplied by the server.
+//
+// Custom executors for commander-mitigations.pin_feature_flag must call this function. Calling
+// PinFeatureFlagPayloadCodec().FromJSON alone does not fill fields marked by
+// Inject().
+func DecodePinFeatureFlag(payload []byte, meta tools.ToolCallMeta, labels map[string]string) (*PinFeatureFlagPayload, error) {
+	p, err := PinFeatureFlagPayloadCodec().FromJSON(payload)
+	if err != nil {
+		return nil, err
+	}
+	if err := InjectPinFeatureFlag(p, meta, labels); err != nil {
+		return nil, err
+	}
+	return p, nil
+}

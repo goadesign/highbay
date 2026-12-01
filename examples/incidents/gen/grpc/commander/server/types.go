@@ -42,8 +42,9 @@ func NewProtoTriageIncidentResponse(result *commander.MitigationOutcome) *comman
 // *commanderpb.ConfirmMitigationRequest.
 func NewConfirmMitigationPayload(message *commanderpb.ConfirmMitigationRequest) *commander.ConfirmMitigationPayload {
 	v := &commander.ConfirmMitigationPayload{
-		IncidentID: *message.IncidentId,
-		Approved:   *message.Approved,
+		IncidentID:  *message.IncidentId,
+		Approved:    *message.Approved,
+		ResponderID: *message.ResponderId,
 	}
 	return v
 }
@@ -92,9 +93,17 @@ func ValidateConfirmMitigationRequest(message *commanderpb.ConfirmMitigationRequ
 	if message.Approved == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approved", "message"))
 	}
+	if message.ResponderId == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("responder_id", "message"))
+	}
 	if message.IncidentId != nil {
 		if utf8.RuneCountInString(*message.IncidentId) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("message.incident_id", *message.IncidentId, utf8.RuneCountInString(*message.IncidentId), 1, true))
+		}
+	}
+	if message.ResponderId != nil {
+		if utf8.RuneCountInString(*message.ResponderId) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("message.responder_id", *message.ResponderId, utf8.RuneCountInString(*message.ResponderId), 1, true))
 		}
 	}
 	return

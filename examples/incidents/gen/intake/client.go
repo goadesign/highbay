@@ -59,6 +59,7 @@ func (c *Client) StreamTimeline(ctx context.Context, p *StreamTimelinePayload) (
 
 // ReadErrorSpans calls the "read_error_spans" endpoint of the "intake" service.
 // ReadErrorSpans may return the following errors:
+//   - "invalid_cursor" (type *goa.ServiceError): The pagination cursor is malformed or negative.
 //   - "not_found" (type *goa.ServiceError): No incident exists with the requested identifier.
 //   - "invalid_alert" (type *goa.ServiceError): The webhook payload failed validation.
 //   - error: internal error

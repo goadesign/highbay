@@ -11,7 +11,7 @@
       "confirmation": {
         "title": "Confirm canary rollback",
         "prompt_template": "Roll back release {{ .suspect_release }} for incident {{ .incident_id }}?",
-        "denied_result_template": "{\"incident_id\":{{ json .incident_id }},\"status\":\"rejected\"}"
+        "denied_result_template": "{\"incident_id\":{{ json .incident_id }},\"status\":\"no_action_needed\"}"
       },
       "payload": {
         "name": "ExecuteCanaryRollbackPayload",
@@ -45,7 +45,7 @@
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "additionalProperties": false,
-          "description": "Outcome of executing or rejecting a proposed incident mitigation.",
+          "description": "Outcome of executing, rejecting, or concluding incident mitigation.",
           "properties": {
             "incident_id": {
               "description": "Incident identifier.",
@@ -62,7 +62,7 @@
                 "awaiting_confirmation",
                 "rolled_back",
                 "flag_pinned",
-                "rejected"
+                "no_action_needed"
               ],
               "type": "string"
             }
@@ -70,6 +70,99 @@
           "required": [
             "incident_id",
             "status"
+          ],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "id": "commander-mitigations.pin_feature_flag",
+      "name": "pin_feature_flag",
+      "service": "commander",
+      "toolset": "commander.commander-mitigations",
+      "title": "Pin Feature Flag",
+      "description": "Pin a suspect feature flag off in the deploy controller without rolling back a release.",
+      "payload": {
+        "name": "PinFeatureFlagPayload",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "flag_key": {
+              "description": "Feature flag key to pin off.",
+              "minLength": 1,
+              "type": "string"
+            },
+            "incident_id": {
+              "description": "Incident identifier.",
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "incident_id",
+            "flag_key"
+          ],
+          "type": "object"
+        }
+      },
+      "hidden_fields": [
+        "responder_id"
+      ],
+      "result": {
+        "name": "PinFeatureFlagResult",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "description": "Outcome of executing, rejecting, or concluding incident mitigation.",
+          "properties": {
+            "incident_id": {
+              "description": "Incident identifier.",
+              "minLength": 1,
+              "type": "string"
+            },
+            "release": {
+              "description": "Rolled-back release or pinned flag target.",
+              "type": "string"
+            },
+            "status": {
+              "description": "Mitigation state.",
+              "enum": [
+                "awaiting_confirmation",
+                "rolled_back",
+                "flag_pinned",
+                "no_action_needed"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "incident_id",
+            "status"
+          ],
+          "type": "object"
+        }
+      },
+      "text_only_payload": {
+        "name": "PinFeatureFlagPayload",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "flag_key": {
+              "description": "Feature flag key to pin off.",
+              "minLength": 1,
+              "type": "string"
+            },
+            "incident_id": {
+              "description": "Incident identifier.",
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "incident_id",
+            "flag_key"
           ],
           "type": "object"
         }
@@ -104,9 +197,6 @@
           "type": "object"
         }
       },
-      "hidden_fields": [
-        "responder_id"
-      ],
       "bounded_result": true,
       "result": {
         "name": "ReadErrorSpansResult",

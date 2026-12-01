@@ -16,13 +16,15 @@ import (
 // Client is the "deploy_controller" service client.
 type Client struct {
 	ExecuteRollbackEndpoint goa.Endpoint
+	PinFeatureFlagEndpoint  goa.Endpoint
 }
 
 // NewClient initializes a "deploy_controller" service client given the
 // endpoints.
-func NewClient(executeRollback goa.Endpoint) *Client {
+func NewClient(executeRollback, pinFeatureFlag goa.Endpoint) *Client {
 	return &Client{
 		ExecuteRollbackEndpoint: executeRollback,
+		PinFeatureFlagEndpoint:  pinFeatureFlag,
 	}
 }
 
@@ -35,4 +37,15 @@ func (c *Client) ExecuteRollback(ctx context.Context, p *ExecuteRollbackPayload)
 		return
 	}
 	return ires.(*ExecuteRollbackResult), nil
+}
+
+// PinFeatureFlag calls the "pin_feature_flag" endpoint of the
+// "deploy_controller" service.
+func (c *Client) PinFeatureFlag(ctx context.Context, p *PinFeatureFlagPayload) (res *PinFeatureFlagResult, err error) {
+	var ires any
+	ires, err = c.PinFeatureFlagEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*PinFeatureFlagResult), nil
 }

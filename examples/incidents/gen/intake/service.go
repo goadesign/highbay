@@ -105,8 +105,6 @@ type IngestAlertResult struct {
 // ReadErrorSpansPayload is the payload type of the intake service
 // read_error_spans method.
 type ReadErrorSpansPayload struct {
-	// Authenticated responder identity.
-	ResponderID string
 	// Incident identifier.
 	IncidentID string
 	// Pagination cursor.
@@ -154,6 +152,11 @@ func MakeNotFound(err error) *goa.ServiceError {
 // MakeInvalidAlert builds a goa.ServiceError from an error.
 func MakeInvalidAlert(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "invalid_alert", false, false, false)
+}
+
+// MakeInvalidCursor builds a goa.ServiceError from an error.
+func MakeInvalidCursor(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "invalid_cursor", false, false, false)
 }
 
 // jsonErrorSpanItemTransport stores JSON fields until they have been validated.

@@ -128,12 +128,6 @@ func NewIncidentCommanderIntakeTelemetryExec(opts ...ExecOpt) runtime.ToolCallEx
 						err,
 					)), nil
 				}
-				if err := intake_telemetryspecs.InjectReadErrorSpans(val, *meta, call.Labels); err != nil {
-					return runtime.Executed(failedServiceCallResult(
-						call,
-						err,
-					)), nil
-				}
 				toolArgs = val
 			}
 			var methodIn any
@@ -164,6 +158,8 @@ func NewIncidentCommanderIntakeTelemetryExec(opts ...ExecOpt) runtime.ToolCallEx
 					err,
 					func(name string) (planner.FailureKind, bool) {
 						switch name {
+						case "invalid_cursor":
+							return planner.FailureDomainRejection, true
 						case "not_found":
 							return planner.FailureDomainRejection, true
 						case "invalid_alert":

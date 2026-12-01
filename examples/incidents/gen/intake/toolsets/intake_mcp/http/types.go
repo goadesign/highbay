@@ -13,8 +13,6 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	ReadErrorSpansPayloadTransport struct {
-		// Authenticated responder identity.
-		ResponderID *string `json:"responder_id"`
 		// Incident identifier.
 		IncidentID *string `json:"incident_id"`
 		// Pagination cursor.

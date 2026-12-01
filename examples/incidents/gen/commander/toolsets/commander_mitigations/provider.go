@@ -146,6 +146,76 @@ func (p *Provider) HandleToolCall(ctx context.Context, msg toolregistry.ToolCall
 			ToolUseID:         msg.ToolUseID,
 			Result:            resultJSON,
 		}, nil
+	case PinFeatureFlag:
+		if msg.Meta.ExecutionContinuation != nil || msg.Meta.ExecutionSequence != 0 {
+			return toolregistry.NewToolResultErrorMessage(msg.RegistrationToken, msg.ToolUseID, "invalid_call", "tool does not accept input continuation"), nil
+		}
+		if msg.Meta.TextOnly {
+			spec := SpecPinFeatureFlag()
+			decoded, err := spec.TextOnly.ExecutionCodec.FromJSON(msg.Payload)
+			if err != nil {
+				return toolregistry.NewToolResultErrorMessage(msg.RegistrationToken, msg.ToolUseID, "invalid_arguments", err.Error()), nil
+			}
+			msg.Payload, err = spec.TextOnly.ExecutionCodec.ToJSON(decoded)
+			if err != nil {
+				return toolregistry.NewToolResultErrorMessage(msg.RegistrationToken, msg.ToolUseID, "encode_failed", err.Error()), nil
+			}
+		}
+		args, err := PinFeatureFlagPayloadCodec().FromJSON(msg.Payload)
+		if err != nil {
+			if issues := toolregistry.ValidationIssues(err); len(issues) > 0 {
+				return toolregistry.NewToolResultInvalidArgumentsMessage(msg.RegistrationToken, msg.ToolUseID, err.Error(), issues), nil
+			}
+			return toolregistry.NewToolResultErrorMessage(msg.RegistrationToken, msg.ToolUseID, "invalid_arguments", err.Error()), nil
+		}
+		if err := InjectPinFeatureFlag(args, meta, meta.Labels); err != nil {
+			return toolregistry.NewToolResultErrorMessage(msg.RegistrationToken, msg.ToolUseID, "invalid_arguments", err.Error()), nil
+		}
+		methodIn := InitPinFeatureFlagMethodPayload(args)
+		methodOut, err := p.svc.PinFeatureFlag(ctx, methodIn)
+		if err != nil {
+			return toolregistry.NewToolResultDeclaredServiceErrorMessage(
+				msg.RegistrationToken,
+				msg.ToolUseID,
+				msg.Tool,
+				toolErrorCode(err),
+				err,
+				func(name string) (planner.FailureKind, bool) {
+					switch name {
+					case "not_found":
+						return planner.FailureDomainRejection, true
+					default:
+						return "", false
+					}
+				},
+			), nil
+		}
+		result := InitPinFeatureFlagToolResult(methodOut)
+		resultJSON, err := PinFeatureFlagResultCodec().ToJSON(result)
+		if err != nil {
+			return toolregistry.NewToolResultErrorMessage(msg.RegistrationToken, msg.ToolUseID, "encode_failed", err.Error()), nil
+		}
+		var server []*toolregistry.ServerDataItem
+		if msg.Meta.TextOnly {
+			for _, item := range server {
+				if item.Audience != "internal" && item.Audience != "evidence" {
+					return toolregistry.NewToolResultErrorMessage(msg.RegistrationToken, msg.ToolUseID, "output_contract_violation", "tool returned unsupported UI output"), nil
+				}
+			}
+		}
+		if len(server) > 0 {
+			return toolregistry.ToolResultMessage{
+				RegistrationToken: msg.RegistrationToken,
+				ToolUseID:         msg.ToolUseID,
+				Result:            resultJSON,
+				ServerData:        server,
+			}, nil
+		}
+		return toolregistry.ToolResultMessage{
+			RegistrationToken: msg.RegistrationToken,
+			ToolUseID:         msg.ToolUseID,
+			Result:            resultJSON,
+		}, nil
 	default:
 		return toolregistry.NewToolResultErrorMessage(msg.RegistrationToken, msg.ToolUseID, "unknown_tool", fmt.Sprintf("unknown tool %q", msg.Tool)), nil
 	}

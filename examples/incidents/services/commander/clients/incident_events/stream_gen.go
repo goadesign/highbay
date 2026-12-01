@@ -18,7 +18,7 @@ import (
 type MitigationCompletedEvent struct {
 	// Incident identifier.
 	IncidentID string `json:"incident_id"`
-	// Executed or rejected mitigation action.
+	// Executed mitigation or terminal no-mitigation action.
 	Action string `json:"action"`
 	// Execution outcome.
 	Status string `json:"status"`

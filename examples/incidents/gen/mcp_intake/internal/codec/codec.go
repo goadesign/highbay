@@ -20,8 +20,6 @@ import (
 
 // ReadErrorSpansPayloadTransport stores JSON fields until they have been validated.
 type ReadErrorSpansPayloadTransport struct {
-	// Authenticated responder identity.
-	ResponderID *string `json:"responder_id"`
 	// Incident identifier.
 	IncidentID *string `json:"incident_id"`
 	// Pagination cursor.
@@ -33,16 +31,8 @@ func ValidateReadErrorSpansPayloadTransport(value *ReadErrorSpansPayloadTranspor
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.ResponderID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("responder_id", "body"))
-	}
 	if value.IncidentID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("incident_id", "body"))
-	}
-	if value.ResponderID != nil {
-		if utf8.RuneCountInString(*value.ResponderID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.responder_id", *value.ResponderID, utf8.RuneCountInString(*value.ResponderID), 1, true))
-		}
 	}
 	if value.IncidentID != nil {
 		if utf8.RuneCountInString(*value.IncidentID) < 1 {
@@ -164,9 +154,8 @@ func DecodeReadErrorSpansPayload(data []byte) (out *intake.ReadErrorSpansPayload
 	}
 	{
 		out = &intake.ReadErrorSpansPayload{
-			ResponderID: *body.ResponderID,
-			IncidentID:  *body.IncidentID,
-			Cursor:      body.Cursor,
+			IncidentID: *body.IncidentID,
+			Cursor:     body.Cursor,
 		}
 	}
 	return out, nil

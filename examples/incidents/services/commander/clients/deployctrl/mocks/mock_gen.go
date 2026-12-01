@@ -10,6 +10,7 @@ import (
 // Client implements the authored external client interface.
 type Client struct {
 	ExecuteCanaryRollbackFunc func(arg0 context.Context, arg1 owner.RollbackRequest) (owner.RollbackResult, error)
+	PinFeatureFlagFunc        func(arg0 context.Context, arg1 owner.FlagPinRequest) (owner.FlagPinResult, error)
 }
 
 var _ owner.Client = (*Client)(nil)
@@ -17,4 +18,9 @@ var _ owner.Client = (*Client)(nil)
 // ExecuteCanaryRollback calls the function supplied by the test.
 func (c *Client) ExecuteCanaryRollback(arg0 context.Context, arg1 owner.RollbackRequest) (owner.RollbackResult, error) {
 	return c.ExecuteCanaryRollbackFunc(arg0, arg1)
+}
+
+// PinFeatureFlag calls the function supplied by the test.
+func (c *Client) PinFeatureFlag(arg0 context.Context, arg1 owner.FlagPinRequest) (owner.FlagPinResult, error) {
+	return c.PinFeatureFlagFunc(arg0, arg1)
 }

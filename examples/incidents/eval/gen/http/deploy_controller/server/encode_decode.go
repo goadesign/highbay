@@ -59,3 +59,45 @@ func DecodeExecuteRollbackRequest(mux goahttp.Muxer, decoder func(*http.Request)
 		return payload, nil
 	}
 }
+
+// EncodePinFeatureFlagResponse returns an encoder for responses returned by
+// the deploy_controller pin_feature_flag endpoint.
+func EncodePinFeatureFlagResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*deploycontroller.PinFeatureFlagResult)
+		enc := encoder(ctx, w)
+		body := NewPinFeatureFlagResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodePinFeatureFlagRequest returns a decoder for requests sent to the
+// deploy_controller pin_feature_flag endpoint.
+func DecodePinFeatureFlagRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*deploycontroller.PinFeatureFlagPayload, error) {
+	return func(r *http.Request) (*deploycontroller.PinFeatureFlagPayload, error) {
+		var payload *deploycontroller.PinFeatureFlagPayload
+		var (
+			body PinFeatureFlagRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidatePinFeatureFlagRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+		payload = NewPinFeatureFlagPayload(&body)
+
+		return payload, nil
+	}
+}

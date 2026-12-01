@@ -20,6 +20,7 @@ import (
 type Server struct {
 	Mounts          []*MountPoint
 	ExecuteRollback http.Handler
+	PinFeatureFlag  http.Handler
 }
 
 // MountPoint holds information about the mounted endpoints.
@@ -50,8 +51,10 @@ func New(
 	return &Server{
 		Mounts: []*MountPoint{
 			{"ExecuteRollback", "POST", "/rollbacks"},
+			{"PinFeatureFlag", "POST", "/flags/pin"},
 		},
 		ExecuteRollback: NewExecuteRollbackHandler(e.ExecuteRollback, mux, decoder, encoder, errhandler, formatter),
+		PinFeatureFlag:  NewPinFeatureFlagHandler(e.PinFeatureFlag, mux, decoder, encoder, errhandler, formatter),
 	}
 }
 
@@ -61,6 +64,7 @@ func (s *Server) Service() string { return "deploy_controller" }
 // Use wraps the server handlers with the given middleware.
 func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ExecuteRollback = m(s.ExecuteRollback)
+	s.PinFeatureFlag = m(s.PinFeatureFlag)
 }
 
 // MethodNames returns the methods served.
@@ -69,6 +73,7 @@ func (s *Server) MethodNames() []string { return deploycontroller.MethodNames[:]
 // Mount configures the mux to serve the deploy_controller endpoints.
 func Mount(mux goahttp.Muxer, h *Server) {
 	MountExecuteRollbackHandler(mux, h.ExecuteRollback)
+	MountPinFeatureFlagHandler(mux, h.PinFeatureFlag)
 }
 
 // Mount configures the mux to serve the deploy_controller endpoints.
@@ -107,6 +112,59 @@ func NewExecuteRollbackHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "execute_rollback")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "deploy_controller")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountPinFeatureFlagHandler configures the mux to serve the
+// "deploy_controller" service "pin_feature_flag" endpoint.
+func MountPinFeatureFlagHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/flags/pin", f)
+}
+
+// NewPinFeatureFlagHandler creates a HTTP handler which loads the HTTP request
+// and calls the "deploy_controller" service "pin_feature_flag" endpoint.
+func NewPinFeatureFlagHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodePinFeatureFlagRequest(mux, decoder)
+		encodeResponse = EncodePinFeatureFlagResponse(encoder)
+		encodeError    = goahttp.ErrorEncoder(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "pin_feature_flag")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "deploy_controller")
 		payload, err := decodeRequest(r)
 		if err != nil {

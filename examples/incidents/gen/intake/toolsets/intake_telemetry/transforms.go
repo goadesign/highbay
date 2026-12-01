@@ -13,9 +13,8 @@ import intake "github.com/goadesign/highbay/examples/incidents/gen/intake"
 func InitReadErrorSpansMethodPayload(in *ReadErrorSpansPayload) *intake.ReadErrorSpansPayload {
 	var out *intake.ReadErrorSpansPayload
 	out = &intake.ReadErrorSpansPayload{
-		ResponderID: in.ResponderID,
-		IncidentID:  in.IncidentID,
-		Cursor:      in.Cursor,
+		IncidentID: in.IncidentID,
+		Cursor:     in.Cursor,
 	}
 	return out
 }

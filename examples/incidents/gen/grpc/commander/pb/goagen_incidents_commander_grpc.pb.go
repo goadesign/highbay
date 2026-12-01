@@ -37,7 +37,7 @@ const (
 // Runs the durable Incident Commander Goa-AI agent, inspects error spans via
 // intake MCP, and gates production rollbacks on human confirmation.
 type CommanderClient interface {
-	// Start or resume durable AI triage for a correlated incident.
+	// Start durable AI triage for a correlated incident.
 	TriageIncident(ctx context.Context, in *TriageIncidentRequest, opts ...grpc.CallOption) (*TriageIncidentResponse, error)
 	// Record the on-call engineer's approval or rejection of a pending rollback.
 	ConfirmMitigation(ctx context.Context, in *ConfirmMitigationRequest, opts ...grpc.CallOption) (*ConfirmMitigationResponse, error)
@@ -78,7 +78,7 @@ func (c *commanderClient) ConfirmMitigation(ctx context.Context, in *ConfirmMiti
 // Runs the durable Incident Commander Goa-AI agent, inspects error spans via
 // intake MCP, and gates production rollbacks on human confirmation.
 type CommanderServer interface {
-	// Start or resume durable AI triage for a correlated incident.
+	// Start durable AI triage for a correlated incident.
 	TriageIncident(context.Context, *TriageIncidentRequest) (*TriageIncidentResponse, error)
 	// Record the on-call engineer's approval or rejection of a pending rollback.
 	ConfirmMitigation(context.Context, *ConfirmMitigationRequest) (*ConfirmMitigationResponse, error)

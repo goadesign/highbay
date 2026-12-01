@@ -43,8 +43,9 @@ func NewTriageIncidentResult(message *commanderpb.TriageIncidentResponse) *comma
 // *commander.ConfirmMitigationPayload.
 func NewProtoConfirmMitigationRequest(payload *commander.ConfirmMitigationPayload) *commanderpb.ConfirmMitigationRequest {
 	message := &commanderpb.ConfirmMitigationRequest{
-		IncidentId: &payload.IncidentID,
-		Approved:   &payload.Approved,
+		IncidentId:  &payload.IncidentID,
+		Approved:    &payload.Approved,
+		ResponderId: &payload.ResponderID,
 	}
 	return message
 }
@@ -99,8 +100,8 @@ func ValidateTriageIncidentResponse(message *commanderpb.TriageIncidentResponse)
 		}
 	}
 	if message.Status != nil {
-		if !(*message.Status == "awaiting_confirmation" || *message.Status == "rolled_back" || *message.Status == "flag_pinned" || *message.Status == "rejected") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("message.status", *message.Status, []any{"awaiting_confirmation", "rolled_back", "flag_pinned", "rejected"}))
+		if !(*message.Status == "awaiting_confirmation" || *message.Status == "rolled_back" || *message.Status == "flag_pinned" || *message.Status == "no_action_needed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("message.status", *message.Status, []any{"awaiting_confirmation", "rolled_back", "flag_pinned", "no_action_needed"}))
 		}
 	}
 	return
@@ -115,9 +116,17 @@ func ValidateConfirmMitigationRequest(message *commanderpb.ConfirmMitigationRequ
 	if message.Approved == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approved", "message"))
 	}
+	if message.ResponderId == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("responder_id", "message"))
+	}
 	if message.IncidentId != nil {
 		if utf8.RuneCountInString(*message.IncidentId) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("message.incident_id", *message.IncidentId, utf8.RuneCountInString(*message.IncidentId), 1, true))
+		}
+	}
+	if message.ResponderId != nil {
+		if utf8.RuneCountInString(*message.ResponderId) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("message.responder_id", *message.ResponderId, utf8.RuneCountInString(*message.ResponderId), 1, true))
 		}
 	}
 	return
@@ -138,8 +147,8 @@ func ValidateConfirmMitigationResponse(message *commanderpb.ConfirmMitigationRes
 		}
 	}
 	if message.Status != nil {
-		if !(*message.Status == "awaiting_confirmation" || *message.Status == "rolled_back" || *message.Status == "flag_pinned" || *message.Status == "rejected") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("message.status", *message.Status, []any{"awaiting_confirmation", "rolled_back", "flag_pinned", "rejected"}))
+		if !(*message.Status == "awaiting_confirmation" || *message.Status == "rolled_back" || *message.Status == "flag_pinned" || *message.Status == "no_action_needed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("message.status", *message.Status, []any{"awaiting_confirmation", "rolled_back", "flag_pinned", "no_action_needed"}))
 		}
 	}
 	return

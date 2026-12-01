@@ -1,7 +1,8 @@
 // Package correlator implements the Signal Correlator internal gRPC service.
 // It subscribes to incident.opened events on incident_events, fans out parallel
-// deploy-diff and trace-anomaly jobs on the diagnostic_jobs worker pool, and
-// publishes incident.correlated once both workers report for an incident.
+// deploy-diff and trace-anomaly jobs on the diagnostic_jobs worker pool,
+// releases finished pool job keys once workers complete, and publishes
+// incident.correlated once both workers report for an incident.
 package correlator
 
 import (
@@ -10,6 +11,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 
 	gencorrelator "github.com/goadesign/highbay/examples/incidents/gen/correlator"
 	diagnosticjobs "github.com/goadesign/highbay/examples/incidents/services/correlator/clients/diagnostic_jobs"
@@ -20,17 +22,15 @@ type (
 	// Service implements the generated correlator gRPC service, the
 	// incident_events Pulse stream handler, and the diagnostic_jobs pool worker.
 	Service struct {
-		// dispatcher enqueues parallel deploy-diff and trace-anomaly diagnostic jobs.
+		// dispatcher enqueues and stops deploy-diff and trace-anomaly diagnostic jobs.
 		dispatcher diagnosticjobs.Dispatcher
 		// publisher emits incident.correlated once both diagnostic jobs finish.
 		publisher incidentevents.Publisher
 
-		// mu guards bundles and stoppedJobs.
+		// mu guards bundles.
 		mu sync.Mutex
 		// bundles maps each incident ID to its diagnostic correlation state.
 		bundles map[string]*correlationState
-		// stoppedJobs records stopped worker job keys for clean pool handoff.
-		stoppedJobs map[string]bool
 	}
 
 	// correlationState tracks the fan-out progress and findings for one incident.
@@ -67,6 +67,8 @@ const (
 	checkoutErrorRatePct = 14.2
 	// defaultErrorRatePct is the baseline 5xx error percentage for other services.
 	defaultErrorRatePct = 8.5
+	// ioTimeout bounds each Pulse pool dispatch, stop, or stream publication call.
+	ioTimeout = 10 * time.Second
 )
 
 // New constructs the correlator service and registers both its incident_events
@@ -85,10 +87,9 @@ func New(_ context.Context, deps Dependencies) (gencorrelator.Service, func() er
 		return nil, nil, errors.New("correlator requires an incident_events reader registration")
 	}
 	svc := &Service{
-		dispatcher:  deps.DiagnosticJobsDispatcher,
-		publisher:   deps.IncidentEventsPublisher,
-		bundles:     make(map[string]*correlationState),
-		stoppedJobs: make(map[string]bool),
+		dispatcher: deps.DiagnosticJobsDispatcher,
+		publisher:  deps.IncidentEventsPublisher,
+		bundles:    make(map[string]*correlationState),
 	}
 	deps.DiagnosticJobsRegisterWorker(svc)
 	deps.IncidentEventsRegisterReader(svc)
@@ -113,8 +114,9 @@ func (s *Service) GetCorrelation(_ context.Context, p *gencorrelator.GetCorrelat
 	}, nil
 }
 
-// HandleIncidentOpened receives an incident.opened event and dispatches parallel
-// diff_recent_deploy and scan_trace_anomalies jobs on the diagnostic_jobs pool.
+// HandleIncidentOpened receives an incident.opened event, dispatches parallel
+// diff_recent_deploy and scan_trace_anomalies jobs on the diagnostic_jobs pool,
+// and releases both pool job keys once synchronous worker execution completes.
 func (s *Service) HandleIncidentOpened(ctx context.Context, _ string, value *incidentevents.IncidentOpenedEvent) error {
 	s.mu.Lock()
 	st := s.ensureBundleLocked(value.IncidentID, value.ServiceSlug)
@@ -130,13 +132,29 @@ func (s *Service) HandleIncidentOpened(ctx context.Context, _ string, value *inc
 		ServiceSlug:   value.ServiceSlug,
 		WindowMinutes: diagnosticWindowMinutes,
 	}
-	deployErr := s.dispatcher.DispatchDiffRecentDeploy(ctx, deployJobKey(value.IncidentID), job)
-	traceErr := s.dispatcher.DispatchScanTraceAnomalies(ctx, traceJobKey(value.IncidentID), job)
+	deployKey := deployJobKey(value.IncidentID)
+	traceKey := traceJobKey(value.IncidentID)
+
+	dispatchCtx, cancelDispatch := context.WithTimeout(ctx, ioTimeout)
+	deployErr := s.dispatcher.DispatchDiffRecentDeploy(dispatchCtx, deployKey, job)
+	traceErr := s.dispatcher.DispatchScanTraceAnomalies(dispatchCtx, traceKey, job)
+	cancelDispatch()
+
 	if err := errors.Join(deployErr, traceErr); err != nil {
 		s.mu.Lock()
 		st.dispatched = false
 		s.mu.Unlock()
 		return fmt.Errorf("dispatch diagnostic jobs for %s: %w", value.IncidentID, err)
+	}
+
+	stopCtx, cancelStop := context.WithTimeout(context.WithoutCancel(ctx), ioTimeout)
+	defer cancelStop()
+	stopErr := errors.Join(
+		s.dispatcher.Stop(stopCtx, deployKey),
+		s.dispatcher.Stop(stopCtx, traceKey),
+	)
+	if stopErr != nil {
+		return fmt.Errorf("stop diagnostic jobs for %s: %w", value.IncidentID, stopErr)
 	}
 	return nil
 }
@@ -172,11 +190,8 @@ func (s *Service) StartScanTraceAnomalies(ctx context.Context, _ string, value *
 	return s.publishCorrelated(ctx, value.IncidentID, event)
 }
 
-// Stop acknowledges a pool job handoff or shutdown for key.
-func (s *Service) Stop(_ context.Context, key string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.stoppedJobs[key] = true
+// Stop acknowledges pool job completion or worker rebalance handoff.
+func (s *Service) Stop(context.Context, string) error {
 	return nil
 }
 
@@ -221,7 +236,9 @@ func (s *Service) publishCorrelated(ctx context.Context, incidentID string, even
 	if event == nil {
 		return nil
 	}
-	if _, err := s.publisher.PublishIncidentCorrelated(ctx, event); err != nil {
+	pubCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), ioTimeout)
+	defer cancel()
+	if _, err := s.publisher.PublishIncidentCorrelated(pubCtx, event); err != nil {
 		s.mu.Lock()
 		if st, ok := s.bundles[incidentID]; ok {
 			st.published = false

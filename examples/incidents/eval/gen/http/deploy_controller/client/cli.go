@@ -50,3 +50,38 @@ func BuildExecuteRollbackPayload(deployControllerExecuteRollbackBody *string) (*
 
 	return v, nil
 }
+
+// BuildPinFeatureFlagPayload builds the payload for the deploy_controller
+// pin_feature_flag endpoint from CLI flags.
+func BuildPinFeatureFlagPayload(deployControllerPinFeatureFlagBody *string) (*deploycontroller.PinFeatureFlagPayload, error) {
+	var err error
+	var body PinFeatureFlagRequestBody
+	{
+		if deployControllerPinFeatureFlagBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*deployControllerPinFeatureFlagBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"flag_key\": \"xj\",\n      \"incident_id\": \"w\",\n      \"responder_id\": \"efd\"\n   }'")
+		}
+		if utf8.RuneCountInString(body.IncidentID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.incident_id", body.IncidentID, utf8.RuneCountInString(body.IncidentID), 1, true))
+		}
+		if utf8.RuneCountInString(body.ResponderID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.responder_id", body.ResponderID, utf8.RuneCountInString(body.ResponderID), 1, true))
+		}
+		if utf8.RuneCountInString(body.FlagKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flag_key", body.FlagKey, utf8.RuneCountInString(body.FlagKey), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &deploycontroller.PinFeatureFlagPayload{
+		IncidentID:  body.IncidentID,
+		ResponderID: body.ResponderID,
+		FlagKey:     body.FlagKey,
+	}
+
+	return v, nil
+}

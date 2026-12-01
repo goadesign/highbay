@@ -150,7 +150,9 @@ type ConfirmMitigationRequest struct {
 	// Incident identifier.
 	IncidentId *string `protobuf:"bytes,1,opt,name=incident_id,json=incidentId,proto3,oneof" json:"incident_id,omitempty"`
 	// True to execute canary rollback; false to pin feature flag instead.
-	Approved      *bool `protobuf:"varint,2,opt,name=approved,proto3,oneof" json:"approved,omitempty"`
+	Approved *bool `protobuf:"varint,2,opt,name=approved,proto3,oneof" json:"approved,omitempty"`
+	// On-call responder confirming or rejecting the rollback.
+	ResponderId   *string `protobuf:"bytes,3,opt,name=responder_id,json=responderId,proto3,oneof" json:"responder_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -197,6 +199,13 @@ func (x *ConfirmMitigationRequest) GetApproved() bool {
 		return *x.Approved
 	}
 	return false
+}
+
+func (x *ConfirmMitigationRequest) GetResponderId() string {
+	if x != nil && x.ResponderId != nil {
+		return *x.ResponderId
+	}
+	return ""
 }
 
 type ConfirmMitigationResponse struct {
@@ -281,13 +290,15 @@ const file_goagen_incidents_commander_proto_rawDesc = "" +
 	"\f_incident_idB\t\n" +
 	"\a_statusB\n" +
 	"\n" +
-	"\b_release\"~\n" +
+	"\b_release\"\xb7\x01\n" +
 	"\x18ConfirmMitigationRequest\x12$\n" +
 	"\vincident_id\x18\x01 \x01(\tH\x00R\n" +
 	"incidentId\x88\x01\x01\x12\x1f\n" +
-	"\bapproved\x18\x02 \x01(\bH\x01R\bapproved\x88\x01\x01B\x0e\n" +
+	"\bapproved\x18\x02 \x01(\bH\x01R\bapproved\x88\x01\x01\x12&\n" +
+	"\fresponder_id\x18\x03 \x01(\tH\x02R\vresponderId\x88\x01\x01B\x0e\n" +
 	"\f_incident_idB\v\n" +
-	"\t_approved\"\xa4\x01\n" +
+	"\t_approvedB\x0f\n" +
+	"\r_responder_id\"\xa4\x01\n" +
 	"\x19ConfirmMitigationResponse\x12$\n" +
 	"\vincident_id\x18\x01 \x01(\tH\x00R\n" +
 	"incidentId\x88\x01\x01\x12\x1b\n" +
