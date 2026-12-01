@@ -97,6 +97,15 @@ func TestQuickstartSectionsKeepGoaAIsLayout(t *testing.T) {
 	assert.Contains(t, quickstartSections["liftoff"], "`check_project`")
 	assert.Contains(t, quickstartSections["header"], "section 2 names them", "the header points at liftoff, part 2")
 	assert.Contains(t, quickstartSections["golden-rules"], "`generate_code`")
+	// A builder in a system with services/ implements one service and never
+	// regenerates the design; only a single-service builder's generate_code
+	// rewrites design/ and gen/.
+	assert.Contains(t, quickstartSections["liftoff"], "the builder implements only the hand-written files under the `services/<service_key>/` its assignment names")
+	assert.Contains(t, quickstartSections["liftoff"], "its `candidate_commit` must be the assignment's `assembled_commit`")
+	for _, name := range []string{"liftoff", "golden-rules"} {
+		assert.Contains(t, quickstartSections[name], "only refreshes the generated mocks of external clients", name)
+		assert.Contains(t, quickstartSections[name], "In a single-service project, the builder calls `generate_code`", name)
+	}
 }
 
 // TestGenerateProgramCompilesThePluginAsMain checks the files the
