@@ -10,10 +10,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -25,6 +25,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"goa.design/goa-ai/features/model/gateway"
 	"goa.design/goa-ai/runtime/agent/model"
+	goahttp "goa.design/goa/v3/http"
 	"google.golang.org/grpc"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -32,6 +33,8 @@ import (
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/project"
 	"github.com/goadesign/highbay/internal/scaffold"
+	genpromptshttp "github.com/goadesign/highbay/internal/targetprompt/gen/http/prompts/client"
+	genprompts "github.com/goadesign/highbay/internal/targetprompt/gen/prompts"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
@@ -50,16 +53,17 @@ type echoStream struct {
 
 // published is the Highbay version the starter's go.mod pins; it exists on the
 // module proxy. It matches the internal tests' fixture of the same name.
-const published = testmodule.PublishedHighbayVersion
+const published = testmodule.StudioHighbayVersion
 
 // TestStarterLiveTargetAppliesADraftToTheNextModelRequest creates and commits
 // one real starter, then clones that immutable seed for two independent
 // journeys. The first starts C1 with the stored evaluator before any build,
 // applies a runtime prompt draft, then starts a real build and reads its
 // builder assignment. The builder commits that prompt as C2 in its returned
-// working copy: replacing the live target sends C2's text without a draft,
-// and verification of the same card and revision passes. The second journey
-// skips live drafting and verifies its own committed prompt change. All
+// working copy. Replacing the live target sends C2's text without a draft,
+// and the native verifier checks the committed service. The second journey
+// skips live drafting and runs the same native evaluator against a committed
+// prompt change. All
 // design evaluations, working copies, builds and suite processes are real;
 // only the model and external window host are deterministic test adapters.
 // It needs the network and macOS or Linux.
@@ -96,16 +100,17 @@ func TestStarterLiveTargetAppliesADraftToTheNextModelRequest(t *testing.T) {
 			starterGit(t, dir, "config", "core.hooksPath", "/dev/null")
 			cardsDir, runsDir := t.TempDir(), t.TempDir()
 			team := starterTeam(t, dir)
+			plan := verify.Plan{
+				CandidateRepo: dir, CandidateModule: ".", Binaries: map[string]string{name: "./services/" + name + "/cmd/" + name},
+				SuiteRepo: dir, SuiteCommit: commit, SuiteModule: "eval", SuiteCommand: "./gen/cmd/" + name + "-evals",
+				ReportDir: t.TempDir(), Tests: verify.TestsEvaluator,
+			}
 			cp, err := controlplane.New(controlplane.Options{BuildCacheDir: buildCache,
 				CardsDir: cardsDir, WorkspaceDir: dir,
 				Team: &controlplane.TeamBinding{Owner: "alice@example.com", Service: team},
 				Verification: &controlplane.VerificationConfig{
 					RunsDir: runsDir,
-					Plan: verify.Plan{
-						CandidateRepo: dir, CandidateModule: ".", Binaries: map[string]string{name: "./cmd/" + name},
-						SuiteRepo: dir, SuiteCommit: commit, SuiteModule: "eval", SuiteCommand: "./gen/cmd/" + name + "-evals",
-						ReportDir: t.TempDir(),
-					},
+					Plan:    plan,
 					Command: []string{highbayBin},
 					Timeout: 15 * time.Minute,
 				},
@@ -118,10 +123,16 @@ func TestStarterLiveTargetAppliesADraftToTheNextModelRequest(t *testing.T) {
 			require.NoError(t, err)
 			t.Cleanup(func() { assert.NoError(t, cp.Close()) })
 			user := starterCaller(t, controlplane.CallerUser)
-			builder := starterCaller(t, controlplane.CallerBuilder)
+			builder := controlplane.WithPrincipal(t.Context(), controlplane.Principal{
+				ID: "alice@example.com", Kind: controlplane.CallerBuilder,
+			})
 			guide := starterCaller(t, controlplane.CallerGuide)
 			// Live targets plan through the scripted gateway the user chose.
 			_, err = cp.ConfigureModel(user, &genhighbay.ConfigureModelPayload{GatewayAddr: &gatewayAddr})
+			require.NoError(t, err)
+			// Confirmation queues a build. Hold it so this test chooses when
+			// to start the sole Builder's assignment.
+			_, err = cp.SetBuildPaused(user, &genhighbay.SetBuildPausedPayload{Paused: true})
 			require.NoError(t, err)
 			card := confirmCard(t, cp, guide, user, tc.changeID)
 			const text = "You answer questions about item prices. [drafted]"
@@ -133,6 +144,7 @@ func TestStarterLiveTargetAppliesADraftToTheNextModelRequest(t *testing.T) {
 				before := askLive(t, started.URL)
 				assert.True(t, strings.HasPrefix(before, "SYSTEM="), before)
 				promptID := name + ".helper.system"
+				assertPromptKeyRequired(t, started.URL, promptID, text)
 				drafted, err := cp.DraftOverride(builder, &genhighbay.DraftOverridePayload{
 					TargetKind: controlplane.TargetKindPromptTemplate, PromptID: &promptID, NewContent: text,
 				})
@@ -145,9 +157,8 @@ func TestStarterLiveTargetAppliesADraftToTheNextModelRequest(t *testing.T) {
 				assert.Equal(t, controlplane.StatusConfirmed, afterDraft.Status)
 			}
 
-			// CP4 requires an open build and an assignment read even when
-			// the operator supplies the evaluator. The builder authors its
-			// candidate only in the working copy returned by that read.
+			// The builder keeps the new prompt wording in its assigned
+			// pricing service slice.
 			started, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
 				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 			})
@@ -161,10 +172,12 @@ func TestStarterLiveTargetAppliesADraftToTheNextModelRequest(t *testing.T) {
 			require.True(t, assignment.InForce)
 			require.Equal(t, card.RequestRevision, assignment.RequestRevision)
 			require.NotEqual(t, dir, assignment.WorkingFolder)
-			require.Equal(t, testwriter.BuilderRole.Branch(1), starterGit(t, assignment.WorkingFolder, "symbolic-ref", "--short", "HEAD"))
-			require.Equal(t, commit, starterGit(t, assignment.WorkingFolder, "rev-parse", "HEAD"))
-			c2 := commitStarterPrompt(t, assignment.WorkingFolder, text)
-			require.NotEqual(t, commit, c2, "the candidate contains this build's own work")
+			require.NotNil(t, assignment.ServiceKey)
+			require.Equal(t, name, *assignment.ServiceKey)
+			require.Equal(t, testwriter.SliceBranch(1, name), starterGit(t, assignment.WorkingFolder, "symbolic-ref", "--short", "HEAD"))
+			base := starterGit(t, assignment.WorkingFolder, "rev-parse", "HEAD")
+			c2 := commitStarterPrompt(t, assignment.WorkingFolder, name, text)
+			require.NotEqual(t, base, c2, "the candidate contains the committed prompt")
 			assert.Equal(t, commit, starterGit(t, dir, "rev-parse", "HEAD"), "the builder never commits in the project folder")
 			if tc.live {
 				restarted, err := cp.StartLiveTarget(builder, &genhighbay.StartLiveTargetPayload{ChangeID: card.ChangeID, CandidateCommit: c2})
@@ -174,51 +187,19 @@ func TestStarterLiveTargetAppliesADraftToTheNextModelRequest(t *testing.T) {
 				require.NoError(t, err)
 				assert.True(t, stopped.Stopped)
 			}
-			assertVerified(t, cp, builder, runsDir, card, c2, "the committed text verifies for the same card, including when CP3 is skipped")
+			// Run the operator's evaluator against the same committed text
+			// through the native verifier. Studio slice assembly with Docker
+			// is exercised by the separate project server journey.
+			plan.WorkDir, plan.CandidateCommit, plan.RequestRevision = t.TempDir(), c2, card.RequestRevision
+			verifyCtx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
+			defer cancel()
+			report, err := verify.Run(verifyCtx, plan, os.Environ(), buildCache)
+			require.NoError(t, err)
+			assert.True(t, report.Passed, "the committed text passes the pricing suite")
+			assert.Equal(t, c2, report.Binding.CandidateCommit)
+			assert.Equal(t, card.RequestRevision, report.Binding.RequestRevision)
 		})
 	}
-}
-
-// keepRun copies a failed run's directory to $HIGHBAY_TEST_KEEP_RUNS, when it
-// is set, so its evidence outlives the test's temporary directories.
-func keepRun(t *testing.T, runsDir, runID string) {
-	t.Helper()
-	dest := os.Getenv("HIGHBAY_TEST_KEEP_RUNS")
-	if dest == "" {
-		return
-	}
-	out, err := exec.Command("cp", "-R", filepath.Join(runsDir, runID), dest).CombinedOutput()
-	if err != nil {
-		t.Logf("keep run %s: %v: %s", runID, err, out)
-		return
-	}
-	t.Logf("kept run %s in %s", runID, dest)
-}
-
-// buildLogs returns every log and evidence file a verification run left,
-// each with its name and byte count, including empty files and read errors,
-// so a failed run shows exactly what was and was not written.
-func buildLogs(t *testing.T, runsDir, runID string) string {
-	t.Helper()
-	evidence, err := filepath.Glob(filepath.Join(runsDir, runID, "work", "evidence", "*"))
-	if err != nil {
-		return err.Error()
-	}
-	runLogs, err := filepath.Glob(filepath.Join(runsDir, runID, "*.log"))
-	if err != nil {
-		return err.Error()
-	}
-	logs := append(runLogs, evidence...)
-	var b strings.Builder
-	for _, l := range logs {
-		data, err := os.ReadFile(l)
-		if err != nil {
-			fmt.Fprintf(&b, "== %s: read error: %v\n", filepath.Base(l), err)
-			continue
-		}
-		fmt.Fprintf(&b, "== %s (%d bytes)\n%s\n", filepath.Base(l), len(data), data)
-	}
-	return b.String()
 }
 
 // confirmCard evaluates the guide's real draft, proposes that exact snapshot
@@ -230,6 +211,17 @@ func confirmCard(
 	draft, err := cp.UpdateDraft(guide)
 	require.NoError(t, err)
 	require.Empty(t, draft.ToCorrect)
+	doc := filepath.Join(draft.DraftFolder, "docs", "design", "shop.md")
+	spec, err := os.ReadFile(doc)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(doc, append(spec, []byte("\nThe helper answers in a friendly tone.\n")...), 0o600))
+	story := filepath.Join(draft.DraftFolder, "design", "stories", "prices.go")
+	before, err := os.ReadFile(story)
+	require.NoError(t, err)
+	const outcome = "The helper answers $1.25 from the catalog."
+	require.Contains(t, string(before), outcome)
+	after := strings.Replace(string(before), outcome, "The helper answers $1.25 from the catalog in a friendly sentence.", 1)
+	require.NoError(t, os.WriteFile(story, []byte(after), 0o600))
 	refresh, err := cp.RefreshStory(guide)
 	require.NoError(t, err)
 	require.NotNil(t, refresh.OpID)
@@ -304,9 +296,10 @@ func starterTeam(t *testing.T, dir string) *project.Server {
 
 // commitStarterPrompt keeps prompt wording in the actual builder's source and
 // commits only that file, leaving the agreed design and operator suite intact.
-func commitStarterPrompt(t *testing.T, dir, text string) string {
+func commitStarterPrompt(t *testing.T, dir, service, text string) string {
 	t.Helper()
-	planner := filepath.Join(dir, "internal", "helper", "planner.go")
+	rel := filepath.Join("services", service, "internal", "helper", "planner.go")
+	planner := filepath.Join(dir, rel)
 	src, err := os.ReadFile(planner)
 	require.NoError(t, err)
 	const prefix = "systemPrompt = `"
@@ -317,7 +310,7 @@ func commitStarterPrompt(t *testing.T, dir, text string) string {
 	end += start + len(prefix)
 	edited := string(src[:start]) + prefix + text + "`" + string(src[end+1:])
 	require.NoError(t, os.WriteFile(planner, []byte(edited), 0o600))
-	starterGit(t, dir, "add", "--", "internal/helper/planner.go")
+	starterGit(t, dir, "add", "--", rel)
 	starterGit(t, dir, "commit", "--quiet", "-m", "Keep the agreed prompt wording")
 	return starterGit(t, dir, "rev-parse", "HEAD")
 }
@@ -332,39 +325,6 @@ func starterGit(t *testing.T, dir string, args ...string) string {
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, "git %v: %s", args, out)
 	return strings.TrimSpace(string(out))
-}
-
-// assertVerified runs verify_change for commit on card and waits, within a
-// phase deadline, until the run completes. It fails at once on a run that
-// ends without a report or a report that does not pass.
-func assertVerified(t *testing.T, cp *controlplane.ControlPlane, ctx context.Context, runsDir string, card *genhighbay.ChangeCardResult, commit, why string) {
-	t.Helper()
-	run, err := cp.VerifyChange(ctx, &genhighbay.VerifyChangePayload{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, CandidateCommit: commit})
-	require.NoError(t, err)
-	phase, cancel := context.WithTimeout(t.Context(), 15*time.Minute)
-	defer cancel()
-	for {
-		status, err := cp.GetVerification(ctx, &genhighbay.GetVerificationPayload{RunID: run.RunID})
-		require.NoError(t, err)
-		require.Equal(t, card.RequestRevision, status.RequestRevision)
-		require.Equal(t, commit, status.CandidateCommit)
-		if done, ok := status.State.AsCompleted(); ok {
-			assert.True(t, done.Report.Passed, "%s: %+v", why, done.Report)
-			return
-		}
-		if failed, ok := status.State.AsNotCompleted(); ok {
-			keepRun(t, runsDir, run.RunID)
-			t.Fatalf("%s: the run ended without a report: %+v\n%s", why, failed, buildLogs(t, runsDir, run.RunID))
-		}
-		if _, ok := status.State.AsRunning(); !ok {
-			t.Fatalf("%s: unexpected verification state %v", why, status.State.Kind())
-		}
-		select {
-		case <-phase.Done():
-			t.Fatalf("%s: verification did not finish: %v", why, phase.Err())
-		case <-time.After(2 * time.Second):
-		}
-	}
 }
 
 // Complete is not used; the starter's planner streams.
@@ -458,6 +418,23 @@ func serveEchoGateway(t *testing.T) string {
 		}
 	})
 	return ln.Addr().String()
+}
+
+// assertPromptKeyRequired sends missing and incorrect keys to the generated
+// live endpoint. DraftOverride separately proves the server's real key works.
+func assertPromptKeyRequired(t *testing.T, origin, promptID, text string) {
+	t.Helper()
+	addr, err := url.Parse(origin)
+	require.NoError(t, err)
+	transport := genpromptshttp.NewClient(addr.Scheme, addr.Host, http.DefaultClient, goahttp.RequestEncoder, goahttp.ResponseDecoder, false)
+	client := genprompts.NewClient(transport.ListPrompts(), transport.OverridePrompt())
+	for _, key := range []*string{nil, new("wrong")} {
+		_, err := client.OverridePrompt(t.Context(), &genprompts.OverridePromptPayload{
+			Key: key, PromptID: promptID, Template: text,
+		})
+		var unauthorized genprompts.Unauthorized
+		require.ErrorAs(t, err, &unauthorized)
+	}
 }
 
 // askLive asks the live starter a question over its public API and returns

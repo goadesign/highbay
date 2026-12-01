@@ -60,6 +60,8 @@ var ErrRedisUnavailable = errors.New("Pulse checks need redis-server or valkey-s
 // It installs just the requested set if the caller provides installation
 // authorization. Downloads are verified before any executable is published.
 // Once installed, the versioned directory is shared across concurrent runs.
+// An absent pinned install without installation consent returns
+// ErrBuildToolNotInstalled. A damaged install returns the validation error.
 func ResolveBuildTools(
 	ctx context.Context, dir string, tool BuildTool, opts Options,
 ) (string, error) {

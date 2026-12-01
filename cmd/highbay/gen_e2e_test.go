@@ -24,7 +24,6 @@ import (
 	goahttp "goa.design/goa/v3/http"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	genhttpclient "github.com/goadesign/highbay/gen/http/highbay/client"
 	genmcpclient "github.com/goadesign/highbay/gen/jsonrpc/mcp_highbay/client"
 	genmcphighbay "github.com/goadesign/highbay/gen/mcp_highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
@@ -35,7 +34,7 @@ import (
 
 // starterHighbayVersion is a published Highbay version the starter's evaluator
 // module requires, as the scaffold tests use.
-const starterHighbayVersion = testmodule.PublishedHighbayVersion
+const starterHighbayVersion = testmodule.StudioHighbayVersion
 
 // starterInitWait bounds the init_project call that creates the starter. The
 // server sets no limit of its own on that call: it generates, builds, tests
@@ -77,12 +76,12 @@ func TestGenMatchesGoaGenByteForByte(t *testing.T) {
 func TestHighbayInitBlankProjectCommitsAndRegeneratesUnchanged(t *testing.T) {
 	isolateLocalWork(t)
 	workspace := t.TempDir()
-	dir := filepath.Join(workspace, "shop")
+	dir := filepath.Join(workspace, "index")
 	var printed strings.Builder
 	require.NoError(t, runInit([]string{
-		"-dir", dir, "-module", "example.com/shop", "-highbay-version", starterHighbayVersion,
+		"-dir", dir, "-module", "example.com/index", "-highbay-version", testmodule.StudioHighbayVersion,
 	}, &printed))
-	assert.Contains(t, printed.String(), "Created the shop service as a blank project")
+	assert.Contains(t, printed.String(), "Created the index service as a blank project")
 	commands := printedFirstCommit(t, printed.String())
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
@@ -94,10 +93,12 @@ func TestHighbayInitBlankProjectCommitsAndRegeneratesUnchanged(t *testing.T) {
 	assert.Empty(t, runTestGit(t, dir, "status", "--porcelain", "--untracked-files=all"),
 		"the printed commands commit every file the blank project has")
 
+	require.FileExists(t, filepath.Join(dir, "services", "index", "cmd", "index", "main.go"))
+	require.FileExists(t, filepath.Join(dir, "eval", "gen", "topology", "cluster_gen.go"))
 	created := files(t, dir, ".")
 	assert.NotContains(t, created, quickstartGuide, "the blank design declares no agent, so goa-ai writes no guide")
 	assert.NotContains(t, created, "internal/service/service.go", "nothing of the worked example is written by default")
-	assert.Contains(t, created["eval/gen/evals/shop_acceptance/suite.go"], "StartsAndListens(context.Context) (eval.Result, error)",
+	assert.Contains(t, created["eval/gen/evals/index_acceptance/suite.go"], "StartsAndListens(context.Context) (eval.Result, error)",
 		"the blank project's suite has the one test that the program starts")
 	for _, module := range []string{dir, filepath.Join(dir, "eval")} {
 		var out bytes.Buffer
@@ -218,16 +219,15 @@ func TestGenOnAFreshStarterChangesNothingAndKeepsModulesApart(t *testing.T) {
 
 	// Without stored verification settings, the initializing server verifies
 	// only a change whose build has accepted tests, so a change nobody built
-	// is refused. One native journey then proves a server restarted with the
-	// operator's settings builds, starts and verifies the builder's later
-	// commit B against the evaluator at commit A. Which commits a run of
-	// accepted tests or a live copy uses is covered by the control plane's
-	// tests on a fixture repository.
+	// is refused. TestStudioStoredEvaluatorJourney covers verification with
+	// operator settings after a Studio build.
 	commentPath := filepath.Join(evalDir, "design", "design.go")
 	source, err := os.ReadFile(commentPath)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(commentPath, append(source, []byte("\n// Builder-only comment; evaluator behavior stays unchanged.\n")...), 0o644))
-	candidateCommit := trustedSuiteCommit(t, dir)
+	runTestGit(t, dir, "add", "--", "eval/design/design.go")
+	runTestGit(t, dir, "commit", "-qm", "Add evaluator design comment")
+	candidateCommit := strings.TrimSpace(runTestGit(t, dir, "rev-parse", "HEAD"))
 	require.NotEqual(t, initialized.Commit, candidateCommit)
 	// The refusal below needs a change with no build, so the operator holds the
 	// build queue: agreeing would otherwise start the change's build.
@@ -239,14 +239,11 @@ func TestGenOnAFreshStarterChangesNothingAndKeepsModulesApart(t *testing.T) {
 	assertVerifyRefusedWithoutBuild(t, client, opts.RunsDir, "operator@example.com", "unbuilt", candidateCommit)
 	t.Logf("initial refresh and refused verification: %s", time.Since(phaseStart))
 
-	// The operator stores verification and promotion after initialization; a
-	// server restart adopts them.
-	writeStarterVerification(t, workspace, dir, initialized.ModulePath, initialized.Commit)
-	promotion := writeStarterPromotion(t, workspace, initialized.ServiceName)
+	// Restart the same server to prove its adopted workspace survives.
 	state, err := fixtureProjectState(workspace)
 	require.NoError(t, err)
 	// init_project's real published child and its descendants find this same project record.
-	for _, folder := range []string{dir, filepath.Join(dir, "internal")} { // the worked example has internal/
+	for _, folder := range []string{dir, filepath.Join(dir, "services", "shop", "internal")} {
 		found, err := project.Discover(filepath.Dir(state.Dir), folder)
 		require.NoError(t, err)
 		assert.Equal(t, state.Record.ID, found.Record.ID)
@@ -270,10 +267,6 @@ func TestGenOnAFreshStarterChangesNothingAndKeepsModulesApart(t *testing.T) {
 	require.NoError(t, err)
 	transport = genmcpclient.NewClient(serverURL.Scheme, serverURL.Host, &bearerDoer{client: srv.Client(), token: "test-token"}, goahttp.RequestEncoder, goahttp.ResponseDecoder, false)
 	client = &genmcphighbay.Client{ToolsCallEndpoint: transport.ToolsCall()}
-	userTransport := genhttpclient.NewClient(serverURL.Scheme, serverURL.Host,
-		&bearerDoer{client: srv.Client(), token: "test-token"},
-		goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
-	user := &genhighbay.Client{StartBuildEndpoint: userTransport.StartBuild(), SetBuildPausedEndpoint: userTransport.SetBuildPaused()}
 	// The control-plane owner reloads the actual initialized child from workspace.json.
 	result, err = client.ToolsCall(stepContext(t, journeyQuickWait), call)
 	require.NoError(t, err)
@@ -284,9 +277,6 @@ func TestGenOnAFreshStarterChangesNothingAndKeepsModulesApart(t *testing.T) {
 	require.NotEmpty(t, complete.Content)
 	require.NotNil(t, complete.Content[0].Text)
 	assert.Contains(t, *complete.Content[0].Text, "already initialized at "+dir)
-	phaseStart = time.Now()
-	assertTrustedSuiteJourney(t, client, user, dir, opts.CardsDir, opts.RunsDir, initialized.Commit, "initialized", promotion)
-	t.Logf("trusted suite journey: %s", time.Since(phaseStart))
 
 	edits := []struct {
 		// module is the module directory highbay gen runs in.
@@ -300,7 +290,7 @@ func TestGenOnAFreshStarterChangesNothingAndKeepsModulesApart(t *testing.T) {
 		other string
 	}{
 		{module: dir, design: "design/design.go", old: "Answers price questions", new: "Answers every price question", other: "eval"},
-		{module: evalDir, design: "eval/design/design.go", old: "Proves through the public API", new: "Shows through the public API", other: "gen"},
+		{module: evalDir, design: "eval/design/design.go", old: "Checks that the helper answers price questions", new: "Proves that the helper answers price questions", other: "gen"},
 	}
 	for _, e := range edits {
 		before := files(t, dir, e.other)
@@ -316,6 +306,7 @@ func TestGenOnAFreshStarterChangesNothingAndKeepsModulesApart(t *testing.T) {
 		assert.NotContains(t, out.String(), "changed: 0\n", "the edit changes generated files in %s", e.module)
 		assert.Equal(t, before, files(t, dir, e.other), "regenerating %s leaves %s unchanged", e.module, e.other)
 	}
+
 }
 
 // normalized returns every file under gen/ and the agent guide, with header

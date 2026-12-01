@@ -1,0 +1,307 @@
+//go:build e2e && docker
+
+// This journey exercises the operator's stored evaluator against an assembled Studio candidate.
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	goahttp "goa.design/goa/v3/http"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	genhighbaytools "github.com/goadesign/highbay/gen/highbay/toolsets/highbay"
+	genhttpclient "github.com/goadesign/highbay/gen/http/highbay/client"
+	genmcpclient "github.com/goadesign/highbay/gen/jsonrpc/mcp_highbay/client"
+	genmcphighbay "github.com/goadesign/highbay/gen/mcp_highbay"
+	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/testmodule"
+	"github.com/goadesign/highbay/internal/verifyrun"
+)
+
+// TestStudioStoredEvaluatorJourney checks live startup, verification and
+// promotion against an operator's pinned evaluator while a Studio Builder
+// produces a separate assembled candidate.
+func TestStudioStoredEvaluatorJourney(t *testing.T) {
+	isolateLocalWork(t)
+	gatewayAddr := startModelGateway(t, &scriptedModelProvider{})
+	dir := filepath.Join(t.TempDir(), "shop")
+	commit := initStudioStarter(t, dir, true)
+	writeStarterVerification(t, dir, dir, "example.com/shop", commit)
+	promotion := writeStarterPromotion(t, dir, "shop")
+	opts, err := serveOptions(os.Environ(), dir)
+	require.NoError(t, err)
+	opts.BuildCacheDir = testmodule.CompilerCache(t)
+	opts.Team = fixtureWorkflowTeam("operator@example.com")
+	cp, err := controlplane.New(opts)
+	require.NoError(t, err)
+	t.Cleanup(func() { closeRetaining(cp, dir, opts.CardsDir, opts.RunsDir) })
+	operator := controlplane.WithPrincipal(t.Context(), controlplane.Principal{
+		ID: "operator@example.com", CallerID: "user", Kind: controlplane.CallerUser,
+	})
+	_, err = cp.ConfigureModel(operator, &genhighbay.ConfigureModelPayload{GatewayAddr: &gatewayAddr})
+	require.NoError(t, err)
+	auth := workflowAuthenticator(map[string]controlplane.Principal{
+		"test-token": {ID: "operator@example.com"},
+	})
+	srv := httptest.NewServer(controlplane.NewHTTPHandler(cp, auth))
+	t.Cleanup(srv.Close)
+	serverURL, err := url.Parse(srv.URL)
+	require.NoError(t, err)
+	doer := &bearerDoer{client: srv.Client(), token: "test-token"}
+	wire := genmcpclient.NewClient(serverURL.Scheme, serverURL.Host, doer, goahttp.RequestEncoder, goahttp.ResponseDecoder, false)
+	client := &genmcphighbay.Client{ToolsCallEndpoint: wire.ToolsCall()}
+	userTransport := genhttpclient.NewClient(serverURL.Scheme, serverURL.Host, doer,
+		goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
+	user := &genhighbay.Client{StartBuildEndpoint: userTransport.StartBuild(), SetBuildPausedEndpoint: userTransport.SetBuildPaused()}
+	assertTrustedSuiteJourney(t, client, user, dir, opts.CardsDir, opts.RunsDir, commit, "trusted-suite", promotion)
+}
+
+// assertTrustedSuiteJourney drives the real MCP and HTTP consumers of the
+// operator's verification and promotion settings.
+func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user *genhighbay.Client,
+	projectDir, cardsDir, runsDir, suiteCommit, changeID string, promotion promotionFile,
+) {
+	t.Helper()
+	setupCtx, cancelSetup := context.WithTimeout(t.Context(), journeyOwnerWait)
+	defer cancelSetup()
+	// This journey starts its build itself, so it holds the build queue first:
+	// agreeing would otherwise start the build.
+	_, err := user.SetBuildPaused(setupCtx, &genhighbay.SetBuildPausedPayload{Paused: true})
+	require.NoError(t, err)
+	draft, err := genhighbay.DecodeDraftUpdateResult(trustedSuiteCall(t, setupCtx, client, "update_draft", []byte(`{}`)))
+	require.NoError(t, err)
+	require.Empty(t, draft.ToCorrect)
+	specPath := filepath.Join(draft.DraftFolder, "docs", "design", "shop.md")
+	writeJourneyFile(t, specPath, readJourneyFile(t, specPath)+"\nThe helper quotes a catalog price even when the item is out of stock.\n")
+	replaceOnce(t, filepath.Join(draft.DraftFolder, journeyStoryPath),
+		"The helper answers $1.25 from the catalog.", "The helper answers $1.25 from the catalog even if cookies are out of stock.")
+	phaseStart := time.Now()
+	refresh := trustedSuiteRefresh(t, setupCtx, client)
+	t.Logf("refresh: %s", time.Since(phaseStart))
+	args, err := genhighbay.EncodeProposeChangePayload(&genhighbay.ProposeChangePayload{
+		ChangeID: changeID, Prompt: "Keep answering price questions.", StoryRefreshOpID: refresh.OpID,
+		Analysis: &genhighbay.CP1Analysis{
+			Summary: "The helper keeps answering price questions through the price API.",
+			Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{{
+				Question: "Should the helper quote prices for items that are out of stock?",
+				Options:  []string{"Quote the price", "Say the item is unavailable"},
+			}},
+			Examples: []*genhighbay.CP1AnalysisExample{{
+				Scenario: "Price question", InputSummary: "Ask for an item's price.",
+				ExpectedOutcome: "Return its price.", VerificationKind: "deterministic",
+			}},
+			PreservedBehaviors: []string{"The price API remains available."},
+		},
+	})
+	require.NoError(t, err)
+	proposed, err := genhighbay.DecodeChangeCardResult(trustedSuiteCall(t, setupCtx, client, "propose_change", args))
+	require.NoError(t, err)
+	require.Equal(t, controlplane.StatusNeedsConfirmation, proposed.Status)
+	require.Len(t, proposed.Ambiguities, 1)
+	require.Len(t, proposed.Examples, 1)
+	assert.Equal(t, "check_01", proposed.Examples[0].ID, "Highbay assigns the example ID")
+	args, err = genhighbay.EncodeConfirmIntentPayload(&genhighbay.ConfirmIntentPayload{
+		ChangeID: changeID, RequestRevision: proposed.RequestRevision,
+		Answers:  map[string]string{proposed.Ambiguities[0].ID: "Quote the price"},
+		Examples: proposed.Examples, WaiveSkeptic: true,
+	})
+	require.NoError(t, err)
+	card, err := genhighbay.DecodeChangeCardResult(trustedSuiteCall(t, setupCtx, client, "confirm_intent", args))
+	require.NoError(t, err)
+	require.Equal(t, controlplane.StatusConfirmed, card.Status)
+	phaseStart = time.Now()
+	startedBuild, err := user.StartBuild(setupCtx, &genhighbay.StartBuildPayload{
+		ChangeID: changeID, RequestRevision: card.RequestRevision,
+	})
+	t.Logf("start build: %s", time.Since(phaseStart))
+	require.NoError(t, err)
+	assert.Equal(t, card.RequestRevision, startedBuild.Build.RequestRevision)
+	args, err = genhighbaytools.MarshalGetBuilderAssignmentPayload(&genhighbaytools.GetBuilderAssignmentPayload{ChangeID: changeID})
+	require.NoError(t, err)
+	assignment, err := genhighbay.DecodeBuilderAssignment(trustedSuiteCall(t, setupCtx, client, "get_builder_assignment", args))
+	require.NoError(t, err)
+	require.True(t, assignment.Read)
+	require.NotEqual(t, projectDir, assignment.WorkingFolder)
+	// The stored evaluator remains pinned while the Builder changes only
+	// its assigned pricing service in a separate working copy.
+	projectSource := journeyFile(t, filepath.Join(projectDir, journeyServicePath))
+	sourcePath := filepath.Join(assignment.WorkingFolder, journeyServicePath)
+	writeJourneyFile(t, sourcePath, journeyFile(t, sourcePath)+"\n// Preserve the public price for items out of stock.\n")
+	runTestGit(t, assignment.WorkingFolder, "add", "--", journeyServicePath)
+	runTestGit(t, assignment.WorkingFolder, "commit", "-qm", "Preserve prices while items are out of stock")
+	candidateCommit := strings.TrimSpace(runTestGit(t, assignment.WorkingFolder, "rev-parse", "HEAD"))
+	assert.NotEqual(t, suiteCommit, candidateCommit)
+	assert.Equal(t, projectSource, journeyFile(t, filepath.Join(projectDir, journeyServicePath)))
+
+	liveCtx, cancelLive := context.WithTimeout(t.Context(), journeyOwnerWait)
+	defer cancelLive()
+	args, err = genhighbay.EncodeStartLiveTargetPayload(&genhighbay.StartLiveTargetPayload{
+		ChangeID: card.ChangeID, CandidateCommit: candidateCommit,
+	})
+	require.NoError(t, err)
+	phaseStart = time.Now()
+	started, err := genhighbay.DecodeLiveTargetResult(trustedSuiteCall(t, liveCtx, client, "start_live_target", args))
+	t.Logf("start live target: %s", time.Since(phaseStart))
+	require.NoError(t, err)
+	assert.Equal(t, candidateCommit, started.CandidateCommit)
+	assert.NotEmpty(t, started.URL)
+	liveDirs, err := verifyrun.LeftoverLiveDirs(filepath.Join(cardsDir, "live"))
+	require.NoError(t, err)
+	require.Len(t, liveDirs, 1)
+	planJSON, err := os.ReadFile(filepath.Join(liveDirs[0], "live.json"))
+	require.NoError(t, err)
+	var live verifyrun.LiveRequest
+	require.NoError(t, json.Unmarshal(planJSON, &live))
+	assert.Equal(t, candidateCommit, live.Plan.CandidateCommit)
+	assert.Equal(t, suiteCommit, live.Plan.SuiteCommit)
+	stopCtx, cancelStop := context.WithTimeout(t.Context(), 45*time.Second)
+	defer cancelStop()
+	phaseStart = time.Now()
+	stopped, err := genhighbay.DecodeStopLiveTargetResult(trustedSuiteCall(t, stopCtx, client, "stop_live_target", []byte(`{}`)))
+	t.Logf("stop live target: %s", time.Since(phaseStart))
+	require.NoError(t, err)
+	assert.True(t, stopped.Stopped)
+	liveDirs, err = verifyrun.LeftoverLiveDirs(filepath.Join(cardsDir, "live"))
+	require.NoError(t, err)
+	assert.Empty(t, liveDirs, "stopping the live target removes its processes and directory")
+
+	args, err = genhighbay.EncodePreviewArchitecturePayload(&genhighbay.PreviewArchitecturePayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+	})
+	require.NoError(t, err)
+	previewCtx, cancelPreview := context.WithTimeout(t.Context(), journeyOwnerWait)
+	defer cancelPreview()
+	phaseStart = time.Now()
+	preview, err := genhighbay.DecodeArchitecturePreviewResult(trustedSuiteCall(t, previewCtx, client, "preview_architecture", args))
+	t.Logf("preview architecture: %s", time.Since(phaseStart))
+	require.NoError(t, err)
+	assert.Equal(t, card.RequestRevision, preview.RequestRevision)
+	assert.NotEmpty(t, preview.Containers, "the starter's design declares its service")
+	checked := journeyCheck(t, client)
+	require.True(t, checked.Passed, "%s", checked.Message)
+	assigned, err := genhighbay.DecodeBuilderAssignment(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client,
+		"get_builder_assignment", journeyChangeArgs(changeID)))
+	require.NoError(t, err)
+	require.NotNil(t, assigned.AssembledCommit)
+	candidateCommit = *assigned.AssembledCommit
+	args, err = genhighbay.EncodeVerifyChangePayload(&genhighbay.VerifyChangePayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, CandidateCommit: candidateCommit,
+	})
+	require.NoError(t, err)
+	// Verification owns a fresh allowance; live startup and architecture
+	// evaluation above must not consume the run's observation budget.
+	verificationCtx, cancelVerification := context.WithTimeout(t.Context(), journeyOwnerWait)
+	defer cancelVerification()
+	phaseStart = time.Now()
+	run, err := genhighbay.DecodeVerificationStatusResult(trustedSuiteCall(t, verificationCtx, client, "verify_change", args))
+	require.NoError(t, err)
+	require.NotEmpty(t, run.RunID)
+	runID := run.RunID
+	// A failed assertion must not remove t.TempDir while a detached run is
+	// still writing; the run's own saved timeout stops it.
+	defer drainTrustedSuiteRun(runsDir, runID, cardsDir, runsDir)
+	args, err = genhighbay.EncodeGetVerificationPayload(&genhighbay.GetVerificationPayload{RunID: runID})
+	require.NoError(t, err)
+	ticker := time.NewTicker(200 * time.Millisecond)
+	defer ticker.Stop()
+	var done *genhighbay.VerificationCompleted
+	for {
+		require.Equal(t, runID, run.RunID)
+		assert.Equal(t, card.ChangeID, run.ChangeID)
+		assert.Equal(t, card.RequestRevision, run.RequestRevision)
+		assert.Equal(t, candidateCommit, run.CandidateCommit)
+		assert.Equal(t, suiteCommit, run.SuiteCommit)
+		assert.Equal(t, genhighbay.NewTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}), run.TestSource, "the operator's evaluator runs")
+		if completed, ok := run.State.AsCompleted(); ok {
+			done = completed
+			break
+		}
+		if failed, ok := run.State.AsNotCompleted(); ok {
+			t.Fatalf("verification ended without a report: %+v", failed)
+		}
+		_, running := run.State.AsRunning()
+		require.True(t, running, "unexpected verification state")
+		select {
+		case <-verificationCtx.Done():
+			t.Fatalf("verification phase did not finish: %v", verificationCtx.Err())
+		case <-ticker.C:
+		}
+		run, err = genhighbay.DecodeVerificationStatusResult(trustedSuiteCall(t, verificationCtx, client, "get_verification", args))
+		require.NoError(t, err)
+	}
+	t.Logf("verify change: %s", time.Since(phaseStart))
+	require.NotNil(t, done.Report)
+	require.True(t, done.Report.Passed, "starter's scripted evaluator must pass")
+	req, saved, err := verifyrun.Read(runsDir, run.RunID)
+	require.NoError(t, err)
+	require.Equal(t, verifyrun.StateCompleted, saved.Kind)
+	assert.Equal(t, "operator@example.com", req.Owner)
+	assert.Equal(t, card.ChangeID, req.ChangeID)
+	assert.Equal(t, candidateCommit, req.Plan.CandidateCommit)
+	assert.Equal(t, suiteCommit, req.Plan.SuiteCommit)
+	assert.Equal(t, card.RequestRevision, req.Plan.RequestRevision)
+	assert.Equal(t, promotion.ReportDir, req.Plan.ReportDir, "verification writes reports where the promotion target reads them")
+	assert.Equal(t, candidateCommit, saved.Report.Binding.CandidateCommit)
+	assert.Equal(t, suiteCommit, saved.Report.Binding.SuiteCommit)
+	assert.Equal(t, card.RequestRevision, saved.Report.Binding.RequestRevision)
+	assert.Equal(t, saved.Report.Digest, done.Report.ReportDigest)
+
+	// The operator stages the binaries this verification built and measured
+	// for the candidate commit, from the run's retained work directory, as one
+	// complete <release_dir>/<commit>/ directory.
+	staged := make(map[string]string, len(promotion.Binaries))
+	for _, name := range promotion.Binaries {
+		built, err := os.ReadFile(filepath.Join(req.Plan.WorkDir, "candidate-bin", name))
+		require.NoError(t, err)
+		require.Equal(t, saved.Report.Binding.Artifacts[name], digestOf(string(built)),
+			"the staged %s is the binary the report measured", name)
+		staged[name] = string(built)
+	}
+	publish(t, promotion.ReleaseDir, candidateCommit, staged)
+
+	args, err = genhighbay.EncodeApproveMergePayload(&genhighbay.ApproveMergePayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+		CandidateCommit: candidateCommit, ReportDigest: done.Report.ReportDigest,
+	})
+	require.NoError(t, err)
+	approvalCtx, cancelApproval := context.WithTimeout(t.Context(), journeyOwnerWait)
+	defer cancelApproval()
+	approved, err := genhighbay.DecodeChangeCardResult(trustedSuiteCall(t, approvalCtx, client, "approve_merge", args))
+	require.NoError(t, err)
+	assert.Equal(t, card.RequestRevision, approved.RequestRevision, "approval does not change the card's revision")
+	suiteID := promotion.Binaries[0] + "_acceptance"
+	const environment = "scripted-model"
+	want := &genhighbay.ApprovalItem{
+		ApprovedBy:      "operator@example.com",
+		ReportDigest:    done.Report.ReportDigest,
+		CandidateCommit: candidateCommit,
+		SuiteID:         suiteID,
+		SuiteCommit:     suiteCommit,
+		Environment:     environment,
+		Artifacts:       saved.Report.Binding.Artifacts,
+		ScenarioCount:   saved.Report.Counts.Required,
+		TestSource:      genhighbay.NewApprovalTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}),
+	}
+	assert.Equal(t, want, approved.Approval)
+	assert.Nil(t, approved.UnverifiedApproval)
+	assert.Equal(t, suiteID, saved.Report.Binding.SuiteID)
+	assert.Equal(t, environment, saved.Report.Binding.Environment)
+
+	args, err = genhighbay.EncodeGetChangePayload(&genhighbay.GetChangePayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	read, err := genhighbay.DecodeChangeCardResult(trustedSuiteCall(t, approvalCtx, client, "get_change", args))
+	require.NoError(t, err)
+	assert.Equal(t, card.RequestRevision, read.RequestRevision)
+	assert.Equal(t, want, read.Approval, "the saved approval still matches the staged release")
+	assert.Nil(t, read.UnverifiedApproval)
+}

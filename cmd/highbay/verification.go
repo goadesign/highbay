@@ -93,7 +93,7 @@ func runVerifyRun(args []string) error {
 // any, and fails with the reason. Any other run that ends without a report
 // prints nothing and fails with where it stopped and the full error. SIGINT,
 // SIGTERM and SIGHUP cancel the run, and -timeout, when given, ends it.
-func runVerify(args []string) error {
+func (runtime projectRuntime) runVerify(args []string) error {
 	plan, timeout, builderView, err := parseVerifyFlags(args)
 	if err != nil {
 		return err
@@ -117,11 +117,13 @@ func runVerify(args []string) error {
 	}
 	defer os.RemoveAll(root)
 	runID := verifyrun.NewRunID()
-	// The operator's own shell environment reaches the run unchanged, so
-	// no handed-over settings are added.
+	toolsEnv, err := runtime.standaloneVerifyToolsEnv()
+	if err != nil {
+		return err
+	}
 	supervisor, err := verifyrun.Start(root, verifyrun.Request{
 		RunID: runID, Owner: "cli", AcceptedAt: time.Now().UTC(), Timeout: timeout, Plan: plan,
-	}, self, nil, filepath.Join(plan.WorkDir, "gocache"))
+	}, self, nil, filepath.Join(plan.WorkDir, "gocache"), toolsEnv...)
 	if err != nil {
 		return err
 	}
@@ -157,6 +159,29 @@ func runVerify(args []string) error {
 	err = writeVerifyReport(os.Stdout, state.Report, builderView)
 	writeVerifySummary(os.Stderr, state.Report, builderView)
 	return err
+}
+
+// standaloneVerifyToolsEnv supplies the account's installed tools to a plan
+// that has no project workspace. An explicit tool directory takes precedence.
+// Without a configuration directory, the run keeps the operator's environment
+// so an evaluator can still use its own tools on PATH.
+func (runtime projectRuntime) standaloneVerifyToolsEnv() ([]string, error) {
+	if strings.TrimSpace(os.Getenv(verify.BuildToolsDirEnv)) != "" {
+		return nil, nil
+	}
+	configDir, err := runtime.configRoot()
+	if err != nil || configDir == "" {
+		return nil, nil
+	}
+	root, err := physicalOperatorRoot(configDir)
+	if err != nil {
+		return nil, err
+	}
+	tools, err := operatorBuildToolsDir(root)
+	if err != nil {
+		return nil, err
+	}
+	return []string{verify.BuildToolsDirEnv + "=" + tools}, nil
 }
 
 // writeVerifySummary writes one human-readable line about report to w, which

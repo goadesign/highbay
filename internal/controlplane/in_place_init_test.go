@@ -120,7 +120,8 @@ func TestInPlaceInitConflictsBeforeWAL(t *testing.T) {
 	t.Parallel()
 	for _, name := range []string{
 		".git", ".gitignore", "AGENTS_QUICKSTART.md", ".highbay-work", ".Highbay-draft", "go.mod",
-		"go.sum", "go.work", "go.work.sum", "helper.go", "Helper.GO", "cmd", "design", "eval", "gen", "internal",
+		"go.sum", "go.work", "go.work.sum", "helper.go", "Helper.GO", "cmd", "design", "diagram",
+		"docs", "eval", "gen", "internal", "services",
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -374,7 +375,7 @@ func TestInitProjectCreatesABlankProjectUnlessAskedForTheWorkedExample(t *testin
 				ModulePath: &shopModule, WorkedExample: tc.example,
 			})
 			require.NoError(t, err)
-			design, err := os.ReadFile(filepath.Join(result.Dir, "design", "design.go"))
+			design, err := os.ReadFile(filepath.Join(result.Dir, "services", "shop", "design", "design.go"))
 			require.NoError(t, err)
 			assert.Equal(t, tc.example, strings.Contains(string(design), `Method("ask"`), "the example's ask method")
 			assert.Equal(t, !tc.example, !strings.Contains(string(design), "Method("), "the blank service declares no method")

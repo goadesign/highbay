@@ -29,10 +29,10 @@ func TestInitNextStepsGiveAWorkingFirstRunPath(t *testing.T) {
 	}{
 		{name: "blank", created: initCreatedBlank,
 			first:  "Created the bakery service as a blank project: no methods yet,",
-			staged: "git add .gitignore README.md go.mod go.sum design gen cmd eval"},
+			staged: "git add .gitignore README.md go.mod go.sum design diagram docs gen services eval"},
 		{name: "worked example", example: true, created: initCreatedExample,
 			first:  "Created the bakery service as Highbay's worked example:",
-			staged: "git add .gitignore README.md AGENTS_QUICKSTART.md go.mod go.sum design gen internal cmd eval"},
+			staged: "git add .gitignore README.md AGENTS_QUICKSTART.md go.mod go.sum design diagram docs gen services eval"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			staged := strings.Join(scaffold.FirstCommitPaths(tc.example), " ")
@@ -56,7 +56,9 @@ func TestInitNextStepsGiveAWorkingFirstRunPath(t *testing.T) {
 			assert.Contains(t, after, "views page")
 			assert.Contains(t, after, "Operator tools: highbay verify and highbay approve")
 			assert.Contains(t, out, "check_project before committing")
-			assert.Contains(t, out, "confirmed Change Card's request_revision")
+			assert.Contains(t, out, "check the clean committed slice again")
+			assert.Contains(t, out, "assembled_commit")
+			assert.Contains(t, out, "request_revision")
 			assert.Contains(t, out, "highbay://golden-path")
 			assert.Contains(t, out, "docs/REFERENCE.md#mcp-tools")
 		})

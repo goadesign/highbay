@@ -23,6 +23,35 @@ import (
 	"github.com/goadesign/highbay/internal/verify"
 )
 
+// TestStandaloneVerifyToolsEnvPreservesShellSelection covers PATH without
+// account configuration, the account tools default, and an explicit directory.
+func TestStandaloneVerifyToolsEnvPreservesShellSelection(t *testing.T) {
+	t.Setenv(verify.BuildToolsDirEnv, "")
+	require.NoError(t, os.Unsetenv(verify.BuildToolsDirEnv))
+	runtime := projectRuntime{configRoot: func() (string, error) {
+		return "", errors.New("no user configuration directory")
+	}}
+	env, err := runtime.standaloneVerifyToolsEnv()
+	require.NoError(t, err)
+	assert.Empty(t, env)
+
+	runtime.configRoot = func() (string, error) { return t.TempDir(), nil }
+	t.Setenv(verify.BuildToolsDirEnv, "")
+	env, err = runtime.standaloneVerifyToolsEnv()
+	require.NoError(t, err)
+	require.Len(t, env, 1)
+	assert.Contains(t, env[0], "/highbay/operator/tools")
+
+	t.Setenv(verify.BuildToolsDirEnv, "/explicit/tools")
+	runtime.configRoot = func() (string, error) {
+		t.Fatal("an explicit selection needs no account configuration lookup")
+		return "", nil
+	}
+	env, err = runtime.standaloneVerifyToolsEnv()
+	require.NoError(t, err)
+	assert.Empty(t, env)
+}
+
 // TestParseVerifyFlagsBuildsTheExplicitPlan checks required inputs and every
 // supported spelling of the report-view flag without starting a run.
 func TestParseVerifyFlagsBuildsTheExplicitPlan(t *testing.T) {

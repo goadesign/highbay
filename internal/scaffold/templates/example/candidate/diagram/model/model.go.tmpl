@@ -1,0 +1,34 @@
+// Package model declares who uses the pricing system and what it calls.
+package model
+
+import (
+	service "[[.Module]]/services/[[.Name]]/design"
+
+	. "goa.design/model/dsl"
+)
+
+var _ = Design("[[.Name]]", "Answers price questions with an agent.", func() {
+	gateway := SoftwareSystem("Model gateway", "Sends planning requests to the selected model provider.", func() {
+		Key("model_gateway")
+		External()
+	})
+	system := SoftwareSystem("[[.Name]]", "Answers customer questions using catalog prices.", func() {
+		Key("[[.Name]]_system")
+		Uses(gateway, "Plans the next tool call or final answer", "gRPC")
+		Container(service.Definition, func() {
+			Key("[[.Name]]")
+		})
+	})
+	Person("Customer", "Looks up an item's price.", func() {
+		Key("price_customer")
+		Uses("[[.Name]]/[[.Name]]", "Asks a price question", "HTTP", func() {
+			Transport("http")
+			Calls("ask")
+		})
+	})
+	Views(func() {
+		ContainerView(system, "services", "The pricing API and the model gateway.", func() {
+			AddAll()
+		})
+	})
+})

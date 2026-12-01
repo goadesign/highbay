@@ -21,6 +21,10 @@ const (
 	// require on the module proxy.
 	PublishedHighbayVersion = "v0.0.0-20261125231720-7e4be2233e61"
 
+	// StudioHighbayVersion is the published runtime used by fixtures that
+	// launch services and evaluator suites from the Studio C4 design.
+	StudioHighbayVersion = "v0.0.0-20261201101518-b38f95fd223b"
+
 	// CompleteSourcesGoaVersion is the first goa.design/goa/v3 version
 	// with generator.CompleteSources.
 	CompleteSourcesGoaVersion = "v3.35.1-0.20261103205041-35e789e8f9b1"

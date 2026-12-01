@@ -227,13 +227,16 @@ func NewRunID() string {
 // req.Plan.WorkDir must name the run's work directory, and req.Plan.Tests
 // must name one of the declared test sources. buildCacheDir is required, absolute and
 // is relayed to the executor as an argument; it never enters saved requests
-// or the test program's arguments or environment.
+// or the test program's arguments or environment. extraEnv is a host-owned
+// overlay of KEY=value entries for the supervisor and executor. Verify's
+// program environment rules decide which entries reach the suite.
 func Start(
 	root string,
 	req Request,
 	command []string,
 	settings []modelsettings.Settings,
 	buildCacheDir string,
+	extraEnv ...string,
 ) (int, error) {
 	if buildCacheDir == "" {
 		return 0, errors.New("build cache directory is required")
@@ -292,7 +295,7 @@ func Start(
 	}
 	defer logFile.Close()
 	cmd := exec.Command(command[0], append(command[1:], "verify-run", "supervise", dir, buildCacheDir)...)
-	cmd.Env = os.Environ()
+	cmd.Env = append(os.Environ(), extraEnv...)
 	for _, s := range settings {
 		cmd.Env = append(cmd.Env, s.Environ()...)
 	}

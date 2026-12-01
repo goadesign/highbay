@@ -46,6 +46,36 @@ Escaped \@service:literal_escaped is ignored.
 	assert.Empty(t, diags, "bold **@service:orders**, ./docs/... normalization, and quoted fences must validate cleanly")
 }
 
+// TestOverviewCanSpecifyTheIndexService covers a service whose required
+// specification path is also the system overview.
+func TestOverviewCanSpecifyTheIndexService(t *testing.T) {
+	const overview = "docs/design/index.md"
+	const gateway = "docs/design/gateway.md"
+	inventory := designdoc.SymbolInventory{Services: setOf("index", "gateway")}
+	t.Run("explicit service reference", func(t *testing.T) {
+		parsed := designdoc.Parse(map[string]string{
+			gateway:  "# Gateway\n\nThe @service:gateway routes searches.\n",
+			overview: "# Search system\n\nThe @service:index creates searchable records.\n",
+		})
+		assert.True(t, parsed.HasModularIndex)
+		assert.Equal(t, map[string]string{"index": overview, "gateway": gateway}, parsed.ServiceDocs)
+		assert.Empty(t, designdoc.Validate(parsed, inventory, false))
+	})
+	t.Run("overview only", func(t *testing.T) {
+		parsed := designdoc.Parse(map[string]string{
+			gateway:  "# Gateway\n\nThe @service:gateway routes searches.\n",
+			overview: "# Search system\n\n<!-- @service:index -->\n",
+		})
+		assert.True(t, parsed.HasModularIndex)
+		assert.Equal(t, map[string]string{"gateway": gateway}, parsed.ServiceDocs)
+		diagnostics := designdoc.Validate(parsed, inventory, false)
+		require.Len(t, diagnostics, 1)
+		assert.Equal(t, designdoc.CodeMissingServiceDoc, diagnostics[0].Code)
+		assert.Equal(t, overview, diagnostics[0].File)
+		assert.Contains(t, diagnostics[0].Message, "must include @service:index")
+	})
+}
+
 func TestParseSkipsFencedHTMLCommentsAndLinkDestinations(t *testing.T) {
 	files := map[string]string{
 		"docs/design/index.md": `# Incident Platform Design

@@ -41,7 +41,8 @@ type (
 		HasModularIndex bool `json:"has_modular_index"`
 		// HasLegacyDoc reports whether temporary pre-cutover docs/design.md exists and is non-empty.
 		HasLegacyDoc bool `json:"has_legacy_doc"`
-		// ServiceDocs maps service key "<svc>" to its docs/design/<svc>.md path when non-empty.
+		// ServiceDocs maps each service key to its non-empty specification path.
+		// The overview can specify the index service with @service:index.
 		ServiceDocs map[string]string `json:"service_docs"`
 		// DecisionDocs maps decision key "<key>" to its docs/design/decisions/<key>.md path when non-empty.
 		DecisionDocs map[string]string `json:"decision_docs"`
@@ -80,6 +81,10 @@ type (
 )
 
 const (
+	// modularIndexPath is the system overview and the specification path
+	// for a service keyed index when the file also binds that service.
+	modularIndexPath = "docs/design/index.md"
+
 	// SymbolService references a Goa Service / C4 Container (@service:<svc>).
 	SymbolService SymbolKind = "service"
 	// SymbolMethod references a service method or MCP tool (@method:<svc>.<op>).
@@ -134,7 +139,7 @@ func Parse(files map[string]string) *ParsedDocs {
 		switch {
 		case clean == "docs/design.md":
 			out.HasLegacyDoc = trimmed != ""
-		case clean == "docs/design/index.md":
+		case clean == modularIndexPath:
 			out.HasModularIndex = trimmed != ""
 		case strings.HasPrefix(clean, "docs/design/decisions/"):
 			base := strings.TrimSuffix(path.Base(clean), ".md")
@@ -143,7 +148,7 @@ func Parse(files map[string]string) *ParsedDocs {
 			}
 		case path.Dir(clean) == "docs/design":
 			base := strings.TrimSuffix(path.Base(clean), ".md")
-			if base != "" && base != "index" && trimmed != "" {
+			if base != "" && trimmed != "" {
 				out.ServiceDocs[base] = clean
 			}
 		}
@@ -157,7 +162,13 @@ func Parse(files map[string]string) *ParsedDocs {
 	out.Files = docPaths
 
 	for _, docPath := range docPaths {
-		out.Refs = append(out.Refs, extractRefs(docPath, cleanFiles[docPath])...)
+		refs := extractRefs(docPath, cleanFiles[docPath])
+		out.Refs = append(out.Refs, refs...)
+		if docPath == modularIndexPath && slices.ContainsFunc(refs, func(ref SymbolRef) bool {
+			return ref.Kind == SymbolService && ref.Target == "index"
+		}) {
+			out.ServiceDocs["index"] = docPath
+		}
 	}
 	return out
 }
@@ -196,7 +207,7 @@ func Validate(parsed *ParsedDocs, symbols SymbolInventory, legacySingleDoc bool)
 	if len(serviceKeys) > 0 && !parsed.HasModularIndex {
 		diags = append(diags, Diagnostic{
 			Code:      CodeMissingServiceDoc,
-			File:      "docs/design/index.md",
+			File:      modularIndexPath,
 			TargetKey: "index",
 			Message:   "system design overview docs/design/index.md is missing or empty",
 		})
@@ -216,6 +227,9 @@ func Validate(parsed *ParsedDocs, symbols SymbolInventory, legacySingleDoc bool)
 	for _, svc := range serviceKeys {
 		expectedFile := "docs/design/" + svc + ".md"
 		docFile, ok := parsed.ServiceDocs[svc]
+		if !ok && svc == "index" && parsed.HasModularIndex {
+			docFile, ok = modularIndexPath, true
+		}
 		if !ok {
 			diags = append(diags, Diagnostic{
 				Code:      CodeMissingServiceDoc,

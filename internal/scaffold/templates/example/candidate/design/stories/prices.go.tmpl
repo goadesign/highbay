@@ -1,0 +1,31 @@
+// Package stories describes the prices a customer asks the service to look up.
+package stories
+
+import . "github.com/goadesign/highbay/story/dsl"
+
+var _ = Story("Prices", func() {
+	Description("Customers ask the [[.Name]] what an item costs.")
+
+	Actor("price_customer", "Customer", func() {
+		Description("Someone looking up the price of an item.")
+	})
+	Area("pricing", "Pricing", func() {
+		InContainer("[[.Name]]")
+	})
+	Flow("prices-cookie", "Price a cookie", func() {
+		Trigger("ask_cookie_price", "price_customer", "The customer asks how much a cookie costs", func() {
+			InArea("pricing")
+			Calls("[[.Name]]", "ask")
+		})
+		Happens("cookie_priced", "The helper answers that a cookie costs $1.25", func() {
+			After("ask_cookie_price")
+			InArea("pricing")
+			AsOutcome()
+		})
+		Example("cookie_price", "A cookie in the catalog", func() {
+			Input("How much is a cookie?")
+			Expect("The helper answers $1.25 from the catalog.")
+			Kind("deterministic")
+		})
+	})
+})

@@ -32,7 +32,7 @@ Call lookup_price with the item the customer asks about, then answer with the pr
 If the tool reports known=false, say that you could not find a price for it.`
 )
 
-// SystemPrompt supplies the helper's baseline instructions. Service.Ask
+// SystemPrompt supplies the helper's baseline instructions. The generated service constructor
 // registers it before starting the agent, so rendered instructions carry the
 // declared baseline version on every model request.
 func SystemPrompt() prompt.PromptSpec {

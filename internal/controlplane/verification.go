@@ -210,7 +210,9 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 	if plan.Tests == verify.TestsEvaluator {
 		settings = c.evaluatorSettings()
 	}
-	if _, err := verifyrun.Start(verCfg.RunsDir, req, verCfg.Command, settings, c.buildCacheDir); err != nil {
+	if _, err := verifyrun.Start(
+		verCfg.RunsDir, req, verCfg.Command, settings, c.buildCacheDir, c.verificationEnv...,
+	); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "start verification run")
 		return nil, fmt.Errorf("start verification: %w", err)
