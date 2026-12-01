@@ -263,17 +263,15 @@ func IsSliceWritablePath(serviceKey, rel string) bool {
 	return true
 }
 
-// AssembleCandidateCommit merges the verified sliceCommits (keyed by
-// service_key) onto baseCommit in deterministic service_key order using Git
-// object-store tree merges, creates a single candidate commit descending from
-// baseCommit with message, and updates refs/heads/<targetBranch> from
-// expectedOldOID (empty when refs/heads/<targetBranch> must not yet exist or
-// when unconditionally updating from its current observed tip).
-func AssembleCandidateCommit(
+// CreateCandidateCommit merges the verified sliceCommits (keyed by service_key)
+// onto baseCommit in deterministic service_key order using Git object-store
+// tree merges and writes a single candidate commit object descending from
+// baseCommit with message, without touching any Git branch reference.
+func CreateCandidateCommit(
 	ctx context.Context,
 	project, baseCommit string,
 	sliceCommits map[string]string,
-	targetBranch, expectedOldOID, message string,
+	message string,
 ) (string, error) {
 	baseID, err := requireCommit(ctx, project, baseCommit)
 	if err != nil {
@@ -309,15 +307,45 @@ func AssembleCandidateCommit(
 	if err != nil {
 		return "", fmt.Errorf("create assembled candidate commit: %w", err)
 	}
+	return candidate, nil
+}
+
+// PublishBranchRef atomically updates refs/heads/<targetBranch> to commitOID
+// from expectedOldOID (or from the all-zero OID when expectedOldOID is empty).
+func PublishBranchRef(
+	ctx context.Context,
+	project, targetBranch, commitOID, expectedOldOID string,
+) error {
 	ref := "refs/heads/" + targetBranch
-	args := []string{"update-ref", ref, candidate}
+	args := []string{"update-ref", ref, commitOID}
 	if expectedOldOID != "" {
 		args = append(args, expectedOldOID)
 	} else {
-		args = append(args, strings.Repeat("0", len(candidate)))
+		args = append(args, strings.Repeat("0", len(commitOID)))
 	}
 	if _, err := git(ctx, project, nil, args...); err != nil {
-		return "", fmt.Errorf("update %s to assembled candidate %s: %w", targetBranch, candidate, err)
+		return fmt.Errorf("update %s to assembled candidate %s: %w", targetBranch, commitOID, err)
+	}
+	return nil
+}
+
+// AssembleCandidateCommit merges the verified sliceCommits (keyed by
+// service_key) onto baseCommit in deterministic service_key order using Git
+// object-store tree merges, creates a single candidate commit descending from
+// baseCommit with message, and updates refs/heads/<targetBranch> from
+// expectedOldOID (empty when refs/heads/<targetBranch> must not yet exist).
+func AssembleCandidateCommit(
+	ctx context.Context,
+	project, baseCommit string,
+	sliceCommits map[string]string,
+	targetBranch, expectedOldOID, message string,
+) (string, error) {
+	candidate, err := CreateCandidateCommit(ctx, project, baseCommit, sliceCommits, message)
+	if err != nil {
+		return "", err
+	}
+	if err := PublishBranchRef(ctx, project, targetBranch, candidate, expectedOldOID); err != nil {
+		return "", err
 	}
 	return candidate, nil
 }

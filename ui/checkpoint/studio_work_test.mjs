@@ -164,6 +164,7 @@ test("before the first change, the welcome says how far the setup and the draft 
     diagnostic: "design/stories/incidents.go:12: unknown step rollback",
     draft_folder: ".highbay-draft",
     stories: [],
+    diagnostics: [],
   };
   assert.deepEqual(model.draftProgress(failed), {
     label: "Adjusting the design",
@@ -318,6 +319,16 @@ test("the evidence lists the change's runs and says when reading again may help"
   const available = unapproved();
   available.workspace.verification.review.approval = { state: "available" };
   assert.equal(evidence.mayChangeOnRead(available), false);
+  // A saved approval that could not be verified on this read offers Check again
+  // even when subject.build has no passed open build (where available above was false).
+  const unverifiedSaved = structuredClone(available);
+  unverifiedSaved.build = { state: "none" };
+  assert.equal(evidence.mayChangeOnRead(unverifiedSaved), false);
+  unverifiedSaved.change.unverified_approval = {
+    approval: structuredClone(verified.change.approval),
+    reason: "Saved approval could not be verified.",
+  };
+  assert.equal(evidence.mayChangeOnRead(unverifiedSaved), true);
 });
 
 test("a failed run is handed to the Architect by its counts only", () => {

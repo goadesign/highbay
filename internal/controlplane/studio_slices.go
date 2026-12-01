@@ -36,11 +36,50 @@ func resolveBuilderSlot(saved buildFile, callerID string) (int, bool) {
 	return 0, false
 }
 
-// activeSliceIndexForSlot returns the index in saved.Slices currently active on
-// slot, or -1 when that worker slot has finished all queued work.
+// isWorkingSliceState reports whether state represents an assigned slice still
+// being implemented or repaired on a Builder worker slot ("active" or "needs_changes").
+func isWorkingSliceState(state string) bool {
+	return state == "active" || state == "needs_changes"
+}
+
+// claimQueuedSliceForSlot assigns the first "queued" slice in target.Slices to
+// (slot, handle), setting State to "needs_changes" when findings are already
+// recorded on the slice and "active" (clearing FindingCount/Findings) otherwise.
+// It returns the claimed service_key (empty when no slice is queued) and the
+// base commit OID for that slice's branch.
+func claimQueuedSliceForSlot(target *buildFile, slot int, handle, repairNotice string) (string, string) {
+	baseCommit := target.BaseCommits[target.BaseGeneration]
+	for i := range target.Slices {
+		if target.Slices[i].State != "queued" {
+			continue
+		}
+		if target.Slices[i].FindingCount > 0 && len(target.Slices[i].Findings) > 0 {
+			target.Slices[i].State = "needs_changes"
+		} else {
+			target.Slices[i].State = "active"
+			target.Slices[i].FindingCount = 0
+			target.Slices[i].Findings = nil
+		}
+		target.Slices[i].WorkerSlot = slot
+		target.Slices[i].WorkerHandle = handle
+		if target.Slices[i].PendingBaseGen == nil {
+			target.Slices[i].BaseGeneration = target.BaseGeneration
+		} else if bc := target.BaseCommits[target.Slices[i].BaseGeneration]; bc != "" {
+			baseCommit = bc
+		}
+		target.Slices[i].Read = false
+		target.Slices[i].RepairNoticeKind = repairNotice
+		return target.Slices[i].ServiceKey, baseCommit
+	}
+	return "", baseCommit
+}
+
+// activeSliceIndexForSlot returns the index in saved.Slices currently assigned
+// for work on slot ("active" or "needs_changes"), or -1 when that worker slot
+// has finished all queued work.
 func activeSliceIndexForSlot(saved buildFile, slot int) int {
 	for i := range saved.Slices {
-		if saved.Slices[i].State == "active" && saved.Slices[i].WorkerSlot == slot {
+		if isWorkingSliceState(saved.Slices[i].State) && saved.Slices[i].WorkerSlot == slot {
 			return i
 		}
 	}
@@ -157,10 +196,10 @@ func allSlicesCheckedAt(saved buildFile) bool {
 	return true
 }
 
-// allActiveSlicesRead reports whether every currently active slice has been read.
+// allActiveSlicesRead reports whether every currently assigned working slice has been read.
 func allActiveSlicesRead(saved buildFile) bool {
 	for _, sl := range saved.Slices {
-		if sl.State == "active" && !sl.Read {
+		if isWorkingSliceState(sl.State) && !sl.Read {
 			return false
 		}
 	}
@@ -663,14 +702,16 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 			}
 			c.mu.Lock()
 			cur, curFound, loadErr := c.cards.loadOpenBuild()
-			if loadErr == nil && curFound && cur.AttemptID == saved.AttemptID {
-				if idx := activeSliceIndexForSlot(cur, slot); idx >= 0 && cur.Slices[idx].ServiceKey == sl.ServiceKey {
-					cur.Slices[idx].BaseGeneration = targetGen
-					cur.Slices[idx].PendingBaseGen = nil
-					cur.Slices[idx].Read = true
-					cur.Slices[idx].RepairNoticeKind = ""
-					if saveErr := c.cards.saveOpenBuild(cur); saveErr == nil {
-						held.file = cur
+			if loadErr == nil {
+				if active, actErr := c.activeBuildFound(cur, curFound); actErr == nil && active && cur.AttemptID == saved.AttemptID {
+					if idx := activeSliceIndexForSlot(cur, slot); idx >= 0 && cur.Slices[idx].ServiceKey == sl.ServiceKey {
+						cur.Slices[idx].BaseGeneration = targetGen
+						cur.Slices[idx].PendingBaseGen = nil
+						cur.Slices[idx].Read = true
+						cur.Slices[idx].RepairNoticeKind = ""
+						if saveErr := c.cards.saveOpenBuild(cur); saveErr == nil {
+							held.file = cur
+						}
 					}
 				}
 			}

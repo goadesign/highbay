@@ -1,7 +1,7 @@
 //go:build e2e
 
 // Package acceptance runs the compiled three-service candidate binaries and the
-// generated incidents-evals command end to end across --describe, all five
+// generated incidents-evals command end to end across --describe, all six
 // scenarios, and --live multi-service prompt discovery and override.
 package acceptance_test
 
@@ -73,7 +73,7 @@ func TestIncidentsAcceptanceSuiteAndLiveTarget(t *testing.T) {
 	require.NoError(t, json.Unmarshal(out, &decl))
 	assert.Equal(t, "incidents_acceptance", decl.ID)
 	assert.Equal(t, "scripted-model", decl.Environment)
-	require.Len(t, decl.Scenarios, 5)
+	require.Len(t, decl.Scenarios, 6)
 
 	artifactArgs := []string{
 		"--artifact", "intake=" + filepath.Join(binDir, "intake"),
@@ -81,7 +81,7 @@ func TestIncidentsAcceptanceSuiteAndLiveTarget(t *testing.T) {
 		"--artifact", "commander=" + filepath.Join(binDir, "commander"),
 	}
 
-	// 2. Run the full 5-scenario evaluation suite (including Story-generated auto_triage_and_rollback + holdout).
+	// 2. Run the full 6-scenario evaluation suite (including Story-generated auto_triage_and_rollback, recovery, and holdout).
 	runCmd := exec.CommandContext(ctx, evalBin, artifactArgs...)
 	runCmd.Env = env
 	var stdout, stderr bytes.Buffer
@@ -92,7 +92,7 @@ func TestIncidentsAcceptanceSuiteAndLiveTarget(t *testing.T) {
 	var report eval.Report
 	require.NoError(t, json.Unmarshal(stdout.Bytes(), &report))
 	assert.True(t, report.Passed, "report failed: %+v", report)
-	require.Len(t, report.Scenarios, 5)
+	require.Len(t, report.Scenarios, 6)
 	for _, sc := range report.Scenarios {
 		assert.True(t, sc.Passed, "scenario %s failed (%s): %+v", sc.ID, sc.Error, sc.Result)
 		require.NotNil(t, sc.Result, "scenario %s returned nil result", sc.ID)

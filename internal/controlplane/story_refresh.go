@@ -664,6 +664,7 @@ func storyRefreshResultFromOp(op *storyRefreshOp, folder string) *genhighbay.Sto
 			State:       storyRefreshStateNone,
 			DraftFolder: folder,
 			Stories:     []*genhighbay.StorySummaryItem{},
+			Diagnostics: []*genhighbay.StudioDesignDiagnosticItem{},
 			Message:     "No Story refresh has run for this workspace yet; call refresh_story to evaluate the draft design.",
 		}
 	}
@@ -675,6 +676,14 @@ func storyRefreshResultFromOp(op *storyRefreshOp, folder string) *genhighbay.Sto
 		State:          op.state,
 		SnapshotDigest: &digest,
 		Stories:        []*genhighbay.StorySummaryItem{},
+		Diagnostics:    []*genhighbay.StudioDesignDiagnosticItem{},
+	}
+	if op.evalOutcome != "" {
+		outcome := op.evalOutcome
+		res.EvalOutcome = &outcome
+	}
+	if op.systemEval != nil && len(op.systemEval.Diagnostics) > 0 {
+		res.Diagnostics = slices.Clone(op.systemEval.Diagnostics)
 	}
 	switch op.state {
 	case storyRefreshStateRunning:
@@ -694,6 +703,9 @@ func storyRefreshResultFromOp(op *storyRefreshOp, folder string) *genhighbay.Sto
 				"Story refresh %s succeeded for workspace snapshot %s: %d Story declaration(s).",
 				op.id, op.snapshotDigest, len(res.Stories),
 			)
+		}
+		if len(res.Diagnostics) > 0 {
+			res.Message += fmt.Sprintf(" %d system design diagnostic(s) reported in diagnostics.", len(res.Diagnostics))
 		}
 	case storyRefreshStateFailed:
 		diag := op.diagnostic

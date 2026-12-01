@@ -57,7 +57,7 @@ type (
 	// single scenario or live run, deduplicating retries by incident_id and
 	// Idempotency-Key and rejecting conflicting mitigations on the same incident.
 	fakeDeployController struct {
-		// mu guards records, pins, and byIncident.
+		// mu guards records, pins, byIncident, rollbackRequests, and failAfterCommitOnce.
 		mu sync.Mutex
 		// records stores unique executed rollbacks in arrival order.
 		records []rollbackRecord
@@ -65,6 +65,10 @@ type (
 		pins []flagPinRecord
 		// byIncident maps each mitigated incident_id to its accepted Idempotency-Key.
 		byIncident map[string]string
+		// rollbackRequests counts total ExecuteRollback HTTP requests received, including retries.
+		rollbackRequests int
+		// failAfterCommitOnce causes the next newly committed rollback to return an HTTP 500 fault after recording it.
+		failAfterCommitOnce bool
 	}
 
 	// scenarioClients bundles the started topology scenario, typed service
@@ -104,6 +108,7 @@ func newFakeDeployController() *fakeDeployController {
 func (f *fakeDeployController) ExecuteRollback(_ context.Context, p *gendeploycontroller.ExecuteRollbackPayload) (*gendeploycontroller.ExecuteRollbackResult, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.rollbackRequests++
 	if prevKey, exists := f.byIncident[p.IncidentID]; exists {
 		if prevKey != p.IdempotencyKey {
 			return nil, gendeploycontroller.MakeConflict(fmt.Errorf(
@@ -123,6 +128,10 @@ func (f *fakeDeployController) ExecuteRollback(_ context.Context, p *gendeployco
 		ResponderID: p.ResponderID,
 		Release:     p.SuspectRelease,
 	})
+	if f.failAfterCommitOnce {
+		f.failAfterCommitOnce = false
+		return nil, errors.New("simulated post-commit deploy controller timeout")
+	}
 	return &gendeploycontroller.ExecuteRollbackResult{
 		IncidentID: p.IncidentID,
 		Status:     "rolled_back",
@@ -160,6 +169,21 @@ func (f *fakeDeployController) PinFeatureFlag(_ context.Context, p *gendeploycon
 		Status:     "flag_pinned",
 		FlagKey:    p.FlagKey,
 	}, nil
+}
+
+// failNextRollbackAfterCommit injects one post-commit HTTP 500 failure on the
+// next new ExecuteRollback request so retry convergence can be verified.
+func (f *fakeDeployController) failNextRollbackAfterCommit() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.failAfterCommitOnce = true
+}
+
+// rollbackAttemptCount returns the total number of ExecuteRollback requests received.
+func (f *fakeDeployController) rollbackAttemptCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.rollbackRequests
 }
 
 // rollbacks returns a copy of all recorded rollbacks and the total call count.

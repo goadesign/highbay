@@ -102,7 +102,7 @@ type (
 	sliceAssignment struct {
 		// ServiceKey is the service key under services/<service_key>/.
 		ServiceKey string `json:"service_key"`
-		// State is "queued", "active", or "checked".
+		// State is "queued", "active", "needs_changes", or "checked".
 		State string `json:"state"`
 		// WorkerSlot is -1 while queued, 0 for single-worker .highbay-build, or 1..4.
 		WorkerSlot int `json:"worker_slot"`
@@ -295,12 +295,17 @@ func validateStudioOpenBuild(saved buildFile) error {
 				return errors.New("queued slice must not carry checked commit digests")
 			}
 		case "active":
-			if sl.WorkerSlot < 0 || sl.SliceCommit != "" {
-				return errors.New("active slice requires assigned worker_slot and empty checked commit")
+			if sl.WorkerSlot < 0 || sl.SliceCommit != "" || sl.FindingCount != 0 || len(sl.Findings) > 0 {
+				return errors.New("active slice requires assigned worker_slot, empty checked commit, and zero findings")
+			}
+		case "needs_changes":
+			if sl.WorkerSlot < 0 || sl.SliceCommit != "" || sl.FindingCount < 1 || len(sl.Findings) == 0 {
+				return errors.New("needs_changes slice requires assigned worker_slot, empty checked commit, and nonempty findings")
 			}
 		case "checked":
-			if !commitIDPattern.MatchString(sl.SliceCommit) || !commitIDPattern.MatchString(sl.TreeDigest) || sl.ProofDigest == "" {
-				return errors.New("checked slice requires valid slice_commit, tree_digest, and proof_digest")
+			if !commitIDPattern.MatchString(sl.SliceCommit) || !commitIDPattern.MatchString(sl.TreeDigest) ||
+				sl.ProofDigest == "" || sl.FindingCount != 0 || len(sl.Findings) > 0 {
+				return errors.New("checked slice requires valid slice_commit, tree_digest, proof_digest, and zero findings")
 			}
 		default:
 			return fmt.Errorf("studio slice %q has unknown state %q", sl.ServiceKey, sl.State)
