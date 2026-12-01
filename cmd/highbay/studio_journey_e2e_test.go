@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -224,8 +225,11 @@ func (j *wholeJourney) acceptStudioJourneyTests(t *testing.T, required *genhighb
 	ctx := stepContext(t, journeyStepWait)
 	assignment := j.readTestWriterAssignment(t, ctx, studioJourneyID)
 	require.Len(t, required.ExampleIds, 1)
+	eval := filepath.Join(assignment.WorkingFolder, "eval")
 	writeJourneyFile(t, filepath.Join(assignment.WorkingFolder, "eval/acceptance/hooks.go"),
 		fmt.Sprintf(studioJourneyHooks, required.Hook))
+	require.NoError(t, runGen([]string{"-dir", eval}, io.Discard, io.Discard),
+		"the Tester regenerates its evaluator before reporting it finished")
 	args, err := genhighbaytools.MarshalReportTestsFinishedPayload(&genhighbaytools.ReportTestsFinishedPayload{
 		ChangeID: studioJourneyID, RequestRevision: j.confirmed,
 		CoverageStatements: []*genhighbaytools.TestCoverageStatement{{
@@ -245,6 +249,9 @@ func (j *wholeJourney) acceptStudioJourneyTests(t *testing.T, required *genhighb
 	for {
 		build := readBuild(t, ctx, j.testWriter, studioJourneyID)
 		if accepted, ok := build.TestWriter.Tests.AsAccepted(); ok {
+			assert.Contains(t, runTestGit(t, assignment.WorkingFolder,
+				"show", accepted.Commit+":eval/design/story_tests.go"), required.Scenario,
+				"the accepted tests retain the Story table published by the CLI")
 			return accepted.Commit
 		}
 		if _, needsChanges := build.TestWriter.Tests.AsNeedsChanges(); needsChanges {
