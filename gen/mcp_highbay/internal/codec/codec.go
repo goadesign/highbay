@@ -5745,6 +5745,68 @@ func ValidateGetStudioSnapshotResultStudioAreaItemTransport(value *GetStudioSnap
 	return err
 }
 
+// GetStudioSnapshotResultStudioChangeItemTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultStudioChangeItemTransport struct {
+	// Domain item category.
+	Kind *string `json:"kind"`
+	// Item key within its kind (or parent_key scope).
+	Key *string `json:"key"`
+	// Enclosing Flow key for step, branch, or example; Service key for method,
+	// agent, tool, or client; SoftwareSystem key for container; or Container key
+	// for component.
+	ParentKey *string `json:"parent_key,omitempty"`
+	// Diff classification against the comparison baseline.
+	Change *string `json:"change"`
+	// Display title or summary (baseline title when change is removed, current
+	// title otherwise).
+	Title *string `json:"title"`
+}
+
+// ValidateGetStudioSnapshotResultStudioChangeItemTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultStudioChangeItemTransport(value *GetStudioSnapshotResultStudioChangeItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if value.Change == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change", "body"))
+	}
+	if value.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if value.Kind != nil {
+		if !(*value.Kind == "person" || *value.Kind == "software_system" || *value.Kind == "container" || *value.Kind == "component" || *value.Kind == "relationship" || *value.Kind == "area" || *value.Kind == "flow" || *value.Kind == "step" || *value.Kind == "branch" || *value.Kind == "example" || *value.Kind == "service" || *value.Kind == "method" || *value.Kind == "agent" || *value.Kind == "tool" || *value.Kind == "client" || *value.Kind == "stream" || *value.Kind == "pool" || *value.Kind == "doc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"person", "software_system", "container", "component", "relationship", "area", "flow", "step", "branch", "example", "service", "method", "agent", "tool", "client", "stream", "pool", "doc"}))
+		}
+	}
+	if value.Key != nil {
+		if utf8.RuneCountInString(*value.Key) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *value.Key, utf8.RuneCountInString(*value.Key), 1, true))
+		}
+	}
+	if value.ParentKey != nil {
+		if utf8.RuneCountInString(*value.ParentKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.parent_key", *value.ParentKey, utf8.RuneCountInString(*value.ParentKey), 1, true))
+		}
+	}
+	if value.Change != nil {
+		if !(*value.Change == "added" || *value.Change == "changed" || *value.Change == "removed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.change", *value.Change, []any{"added", "changed", "removed"}))
+		}
+	}
+	if value.Title != nil {
+		if utf8.RuneCountInString(*value.Title) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 1, true))
+		}
+	}
+	return err
+}
+
 // GetStudioSnapshotResultStudioClientPackageItemTransport stores JSON fields until they have been validated.
 type GetStudioSnapshotResultStudioClientPackageItemTransport struct {
 	// Caller service key.
@@ -7040,6 +7102,17 @@ type GetStudioSnapshotResultTransport struct {
 	PulsePools []*GetStudioSnapshotResultStudioPulsePoolItemTransport `json:"pulse_pools"`
 	// Modular docs/design/ specifications and read-only Go design source tree.
 	DesignDocs *GetStudioSnapshotResultStudioDesignDocsItemTransport `json:"design_docs"`
+	// Comparison baseline used to compute changes: none when viewing
+	// repository_head or an initial greenfield Change Card with no prior baseline;
+	// base_commit when comparing against the Change Card's starting repository
+	// commit; confirmed_revision when comparing a waiting mid-build Proposed
+	// Revision against the agreed revision in force.
+	ComparedWith *string `json:"compared_with"`
+	// Repository commit SHA compared against when compared_with is base_commit.
+	BaseCommit *string `json:"base_commit,omitempty"`
+	// Added, changed, and removed items relative to compared_with (empty when
+	// compared_with is none or nothing changed).
+	Changes []*GetStudioSnapshotResultStudioChangeItemTransport `json:"changes"`
 }
 
 // ValidateGetStudioSnapshotResultTransport checks decoded JSON before it becomes a service value.
@@ -7103,6 +7176,12 @@ func ValidateGetStudioSnapshotResultTransport(value *GetStudioSnapshotResultTran
 	}
 	if value.DesignDocs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("design_docs", "body"))
+	}
+	if value.ComparedWith == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("compared_with", "body"))
+	}
+	if value.Changes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("changes", "body"))
 	}
 	if value.SubjectKind != nil {
 		if !(*value.SubjectKind == "repository_head" || *value.SubjectKind == "proposal" || *value.SubjectKind == "confirmed") {
@@ -7197,6 +7276,23 @@ func ValidateGetStudioSnapshotResultTransport(value *GetStudioSnapshotResultTran
 	if value.DesignDocs != nil {
 		if err2 := ValidateGetStudioSnapshotResultStudioDesignDocsItemTransport(value.DesignDocs); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.ComparedWith != nil {
+		if !(*value.ComparedWith == "none" || *value.ComparedWith == "base_commit" || *value.ComparedWith == "confirmed_revision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.compared_with", *value.ComparedWith, []any{"none", "base_commit", "confirmed_revision"}))
+		}
+	}
+	if value.BaseCommit != nil {
+		if utf8.RuneCountInString(*value.BaseCommit) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.base_commit", *value.BaseCommit, utf8.RuneCountInString(*value.BaseCommit), 1, true))
+		}
+	}
+	for _, e := range value.Changes {
+		if e != nil {
+			if err2 := ValidateGetStudioSnapshotResultStudioChangeItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -21180,6 +21276,8 @@ func EncodeGetStudioSnapshotResult(in *highbay.StudioSnapshotResult) ([]byte, er
 			LayoutJSON:          &in.LayoutJSON,
 			BaselineLayoutDirty: &in.BaselineLayoutDirty,
 			SkepticStatus:       &in.SkepticStatus,
+			ComparedWith:        &in.ComparedWith,
+			BaseCommit:          in.BaseCommit,
 		}
 		body.Diagnostics = make([]*GetStudioSnapshotResultStudioDesignDiagnosticItemTransport, len(in.Diagnostics))
 		for i, val := range in.Diagnostics {
@@ -21265,6 +21363,14 @@ func EncodeGetStudioSnapshotResult(in *highbay.StudioSnapshotResult) ([]byte, er
 			body.PulsePools[i] = encodeStudioPulsePoolItemToGetStudioSnapshotResultStudioPulsePoolItemTransport(val)
 		}
 		body.DesignDocs = encodeStudioDesignDocsItemToGetStudioSnapshotResultStudioDesignDocsItemTransport(in.DesignDocs)
+		body.Changes = make([]*GetStudioSnapshotResultStudioChangeItemTransport, len(in.Changes))
+		for i, val := range in.Changes {
+			if val == nil {
+				body.Changes[i] = nil
+				continue
+			}
+			body.Changes[i] = encodeStudioChangeItemToGetStudioSnapshotResultStudioChangeItemTransport(val)
+		}
 	}
 	if err := ValidateGetStudioSnapshotResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate GetStudioSnapshotResult JSON: %w", err)
@@ -27398,6 +27504,18 @@ func encodeStudioAreaItemToGetStudioSnapshotResultStudioAreaItemTransport(v *hig
 	res.OwnedState = make([]string, len(v.OwnedState))
 	for i, val := range v.OwnedState {
 		res.OwnedState[i] = val
+	}
+
+	return res
+}
+
+func encodeStudioChangeItemToGetStudioSnapshotResultStudioChangeItemTransport(v *highbay.StudioChangeItem) *GetStudioSnapshotResultStudioChangeItemTransport {
+	res := &GetStudioSnapshotResultStudioChangeItemTransport{
+		Kind:      &v.Kind,
+		Key:       &v.Key,
+		ParentKey: v.ParentKey,
+		Change:    &v.Change,
+		Title:     &v.Title,
 	}
 
 	return res

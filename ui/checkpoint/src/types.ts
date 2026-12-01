@@ -525,6 +525,14 @@ export interface StudioAreaItem {
   title: string;
 }
 
+export interface StudioChangeItem {
+  change: "added" | "changed" | "removed";
+  key: string;
+  kind: "person" | "software_system" | "container" | "component" | "relationship" | "area" | "flow" | "step" | "branch" | "example" | "service" | "method" | "agent" | "tool" | "client" | "stream" | "pool" | "doc";
+  parent_key?: string;
+  title: string;
+}
+
 export interface StudioClientPackageItem {
   caller_service: string;
   doc_symbol: string;
@@ -705,8 +713,11 @@ export interface StudioServiceContractItem {
 export interface StudioSnapshotResult {
   agreement?: StudioAgreementReadiness;
   areas: StudioAreaItem[];
+  base_commit?: string;
   baseline_layout_dirty: boolean;
   change_id?: string;
+  changes: StudioChangeItem[];
+  compared_with: "none" | "base_commit" | "confirmed_revision";
   decision_answers: DecisionAnswerStateItem[];
   decisions: StudioDecisionItem[];
   design_docs: StudioDesignDocsItem;
@@ -4360,6 +4371,58 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "StudioChangeItem": {
+    "type": "object",
+    "required": [
+      "kind",
+      "key",
+      "change",
+      "title"
+    ],
+    "properties": {
+      "change": {
+        "type": "string",
+        "enum": [
+          "added",
+          "changed",
+          "removed"
+        ]
+      },
+      "key": {
+        "type": "string"
+      },
+      "kind": {
+        "type": "string",
+        "enum": [
+          "person",
+          "software_system",
+          "container",
+          "component",
+          "relationship",
+          "area",
+          "flow",
+          "step",
+          "branch",
+          "example",
+          "service",
+          "method",
+          "agent",
+          "tool",
+          "client",
+          "stream",
+          "pool",
+          "doc"
+        ]
+      },
+      "parent_key": {
+        "type": "string"
+      },
+      "title": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "StudioClientPackageItem": {
     "type": "object",
     "required": [
@@ -5167,7 +5230,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "service_contracts",
       "pulse_streams",
       "pulse_pools",
-      "design_docs"
+      "design_docs",
+      "compared_with",
+      "changes"
     ],
     "properties": {
       "agreement": {
@@ -5179,11 +5244,28 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "$ref": "#/$defs/StudioAreaItem"
         }
       },
+      "base_commit": {
+        "type": "string"
+      },
       "baseline_layout_dirty": {
         "type": "boolean"
       },
       "change_id": {
         "type": "string"
+      },
+      "changes": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StudioChangeItem"
+        }
+      },
+      "compared_with": {
+        "type": "string",
+        "enum": [
+          "none",
+          "base_commit",
+          "confirmed_revision"
+        ]
       },
       "decision_answers": {
         "type": "array",

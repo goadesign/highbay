@@ -832,6 +832,12 @@ func ValidateGetStudioSnapshotResultTransport(body *GetStudioSnapshotResultTrans
 	if body.DesignDocs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("design_docs", "body"))
 	}
+	if body.ComparedWith == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("compared_with", "body"))
+	}
+	if body.Changes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("changes", "body"))
+	}
 	if body.SubjectKind != nil {
 		if !(*body.SubjectKind == "repository_head" || *body.SubjectKind == "proposal" || *body.SubjectKind == "confirmed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.subject_kind", *body.SubjectKind, []any{"repository_head", "proposal", "confirmed"}))
@@ -925,6 +931,23 @@ func ValidateGetStudioSnapshotResultTransport(body *GetStudioSnapshotResultTrans
 	if body.DesignDocs != nil {
 		if err2 := ValidateStudioDesignDocsItemTransport(body.DesignDocs); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ComparedWith != nil {
+		if !(*body.ComparedWith == "none" || *body.ComparedWith == "base_commit" || *body.ComparedWith == "confirmed_revision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.compared_with", *body.ComparedWith, []any{"none", "base_commit", "confirmed_revision"}))
+		}
+	}
+	if body.BaseCommit != nil {
+		if utf8.RuneCountInString(*body.BaseCommit) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.base_commit", *body.BaseCommit, utf8.RuneCountInString(*body.BaseCommit), 1, true))
+		}
+	}
+	for _, e := range body.Changes {
+		if e != nil {
+			if err2 := ValidateStudioChangeItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return
@@ -3618,6 +3641,48 @@ func ValidateStudioAreaItemTransport(body *StudioAreaItemTransport) (err error) 
 	if body.Key != nil {
 		if utf8.RuneCountInString(*body.Key) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *body.Key, utf8.RuneCountInString(*body.Key), 1, true))
+		}
+	}
+	if body.Title != nil {
+		if utf8.RuneCountInString(*body.Title) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *body.Title, utf8.RuneCountInString(*body.Title), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateStudioChangeItemTransport runs the validations defined on StudioChangeItemTransport.
+func ValidateStudioChangeItemTransport(body *StudioChangeItemTransport) (err error) {
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if body.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if body.Change == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change", "body"))
+	}
+	if body.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if body.Kind != nil {
+		if !(*body.Kind == "person" || *body.Kind == "software_system" || *body.Kind == "container" || *body.Kind == "component" || *body.Kind == "relationship" || *body.Kind == "area" || *body.Kind == "flow" || *body.Kind == "step" || *body.Kind == "branch" || *body.Kind == "example" || *body.Kind == "service" || *body.Kind == "method" || *body.Kind == "agent" || *body.Kind == "tool" || *body.Kind == "client" || *body.Kind == "stream" || *body.Kind == "pool" || *body.Kind == "doc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"person", "software_system", "container", "component", "relationship", "area", "flow", "step", "branch", "example", "service", "method", "agent", "tool", "client", "stream", "pool", "doc"}))
+		}
+	}
+	if body.Key != nil {
+		if utf8.RuneCountInString(*body.Key) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *body.Key, utf8.RuneCountInString(*body.Key), 1, true))
+		}
+	}
+	if body.ParentKey != nil {
+		if utf8.RuneCountInString(*body.ParentKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.parent_key", *body.ParentKey, utf8.RuneCountInString(*body.ParentKey), 1, true))
+		}
+	}
+	if body.Change != nil {
+		if !(*body.Change == "added" || *body.Change == "changed" || *body.Change == "removed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.change", *body.Change, []any{"added", "changed", "removed"}))
 		}
 	}
 	if body.Title != nil {

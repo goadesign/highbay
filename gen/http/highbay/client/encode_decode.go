@@ -11771,6 +11771,21 @@ func unmarshalStudioDesignDocRefItemResponseBodyToHighbayStudioDesignDocRefItem(
 	return res
 }
 
+// unmarshalStudioChangeItemResponseBodyToHighbayStudioChangeItem builds a
+// value of type *highbay.StudioChangeItem from a value of type
+// *StudioChangeItemResponseBody.
+func unmarshalStudioChangeItemResponseBodyToHighbayStudioChangeItem(v *StudioChangeItemResponseBody) *highbay.StudioChangeItem {
+	res := &highbay.StudioChangeItem{
+		Kind:      *v.Kind,
+		Key:       *v.Key,
+		ParentKey: v.ParentKey,
+		Change:    *v.Change,
+		Title:     *v.Title,
+	}
+
+	return res
+}
+
 // marshalHighbaySkepticFindingInputToSkepticFindingInputRequestBody builds a
 // value of type *SkepticFindingInputRequestBody from a value of type
 // *highbay.SkepticFindingInput.

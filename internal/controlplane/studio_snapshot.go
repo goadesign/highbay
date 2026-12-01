@@ -77,6 +77,8 @@ func buildStudioSnapshotFromEval(
 		PulseStreams:        []*genhighbay.StudioPulseStreamItem{},
 		PulsePools:          []*genhighbay.StudioPulsePoolItem{},
 		DesignDocs:          emptyStudioDesignDocs(),
+		ComparedWith:        "none",
+		Changes:             []*genhighbay.StudioChangeItem{},
 	}
 	if fallbackDocs != nil {
 		res.DesignDocs = fallbackDocs
@@ -489,11 +491,72 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 			skepticStatus,
 		)
 	}
+	if err := populateStudioSnapshotChanges(res, record, targetRev); err != nil {
+		return nil, err
+	}
 	cid := targetRev.card.ChangeID
 	rev := targetRev.card.RequestRevision
 	res.ChangeID = &cid
 	res.RequestRevision = &rev
 	return res, nil
+}
+
+// populateStudioSnapshotChanges fills ComparedWith, BaseCommit, and Changes on
+// res from stored evaluations and design sources without invoking the compiler.
+func populateStudioSnapshotChanges(
+	res *genhighbay.StudioSnapshotResult,
+	record storedChangeCard,
+	targetRev storedRevision,
+) error {
+	if targetRev.systemEval == nil {
+		return nil
+	}
+	if record.proposed != nil &&
+		targetRev.card.RequestRevision == record.proposed.card.RequestRevision &&
+		record.card.Status == StatusConfirmed &&
+		record.systemEval != nil {
+		baseDocs, err := studioDocsForEvalOrSource(record.systemEval, record.designSource)
+		if err != nil {
+			return err
+		}
+		res.ComparedWith = "confirmed_revision"
+		res.Changes = computeStudioChanges(record.systemEval, targetRev.systemEval, baseDocs, res.DesignDocs)
+		return nil
+	}
+	if record.baselineEval != nil {
+		baseDocs, err := studioDocsForEvalOrSource(record.baselineEval, record.baselineDesignSource)
+		if err != nil {
+			return err
+		}
+		res.ComparedWith = "base_commit"
+		baseCommit := ""
+		if targetRev.madeFrom != nil && targetRev.madeFrom.Start.ProjectCommit != "" {
+			baseCommit = targetRev.madeFrom.Start.ProjectCommit
+		} else if record.madeFrom != nil && record.madeFrom.Start.ProjectCommit != "" {
+			baseCommit = record.madeFrom.Start.ProjectCommit
+		}
+		if baseCommit != "" {
+			res.BaseCommit = &baseCommit
+		}
+		res.Changes = computeStudioChanges(record.baselineEval, targetRev.systemEval, baseDocs, res.DesignDocs)
+	}
+	return nil
+}
+
+// studioDocsForEvalOrSource returns normalized StudioDocs from sysEval when
+// available, or parses Markdown files directly from designSource otherwise.
+func studioDocsForEvalOrSource(
+	sysEval *designeval.SystemEvaluation,
+	designSource string,
+) (*genhighbay.StudioDesignDocsItem, error) {
+	if sysEval != nil && sysEval.StudioDocs != nil {
+		return normalizeStudioDesignDocs(sysEval.StudioDocs), nil
+	}
+	decoded, err := decodeDesignSource(designSource)
+	if err != nil {
+		return nil, err
+	}
+	return studioDesignDocsFromAuthored(decoded), nil
 }
 
 // headCommitVerified reports whether owner has a completed passing verification

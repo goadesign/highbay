@@ -633,6 +633,8 @@ func (c *ControlPlane) confirmLocked(
 		systemEval:              base.systemEval,
 		goMod:                   base.goMod,
 		madeFrom:                base.madeFrom,
+		baselineDesignSource:    record.baselineDesignSource,
+		baselineEval:            record.baselineEval,
 		skepticStatus:           effectiveSkepticStatus,
 		skepticFindings:         cloneSkepticFindings(base.skepticFindings),
 		decisionAnswers:         cloneDecisionAnswers(base.decisionAnswers),

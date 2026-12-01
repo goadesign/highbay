@@ -753,6 +753,17 @@ type (
 		PulsePools []*StudioPulsePoolItemTransport `json:"pulse_pools"`
 		// Modular docs/design/ specifications and read-only Go design source tree.
 		DesignDocs *StudioDesignDocsItemTransport `json:"design_docs"`
+		// Comparison baseline used to compute changes: none when viewing
+		// repository_head or an initial greenfield Change Card with no prior baseline;
+		// base_commit when comparing against the Change Card's starting repository
+		// commit; confirmed_revision when comparing a waiting mid-build Proposed
+		// Revision against the agreed revision in force.
+		ComparedWith *string `json:"compared_with"`
+		// Repository commit SHA compared against when compared_with is base_commit.
+		BaseCommit *string `json:"base_commit,omitempty"`
+		// Added, changed, and removed items relative to compared_with (empty when
+		// compared_with is none or nothing changed).
+		Changes []*StudioChangeItemTransport `json:"changes"`
 	}
 	// GetTestWriterAssignmentPayloadTransport is the internal JSON transport type for GetTestWriterAssignmentPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2677,6 +2688,25 @@ type (
 		ContainerKey *string `json:"container_key,omitempty"`
 		// Durable tables, state records, or stores owned exclusively by this Area.
 		OwnedState []string `json:"owned_state"`
+	}
+	// StudioChangeItemTransport is the internal JSON transport type for StudioChangeItemTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StudioChangeItemTransport struct {
+		// Domain item category.
+		Kind *string `json:"kind"`
+		// Item key within its kind (or parent_key scope).
+		Key *string `json:"key"`
+		// Enclosing Flow key for step, branch, or example; Service key for method,
+		// agent, tool, or client; SoftwareSystem key for container; or Container key
+		// for component.
+		ParentKey *string `json:"parent_key,omitempty"`
+		// Diff classification against the comparison baseline.
+		Change *string `json:"change"`
+		// Display title or summary (baseline title when change is removed, current
+		// title otherwise).
+		Title *string `json:"title"`
 	}
 	// StudioClientPackageItemTransport is the internal JSON transport type for StudioClientPackageItemTransport.
 	// It lives in the toolset-local http package and is used only for JSON
