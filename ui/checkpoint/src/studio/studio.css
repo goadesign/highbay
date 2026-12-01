@@ -2032,6 +2032,8 @@ button.studio-doc-ref:focus-visible {
    are always whole: who and the button, then the change and where the work
    stands, then the views. */
 @media (max-width: 700px) {
+  /* The page's menu, placed by the grid itself, takes the free top right
+     corner, where its popover opens leftwards inside the screen. */
   .studio[data-surfaces="single"] .studio-bar {
     grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:
@@ -2062,11 +2064,6 @@ button.studio-doc-ref:focus-visible {
     grid-area: primary;
   }
 
-  /* The page's menu keeps the top right corner, where its popover opens
-     leftwards inside the screen. */
-  .studio[data-surfaces="single"] .studio-bar-menu {
-    grid-area: menu;
-  }
 
   /* The status shares the second row with the change. It spans both
      columns and keeps to the right, so that a long status does not widen

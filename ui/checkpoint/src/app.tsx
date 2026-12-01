@@ -1359,7 +1359,6 @@ export function bootstrapViewsPage() {
         storyRefresh={storyRefresh}
         changes={changeList?.changes ?? []}
         activeCard={selection.changeId !== null && shownChange?.change_id === selection.changeId ? shownChange : null}
-        activeArchitecture={null}
         sessionSentPrompts={sessionSentPrompts}
         awaitingSentMessageId={awaitingSentMessageId}
         awaitingRecipient={awaitingSentRecipient}

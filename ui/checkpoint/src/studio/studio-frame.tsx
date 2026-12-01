@@ -572,7 +572,7 @@ export function StudioFrame({
               Team ({teamSize(subject.team)})
             </Button>
           )}
-          {menu !== undefined && <div className="studio-bar-menu">{menu}</div>}
+          {menu}
         </div>
       </header>
 

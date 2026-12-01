@@ -88,9 +88,10 @@ export interface StudioPageProps {
 
 // StudioPage renders the Studio for the selection, or says why it cannot.
 // While what the Studio shows may be stale it keeps showing it but offers
-// none of its actions: while it opens another selection, while the last
-// read of what it shows or of the selection failed, and while the page
-// cannot follow the server's changes. No action is taken on facts the
+// none of its actions: while it opens another selection (whose read may
+// fail, as the last read of what it shows may have), while the last read
+// of the selection failed, and while the page cannot follow the server's
+// changes. No action is taken on facts the
 // server may no longer hold, such as whether the passed build may still be
 // approved. While it reads the selection it shows again, its actions stay:
 // each request names what the server checks when it commits (the revision,
@@ -202,10 +203,7 @@ export function StudioPage(props: StudioPageProps) {
   };
   const changeId = subject.change?.change_id;
   const shownKey = loaded.key;
-  const stale =
-    !props.following ||
-    shownKey !== key ||
-    (failed !== null && (failed.key === key || failed.key === shownKey));
+  const stale = !props.following || shownKey !== key || (failed !== null && failed.key === key);
 
   // send sends one request and rejects with the server's message when it
   // is refused.
@@ -348,11 +346,6 @@ export function StudioPage(props: StudioPageProps) {
         {failure === undefined && loaded.key !== key && (
           <p className="studio-page-status" role="status">
             Opening {selection.changeId === null ? "the design in the repository" : "the change"}…
-          </p>
-        )}
-        {failure === undefined && shownKey === key && failed !== null && failed.key === shownKey && (
-          <p className="studio-page-status" role="status">
-            The Studio shows what it read before, without its actions, until it reads the design again.
           </p>
         )}
         {failure === undefined && !props.following && (
