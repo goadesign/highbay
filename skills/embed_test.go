@@ -1,0 +1,21 @@
+// Package skills tests the embedded /highbay agent skill.
+package skills
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
+
+// TestSkillAsksSystemChoicesAsDecisions verifies that the /highbay skill
+// routes the user's open questions by whether the project has a system
+// design: Decisions in the Story when it does, Change Card ambiguities only
+// when it does not, as the Golden Path says.
+func TestSkillAsksSystemChoicesAsDecisions(t *testing.T) {
+	t.Parallel()
+
+	md := string(HighbaySkillMD)
+	assert.Contains(t, md, "as Decisions in the Story when the project has a\n  system design (send `analysis.ambiguities: []`), or in the analysis's\n  `ambiguities` when it has none.")
+	assert.NotContains(t, md, "into the\n  analysis's `ambiguities` with concrete options")
+	assert.NotContains(t, md, "integration choice in `ambiguities`")
+}
