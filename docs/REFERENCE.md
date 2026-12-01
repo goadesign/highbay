@@ -3581,9 +3581,12 @@ ending in `…` (`Agree & Build…`), so that the status leads. **Wait for the A
 The question goes away by itself once the design shows the change or the
 action is no longer offered. On an agreed change, while the Architect has not proposed
 a revision yet, a notice above the views says the same and that `The
-Architect proposes it as a revision of this change: until you adopt that
-revision, the build and its checks here are of the agreed revision,
-without it.` The page keeps these requests for the change on screen only:
+Architect proposes it as a revision of this change, which a notice here
+then offers you to review and adopt. Until you adopt it, the build and its
+checks stay those of the agreed revision, and merging leaves your change
+out.` On a change not agreed yet, it says `Agreeing now agrees to the design
+as it is, without your change.` A step a waiting review note is about
+carries a `Review note` mark. The page keeps these requests for the change on screen only:
 another change, or the revision proposed for it, starts with none.
 
 ### Views
@@ -3694,8 +3697,9 @@ reason**: the user answers `Why does
 this note not need a decision?` (up to 600 characters) and chooses **Dismiss
 the note**, which calls [`dismiss_skeptic_finding`](#dismiss_skeptic_finding),
 or **Keep it**. The **Flows** view also lists such a note above the flow when
-no open Decision addresses it, badged `Review note needs your decision`, with
-its title, the Skeptic's view and `Dismiss it if it does not apply, or ask the
+no open Decision addresses it, badged `Review note to settle`, with its
+title, what it is about (`About the step “<summary>”.`, or a Decision, flow,
+area or diagram element named by its `target_key`), the Skeptic's view and `Dismiss it if it does not apply, or ask the
 Architect to settle it with a decision of the design.`, and offers there
 the same **Dismiss with reason** and **Ask the Architect**. **Ask the
 Architect** sends the note's title and the Skeptic's view to the Architect
@@ -3719,7 +3723,8 @@ the opened overview's
 `What it changes` says `Compared with commit <short sha>.` (or `the revision
 agreed before it`) and lists each item of `changes` as `<Added|Changed|
 Removed> <kind>: <title>`, with `(in <flow or service>)` for an item inside
-one. The views mark the same items `Added` or `Changed`: a flow's title,
+one; a service and the container it runs, changed the same way, are one
+line and one count, as the service. The views mark the same items `Added` or `Changed`: a flow's title,
 its steps and its Decisions in **Flows**, the elements and relationships of
 **System (C4)** (a previewed option shows its own changes instead), each
 service of **Services as a list**, the service, methods, agents, agent
@@ -3731,7 +3736,7 @@ design on screen: each view lists the removed items of its part on a line
 led by `Removed` (`<kind>: <title>`), and the diagram draws no mark for
 them. When the subject changes nothing **Flows** draws (no area, flow,
 step, branch or Decision, and removes no example), **Flows** says `This
-change leaves the flows as they were. What it changes:` and lists the
+change leaves the steps of the flows as they were. What it changes:` and lists the
 subject's `changes` as the overview does; when the subject adds or changes an
 element or relationship a view of the diagram draws, it offers **Show what
 changed on the diagram**, which selects the first one (preferring one the

@@ -64,12 +64,24 @@ export function StageNotices({
   }
   const waiting = current.kind === "queued" || current.kind === "held" || current.kind === "refresh";
   const merged = current.kind === "merged" && build.onStartBuild !== undefined;
-  // A step change asked on an agreed change comes back as a revision of it:
-  // until the user adopts that revision, the build and its checks are of
-  // the agreed revision. Once the revision is proposed, its banner says so.
-  const askedOnAgreed = pending.length > 0 && agreed(subject) && subject.change?.proposed_revision === undefined;
+  // pendingNotice says what a step change asked and not yet in the design
+  // means for what the user can do now. On an agreed change it comes back
+  // as a revision: until the user adopts it, the build and its checks are
+  // of the agreed revision (once the revision is proposed, its banner says
+  // so). On a change not agreed yet, agreeing now leaves it out.
+  const pendingNotice =
+    pending.length === 0 || subject.change === null
+      ? undefined
+      : agreed(subject)
+        ? subject.change.proposed_revision === undefined
+          ? " The Architect proposes it as a revision of this change, which a notice here then offers you to review and adopt." +
+            " Until you adopt it, the build and its checks stay those of the agreed revision, and merging leaves your change out."
+          : undefined
+        : subject.change.status !== "confirmed"
+          ? " Agreeing now agrees to the design as it is, without your change."
+          : undefined;
   if (
-    !askedOnAgreed &&
+    pendingNotice === undefined &&
     diagnostics.length === 0 &&
     !building(subject) &&
     !waiting &&
@@ -89,11 +101,13 @@ export function StageNotices({
           <RestartBuild subject={subject} onStartBuild={build.onStartBuild} />
         </div>
       )}
-      {askedOnAgreed && (
-        <p className="studio-notice studio-pending-notice" role="status">
-          {pendingWords(pending)} The Architect proposes it as a revision of this change: until you adopt that revision,
-          the build and its checks here are of the agreed revision, without it.
-        </p>
+      {pendingNotice !== undefined && (
+        <Alert className="studio-notice studio-pending-notice" role="status">
+          <p className="studio-notice-text">
+            {pendingWords(pending)}
+            {pendingNotice}
+          </p>
+        </Alert>
       )}
       <DiagnosticList
         diagnostics={diagnostics}

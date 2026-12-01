@@ -171,14 +171,17 @@ until a verification checks it. With a change open, its parts are:
   the documents of the Design Doc, which opens on the first document the
   change adds or changes. What a change removed is no longer drawn, so each
   view lists it on a **Removed** line instead. When a change leaves the
-  flows as they were, Flows says so and lists what it changes and, when the
+  steps of the flows as they were, Flows says so and lists what it changes
+  (a service and the container it runs, changed together, are one line)
+  and, when the
   change adds or changes something the diagram draws, offers **Show what
   changed on the diagram**. Notices about the build and the latest
   evaluation sit above the view you chose: an issue in the newest draft
   says the Architect must fix it before you can agree, and a step change
   you ask for on an agreed change says the Architect proposes it as a
-  revision, so the build and its checks stay those of the agreed revision
-  until you adopt it.
+  revision, which a notice then offers you to adopt: until then the build
+  and its checks stay those of the agreed revision, and merging leaves your
+  change out.
 - **The Team rail** on the right. At its top is the conversation with the
   Architect. While a build is open, **To:** also offers **Builder**, **Tester**
   and **Team**. Below it, each agent shows its state (**Starting**, **Working**, **Idle**,

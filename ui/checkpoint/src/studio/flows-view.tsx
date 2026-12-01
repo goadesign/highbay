@@ -43,6 +43,7 @@ import { StepActions } from "./step-actions";
 import { type FlowWalk, type TraceRun, type Walk, type WalkPlace, cuesAt, stepMoments, traceRuns, walkAt } from "./step-through";
 import { stepCues, stepName } from "./steps";
 import { openDecisions, unsettledReviewNotes } from "./studio-model";
+import { indexModel } from "./system-model";
 import { useElementWidth } from "./use-element-width";
 import type { Badge as Mark } from "../vendor/model-viewer/model-viewer.js";
 
@@ -179,7 +180,7 @@ export function FlowsView({
       {untouched && (
         <div className="studio-flows-untouched" role="note">
           <p>
-            This change leaves the flows as they were. What it changes
+            This change leaves the steps of the flows as they were. What it changes
             {changedElement !== undefined && ", also marked on the diagram"}:{" "}
             {changedElement !== undefined && onGo !== undefined && (
               <Button className="studio-flows-show-change" onClick={() => onGo({ view: "system", selectedKey: changedElement })}>
@@ -197,6 +198,7 @@ export function FlowsView({
             <ReviewNoteLine
               key={note.id}
               note={note}
+              about={noteSubject(studio, note.target_key)}
               revision={studio.request_revision}
               onDismiss={onDismissFinding}
               onAsk={onAskArchitect}
@@ -231,6 +233,7 @@ export function FlowsView({
           onGesture={onGesture}
           asked={asked}
           onAsked={onAsked}
+          noted={new Set(notes.map((note) => note.target_key))}
         />
       )}
     </div>
@@ -255,6 +258,7 @@ function Flow({
   onGesture,
   asked,
   onAsked,
+  noted,
 }: {
   flow: StudioFlowItem;
   studio: StudioSnapshotResult;
@@ -268,6 +272,9 @@ function Flow({
   onGesture?: (gesture: StudioGesture) => Promise<void> | void;
   asked: AskedSteps;
   onAsked: (key: string, entry: AskedStep | null) => void;
+  // noted holds the keys of what the review notes above the flows are
+  // about; a step among them carries a Review note mark.
+  noted: ReadonlySet<string>;
 }) {
   // focused is the step the keyboard was last on. The Tab key enters the
   // list on it, or on the first step when it is gone or there was none.
@@ -573,8 +580,23 @@ function Flow({
                       </p>
                     )}
                     {step.sees !== undefined && <p className="studio-step-detail">Sees: {step.sees}</p>}
-                    {(step.requires_confirmation || step.is_outcome || decisions.length > 0 || pending || stepMark !== undefined) && (
+                    {(step.requires_confirmation ||
+                      step.is_outcome ||
+                      decisions.length > 0 ||
+                      pending ||
+                      stepMark !== undefined ||
+                      noted.has(step.key)) && (
                       <div className="studio-step-marks">
+                        {noted.has(step.key) && (
+                          <Badge
+                            className="studio-step-note"
+                            variant="warning"
+                            data-mark="review-note"
+                            title="A review note above the flows is about this step."
+                          >
+                            Review note
+                          </Badge>
+                        )}
                         {stepMark !== undefined && (
                           <Badge variant={MARK_TONES[stepMark]} data-mark="change" title="What this change does to the step.">
                             {MARK_WORDS[stepMark]}
@@ -590,7 +612,8 @@ function Flow({
                             Outcome
                           </Badge>
                         )}
-                        {/* On the canvas these two hang on the edges of the card. */}
+                        {/* On the canvas these two, like the review note's mark, hang on
+                            the edges of the card. */}
                         {decisions.length > 0 && (
                           <Badge className="studio-step-pin" variant={awaiting > 0 ? "warning" : "success"} data-mark="decision">
                             {awaiting === 0 ? "Decided" : awaiting === 1 ? "Decision needed" : awaiting + " decisions needed"}
@@ -828,13 +851,43 @@ function BandMark({ mark }: { mark: Mark | undefined }) {
 // the reviewer found and why it matters, and the two ways to settle it:
 // dismiss it here with a reason, or have the Architect answer it with a
 // decision of the design.
+// noteSubject names what a review note is about, by the target key the
+// Skeptic gave: a step, a Decision, a flow or an area of the design, or an
+// element of the diagram. It is undefined when the design on screen has
+// nothing of that key.
+function noteSubject(studio: StudioSnapshotResult, key: string): string | undefined {
+  for (const flow of studio.flows) {
+    const step = flow.steps.find((item) => item.key === key);
+    if (step !== undefined) {
+      return "the step “" + stepName(step) + "”";
+    }
+  }
+  const decision = [...studio.decisions, ...studio.flows.flatMap((flow) => flow.decisions)].find((item) => item.key === key);
+  if (decision !== undefined) {
+    return "the Decision “" + decision.prompt + "”";
+  }
+  const flow = studio.flows.find((item) => item.key === key);
+  if (flow !== undefined) {
+    return "the flow “" + flow.title + "”";
+  }
+  const area = studio.areas.find((item) => item.key === key);
+  if (area !== undefined) {
+    return "the area “" + area.title + "”";
+  }
+  const element = indexModel(studio.model_json).element(key);
+  return element === undefined ? undefined : "“" + element.name + "” on the diagram";
+}
+
 function ReviewNoteLine({
   note,
+  about,
   onDismiss,
   revision,
   onAsk,
 }: {
   note: SkepticFindingItem;
+  // about names what the note is about, when the design on screen has it.
+  about: string | undefined;
   // revision is the revision on screen; the note was asked about on it.
   revision: string | undefined;
   onDismiss?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
@@ -865,8 +918,9 @@ function ReviewNoteLine({
   };
   return (
     <div className="studio-decision" data-review-note={note.id} data-open="true">
-      <Badge variant="warning">Review note needs your decision</Badge>
+      <Badge variant="warning">Review note to settle</Badge>
       <span className="studio-decision-prompt">{note.title}</span>
+      {about !== undefined && <span className="studio-decision-detail studio-review-note-about">About {about}.</span>}
       <span className="studio-decision-detail">{note.skeptic_view}</span>
       <span className="studio-decision-detail studio-review-note-settle">
         Dismiss it if it does not apply, or ask the Architect to settle it with a decision of the design.

@@ -812,6 +812,17 @@ async function stageChecks(tab, page, fixtureText) {
   facts.checks.handed_in_flow = await dismissIn(".studio-review-notes");
   await fresh(unsettled);
   facts.checks.summary = await evaluate(tab, "document.querySelector('.studio-checks-summary').textContent");
+  // The note says what it is about, and the step it is about is marked.
+  facts.checks.about = await evaluate(tab, "(document.querySelector('.studio-review-notes .studio-review-note-about') || { textContent: '' }).textContent");
+  facts.checks.note_badge = await evaluate(tab, "(document.querySelector('.studio-review-notes [data-review-note] .highbay-badge') || { textContent: '' }).textContent");
+  facts.checks.noted_steps = await evaluate(
+    tab,
+    "[...document.querySelectorAll('li.studio-step')].filter((step) => step.querySelector('[data-mark=\"review-note\"]') !== null).map((step) => step.dataset.stepKey)"
+  );
+  const firstNote = waiting[0];
+  const notedStep = unsettled.studio.flows.flatMap((flow) => flow.steps).find((step) => step.key === firstNote.target_key);
+  facts.checks.expected_about = notedStep === undefined ? "" : notedStep.summary;
+  facts.checks.expected_noted = waiting.map((finding) => finding.target_key);
   facts.checks.starts_closed = await evaluate(tab, "document.querySelector('.studio-checks').open === false");
   await click(".studio-checks-summary");
   facts.checks.listed = await evaluate(tab, "document.querySelectorAll('.studio-check').length");
@@ -993,6 +1004,7 @@ async function stageChecks(tab, page, fixtureText) {
   facts.pending.after_question = await evaluate(tab, pendingFacts);
   await fresh(twoFlows);
   await stepChange("reword", "Page the incident commander");
+  facts.pending.on_proposal = await evaluate(tab, "(document.querySelector('.studio-pending-notice') || { textContent: '' }).textContent");
   await pickFlow("second_flow");
   await click(".studio-primary");
   facts.pending.other_flow = await evaluate(tab, pendingFacts);

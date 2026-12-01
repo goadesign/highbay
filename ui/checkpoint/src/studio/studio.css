@@ -1200,6 +1200,7 @@
    leaves around it: a decision on its top edge, a change the Architect has
    yet to make on its bottom edge. */
 .studio-flow-canvas[data-drawn="true"] .studio-step-pin,
+.studio-flow-canvas[data-drawn="true"] .studio-step-note,
 .studio-flow-canvas[data-drawn="true"] .studio-step-pending {
   position: absolute;
   box-shadow: 0 0 0 2px var(--surface);
@@ -1208,6 +1209,12 @@
 .studio-flow-canvas[data-drawn="true"] .studio-step-pin {
   top: -11px;
   right: 10px;
+}
+
+/* A review note's mark hangs on the top edge, opposite the decision. */
+.studio-flow-canvas[data-drawn="true"] .studio-step-note {
+  top: -11px;
+  left: 10px;
 }
 
 .studio-flow-canvas[data-drawn="true"] .studio-step-pending {

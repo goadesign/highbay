@@ -126,11 +126,12 @@ const DRAWN =
   ")()";
 
 // MARKS reads the marks of the steps drawn on the canvas (needs approval,
-// outcome, decision, pending): how many there are, and how many are cut. A
-// mark is cut when its own text is cut short, when it reaches outside
-// something that hides what overflows it, or when it reaches outside its
-// card; a decision or a pending change may hang up to 12px above or below
-// the card, in the gap the layout leaves there.
+// outcome, decision, review note, pending): how many there are, and how
+// many are cut. A mark is cut when its own text is cut short, when it
+// reaches outside something that hides what overflows it, or when it
+// reaches outside its card; a decision, a review note or a pending change
+// may hang up to 12px above or below the card, in the gap the layout leaves
+// there.
 const MARKS =
   "(" +
   function marks() {

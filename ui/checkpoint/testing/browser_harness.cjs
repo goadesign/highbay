@@ -793,16 +793,19 @@ async function runStudioLayoutAndTerminalScenario(dt, input, facts) {
   await setViewport(tab, 1280, 820, false);
 
   if (input.capture_directory) {
-    // Before this, the scheme is the machine's own, which may be dark.
-    await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+    // Before this, the scheme is the machine's own, which may be dark. Each
+    // capture also asks for reduced motion, which makes the page's color
+    // transitions instant, so that a capture never lands mid-way between
+    // the two schemes.
+    await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "reduce" }] }, tab.sessionId);
     await sleep(40);
     await captureScreenshot(tab, path.join(input.capture_directory, "welcome-desktop-light.png"));
-    await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] }, tab.sessionId);
+    await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }, { name: "prefers-reduced-motion", value: "reduce" }] }, tab.sessionId);
     await sleep(40);
     await captureScreenshot(tab, path.join(input.capture_directory, "welcome-desktop-dark.png"));
     await setViewport(tab, 375, 800, true);
     await captureScreenshot(tab, path.join(tab.targetId ? input.capture_directory : "", "welcome-phone-dark.png"));
-    await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+    await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "reduce" }] }, tab.sessionId);
     await sleep(40);
     await captureScreenshot(tab, path.join(input.capture_directory, "welcome-phone-light.png"));
     await setViewport(tab, 1280, 820, false);
@@ -894,12 +897,12 @@ async function runStudioLayoutAndTerminalScenario(dt, input, facts) {
 
   if (input.capture_directory) {
     await captureScreenshot(tab, path.join(input.capture_directory, "agree-desktop-light.png"));
-    await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] }, tab.sessionId);
+    await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }, { name: "prefers-reduced-motion", value: "reduce" }] }, tab.sessionId);
     await sleep(40);
     await captureScreenshot(tab, path.join(input.capture_directory, "agree-desktop-dark.png"));
     await setViewport(tab, 375, 800, true);
     await captureScreenshot(tab, path.join(input.capture_directory, "agree-phone-dark.png"));
-    await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+    await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "reduce" }] }, tab.sessionId);
     await sleep(40);
     await captureScreenshot(tab, path.join(input.capture_directory, "agree-phone-light.png"));
   } else {
@@ -1082,10 +1085,10 @@ async function runStudioLayoutAndTerminalScenario(dt, input, facts) {
     );
     if (input.capture_directory) {
       await captureScreenshot(tab, path.join(input.capture_directory, "terminal-desktop-light.png"));
-      await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] }, tab.sessionId);
+      await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }, { name: "prefers-reduced-motion", value: "reduce" }] }, tab.sessionId);
       await sleep(40);
       await captureScreenshot(tab, path.join(input.capture_directory, "terminal-desktop-dark.png"));
-      await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+      await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "reduce" }] }, tab.sessionId);
     }
     await evaluate(tab, "document.querySelector('#highbay-terminal-host-guide .xterm-helper-textarea')?.focus(), true");
     await tab.dt.send(

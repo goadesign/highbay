@@ -82,7 +82,8 @@ export function changeCounts(studio: StudioSnapshotResult): ChangeCounts | undef
   if (!compared(studio)) {
     return undefined;
   }
-  const count = (change: StudioChangeItem["change"]) => studio.changes.filter((item) => item.change === change).length;
+  const listed = listedChanges(studio);
+  const count = (change: StudioChangeItem["change"]) => listed.filter((item) => item.change === change).length;
   return { added: count("added"), changed: count("changed"), removed: count("removed") };
 }
 
@@ -106,10 +107,26 @@ export function changeCountWords(counts: ChangeCounts): string {
 // server reports them, each naming the flow or service it belongs to by its
 // title when the design on screen has it.
 export function changeLines(studio: StudioSnapshotResult): ChangeLine[] {
-  return studio.changes.map((item) => {
+  return listedChanges(studio).map((item) => {
     const within = item.parent_key === undefined ? undefined : parentTitle(studio, item.kind, item.parent_key);
     return { change: item.change, kind: KIND_WORDS[item.kind], title: item.title, ...(within === undefined ? {} : { within }) };
   });
+}
+
+// listedChanges returns the changes the overview lists and counts: the
+// server reports a service and the container it runs as two items, and
+// when both change the same way they are one part of the design, listed
+// once, as the service. The views still mark each where it is drawn.
+function listedChanges(studio: StudioSnapshotResult): StudioChangeItem[] {
+  const containerOf = new Map(
+    studio.service_contracts.map((contract) => [contract.service_key, contract.container_key ?? contract.service_key])
+  );
+  const services = new Set(
+    studio.changes
+      .filter((item) => item.kind === "service")
+      .map((item) => item.change + "/" + (containerOf.get(item.key) ?? item.key))
+  );
+  return studio.changes.filter((item) => item.kind !== "container" || !services.has(item.change + "/" + item.key));
 }
 
 // markOf returns what happened to one item of the design, named by its kind,

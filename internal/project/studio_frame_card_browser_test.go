@@ -78,7 +78,8 @@ type studioFrameCard struct {
 		// leaves the flows; DocOpen is the document the Design Doc opens
 		// on; IssueNotice is what a draft's design issue says above the
 		// views.
-		UntouchedLines int `json:"untouched_lines"`
+		UntouchedLines int    `json:"untouched_lines"`
+		UntouchedText  string `json:"untouched_text"`
 		// NothingSummary is the overview's line for a compared change that
 		// changes nothing.
 		NothingSummary string `json:"nothing_summary"`
@@ -95,6 +96,7 @@ type studioFrameCard struct {
 			DocOptions []string `json:"doc_options"`
 			Untouched  bool     `json:"untouched"`
 			DocOpen    string   `json:"doc_open"`
+			Changes    int      `json:"changes"`
 			ShownKey   string   `json:"shown_key"`
 		} `json:"expected"`
 	} `json:"day2"`
@@ -175,12 +177,14 @@ func checkStudioFrameCard(t *testing.T, c studioFrameCard) {
 	assert.False(t, c.Day2.OpenAtFirst, "the overview opens by itself and takes the views' room")
 	assert.Equal(t, "Compared with commit "+c.Day2.Expected.Base+".", c.Day2.ComparedWith)
 	assert.Equal(t, c.Day2.Expected.Lines, c.Day2.Lines, "changes listed")
+	assert.Less(t, c.Day2.Expected.Lines, c.Day2.Expected.Changes, "the day-2 fixture changes no service with its container")
 	assert.Equal(t, c.Day2.Expected.FlowMark, c.Day2.FlowMark, "the flow's mark")
 	assert.NotEmpty(t, c.Day2.Expected.DocOptions, "the day-2 fixture changes no document")
 	assert.ElementsMatch(t, c.Day2.Expected.DocOptions, c.Day2.DocOptions, "documents marked in the Design Doc's picker")
 	require.True(t, c.Day2.Expected.Untouched, "the day-2 fixture changes its flows")
 	assert.True(t, c.Day2.Untouched, "Flows does not say the change leaves the flows as they were")
 	assert.Equal(t, c.Day2.Expected.Lines, c.Day2.UntouchedLines, "changes Flows lists when the change leaves the flows")
+	assert.Contains(t, c.Day2.UntouchedText, "This change leaves the steps of the flows as they were.", "the notice of a change that leaves the flows")
 	require.NotEmpty(t, c.Day2.Expected.DocOpen, "the day-2 fixture changes no document")
 	assert.Equal(t, c.Day2.Expected.DocOpen, c.Day2.DocOpen, "the document the Design Doc opens on")
 	assert.Equal(t, "1 issue the Architect must fix before you can agree", c.Day2.IssueNotice)

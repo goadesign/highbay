@@ -806,8 +806,10 @@ test("what a change does to the system is read as the server reports it", () => 
     { kind: "method", key: "page", parent_key: "pager", change: "removed", title: "page" },
   ];
   assert.equal(marks.comparedWithWords(day2.studio), "commit " + day2.studio.base_commit.slice(0, 7));
-  assert.deepEqual(marks.changeCounts(day2.studio), { added: 2, changed: 3, removed: 4 });
-  assert.equal(marks.changeCountWords(marks.changeCounts(day2.studio)), "3 changed, 2 added, 4 removed");
+  // A removed service and the container it ran are one part of the
+  // design, listed and counted once, as the service.
+  assert.deepEqual(marks.changeCounts(day2.studio), { added: 2, changed: 3, removed: 3 });
+  assert.equal(marks.changeCountWords(marks.changeCounts(day2.studio)), "3 changed, 2 added, 3 removed");
   assert.equal(marks.changeCountWords({ added: 0, changed: 0, removed: 0 }), "nothing changed");
   assert.equal(marks.markOf(day2.studio, "flow", flow.key), "changed");
   assert.equal(marks.markOf(day2.studio, "example", "paginate", flow.key), "added");
@@ -815,12 +817,14 @@ test("what a change does to the system is read as the server reports it", () => 
   assert.equal(marks.markOf(day2.studio, "decision", "gate", flow.key), "removed");
   assert.equal(marks.markOf(day2.studio, "method", "read_error_spans", service.service_key), "changed");
   const lines = marks.changeLines(day2.studio);
-  assert.equal(lines.length, 9);
+  assert.equal(lines.length, 8);
+  assert.deepEqual(lines[6], { change: "removed", kind: "Service", title: "Pager Service" });
   // A removed item of a removed service names the service from its removal.
-  assert.deepEqual(lines[8], { change: "removed", kind: "Method", title: "page", within: "Pager Service" });
+  assert.deepEqual(lines[7], { change: "removed", kind: "Method", title: "page", within: "Pager Service" });
   assert.deepEqual(lines[1], { change: "added", kind: "Example", title: "Paginate spans", within: flow.title });
   assert.deepEqual(lines[2], { change: "removed", kind: "Decision", title: "Gate rollbacks?", within: flow.title });
   assert.deepEqual(lines[5], { change: "changed", kind: "Method", title: "read_error_spans", within: service.title });
+  // A container whose service does not change the same way stays listed.
   assert.deepEqual(lines[3], { change: "changed", kind: "Container", title: "Incident Intake" });
   // The diagram's marks are its drawn elements' and relationships' only, by
   // key: a removed container is not drawn and has none.

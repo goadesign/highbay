@@ -255,6 +255,9 @@ tools.
 | **Area** | A group of business rules inside one service. Flows place each step in an Area. |
 | **Decision** | An open choice pinned to a flow or step. Each option says what it would change in the design. |
 | **Change Card** | One proposed change: your request, the Architect's analysis, and the design it was evaluated from. |
+| **Revision** | A new version of a Change Card. After you agree to a change, the Architect proposes any further change to it as a revision, which you review and **Adopt** to make it the version that builds. |
+| **Review note** | Something the Skeptic found. A note that needs your call is settled by a Decision, or you dismiss it with a reason. |
+| **Container**, **Relationship** | Words of the System (C4) diagram: a container is a service or a store of the system, and a relationship is one of them calling or publishing to another. |
 | **Architect** | The coding agent you talk to (`guide` on the wire). It drafts the design and proposes or revises Change Cards. |
 | **Skeptic** | A second coding agent that reviews each proposal without editing it (`skeptic` on the wire). |
 | **Builder** | A coding agent that writes one service's application code in its own working copy (`builder` on the wire). |

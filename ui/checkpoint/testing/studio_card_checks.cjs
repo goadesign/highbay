@@ -164,6 +164,7 @@ async function cardChecks(tab, page, fixtureText) {
   // its first changed element on the diagram, with its sheet.
   facts.day2.untouched = (await count(".studio-flows-untouched")) === 1;
   facts.day2.untouched_lines = await count(".studio-flows-untouched li");
+  facts.day2.untouched_text = await text(".studio-flows-untouched p");
   if ((await count(".studio-flows-show-change")) === 1) {
     await evaluate(tab, "document.querySelector('.studio-flows-show-change').click()");
     const shown = Date.now() + 5000;
@@ -190,7 +191,14 @@ async function cardChecks(tab, page, fixtureText) {
   facts.day2.diagram_marks = await count("g.mdl-diff-mark");
   // What the fixture's changes say, counted as the overview counts them
   // (changed, added, removed) and the flow's own mark, if any.
-  const tally = (change) => day2.studio.changes.filter((item) => item.change === change).length;
+  // A service and the container it runs, changed the same way, are listed
+  // and counted once.
+  const containerOf = new Map(day2.studio.service_contracts.map((contract) => [contract.service_key, contract.container_key || contract.service_key]));
+  const services = new Set(
+    day2.studio.changes.filter((item) => item.kind === "service").map((item) => item.change + "/" + (containerOf.get(item.key) || item.key))
+  );
+  const listedChanges = day2.studio.changes.filter((item) => item.kind !== "container" || !services.has(item.change + "/" + item.key));
+  const tally = (change) => listedChanges.filter((item) => item.change === change).length;
   const counted = [
     [tally("changed"), "changed"],
     [tally("added"), "added"],
@@ -201,7 +209,8 @@ async function cardChecks(tab, page, fixtureText) {
     .join(", ");
   const flowChange = day2.studio.changes.find((item) => item.kind === "flow" && item.key === day2.studio.flows[0].key);
   facts.day2.expected = {
-    lines: day2.studio.changes.length,
+    lines: listedChanges.length,
+    changes: day2.studio.changes.length,
     base: day2.studio.base_commit.slice(0, 7),
     counts: counted,
     doc_options: day2.studio.changes.filter((item) => item.kind === "doc").map((item) => item.key),
