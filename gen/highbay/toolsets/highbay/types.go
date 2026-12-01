@@ -1663,7 +1663,9 @@ type (
 		Ambiguities []*CP1AnalysisAmbiguity
 		// Concrete acceptance examples in plain domain terms, never placeholder text,
 		// unstated capabilities, or leftovers of Highbay's worked example; each
-		// becomes a check the change must pass.
+		// becomes a check the change must pass. For 4-layer System Studio proposals
+		// whose concrete examples live on evaluated Story Flows, pass an empty list
+		// ([]). Non-Studio proposals require at least one example.
 		Examples []*CP1AnalysisExample
 		// Existing user-facing behaviors of an established product that this change
 		// must keep, each stated in plain domain terms; send an empty list ([]) on a
@@ -1733,7 +1735,10 @@ type (
 		// open.
 		Ambiguities []*CP1AnalysisAmbiguity
 		// Concrete acceptance examples in plain domain terms. Give prior_id for each
-		// current example you keep or edit; omit it for new ones.
+		// current example you keep or edit; omit it for new ones. For 4-layer System
+		// Studio revisions whose concrete examples live on evaluated Story Flows, pass
+		// an empty list ([]) (accounting for any retired prior card examples in
+		// removed_example_ids). Non-Studio revisions require at least one example.
 		Examples []*CP1RevisionAnalysisExample
 		// IDs of the current card's examples this revision drops. Every current
 		// example ID appears exactly once, either as an examples[].prior_id or here;
@@ -2030,6 +2035,9 @@ type (
 		Scenario string
 		// Hook method the test writer implements for the scenario.
 		Hook string
+		// Concrete Example IDs declared on this finished flow in the agreed Story;
+		// omitted when the flow declares no flow-level examples.
+		ExampleIds []string
 	}
 	// RunApprovalAvailable is a nested type used by the generated JSON contract.
 	RunApprovalAvailable = struct {
@@ -2545,8 +2553,9 @@ type (
 		// Question IDs from the assignment's answers[].id; empty when this statement
 		// names only examples.
 		QuestionIds []TestCoverageReference
-		// Example IDs from the assignment's examples[].id; empty when this statement
-		// names only answers.
+		// Example IDs from the assignment's examples[].id or from the matching
+		// scenario's required_tests[].example_ids; empty when this statement names
+		// only answers.
 		ExampleIds []TestCoverageReference
 		// Interaction or assertion the writer says exercises these requirements.
 		Explanation string

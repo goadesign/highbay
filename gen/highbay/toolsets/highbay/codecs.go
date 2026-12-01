@@ -5623,6 +5623,28 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("example_ids")},
+		JSONType:    "array",
+		Description: "Concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("example_ids"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("answers")},
 		JSONType:    "array",
 		Description: "Confirmed answers saved when this build started; later revisions do not replace them.",
@@ -5812,7 +5834,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("example_ids")},
 		JSONType:    "array",
-		Description: "Example IDs from the assignment's examples[].id; empty when this statement names only answers.",
+		Description: "Example IDs from the assignment's examples[].id or from the matching scenario's required_tests[].example_ids; empty when this statement names only answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -5823,7 +5845,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("example_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Example IDs from the assignment's examples[].id; empty when this statement names only answers.",
+		Description: "Example IDs from the assignment's examples[].id or from the matching scenario's required_tests[].example_ids; empty when this statement names only answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -9725,6 +9747,16 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 		Description: "Hook method the test writer implements for the scenario.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("example_ids")},
+		JSONType:    "array",
+		Description: "Concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("example_ids"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
 		JSONType:    "array",
 		Description: "Each question of the change as agreed at request_revision with the answer the user confirmed, in question order, copied when this build started; empty when the agreed revision asked none. The tests must hold the service to every answer.",
@@ -9822,12 +9854,12 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("example_ids")},
 		JSONType:    "array",
-		Description: "Example IDs from the assignment's examples[].id; empty when this statement names only answers.",
+		Description: "Example IDs from the assignment's examples[].id or from the matching scenario's required_tests[].example_ids; empty when this statement names only answers.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("example_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Example IDs from the assignment's examples[].id; empty when this statement names only answers.",
+		Description: "Example IDs from the assignment's examples[].id or from the matching scenario's required_tests[].example_ids; empty when this statement names only answers.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("explanation")},
@@ -11788,12 +11820,12 @@ var proposeChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples")},
 		JSONType:    "array",
-		Description: "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass.",
+		Description: "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass. For 4-layer System Studio proposals whose concrete examples live on evaluated Story Flows, pass an empty list ([]). Non-Studio proposals require at least one example.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass.",
+		Description: "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass. For 4-layer System Studio proposals whose concrete examples live on evaluated Story Flows, pass an empty list ([]). Non-Studio proposals require at least one example.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("scenario")},
@@ -13131,12 +13163,12 @@ var reportTestsFinishedPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("example_ids")},
 		JSONType:    "array",
-		Description: "Example IDs from the assignment's examples[].id; empty when this statement names only answers.",
+		Description: "Example IDs from the assignment's examples[].id or from the matching scenario's required_tests[].example_ids; empty when this statement names only answers.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("example_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Example IDs from the assignment's examples[].id; empty when this statement names only answers.",
+		Description: "Example IDs from the assignment's examples[].id or from the matching scenario's required_tests[].example_ids; empty when this statement names only answers.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("explanation")},
@@ -13945,6 +13977,36 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("mapping"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("example_ids")},
+		JSONType:    "array",
+		Description: "Concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
+				Value:         "recorded",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("mapping"), tools.FixedField("state")},
+				Value:         "mapped",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("mapping"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("example_ids"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
+				Value:         "recorded",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("mapping"), tools.FixedField("state")},
+				Value:         "mapped",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("mapping")},
 		JSONType:    "object",
 		Description: "The operator evaluator has no recorded relation between its declared tests and the Story flows. This does not prove the flows were untested.",
@@ -14272,7 +14334,7 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("test_coverage"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("example_ids")},
 		JSONType:    "array",
-		Description: "Example IDs from the assignment's examples[].id; empty when this statement names only answers.",
+		Description: "Example IDs from the assignment's examples[].id or from the matching scenario's required_tests[].example_ids; empty when this statement names only answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
@@ -14287,7 +14349,7 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("test_coverage"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("example_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Example IDs from the assignment's examples[].id; empty when this statement names only answers.",
+		Description: "Example IDs from the assignment's examples[].id or from the matching scenario's required_tests[].example_ids; empty when this statement names only answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
@@ -15309,12 +15371,12 @@ var reviseChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples")},
 		JSONType:    "array",
-		Description: "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones.",
+		Description: "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For 4-layer System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones.",
+		Description: "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For 4-layer System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("prior_id")},
@@ -27116,7 +27178,7 @@ func validateProposeChangePayloadCP1AnalysisTransportJSONValue(path string, valu
 		case "examples":
 			if err := validateProposeChangePayloadCP1AnalysisTransportExamplesJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass.",
+				typed[key], "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass. For 4-layer System Studio proposals whose concrete examples live on evaluated Story Flows, pass an empty list ([]). Non-Studio proposals require at least one example.",
 			); err != nil {
 				return err
 			}
@@ -28837,7 +28899,7 @@ func validateReviseChangePayloadCP1RevisionAnalysisTransportJSONValue(path strin
 		case "examples":
 			if err := validateReviseChangePayloadCP1RevisionAnalysisTransportExamplesJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones.",
+				typed[key], "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For 4-layer System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example.",
 			); err != nil {
 				return err
 			}
@@ -33314,7 +33376,7 @@ func validateGetBuildResultTestCoverageStatementTransportJSONValue(path string, 
 		case "example_ids":
 			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Example IDs from the assignment's examples[].id; empty when this statement names only answers.",
+				typed[key], "Example IDs from the assignment's examples[].id or from the matching scenario's required_tests[].example_ids; empty when this statement names only answers.",
 			); err != nil {
 				return err
 			}
@@ -33395,6 +33457,13 @@ func validateGetBuildResultRequiredTestTransportJSONValue(path string, value any
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "example_ids":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.",
+			); err != nil {
+				return err
+			}
 		case "flow_key":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -33425,6 +33494,7 @@ func validateGetBuildResultRequiredTestTransportJSONValue(path string, value any
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"example_ids",
 				"flow_key",
 				"hook",
 				"scenario",
@@ -38994,6 +39064,12 @@ func decodeRequiredTestTransportToRequiredTest(v *toolhttp.RequiredTestTransport
 		Scenario: *v.Scenario,
 		Hook:     *v.Hook,
 	}
+	if v.ExampleIds != nil {
+		res.ExampleIds = make([]string, len(v.ExampleIds))
+		for i, val := range v.ExampleIds {
+			res.ExampleIds[i] = *val
+		}
+	}
 
 	return res
 }
@@ -39318,6 +39394,14 @@ func encodeRequiredTestToRequiredTestTransport(v *RequiredTest) *toolhttp.Requir
 		FlowKey:  &v.FlowKey,
 		Scenario: &v.Scenario,
 		Hook:     &v.Hook,
+	}
+	if v.ExampleIds != nil {
+		res.ExampleIds = make([]*string, len(v.ExampleIds))
+		for i, val := range v.ExampleIds {
+			var transformed string
+			transformed = val
+			res.ExampleIds[i] = &transformed
+		}
 	}
 
 	return res

@@ -86,9 +86,7 @@ var CP1Analysis = Type("CP1Analysis", func() {
 		Pattern(nonBlank)
 	})
 	Attribute("ambiguities", ArrayOfRequired(CP1AnalysisAmbiguity), "Open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Never silently assume unstated capabilities or external features; surface them here (including an option to omit an unconfirmed capability when optional) instead of baking them in as defaults. Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.")
-	Attribute("examples", ArrayOfRequired(CP1AnalysisExample), "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass.", func() {
-		MinLength(1)
-	})
+	Attribute("examples", ArrayOfRequired(CP1AnalysisExample), "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass. For 4-layer System Studio proposals whose concrete examples live on evaluated Story Flows, pass an empty list ([]). Non-Studio proposals require at least one example.")
 	Attribute("preserved_behaviors", ArrayOfRequired(String, func() {
 		Pattern(nonBlank)
 	}), "Existing user-facing behaviors of an established product that this change must keep, each stated in plain domain terms; send an empty list ([]) on a new product (including the first change after init_project: a blank project has no behavior to keep, and Highbay's worked example is replaced rather than preserved) or when none apply.")
@@ -103,9 +101,7 @@ var CP1RevisionAnalysis = Type("CP1RevisionAnalysis", func() {
 		Pattern(nonBlank)
 	})
 	Attribute("ambiguities", ArrayOfRequired(CP1AnalysisAmbiguity), "Open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Never silently assume unstated capabilities or external features, and never ask about Highbay's worked example or internal Go/Goa plumbing. Keep the current card's questions that still apply, each with its text unchanged, so the user's answers carry over; add a question only for a choice the request and design leave open. Send an empty list when nothing is open.")
-	Attribute("examples", ArrayOfRequired(CP1RevisionAnalysisExample), "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones.", func() {
-		MinLength(1)
-	})
+	Attribute("examples", ArrayOfRequired(CP1RevisionAnalysisExample), "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For 4-layer System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example.")
 	Attribute("removed_example_ids", ArrayOfRequired(String, func() {
 		MinLength(1)
 	}), "IDs of the current card's examples this revision drops. Every current example ID appears exactly once, either as an examples[].prior_id or here; send an empty list when none are dropped.")

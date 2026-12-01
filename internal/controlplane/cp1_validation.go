@@ -83,13 +83,17 @@ func (c *ControlPlane) ConfirmIntent(ctx context.Context, p *genhighbay.ConfirmI
 // proposedCardContent turns a proposal's analysis into Change Card content.
 // It numbers the ambiguities <changeID>-ambiguity-NN and the examples check_NN
 // in list order and returns the preserved behaviors as a new non-nil slice, so
-// a card without any hashes them as an empty list. The generated decoders have
-// already checked the analysis's structure; the error reports the one rule
-// left, an ambiguity that repeats an option.
+// a card without any hashes them as an empty list. Non-Studio proposals
+// (allowEmptyExamples == false) require at least one card-level example; Studio
+// proposals carry concrete examples on evaluated Story Flows and may send [].
 func proposedCardContent(
 	changeID string,
 	in *genhighbay.CP1Analysis,
+	allowEmptyExamples bool,
 ) ([]*genhighbay.AmbiguityQuestion, []*genhighbay.ExampleItem, []string, error) {
+	if !allowEmptyExamples && len(in.Examples) == 0 {
+		return nil, nil, nil, errors.New("at least one example is required")
+	}
 	ambiguities, err := validateAmbiguities(changeID, in.Ambiguities, nil)
 	if err != nil {
 		return nil, nil, nil, err
@@ -112,7 +116,10 @@ func proposedCardContent(
 // example ID to appear exactly once, either as an examples[].prior_id or in
 // removed_example_ids, and every ID named there to be a prior example. Kept
 // or edited examples keep their prior IDs; each new example gets the lowest
-// check_NN ID absent from both the prior and the resulting tables.
+// check_NN ID absent from both the prior and the resulting tables. Non-Studio
+// revisions (allowEmptyExamples == false) require at least one card-level
+// example; Studio revisions may send [] while accounting for any retired prior
+// card examples in removed_example_ids.
 // Ambiguities are checked as for a proposal; a question whose text is
 // unchanged keeps its prior ID (questionIDs). The preserved behaviors are
 // returned as a new non-nil slice. The error names the first broken rule.
@@ -120,7 +127,11 @@ func revisedCardContent(
 	changeID string,
 	prior *genhighbay.ChangeCardResult,
 	in *genhighbay.CP1RevisionAnalysis,
+	allowEmptyExamples bool,
 ) ([]*genhighbay.AmbiguityQuestion, []*genhighbay.ExampleItem, []string, error) {
+	if !allowEmptyExamples && len(in.Examples) == 0 {
+		return nil, nil, nil, errors.New("at least one example is required")
+	}
 	priorExamples := prior.Examples
 	ambiguities, err := validateAmbiguities(changeID, in.Ambiguities, prior.Ambiguities)
 	if err != nil {
@@ -353,9 +364,11 @@ func validateAmbiguityAnswers(questions []*genhighbay.AmbiguityQuestion, answers
 }
 
 // validateConfirmedExamples validates that every confirmed ExampleItem has a
-// unique non-empty ID and valid fields.
-func validateConfirmedExamples(in []*genhighbay.ExampleItem) ([]*genhighbay.ExampleItem, error) {
-	if len(in) == 0 {
+// unique non-empty ID and valid fields. Studio revisions (allowEmpty == true)
+// may confirm an empty card example table because concrete examples live on
+// evaluated Story Flows; non-Studio revisions require at least one example.
+func validateConfirmedExamples(in []*genhighbay.ExampleItem, allowEmpty bool) ([]*genhighbay.ExampleItem, error) {
+	if !allowEmpty && len(in) == 0 {
 		return nil, errors.New("at least one example is required")
 	}
 	seenIDs := make(map[string]bool, len(in)*2)
@@ -533,7 +546,7 @@ func (c *ControlPlane) confirmLocked(
 	if err := validateAmbiguityAnswers(existing.Ambiguities, p.Answers); err != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(err)
 	}
-	examples, err := validateConfirmedExamples(p.Examples)
+	examples, err := validateConfirmedExamples(p.Examples, base.systemEval != nil)
 	if err != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(fmt.Errorf("invalid confirmed examples: %w", err))
 	}

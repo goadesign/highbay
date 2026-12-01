@@ -8009,6 +8009,12 @@ func marshalHighbayRequiredTestToRequiredTestResponseBody(v *highbay.RequiredTes
 		Scenario: v.Scenario,
 		Hook:     v.Hook,
 	}
+	if v.ExampleIds != nil {
+		res.ExampleIds = make([]string, len(v.ExampleIds))
+		for i, val := range v.ExampleIds {
+			res.ExampleIds[i] = val
+		}
+	}
 
 	return res
 }

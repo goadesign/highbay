@@ -214,6 +214,8 @@ type (
 		Scenario string `json:"scenario"`
 		// Hook is the Go-exported hook method name generated on the suite's Hooks interface.
 		Hook string `json:"hook"`
+		// ExampleIDs lists the flow-level Example keys declared on this flow, if any.
+		ExampleIDs []string `json:"example_ids,omitempty"`
 	}
 
 	// StoryDraft identifies one incomplete Story flow excluded from scenario
@@ -529,10 +531,11 @@ func mapStoryFlows(stories []StorySummary) ([]StoryScenario, []StoryDraft, []sto
 				desc = flow.Key
 			}
 			item := StoryScenario{
-				Story:    st.Name,
-				Key:      flow.Key,
-				Scenario: scenario,
-				Hook:     hook,
+				Story:      st.Name,
+				Key:        flow.Key,
+				Scenario:   scenario,
+				Hook:       hook,
+				ExampleIDs: slices.Clone(flow.ExampleIDs),
 			}
 			byScenario[scenario] = item
 			byHook[hook] = item

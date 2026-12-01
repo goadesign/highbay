@@ -18,6 +18,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/verify/candidate"
@@ -491,7 +492,11 @@ func (c *ControlPlane) ReportTestsFinished(
 			held.file.ChangeID, held.file.ChangeID,
 		)), "check assignment read")
 	}
-	if err := testwriter.ValidateCoverageReferences(p.CoverageStatements, held.file.Answers, held.file.Examples); err != nil {
+	storyScenarios, _, err := designeval.StoryScenarios(held.file.Stories)
+	if err != nil {
+		return nil, recordBuildError(span, err, "resolve story scenarios")
+	}
+	if err := testwriter.ValidateCoverageReferences(p.CoverageStatements, held.file.Answers, held.file.Examples, storyScenarios); err != nil {
 		return nil, genhighbay.MakeInvalidCoverage(err)
 	}
 	held.file.ReportNumber++

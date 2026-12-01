@@ -581,11 +581,19 @@ paths:
                                         state: accepted
                                 request_revision: Aut quis voluptas.
                                 required_tests:
-                                    - flow_key: Nisi ea placeat sit sunt alias.
+                                    - example_ids:
+                                        - k8o
+                                        - up
+                                        - c3g
+                                      flow_key: Nisi ea placeat sit sunt alias.
                                       hook: A delectus.
                                       scenario: Libero rerum ea tempora impedit repudiandae.
                                       story: Nihil distinctio nesciunt et vel qui odit.
-                                    - flow_key: Nisi ea placeat sit sunt alias.
+                                    - example_ids:
+                                        - k8o
+                                        - up
+                                        - c3g
+                                      flow_key: Nisi ea placeat sit sunt alias.
                                       hook: A delectus.
                                       scenario: Libero rerum ea tempora impedit repudiandae.
                                       story: Nihil distinctio nesciunt et vel qui odit.
@@ -5162,15 +5170,27 @@ paths:
                                     request_revision: Nobis suscipit.
                                     required_test_count: 8029322555726661050
                                     required_tests:
-                                        - flow_key: Nisi ea placeat sit sunt alias.
+                                        - example_ids:
+                                            - k8o
+                                            - up
+                                            - c3g
+                                          flow_key: Nisi ea placeat sit sunt alias.
                                           hook: A delectus.
                                           scenario: Libero rerum ea tempora impedit repudiandae.
                                           story: Nihil distinctio nesciunt et vel qui odit.
-                                        - flow_key: Nisi ea placeat sit sunt alias.
+                                        - example_ids:
+                                            - k8o
+                                            - up
+                                            - c3g
+                                          flow_key: Nisi ea placeat sit sunt alias.
                                           hook: A delectus.
                                           scenario: Libero rerum ea tempora impedit repudiandae.
                                           story: Nihil distinctio nesciunt et vel qui odit.
-                                        - flow_key: Nisi ea placeat sit sunt alias.
+                                        - example_ids:
+                                            - k8o
+                                            - up
+                                            - c3g
+                                          flow_key: Nisi ea placeat sit sunt alias.
                                           hook: A delectus.
                                           scenario: Libero rerum ea tempora impedit repudiandae.
                                           story: Nihil distinctio nesciunt et vel qui odit.
@@ -5369,15 +5389,27 @@ paths:
                                             request_revision: Nobis suscipit.
                                             required_test_count: 8029322555726661050
                                             required_tests:
-                                                - flow_key: Nisi ea placeat sit sunt alias.
+                                                - example_ids:
+                                                    - k8o
+                                                    - up
+                                                    - c3g
+                                                  flow_key: Nisi ea placeat sit sunt alias.
                                                   hook: A delectus.
                                                   scenario: Libero rerum ea tempora impedit repudiandae.
                                                   story: Nihil distinctio nesciunt et vel qui odit.
-                                                - flow_key: Nisi ea placeat sit sunt alias.
+                                                - example_ids:
+                                                    - k8o
+                                                    - up
+                                                    - c3g
+                                                  flow_key: Nisi ea placeat sit sunt alias.
                                                   hook: A delectus.
                                                   scenario: Libero rerum ea tempora impedit repudiandae.
                                                   story: Nihil distinctio nesciunt et vel qui odit.
-                                                - flow_key: Nisi ea placeat sit sunt alias.
+                                                - example_ids:
+                                                    - k8o
+                                                    - up
+                                                    - c3g
+                                                  flow_key: Nisi ea placeat sit sunt alias.
                                                   hook: A delectus.
                                                   scenario: Libero rerum ea tempora impedit repudiandae.
                                                   story: Nihil distinctio nesciunt et vel qui odit.
@@ -5503,15 +5535,27 @@ paths:
                                             request_revision: Nobis suscipit.
                                             required_test_count: 8029322555726661050
                                             required_tests:
-                                                - flow_key: Nisi ea placeat sit sunt alias.
+                                                - example_ids:
+                                                    - k8o
+                                                    - up
+                                                    - c3g
+                                                  flow_key: Nisi ea placeat sit sunt alias.
                                                   hook: A delectus.
                                                   scenario: Libero rerum ea tempora impedit repudiandae.
                                                   story: Nihil distinctio nesciunt et vel qui odit.
-                                                - flow_key: Nisi ea placeat sit sunt alias.
+                                                - example_ids:
+                                                    - k8o
+                                                    - up
+                                                    - c3g
+                                                  flow_key: Nisi ea placeat sit sunt alias.
                                                   hook: A delectus.
                                                   scenario: Libero rerum ea tempora impedit repudiandae.
                                                   story: Nihil distinctio nesciunt et vel qui odit.
-                                                - flow_key: Nisi ea placeat sit sunt alias.
+                                                - example_ids:
+                                                    - k8o
+                                                    - up
+                                                    - c3g
+                                                  flow_key: Nisi ea placeat sit sunt alias.
                                                   hook: A delectus.
                                                   scenario: Libero rerum ea tempora impedit repudiandae.
                                                   story: Nihil distinctio nesciunt et vel qui odit.
@@ -5820,15 +5864,27 @@ paths:
                                     request_revision: Nobis suscipit.
                                     required_test_count: 8029322555726661050
                                     required_tests:
-                                        - flow_key: Nisi ea placeat sit sunt alias.
+                                        - example_ids:
+                                            - k8o
+                                            - up
+                                            - c3g
+                                          flow_key: Nisi ea placeat sit sunt alias.
                                           hook: A delectus.
                                           scenario: Libero rerum ea tempora impedit repudiandae.
                                           story: Nihil distinctio nesciunt et vel qui odit.
-                                        - flow_key: Nisi ea placeat sit sunt alias.
+                                        - example_ids:
+                                            - k8o
+                                            - up
+                                            - c3g
+                                          flow_key: Nisi ea placeat sit sunt alias.
                                           hook: A delectus.
                                           scenario: Libero rerum ea tempora impedit repudiandae.
                                           story: Nihil distinctio nesciunt et vel qui odit.
-                                        - flow_key: Nisi ea placeat sit sunt alias.
+                                        - example_ids:
+                                            - k8o
+                                            - up
+                                            - c3g
+                                          flow_key: Nisi ea placeat sit sunt alias.
                                           hook: A delectus.
                                           scenario: Libero rerum ea tempora impedit repudiandae.
                                           story: Nihil distinctio nesciunt et vel qui odit.
@@ -19836,6 +19892,10 @@ paths:
                                       input_summary: "\U00047F85"
                                       scenario: "\U000C4FBB"
                                       verification_kind: model_judged
+                                    - expected_outcome: "\U0008C8CE"
+                                      input_summary: "\U00047F85"
+                                      scenario: "\U000C4FBB"
+                                      verification_kind: model_judged
                                 preserved_behaviors:
                                     - "\U000DAEC5"
                                     - "\U00035E8C"
@@ -22374,6 +22434,11 @@ paths:
                                         - "\U0005EFB0"
                                       question: "\U000DCEB9"
                                 examples:
+                                    - expected_outcome: "\U00010DD9"
+                                      input_summary: "\U00090C97"
+                                      prior_id: p
+                                      scenario: "\U0007CC86"
+                                      verification_kind: model_judged
                                     - expected_outcome: "\U00010DD9"
                                       input_summary: "\U00090C97"
                                       prior_id: p
@@ -32850,7 +32915,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/CP1AnalysisExample'
-                    description: Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass.
+                    description: Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass. For 4-layer System Studio proposals whose concrete examples live on evaluated Story Flows, pass an empty list ([]). Non-Studio proposals require at least one example.
                     example:
                         - expected_outcome: "\U0008C8CE"
                           input_summary: "\U00047F85"
@@ -32864,7 +32929,10 @@ components:
                           input_summary: "\U00047F85"
                           scenario: "\U000C4FBB"
                           verification_kind: model_judged
-                    minItems: 1
+                        - expected_outcome: "\U0008C8CE"
+                          input_summary: "\U00047F85"
+                          scenario: "\U000C4FBB"
+                          verification_kind: model_judged
                 preserved_behaviors:
                     type: array
                     items:
@@ -32914,6 +32982,10 @@ components:
                         - "\U0005EFB0"
                       question: "\U000DCEB9"
                 examples:
+                    - expected_outcome: "\U0008C8CE"
+                      input_summary: "\U00047F85"
+                      scenario: "\U000C4FBB"
+                      verification_kind: model_judged
                     - expected_outcome: "\U0008C8CE"
                       input_summary: "\U00047F85"
                       scenario: "\U000C4FBB"
@@ -33043,7 +33115,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/CP1RevisionAnalysisExample'
-                    description: Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones.
+                    description: Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For 4-layer System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example.
                     example:
                         - expected_outcome: "\U00010DD9"
                           input_summary: "\U00090C97"
@@ -33055,7 +33127,11 @@ components:
                           prior_id: p
                           scenario: "\U0007CC86"
                           verification_kind: model_judged
-                    minItems: 1
+                        - expected_outcome: "\U00010DD9"
+                          input_summary: "\U00090C97"
+                          prior_id: p
+                          scenario: "\U0007CC86"
+                          verification_kind: model_judged
                 preserved_behaviors:
                     type: array
                     items:
@@ -33100,6 +33176,11 @@ components:
                         - "\U0005EFB0"
                       question: "\U000DCEB9"
                 examples:
+                    - expected_outcome: "\U00010DD9"
+                      input_summary: "\U00090C97"
+                      prior_id: p
+                      scenario: "\U0007CC86"
+                      verification_kind: model_judged
                     - expected_outcome: "\U00010DD9"
                       input_summary: "\U00090C97"
                       prior_id: p
@@ -33290,15 +33371,27 @@ components:
                                     $ref: '#/components/schemas/RequiredTest'
                                 description: Tests required by this build's saved Story, in declaration order; unfinished flows require none. Empty when no finished flow requires a test.
                                 example:
-                                    - flow_key: Nisi ea placeat sit sunt alias.
+                                    - example_ids:
+                                        - k8o
+                                        - up
+                                        - c3g
+                                      flow_key: Nisi ea placeat sit sunt alias.
                                       hook: A delectus.
                                       scenario: Libero rerum ea tempora impedit repudiandae.
                                       story: Nihil distinctio nesciunt et vel qui odit.
-                                    - flow_key: Nisi ea placeat sit sunt alias.
+                                    - example_ids:
+                                        - k8o
+                                        - up
+                                        - c3g
+                                      flow_key: Nisi ea placeat sit sunt alias.
                                       hook: A delectus.
                                       scenario: Libero rerum ea tempora impedit repudiandae.
                                       story: Nihil distinctio nesciunt et vel qui odit.
-                                    - flow_key: Nisi ea placeat sit sunt alias.
+                                    - example_ids:
+                                        - k8o
+                                        - up
+                                        - c3g
+                                      flow_key: Nisi ea placeat sit sunt alias.
                                       hook: A delectus.
                                       scenario: Libero rerum ea tempora impedit repudiandae.
                                       story: Nihil distinctio nesciunt et vel qui odit.
@@ -33538,15 +33631,27 @@ components:
                             request_revision: Quasi voluptatem dolor.
                             required_test_count: 4433270443488442622
                             required_tests:
-                                - flow_key: Nisi ea placeat sit sunt alias.
+                                - example_ids:
+                                    - k8o
+                                    - up
+                                    - c3g
+                                  flow_key: Nisi ea placeat sit sunt alias.
                                   hook: A delectus.
                                   scenario: Libero rerum ea tempora impedit repudiandae.
                                   story: Nihil distinctio nesciunt et vel qui odit.
-                                - flow_key: Nisi ea placeat sit sunt alias.
+                                - example_ids:
+                                    - k8o
+                                    - up
+                                    - c3g
+                                  flow_key: Nisi ea placeat sit sunt alias.
                                   hook: A delectus.
                                   scenario: Libero rerum ea tempora impedit repudiandae.
                                   story: Nihil distinctio nesciunt et vel qui odit.
-                                - flow_key: Nisi ea placeat sit sunt alias.
+                                - example_ids:
+                                    - k8o
+                                    - up
+                                    - c3g
+                                  flow_key: Nisi ea placeat sit sunt alias.
                                   hook: A delectus.
                                   scenario: Libero rerum ea tempora impedit repudiandae.
                                   story: Nihil distinctio nesciunt et vel qui odit.
@@ -38971,15 +39076,27 @@ components:
                     request_revision: Nobis suscipit.
                     required_test_count: 8029322555726661050
                     required_tests:
-                        - flow_key: Nisi ea placeat sit sunt alias.
+                        - example_ids:
+                            - k8o
+                            - up
+                            - c3g
+                          flow_key: Nisi ea placeat sit sunt alias.
                           hook: A delectus.
                           scenario: Libero rerum ea tempora impedit repudiandae.
                           story: Nihil distinctio nesciunt et vel qui odit.
-                        - flow_key: Nisi ea placeat sit sunt alias.
+                        - example_ids:
+                            - k8o
+                            - up
+                            - c3g
+                          flow_key: Nisi ea placeat sit sunt alias.
                           hook: A delectus.
                           scenario: Libero rerum ea tempora impedit repudiandae.
                           story: Nihil distinctio nesciunt et vel qui odit.
-                        - flow_key: Nisi ea placeat sit sunt alias.
+                        - example_ids:
+                            - k8o
+                            - up
+                            - c3g
+                          flow_key: Nisi ea placeat sit sunt alias.
                           hook: A delectus.
                           scenario: Libero rerum ea tempora impedit repudiandae.
                           story: Nihil distinctio nesciunt et vel qui odit.
@@ -39507,6 +39624,10 @@ components:
                             - "\U0005EFB0"
                           question: "\U000DCEB9"
                     examples:
+                        - expected_outcome: "\U0008C8CE"
+                          input_summary: "\U00047F85"
+                          scenario: "\U000C4FBB"
+                          verification_kind: model_judged
                         - expected_outcome: "\U0008C8CE"
                           input_summary: "\U00047F85"
                           scenario: "\U000C4FBB"
@@ -42916,6 +43037,17 @@ components:
         RequiredTest:
             type: object
             properties:
+                example_ids:
+                    type: array
+                    items:
+                        type: string
+                        example: k8o
+                        minLength: 1
+                    description: Concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.
+                    example:
+                        - k8o
+                        - up
+                        - c3g
                 flow_key:
                     type: string
                     description: Key of the finished flow.
@@ -42932,8 +43064,12 @@ components:
                     type: string
                     description: Name of the Story the flow belongs to.
                     example: Nihil distinctio nesciunt et vel qui odit.
-            description: 'One test the agreed Story requires: the evaluation scenario Highbay generates for one finished flow and the hook method the test writer implements for it.'
+            description: 'One test the agreed Story requires: the evaluation scenario Highbay generates for one finished flow, the hook method the test writer implements for it, and any concrete Example IDs declared on that flow.'
             example:
+                example_ids:
+                    - k8o
+                    - up
+                    - c3g
                 flow_key: Nisi ea placeat sit sunt alias.
                 hook: A delectus.
                 scenario: Libero rerum ea tempora impedit repudiandae.
@@ -43034,6 +43170,11 @@ components:
                             - "\U0005EFB0"
                           question: "\U000DCEB9"
                     examples:
+                        - expected_outcome: "\U00010DD9"
+                          input_summary: "\U00090C97"
+                          prior_id: p
+                          scenario: "\U0007CC86"
+                          verification_kind: model_judged
                         - expected_outcome: "\U00010DD9"
                           input_summary: "\U00090C97"
                           prior_id: p
@@ -43647,15 +43788,27 @@ components:
                     request_revision: Nobis suscipit.
                     required_test_count: 8029322555726661050
                     required_tests:
-                        - flow_key: Nisi ea placeat sit sunt alias.
+                        - example_ids:
+                            - k8o
+                            - up
+                            - c3g
+                          flow_key: Nisi ea placeat sit sunt alias.
                           hook: A delectus.
                           scenario: Libero rerum ea tempora impedit repudiandae.
                           story: Nihil distinctio nesciunt et vel qui odit.
-                        - flow_key: Nisi ea placeat sit sunt alias.
+                        - example_ids:
+                            - k8o
+                            - up
+                            - c3g
+                          flow_key: Nisi ea placeat sit sunt alias.
                           hook: A delectus.
                           scenario: Libero rerum ea tempora impedit repudiandae.
                           story: Nihil distinctio nesciunt et vel qui odit.
-                        - flow_key: Nisi ea placeat sit sunt alias.
+                        - example_ids:
+                            - k8o
+                            - up
+                            - c3g
+                          flow_key: Nisi ea placeat sit sunt alias.
                           hook: A delectus.
                           scenario: Libero rerum ea tempora impedit repudiandae.
                           story: Nihil distinctio nesciunt et vel qui odit.
@@ -43877,15 +44030,27 @@ components:
                         $ref: '#/components/schemas/RequiredTest'
                     description: Tests required by this build's saved Story, in declaration order; unfinished flows require none. Empty when no finished flow requires a test.
                     example:
-                        - flow_key: Nisi ea placeat sit sunt alias.
+                        - example_ids:
+                            - k8o
+                            - up
+                            - c3g
+                          flow_key: Nisi ea placeat sit sunt alias.
                           hook: A delectus.
                           scenario: Libero rerum ea tempora impedit repudiandae.
                           story: Nihil distinctio nesciunt et vel qui odit.
-                        - flow_key: Nisi ea placeat sit sunt alias.
+                        - example_ids:
+                            - k8o
+                            - up
+                            - c3g
+                          flow_key: Nisi ea placeat sit sunt alias.
                           hook: A delectus.
                           scenario: Libero rerum ea tempora impedit repudiandae.
                           story: Nihil distinctio nesciunt et vel qui odit.
-                        - flow_key: Nisi ea placeat sit sunt alias.
+                        - example_ids:
+                            - k8o
+                            - up
+                            - c3g
+                          flow_key: Nisi ea placeat sit sunt alias.
                           hook: A delectus.
                           scenario: Libero rerum ea tempora impedit repudiandae.
                           story: Nihil distinctio nesciunt et vel qui odit.
@@ -44134,15 +44299,27 @@ components:
                 request_revision: Nobis suscipit.
                 required_test_count: 8029322555726661050
                 required_tests:
-                    - flow_key: Nisi ea placeat sit sunt alias.
+                    - example_ids:
+                        - k8o
+                        - up
+                        - c3g
+                      flow_key: Nisi ea placeat sit sunt alias.
                       hook: A delectus.
                       scenario: Libero rerum ea tempora impedit repudiandae.
                       story: Nihil distinctio nesciunt et vel qui odit.
-                    - flow_key: Nisi ea placeat sit sunt alias.
+                    - example_ids:
+                        - k8o
+                        - up
+                        - c3g
+                      flow_key: Nisi ea placeat sit sunt alias.
                       hook: A delectus.
                       scenario: Libero rerum ea tempora impedit repudiandae.
                       story: Nihil distinctio nesciunt et vel qui odit.
-                    - flow_key: Nisi ea placeat sit sunt alias.
+                    - example_ids:
+                        - k8o
+                        - up
+                        - c3g
+                      flow_key: Nisi ea placeat sit sunt alias.
                       hook: A delectus.
                       scenario: Libero rerum ea tempora impedit repudiandae.
                       story: Nihil distinctio nesciunt et vel qui odit.
@@ -53326,7 +53503,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/TestCoverageReference'
-                    description: Example IDs from the assignment's examples[].id; empty when this statement names only answers.
+                    description: Example IDs from the assignment's examples[].id or from the matching scenario's required_tests[].example_ids; empty when this statement names only answers.
                     example:
                         - s
                         - s
@@ -53549,11 +53726,19 @@ components:
                         $ref: '#/components/schemas/RequiredTest'
                     description: One test per finished flow of stories, in declaration order; unfinished flows require none.
                     example:
-                        - flow_key: Nisi ea placeat sit sunt alias.
+                        - example_ids:
+                            - k8o
+                            - up
+                            - c3g
+                          flow_key: Nisi ea placeat sit sunt alias.
                           hook: A delectus.
                           scenario: Libero rerum ea tempora impedit repudiandae.
                           story: Nihil distinctio nesciunt et vel qui odit.
-                        - flow_key: Nisi ea placeat sit sunt alias.
+                        - example_ids:
+                            - k8o
+                            - up
+                            - c3g
+                          flow_key: Nisi ea placeat sit sunt alias.
                           hook: A delectus.
                           scenario: Libero rerum ea tempora impedit repudiandae.
                           story: Nihil distinctio nesciunt et vel qui odit.
@@ -54771,11 +54956,19 @@ components:
                         state: accepted
                 request_revision: Aut quis voluptas.
                 required_tests:
-                    - flow_key: Nisi ea placeat sit sunt alias.
+                    - example_ids:
+                        - k8o
+                        - up
+                        - c3g
+                      flow_key: Nisi ea placeat sit sunt alias.
                       hook: A delectus.
                       scenario: Libero rerum ea tempora impedit repudiandae.
                       story: Nihil distinctio nesciunt et vel qui odit.
-                    - flow_key: Nisi ea placeat sit sunt alias.
+                    - example_ids:
+                        - k8o
+                        - up
+                        - c3g
+                      flow_key: Nisi ea placeat sit sunt alias.
                       hook: A delectus.
                       scenario: Libero rerum ea tempora impedit repudiandae.
                       story: Nihil distinctio nesciunt et vel qui odit.
@@ -57313,15 +57506,27 @@ components:
                                 description: The owner's exact required-test mapping for written tests, or the explicit absence of such a mapping for an operator evaluator.
                                 example:
                                     required_tests:
-                                        - flow_key: Nisi ea placeat sit sunt alias.
+                                        - example_ids:
+                                            - k8o
+                                            - up
+                                            - c3g
+                                          flow_key: Nisi ea placeat sit sunt alias.
                                           hook: A delectus.
                                           scenario: Libero rerum ea tempora impedit repudiandae.
                                           story: Nihil distinctio nesciunt et vel qui odit.
-                                        - flow_key: Nisi ea placeat sit sunt alias.
+                                        - example_ids:
+                                            - k8o
+                                            - up
+                                            - c3g
+                                          flow_key: Nisi ea placeat sit sunt alias.
                                           hook: A delectus.
                                           scenario: Libero rerum ea tempora impedit repudiandae.
                                           story: Nihil distinctio nesciunt et vel qui odit.
-                                        - flow_key: Nisi ea placeat sit sunt alias.
+                                        - example_ids:
+                                            - k8o
+                                            - up
+                                            - c3g
+                                          flow_key: Nisi ea placeat sit sunt alias.
                                           hook: A delectus.
                                           scenario: Libero rerum ea tempora impedit repudiandae.
                                           story: Nihil distinctio nesciunt et vel qui odit.
@@ -57335,15 +57540,27 @@ components:
                                                 $ref: '#/components/schemas/RequiredTest'
                                             description: One test per finished flow, in declaration order.
                                             example:
-                                                - flow_key: Nisi ea placeat sit sunt alias.
+                                                - example_ids:
+                                                    - k8o
+                                                    - up
+                                                    - c3g
+                                                  flow_key: Nisi ea placeat sit sunt alias.
                                                   hook: A delectus.
                                                   scenario: Libero rerum ea tempora impedit repudiandae.
                                                   story: Nihil distinctio nesciunt et vel qui odit.
-                                                - flow_key: Nisi ea placeat sit sunt alias.
+                                                - example_ids:
+                                                    - k8o
+                                                    - up
+                                                    - c3g
+                                                  flow_key: Nisi ea placeat sit sunt alias.
                                                   hook: A delectus.
                                                   scenario: Libero rerum ea tempora impedit repudiandae.
                                                   story: Nihil distinctio nesciunt et vel qui odit.
-                                                - flow_key: Nisi ea placeat sit sunt alias.
+                                                - example_ids:
+                                                    - k8o
+                                                    - up
+                                                    - c3g
+                                                  flow_key: Nisi ea placeat sit sunt alias.
                                                   hook: A delectus.
                                                   scenario: Libero rerum ea tempora impedit repudiandae.
                                                   story: Nihil distinctio nesciunt et vel qui odit.
@@ -57353,15 +57570,27 @@ components:
                                                 - mapped
                                       example:
                                         required_tests:
-                                            - flow_key: Nisi ea placeat sit sunt alias.
+                                            - example_ids:
+                                                - k8o
+                                                - up
+                                                - c3g
+                                              flow_key: Nisi ea placeat sit sunt alias.
                                               hook: A delectus.
                                               scenario: Libero rerum ea tempora impedit repudiandae.
                                               story: Nihil distinctio nesciunt et vel qui odit.
-                                            - flow_key: Nisi ea placeat sit sunt alias.
+                                            - example_ids:
+                                                - k8o
+                                                - up
+                                                - c3g
+                                              flow_key: Nisi ea placeat sit sunt alias.
                                               hook: A delectus.
                                               scenario: Libero rerum ea tempora impedit repudiandae.
                                               story: Nihil distinctio nesciunt et vel qui odit.
-                                            - flow_key: Nisi ea placeat sit sunt alias.
+                                            - example_ids:
+                                                - k8o
+                                                - up
+                                                - c3g
+                                              flow_key: Nisi ea placeat sit sunt alias.
                                               hook: A delectus.
                                               scenario: Libero rerum ea tempora impedit repudiandae.
                                               story: Nihil distinctio nesciunt et vel qui odit.
@@ -58666,15 +58895,27 @@ components:
                             build_started_at: "1983-03-28T05:18:17Z"
                             mapping:
                                 required_tests:
-                                    - flow_key: Nisi ea placeat sit sunt alias.
+                                    - example_ids:
+                                        - k8o
+                                        - up
+                                        - c3g
+                                      flow_key: Nisi ea placeat sit sunt alias.
                                       hook: A delectus.
                                       scenario: Libero rerum ea tempora impedit repudiandae.
                                       story: Nihil distinctio nesciunt et vel qui odit.
-                                    - flow_key: Nisi ea placeat sit sunt alias.
+                                    - example_ids:
+                                        - k8o
+                                        - up
+                                        - c3g
+                                      flow_key: Nisi ea placeat sit sunt alias.
                                       hook: A delectus.
                                       scenario: Libero rerum ea tempora impedit repudiandae.
                                       story: Nihil distinctio nesciunt et vel qui odit.
-                                    - flow_key: Nisi ea placeat sit sunt alias.
+                                    - example_ids:
+                                        - k8o
+                                        - up
+                                        - c3g
+                                      flow_key: Nisi ea placeat sit sunt alias.
                                       hook: A delectus.
                                       scenario: Libero rerum ea tempora impedit repudiandae.
                                       story: Nihil distinctio nesciunt et vel qui odit.

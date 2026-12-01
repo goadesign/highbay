@@ -302,10 +302,14 @@ func requiredStoryTests(stories []designeval.StorySummary) ([]*genhighbay.Requir
 	}
 	required := make([]*genhighbay.RequiredTest, len(scenarios))
 	for i, scenario := range scenarios {
-		required[i] = &genhighbay.RequiredTest{
+		item := &genhighbay.RequiredTest{
 			Story: scenario.Story, FlowKey: scenario.Key,
 			Scenario: scenario.Scenario, Hook: scenario.Hook,
 		}
+		if len(scenario.ExampleIDs) > 0 {
+			item.ExampleIds = slices.Clone(scenario.ExampleIDs)
+		}
+		required[i] = item
 	}
 	return required, nil
 }

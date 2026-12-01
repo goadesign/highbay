@@ -285,11 +285,12 @@ var TestWriterAssignmentWait = Type("TestWriterAssignmentWait", func() {
 
 // RequiredTest names one test a build's Story requires.
 var RequiredTest = Type("RequiredTest", func() {
-	Description("One test the agreed Story requires: the evaluation scenario Highbay generates for one finished flow and the hook method the test writer implements for it.")
+	Description("One test the agreed Story requires: the evaluation scenario Highbay generates for one finished flow, the hook method the test writer implements for it, and any concrete Example IDs declared on that flow.")
 	Attribute("story", String, "Name of the Story the flow belongs to.")
 	Attribute("flow_key", String, "Key of the finished flow.")
 	Attribute("scenario", String, "Scenario name the evaluation suite declares for the flow.")
 	Attribute("hook", String, "Hook method the test writer implements for the scenario.")
+	Attribute("example_ids", ArrayOfRequired(String, func() { MinLength(1) }), "Concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.")
 	Required("story", "flow_key", "scenario", "hook")
 })
 

@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/verify"
 )
 
@@ -59,4 +60,60 @@ func TestCoverageSnapshotPersistence(t *testing.T) {
 	require.NoError(t, err)
 	_, err = decodeRequest(req.RunID, requestRaw)
 	assert.NoError(t, err)
+
+	// Studio StoryContext with empty card Examples validates statement example_ids
+	// against each owning Story flow's ExampleIDs, allowing shared local keys
+	// across distinct flows while rejecting cross-flow foreign example keys.
+	studioStories := []designeval.StorySummary{{
+		Name: "Incidents",
+		Flows: []designeval.StoryFlow{
+			{Key: "flow-a", Title: "Flow A", Complete: true, ExampleIDs: []string{"happy_path", "only_a"}},
+			{Key: "flow-b", Title: "Flow B", Complete: true, ExampleIDs: []string{"happy_path", "only_b"}},
+		},
+	}}
+	studioRecord := &TestCoverageSnapshot{
+		Report:   1,
+		Answers:  []*genhighbay.ConfirmedAnswer{},
+		Examples: []*genhighbay.ExampleItem{},
+		CoverageStatements: []*genhighbay.TestCoverageStatement{
+			{
+				Scenario:    "flow_a",
+				QuestionIds: []genhighbay.TestCoverageReference{},
+				ExampleIds:  []genhighbay.TestCoverageReference{"happy_path", "only_a"},
+				Explanation: "Covers Flow A examples.",
+			},
+			{
+				Scenario:    "flow_b",
+				QuestionIds: []genhighbay.TestCoverageReference{},
+				ExampleIds:  []genhighbay.TestCoverageReference{"happy_path", "only_b"},
+				Explanation: "Covers Flow B examples.",
+			},
+		},
+	}
+	studioCtx := StoryContext{
+		State:          StoryRecorded,
+		BuildNumber:    2,
+		BuildStartedAt: time.Now().UTC(),
+		Stories:        studioStories,
+		TestCoverage:   studioRecord,
+	}
+	studioRaw, err := json.Marshal(studioCtx)
+	require.NoError(t, err)
+	var loadedStudio StoryContext
+	require.NoError(t, json.Unmarshal(studioRaw, &loadedStudio))
+	assert.Equal(t, studioCtx, loadedStudio)
+
+	badCrossRecord := *studioRecord
+	badCrossRecord.CoverageStatements = []*genhighbay.TestCoverageStatement{{
+		Scenario:    "flow_a",
+		QuestionIds: []genhighbay.TestCoverageReference{},
+		ExampleIds:  []genhighbay.TestCoverageReference{"only_b"},
+		Explanation: "Cross-flow example key must fail validation.",
+	}}
+	badCrossCtx := studioCtx
+	badCrossCtx.TestCoverage = &badCrossRecord
+	crossFlowRaw, err := json.Marshal(badCrossCtx)
+	require.NoError(t, err)
+	var badCrossFlow StoryContext
+	assert.ErrorContains(t, json.Unmarshal(crossFlowRaw, &badCrossFlow), `example "only_b" outside`)
 }

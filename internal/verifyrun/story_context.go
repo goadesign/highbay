@@ -9,7 +9,9 @@ import (
 	"io"
 	"time"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/testwriter"
 )
 
 type (
@@ -94,17 +96,20 @@ func (s *StoryContext) UnmarshalJSON(raw []byte) error {
 	}
 	value.plain.State = *value.State
 	if len(value.TestCoverage) > 0 {
-		var coverage TestCoverageSnapshot
-		if err := coverage.UnmarshalJSON(value.TestCoverage); err != nil {
+		record, err := genhighbay.DecodeRecordedTestCoverage(value.TestCoverage)
+		if err != nil {
 			return fmt.Errorf("test coverage: %w", err)
 		}
+		coverage := TestCoverageSnapshot(*record)
 		value.plain.TestCoverage = &coverage
 	}
 	*s = StoryContext(*value.plain)
 	return s.check()
 }
 
-// check enforces build binding and forbids evidence on a not-recorded context.
+// check enforces build binding, validates recorded coverage references against
+// both card examples and Story flow examples, and forbids evidence on a
+// not-recorded context.
 func (s StoryContext) check() error {
 	switch s.State {
 	case StoryNotRecorded:
@@ -115,8 +120,16 @@ func (s StoryContext) check() error {
 		if s.BuildNumber < 1 || s.BuildStartedAt.IsZero() {
 			return errors.New("recorded Story context requires its build number and start")
 		}
-		if _, _, err := designeval.StoryScenarios(s.Stories); err != nil {
+		scenarios, _, err := designeval.StoryScenarios(s.Stories)
+		if err != nil {
 			return fmt.Errorf("recorded Story context: %w", err)
+		}
+		if s.TestCoverage != nil {
+			if err := testwriter.ValidateCoverageReferences(
+				s.TestCoverage.CoverageStatements, s.TestCoverage.Answers, s.TestCoverage.Examples, scenarios,
+			); err != nil {
+				return fmt.Errorf("test coverage: %w", err)
+			}
 		}
 	default:
 		return fmt.Errorf("unknown Story context state %d", s.State)
