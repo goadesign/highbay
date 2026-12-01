@@ -122,7 +122,7 @@ function RevisionBanner({ subject, handlers }: { subject: StudioSubject; handler
     questions > 0
       ? "the Architect must turn its " +
         plural(questions, "question", "questions") +
-        " in the earlier card format into decisions."
+        " into Decisions you can answer here."
       : (subject.studio.agreement?.blockers[0]?.message ?? "The proposal cannot be agreed yet.");
   // send runs one request and records how it went.
   const send = async (name: string, request: (revision: string) => Promise<void> | void) => {

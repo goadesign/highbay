@@ -69,11 +69,11 @@ export function ChangeOverview({ subject }: { subject: StudioSubject }) {
         )}
         {questions.length > 0 && (
           <>
-            <dt>{plural(questions.length, "Question", "Questions")} in the earlier card format</dt>
+            <dt>{plural(questions.length, "Question", "Questions")} the Studio cannot answer</dt>
             <dd>
               <p className="studio-overview-note">
-                The Studio does not answer these, and the change cannot be agreed while they remain. Ask the Architect
-                to turn them into decisions of the design.
+                Ask the Architect, in the conversation, to turn {questions.length === 1 ? "it" : "them"} into Decisions
+                you can answer here. The change cannot be agreed while {questions.length === 1 ? "it remains" : "they remain"}.
               </p>
               <ul className="studio-overview-questions">
                 {questions.map((question) => (

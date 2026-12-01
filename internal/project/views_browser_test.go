@@ -624,7 +624,7 @@ func checkOnboardingAndStudioInBrowser(t *testing.T) {
 	assert.True(t, facts.Studio.Phone.WelcomeWithoutPrimary, "the welcome's bar showed a button on a phone")
 	assert.True(t, facts.Studio.Phone.WelcomeMenuFlushRight,
 		"on a phone bar without a button, the page's menu left the bar's right edge")
-	assert.True(t, facts.Studio.Phone.ArchitectTabSwitched, "switching to the Team surface must reveal the conversation")
+	assert.True(t, facts.Studio.Phone.ArchitectTabSwitched, "switching to the Chat & team surface must reveal the conversation")
 
 	if assert.NotNil(t, facts.Studio.Composer) {
 		assert.True(t, facts.Studio.Composer.AttachmentPillRendered, "real project.Server attachment did not render as a pill in ConversationRail")

@@ -412,6 +412,46 @@ const GESTURE =
   }.toString() +
   ")()";
 
+// PRESS_WHILE_PENDING presses the bar's button while the change GESTURE
+// sent still awaits the Architect. It reports whether the button could be
+// pressed and its label, what the bar then asked (the confirmation's words
+// and whether it took the keyboard), how often the action went ahead
+// (handed to the page, or the evidence sheet opened) before and after the
+// user confirmed, and whether the confirmation closed.
+const PRESS_WHILE_PENDING =
+  "(" +
+  function pressWhilePending() {
+    const settled = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const primary = document.querySelector(".studio-primary");
+    const wentAhead = () =>
+      window.studioProto.actions.filter((action) => action.startsWith("primary:")).length +
+      (document.querySelector(".studio-evidence") === null ? 0 : 1);
+    const facts = {
+      pressable: primary !== null && primary.getAttribute("aria-disabled") !== "true",
+      label: primary === null ? "" : primary.textContent,
+    };
+    if (!facts.pressable) {
+      return facts;
+    }
+    primary.click();
+    return settled().then(() => {
+      const confirm = document.querySelector(".studio-pending-confirm");
+      facts.confirm = confirm === null ? "" : confirm.textContent;
+      facts.confirm_takes_keyboard = confirm !== null && confirm.contains(document.activeElement);
+      facts.went_ahead_at_once = wentAhead();
+      if (confirm === null) {
+        return facts;
+      }
+      confirm.querySelectorAll("button")[1].click();
+      return settled().then(() => {
+        facts.went_ahead_after = wentAhead();
+        facts.confirm_closed = document.querySelector(".studio-pending-confirm") === null;
+        return facts;
+      });
+    });
+  }.toString() +
+  ")()";
+
 // GESTURE_REFUSED has the page refuse the change GESTURE sent, and reports
 // what the flow then says and whether the step still awaits the Architect.
 const GESTURE_REFUSED =
@@ -763,6 +803,12 @@ async function main() {
             await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_pending.png"));
           }
           Object.assign(observed.gesture, await evaluate(tab, GESTURE_REFUSED));
+          // Again from the frame as first drawn: the bar's button while the
+          // change awaits the Architect.
+          await navigate(tab, page);
+          await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+          await evaluate(tab, GESTURE);
+          observed.gesture.press = await evaluate(tab, PRESS_WHILE_PENDING);
         }
         await navigate(tab, page);
         await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");

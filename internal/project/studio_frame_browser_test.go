@@ -257,6 +257,25 @@ type (
 		CutMarks                 []string `json:"cut_marks"`
 		SaysRefusal              string   `json:"says_refusal"`
 		PendingAfterRefusal      bool     `json:"pending_after_refusal"`
+		// Press is what pressing the bar's button did while the step
+		// awaited the Architect.
+		Press studioFrameGesturePress `json:"press"`
+	}
+
+	// studioFrameGesturePress reports the bar's button pressed while a
+	// change asked on a step awaits the Architect: whether it could be
+	// pressed and its label, the confirmation the bar then asked (its words
+	// and whether it took the keyboard), how often the action went ahead
+	// before and after the user confirmed, and whether the confirmation
+	// closed.
+	studioFrameGesturePress struct {
+		Pressable            bool   `json:"pressable"`
+		Label                string `json:"label"`
+		Confirm              string `json:"confirm"`
+		ConfirmTakesKeyboard bool   `json:"confirm_takes_keyboard"`
+		WentAheadAtOnce      int    `json:"went_ahead_at_once"`
+		WentAheadAfter       int    `json:"went_ahead_after"`
+		ConfirmClosed        bool   `json:"confirm_closed"`
 	}
 
 	// studioFrameSystem reports the System (C4) view: how many elements
@@ -343,9 +362,12 @@ type (
 	// reference to a flow, what the sheet of the diagram showed and whether
 	// it held the keyboard after a reference to a service, the file shown
 	// after "Read in the design doc" on a method of the sheet, and the
-	// source file opened from the picker with the length of its text.
+	// source file opened from the picker with the length of its text. Fits
+	// is whether the view first shown fits its pane, with nothing to
+	// scroll sideways.
 	studioFrameDoc struct {
 		Path             string `json:"path"`
+		Fits             bool   `json:"fits"`
 		Document         bool   `json:"document"`
 		Headings         int    `json:"headings"`
 		Refs             int    `json:"refs"`
@@ -457,6 +479,16 @@ const (
 	// "dark", for people who review the captures of both. Light when unset.
 	studioFrameSchemeEnv = "HIGHBAY_TEST_STUDIO_COLOR_SCHEME"
 )
+
+// landsOrAgrees holds the labels of the bar's button that agree to the
+// design or land its build: the actions that ask to be confirmed while a
+// change asked of the Architect is not in the design yet.
+var landsOrAgrees = map[string]bool{
+	"Agree & Build":        true,
+	"Agree without review": true,
+	"Approve & Merge…":     true,
+	"Merge…":               true,
+}
 
 // TestStudioFrameInARealBrowser draws the Studio frame for every lifecycle
 // fixture at every supported window size and checks time, size and layout.
@@ -588,6 +620,20 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 					// awaits the Architect.
 					assert.Contains(t, c.Gesture.SaysRefusal, "the Architect is not in the team")
 					assert.False(t, c.Gesture.PendingAfterRefusal, "a refused change leaves the step awaiting the Architect")
+					// While the change awaits the Architect, agreeing or
+					// landing first asks the user to confirm, naming the
+					// step, and goes ahead only once confirmed.
+					press := c.Gesture.Press
+					if c.Fixture == "6_ready_to_agree" || c.Fixture == "8_verified_day2_diff" {
+						require.True(t, press.Pressable, "the bar's button cannot be pressed")
+					}
+					if press.Pressable && landsOrAgrees[press.Label] {
+						assert.Contains(t, press.Confirm, "You asked the Architect to change 1 step", "the bar's confirmation")
+						assert.True(t, press.ConfirmTakesKeyboard, "the confirmation does not take the keyboard")
+						assert.Zero(t, press.WentAheadAtOnce, "the action went ahead before the user confirmed")
+						assert.Equal(t, 1, press.WentAheadAfter, "the action did not go ahead once confirmed")
+						assert.True(t, press.ConfirmClosed, "the confirmation stays open")
+					}
 				} else {
 					assert.False(t, c.Gesture.Offered, "a change is offered without a step")
 				}
@@ -654,6 +700,7 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 					want, got := c.ExpectedDoc, c.Doc
 					assert.Equal(t, want.First, got.Path, "the file shown first")
 					assert.Equal(t, want.First == "", got.SaysNone, "saying there is no document")
+					assert.True(t, got.Fits, "the Design Doc runs past the side of its pane")
 					if want.IsDocument {
 						assert.True(t, got.Document, "the document is not drawn as one")
 						assert.Positive(t, got.Headings, "the document has no real heading")

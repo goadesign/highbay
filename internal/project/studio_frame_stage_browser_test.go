@@ -109,6 +109,11 @@ type studioFrameStage struct {
 		ExpectedAwaiting int      `json:"expected_awaiting"`
 		Handed           []string `json:"handed"`
 		ExpectedHanded   []string `json:"expected_handed"`
+		// InFlow counts the review notes above the flows that offer to be
+		// dismissed, and HandedInFlow is what dismissing the first of them
+		// handed the page.
+		InFlow       int      `json:"in_flow"`
+		HandedInFlow []string `json:"handed_in_flow"`
 	} `json:"checks"`
 	Live struct {
 		Banner       string   `json:"banner"`
@@ -232,6 +237,10 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	require.Positive(t, stage.Checks.ExpectedAwaiting, "the fixture has no review note waiting for the user")
 	assert.Equal(t, stage.Checks.ExpectedAwaiting, stage.Checks.Awaiting, "review notes waiting for the user")
 	assert.Equal(t, stage.Checks.ExpectedHanded, stage.Checks.Handed, "dismissals handed to the page")
+	// Each note above the flows, where Decisions left leads, offers the same
+	// dismissal without opening the drawer.
+	assert.Equal(t, stage.Checks.ExpectedAwaiting, stage.Checks.InFlow, "review notes above the flows that can be dismissed")
+	assert.Equal(t, stage.Checks.ExpectedHanded, stage.Checks.HandedInFlow, "dismissals handed from the flows")
 	// The Try Live drawer asks the Builder to start a target when none
 	// runs; with one running it lists its services and hands the page a
 	// stop, a prompt draft for one service and another model.

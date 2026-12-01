@@ -226,8 +226,9 @@ function expectedDoc(studio) {
 // to a flow, what the sheet of the diagram shows and whether it holds the
 // keyboard after following a reference to a service, the document shown
 // after pressing "Read in the design doc" on a method of the sheet, and
-// whether a source file opens with its text. whileFirstShown runs while the
-// file the view opens on is on screen.
+// whether a source file opens with its text. It also reports whether the
+// view first shown fits its pane, with nothing to scroll sideways.
+// whileFirstShown runs while the file the view opens on is on screen.
 async function designDoc(tab, expected, whileFirstShown) {
   const settle = () => evaluate(tab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
   const click = async (selector) => {
@@ -249,7 +250,9 @@ async function designDoc(tab, expected, whileFirstShown) {
     " return { path: page ? page.dataset.docPath : '', document: page !== null && page.matches('.studio-doc-page')," +
     " headings: document.querySelectorAll('.studio-doc-page h3, .studio-doc-page h4').length," +
     " refs: document.querySelectorAll('.studio-doc-page button.studio-doc-ref').length," +
-    " says_none: document.querySelector('[data-view=\"doc\"] .studio-empty') !== null }; })()";
+    " says_none: document.querySelector('[data-view=\"doc\"] .studio-empty') !== null," +
+    " fits: (() => { const pane = document.querySelector('.studio-pane[data-view=\"doc\"]');" +
+    " return pane !== null && pane.scrollWidth <= pane.clientWidth + 1; })() }; })()";
   await click("#studio-tab-doc");
   await whileFirstShown();
   const facts = { ...(await evaluate(tab, shown)), flow: "", sheet_key: "", sheet_has_keyboard: false, method_doc: "", source_path: "", source_length: 0 };
@@ -757,6 +760,32 @@ async function stageChecks(tab, page, fixtureText) {
     state: "blocked",
     blockers: waiting.map((finding) => ({ kind: "review_note", target_key: finding.id, message: "Resolve " + finding.id })),
   };
+  // dismissIn dismisses the first review note offered inside scope, with a
+  // reason, and returns the dismissals handed to the page: none when
+  // nothing inside scope offers one.
+  const dismissIn = async (scope) => {
+    if (!(await evaluate(tab, "document.querySelector('" + scope + " .studio-check-dismiss') !== null"))) {
+      return [];
+    }
+    await click(scope + " .studio-check-dismiss");
+    await evaluate(
+      tab,
+      "(() => { const field = document.querySelector('" + scope + " .studio-check-reason'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, 'The deploy controller has its own gate');" +
+        " field.dispatchEvent(new Event('input', { bubbles: true })); })()"
+    );
+    await settle();
+    await click(scope + " .studio-check-dismiss-send");
+    return evaluate(tab, "window.studioProto.actions.filter((action) => action.startsWith('dismiss:'))");
+  };
+  facts.checks.expected_handed = unsettled.studio.skeptic_findings
+    .filter((finding) => finding.status === "needs_decision")
+    .slice(0, 1)
+    .map((finding) => "dismiss:" + finding.id + ":The deploy controller has its own gate");
+  // The notes shown above the flows, where "Decisions left" leads, offer
+  // the same dismissal without opening the drawer.
+  await fresh(unsettled);
+  facts.checks.in_flow = await evaluate(tab, "document.querySelectorAll('.studio-review-notes .studio-check-dismiss').length");
+  facts.checks.handed_in_flow = await dismissIn(".studio-review-notes");
   await fresh(unsettled);
   facts.checks.starts_closed = await evaluate(tab, "document.querySelector('.studio-checks').open === false");
   await click(".studio-checks-summary");
@@ -764,19 +793,7 @@ async function stageChecks(tab, page, fixtureText) {
   facts.checks.awaiting = await evaluate(tab, "document.querySelectorAll('.studio-check-state[data-awaiting=\"true\"]').length");
   facts.checks.expected_listed = unsettled.studio.diagnostics.length + unsettled.studio.skeptic_findings.length;
   facts.checks.expected_awaiting = waiting.length;
-  await click(".studio-check-dismiss");
-  await evaluate(
-    tab,
-    "(() => { const field = document.querySelector('.studio-check-reason'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, 'The deploy controller has its own gate');" +
-      " field.dispatchEvent(new Event('input', { bubbles: true })); })()"
-  );
-  await settle();
-  await click(".studio-check-dismiss-send");
-  facts.checks.handed = await evaluate(tab, "window.studioProto.actions.filter((action) => action.startsWith('dismiss:'))");
-  facts.checks.expected_handed = unsettled.studio.skeptic_findings
-    .filter((finding) => finding.status === "needs_decision")
-    .slice(0, 1)
-    .map((finding) => "dismiss:" + finding.id + ":The deploy controller has its own gate");
+  facts.checks.handed = await dismissIn(".studio-checks");
   await collect();
 
   // The Verification Evidence sheet, with the approval on record and

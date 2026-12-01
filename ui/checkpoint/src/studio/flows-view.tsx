@@ -32,6 +32,7 @@ import type {
 } from "../types";
 import { Badge, Button } from "../components/shadcn";
 import { type CardBox, type FlowLayout, GUTTER, edgePath, layoutFlow } from "../layout/flows-layout";
+import { ReviewNoteDismissal } from "./checks-drawer";
 import { DecisionPanel } from "./decision-panel";
 import type { StudioGesture } from "./gestures";
 import { StepActions } from "./step-actions";
@@ -85,6 +86,46 @@ export interface FlowsViewProps {
   // was not sent and why, and the step no longer awaits the Architect.
   // Without onGesture the steps do not offer to change them.
   onGesture?: (gesture: StudioGesture) => Promise<void> | void;
+  // onDismissFinding receives a review note shown above the flows and the
+  // user's reason to dismiss it; see ChecksDrawerProps.onDismissFinding.
+  // Without it the notes do not offer to be dismissed.
+  onDismissFinding?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
+  // asked holds the steps the user asked the Architect to change, and
+  // onAsked records one (entry) or forgets it (null, when the page could
+  // not send it); see AskedSteps. The frame keeps them so that they outlive
+  // a change of flow and so that the bar knows of them.
+  asked: AskedSteps;
+  onAsked: (key: string, entry: AskedStep | null) => void;
+}
+
+// AskedStep is a change the user asked for on a step: the flow it is in,
+// the step's name, and the flow's version when it was asked. The step awaits
+// the Architect until the flow's version changes.
+export interface AskedStep {
+  readonly flowKey: string;
+  readonly name: string;
+  readonly version: string;
+}
+
+// AskedSteps holds the changes asked for, by step: the flow's key, a slash
+// and the step's key, as a gesture names its step.
+export type AskedSteps = ReadonlyMap<string, AskedStep>;
+
+// flowVersion returns the version of a flow of the design: it changes
+// whenever the flow does, or the revision on screen does.
+export function flowVersion(studio: StudioSnapshotResult, flow: StudioFlowItem): string {
+  return (studio.request_revision ?? "") + "\n" + JSON.stringify(flow);
+}
+
+// pendingSteps returns the names of the steps whose change the Architect has
+// not made yet: those asked on the flow's version still on screen.
+export function pendingSteps(studio: StudioSnapshotResult, asked: AskedSteps): string[] {
+  return [...asked.values()]
+    .filter((entry) => {
+      const flow = studio.flows.find((item) => item.key === entry.flowKey);
+      return flow !== undefined && flowVersion(studio, flow) === entry.version;
+    })
+    .map((entry) => entry.name);
 }
 
 // FlowsView shows one flow of the design, chosen among its flows, under what
@@ -100,6 +141,9 @@ export function FlowsView({
   onPreviewOption,
   onReleasePreview,
   onGesture,
+  onDismissFinding,
+  asked,
+  onAsked,
 }: FlowsViewProps) {
   const viewRef = useRef<HTMLDivElement>(null);
   const width = useElementWidth(viewRef);
@@ -108,7 +152,7 @@ export function FlowsView({
   if (flow === undefined && notes.length === 0) {
     return (
       <p className="studio-empty">
-        No flow is described yet. Tell the Architect what the system should do; the first flow appears here.
+        No flow yet. The first flow appears here once the Architect describes what the system does.
       </p>
     );
   }
@@ -117,7 +161,7 @@ export function FlowsView({
       {notes.length > 0 && (
         <section className="studio-review-notes" aria-label="Review notes that need your decision">
           {notes.map((note) => (
-            <ReviewNoteLine key={note.id} note={note} />
+            <ReviewNoteLine key={note.id} note={note} onDismiss={onDismissFinding} />
           ))}
         </section>
       )}
@@ -146,6 +190,8 @@ export function FlowsView({
           onPreviewOption={onPreviewOption}
           onReleasePreview={onReleasePreview}
           onGesture={onGesture}
+          asked={asked}
+          onAsked={onAsked}
         />
       )}
     </div>
@@ -168,6 +214,8 @@ function Flow({
   onPreviewOption,
   onReleasePreview,
   onGesture,
+  asked,
+  onAsked,
 }: {
   flow: StudioFlowItem;
   studio: StudioSnapshotResult;
@@ -179,6 +227,8 @@ function Flow({
   onPreviewOption?: (decision: StudioDecisionItem, option: StudioDecisionOptionItem | null, hold: boolean) => void;
   onReleasePreview?: (decision: StudioDecisionItem) => void;
   onGesture?: (gesture: StudioGesture) => Promise<void> | void;
+  asked: AskedSteps;
+  onAsked: (key: string, entry: AskedStep | null) => void;
 }) {
   // focused is the step the keyboard was last on. The Tab key enters the
   // list on it, or on the first step when it is gone or there was none.
@@ -186,11 +236,10 @@ function Flow({
   const current = flow.steps.some((step) => step.key === focused) ? focused : flow.steps[0]?.key;
   // changing is the key of the step whose change panel is open.
   const [changing, setChanging] = useState<string | undefined>(undefined);
-  // version changes whenever the design of this flow does. asked holds, by
-  // step key, the version a change was asked on: the step awaits the
-  // Architect until the flow moves past it.
-  const version = useMemo(() => (studio.request_revision ?? "") + "\n" + JSON.stringify(flow), [studio.request_revision, flow]);
-  const [asked, setAsked] = useState<ReadonlyMap<string, string>>(new Map());
+  // version changes whenever the design of this flow does. A step asked to
+  // change awaits the Architect until the flow moves past the version it
+  // was asked on.
+  const version = useMemo(() => flowVersion(studio, flow), [studio, flow]);
   // refused is the change the page could not send, and why.
   const [refused, setRefused] = useState<{ step: string; why: string } | undefined>(undefined);
   const items = useRef(new Map<string, HTMLLIElement>());
@@ -265,14 +314,15 @@ function Flow({
     if (onGesture === undefined) {
       return;
     }
-    setAsked((before) => new Map(before).set(step.key, version));
+    const key = flow.key + "/" + step.key;
+    onAsked(key, { flowKey: flow.key, name: stepName(step), version });
     setRefused(undefined);
     setChanging(undefined);
     items.current.get(step.key)?.focus();
     try {
       await onGesture(gesture);
     } catch (problem) {
-      setAsked((before) => new Map([...before].filter(([key]) => key !== step.key)));
+      onAsked(key, null);
       setRefused({ step: stepName(step), why: problem instanceof Error ? problem.message : String(problem) });
     }
   };
@@ -335,7 +385,7 @@ function Flow({
               const cues = stepCues(step).join(" · ");
               const decisions = pins.get(step.key) ?? [];
               const awaiting = decisions.filter((decision) => open.has(decision.key)).length;
-              const pending = asked.get(step.key) === version;
+              const pending = asked.get(flow.key + "/" + step.key)?.version === version;
               return (
                 <li
                   key={step.key}
@@ -642,13 +692,26 @@ function BandMark({ mark }: { mark: Mark | undefined }) {
 }
 
 // ReviewNoteLine shows one review note that awaits the user's decision: what
-// the reviewer found and why it matters.
-function ReviewNoteLine({ note }: { note: SkepticFindingItem }) {
+// the reviewer found and why it matters, and the two ways to settle it:
+// dismiss it here with a reason, or have the Architect answer it with a
+// decision of the design.
+function ReviewNoteLine({
+  note,
+  onDismiss,
+}: {
+  note: SkepticFindingItem;
+  onDismiss?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
+}) {
   return (
     <div className="studio-decision" data-review-note={note.id} data-open="true">
       <Badge variant="warning">Review note needs your decision</Badge>
       <span className="studio-decision-prompt">{note.title}</span>
       <span className="studio-decision-detail">{note.skeptic_view}</span>
+      <span className="studio-decision-detail studio-review-note-settle">
+        Dismiss it if it does not apply, or ask the Architect, in the conversation, to answer it with a decision of
+        the design.
+      </span>
+      <ReviewNoteDismissal finding={note} onDismiss={onDismiss} />
     </div>
   );
 }

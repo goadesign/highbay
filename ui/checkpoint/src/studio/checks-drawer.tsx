@@ -3,7 +3,8 @@
 // Skeptic's review notes, which opens on what each one says. A review note
 // that needs the user's decision and that no decision settles offers, on a
 // proposal, to be dismissed with a reason, which the page records
-// (dismiss_skeptic_finding).
+// (dismiss_skeptic_finding). The Flows view offers the same dismissal on the
+// note it shows above the flows.
 
 import React, { useId, useState } from "react";
 import { useUnsentDraft } from "./unsent";
@@ -88,12 +89,6 @@ function ReviewNote({
   finding: SkepticFindingItem;
   onDismiss?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
 }) {
-  const reasonId = useId();
-  const [dismissing, setDismissing] = useState(false);
-  const [reason, setReason] = useState("");
-
-  const [sending, setSending] = useState(false);
-  const [failure, setFailure] = useState<string | undefined>(undefined);
   // The decision that addresses the note, and whether the user settled it.
   const linked = subject.studio.decisions.find((decision) => addresses(decision, finding));
   const settled = linked !== undefined && decisionSettled(subject.studio, linked.key);
@@ -110,11 +105,7 @@ function ReviewNote({
         !finding.stale_target &&
         !settled;
   // A note is dismissed on a proposal: what is agreed is not reopened.
-  // dismissable is true while the note can be dismissed; an open dismissal
-  // keeps its reason, counted as unsent words, even while the page takes
-  // none (while what the Studio shows may be stale).
   const dismissable = awaiting && subject.studio.subject_kind === "proposal";
-  useUnsentDraft("Reason to dismiss a review note", dismissable && dismissing ? reason : "");
   const where =
     finding.dismissed_reason !== undefined
       ? "Dismissed: " + finding.dismissed_reason
@@ -125,6 +116,39 @@ function ReviewNote({
           : awaiting
             ? "Needs your decision"
             : "Not needed for agreement";
+
+  return (
+    <li className="studio-check" data-check="review-note" data-finding-id={finding.id}>
+      <strong>{finding.title}</strong>
+      <span className="studio-change-detail">{finding.skeptic_view}</span>
+      <span className="studio-check-state" data-awaiting={awaiting ? "true" : "false"}>
+        {where}
+        {finding.stale_target ? " · the design changed since the review" : ""}
+      </span>
+      {dismissable && <ReviewNoteDismissal finding={finding} onDismiss={onDismiss} />}
+    </li>
+  );
+}
+
+// ReviewNoteDismissal offers to dismiss a review note that awaits the user
+// on a proposal: a button that opens a reason, then hands the page the note
+// and the reason. Where onDismiss is missing, nothing is offered. An open
+// dismissal keeps its reason, counted as unsent words, even while the page
+// takes none (while what the Studio shows may be stale). A rejected
+// dismissal says why and keeps the reason.
+export function ReviewNoteDismissal({
+  finding,
+  onDismiss,
+}: {
+  finding: SkepticFindingItem;
+  onDismiss?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
+}) {
+  const reasonId = useId();
+  const [dismissing, setDismissing] = useState(false);
+  const [reason, setReason] = useState("");
+  const [sending, setSending] = useState(false);
+  const [failure, setFailure] = useState<string | undefined>(undefined);
+  useUnsentDraft("Reason to dismiss a review note", dismissing ? reason : "");
 
   // dismiss hands the page the note and the reason.
   const dismiss = async () => {
@@ -144,24 +168,18 @@ function ReviewNote({
   };
 
   return (
-    <li className="studio-check" data-check="review-note" data-finding-id={finding.id}>
-      <strong>{finding.title}</strong>
-      <span className="studio-change-detail">{finding.skeptic_view}</span>
-      <span className="studio-check-state" data-awaiting={awaiting ? "true" : "false"}>
-        {where}
-        {finding.stale_target ? " · the design changed since the review" : ""}
-      </span>
+    <>
       {failure !== undefined && (
         <span className="studio-change-error" role="alert">
           The note was not dismissed: {failure}
         </span>
       )}
-      {dismissable && !dismissing && onDismiss !== undefined && (
+      {!dismissing && onDismiss !== undefined && (
         <Button variant="ghost" className="studio-check-dismiss" onClick={() => setDismissing(true)}>
           Dismiss with reason
         </Button>
       )}
-      {dismissable && dismissing && (
+      {dismissing && (
         <form
           className="studio-check-form"
           onSubmit={(event) => {
@@ -194,6 +212,6 @@ function ReviewNote({
           </span>
         </form>
       )}
-    </li>
+    </>
   );
 }

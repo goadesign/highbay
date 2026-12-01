@@ -75,13 +75,13 @@ func checkStudioFrameCard(t *testing.T, c studioFrameCard) {
 
 	assert.True(t, c.Asked.OpenAtFirst, "the overview opens on the questions")
 	assert.Equal(t, 1, c.Asked.Questions)
-	assert.Equal(t, "1 card question to settle", c.Asked.Status)
+	assert.Equal(t, "1 question to turn into Decisions", c.Asked.Status)
 	assert.Equal(t, "true", c.Asked.Disabled)
-	assert.Contains(t, c.Asked.Reason, "earlier card format")
+	assert.Contains(t, c.Asked.Reason, "1 question the Studio cannot answer")
 	assert.Empty(t, c.Asked.Handed, "a waiting button hands nothing")
 
 	assert.Equal(t, "true", c.Proposal.AdoptDisabled)
-	assert.Contains(t, c.Proposal.Wait, "1 question in the earlier card format")
+	assert.Contains(t, c.Proposal.Wait, "1 question into Decisions you can answer here")
 	assert.True(t, c.Proposal.OverviewOpen, "the reviewed proposal's overview opens on its question")
 	assert.Equal(t, 1, c.Proposal.Questions)
 

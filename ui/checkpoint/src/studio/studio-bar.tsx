@@ -99,7 +99,7 @@ function statusLabel(current: Exclude<Status, { kind: "none" } | { kind: "decisi
         ? "Architect is fixing " + plural(current.errors, "error", "errors") + "…"
         : "Draft has " + plural(current.errors, "error", "errors");
     case "card_questions":
-      return plural(current.count, "card question", "card questions") + " to settle";
+      return plural(current.count, "question", "questions") + " to turn into Decisions";
     case "not_evaluated":
       return "Not evaluated yet";
     case "updating":
@@ -165,7 +165,7 @@ function waitingReason(current: Status): string {
       return (
         "The change still has " +
         plural(current.count, "question", "questions") +
-        " in the earlier card format. Ask the Architect to turn them into decisions."
+        " the Studio cannot answer. Ask the Architect, in the conversation, to turn them into Decisions you can answer here."
       );
     case "drafting_services":
       return "The services are still being drafted.";

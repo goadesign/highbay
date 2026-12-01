@@ -914,7 +914,7 @@ async function runStudioLayoutAndTerminalScenario(dt, input, facts) {
       const tabs = Array.from(document.querySelectorAll(".studio-surface-tab"));
       const named = (label) => tabs.find((button) => button.textContent.startsWith(label));
       const tabWork = named("Design");
-      const tabArch = named("Team");
+      const tabArch = named("Chat & team");
       const tabAgents = named("Terminals");
       const minTabHeight = Math.min(
         tabWork?.getBoundingClientRect().height || 0,

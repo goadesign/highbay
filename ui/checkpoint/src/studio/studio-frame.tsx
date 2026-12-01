@@ -55,7 +55,9 @@ import { TeamPanel, TeamStrip } from "./studio-team";
 import { EvidenceSheet } from "./evidence-sheet";
 import { TryLive } from "./try-live";
 import { Workstreams } from "./workstreams";
+import { type AskedStep, type AskedSteps, pendingSteps } from "./flows-view";
 import { type Preview, ViewPane, shownPreview } from "./view-pane";
+import { plural } from "./words";
 import { Welcome } from "./welcome";
 import { useElementWidth } from "./use-element-width";
 import { useNewChange } from "./new-change";
@@ -287,6 +289,36 @@ export function StudioFrame({
   if (refused !== null && refused.subjectId !== subjectId) {
     setRefused(null);
   }
+  // asked holds the steps the user asked the Architect to change on the
+  // subject on screen; another subject starts with none. confirming is the
+  // bar action the user pressed while some of those changes are not in the
+  // design yet, waiting for the user to confirm it.
+  const [asked, setAsked] = useState<{ readonly subjectId: string; readonly steps: AskedSteps }>({
+    subjectId,
+    steps: new Map(),
+  });
+  if (asked.subjectId !== subjectId) {
+    setAsked({ subjectId, steps: new Map() });
+  }
+  const recordAsked = useCallback((key: string, entry: AskedStep | null) => {
+    setAsked((before) => {
+      const steps = new Map(before.steps);
+      if (entry === null) {
+        steps.delete(key);
+      } else {
+        steps.set(key, entry);
+      }
+      return { subjectId: before.subjectId, steps };
+    });
+  }, []);
+  const [confirming, setConfirming] = useState<{
+    readonly subjectId: string;
+    readonly action: PrimaryAction;
+    readonly button: HTMLElement;
+  } | null>(null);
+  if (confirming !== null && confirming.subjectId !== subjectId) {
+    setConfirming(null);
+  }
   // shownSubject is the subject on screen, for requests that settle later.
   const shownSubject = useRef(subjectId);
   useEffect(() => {
@@ -368,10 +400,30 @@ export function StudioFrame({
     }
   };
 
-  // pressBar runs what the bar's button does. Landing a change opens its
+  // pending names the steps the user asked the Architect to change whose
+  // change the design on screen does not show yet.
+  const pending = useMemo(
+    () => (asked.subjectId === subjectId ? pendingSteps(subject.studio, asked.steps) : []),
+    [asked, subjectId, subject.studio]
+  );
+
+  // pressBar runs what the bar's button does. While a change the user asked
+  // for is not in the design yet, agreeing or landing first asks the user to
+  // confirm, under the bar: the server's verdict does not know of the
+  // request, and agreeing or landing now goes ahead without it.
+  const pressBar = (pressed: PrimaryAction, button: HTMLElement) => {
+    if (pending.length > 0 && landsOrAgrees(pressed)) {
+      setConfirming({ subjectId, action: pressed, button });
+      return;
+    }
+    runBar(pressed, button);
+  };
+
+  // runBar runs what the bar's button does. Landing a change opens its
   // evidence, where the sheet sends the request; every other action sends
   // its request at once, and a refusal is said under the bar.
-  const pressBar = (pressed: PrimaryAction, button: HTMLElement) => {
+  const runBar = (pressed: PrimaryAction, button: HTMLElement) => {
+    setConfirming(null);
     if (pressed.kind === "approve_and_merge" || pressed.kind === "merge") {
       openDrawer("evidence", button);
       return;
@@ -634,6 +686,19 @@ export function StudioFrame({
               That did not go through: {refused.message}
             </p>
           )}
+          {confirming !== null && confirming.subjectId === subjectId && (
+            <PendingConfirm
+              action={confirming.action}
+              pending={pending}
+              onGoAhead={() => runBar(confirming.action, confirming.button)}
+              onWait={() => {
+                setConfirming(null);
+                if (confirming.button.isConnected) {
+                  confirming.button.focus();
+                }
+              }}
+            />
+          )}
           <StageNotices
             key={subjectId}
             subject={subject}
@@ -677,6 +742,9 @@ export function StudioFrame({
                   onStopPreview={stopPreview}
                   onAnswerDecision={onAnswerDecision}
                   onGesture={onGesture}
+                  onDismissFinding={onDismissFinding}
+                  asked={asked.subjectId === subjectId ? asked.steps : NO_STEPS}
+                  onAsked={recordAsked}
                   onSaveLayout={onSaveLayout}
                   onExportSvg={onExportSvg}
                   onWriteBaselineLayout={onWriteBaselineLayout}
@@ -724,7 +792,7 @@ export function StudioFrame({
               aria-current={surface === name ? "page" : undefined}
               onClick={() => setSurface(name)}
             >
-              {surfaceLabel(name, teamSize(subject.team))}
+              {surfaceLabel(name, teamSize(subject.team), rail !== undefined)}
             </button>
           ))}
         </nav>
@@ -733,14 +801,77 @@ export function StudioFrame({
   );
 }
 
+// NO_STEPS holds no asked change, for a subject whose own are not known yet.
+const NO_STEPS: AskedSteps = new Map();
+
+// landsOrAgrees reports whether a bar action agrees to the design or lands
+// its build: the actions that go ahead without a change still asked for.
+function landsOrAgrees(action: PrimaryAction): boolean {
+  switch (action.kind) {
+    case "agree_and_build":
+    case "agree_without_review":
+    case "approve_and_merge":
+    case "merge":
+      return true;
+    default:
+      return false;
+  }
+}
+
+// PendingConfirm asks the user, under the bar, to confirm agreeing or
+// landing while the Architect has not made the changes they asked for on
+// steps (pending names those steps): agreeing goes ahead with the design as
+// it is, landing goes ahead with the build as it is. It takes the keyboard
+// when it appears; waiting gives it back to the bar's button.
+function PendingConfirm({
+  action,
+  pending,
+  onGoAhead,
+  onWait,
+}: {
+  action: PrimaryAction;
+  pending: readonly string[];
+  onGoAhead: () => void;
+  onWait: () => void;
+}) {
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    first.current?.focus();
+  }, []);
+  const agreeing = action.kind === "agree_and_build" || action.kind === "agree_without_review";
+  const asked =
+    "You asked the Architect to change " +
+    plural(pending.length, "step", "steps") +
+    " (" +
+    pending.join(", ") +
+    "), and the design does not show " +
+    (pending.length === 1 ? "that change" : "those changes") +
+    " yet.";
+  const after = agreeing
+    ? " Agreeing now builds the design as it is; the change comes in a later revision."
+    : " Merging now lands this build as it is; the change comes in a later revision.";
+  return (
+    <div className="studio-pending-confirm" role="group" aria-label="Confirm before the Architect answers">
+      <p>{asked + after}</p>
+      <span className="studio-change-actions">
+        <Button ref={first} variant="ghost" onClick={onWait}>
+          Wait for the Architect
+        </Button>
+        <Button onClick={onGoAhead}>{agreeing ? "Agree as it is" : "Review the merge"}</Button>
+      </span>
+    </div>
+  );
+}
+
 // surfaceLabel names a small-screen surface; the team's says how many agents
-// it has.
-function surfaceLabel(surface: StudioSurface, team: number): string {
+// it has and, when the conversation with the Architect heads it (chat), says
+// so, since the conversation has no surface of its own.
+function surfaceLabel(surface: StudioSurface, team: number, chat: boolean): string {
   switch (surface) {
     case "design":
       return "Design";
     case "team":
-      return "Team (" + team + ")";
+      return (chat ? "Chat & team (" : "Team (") + team + ")";
     case "terminals":
       return "Terminals";
   }

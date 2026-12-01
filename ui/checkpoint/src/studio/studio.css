@@ -356,6 +356,24 @@
   overflow-wrap: anywhere;
 }
 
+/* The confirmation asked under the bar before agreeing or landing while a
+   change the user asked the Architect for is not in the design yet. */
+.studio-pending-confirm {
+  box-sizing: border-box;
+  max-width: calc(var(--studio-measure) + 2rem);
+  margin: 0.6rem 1rem 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--warning);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--warning-soft);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.studio-pending-confirm p {
+  margin: 0 0 0.5rem;
+}
+
 .studio-overview-label {
   color: var(--muted-foreground);
 }
@@ -1420,6 +1438,9 @@
 
 .studio-doc-view {
   display: grid;
+  /* One column no wider than the pane: a wide block inside a document
+     scrolls by itself rather than widening the page. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   min-width: 0;
 }
@@ -1447,9 +1468,16 @@
 }
 
 .studio-doc-page {
+  min-width: 0;
   max-width: var(--studio-measure);
   line-height: 1.55;
   overflow-wrap: anywhere;
+}
+
+.studio-doc-page pre,
+.studio-doc-page table {
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 /* Headings of a document, larger than the headings of a chat message. */
