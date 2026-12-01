@@ -2905,6 +2905,12 @@ type StudioChangeItem struct {
 	// Display title or summary (baseline title when change is removed, current
 	// title otherwise).
 	Title string
+	// Concise plain-English summary or removed Markdown excerpt from the
+	// comparison baseline when change is changed or removed.
+	Before *string
+	// Concise plain-English summary or added Markdown excerpt from the target
+	// revision when change is changed or added.
+	After *string
 }
 
 // Generated isolated client wrapper package derived from a C4 Uses
@@ -9842,6 +9848,12 @@ type jsonStudioChangeItemTransport struct {
 	// Display title or summary (baseline title when change is removed, current
 	// title otherwise).
 	Title *string `json:"title"`
+	// Concise plain-English summary or removed Markdown excerpt from the
+	// comparison baseline when change is changed or removed.
+	Before *string `json:"before,omitempty"`
+	// Concise plain-English summary or added Markdown excerpt from the target
+	// revision when change is changed or added.
+	After *string `json:"after,omitempty"`
 }
 
 // validatejsonStudioChangeItemTransport checks decoded JSON before it becomes a service value.
@@ -9884,6 +9896,22 @@ func validatejsonStudioChangeItemTransport(value *jsonStudioChangeItemTransport)
 	if value.Title != nil {
 		if utf8.RuneCountInString(*value.Title) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 1, true))
+		}
+	}
+	if value.Before != nil {
+		if utf8.RuneCountInString(*value.Before) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.before", *value.Before, utf8.RuneCountInString(*value.Before), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Before) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.before", *value.Before, utf8.RuneCountInString(*value.Before), 2000, false))
+		}
+	}
+	if value.After != nil {
+		if utf8.RuneCountInString(*value.After) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.after", *value.After, utf8.RuneCountInString(*value.After), 1, true))
+		}
+		if utf8.RuneCountInString(*value.After) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.after", *value.After, utf8.RuneCountInString(*value.After), 2000, false))
 		}
 	}
 	return err
@@ -15889,6 +15917,22 @@ func validateStudioChangeItemOriginal(value *StudioChangeItem) (err error) {
 	}
 	if utf8.RuneCountInString(value.Title) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.title", value.Title, utf8.RuneCountInString(value.Title), 1, true))
+	}
+	if value.Before != nil {
+		if utf8.RuneCountInString(*value.Before) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.before", *value.Before, utf8.RuneCountInString(*value.Before), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Before) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.before", *value.Before, utf8.RuneCountInString(*value.Before), 2000, false))
+		}
+	}
+	if value.After != nil {
+		if utf8.RuneCountInString(*value.After) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.after", *value.After, utf8.RuneCountInString(*value.After), 1, true))
+		}
+		if utf8.RuneCountInString(*value.After) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.after", *value.After, utf8.RuneCountInString(*value.After), 2000, false))
+		}
 	}
 	return err
 }
@@ -34806,6 +34850,8 @@ func EncodeStudioChangeItem(in *StudioChangeItem) ([]byte, error) {
 			ParentKey: in.ParentKey,
 			Change:    &in.Change,
 			Title:     &in.Title,
+			Before:    in.Before,
+			After:     in.After,
 		}
 	}
 	if err := validatejsonStudioChangeItemTransport(body); err != nil {
@@ -34841,6 +34887,8 @@ func ValidateStudioChangeItemValue(in *StudioChangeItem) error {
 			ParentKey: in.ParentKey,
 			Change:    &in.Change,
 			Title:     &in.Title,
+			Before:    in.Before,
+			After:     in.After,
 		}
 	}
 	if err := validatejsonStudioChangeItemTransport(body); err != nil {
@@ -34880,6 +34928,8 @@ func DecodeStudioChangeItem(data []byte) (out *StudioChangeItem, err error) {
 			ParentKey: body.ParentKey,
 			Change:    *body.Change,
 			Title:     *body.Title,
+			Before:    body.Before,
+			After:     body.After,
 		}
 	}
 	return out, nil
@@ -44948,6 +44998,8 @@ func decodeStudioChangeItemTransportToStudioChangeItem(v *jsonStudioChangeItemTr
 		ParentKey: v.ParentKey,
 		Change:    *v.Change,
 		Title:     *v.Title,
+		Before:    v.Before,
+		After:     v.After,
 	}
 
 	return res
@@ -47492,6 +47544,8 @@ func encodeStudioChangeItemToStudioChangeItemTransport(v *StudioChangeItem) *jso
 		ParentKey: v.ParentKey,
 		Change:    &v.Change,
 		Title:     &v.Title,
+		Before:    v.Before,
+		After:     v.After,
 	}
 
 	return res
@@ -59688,6 +59742,20 @@ func validateStudioChangeItemJSONValue(path string, value any, description strin
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "after":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Concise plain-English summary or added Markdown excerpt from the target revision when change is changed or added.",
+			); err != nil {
+				return err
+			}
+		case "before":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Concise plain-English summary or removed Markdown excerpt from the comparison baseline when change is changed or removed.",
+			); err != nil {
+				return err
+			}
 		case "change":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -59725,6 +59793,8 @@ func validateStudioChangeItemJSONValue(path string, value any, description strin
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"after",
+				"before",
 				"change",
 				"key",
 				"kind",
@@ -71499,6 +71569,16 @@ func checkStudioChangeItemStudioChangeItemValue(in *StudioChangeItem, field stri
 		}
 		if !utf8.ValidString(string(in.Title)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "title", false))
+		}
+		if in.Before != nil {
+			if !utf8.ValidString(string(*in.Before)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "before", false))
+			}
+		}
+		if in.After != nil {
+			if !utf8.ValidString(string(*in.After)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "after", false))
+			}
 		}
 	}
 	return nil

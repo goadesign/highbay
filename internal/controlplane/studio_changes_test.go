@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -229,44 +230,232 @@ func TestComputeStudioChangesCoversAllLayersAndServiceContainerPropagation(t *te
 	changes := computeStudioChanges(before, after, nil, nil)
 	got := make(map[string]string, len(changes))
 	titles := make(map[string]string, len(changes))
+	itemsByID := make(map[string]*genhighbay.StudioChangeItem, len(changes))
 	for _, item := range changes {
 		id := item.Kind + ":" + derefStr(item.ParentKey) + "/" + item.Key
 		got[id] = item.Change
 		titles[id] = item.Title
+		itemsByID[id] = item
 	}
 
 	assert.Equal(t, "changed", got["person:/user"])
+	assert.Equal(t, "Operator", derefStr(itemsByID["person:/user"].Before))
+	assert.Equal(t, "Site Operator", derefStr(itemsByID["person:/user"].After))
 	assert.Equal(t, "changed", got["container:platform/alpha"], "service contract edits must mark bound C4 container changed")
+	assert.Nil(t, itemsByID["container:platform/alpha"].Before, "unchanged C4 container metadata must not emit raw hashes")
+	assert.Nil(t, itemsByID["container:platform/alpha"].After)
 	assert.Equal(t, "removed", got["container:platform/beta"])
 	assert.Equal(t, "Beta Worker", titles["container:platform/beta"], "removed items preserve baseline title")
+	assert.Equal(t, "Go", derefStr(itemsByID["container:platform/beta"].Before))
+	assert.Nil(t, itemsByID["container:platform/beta"].After)
 	assert.Equal(t, "added", got["container:platform/gamma"])
+	assert.Nil(t, itemsByID["container:platform/gamma"].Before)
+	assert.Equal(t, "Go", derefStr(itemsByID["container:platform/gamma"].After))
 	assert.Equal(t, "removed", got["component:alpha/router"])
 	assert.Equal(t, "removed", got["relationship:/alpha_to_beta"])
 	assert.Equal(t, "added", got["relationship:/alpha_to_gamma"])
 	assert.Equal(t, "changed", got["area:/ingestion"])
+	assert.Equal(t, "state: alerts", derefStr(itemsByID["area:/ingestion"].Before))
+	assert.Equal(t, "state: alerts, dedup_keys", derefStr(itemsByID["area:/ingestion"].After))
 	assert.Equal(t, "changed", got["flow:/triage"])
 	assert.Equal(t, "changed", got["step:triage/s1"])
+	assert.Equal(t, "trigger: Receive alert", derefStr(itemsByID["step:triage/s1"].Before))
+	assert.Equal(t, "trigger: Receive deduplicated alert", derefStr(itemsByID["step:triage/s1"].After))
 	assert.Equal(t, "removed", got["step:triage/legacy_step"])
 	assert.Equal(t, "Legacy enrichment", titles["step:triage/legacy_step"])
 	assert.Equal(t, "removed", got["branch:triage/invalid_payload"])
 	assert.Equal(t, "removed", got["decision:triage/rollback_gate"])
 	assert.Equal(t, "Require responder confirmation before rollback?", titles["decision:triage/rollback_gate"], "removed decisions preserve baseline Prompt")
 	assert.Equal(t, "changed", got["decision:triage/dedup_window"])
+	assert.Equal(t, "How long should duplicate alerts merge?", derefStr(itemsByID["decision:triage/dedup_window"].Before))
+	assert.Equal(t, "How many minutes should duplicate alerts merge?", derefStr(itemsByID["decision:triage/dedup_window"].After))
 	assert.Equal(t, "added", got["decision:triage/escalation_policy"])
 	assert.Equal(t, "added", got["example:triage/ex2"])
+	assert.Nil(t, itemsByID["example:triage/ex2"].Before)
+	assert.Equal(t, "dup -> deduped", derefStr(itemsByID["example:triage/ex2"].After))
 	assert.Equal(t, "changed", got["service:/alpha"])
 	assert.Equal(t, "removed", got["service:/beta"])
 	assert.Equal(t, "changed", got["method:alpha/ingest"])
+	assert.Equal(t, "http ()", derefStr(itemsByID["method:alpha/ingest"].Before))
+	assert.Equal(t, "http () — Updated", derefStr(itemsByID["method:alpha/ingest"].After))
 	assert.Equal(t, "added", got["method:alpha/ack"])
 	assert.Equal(t, "changed", got["agent:alpha/alpha.triage_agent"])
+	assert.Contains(t, derefStr(itemsByID["agent:alpha/alpha.triage_agent"].Before), "max 60s")
+	assert.Contains(t, derefStr(itemsByID["agent:alpha/alpha.triage_agent"].After), "max 120s")
 	assert.Equal(t, "removed", got["tool:alpha/alpha.triage_agent/tools.lookup"])
+	assert.Equal(t, "toolset: tools · Lookup", derefStr(itemsByID["tool:alpha/alpha.triage_agent/tools.lookup"].Before))
+	assert.Nil(t, itemsByID["tool:alpha/alpha.triage_agent/tools.lookup"].After)
 	assert.Equal(t, "removed", got["client:alpha/beta"])
 	assert.Equal(t, "added", got["client:alpha/gamma"])
 	assert.Equal(t, "changed", got["stream:/events"])
+	assert.Equal(t, "max 1000 events · topics: opened (OpenedEvent)", derefStr(itemsByID["stream:/events"].Before))
+	assert.Equal(t, "max 2000 events · topics: opened (OpenedEvent)", derefStr(itemsByID["stream:/events"].After))
 	assert.Equal(t, "removed", got["pool:/workers"])
 	assert.Equal(t, "changed", got["doc:/docs/design/index.md"])
+	assert.Equal(t, "# System v1", derefStr(itemsByID["doc:/docs/design/index.md"].Before))
+	assert.Equal(t, "# System v2", derefStr(itemsByID["doc:/docs/design/index.md"].After))
 	assert.Equal(t, "removed", got["doc:/docs/design/beta.md"])
+	assert.Equal(t, "Beta", derefStr(itemsByID["doc:/docs/design/beta.md"].Before))
+	assert.Nil(t, itemsByID["doc:/docs/design/beta.md"].After)
 	assert.Equal(t, "added", got["doc:/docs/design/gamma.md"])
+	assert.Nil(t, itemsByID["doc:/docs/design/gamma.md"].Before)
+	assert.Equal(t, "Gamma", derefStr(itemsByID["doc:/docs/design/gamma.md"].After))
+}
+
+// TestComputeStudioChangesBeforeAfterDetailsAndMarkdownExcerpts verifies
+// secondary detail summaries (Goa schemaDecl $ref/definitions constraints,
+// Goa-AI consumer InputBinding and $defs return schemas, step confirmation,
+// decision option deltas, and Example step_values), Markdown insertion/deletion
+// excerpts, and multi-byte UTF-8 rune truncation.
+func TestComputeStudioChangesBeforeAfterDetailsAndMarkdownExcerpts(t *testing.T) {
+	t.Parallel()
+
+	alphaKey := "alpha"
+	optSummaryV1 := "Keep synchronous check"
+	optSummaryV2 := "Dispatch async job with confirmation"
+	longEmojiLine := strings.Repeat("🔥αβγ ", 160)
+
+	makeEval := func(
+		methodMin int,
+		returnExtraField string,
+		confirmStep bool,
+		optSummary string,
+		stepVal string,
+		eventMaxLen int,
+		docs map[string]string,
+	) *designeval.SystemEvaluation {
+		methodDecl := `{"name":"query","payload":{"schema":{"$ref":"#/definitions/QueryPayload","definitions":{"QueryPayload":{"type":"object","properties":{"limit":{"type":"integer","minimum":` +
+			string(rune('0'+methodMin)) + `,"maximum":100}},"required":["limit"]}}}},"result":{"schema":{"type":"null"}}}`
+		typeDecl := `{"name":"AlertEvent","schema":{"schema":{"$ref":"#/definitions/AlertEvent","definitions":{"AlertEvent":{"type":"object","properties":{"slug":{"type":"string","maxLength":` +
+			string(rune('0'+eventMaxLen)) + `0}},"required":["slug"]}}}}}`
+		returnProps := `"id":{"type":"string"}`
+		if returnExtraField != "" {
+			returnProps += `,"` + returnExtraField + `":{"type":"integer"}`
+		}
+		returnSchema := `{"$defs":{"SpanItem":{"type":"object","properties":{` + returnProps + `},"required":["id"]}},"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/$defs/SpanItem"}}},"required":["items"]}`
+		payloadSummary := "limit"
+		return &designeval.SystemEvaluation{
+			Declarations: map[string]string{
+				"Service:alpha":              `{"name":"alpha"}`,
+				"Service:alpha/Method:query": methodDecl,
+				"Type:AlertEvent":            typeDecl,
+			},
+			Flows: []*genhighbay.StudioFlowItem{{
+				Key:      "f1",
+				Title:    "Flow 1",
+				Complete: true,
+				Steps: []*genhighbay.StudioFlowStepItem{{
+					Key:                  "s1",
+					Kind:                 "reaction",
+					Summary:              "Mitigate service",
+					RequiresConfirmation: confirmStep,
+					After:                []string{},
+					Calls:                []*genhighbay.StudioFlowCallItem{},
+					Publishes:            []*genhighbay.StudioFlowStreamEventItem{},
+					Dispatches:           []*genhighbay.StudioFlowPoolJobItem{},
+					Processes:            []*genhighbay.StudioFlowPoolJobItem{},
+				}},
+				Branches: []*genhighbay.StudioFlowBranchItem{},
+				Decisions: []*genhighbay.StudioDecisionItem{{
+					Key:     "d1",
+					FlowKey: "f1",
+					Prompt:  "How should mitigation run?",
+					Options: []*genhighbay.StudioDecisionOptionItem{{
+						Label:   "Option A",
+						Summary: &optSummary,
+						Deltas:  []*genhighbay.StudioProposedDeltaItem{},
+					}},
+				}},
+				Examples: []*genhighbay.StudioFlowExampleItem{{
+					Key:              "ex1",
+					Title:            "Scenario 1",
+					Input:            "POST /alerts",
+					StepValues:       map[string]string{"s1": stepVal},
+					Expect:           "202 Accepted",
+					VerificationKind: "deterministic",
+				}},
+			}},
+			ServiceContracts: []*genhighbay.StudioServiceContractItem{{
+				ServiceKey:   "alpha",
+				ContainerKey: &alphaKey,
+				Title:        "Alpha",
+				Transports:   []string{"http"},
+				Methods: []*genhighbay.StudioMethodSummaryItem{{
+					Name:           "query",
+					Kind:           "http",
+					PayloadSummary: &payloadSummary,
+					Errors:         []string{},
+					DocSymbol:      "@method:alpha.query",
+				}},
+				AgentTools: []*genhighbay.ToolContractItem{{
+					ID:          "alpha.agent/tools.spans",
+					Toolset:     "tools",
+					Name:        "spans",
+					Description: "Read spans",
+					ArgsSchema:  `{"type":"object","properties":{"tenant":{"type":"string"},"q":{"type":"string"}}}`,
+					InputBinding: &genhighbay.ToolInputBindingItem{
+						ArgsSchema:     `{"type":"object","properties":{"q":{"type":"string","minLength":1}},"required":["q"]}`,
+						InjectedFields: []string{"tenant"},
+					},
+					ReturnSchema: returnSchema,
+				}},
+				Publishes: []*genhighbay.StudioFlowStreamEventItem{{StreamKey: "alerts", Topic: "opened"}},
+			}},
+			PulseStreams: []*genhighbay.StudioPulseStreamItem{{
+				Key:    "alerts",
+				MaxLen: 500,
+				Topics: map[string]string{"opened": "AlertEvent"},
+			}},
+			StudioDocs: &genhighbay.StudioDesignDocsItem{MarkdownFiles: docs},
+		}
+	}
+
+	before := makeEval(1, "", false, optSummaryV1, "queued=1", 4, map[string]string{
+		"docs/design/insert.md": "# Insert\n\nExisting paragraph.\n",
+		"docs/design/delete.md": "# Delete\n\nKeep line.\nObsolete line.\n",
+		"docs/design/long.md":   "# Long\n\nShort baseline.\n",
+	})
+	after := makeEval(5, "status_code", true, optSummaryV2, "queued=2", 8, map[string]string{
+		"docs/design/insert.md": "# Insert\n\nExisting paragraph.\nAppended Day-2 invariant.\n",
+		"docs/design/delete.md": "# Delete\n\nKeep line.\n",
+		"docs/design/long.md":   "# Long\n\n" + longEmojiLine + "\n",
+	})
+
+	byID := make(map[string]*genhighbay.StudioChangeItem)
+	for _, item := range computeStudioChanges(before, after, nil, nil) {
+		byID[item.Kind+":"+derefStr(item.ParentKey)+"/"+item.Key] = item
+	}
+
+	assert.Equal(t, "payload: limit* (integer, min=1, max=100)", derefStr(byID["method:alpha/query"].Before))
+	assert.Equal(t, "payload: limit* (integer, min=5, max=100)", derefStr(byID["method:alpha/query"].After))
+	assert.Nil(t, byID["service:/alpha"].Before, "parent service rollup omits duplicate before/after when own top-level summary is unchanged")
+	assert.Nil(t, byID["service:/alpha"].After)
+
+	assert.Contains(t, derefStr(byID["tool:alpha/alpha.agent/tools.spans"].Before), "SpanItem{id* (string)}")
+	assert.Contains(t, derefStr(byID["tool:alpha/alpha.agent/tools.spans"].After), "status_code (integer)")
+
+	assert.Empty(t, derefStr(byID["step:f1/s1"].Before))
+	assert.Equal(t, "requires confirmation", derefStr(byID["step:f1/s1"].After))
+
+	assert.Contains(t, derefStr(byID["decision:f1/d1"].Before), optSummaryV1)
+	assert.Contains(t, derefStr(byID["decision:f1/d1"].After), optSummaryV2)
+
+	assert.Equal(t, "s1=queued=1", derefStr(byID["example:f1/ex1"].Before))
+	assert.Equal(t, "s1=queued=2", derefStr(byID["example:f1/ex1"].After))
+
+	assert.Equal(t, "opened: slug* (string, maxLength=40)", derefStr(byID["stream:/alerts"].Before))
+	assert.Equal(t, "opened: slug* (string, maxLength=80)", derefStr(byID["stream:/alerts"].After))
+
+	assert.Nil(t, byID["doc:/docs/design/insert.md"].Before, "pure Markdown insertion leaves Before nil")
+	assert.Equal(t, "Appended Day-2 invariant.", derefStr(byID["doc:/docs/design/insert.md"].After))
+
+	assert.Equal(t, "Obsolete line.", derefStr(byID["doc:/docs/design/delete.md"].Before))
+	assert.Nil(t, byID["doc:/docs/design/delete.md"].After, "pure Markdown deletion leaves After nil")
+
+	longAfter := derefStr(byID["doc:/docs/design/long.md"].After)
+	assert.True(t, utf8.ValidString(longAfter), "truncated summary must remain valid UTF-8")
+	assert.Equal(t, maxStudioChangeSummaryRunes, utf8.RuneCountInString(longAfter))
+	assert.True(t, strings.HasSuffix(longAfter, "…"))
 }
 
 // TestComputeStudioChangesDetectsCompilerDeclarationMultiTransportAndLocationChanges

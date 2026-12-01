@@ -5734,6 +5734,12 @@ type GetStudioSnapshotResultStudioChangeItemTransport struct {
 	// Display title or summary (baseline title when change is removed, current
 	// title otherwise).
 	Title *string `json:"title"`
+	// Concise plain-English summary or removed Markdown excerpt from the
+	// comparison baseline when change is changed or removed.
+	Before *string `json:"before,omitempty"`
+	// Concise plain-English summary or added Markdown excerpt from the target
+	// revision when change is changed or added.
+	After *string `json:"after,omitempty"`
 }
 
 // ValidateGetStudioSnapshotResultStudioChangeItemTransport checks decoded JSON before it becomes a service value.
@@ -5776,6 +5782,22 @@ func ValidateGetStudioSnapshotResultStudioChangeItemTransport(value *GetStudioSn
 	if value.Title != nil {
 		if utf8.RuneCountInString(*value.Title) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 1, true))
+		}
+	}
+	if value.Before != nil {
+		if utf8.RuneCountInString(*value.Before) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.before", *value.Before, utf8.RuneCountInString(*value.Before), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Before) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.before", *value.Before, utf8.RuneCountInString(*value.Before), 2000, false))
+		}
+	}
+	if value.After != nil {
+		if utf8.RuneCountInString(*value.After) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.after", *value.After, utf8.RuneCountInString(*value.After), 1, true))
+		}
+		if utf8.RuneCountInString(*value.After) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.after", *value.After, utf8.RuneCountInString(*value.After), 2000, false))
 		}
 	}
 	return err
@@ -27467,6 +27489,8 @@ func encodeStudioChangeItemToGetStudioSnapshotResultStudioChangeItemTransport(v 
 		ParentKey: v.ParentKey,
 		Change:    &v.Change,
 		Title:     &v.Title,
+		Before:    v.Before,
+		After:     v.After,
 	}
 
 	return res

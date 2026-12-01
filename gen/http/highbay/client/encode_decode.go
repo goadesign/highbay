@@ -11755,6 +11755,8 @@ func unmarshalStudioChangeItemResponseBodyToHighbayStudioChangeItem(v *StudioCha
 		ParentKey: v.ParentKey,
 		Change:    *v.Change,
 		Title:     *v.Title,
+		Before:    v.Before,
+		After:     v.After,
 	}
 
 	return res

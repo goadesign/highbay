@@ -3664,6 +3664,22 @@ func ValidateStudioChangeItemTransport(body *StudioChangeItemTransport) (err err
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *body.Title, utf8.RuneCountInString(*body.Title), 1, true))
 		}
 	}
+	if body.Before != nil {
+		if utf8.RuneCountInString(*body.Before) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.before", *body.Before, utf8.RuneCountInString(*body.Before), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Before) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.before", *body.Before, utf8.RuneCountInString(*body.Before), 2000, false))
+		}
+	}
+	if body.After != nil {
+		if utf8.RuneCountInString(*body.After) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.after", *body.After, utf8.RuneCountInString(*body.After), 1, true))
+		}
+		if utf8.RuneCountInString(*body.After) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.after", *body.After, utf8.RuneCountInString(*body.After), 2000, false))
+		}
+	}
 	return
 }
 

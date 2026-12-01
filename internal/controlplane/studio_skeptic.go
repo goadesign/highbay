@@ -301,7 +301,7 @@ func enrichEdgeLookupWithCallSnap(lookupKey string, calls map[string]designeval.
 func addModelFingerprints(modelJSON string, addEntry func(key, kindTag, digest string)) {
 	walkC4ModelJSON(
 		modelJSON,
-		func(kind, key, _, _, baseDigest string) {
+		func(kind, key, _, _, _, baseDigest string) {
 			switch kind {
 			case "person":
 				addEntry(key, "c4_person", baseDigest)
@@ -317,7 +317,7 @@ func addModelFingerprints(modelJSON string, addEntry func(key, kindTag, digest s
 				addEntry("component:"+key, "c4_component", baseDigest)
 			}
 		},
-		func(edgeKey, rawID, _, _, _, baseDigest string) {
+		func(edgeKey, rawID, _, _, _, _, baseDigest string) {
 			addEntry(edgeKey, "c4_rel", baseDigest)
 			addEntry("edge:"+edgeKey, "c4_rel", baseDigest)
 			addEntry("relationship:"+edgeKey, "c4_rel", baseDigest)
@@ -330,11 +330,12 @@ func addModelFingerprints(modelJSON string, addEntry func(key, kindTag, digest s
 
 // walkC4ModelJSON parses serialized ModelJSON once and invokes onElement for
 // each C4 Person, SoftwareSystem, Container, and Component and onRelationship
-// for each C4 Relationship with resolved element keys and canonical C4 digests.
+// for each C4 Relationship with resolved element keys, plain-English summaries,
+// and canonical C4 digests.
 func walkC4ModelJSON(
 	modelJSON string,
-	onElement func(kind, key, parentKey, title, baseDigest string),
-	onRelationship func(edgeKey, rawID, srcKey, dstKey, description, baseDigest string),
+	onElement func(kind, key, parentKey, title, summary, baseDigest string),
+	onRelationship func(edgeKey, rawID, srcKey, dstKey, description, summary, baseDigest string),
 ) {
 	if strings.TrimSpace(modelJSON) == "" {
 		return
@@ -359,7 +360,7 @@ func walkC4ModelJSON(
 			Properties  map[string]string `json:"properties"`
 		}{p.Name, p.Description, p.Location, p.Tags, p.Properties})
 		if onElement != nil {
-			onElement("person", key, "", p.Name, fp)
+			onElement("person", key, "", p.Name, summarizeC4PersonOrSystem(p.Location, p.Description), fp)
 		}
 		allRels = append(allRels, p.Relationships...)
 	}
@@ -377,7 +378,7 @@ func walkC4ModelJSON(
 			Properties  map[string]string `json:"properties"`
 		}{sys.Name, sys.Description, sys.Location, sys.Tags, sys.Properties})
 		if onElement != nil {
-			onElement("software_system", sysKey, "", sys.Name, sysFP)
+			onElement("software_system", sysKey, "", sys.Name, summarizeC4PersonOrSystem(sys.Location, sys.Description), sysFP)
 		}
 		allRels = append(allRels, sys.Relationships...)
 		for _, cont := range sys.Containers {
@@ -395,7 +396,7 @@ func walkC4ModelJSON(
 				Properties  map[string]string `json:"properties"`
 			}{cont.Name, cont.Description, cont.Technology, cont.ServiceName, cont.Tags, cont.Properties})
 			if onElement != nil {
-				onElement("container", contKey, sysKey, cont.Name, contFP)
+				onElement("container", contKey, sysKey, cont.Name, summarizeC4ContainerOrComponent(cont.Technology, cont.ServiceName, cont.Description), contFP)
 			}
 			allRels = append(allRels, cont.Relationships...)
 			for _, comp := range cont.Components {
@@ -412,7 +413,7 @@ func walkC4ModelJSON(
 					Properties  map[string]string `json:"properties"`
 				}{comp.Name, comp.Description, comp.Technology, comp.Tags, comp.Properties})
 				if onElement != nil {
-					onElement("component", compKey, contKey, comp.Name, compFP)
+					onElement("component", compKey, contKey, comp.Name, summarizeC4ContainerOrComponent(comp.Technology, "", comp.Description), compFP)
 				}
 				allRels = append(allRels, comp.Relationships...)
 			}
@@ -462,8 +463,70 @@ func walkC4ModelJSON(
 			Dispatches:       rel.Dispatches,
 			Processes:        rel.Processes,
 		})
-		onRelationship(edgeKey, rel.ID, srcKey, dstKey, rel.Description, fp)
+		onRelationship(edgeKey, rel.ID, srcKey, dstKey, rel.Description, summarizeC4Relationship(rel), fp)
 	}
+}
+
+// summarizeC4PersonOrSystem formats location and description for a C4 Person or SoftwareSystem.
+func summarizeC4PersonOrSystem(loc mdl.LocationKind, description string) string {
+	var parts []string
+	if loc == mdl.LocationExternal {
+		parts = append(parts, "external")
+	}
+	if desc := strings.TrimSpace(description); desc != "" {
+		parts = append(parts, desc)
+	}
+	return strings.Join(parts, " · ")
+}
+
+// summarizeC4ContainerOrComponent formats technology, bound service, and description.
+func summarizeC4ContainerOrComponent(technology, serviceName, description string) string {
+	var parts []string
+	if tech := strings.TrimSpace(technology); tech != "" {
+		parts = append(parts, tech)
+	}
+	if svc := strings.TrimSpace(serviceName); svc != "" {
+		parts = append(parts, "service "+svc)
+	}
+	if desc := strings.TrimSpace(description); desc != "" {
+		parts = append(parts, desc)
+	}
+	return strings.Join(parts, " · ")
+}
+
+// summarizeC4Relationship formats protocol, calls/Pulse operations, and description.
+func summarizeC4Relationship(rel *mdl.Relationship) string {
+	var parts []string
+	if tr := cmp.Or(strings.TrimSpace(rel.Transport), strings.TrimSpace(rel.Technology)); tr != "" {
+		parts = append(parts, tr)
+	}
+	if len(rel.Calls) > 0 {
+		parts = append(parts, "calls "+strings.Join(rel.Calls, ", "))
+	}
+	for _, pub := range rel.Publishes {
+		if pub != nil && pub.Stream != "" {
+			parts = append(parts, "publishes "+pub.Stream+" ("+strings.Join(pub.Topics, ", ")+")")
+		}
+	}
+	for _, sub := range rel.Subscribes {
+		if sub != nil && sub.Stream != "" {
+			parts = append(parts, "subscribes "+sub.Stream+" ("+strings.Join(sub.Topics, ", ")+")")
+		}
+	}
+	for _, disp := range rel.Dispatches {
+		if disp != nil && disp.Pool != "" {
+			parts = append(parts, "dispatches "+disp.Pool+" ("+strings.Join(disp.Jobs, ", ")+")")
+		}
+	}
+	for _, proc := range rel.Processes {
+		if proc != nil && proc.Pool != "" {
+			parts = append(parts, "processes "+proc.Pool+" ("+strings.Join(proc.Jobs, ", ")+")")
+		}
+	}
+	if desc := strings.TrimSpace(rel.Description); desc != "" {
+		parts = append(parts, desc)
+	}
+	return strings.Join(parts, " · ")
 }
 
 // targetKeyChangedOrRemoved reports whether targetKey was modified or removed

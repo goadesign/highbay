@@ -145,7 +145,7 @@ func TestInitCreatesAProjectWhoseSuitePasses(t *testing.T) {
 			story := evaluated.Stories
 			suite := testwriter.Suite{
 				Module: SuiteDir, Command: designeval.SuiteCommandPackage(name),
-				StudioBuild: true, DesignDeps: evaluated.DesignDeps,
+				DesignDeps: evaluated.DesignDeps,
 			}
 			var stories []string
 			for _, s := range story {

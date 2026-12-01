@@ -9374,6 +9374,16 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		JSONType:    "string",
 		Description: "Display title or summary (baseline title when change is removed, current title otherwise).",
 	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("before")},
+		JSONType:    "string",
+		Description: "Concise plain-English summary or removed Markdown excerpt from the comparison baseline when change is changed or removed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("after")},
+		JSONType:    "string",
+		Description: "Concise plain-English summary or added Markdown excerpt from the target revision when change is changed or added.",
+	},
 }
 var getTestWriterAssignmentPayloadFields = []tools.FieldMetadata{
 	{
@@ -36072,6 +36082,20 @@ func validateGetStudioSnapshotResultStudioChangeItemTransportJSONValue(path stri
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "after":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Concise plain-English summary or added Markdown excerpt from the target revision when change is changed or added.",
+			); err != nil {
+				return err
+			}
+		case "before":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Concise plain-English summary or removed Markdown excerpt from the comparison baseline when change is changed or removed.",
+			); err != nil {
+				return err
+			}
 		case "change":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -36109,6 +36133,8 @@ func validateGetStudioSnapshotResultStudioChangeItemTransportJSONValue(path stri
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"after",
+				"before",
 				"change",
 				"key",
 				"kind",
@@ -40439,6 +40465,8 @@ func decodeStudioChangeItemTransportToStudioChangeItem(v *toolhttp.StudioChangeI
 		ParentKey: v.ParentKey,
 		Change:    *v.Change,
 		Title:     *v.Title,
+		Before:    v.Before,
+		After:     v.After,
 	}
 
 	return res
@@ -40988,6 +41016,8 @@ func encodeStudioChangeItemToStudioChangeItemTransport(v *StudioChangeItem) *too
 		ParentKey: v.ParentKey,
 		Change:    &v.Change,
 		Title:     &v.Title,
+		Before:    v.Before,
+		After:     v.After,
 	}
 
 	return res

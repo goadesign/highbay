@@ -2692,6 +2692,12 @@ type (
 		// Display title or summary (baseline title when change is removed, current
 		// title otherwise).
 		Title *string `json:"title"`
+		// Concise plain-English summary or removed Markdown excerpt from the
+		// comparison baseline when change is changed or removed.
+		Before *string `json:"before,omitempty"`
+		// Concise plain-English summary or added Markdown excerpt from the target
+		// revision when change is changed or added.
+		After *string `json:"after,omitempty"`
 	}
 	// StudioClientPackageItemTransport is the internal JSON transport type for StudioClientPackageItemTransport.
 	// It lives in the toolset-local http package and is used only for JSON

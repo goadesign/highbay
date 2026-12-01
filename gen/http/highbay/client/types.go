@@ -8224,6 +8224,12 @@ type StudioChangeItemResponseBody struct {
 	// Display title or summary (baseline title when change is removed, current
 	// title otherwise).
 	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
+	// Concise plain-English summary or removed Markdown excerpt from the
+	// comparison baseline when change is changed or removed.
+	Before *string `form:"before,omitempty" json:"before,omitempty" xml:"before,omitempty"`
+	// Concise plain-English summary or added Markdown excerpt from the target
+	// revision when change is changed or added.
+	After *string `form:"after,omitempty" json:"after,omitempty" xml:"after,omitempty"`
 }
 
 // CP1AnalysisRequestBody is used to define fields on request body types.
@@ -33505,6 +33511,22 @@ func ValidateStudioChangeItemResponseBody(body *StudioChangeItemResponseBody) (e
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *body.Title, utf8.RuneCountInString(*body.Title), 1, true))
 		}
 	}
+	if body.Before != nil {
+		if utf8.RuneCountInString(*body.Before) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.before", *body.Before, utf8.RuneCountInString(*body.Before), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Before) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.before", *body.Before, utf8.RuneCountInString(*body.Before), 2000, false))
+		}
+	}
+	if body.After != nil {
+		if utf8.RuneCountInString(*body.After) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.after", *body.After, utf8.RuneCountInString(*body.After), 1, true))
+		}
+		if utf8.RuneCountInString(*body.After) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.after", *body.After, utf8.RuneCountInString(*body.After), 2000, false))
+		}
+	}
 	return
 }
 
@@ -33546,6 +33568,22 @@ func validateStudioChangeItemResponseBody(body *StudioChangeItemResponseBody, pa
 	if body.Title != nil {
 		if utf8.RuneCountInString(*body.Title) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".title", *body.Title, utf8.RuneCountInString(*body.Title), 1, true))
+		}
+	}
+	if body.Before != nil {
+		if utf8.RuneCountInString(*body.Before) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".before", *body.Before, utf8.RuneCountInString(*body.Before), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Before) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".before", *body.Before, utf8.RuneCountInString(*body.Before), 2000, false))
+		}
+	}
+	if body.After != nil {
+		if utf8.RuneCountInString(*body.After) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".after", *body.After, utf8.RuneCountInString(*body.After), 1, true))
+		}
+		if utf8.RuneCountInString(*body.After) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".after", *body.After, utf8.RuneCountInString(*body.After), 2000, false))
 		}
 	}
 	return
