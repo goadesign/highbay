@@ -411,7 +411,24 @@
   list-style: none;
 }
 
-.studio-overview-counts,
+/* Flows says when a change leaves the flows as they were. */
+.studio-flows-untouched {
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--surface);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+/* The counts read as what opens the list of changes. */
+.studio-overview-counts {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .studio-overview-within {
   color: var(--muted-foreground);
 }

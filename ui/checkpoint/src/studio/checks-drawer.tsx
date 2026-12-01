@@ -195,7 +195,7 @@ export function ReviewNoteDismissal({
         </span>
       )}
       {!dismissing && onDismiss !== undefined && (
-        <Button ref={opener} variant="ghost" className="studio-check-dismiss" onClick={() => setDismissing(true)}>
+        <Button ref={opener} className="studio-check-dismiss" onClick={() => setDismissing(true)}>
           Dismiss with reason
         </Button>
       )}

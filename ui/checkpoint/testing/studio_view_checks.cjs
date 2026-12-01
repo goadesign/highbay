@@ -56,8 +56,10 @@ function expectedSystem(studio) {
 // closed_by_escape whether Escape on the diagram closed it), and from the
 // first service of the list (list_key and list_title, whether the keyboard
 // moved to the sheet, and whether Escape gave it back to the list).
-// whileSheetOpen runs while the sheet opened from the list is on screen.
-async function systemView(tab, expected, whileSheetOpen) {
+// whileSheetOpen runs while the sheet opened from the list is on screen,
+// and whenFirstDrawn once the view is first drawn, as the user first sees
+// it, before anything is reset or zoomed.
+async function systemView(tab, expected, whileSheetOpen, whenFirstDrawn = async () => {}) {
   const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const saved =
     "window.studioProto.actions.filter((action) => action.startsWith(" + JSON.stringify("layout:" + expected.view + ":{") + ")).length";
@@ -75,6 +77,7 @@ async function systemView(tab, expected, whileSheetOpen) {
   if (expected.nodes > 0) {
     await waitFor(count + " >= " + expected.nodes);
   }
+  await whenFirstDrawn();
   const facts = {
     nodes: await evaluate(tab, count),
     saved_after_reset: 0,
@@ -795,6 +798,7 @@ async function stageChecks(tab, page, fixtureText) {
   // the same dismissal without opening the drawer.
   await fresh(unsettled);
   facts.checks.in_flow = await evaluate(tab, "document.querySelectorAll('.studio-review-notes .studio-check-dismiss').length");
+  facts.checks.status = await evaluate(tab, "(document.querySelector('.studio-status') || { textContent: '' }).textContent");
   facts.checks.handed_in_flow = await dismissIn(".studio-review-notes");
   await fresh(unsettled);
   facts.checks.starts_closed = await evaluate(tab, "document.querySelector('.studio-checks').open === false");
@@ -940,6 +944,7 @@ async function stageChecks(tab, page, fixtureText) {
     }
   };
   const pendingFacts = "(() => ({ badges: document.querySelectorAll('.studio-step-pending').length," +
+    " status: (document.querySelector('.studio-status') || { textContent: '' }).textContent," +
     " confirm: (document.querySelector('.studio-pending-confirm') || { textContent: '' }).textContent," +
     " agreed: window.studioProto.actions.filter((action) => action.startsWith('primary:')).length }))()";
   const twoFlows = fixture("6_ready_to_agree");

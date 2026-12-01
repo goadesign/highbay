@@ -119,6 +119,9 @@ type studioFrameStage struct {
 		// back to the button that opened it.
 		ReasonHasKeyboard  bool `json:"reason_has_keyboard"`
 		EscapeKeyboardBack bool `json:"escape_keyboard_back"`
+		// Status is what the bar said while only review notes awaited the
+		// user.
+		Status string `json:"status"`
 	} `json:"checks"`
 	// Pending reports what the Studio showed after changes asked on steps:
 	// after a question (AfterQuestion), after a reworded step and pressing
@@ -267,6 +270,12 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	// Each note above the flows, where Decisions left leads, offers the same
 	// dismissal without opening the drawer.
 	assert.Equal(t, stage.Checks.ExpectedAwaiting, stage.Checks.InFlow, "review notes above the flows that can be dismissed")
+	notes := "review notes"
+	if stage.Checks.ExpectedAwaiting == 1 {
+		notes = "review note"
+	}
+	assert.Equal(t, fmt.Sprintf("%d %s to settle →", stage.Checks.ExpectedAwaiting, notes), stage.Checks.Status,
+		"the bar's status while only review notes await the user")
 	assert.Equal(t, stage.Checks.ExpectedHanded, stage.Checks.HandedInFlow, "dismissals handed from the flows")
 	assert.True(t, stage.Checks.ReasonHasKeyboard, "opening the reason to dismiss a note does not move the keyboard to it")
 	assert.True(t, stage.Checks.EscapeKeyboardBack, "Escape does not give the keyboard back to Dismiss with reason")
@@ -278,6 +287,8 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	assert.Empty(t, pending.AfterQuestion.Confirm, "a question about a step asks to confirm agreeing")
 	assert.Equal(t, 1, pending.AfterQuestion.Agreed, "agreeing after a question did not go ahead")
 	assert.Contains(t, pending.OtherFlow.Confirm, "You asked the Architect to change 1 step", "on another flow")
+	assert.Equal(t, "Waiting for the Architect (1 step)", pending.OtherFlow.Status, "the bar's status while a change is pending")
+	assert.Equal(t, "✓ Ready", pending.Revised.Status, "the bar's status once the design shows the change")
 	assert.Zero(t, pending.OtherFlow.Agreed, "agreeing went ahead before the user confirmed")
 	assert.True(t, pending.WaitKeyboardBack, "Wait for the Architect does not give the keyboard back to the bar's button")
 	assert.Equal(t, 1, pending.BackOnFlow.Badges, "the step no longer awaits the Architect after switching flows")
@@ -312,11 +323,13 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 }
 
 // studioFramePending is what the Studio showed about changes asked on
-// steps: how many steps said they await the Architect, the words of the
+// steps: how many steps said they await the Architect, what the bar's
+// status said, the words of the
 // confirmation under the bar ("" when none), and how many times agreeing
 // was handed to the page so far.
 type studioFramePending struct {
 	Badges  int    `json:"badges"`
+	Status  string `json:"status"`
 	Confirm string `json:"confirm"`
 	Agreed  int    `json:"agreed"`
 }

@@ -816,14 +816,23 @@ async function main() {
         // the view around it is checked at one wide and one narrow window.
         if (drawn.lifecycle !== "welcome" && (width === 1440 || width === 375)) {
           observed.expected_system = expectedSystem(JSON.parse(text).studio);
-          observed.system = await systemView(tab, observed.expected_system, async () => {
-            if (input.capture_directory) {
-              await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_sheet.png"));
+          observed.system = await systemView(
+            tab,
+            observed.expected_system,
+            async () => {
+              if (input.capture_directory) {
+                await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_sheet.png"));
+              }
+            },
+            // The view as the user first sees it, before the checks reset
+            // or zoom it.
+            async () => {
+              if (input.capture_directory) {
+                await new Promise((resolve) => setTimeout(resolve, 250));
+                await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_system.png"));
+              }
             }
-          });
-          if (input.capture_directory) {
-            await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_system.png"));
-          }
+          );
           observed.errors = await evaluate(tab, "window.studioProto.errors.slice()");
           await navigate(tab, page);
           await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");

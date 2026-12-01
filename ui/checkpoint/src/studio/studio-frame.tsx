@@ -34,6 +34,7 @@ import { splitCollapsesRail, stageLayout } from "./stage-layout";
 import {
   type BuildRequest,
   type PrimaryAction,
+  type Status,
   type StudioSubject,
   draftProgress,
   lifecycle,
@@ -434,6 +435,15 @@ export function StudioFrame({
     }
   }, [confirming, confirmShown]);
 
+  // shownStatus is what the bar says: while the design does not show a
+  // change the user asked for, it says so in place of a status that invites
+  // agreeing or landing (the button still asks to confirm).
+  const shownStatus: Status =
+    pending.length > 0 &&
+    (current.kind === "ready" || current.kind === "skeptic_reviewing" || current.kind === "verified" || current.kind === "approved")
+      ? { kind: "asked", steps: pending.length }
+      : current;
+
   // pressBar runs what the bar's button does. While a change the user asked
   // for is not in the design yet, agreeing or landing first asks the user to
   // confirm, under the bar: the server's verdict does not know of the
@@ -635,7 +645,7 @@ export function StudioFrame({
           </div>
         )}
         <div className="studio-bar-end">
-          <StatusText id={statusId} current={current} onShowDecisions={showDecisions} />
+          <StatusText id={statusId} current={shownStatus} onShowDecisions={showDecisions} />
           <PrimaryButton action={action} current={current} describedBy={statusId} busy={pressing.has(subjectId)} onPress={pressable(action) ? pressBar : undefined} />
           {/* A maximized rail shows the team whatever the pill says; the
               conversation's own control gives the stage back. */}
@@ -706,7 +716,11 @@ export function StudioFrame({
             </div>
           )}
           {!welcome && (
-            <ChangeOverview key={subjectId + "/" + (subject.studio.request_revision ?? "")} subject={subject} />
+            <ChangeOverview
+              key={subjectId + "/" + (subject.studio.request_revision ?? "")}
+              subject={subject}
+              onAskArchitect={onAskArchitect}
+            />
           )}
           {refused !== null && refused.subjectId === subjectId && (
             <p className="studio-change-error studio-bar-refused" role="alert">

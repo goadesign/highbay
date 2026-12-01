@@ -112,6 +112,7 @@ export function ViewPane({
           onDismissFinding={onDismissFinding}
           asked={asked}
           onAsked={onAsked}
+          onGo={onGo}
         />
       )}
       {view === "system" && (

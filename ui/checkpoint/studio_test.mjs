@@ -31,7 +31,7 @@ test("the bar says where each lifecycle fixture stands", () => {
       // The flows exist and a question is open; the services are not drafted.
       name: "2_first_frame_story",
       lifecycle: "first_frame",
-      status: { kind: "decisions", left: 1 },
+      status: { kind: "decisions", left: 1, notes: 0 },
       primary: { kind: "agree_and_build", enabled: false },
       badge: "Proposal",
     },
@@ -47,7 +47,7 @@ test("the bar says where each lifecycle fixture stands", () => {
       // One decision, which also settles the review note that asked for it.
       name: "4_open_decisions_skeptic",
       lifecycle: "open_decisions",
-      status: { kind: "decisions", left: 1 },
+      status: { kind: "decisions", left: 1, notes: 0 },
       primary: { kind: "agree_and_build", enabled: false },
       badge: "Proposal",
     },
@@ -131,7 +131,7 @@ test("the bar counts the decisions the server says await the user, not the answe
   // on screen says.
   const subject = verdict(fixture("6_ready_to_agree"), "blocked", ["decision", "rollback_gate"]);
   assert.deepEqual(model.openDecisions(subject.studio).map((decision) => decision.key), ["rollback_gate"]);
-  assert.deepEqual(model.status(subject), { kind: "decisions", left: 1 });
+  assert.deepEqual(model.status(subject), { kind: "decisions", left: 1, notes: 0 });
   assert.equal(model.lifecycle(subject), "open_decisions");
   assert.deepEqual(model.primaryAction(subject), { kind: "agree_and_build", enabled: false });
 
@@ -149,14 +149,14 @@ test("a review note the server counts awaits the user once, with the decision th
   // note shows with its decision and is counted once.
   const linked = fixture("4_open_decisions_skeptic");
   assert.deepEqual(model.unsettledReviewNotes(linked.studio), []);
-  assert.deepEqual(model.status(linked), { kind: "decisions", left: 1 });
+  assert.deepEqual(model.status(linked), { kind: "decisions", left: 1, notes: 0 });
 
   // A note no open decision settles awaits the user by itself.
   const alone = fixture("6_ready_to_agree");
   const note = alone.studio.skeptic_findings.find((finding) => finding.status === "needs_decision");
   verdict(alone, "blocked", ["review_note", note.id]);
   assert.deepEqual(model.unsettledReviewNotes(alone.studio).map((finding) => finding.id), [note.id]);
-  assert.deepEqual(model.status(alone), { kind: "decisions", left: 1 });
+  assert.deepEqual(model.status(alone), { kind: "decisions", left: 1, notes: 1 });
   assert.deepEqual(model.primaryAction(alone), { kind: "agree_and_build", enabled: false });
 });
 

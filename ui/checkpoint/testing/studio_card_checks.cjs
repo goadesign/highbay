@@ -82,6 +82,13 @@ async function cardChecks(tab, page, fixtureText) {
   await evaluate(tab, "document.querySelector('.studio-primary').click()");
   await settle();
   facts.asked.handed = await evaluate(tab, "window.studioProto.actions.slice()");
+  // The overview hands the questions to the Architect in one press.
+  facts.asked.ask_offered = (await count(".studio-overview-ask")) === 1;
+  if (facts.asked.ask_offered) {
+    await evaluate(tab, "document.querySelector('.studio-overview-ask').click()");
+    await settle();
+  }
+  facts.asked.asked = await evaluate(tab, "window.studioProto.actions.filter((action) => action.startsWith('architect:'))");
   await collect();
 
   // A revision with such a question, proposed while the change is built and
@@ -128,14 +135,36 @@ async function cardChecks(tab, page, fixtureText) {
   day2.studio.changes.push({ kind: "container", key: day2.studio.service_contracts[0].container_key || day2.studio.service_contracts[0].service_key, change: "changed", title: "Incident Intake" });
   await fresh(day2);
   facts.day2.summary = await text(".studio-change-overview summary");
-  await evaluate(tab, "document.querySelector('.studio-change-overview summary').click()");
-  await settle();
+  facts.day2.open_at_first = await isOpen();
+  if (!facts.day2.open_at_first) {
+    await evaluate(tab, "document.querySelector('.studio-change-overview summary').click()");
+    await settle();
+  }
   facts.day2.compared_with = await evaluate(
     tab,
     "[...document.querySelectorAll('.studio-overview-note')].map((note) => note.textContent).find((said) => said.startsWith('Compared with')) || ''"
   );
   facts.day2.lines = await count(".studio-overview-changes li");
   facts.day2.flow_mark = await text(".studio-flow-title [data-mark=\"change\"]");
+  // A change that leaves the flows as they were says so on Flows and shows
+  // its first changed element on the diagram, with its sheet.
+  facts.day2.untouched = (await count(".studio-flows-untouched")) === 1;
+  if ((await count(".studio-flows-show-change")) === 1) {
+    await evaluate(tab, "document.querySelector('.studio-flows-show-change').click()");
+    const shown = Date.now() + 5000;
+    while (Date.now() < shown && (await count(".studio-contract-sheet")) === 0) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    await settle();
+  }
+  facts.day2.shown_key = await evaluate(tab, "(document.querySelector('.studio-contract-sheet') || { dataset: {} }).dataset.selectedKey || ''");
+  // The Design Doc's picker marks each document the change changes.
+  await evaluate(tab, "document.getElementById('studio-tab-doc').click()");
+  await settle();
+  facts.day2.doc_options = await evaluate(
+    tab,
+    "[...document.querySelectorAll('.studio-doc-picker option')].filter((option) => / · (Added|Changed|Removed)$/.test(option.textContent)).map((option) => option.value)"
+  );
   await evaluate(tab, "document.getElementById('studio-tab-system').click()");
   const deadline = Date.now() + 5000;
   while (Date.now() < deadline && (await count("svg g.node")) === 0) {
@@ -159,6 +188,13 @@ async function cardChecks(tab, page, fixtureText) {
     lines: day2.studio.changes.length,
     base: day2.studio.base_commit.slice(0, 7),
     counts: counted,
+    doc_options: day2.studio.changes.filter((item) => item.kind === "doc").map((item) => item.key),
+    untouched: !day2.studio.changes.some((item) => ["area", "flow", "step", "branch", "decision"].includes(item.kind)),
+    shown_key: (
+      day2.studio.changes.find(
+        (item) => ["person", "software_system", "container", "component", "relationship"].includes(item.kind) && item.change !== "removed"
+      ) || { key: "" }
+    ).key,
     flow_mark: flowChange === undefined ? "" : flowChange.change.charAt(0).toUpperCase() + flowChange.change.slice(1),
   };
   await fresh(ready);

@@ -79,7 +79,7 @@ export function StatusText({ id, current, onShowDecisions }: { id: string; curre
         data-status="decisions"
         onClick={onShowDecisions}
       >
-        {plural(current.left, "Decision", "Decisions")} left <span aria-hidden="true">→</span>
+        {decisionsLabel(current)} <span aria-hidden="true">→</span>
       </button>
     );
   }
@@ -89,6 +89,18 @@ export function StatusText({ id, current, onShowDecisions }: { id: string; curre
       {label}
     </span>
   );
+}
+
+// decisionsLabel words what awaits the user's decision: decisions, review
+// notes, or both.
+function decisionsLabel(current: Extract<Status, { kind: "decisions" }>): string {
+  if (current.notes === 0) {
+    return plural(current.left, "Decision", "Decisions") + " left";
+  }
+  if (current.notes === current.left) {
+    return plural(current.notes, "review note", "review notes") + " to settle";
+  }
+  return current.left + " left to decide";
 }
 
 // statusLabel words a status that is not a count of decisions.
@@ -107,7 +119,7 @@ function statusLabel(current: Exclude<Status, { kind: "none" } | { kind: "decisi
     case "drafting_services":
       return "Drafting services…";
     case "writing_specs":
-      return "Writing service specifications (" + current.done + "/" + current.total + ")…";
+      return "Writing specs (" + current.done + "/" + current.total + ")…";
     case "issues":
       return current.architectWorking
         ? "Architect is fixing " + plural(current.count, "issue", "issues") + "…"
@@ -125,7 +137,7 @@ function statusLabel(current: Exclude<Status, { kind: "none" } | { kind: "decisi
     case "building":
       return current.progress === undefined
         ? "Building…"
-        : "Building · " + current.progress.checked + " of " + plural(current.progress.total, "service", "services") + " checked…";
+        : "Building · " + current.progress.checked + " of " + current.progress.total + " checked…";
     case "dropped":
       return "Build dropped";
     case "verified":
@@ -134,6 +146,8 @@ function statusLabel(current: Exclude<Status, { kind: "none" } | { kind: "decisi
       return "✓ Approved · not merged yet";
     case "merged":
       return "✓ Merged";
+    case "asked":
+      return "Waiting for the Architect (" + plural(current.steps, "step", "steps") + ")";
   }
 }
 
@@ -165,7 +179,7 @@ function waitingReason(current: Status): string {
       return (
         "The change still has " +
         plural(current.count, "question", "questions") +
-        " the Studio cannot answer. Ask the Architect, in the conversation, to turn them into Decisions you can answer here."
+        " to turn into Decisions. Ask the Architect, from the overview below or in the conversation, to turn them into Decisions you can answer here."
       );
     case "drafting_services":
       return "The services are still being drafted.";

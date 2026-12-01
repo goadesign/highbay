@@ -40,6 +40,10 @@ type studioFrameCard struct {
 		Disabled    string   `json:"disabled"`
 		Reason      string   `json:"reason"`
 		Handed      []string `json:"handed"`
+		// AskOffered is whether the overview offered to hand the questions
+		// to the Architect, Asked what pressing it handed the page.
+		AskOffered bool     `json:"ask_offered"`
+		Asked      []string `json:"asked"`
 	} `json:"asked"`
 	Proposal struct {
 		AdoptDisabled string `json:"adopt_disabled"`
@@ -59,17 +63,24 @@ type studioFrameCard struct {
 	// the mark on the flow's title and the marks the diagram draws; and the
 	// summary of a change compared with nothing (FirstSummary).
 	Day2 struct {
-		Summary      string `json:"summary"`
-		ComparedWith string `json:"compared_with"`
-		Lines        int    `json:"lines"`
-		FlowMark     string `json:"flow_mark"`
-		DiagramMarks int    `json:"diagram_marks"`
-		FirstSummary string `json:"first_summary"`
+		Summary      string   `json:"summary"`
+		OpenAtFirst  bool     `json:"open_at_first"`
+		ComparedWith string   `json:"compared_with"`
+		Lines        int      `json:"lines"`
+		FlowMark     string   `json:"flow_mark"`
+		DocOptions   []string `json:"doc_options"`
+		Untouched    bool     `json:"untouched"`
+		ShownKey     string   `json:"shown_key"`
+		DiagramMarks int      `json:"diagram_marks"`
+		FirstSummary string   `json:"first_summary"`
 		Expected     struct {
-			Lines    int    `json:"lines"`
-			Base     string `json:"base"`
-			Counts   string `json:"counts"`
-			FlowMark string `json:"flow_mark"`
+			Lines      int      `json:"lines"`
+			Base       string   `json:"base"`
+			Counts     string   `json:"counts"`
+			FlowMark   string   `json:"flow_mark"`
+			DocOptions []string `json:"doc_options"`
+			Untouched  bool     `json:"untouched"`
+			ShownKey   string   `json:"shown_key"`
 		} `json:"expected"`
 	} `json:"day2"`
 	// Errors lists what failed on the page meanwhile.
@@ -97,8 +108,13 @@ func checkStudioFrameCard(t *testing.T, c studioFrameCard) {
 	assert.Equal(t, 1, c.Asked.Questions)
 	assert.Equal(t, "1 question to turn into Decisions", c.Asked.Status)
 	assert.Equal(t, "true", c.Asked.Disabled)
-	assert.Contains(t, c.Asked.Reason, "1 question the Studio cannot answer")
+	assert.Contains(t, c.Asked.Reason, "1 question to turn into Decisions")
 	assert.Empty(t, c.Asked.Handed, "a waiting button hands nothing")
+	assert.True(t, c.Asked.AskOffered, "the overview does not offer to ask the Architect")
+	if assert.Len(t, c.Asked.Asked, 1, "requests handed to the Architect") {
+		assert.Contains(t, c.Asked.Asked[0], "Page the on-call lead?", "the request names the question")
+		assert.Contains(t, c.Asked.Asked[0], `"change_id":"`, "the request names the change")
+	}
 
 	assert.Equal(t, "true", c.Proposal.AdoptDisabled)
 	assert.Contains(t, c.Proposal.Wait, "1 question into Decisions you can answer here")
@@ -114,9 +130,15 @@ func checkStudioFrameCard(t *testing.T, c studioFrameCard) {
 	// diagram; a change compared with nothing says no count.
 	require.NotEmpty(t, c.Day2.Expected.Counts, "the day-2 fixture changes nothing")
 	assert.Contains(t, c.Day2.Summary, " · "+c.Day2.Expected.Counts, "the overview's summary line")
+	assert.False(t, c.Day2.OpenAtFirst, "the overview opens by itself and takes the views' room")
 	assert.Equal(t, "Compared with commit "+c.Day2.Expected.Base+".", c.Day2.ComparedWith)
 	assert.Equal(t, c.Day2.Expected.Lines, c.Day2.Lines, "changes listed")
 	assert.Equal(t, c.Day2.Expected.FlowMark, c.Day2.FlowMark, "the flow's mark")
+	assert.NotEmpty(t, c.Day2.Expected.DocOptions, "the day-2 fixture changes no document")
+	assert.ElementsMatch(t, c.Day2.Expected.DocOptions, c.Day2.DocOptions, "documents marked in the Design Doc's picker")
+	require.True(t, c.Day2.Expected.Untouched, "the day-2 fixture changes its flows")
+	assert.True(t, c.Day2.Untouched, "Flows does not say the change leaves the flows as they were")
+	assert.Equal(t, c.Day2.Expected.ShownKey, c.Day2.ShownKey, "what Show what changed on the diagram selects")
 	assert.Positive(t, c.Day2.DiagramMarks, "marks the diagram draws")
 	assert.NotContains(t, c.Day2.FirstSummary, "·", "a change compared with nothing counts changes")
 }

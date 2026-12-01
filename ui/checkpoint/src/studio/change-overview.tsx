@@ -7,7 +7,9 @@
 // of the earlier card format, which the Studio does not answer.
 
 import React, { useState } from "react";
-import { Badge } from "../components/shadcn";
+import type { RefineChangeContext } from "../types";
+import { Badge, Button } from "../components/shadcn";
+import { architectRequest } from "./build-notices";
 import { MARK_TONES, MARK_WORDS, changeCountWords, changeCounts, changeLines, comparedWithWords } from "./change-marks";
 import { type StudioSubject, agreed, cardRevision } from "./studio-model";
 import { plural } from "./words";
@@ -15,13 +17,24 @@ import { plural } from "./words";
 // ChangeOverview renders the overview of the change on screen, or nothing
 // for the design in the repository. It starts open while questions of the
 // earlier card format keep the change from being agreed, so the reason is
-// in view.
-export function ChangeOverview({ subject }: { subject: StudioSubject }) {
+// in view. The counts on its line, drawn as a link, open the list of what
+// the change changes; it stays closed so that the views keep their room.
+export function ChangeOverview({
+  subject,
+  onAskArchitect,
+}: {
+  subject: StudioSubject;
+  // onAskArchitect hands the Architect a request about the change; without
+  // it the overview does not offer to ask.
+  onAskArchitect?: (text: string, context: RefineChangeContext) => Promise<void> | void;
+}) {
   const card = cardRevision(subject);
   // The card keeps the questions of an agreed revision for the record; only
   // a revision not agreed yet still has them to settle.
   const questions = agreed(subject) ? [] : (card?.ambiguities ?? []);
   const [open, setOpen] = useState(questions.length > 0);
+  // asked is where handing the questions to the Architect stands.
+  const [asked, setAsked] = useState<{ state: "sending" | "sent" } | { state: "failed"; why: string } | undefined>(undefined);
   if (card === undefined) {
     return null;
   }
@@ -99,12 +112,45 @@ export function ChangeOverview({ subject }: { subject: StudioSubject }) {
         )}
         {questions.length > 0 && (
           <>
-            <dt>{plural(questions.length, "Question", "Questions")} the Studio cannot answer</dt>
+            <dt>{plural(questions.length, "Question", "Questions")} to turn into Decisions</dt>
             <dd>
               <p className="studio-overview-note">
-                Ask the Architect, in the conversation, to turn {questions.length === 1 ? "it" : "them"} into Decisions
-                you can answer here. The change cannot be agreed while {questions.length === 1 ? "it remains" : "they remain"}.
+                You answer Decisions here; the Architect turns {questions.length === 1 ? "this question" : "these questions"}{" "}
+                into Decisions. The change cannot be agreed until then.
               </p>
+              {onAskArchitect !== undefined && asked?.state !== "sent" && (
+                <Button
+                  className="studio-overview-ask"
+                  aria-disabled={asked?.state === "sending"}
+                  onClick={() => {
+                    const request = architectRequest(
+                      subject,
+                      "Please turn the questions of this change into Decisions of the design: " +
+                        questions.map((question) => question.question).join(" ")
+                    );
+                    if (request === undefined || asked?.state === "sending") {
+                      return;
+                    }
+                    setAsked({ state: "sending" });
+                    void (async () => {
+                      try {
+                        await onAskArchitect(request.text, request.context);
+                        setAsked({ state: "sent" });
+                      } catch (problem) {
+                        setAsked({ state: "failed", why: problem instanceof Error ? problem.message : String(problem) });
+                      }
+                    })();
+                  }}
+                >
+                  Ask the Architect to turn {questions.length === 1 ? "it" : "them"} into Decisions
+                </Button>
+              )}
+              {asked?.state === "sent" && <p className="studio-overview-note">Sent to the Architect.</p>}
+              {asked?.state === "failed" && (
+                <p className="studio-change-error" role="alert">
+                  That did not go through: {asked.why}
+                </p>
+              )}
               <ul className="studio-overview-questions">
                 {questions.map((question) => (
                   <li key={question.id}>{question.question}</li>

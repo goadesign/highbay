@@ -129,6 +129,22 @@ export function diagramMarks(studio: StudioSnapshotResult): Record<string, DiffM
   return Object.fromEntries(studio.changes.filter((item) => DIAGRAM_KINDS.has(item.kind)).map((item) => [item.key, item.change]));
 }
 
+// FLOW_KINDS are the kinds the Flows view draws: a change to one of them
+// shows on the flows.
+const FLOW_KINDS: ReadonlySet<ChangeKind> = new Set(["area", "flow", "step", "branch", "decision"]);
+
+// flowsUntouched reports whether the subject changes items of the system
+// but none the Flows view draws, so that the flows look as they were.
+export function flowsUntouched(studio: StudioSnapshotResult): boolean {
+  return compared(studio) && studio.changes.length > 0 && !studio.changes.some((item) => FLOW_KINDS.has(item.kind));
+}
+
+// firstDiagramChange returns the key of the first element or relationship
+// of the diagram the subject changes, or undefined when it changes none.
+export function firstDiagramChange(studio: StudioSnapshotResult): string | undefined {
+  return studio.changes.find((item) => DIAGRAM_KINDS.has(item.kind) && item.change !== "removed")?.key;
+}
+
 // MARK_WORDS names a change on a badge.
 export const MARK_WORDS: Readonly<Record<StudioChangeItem["change"], string>> = {
   added: "Added",

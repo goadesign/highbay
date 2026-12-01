@@ -32,7 +32,8 @@ import type {
 } from "../types";
 import { Badge, Button } from "../components/shadcn";
 import { type CardBox, type FlowLayout, GUTTER, edgePath, layoutFlow } from "../layout/flows-layout";
-import { MARK_TONES, MARK_WORDS, markOf } from "./change-marks";
+import { MARK_TONES, MARK_WORDS, firstDiagramChange, flowsUntouched, markOf } from "./change-marks";
+import type { StudioPlace } from "./doc-refs";
 import { ReviewNoteDismissal } from "./checks-drawer";
 import { DecisionPanel } from "./decision-panel";
 import type { StudioGesture } from "./gestures";
@@ -97,6 +98,10 @@ export interface FlowsViewProps {
   // a change of flow and so that the bar knows of them.
   asked: AskedSteps;
   onAsked: (key: string, entry: AskedStep | null) => void;
+  // onGo shows a place in another view; the notice of a change that leaves
+  // the flows as they were uses it to show what the change changes on the
+  // diagram. Without it the notice offers nothing to press.
+  onGo?: (place: StudioPlace) => void;
 }
 
 // AskedStep is a change the user asked for on a step: the flow it is in,
@@ -147,6 +152,7 @@ export function FlowsView({
   onDismissFinding,
   asked,
   onAsked,
+  onGo,
 }: FlowsViewProps) {
   const viewRef = useRef<HTMLDivElement>(null);
   const width = useElementWidth(viewRef);
@@ -159,8 +165,21 @@ export function FlowsView({
       </p>
     );
   }
+  const untouched = flowsUntouched(studio);
+  const changedElement = firstDiagramChange(studio);
   return (
     <div className="studio-flows" ref={viewRef}>
+      {untouched && (
+        <p className="studio-flows-untouched" role="note">
+          This change leaves the flows as they were; what it changes is listed under This change above
+          {changedElement !== undefined && " and marked on the diagram"}.{" "}
+          {changedElement !== undefined && onGo !== undefined && (
+            <Button className="studio-flows-show-change" onClick={() => onGo({ view: "system", selectedKey: changedElement })}>
+              Show what changed on the diagram
+            </Button>
+          )}
+        </p>
+      )}
       {notes.length > 0 && (
         <section className="studio-review-notes" aria-label="Review notes that need your decision">
           {notes.map((note) => (

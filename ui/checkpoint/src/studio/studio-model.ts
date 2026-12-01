@@ -109,7 +109,14 @@ export type Status =
   | { readonly kind: "errors"; readonly errors: number; readonly architectWorking: boolean }
   | { readonly kind: "not_evaluated" }
   | { readonly kind: "updating" }
-  | { readonly kind: "decisions"; readonly left: number }
+  // What awaits the user's decision: left counts the open decisions and the
+  // review notes no open decision settles, notes the review notes among them.
+  | { readonly kind: "decisions"; readonly left: number; readonly notes: number }
+  // The user asked the Architect to change steps (steps counts them) that
+  // the design on screen does not show yet. status never returns it: the
+  // frame, which keeps those requests, says it in place of a status that
+  // would invite agreeing or landing.
+  | { readonly kind: "asked"; readonly steps: number }
   // The revision on screen still carries questions of the earlier Change
   // Card format, which the Studio does not answer: the Architect turns them
   // into decisions of the design.
@@ -315,7 +322,7 @@ export function status(subject: StudioSubject): Status {
   }
   const left = decisionsLeft(studio);
   if (left > 0) {
-    return { kind: "decisions", left };
+    return { kind: "decisions", left, notes: unsettledReviewNotes(studio).length };
   }
   const questions = cardRevision(subject)?.ambiguities?.length ?? 0;
   if (questions > 0) {

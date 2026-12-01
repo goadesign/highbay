@@ -152,7 +152,7 @@ until a verification checks it. With a change open, its parts are:
     **Split**, which shows Flows and System (C4) together;
   - one status line, for example **2 Decisions left →**,
     **Skeptic reviewing…**, **✓ Ready**, **Queued · #1**,
-    **Building · 1 of 3 services checked…** or **✓ Verified**;
+    **Building · 1 of 3 checked…** or **✓ Verified**;
   - one primary button, described in the table below;
   - **Team (N)**, which shows or hides the Team rail, and **⋯**, with
     **Choose agent / model…** and **Support info…**.
@@ -237,7 +237,7 @@ The **Checks** drawer words each kind of finding:
 
 The Studio shows the design as it fills in. Flows appear first, while the
 status line says **Drafting services…**; the services and the diagram follow,
-then **Writing service specifications (2/3)…** until every service has its
+then **Writing specs (2/3)…** until every service has its
 specification. When the newest draft does not evaluate, the stage says
 **You are looking at the previous design.** with the errors, and the status
 line says **Architect is fixing 1 error…** while the Architect works.
@@ -286,7 +286,11 @@ moving the keyboard to it, previews its change on the System (C4) diagram;
 answer in your words.
 
 While Decisions await you, the status line says so, for example
-**2 Decisions left →**; pressing it takes you to the first one. When you
+**2 Decisions left →**; pressing it takes you to the first one. When only
+review notes wait, it says **1 review note to settle →**, and with both,
+**3 left to decide →**. While a change you asked for on a step is not in the
+design yet, a status that would invite you to agree or merge reads
+**Waiting for the Architect (1 step)** instead. When you
 press **Answer**, the page sends your answer with the revision you saw
 (`answer_decision`):
 

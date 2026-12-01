@@ -8,7 +8,9 @@
 
 import React, { useId, useMemo } from "react";
 import type { StudioDesignDocRefItem, StudioSnapshotResult } from "../types";
+import { Badge } from "../components/shadcn";
 import { renderMessageMarkdown } from "../components/conversation";
+import { MARK_TONES, MARK_WORDS, markOf } from "./change-marks";
 import { type DocEntry, type StudioPlace, REF_KIND_LABELS, defaultDoc, docEntries, docParts, resolveRef } from "./doc-refs";
 
 // GROUP_TITLES names the parts of the picker, in order.
@@ -48,6 +50,9 @@ export function DesignDocView({ studio, path, onChoosePath, onGo }: DesignDocVie
   const docs = studio.design_docs;
   const markdown = docs.markdown_files[open];
   const refs = docs.refs.filter((ref) => ref.file === open);
+  // docMark is what the change on screen does to a document, if anything.
+  const docMark = (file: string) => markOf(studio, "doc", file);
+  const openMark = open === undefined ? undefined : docMark(open);
   return (
     <div className="studio-doc-view">
       <div className="studio-doc-bar">
@@ -62,17 +67,26 @@ export function DesignDocView({ studio, path, onChoosePath, onGo }: DesignDocVie
             const listed = entries.filter((entry) => entry.group === group);
             return listed.length === 0 ? null : (
               <optgroup key={group} label={title}>
-                {listed.map((entry) => (
-                  <option key={entry.path} value={entry.path} disabled={entry.pending}>
-                    {entry.pending ? entry.title + " (being written)" : entry.title}
-                  </option>
-                ))}
+                {listed.map((entry) => {
+                  const mark = docMark(entry.path);
+                  return (
+                    <option key={entry.path} value={entry.path} disabled={entry.pending}>
+                      {(entry.pending ? entry.title + " (being written)" : entry.title) +
+                        (mark === undefined ? "" : " · " + MARK_WORDS[mark])}
+                    </option>
+                  );
+                })}
               </optgroup>
             );
           })}
         </select>
         {/* A source file is listed by its path already. */}
         {markdown !== undefined && <code className="studio-doc-path">{open}</code>}
+        {openMark !== undefined && (
+          <Badge variant={MARK_TONES[openMark]} data-mark="change" title="What this change does to the document.">
+            {MARK_WORDS[openMark]}
+          </Badge>
+        )}
       </div>
       {markdown !== undefined ? (
         <article className="studio-doc-page" data-doc-path={open}>
