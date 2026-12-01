@@ -572,9 +572,9 @@ Approval hashes those binaries again in `<release_dir>/<candidate_commit>/`,
 through one folder handle. A missing, non-regular or escaping file, or one
 that differs from the binary the run verified, prevents approval; the
 refusal names no folder path and ends with the step "publish the binaries
-the run built, whose folder the run's Proof view shows, into the release
-folder that the promotion settings name, in a folder named after the commit,
-or remove the promotion settings". The Studio's **Verification evidence**
+the run built, whose folder the run's Verification evidence shows, into the
+release folder that the promotion settings name, in a folder named after the
+commit, or remove the promotion settings". The Studio's **Verification evidence**
 shows the selected run's folder of built binaries under `Binaries`. Without
 promotion settings, an approval
 records no release binaries. A stored file the server cannot accept, such
@@ -1222,9 +1222,9 @@ approval and this `reason`: "Saved approval for candidate
 commit <commit> could not be verified because the release binaries could not
 be read. Publish the binaries the run built into the release folder that the
 promotion settings name, in a folder named after the commit, and press Check
-current approval; or remove the promotion settings with highbay promotion
-remove and restart Highbay; or press Approve this result on a newly verified
-run." The read records why on its `controlplane.check_approval` span: the
+again in Verification evidence; or remove the promotion settings with highbay
+promotion remove and restart Highbay; or press Approve & Merge on a newly
+verified run." The read records why on its `controlplane.check_approval` span: the
 event `approval.hidden_tests_changed` when the tests changed, and the error
 when the release binaries cannot be read.
 
@@ -1639,7 +1639,7 @@ user commits the file.
 
 `POST /workspace/story/refresh`. **Input:** none. **Output:**
 `StoryRefreshResult` (`op_id`, `state`, `snapshot_digest`, `draft_folder`,
-`stories`, `diagnostic`, `message`).
+`stories`, `eval_outcome`, `diagnostics`, `diagnostic`, `message`).
 
 Reads the Architect's draft Go module in `.highbay-draft`, computes its
 `snapshot_digest`, and starts, or reuses, an evaluation of its design. It
@@ -1663,8 +1663,10 @@ kept in memory only: refreshing unchanged files returns it, and refreshing
 changed files, or after a failure, replaces it. An evaluation has 5 minutes
 and survives the caller disconnecting. A design that does not use the Story
 language succeeds with `stories: []`. A system's evaluation that succeeds with
-diagnostics reports `state: succeeded` here; read its outcome and diagnostics
-with [`get_studio_snapshot`](#get_studio_snapshot) once a card holds it.
+diagnostics reports `state: succeeded` with `eval_outcome:
+succeeded_with_diagnostics` and the structured `diagnostics` (described under
+[design evaluation](#design-evaluation)), so the Architect sees them before it
+proposes or revises the change; `diagnostics` is empty when there are none.
 
 | Refusal | When |
 | --- | --- |
@@ -2212,7 +2214,7 @@ building continues if the caller disconnects.
 | `no_build` (`409`), `tests_not_accepted` (`409`) | Without stored settings, the current revision has no build or its tests are not accepted. The message names who acts; the Builder waits for that step before verifying or starting again. |
 | `no_test_layout` (`409`) | The required starter test layout is missing; follow the same layout step as verification. |
 | `live_target_failed` (`422`) | Building or starting failed. For written tests, fix the candidate's startup or tell the user so the Tester can correct and report its acceptance package. If the earlier target's processes could not be confirmed stopped, stop and start Highbay before another start. |
-| `live_target_unavailable` (`501`) | The server is stopping, or a written-tests project has no model choice. The message names whether to start Highbay again or have the user choose a model (`Ask the user to choose a model under Live target on the views page, then call start_live_target again.`). |
+| `live_target_unavailable` (`501`) | The server is stopping, or a written-tests project has no model choice. The message names whether to start Highbay again or have the user choose a model (`No model is chosen for a written-tests live target. Ask the user to choose a model under Model in Try it live on the views page, then call start_live_target again.`). |
 
 #### `stop_live_target`
 
@@ -2543,7 +2545,7 @@ for the separate merge.
 | `build_branch_mismatch` (`409`) | `candidate_commit` is not on the open build's branch `highbay/build-<n>`, does not descend from the build's starting commit, is that commit itself, or holds commits from another build's branch. |
 | `tests_not_accepted` (`409`) | Highbay has not accepted the build's tests. The message, which the user reads, names their state and who acts next, naming the Builder rather than instructing it, for example `the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; the builder verifies again after its verdict`. |
 | `unprocessable` (`422`) | For a system, `candidate_commit` is not the build's current assembled commit (`… is superseded or not assembled for Studio build base generation g<k>: verify the current assembled candidate, then approve that run`). The report did not pass, does not follow from its own evidence, was made for another candidate commit or another revision than the ones named, or ran tests at another commit than the tests chosen for the revision. For other tests the message names both commits and ends with the step `the builder verifies the candidate again; then approve that run`. |
-| `unprocessable` (`422`) | Promotion settings are stored and a release binary is missing, unreadable or differs from the run's. The message names no folder path and ends with the step `publish the binaries the run built, whose folder the run's Proof view shows, into the release folder that the promotion settings name, in a folder named after the commit, or remove the promotion settings`: that folder is `<release_dir>/<candidate_commit>/`, and removing the settings is `highbay promotion remove`, then `highbay stop` and `highbay`. |
+| `unprocessable` (`422`) | Promotion settings are stored and a release binary is missing, unreadable or differs from the run's. The message names no folder path and ends with the step `publish the binaries the run built, whose folder the run's Verification evidence shows, into the release folder that the promotion settings name, in a folder named after the commit, or remove the promotion settings`: that folder is `<release_dir>/<candidate_commit>/`, and removing the settings is `highbay promotion remove`, then `highbay stop` and `highbay`. |
 | `not_implemented` (`501`) | The server runs no verification. A server started by `highbay` always does. |
 
 #### `merge_change`
