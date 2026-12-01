@@ -40,11 +40,11 @@ func TestRunRejectsInvalidPlansBeforeWriting(t *testing.T) {
 	valid := func() Plan {
 		return Plan{
 			CandidateCommit: full,
-			CandidateModule: "examples/orders",
-			Binaries:        map[string]string{"orders": "./cmd/orders"},
+			CandidateModule: "examples/incidents",
+			Binaries:        map[string]string{"intake": "./services/intake/cmd/intake"},
 			SuiteCommit:     full,
-			SuiteModule:     "examples/orders-eval",
-			SuiteCommand:    "./cmd/orders_acceptance-evals",
+			SuiteModule:     "examples/incidents/eval",
+			SuiteCommand:    "./gen/cmd/incidents-evals",
 			Tests:           TestsEvaluator,
 		}
 	}
@@ -96,8 +96,8 @@ func TestRunRejectsInvalidPlansBeforeWriting(t *testing.T) {
 func TestResolveInsideFollowsLinksAndStaysInside(t *testing.T) {
 	outside := t.TempDir()
 	checkout := t.TempDir()
-	require.NoError(t, os.MkdirAll(filepath.Join(checkout, "examples", "orders", "cmd"), 0o700))
-	require.NoError(t, os.Symlink(outside, filepath.Join(checkout, "examples", "orders", "cmd", "linked-out")))
+	require.NoError(t, os.MkdirAll(filepath.Join(checkout, "examples", "incidents", "services"), 0o700))
+	require.NoError(t, os.Symlink(outside, filepath.Join(checkout, "examples", "incidents", "services", "linked-out")))
 	require.NoError(t, os.Symlink(outside, filepath.Join(checkout, "linked-out")))
 	require.NoError(t, os.Symlink("examples", filepath.Join(checkout, "linked-in")))
 	root, err := filepath.EvalSymlinks(checkout)
@@ -109,11 +109,11 @@ func TestResolveInsideFollowsLinksAndStaysInside(t *testing.T) {
 		wantErr string
 	}{
 		{rel: ".", want: root},
-		{rel: "examples/orders", want: filepath.Join(root, "examples", "orders")},
-		{rel: "./examples/orders/cmd", want: filepath.Join(root, "examples", "orders", "cmd")},
-		{rel: "linked-in/orders", want: filepath.Join(root, "examples", "orders")},
+		{rel: "examples/incidents", want: filepath.Join(root, "examples", "incidents")},
+		{rel: "./examples/incidents/services", want: filepath.Join(root, "examples", "incidents", "services")},
+		{rel: "linked-in/incidents", want: filepath.Join(root, "examples", "incidents")},
 		{rel: "linked-out", wantErr: "outside"},
-		{rel: "./examples/orders/cmd/linked-out", wantErr: "outside"},
+		{rel: "./examples/incidents/services/linked-out", wantErr: "outside"},
 		{rel: "../" + filepath.Base(outside), wantErr: "outside"},
 		{rel: "missing", wantErr: "no such file or directory"},
 	}
