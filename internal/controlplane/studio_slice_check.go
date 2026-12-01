@@ -579,6 +579,29 @@ func (c *ControlPlane) recordStudioSliceCheck(
 	if asmErr != nil {
 		return fmt.Errorf("assemble Studio candidate after slice %s passed (call check_project again): %w", svc, asmErr)
 	}
+	return c.commitStudioCandidateAssembly(
+		work, ready, saved, svc, workerHandle, baseGen, checkedCommit, assembled,
+		applyCheckedSlice, ensureQueuedSliceBranchLocked, check,
+	)
+}
+
+// commitStudioCandidateAssembly re-acquires c.mu after createStudioCandidateCommit
+// finishes, re-verifies that the build is still active on the same AttemptID and
+// BaseGeneration with unchanged checked sibling commits, and only then publishes
+// refs/heads/highbay/build-<n> and saves build.json.
+func (c *ControlPlane) commitStudioCandidateAssembly(
+	work context.Context,
+	ready builderReadyCopy,
+	saved buildFile,
+	svc, workerHandle string,
+	baseGen int,
+	checkedCommit, assembled string,
+	applyCheckedSlice func(*sliceAssignment),
+	ensureQueuedSliceBranchLocked func(string, string, int) error,
+	check *genhighbay.CheckProjectResult,
+) error {
+	now := time.Now().UTC()
+	passedTrue := true
 
 	c.mu.Lock()
 	latest, latFound, latErr := c.cards.loadOpenBuild()

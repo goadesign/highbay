@@ -320,9 +320,10 @@ test("the evidence lists the change's runs and says when reading again may help"
   available.workspace.verification.review.approval = { state: "available" };
   assert.equal(evidence.mayChangeOnRead(available), false);
   // A saved approval that could not be verified on this read offers Check again
-  // even when no passed open build is currently active.
-  const unverifiedSaved = unapproved();
-  unverifiedSaved.workspace.build = { state: "idle", queued: [], paused: false };
+  // even when subject.build has no passed open build (where available above was false).
+  const unverifiedSaved = structuredClone(available);
+  unverifiedSaved.build = { state: "none" };
+  assert.equal(evidence.mayChangeOnRead(unverifiedSaved), false);
   unverifiedSaved.change.unverified_approval = {
     approval: structuredClone(verified.change.approval),
     reason: "Saved approval could not be verified.",

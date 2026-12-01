@@ -18,6 +18,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -251,27 +252,104 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 		assert.Contains(t, string(body), `"name":"conflict"`)
 	}
 
-	// 6. After DropBuild, late slice-check state helpers see activeBuildFound == false
-	// and never mutate the dropped build.json record on disk.
-	cp.mu.RLock()
-	beforeDrop, hasBeforeDrop, loadErr := cp.cards.loadOpenBuild()
-	cp.mu.RUnlock()
-	require.NoError(t, loadErr)
-	require.True(t, hasBeforeDrop)
+	// 6. After DropBuild on an in-flight Studio build (before candidate assembly),
+	// every late slice-check path (saveFailedSliceCheck, recordUnsealedPassingSliceCheck,
+	// recordStudioSliceCheck, and commitStudioCandidateAssembly after DropBuild
+	// races createStudioCandidateCommit) sees activeBuildFound == false and leaves
+	// both build.json and refs/heads/highbay/build-<n> untouched.
 	_, err = cp.DropBuild(userCtx, &genhighbay.DropBuildPayload{
 		ChangeID:  card.ChangeID,
 		StartedAt: startRes.Build.StartedAt,
 	})
 	require.NoError(t, err)
-	require.NoError(t, cp.saveFailedSliceCheck(beforeDrop.AttemptID, 0, "beta", 1, "late failure after drop"))
-	require.NoError(t, cp.recordUnsealedPassingSliceCheck(beforeDrop.AttemptID, 0, "beta"))
+
+	card2 := confirmStudioChange(t, cp, "chg-two-svc-drop", head, twoFiles, goMod, twoDeps, twoEval)
+	startRes2, err := cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+		ChangeID:        card2.ChangeID,
+		RequestRevision: card2.RequestRevision,
+	})
+	require.NoError(t, err)
+	assign2Alpha, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card2.ChangeID})
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(assign2Alpha.WorkingFolder, "services", "alpha", "handler.go"), []byte("package alpha\n\nconst Ready = true\n"), 0o600))
+	productionBuildGit(t, assign2Alpha.WorkingFolder, "add", "services/alpha/handler.go")
+	productionBuildGit(t, assign2Alpha.WorkingFolder, "commit", "-m", "Implement alpha in build 2")
+	sealed2Alpha, err := cp.CheckProject(builderCtx)
+	require.NoError(t, err)
+	require.True(t, sealed2Alpha.Passed)
+
+	assign2Beta, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card2.ChangeID})
+	require.NoError(t, err)
+	require.NotNil(t, assign2Beta.ServiceKey)
+	require.Equal(t, "beta", *assign2Beta.ServiceKey)
+	require.NoError(t, os.WriteFile(filepath.Join(assign2Beta.WorkingFolder, "services", "beta", "handler.go"), []byte("package beta\n\nconst Ready = true\n"), 0o600))
+	productionBuildGit(t, assign2Beta.WorkingFolder, "add", "services/beta/handler.go")
+	productionBuildGit(t, assign2Beta.WorkingFolder, "commit", "-m", "Implement beta in build 2")
+
+	ready2Beta, err := cp.builderCopyReadyForSlot(builderCtx, "", "check_project", 0)
+	require.NoError(t, err)
+	snap2Beta, err := cp.prepareStudioSliceCheckSnapshot(t.Context(), ready2Beta)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		if snap2Beta.stageDir != "" {
+			assert.NoError(t, os.RemoveAll(snap2Beta.stageDir))
+		}
+	})
+	require.NoError(t, cp.saveFailedSliceCheck(ready2Beta.build.file.AttemptID, 0, "beta", 1, "pre-drop failure"))
+
 	cp.mu.RLock()
-	afterDrop, hasAfterDrop, loadErr := cp.cards.loadOpenBuild()
+	preDrop2, hasPreDrop2, loadErr := cp.cards.loadOpenBuild()
 	cp.mu.RUnlock()
 	require.NoError(t, loadErr)
-	require.True(t, hasAfterDrop)
-	assert.Equal(t, "checked", afterDrop.Slices[1].State)
-	assert.Equal(t, assembled, afterDrop.AssembledCommit)
+	require.True(t, hasPreDrop2)
+	require.Equal(t, "needs_changes", preDrop2.Slices[1].State)
+	require.Equal(t, []string{"pre-drop failure"}, preDrop2.Slices[1].Findings)
+
+	// Prepare a merged candidate commit object before dropping build 2 to exercise
+	// the exact race window where DropBuild lands while createStudioCandidateCommit runs.
+	stagedForRace := preDrop2
+	stagedForRace.Slices = slices.Clone(preDrop2.Slices)
+	stagedForRace.Slices[1].State = "checked"
+	stagedForRace.Slices[1].SliceCommit = snap2Beta.commit
+	unpubCandidateOID, err := createStudioCandidateCommit(t.Context(), repo, stagedForRace)
+	require.NoError(t, err)
+
+	_, err = cp.DropBuild(userCtx, &genhighbay.DropBuildPayload{
+		ChangeID:  card2.ChangeID,
+		StartedAt: startRes2.Build.StartedAt,
+	})
+	require.NoError(t, err)
+
+	require.NoError(t, cp.saveFailedSliceCheck(preDrop2.AttemptID, 0, "beta", 2, "late failure after drop"))
+	require.NoError(t, cp.recordUnsealedPassingSliceCheck(preDrop2.AttemptID, 0, "beta"))
+	lateRes := &genhighbay.CheckProjectResult{OpID: "op-late-drop", Passed: true, Message: "ok"}
+	require.NoError(t, cp.recordStudioSliceCheck(t.Context(), ready2Beta, snap2Beta, lateRes))
+	require.NoError(t, cp.commitStudioCandidateAssembly(
+		t.Context(), ready2Beta, stagedForRace, "beta", preDrop2.Slices[1].WorkerHandle,
+		snap2Beta.baseGen, snap2Beta.commit, unpubCandidateOID,
+		func(sl *sliceAssignment) {
+			sl.State = "checked"
+			sl.SliceCommit = snap2Beta.commit
+			sl.TreeDigest = preDrop2.Slices[0].TreeDigest
+			sl.ProofDigest = preDrop2.Slices[0].ProofDigest
+			sl.Findings = nil
+			sl.FindingCount = 0
+		},
+		func(string, string, int) error { return nil },
+		lateRes,
+	))
+
+	cp.mu.RLock()
+	afterDrop2, hasAfterDrop2, loadErr := cp.cards.loadOpenBuild()
+	cp.mu.RUnlock()
+	require.NoError(t, loadErr)
+	require.True(t, hasAfterDrop2)
+	assert.Equal(t, "needs_changes", afterDrop2.Slices[1].State)
+	assert.Equal(t, 1, afterDrop2.Slices[1].FindingCount)
+	assert.Equal(t, []string{"pre-drop failure"}, afterDrop2.Slices[1].Findings)
+	assert.Empty(t, afterDrop2.AssembledCommit)
+	assert.False(t, copyBranchExists(t.Context(), repo, testwriter.BuilderRole.Branch(2)),
+		"dropped build 2 must never publish refs/heads/%s", testwriter.BuilderRole.Branch(2))
 }
 
 // TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery verifies:
