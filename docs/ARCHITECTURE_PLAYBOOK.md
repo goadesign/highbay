@@ -2,28 +2,75 @@
 
 **[← Back to README](../README.md)** · **[← How Highbay Works](HOW_IT_WORKS.md)** · **[CLI & MCP Reference →](REFERENCE.md)**
 
-When coding agents build a platform from scratch without architectural guardrails, they default to fragile shortcuts: every service exposes ad-hoc HTTP JSON routes, every package calls LLM provider SDKs directly with no central rate limiting or cost tracking, `tenant_id` is passed inside LLM prompt arguments, and multi-step workflows run in fragile in-memory goroutines that lose state on deploy.
+When coding agents build a platform from scratch without architectural guardrails, they default to fragile shortcuts: every service exposes ad-hoc HTTP JSON routes, every package calls LLM provider SDKs directly with no central rate limiting or cost tracking, `tenant_id` is passed inside LLM prompt arguments, services import each other's packages, and multi-step workflows run in fragile in-memory goroutines that lose state on deploy.
 
-Highbay embeds a single-source-of-truth **Golden Path Playbook** ([`internal/goldenpath/GOLDEN_PATH.md`](../internal/goldenpath/GOLDEN_PATH.md), 12 numbered sections) and serves it as an MCP resource (`highbay://golden-path`) to every agent on the project's team. The guide, the coding agent the user talks to, reads it before it writes the analysis it sends with `propose_change` or `revise_change`.
+Highbay embeds a single-source-of-truth **Golden Path Playbook** ([`internal/goldenpath/GOLDEN_PATH.md`](../internal/goldenpath/GOLDEN_PATH.md)) and serves it as an MCP resource (`highbay://golden-path`) to every agent on the project's team: the Architect, the Skeptic, the Builders and the Tester. Each role's instructions tell it to start there. The Golden Path holds the rules agents follow; this page explains how a system is laid out and which parts of Highbay own each step.
 
 This page has two readers. A platform author follows [the seven rules](#the-7-golden-path-rules) and [the tools behind them](#how-the-goa-design-suite-fits-together). A contributor to Highbay finds [who owns what in Highbay](#who-owns-what-in-highbay).
+
+<!-- PENDING(2.5A): link examples/incidents (services intake, correlator and commander) as the reference system once its runnable example and eval module land. -->
 
 ---
 
 ## The 7 Golden Path Rules
 
-### 1. Design Is the Single Source of Truth & Standardized Layout (`design/*.go` → `goa gen`)
-Projects initialized with Highbay use the same two-module Go layout (`design/`, `gen/`, `cmd/`, `internal/`, and `eval/`, while existing Goa repositories may also register an external suite module such as `examples/orders-eval`), and every service, method, payload, error contract, agent, toolset, MCP resource, and C4 container is declared in `design/*.go` first. Running `goa gen` deterministically generates transport codecs, OpenAPI 3 specs, gRPC protobufs, workflow registrations, and `AGENTS_QUICKSTART.md` at **0 LLM tokens** (in the [`examples/orders`](../examples/orders/gen) reference platform and [`Highbay's own gen/`](../gen), generated Go accounts for over 70% of non-test `.go` code). Highbay's `highbay gen` and candidate `generate_code` generate HTTP, JSON-RPC, MCP, and gRPC transports. gRPC generation uses the pinned protobuf compiler and Go plugins installed by `highbay up -protobuf`. Files under `gen/` are never edited by hand. See [`highbay gen`](REFERENCE.md#highbay-gen).
+### 1. Design Is the Single Source of Truth (`design/`, `services/<svc>/design/`, `diagram/` → `highbay gen`)
 
-### 2. Single HTTP/SSE/MCP Edge Gateway, Internal gRPC Services
+A Highbay **system** is one repository and one Go module holding one or more
+**services** under `services/<svc>/`. A system with one service is still a
+system with `services/<svc>/`. Before any service code exists, the design
+declares four connected parts:
+
+| Part | Where it lives | What it declares |
+| --- | --- | --- |
+| Story | `design/stories/*.go`, written with `github.com/goadesign/highbay/story/dsl` | **Areas** (groups of business rules, each placed in one service with `InContainer`) and **flows**: what triggers each one, what happens, and how the system reacts |
+| C4 model | `diagram/**/*.go`, written with `goa.design/model` | The people, systems and containers, and the relationships between them, each with its transport and the operations it calls |
+| Contracts | `design/` for the root API and shared types, `services/<svc>/design/` for each service's Goa service, Goa-AI agents and MCP servers, and `design/events.go` for Pulse streams and worker pools written with `github.com/goadesign/highbay/story/pulse` | Every method, payload, error, agent, toolset, stream and job |
+| Design doc | `docs/design/index.md`, `docs/design/<svc>.md`, `docs/design/decisions/<key>.md` | The prose design: an overview, one specification per service and one note per decision, bound to the design by anchors such as `@service:<svc>`, `@method:<svc>.<op>`, `@event:<stream>.<topic>`, `@client:<caller>.<pkg>` and `@flow:<flow_key>` |
+
+Highbay's design evaluator reads the four parts together and reports every
+reference that does not resolve (see [the design evaluator](#the-design-evaluator)).
+Generation compiles the Go parts of the design. A system is laid out as
+follows; generation writes, without a model, the entries marked generated:
+
+```text
+go.mod, go.sum                         the system's module
+design/  design/events.go              root API, shared types, Pulse streams and pools
+design/stories/                        Story flows
+diagram/                               C4 model
+diagram/design.json                    generated: the evaluated model as JSON
+diagram/layout.json                    saved diagram layout
+docs/design/                           design doc
+gen/                                   generated: Goa transports and types
+gen/highbay_imports.json               generated: which packages each service may import
+services/<svc>/design/                 the service's contract
+services/<svc>/cmd/<svc>/main.go       generated: the service's command
+services/<svc>/dependencies_gen.go     generated: the Dependencies handed to New
+services/<svc>/clients/<pkg>/          generated from the C4 relationships: the service's clients, with mocks/
+services/<svc>/*.go                    hand-written service code
+eval/                                  separate evaluation module (the Tester's)
+```
+
+`highbay gen` and the base commits Highbay makes for a build produce the same generated files.
+They generate HTTP, JSON-RPC, MCP and gRPC transports; gRPC generation uses the
+pinned protobuf compiler and Go plugins that `highbay up -protobuf` installs.
+Files under `gen/` and every `*_gen.go` file are never edited by hand. The
+[Golden Path's Loop](../internal/goldenpath/GOLDEN_PATH.md#0-loop) gives the
+rules agents follow around generation, and [`highbay gen`](REFERENCE.md#highbay-gen)
+gives the command's contract.
+
+<!-- PENDING(3A): describe what highbay init and init_project create for a new system, and highbay gen -dir eval for a system's eval module. Today only Highbay's Tester check generates eval/gen/topology and eval/gen/cmd/<system>-evals. -->
+
+### 2. Single HTTP/SSE/MCP Edge Gateway, Internal gRPC Services, Generated Clients
 - **One Edge Service**: Expose a single stateless HTTP/SSE/MCP edge service that terminates TLS, validates authentication tokens (`JWTAuth`, `OAuth2`, `APIKeyAuth`), enforces CORS, and streams real-time updates to clients.
-- **Internal gRPC Topology**: All internal microservices, domain backends, and model gateways communicate over generated Goa `gRPC` clients and servers with deadline propagation and strict schema validation.
+- **Internal gRPC Topology**: Internal services, domain backends, and model gateways communicate over generated Goa `gRPC` clients and servers with deadline propagation and strict schema validation.
+- **Caller-Owned Clients**: A service reaches another only through the client package Highbay generates from their C4 relationship, `services/<caller>/clients/<pkg>/`. A relationship that declares `Transport("grpc")`, `Transport("http")` or `Transport("mcp")` and `Calls(...)` gets a generated client; a relationship to an external system gets an editable `client.go`; a Pulse relationship gets a stream or pool client. Every client package has a generated `mocks/` package for component tests. Highbay's import guard refuses an import of another service, of a design package, of generated code outside the service's own contract, or of `goa.design/pulse` outside generated wiring. The [Golden Path's Services](../internal/goldenpath/GOLDEN_PATH.md#2-services), [Events and streams](../internal/goldenpath/GOLDEN_PATH.md#7-events-and-streams) and [Architecture model](../internal/goldenpath/GOLDEN_PATH.md#10-architecture-model) sections hold the rules.
 
 ### 3. Central Stateless LLM Model Gateway
 No domain service or agent worker holds raw LLM provider API keys or calls external provider endpoints directly:
 - **Gateway Service**: Front all model calls with [`goa.design/goa-ai/features/model/gateway`](https://github.com/goadesign/goa-ai) (`RegisterGRPCServer` and `NewGRPCClient`) over `Complete`, `Stream`, and `CountTokens`.
 - **Distributed Token Rate Limiting**: Wrap the gateway with `middleware.NewAdaptiveRateLimiter` backed by a [Pulse](https://github.com/goadesign/pulse) replicated map (`rmap.Join`) so token-per-minute budgets and AIMD backpressure are coordinated across replicas.
-- **Fail-Closed Usage Attribution**: Goa-AI's runtime emits OpenTelemetry `gen_ai.*` spans (exported via [Clue](https://github.com/goadesign/clue)'s `clue.ConfigureOpenTelemetry`) and records `TokenUsage` on every call. Treat a call whose usage is missing or only partly reported as unknown, never as zero, so budget gates fail closed (the `examples/orders-eval` gateway counts such calls in `Usage.Unreported` and fails the budget check).
+- **Fail-Closed Usage Attribution**: Goa-AI's runtime emits OpenTelemetry `gen_ai.*` spans (exported via [Clue](https://github.com/goadesign/clue)'s `clue.ConfigureOpenTelemetry`) and records `TokenUsage` on every call. Treat a call whose usage is missing or only partly reported as unknown, never as zero, so budget gates fail closed.
 
 ### 4. Security & Identity by Construction (`Inject`, `BindField`, `ServerData`)
 Never trust an LLM to supply or preserve security principals, tenant IDs, or credentials:
@@ -34,27 +81,43 @@ Never trust an LLM to supply or preserve security principals, tenant IDs, or cre
 ### 5. Deterministic Service Toolsets (`BindTo`) vs. Agent-as-Tool (`Use(AgentToolset(...))`)
 - **Service Toolsets (`BindTo`)**: Keep CRUD operations, state transitions, and external API calls as deterministic Goa service methods bound via `BindTo`.
 - **Agent-as-Tool (`Use(AgentToolset(...))`)**: When a sub-task requires multi-step reasoning over noisy data, encapsulate it in a dedicated child `Agent` (`Export`) and consume it via `Use(AgentToolset(...))` so the child runs in its own isolated context window and returns a bounded summary to the parent.
-- **Generated Agent Guardrails (`AGENTS_QUICKSTART.md`)**: `goa gen` automatically documents every tool's `BindTo` target, server-injected fields, `BoundedResult` pagination, `Confirmation` gates, and `specs/tool_schemas.json` (`input_binding`) in `AGENTS_QUICKSTART.md`.
+- **Generated Agent Guardrails (`AGENTS_QUICKSTART.md`)**: Goa-AI generation documents every tool's `BindTo` target, server-injected fields, `BoundedResult` pagination, `Confirmation` gates, and `specs/tool_schemas.json` (`input_binding`) in `AGENTS_QUICKSTART.md`.
 
 ### 6. Durable Temporal Workflows & Zero-Wait Human Suspension
-- **Deterministic Replay**: Multi-step agent runs execute on the Goa-AI Temporal engine with a durable run log (`runtime/agent/runlog`; [`examples/orders`](../examples/orders/) stores runs in SQLite through `internal/runstore`), keeping workflow definitions pure and isolating I/O inside registered activities.
-- **Zero-Wait Human Approvals**: High-consequence tools declare design-time `Confirmation(...)`. The run then suspends and saves its suspension, holding no worker thread, until an authorized principal decides through the public API, which resumes it by calling `PrepareContinuation` and then `StartPrepared` (as `examples/orders/internal/assistant` does).
+- **Deterministic Replay**: Multi-step agent runs execute on the Goa-AI Temporal engine with a durable run log (`runtime/agent/runlog`), keeping workflow definitions pure and isolating I/O inside registered activities.
+- **Zero-Wait Human Approvals**: High-consequence tools declare design-time `Confirmation(...)`, and the Story marks the step with `RequiresConfirmation()`. The run then suspends and saves its suspension, holding no worker thread, until an authorized principal decides through the public API, which resumes it by calling `PrepareContinuation` and then `StartPrepared`.
 - **Payload & Context Bounds**: Paginate collection tools with `BoundedResult`, configure `RunPolicy` (`MaxToolCalls`, `TimeBudget`, `Cache`, `History` `Compress`), and keep each tool and activity payload small: Goa-AI rejects any single encoded value that crosses one workflow-engine call above 1 MiB (`engine.MaxPayloadBytes`), well under [Temporal's 2 MB per-request payload limit](https://docs.temporal.io/evaluate/cloud/limits#transaction-payload-size-limit). Reduce large domain results to durable references before they reach that boundary.
 
 ### 7. Customizing Generated Artifacts via Goa Plugins (`codegen.RegisterPluginLast`)
-When a platform needs custom generated files or wants to tailor artifacts produced by `goa` or `goa-ai`, register a Goa plugin via `codegen.RegisterPluginLast("my-plugin", "gen", nil, generate)` (`goa.design/goa/v3/codegen`). Your `GenerateFunc` receives the evaluated `eval.Root` roots and the complete `[]*codegen.File` list, allowing you to inspect or transform generated sections cleanly during `goa gen` without post-processing scripts.
+When a platform needs custom generated files or wants to tailor artifacts produced by `goa` or `goa-ai`, register a Goa plugin via `codegen.RegisterPluginLast("my-plugin", "gen", nil, generate)` (`goa.design/goa/v3/codegen`). Your `GenerateFunc` receives the evaluated `eval.Root` roots and the complete `[]*codegen.File` list, allowing you to inspect or transform generated sections cleanly during generation without post-processing scripts.
 
 ---
 
 ## How the Goa Design Suite Fits Together
 
-A Golden Path platform is built with these tools:
+A Golden Path system is built with these tools:
 
-- **[Goa](https://github.com/goadesign/goa)** — Compiles `design/*.go` into HTTP, gRPC, OpenAPI, CLI, and validation packages (`goa gen`)—plus in-memory `generator.Sources` for design evaluation—at **0 LLM tokens**.
+- **[Goa](https://github.com/goadesign/goa)** — Compiles the contracts in `design/` and `services/<svc>/design/` into HTTP, gRPC, JSON-RPC, OpenAPI, and validation packages under `gen/`, plus the in-memory sources Highbay's design evaluator reads.
 - **[Goa-AI](https://github.com/goadesign/goa-ai)** — Adds `Agent`, `Toolset`, `MCP`, durable Temporal workflows, `eval` suites, gRPC model gateways, and runtime token controls (`Inject`, `BindField`, `BoundedResult`, `ServerData`, `Cache`, `Compress`).
-- **[Pulse](https://github.com/goadesign/pulse)** — Provides Redis-backed event streams (`pulse/streaming` with fan-out `Readers` and competing consumer-group `Sinks`), consistent-hash background job queues and worker pools (`pulse/pool` with automatic dead-worker failover and rebalancing), and atomic Lua-replicated state maps (`pulse/rmap` `rmap.Join` for feature flags and distributed rate limits).
-- **[Clue](https://github.com/goadesign/clue)** — Configures OpenTelemetry trace and metric exporters (`clue.ConfigureOpenTelemetry`), stream trace propagation (`clue/interceptors`), dependency readiness probes (`clue/health`), and internal runtime diagnostics (`clue/debug`), while Goa-AI emits `gen_ai.*` model spans.
-- **[Model](https://github.com/goadesign/model)** — Declares C4 architecture models (`SoftwareSystem`, `Container`, `Views`) alongside `design/*.go` and renders Structurizr JSON (`gen/structurizr/model.json`).
+- **Highbay's Story module** (`github.com/goadesign/highbay/story`) — Declares the Story with `story/dsl` (Areas, flows, examples and Decisions) and typed Pulse streams and worker pools with `story/pulse`. It depends only on Goa, so a Story can be written before any service exists. Its [README](../story/README.md) lists every declaration.
+- **[Pulse](https://github.com/goadesign/pulse)** — Provides Redis-backed event streams (`pulse/streaming` with fan-out `Readers` and competing consumer-group `Sinks`), consistent-hash background job queues and worker pools (`pulse/pool` with automatic dead-worker failover and rebalancing), and atomic Lua-replicated state maps (`pulse/rmap` `rmap.Join` for feature flags and distributed rate limits). In a system, services use the stream and pool clients Highbay generates from the C4 model, and only generated wiring imports Pulse.
+- **[Clue](https://github.com/goadesign/clue)** — Configures OpenTelemetry trace and metric exporters (`clue.ConfigureOpenTelemetry`), stream trace propagation (`clue/interceptors`), dependency readiness probes (`clue/health`), and internal runtime diagnostics (`clue/debug`), while Goa-AI emits `gen_ai.*` model spans. Each generated service command mounts `/livez` and `/readyz`.
+- **[Model](https://github.com/goadesign/model)** — Declares the C4 architecture model (`SoftwareSystem`, `Container`, `Uses`, `Views`) in `diagram/`. Highbay writes the evaluated model to `diagram/design.json`, and the Studio draws it.
+
+The four design parts feed one evaluation and one generation:
+
+```mermaid
+flowchart LR
+  story["Story<br/>design/stories/"] --> eval
+  model["C4 model<br/>diagram/"] --> eval
+  contracts["Contracts<br/>design/, services/*/design/,<br/>design/events.go"] --> eval
+  doc["Design doc<br/>docs/design/"] --> eval
+  eval["Design evaluator<br/>outcome and diagnostics"] --> studio["Studio views<br/>Flows, System (C4), Design Doc"]
+  contracts --> gen["Generation"]
+  model --> gen
+  gen --> out["gen/, clients, service commands,<br/>import inventory, diagram/design.json"]
+  story --> tests["Required tests<br/>eval/design/story_tests.go"]
+```
 
 The team of coding agents that builds it runs on two more:
 
@@ -70,26 +133,52 @@ The team of coding agents that builds it runs on two more:
 
 `highbay up` checks dependencies and registers the `highbay stdio` MCP connection
 and `/highbay` (`$highbay`) skill with installed coding agents. Running
-`highbay` opens the browser workspace. The first message to the guide starts
-one when needed. The first Highbay call in an existing coding session can
-also start the server and register that session as the guide.
+`highbay` opens the browser workspace, the **Studio**, at `/views`. The first
+message to the Architect starts one when needed. The first Highbay call in an
+existing coding session can also start the server and register that session as
+the Architect.
 
-- **The guide** is the agent the user talks to. Working in its `.highbay-draft` copy inside the project folder (never in the project folder itself), it writes the Story and the rest of the Go source in `design/` that describes the business's flows, evaluates that draft with `refresh_story`, and proposes changes. A flow is one path of who does what, from the event that starts it to its outcomes.
-- **The builder** writes the application code and asks Highbay to verify a commit.
-- **The test writer** writes the tests a build requires, in its own working copy of the project.
+The project's team has four roles. Each name below is followed by the role's
+name on the wire, which tool policies and records use:
 
-Each change is saved as a Change Card: the record of the request, its open questions and the user's answers, the examples that become checks, the Story and the design source. Its `request_revision` identifies one exact saved revision. Only the user confirms a change, starts a build, approves a result and authorizes the merge operation. One table, `operationRoles` in [`operation_policy.go`](../internal/controlplane/operation_policy.go), says which caller may call each operation; HTTP, MCP and the tool list each caller sees all follow it.
+- **The Architect** (`guide`) is the agent the user talks to. Working in its `.highbay-draft` copy inside the project folder (never in the project folder itself), it writes the four design parts, evaluates the draft with `refresh_story`, and proposes and revises Change Cards. It declares each open choice as a **Decision** on a flow or step, with options that state their structural changes.
+- **The Skeptic** (`skeptic`) is an independent, read-only reviewer. Highbay starts it when the Architect proposes or revises a change whose evaluation succeeded with no diagnostic and, when the Story has flows, at least one finished flow. It prefers a different coding-agent family from the Architect's, works in a private folder outside the project, reads the evaluated design with `get_studio_snapshot`, and records its findings with `submit_design_review`. The Studio calls these findings **review notes**. Its instructions and tool permissions make it read-only; like every agent, it runs as the user and is not sandboxed.
+- **The Builders** (`builder`) write the hand-written code of the services a build changes. Each Builder works on one service at a time, a **slice**, on the branch `highbay/build-<n>-<service_key>`. A build has 0 to 4 Builders.
+- **The Tester** (`test_writer`) writes one scenario test per finished flow in the `eval/` module, in its own working copy.
+
+Each change is saved as a Change Card: the record of the request, the design source it agrees to, the evaluated system, the user's answers to its Decisions, and the Skeptic's review notes. Its `request_revision` identifies one exact saved revision. Only the user answers Decisions (`answer_decision`), dismisses review notes (`dismiss_skeptic_finding`), agrees to a change (`confirm_intent`, which queues its build), orders, pauses or stops builds, and approves and merges a result (`approve_and_merge`, or `merge_change` to retry a blocked merge). One table, `operationRoles` in [`operation_policy.go`](../internal/controlplane/operation_policy.go), says which caller may call each operation; HTTP, MCP and the tool list each caller sees all follow it.
 
 | Owner | Source | What it owns |
 | --- | --- | --- |
-| The `highbay` command | `cmd/highbay` | Dependency checks, global MCP and skill registration, lazy stdio role binding, finding the project's private state folder, server startup and shutdown, authenticated CLI status, stored settings |
+| The `highbay` command | `cmd/highbay` | Dependency checks, global MCP and skill registration, lazy stdio role binding, finding the project's private state folder, server startup and shutdown, authenticated CLI status, stored settings, `highbay gen` |
 | Release installation | `internal/selfupdate` | Stable release lookup, exact version verification, Homebrew dispatch, and the lock held through installation and restart |
-| The server | `internal/project` | The project's identity and port, credentials and browser sessions, the team record, Chorus integration, launch preferences, owned terminals and observed role state |
-| The control plane | `internal/controlplane` | Change Cards, builds and assignments, the report checker, the verification plan, the live target and operation diagnostics |
-| The build working copies | `internal/testwriter` | The `.highbay-build` and `.highbay-tests` folders, the numbered `highbay/build-<n>` and `highbay/tests-<n>` branches, the required tests, the check of a report and the commit of accepted tests |
-| Verification runs | `internal/verifyrun`, `internal/verify` | One folder per verification run (its run directory) and the processes that build, run and report it |
+| The server | `internal/project` | The project's identity and port, credentials and browser sessions, the team record, the Skeptic's private folder and family choice, Chorus integration, launch preferences, owned terminals and observed role state |
+| The control plane | `internal/controlplane` | Change Cards, the Agreement gate, the build queue, builds and assignments, the report checker, the verification plan, merging, the live target and operation diagnostics |
+| The design evaluator | `internal/designeval`, `internal/designeval/designdoc` | Evaluating the four design parts together, naming the tests a Story requires, and generating a system's code and its evaluation suite |
+| The import guard | `internal/importguard` | Which packages each service's code may import, checked against the generated `gen/highbay_imports.json` |
+| Design drafts and publication | `internal/designversion`, `internal/genpublish` | Reading a draft's authored design files and their versions; replacing a module's generated files safely |
+| The build working copies | `internal/testwriter` | The `.highbay-build`, `.highbay-build-1` to `.highbay-build-4` and `.highbay-tests` folders, the numbered `highbay/base-<n>-g<k>`, `highbay/build-<n>`, `highbay/build-<n>-<service_key>` and `highbay/tests-<n>` branches, slice path ownership, the required tests, the check of a report and the commit of accepted tests |
+| Verification runs | `internal/verifyrun`, `internal/verify`, `verify/suite` | One folder per verification run (its run directory), the processes that build, run and report it, and the Redis and Temporal servers a run shares among its scenarios |
+| The Studio page | `ui/checkpoint/src/studio-page/`, `ui/checkpoint/src/studio/` | What the browser reads for the selected change or for the repository's design, and the requests the user's actions send |
 | Herdr Core | outside Highbay | Terminal process lifetime, input, and output |
 | Chorus | outside Highbay | Project messages, agent presence, and guarded wakes for registered terminals |
+
+Inside the control plane and the evaluator, these files own the Studio's design and build steps:
+
+| Concern | Source |
+| --- | --- |
+| Evaluating a system: its four parts, outcome and diagnostics | [`designeval/system_contract.go`](../internal/designeval/system_contract.go) (`EvaluateSystem`, `AffectedServices`), [`designeval/studio_compile.go`](../internal/designeval/studio_compile.go), [`designeval/designdoc/doc.go`](../internal/designeval/designdoc/doc.go) |
+| The Agreement gate and the Studio snapshot | [`studio_agreement.go`](../internal/controlplane/studio_agreement.go), [`studio_snapshot.go`](../internal/controlplane/studio_snapshot.go) |
+| The Skeptic: start, review notes carried across revisions, model family | [`studio_skeptic.go`](../internal/controlplane/studio_skeptic.go) |
+| Starting a build and its first base commit | [`studio_build.go`](../internal/controlplane/studio_build.go) |
+| Builder slots and slice assignments | [`studio_slices.go`](../internal/controlplane/studio_slices.go) |
+| Checking a slice and assembling the candidate | [`studio_slice_check.go`](../internal/controlplane/studio_slice_check.go) |
+| Advancing the base commit after `update_dependencies` | [`studio_base_gen.go`](../internal/controlplane/studio_base_gen.go), [`studio_base_publication.go`](../internal/controlplane/studio_base_publication.go) |
+| The candidate-versus-base gate and the services a run starts | [`studio_verification_gate.go`](../internal/controlplane/studio_verification_gate.go) |
+| Routing a failed verification back to slices | [`studio_repair_routing.go`](../internal/controlplane/studio_repair_routing.go), [`studio_repair_topology.go`](../internal/controlplane/studio_repair_topology.go) |
+| Diagram layouts | [`studio_layout.go`](../internal/controlplane/studio_layout.go) |
+| The build queue | [`build_queue.go`](../internal/controlplane/build_queue.go) |
+| The Redis and Temporal servers a verification run shares, and each scenario's namespace | [`verify/suite/cluster_infrastructure.go`](../verify/suite/cluster_infrastructure.go), [`internal/pulsedev`](../internal/pulsedev/redis.go) |
 
 ### The server and its state
 
@@ -100,20 +189,20 @@ store. Team operations and build operations therefore always have their
 project owner. A project may start with an empty folder and no registered
 agents.
 
-A project is one physical folder. `highbay` looks for the nearest folder that has a project record and otherwise creates a new, empty project, so moving or renaming the folder starts a new project. Each project has one private state folder under the user's configuration folder, outside the project. It holds the project record (its ID, folder, owning operating-system account, port, team name, and each registered agent's role and working folder), one credential file per agent, the Change Card folder, verification runs and reports, Docker dependency inputs, and the stored verification and promotion settings. Project servers share the account's compiled Go package cache. A new project saves a free loopback port that no other project of the account saved, and keeps it, so its agents can reuse their connection settings. When `highbay` cannot use a project's record, it names the project folder, the record's path and the repair; when it cannot use a state folder, it names that folder and the repair.
+A project is one physical folder. `highbay` looks for the nearest folder that has a project record and otherwise creates a new, empty project, so moving or renaming the folder starts a new project. Each project has one private state folder under the user's configuration folder, outside the project. It holds the project record (its ID, folder, owning operating-system account, port, team name, and each registered agent's role and working folder), one credential file per agent, the Change Card folder, verification runs and reports, Docker dependency inputs, and the stored verification and promotion settings. The Skeptic's working folder is a private sibling of the state folder, so the Skeptic works outside both the project's repository and the folder of agent credentials; the folder does not confine it, because it runs as the user with the user's file access. Project servers share the account's compiled Go package cache. A new project saves a free loopback port that no other project of the account saved, and keeps it, so its agents can reuse their connection settings. When `highbay` cannot use a project's record, it names the project folder, the record's path and the repair; when it cannot use a state folder, it names that folder and the repair.
 
-When a guide first calls through `highbay stdio`, or an operator runs `highbay`:
+When the Architect first calls through `highbay stdio`, or an operator runs `highbay`:
 
 1. A start lock lets one caller start the server at a time. The folder lock, an operating-system file lock on the Change Card folder that a running server holds for its whole life, is the only proof that a server is running.
 2. The CLI passes the state folder explicitly to `highbay serve -state <dir>`. Foreground `highbay serve` uses the same explicit state folder.
 3. After binding its port, the server publishes a fresh management credential in a private record. `highbay` reads that credential for each request, confirms that the answering server names the same project, folder and owner, and that the same build of `highbay` started it (the server reports the SHA-256 of its executable, read when it started), and only then continues. `highbay status` reads compatible servers and `highbay stop` accepts a server of any build. Before the listener closes, the server revokes the credential and withdraws the record, even when accepting connections failed.
 4. If the server exits before answering, `highbay` reads the last lines from the startup log and includes them in the error.
 
-The management credential lets the CLI read project status, attach a guide,
-stop the server and ask for a browser link. User decisions require a separate
-browser session. The server issues a single-use link that expires after two
-minutes. The page exchanges it for a bearer credential and saves it in
-browser storage scoped to the project's origin, including its port.
+The management credential lets the CLI read project status, attach an Architect
+session, stop the server and ask for a browser link. User decisions require a
+separate browser session. The server issues a single-use link that expires
+after two minutes. The page exchanges it for a bearer credential and saves it
+in browser storage scoped to the project's origin, including its port.
 The project server keeps the session for its lifetime. Each agent
 authenticates with its role's credential file.
 
@@ -125,9 +214,9 @@ browser waits for the selected server version before it offers a reload.
 
 Bare `highbay` opens a fresh link after handing over the shell's model settings.
 `highbay --print-link` prints the link and expiry instead. In `open_views`, the
-control plane checks the guide or user role, then the project server mints
+control plane checks the Architect or user role, then the project server mints
 the link and passes it directly to the browser opener. The operation returns
-the opening result and the Chorus team, channel, and guide handle.
+the opening result and the Chorus team, channel, and Architect handle.
 
 `highbay status` reads the existing card-store lock and verifies the answering
 server's identity using the management credential. The project server
@@ -149,14 +238,19 @@ plane verify already moved entries and finish an interrupted initialization.
 executable and bundled skill in detected coding-agent configuration. It
 preserves unrelated settings and leaves identical content untouched.
 `highbay up` uses `internal/depinstall` to check Go, Git, Docker, Herdr Core,
-and Chorus before starting services.
+and Chorus before starting services; `highbay up -protobuf` and
+`highbay up -temporal` install the pinned protobuf tools and Temporal
+development server. Highbay does not install Redis or Valkey: a system that
+declares Pulse streams or pools needs `redis-server` or `valkey-server` 7 or
+later on `PATH` when its tests run (see
+[verification runs](#verification-runs-and-the-live-target)).
 The dependency installer uses Homebrew for its formulae and verifies
 publisher checksums before installing standalone releases.
 
 The stdio server answers initialization, ping and catalogs from generated
 MCP definitions without creating state or starting a project server. The
 first tool call or resource read binds a role and authenticates the relay to
-the project's HTTP MCP endpoint. A guide binding can start the server, hand
+the project's HTTP MCP endpoint. An Architect binding can start the server, hand
 over provider settings from its process environment and attach the current
 session. Provider hand-over and live Herdr adoption depend on the client
 forwarding the corresponding settings and terminal context to stdio; that
@@ -164,11 +258,13 @@ forwarding has not been live-verified with real clients.
 Worker bindings require an existing server, matching role registration and
 credential; assignment validity is checked by the assignment operations.
 
-Role binding follows physical subtree containment: `.highbay-build` and its
-children are builder-only, and `.highbay-tests` and its children are
-test-writer-only, including nested modules and leftover worker folders. A
-missing worker registration or credential never grants guide access.
-Generated schemas and the control plane's operation policy still enforce each caller's tools.
+Role binding follows physical subtree containment: the innermost
+`.highbay-build` or `.highbay-build-1` to `.highbay-build-4` folder makes a
+Builder, `.highbay-tests` makes the Tester, and `.highbay-skeptic` makes the
+Skeptic, including nested modules and leftover worker folders. Any other
+folder is the Architect's. A missing worker registration or credential never
+grants Architect access. Generated schemas and the control plane's operation
+policy still enforce each caller's tools.
 
 ### The team and terminal streams
 
@@ -177,8 +273,8 @@ ownership. The control plane supplies the current build and its required
 roles and assignments. Team reads return observed state. Installed agent
 discovery runs when the browser asks for choices or a launch needs them.
 
-The first browser message to the guide starts the selected coding agent
-through Herdr Core when there is no active guide. The server then posts the
+The first browser message to the Architect starts the selected coding agent
+through Herdr Core when there is no active Architect. The server then posts the
 message to the project's Chorus channel. A role recipient becomes a mention
 in that channel. The browser reads project messages and the channel pin
 from the project server. An external coding session registers through
@@ -186,11 +282,22 @@ from the project server. An external coding session registers through
 the server labels it for observation, browser attachment, and guarded
 Chorus wakes.
 
-Highbay requests terminals for missing workers after an accepted build.
-The workers reuse saved choices or use installed defaults, authenticate
-through `highbay stdio`, and read their role's assignments. The server uses
-Chorus messages to notify agents about unread assignments. A message
-records communication. The control plane owns assignment and build state.
+When `propose_change` or `revise_change` saves a revision whose complete draft
+awaits review, the control plane asks the project server to ensure the
+Skeptic. The server starts it in its private folder with a coding agent of a different family from the Architect's
+saved choice when one is installed. When both use the same family, or only one
+family is installed, the card's `skeptic_status` reads `same_model_family`;
+when the Skeptic cannot be started, it reads `did_not_run`, so Agreement is
+not blocked by a review that cannot happen. The Skeptic's findings carry over
+to later revisions by their target key, and a finding whose target changed is
+marked stale.
+
+Highbay requests terminals for missing workers after an accepted build: one
+Builder per worker slot and the Tester. The workers reuse saved
+choices or use installed defaults, authenticate through `highbay stdio`, and
+read their role's assignments. The server uses Chorus messages to notify
+agents about unread assignments. A message records communication. The control
+plane owns assignment and build state.
 
 To open a role's Terminal, the browser requests a role-bound one-use
 ticket, then upgrades to a WebSocket to the project server. Herdr Core
@@ -201,55 +308,205 @@ rendering output to bound data in flight. A separate HTTP role-control endpoint
 invoked by the browser session while refusing to replace external user-started
 sessions.
 
+### The design evaluator
+
+`refresh_story` reads the Architect's draft: its `go.mod`, `go.sum` and the
+authored design files under `design/`, `services/<svc>/design/`, `diagram/` and
+`docs/design/` (and a legacy single `docs/design.md`). Hidden paths, `testdata`, `*_test.go` and `*_gen.go` files are
+not design files. The control plane treats the draft as a Studio system when a
+path starts with `services/`, `diagram/`, `docs/` or `design/stories/`, is
+`design/events.go`, or a `design/*.go` file uses `story/pulse`, `Area(`,
+`Trigger(` or `Decision(`. It then runs `EvaluateSystem`, which compiles the
+design once and connects its parts in this order:
+
+1. **Goa services**: each service's methods, agents and tools.
+2. **Pulse**: the streams, pools and their payload types.
+3. **C4 model**: each container bound to its Goa service, and each relationship's transport and called operations checked against that service.
+4. **Story**: each Area bound to its container, and each step's `Calls`, `Publishes`, `Dispatches`, `Processes` and `ByAgent` resolved against the contracts and the model.
+5. **Design doc**: each `@` anchor resolved, and the required files present.
+
+The result's outcome is `succeeded`, `succeeded_with_diagnostics` when the
+design compiles but a reference does not resolve, or `failed` when it does not
+compile. Each diagnostic names its file, line, flow or target key when known,
+and a plain-English fix:
+
+| Code | Example cause |
+| --- | --- |
+| `compile_error` | The design does not compile; the control plane records the compiler's message. |
+| `unresolved_key` | An Area names a container the model does not declare, or two Stories use the same flow key. |
+| `missing_c4_edge` | A step calls an operation, or publishes to a stream, that no model relationship connects. |
+| `option_mismatch` | The control plane adds it, not the evaluator, when a revision does not make the structural change that the chosen Decision option declared; it turns `succeeded` into `succeeded_with_diagnostics`. |
+| `missing_doc_anchor` | A `@kind:target` anchor in `docs/design/` names nothing the design declares. |
+| `missing_service_doc` | `docs/design/index.md` is missing or empty, a service has no `docs/design/<svc>.md`, or that file has no `@service:<svc>` anchor. |
+
+The Studio reads the evaluation through `get_studio_snapshot`, which also
+returns `agreement`: whether the revision is ready for Agreement, and why not.
+The Agreement gate in
+[`studio_agreement.go`](../internal/controlplane/studio_agreement.go) computes
+that answer, and `confirm_intent` applies the same gate. For a new Studio
+change, `propose_change` also evaluates, once, the design committed at the
+project commit the draft started from; the gate compares the revision with
+that baseline. Each blocker has a kind:
+
+| Blocker | Agreement waits until |
+| --- | --- |
+| `decision` | Every Decision on a finished flow has a confirmed answer, or an answer superseded by a later Decision whose answer is confirmed |
+| `review_note` | Every current review note that needs a decision is dismissed with a reason, or is addressed by a Decision whose answer is confirmed |
+| `evaluation_failed`, `evaluation_not_run` | The draft's evaluation has run and the design compiles |
+| `diagnostic`, `missing_specification` | No diagnostic remains outside an unfinished flow; a `missing_service_doc` diagnostic shows as `missing_specification` |
+| `missing_flow_or_example` | The design declares at least one service and one finished flow, and, when a baseline exists, the change adds or changes a finished flow, or an example on a finished flow, that exercises each changed service |
+| `skeptic_running` | The Skeptic finishes; while it is the only blocker, the user may agree without its review (`waive_skeptic`) |
+
+`AffectedServices` compares the build's base design with the agreed one and
+returns the services whose contract, C4 container, client inputs, flow
+examples or `docs/design/<svc>.md` changed. A build has one slice per affected
+service.
+
+### The import guard
+
+Generation writes `gen/highbay_imports.json`: for each service, its own
+generated package, the shared generated packages it uses, and its client
+packages. `internal/importguard` reads that inventory and each service's
+source, without changing `go.mod`, `go.sum` or any file. It reports a finding
+for each of these:
+
+| Finding | Example message |
+| --- | --- |
+| A package under `services/` belongs to a service the design does not declare | `package belongs to a service absent from the system design` |
+| Source sits directly in `services/<a>/clients/` | `client source must belong to a declared client package` |
+| A client package has no C4 relationship | `client package "<pkg>" has no declared C4 relationship` |
+| A declared client package is missing | `declared client package is missing` |
+| A client package holds anything but the client and its `mocks/`; `mocks/` holds anything but `mock_gen.go`; an internal (generated) client holds a file that is not `*_gen.go` | `client packages may contain only the client and its generated mocks` |
+| Code imports another service; a service's design package may import another's design package | `imports <pkg> from another service. Call it through services/<a>/clients` |
+| Runtime code imports an authored design package (`design/`, `diagram/` or a `services/*/design` package) | `imports authored design package <pkg>. Runtime code uses the generated contract` |
+| Code imports a package of the system from a `testdata`, `vendor`, hidden or `_`-prefixed directory | `imports <pkg> from a directory intended for fixtures or ignored source` |
+| Code imports a generated package outside its own service's package and the shared packages the inventory lists, except in its generated command and internal client packages | `imports generated package <pkg> outside this service's contract. Use a declared client` |
+| Code imports any other package of the system's module outside its own service directory and generated contract, such as a root `internal/` package | `imports module package <pkg> outside this service's directory and generated contract` |
+| Code outside generated wiring imports `goa.design/pulse` | `imports <pkg> directly. Use the service's generated Pulse client` |
+| A client's public declarations expose a generated type | `exposes generated type <type>. Define the client-facing type in this package` |
+| An external client's mock no longer matches its `client.go` | `external client mock is outdated. Run generate_code before checking again` |
+
+The slice check applies the import rules to every service's source, and
+checks the client packages, signatures and mocks of the slice's own service.
+The verification gate runs the whole guard on the candidate against the base
+commit's inventory. A symbolic link that leaves the module or links a Go
+input stops the slice check with an error before the guard runs, rather than
+producing a finding.
+
 ### Change Cards and builds
 
-The control plane keeps Change Cards in the Change Card folder, under the folder lock the running server holds. Only the guide proposes or revises a change. Once the user confirms a change, its agreed revision stays in force while a revision the guide proposes waits beside it, until the user adopts or declines that proposed revision.
+The control plane keeps Change Cards in the Change Card folder, under the folder lock the running server holds. Only the Architect proposes or revises a change. Once the user agrees to a change, its agreed revision stays in force while a revision the Architect proposes waits beside it, until the user adopts or declines that proposed revision.
+
+Agreeing to a change queues its build. The build queue, saved in
+`build_queue.json` beside the cards, holds agreed changes in the user's order,
+each pinned to the revision the user agreed to. For the server's lifetime, its
+runner starts the first queued change through `start_build` as the owner
+whenever no open build holds the queue and the user has not paused it. An open
+build holds the queue until the user merges or drops it. A start the user must
+resolve becomes that entry's `last_error`, and the runner moves to the next
+entry.
 
 A build is the user's decision to build the agreed revision. The control plane saves one open build per project in `build.json` beside the cards, by writing a staging file (`pending-open-build`), renaming it and syncing the folder, under the card lock, and records dropped builds in `made-from.json`. The card lock (`ControlPlane.mu`) is an in-process lock that guards every read and write of a card or a build inside the server; it is not the folder lock. The build file's reader refuses unknown fields, trailing data, an unknown role selection, a negative report number and a test writer state that contradicts its other fields. A build holds:
 
 | Field | Meaning |
 | --- | --- |
-| `change_id`, `request_revision`, `started_at` | The change, the agreed revision the build started from, and when the user started the build |
-| `number`, `base` | The build's number `n` (`highbay/build-<n>` and `highbay/tests-<n>`) and the project folder's commit the build started from |
-| `stories`, `design_source`, `go_mod`, `made_from` | The Story and design as agreed, the text of the `go.mod` the design was evaluated with, and the record of what the revision was made from (the project commit its draft started from and the versions of each design file), copied when the build started; later revisions do not change them |
-| `answers`, `examples`, `preserved_behaviors` | Each question with the answer the user confirmed, the confirmation examples and the preserved behaviors, as agreed, copied at the same time; the test writer, which may not read the change, receives them in its assignment |
-| `roles` | `builder_and_test_writer`, or `builder_only` when stored verification settings supply the tests |
-| `builder`, `test_writer` | Each assignment; the test writer's carries its state, findings and accepted tests commit |
-| `report_number` | The test writer's latest report, 0 before the first |
+| `change_id`, `request_revision`, `started_at` | The change, the agreed revision the build started from, and when the build started |
+| `number`, `base` | The build's number `n` and the project folder's commit the build started from |
+| `stories`, `design_source`, `go_mod`, `made_from` | The Story and design as agreed, the text of the `go.mod` the design was evaluated with, and the record of what the revision was made from (the project commit its draft started from and the versions of each design file), copied when the build started; later revisions do not change them, and a base advance replaces `go_mod` with the new base commit's `go.mod` |
+| `answers`, `examples`, `preserved_behaviors` | The confirmed answers, the card-level examples and the preserved behaviors, as agreed, copied at the same time; the Tester, which may not read the change, receives them in its assignment. On a Studio build the concrete examples usually live on flows, and `examples` may be empty |
+| `roles` | `builder_and_test_writer`; `builder_only` when stored verification settings supply the tests; `test_writer_only` when no service changed and only flows or examples did |
+| `builder`, `test_writer` | Each assignment; the Tester's carries its state, findings and accepted tests commit |
+| `report_number` | The Tester's latest report, 0 before the first |
+| `studio_build`, `attempt_id` | Marks a Studio build, and identifies this start across base advances |
+| `base_generation`, `base_commits`, `pending_base_gen` | The current base generation `k`, the commit of each `highbay/base-<n>-g<k>`, and an advance saved before its commit was published |
+| `design_deps` | The agreed design dependency versions, which must not change while the build lasts |
+| `worker_slots`, `slices` | Each Builder slot's handle, and each affected service's slice: its state, slot, base generation and checked commit |
+| `assembled_commit` | The candidate commit on `highbay/build-<n>` once every slice is checked; the first base commit on a Tester-only build |
+| `last_repaired_run_id` | The failed run that last reopened slices, so one run reopens them once |
+| `test_writer_only` | Marks a build with no Builder |
 
 The server's agent record maps each role to its folder and credential file. The build file holds no credential, and neither store writes the other's data.
 
-When the user presses **Build this change** on the views page, `start_build`:
+### Studio builds
 
-1. checks that the caller is the project's owner, then takes the builder's copy turn and the test writer's working-copy turn without waiting; while another start, an assignment read or a report check holds a turn, the start is refused and nothing is saved;
-2. checks the agreed revision, checks open-build replacement (`previous_change_open` and `unfinished_build_open` with `replaces`), checks `drafted_before_drop` and `design_changed_outside`, numbers a new build (or keeps the unmerged, undropped open build's number and base), and checks the revision again;
-3. saves the open build in `build.json`, with the Story, design, answers, examples and preserved behaviors of the revision that second check read, creates any missing `.highbay-build` (`highbay/build-<n>`) and `.highbay-tests` (`highbay/tests-<n>`) working copies at the build's base commit without moving existing copies, and registers its roles with the server; when a copy cannot be made or the server stops first, the build stays saved, and building again makes the copy and registers the roles;
-4. releases the turns and asks the server to start the build's missing workers; each existing copy joins its build branch (`highbay/build-<n>` or `highbay/tests-<n>`), and `.highbay-tests` receives the required tests, when its worker first reads the assignment.
+A Studio build starts from a Change Card whose evaluated system declares at
+least one service. `start_build`, called by the build queue or by the user
+from the Studio:
 
-The work under the turns has one five-minute limit; starting the agents has its own 45-second limit. Accepted work belongs to the server and survives the page closing. A build started with only the builder stays usable while stored verification settings supply its tests; when those settings are removed, the user builds again.
+1. takes every Builder slot's copy turn and the Tester's working-copy turn without waiting; while another start, an assignment read, one of the Builder's tools or a report check holds one, the start is refused with `working_copy_busy` and nothing is saved;
+2. checks the agreed revision, open-build replacement (`previous_change_open` and `unfinished_build_open` with `replaces`), `drafted_before_drop`, `design_changed_outside`, that the Story's required tests have distinct names, the test layout and the Git identity, and numbers a new build; a Studio start always takes a new number, and building the open build's own change again keeps that build's base;
+3. exports the build's base into a private staging folder, evaluates the design it holds, and computes the affected services; it refuses with `unprocessable` when no service contract, specification, flow or example changed, or when only flows or examples changed and stored verification settings supply the tests;
+4. synthesizes the first **base commit**, `highbay/base-<n>-g0`: the base's tree with the agreed design and `go.mod` written in, the generated contracts, clients, service commands and import inventory published, and a minimal `services/<svc>/service.go` for each service that has no hand-written Go file yet. The start writes nothing under `eval/`: the base commit keeps the `eval/` module exactly as the build's base has it, and the Tester's preparation and report check regenerate its Story table and `eval/gen/` (see [the Tester's working copy](#the-test-writers-working-copy-and-the-report-checker));
+5. chooses the number of Builders from the number of affected services, plans their slots, checks the agreed revision again, and saves the build;
+6. publishes `highbay/base-<n>-g0` and one slice branch `highbay/build-<n>-<service_key>` per Builder slot at that commit (on a Tester-only build, it points `highbay/build-<n>` at it), makes any missing working copy, registers the roles, releases the turns and asks the server to start the missing workers.
+
+| Affected services | Builders | Working copies |
+| --- | --- | --- |
+| 0 (only flows or examples changed) | None: a Tester-only build | `.highbay-tests` |
+| 1 or 2 | One Builder, which takes the slices in turn | `.highbay-build`, `.highbay-tests` |
+| 3 or more | One per service, at most 4; further slices wait in a queue | `.highbay-build-1` to `.highbay-build-4`, `.highbay-tests` |
+
+The work under the turns has one five-minute limit; starting the agents has its own 45-second limit. Accepted work belongs to the server and survives the page closing.
+
+**Slices.** A Builder reads its slice with `get_builder_assignment`, which
+joins its copy to the slice branch, and implements the hand-written files
+under `services/<service_key>/`. It may not change that service's design,
+its generated command, its internal generated clients or any `*_gen.go`
+file. `generate_code` only refreshes the mocks of the service's external
+clients, and refuses `target: "eval"` because the Tester owns `eval/`.
+`check_project` tests `./services/<service_key>/...` and the root module's
+other packages (not those under `services/`, `eval/`, `design/`, `diagram/`,
+`docs/`, `skills/` or `ui/`), runs the import
+guard for that service, and checks that the slice changed only the paths it
+owns. A check that passes on a clean commit records that commit as the
+slice's proof and marks the slice `checked`; a check of uncommitted files
+passes without sealing anything. When the slice is checked and another slice
+is queued, the same Builder receives it. When every slice is checked, the
+control plane merges the checked slice commits onto the current base commit
+and moves `highbay/build-<n>` to the result, the **assembled commit**, with a
+check that the branch did not move meanwhile. The Builder of the first slot
+then calls `verify_change` with that commit.
+
+**Base advances.** When a Builder adds a runtime library with
+`update_dependencies`, the check helper returns the proposed root manifests
+to the control plane. The control plane verifies that they preserve the
+agreed design, the generated contract files and the design dependency
+versions, records the transition, then commits a new immutable base,
+`highbay/base-<n>-g<k+1>`. It moves clean slice copies onto it and re-checks
+checked slices there. If the command's Git outcome is uncertain, the saved
+transition lets recovery, when the server starts or before the next dependency
+update, verify or finish the same commit.
+
+**Repair.** When a verification run of the assembled commit fails, the
+control plane decides which slices to reopen using only the Builders' view of
+the report, in which each hidden scenario is renamed `holdout-1`,
+`holdout-2` and so on. A failure of public scenarios that trace cleanly, through
+their flows, Areas, calls and Pulse jobs, to some services reopens only those
+slices. Any other failure, including one of hidden scenarios only, reopens
+every slice and wakes every Builder alike, so no Builder learns which hidden
+scenario failed.
 
 The control plane derives `ChangeBuild.drafted_before_drop` from the agreed
 revision's saved design provenance and the current actual drop. One predicate
 serves build admission before preparation and before save, `get_build`,
 `drop_build` and the build rendering included in change-list versions. The
-fact describes only this refusal, not overall start eligibility; no private
-provenance generation leaves the owner and no new persisted value is added.
-The page uses that fact for recovery guidance and includes it in the identity
-of any pending Build question. A merged build of the current agreement has a
-secondary replay question; confirmation starts a new number from current
-project HEAD with fresh assignments, rather than reusing the merged build's
-number or passed result.
+fact describes only this refusal, not overall start eligibility.
 
-The user-only `merge_change` operation checks that the live approval still
-matches the open build, revision, candidate commit, report digest and
-selected tests. The control plane holds the working-copy turns and rechecks
-those bindings before writing to the project repository. It merges the
-candidate and accepted written tests into the checked-out local branch with
-clean tracked files. It protects untracked files. If a merge step fails, it
-attempts to restore the branch, index and tracked files. The team owner rechecks the
-build's change ID and start time before stopping its workers. The same cleanup
-follows a drop or a manual merge observed by the supervisor. Build reads
-report state without performing cleanup.
+`merge_change` and `approve_and_merge` are the user's alone.
+`approve_and_merge` saves the approval as `approve_merge` does, then merges;
+once the approval is saved, the merge runs on the server even if the browser
+disconnects, and a refused merge leaves the approval saved for `merge_change`
+to retry. The merge checks that the live approval still matches the open
+build, revision, candidate commit, report digest and selected tests. The
+control plane holds the working-copy turns and rechecks those bindings before
+writing to the project repository. It merges the candidate and accepted
+written tests into the checked-out local branch the page showed, with clean
+tracked files, and commits the Change Card's diagram layouts into
+`diagram/layout.json`. It protects untracked files. If a merge step fails, it
+attempts to restore the branch, index and tracked files. The team owner
+rechecks the build's change ID and start time before stopping its workers. The
+same cleanup follows a drop or a manual merge observed by the supervisor.
+Build reads report state without performing cleanup.
 
 Before a Git worktree read or content merge, the merge owner checks attribute
 and configuration sources. Attribute files, custom default merge drivers,
@@ -258,34 +515,82 @@ manual merge. This prevents content handling during a server merge from
 selecting those commands. Unused filter definitions, external configuration
 includes, trusted filesystem hooks and signing keep their existing behavior.
 
-The views page keeps one waiting read (`wait_for_changes`) open. Its answer is a version of the change list that changes whenever a card, a change's latest verification run, a build as `get_build` shows it, the team, its conversation, the Story evaluation or the live target changes, and the page then reads again. The page requests builds, messages, and terminal actions when the user acts.
+The Studio page keeps one waiting read (`wait_for_changes`) open. Its answer is a version of the change list that changes whenever a card, a change's latest verification run, a build as `get_build` shows it, the team, its conversation, the Story evaluation or the live target changes, and the page then reads again. The page requests builds, messages, and terminal actions when the user acts.
 
-### The test writer's working copy and the report checker
+### The Studio page
 
-`internal/testwriter` owns the builder's and the test writer's working copies—linked Git working copies of the project at `.highbay-build` on `highbay/build-<n>` and `.highbay-tests` on `highbay/tests-<n>`—joining each to its build branch on the first assignment read, checking build-branch lineage, and preparing, checking and recording accepted tests as a commit on `highbay/tests-<n>`. The control plane runs one report checker per project: it starts when the server binds the team and drains before the stores close. Two working-copy turns—the builder's copy turn (`ControlPlane.builderCopyTurn`) and the test writer's working-copy turn (`ControlPlane.workingCopyTurn`)—guard the working copies, and in-process locks are always taken in this order: the builder's copy turn, the working-copy turn, the report lock, the draft lock (`ControlPlane.draftMu`, which serializes the guide's draft and its made-from list), the card lock. A build start takes the builder's copy turn and then the working-copy turn and releases both after registering the roles, without writing tests; the test writer's marking assignment read and each report check hold the working-copy turn and write the required tests, and either can take minutes. The report lock (`ControlPlane.reportMu`) makes a newly arriving report wait while the checker confirms the build is the one it checked, records the accepted tests and saves the verdict. Git and the commands that build and run the test writer's code never run under the card lock. [Story flows and the tests a build requires](STORY_TEST_DESIGN.md) describes [the copy](STORY_TEST_DESIGN.md#the-test-writers-working-copy) and [the check and its findings](STORY_TEST_DESIGN.md#how-highbay-judges-a-report).
+The page's shell, `ui/checkpoint/src/app.tsx`, owns the browser session, the
+conversation, the terminal drawer and the menus, and mounts the Studio.
+`ui/checkpoint/src/studio-page/` reads what the Studio shows for the
+selection: the Studio snapshot and, for a Change Card, the card, its build, its
+verification runs, the review of its passed run, the Tester's findings, the
+live target and the model. It turns each user action into the request the
+generated route expects. `ui/checkpoint/src/studio/` draws the Studio bar, the
+**Flows**, **System (C4)** and **Design Doc** views, **Split**, the Team rail
+and the drawers, and decides the one primary action from what the server
+returned. The Studio sends a diagram layout the user saves with
+`save_diagram_layout`, kept on the Change Card or, for the repository's
+design, in a saved baseline that `write_baseline_layout` writes to
+`diagram/layout.json`.
+
+<a id="the-test-writers-working-copy-and-the-report-checker"></a>
+
+### The Tester's working copy and the report checker
+
+`internal/testwriter` owns the Builders' and the Tester's working copies—linked Git working copies of the project at `.highbay-build` (or `.highbay-build-1` to `.highbay-build-4`) on slice branches and `.highbay-tests` on `highbay/tests-<n>`—joining each to its branch on the first assignment read, checking build-branch lineage, and preparing, checking and recording accepted tests as a commit on `highbay/tests-<n>`. On a Studio build, `highbay/tests-<n>` starts at `highbay/base-<n>-g0`.
+
+The evaluation module's generated code belongs to the Tester's preparation and
+report check, not to the build start. When the Tester first reads its
+assignment, and again at each report, `Checker.Prepare` and `Checker.Check` in
+[`internal/testwriter/check.go`](../internal/testwriter/check.go) read the
+contract files of the base commit, render `eval/design/story_tests.go` from the
+build's saved Story, and generate `eval/gen/` with `GenerateSuite`: the
+evaluation packages, `eval/gen/topology/cluster_gen.go` and
+`eval/gen/cmd/<system>-evals/main.go`. Prepare writes them into
+`.highbay-tests`; Check writes them into its private copy, so the Tester
+cannot change what is required. An accepted-tests commit records every file
+the check built, including the regenerated Story table and `eval/gen/`, so a
+merged build brings them onto the user's branch, and a later build's base
+commit holds them.
+
+The control plane runs one report checker per project: it starts when the server binds the team and drains before the stores close. The Builders' copy turns (one per slot) and the Tester's working-copy turn (`ControlPlane.workingCopyTurn`) guard the working copies. With the workspace lock as the outer gate, in-process locks are always taken in this order: the Builder copy turns, the working-copy turn, the report lock, the draft lock (`ControlPlane.draftMu`, which serializes the Architect's draft and its made-from list), the card lock. A build start takes the Builder copy turns and then the working-copy turn and releases them after registering the roles, without writing tests; the Tester's marking assignment read and each report check hold the working-copy turn and write the required tests, and either can take minutes. The report lock (`ControlPlane.reportMu`) makes a newly arriving report wait while the checker confirms the build is the one it checked, records the accepted tests and saves the verdict. Git and the commands that build and run the Tester's code never run under the card lock. When a Tester-only build's tests are accepted, the control plane starts its verification itself, after releasing these locks. [Story flows and the tests a build requires](STORY_TEST_DESIGN.md) describes [the copies](STORY_TEST_DESIGN.md#the-test-writers-working-copy) and [the check and its findings](STORY_TEST_DESIGN.md#how-highbay-judges-a-report).
 
 ### Verification runs and the live target
 
-The test writer submits stated scenario coverage of the built answers and
-examples with its report. The control plane validates those requirement IDs
-before report mutation, checks scenario IDs using the program's existing
-listing, and saves statements with the matching report and accepted commit.
-Build exposes accepted statements only. Verification selects the report and
-its tests commit in the same locked read and copies the agreed basis and
-statements into its immutable request. Approve reads that snapshot; it never
-substitutes today's card or newer report. Old-run absence and configured
-evaluators remain explicitly not recorded. These are writer statements, not
-Highbay's judgment of assertion meaning; see
-[the report contract](REFERENCE.md#report_tests_finished).
+The Tester submits stated scenario coverage of the built answers and
+examples, including the examples declared on flows, with its report. The
+control plane validates those requirement IDs before report mutation, checks
+scenario IDs using the program's existing listing, and saves statements with
+the matching report and accepted commit. The build read exposes accepted
+statements only. Verification selects the report and its tests commit in the
+same locked read and copies the agreed basis and statements into its immutable
+request. Approval reads that snapshot; it never substitutes today's card or newer
+report. Old-run absence and configured evaluators remain explicitly not
+recorded. These are writer statements, not Highbay's judgment of assertion
+meaning; see [the report contract](REFERENCE.md#report_tests_finished).
 
-One function, `testsChoice` in [`verification_plan.go`](../internal/controlplane/verification_plan.go), chooses which tests judge a change: the suite named in the stored verification settings, or the tests accepted for the change's build at its revision. Verification runs those tests, `approve_merge` requires the approved report to have run them, and a saved approval is shown only while they stay the same; `verificationPlan` builds a run's configuration from that choice. The builder names only the change, the revision and its commit.
+One function, `testsChoice` in [`verification_plan.go`](../internal/controlplane/verification_plan.go), chooses which tests judge a change: the suite named in the stored verification settings, or the tests accepted for the change's build at its revision. Verification runs those tests, approval requires the approved report to have run them, and a saved approval is shown only while they stay the same; `verificationPlan` builds a run's configuration from that choice. On a Studio build the Builder names only the change, the revision and the assembled commit.
+
+Before a Studio candidate is built for verification or for the live target,
+the candidate-versus-base gate in
+[`studio_verification_gate.go`](../internal/controlplane/studio_verification_gate.go)
+refuses it with `conflict` when it commits a `go.work` or `go.work.sum` file,
+when its authored design (including `docs/design/`) differs from the agreed
+design, when any contract file (`design/`, `services/*/design/`, `diagram/`,
+`diagram/design.json`, `gen/`) differs from the current base commit, when its
+`go.mod` and `go.sum` change a design dependency's version, or when the import
+guard reports a finding against the base commit's inventory. A run then builds
+`./services/<svc>/cmd/<svc>` for every service in the base commit's
+`gen/highbay_imports.json`, and the test program `eval/gen/cmd/<system>-evals`
+from the tests commit.
 
 The build read returns `required_tests` for every caller, derived from its
 saved Story with `designeval.StoryScenarios`. Build, assignment and run-review
 reads share one conversion to the generated `RequiredTest` type; the count is
-the list length. The page presents these requirements beside the independently
-correlated findings strings, without inferring a relation between them. The
-list is derived on read, so existing saved build records need no new field.
+the list length. Each required test lists the IDs of the examples its flow
+declares as `example_ids`. The page presents these requirements beside the
+independently correlated findings strings, without inferring a relation between
+them. The list is derived on read.
 
 At acceptance, the control plane copies the open build's agreed Story and build
 identity into the immutable request owned by `internal/verifyrun`. This evidence
@@ -296,12 +601,24 @@ mapping comes from `designeval.StoryScenarios`, the same owner used by generatio
 operator-evaluator mapping remains explicitly unknown. The read and
 `approve_merge` share `readApprovalInputs`, `checkApprovalReport` and
 `recheckApproval`; the write holds the final lock through persistence. A readable
-run alone does not imply approval, and an observation grants no lease. Shared
-agent reads and history listing keep their existing builder-safe contracts.
+run alone does not imply approval, and an observation grants no lease.
 
-`internal/verifyrun` runs each verification in its run directory, one folder per run under the state folder's runs folder that holds the run's request, lock, result and logs. A supervisor process, started for the run, holds the run's lock for its whole life, so a run outlives the server that accepted it and its state is read back from the lock and the result file alone. `internal/verify` builds the candidate (the builder's commit under verification) and the test program, then runs the test program, which starts the candidate's programs; they all run as ordinary processes with the user's file and network access, in the run's one process group, which a process that starts its own session leaves.
+`internal/verifyrun` runs each verification in its run directory, one folder per run under the state folder's runs folder that holds the run's request, lock, result and logs. A supervisor process, started for the run, holds the run's lock for its whole life, so a run outlives the server that accepted it and its state is read back from the lock and the result file alone. `internal/verify` builds the candidate (the Builder's commit under verification) and the test program, then runs the test program, which starts the candidate's programs; they all run as ordinary processes with the user's file and network access, in the run's one process group, which a process that starts its own session leaves.
 
-The control plane runs at most one live target for an owned, confirmed change. `start_live_target` names the change and the candidate commit. It uses `verificationPlan` too: without stored settings, the current build's accepted tests start the candidate's programs with `--live`; a stored evaluator needs no build. The card and plan are checked before waiting for another start, then checked again with the model snapshot under the start lock before the running target is stopped. A refusal preserves the current target and its prompt drafts.
+The generated `eval/gen/topology/cluster_gen.go` starts each scenario's own
+copies of the system's service programs, its fakes of external systems and
+its declared dependencies. `verify/suite` starts the native servers a run
+shares among its scenarios, and only those the design needs: one Redis when
+the system declares Pulse streams or pools, and one Temporal development server
+when it declares Goa-AI agents. Each scenario receives its own namespace,
+`sc-` followed by a random suffix, which prefixes its Pulse stream and pool
+names and is registered with Temporal. Highbay looks for `redis-server`, then
+`valkey-server`, on `PATH` and requires version 7 or later. When neither is on
+`PATH`, the run fails with `resolve Pulse Redis: Pulse checks need
+redis-server or valkey-server 7 or later`; when one is found but older than 7,
+the error names that program and says its version must be 7 or later.
+
+The control plane runs at most one live target for an owned, confirmed change. `start_live_target` names the change and the candidate commit. It uses `verificationPlan` too: without stored settings, the current build's accepted tests start the candidate's programs with `--live`; a stored evaluator needs no build. A live target of a system runs every service and lists each one's loopback address and prompts; a prompt draft names the service it belongs to with `service_key`. The card and plan are checked before waiting for another start, then checked again with the model snapshot under the start lock before the running target is stopped. A refusal preserves the current target and its prompt drafts.
 
 `internal/verifyrun` owns the live executor's process group and temporary directory under the Change Card folder. For written tests with a direct provider, `LaunchLive` passes the held settings over standard input rather than in the executor's starting environment. After preparation, the executor constructs the provider and serves a loopback model gateway; the accepted test program gets the gateway address and target key, without provider settings. The SDK constructor belongs to the command composition root, while `internal/verifyrun` owns gateway and process lifetime. A chosen gateway passes through, and evaluators in stored verification settings keep their existing provider-settings path. Gateway answers preserve structured model error types with server-authored messages instead of provider error text; the pinned Anthropic SDK's API-key precedence remains unchanged. See [model provider settings](REFERENCE.md#model-provider-settings) for that setting's limits.
 
@@ -354,13 +671,6 @@ option keep an operation-local module cache and need no `BuildCacheDir`.
 Go's recorded download checks do not rehash extracted cached source. The
 read-only test mount preserves the dependency write boundary; it does not
 confine other same-user host processes.
-
-For Studio service slices, the check helper returns the proposed root
-manifests to the control plane. The control plane verifies that they
-preserve the agreed design and generated contracts, records the transition,
-then commits a new immutable shared base. It moves a clean slice working
-copy after publication. If the command's Git outcome is uncertain, the
-saved transition lets recovery verify or finish the same commit.
 
 ### Project state cleanup
 
