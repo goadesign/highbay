@@ -37,6 +37,36 @@ func TestClusterInfrastructureWithoutNativeServices(t *testing.T) {
 	assert.NoDirExists(t, infra.Directory())
 }
 
+// TestResolveTemporal chooses the pinned installation when present and preserves
+// a standalone CLI when the operator has installed only other Highbay tools.
+func TestResolveTemporal(t *testing.T) {
+	pathDir := t.TempDir()
+	standalone := filepath.Join(pathDir, "temporal")
+	require.NoError(t, os.WriteFile(standalone, nil, 0o700))
+	toolsDir := t.TempDir()
+	t.Setenv("PATH", pathDir)
+	got, err := resolveTemporal(t.Context(), toolsDir)
+	assert.NoError(t, err)
+	assert.Equal(t, standalone, got)
+
+	versionDir := filepath.Join(toolsDir, "temporal-1.7.2")
+	pinned := filepath.Join(versionDir, "bin", "temporal")
+	require.NoError(t, os.MkdirAll(filepath.Dir(pinned), 0o700))
+	_, err = resolveTemporal(t.Context(), toolsDir)
+	assert.ErrorContains(t, err, "incomplete build tools")
+	require.NoError(t, os.WriteFile(pinned, nil, 0o700))
+	got, err = resolveTemporal(t.Context(), toolsDir)
+	assert.NoError(t, err)
+	assert.Equal(t, pinned, got)
+
+	t.Setenv("PATH", "")
+	got, err = resolveTemporal(t.Context(), toolsDir)
+	assert.NoError(t, err)
+	assert.Equal(t, pinned, got)
+	_, err = resolveTemporal(t.Context(), t.TempDir())
+	assert.ErrorContains(t, err, "highbay up -temporal -yes")
+}
+
 func TestTemporalStartupCancellationReapsChild(t *testing.T) {
 	dir := t.TempDir()
 	shim := filepath.Join(dir, "temporal")
