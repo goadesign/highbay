@@ -55,7 +55,7 @@ var MethodNames = [2]string{"list_prompts", "override_prompt"}
 // method.
 type ListPromptsPayload struct {
 	// This live target's key.
-	Key string
+	Key *string
 }
 
 // ListPromptsResult is the result type of the prompts service list_prompts
@@ -69,7 +69,7 @@ type ListPromptsResult struct {
 // override_prompt method.
 type OverridePromptPayload struct {
 	// This live target's key.
-	Key string
+	Key *string
 	// Registered prompt to replace.
 	PromptID string
 	// New prompt text, as a Go text/template.

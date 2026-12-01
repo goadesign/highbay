@@ -29,7 +29,7 @@ func DiscoverPromptIDs(ctx context.Context, origin, key string) ([]string, error
 	}
 	wire := genpromptsclient.NewClient(u.Scheme, u.Host, doer, goahttp.RequestEncoder, goahttp.ResponseDecoder, false)
 	client := genprompts.NewClient(wire.ListPrompts(), wire.OverridePrompt())
-	res, err := client.ListPrompts(ctx, &genprompts.ListPromptsPayload{Key: key})
+	res, err := client.ListPrompts(ctx, &genprompts.ListPromptsPayload{Key: &key})
 	if err != nil {
 		return nil, fmt.Errorf("discover live prompts at %s: %w", origin, err)
 	}

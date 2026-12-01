@@ -62,7 +62,7 @@ func overrideGeneratedC4LivePrompt(t *testing.T, ctx context.Context, ready suit
 	}
 	wire := genpromptsclient.NewClient("http", strings.TrimPrefix(ready.Services["alerts"].URL, "http://"), http.DefaultClient, goahttp.RequestEncoder, goahttp.ResponseDecoder, false)
 	prompts := genprompts.NewClient(wire.ListPrompts(), wire.OverridePrompt())
-	saved, err := prompts.OverridePrompt(ctx, &genprompts.OverridePromptPayload{Key: "live-fixture", PromptID: "incident.summary", Template: "only-alerts"})
+	saved, err := prompts.OverridePrompt(ctx, &genprompts.OverridePromptPayload{Key: new("live-fixture"), PromptID: "incident.summary", Template: "only-alerts"})
 	require.NoError(t, err)
 	assert.NotEmpty(t, saved.Version)
 }

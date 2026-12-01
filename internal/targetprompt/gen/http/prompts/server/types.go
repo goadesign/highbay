@@ -129,7 +129,7 @@ func NewOverridePromptInvalidPromptResponseBody(res *goa.ServiceError) *Override
 }
 
 // NewListPromptsPayload builds a prompts service list_prompts endpoint payload.
-func NewListPromptsPayload(key string) *prompts.ListPromptsPayload {
+func NewListPromptsPayload(key *string) *prompts.ListPromptsPayload {
 	v := &prompts.ListPromptsPayload{}
 	v.Key = key
 
@@ -138,7 +138,7 @@ func NewListPromptsPayload(key string) *prompts.ListPromptsPayload {
 
 // NewOverridePromptPayload builds a prompts service override_prompt endpoint
 // payload.
-func NewOverridePromptPayload(body *OverridePromptRequestBody, promptID string, key string) *prompts.OverridePromptPayload {
+func NewOverridePromptPayload(body *OverridePromptRequestBody, promptID string, key *string) *prompts.OverridePromptPayload {
 	v := &prompts.OverridePromptPayload{}
 	if body.Template != nil {
 		v.Template = *body.Template
