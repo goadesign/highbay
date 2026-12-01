@@ -82,6 +82,103 @@ await until(() => reading("/changes/chg-a"), "the page did not start reading chg
 expect(shows(page, "chg-b") && !bar(page, "chg-b"), "opening chg-a brought back the actions of chg-b, whose read had failed");
 await control(origin, "release", { key: "GET /changes/chg-a" });
 await until(() => shows(page, "chg-a") && agree("chg-a"), "chg-a did not open with its actions");
+
+// A change whose read failed stays without actions after the user went
+// to another change whose read failed too and came back, until it is read.
+await settled(page);
+await control(origin, "reply", {
+  key: "GET /changes/chg-a",
+  status: 503,
+  body: { name: "unavailable", id: "card-a-503", message: "Saved change card temporarily unreadable.", temporary: true, timeout: false, fault: false },
+});
+await control(origin, "act", { key: "touch" });
+await until(() => readRefusal(page) && !bar(page, "chg-a"), "a failed read of chg-a left its actions offered");
+await control(origin, "reply", {
+  key: "GET /changes/chg-b",
+  status: 503,
+  body: { name: "unavailable", id: "card-b-503", message: "Saved change card temporarily unreadable.", temporary: true, timeout: false, fault: false },
+});
+page.$(".studio-workstreams").click();
+await until(() => page.$('.studio-workstreams-drawer .studio-change[data-change-id="chg-b"] .studio-change-open'), "Workstreams did not list chg-b");
+page.$('.studio-workstreams-drawer .studio-change[data-change-id="chg-b"] .studio-change-open').click();
+await until(() => page.sent("GET", "/changes/chg-b").some((r) => r.status === 503), "the read of chg-b did not fail");
+await control(origin, "hold", { key: "GET /changes/chg-a" });
+page.win.history.back();
+await until(
+  () => page.$("#highbay-checkpoint-view").dataset.subject === "chg-a" && reading("/changes/chg-a"),
+  "going back did not start reading chg-a"
+);
+expect(shows(page, "chg-a") && !bar(page, "chg-a"), "back on chg-a, whose read had failed, the Studio offered its actions before reading it");
+await control(origin, "release", { key: "GET /changes/chg-a" });
+await until(() => shows(page, "chg-a") && agree("chg-a"), "chg-a did not offer its actions once read");
+page.close();
+`)
+}
+
+// TestViewsPageStudioKeepsWordsItCannotSend verifies that while the Studio
+// offers no action, the words the user wrote stay: an answer of their own to
+// a decision and a question asked on a step are kept on screen, cannot be
+// sent, send nothing, and still guard leaving the page.
+func TestViewsPageStudioKeepsWordsItCannotSend(t *testing.T) {
+	cp := pageControlPlane(t, Options{})
+	// A real evaluation lists each decision in its flow as well as in the
+	// design; the Flows view shows a flow's own.
+	design := baseStudioSystemEval()
+	for _, flow := range design.Flows {
+		for _, decision := range design.Decisions {
+			if decision.FlowKey == flow.Key {
+				flow.Decisions = append(flow.Decisions, decision)
+			}
+		}
+	}
+	op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("e5", 16), "decisions", design)
+	_, err := cp.ProposeChange(asCaller(pageOwner, CallerGuide), &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-d",
+		Prompt:           "Gate canary rollbacks on responder confirmation",
+		StoryRefreshOpID: &op,
+		Analysis:         studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	ps := startPageServer(t, cp)
+	touches := 0
+	ps.act("touch", func() { touchChangeList(t, cp, &touches) })
+	runPageScript(t, ps, nil, viewsPageScriptHelpers+studioLandingScriptHelpers+`
+const page = await openPage(origin, { link: input.link });
+await until(() => shows(page, "chg-d"), "chg-d did not open");
+const decision = '.studio-decision[data-decision-key="rollback_gate"]';
+const own = () => page.$(decision + ' input[aria-label="Your own answer"]');
+await until(own, "the decision offered no answer of the user's own");
+page.type(own(), "Keep audits in the commander's own table");
+await until(() => !page.$(decision + " .studio-decision-answer-button").disabled, "the user's own answer could not be sent");
+page.$(".studio-step-change").click();
+await until(() => page.$('.studio-step-actions [data-change="ask"]'), "the step's change panel did not open");
+page.$('.studio-step-actions [data-change="ask"]').click();
+await until(() => page.$(".studio-step-actions-words"), "the step's change panel took no question");
+page.type(page.$(".studio-step-actions-words"), "Should the webhook be retried?");
+await until(() => !page.$(".studio-step-actions-send").disabled, "the step's question could not be sent");
+
+// The read of chg-d fails: the Studio offers no action.
+await settled(page);
+await control(origin, "reply", {
+  key: "GET /changes/chg-d",
+  status: 503,
+  body: { name: "unavailable", id: "card-d-503", message: "Saved change card temporarily unreadable.", temporary: true, timeout: false, fault: false },
+});
+await control(origin, "act", { key: "touch" });
+await until(() => readRefusal(page), "the failed read of chg-d was not said");
+expect(page.$(decision + " .studio-decision-answer-button").disabled, "the decision offered Answer while the Studio could not send it");
+expect(page.$(".studio-step-actions-send").disabled, "the step's panel offered Send while the Studio could not send it");
+const sentBefore = page.requests.filter((r) => r.method === "POST").length;
+page.$(decision + " form").dispatchEvent(new page.win.Event("submit", { bubbles: true, cancelable: true }));
+page.$(".studio-step-actions-form").dispatchEvent(new page.win.Event("submit", { bubbles: true, cancelable: true }));
+await sleep(150);
+expect(page.requests.filter((r) => r.method === "POST").length === sentBefore, "the Studio sent a request while it offered no action");
+expect(
+  own()?.value === "Keep audits in the commander's own table" &&
+    page.$(".studio-step-actions-words")?.value === "Should the webhook be retried?",
+  "the Studio dropped words it could not send"
+);
+expect(page.beforeUnload(), "leaving the page did not ask about the words not sent");
 page.close();
 `)
 }

@@ -28,8 +28,9 @@ export interface WorkstreamsProps {
   onClose: () => void;
   onOpenChange?: (changeId: string) => void;
   // newChange is the user's request for a new change, kept by the frame so
-  // that it survives closing the drawer; undefined when the page cannot
-  // send one.
+  // that it survives closing the drawer. The drawer offers to start one only
+  // while it can be sent (newChange.sendable); a request already written
+  // stays on screen either way.
   newChange?: NewChange;
   // onSetBuildQueue receives the queue in its new order.
   onSetBuildQueue?: (changeIds: string[]) => Promise<void> | void;
@@ -114,7 +115,7 @@ export function Workstreams({
         <h2 id={titleId} className="studio-drawer-title">
           Changes
         </h2>
-        {newChange !== undefined && !newChange.composing && (
+        {newChange !== undefined && newChange.sendable && !newChange.composing && (
           <Button className="studio-new-change" onClick={newChange.compose}>
             + New change
           </Button>

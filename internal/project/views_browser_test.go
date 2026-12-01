@@ -108,6 +108,11 @@ type (
 			// whether its popover opens inside the screen.
 			MenuInFirstRow    bool `json:"menu_in_first_row"`
 			MenuPopoverInside bool `json:"menu_popover_inside"`
+			// WelcomeWithoutPrimary is whether the welcome's bar had no
+			// button; WelcomeMenuFlushRight whether the menu then kept the
+			// bar's right edge.
+			WelcomeWithoutPrimary bool `json:"welcome_without_primary"`
+			WelcomeMenuFlushRight bool `json:"welcome_menu_flush_right"`
 		} `json:"phone"`
 		Composer *struct {
 			AttachmentPillRendered bool `json:"attachment_pill_rendered"`
@@ -606,6 +611,9 @@ func checkOnboardingAndStudioInBrowser(t *testing.T) {
 	assert.GreaterOrEqual(t, facts.Studio.Phone.MinTabHeight, 44, "mobile surface tabs must have >= 44px touch targets")
 	assert.True(t, facts.Studio.Phone.MenuInFirstRow, "the page's menu left the bar's first row on a phone")
 	assert.True(t, facts.Studio.Phone.MenuPopoverInside, "the page's menu opened outside the screen on a phone")
+	assert.True(t, facts.Studio.Phone.WelcomeWithoutPrimary, "the welcome's bar showed a button on a phone")
+	assert.True(t, facts.Studio.Phone.WelcomeMenuFlushRight,
+		"on a phone bar without a button, the page's menu left the bar's right edge")
 	assert.True(t, facts.Studio.Phone.ArchitectTabSwitched, "switching to the Team surface must reveal the conversation")
 
 	if assert.NotNil(t, facts.Studio.Composer) {

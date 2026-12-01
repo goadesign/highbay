@@ -572,7 +572,7 @@ export function StudioFrame({
               Team ({teamSize(subject.team)})
             </Button>
           )}
-          {menu}
+          {menu !== undefined && <div className="studio-bar-menu">{menu}</div>}
         </div>
       </header>
 
@@ -593,7 +593,7 @@ export function StudioFrame({
                         onOpenChange(changeId);
                       }
                 }
-                newChange={onNewChange === undefined ? undefined : newChange}
+                newChange={newChange}
                 onSetBuildQueue={onSetBuildQueue}
                 onSetBuildPaused={onSetBuildPaused}
                 onDropBuild={onDropBuild}

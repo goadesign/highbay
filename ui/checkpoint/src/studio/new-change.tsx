@@ -15,6 +15,9 @@ import { useUnsentDraft } from "./unsent";
 // or sent again; failure says why the last send was refused, with the words
 // kept.
 export interface NewChange {
+  // sendable is false while the page takes no request (while what the
+  // Studio shows may be stale): the form keeps the words and sends none.
+  readonly sendable: boolean;
   readonly composing: boolean;
   readonly draft: string;
   readonly sending: boolean;
@@ -44,6 +47,7 @@ export function useNewChange(onNewChange: ((request: string) => Promise<void> | 
   useUnsentDraft("New change request", state.draft);
   return {
     ...state,
+    sendable: onNewChange !== undefined,
     compose: () => setState((last) => ({ ...last, composing: true })),
     edit: (text) => setState((last) => ({ ...last, draft: text })),
     send: (request) => {
@@ -67,7 +71,7 @@ export function useNewChange(onNewChange: ((request: string) => Promise<void> | 
 
 // NewChangeForm asks for the new change the frame keeps in request.
 export function NewChangeForm({ request: change }: { request: NewChange }) {
-  const { draft, sending, failure } = change;
+  const { draft, sending, failure, sendable } = change;
   const fieldId = useId();
   const request = draft.trim();
   return (
@@ -110,7 +114,7 @@ export function NewChangeForm({ request: change }: { request: NewChange }) {
         </p>
       )}
       <div className="studio-change-actions">
-        <Button type="submit" className="studio-new-change-send" aria-disabled={request === "" || sending}>
+        <Button type="submit" className="studio-new-change-send" aria-disabled={request === "" || sending || !sendable}>
           Send to the Architect
         </Button>
         <Button variant="ghost" className="studio-new-change-cancel" disabled={sending} onClick={change.cancel}>

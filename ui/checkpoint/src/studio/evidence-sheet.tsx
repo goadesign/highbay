@@ -101,6 +101,8 @@ export function EvidenceSheet({
       return;
     }
     const reading = new AbortController();
+    // A failure said earlier about this run gives way to the read under way.
+    setShownReview((last) => (last !== null && last.runId === shownId && last.failure !== undefined ? null : last));
     onReadRun(shownId, reading.signal).then(
       (review) => !reading.signal.aborted && setShownReview({ runId: shownId, review }),
       (problem: unknown) =>

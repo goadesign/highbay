@@ -17,11 +17,13 @@ type Change = "add" | "reword" | "delete" | "move" | "split" | "ask";
 
 // StepActionsProps gives the panel the step to change, the flow and snapshot
 // it belongs to, and what to do with the instruction or with a close.
+// Without onSend (while what the Studio shows may be stale) the panel keeps
+// the user's words and offers no send.
 export interface StepActionsProps {
   studio: StudioSnapshotResult;
   flow: StudioFlowItem;
   step: StudioFlowStepItem;
-  onSend: (gesture: StudioGesture) => void;
+  onSend?: (gesture: StudioGesture) => void;
   onClose: () => void;
 }
 
@@ -125,7 +127,7 @@ export function StepActions({ studio, flow, step, onSend, onClose }: StepActions
           className="studio-step-actions-form"
           onSubmit={(event) => {
             event.preventDefault();
-            if (ready !== undefined) {
+            if (ready !== undefined && onSend !== undefined) {
               onSend(ready);
             }
           }}
@@ -177,7 +179,7 @@ export function StepActions({ studio, flow, step, onSend, onClose }: StepActions
               )}
             </>
           )}
-          <Button className="studio-step-actions-send" type="submit" disabled={ready === undefined}>
+          <Button className="studio-step-actions-send" type="submit" disabled={ready === undefined || onSend === undefined}>
             Send to the Architect
           </Button>
         </form>

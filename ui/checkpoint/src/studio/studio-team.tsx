@@ -44,10 +44,10 @@ export function TeamPanel({
         </ul>
       )}
       {!terminalsOnly && (
-        // Keyed by the change, so that what was being written about one
-        // change's review notes is not shown on another's.
+        // Keyed by the change and its revision on screen, so that what was
+        // being written about one's review notes is not shown on another's.
         <ChecksDrawer
-          key={subject.change?.change_id ?? "repository_head"}
+          key={(subject.change?.change_id ?? "repository_head") + "@" + (subject.studio.request_revision ?? "")}
           subject={subject}
           onDismissFinding={onDismissFinding}
         />

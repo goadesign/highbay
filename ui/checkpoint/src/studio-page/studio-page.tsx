@@ -102,8 +102,15 @@ export function StudioPage(props: StudioPageProps) {
   // loaded is the last subject read, with the key of the selection it was
   // read for. The Studio keeps showing it while another selection is read,
   // or when a read fails, so that what the user has written and not sent
-  // stays on screen. failed says why the last read failed, for its key.
-  const [loaded, setLoaded] = useState<{ readonly key: string; readonly subject: StudioSubject } | null>(null);
+  // stays on screen. current is true while it is the latest the page read
+  // of its selection: a read of it that fails, or the user's leaving it,
+  // makes it false until a read of it succeeds again. failed says why the
+  // last read failed, for its key.
+  const [loaded, setLoaded] = useState<{
+    readonly key: string;
+    readonly subject: StudioSubject;
+    readonly current: boolean;
+  } | null>(null);
   const [failed, setFailed] = useState<{ readonly key: string; readonly message: string } | null>(null);
   // reading is true while a read of the selection runs: the Studio keeps
   // showing what it read before, and landing the change waits for the read.
@@ -128,16 +135,23 @@ export function StudioPage(props: StudioPageProps) {
     setReading(true);
     const named: StudioSelection =
       selectedRevision === undefined ? { changeId: selectedId } : { changeId: selectedId, revision: selectedRevision };
+    const namedKey = selectionKey(named);
+    // What the Studio shows stops being current once the user leaves it.
+    setLoaded((last) => (last !== null && last.key !== namedKey && last.current ? { ...last, current: false } : last));
     const result = await loadSubject(send, named, current.current.changes, current.current.team, controller.signal);
     if (controller.signal.aborted || (!result.ok && result.kind === "aborted")) {
       return;
     }
     setReading(false);
     if (result.ok) {
-      setLoaded({ key: selectionKey(named), subject: result.subject });
+      setLoaded({ key: namedKey, subject: result.subject, current: true });
       setFailed(null);
-    } else {
-      setFailed({ key: selectionKey(named), message: result.message });
+      // A layout notice belongs to the subject it was about.
+      setNotice((last) => (last !== null && last.key !== namedKey ? null : last));
+    } else if (result.kind !== "session") {
+      // The end of the session is the page's to say.
+      setFailed({ key: namedKey, message: result.message });
+      setLoaded((last) => (last !== null && last.key === namedKey ? { ...last, current: false } : last));
     }
   }, [send, selectedId, selectedRevision]);
 
@@ -148,9 +162,7 @@ export function StudioPage(props: StudioPageProps) {
   // latest holds the reader and the key of the latest selection, for
   // requests that settle after the user chose another selection.
   const latest = useRef({ read, key });
-  useEffect(() => {
-    latest.current = { read, key };
-  }, [read, key]);
+  latest.current = { read, key };
   // readRun reads the review of a verification run the user chose. It stays
   // the same function while the transport does, so the sheet reads a run's
   // review once per choice.
@@ -203,7 +215,7 @@ export function StudioPage(props: StudioPageProps) {
   };
   const changeId = subject.change?.change_id;
   const shownKey = loaded.key;
-  const stale = !props.following || shownKey !== key || (failed !== null && failed.key === key);
+  const stale = !props.following || shownKey !== key || !loaded.current;
 
   // send sends one request and rejects with the server's message when it
   // is refused.
@@ -238,11 +250,20 @@ export function StudioPage(props: StudioPageProps) {
     props.onMessageSent?.(sent, request, asksForChange);
     taken();
   };
-  // returnTo shows a change again after its proposal was settled, unless
-  // the user chose another selection meanwhile.
-  const returnTo = (id: string) => {
+  // settleProposal sends the request that settles a proposal and, once it
+  // is taken, shows the change again, unless the user chose another
+  // selection meanwhile, which is then read again.
+  const settleProposal = async <K extends "confirm_intent" | "decline_revision">(
+    op: K,
+    request: Operations[K]["request"],
+    id: string
+  ) => {
+    await sendOrThrow(op, request);
+    onChanged();
     if (latest.current.key === shownKey) {
       onSelect({ changeId: id });
+    } else {
+      void latest.current.read();
     }
   };
   // need returns the request a handler needs, or rejects saying why the
@@ -304,20 +325,16 @@ export function StudioPage(props: StudioPageProps) {
     },
     onAdoptRevision: async (revision) => {
       const id = need(changeId, "There is no change to adopt it for.");
-      await run("confirm_intent", need(adoptRequest(subject, revision), "That revision is no longer proposed."));
-      returnTo(id);
+      await settleProposal("confirm_intent", need(adoptRequest(subject, revision), "That revision is no longer proposed."), id);
     },
     onDeclineRevision: async (revision) => {
       const id = need(changeId, "There is no change to decline it for.");
-      await run("decline_revision", declineRequest(id, revision));
-      returnTo(id);
+      await settleProposal("decline_revision", declineRequest(id, revision), id);
     },
     onAnswerDecision: async (decision, answer) => {
       const studio = await run("answer_decision", need(answerRequest(subject, decision, answer), "There is no change to answer on."));
       // The answer's own snapshot is shown until the next read arrives.
-      setLoaded((last) =>
-        last !== null && last.key === shownKey ? { key: shownKey, subject: { ...last.subject, studio } } : last
-      );
+      setLoaded((last) => (last !== null && last.key === shownKey ? { ...last, subject: { ...last.subject, studio } } : last));
     },
     onGesture: async (gesture) => {
       await message(gestureMessage(subject, gesture), false);
@@ -350,7 +367,7 @@ export function StudioPage(props: StudioPageProps) {
         )}
         {failure === undefined && !props.following && (
           <p className="studio-page-status" role="status">
-            The Studio offers its actions again once the page follows the Highbay server again.
+            The Studio offers no actions while the page cannot follow the Highbay server.
           </p>
         )}
         {notice !== null && notice.key === shownKey && (

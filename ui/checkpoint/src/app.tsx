@@ -1161,7 +1161,11 @@ export function bootstrapViewsPage() {
               <Alert variant="destructive" role="alert">
                 <div className="highbay-banner-row">
                   <span>The team could not be read: {teamError}</span>
-                  <Button variant="secondary" onClick={() => void loadTeam()}>
+                  <Button
+                    variant="secondary"
+                    disabled={isBusy("get_team") || sessionDisabled}
+                    onClick={() => void loadTeam()}
+                  >
                     Retry
                   </Button>
                 </div>

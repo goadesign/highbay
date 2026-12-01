@@ -771,6 +771,27 @@ async function runStudioLayoutAndTerminalScenario(dt, input, facts) {
   await navigate(tab, input.origin + "/views#link=" + input.link);
   await until(tab, "document.querySelector('.studio-welcome') !== null");
 
+  // On a phone, the welcome's bar has no button: the page's menu still
+  // keeps the bar's right edge.
+  await setViewport(tab, 375, 800, true);
+  const welcomePhone = await evaluate(
+    tab,
+    `(async () => {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const bar = document.querySelector(".studio-bar");
+      const summary = document.querySelector("#highbay-more-menu summary");
+      if (bar === null || summary === null) {
+        return { without_primary: false, menu_flush_right: false };
+      }
+      const edge = bar.getBoundingClientRect().right - parseFloat(getComputedStyle(bar).paddingRight);
+      return {
+        without_primary: document.querySelector(".studio-primary") === null,
+        menu_flush_right: Math.abs(summary.getBoundingClientRect().right - edge) <= 2
+      };
+    })()`
+  );
+  await setViewport(tab, 1280, 820, false);
+
   if (input.capture_directory) {
     await captureScreenshot(tab, path.join(input.capture_directory, "welcome-desktop-light.png"));
     await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] }, tab.sessionId);
@@ -1081,7 +1102,7 @@ async function runStudioLayoutAndTerminalScenario(dt, input, facts) {
 
   facts.studio = {
     desktop: desktopGeometry,
-    phone: phoneGeometry,
+    phone: { ...phoneGeometry, welcome_without_primary: welcomePhone.without_primary, welcome_menu_flush_right: welcomePhone.menu_flush_right },
     composer: composerFacts,
     terminal: terminalFacts,
   };
