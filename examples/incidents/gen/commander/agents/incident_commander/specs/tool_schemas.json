@@ -1,0 +1,211 @@
+{
+  "agent_id": "commander.incident_commander",
+  "tools": [
+    {
+      "id": "commander-mitigations.execute_canary_rollback",
+      "name": "execute_canary_rollback",
+      "service": "commander",
+      "toolset": "commander.commander-mitigations",
+      "title": "Execute Canary Rollback",
+      "description": "Roll back a suspect canary release after human responder confirmation.",
+      "confirmation": {
+        "title": "Confirm canary rollback",
+        "prompt_template": "Roll back release {{ .suspect_release }} for incident {{ .incident_id }}?",
+        "denied_result_template": "{\"incident_id\":{{ json .incident_id }},\"status\":\"no_action_needed\"}"
+      },
+      "payload": {
+        "name": "ExecuteCanaryRollbackPayload",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "incident_id": {
+              "description": "Incident identifier.",
+              "minLength": 1,
+              "type": "string"
+            },
+            "suspect_release": {
+              "description": "Canary release tag to roll back.",
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "incident_id",
+            "suspect_release"
+          ],
+          "type": "object"
+        }
+      },
+      "hidden_fields": [
+        "responder_id"
+      ],
+      "result": {
+        "name": "ExecuteCanaryRollbackResult",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "description": "Outcome of executing, rejecting, or concluding incident mitigation.",
+          "properties": {
+            "incident_id": {
+              "description": "Incident identifier.",
+              "minLength": 1,
+              "type": "string"
+            },
+            "release": {
+              "description": "Rolled-back release or pinned flag target.",
+              "type": "string"
+            },
+            "status": {
+              "description": "Mitigation state.",
+              "enum": [
+                "awaiting_confirmation",
+                "rolled_back",
+                "flag_pinned",
+                "no_action_needed"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "incident_id",
+            "status"
+          ],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "id": "intake-telemetry.read_error_spans",
+      "name": "read_error_spans",
+      "service": "intake",
+      "toolset": "intake.intake-telemetry",
+      "title": "Read Error Spans",
+      "description": "Read a bounded page of recent error spans for an incident.",
+      "payload": {
+        "name": "ReadErrorSpansPayload",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "cursor": {
+              "description": "Opaque pagination cursor.",
+              "type": "string"
+            },
+            "incident_id": {
+              "description": "Incident whose error spans are requested.",
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "incident_id"
+          ],
+          "type": "object"
+        }
+      },
+      "bounded_result": true,
+      "result": {
+        "name": "ReadErrorSpansResult",
+        "schema": {
+          "$defs": {
+            "ErrorSpanItem": {
+              "additionalProperties": false,
+              "description": "Single error span summary inspected by the Incident Commander agent.",
+              "properties": {
+                "error_message": {
+                  "description": "Recorded span exception summary.",
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "operation": {
+                  "description": "Failing RPC or HTTP operation.",
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "release": {
+                  "description": "Service release tag on the span.",
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "trace_id": {
+                  "description": "Hex OpenTelemetry trace ID.",
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "trace_id",
+                "operation",
+                "release",
+                "error_message"
+              ],
+              "title": "ErrorSpanItem",
+              "type": "object"
+            }
+          },
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "next_cursor": {
+              "description": "Continuation reference for the next page.",
+              "type": "string"
+            },
+            "refinement_hint": {
+              "description": "Short guidance on how to narrow the request when the result is truncated.",
+              "type": "string"
+            },
+            "returned": {
+              "description": "Number of items returned in this response after applying tool limits.",
+              "type": "integer"
+            },
+            "spans": {
+              "description": "Error spans in this bounded window.",
+              "items": {
+                "$ref": "#/$defs/ErrorSpanItem"
+              },
+              "type": "array"
+            },
+            "total": {
+              "description": "Total number of matching items before truncation.",
+              "type": "integer"
+            },
+            "truncated": {
+              "description": "True when this result is partial because tool limits or caps were applied.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "returned",
+            "spans",
+            "total",
+            "truncated"
+          ],
+          "type": "object"
+        }
+      },
+      "text_only_payload": {
+        "name": "ReadErrorSpansPayload",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "cursor": {
+              "description": "Opaque pagination cursor.",
+              "type": "string"
+            },
+            "incident_id": {
+              "description": "Incident whose error spans are requested.",
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "incident_id"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  ]
+}

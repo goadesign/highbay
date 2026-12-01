@@ -1,0 +1,56 @@
+// Code generated with goa, DO NOT EDIT.
+//
+// commander protocol buffer definition
+//
+// Command:
+// $ highbay gen
+
+syntax = "proto3";
+
+package commander;
+
+option go_package = "/commanderpb";
+
+// Runs the durable Incident Commander Goa-AI agent, inspects error spans via
+// intake MCP, and gates production rollbacks on human confirmation.
+service Commander {
+	// Start or converge durable AI triage for a correlated incident.
+	rpc TriageIncident (.commander.TriageIncidentRequest) returns (.commander.TriageIncidentResponse);
+	// Record or converge the on-call engineer's approval or rejection of a pending
+// rollback.
+	rpc ConfirmMitigation (.commander.ConfirmMitigationRequest) returns (.commander.ConfirmMitigationResponse);
+}
+
+message TriageIncidentRequest {
+	// Incident identifier.
+	optional string incident_id = 1;
+	// On-call responder identity.
+	optional string responder_id = 2;
+}
+
+message TriageIncidentResponse {
+	// Incident identifier.
+	optional string incident_id = 1;
+	// Mitigation state.
+	optional string status = 2;
+	// Rolled-back release or pinned flag target.
+	optional string release = 3;
+}
+
+message ConfirmMitigationRequest {
+	// Incident identifier.
+	optional string incident_id = 1;
+	// True to execute canary rollback; false to pin feature flag instead.
+	optional bool approved = 2;
+	// On-call responder confirming or rejecting the rollback.
+	optional string responder_id = 3;
+}
+
+message ConfirmMitigationResponse {
+	// Incident identifier.
+	optional string incident_id = 1;
+	// Mitigation state.
+	optional string status = 2;
+	// Rolled-back release or pinned flag target.
+	optional string release = 3;
+}

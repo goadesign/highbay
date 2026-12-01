@@ -49,6 +49,10 @@ const (
 	temporalVersion   = "1.7.2"
 )
 
+// ErrBuildToolNotInstalled reports an absent pinned installation when no
+// installation was requested. A present but invalid install returns its error.
+var ErrBuildToolNotInstalled = errors.New("pinned build tool is not installed")
+
 // ErrRedisUnavailable reports that neither native Pulse dependency is installed.
 var ErrRedisUnavailable = errors.New("Pulse checks need redis-server or valkey-server 7 or later")
 
@@ -76,7 +80,11 @@ func ResolveBuildTools(
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return "", err
 	}
-	if err := authorizeInstall(opts, []string{name}, fmt.Sprintf("highbay up -%s -yes", tool)); err != nil {
+	retry := fmt.Sprintf("highbay up -%s -yes", tool)
+	if !opts.Yes && !opts.Interactive {
+		return "", fmt.Errorf("%s: %w. Run %s", name, ErrBuildToolNotInstalled, retry)
+	}
+	if err := authorizeInstall(opts, []string{name}, retry); err != nil {
 		return "", err
 	}
 	return publishBuildTool(ctx, dir, name, entry, tool, releases, NewReleaseClient())

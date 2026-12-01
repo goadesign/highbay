@@ -1,0 +1,30 @@
+{
+  "commander": {
+    "service_package": "gen/commander",
+    "generated": [],
+    "clients": [
+      "correlator",
+      "deployctrl",
+      "incident_events",
+      "intake"
+    ],
+    "external_clients": [
+      "deployctrl"
+    ]
+  },
+  "correlator": {
+    "service_package": "gen/correlator",
+    "generated": [],
+    "clients": [
+      "diagnostic_jobs",
+      "incident_events"
+    ]
+  },
+  "intake": {
+    "service_package": "gen/intake",
+    "generated": [],
+    "clients": [
+      "incident_events"
+    ]
+  }
+}

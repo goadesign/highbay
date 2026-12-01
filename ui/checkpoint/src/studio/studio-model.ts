@@ -6,9 +6,10 @@
 // the work forward. Nothing here draws or fetches; the frame calls these
 // functions on every snapshot.
 //
-// The server decides whether a change can be agreed to; these functions say
-// the same thing ahead of the press so that the button is offered only when
-// the press would be accepted.
+// The server decides whether a proposal can be agreed to and reports its
+// verdict on the snapshot (agreement: its state and what still blocks it).
+// These functions read that verdict and never apply the agreement rules
+// themselves, so the button is offered exactly when the press is accepted.
 
 import type {
   AmbiguityQuestion,
@@ -25,12 +26,13 @@ import type {
   SkepticFindingItem,
   StartBuildRequest,
   StoryRefreshResult,
+  StudioAgreementBlockerItem,
   StudioDecisionItem,
   StudioSnapshotResult,
   TeamRoleState,
   TeamSnapshot,
 } from "../types";
-import { addresses, decisionSettled } from "./decisions";
+import { addresses } from "./decisions";
 
 // StartedBuild is a change's build once it has started.
 export type StartedBuild = Extract<ChangeBuild["build"], { state: "started" }>;
@@ -70,7 +72,8 @@ export interface StudioWorkspace {
 
 // Lifecycle names where the work on the subject stands. The Studio shows a
 // different surface for each:
-//   welcome            nothing is designed yet and no change is open
+//   welcome            nothing is designed yet, and the project has no
+//                      change: the first goal is the one thing to ask
 //   first_frame        the flows of the change exist, its services do not yet
 //   evaluation_failed  the latest draft does not evaluate; the last valid
 //                      design stays on screen
@@ -195,7 +198,12 @@ export interface BuildProgress {
 // then the previous design and not the one being discussed.
 export function lifecycle(subject: StudioSubject): Lifecycle {
   const { studio, change } = subject;
-  if (change === null && studio.flows.length === 0 && studio.service_contracts.length === 0) {
+  if (
+    change === null &&
+    studio.flows.length === 0 &&
+    studio.service_contracts.length === 0 &&
+    (subject.workspace?.changes.changes.length ?? 0) === 0
+  ) {
     return "welcome";
   }
   if (studio.refresh_state === "failed") {
@@ -204,7 +212,9 @@ export function lifecycle(subject: StudioSubject): Lifecycle {
   if (agreed(subject)) {
     return verifiedCommit(subject) === undefined && !merged(subject) ? "building" : "verified";
   }
-  if (studio.service_contracts.length === 0) {
+  // A proposal without services is the first frame while the server still
+  // blocks it; one the server would accept is not waiting for services.
+  if (studio.service_contracts.length === 0 && studio.agreement?.state !== "ready" && studio.agreement?.state !== "skeptic_running") {
     return "first_frame";
   }
   // Questions of the earlier card format await the user too, though the
@@ -212,39 +222,47 @@ export function lifecycle(subject: StudioSubject): Lifecycle {
   if (decisionsLeft(studio) > 0 || (cardRevision(subject)?.ambiguities?.length ?? 0) > 0) {
     return "open_decisions";
   }
-  const specs = specProgress(studio);
-  if (specs.done < specs.total) {
+  if (blocked(studio, "missing_specification")) {
     return "writing_specs";
   }
-  if (studio.refresh_state !== "succeeded" || studio.diagnostics.length > 0) {
-    return "updating";
-  }
-  return "ready";
+  // A review still running leaves the design ready: agreeing may waive it.
+  return studio.agreement === undefined || studio.agreement.state === "blocked" ? "updating" : "ready";
 }
 
-// openDecisions returns the decisions the user has not settled: those with no
-// answer, and those whose answer is a draft, waits for the Architect, was
-// overtaken by a change to the options, or was replaced without a later
-// settled decision taking its place.
+// openDecisions returns the decisions that keep the proposal on screen from
+// being agreed to, in the server's order: the decision blockers of its
+// agreement verdict. An agreed revision, which has no verdict, has none.
 export function openDecisions(studio: StudioSnapshotResult): StudioDecisionItem[] {
-  return studio.decisions.filter((decision) => !decisionSettled(studio, decision.key));
+  const keys = blockerTargets(studio, "decision");
+  return studio.decisions.filter((decision) => keys.has(decision.key));
 }
 
-// unsettledReviewNotes returns the review notes that need a decision and
-// have none: not dismissed with a reason, and not addressed by a decision of
-// the design. A note addressed by a decision is settled with that decision.
+// unsettledReviewNotes returns the review notes that keep the proposal on
+// screen from being agreed to by themselves: the review_note blockers of its
+// agreement verdict, except a note an open decision addresses, which shows
+// with that decision and is settled by answering it. A note the server no
+// longer counts, such as one whose target changed since the review, is not
+// among them.
 export function unsettledReviewNotes(studio: StudioSnapshotResult): SkepticFindingItem[] {
+  const ids = blockerTargets(studio, "review_note");
+  const open = openDecisions(studio);
   return studio.skeptic_findings.filter(
-    (finding) =>
-      finding.status === "needs_decision" &&
-      finding.dismissed_reason === undefined &&
-      !studio.decisions.some((decision) => addresses(decision, finding))
+    (finding) => ids.has(finding.id) && !open.some((decision) => addresses(decision, finding))
   );
 }
 
-// decisionsLeft counts what still awaits the user's decision: the open
-// decisions of the design and the review notes that need a decision and
-// have none. It is the only such count the Studio shows.
+// reviewNoteBlocks reports whether the server counts the review note with
+// id among what keeps the proposal on screen from being agreed to, whether
+// a decision of the design addresses it or not.
+export function reviewNoteBlocks(studio: StudioSnapshotResult, id: string): boolean {
+  return blockerTargets(studio, "review_note").has(id);
+}
+
+// decisionsLeft counts what still awaits the user's decision before
+// agreement, as the server reports it: each open decision, and each review
+// note that no open decision settles. It is the only such count the Studio
+// shows, and it is above zero whenever the server reports a decision or
+// review_note blocker.
 export function decisionsLeft(studio: StudioSnapshotResult): number {
   return openDecisions(studio).length + unsettledReviewNotes(studio).length;
 }
@@ -287,8 +305,7 @@ export function status(subject: StudioSubject): Status {
     return { kind: "none" };
   }
   if (state === "evaluation_failed") {
-    const errors = studio.diagnostics.filter((diagnostic) => diagnostic.code === "compile_error").length;
-    return { kind: "errors", errors: Math.max(errors, 1), architectWorking: architectWorking(subject.team) };
+    return { kind: "errors", errors: compileErrors(studio), architectWorking: architectWorking(subject.team) };
   }
   if (change === null) {
     return { kind: "none" };
@@ -304,11 +321,11 @@ export function status(subject: StudioSubject): Status {
   if (questions > 0) {
     return { kind: "card_questions", count: questions };
   }
-  if (studio.refresh_state === "none") {
-    return { kind: "not_evaluated" };
+  if (studio.agreement === undefined || blocked(studio, "evaluation_not_run")) {
+    return studio.refresh_state === "running" ? { kind: "updating" } : { kind: "not_evaluated" };
   }
-  if (studio.refresh_state === "running") {
-    return { kind: "updating" };
+  if (blocked(studio, "evaluation_failed")) {
+    return { kind: "errors", errors: compileErrors(studio), architectWorking: architectWorking(subject.team) };
   }
   if (state === "first_frame") {
     return { kind: "drafting_services" };
@@ -316,10 +333,18 @@ export function status(subject: StudioSubject): Status {
   if (state === "writing_specs") {
     return { kind: "writing_specs", ...specProgress(studio) };
   }
-  if (studio.diagnostics.length > 0) {
-    return { kind: "issues", count: studio.diagnostics.length, architectWorking: architectWorking(subject.team) };
+  // What the team still owes: diagnostics the server counts, and a finished
+  // flow or example that exercises every changed service.
+  const issues = blockers(studio).filter((item) => item.kind === "diagnostic" || item.kind === "missing_flow_or_example").length;
+  if (issues > 0) {
+    return { kind: "issues", count: issues, architectWorking: architectWorking(subject.team) };
   }
-  if (skepticAtWork(studio)) {
+  // A verdict that still blocks never reads as ready, even when a blocker
+  // names nothing the page shows.
+  if (studio.agreement.state === "blocked") {
+    return { kind: "issues", count: Math.max(blockers(studio).length, 1), architectWorking: architectWorking(subject.team) };
+  }
+  if (studio.agreement.state === "skeptic_running") {
     return { kind: "skeptic_reviewing" };
   }
   return { kind: "ready" };
@@ -418,6 +443,18 @@ export function proposedRevision(subject: StudioSubject): boolean {
 export function agreedBuild(subject: StudioSubject): StartedBuild | undefined {
   const build = subject.build?.build;
   return agreed(subject) && build !== undefined && build.state === "started" && build.in_force ? build : undefined;
+}
+
+// earlierBuild returns the open build of an earlier agreed revision of the
+// change on screen: the user adopted a newer revision while it was building
+// or after it passed. It holds the build queue, and the server no longer
+// approves or merges it; building the adopted revision replaces it.
+export function earlierBuild(subject: StudioSubject): StartedBuild | undefined {
+  const build = subject.build?.build;
+  if (!agreed(subject) || build === undefined || build.state !== "started" || build.in_force) {
+    return undefined;
+  }
+  return build.taking.state === "building" || build.taking.state === "passed" ? build : undefined;
 }
 
 // coveringApproval returns the approval the Change Card records when it is
@@ -616,10 +653,35 @@ function architectWorking(team: TeamSnapshot): boolean {
   return team.roles.some((role) => role.role === "guide" && (role.state === "working" || role.state === "starting"));
 }
 
-// skepticAtWork reports whether the Skeptic's review of this revision has
-// not finished: it has not started or is running.
-function skepticAtWork(studio: StudioSnapshotResult): boolean {
-  return studio.skeptic_status === "pending" || studio.skeptic_status === "running";
+// blockers returns what the server reports still blocks agreement on the
+// proposal on screen, in its priority order; an agreed revision or the
+// repository's design has no agreement verdict and so no blockers.
+function blockers(studio: StudioSnapshotResult): StudioAgreementBlockerItem[] {
+  return studio.agreement?.blockers ?? [];
+}
+
+// blocked reports whether the server reports a blocker of kind.
+function blocked(studio: StudioSnapshotResult, kind: StudioAgreementBlockerItem["kind"]): boolean {
+  return blockers(studio).some((item) => item.kind === kind);
+}
+
+// blockerTargets returns the keys the server's blockers of kind name: the
+// decision keys of decision blockers, the finding IDs of review_note
+// blockers.
+function blockerTargets(studio: StudioSnapshotResult, kind: StudioAgreementBlockerItem["kind"]): Set<string> {
+  const keys = new Set<string>();
+  for (const item of blockers(studio)) {
+    if (item.kind === kind && item.target_key !== undefined) {
+      keys.add(item.target_key);
+    }
+  }
+  return keys;
+}
+
+// compileErrors counts the compile errors of a draft that does not evaluate,
+// at least one: the evaluation failed even when it named none.
+function compileErrors(studio: StudioSnapshotResult): number {
+  return Math.max(studio.diagnostics.filter((diagnostic) => diagnostic.code === "compile_error").length, 1);
 }
 
 // merged reports whether the result of the subject's build was merged.

@@ -15,6 +15,7 @@ import (
 
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/genpublish"
+	"github.com/goadesign/highbay/internal/importguard"
 )
 
 // quickstartGuide names Goa-AI's generated guide at the module root.
@@ -69,7 +70,13 @@ func (runtime projectRuntime) gen(args []string, stdout, stderr io.Writer) (err 
 			err = errors.Join(err, ev.Close())
 		}
 	}()
-	generated, err := ev.Generate(ctx, files)
+	parent := localSuiteParent(files["go.mod"])
+	var generated map[string][]byte
+	if parent == "" {
+		generated, err = ev.Generate(ctx, files)
+	} else {
+		generated, err = generateStudioSuite(ctx, ev, cleanDir, root, files, parent)
+	}
 	if err != nil {
 		return err
 	}
@@ -101,6 +108,16 @@ func (runtime projectRuntime) gen(args []string, stdout, stderr io.Writer) (err 
 	if missing := missingRequirements(files, generated); len(missing) > 0 {
 		fmt.Fprintf(stdout, "The generated code imports %s, which go.mod does not require. Run `go mod tidy` in %s.\n",
 			strings.Join(missing, ", "), cleanDir)
+	}
+	if parent != "" {
+		fmt.Fprintln(stdout, "The evaluator was generated. Run GOWORK=off go test ./... in", cleanDir,
+			"to check the acceptance package against it.")
+		return nil
+	}
+	if _, studio := generated[importguard.InventoryPath]; studio {
+		fmt.Fprintln(stdout, "Run GOWORK=off go test ./... in", cleanDir,
+			"to check the services against the generated code.")
+		return nil
 	}
 	// Generation compiles only what the design imports; it does not build the
 	// whole application against the new gen/, so it cannot tell whether the

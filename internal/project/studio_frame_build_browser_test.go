@@ -61,7 +61,7 @@ type (
 		// Restart is restarting a build under way: what the button said,
 		// whether the confirmation showed, and whether it stayed once
 		// another build was open; what the page was handed; and what a
-		// merged change offers.
+		// merged change offers, with and without services.
 		Restart struct {
 			Offered                 string   `json:"offered"`
 			Asked                   bool     `json:"asked"`
@@ -70,7 +70,18 @@ type (
 			Handed                  []string `json:"handed"`
 			Expected                []string `json:"expected"`
 			MergedOffered           string   `json:"merged_offered"`
+			MergedWithoutServices   string   `json:"merged_offered_without_services"`
 		} `json:"restart"`
+		// Earlier is an open build of an earlier revision of the change: what
+		// its notice said and offered, whether building the adopted revision
+		// asked first, and what the page was handed.
+		Earlier struct {
+			Notice   string   `json:"notice"`
+			Offered  string   `json:"offered"`
+			Asked    bool     `json:"asked"`
+			Handed   []string `json:"handed"`
+			Expected []string `json:"expected"`
+		} `json:"earlier"`
 		// Refused is the bar's request refused by the page: aria-busy while
 		// it was sent and after, and what the bar said.
 		Refused struct {
@@ -82,12 +93,18 @@ type (
 		// whether the other's notice button was disabled, whether a restart
 		// question came back, whether the other's bar was busy, and whether a
 		// refusal shown on one change came back after a visit to another.
+		// With both changes' bar requests under way: whether the first
+		// change's bar was still busy on return (BarBusyOnReturn), and the
+		// refusal said on it once the other change's refusal arrived later
+		// (RefusalKept).
 		Scoped struct {
 			NoticeHeldOnOther       bool   `json:"notice_held_on_other"`
 			RestartAskedAfterReturn bool   `json:"restart_asked_after_return"`
 			BarBusyOnOther          string `json:"bar_busy_on_other"`
 			RefusedShown            bool   `json:"refused_shown"`
 			RefusedAfterReturn      bool   `json:"refused_after_return"`
+			BarBusyOnReturn         string `json:"bar_busy_on_return"`
+			RefusalKept             string `json:"refusal_kept"`
 		} `json:"scoped"`
 		// Errors lists what failed on the page meanwhile.
 		Errors []string `json:"errors"`
@@ -167,7 +184,18 @@ func checkStudioFrameBuilds(t *testing.T, b studioFrameBuilds) {
 	assert.False(t, b.Restart.AskedAfterBuildReturned, "the question came back with its build")
 	assert.NotEmpty(t, b.Restart.Expected)
 	assert.Equal(t, b.Restart.Expected, b.Restart.Handed, "restart build")
-	assert.Equal(t, "Build again…", b.Restart.MergedOffered)
+	// A system's merged build holds the agreed design on the branch, which
+	// the server refuses to build again; a build without services may.
+	assert.Empty(t, b.Restart.MergedOffered, "a merged system offers to build the same revision again")
+	assert.Equal(t, "Build again…", b.Restart.MergedWithoutServices)
+
+	// An open build of an earlier revision holds the queue; the adopted
+	// revision is built in its place after confirming.
+	assert.Contains(t, b.Earlier.Notice, "can no longer be approved or merged")
+	assert.Equal(t, "Build the adopted revision…", b.Earlier.Offered)
+	assert.True(t, b.Earlier.Asked, "building the adopted revision did not ask first")
+	assert.NotEmpty(t, b.Earlier.Expected)
+	assert.Equal(t, b.Earlier.Expected, b.Earlier.Handed, "build the adopted revision")
 
 	// What one change's bar and notices do stays with that change.
 	assert.False(t, b.Scoped.NoticeHeldOnOther, "another change's notice waits on this change's request")
@@ -175,6 +203,9 @@ func checkStudioFrameBuilds(t *testing.T, b studioFrameBuilds) {
 	assert.Equal(t, "false", b.Scoped.BarBusyOnOther, "another change's bar waits on this change's request")
 	assert.True(t, b.Scoped.RefusedShown, "the refusal was not said on its own change")
 	assert.False(t, b.Scoped.RefusedAfterReturn, "the refusal came back after a visit to another change")
+	assert.Equal(t, "true", b.Scoped.BarBusyOnReturn, "the bar forgot its request under way after another change's request")
+	assert.Contains(t, b.Scoped.RefusalKept, "the build queue is locked",
+		"another change's late refusal replaced the refusal said on this change")
 
 	// A refused request is said under the bar, and the button works again.
 	assert.Equal(t, "true", b.Refused.BusyWhileSent)

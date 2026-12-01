@@ -51,17 +51,22 @@ func TestLiveTargetMountUsesRuntimeRegistry(t *testing.T) {
 		server.Client(), goahttp.RequestEncoder, goahttp.ResponseDecoder, false)
 	client := genprompts.NewClient(wire.ListPrompts(), wire.OverridePrompt())
 
-	_, err = client.OverridePrompt(ctx, &genprompts.OverridePromptPayload{
-		Key: "another-key", PromptID: first, Template: "Unauthorized {{.Incident}}",
-	})
-	var unauthorized genprompts.Unauthorized
-	assert.ErrorAs(t, err, &unauthorized)
+	wrongKey := "another-key"
+	for _, key := range []*string{nil, &wrongKey} {
+		var unauthorized genprompts.Unauthorized
+		_, err := client.ListPrompts(ctx, &genprompts.ListPromptsPayload{Key: key})
+		assert.ErrorAs(t, err, &unauthorized)
+		_, err = client.OverridePrompt(ctx, &genprompts.OverridePromptPayload{
+			Key: key, PromptID: first, Template: "Unauthorized {{.Incident}}",
+		})
+		assert.ErrorAs(t, err, &unauthorized)
+	}
 	for _, tc := range []struct{ id, text, name string }{
 		{"incidents.missing", "Anything", "unknown_prompt"},
 		{first, "Missing {{.Unknown}}", "invalid_prompt"},
 	} {
 		_, err := client.OverridePrompt(ctx, &genprompts.OverridePromptPayload{
-			Key: "live-key", PromptID: tc.id, Template: tc.text,
+			Key: new("live-key"), PromptID: tc.id, Template: tc.text,
 		})
 		var failure *goa.ServiceError
 		require.ErrorAs(t, err, &failure)
@@ -72,7 +77,7 @@ func TestLiveTargetMountUsesRuntimeRegistry(t *testing.T) {
 	assert.Equal(t, "Original checkout", before.Text)
 
 	saved, err := client.OverridePrompt(ctx, &genprompts.OverridePromptPayload{
-		Key: "live-key", PromptID: first, Template: "Updated {{.Incident}}",
+		Key: new("live-key"), PromptID: first, Template: "Updated {{.Incident}}",
 	})
 	require.NoError(t, err)
 	assert.Equal(t, first, saved.PromptID)

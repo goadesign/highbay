@@ -117,7 +117,7 @@ func TestViewsPageSessionLifecycle(t *testing.T) {
 
   // The link becomes an origin-scoped localStorage Bearer session with zero cookies, and leaves the address.
   const page = await openPage(origin, { link: input.first });
-  await until(() => page.$("#highbay-draft-workspace"), "the page did not obtain a session and render the welcome workspace");
+  await until(() => page.$("#highbay-checkpoint-view")?.dataset.stage === "studio" && page.$(".studio-welcome"), "the page did not obtain a session and render the Studio's welcome");
   expect(page.win.location.href === origin + "/views" && page.win.location.hash === "", "the link stayed in the address: " + page.win.location.href);
   const exchange = page.sent("POST", "/project/browser-session");
   expect(exchange.length === 1 && exchange[0].body.link === input.first && !exchange[0].headers.Authorization, "the link was not exchanged exactly once");
@@ -132,22 +132,21 @@ func TestViewsPageSessionLifecycle(t *testing.T) {
   const replayed = await api(origin, "GET", "/changes", undefined, session.replace("Bearer ", ""));
   expect(replayed.status === 401, "a replay without the page's mark answered " + replayed.status);
 
-  // A change the Architect proposes opens automatically; the user edits its example inline.
+  // A change the Architect proposes opens automatically; the user writes to the Architect about it.
   const proposed = await api(origin, "POST", "/changes/propose", {
     change_id: "chg-session", prompt: "Route refunds to a manager.",
     analysis: { summary: "Route refunds to a manager.", ambiguities: [], examples: [{ scenario: "Refund", input_summary: "$40", expected_outcome: "Approved", verification_kind: "deterministic" }], preserved_behaviors: [] },
   }, input.guide);
   expect(proposed.status === 200, "the guide could not propose: " + JSON.stringify(proposed));
-  const exId = proposed.body.examples[0].id;
-  await until(() => page.$("#highbay-edit-example-" + exId), "the proposed change did not open automatically");
-  page.$("#highbay-edit-example-" + exId).click();
-  await until(() => page.$('input[data-example-id="' + exId + '"][data-field="expected_outcome"]'), "the inline example editor did not open");
-  const field = page.$('input[data-example-id="' + exId + '"][data-field="expected_outcome"]');
+  // The Studio shows the change once it read it; the conversation then sits
+  // in the Studio's rail.
+  await until(() => page.$('.studio[data-subject="chg-session"] #highbay-composer-input'), "the proposed change did not open automatically");
+  const field = page.$("#highbay-composer-input");
   page.type(field, "Typed before the restart");
 
   // Reloading or opening another tab on the same origin stays signed in while the server runs.
   const reloaded = await openPage(origin, { storage: page.win.localStorage });
-  await until(() => reloaded.$(".highbay-change-workspace")?.dataset.changeId === "chg-session", "a reloaded page did not stay signed in via GET /project/browser-session");
+  await until(() => reloaded.$('.studio[data-subject="chg-session"]'), "a reloaded page did not stay signed in via GET /project/browser-session");
   expect(reloaded.sent("GET", "/project/browser-session").length === 1, "reload did not validate its stored session via GET /project/browser-session");
   reloaded.close();
 
@@ -170,13 +169,13 @@ func TestViewsPageSessionLifecycle(t *testing.T) {
 
   // A stale tab receiving 401 must not erase a newer session written to localStorage by a sibling tab.
   const staleTab = await openPage(origin, { storage: page.win.localStorage });
-  await until(() => staleTab.$(".highbay-change-workspace")?.dataset.changeId === "chg-session" && staleTab.requests.every((r) => r.path === "/change-updates" || r.status !== undefined), "staleTab did not settle initial session reads");
+  await until(() => staleTab.$('.studio[data-subject="chg-session"]') && staleTab.requests.every((r) => r.path === "/change-updates" || r.status !== undefined), "staleTab did not settle initial session reads");
   page.setHidden(true);
   staleTab.setHidden(true);
   await control(origin, "restart");
   const postRestartLink = await (await fetch(origin + "/__test/link", { method: "POST" })).text();
   const siblingFresh = await openPage(origin, { link: postRestartLink });
-  await until(() => siblingFresh.win.localStorage.getItem("highbay.session") !== null && siblingFresh.$(".highbay-change-workspace")?.dataset.changeId === "chg-session", "siblingFresh did not establish a newer post-restart session");
+  await until(() => siblingFresh.win.localStorage.getItem("highbay.session") !== null && siblingFresh.$('.studio[data-subject="chg-session"]'), "siblingFresh did not establish a newer post-restart session");
   const newerToken = siblingFresh.win.localStorage.getItem("highbay.session");
   staleTab.win.localStorage.setItem("highbay.session", newerToken);
   const tracesBefore = staleTab.sent("GET", "/traces").length;
@@ -202,14 +201,15 @@ func TestViewsPageSessionLifecycle(t *testing.T) {
   page.win.location.hash = "link=" + fresh;
   await until(() => page.$("#highbay-pending-link") && page.win.location.hash === "", "a new same-tab link was not scrubbed and deferred");
   expect(page.$("#highbay-open-pending-link").disabled && page.beforeUnload(), "unsaved input did not guard both link opening and unload");
-  expect(page.$('input[data-example-id="' + exId + '"][data-field="expected_outcome"]') === field && field.value === "Typed before the restart" && page.doc.activeElement === field && field.selectionStart === 2 && field.selectionEnd === 8, "deferring a link changed the draft, focus or selection");
+  expect(page.$("#highbay-composer-input") === field && field.value === "Typed before the restart" && page.doc.activeElement === field && field.selectionStart === 2 && field.selectionEnd === 8, "deferring a link changed the draft, focus or selection");
   expect(page.sent("POST", "/project/browser-session").length === 1, "a deferred link was exchanged before edits were resolved");
   expect(page.text("#highbay-pending-link").includes("two minutes after it was printed"), "the deferred notice did not explain the link's original expiry");
   expect(page.status().includes("You opened a new Highbay link") && page.status().includes("Open link"), "the existing live status did not announce the deferred link");
-  page.$("#highbay-confirm-intent").click();
+  // Sending the words after the restart is refused: the session ends.
+  page.$("#highbay-composer-send").click();
   await until(() => page.$("#highbay-session-ended"), "the page did not say its session ended");
   expectRecovery(page, "#highbay-session-ended");
-  expect(page.$('input[data-example-id="' + exId + '"][data-field="expected_outcome"]').value === "Typed before the restart", "typed edits were lost");
+  expect(page.$("#highbay-composer-input").value === "Typed before the restart", "typed words were lost");
   expect(page.text("#highbay-session-ended-edits").includes("Typed before the restart"), "the unsaved edits are not shown for copying");
   expect(page.$("#highbay-open-pending-link").disabled && page.beforeUnload(), "a failed save released unsaved input");
   page.$("#highbay-discard-draft").click();
@@ -509,7 +509,7 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
 
   // Reset ticket count before opening the second visible tab.
   const visibleTab = await openPage(origin, { link: input.second });
-  await until(() => visibleTab.$("#highbay-draft-workspace"), "visible tab did not finish initial load");
+  await until(() => visibleTab.$("#highbay-checkpoint-view")?.dataset.stage === "studio", "visible tab did not finish initial load");
 
   // (2) Role-scoped restart: Builder is needs_you so TerminalDrawer auto-opens
   // and requests 1 builder ticket without exposing Interrupt/Restart/Stop in the

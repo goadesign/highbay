@@ -6,10 +6,11 @@
 // (dismiss_skeptic_finding).
 
 import React, { useId, useState } from "react";
+import { useUnsentDraft } from "./unsent";
 import type { SkepticFindingItem, StudioDesignDiagnosticItem } from "../types";
 import { Button } from "../components/shadcn";
 import { addresses, decisionSettled } from "./decisions";
-import type { StudioSubject } from "./studio-model";
+import { type StudioSubject, reviewNoteBlocks } from "./studio-model";
 import { plural } from "./words";
 
 // MAX_REASON is the longest reason the server records for a dismissal.
@@ -90,14 +91,30 @@ function ReviewNote({
   const reasonId = useId();
   const [dismissing, setDismissing] = useState(false);
   const [reason, setReason] = useState("");
+
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string | undefined>(undefined);
   // The decision that addresses the note, and whether the user settled it.
   const linked = subject.studio.decisions.find((decision) => addresses(decision, finding));
   const settled = linked !== undefined && decisionSettled(subject.studio, linked.key);
-  const awaiting = finding.status === "needs_decision" && finding.dismissed_reason === undefined && !settled;
+  // On a proposal, whether the note awaits the user is the server's verdict:
+  // a note whose target changed since the review no longer does. An agreed
+  // change has no verdict; a note that landed after agreement awaits the next
+  // revision while nothing settled it.
+  const awaiting =
+    subject.studio.agreement !== undefined
+      ? reviewNoteBlocks(subject.studio, finding.id)
+      : subject.studio.subject_kind !== "proposal" &&
+        finding.status === "needs_decision" &&
+        finding.dismissed_reason === undefined &&
+        !finding.stale_target &&
+        !settled;
   // A note is dismissed on a proposal: what is agreed is not reopened.
-  const dismissable = awaiting && subject.studio.subject_kind === "proposal" && onDismiss !== undefined;
+  // dismissable is true while the note can be dismissed; an open dismissal
+  // keeps its reason, counted as unsent words, even while the page takes
+  // none (while what the Studio shows may be stale).
+  const dismissable = awaiting && subject.studio.subject_kind === "proposal";
+  useUnsentDraft("Reason to dismiss a review note", dismissable && dismissing ? reason : "");
   const where =
     finding.dismissed_reason !== undefined
       ? "Dismissed: " + finding.dismissed_reason
@@ -105,14 +122,19 @@ function ReviewNote({
         ? "Noted by the Skeptic"
         : linked !== undefined
           ? (settled ? "Settled by the decision: " : "Awaiting the decision: ") + linked.prompt
-          : "Needs your decision";
+          : awaiting
+            ? "Needs your decision"
+            : "Not needed for agreement";
 
   // dismiss hands the page the note and the reason.
   const dismiss = async () => {
+    if (onDismiss === undefined) {
+      return;
+    }
     setSending(true);
     setFailure(undefined);
     try {
-      await onDismiss?.(finding, reason.trim());
+      await onDismiss(finding, reason.trim());
       setDismissing(false);
     } catch (problem) {
       setFailure(problem instanceof Error ? problem.message : String(problem));
@@ -134,7 +156,7 @@ function ReviewNote({
           The note was not dismissed: {failure}
         </span>
       )}
-      {dismissable && !dismissing && (
+      {dismissable && !dismissing && onDismiss !== undefined && (
         <Button variant="ghost" className="studio-check-dismiss" onClick={() => setDismissing(true)}>
           Dismiss with reason
         </Button>
@@ -159,7 +181,11 @@ function ReviewNote({
             onChange={(event) => setReason(event.target.value)}
           />
           <span className="studio-change-actions">
-            <Button className="studio-check-dismiss-send" type="submit" disabled={reason.trim() === "" || sending}>
+            <Button
+              className="studio-check-dismiss-send"
+              type="submit"
+              disabled={reason.trim() === "" || sending || onDismiss === undefined}
+            >
               {sending ? "Dismissing…" : "Dismiss the note"}
             </Button>
             <Button variant="ghost" onClick={() => setDismissing(false)}>

@@ -71,11 +71,16 @@ function browserFetch(win, origin, requests, tab, input, init) {
   const record = { method, path: url.pathname, search: url.search, body, headers };
   requests.push(record);
   const controller = new AbortController();
+  // A request the page stops is marked aborted: it is never answered.
+  const stop = () => {
+    record.aborted = true;
+    controller.abort();
+  };
   if (init.signal) {
     if (init.signal.aborted) {
-      controller.abort();
+      stop();
     } else {
-      init.signal.addEventListener("abort", () => controller.abort());
+      init.signal.addEventListener("abort", stop);
     }
   }
   tab.inFlight.add(controller);
@@ -147,6 +152,14 @@ async function openPage(origin, { link, hidden, storage, historyState, historyEn
       // jsdom has no scroll layout; the native browser owner proves visibility.
       win.HTMLElement.prototype.scrollIntoView = () => {};
       win.HTMLCanvasElement.prototype.getContext = () => null;
+      // jsdom measures nothing, so nothing resizes: the Studio keeps the
+      // width it read when it mounted (none), and the real browser owns
+      // layout evidence.
+      win.ResizeObserver = class ResizeObserver {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      };
       win.TextEncoder = TextEncoder;
       win.TextDecoder = TextDecoder;
       Object.defineProperty(win.document, "hidden", { configurable: true, get: () => isHidden });
@@ -172,9 +185,14 @@ async function openPage(origin, { link, hidden, storage, historyState, historyEn
     status: () => doc.getElementById("highbay-checkpoint-status").textContent,
     // sent returns the recorded requests to method and path, in order.
     sent: (method, pathname) => requests.filter((r) => r.method === method && r.path === pathname),
-    // type replaces a field's text and dispatches the input event a user's typing would.
+    // type replaces a field's text and dispatches the input event a user's
+    // typing would. It sets the text through the field's prototype, as the
+    // browser does when the user types: React compares the field's text
+    // with the one it last saw, and a text set on the element itself would
+    // look unchanged to it, so a field that listens only to onChange would
+    // never hear of it.
     type(element, value) {
-      element.value = value;
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value").set.call(element, value);
       element.dispatchEvent(new win.Event("input", { bubbles: true }));
     },
     // setHidden shows or hides the tab and dispatches visibilitychange.

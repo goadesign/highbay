@@ -39,20 +39,20 @@ func DecodeListPromptsRequest(mux goahttp.Muxer, decoder func(*http.Request) goa
 	return func(r *http.Request) (*prompts.ListPromptsPayload, error) {
 		var payload *prompts.ListPromptsPayload
 		var (
-			key string
-			err error
+			key *string
 		)
-		key = r.Header.Get("X-Live-Target-Key")
-		if key == "" {
-			err = goa.MergeErrors(err, goa.MissingFieldError("key", "header"))
-		}
-		if err != nil {
-			return payload, err
+		keyRaw := r.Header.Get("X-Live-Target-Key")
+		if keyRaw != "" {
+			key = &keyRaw
 		}
 		payload = NewListPromptsPayload(key)
-		if index := strings.IndexByte(string(payload.Key), ' '); index >= 0 {
-			// Remove authorization scheme prefix (e.g. "Bearer")
-			payload.Key = payload.Key[index+1:]
+		if payload.Key != nil {
+			cred := *payload.Key
+			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
+				// Remove authorization scheme prefix (e.g. "Bearer")
+				cred = cred[index+1:]
+				payload.Key = &cred
+			}
 		}
 
 		return payload, nil
@@ -122,7 +122,7 @@ func DecodeOverridePromptRequest(mux goahttp.Muxer, decoder func(*http.Request) 
 
 		var (
 			promptID string
-			key      string
+			key      *string
 
 			params = mux.Vars(r)
 		)
@@ -130,17 +130,21 @@ func DecodeOverridePromptRequest(mux goahttp.Muxer, decoder func(*http.Request) 
 		if utf8.RuneCountInString(promptID) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("prompt_id", promptID, utf8.RuneCountInString(promptID), 1, true))
 		}
-		key = r.Header.Get("X-Live-Target-Key")
-		if key == "" {
-			err = goa.MergeErrors(err, goa.MissingFieldError("key", "header"))
+		keyRaw := r.Header.Get("X-Live-Target-Key")
+		if keyRaw != "" {
+			key = &keyRaw
 		}
 		if err != nil {
 			return payload, err
 		}
 		payload = NewOverridePromptPayload(&body, promptID, key)
-		if index := strings.IndexByte(string(payload.Key), ' '); index >= 0 {
-			// Remove authorization scheme prefix (e.g. "Bearer")
-			payload.Key = payload.Key[index+1:]
+		if payload.Key != nil {
+			cred := *payload.Key
+			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
+				// Remove authorization scheme prefix (e.g. "Bearer")
+				cred = cred[index+1:]
+				payload.Key = &cred
+			}
 		}
 
 		return payload, nil

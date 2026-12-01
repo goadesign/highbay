@@ -45,8 +45,9 @@ type (
 )
 
 // StartClusterInfrastructure starts only the servers selected by generation.
-// toolsDir locates Highbay's installed tools. Standalone runs may leave it
-// empty to locate Temporal on PATH. On failure it reaps any started servers.
+// toolsDir locates Highbay's installed tools. If it is empty or the pinned
+// Temporal install is absent, Temporal is located on PATH. On failure it reaps
+// any started servers.
 func StartClusterInfrastructure(
 	ctx context.Context, toolsDir string, needs InfrastructureNeeds,
 ) (_ *ClusterInfrastructure, retErr error) {
@@ -124,13 +125,21 @@ func (infra *ClusterInfrastructure) Close() error {
 	return infra.closeErr
 }
 
-// resolveTemporal prefers the installed version in Highbay. Standalone
-// evaluators can use an operator-provided CLI on their PATH.
+// resolveTemporal uses the pinned install, or searches PATH if it is absent.
+// An incomplete or invalid pinned install is reported to its owner.
 func resolveTemporal(ctx context.Context, toolsDir string) (string, error) {
+	var missing error
 	if toolsDir != "" {
-		return depinstall.ResolveBuildTools(ctx, toolsDir, depinstall.Temporal, depinstall.Options{})
+		binary, err := depinstall.ResolveBuildTools(ctx, toolsDir, depinstall.Temporal, depinstall.Options{})
+		if !errors.Is(err, depinstall.ErrBuildToolNotInstalled) {
+			return binary, err
+		}
+		missing = err
 	}
 	binary, err := exec.LookPath("temporal")
+	if errors.Is(err, exec.ErrNotFound) && missing != nil {
+		return "", missing
+	}
 	if err != nil {
 		return "", err
 	}

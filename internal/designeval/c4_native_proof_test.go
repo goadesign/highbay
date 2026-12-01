@@ -205,6 +205,42 @@ func TestNativePulse(t *testing.T) {
 	})
 	ctx = trace.ContextWithSpanContext(ctx, parent)
 
+	// A service's reader can start before any publisher has written to a
+	// fresh namespace. The reader must establish the stream instead of
+	// failing with Pulse's "stream is not initialized" error.
+	read := make(chan string, 1)
+	readerResult := make(chan error, 1)
+	readerCtx, stopReader := context.WithCancel(ctx)
+	go func() {
+		readerResult <- correlatorevents.RunReader(readerCtx, db, "native-reader", &streammocks.Handler{
+			HandleIncidentOpenedFunc: func(_ context.Context, _ string, event *correlatorevents.IncidentOpenedEvent) error {
+				read <- event.IncidentID
+				return nil
+			},
+		})
+	}()
+	select {
+	case err := <-readerResult:
+		stopReader()
+		t.Fatalf("reader on a fresh namespace stopped before any event: %v", err)
+	case <-time.After(500*time.Millisecond):
+	}
+	readerPublisher, err := genevents.NewPublisher(db, "native-reader")
+	if err != nil { t.Fatal(err) }
+	if _, err := readerPublisher.PublishIncidentOpened(ctx, &genevents.IncidentOpenedEvent{
+		IncidentID:"first", ServiceSlug:"checkout", Severity:"sev1", Symptom:"payment errors",
+	}); err != nil { t.Fatal(err) }
+	select {
+	case incident := <-read:
+		if incident != "first" { t.Fatalf("reader received %q instead of first", incident) }
+	case err := <-readerResult:
+		t.Fatalf("reader stopped before delivering the first event: %v", err)
+	case <-ctx.Done():
+		t.Fatal("reader started before the publisher did not deliver the event")
+	}
+	stopReader()
+	if err := <-readerResult; err != nil { t.Fatal(err) }
+
 	arrived := make(chan string, 1)
 	sinkResult := make(chan error, 1)
 	sinkCtx, stopSink := context.WithCancel(ctx)

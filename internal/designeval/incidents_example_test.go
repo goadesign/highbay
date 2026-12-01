@@ -1,0 +1,86 @@
+// This file verifies that the runnable 3-service examples/incidents showcase
+// and its independent examples/incidents/eval suite satisfy the 4-layer System
+// Studio compiler, importguard, StoryTests, and EvaluateSuite contracts.
+package designeval
+
+import (
+	"encoding/json"
+	"maps"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/goadesign/highbay/internal/importguard"
+)
+
+func TestExamplesIncidentsContractsAndSuite(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs the Go toolchain; the full suite covers it")
+	}
+
+	sysDir, sysRoot, err := OpenModuleRoot("../../examples/incidents")
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, sysRoot.Close()) })
+
+	authored, manifests, err := ReadSystemDesignFromRoot(sysRoot)
+	require.NoError(t, err)
+
+	sysEval, err := testEvaluator.EvaluateSystem(t.Context(), authored, manifests)
+	require.NoError(t, err)
+	assert.Equal(t, OutcomeSucceeded, sysEval.Outcome)
+	assert.Empty(t, sysEval.Diagnostics)
+
+	invBytes, err := ReadRegularFile(sysRoot, importguard.InventoryPath, 1<<20)
+	require.NoError(t, err)
+	var inv importguard.Inventory
+	require.NoError(t, json.Unmarshal(invBytes, &inv))
+	guardFindings, err := importguard.Check(t.Context(), sysDir, inv)
+	require.NoError(t, err)
+	assert.Empty(t, guardFindings)
+
+	allSysFiles, err := ReadModuleSnapshotFromRoot(sysDir, sysRoot)
+	require.NoError(t, err)
+	closureFiles := make(map[string]string)
+	for rel, content := range allSysFiles {
+		if IsContractClosurePath(rel) {
+			closureFiles[rel] = content
+		}
+	}
+	modelBytes, err := ReadRegularFile(sysRoot, "diagram/design.json", 4<<20)
+	require.NoError(t, err)
+	closureFiles["diagram/design.json"] = string(modelBytes)
+	base := ContractFilesClosure{
+		Files:      closureFiles,
+		Manifests:  maps.Clone(manifests),
+		DesignDeps: maps.Clone(sysEval.DesignDeps),
+	}
+
+	evalDir, evalRoot, err := OpenModuleRoot("../../examples/incidents/eval")
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, evalRoot.Close()) })
+
+	wantTable, scenarios, err := StoryTests(evalRoot.FS(), sysEval.Stories)
+	require.NoError(t, err)
+	require.Len(t, scenarios, 1)
+	assert.Equal(t, "auto_triage_and_rollback", scenarios[0].Scenario)
+	assert.Equal(t, "AutoTriageAndRollback", scenarios[0].Hook)
+	assert.Equal(t, []string{"sev1_checkout_canary"}, scenarios[0].ExampleIDs)
+
+	gotTable, err := ReadRegularFile(evalRoot, StoryTestsPath, 1<<20)
+	require.NoError(t, err)
+	assert.Equal(t, string(wantTable), string(gotTable))
+
+	evalFiles, err := ReadModuleSnapshotFromRoot(evalDir, evalRoot)
+	require.NoError(t, err)
+	suiteEval, err := testEvaluator.EvaluateSuite(t.Context(), base, evalFiles)
+	require.NoError(t, err)
+	assert.Equal(t, "incidents_acceptance", suiteEval.SuiteID)
+	assert.Equal(t, []SuiteScenario{
+		{ID: "alert_deduplication_and_correlation"},
+		{ID: "rejected_rollback_pins_feature_flag"},
+		{ID: "bounded_error_spans_cursor_pagination"},
+		{ID: "holdout_unauthorized_rollback_blocked", Holdout: true},
+		{ID: "auto_triage_and_rollback", FlowKey: "auto_triage_and_rollback", CoveredExampleIDs: []string{"sev1_checkout_canary"}},
+	}, suiteEval.Scenarios)
+}

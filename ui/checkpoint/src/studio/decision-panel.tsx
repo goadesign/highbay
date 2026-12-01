@@ -63,7 +63,7 @@ export function DecisionPanel({ decision, studio, onAnswer, onPreview, onRelease
   const note = studio.skeptic_findings.find((finding) => addresses(decision, finding));
   const asking = !settled || changing;
   // An answer picked or written here and not taken by the server yet.
-  useUnsentDraft(asking && edited !== undefined && answer !== "");
+  useUnsentDraft("Answer to “" + decision.prompt + "”", asking && edited !== undefined ? answer : "");
   // A decision that takes no answer here previews nothing.
   const answering = asking && sending === undefined;
   useEffect(() => {
@@ -79,11 +79,16 @@ export function DecisionPanel({ decision, studio, onAnswer, onPreview, onRelease
   const replaced = state?.status === "superseded" ? replacedBy(studio, state) : undefined;
 
   // send hands the answer to the page and waits for what the page says.
+  // Without a handler (while what the Studio shows may be stale) it sends
+  // nothing and keeps the user's words.
   const send = async () => {
+    if (onAnswer === undefined) {
+      return;
+    }
     setSending(answer);
     setFailure(undefined);
     try {
-      await onAnswer?.(decision, answer);
+      await onAnswer(decision, answer);
       setEdited(undefined);
       setChanging(false);
     } catch (problem) {
@@ -216,9 +221,14 @@ export function DecisionPanel({ decision, studio, onAnswer, onPreview, onRelease
               className="studio-decision-answer-button"
               type="submit"
               // Nothing to send while the form is empty, while the Architect
-              // works on the answer, or while the form still shows the
-              // answer the server holds.
-              disabled={answer === "" || state?.status === "pending_architect" || (edited === undefined && !reanswering)}
+              // works on the answer, while the form still shows the answer
+              // the server holds, or while the page takes no answer.
+              disabled={
+                onAnswer === undefined ||
+                answer === "" ||
+                state?.status === "pending_architect" ||
+                (edited === undefined && !reanswering)
+              }
             >
               {state === undefined || reanswering ? "Answer" : "Change the answer"}
             </Button>
@@ -238,7 +248,12 @@ export function DecisionPanel({ decision, studio, onAnswer, onPreview, onRelease
       ) : (
         <p className="studio-decision-answer">
           <span>{state?.answer}</span>
-          <Button className="studio-decision-change" variant="ghost" onClick={() => setChanging(true)}>
+          <Button
+            className="studio-decision-change"
+            variant="ghost"
+            disabled={onAnswer === undefined}
+            onClick={() => setChanging(true)}
+          >
             Change
           </Button>
         </p>
