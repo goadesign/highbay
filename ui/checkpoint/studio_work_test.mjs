@@ -239,6 +239,31 @@ test("a build under way says when it cannot go on by itself", () => {
   assert.equal(model.buildSetup(passed), undefined);
 });
 
+test("a passed build of a revision no longer in force is the earlier revision's, not ready to merge", () => {
+  // The user adopted a newer revision while the build of the earlier one
+  // was open: that build can no longer be approved or merged.
+  const { workspace } = fixture("8_verified_day2_diff");
+  const earlier = structuredClone(workspace.openBuild);
+  earlier.build.in_force = false;
+  const groups = changesModel.changeGroups(workspace.changes, earlier);
+  assert.deepEqual([groups.building?.passed, groups.building?.earlier], [true, true]);
+  assert.equal(changesModel.changeGroups(workspace.changes, workspace.openBuild).building?.earlier, false);
+
+  // On the change, the open build of the earlier revision is the one that
+  // holds the queue, while it builds or once it passed.
+  const subject = fixture("8_verified_day2_diff");
+  assert.equal(model.earlierBuild(subject), undefined);
+  subject.build.build.in_force = false;
+  assert.equal(model.earlierBuild(subject)?.started_at, subject.build.build.started_at);
+  subject.build.build.taking = { state: "building" };
+  assert.equal(model.earlierBuild(subject)?.started_at, subject.build.build.started_at);
+  // A stopped or merged build of the earlier revision holds nothing.
+  subject.build.build.taking = { state: "dropped", kept_branches: [] };
+  assert.equal(model.earlierBuild(subject), undefined);
+  subject.build.build.taking = { state: "merged" };
+  assert.equal(model.earlierBuild(subject), undefined);
+});
+
 test("the open build waits to be merged once it passed, and only that build", () => {
   const { workspace } = fixture("8_verified_day2_diff");
   const passed = changesModel.changeGroups(workspace.changes, workspace.openBuild);

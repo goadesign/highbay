@@ -102,76 +102,97 @@ test("a project with changes but nothing designed in the repository is past its 
   assert.equal(model.lifecycle(subject), "welcome");
 });
 
+// verdict sets the server's agreement verdict on a proposal subject: its
+// state and blockers, each named by kind and, where it has one, the key it
+// is about.
+function verdict(subject, state, ...items) {
+  subject.studio.agreement = {
+    state,
+    blockers: items.map(([kind, target_key]) =>
+      target_key === undefined ? { kind, message: "Blocked by " + kind } : { kind, target_key, message: "Blocked by " + kind }
+    ),
+  };
+  return subject;
+}
+
 test("a review still running is the only thing agreeing may waive", () => {
-  const subject = fixture("6_ready_to_agree");
-  subject.studio.skeptic_status = "running";
+  const subject = verdict(fixture("6_ready_to_agree"), "skeptic_running", ["skeptic_running"]);
   assert.deepEqual(model.status(subject), { kind: "skeptic_reviewing" });
   assert.deepEqual(model.primaryAction(subject), { kind: "agree_without_review" });
 
   // An open decision is not waived with it.
-  const undecided = fixture("4_open_decisions_skeptic");
+  const undecided = verdict(fixture("4_open_decisions_skeptic"), "blocked", ["decision", "rollback_gate"]);
   undecided.studio.skeptic_status = "running";
   assert.deepEqual(model.primaryAction(undecided), { kind: "agree_and_build", enabled: false });
 });
 
-test("a decision counts as open until its answer is confirmed", () => {
-  const subject = fixture("6_ready_to_agree");
-  for (const status of ["draft", "pending_architect", "options_updated", "superseded"]) {
-    subject.studio.decision_answers[0].status = status;
-    assert.deepEqual(model.status(subject), { kind: "decisions", left: 1 }, status);
-  }
-  subject.studio.decision_answers = [];
+test("the bar counts the decisions the server says await the user, not the answers it reads", () => {
+  // The server reports the decision open: it is counted whatever the answer
+  // on screen says.
+  const subject = verdict(fixture("6_ready_to_agree"), "blocked", ["decision", "rollback_gate"]);
+  assert.deepEqual(model.openDecisions(subject.studio).map((decision) => decision.key), ["rollback_gate"]);
+  assert.deepEqual(model.status(subject), { kind: "decisions", left: 1 });
   assert.equal(model.lifecycle(subject), "open_decisions");
+  assert.deepEqual(model.primaryAction(subject), { kind: "agree_and_build", enabled: false });
+
+  // The server reports nothing left: an answer the page would read as open
+  // does not hold the proposal.
+  const ready = fixture("6_ready_to_agree");
+  ready.studio.decision_answers[0].status = "draft";
+  assert.deepEqual(model.openDecisions(ready.studio), []);
+  assert.deepEqual(model.status(ready), { kind: "ready" });
+  assert.deepEqual(model.primaryAction(ready), { kind: "agree_and_build", enabled: true });
 });
 
-test("a review note that needs a decision and has none keeps the design from being ready", () => {
-  // The note of the fixture is settled by the decision it points to.
-  const subject = fixture("6_ready_to_agree");
-  assert.deepEqual(model.unsettledReviewNotes(subject.studio), []);
-  assert.deepEqual(model.status(subject), { kind: "ready" });
+test("a review note the server counts awaits the user once, with the decision that settles it", () => {
+  // Fixture 4: the server reports the decision and the note it settles; the
+  // note shows with its decision and is counted once.
+  const linked = fixture("4_open_decisions_skeptic");
+  assert.deepEqual(model.unsettledReviewNotes(linked.studio), []);
+  assert.deepEqual(model.status(linked), { kind: "decisions", left: 1 });
 
-  // The decision and the note name each other; either name alone keeps the
-  // note settled.
+  // A note no open decision settles awaits the user by itself.
+  const alone = fixture("6_ready_to_agree");
+  const note = alone.studio.skeptic_findings.find((finding) => finding.status === "needs_decision");
+  verdict(alone, "blocked", ["review_note", note.id]);
+  assert.deepEqual(model.unsettledReviewNotes(alone.studio).map((finding) => finding.id), [note.id]);
+  assert.deepEqual(model.status(alone), { kind: "decisions", left: 1 });
+  assert.deepEqual(model.primaryAction(alone), { kind: "agree_and_build", enabled: false });
+});
+
+test("a review note whose target changed no longer holds the proposal", () => {
+  // The server leaves out a note whose target changed since the review; the
+  // page does not count it either, though nothing settled it.
+  const subject = fixture("6_ready_to_agree");
   const note = subject.studio.skeptic_findings.find((finding) => finding.status === "needs_decision");
-  const decision = subject.studio.decisions.find((item) => item.addresses_finding_id === note.id);
   delete note.addressed_by_decision_key;
+  for (const decision of subject.studio.decisions) {
+    delete decision.addresses_finding_id;
+  }
+  note.stale_target = true;
   assert.deepEqual(model.unsettledReviewNotes(subject.studio), []);
-  note.addressed_by_decision_key = decision.key;
-  delete decision.addresses_finding_id;
-  assert.deepEqual(model.unsettledReviewNotes(subject.studio), []);
-
-  // Pointing to no decision of the design, it awaits the user by itself.
-  delete note.addressed_by_decision_key;
-  assert.equal(model.decisionsLeft(subject.studio), 1);
-  assert.deepEqual(model.status(subject), { kind: "decisions", left: 1 });
-  assert.deepEqual(model.primaryAction(subject), { kind: "agree_and_build", enabled: false });
-  note.addressed_by_decision_key = "a_decision_that_was_removed";
-  assert.equal(model.decisionsLeft(subject.studio), 1);
-
-  // Dismissed with a reason, it no longer does.
-  note.dismissed_reason = "Handled by the deploy controller's own gate.";
   assert.deepEqual(model.status(subject), { kind: "ready" });
+  assert.deepEqual(model.primaryAction(subject), { kind: "agree_and_build", enabled: true });
 });
 
-test("an answer that was replaced awaits the user unless a settled decision took its place", () => {
+test("a finding the server exempts on an unfinished flow does not hold the proposal", () => {
   const subject = fixture("6_ready_to_agree");
-  const [answer] = subject.studio.decision_answers;
-  assert.deepEqual(model.openDecisions(subject.studio), []);
-
-  // An edit to the design replaced the answer: the user answers again.
-  answer.status = "superseded";
-  answer.superseded_by = "intervening_edit";
-  assert.deepEqual(model.openDecisions(subject.studio).map((decision) => decision.key), [answer.decision_key]);
-  assert.deepEqual(model.status(subject), { kind: "decisions", left: 1 });
-  assert.deepEqual(model.primaryAction(subject), { kind: "agree_and_build", enabled: false });
-
-  // A later decision replaced it and is confirmed: nothing awaits the user.
-  const [decision] = subject.studio.decisions;
-  subject.studio.decisions.push({ ...decision, key: "rollback_window", addresses_finding_id: undefined });
-  subject.studio.decision_answers.push({ ...answer, decision_key: "rollback_window", status: "confirmed", superseded_by: undefined });
-  answer.superseded_by = "rollback_window";
-  assert.deepEqual(model.openDecisions(subject.studio), []);
+  subject.studio.refresh_state = "succeeded_with_diagnostics";
+  subject.studio.diagnostics = [
+    { code: "missing_c4_edge", flow_key: "a_flow_not_finished_yet", message: "A step calls intake.ingest_alert but no relationship carries it." },
+  ];
+  assert.equal(model.lifecycle(subject), "ready");
   assert.deepEqual(model.status(subject), { kind: "ready" });
+  assert.deepEqual(model.primaryAction(subject), { kind: "agree_and_build", enabled: true });
+});
+
+test("a blocker only the server can see keeps the proposal from being agreed to", () => {
+  // No finished flow exercises a changed service: nothing on the page says
+  // so, but the server does.
+  const subject = verdict(fixture("6_ready_to_agree"), "blocked", ["missing_flow_or_example"]);
+  assert.equal(model.lifecycle(subject), "updating");
+  assert.deepEqual(model.status(subject), { kind: "issues", count: 1, architectWorking: false });
+  assert.deepEqual(model.primaryAction(subject), { kind: "agree_and_build", enabled: false });
 });
 
 test("a draft that does not evaluate says whether the Architect is at work on it", () => {
@@ -189,26 +210,28 @@ test("a review still running does not waive specifications that are not written"
   assert.deepEqual(model.primaryAction(subject), { kind: "agree_and_build", enabled: false });
 });
 
-test("a design is ready only when its last evaluation succeeded without issues", () => {
-  // The evaluation reported an issue: the Architect, idle here, has it to fix.
-  const withIssue = fixture("6_ready_to_agree");
-  withIssue.studio.refresh_state = "succeeded_with_diagnostics";
-  withIssue.studio.diagnostics = [
-    { code: "missing_c4_edge", message: "Flow step calls intake.ingest_alert but no relationship carries it." },
-  ];
-  assert.equal(model.lifecycle(withIssue), "updating");
-  assert.deepEqual(model.status(withIssue), { kind: "issues", count: 1, architectWorking: false });
-  assert.deepEqual(model.primaryAction(withIssue), { kind: "agree_and_build", enabled: false });
-  // A review still running does not waive the issue either.
-  withIssue.studio.skeptic_status = "running";
-  assert.deepEqual(model.primaryAction(withIssue), { kind: "agree_and_build", enabled: false });
+test("each blocker the server reports says what the team still owes", () => {
+  // Diagnostics the server counts.
+  const withIssues = verdict(fixture("6_ready_to_agree"), "blocked", ["diagnostic", "intake"], ["diagnostic", "commander"]);
+  assert.equal(model.lifecycle(withIssues), "updating");
+  assert.deepEqual(model.status(withIssues), { kind: "issues", count: 2, architectWorking: false });
+  assert.deepEqual(model.primaryAction(withIssues), { kind: "agree_and_build", enabled: false });
 
   // No evaluation ran yet.
-  const notEvaluated = fixture("6_ready_to_agree");
+  const notEvaluated = verdict(fixture("6_ready_to_agree"), "blocked", ["evaluation_not_run"]);
   notEvaluated.studio.refresh_state = "none";
-  assert.equal(model.lifecycle(notEvaluated), "updating");
   assert.deepEqual(model.status(notEvaluated), { kind: "not_evaluated" });
   assert.deepEqual(model.primaryAction(notEvaluated), { kind: "agree_and_build", enabled: false });
+
+  // The evaluation failed although the page still shows a design.
+  const failed = verdict(fixture("6_ready_to_agree"), "blocked", ["evaluation_failed"]);
+  assert.deepEqual(model.status(failed), { kind: "errors", errors: 1, architectWorking: false });
+
+  // A proposal the server gave no verdict for is not agreed to.
+  const unknown = fixture("6_ready_to_agree");
+  delete unknown.studio.agreement;
+  assert.deepEqual(model.status(unknown), { kind: "not_evaluated" });
+  assert.deepEqual(model.primaryAction(unknown), { kind: "agree_and_build", enabled: false });
 });
 
 test("the repository's design says when it does not evaluate", () => {
@@ -271,7 +294,7 @@ test("the status follows a build to its end", () => {
 });
 
 test("an evaluation under way is said before what it may change", () => {
-  const subject = fixture("6_ready_to_agree");
+  const subject = verdict(fixture("6_ready_to_agree"), "blocked", ["evaluation_not_run"]);
   subject.studio.refresh_state = "running";
   assert.deepEqual(model.status(subject), { kind: "updating" });
   assert.deepEqual(model.primaryAction(subject), { kind: "agree_and_build", enabled: false });
