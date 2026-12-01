@@ -681,3 +681,80 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	require.Len(t, cardEdge3.SkepticFindings, 2)
 	assert.True(t, cardEdge3.SkepticFindings[1].StaleTarget, "updating pure visual C4 edge watch_ui in ModelJSON must mark it stale")
 }
+
+// TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics verifies that:
+// (1) GetStoryRefresh returns eval_outcome and structured diagnostics for
+// succeeded_with_diagnostics Studio evaluations; and
+// (2) ProposeChange on a Studio draft with an unfinished flow and only exempt
+// unfinished-flow diagnostics treats the draft as complete and requires Skeptic
+// review before non-waived ConfirmIntent.
+func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
+	t.Parallel()
+
+	var skepticEnsured bool
+	team := &teamServiceFixture{
+		snapshot: genhighbay.TeamSnapshot{
+			SavedChoices: map[string]*genhighbay.RoleAgentChoice{
+				"guide":   {Client: "claude", Program: "/bin/claude"},
+				"skeptic": {Client: "codex", Program: "/bin/codex"},
+			},
+		},
+		ensureSkeptic: func(context.Context) error {
+			skepticEnsured = true
+			return nil
+		},
+	}
+	cp := pageControlPlane(t, Options{
+		Team: &TeamBinding{Owner: studioOwner, Service: team},
+	})
+	guideCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "guide-1", Kind: CallerGuide})
+	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
+
+	escalateKey := "escalate"
+	evalDraft := baseStudioSystemEval()
+	evalDraft.Decisions = nil
+	evalDraft.Flows = append(evalDraft.Flows, &genhighbay.StudioFlowItem{
+		Key:      escalateKey,
+		Title:    "Draft secondary escalation",
+		Complete: false,
+		Steps:    []*genhighbay.StudioFlowStepItem{{Key: "draft_step", Kind: "trigger", Summary: "Draft"}},
+	})
+	evalDraft.Diagnostics = []*genhighbay.StudioDesignDiagnosticItem{
+		{
+			Code:      "unresolved_key",
+			FlowKey:   &escalateKey,
+			TargetKey: &escalateKey,
+			Message:   `Step "draft_step" in flow "escalate" needs a declared Model Container.`,
+		},
+	}
+	evalDraft.Outcome = designeval.OutcomeSucceededWithDiagnostics
+
+	opID := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999999", "unfinished-exempt", evalDraft)
+
+	refreshRes, err := cp.GetStoryRefresh(guideCtx)
+	require.NoError(t, err)
+	require.NotNil(t, refreshRes.EvalOutcome)
+	assert.Equal(t, designeval.OutcomeSucceededWithDiagnostics, *refreshRes.EvalOutcome)
+	require.Len(t, refreshRes.Diagnostics, 1)
+	assert.Equal(t, "unresolved_key", refreshRes.Diagnostics[0].Code)
+
+	card, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-unfinished-exempt-skeptic",
+		Prompt:           "Add incident triage with unfinished secondary escalation sketch",
+		StoryRefreshOpID: &opID,
+		Analysis:         studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	assert.True(t, skepticEnsured, "complete Studio draft with only exempt unfinished-flow diagnostics must ensure Skeptic")
+	require.NotNil(t, card.SkepticStatus)
+	assert.Equal(t, skepticStatusRunning, *card.SkepticStatus)
+
+	_, err = cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+		ChangeID:        card.ChangeID,
+		RequestRevision: card.RequestRevision,
+		Answers:         map[string]string{},
+		Examples:        card.Examples,
+		WaiveSkeptic:    false,
+	})
+	require.ErrorContains(t, err, "Skeptic review is still pending or running")
+}

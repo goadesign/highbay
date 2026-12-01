@@ -1984,7 +1984,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
@@ -2578,7 +2578,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
@@ -2638,12 +2638,12 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("changed_design_files")},
 		JSONType:    "array",
-		Description: "Paths of the design/*.go files that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
+		Description: "Paths of the authored design files (design/, services/*/design/, diagram/, and docs/design/) that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("changed_design_files"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Paths of the design/*.go files that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
+		Description: "Paths of the authored design files (design/, services/*/design/, diagram/, and docs/design/) that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
 	},
 }
 var checkProjectPayloadFields = []tools.FieldMetadata{
@@ -3118,7 +3118,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
@@ -3712,7 +3712,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
@@ -3772,12 +3772,12 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("changed_design_files")},
 		JSONType:    "array",
-		Description: "Paths of the design/*.go files that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
+		Description: "Paths of the authored design files (design/, services/*/design/, diagram/, and docs/design/) that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("changed_design_files"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Paths of the design/*.go files that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
+		Description: "Paths of the authored design files (design/, services/*/design/, diagram/, and docs/design/) that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
 	},
 }
 var declineRevisionPayloadFields = []tools.FieldMetadata{
@@ -4134,7 +4134,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
@@ -4728,7 +4728,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
@@ -4788,12 +4788,12 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("changed_design_files")},
 		JSONType:    "array",
-		Description: "Paths of the design/*.go files that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
+		Description: "Paths of the authored design files (design/, services/*/design/, diagram/, and docs/design/) that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("changed_design_files"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Paths of the design/*.go files that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
+		Description: "Paths of the authored design files (design/, services/*/design/, diagram/, and docs/design/) that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
 	},
 }
 var diffPayloadFields = []tools.FieldMetadata{
@@ -6279,7 +6279,7 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("service_key")},
 		JSONType:    "string",
-		Description: "Service key under services/<service_key>/ owned by this slice assignment in a 4-layer System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
+		Description: "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("slice_branch")},
@@ -6656,7 +6656,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
@@ -7250,7 +7250,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
@@ -7310,12 +7310,12 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("changed_design_files")},
 		JSONType:    "array",
-		Description: "Paths of the design/*.go files that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
+		Description: "Paths of the authored design files (design/, services/*/design/, diagram/, and docs/design/) that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("changed_design_files"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Paths of the design/*.go files that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
+		Description: "Paths of the authored design files (design/, services/*/design/, diagram/, and docs/design/) that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
 	},
 }
 var getLiveTargetPayloadFields = []tools.FieldMetadata{
@@ -7661,12 +7661,12 @@ var getStoryRefreshPayloadFields = []tools.FieldMetadata{
 var getStoryRefreshResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "Current Story refresh operation of the project's owner for the guide's draft: the user, the guide and the builder all act for the owner, so they read the same one. state is none when no refresh has run yet in this server process for the guide's draft; running while evaluation is in progress; succeeded with the evaluated stories (empty when the design does not load the Story module); or failed with a safe diagnostic.",
+		Description: "Current Story refresh operation of the project's owner for the guide's draft: the user, the guide and the builder all act for the owner, so they read the same one. state is none when no refresh has run yet in this server process for the guide's draft; running while evaluation is in progress; succeeded with the evaluated stories, optional eval_outcome, and structured diagnostics; or failed with a safe diagnostic.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("draft_folder")},
 		JSONType:    "string",
-		Description: "Absolute path intended for the guide's draft, .highbay-draft in the project folder, whose go.mod, go.sum and design/ refresh_story reads. When state is none, this path does not mean the folder exists; refresh_story makes it when needed.",
+		Description: "Absolute path intended for the guide's draft, .highbay-draft in the project folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and docs/design/ refresh_story reads. When state is none, this path does not mean the folder exists; refresh_story makes it when needed.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("op_id")},
@@ -7677,6 +7677,11 @@ var getStoryRefreshResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state")},
 		JSONType:    "string",
 		Description: "Current operation state: none, running, succeeded, or failed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("eval_outcome")},
+		JSONType:    "string",
+		Description: "System evaluation outcome when state is succeeded or failed: succeeded when zero diagnostics remain, succeeded_with_diagnostics when non-fatal cross-layer diagnostics were reported in diagnostics, or failed when compilation failed.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("snapshot_digest")},
@@ -7864,6 +7869,46 @@ var getStoryRefreshResultFields = []tools.FieldMetadata{
 		Description: "Suggested choices in declaration order.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics")},
+		JSONType:    "array",
+		Description: "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("code")},
+		JSONType:    "string",
+		Description: "Diagnostic category.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("file")},
+		JSONType:    "string",
+		Description: "Repository-relative file path when known.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("line")},
+		JSONType:    "integer",
+		Description: "1-based line number when known.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("flow_key")},
+		JSONType:    "string",
+		Description: "Enclosing Story Flow key when the diagnostic belongs to a Flow step or flow-scoped binding.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("target_key")},
+		JSONType:    "string",
+		Description: "Referenced service, edge, decision, or @symbol key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("message")},
+		JSONType:    "string",
+		Description: "Plain-English explanation and fix guidance.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostic")},
 		JSONType:    "string",
 		Description: "Safe failure or timeout diagnostic when state is failed; omitted otherwise.",
@@ -7892,7 +7937,7 @@ var getStudioSnapshotPayloadFields = []tools.FieldMetadata{
 var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "Complete 4-layer System Studio snapshot for repository HEAD, an active Change Card revision, or a waiting proposed revision.",
+		Description: "Complete System Studio snapshot for repository HEAD, an active Change Card revision, or a waiting proposed revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("subject_kind")},
@@ -7922,7 +7967,7 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("refresh_state")},
 		JSONType:    "string",
-		Description: "Latest 4-layer evaluation state.",
+		Description: "Latest system design evaluation state.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stale")},
@@ -7932,12 +7977,12 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics")},
 		JSONType:    "array",
-		Description: "Structured 4-layer evaluation diagnostics.",
+		Description: "Structured system design evaluation diagnostics.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Structured 4-layer evaluation diagnostics.",
+		Description: "Structured system design evaluation diagnostics.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("code")},
@@ -8582,7 +8627,7 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
@@ -10494,7 +10539,7 @@ var listBuilderAssignmentsResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("service_key")},
 		JSONType:    "string",
-		Description: "Service key under services/<service_key>/ owned by this slice assignment in a 4-layer System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
+		Description: "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("slice_branch")},
@@ -11785,12 +11830,12 @@ var proposeChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities")},
 		JSONType:    "array",
-		Description: "Open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Never silently assume unstated capabilities or external features; surface them here (including an option to omit an unconfirmed capability when optional) instead of baking them in as defaults. Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.",
+		Description: "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior (including an option to omit an unconfirmed capability when optional). In a system design, pin open choices as Decisions in design/stories/ and send an empty list ([]). Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Never silently assume unstated capabilities or external features; surface them here (including an option to omit an unconfirmed capability when optional) instead of baking them in as defaults. Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.",
+		Description: "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior (including an option to omit an unconfirmed capability when optional). In a system design, pin open choices as Decisions in design/stories/ and send an empty list ([]). Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("question")},
@@ -11820,12 +11865,12 @@ var proposeChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples")},
 		JSONType:    "array",
-		Description: "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass. For 4-layer System Studio proposals whose concrete examples live on evaluated Story Flows, pass an empty list ([]). Non-Studio proposals require at least one example.",
+		Description: "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass. For System Studio proposals whose concrete examples live on evaluated Story Flows, pass an empty list ([]). Non-Studio proposals require at least one example.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass. For 4-layer System Studio proposals whose concrete examples live on evaluated Story Flows, pass an empty list ([]). Non-Studio proposals require at least one example.",
+		Description: "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass. For System Studio proposals whose concrete examples live on evaluated Story Flows, pass an empty list ([]). Non-Studio proposals require at least one example.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("scenario")},
@@ -12196,7 +12241,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
@@ -12790,7 +12835,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
@@ -12850,12 +12895,12 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("changed_design_files")},
 		JSONType:    "array",
-		Description: "Paths of the design/*.go files that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
+		Description: "Paths of the authored design files (design/, services/*/design/, diagram/, and docs/design/) that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("changed_design_files"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Paths of the design/*.go files that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
+		Description: "Paths of the authored design files (design/, services/*/design/, diagram/, and docs/design/) that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
 	},
 }
 var readCheckOutputPayloadFields = []tools.FieldMetadata{
@@ -12908,12 +12953,12 @@ var refreshStoryPayloadFields = []tools.FieldMetadata{
 var refreshStoryResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "Current Story refresh operation of the project's owner for the guide's draft: the user, the guide and the builder all act for the owner, so they read the same one. state is none when no refresh has run yet in this server process for the guide's draft; running while evaluation is in progress; succeeded with the evaluated stories (empty when the design does not load the Story module); or failed with a safe diagnostic.",
+		Description: "Current Story refresh operation of the project's owner for the guide's draft: the user, the guide and the builder all act for the owner, so they read the same one. state is none when no refresh has run yet in this server process for the guide's draft; running while evaluation is in progress; succeeded with the evaluated stories, optional eval_outcome, and structured diagnostics; or failed with a safe diagnostic.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("draft_folder")},
 		JSONType:    "string",
-		Description: "Absolute path intended for the guide's draft, .highbay-draft in the project folder, whose go.mod, go.sum and design/ refresh_story reads. When state is none, this path does not mean the folder exists; refresh_story makes it when needed.",
+		Description: "Absolute path intended for the guide's draft, .highbay-draft in the project folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and docs/design/ refresh_story reads. When state is none, this path does not mean the folder exists; refresh_story makes it when needed.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("op_id")},
@@ -12924,6 +12969,11 @@ var refreshStoryResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state")},
 		JSONType:    "string",
 		Description: "Current operation state: none, running, succeeded, or failed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("eval_outcome")},
+		JSONType:    "string",
+		Description: "System evaluation outcome when state is succeeded or failed: succeeded when zero diagnostics remain, succeeded_with_diagnostics when non-fatal cross-layer diagnostics were reported in diagnostics, or failed when compilation failed.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("snapshot_digest")},
@@ -13109,6 +13159,46 @@ var refreshStoryResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
 		JSONType:    "string",
 		Description: "Suggested choices in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics")},
+		JSONType:    "array",
+		Description: "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("code")},
+		JSONType:    "string",
+		Description: "Diagnostic category.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("file")},
+		JSONType:    "string",
+		Description: "Repository-relative file path when known.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("line")},
+		JSONType:    "integer",
+		Description: "1-based line number when known.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("flow_key")},
+		JSONType:    "string",
+		Description: "Enclosing Story Flow key when the diagnostic belongs to a Flow step or flow-scoped binding.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("target_key")},
+		JSONType:    "string",
+		Description: "Referenced service, edge, decision, or @symbol key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("message")},
+		JSONType:    "string",
+		Description: "Plain-English explanation and fix guidance.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostic")},
@@ -15336,12 +15426,12 @@ var reviseChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities")},
 		JSONType:    "array",
-		Description: "Open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Never silently assume unstated capabilities or external features, and never ask about Highbay's worked example or internal Go/Goa plumbing. Keep the current card's questions that still apply, each with its text unchanged, so the user's answers carry over; add a question only for a choice the request and design leave open. Send an empty list when nothing is open.",
+		Description: "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Keep the current card's questions that still apply, each with its text unchanged, so the user's answers carry over; add a question only for a choice the request and design leave open. In a system design, pin open choices as Decisions in design/stories/ and send an empty list ([]). Never ask about Highbay's worked example or internal Go/Goa plumbing. Send an empty list when nothing is open.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Never silently assume unstated capabilities or external features, and never ask about Highbay's worked example or internal Go/Goa plumbing. Keep the current card's questions that still apply, each with its text unchanged, so the user's answers carry over; add a question only for a choice the request and design leave open. Send an empty list when nothing is open.",
+		Description: "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Keep the current card's questions that still apply, each with its text unchanged, so the user's answers carry over; add a question only for a choice the request and design leave open. In a system design, pin open choices as Decisions in design/stories/ and send an empty list ([]). Never ask about Highbay's worked example or internal Go/Goa plumbing. Send an empty list when nothing is open.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("question")},
@@ -15371,12 +15461,12 @@ var reviseChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples")},
 		JSONType:    "array",
-		Description: "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For 4-layer System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example.",
+		Description: "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For 4-layer System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example.",
+		Description: "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("prior_id")},
@@ -15762,7 +15852,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
@@ -16356,7 +16446,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
@@ -16416,12 +16506,12 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("changed_design_files")},
 		JSONType:    "array",
-		Description: "Paths of the design/*.go files that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
+		Description: "Paths of the authored design files (design/, services/*/design/, diagram/, and docs/design/) that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("changed_design_files"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Paths of the design/*.go files that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
+		Description: "Paths of the authored design files (design/, services/*/design/, diagram/, and docs/design/) that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
 	},
 }
 var startLiveTargetPayloadFields = []tools.FieldMetadata{
@@ -16510,7 +16600,7 @@ var submitDesignReviewPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "Key of the Flow, Step, Area, Container, or Relationship examined.",
+		Description: "Key of the Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool examined.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("status")},
@@ -16566,7 +16656,7 @@ var submitDesignReviewResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("status")},
@@ -16683,7 +16773,7 @@ var updateDraftResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("to_correct"), tools.DynamicField{}, tools.FixedField("path")},
 		JSONType:    "string",
-		Description: "Path relative to the folder that folder names, such as design/types.go or go.mod.",
+		Description: "Path relative to the folder that folder names, such as design/types.go, services/orders/design/design.go, diagram/model/model.go, docs/design/orders.md, or go.mod.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("to_correct"), tools.DynamicField{}, tools.FixedField("folder")},
@@ -17291,7 +17381,7 @@ var waitForBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("service_key")},
 		JSONType:    "string",
-		Description: "Service key under services/<service_key>/ owned by this slice assignment in a 4-layer System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
+		Description: "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("slice_branch")},
@@ -23022,6 +23112,7 @@ func MarshalGetStoryRefreshResult(v *GetStoryRefreshResult) ([]byte, error) {
 		DraftFolder:    &in.DraftFolder,
 		OpID:           in.OpID,
 		State:          &in.State,
+		EvalOutcome:    in.EvalOutcome,
 		SnapshotDigest: in.SnapshotDigest,
 		Diagnostic:     in.Diagnostic,
 		Message:        &in.Message,
@@ -23033,6 +23124,14 @@ func MarshalGetStoryRefreshResult(v *GetStoryRefreshResult) ([]byte, error) {
 			continue
 		}
 		out.Stories[i] = encodeStorySummaryItemToStorySummaryItemTransport(val)
+	}
+	out.Diagnostics = make([]*toolhttp.StudioDesignDiagnosticItemTransport, len(in.Diagnostics))
+	for i, val := range in.Diagnostics {
+		if val == nil {
+			out.Diagnostics[i] = nil
+			continue
+		}
+		out.Diagnostics[i] = encodeStudioDesignDiagnosticItemToStudioDesignDiagnosticItemTransport(val)
 	}
 	return json.Marshal(out)
 }
@@ -23061,6 +23160,7 @@ func UnmarshalGetStoryRefreshResult(data []byte) (*GetStoryRefreshResult, error)
 		DraftFolder:    *in.DraftFolder,
 		OpID:           in.OpID,
 		State:          *in.State,
+		EvalOutcome:    in.EvalOutcome,
 		SnapshotDigest: in.SnapshotDigest,
 		Diagnostic:     in.Diagnostic,
 		Message:        *in.Message,
@@ -23072,6 +23172,14 @@ func UnmarshalGetStoryRefreshResult(data []byte) (*GetStoryRefreshResult, error)
 			continue
 		}
 		out.Stories[i] = decodeStorySummaryItemTransportToStorySummaryItem(val)
+	}
+	out.Diagnostics = make([]*StudioDesignDiagnosticItem, len(in.Diagnostics))
+	for i, val := range in.Diagnostics {
+		if val == nil {
+			out.Diagnostics[i] = nil
+			continue
+		}
+		out.Diagnostics[i] = decodeStudioDesignDiagnosticItemTransportToStudioDesignDiagnosticItem(val)
 	}
 	return out, nil
 }
@@ -24930,6 +25038,7 @@ func MarshalRefreshStoryResult(v *RefreshStoryResult) ([]byte, error) {
 		DraftFolder:    &in.DraftFolder,
 		OpID:           in.OpID,
 		State:          &in.State,
+		EvalOutcome:    in.EvalOutcome,
 		SnapshotDigest: in.SnapshotDigest,
 		Diagnostic:     in.Diagnostic,
 		Message:        &in.Message,
@@ -24941,6 +25050,14 @@ func MarshalRefreshStoryResult(v *RefreshStoryResult) ([]byte, error) {
 			continue
 		}
 		out.Stories[i] = encodeStorySummaryItemToStorySummaryItemTransport(val)
+	}
+	out.Diagnostics = make([]*toolhttp.StudioDesignDiagnosticItemTransport, len(in.Diagnostics))
+	for i, val := range in.Diagnostics {
+		if val == nil {
+			out.Diagnostics[i] = nil
+			continue
+		}
+		out.Diagnostics[i] = encodeStudioDesignDiagnosticItemToStudioDesignDiagnosticItemTransport(val)
 	}
 	return json.Marshal(out)
 }
@@ -24969,6 +25086,7 @@ func UnmarshalRefreshStoryResult(data []byte) (*RefreshStoryResult, error) {
 		DraftFolder:    *in.DraftFolder,
 		OpID:           in.OpID,
 		State:          *in.State,
+		EvalOutcome:    in.EvalOutcome,
 		SnapshotDigest: in.SnapshotDigest,
 		Diagnostic:     in.Diagnostic,
 		Message:        *in.Message,
@@ -24980,6 +25098,14 @@ func UnmarshalRefreshStoryResult(data []byte) (*RefreshStoryResult, error) {
 			continue
 		}
 		out.Stories[i] = decodeStorySummaryItemTransportToStorySummaryItem(val)
+	}
+	out.Diagnostics = make([]*StudioDesignDiagnosticItem, len(in.Diagnostics))
+	for i, val := range in.Diagnostics {
+		if val == nil {
+			out.Diagnostics[i] = nil
+			continue
+		}
+		out.Diagnostics[i] = decodeStudioDesignDiagnosticItemTransportToStudioDesignDiagnosticItem(val)
 	}
 	return out, nil
 }
@@ -27171,14 +27297,14 @@ func validateProposeChangePayloadCP1AnalysisTransportJSONValue(path string, valu
 		case "ambiguities":
 			if err := validateProposeChangePayloadCP1AnalysisTransportAmbiguitiesJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Never silently assume unstated capabilities or external features; surface them here (including an option to omit an unconfirmed capability when optional) instead of baking them in as defaults. Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.",
+				typed[key], "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior (including an option to omit an unconfirmed capability when optional). In a system design, pin open choices as Decisions in design/stories/ and send an empty list ([]). Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.",
 			); err != nil {
 				return err
 			}
 		case "examples":
 			if err := validateProposeChangePayloadCP1AnalysisTransportExamplesJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass. For 4-layer System Studio proposals whose concrete examples live on evaluated Story Flows, pass an empty list ([]). Non-Studio proposals require at least one example.",
+				typed[key], "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass. For System Studio proposals whose concrete examples live on evaluated Story Flows, pass an empty list ([]). Non-Studio proposals require at least one example.",
 			); err != nil {
 				return err
 			}
@@ -28063,7 +28189,7 @@ func validateProposeChangeResultProposedRevisionItemTransportJSONValue(path stri
 		case "changed_design_files":
 			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Paths of the design/*.go files that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
+				typed[key], "Paths of the authored design files (design/, services/*/design/, diagram/, and docs/design/) that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
 			); err != nil {
 				return err
 			}
@@ -28261,7 +28387,7 @@ func validateProposeChangeResultSkepticFindingItemTransportJSONValue(path string
 		case "target_key":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+				typed[key], "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 			); err != nil {
 				return err
 			}
@@ -28892,14 +29018,14 @@ func validateReviseChangePayloadCP1RevisionAnalysisTransportJSONValue(path strin
 		case "ambiguities":
 			if err := validateProposeChangePayloadCP1AnalysisTransportAmbiguitiesJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Never silently assume unstated capabilities or external features, and never ask about Highbay's worked example or internal Go/Goa plumbing. Keep the current card's questions that still apply, each with its text unchanged, so the user's answers carry over; add a question only for a choice the request and design leave open. Send an empty list when nothing is open.",
+				typed[key], "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Keep the current card's questions that still apply, each with its text unchanged, so the user's answers carry over; add a question only for a choice the request and design leave open. In a system design, pin open choices as Decisions in design/stories/ and send an empty list ([]). Never ask about Highbay's worked example or internal Go/Goa plumbing. Send an empty list when nothing is open.",
 			); err != nil {
 				return err
 			}
 		case "examples":
 			if err := validateReviseChangePayloadCP1RevisionAnalysisTransportExamplesJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For 4-layer System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example.",
+				typed[key], "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example.",
 			); err != nil {
 				return err
 			}
@@ -32318,10 +32444,24 @@ func validateRefreshStoryResultJSONValue(path string, value any, description str
 			); err != nil {
 				return err
 			}
+		case "diagnostics":
+			if err := validateRefreshStoryResultRootDiagnosticsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.",
+			); err != nil {
+				return err
+			}
 		case "draft_folder":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Absolute path intended for the guide's draft, .highbay-draft in the project folder, whose go.mod, go.sum and design/ refresh_story reads. When state is none, this path does not mean the folder exists; refresh_story makes it when needed.",
+				typed[key], "Absolute path intended for the guide's draft, .highbay-draft in the project folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and docs/design/ refresh_story reads. When state is none, this path does not mean the folder exists; refresh_story makes it when needed.",
+			); err != nil {
+				return err
+			}
+		case "eval_outcome":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "System evaluation outcome when state is succeeded or failed: succeeded when zero diagnostics remain, succeeded_with_diagnostics when non-fatal cross-layer diagnostics were reported in diagnostics, or failed when compilation failed.",
 			); err != nil {
 				return err
 			}
@@ -32363,12 +32503,114 @@ func validateRefreshStoryResultJSONValue(path string, value any, description str
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"diagnostic",
+				"diagnostics",
 				"draft_folder",
+				"eval_outcome",
 				"message",
 				"op_id",
 				"snapshot_digest",
 				"state",
 				"stories",
+			})
+		}
+	}
+	return nil
+}
+
+// validateRefreshStoryResultRootDiagnosticsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRefreshStoryResultRootDiagnosticsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateRefreshStoryResultStudioDesignDiagnosticItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateRefreshStoryResultStudioDesignDiagnosticItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRefreshStoryResultStudioDesignDiagnosticItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "code":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Diagnostic category.",
+			); err != nil {
+				return err
+			}
+		case "file":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Repository-relative file path when known.",
+			); err != nil {
+				return err
+			}
+		case "flow_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Enclosing Story Flow key when the diagnostic belongs to a Flow step or flow-scoped binding.",
+			); err != nil {
+				return err
+			}
+		case "line":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "1-based line number when known.",
+			); err != nil {
+				return err
+			}
+		case "message":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Plain-English explanation and fix guidance.",
+			); err != nil {
+				return err
+			}
+		case "target_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Referenced service, edge, decision, or @symbol key.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"code",
+				"file",
+				"flow_key",
+				"line",
+				"message",
+				"target_key",
 			})
 		}
 	}
@@ -32489,7 +32731,7 @@ func validateUpdateDraftResultDraftCorrectionTransportJSONValue(path string, val
 		case "path":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Path relative to the folder that folder names, such as design/types.go or go.mod.",
+				typed[key], "Path relative to the folder that folder names, such as design/types.go, services/orders/design/design.go, diagram/model/model.go, docs/design/orders.md, or go.mod.",
 			); err != nil {
 				return err
 			}
@@ -34230,7 +34472,7 @@ func validateListBuilderAssignmentsResultBuilderAssignmentTransportJSONValue(pat
 		case "service_key":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Service key under services/<service_key>/ owned by this slice assignment in a 4-layer System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
+				typed[key], "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
 			); err != nil {
 				return err
 			}
@@ -35461,9 +35703,9 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 				return err
 			}
 		case "diagnostics":
-			if err := validateGetStudioSnapshotResultRootDiagnosticsJSONValue(
+			if err := validateRefreshStoryResultRootDiagnosticsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Structured 4-layer evaluation diagnostics.",
+				typed[key], "Structured system design evaluation diagnostics.",
 			); err != nil {
 				return err
 			}
@@ -35519,7 +35761,7 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 		case "refresh_state":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Latest 4-layer evaluation state.",
+				typed[key], "Latest system design evaluation state.",
 			); err != nil {
 				return err
 			}
@@ -36385,106 +36627,6 @@ func validateGetStudioSnapshotResultStudioDesignDocRefItemTransportJSONValue(pat
 				"kind",
 				"line",
 				"target",
-			})
-		}
-	}
-	return nil
-}
-
-// validateGetStudioSnapshotResultRootDiagnosticsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultRootDiagnosticsJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultStudioDesignDiagnosticItemTransportJSONValue(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateGetStudioSnapshotResultStudioDesignDiagnosticItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioDesignDiagnosticItemTransportJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "code":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Diagnostic category.",
-			); err != nil {
-				return err
-			}
-		case "file":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Repository-relative file path when known.",
-			); err != nil {
-				return err
-			}
-		case "flow_key":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Enclosing Story Flow key when the diagnostic belongs to a Flow step or flow-scoped binding.",
-			); err != nil {
-				return err
-			}
-		case "line":
-			if err := validateIntJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "1-based line number when known.",
-			); err != nil {
-				return err
-			}
-		case "message":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Plain-English explanation and fix guidance.",
-			); err != nil {
-				return err
-			}
-		case "target_key":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Referenced service, edge, decision, or @symbol key.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"code",
-				"file",
-				"flow_key",
-				"line",
-				"message",
-				"target_key",
 			})
 		}
 	}
@@ -38060,7 +38202,7 @@ func validateSubmitDesignReviewPayloadSkepticFindingInputTransportJSONValue(path
 		case "target_key":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Key of the Flow, Step, Area, Container, or Relationship examined.",
+				typed[key], "Key of the Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool examined.",
 			); err != nil {
 				return err
 			}
@@ -39677,6 +39819,18 @@ func decodeStudioDesignDiagnosticItemTransportToStudioDesignDiagnosticItem(v *to
 
 	return res
 }
+func encodeStudioDesignDiagnosticItemToStudioDesignDiagnosticItemTransport(v *StudioDesignDiagnosticItem) *toolhttp.StudioDesignDiagnosticItemTransport {
+	res := &toolhttp.StudioDesignDiagnosticItemTransport{
+		Code:      &v.Code,
+		File:      v.File,
+		Line:      v.Line,
+		FlowKey:   v.FlowKey,
+		TargetKey: v.TargetKey,
+		Message:   &v.Message,
+	}
+
+	return res
+}
 func decodeStudioAreaItemTransportToStudioAreaItem(v *toolhttp.StudioAreaItemTransport) *StudioAreaItem {
 	res := &StudioAreaItem{
 		Key:          *v.Key,
@@ -40211,18 +40365,6 @@ func decodeStudioDesignDocRefItemTransportToStudioDesignDocRefItem(v *toolhttp.S
 		Line:   *v.Line,
 		Kind:   *v.Kind,
 		Target: *v.Target,
-	}
-
-	return res
-}
-func encodeStudioDesignDiagnosticItemToStudioDesignDiagnosticItemTransport(v *StudioDesignDiagnosticItem) *toolhttp.StudioDesignDiagnosticItemTransport {
-	res := &toolhttp.StudioDesignDiagnosticItemTransport{
-		Code:      &v.Code,
-		File:      v.File,
-		Line:      v.Line,
-		FlowKey:   v.FlowKey,
-		TargetKey: v.TargetKey,
-		Message:   &v.Message,
 	}
 
 	return res

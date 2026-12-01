@@ -455,7 +455,7 @@ type (
 		// go.work of the project folder around your copy does not take it over.
 		GoworkOff bool
 		// Service key under services/<service_key>/ owned by this slice assignment in
-		// a 4-layer System Studio build; modify only non-generated files under
+		// a System Studio build; modify only non-generated files under
 		// services/<service_key>/ outside design/.
 		ServiceKey *string
 		// Slice Git branch (highbay/build-<n>-<service_key>) checked out in
@@ -576,9 +576,9 @@ type (
 	// GetStoryRefreshResult defines the JSON result for the highbay.get_story_refresh tool.
 	GetStoryRefreshResult = struct {
 		// Absolute path intended for the guide's draft, .highbay-draft in the project
-		// folder, whose go.mod, go.sum and design/ refresh_story reads. When state is
-		// none, this path does not mean the folder exists; refresh_story makes it when
-		// needed.
+		// folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and
+		// docs/design/ refresh_story reads. When state is none, this path does not
+		// mean the folder exists; refresh_story makes it when needed.
 		DraftFolder string
 		// Identifier of the owner's current Story refresh operation for the guide's
 		// draft; present when state is running, succeeded, or failed. Pass it as
@@ -587,6 +587,11 @@ type (
 		OpID *string
 		// Current operation state: none, running, succeeded, or failed.
 		State string
+		// System evaluation outcome when state is succeeded or failed: succeeded when
+		// zero diagnostics remain, succeeded_with_diagnostics when non-fatal
+		// cross-layer diagnostics were reported in diagnostics, or failed when
+		// compilation failed.
+		EvalOutcome *string
 		// Canonical SHA-256 digest of the draft snapshot read when this refresh
 		// started; present when state is running, succeeded, or failed.
 		SnapshotDigest *string
@@ -594,6 +599,10 @@ type (
 		// when the design declares no Stories or when state is none, running, or
 		// failed).
 		Stories []*StorySummaryItem
+		// Structured system design evaluation diagnostics (missing service docs,
+		// unresolved Story keys, missing C4 relationships, or compile errors); empty
+		// when none exist.
+		Diagnostics []*StudioDesignDiagnosticItem
 		// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 		Diagnostic *string
 		// Summary of the current Story refresh state and next action. After a dropped
@@ -621,12 +630,12 @@ type (
 		// True when repository_head has a passed verification report; false shows
 		// Design read from repository · Not yet checked.
 		HeadVerified bool
-		// Latest 4-layer evaluation state.
+		// Latest system design evaluation state.
 		RefreshState string
 		// True when the latest draft evaluation failed and the canvas retains the last
 		// valid twin.
 		Stale bool
-		// Structured 4-layer evaluation diagnostics.
+		// Structured system design evaluation diagnostics.
 		Diagnostics []*StudioDesignDiagnosticItem
 		// Generated goa.design/model JSON string consumed directly by ModelViewer.
 		ModelJSON string
@@ -1056,9 +1065,9 @@ type (
 	// RefreshStoryResult defines the JSON result for the highbay.refresh_story tool.
 	RefreshStoryResult = struct {
 		// Absolute path intended for the guide's draft, .highbay-draft in the project
-		// folder, whose go.mod, go.sum and design/ refresh_story reads. When state is
-		// none, this path does not mean the folder exists; refresh_story makes it when
-		// needed.
+		// folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and
+		// docs/design/ refresh_story reads. When state is none, this path does not
+		// mean the folder exists; refresh_story makes it when needed.
 		DraftFolder string
 		// Identifier of the owner's current Story refresh operation for the guide's
 		// draft; present when state is running, succeeded, or failed. Pass it as
@@ -1067,6 +1076,11 @@ type (
 		OpID *string
 		// Current operation state: none, running, succeeded, or failed.
 		State string
+		// System evaluation outcome when state is succeeded or failed: succeeded when
+		// zero diagnostics remain, succeeded_with_diagnostics when non-fatal
+		// cross-layer diagnostics were reported in diagnostics, or failed when
+		// compilation failed.
+		EvalOutcome *string
 		// Canonical SHA-256 digest of the draft snapshot read when this refresh
 		// started; present when state is running, succeeded, or failed.
 		SnapshotDigest *string
@@ -1074,6 +1088,10 @@ type (
 		// when the design declares no Stories or when state is none, running, or
 		// failed).
 		Stories []*StorySummaryItem
+		// Structured system design evaluation diagnostics (missing service docs,
+		// unresolved Story keys, missing C4 relationships, or compile errors); empty
+		// when none exist.
+		Diagnostics []*StudioDesignDiagnosticItem
 		// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 		Diagnostic *string
 		// Summary of the current Story refresh state and next action. After a dropped
@@ -1551,7 +1569,7 @@ type (
 		// go.work of the project folder around your copy does not take it over.
 		GoworkOff bool
 		// Service key under services/<service_key>/ owned by this slice assignment in
-		// a 4-layer System Studio build; modify only non-generated files under
+		// a System Studio build; modify only non-generated files under
 		// services/<service_key>/ outside design/.
 		ServiceKey *string
 		// Slice Git branch (highbay/build-<n>-<service_key>) checked out in
@@ -1654,21 +1672,21 @@ type (
 		// capabilities, devices, or integrations). Never describe file paths,
 		// candidate runner flags, or removal of Highbay's worked example.
 		Summary string
-		// Open questions only the requester can answer: which capabilities, devices,
-		// channels, or external systems exist in their environment and are in scope,
-		// alongside product, domain, or policy choices that change user-visible
-		// behavior. Never silently assume unstated capabilities or external features;
-		// surface them here (including an option to omit an unconfirmed capability
-		// when optional) instead of baking them in as defaults. Never ask whether to
-		// replace Highbay's worked example or ask about internal Go/Goa plumbing. Do
-		// not ask about details the request already settles. Send an empty list when
-		// nothing is open.
+		// In a project without a system design, open questions only the requester can
+		// answer: which capabilities, devices, channels, or external systems exist in
+		// their environment and are in scope, alongside product, domain, or policy
+		// choices that change user-visible behavior (including an option to omit an
+		// unconfirmed capability when optional). In a system design, pin open choices
+		// as Decisions in design/stories/ and send an empty list ([]). Never ask
+		// whether to replace Highbay's worked example or ask about internal Go/Goa
+		// plumbing. Do not ask about details the request already settles. Send an
+		// empty list when nothing is open.
 		Ambiguities []*CP1AnalysisAmbiguity
 		// Concrete acceptance examples in plain domain terms, never placeholder text,
 		// unstated capabilities, or leftovers of Highbay's worked example; each
-		// becomes a check the change must pass. For 4-layer System Studio proposals
-		// whose concrete examples live on evaluated Story Flows, pass an empty list
-		// ([]). Non-Studio proposals require at least one example.
+		// becomes a check the change must pass. For System Studio proposals whose
+		// concrete examples live on evaluated Story Flows, pass an empty list ([]).
+		// Non-Studio proposals require at least one example.
 		Examples []*CP1AnalysisExample
 		// Existing user-facing behaviors of an established product that this change
 		// must keep, each stated in plain domain terms; send an empty list ([]) on a
@@ -1727,20 +1745,20 @@ type (
 		// devices, or integrations), without file paths, candidate runner flags, or
 		// references to Highbay's worked example.
 		Summary string
-		// Open questions only the requester can answer: which capabilities, devices,
-		// channels, or external systems exist in their environment and are in scope,
-		// alongside product, domain, or policy choices that change user-visible
-		// behavior. Never silently assume unstated capabilities or external features,
-		// and never ask about Highbay's worked example or internal Go/Goa plumbing.
-		// Keep the current card's questions that still apply, each with its text
-		// unchanged, so the user's answers carry over; add a question only for a
-		// choice the request and design leave open. Send an empty list when nothing is
-		// open.
+		// In a project without a system design, open questions only the requester can
+		// answer: which capabilities, devices, channels, or external systems exist in
+		// their environment and are in scope, alongside product, domain, or policy
+		// choices that change user-visible behavior. Keep the current card's questions
+		// that still apply, each with its text unchanged, so the user's answers carry
+		// over; add a question only for a choice the request and design leave open. In
+		// a system design, pin open choices as Decisions in design/stories/ and send
+		// an empty list ([]). Never ask about Highbay's worked example or internal
+		// Go/Goa plumbing. Send an empty list when nothing is open.
 		Ambiguities []*CP1AnalysisAmbiguity
 		// Concrete acceptance examples in plain domain terms. Give prior_id for each
-		// current example you keep or edit; omit it for new ones. For 4-layer System
-		// Studio revisions whose concrete examples live on evaluated Story Flows, pass
-		// an empty list ([]) (accounting for any retired prior card examples in
+		// current example you keep or edit; omit it for new ones. For System Studio
+		// revisions whose concrete examples live on evaluated Story Flows, pass an
+		// empty list ([]) (accounting for any retired prior card examples in
 		// removed_example_ids). Non-Studio revisions require at least one example.
 		Examples []*CP1RevisionAnalysisExample
 		// IDs of the current card's examples this revision drops. Every current
@@ -1823,8 +1841,9 @@ type (
 	}
 	// DraftCorrection is a nested type used by the generated JSON contract.
 	DraftCorrection = struct {
-		// Path relative to the folder that folder names, such as design/types.go or
-		// go.mod.
+		// Path relative to the folder that folder names, such as design/types.go,
+		// services/orders/design/design.go, diagram/model/model.go,
+		// docs/design/orders.md, or go.mod.
 		Path string
 		// Which folder holds the file to correct: draft_folder is the guide's draft,
 		// at the result's draft_folder; project_folder is the user's project folder,
@@ -1980,11 +1999,11 @@ type (
 		// its draft_option; they then appear in that revision's draft_answers. Never
 		// part of request_revision.
 		PendingAnswers map[string]string
-		// Paths of the design/*.go files that differ between the design source the
-		// confirmed revision was made from and the one this revision was made from
-		// (added, removed or changed), in path order; empty when both were made from
-		// the same design files. Adopting the revision binds it to its own design
-		// source.
+		// Paths of the authored design files (design/, services/*/design/, diagram/,
+		// and docs/design/) that differ between the design source the confirmed
+		// revision was made from and the one this revision was made from (added,
+		// removed or changed), in path order; empty when both were made from the same
+		// design files. Adopting the revision binds it to its own design source.
 		ChangedDesignFiles []string
 	}
 	// QueuedBuildItem is a nested type used by the generated JSON contract.
@@ -2078,7 +2097,8 @@ type (
 	}
 	// SkepticFindingInput is a nested type used by the generated JSON contract.
 	SkepticFindingInput = struct {
-		// Key of the Flow, Step, Area, Container, or Relationship examined.
+		// Key of the Flow, Step, Decision, Area, Service, Container, Relationship,
+		// Stream, or Pool examined.
 		TargetKey string
 		// Finding classification: needs_decision requires a Decision resolution or
 		// explicit user dismissal before Agreement; model_reviewed records an examined
@@ -2094,7 +2114,8 @@ type (
 	SkepticFindingItem = struct {
 		// Server-assigned stable finding identifier (for example finding_01).
 		ID string
-		// Key of the targeted Flow, Step, Area, Container, or Relationship.
+		// Key of the targeted Flow, Step, Decision, Area, Service, Container,
+		// Relationship, Stream, or Pool.
 		TargetKey string
 		// needs_decision or model_reviewed.
 		Status string

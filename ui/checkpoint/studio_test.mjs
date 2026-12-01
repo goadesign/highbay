@@ -532,7 +532,13 @@ test("a fixture's workspace is checked against the contract", () => {
   refresh.workspace.storyRefresh = { state: "drafting" };
   assert.throws(() => parseStudioFixture("refresh", refresh), /workspace.storyRefresh failed schema validation/);
   const drafted = fixture("7_building_slices");
-  drafted.workspace.storyRefresh = { state: "running", message: "Evaluating the draft.", draft_folder: ".highbay-draft", stories: [] };
+  drafted.workspace.storyRefresh = {
+    state: "running",
+    message: "Evaluating the draft.",
+    draft_folder: ".highbay-draft",
+    stories: [],
+    diagnostics: [],
+  };
   assert.doesNotThrow(() => parseStudioFixture("drafted", drafted));
 });
 

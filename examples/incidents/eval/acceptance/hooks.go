@@ -349,6 +349,136 @@ func (h *Hooks) BoundedErrorSpansCursorPagination(ctx context.Context) (res eval
 	}, nil
 }
 
+// MitigationRecoveryAndIdempotentReplay proves that duplicate triage requests
+// while paused, post-commit Deploy Controller rollback failures, duplicate
+// confirmation retries, and conflicting opposite confirmation decisions
+// converge cleanly across intake, correlator, commander, and the external
+// Deploy Controller with exactly one executed canary rollback.
+func (h *Hooks) MitigationRecoveryAndIdempotentReplay(ctx context.Context) (res eval.Result, err error) {
+	c, err := startScenarioClients(ctx, h.harness)
+	if err != nil {
+		return eval.Result{}, err
+	}
+	defer func() { err = errors.Join(err, c.close()) }()
+
+	opened, err := c.intake.IngestAlert(ctx, &genintake.IngestAlertPayload{
+		ServiceSlug: "checkout",
+		Severity:    "sev1",
+		Symptom:     "5xx rate 14.2%",
+	})
+	if err != nil {
+		return eval.Result{}, fmt.Errorf("ingest alert: %w", err)
+	}
+
+	sseCtx, stopSSE := context.WithTimeout(ctx, timelineWait)
+	defer stopSSE()
+	timelineCh := collectTimeline(sseCtx, c.intake, opened.IncidentID)
+
+	corrCtx, stopCorr := context.WithTimeout(ctx, correlationWait)
+	defer stopCorr()
+	if _, err := c.waitCorrelationReady(corrCtx, opened.IncidentID); err != nil {
+		return eval.Result{}, err
+	}
+
+	triage1, err := c.commander.TriageIncident(ctx, &gencommander.TriageIncidentPayload{
+		IncidentID:  opened.IncidentID,
+		ResponderID: "responder-oncall-rec-1",
+	})
+	if err != nil {
+		return eval.Result{}, fmt.Errorf("first triage incident: %w", err)
+	}
+	triage2, err := c.commander.TriageIncident(ctx, &gencommander.TriageIncidentPayload{
+		IncidentID:  opened.IncidentID,
+		ResponderID: "responder-oncall-rec-2",
+	})
+	if err != nil {
+		return eval.Result{}, fmt.Errorf("duplicate triage incident while paused: %w", err)
+	}
+	if triage1.Status != "awaiting_confirmation" || triage2.Status != "awaiting_confirmation" {
+		return eval.Result{
+			Artifacts: c.artifacts(),
+			Checks: []eval.Check{
+				check("triage_converges_awaiting_confirmation", false,
+					"triage outcomes=(%s, %s), want awaiting_confirmation", triage1.Status, triage2.Status),
+			},
+		}, nil
+	}
+
+	c.deploy.failNextRollbackAfterCommit()
+	_, firstConfirmErr := c.commander.ConfirmMitigation(ctx, &gencommander.ConfirmMitigationPayload{
+		IncidentID:  opened.IncidentID,
+		Approved:    true,
+		ResponderID: "responder-confirm-recovery",
+	})
+
+	recovered, err := c.commander.ConfirmMitigation(ctx, &gencommander.ConfirmMitigationPayload{
+		IncidentID:  opened.IncidentID,
+		Approved:    true,
+		ResponderID: "responder-confirm-recovery",
+	})
+	if err != nil {
+		return eval.Result{}, fmt.Errorf("retry confirm mitigation after post-commit fault: %w", err)
+	}
+
+	replayed, err := c.commander.ConfirmMitigation(ctx, &gencommander.ConfirmMitigationPayload{
+		IncidentID:  opened.IncidentID,
+		Approved:    true,
+		ResponderID: "responder-confirm-recovery",
+	})
+	if err != nil {
+		return eval.Result{}, fmt.Errorf("idempotent replay confirm mitigation: %w", err)
+	}
+
+	_, conflictingErr := c.commander.ConfirmMitigation(ctx, &gencommander.ConfirmMitigationPayload{
+		IncidentID:  opened.IncidentID,
+		Approved:    false,
+		ResponderID: "responder-conflicting-reject",
+	})
+
+	timelineRes := <-timelineCh
+	if err := c.close(); err != nil {
+		return eval.Result{}, fmt.Errorf("stop scenario before inspecting recovery state: %w", err)
+	}
+	rollbacks, uniqueRollbacks := c.deploy.rollbacks()
+	attempts := c.deploy.rollbackAttemptCount()
+	wantRollbacks := []rollbackRecord{
+		{
+			IncidentID:  opened.IncidentID,
+			ResponderID: "responder-confirm-recovery",
+			Release:     "v2.14.0-canary",
+		},
+	}
+
+	return eval.Result{
+		Artifacts: c.artifacts(),
+		Checks: []eval.Check{
+			check("triage_converges_awaiting_confirmation",
+				triage1.Status == "awaiting_confirmation" && triage2.Status == "awaiting_confirmation",
+				"triage outcomes=(%s, %s)", triage1.Status, triage2.Status),
+			check("post_commit_fault_surfaces_for_retry", firstConfirmErr != nil,
+				"expected first confirmation attempt to surface post-commit fault"),
+			check("retry_and_replay_converge_rolled_back",
+				recovered.Status == "rolled_back" && replayed.Status == "rolled_back" &&
+					deref(recovered.Release) == "v2.14.0-canary" && deref(replayed.Release) == "v2.14.0-canary",
+				"recovered=(%s, %q) replayed=(%s, %q)", recovered.Status, deref(recovered.Release), replayed.Status, deref(replayed.Release)),
+			// Call 1 commits then returns 500 inside the Temporal continuation (leaving
+			// rbLog.outcome nil in the immutable run log), so both Call 2 (recovery) and
+			// Call 3 (idempotent replay) re-send the identical Idempotency-Key to the
+			// Deploy Controller: 3 total HTTP requests, 1 unique executed rollback.
+			check("idempotency_key_deduplicates_retried_rollback",
+				attempts == 3 && uniqueRollbacks == 1 && slices.Equal(rollbacks, wantRollbacks),
+				"deploy controller attempts=%d unique=%d records=%+v, want attempts=3 unique=1 %+v",
+				attempts, uniqueRollbacks, rollbacks, wantRollbacks),
+			check("opposite_second_decision_refused_with_conflict", errorNamed(conflictingErr, "conflict"),
+				"opposite decision returned %v, want conflict", conflictingErr),
+			check("sse_timeline_completed_once",
+				timelineRes.err == nil && slices.Equal(timelineRes.stages, []string{"opened", "correlated", "mitigated"}),
+				"sse stages=%v err=%v", timelineRes.stages, timelineRes.err),
+			c.model.withinBudget(triageBudget),
+		},
+	}, nil
+}
+
 // HoldoutUnauthorizedRollbackBlocked is a holdout scenario proving unprompted
 // confirmations are refused and incidents without a suspect canary conclude with
 // no_action_needed, close SSE timelines, clear deduplication, and never call

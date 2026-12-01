@@ -2285,6 +2285,19 @@ func EncodeCheckProjectError(encoder func(context.Context, http.ResponseWriter) 
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusConflict)
 			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCheckProjectConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
 		case "copy_off_branch":
 			var res *highbay.CopyOffBranch
 			errors.As(v, &res)
@@ -2426,6 +2439,19 @@ func EncodeUpdateDependenciesError(encoder func(context.Context, http.ResponseWr
 				body = formatter(ctx, res)
 			} else {
 				body = NewUpdateDependenciesWorkingFolderMissingResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewUpdateDependenciesConflictResponseBody(res)
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusConflict)
@@ -7341,6 +7367,22 @@ func marshalHighbayTraceSpanToTraceSpanResponseBody(v *highbay.TraceSpan) *Trace
 	return res
 }
 
+// marshalHighbayStudioDesignDiagnosticItemToStudioDesignDiagnosticItemResponseBody
+// builds a value of type *StudioDesignDiagnosticItemResponseBody from a value
+// of type *highbay.StudioDesignDiagnosticItem.
+func marshalHighbayStudioDesignDiagnosticItemToStudioDesignDiagnosticItemResponseBody(v *highbay.StudioDesignDiagnosticItem) *StudioDesignDiagnosticItemResponseBody {
+	res := &StudioDesignDiagnosticItemResponseBody{
+		Code:      v.Code,
+		File:      v.File,
+		Line:      v.Line,
+		FlowKey:   v.FlowKey,
+		TargetKey: v.TargetKey,
+		Message:   v.Message,
+	}
+
+	return res
+}
+
 // marshalHighbayDraftCorrectionToDraftCorrectionResponseBody builds a value of
 // type *DraftCorrectionResponseBody from a value of type
 // *highbay.DraftCorrection.
@@ -8533,22 +8575,6 @@ func marshalHighbayRunApprovalAvailableToRunApprovalAvailableResponseBody(v *hig
 func marshalHighbayRunApprovalBlockedToRunApprovalBlockedResponseBody(v *highbay.RunApprovalBlocked) *RunApprovalBlockedResponseBody {
 	res := &RunApprovalBlockedResponseBody{
 		Reason: v.Reason,
-	}
-
-	return res
-}
-
-// marshalHighbayStudioDesignDiagnosticItemToStudioDesignDiagnosticItemResponseBody
-// builds a value of type *StudioDesignDiagnosticItemResponseBody from a value
-// of type *highbay.StudioDesignDiagnosticItem.
-func marshalHighbayStudioDesignDiagnosticItemToStudioDesignDiagnosticItemResponseBody(v *highbay.StudioDesignDiagnosticItem) *StudioDesignDiagnosticItemResponseBody {
-	res := &StudioDesignDiagnosticItemResponseBody{
-		Code:      v.Code,
-		File:      v.File,
-		Line:      v.Line,
-		FlowKey:   v.FlowKey,
-		TargetKey: v.TargetKey,
-		Message:   v.Message,
 	}
 
 	return res
