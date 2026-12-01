@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http/httptest"
 	"net/url"
 	"os"
@@ -269,14 +270,14 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 	}
 	publish(t, promotion.ReleaseDir, candidateCommit, staged)
 
-	args, err = genhighbay.EncodeApproveMergePayload(&genhighbay.ApproveMergePayload{
+	approveArgs, err := genhighbay.EncodeApproveMergePayload(&genhighbay.ApproveMergePayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 		CandidateCommit: candidateCommit, ReportDigest: done.Report.ReportDigest,
 	})
 	require.NoError(t, err)
 	approvalCtx, cancelApproval := context.WithTimeout(t.Context(), journeyOwnerWait)
 	defer cancelApproval()
-	approved, err := genhighbay.DecodeChangeCardResult(trustedSuiteCall(t, approvalCtx, client, "approve_merge", args))
+	approved, err := genhighbay.DecodeChangeCardResult(trustedSuiteCall(t, approvalCtx, client, "approve_merge", approveArgs))
 	require.NoError(t, err)
 	assert.Equal(t, card.RequestRevision, approved.RequestRevision, "approval does not change the card's revision")
 	suiteID := promotion.Binaries[0] + "_acceptance"
@@ -297,11 +298,60 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 	assert.Equal(t, suiteID, saved.Report.Binding.SuiteID)
 	assert.Equal(t, environment, saved.Report.Binding.Environment)
 
-	args, err = genhighbay.EncodeGetChangePayload(&genhighbay.GetChangePayload{ChangeID: card.ChangeID})
+	changeArgs, err := genhighbay.EncodeGetChangePayload(&genhighbay.GetChangePayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
-	read, err := genhighbay.DecodeChangeCardResult(trustedSuiteCall(t, approvalCtx, client, "get_change", args))
-	require.NoError(t, err)
-	assert.Equal(t, card.RequestRevision, read.RequestRevision)
-	assert.Equal(t, want, read.Approval, "the saved approval still matches the staged release")
+	readCard := func() *genhighbay.ChangeCardResult {
+		t.Helper()
+		read, err := genhighbay.DecodeChangeCardResult(trustedSuiteCall(t, approvalCtx, client, "get_change", changeArgs))
+		require.NoError(t, err)
+		assert.Equal(t, card.RequestRevision, read.RequestRevision)
+		return read
+	}
+	read := readCard()
+	assert.Equal(t, want, read.Approval, "the saved approval matches the staged release")
 	assert.Nil(t, read.UnverifiedApproval)
+
+	// A replacement with different bytes hides the approval until the
+	// operator stages the binaries the run actually measured again.
+	replacement := maps.Clone(staged)
+	binary := promotion.Binaries[0]
+	replacement[binary] = "different release binary"
+	publish(t, promotion.ReleaseDir, candidateCommit, replacement)
+	read = readCard()
+	assert.Nil(t, read.Approval)
+	assert.Nil(t, read.UnverifiedApproval)
+	publish(t, promotion.ReleaseDir, candidateCommit, staged)
+	read = readCard()
+	assert.Equal(t, want, read.Approval)
+	assert.Nil(t, read.UnverifiedApproval)
+
+	// A missing file or release directory retains the saved approval as
+	// unverified and tells the operator how to recover without host paths.
+	assertMissingRelease := func() {
+		t.Helper()
+		read := readCard()
+		assert.Nil(t, read.Approval)
+		require.NotNil(t, read.UnverifiedApproval)
+		assert.Equal(t, want, read.UnverifiedApproval.Approval)
+		assert.Contains(t, read.UnverifiedApproval.Reason, "because the release binaries could not be read")
+		assert.Contains(t, read.UnverifiedApproval.Reason, "Check again in Verification evidence")
+		assert.NotContains(t, read.UnverifiedApproval.Reason, promotion.ReleaseDir)
+	}
+	release := filepath.Join(promotion.ReleaseDir, candidateCommit)
+	require.NoError(t, os.Remove(filepath.Join(release, binary)))
+	assertMissingRelease()
+	require.NoError(t, os.RemoveAll(release))
+	assertMissingRelease()
+	response, err := client.ToolsCall(approvalCtx, &genmcphighbay.ToolsCallPayload{
+		Name: "approve_merge", Arguments: approveArgs,
+	})
+	require.NoError(t, err)
+	refusal, ok := response.Outcome.AsComplete()
+	require.True(t, ok)
+	require.NotNil(t, refusal.IsError)
+	require.True(t, *refusal.IsError)
+	message := toolErrorText(refusal.Content)
+	assert.Contains(t, message, "publish the binaries the run built")
+	assert.Contains(t, message, "in a folder named after the commit")
+	assert.NotContains(t, message, promotion.ReleaseDir)
 }
