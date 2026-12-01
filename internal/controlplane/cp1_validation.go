@@ -368,6 +368,9 @@ func validateAmbiguityAnswers(questions []*genhighbay.AmbiguityQuestion, answers
 // may confirm an empty card example table because concrete examples live on
 // evaluated Story Flows; non-Studio revisions require at least one example.
 func validateConfirmedExamples(in []*genhighbay.ExampleItem, allowEmpty bool) ([]*genhighbay.ExampleItem, error) {
+	if in == nil {
+		return nil, errors.New("examples is required")
+	}
 	if !allowEmpty && len(in) == 0 {
 		return nil, errors.New("at least one example is required")
 	}

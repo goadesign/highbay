@@ -9,7 +9,6 @@ import (
 	"io"
 	"time"
 
-	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
@@ -96,11 +95,10 @@ func (s *StoryContext) UnmarshalJSON(raw []byte) error {
 	}
 	value.plain.State = *value.State
 	if len(value.TestCoverage) > 0 {
-		record, err := genhighbay.DecodeRecordedTestCoverage(value.TestCoverage)
-		if err != nil {
+		var coverage TestCoverageSnapshot
+		if err := coverage.UnmarshalJSON(value.TestCoverage); err != nil {
 			return fmt.Errorf("test coverage: %w", err)
 		}
-		coverage := TestCoverageSnapshot(*record)
 		value.plain.TestCoverage = &coverage
 	}
 	*s = StoryContext(*value.plain)

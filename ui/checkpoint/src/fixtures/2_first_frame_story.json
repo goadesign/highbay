@@ -368,6 +368,10 @@
           "kind": "diagnostic",
           "target_key": "intake",
           "message": "4-layer system design still has unresolved diagnostic [unresolved_key]: Area \"alert_ingestion\" references container \"intake\", which is not yet declared in diagram/.; ask your Architect to resolve it and revise the change before confirming Agreement"
+        },
+        {
+          "kind": "missing_flow_or_example",
+          "message": "at least one Goa service contract must be declared before confirming Agreement"
         }
       ]
     },

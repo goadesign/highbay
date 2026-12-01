@@ -97,7 +97,17 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 	assert.NotNil(t, revised.Examples)
 	assert.Empty(t, revised.Examples)
 
-	// 3. Studio confirm_intent accepts empty examples: [] (waiving pending Skeptic).
+	// 3. Studio confirm_intent rejects nil Examples (matching HTTP/MCP Required)
+	// and accepts explicit empty examples: [] (waiving pending Skeptic).
+	_, err = cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+		ChangeID:        revised.ChangeID,
+		RequestRevision: revised.RequestRevision,
+		Answers:         map[string]string{},
+		Examples:        nil,
+		WaiveSkeptic:    true,
+	})
+	require.ErrorContains(t, err, "examples is required")
+
 	confirmed, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        revised.ChangeID,
 		RequestRevision: revised.RequestRevision,
@@ -157,7 +167,8 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 	cp.mu.Unlock()
 	require.NoError(t, err)
 
-	// GetBuild exposes RequiredTests[].ExampleIds from the persisted open build.
+	// GetBuild and GetTestWriterAssignment both expose RequiredTests[].ExampleIds
+	// while accepting empty Examples: [] on a Studio build (exercising hasAgreedTerms).
 	gotBuild, err := cp.GetBuild(userCtx, &genhighbay.GetBuildPayload{ChangeID: confirmed.ChangeID})
 	require.NoError(t, err)
 	startedBuild, ok := gotBuild.Build.AsStarted()
@@ -167,6 +178,13 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 	assert.Equal(t, []string{"happy_path", "rollback_aborted"}, startedBuild.RequiredTests[1].ExampleIds)
 
 	twCtx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "tests", Kind: CallerTestWriter})
+	twAssign, err := cp.GetTestWriterAssignment(twCtx, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: confirmed.ChangeID})
+	require.NoError(t, err)
+	assert.Empty(t, twAssign.Examples)
+	require.Len(t, twAssign.RequiredTests, 2)
+	assert.Equal(t, []string{"happy_path", "triage_escalates"}, twAssign.RequiredTests[0].ExampleIds)
+	assert.Equal(t, []string{"happy_path", "rollback_aborted"}, twAssign.RequiredTests[1].ExampleIds)
+
 	_, err = cp.ReportTestsFinished(twCtx, &genhighbay.ReportTestsFinishedPayload{
 		ChangeID:        confirmed.ChangeID,
 		RequestRevision: confirmed.RequestRevision,
