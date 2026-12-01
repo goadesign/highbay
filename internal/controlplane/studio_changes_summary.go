@@ -1,11 +1,9 @@
 // This file formats concise, rune-bounded plain-English Before and After
 // summaries for StudioChangeItem diffs across flows, decisions, examples,
-// service contracts, agent tools, Pulse topology, and Markdown specifications.
+// service contracts, Pulse topology, and Markdown specifications.
 package controlplane
 
 import (
-	"cmp"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -14,101 +12,22 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
-type (
-	// jsonSchemaSummaryView decodes the top-level fields and local definitions of
-	// an evaluated Goa or Goa-AI JSON Schema needed for human-readable summaries.
-	jsonSchemaSummaryView struct {
-		// Ref is a local JSON Pointer reference ("#/definitions/..." or "#/$defs/...").
-		Ref string `json:"$ref"`
-		// Definitions holds Goa draft-04/07 named type schemas.
-		Definitions map[string]jsonSchemaSummaryView `json:"definitions"`
-		// Defs holds Goa-AI draft 2020-12 named type schemas.
-		Defs map[string]jsonSchemaSummaryView `json:"$defs"`
-		// Type is the JSON Schema primitive or container type ("object", "array", "string", etc.).
-		Type string `json:"type"`
-		// Properties maps object field names to nested JSON Schema definitions.
-		Properties map[string]jsonSchemaFieldView `json:"properties"`
-		// Required lists required object field names.
-		Required []string `json:"required"`
-		// Items describes array element schemas when Type is "array".
-		Items *jsonSchemaFieldView `json:"items"`
-		// MinLength is the minimum string length constraint when positive.
-		MinLength *int `json:"minLength"`
-		// MaxLength is the maximum string length constraint when positive.
-		MaxLength *int `json:"maxLength"`
-		// Minimum is the minimum numeric bound when present.
-		Minimum *float64 `json:"minimum"`
-		// Maximum is the maximum numeric bound when present.
-		Maximum *float64 `json:"maximum"`
-		// Pattern is the regular expression constraint when non-empty.
-		Pattern string `json:"pattern"`
-		// Enum lists allowed literal values when constrained.
-		Enum []any `json:"enum"`
-	}
-
-	// jsonSchemaFieldView decodes one property or array element schema.
-	jsonSchemaFieldView struct {
-		// Ref is a local JSON Pointer reference when the field points to a named type.
-		Ref string `json:"$ref"`
-		// Type is the JSON Schema type name.
-		Type string `json:"type"`
-		// Items describes nested array items when Type is "array".
-		Items *jsonSchemaFieldView `json:"items"`
-		// MinLength is the minimum string length constraint when positive.
-		MinLength *int `json:"minLength"`
-		// MaxLength is the maximum string length constraint when positive.
-		MaxLength *int `json:"maxLength"`
-		// Minimum is the minimum numeric bound when present.
-		Minimum *float64 `json:"minimum"`
-		// Maximum is the maximum numeric bound when present.
-		Maximum *float64 `json:"maximum"`
-		// Pattern is the regular expression constraint when non-empty.
-		Pattern string `json:"pattern"`
-		// Enum lists allowed literal values when constrained.
-		Enum []any `json:"enum"`
-	}
-
-	// methodDeclarationView decodes compiler-emitted Service:<svc>/Method:<m> JSON.
-	methodDeclarationView struct {
-		// Description is the method description when declared.
-		Description string `json:"description"`
-		// Payload is the request schema wrapper (or raw schema in compact fixtures).
-		Payload json.RawMessage `json:"payload"`
-		// StreamingPayload is the client-stream schema wrapper when declared.
-		StreamingPayload json.RawMessage `json:"streaming_payload"`
-		// Result is the response schema wrapper.
-		Result json.RawMessage `json:"result"`
-		// StreamingResult is the server-stream schema wrapper when declared.
-		StreamingResult json.RawMessage `json:"streaming_result"`
-		// Errors lists declared method errors.
-		Errors []struct {
-			// Name is the Goa error name.
-			Name string `json:"name"`
-		} `json:"errors"`
-	}
-
-	// typeDeclarationView decodes compiler-emitted Type:<Name> JSON for Pulse payloads.
-	typeDeclarationView struct {
-		// Name is the Goa user type name.
-		Name string `json:"name"`
-		// Schema is the evaluated schema wrapper of the type.
-		Schema json.RawMessage `json:"schema"`
-	}
-)
-
 const (
 	// maxStudioChangeSummaryRunes bounds StudioChangeItem.Before and After well
 	// inside the Goa contract's MaxLength(2000) while keeping UI lines readable.
 	maxStudioChangeSummaryRunes = 600
-	// maxMarkdownDiffLines bounds exact LCS table allocation on Markdown files.
+	// diffPairLeadingContextRunes keeps leading context before the first differing
+	// rune when two >600-rune summaries share a long common prefix.
+	diffPairLeadingContextRunes = 120
+	// maxMarkdownDiffLines bounds exact LCS table allocation on Markdown windows.
 	maxMarkdownDiffLines = 400
 	// maxMarkdownExcerptLines caps how many changed lines join into one excerpt.
 	maxMarkdownExcerptLines = 4
 )
 
 // studioChangeBeforeAfter computes rune-bounded Before and After strings for
-// one StudioChangeItem, preferring concise primary summaries and falling back
-// to secondary schema/step details when primary summaries match.
+// one StudioChangeItem, comparing full trimmed text before windowing so
+// non-empty changed pairs never collapse to identical truncated prefixes.
 func studioChangeBeforeAfter(
 	beforeEntry, afterEntry *studioDiffEntry,
 	changeKind, displayTitle string,
@@ -121,11 +40,11 @@ func studioChangeBeforeAfter(
 		if afterEntry.kind == "doc" {
 			return "", truncateStudioChangeSummary(summarizeSingleMarkdownDoc(afterEntry.docText))
 		}
-		if s := truncateStudioChangeSummary(afterEntry.summary); s != "" && s != displayTitle {
-			return "", s
+		if s := strings.TrimSpace(afterEntry.summary); s != "" && s != displayTitle {
+			return "", truncateStudioChangeSummary(s)
 		}
-		if d := truncateStudioChangeSummary(afterEntry.detail); d != "" && d != displayTitle {
-			return "", d
+		if d := strings.TrimSpace(afterEntry.detail); d != "" && d != displayTitle {
+			return "", truncateStudioChangeSummary(d)
 		}
 		return "", ""
 
@@ -136,11 +55,11 @@ func studioChangeBeforeAfter(
 		if beforeEntry.kind == "doc" {
 			return truncateStudioChangeSummary(summarizeSingleMarkdownDoc(beforeEntry.docText)), ""
 		}
-		if s := truncateStudioChangeSummary(beforeEntry.summary); s != "" && s != displayTitle {
-			return s, ""
+		if s := strings.TrimSpace(beforeEntry.summary); s != "" && s != displayTitle {
+			return truncateStudioChangeSummary(s), ""
 		}
-		if d := truncateStudioChangeSummary(beforeEntry.detail); d != "" && d != displayTitle {
-			return d, ""
+		if d := strings.TrimSpace(beforeEntry.detail); d != "" && d != displayTitle {
+			return truncateStudioChangeSummary(d), ""
 		}
 		return "", ""
 
@@ -150,24 +69,62 @@ func studioChangeBeforeAfter(
 		}
 		if afterEntry.kind == "doc" {
 			rem, add := diffMarkdownExcerpt(beforeEntry.docText, afterEntry.docText)
-			return truncateStudioChangeSummary(rem), truncateStudioChangeSummary(add)
+			return truncateDiffPair(rem, add)
 		}
-		bSum := truncateStudioChangeSummary(beforeEntry.summary)
-		aSum := truncateStudioChangeSummary(afterEntry.summary)
-		if bSum != aSum {
-			return bSum, aSum
+		if strings.TrimSpace(beforeEntry.summary) != strings.TrimSpace(afterEntry.summary) {
+			return truncateDiffPair(beforeEntry.summary, afterEntry.summary)
 		}
-		bDet := truncateStudioChangeSummary(beforeEntry.detail)
-		aDet := truncateStudioChangeSummary(afterEntry.detail)
-		if bDet != aDet {
-			return bDet, aDet
+		if strings.TrimSpace(beforeEntry.detail) != strings.TrimSpace(afterEntry.detail) {
+			return truncateDiffPair(beforeEntry.detail, afterEntry.detail)
 		}
-		if beforeEntry.title != afterEntry.title {
-			return truncateStudioChangeSummary(beforeEntry.title), truncateStudioChangeSummary(afterEntry.title)
+		if strings.TrimSpace(beforeEntry.title) != strings.TrimSpace(afterEntry.title) {
+			return truncateDiffPair(beforeEntry.title, afterEntry.title)
 		}
 		return "", ""
 	}
 	return "", ""
+}
+
+// truncateDiffPair bounds rawBefore and rawAfter to maxStudioChangeSummaryRunes.
+// When both are non-empty, differ, and share a common prefix longer than the
+// truncation limit, both strings are windowed around the first differing rune
+// so Before != After holds by construction.
+func truncateDiffPair(rawBefore, rawAfter string) (string, string) {
+	bTrim := strings.TrimSpace(rawBefore)
+	aTrim := strings.TrimSpace(rawAfter)
+	if bTrim == "" || aTrim == "" {
+		return truncateStudioChangeSummary(bTrim), truncateStudioChangeSummary(aTrim)
+	}
+	if bTrim == aTrim {
+		return "", ""
+	}
+	bShort := truncateStudioChangeSummary(bTrim)
+	aShort := truncateStudioChangeSummary(aTrim)
+	if bShort != aShort {
+		return bShort, aShort
+	}
+	bRunes := []rune(bTrim)
+	aRunes := []rune(aTrim)
+	diffIdx := 0
+	limit := min(len(bRunes), len(aRunes))
+	for diffIdx < limit && bRunes[diffIdx] == aRunes[diffIdx] {
+		diffIdx++
+	}
+	start := max(1, diffIdx-diffPairLeadingContextRunes)
+	return sliceRuneWindow(bRunes, start), sliceRuneWindow(aRunes, start)
+}
+
+// sliceRuneWindow extracts a rune window starting at start (> 0) with leading
+// and optional trailing ellipses bounded to maxStudioChangeSummaryRunes runes.
+func sliceRuneWindow(runes []rune, start int) string {
+	if start >= len(runes) {
+		start = max(1, len(runes)-diffPairLeadingContextRunes)
+	}
+	rem := runes[start:]
+	if len(rem) <= maxStudioChangeSummaryRunes-1 {
+		return "…" + string(rem)
+	}
+	return "…" + string(rem[:maxStudioChangeSummaryRunes-2]) + "…"
 }
 
 // truncateStudioChangeSummary trims whitespace and truncates s to at most
@@ -225,10 +182,14 @@ func summarizeStudioFlow(flow *genhighbay.StudioFlowItem) string {
 	return strings.Join(parts, " · ")
 }
 
-// summarizeStudioStep formats step kind, area/agent placement, summary, and contract operations.
+// summarizeStudioStep formats step kind, actor/area/agent placement, summary,
+// contract operations, confirmation gate, and terminal outcome state.
 func summarizeStudioStep(step *genhighbay.StudioFlowStepItem) string {
 	var parts []string
 	head := step.Kind
+	if step.ActorKey != nil && *step.ActorKey != "" {
+		head += " (" + *step.ActorKey + ")"
+	}
 	if step.AreaKey != nil && *step.AreaKey != "" {
 		head += " in " + *step.AreaKey
 	}
@@ -263,12 +224,21 @@ func summarizeStudioStep(step *genhighbay.StudioFlowStepItem) string {
 	if len(ops) > 0 {
 		parts = append(parts, strings.Join(ops, ", "))
 	}
+	if step.RequiresConfirmation {
+		parts = append(parts, "requires confirmation")
+	}
+	if step.IsOutcome {
+		parts = append(parts, "outcome")
+	}
 	return strings.Join(parts, " · ")
 }
 
-// summarizeStudioStepDetail formats secondary step attributes (confirmation, outcome, branch, context, description).
+// summarizeStudioStepDetail formats secondary step attributes (chapter, branch, when, sees, description).
 func summarizeStudioStepDetail(step *genhighbay.StudioFlowStepItem) string {
 	var parts []string
+	if step.Chapter != nil && strings.TrimSpace(*step.Chapter) != "" {
+		parts = append(parts, "chapter: "+strings.TrimSpace(*step.Chapter))
+	}
 	if step.BranchLabel != nil && *step.BranchLabel != "" {
 		parts = append(parts, "branch: "+*step.BranchLabel)
 	}
@@ -277,12 +247,6 @@ func summarizeStudioStepDetail(step *genhighbay.StudioFlowStepItem) string {
 	}
 	if step.Sees != nil && strings.TrimSpace(*step.Sees) != "" {
 		parts = append(parts, "sees: "+strings.TrimSpace(*step.Sees))
-	}
-	if step.RequiresConfirmation {
-		parts = append(parts, "requires confirmation")
-	}
-	if step.IsOutcome {
-		parts = append(parts, "outcome")
 	}
 	if step.Description != nil && strings.TrimSpace(*step.Description) != "" {
 		parts = append(parts, strings.TrimSpace(*step.Description))
@@ -326,7 +290,7 @@ func summarizeStudioDecision(dec *genhighbay.StudioDecisionItem) string {
 	return strings.Join(parts, " · ")
 }
 
-// summarizeStudioDecisionDetail formats step anchor, linked finding, architect view, and option tradeoffs.
+// summarizeStudioDecisionDetail formats step anchor, linked finding, architect view, and full option deltas.
 func summarizeStudioDecisionDetail(dec *genhighbay.StudioDecisionItem) string {
 	var parts []string
 	if dec.StepKey != nil && *dec.StepKey != "" {
@@ -348,7 +312,7 @@ func summarizeStudioDecisionDetail(dec *genhighbay.StudioDecisionItem) string {
 		}
 		for _, d := range opt.Deltas {
 			if d != nil {
-				sub = append(sub, d.Op+":"+d.Target)
+				sub = append(sub, summarizeProposedDelta(d))
 			}
 		}
 		if len(sub) > 0 {
@@ -356,6 +320,27 @@ func summarizeStudioDecisionDetail(dec *genhighbay.StudioDecisionItem) string {
 		}
 	}
 	return strings.Join(parts, " · ")
+}
+
+// summarizeProposedDelta formats all structural target, transport, kind, and summary fields on a delta.
+func summarizeProposedDelta(d *genhighbay.StudioProposedDeltaItem) string {
+	s := d.Op + ":" + d.Target
+	if d.Detail != nil && *d.Detail != "" {
+		s += "->" + *d.Detail
+	}
+	if d.Operation != nil && *d.Operation != "" {
+		s += "." + *d.Operation
+	}
+	if d.Transport != nil && *d.Transport != "" {
+		s += " [" + *d.Transport + "]"
+	}
+	if d.ContainerKind != nil && *d.ContainerKind != "" {
+		s += " (" + *d.ContainerKind + ")"
+	}
+	if d.Summary != nil && strings.TrimSpace(*d.Summary) != "" {
+		s += " — " + strings.TrimSpace(*d.Summary)
+	}
+	return s
 }
 
 // summarizeStudioExample formats input -> expected outcome for a Flow Example.
@@ -396,6 +381,30 @@ func summarizeStudioServiceContract(sc *genhighbay.StudioServiceContractItem) st
 	if len(sc.OwnedState) > 0 {
 		parts = append(parts, "state: "+strings.Join(sc.OwnedState, ", "))
 	}
+	var pulseOps []string
+	for _, pub := range sc.Publishes {
+		if pub != nil {
+			pulseOps = append(pulseOps, "publishes "+pub.StreamKey+"."+pub.Topic)
+		}
+	}
+	for _, sub := range sc.Subscribes {
+		if sub != nil {
+			pulseOps = append(pulseOps, "subscribes "+sub.StreamKey+"."+sub.Topic)
+		}
+	}
+	for _, disp := range sc.Dispatches {
+		if disp != nil {
+			pulseOps = append(pulseOps, "dispatches "+disp.PoolKey+"."+disp.JobType)
+		}
+	}
+	for _, proc := range sc.Processes {
+		if proc != nil {
+			pulseOps = append(pulseOps, "processes "+proc.PoolKey+"."+proc.JobType)
+		}
+	}
+	if len(pulseOps) > 0 {
+		parts = append(parts, strings.Join(pulseOps, ", "))
+	}
 	if sc.Description != nil && strings.TrimSpace(*sc.Description) != "" {
 		parts = append(parts, strings.TrimSpace(*sc.Description))
 	}
@@ -429,42 +438,6 @@ func summarizeStudioMethodExposures(exposures []*genhighbay.StudioMethodSummaryI
 	return strings.Join(items, "; ")
 }
 
-// summarizeMethodDeclaration formats field types and validations from compiler-emitted methodDecl JSON.
-func summarizeMethodDeclaration(declJSON string) string {
-	if strings.TrimSpace(declJSON) == "" {
-		return ""
-	}
-	var decl methodDeclarationView
-	if err := json.Unmarshal([]byte(declJSON), &decl); err != nil {
-		return ""
-	}
-	var parts []string
-	if p := summarizeJSONSchemaRaw(decl.Payload); p != "" && p != "null" {
-		parts = append(parts, "payload: "+p)
-	}
-	if sp := summarizeJSONSchemaRaw(decl.StreamingPayload); sp != "" && sp != "null" {
-		parts = append(parts, "stream payload: "+sp)
-	}
-	if r := summarizeJSONSchemaRaw(decl.Result); r != "" && r != "null" {
-		parts = append(parts, "result: "+r)
-	}
-	if sr := summarizeJSONSchemaRaw(decl.StreamingResult); sr != "" && sr != "null" {
-		parts = append(parts, "stream result: "+sr)
-	}
-	if len(decl.Errors) > 0 {
-		errs := make([]string, 0, len(decl.Errors))
-		for _, e := range decl.Errors {
-			if e.Name != "" {
-				errs = append(errs, e.Name)
-			}
-		}
-		if len(errs) > 0 {
-			parts = append(parts, "errors: "+strings.Join(errs, ", "))
-		}
-	}
-	return strings.Join(parts, " -> ")
-}
-
 // summarizeAgentPolicy formats RunPolicy execution bounds, compression, and caching flags.
 func summarizeAgentPolicy(ag *genhighbay.AgentPolicyItem) string {
 	parts := []string{
@@ -484,52 +457,6 @@ func summarizeAgentPolicy(ag *genhighbay.AgentPolicyItem) string {
 			caches = append(caches, "tools")
 		}
 		parts = append(parts, "cache: "+strings.Join(caches, "+"))
-	}
-	return strings.Join(parts, " · ")
-}
-
-// summarizeToolContract formats consumer-bound or provider model inputs, injected fields, and execution flags.
-func summarizeToolContract(tc *genhighbay.ToolContractItem) string {
-	var parts []string
-	argsRaw := tc.ArgsSchema
-	injected := tc.InjectedFields
-	if tc.InputBinding != nil && tc.InputBinding.ArgsSchema != "" {
-		argsRaw = tc.InputBinding.ArgsSchema
-		injected = tc.InputBinding.InjectedFields
-	}
-	if argsRaw != "" {
-		if args := summarizeJSONSchemaRaw(json.RawMessage(argsRaw)); args != "" && args != "null" {
-			parts = append(parts, "inputs: "+args)
-		}
-	}
-	if len(injected) > 0 {
-		parts = append(parts, "injected: "+strings.Join(injected, ", "))
-	}
-	if tc.BoundedResult {
-		parts = append(parts, "bounded result")
-	}
-	if tc.RequiresConfirmation {
-		parts = append(parts, "requires confirmation")
-	}
-	if tc.RequiresUI {
-		parts = append(parts, "requires UI")
-	}
-	return strings.Join(parts, " · ")
-}
-
-// summarizeToolContractDetail formats return schema, toolset route, and description when primary tool inputs match.
-func summarizeToolContractDetail(tc *genhighbay.ToolContractItem) string {
-	var parts []string
-	if tc.ReturnSchema != "" {
-		if ret := summarizeJSONSchemaRaw(json.RawMessage(tc.ReturnSchema)); ret != "" && ret != "null" {
-			parts = append(parts, "returns: "+ret)
-		}
-	}
-	if tc.Toolset != "" {
-		parts = append(parts, "toolset: "+tc.Toolset)
-	}
-	if strings.TrimSpace(tc.Description) != "" {
-		parts = append(parts, strings.TrimSpace(tc.Description))
 	}
 	return strings.Join(parts, " · ")
 }
@@ -593,213 +520,6 @@ func summarizePulsePool(pl *genhighbay.StudioPulsePoolItem) string {
 	return strings.Join(parts, " · ")
 }
 
-// summarizeTypeDeclarationMap formats sorted topic/job payload schemas when a Type changes.
-func summarizeTypeDeclarationMap(decls map[string]string) string {
-	if len(decls) == 0 {
-		return ""
-	}
-	keys := make([]string, 0, len(decls))
-	for k := range decls {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
-	items := make([]string, 0, len(keys))
-	for _, k := range keys {
-		raw := strings.TrimSpace(decls[k])
-		if raw == "" {
-			continue
-		}
-		var td typeDeclarationView
-		if json.Unmarshal([]byte(raw), &td) == nil && len(td.Schema) > 0 {
-			if fields := summarizeJSONSchemaRaw(td.Schema); fields != "" {
-				items = append(items, k+": "+fields)
-				continue
-			}
-		}
-		if fallback := summarizeJSONSchemaRaw(json.RawMessage(raw)); fallback != "" {
-			items = append(items, k+": "+fallback)
-			continue
-		}
-		items = append(items, k)
-	}
-	return strings.Join(items, "; ")
-}
-
-// summarizeJSONSchemaRaw unwraps schemaDecl {"schema": ...} wrappers when
-// present, resolves local $ref definitions, and formats fields and constraints.
-func summarizeJSONSchemaRaw(raw json.RawMessage) string {
-	if len(raw) == 0 {
-		return ""
-	}
-	unwrapped := raw
-	var wrapper struct {
-		Schema json.RawMessage `json:"schema"`
-	}
-	if json.Unmarshal(raw, &wrapper) == nil && len(wrapper.Schema) > 0 {
-		unwrapped = wrapper.Schema
-	}
-	var s jsonSchemaSummaryView
-	if json.Unmarshal(unwrapped, &s) == nil {
-		if formatted := summarizeJSONSchemaView(s, s.Definitions, s.Defs, 0); formatted != "" {
-			return formatted
-		}
-	}
-	var generic map[string]any
-	if json.Unmarshal(unwrapped, &generic) == nil && len(generic) > 0 {
-		keys := make([]string, 0, len(generic))
-		for k := range generic {
-			keys = append(keys, k)
-		}
-		slices.Sort(keys)
-		pairs := make([]string, 0, len(keys))
-		for _, k := range keys {
-			pairs = append(pairs, fmt.Sprintf("%s=%v", k, generic[k]))
-		}
-		return strings.Join(pairs, ", ")
-	}
-	return ""
-}
-
-// summarizeJSONSchemaView formats object properties or scalar/array types with local $ref resolution.
-func summarizeJSONSchemaView(
-	s jsonSchemaSummaryView,
-	definitions, defs map[string]jsonSchemaSummaryView,
-	depth int,
-) string {
-	if depth > 3 {
-		return ""
-	}
-	if s.Ref != "" {
-		if target, name, ok := lookupLocalSchemaRef(s.Ref, definitions, defs); ok {
-			if inner := summarizeJSONSchemaView(target, cmpMap(target.Definitions, definitions), cmpMap(target.Defs, defs), depth+1); inner != "" {
-				if depth == 0 {
-					return inner
-				}
-				return name + "{" + inner + "}"
-			}
-			return name
-		}
-	}
-	if len(s.Properties) > 0 {
-		req := make(map[string]bool, len(s.Required))
-		for _, r := range s.Required {
-			req[r] = true
-		}
-		names := make([]string, 0, len(s.Properties))
-		for name := range s.Properties {
-			names = append(names, name)
-		}
-		slices.Sort(names)
-		fields := make([]string, 0, len(names))
-		for _, name := range names {
-			label := name
-			if req[name] {
-				label += "*"
-			}
-			if fDesc := describeSchemaField(s.Properties[name], definitions, defs, depth+1); fDesc != "" {
-				label += " (" + fDesc + ")"
-			}
-			fields = append(fields, label)
-		}
-		return strings.Join(fields, ", ")
-	}
-	if s.Type == "array" && s.Items != nil {
-		elem := cmp.Or(describeSchemaField(*s.Items, definitions, defs, depth+1), "item")
-		return "[]" + elem
-	}
-	return describeSchemaField(
-		jsonSchemaFieldView{
-			Type:      s.Type,
-			MinLength: s.MinLength,
-			MaxLength: s.MaxLength,
-			Minimum:   s.Minimum,
-			Maximum:   s.Maximum,
-			Pattern:   s.Pattern,
-			Enum:      s.Enum,
-		},
-		definitions,
-		defs,
-		depth+1,
-	)
-}
-
-// describeSchemaField formats type, local $ref targets, and validation constraints for one JSON Schema field.
-func describeSchemaField(
-	f jsonSchemaFieldView,
-	definitions, defs map[string]jsonSchemaSummaryView,
-	depth int,
-) string {
-	if f.Ref != "" {
-		if target, name, ok := lookupLocalSchemaRef(f.Ref, definitions, defs); ok {
-			if depth <= 3 {
-				if inner := summarizeJSONSchemaView(target, cmpMap(target.Definitions, definitions), cmpMap(target.Defs, defs), depth+1); inner != "" {
-					return name + "{" + inner + "}"
-				}
-			}
-			return name
-		}
-	}
-	if f.Type == "array" && f.Items != nil {
-		elem := cmp.Or(describeSchemaField(*f.Items, definitions, defs, depth+1), "item")
-		return "[]" + elem
-	}
-	var quals []string
-	if f.Type != "" {
-		quals = append(quals, f.Type)
-	}
-	if f.MinLength != nil {
-		quals = append(quals, fmt.Sprintf("minLength=%d", *f.MinLength))
-	}
-	if f.MaxLength != nil {
-		quals = append(quals, fmt.Sprintf("maxLength=%d", *f.MaxLength))
-	}
-	if f.Minimum != nil {
-		quals = append(quals, fmt.Sprintf("min=%g", *f.Minimum))
-	}
-	if f.Maximum != nil {
-		quals = append(quals, fmt.Sprintf("max=%g", *f.Maximum))
-	}
-	if f.Pattern != "" {
-		quals = append(quals, "pattern="+f.Pattern)
-	}
-	if len(f.Enum) > 0 {
-		vals := make([]string, 0, len(f.Enum))
-		for _, v := range f.Enum {
-			vals = append(vals, fmt.Sprint(v))
-		}
-		quals = append(quals, "enum="+strings.Join(vals, "|"))
-	}
-	return strings.Join(quals, ", ")
-}
-
-// lookupLocalSchemaRef resolves "#/definitions/<Name>" or "#/$defs/<Name>".
-func lookupLocalSchemaRef(
-	ref string,
-	definitions, defs map[string]jsonSchemaSummaryView,
-) (jsonSchemaSummaryView, string, bool) {
-	if name, ok := strings.CutPrefix(ref, "#/definitions/"); ok && name != "" {
-		if target, exists := definitions[name]; exists {
-			return target, name, true
-		}
-		return jsonSchemaSummaryView{}, name, true
-	}
-	if name, ok := strings.CutPrefix(ref, "#/$defs/"); ok && name != "" {
-		if target, exists := defs[name]; exists {
-			return target, name, true
-		}
-		return jsonSchemaSummaryView{}, name, true
-	}
-	return jsonSchemaSummaryView{}, "", false
-}
-
-// cmpMap returns primary when non-empty, otherwise fallback.
-func cmpMap(primary, fallback map[string]jsonSchemaSummaryView) map[string]jsonSchemaSummaryView {
-	if len(primary) > 0 {
-		return primary
-	}
-	return fallback
-}
-
 // summarizeSingleMarkdownDoc extracts the first non-heading prose lines of a
 // Markdown file, falling back to the first heading title when no body lines exist.
 func summarizeSingleMarkdownDoc(content string) string {
@@ -827,42 +547,66 @@ func summarizeSingleMarkdownDoc(content string) string {
 	return firstHeading
 }
 
-// diffMarkdownExcerpt computes concise removed and added line excerpts between
-// beforeText and afterText using exact line-level longest common subsequence.
+// diffMarkdownExcerpt strips identical leading and trailing lines and computes
+// concise removed and added line excerpts using exact line-level LCS on windows
+// up to maxMarkdownDiffLines.
 func diffMarkdownExcerpt(beforeText, afterText string) (removed, added string) {
 	bLines := nonEmptyTrimmedLines(beforeText)
 	aLines := nonEmptyTrimmedLines(afterText)
-	if len(bLines) > maxMarkdownDiffLines || len(aLines) > maxMarkdownDiffLines {
-		bSet := make(map[string]bool, len(bLines))
-		for _, l := range bLines {
+
+	prefix := 0
+	for prefix < len(bLines) && prefix < len(aLines) && bLines[prefix] == aLines[prefix] {
+		prefix++
+	}
+	bEnd := len(bLines)
+	aEnd := len(aLines)
+	for bEnd > prefix && aEnd > prefix && bLines[bEnd-1] == aLines[aEnd-1] {
+		bEnd--
+		aEnd--
+	}
+	bMid := bLines[prefix:bEnd]
+	aMid := aLines[prefix:aEnd]
+	if len(bMid) == 0 && len(aMid) == 0 {
+		if beforeText != afterText {
+			return "whitespace or blank-line formatting", "updated whitespace or blank-line formatting"
+		}
+		return "", ""
+	}
+
+	if len(bMid) > maxMarkdownDiffLines || len(aMid) > maxMarkdownDiffLines {
+		bSet := make(map[string]bool, len(bMid))
+		for _, l := range bMid {
 			bSet[l] = true
 		}
-		aSet := make(map[string]bool, len(aLines))
-		for _, l := range aLines {
+		aSet := make(map[string]bool, len(aMid))
+		for _, l := range aMid {
 			aSet[l] = true
 		}
 		var rem, add []string
-		for _, l := range bLines {
+		for _, l := range bMid {
 			if !aSet[l] {
 				rem = append(rem, l)
 			}
 		}
-		for _, l := range aLines {
+		for _, l := range aMid {
 			if !bSet[l] {
 				add = append(add, l)
 			}
 		}
+		if len(rem) == 0 && len(add) == 0 {
+			return joinMarkdownDiffLines(bMid), joinMarkdownDiffLines(aMid)
+		}
 		return joinMarkdownDiffLines(rem), joinMarkdownDiffLines(add)
 	}
 
-	n, m := len(bLines), len(aLines)
+	n, m := len(bMid), len(aMid)
 	dp := make([][]int, n+1)
 	for i := range dp {
 		dp[i] = make([]int, m+1)
 	}
 	for i := n - 1; i >= 0; i-- {
 		for j := m - 1; j >= 0; j-- {
-			if bLines[i] == aLines[j] {
+			if bMid[i] == aMid[j] {
 				dp[i][j] = dp[i+1][j+1] + 1
 			} else {
 				dp[i][j] = max(dp[i+1][j], dp[i][j+1])
@@ -873,25 +617,22 @@ func diffMarkdownExcerpt(beforeText, afterText string) (removed, added string) {
 	i, j := 0, 0
 	for i < n && j < m {
 		switch {
-		case bLines[i] == aLines[j]:
+		case bMid[i] == aMid[j]:
 			i++
 			j++
 		case dp[i+1][j] >= dp[i][j+1]:
-			rem = append(rem, bLines[i])
+			rem = append(rem, bMid[i])
 			i++
 		default:
-			add = append(add, aLines[j])
+			add = append(add, aMid[j])
 			j++
 		}
 	}
 	for ; i < n; i++ {
-		rem = append(rem, bLines[i])
+		rem = append(rem, bMid[i])
 	}
 	for ; j < m; j++ {
-		add = append(add, aLines[j])
-	}
-	if len(rem) == 0 && len(add) == 0 && beforeText != afterText {
-		return "whitespace or blank-line formatting", "updated whitespace or blank-line formatting"
+		add = append(add, aMid[j])
 	}
 	return joinMarkdownDiffLines(rem), joinMarkdownDiffLines(add)
 }

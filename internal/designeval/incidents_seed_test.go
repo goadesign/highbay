@@ -392,6 +392,7 @@ var _ = Service("logs", func() {
 		for _, svc := range []string{"orders", "payments", "mcp logs", "logs"} {
 			assert.NotEmpty(t, baseCollisionEval.Declarations["ServiceGenerated:"+svc], "missing ServiceGenerated:%s", svc)
 		}
+		assert.Equal(t, "query", baseCollisionEval.Declarations["MCPMethodTarget:logs/query_logs"])
 
 		// Edit payments only: gen/http/cli/orders/cli.go changes, yet orders stays untouched.
 		paymentsEdited := map[string]string{

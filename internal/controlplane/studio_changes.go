@@ -350,7 +350,12 @@ func collectStudioDiffEntries(
 					}
 					return cmp.Compare(derefStr(a.Description), derefStr(b.Description))
 				})
-				declJSON := sysEval.Declarations["Service:"+sc.ServiceKey+"/Method:"+name]
+				goaMethod := cmp.Or(
+					sysEval.Declarations["MCPMethodTarget:"+sc.ServiceKey+"/"+name],
+					peerDeclarationValue(peerEval, "MCPMethodTarget:"+sc.ServiceKey+"/"+name),
+					name,
+				)
+				declJSON := sysEval.Declarations["Service:"+sc.ServiceKey+"/Method:"+goaMethod]
 				put(studioDiffEntry{
 					kind:      "method",
 					key:       name,
@@ -556,6 +561,14 @@ func serviceContractDiffFingerprint(
 		Contract:     sc,
 		Declarations: decls,
 	})
+}
+
+// peerDeclarationValue reads key from peerEval.Declarations when peerEval is non-nil.
+func peerDeclarationValue(peerEval *designeval.SystemEvaluation, key string) string {
+	if peerEval == nil {
+		return ""
+	}
+	return peerEval.Declarations[key]
 }
 
 // collectC4ModelDiffEntries extracts C4 People, SoftwareSystems, Containers
