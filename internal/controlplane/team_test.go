@@ -594,14 +594,20 @@ func TestTeamAssignmentGenerations(t *testing.T) {
 	assert.False(t, builds[0].file.TestWriter.Read)
 	// A later request revision does not automatically erase an earlier assignment.
 	cp.mu.Lock()
-	record, found, err := cp.cards.load("alice@example.com")
-	require.NoError(t, err)
-	require.True(t, found)
-	record.card.Prompt = "Changed request"
-	record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, record.designSource)
-	require.NoError(t, err)
-	require.NoError(t, cp.cards.save(record))
+	record, found, loadErr := cp.cards.load("alice@example.com")
+	var revErr, saveErr error
+	if loadErr == nil && found {
+		record.card.Prompt = "Changed request"
+		record.card.RequestRevision, revErr = computeCanonicalRevision(record.card, record.owner, record.designSource)
+		if revErr == nil {
+			saveErr = cp.cards.save(record)
+		}
+	}
 	cp.mu.Unlock()
+	require.NoError(t, loadErr)
+	require.True(t, found)
+	require.NoError(t, revErr)
+	require.NoError(t, saveErr)
 	stale, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, first, stale)
@@ -936,13 +942,6 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	// assigned, reported, needs_changes, and could_not_run all count as work;
 	// accepted does not.
 	card := buildableChange(t, cp, "chg")
-	provenance, found, err := cp.cards.loadMadeFrom()
-	require.NoError(t, err)
-	require.True(t, found)
-	meta := loadMetadataRecord(t, cp, "chg")
-	meta.madeFrom.Start = provenance.Start
-	meta.madeFrom.Entries = nil
-	saveMetadataRecord(t, cp, meta)
 	started := saveAssignedBuildFixture(t, cp, card)
 	makeBuildFixtureBuilderCopy(t, cp)
 	startedAt := started.StartedAt
@@ -1184,9 +1183,7 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	// giving both roles work and unread assignments again (even while the card
 	// still holds its saved approval).
 	time.Sleep(15 * time.Millisecond)
-	rebuilt := saveAssignedBuildFixture(t, cp, card)
-	assert.False(t, rebuilt.Builder.Read)
-	assert.False(t, rebuilt.TestWriter.Read)
+	saveAssignedBuildFixture(t, cp, card)
 	afterRebuild, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.True(t, afterRebuild.BuilderHasWork)

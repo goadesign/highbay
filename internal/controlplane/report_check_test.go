@@ -888,7 +888,7 @@ func TestVerdictsGiveSupervisionNewGenerations(t *testing.T) {
 func TestARecordWithAnOnBranchLockRetriesOnlyRecord(t *testing.T) {
 	t.Parallel()
 	t.Run("lock removed during retries ends accepted with one commit", func(t *testing.T) {
-		repo, project, cp, _ := reviewProject(t, Options{})
+		repo, project, cp := reviewProject(t, Options{})
 		cp.reports.retry = 20 * time.Millisecond
 		c1 := buildableChange(t, cp, "chg")
 		saveStudioWorkerBuildFixture(t, cp, c1)
@@ -948,7 +948,7 @@ func TestARecordWithAnOnBranchLockRetriesOnlyRecord(t *testing.T) {
 	})
 
 	t.Run("stale lock ends in could_not_run naming the lock file with branch unmoved", func(t *testing.T) {
-		repo, project, cp, _ := reviewProject(t, Options{})
+		repo, project, cp := reviewProject(t, Options{})
 		cp.reports.retry = 20 * time.Millisecond
 		c1 := buildableChange(t, cp, "chg")
 		saveStudioWorkerBuildFixture(t, cp, c1)

@@ -33,11 +33,16 @@ var _ = Service("shop", func() {
 })
 `
 
-// reviewEval is a minimal test module used by the production build-start tests.
-var reviewEval = map[string]string{
-	"go.mod":           "module example.com/shop/eval\n\ngo 1.27.3\n",
-	"design/design.go": "package design\n",
-}
+var (
+	// reviewEval is a minimal test module used by the production build-start tests.
+	reviewEval = map[string]string{
+		"go.mod":           "module example.com/shop/eval\n\ngo 1.27.3\n",
+		"design/design.go": "package design\n",
+	}
+
+	// cachedProductionBuildProjects memoizes initialized Git repositories by subdir and eval files.
+	cachedProductionBuildProjects sync.Map
+)
 
 // TestStartBuildUsesTheProductionCopy checks the real production copies for
 // a system at the Git root or nested inside it. Reading the tester's copy
@@ -246,9 +251,6 @@ func TestMakeCopyFailsAfterTheSave(t *testing.T) {
 	}
 }
 
-// cachedProductionBuildProjects memoizes initialized Git repositories by subdir and eval files.
-var cachedProductionBuildProjects sync.Map
-
 // studioProjectWithoutEvaluatorSums provides the agreed system and a test
 // module that cannot prepare or check until its author adds go.sum.
 func studioProjectWithoutEvaluatorSums(t *testing.T, subdir, owner string) (
@@ -338,19 +340,12 @@ func productionBuildGit(t *testing.T, repo string, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// reviewProject makes a production project and control plane that records
-// registrations.
-func reviewProject(t *testing.T, opts Options) (string, string, *ControlPlane, *[]BuildFolders) {
+// reviewProject makes a production project and control plane for assignment and report tests.
+func reviewProject(t *testing.T, opts Options) (string, string, *ControlPlane) {
 	t.Helper()
 	repo, project := productionBuildProject(t, ".", reviewEval)
-	f := &teamServiceFixture{}
-	var registered []BuildFolders
-	f.register = func(_ context.Context, folders BuildFolders) error {
-		registered = append(registered, folders)
-		return nil
-	}
 	opts.WorkspaceDir = project
-	opts.Team = &TeamBinding{Owner: "alice@example.com", Service: f}
+	opts.Team = &TeamBinding{Owner: "alice@example.com", Service: &teamServiceFixture{}}
 	cp := newControlPlane(t, opts)
-	return repo, project, cp, &registered
+	return repo, project, cp
 }
