@@ -398,7 +398,8 @@ highbay help
 
 The [Incidents example](examples/incidents/README.md) is a complete
 three-service system with its own test suite in `examples/incidents/eval`. The
-suite runs the Story's flow, three contract scenarios and one hidden scenario
+suite runs the Story's flow, four contract and recovery scenarios and one hidden
+scenario
 against all three services, each scenario with its own Redis and Temporal
 namespaces, and checks the live prompt path. From a checkout,
 `highbay gen -dir examples/incidents` regenerates the system, and

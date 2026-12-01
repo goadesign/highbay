@@ -3914,7 +3914,8 @@ three-service system built in the Studio layout:
 
 Its design, C4 model and design doc are in `design/`, `diagram/` and
 `docs/design/`, and its test module in `examples/incidents/eval` runs the
-Story's flow, three contract scenarios and one hidden scenario against all
+Story's flow, four contract and recovery scenarios and one hidden scenario
+against all
 three services.
 
 ### Repository checks
