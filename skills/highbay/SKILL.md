@@ -132,11 +132,12 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
   `GOWORK=off go mod tidy` in the draft.
 - To see how Highbay reads your unsaved draft, call `refresh_story` and read
   the result with `get_story_refresh`. After `propose_change` or `revise_change`
-  saves a revision, inspect its evaluated system design by passing both
-  `change_id` and `request_revision` to `get_studio_snapshot` (calling
-  `get_studio_snapshot` without `change_id` reads committed repository `HEAD`,
-  never `.highbay-draft`). To discard unsaved edits, delete the draft and
-  refresh.
+  saves a revision, inspect its evaluated system design with
+  `get_studio_snapshot`, passing `change_id` and
+  `proposed_revision.request_revision` when present (on a waiting revision of
+  an agreed card), otherwise `request_revision` (calling `get_studio_snapshot`
+  without `change_id` reads committed repository `HEAD`, never
+  `.highbay-draft`). To discard unsaved edits, delete the draft and refresh.
 - In a project with a system design, author its four connected parts
   in `.highbay-draft`:
   1. **Causal Flows & Decision Pins (`design/stories/`):** Model domain flows

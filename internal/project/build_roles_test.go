@@ -241,7 +241,9 @@ func TestFirstMessagesNameOnlyAllowedOperations(t *testing.T) {
 		for _, operation := range names.FindAllString(files.ReplaceAllString(message, ""), -1) {
 			// Assignment/report fields name data, not calls. All remaining
 			// snake-case words must remain permitted operations for this role.
-			if role == "guide" && (operation == "draft_option" || operation == "draft_answers" || operation == "pending_answers" || operation == "worked_example") {
+			if role == "guide" && (operation == "draft_option" || operation == "draft_answers" ||
+				operation == "pending_answers" || operation == "worked_example" ||
+				operation == "change_id" || operation == "proposed_revision" || operation == "request_revision") {
 				continue
 			}
 			if role == "skeptic" && (operation == "reviewed_revision" || operation == "target_key" || operation == "skeptic_view" || operation == "needs_decision" || operation == "model_reviewed") {
@@ -321,7 +323,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"when one is in the project folder, tell the user what to correct there and wait",
 			"run the same formatter in the draft, refresh and revise",
 			"pass an empty analysis.ambiguities list ([]) on propose_change and revise_change",
-			"call refresh_story and read the result with get_story_refresh; after propose_change or revise_change saves a revision, inspect its evaluated System Studio twin by passing that card's ID and revision to get_studio_snapshot (calling get_studio_snapshot with no card ID reads the committed repository, never .highbay-draft)",
+			"call refresh_story and read the result with get_story_refresh; after propose_change or revise_change saves a revision, inspect its evaluated System Studio twin with get_studio_snapshot, passing change_id and proposed_revision.request_revision when present, otherwise request_revision (calling get_studio_snapshot without change_id reads the committed repository, never .highbay-draft)",
 		}},
 		{"skeptic", []string{
 			"You are the independent read-only Skeptic reviewing evaluated System Studio revisions",
