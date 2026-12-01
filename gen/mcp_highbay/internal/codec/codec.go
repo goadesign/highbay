@@ -1002,8 +1002,9 @@ type ConfirmIntentPayloadTransport struct {
 	// revision that implements it.
 	Answers map[string]string `json:"answers"`
 	// The complete confirmed example table, including examples you edited or
-	// added. Keep an existing example's id when you edit it, and give an example
-	// you add a new, unique, non-blank id; ids are saved as sent.
+	// added; may be empty [] on Studio changes whose concrete examples live on
+	// evaluated Story flows. Keep an existing example's id when you edit it, and
+	// give an example you add a new, unique, non-blank id; ids are saved as sent.
 	Examples []*ConfirmIntentPayloadExampleItemTransport `json:"examples"`
 	// When true, Agree without review waives an unstarted or still-running Skeptic
 	// pass and records skeptic_status as waived_while_running; already-landed
@@ -3229,6 +3230,9 @@ type GetBuildResultRequiredTestTransport struct {
 	Scenario *string `json:"scenario"`
 	// Hook method the test writer implements for the scenario.
 	Hook *string `json:"hook"`
+	// Concrete Example IDs declared on this finished flow in the agreed Story;
+	// omitted when the flow declares no flow-level examples.
+	ExampleIds []*string `json:"example_ids,omitempty"`
 }
 
 // ValidateGetBuildResultRequiredTestTransport checks decoded JSON before it becomes a service value.
@@ -3247,6 +3251,16 @@ func ValidateGetBuildResultRequiredTestTransport(value *GetBuildResultRequiredTe
 	}
 	if value.Hook == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("hook", "body"))
+	}
+	for _, e := range value.ExampleIds {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.example_ids", "[*]"))
+		}
+		if e != nil {
+			if utf8.RuneCountInString(*e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_ids[*]", *e, utf8.RuneCountInString(*e), 1, true))
+			}
+		}
 	}
 	return err
 }
@@ -3447,8 +3461,9 @@ type GetBuildResultTestCoverageStatementTransport struct {
 	// Question IDs from the assignment's answers[].id; empty when this statement
 	// names only examples.
 	QuestionIds []*GetBuildResultTestCoverageReferenceTransport `json:"question_ids"`
-	// Example IDs from the assignment's examples[].id; empty when this statement
-	// names only answers.
+	// Example IDs from the assignment's examples[].id or from the matching
+	// scenario's required_tests[].example_ids; empty when this statement names
+	// only answers.
 	ExampleIds []*GetBuildResultTestCoverageReferenceTransport `json:"example_ids"`
 	// Interaction or assertion the writer says exercises these requirements.
 	Explanation *string `json:"explanation"`
@@ -7210,6 +7225,9 @@ type GetTestWriterAssignmentResultRequiredTestTransport struct {
 	Scenario *string `json:"scenario"`
 	// Hook method the test writer implements for the scenario.
 	Hook *string `json:"hook"`
+	// Concrete Example IDs declared on this finished flow in the agreed Story;
+	// omitted when the flow declares no flow-level examples.
+	ExampleIds []*string `json:"example_ids,omitempty"`
 }
 
 // ValidateGetTestWriterAssignmentResultRequiredTestTransport checks decoded JSON before it becomes a service value.
@@ -7228,6 +7246,16 @@ func ValidateGetTestWriterAssignmentResultRequiredTestTransport(value *GetTestWr
 	}
 	if value.Hook == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("hook", "body"))
+	}
+	for _, e := range value.ExampleIds {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.example_ids", "[*]"))
+		}
+		if e != nil {
+			if utf8.RuneCountInString(*e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_ids[*]", *e, utf8.RuneCountInString(*e), 1, true))
+			}
+		}
 	}
 	return err
 }
@@ -7451,8 +7479,9 @@ type GetTestWriterAssignmentResultTestCoverageStatementTransport struct {
 	// Question IDs from the assignment's answers[].id; empty when this statement
 	// names only examples.
 	QuestionIds []*GetTestWriterAssignmentResultTestCoverageReferenceTransport `json:"question_ids"`
-	// Example IDs from the assignment's examples[].id; empty when this statement
-	// names only answers.
+	// Example IDs from the assignment's examples[].id or from the matching
+	// scenario's required_tests[].example_ids; empty when this statement names
+	// only answers.
 	ExampleIds []*GetTestWriterAssignmentResultTestCoverageReferenceTransport `json:"example_ids"`
 	// Interaction or assertion the writer says exercises these requirements.
 	Explanation *string `json:"explanation"`
@@ -7769,8 +7798,10 @@ type GetTestWriterAssignmentResultTransport struct {
 	// every answer.
 	Answers []*GetTestWriterAssignmentResultConfirmedAnswerTransport `json:"answers"`
 	// The confirmation examples as agreed at request_revision, exactly as the user
-	// confirmed them, copied when this build started. The tests must hold the
-	// service to each expected outcome.
+	// confirmed them, copied when this build started; may be empty on Studio
+	// builds whose concrete examples live on Story flows (see
+	// required_tests[].example_ids). The tests must hold the service to each
+	// expected outcome.
 	Examples []*GetTestWriterAssignmentResultExampleItemTransport `json:"examples"`
 	// The existing behaviors the change as agreed at request_revision keeps,
 	// copied when this build started; empty when it names none. The tests must
@@ -10215,7 +10246,9 @@ type ProposeChangePayloadCP1AnalysisTransport struct {
 	Ambiguities []*ProposeChangePayloadCP1AnalysisAmbiguityTransport `json:"ambiguities"`
 	// Concrete acceptance examples in plain domain terms, never placeholder text,
 	// unstated capabilities, or leftovers of Highbay's worked example; each
-	// becomes a check the change must pass.
+	// becomes a check the change must pass. For 4-layer System Studio proposals
+	// whose concrete examples live on evaluated Story Flows, pass an empty list
+	// ([]). Non-Studio proposals require at least one example.
 	Examples []*ProposeChangePayloadCP1AnalysisExampleTransport `json:"examples"`
 	// Existing user-facing behaviors of an established product that this change
 	// must keep, each stated in plain domain terms; send an empty list ([]) on a
@@ -10254,9 +10287,6 @@ func ValidateProposeChangePayloadCP1AnalysisTransport(value *ProposeChangePayloa
 				err = goa.MergeErrors(err, err2)
 			}
 		}
-	}
-	if len(value.Examples) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("body.examples", value.Examples, len(value.Examples), 1, true))
 	}
 	for _, e := range value.Examples {
 		if e == nil {
@@ -11432,8 +11462,9 @@ type ReportTestsFinishedPayloadTestCoverageStatementTransport struct {
 	// Question IDs from the assignment's answers[].id; empty when this statement
 	// names only examples.
 	QuestionIds []*ReportTestsFinishedPayloadTestCoverageReferenceTransport `json:"question_ids"`
-	// Example IDs from the assignment's examples[].id; empty when this statement
-	// names only answers.
+	// Example IDs from the assignment's examples[].id or from the matching
+	// scenario's required_tests[].example_ids; empty when this statement names
+	// only answers.
 	ExampleIds []*ReportTestsFinishedPayloadTestCoverageReferenceTransport `json:"example_ids"`
 	// Interaction or assertion the writer says exercises these requirements.
 	Explanation *string `json:"explanation"`
@@ -12223,6 +12254,9 @@ type ReviewVerificationResultRequiredTestTransport struct {
 	Scenario *string `json:"scenario"`
 	// Hook method the test writer implements for the scenario.
 	Hook *string `json:"hook"`
+	// Concrete Example IDs declared on this finished flow in the agreed Story;
+	// omitted when the flow declares no flow-level examples.
+	ExampleIds []*string `json:"example_ids,omitempty"`
 }
 
 // ValidateReviewVerificationResultRequiredTestTransport checks decoded JSON before it becomes a service value.
@@ -12241,6 +12275,16 @@ func ValidateReviewVerificationResultRequiredTestTransport(value *ReviewVerifica
 	}
 	if value.Hook == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("hook", "body"))
+	}
+	for _, e := range value.ExampleIds {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.example_ids", "[*]"))
+		}
+		if e != nil {
+			if utf8.RuneCountInString(*e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_ids[*]", *e, utf8.RuneCountInString(*e), 1, true))
+			}
+		}
 	}
 	return err
 }
@@ -12562,8 +12606,9 @@ type ReviewVerificationResultTestCoverageStatementTransport struct {
 	// Question IDs from the assignment's answers[].id; empty when this statement
 	// names only examples.
 	QuestionIds []*ReviewVerificationResultTestCoverageReferenceTransport `json:"question_ids"`
-	// Example IDs from the assignment's examples[].id; empty when this statement
-	// names only answers.
+	// Example IDs from the assignment's examples[].id or from the matching
+	// scenario's required_tests[].example_ids; empty when this statement names
+	// only answers.
 	ExampleIds []*ReviewVerificationResultTestCoverageReferenceTransport `json:"example_ids"`
 	// Interaction or assertion the writer says exercises these requirements.
 	Explanation *string `json:"explanation"`
@@ -13183,7 +13228,10 @@ type ReviseChangePayloadCP1RevisionAnalysisTransport struct {
 	// open.
 	Ambiguities []*ReviseChangePayloadCP1AnalysisAmbiguityTransport `json:"ambiguities"`
 	// Concrete acceptance examples in plain domain terms. Give prior_id for each
-	// current example you keep or edit; omit it for new ones.
+	// current example you keep or edit; omit it for new ones. For 4-layer System
+	// Studio revisions whose concrete examples live on evaluated Story Flows, pass
+	// an empty list ([]) (accounting for any retired prior card examples in
+	// removed_example_ids). Non-Studio revisions require at least one example.
 	Examples []*ReviseChangePayloadCP1RevisionAnalysisExampleTransport `json:"examples"`
 	// IDs of the current card's examples this revision drops. Every current
 	// example ID appears exactly once, either as an examples[].prior_id or here;
@@ -13226,9 +13274,6 @@ func ValidateReviseChangePayloadCP1RevisionAnalysisTransport(value *ReviseChange
 				err = goa.MergeErrors(err, err2)
 			}
 		}
-	}
-	if len(value.Examples) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("body.examples", value.Examples, len(value.Examples), 1, true))
 	}
 	for _, e := range value.Examples {
 		if e == nil {
@@ -24941,6 +24986,14 @@ func encodeRequiredTestToGetBuildResultRequiredTestTransport(v *highbay.Required
 		Scenario: &v.Scenario,
 		Hook:     &v.Hook,
 	}
+	if v.ExampleIds != nil {
+		res.ExampleIds = make([]*string, len(v.ExampleIds))
+		for i, val := range v.ExampleIds {
+			var transformed string
+			transformed = val
+			res.ExampleIds[i] = &transformed
+		}
+	}
 
 	return res
 }
@@ -24952,6 +25005,14 @@ func encodeRequiredTestToGetTestWriterAssignmentResultRequiredTestTransport(v *h
 		Scenario: &v.Scenario,
 		Hook:     &v.Hook,
 	}
+	if v.ExampleIds != nil {
+		res.ExampleIds = make([]*string, len(v.ExampleIds))
+		for i, val := range v.ExampleIds {
+			var transformed string
+			transformed = val
+			res.ExampleIds[i] = &transformed
+		}
+	}
 
 	return res
 }
@@ -24962,6 +25023,14 @@ func encodeRequiredTestToReviewVerificationResultRequiredTestTransport(v *highba
 		FlowKey:  &v.FlowKey,
 		Scenario: &v.Scenario,
 		Hook:     &v.Hook,
+	}
+	if v.ExampleIds != nil {
+		res.ExampleIds = make([]*string, len(v.ExampleIds))
+		for i, val := range v.ExampleIds {
+			var transformed string
+			transformed = val
+			res.ExampleIds[i] = &transformed
+		}
 	}
 
 	return res

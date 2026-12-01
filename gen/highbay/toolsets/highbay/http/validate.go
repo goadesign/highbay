@@ -2533,9 +2533,6 @@ func ValidateCP1AnalysisTransport(body *CP1AnalysisTransport) (err error) {
 			}
 		}
 	}
-	if len(body.Examples) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("body.examples", body.Examples, len(body.Examples), 1, true))
-	}
 	for _, e := range body.Examples {
 		if e == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.examples", "[*]"))
@@ -2622,9 +2619,6 @@ func ValidateCP1RevisionAnalysisTransport(body *CP1RevisionAnalysisTransport) (e
 				err = goa.MergeErrors(err, err2)
 			}
 		}
-	}
-	if len(body.Examples) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("body.examples", body.Examples, len(body.Examples), 1, true))
 	}
 	for _, e := range body.Examples {
 		if e == nil {
@@ -3119,6 +3113,16 @@ func ValidateRequiredTestTransport(body *RequiredTestTransport) (err error) {
 	}
 	if body.Hook == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("hook", "body"))
+	}
+	for _, e := range body.ExampleIds {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.example_ids", "[*]"))
+		}
+		if e != nil {
+			if utf8.RuneCountInString(*e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_ids[*]", *e, utf8.RuneCountInString(*e), 1, true))
+			}
+		}
 	}
 	return
 }

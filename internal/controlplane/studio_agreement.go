@@ -390,6 +390,9 @@ func checkStudioFlowOrExampleChange(
 	afterEval *designeval.SystemEvaluation,
 	afterDesignSource string,
 ) error {
+	if len(afterEval.ServiceContracts) == 0 {
+		return fmt.Errorf("at least one Goa service contract must be declared before confirming Agreement")
+	}
 	completeAfter := make(map[string]*genhighbay.StudioFlowItem)
 	for _, f := range afterEval.Flows {
 		if f != nil && f.Complete {

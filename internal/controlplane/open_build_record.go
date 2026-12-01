@@ -217,6 +217,9 @@ func validateOpenBuild(saved buildFile) error {
 			return err
 		}
 	}
+	if _, _, err := designeval.StoryScenarios(saved.Stories); err != nil {
+		return fmt.Errorf("open build stories: %w", err)
+	}
 	tw := saved.TestWriter
 	if (tw.State == testsAssigned || saved.Roles == buildRolesBuilderOnly) && len(tw.CoverageStatements) > 0 {
 		return errors.New("unreported or builder-only build must not carry writer coverage statements")
@@ -249,6 +252,9 @@ func validateOpenBuild(saved buildFile) error {
 
 // validateStudioOpenBuild checks Studio slice and base_generation invariants.
 func validateStudioOpenBuild(saved buildFile) error {
+	if saved.Answers == nil || saved.Examples == nil || saved.PreservedBehaviors == nil {
+		return errors.New("studio build requires non-nil agreed answers, examples, and preserved_behaviors")
+	}
 	if saved.AttemptID == "" || saved.BaseGeneration < 0 {
 		return errors.New("studio build requires attempt_id and non-negative base_generation")
 	}

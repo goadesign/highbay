@@ -339,6 +339,7 @@ export interface ReplacedBuild {
 }
 
 export interface RequiredTest {
+  example_ids?: string[];
   flow_key: string;
   hook: string;
   scenario: string;
@@ -3344,6 +3345,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "hook"
     ],
     "properties": {
+      "example_ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
       "flow_key": {
         "type": "string"
       },

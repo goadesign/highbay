@@ -235,6 +235,9 @@ func TestStudioBaseReplayAfterCanceledRefWrite(t *testing.T) {
 	productionBuildGit(t, repo, "add", "go.mod")
 	productionBuildGit(t, repo, "commit", "-m", "Record initial manifests")
 	saved.Base = strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "HEAD"))
+	saved.Answers = []*genhighbay.ConfirmedAnswer{}
+	saved.Examples = []*genhighbay.ExampleItem{}
+	saved.PreservedBehaviors = []string{}
 	saved.StudioBuild = true
 	saved.AttemptID = "replay"
 	saved.BaseCommits = map[int]string{0: saved.Base}

@@ -79,8 +79,9 @@ type ConfirmIntentRequestBody struct {
 	// revision that implements it.
 	Answers map[string]string `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
 	// The complete confirmed example table, including examples you edited or
-	// added. Keep an existing example's id when you edit it, and give an example
-	// you add a new, unique, non-blank id; ids are saved as sent.
+	// added; may be empty [] on Studio changes whose concrete examples live on
+	// evaluated Story flows. Keep an existing example's id when you edit it, and
+	// give an example you add a new, unique, non-blank id; ids are saved as sent.
 	Examples []*ExampleItemRequestBody `form:"examples,omitempty" json:"examples,omitempty" xml:"examples,omitempty"`
 	// When true, Agree without review waives an unstarted or still-running Skeptic
 	// pass and records skeptic_status as waived_while_running; already-landed
@@ -1646,8 +1647,10 @@ type GetTestWriterAssignmentResponseBody struct {
 	// every answer.
 	Answers []*ConfirmedAnswerResponseBody `form:"answers" json:"answers" xml:"answers"`
 	// The confirmation examples as agreed at request_revision, exactly as the user
-	// confirmed them, copied when this build started. The tests must hold the
-	// service to each expected outcome.
+	// confirmed them, copied when this build started; may be empty on Studio
+	// builds whose concrete examples live on Story flows (see
+	// required_tests[].example_ids). The tests must hold the service to each
+	// expected outcome.
 	Examples []*ExampleItemResponseBody `form:"examples" json:"examples" xml:"examples"`
 	// The existing behaviors the change as agreed at request_revision keeps,
 	// copied when this build started; empty when it names none. The tests must
@@ -7503,6 +7506,9 @@ type RequiredTestResponseBody struct {
 	Scenario string `form:"scenario" json:"scenario" xml:"scenario"`
 	// Hook method the test writer implements for the scenario.
 	Hook string `form:"hook" json:"hook" xml:"hook"`
+	// Concrete Example IDs declared on this finished flow in the agreed Story;
+	// omitted when the flow declares no flow-level examples.
+	ExampleIds []string `form:"example_ids,omitempty" json:"example_ids,omitempty" xml:"example_ids,omitempty"`
 }
 
 // ConfirmedAnswerResponseBody is used to define fields on response body types.
@@ -7523,8 +7529,9 @@ type TestCoverageStatementResponseBody struct {
 	// Question IDs from the assignment's answers[].id; empty when this statement
 	// names only examples.
 	QuestionIds []string `form:"question_ids" json:"question_ids" xml:"question_ids"`
-	// Example IDs from the assignment's examples[].id; empty when this statement
-	// names only answers.
+	// Example IDs from the assignment's examples[].id or from the matching
+	// scenario's required_tests[].example_ids; empty when this statement names
+	// only answers.
 	ExampleIds []string `form:"example_ids" json:"example_ids" xml:"example_ids"`
 	// Interaction or assertion the writer says exercises these requirements.
 	Explanation string `form:"explanation" json:"explanation" xml:"explanation"`
@@ -8177,7 +8184,9 @@ type CP1AnalysisRequestBody struct {
 	Ambiguities []*CP1AnalysisAmbiguityRequestBody `form:"ambiguities,omitempty" json:"ambiguities,omitempty" xml:"ambiguities,omitempty"`
 	// Concrete acceptance examples in plain domain terms, never placeholder text,
 	// unstated capabilities, or leftovers of Highbay's worked example; each
-	// becomes a check the change must pass.
+	// becomes a check the change must pass. For 4-layer System Studio proposals
+	// whose concrete examples live on evaluated Story Flows, pass an empty list
+	// ([]). Non-Studio proposals require at least one example.
 	Examples []*CP1AnalysisExampleRequestBody `form:"examples,omitempty" json:"examples,omitempty" xml:"examples,omitempty"`
 	// Existing user-facing behaviors of an established product that this change
 	// must keep, each stated in plain domain terms; send an empty list ([]) on a
@@ -8252,7 +8261,10 @@ type CP1RevisionAnalysisRequestBody struct {
 	// open.
 	Ambiguities []*CP1AnalysisAmbiguityRequestBody `form:"ambiguities,omitempty" json:"ambiguities,omitempty" xml:"ambiguities,omitempty"`
 	// Concrete acceptance examples in plain domain terms. Give prior_id for each
-	// current example you keep or edit; omit it for new ones.
+	// current example you keep or edit; omit it for new ones. For 4-layer System
+	// Studio revisions whose concrete examples live on evaluated Story Flows, pass
+	// an empty list ([]) (accounting for any retired prior card examples in
+	// removed_example_ids). Non-Studio revisions require at least one example.
 	Examples []*CP1RevisionAnalysisExampleRequestBody `form:"examples,omitempty" json:"examples,omitempty" xml:"examples,omitempty"`
 	// IDs of the current card's examples this revision drops. Every current
 	// example ID appears exactly once, either as an examples[].prior_id or here;
@@ -8450,8 +8462,9 @@ type TestCoverageStatementRequestBody struct {
 	// Question IDs from the assignment's answers[].id; empty when this statement
 	// names only examples.
 	QuestionIds []*string `form:"question_ids,omitempty" json:"question_ids,omitempty" xml:"question_ids,omitempty"`
-	// Example IDs from the assignment's examples[].id; empty when this statement
-	// names only answers.
+	// Example IDs from the assignment's examples[].id or from the matching
+	// scenario's required_tests[].example_ids; empty when this statement names
+	// only answers.
 	ExampleIds []*string `form:"example_ids,omitempty" json:"example_ids,omitempty" xml:"example_ids,omitempty"`
 	// Interaction or assertion the writer says exercises these requirements.
 	Explanation *string `form:"explanation,omitempty" json:"explanation,omitempty" xml:"explanation,omitempty"`
@@ -19995,9 +20008,6 @@ func ValidateCP1AnalysisRequestBody(body *CP1AnalysisRequestBody) (err error) {
 			}
 		}
 	}
-	if len(body.Examples) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("body.examples", body.Examples, len(body.Examples), 1, true))
-	}
 	for _, e := range body.Examples {
 		if e == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.examples", "[*]"))
@@ -20046,9 +20056,6 @@ func validateCP1AnalysisRequestBody(body *CP1AnalysisRequestBody, path string) (
 				err = goa.MergeErrors(err, err2)
 			}
 		}
-	}
-	if len(body.Examples) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".examples", body.Examples, len(body.Examples), 1, true))
 	}
 	for _, e := range body.Examples {
 		if e == nil {
@@ -20236,9 +20243,6 @@ func ValidateCP1RevisionAnalysisRequestBody(body *CP1RevisionAnalysisRequestBody
 			}
 		}
 	}
-	if len(body.Examples) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("body.examples", body.Examples, len(body.Examples), 1, true))
-	}
 	for _, e := range body.Examples {
 		if e == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.examples", "[*]"))
@@ -20300,9 +20304,6 @@ func validateCP1RevisionAnalysisRequestBody(body *CP1RevisionAnalysisRequestBody
 				err = goa.MergeErrors(err, err2)
 			}
 		}
-	}
-	if len(body.Examples) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".examples", body.Examples, len(body.Examples), 1, true))
 	}
 	for _, e := range body.Examples {
 		if e == nil {

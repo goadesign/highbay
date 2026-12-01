@@ -28,7 +28,6 @@ import (
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/procgroup"
 	"github.com/goadesign/highbay/verify/candidate"
-	"goa.design/goa/v3/codegen"
 	"golang.org/x/mod/modfile"
 )
 
@@ -214,6 +213,8 @@ type (
 		Scenario string `json:"scenario"`
 		// Hook is the Go-exported hook method name generated on the suite's Hooks interface.
 		Hook string `json:"hook"`
+		// ExampleIDs lists the flow-level Example keys declared on this flow, if any.
+		ExampleIDs []string `json:"example_ids,omitempty"`
 	}
 
 	// StoryDraft identifies one incomplete Story flow excluded from scenario
@@ -481,71 +482,6 @@ func generate(
 			return collectExternalMocks(ctx, output, out)
 		})
 	return out, err
-}
-
-// mapStoryFlows maps observed Story summaries into included scenarios,
-// excluded drafts, and the Story table's rows. It rejects any two complete
-// flows whose keys map to the same scenario name or hook method, naming both
-// source flows.
-func mapStoryFlows(stories []StorySummary) ([]StoryScenario, []StoryDraft, []storyScenarioSpec, error) {
-	var (
-		included []StoryScenario
-		excluded []StoryDraft
-		specs    []storyScenarioSpec
-	)
-	byScenario := make(map[string]StoryScenario)
-	byHook := make(map[string]StoryScenario)
-	for _, st := range stories {
-		for _, flow := range st.Flows {
-			if !flow.Complete {
-				excluded = append(excluded, StoryDraft{
-					Story: st.Name,
-					Key:   flow.Key,
-				})
-				continue
-			}
-			scenario := codegen.SnakeCase(flow.Key)
-			hook := codegen.Goify(scenario, true)
-			if scenario == "" || hook == "" {
-				return nil, nil, nil, fmt.Errorf(
-					"story flow %q in story %q has an empty scenario name",
-					flow.Key, st.Name,
-				)
-			}
-			if prev, dup := byScenario[scenario]; dup {
-				return nil, nil, nil, fmt.Errorf(
-					"story flow %q in story %q and flow %q in story %q both map to scenario %q",
-					prev.Key, prev.Story, flow.Key, st.Name, scenario,
-				)
-			}
-			if prev, dup := byHook[hook]; dup {
-				return nil, nil, nil, fmt.Errorf(
-					"story flow %q in story %q and flow %q in story %q both map to hook %q",
-					prev.Key, prev.Story, flow.Key, st.Name, hook,
-				)
-			}
-			desc := flow.Title
-			if desc == "" {
-				desc = flow.Key
-			}
-			item := StoryScenario{
-				Story:    st.Name,
-				Key:      flow.Key,
-				Scenario: scenario,
-				Hook:     hook,
-			}
-			byScenario[scenario] = item
-			byHook[hook] = item
-			included = append(included, item)
-			specs = append(specs, storyScenarioSpec{
-				name:        scenario,
-				description: desc,
-				flowKey:     flow.Key,
-				exampleIDs:  flow.ExampleIDs,
-			})
-		}
-	}
-	return included, excluded, specs, nil
 }
 
 // readSources reads the generation program's sources.json from stateDir. The

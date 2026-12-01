@@ -221,11 +221,12 @@ func TestProposeChangeRecordsTheDesignSourceItWasMadeAgainst(t *testing.T) {
 
 // TestChangeAnalysisIsRejectedAtTheBoundary verifies that the MCP and HTTP
 // entries reject an analysis that breaks a structural rule (a missing
-// analysis, a blank or missing required field, a null list element, too few
-// options or examples, or an unknown verification_kind) or that carries a
-// field the contract does not declare (such as a caller-chosen ambiguity ID)
-// before the service runs, and that the service rejects the rules that span
-// fields (repeated options) as unprocessable. No rejected case saves a card.
+// analysis, a blank or missing required field, a null list or list element,
+// too few options, or an unknown verification_kind) or that carries a field
+// the contract does not declare (such as a caller-chosen ambiguity ID) before
+// the service runs, and that the service rejects cross-field and context-
+// dependent rules (repeated options and legacy empty examples) as
+// unprocessable. No rejected case saves a card.
 func TestChangeAnalysisIsRejectedAtTheBoundary(t *testing.T) {
 	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
@@ -247,7 +248,8 @@ func TestChangeAnalysisIsRejectedAtTheBoundary(t *testing.T) {
 		{"missing summary", analysis(strings.Replace(valid, `"summary":"Refunds up to $50 are instant.",`, ``, 1)), "summary"},
 		{"missing ambiguities", analysis(strings.Replace(valid, `"ambiguities":[],`, ``, 1)), "ambiguities"},
 		{"missing preserved_behaviors", analysis(strings.Replace(valid, `,"preserved_behaviors":[]`, ``, 1)), "preserved_behaviors"},
-		{"no examples", analysis(strings.Replace(valid, `[`+example+`]`, `[]`, 1)), "examples"},
+		{"missing examples", analysis(strings.Replace(valid, `"examples":[`+example+`],`, ``, 1)), "examples"},
+		{"null examples", analysis(strings.Replace(valid, `[`+example+`]`, `null`, 1)), "examples"},
 		{"blank expected_outcome", analysis(strings.Replace(valid, `"expected_outcome":"Instant store credit"`, `"expected_outcome":"  "`, 1)), "expected_outcome"},
 		{"invalid verification_kind", analysis(strings.Replace(valid, `"deterministic"`, `"bogus_kind"`, 1)), "verification_kind"},
 		{"null example", analysis(strings.Replace(valid, `[`+example+`]`, `[null]`, 1)), "examples"},
@@ -313,6 +315,22 @@ func TestChangeAnalysisIsRejectedAtTheBoundary(t *testing.T) {
 	assert.Equal(t, http.StatusUnprocessableEntity, status, body)
 	assert.Contains(t, body, "duplicate option")
 
+	// Empty examples: [] is allowed on Studio proposals backed by Story flow
+	// examples, so non-Studio proposals reject it at the service layer as
+	// unprocessable over both transports.
+	noExamples := analysis(strings.Replace(valid, `[`+example+`]`, `[]`, 1))
+	res, err = adapter.ToolsCall(alice, &genmcpadapter.ToolsCallPayload{Name: "propose_change", Arguments: json.RawMessage(noExamples)})
+	require.NoError(t, err)
+	complete, ok = res.Outcome.AsComplete()
+	require.True(t, ok)
+	require.NotNil(t, complete.IsError)
+	assert.True(t, *complete.IsError)
+	require.NotNil(t, complete.Content[0].Text)
+	assert.Contains(t, *complete.Content[0].Text, "invalid analysis: examples: at least one example is required")
+	status, body = postJSON(t, srv.URL+"/changes/propose", "alice-token", noExamples)
+	assert.Equal(t, http.StatusUnprocessableEntity, status, body)
+	assert.Contains(t, body, "at least one example is required")
+
 	_, saved, err := cp.cards.load("chg")
 	require.NoError(t, err)
 	assert.False(t, saved, "no rejected analysis saves a card")
@@ -366,6 +384,8 @@ func TestGoCallersGetTheDesignRules(t *testing.T) {
 	blankSummary := refundAnalysis(" \n\t")
 	noExamples := refundAnalysis("Refunds up to $50 are instant.")
 	noExamples.Examples = []*genhighbay.CP1AnalysisExample{}
+	nilExamples := refundAnalysis("Refunds up to $50 are instant.")
+	nilExamples.Examples = nil
 	nullQuestion := refundAnalysis("Refunds up to $50 are instant.", nil)
 	unknownKind := refundAnalysis("Refunds up to $50 are instant.")
 	unknownKind.Examples[0].VerificationKind = "eyeballed"
@@ -377,6 +397,7 @@ func TestGoCallersGetTheDesignRules(t *testing.T) {
 	}{
 		{"blank summary", "chg-blank", blankSummary, "summary"},
 		{"no examples", "chg-none", noExamples, "examples"},
+		{"nil examples", "chg-nil", nilExamples, "examples"},
 		{"null question", "chg-null", nullQuestion, "ambiguities"},
 		{"unknown verification_kind", "chg-kind", unknownKind, "verification_kind"},
 		{"missing analysis", "chg-missing", nil, "analysis"},

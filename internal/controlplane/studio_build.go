@@ -586,7 +586,7 @@ func (c *ControlPlane) startStudioBuild(
 		DesignSource:       rechecked.designSource,
 		TestWriter:         testWriterAssignment{State: testsAssigned},
 		Answers:            confirmedAnswers(rechecked.card),
-		Examples:           rechecked.card.Examples,
+		Examples:           append([]*genhighbay.ExampleItem{}, rechecked.card.Examples...),
 		PreservedBehaviors: append([]string{}, rechecked.card.PreservedBehaviors...),
 		StudioBuild:        true,
 		AttemptID:          attemptID,

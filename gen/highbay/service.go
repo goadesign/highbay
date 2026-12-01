@@ -1175,7 +1175,9 @@ type CP1Analysis struct {
 	Ambiguities []*CP1AnalysisAmbiguity
 	// Concrete acceptance examples in plain domain terms, never placeholder text,
 	// unstated capabilities, or leftovers of Highbay's worked example; each
-	// becomes a check the change must pass.
+	// becomes a check the change must pass. For 4-layer System Studio proposals
+	// whose concrete examples live on evaluated Story Flows, pass an empty list
+	// ([]). Non-Studio proposals require at least one example.
 	Examples []*CP1AnalysisExample
 	// Existing user-facing behaviors of an established product that this change
 	// must keep, each stated in plain domain terms; send an empty list ([]) on a
@@ -1276,7 +1278,10 @@ type CP1RevisionAnalysis struct {
 	// open.
 	Ambiguities []*CP1AnalysisAmbiguity
 	// Concrete acceptance examples in plain domain terms. Give prior_id for each
-	// current example you keep or edit; omit it for new ones.
+	// current example you keep or edit; omit it for new ones. For 4-layer System
+	// Studio revisions whose concrete examples live on evaluated Story Flows, pass
+	// an empty list ([]) (accounting for any retired prior card examples in
+	// removed_example_ids). Non-Studio revisions require at least one example.
 	Examples []*CP1RevisionAnalysisExample
 	// IDs of the current card's examples this revision drops. Every current
 	// example ID appears exactly once, either as an examples[].prior_id or here;
@@ -1547,8 +1552,9 @@ type ConfirmIntentPayload struct {
 	// revision that implements it.
 	Answers map[string]string
 	// The complete confirmed example table, including examples you edited or
-	// added. Keep an existing example's id when you edit it, and give an example
-	// you add a new, unique, non-blank id; ids are saved as sent.
+	// added; may be empty [] on Studio changes whose concrete examples live on
+	// evaluated Story flows. Keep an existing example's id when you edit it, and
+	// give an example you add a new, unique, non-blank id; ids are saved as sent.
 	Examples []*ExampleItem
 	// When true, Agree without review waives an unstarted or still-running Skeptic
 	// pass and records skeptic_status as waived_while_running; already-landed
@@ -2399,8 +2405,8 @@ type ReportTestsFinishedPayload struct {
 }
 
 // One test the agreed Story requires: the evaluation scenario Highbay
-// generates for one finished flow and the hook method the test writer
-// implements for it.
+// generates for one finished flow, the hook method the test writer implements
+// for it, and any concrete Example IDs declared on that flow.
 type RequiredTest struct {
 	// Name of the Story the flow belongs to.
 	Story string
@@ -2410,6 +2416,9 @@ type RequiredTest struct {
 	Scenario string
 	// Hook method the test writer implements for the scenario.
 	Hook string
+	// Concrete Example IDs declared on this finished flow in the agreed Story;
+	// omitted when the flow declares no flow-level examples.
+	ExampleIds []string
 }
 
 // RestartTeamRolePayload is the payload type of the highbay service
@@ -3499,8 +3508,9 @@ type TestCoverageStatement struct {
 	// Question IDs from the assignment's answers[].id; empty when this statement
 	// names only examples.
 	QuestionIds []TestCoverageReference
-	// Example IDs from the assignment's examples[].id; empty when this statement
-	// names only answers.
+	// Example IDs from the assignment's examples[].id or from the matching
+	// scenario's required_tests[].example_ids; empty when this statement names
+	// only answers.
 	ExampleIds []TestCoverageReference
 	// Interaction or assertion the writer says exercises these requirements.
 	Explanation string
@@ -3564,8 +3574,10 @@ type TestWriterAssignment struct {
 	// every answer.
 	Answers []*ConfirmedAnswer
 	// The confirmation examples as agreed at request_revision, exactly as the user
-	// confirmed them, copied when this build started. The tests must hold the
-	// service to each expected outcome.
+	// confirmed them, copied when this build started; may be empty on Studio
+	// builds whose concrete examples live on Story flows (see
+	// required_tests[].example_ids). The tests must hold the service to each
+	// expected outcome.
 	Examples []*ExampleItem
 	// The existing behaviors the change as agreed at request_revision keeps,
 	// copied when this build started; empty when it names none. The tests must
@@ -5599,7 +5611,9 @@ type jsonCP1AnalysisTransport struct {
 	Ambiguities []*jsonCP1AnalysisAmbiguityTransport `json:"ambiguities"`
 	// Concrete acceptance examples in plain domain terms, never placeholder text,
 	// unstated capabilities, or leftovers of Highbay's worked example; each
-	// becomes a check the change must pass.
+	// becomes a check the change must pass. For 4-layer System Studio proposals
+	// whose concrete examples live on evaluated Story Flows, pass an empty list
+	// ([]). Non-Studio proposals require at least one example.
 	Examples []*jsonCP1AnalysisExampleTransport `json:"examples"`
 	// Existing user-facing behaviors of an established product that this change
 	// must keep, each stated in plain domain terms; send an empty list ([]) on a
@@ -5638,9 +5652,6 @@ func validatejsonCP1AnalysisTransport(value *jsonCP1AnalysisTransport) (err erro
 				err = goa.MergeErrors(err, err2)
 			}
 		}
-	}
-	if len(value.Examples) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("body.examples", value.Examples, len(value.Examples), 1, true))
 	}
 	for _, e := range value.Examples {
 		if e == nil {
@@ -5740,7 +5751,10 @@ type jsonCP1RevisionAnalysisTransport struct {
 	// open.
 	Ambiguities []*jsonCP1AnalysisAmbiguityTransport `json:"ambiguities"`
 	// Concrete acceptance examples in plain domain terms. Give prior_id for each
-	// current example you keep or edit; omit it for new ones.
+	// current example you keep or edit; omit it for new ones. For 4-layer System
+	// Studio revisions whose concrete examples live on evaluated Story Flows, pass
+	// an empty list ([]) (accounting for any retired prior card examples in
+	// removed_example_ids). Non-Studio revisions require at least one example.
 	Examples []*jsonCP1RevisionAnalysisExampleTransport `json:"examples"`
 	// IDs of the current card's examples this revision drops. Every current
 	// example ID appears exactly once, either as an examples[].prior_id or here;
@@ -5783,9 +5797,6 @@ func validatejsonCP1RevisionAnalysisTransport(value *jsonCP1RevisionAnalysisTran
 				err = goa.MergeErrors(err, err2)
 			}
 		}
-	}
-	if len(value.Examples) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("body.examples", value.Examples, len(value.Examples), 1, true))
 	}
 	for _, e := range value.Examples {
 		if e == nil {
@@ -6319,8 +6330,9 @@ type jsonConfirmIntentPayloadTransport struct {
 	// revision that implements it.
 	Answers map[string]string `json:"answers"`
 	// The complete confirmed example table, including examples you edited or
-	// added. Keep an existing example's id when you edit it, and give an example
-	// you add a new, unique, non-blank id; ids are saved as sent.
+	// added; may be empty [] on Studio changes whose concrete examples live on
+	// evaluated Story flows. Keep an existing example's id when you edit it, and
+	// give an example you add a new, unique, non-blank id; ids are saved as sent.
 	Examples []*jsonExampleItemTransport `json:"examples"`
 	// When true, Agree without review waives an unstarted or still-running Skeptic
 	// pass and records skeptic_status as waived_while_running; already-landed
@@ -8438,6 +8450,9 @@ type jsonRequiredTestTransport struct {
 	Scenario *string `json:"scenario"`
 	// Hook method the test writer implements for the scenario.
 	Hook *string `json:"hook"`
+	// Concrete Example IDs declared on this finished flow in the agreed Story;
+	// omitted when the flow declares no flow-level examples.
+	ExampleIds []*string `json:"example_ids,omitempty"`
 }
 
 // validatejsonRequiredTestTransport checks decoded JSON before it becomes a service value.
@@ -8456,6 +8471,16 @@ func validatejsonRequiredTestTransport(value *jsonRequiredTestTransport) (err er
 	}
 	if value.Hook == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("hook", "body"))
+	}
+	for _, e := range value.ExampleIds {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.example_ids", "[*]"))
+		}
+		if e != nil {
+			if utf8.RuneCountInString(*e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_ids[*]", *e, utf8.RuneCountInString(*e), 1, true))
+			}
+		}
 	}
 	return err
 }
@@ -11847,8 +11872,9 @@ type jsonTestCoverageStatementTransport struct {
 	// Question IDs from the assignment's answers[].id; empty when this statement
 	// names only examples.
 	QuestionIds []*jsonTestCoverageReferenceTransport `json:"question_ids"`
-	// Example IDs from the assignment's examples[].id; empty when this statement
-	// names only answers.
+	// Example IDs from the assignment's examples[].id or from the matching
+	// scenario's required_tests[].example_ids; empty when this statement names
+	// only answers.
 	ExampleIds []*jsonTestCoverageReferenceTransport `json:"example_ids"`
 	// Interaction or assertion the writer says exercises these requirements.
 	Explanation *string `json:"explanation"`
@@ -12066,8 +12092,10 @@ type jsonTestWriterAssignmentTransport struct {
 	// every answer.
 	Answers []*jsonConfirmedAnswerTransport `json:"answers"`
 	// The confirmation examples as agreed at request_revision, exactly as the user
-	// confirmed them, copied when this build started. The tests must hold the
-	// service to each expected outcome.
+	// confirmed them, copied when this build started; may be empty on Studio
+	// builds whose concrete examples live on Story flows (see
+	// required_tests[].example_ids). The tests must hold the service to each
+	// expected outcome.
 	Examples []*jsonExampleItemTransport `json:"examples"`
 	// The existing behaviors the change as agreed at request_revision keeps,
 	// copied when this build started; empty when it names none. The tests must
@@ -14037,9 +14065,6 @@ func validateCP1AnalysisOriginal(value *CP1Analysis) (err error) {
 			}
 		}
 	}
-	if len(value.Examples) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.examples", value.Examples, len(value.Examples), 1, true))
-	}
 	for _, e := range value.Examples {
 		if e == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("value.examples", "[*]"))
@@ -14115,9 +14140,6 @@ func validateCP1RevisionAnalysisOriginal(value *CP1RevisionAnalysis) (err error)
 				err = goa.MergeErrors(err, err2)
 			}
 		}
-	}
-	if len(value.Examples) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.examples", value.Examples, len(value.Examples), 1, true))
 	}
 	for _, e := range value.Examples {
 		if e == nil {
@@ -14227,6 +14249,13 @@ func validateStartedBuildOriginal(value *StartedBuild) (err error) {
 	}
 	if value.RequiredTestCount < 0 {
 		err = goa.MergeErrors(err, goa.InvalidRangeError("value.required_test_count", value.RequiredTestCount, 0, true))
+	}
+	for _, e := range value.RequiredTests {
+		if e != nil {
+			if err2 := validateRequiredTestOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	for _, e := range value.Answers {
 		if e == nil {
@@ -14342,6 +14371,16 @@ func validateTestsCouldNotRunOriginal(value *TestsCouldNotRun) (err error) {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.step", value.Step, utf8.RuneCountInString(value.Step), 512, false))
 	}
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.checked_at", value.CheckedAt, goa.FormatDateTime))
+	return err
+}
+
+// validateRequiredTestOriginal checks the original typed value before JSON conversion.
+func validateRequiredTestOriginal(value *RequiredTest) (err error) {
+	for _, e := range value.ExampleIds {
+		if utf8.RuneCountInString(e) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.example_ids[*]", e, utf8.RuneCountInString(e), 1, true))
+		}
+	}
 	return err
 }
 
@@ -15280,6 +15319,13 @@ func validateRecordedRunStoryOriginal(value *RecordedRunStory) (err error) {
 func validateRunStoryMappingOriginal(value *RunStoryMapping) (err error) {
 	if value.RequiredTests == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("required_tests", "value"))
+	}
+	for _, e := range value.RequiredTests {
+		if e != nil {
+			if err2 := validateRequiredTestOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return err
 }
@@ -16664,6 +16710,13 @@ func validateTestWriterAssignmentOriginal(value *TestWriterAssignment) (err erro
 	for _, e := range value.Stories {
 		if e != nil {
 			if err2 := validateStorySummaryItemOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.RequiredTests {
+		if e != nil {
+			if err2 := validateRequiredTestOriginal(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -25240,7 +25293,7 @@ func DecodeConfirmedAnswer(data []byte) (out *ConfirmedAnswer, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode ConfirmedAnswer JSON: %w", err)
 	}
-	if err := validateChangeBuildJSONValue16("", root, ""); err != nil {
+	if err := validateChangeBuildJSONValue17("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ConfirmedAnswer JSON: %w", err)
 	}
 	var body *jsonConfirmedAnswerTransport
@@ -31034,6 +31087,9 @@ func EncodeRequiredTest(in *RequiredTest) ([]byte, error) {
 	if err := checkRequiredTestValue(in); err != nil {
 		return nil, fmt.Errorf("encode RequiredTest JSON: %w", err)
 	}
+	if err := validateRequiredTestOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate RequiredTest value: %w", err)
+	}
 	var body *jsonRequiredTestTransport
 	{
 		body = &jsonRequiredTestTransport{
@@ -31041,6 +31097,14 @@ func EncodeRequiredTest(in *RequiredTest) ([]byte, error) {
 			FlowKey:  &in.FlowKey,
 			Scenario: &in.Scenario,
 			Hook:     &in.Hook,
+		}
+		if in.ExampleIds != nil {
+			body.ExampleIds = make([]*string, len(in.ExampleIds))
+			for i, val := range in.ExampleIds {
+				var transformed string
+				transformed = val
+				body.ExampleIds[i] = &transformed
+			}
 		}
 	}
 	if err := validatejsonRequiredTestTransport(body); err != nil {
@@ -31060,6 +31124,9 @@ func ValidateRequiredTestValue(in *RequiredTest) error {
 	if err := checkRequiredTestValue(in); err != nil {
 		return fmt.Errorf("validate RequiredTest value: %w", err)
 	}
+	if err := validateRequiredTestOriginal(in); err != nil {
+		return fmt.Errorf("validate RequiredTest value: %w", err)
+	}
 
 	if in == nil {
 		return goa.MissingFieldError("result", "RequiredTest")
@@ -31072,6 +31139,14 @@ func ValidateRequiredTestValue(in *RequiredTest) error {
 			FlowKey:  &in.FlowKey,
 			Scenario: &in.Scenario,
 			Hook:     &in.Hook,
+		}
+		if in.ExampleIds != nil {
+			body.ExampleIds = make([]*string, len(in.ExampleIds))
+			for i, val := range in.ExampleIds {
+				var transformed string
+				transformed = val
+				body.ExampleIds[i] = &transformed
+			}
 		}
 	}
 	if err := validatejsonRequiredTestTransport(body); err != nil {
@@ -31110,6 +31185,12 @@ func DecodeRequiredTest(data []byte) (out *RequiredTest, err error) {
 			FlowKey:  *body.FlowKey,
 			Scenario: *body.Scenario,
 			Hook:     *body.Hook,
+		}
+		if body.ExampleIds != nil {
+			out.ExampleIds = make([]string, len(body.ExampleIds))
+			for i, val := range body.ExampleIds {
+				out.ExampleIds[i] = *val
+			}
 		}
 	}
 	return out, nil
@@ -39418,7 +39499,7 @@ func DecodeTestCoverageStatement(data []byte) (out *TestCoverageStatement, err e
 	if err != nil {
 		return out, fmt.Errorf("decode TestCoverageStatement JSON: %w", err)
 	}
-	if err := validateChangeBuildJSONValue18("", root, ""); err != nil {
+	if err := validateChangeBuildJSONValue19("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestCoverageStatement JSON: %w", err)
 	}
 	var body *jsonTestCoverageStatementTransport
@@ -40281,7 +40362,7 @@ func DecodeTestWriterProgress(data []byte) (out *TestWriterProgress, err error) 
 	if err != nil {
 		return out, fmt.Errorf("decode TestWriterProgress JSON: %w", err)
 	}
-	if err := validateChangeBuildJSONValue8("", root, ""); err != nil {
+	if err := validateChangeBuildJSONValue9("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestWriterProgress JSON: %w", err)
 	}
 	var body *jsonTestWriterProgressTransport
@@ -40500,7 +40581,7 @@ func DecodeTestsAssigned(data []byte) (out *TestsAssigned, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TestsAssigned JSON: %w", err)
 	}
-	if err := validateChangeBuildJSONValue10("", root, ""); err != nil {
+	if err := validateChangeBuildJSONValue11("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestsAssigned JSON: %w", err)
 	}
 	var body *jsonTestsAssignedTransport
@@ -40585,7 +40666,7 @@ func DecodeTestsCouldNotRun(data []byte) (out *TestsCouldNotRun, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TestsCouldNotRun JSON: %w", err)
 	}
-	if err := validateChangeBuildJSONValue14("", root, ""); err != nil {
+	if err := validateChangeBuildJSONValue15("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestsCouldNotRun JSON: %w", err)
 	}
 	var body *jsonTestsCouldNotRunTransport
@@ -40674,7 +40755,7 @@ func DecodeTestsNeedChanges(data []byte) (out *TestsNeedChanges, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TestsNeedChanges JSON: %w", err)
 	}
-	if err := validateChangeBuildJSONValue12("", root, ""); err != nil {
+	if err := validateChangeBuildJSONValue14("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestsNeedChanges JSON: %w", err)
 	}
 	var body *jsonTestsNeedChangesTransport
@@ -40890,7 +40971,7 @@ func DecodeTestsReported(data []byte) (out *TestsReported, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TestsReported JSON: %w", err)
 	}
-	if err := validateChangeBuildJSONValue11("", root, ""); err != nil {
+	if err := validateChangeBuildJSONValue12("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestsReported JSON: %w", err)
 	}
 	var body *jsonTestsReportedTransport
@@ -44209,6 +44290,12 @@ func decodeRequiredTestTransportToRequiredTest(v *jsonRequiredTestTransport) *Re
 		Scenario: *v.Scenario,
 		Hook:     *v.Hook,
 	}
+	if v.ExampleIds != nil {
+		res.ExampleIds = make([]string, len(v.ExampleIds))
+		for i, val := range v.ExampleIds {
+			res.ExampleIds[i] = *val
+		}
+	}
 
 	return res
 }
@@ -46506,6 +46593,14 @@ func encodeRequiredTestToRequiredTestTransport(v *RequiredTest) *jsonRequiredTes
 		FlowKey:  &v.FlowKey,
 		Scenario: &v.Scenario,
 		Hook:     &v.Hook,
+	}
+	if v.ExampleIds != nil {
+		res.ExampleIds = make([]*string, len(v.ExampleIds))
+		for i, val := range v.ExampleIds {
+			var transformed string
+			transformed = val
+			res.ExampleIds[i] = &transformed
+		}
 	}
 
 	return res
@@ -50760,7 +50855,7 @@ func validateCP1AnalysisJSONValue(path string, value any, description string) er
 		case "examples":
 			if err := validateCP1AnalysisJSONValue5(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass.",
+				typed[key], "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass. For 4-layer System Studio proposals whose concrete examples live on evaluated Story Flows, pass an empty list ([]). Non-Studio proposals require at least one example.",
 			); err != nil {
 				return err
 			}
@@ -51036,7 +51131,7 @@ func validateCP1RevisionAnalysisJSONValue(path string, value any, description st
 		case "examples":
 			if err := validateCP1RevisionAnalysisJSONValue3(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones.",
+				typed[key], "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For 4-layer System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example.",
 			); err != nil {
 				return err
 			}
@@ -51344,7 +51439,7 @@ func validateChangeBuildJSONValue13(path string, value any, description string) 
 	for _, key := range keys {
 		switch key {
 		case "answers":
-			if err := validateChangeBuildJSONValue15(
+			if err := validateChangeBuildJSONValue16(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Confirmed answers saved when this build started; later revisions do not replace them.",
 			); err != nil {
@@ -51365,14 +51460,14 @@ func validateChangeBuildJSONValue13(path string, value any, description string) 
 				return err
 			}
 		case "coverage_statements":
-			if err := validateChangeBuildJSONValue17(
+			if err := validateChangeBuildJSONValue18(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The accepted report's writer statements; empty before acceptance or when none were stated. Highbay did not judge them.",
 			); err != nil {
 				return err
 			}
 		case "examples":
-			if err := validateChangeBuildJSONValue21(
+			if err := validateChangeBuildJSONValue22(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Examples saved when this build started; later revisions do not replace them.",
 			); err != nil {
@@ -51407,7 +51502,7 @@ func validateChangeBuildJSONValue13(path string, value any, description string) 
 				return err
 			}
 		case "slices":
-			if err := validateChangeBuildJSONValue6(
+			if err := validateChangeBuildJSONValue7(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Per-service Builder slice states for multi-service builds; empty for Tester-only flow/example builds.",
 			); err != nil {
@@ -51421,14 +51516,14 @@ func validateChangeBuildJSONValue13(path string, value any, description string) 
 				return err
 			}
 		case "taking":
-			if err := validateChangeBuildJSONValue7(
+			if err := validateChangeBuildJSONValue8(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Whether the user has taken this build: building until a verification of it passes; passed with the commits to merge; merged once the branch checked out in the project folder holds the commits of one passed run, the builder's and, for written tests, the tests'; dropped once the user dropped it. A project has one open build, and another change is built only once it is merged or dropped.",
 			); err != nil {
 				return err
 			}
 		case "test_writer":
-			if err := validateChangeBuildJSONValue8(
+			if err := validateChangeBuildJSONValue9(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The test writer's assignment.",
 			); err != nil {
@@ -51455,8 +51550,8 @@ func validateChangeBuildJSONValue13(path string, value any, description string) 
 	return nil
 }
 
-// validateChangeBuildJSONValue15 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue15(path string, value any, description string) error {
+// validateChangeBuildJSONValue16 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue16(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -51469,7 +51564,7 @@ func validateChangeBuildJSONValue15(path string, value any, description string) 
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateChangeBuildJSONValue16(
+		if err := validateChangeBuildJSONValue17(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -51479,8 +51574,8 @@ func validateChangeBuildJSONValue15(path string, value any, description string) 
 	return nil
 }
 
-// validateChangeBuildJSONValue16 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue16(path string, value any, description string) error {
+// validateChangeBuildJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue17(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -51531,8 +51626,8 @@ func validateChangeBuildJSONValue16(path string, value any, description string) 
 	return nil
 }
 
-// validateChangeBuildJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue17(path string, value any, description string) error {
+// validateChangeBuildJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue18(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -51545,7 +51640,7 @@ func validateChangeBuildJSONValue17(path string, value any, description string) 
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateChangeBuildJSONValue18(
+		if err := validateChangeBuildJSONValue19(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -51555,8 +51650,8 @@ func validateChangeBuildJSONValue17(path string, value any, description string) 
 	return nil
 }
 
-// validateChangeBuildJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue18(path string, value any, description string) error {
+// validateChangeBuildJSONValue19 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue19(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -51576,9 +51671,9 @@ func validateChangeBuildJSONValue18(path string, value any, description string) 
 	for _, key := range keys {
 		switch key {
 		case "example_ids":
-			if err := validateChangeBuildJSONValue19(
+			if err := validateChangeBuildJSONValue20(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Example IDs from the assignment's examples[].id; empty when this statement names only answers.",
+				typed[key], "Example IDs from the assignment's examples[].id or from the matching scenario's required_tests[].example_ids; empty when this statement names only answers.",
 			); err != nil {
 				return err
 			}
@@ -51590,7 +51685,7 @@ func validateChangeBuildJSONValue18(path string, value any, description string) 
 				return err
 			}
 		case "question_ids":
-			if err := validateChangeBuildJSONValue20(
+			if err := validateChangeBuildJSONValue21(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Question IDs from the assignment's answers[].id; empty when this statement names only examples.",
 			); err != nil {
@@ -51610,30 +51705,6 @@ func validateChangeBuildJSONValue18(path string, value any, description string) 
 				"question_ids",
 				"scenario",
 			})
-		}
-	}
-	return nil
-}
-
-// validateChangeBuildJSONValue19 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue19(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateAgentPolicyItemJSONValue2(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
 		}
 	}
 	return nil
@@ -51665,6 +51736,30 @@ func validateChangeBuildJSONValue20(path string, value any, description string) 
 
 // validateChangeBuildJSONValue21 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateChangeBuildJSONValue21(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAgentPolicyItemJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateChangeBuildJSONValue22 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue22(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -51802,6 +51897,13 @@ func validateChangeBuildJSONValue5(path string, value any, description string) e
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "example_ids":
+			if err := validateChangeBuildJSONValue6(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.",
+			); err != nil {
+				return err
+			}
 		case "flow_key":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -51832,6 +51934,7 @@ func validateChangeBuildJSONValue5(path string, value any, description string) e
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"example_ids",
 				"flow_key",
 				"hook",
 				"scenario",
@@ -51844,6 +51947,30 @@ func validateChangeBuildJSONValue5(path string, value any, description string) e
 
 // validateChangeBuildJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateChangeBuildJSONValue6(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAgentPolicyItemJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateChangeBuildJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue7(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -51869,8 +51996,8 @@ func validateChangeBuildJSONValue6(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeBuildJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue7(path string, value any, description string) error {
+// validateChangeBuildJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue8(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -51906,8 +52033,8 @@ func validateChangeBuildJSONValue7(path string, value any, description string) e
 	}
 }
 
-// validateChangeBuildJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue8(path string, value any, description string) error {
+// validateChangeBuildJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue9(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -51941,7 +52068,7 @@ func validateChangeBuildJSONValue8(path string, value any, description string) e
 				return err
 			}
 		case "tests":
-			if err := validateChangeBuildJSONValue9(
+			if err := validateChangeBuildJSONValue10(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The tests' state: not_used when the project has stored verification settings; otherwise assigned, reported, needs_changes with the number of Highbay's findings, accepted with the commit Highbay recorded, or could_not_run with the reason and the user's step. Each verdict carries the time Highbay reached it.",
 			); err != nil {
@@ -51958,8 +52085,8 @@ func validateChangeBuildJSONValue8(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeBuildJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue9(path string, value any, description string) error {
+// validateChangeBuildJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue10(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -51985,45 +52112,18 @@ func validateChangeBuildJSONValue9(path string, value any, description string) e
 	case "not_used":
 		return validateBuilderAssignmentJSONValue4(path, branch, "")
 	case "assigned":
-		return validateChangeBuildJSONValue10(path, branch, "")
-	case "reported":
 		return validateChangeBuildJSONValue11(path, branch, "")
-	case "needs_changes":
+	case "reported":
 		return validateChangeBuildJSONValue12(path, branch, "")
+	case "needs_changes":
+		return validateChangeBuildJSONValue14(path, branch, "")
 	case "accepted":
 		return validateBuilderAssignmentJSONValue6(path, branch, "")
 	case "could_not_run":
-		return validateChangeBuildJSONValue14(path, branch, "")
+		return validateChangeBuildJSONValue15(path, branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
-}
-
-// validateChangeBuildJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue10(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		default:
-			return unknownJSONFieldError(path, key, []string{})
-		}
-	}
-	return nil
 }
 
 // validateChangeBuildJSONValue11 checks one value whose JSON shape is fixed by the generated Goa type.
@@ -52073,6 +52173,33 @@ func validateChangeBuildJSONValue12(path string, value any, description string) 
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateChangeBuildJSONValue14 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue14(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
 		case "checked_at":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -52097,8 +52224,8 @@ func validateChangeBuildJSONValue12(path string, value any, description string) 
 	return nil
 }
 
-// validateChangeBuildJSONValue14 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue14(path string, value any, description string) error {
+// validateChangeBuildJSONValue15 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue15(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -54168,7 +54295,7 @@ func validateConfirmIntentPayloadJSONValue(path string, value any, description s
 		case "examples":
 			if err := validateConfirmIntentPayloadJSONValue3(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The complete confirmed example table, including examples you edited or added. Keep an existing example's id when you edit it, and give an example you add a new, unique, non-blank id; ids are saved as sent.",
+				typed[key], "The complete confirmed example table, including examples you edited or added; may be empty [] on Studio changes whose concrete examples live on evaluated Story flows. Keep an existing example's id when you edit it, and give an example you add a new, unique, non-blank id; ids are saved as sent.",
 			); err != nil {
 				return err
 			}
@@ -57575,7 +57702,7 @@ func validateRecordedRunStoryJSONValue11(path string, value any, description str
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateChangeBuildJSONValue16(
+		if err := validateChangeBuildJSONValue17(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -57599,7 +57726,7 @@ func validateRecordedRunStoryJSONValue12(path string, value any, description str
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateChangeBuildJSONValue18(
+		if err := validateChangeBuildJSONValue19(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -63378,7 +63505,7 @@ func validateTestWriterAssignmentJSONValue(path string, value any, description s
 		case "examples":
 			if err := validateTestWriterAssignmentJSONValue4(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The confirmation examples as agreed at request_revision, exactly as the user confirmed them, copied when this build started. The tests must hold the service to each expected outcome.",
+				typed[key], "The confirmation examples as agreed at request_revision, exactly as the user confirmed them, copied when this build started; may be empty on Studio builds whose concrete examples live on Story flows (see required_tests[].example_ids). The tests must hold the service to each expected outcome.",
 			); err != nil {
 				return err
 			}
@@ -63404,7 +63531,7 @@ func validateTestWriterAssignmentJSONValue(path string, value any, description s
 				return err
 			}
 		case "progress":
-			if err := validateChangeBuildJSONValue8(
+			if err := validateChangeBuildJSONValue9(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Where this assignment stands.",
 			); err != nil {
@@ -63476,7 +63603,7 @@ func validateTestWriterAssignmentJSONValue2(path string, value any, description 
 		if item == nil {
 			continue
 		}
-		if err := validateChangeBuildJSONValue16(
+		if err := validateChangeBuildJSONValue17(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -63500,7 +63627,7 @@ func validateTestWriterAssignmentJSONValue3(path string, value any, description 
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateChangeBuildJSONValue18(
+		if err := validateChangeBuildJSONValue19(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -63674,7 +63801,7 @@ func validateTestWriterAssignmentItemJSONValue(path string, value any, descripti
 				return err
 			}
 		case "progress":
-			if err := validateChangeBuildJSONValue8(
+			if err := validateChangeBuildJSONValue9(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Where this assignment stands.",
 			); err != nil {
@@ -66794,6 +66921,13 @@ func checkChangeBuildRequiredTestValue(in *RequiredTest, field string, active ma
 		}
 		if !utf8.ValidString(string(in.Hook)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "hook", false))
+		}
+		for index1, item1 := range in.ExampleIds {
+			_ = index1
+			_ = item1
+			if !utf8.ValidString(string(item1)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "example_ids", false), strconv.Itoa(index1), true))
+			}
 		}
 	}
 	return nil

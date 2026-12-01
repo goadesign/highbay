@@ -967,7 +967,7 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	)
 	defer span.End()
 
-	ambiguities, examples, preserved, err := proposedCardContent(p.ChangeID, p.Analysis)
+	ambiguities, examples, preserved, err := proposedCardContent(p.ChangeID, p.Analysis, snapshot.systemEval != nil)
 	if err != nil {
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1RejectedAnalysisSummary(false)))
 		return nil, genhighbay.MakeUnprocessable(fmt.Errorf("invalid analysis: %w", err))

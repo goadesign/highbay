@@ -17,7 +17,7 @@ func saveProposedCardFixture(
 	t *testing.T, cp *ControlPlane, owner, changeID, prompt string, analysis *genhighbay.CP1Analysis,
 ) *genhighbay.ChangeCardResult {
 	t.Helper()
-	ambiguities, examples, preserved, err := proposedCardContent(changeID, analysis)
+	ambiguities, examples, preserved, err := proposedCardContent(changeID, analysis, false)
 	require.NoError(t, err)
 	card := &genhighbay.ChangeCardResult{
 		ChangeID: changeID, Status: StatusNeedsConfirmation, Prompt: prompt,

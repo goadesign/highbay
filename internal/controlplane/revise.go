@@ -115,7 +115,7 @@ func (c *ControlPlane) ReviseChange(
 	// are the ones the caller's request_revision names; Phase 3 saves only
 	// while that is still the latest revision, so they are still its examples
 	// and questions then.
-	ambiguities, examples, preserved, err := revisedCardContent(p.ChangeID, latest.card, p.Analysis)
+	ambiguities, examples, preserved, err := revisedCardContent(p.ChangeID, latest.card, p.Analysis, snapshot.systemEval != nil)
 	if err != nil {
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1RejectedAnalysisSummary(true)))
 		return nil, genhighbay.MakeUnprocessable(fmt.Errorf("invalid analysis: %w", err))

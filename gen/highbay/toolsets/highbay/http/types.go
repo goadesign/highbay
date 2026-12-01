@@ -173,8 +173,9 @@ type (
 		// revision that implements it.
 		Answers map[string]string `json:"answers"`
 		// The complete confirmed example table, including examples you edited or
-		// added. Keep an existing example's id when you edit it, and give an example
-		// you add a new, unique, non-blank id; ids are saved as sent.
+		// added; may be empty [] on Studio changes whose concrete examples live on
+		// evaluated Story flows. Keep an existing example's id when you edit it, and
+		// give an example you add a new, unique, non-blank id; ids are saved as sent.
 		Examples []*ExampleItemTransport `json:"examples"`
 		// When true, Agree without review waives an unstarted or still-running Skeptic
 		// pass and records skeptic_status as waived_while_running; already-landed
@@ -793,8 +794,10 @@ type (
 		// every answer.
 		Answers []*ConfirmedAnswerTransport `json:"answers"`
 		// The confirmation examples as agreed at request_revision, exactly as the user
-		// confirmed them, copied when this build started. The tests must hold the
-		// service to each expected outcome.
+		// confirmed them, copied when this build started; may be empty on Studio
+		// builds whose concrete examples live on Story flows (see
+		// required_tests[].example_ids). The tests must hold the service to each
+		// expected outcome.
 		Examples []*ExampleItemTransport `json:"examples"`
 		// The existing behaviors the change as agreed at request_revision keeps,
 		// copied when this build started; empty when it names none. The tests must
@@ -1990,7 +1993,9 @@ type (
 		Ambiguities []*CP1AnalysisAmbiguityTransport `json:"ambiguities"`
 		// Concrete acceptance examples in plain domain terms, never placeholder text,
 		// unstated capabilities, or leftovers of Highbay's worked example; each
-		// becomes a check the change must pass.
+		// becomes a check the change must pass. For 4-layer System Studio proposals
+		// whose concrete examples live on evaluated Story Flows, pass an empty list
+		// ([]). Non-Studio proposals require at least one example.
 		Examples []*CP1AnalysisExampleTransport `json:"examples"`
 		// Existing user-facing behaviors of an established product that this change
 		// must keep, each stated in plain domain terms; send an empty list ([]) on a
@@ -2042,7 +2047,10 @@ type (
 		// open.
 		Ambiguities []*CP1AnalysisAmbiguityTransport `json:"ambiguities"`
 		// Concrete acceptance examples in plain domain terms. Give prior_id for each
-		// current example you keep or edit; omit it for new ones.
+		// current example you keep or edit; omit it for new ones. For 4-layer System
+		// Studio revisions whose concrete examples live on evaluated Story Flows, pass
+		// an empty list ([]) (accounting for any retired prior card examples in
+		// removed_example_ids). Non-Studio revisions require at least one example.
 		Examples []*CP1RevisionAnalysisExampleTransport `json:"examples"`
 		// IDs of the current card's examples this revision drops. Every current
 		// example ID appears exactly once, either as an examples[].prior_id or here;
@@ -2381,6 +2389,9 @@ type (
 		Scenario *string `json:"scenario"`
 		// Hook method the test writer implements for the scenario.
 		Hook *string `json:"hook"`
+		// Concrete Example IDs declared on this finished flow in the agreed Story;
+		// omitted when the flow declares no flow-level examples.
+		ExampleIds []*string `json:"example_ids,omitempty"`
 	}
 	// RunApprovalAvailableTransport is the internal JSON transport type for RunApprovalAvailableTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3010,8 +3021,9 @@ type (
 		// Question IDs from the assignment's answers[].id; empty when this statement
 		// names only examples.
 		QuestionIds []*TestCoverageReferenceTransport `json:"question_ids"`
-		// Example IDs from the assignment's examples[].id; empty when this statement
-		// names only answers.
+		// Example IDs from the assignment's examples[].id or from the matching
+		// scenario's required_tests[].example_ids; empty when this statement names
+		// only answers.
 		ExampleIds []*TestCoverageReferenceTransport `json:"example_ids"`
 		// Interaction or assertion the writer says exercises these requirements.
 		Explanation *string `json:"explanation"`

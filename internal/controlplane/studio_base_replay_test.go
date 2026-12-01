@@ -121,6 +121,9 @@ func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
 			ref := "refs/heads/" + testwriter.SliceBranch(saved.Number, "one")
 			productionBuildGit(t, repo, "update-ref", ref, tip)
 			saved.Base = base
+			saved.Answers = []*genhighbay.ConfirmedAnswer{}
+			saved.Examples = []*genhighbay.ExampleItem{}
+			saved.PreservedBehaviors = []string{}
 			saved.StudioBuild = true
 			saved.AttemptID = "replay"
 			saved.BaseCommits = map[int]string{0: base}

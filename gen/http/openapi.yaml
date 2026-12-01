@@ -5877,7 +5877,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/CP1AnalysisExample'
-                description: Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass.
+                description: Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass. For 4-layer System Studio proposals whose concrete examples live on evaluated Story Flows, pass an empty list ([]). Non-Studio proposals require at least one example.
                 example:
                     - expected_outcome: "\U0008C8CE"
                       input_summary: "\U00047F85"
@@ -5891,7 +5891,10 @@ definitions:
                       input_summary: "\U00047F85"
                       scenario: "\U000C4FBB"
                       verification_kind: model_judged
-                minItems: 1
+                    - expected_outcome: "\U0008C8CE"
+                      input_summary: "\U00047F85"
+                      scenario: "\U000C4FBB"
+                      verification_kind: model_judged
             preserved_behaviors:
                 type: array
                 items:
@@ -5941,6 +5944,10 @@ definitions:
                     - "\U0005EFB0"
                   question: "\U000DCEB9"
             examples:
+                - expected_outcome: "\U0008C8CE"
+                  input_summary: "\U00047F85"
+                  scenario: "\U000C4FBB"
+                  verification_kind: model_judged
                 - expected_outcome: "\U0008C8CE"
                   input_summary: "\U00047F85"
                   scenario: "\U000C4FBB"
@@ -6073,7 +6080,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/CP1RevisionAnalysisExample'
-                description: Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones.
+                description: Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For 4-layer System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example.
                 example:
                     - expected_outcome: "\U00010DD9"
                       input_summary: "\U00090C97"
@@ -6085,7 +6092,11 @@ definitions:
                       prior_id: p
                       scenario: "\U0007CC86"
                       verification_kind: model_judged
-                minItems: 1
+                    - expected_outcome: "\U00010DD9"
+                      input_summary: "\U00090C97"
+                      prior_id: p
+                      scenario: "\U0007CC86"
+                      verification_kind: model_judged
             preserved_behaviors:
                 type: array
                 items:
@@ -6130,6 +6141,11 @@ definitions:
                     - "\U0005EFB0"
                   question: "\U000DCEB9"
             examples:
+                - expected_outcome: "\U00010DD9"
+                  input_summary: "\U00090C97"
+                  prior_id: p
+                  scenario: "\U0007CC86"
+                  verification_kind: model_judged
                 - expected_outcome: "\U00010DD9"
                   input_summary: "\U00090C97"
                   prior_id: p
@@ -6321,15 +6337,27 @@ definitions:
                                 $ref: '#/definitions/RequiredTest'
                             description: Tests required by this build's saved Story, in declaration order; unfinished flows require none. Empty when no finished flow requires a test.
                             example:
-                                - flow_key: Nisi ea placeat sit sunt alias.
+                                - example_ids:
+                                    - k8o
+                                    - up
+                                    - c3g
+                                  flow_key: Nisi ea placeat sit sunt alias.
                                   hook: A delectus.
                                   scenario: Libero rerum ea tempora impedit repudiandae.
                                   story: Nihil distinctio nesciunt et vel qui odit.
-                                - flow_key: Nisi ea placeat sit sunt alias.
+                                - example_ids:
+                                    - k8o
+                                    - up
+                                    - c3g
+                                  flow_key: Nisi ea placeat sit sunt alias.
                                   hook: A delectus.
                                   scenario: Libero rerum ea tempora impedit repudiandae.
                                   story: Nihil distinctio nesciunt et vel qui odit.
-                                - flow_key: Nisi ea placeat sit sunt alias.
+                                - example_ids:
+                                    - k8o
+                                    - up
+                                    - c3g
+                                  flow_key: Nisi ea placeat sit sunt alias.
                                   hook: A delectus.
                                   scenario: Libero rerum ea tempora impedit repudiandae.
                                   story: Nihil distinctio nesciunt et vel qui odit.
@@ -10204,7 +10232,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/ExampleItem'
-                description: The complete confirmed example table, including examples you edited or added. Keep an existing example's id when you edit it, and give an example you add a new, unique, non-blank id; ids are saved as sent.
+                description: The complete confirmed example table, including examples you edited or added; may be empty [] on Studio changes whose concrete examples live on evaluated Story flows. Keep an existing example's id when you edit it, and give an example you add a new, unique, non-blank id; ids are saved as sent.
                 example:
                     - expected_outcome: Excepturi at deleniti quia.
                       id: Facilis minima.
@@ -21976,15 +22004,27 @@ definitions:
                 request_revision: Nobis suscipit.
                 required_test_count: 8029322555726661050
                 required_tests:
-                    - flow_key: Nisi ea placeat sit sunt alias.
+                    - example_ids:
+                        - k8o
+                        - up
+                        - c3g
+                      flow_key: Nisi ea placeat sit sunt alias.
                       hook: A delectus.
                       scenario: Libero rerum ea tempora impedit repudiandae.
                       story: Nihil distinctio nesciunt et vel qui odit.
-                    - flow_key: Nisi ea placeat sit sunt alias.
+                    - example_ids:
+                        - k8o
+                        - up
+                        - c3g
+                      flow_key: Nisi ea placeat sit sunt alias.
                       hook: A delectus.
                       scenario: Libero rerum ea tempora impedit repudiandae.
                       story: Nihil distinctio nesciunt et vel qui odit.
-                    - flow_key: Nisi ea placeat sit sunt alias.
+                    - example_ids:
+                        - k8o
+                        - up
+                        - c3g
+                      flow_key: Nisi ea placeat sit sunt alias.
                       hook: A delectus.
                       scenario: Libero rerum ea tempora impedit repudiandae.
                       story: Nihil distinctio nesciunt et vel qui odit.
@@ -23661,6 +23701,10 @@ definitions:
                         - "\U0005EFB0"
                       question: "\U000DCEB9"
                 examples:
+                    - expected_outcome: "\U0008C8CE"
+                      input_summary: "\U00047F85"
+                      scenario: "\U000C4FBB"
+                      verification_kind: model_judged
                     - expected_outcome: "\U0008C8CE"
                       input_summary: "\U00047F85"
                       scenario: "\U000C4FBB"
@@ -27000,6 +27044,17 @@ definitions:
         title: RequiredTest
         type: object
         properties:
+            example_ids:
+                type: array
+                items:
+                    type: string
+                    example: k8o
+                    minLength: 1
+                description: Concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.
+                example:
+                    - k8o
+                    - up
+                    - c3g
             flow_key:
                 type: string
                 description: Key of the finished flow.
@@ -27016,8 +27071,12 @@ definitions:
                 type: string
                 description: Name of the Story the flow belongs to.
                 example: Nihil distinctio nesciunt et vel qui odit.
-        description: 'One test the agreed Story requires: the evaluation scenario Highbay generates for one finished flow and the hook method the test writer implements for it.'
+        description: 'One test the agreed Story requires: the evaluation scenario Highbay generates for one finished flow, the hook method the test writer implements for it, and any concrete Example IDs declared on that flow.'
         example:
+            example_ids:
+                - k8o
+                - up
+                - c3g
             flow_key: Nisi ea placeat sit sunt alias.
             hook: A delectus.
             scenario: Libero rerum ea tempora impedit repudiandae.
@@ -27106,6 +27165,11 @@ definitions:
                         - "\U0005EFB0"
                       question: "\U000DCEB9"
                 examples:
+                    - expected_outcome: "\U00010DD9"
+                      input_summary: "\U00090C97"
+                      prior_id: p
+                      scenario: "\U0007CC86"
+                      verification_kind: model_judged
                     - expected_outcome: "\U00010DD9"
                       input_summary: "\U00090C97"
                       prior_id: p
@@ -27663,15 +27727,27 @@ definitions:
                 request_revision: Nobis suscipit.
                 required_test_count: 8029322555726661050
                 required_tests:
-                    - flow_key: Nisi ea placeat sit sunt alias.
+                    - example_ids:
+                        - k8o
+                        - up
+                        - c3g
+                      flow_key: Nisi ea placeat sit sunt alias.
                       hook: A delectus.
                       scenario: Libero rerum ea tempora impedit repudiandae.
                       story: Nihil distinctio nesciunt et vel qui odit.
-                    - flow_key: Nisi ea placeat sit sunt alias.
+                    - example_ids:
+                        - k8o
+                        - up
+                        - c3g
+                      flow_key: Nisi ea placeat sit sunt alias.
                       hook: A delectus.
                       scenario: Libero rerum ea tempora impedit repudiandae.
                       story: Nihil distinctio nesciunt et vel qui odit.
-                    - flow_key: Nisi ea placeat sit sunt alias.
+                    - example_ids:
+                        - k8o
+                        - up
+                        - c3g
+                      flow_key: Nisi ea placeat sit sunt alias.
                       hook: A delectus.
                       scenario: Libero rerum ea tempora impedit repudiandae.
                       story: Nihil distinctio nesciunt et vel qui odit.
@@ -27870,15 +27946,27 @@ definitions:
                     $ref: '#/definitions/RequiredTest'
                 description: Tests required by this build's saved Story, in declaration order; unfinished flows require none. Empty when no finished flow requires a test.
                 example:
-                    - flow_key: Nisi ea placeat sit sunt alias.
+                    - example_ids:
+                        - k8o
+                        - up
+                        - c3g
+                      flow_key: Nisi ea placeat sit sunt alias.
                       hook: A delectus.
                       scenario: Libero rerum ea tempora impedit repudiandae.
                       story: Nihil distinctio nesciunt et vel qui odit.
-                    - flow_key: Nisi ea placeat sit sunt alias.
+                    - example_ids:
+                        - k8o
+                        - up
+                        - c3g
+                      flow_key: Nisi ea placeat sit sunt alias.
                       hook: A delectus.
                       scenario: Libero rerum ea tempora impedit repudiandae.
                       story: Nihil distinctio nesciunt et vel qui odit.
-                    - flow_key: Nisi ea placeat sit sunt alias.
+                    - example_ids:
+                        - k8o
+                        - up
+                        - c3g
+                      flow_key: Nisi ea placeat sit sunt alias.
                       hook: A delectus.
                       scenario: Libero rerum ea tempora impedit repudiandae.
                       story: Nihil distinctio nesciunt et vel qui odit.
@@ -28107,15 +28195,27 @@ definitions:
             request_revision: Nobis suscipit.
             required_test_count: 8029322555726661050
             required_tests:
-                - flow_key: Nisi ea placeat sit sunt alias.
+                - example_ids:
+                    - k8o
+                    - up
+                    - c3g
+                  flow_key: Nisi ea placeat sit sunt alias.
                   hook: A delectus.
                   scenario: Libero rerum ea tempora impedit repudiandae.
                   story: Nihil distinctio nesciunt et vel qui odit.
-                - flow_key: Nisi ea placeat sit sunt alias.
+                - example_ids:
+                    - k8o
+                    - up
+                    - c3g
+                  flow_key: Nisi ea placeat sit sunt alias.
                   hook: A delectus.
                   scenario: Libero rerum ea tempora impedit repudiandae.
                   story: Nihil distinctio nesciunt et vel qui odit.
-                - flow_key: Nisi ea placeat sit sunt alias.
+                - example_ids:
+                    - k8o
+                    - up
+                    - c3g
+                  flow_key: Nisi ea placeat sit sunt alias.
                   hook: A delectus.
                   scenario: Libero rerum ea tempora impedit repudiandae.
                   story: Nihil distinctio nesciunt et vel qui odit.
@@ -37236,7 +37336,7 @@ definitions:
                     type: string
                     example: s
                     minLength: 1
-                description: Example IDs from the assignment's examples[].id; empty when this statement names only answers.
+                description: Example IDs from the assignment's examples[].id or from the matching scenario's required_tests[].example_ids; empty when this statement names only answers.
                 example:
                     - s
                     - s
@@ -37408,7 +37508,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/ExampleItem'
-                description: The confirmation examples as agreed at request_revision, exactly as the user confirmed them, copied when this build started. The tests must hold the service to each expected outcome.
+                description: The confirmation examples as agreed at request_revision, exactly as the user confirmed them, copied when this build started; may be empty on Studio builds whose concrete examples live on Story flows (see required_tests[].example_ids). The tests must hold the service to each expected outcome.
                 example:
                     - expected_outcome: Excepturi at deleniti quia.
                       id: Facilis minima.
@@ -37466,11 +37566,19 @@ definitions:
                     $ref: '#/definitions/RequiredTest'
                 description: One test per finished flow of stories, in declaration order; unfinished flows require none.
                 example:
-                    - flow_key: Nisi ea placeat sit sunt alias.
+                    - example_ids:
+                        - k8o
+                        - up
+                        - c3g
+                      flow_key: Nisi ea placeat sit sunt alias.
                       hook: A delectus.
                       scenario: Libero rerum ea tempora impedit repudiandae.
                       story: Nihil distinctio nesciunt et vel qui odit.
-                    - flow_key: Nisi ea placeat sit sunt alias.
+                    - example_ids:
+                        - k8o
+                        - up
+                        - c3g
+                      flow_key: Nisi ea placeat sit sunt alias.
                       hook: A delectus.
                       scenario: Libero rerum ea tempora impedit repudiandae.
                       story: Nihil distinctio nesciunt et vel qui odit.
@@ -38688,11 +38796,19 @@ definitions:
                     state: accepted
             request_revision: Aut quis voluptas.
             required_tests:
-                - flow_key: Nisi ea placeat sit sunt alias.
+                - example_ids:
+                    - k8o
+                    - up
+                    - c3g
+                  flow_key: Nisi ea placeat sit sunt alias.
                   hook: A delectus.
                   scenario: Libero rerum ea tempora impedit repudiandae.
                   story: Nihil distinctio nesciunt et vel qui odit.
-                - flow_key: Nisi ea placeat sit sunt alias.
+                - example_ids:
+                    - k8o
+                    - up
+                    - c3g
+                  flow_key: Nisi ea placeat sit sunt alias.
                   hook: A delectus.
                   scenario: Libero rerum ea tempora impedit repudiandae.
                   story: Nihil distinctio nesciunt et vel qui odit.
@@ -41199,15 +41315,27 @@ definitions:
                             description: The owner's exact required-test mapping for written tests, or the explicit absence of such a mapping for an operator evaluator.
                             example:
                                 required_tests:
-                                    - flow_key: Nisi ea placeat sit sunt alias.
+                                    - example_ids:
+                                        - k8o
+                                        - up
+                                        - c3g
+                                      flow_key: Nisi ea placeat sit sunt alias.
                                       hook: A delectus.
                                       scenario: Libero rerum ea tempora impedit repudiandae.
                                       story: Nihil distinctio nesciunt et vel qui odit.
-                                    - flow_key: Nisi ea placeat sit sunt alias.
+                                    - example_ids:
+                                        - k8o
+                                        - up
+                                        - c3g
+                                      flow_key: Nisi ea placeat sit sunt alias.
                                       hook: A delectus.
                                       scenario: Libero rerum ea tempora impedit repudiandae.
                                       story: Nihil distinctio nesciunt et vel qui odit.
-                                    - flow_key: Nisi ea placeat sit sunt alias.
+                                    - example_ids:
+                                        - k8o
+                                        - up
+                                        - c3g
+                                      flow_key: Nisi ea placeat sit sunt alias.
                                       hook: A delectus.
                                       scenario: Libero rerum ea tempora impedit repudiandae.
                                       story: Nihil distinctio nesciunt et vel qui odit.
@@ -41221,15 +41349,27 @@ definitions:
                                             $ref: '#/definitions/RequiredTest'
                                         description: One test per finished flow, in declaration order.
                                         example:
-                                            - flow_key: Nisi ea placeat sit sunt alias.
+                                            - example_ids:
+                                                - k8o
+                                                - up
+                                                - c3g
+                                              flow_key: Nisi ea placeat sit sunt alias.
                                               hook: A delectus.
                                               scenario: Libero rerum ea tempora impedit repudiandae.
                                               story: Nihil distinctio nesciunt et vel qui odit.
-                                            - flow_key: Nisi ea placeat sit sunt alias.
+                                            - example_ids:
+                                                - k8o
+                                                - up
+                                                - c3g
+                                              flow_key: Nisi ea placeat sit sunt alias.
                                               hook: A delectus.
                                               scenario: Libero rerum ea tempora impedit repudiandae.
                                               story: Nihil distinctio nesciunt et vel qui odit.
-                                            - flow_key: Nisi ea placeat sit sunt alias.
+                                            - example_ids:
+                                                - k8o
+                                                - up
+                                                - c3g
+                                              flow_key: Nisi ea placeat sit sunt alias.
                                               hook: A delectus.
                                               scenario: Libero rerum ea tempora impedit repudiandae.
                                               story: Nihil distinctio nesciunt et vel qui odit.
