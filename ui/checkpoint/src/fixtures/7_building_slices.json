@@ -165,6 +165,8 @@
     ],
     "baseline_layout_dirty": false,
     "change_id": "chg-incidents",
+    "changes": [],
+    "compared_with": "none",
     "decision_answers": [
       {
         "answer": "Always require on-call confirmation before rollback",
@@ -230,6 +232,108 @@
       },
       "refs": [
         {
+          "file": "docs/design/commander.md",
+          "kind": "service",
+          "line": 3,
+          "target": "commander"
+        },
+        {
+          "file": "docs/design/commander.md",
+          "kind": "method",
+          "line": 5,
+          "target": "commander.triage_incident"
+        },
+        {
+          "file": "docs/design/commander.md",
+          "kind": "method",
+          "line": 5,
+          "target": "correlator.get_correlation"
+        },
+        {
+          "file": "docs/design/commander.md",
+          "kind": "client",
+          "line": 5,
+          "target": "commander.correlator"
+        },
+        {
+          "file": "docs/design/commander.md",
+          "kind": "method",
+          "line": 5,
+          "target": "intake.read_error_spans"
+        },
+        {
+          "file": "docs/design/commander.md",
+          "kind": "client",
+          "line": 5,
+          "target": "commander.intake"
+        },
+        {
+          "file": "docs/design/commander.md",
+          "kind": "method",
+          "line": 6,
+          "target": "commander.confirm_mitigation"
+        },
+        {
+          "file": "docs/design/commander.md",
+          "kind": "client",
+          "line": 6,
+          "target": "commander.deploy_controller"
+        },
+        {
+          "file": "docs/design/commander.md",
+          "kind": "event",
+          "line": 6,
+          "target": "incident_events.mitigation.completed"
+        },
+        {
+          "file": "docs/design/correlator.md",
+          "kind": "service",
+          "line": 3,
+          "target": "correlator"
+        },
+        {
+          "file": "docs/design/correlator.md",
+          "kind": "event",
+          "line": 5,
+          "target": "incident_events.incident.opened"
+        },
+        {
+          "file": "docs/design/correlator.md",
+          "kind": "event",
+          "line": 6,
+          "target": "incident_events.incident.correlated"
+        },
+        {
+          "file": "docs/design/correlator.md",
+          "kind": "method",
+          "line": 6,
+          "target": "correlator.get_correlation"
+        },
+        {
+          "file": "docs/design/decisions/rollback_gate.md",
+          "kind": "flow",
+          "line": 3,
+          "target": "auto_triage_and_rollback"
+        },
+        {
+          "file": "docs/design/decisions/rollback_gate.md",
+          "kind": "service",
+          "line": 3,
+          "target": "commander"
+        },
+        {
+          "file": "docs/design/decisions/rollback_gate.md",
+          "kind": "method",
+          "line": 3,
+          "target": "commander.confirm_mitigation"
+        },
+        {
+          "file": "docs/design/decisions/rollback_gate.md",
+          "kind": "client",
+          "line": 3,
+          "target": "commander.deploy_controller"
+        },
+        {
           "file": "docs/design/index.md",
           "kind": "service",
           "line": 5,
@@ -243,6 +347,18 @@
         },
         {
           "file": "docs/design/index.md",
+          "kind": "method",
+          "line": 5,
+          "target": "intake.stream_timeline"
+        },
+        {
+          "file": "docs/design/index.md",
+          "kind": "method",
+          "line": 5,
+          "target": "intake.read_error_spans"
+        },
+        {
+          "file": "docs/design/index.md",
           "kind": "service",
           "line": 6,
           "target": "correlator"
@@ -252,6 +368,12 @@
           "kind": "event",
           "line": 6,
           "target": "incident_events.incident.opened"
+        },
+        {
+          "file": "docs/design/index.md",
+          "kind": "method",
+          "line": 6,
+          "target": "correlator.get_correlation"
         },
         {
           "file": "docs/design/index.md",
@@ -270,6 +392,54 @@
           "kind": "client",
           "line": 7,
           "target": "commander.correlator"
+        },
+        {
+          "file": "docs/design/index.md",
+          "kind": "client",
+          "line": 7,
+          "target": "commander.intake"
+        },
+        {
+          "file": "docs/design/index.md",
+          "kind": "method",
+          "line": 7,
+          "target": "commander.confirm_mitigation"
+        },
+        {
+          "file": "docs/design/intake.md",
+          "kind": "service",
+          "line": 3,
+          "target": "intake"
+        },
+        {
+          "file": "docs/design/intake.md",
+          "kind": "method",
+          "line": 5,
+          "target": "intake.ingest_alert"
+        },
+        {
+          "file": "docs/design/intake.md",
+          "kind": "event",
+          "line": 5,
+          "target": "incident_events.incident.opened"
+        },
+        {
+          "file": "docs/design/intake.md",
+          "kind": "method",
+          "line": 6,
+          "target": "intake.stream_timeline"
+        },
+        {
+          "file": "docs/design/intake.md",
+          "kind": "flow",
+          "line": 6,
+          "target": "auto_triage_and_rollback"
+        },
+        {
+          "file": "docs/design/intake.md",
+          "kind": "method",
+          "line": 7,
+          "target": "intake.read_error_spans"
         }
       ],
       "service_docs": {

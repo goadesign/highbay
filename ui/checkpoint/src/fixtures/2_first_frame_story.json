@@ -491,7 +491,9 @@
       "refs": [],
       "markdown_files": {},
       "source_files": {}
-    }
+    },
+    "compared_with": "none",
+    "changes": []
   },
   "change": {
     "change_id": "chg-incidents",

@@ -1890,6 +1890,17 @@ type GetStudioSnapshotResponseBody struct {
 	PulsePools []*StudioPulsePoolItemResponseBody `form:"pulse_pools,omitempty" json:"pulse_pools,omitempty" xml:"pulse_pools,omitempty"`
 	// Modular docs/design/ specifications and read-only Go design source tree.
 	DesignDocs *StudioDesignDocsItemResponseBody `form:"design_docs,omitempty" json:"design_docs,omitempty" xml:"design_docs,omitempty"`
+	// Comparison baseline used to compute changes: none when viewing
+	// repository_head or an initial greenfield Change Card with no prior baseline;
+	// base_commit when comparing against the Change Card's starting repository
+	// commit; confirmed_revision when comparing a waiting mid-build Proposed
+	// Revision against the agreed revision in force.
+	ComparedWith *string `form:"compared_with,omitempty" json:"compared_with,omitempty" xml:"compared_with,omitempty"`
+	// Repository commit SHA compared against when compared_with is base_commit.
+	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
+	// Added, changed, and removed items relative to compared_with (empty when
+	// compared_with is none or nothing changed).
+	Changes []*StudioChangeItemResponseBody `form:"changes,omitempty" json:"changes,omitempty" xml:"changes,omitempty"`
 }
 
 // AnswerDecisionResponseBody is the type of the "highbay" service
@@ -1945,6 +1956,17 @@ type AnswerDecisionResponseBody struct {
 	PulsePools []*StudioPulsePoolItemResponseBody `form:"pulse_pools,omitempty" json:"pulse_pools,omitempty" xml:"pulse_pools,omitempty"`
 	// Modular docs/design/ specifications and read-only Go design source tree.
 	DesignDocs *StudioDesignDocsItemResponseBody `form:"design_docs,omitempty" json:"design_docs,omitempty" xml:"design_docs,omitempty"`
+	// Comparison baseline used to compute changes: none when viewing
+	// repository_head or an initial greenfield Change Card with no prior baseline;
+	// base_commit when comparing against the Change Card's starting repository
+	// commit; confirmed_revision when comparing a waiting mid-build Proposed
+	// Revision against the agreed revision in force.
+	ComparedWith *string `form:"compared_with,omitempty" json:"compared_with,omitempty" xml:"compared_with,omitempty"`
+	// Repository commit SHA compared against when compared_with is base_commit.
+	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
+	// Added, changed, and removed items relative to compared_with (empty when
+	// compared_with is none or nothing changed).
+	Changes []*StudioChangeItemResponseBody `form:"changes,omitempty" json:"changes,omitempty" xml:"changes,omitempty"`
 }
 
 // DismissSkepticFindingResponseBody is the type of the "highbay" service
@@ -8218,6 +8240,23 @@ type StudioDesignDocRefItemResponseBody struct {
 	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
 	// Referenced target identifier.
 	Target *string `form:"target,omitempty" json:"target,omitempty" xml:"target,omitempty"`
+}
+
+// StudioChangeItemResponseBody is used to define fields on response body types.
+type StudioChangeItemResponseBody struct {
+	// Domain item category.
+	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
+	// Item key within its kind (or parent_key scope).
+	Key *string `form:"key,omitempty" json:"key,omitempty" xml:"key,omitempty"`
+	// Enclosing Flow key for step, branch, or example; Service key for method,
+	// agent, tool, or client; SoftwareSystem key for container; or Container key
+	// for component.
+	ParentKey *string `form:"parent_key,omitempty" json:"parent_key,omitempty" xml:"parent_key,omitempty"`
+	// Diff classification against the comparison baseline.
+	Change *string `form:"change,omitempty" json:"change,omitempty" xml:"change,omitempty"`
+	// Display title or summary (baseline title when change is removed, current
+	// title otherwise).
+	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
 }
 
 // CP1AnalysisRequestBody is used to define fields on request body types.
@@ -18413,6 +18452,8 @@ func NewGetStudioSnapshotResultOK(body *GetStudioSnapshotResponseBody) *highbay.
 		LayoutJSON:          *body.LayoutJSON,
 		BaselineLayoutDirty: *body.BaselineLayoutDirty,
 		SkepticStatus:       *body.SkepticStatus,
+		ComparedWith:        *body.ComparedWith,
+		BaseCommit:          body.BaseCommit,
 	}
 	v.Diagnostics = make([]*highbay.StudioDesignDiagnosticItem, len(body.Diagnostics))
 	for i, val := range body.Diagnostics {
@@ -18498,6 +18539,14 @@ func NewGetStudioSnapshotResultOK(body *GetStudioSnapshotResponseBody) *highbay.
 		v.PulsePools[i] = unmarshalStudioPulsePoolItemResponseBodyToHighbayStudioPulsePoolItem(val)
 	}
 	v.DesignDocs = unmarshalStudioDesignDocsItemResponseBodyToHighbayStudioDesignDocsItem(body.DesignDocs)
+	v.Changes = make([]*highbay.StudioChangeItem, len(body.Changes))
+	for i, val := range body.Changes {
+		if val == nil {
+			v.Changes[i] = nil
+			continue
+		}
+		v.Changes[i] = unmarshalStudioChangeItemResponseBodyToHighbayStudioChangeItem(val)
+	}
 
 	return v
 }
@@ -18562,6 +18611,8 @@ func NewAnswerDecisionStudioSnapshotResultOK(body *AnswerDecisionResponseBody) *
 		LayoutJSON:          *body.LayoutJSON,
 		BaselineLayoutDirty: *body.BaselineLayoutDirty,
 		SkepticStatus:       *body.SkepticStatus,
+		ComparedWith:        *body.ComparedWith,
+		BaseCommit:          body.BaseCommit,
 	}
 	v.Diagnostics = make([]*highbay.StudioDesignDiagnosticItem, len(body.Diagnostics))
 	for i, val := range body.Diagnostics {
@@ -18647,6 +18698,14 @@ func NewAnswerDecisionStudioSnapshotResultOK(body *AnswerDecisionResponseBody) *
 		v.PulsePools[i] = unmarshalStudioPulsePoolItemResponseBodyToHighbayStudioPulsePoolItem(val)
 	}
 	v.DesignDocs = unmarshalStudioDesignDocsItemResponseBodyToHighbayStudioDesignDocsItem(body.DesignDocs)
+	v.Changes = make([]*highbay.StudioChangeItem, len(body.Changes))
+	for i, val := range body.Changes {
+		if val == nil {
+			v.Changes[i] = nil
+			continue
+		}
+		v.Changes[i] = unmarshalStudioChangeItemResponseBodyToHighbayStudioChangeItem(val)
+	}
 
 	return v
 }
@@ -21188,6 +21247,12 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 	if body.DesignDocs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("design_docs", "body"))
 	}
+	if body.ComparedWith == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("compared_with", "body"))
+	}
+	if body.Changes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("changes", "body"))
+	}
 	if body.SubjectKind != nil {
 		if !(*body.SubjectKind == "repository_head" || *body.SubjectKind == "proposal" || *body.SubjectKind == "confirmed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.subject_kind", *body.SubjectKind, []any{"repository_head", "proposal", "confirmed"}))
@@ -21281,6 +21346,23 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 	if body.DesignDocs != nil {
 		if err2 := validateStudioDesignDocsItemResponseBody(body.DesignDocs, "body.design_docs"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ComparedWith != nil {
+		if !(*body.ComparedWith == "none" || *body.ComparedWith == "base_commit" || *body.ComparedWith == "confirmed_revision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.compared_with", *body.ComparedWith, []any{"none", "base_commit", "confirmed_revision"}))
+		}
+	}
+	if body.BaseCommit != nil {
+		if utf8.RuneCountInString(*body.BaseCommit) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.base_commit", *body.BaseCommit, utf8.RuneCountInString(*body.BaseCommit), 1, true))
+		}
+	}
+	for _, e := range body.Changes {
+		if e != nil {
+			if err2 := validateStudioChangeItemResponseBody(e, "body.changes[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return
@@ -21346,6 +21428,12 @@ func ValidateAnswerDecisionResponseBody(body *AnswerDecisionResponseBody) (err e
 	if body.DesignDocs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("design_docs", "body"))
 	}
+	if body.ComparedWith == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("compared_with", "body"))
+	}
+	if body.Changes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("changes", "body"))
+	}
 	if body.SubjectKind != nil {
 		if !(*body.SubjectKind == "repository_head" || *body.SubjectKind == "proposal" || *body.SubjectKind == "confirmed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.subject_kind", *body.SubjectKind, []any{"repository_head", "proposal", "confirmed"}))
@@ -21439,6 +21527,23 @@ func ValidateAnswerDecisionResponseBody(body *AnswerDecisionResponseBody) (err e
 	if body.DesignDocs != nil {
 		if err2 := validateStudioDesignDocsItemResponseBody(body.DesignDocs, "body.design_docs"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ComparedWith != nil {
+		if !(*body.ComparedWith == "none" || *body.ComparedWith == "base_commit" || *body.ComparedWith == "confirmed_revision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.compared_with", *body.ComparedWith, []any{"none", "base_commit", "confirmed_revision"}))
+		}
+	}
+	if body.BaseCommit != nil {
+		if utf8.RuneCountInString(*body.BaseCommit) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.base_commit", *body.BaseCommit, utf8.RuneCountInString(*body.BaseCommit), 1, true))
+		}
+	}
+	for _, e := range body.Changes {
+		if e != nil {
+			if err2 := validateStudioChangeItemResponseBody(e, "body.changes[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return
@@ -33453,6 +33558,92 @@ func validateStudioDesignDocRefItemResponseBody(body *StudioDesignDocRefItemResp
 	if body.Target != nil {
 		if utf8.RuneCountInString(*body.Target) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".target", *body.Target, utf8.RuneCountInString(*body.Target), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateStudioChangeItemResponseBody runs the validations defined on
+// StudioChangeItem
+func ValidateStudioChangeItemResponseBody(body *StudioChangeItemResponseBody) (err error) {
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if body.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if body.Change == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change", "body"))
+	}
+	if body.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if body.Kind != nil {
+		if !(*body.Kind == "person" || *body.Kind == "software_system" || *body.Kind == "container" || *body.Kind == "component" || *body.Kind == "relationship" || *body.Kind == "area" || *body.Kind == "flow" || *body.Kind == "step" || *body.Kind == "branch" || *body.Kind == "example" || *body.Kind == "service" || *body.Kind == "method" || *body.Kind == "agent" || *body.Kind == "tool" || *body.Kind == "client" || *body.Kind == "stream" || *body.Kind == "pool" || *body.Kind == "doc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"person", "software_system", "container", "component", "relationship", "area", "flow", "step", "branch", "example", "service", "method", "agent", "tool", "client", "stream", "pool", "doc"}))
+		}
+	}
+	if body.Key != nil {
+		if utf8.RuneCountInString(*body.Key) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *body.Key, utf8.RuneCountInString(*body.Key), 1, true))
+		}
+	}
+	if body.ParentKey != nil {
+		if utf8.RuneCountInString(*body.ParentKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.parent_key", *body.ParentKey, utf8.RuneCountInString(*body.ParentKey), 1, true))
+		}
+	}
+	if body.Change != nil {
+		if !(*body.Change == "added" || *body.Change == "changed" || *body.Change == "removed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.change", *body.Change, []any{"added", "changed", "removed"}))
+		}
+	}
+	if body.Title != nil {
+		if utf8.RuneCountInString(*body.Title) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *body.Title, utf8.RuneCountInString(*body.Title), 1, true))
+		}
+	}
+	return
+}
+
+// validateStudioChangeItemResponseBody checks StudioChangeItem and reports
+// errors using the path supplied by its caller
+func validateStudioChangeItemResponseBody(body *StudioChangeItemResponseBody, path string) (err error) {
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", path))
+	}
+	if body.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", path))
+	}
+	if body.Change == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change", path))
+	}
+	if body.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", path))
+	}
+	if body.Kind != nil {
+		if !(*body.Kind == "person" || *body.Kind == "software_system" || *body.Kind == "container" || *body.Kind == "component" || *body.Kind == "relationship" || *body.Kind == "area" || *body.Kind == "flow" || *body.Kind == "step" || *body.Kind == "branch" || *body.Kind == "example" || *body.Kind == "service" || *body.Kind == "method" || *body.Kind == "agent" || *body.Kind == "tool" || *body.Kind == "client" || *body.Kind == "stream" || *body.Kind == "pool" || *body.Kind == "doc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"person", "software_system", "container", "component", "relationship", "area", "flow", "step", "branch", "example", "service", "method", "agent", "tool", "client", "stream", "pool", "doc"}))
+		}
+	}
+	if body.Key != nil {
+		if utf8.RuneCountInString(*body.Key) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".key", *body.Key, utf8.RuneCountInString(*body.Key), 1, true))
+		}
+	}
+	if body.ParentKey != nil {
+		if utf8.RuneCountInString(*body.ParentKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".parent_key", *body.ParentKey, utf8.RuneCountInString(*body.ParentKey), 1, true))
+		}
+	}
+	if body.Change != nil {
+		if !(*body.Change == "added" || *body.Change == "changed" || *body.Change == "removed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".change", *body.Change, []any{"added", "changed", "removed"}))
+		}
+	}
+	if body.Title != nil {
+		if utf8.RuneCountInString(*body.Title) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".title", *body.Title, utf8.RuneCountInString(*body.Title), 1, true))
 		}
 	}
 	return

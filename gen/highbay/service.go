@@ -2936,6 +2936,24 @@ type StudioAreaItem struct {
 	OwnedState []string
 }
 
+// One added, changed, or removed element, relationship, flow, step, contract,
+// or design document relative to the snapshot's comparison baseline.
+type StudioChangeItem struct {
+	// Domain item category.
+	Kind string
+	// Item key within its kind (or parent_key scope).
+	Key string
+	// Enclosing Flow key for step, branch, or example; Service key for method,
+	// agent, tool, or client; SoftwareSystem key for container; or Container key
+	// for component.
+	ParentKey *string
+	// Diff classification against the comparison baseline.
+	Change string
+	// Display title or summary (baseline title when change is removed, current
+	// title otherwise).
+	Title string
+}
+
 // Generated isolated client wrapper package derived from a C4 Uses
 // relationship.
 type StudioClientPackageItem struct {
@@ -3324,6 +3342,17 @@ type StudioSnapshotResult struct {
 	PulsePools []*StudioPulsePoolItem
 	// Modular docs/design/ specifications and read-only Go design source tree.
 	DesignDocs *StudioDesignDocsItem
+	// Comparison baseline used to compute changes: none when viewing
+	// repository_head or an initial greenfield Change Card with no prior baseline;
+	// base_commit when comparing against the Change Card's starting repository
+	// commit; confirmed_revision when comparing a waiting mid-build Proposed
+	// Revision against the agreed revision in force.
+	ComparedWith string
+	// Repository commit SHA compared against when compared_with is base_commit.
+	BaseCommit *string
+	// Added, changed, and removed items relative to compared_with (empty when
+	// compared_with is none or nothing changed).
+	Changes []*StudioChangeItem
 }
 
 // SubmitDesignReviewPayload is the payload type of the highbay service
@@ -9876,6 +9905,68 @@ func validatejsonStudioAreaItemTransport(value *jsonStudioAreaItemTransport) (er
 	return err
 }
 
+// jsonStudioChangeItemTransport stores JSON fields until they have been validated.
+type jsonStudioChangeItemTransport struct {
+	// Domain item category.
+	Kind *string `json:"kind"`
+	// Item key within its kind (or parent_key scope).
+	Key *string `json:"key"`
+	// Enclosing Flow key for step, branch, or example; Service key for method,
+	// agent, tool, or client; SoftwareSystem key for container; or Container key
+	// for component.
+	ParentKey *string `json:"parent_key,omitempty"`
+	// Diff classification against the comparison baseline.
+	Change *string `json:"change"`
+	// Display title or summary (baseline title when change is removed, current
+	// title otherwise).
+	Title *string `json:"title"`
+}
+
+// validatejsonStudioChangeItemTransport checks decoded JSON before it becomes a service value.
+func validatejsonStudioChangeItemTransport(value *jsonStudioChangeItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if value.Change == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change", "body"))
+	}
+	if value.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if value.Kind != nil {
+		if !(*value.Kind == "person" || *value.Kind == "software_system" || *value.Kind == "container" || *value.Kind == "component" || *value.Kind == "relationship" || *value.Kind == "area" || *value.Kind == "flow" || *value.Kind == "step" || *value.Kind == "branch" || *value.Kind == "example" || *value.Kind == "service" || *value.Kind == "method" || *value.Kind == "agent" || *value.Kind == "tool" || *value.Kind == "client" || *value.Kind == "stream" || *value.Kind == "pool" || *value.Kind == "doc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"person", "software_system", "container", "component", "relationship", "area", "flow", "step", "branch", "example", "service", "method", "agent", "tool", "client", "stream", "pool", "doc"}))
+		}
+	}
+	if value.Key != nil {
+		if utf8.RuneCountInString(*value.Key) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *value.Key, utf8.RuneCountInString(*value.Key), 1, true))
+		}
+	}
+	if value.ParentKey != nil {
+		if utf8.RuneCountInString(*value.ParentKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.parent_key", *value.ParentKey, utf8.RuneCountInString(*value.ParentKey), 1, true))
+		}
+	}
+	if value.Change != nil {
+		if !(*value.Change == "added" || *value.Change == "changed" || *value.Change == "removed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.change", *value.Change, []any{"added", "changed", "removed"}))
+		}
+	}
+	if value.Title != nil {
+		if utf8.RuneCountInString(*value.Title) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 1, true))
+		}
+	}
+	return err
+}
+
 // jsonStudioClientPackageItemTransport stores JSON fields until they have been validated.
 type jsonStudioClientPackageItemTransport struct {
 	// Caller service key.
@@ -11027,6 +11118,17 @@ type jsonStudioSnapshotResultTransport struct {
 	PulsePools []*jsonStudioPulsePoolItemTransport `json:"pulse_pools"`
 	// Modular docs/design/ specifications and read-only Go design source tree.
 	DesignDocs *jsonStudioDesignDocsItemTransport `json:"design_docs"`
+	// Comparison baseline used to compute changes: none when viewing
+	// repository_head or an initial greenfield Change Card with no prior baseline;
+	// base_commit when comparing against the Change Card's starting repository
+	// commit; confirmed_revision when comparing a waiting mid-build Proposed
+	// Revision against the agreed revision in force.
+	ComparedWith *string `json:"compared_with"`
+	// Repository commit SHA compared against when compared_with is base_commit.
+	BaseCommit *string `json:"base_commit,omitempty"`
+	// Added, changed, and removed items relative to compared_with (empty when
+	// compared_with is none or nothing changed).
+	Changes []*jsonStudioChangeItemTransport `json:"changes"`
 }
 
 // validatejsonStudioSnapshotResultTransport checks decoded JSON before it becomes a service value.
@@ -11090,6 +11192,12 @@ func validatejsonStudioSnapshotResultTransport(value *jsonStudioSnapshotResultTr
 	}
 	if value.DesignDocs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("design_docs", "body"))
+	}
+	if value.ComparedWith == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("compared_with", "body"))
+	}
+	if value.Changes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("changes", "body"))
 	}
 	if value.SubjectKind != nil {
 		if !(*value.SubjectKind == "repository_head" || *value.SubjectKind == "proposal" || *value.SubjectKind == "confirmed") {
@@ -11184,6 +11292,23 @@ func validatejsonStudioSnapshotResultTransport(value *jsonStudioSnapshotResultTr
 	if value.DesignDocs != nil {
 		if err2 := validatejsonStudioDesignDocsItemTransport(value.DesignDocs); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.ComparedWith != nil {
+		if !(*value.ComparedWith == "none" || *value.ComparedWith == "base_commit" || *value.ComparedWith == "confirmed_revision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.compared_with", *value.ComparedWith, []any{"none", "base_commit", "confirmed_revision"}))
+		}
+	}
+	if value.BaseCommit != nil {
+		if utf8.RuneCountInString(*value.BaseCommit) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.base_commit", *value.BaseCommit, utf8.RuneCountInString(*value.BaseCommit), 1, true))
+		}
+	}
+	for _, e := range value.Changes {
+		if e != nil {
+			if err2 := validatejsonStudioChangeItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -15839,6 +15964,28 @@ func validateStudioAreaItemOriginal(value *StudioAreaItem) (err error) {
 	return err
 }
 
+// validateStudioChangeItemOriginal checks the original typed value before JSON conversion.
+func validateStudioChangeItemOriginal(value *StudioChangeItem) (err error) {
+	if !(value.Kind == "person" || value.Kind == "software_system" || value.Kind == "container" || value.Kind == "component" || value.Kind == "relationship" || value.Kind == "area" || value.Kind == "flow" || value.Kind == "step" || value.Kind == "branch" || value.Kind == "example" || value.Kind == "service" || value.Kind == "method" || value.Kind == "agent" || value.Kind == "tool" || value.Kind == "client" || value.Kind == "stream" || value.Kind == "pool" || value.Kind == "doc") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"person", "software_system", "container", "component", "relationship", "area", "flow", "step", "branch", "example", "service", "method", "agent", "tool", "client", "stream", "pool", "doc"}))
+	}
+	if utf8.RuneCountInString(value.Key) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.key", value.Key, utf8.RuneCountInString(value.Key), 1, true))
+	}
+	if value.ParentKey != nil {
+		if utf8.RuneCountInString(*value.ParentKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.parent_key", *value.ParentKey, utf8.RuneCountInString(*value.ParentKey), 1, true))
+		}
+	}
+	if !(value.Change == "added" || value.Change == "changed" || value.Change == "removed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.change", value.Change, []any{"added", "changed", "removed"}))
+	}
+	if utf8.RuneCountInString(value.Title) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.title", value.Title, utf8.RuneCountInString(value.Title), 1, true))
+	}
+	return err
+}
+
 // validateStudioClientPackageItemOriginal checks the original typed value before JSON conversion.
 func validateStudioClientPackageItemOriginal(value *StudioClientPackageItem) (err error) {
 	if value.Operations == nil {
@@ -16307,6 +16454,9 @@ func validateStudioSnapshotResultOriginal(value *StudioSnapshotResult) (err erro
 	if value.DesignDocs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("design_docs", "value"))
 	}
+	if value.Changes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("changes", "value"))
+	}
 	if !(value.SubjectKind == "repository_head" || value.SubjectKind == "proposal" || value.SubjectKind == "confirmed") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.subject_kind", value.SubjectKind, []any{"repository_head", "proposal", "confirmed"}))
 	}
@@ -16394,6 +16544,21 @@ func validateStudioSnapshotResultOriginal(value *StudioSnapshotResult) (err erro
 	if value.DesignDocs != nil {
 		if err2 := validateStudioDesignDocsItemOriginal(value.DesignDocs); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if !(value.ComparedWith == "none" || value.ComparedWith == "base_commit" || value.ComparedWith == "confirmed_revision") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.compared_with", value.ComparedWith, []any{"none", "base_commit", "confirmed_revision"}))
+	}
+	if value.BaseCommit != nil {
+		if utf8.RuneCountInString(*value.BaseCommit) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.base_commit", *value.BaseCommit, utf8.RuneCountInString(*value.BaseCommit), 1, true))
+		}
+	}
+	for _, e := range value.Changes {
+		if e != nil {
+			if err2 := validateStudioChangeItemOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -34741,6 +34906,101 @@ func DecodeStudioAreaItem(data []byte) (out *StudioAreaItem, err error) {
 	return out, nil
 }
 
+// EncodeStudioChangeItem turns a service value into JSON using the field names in the Goa design.
+func EncodeStudioChangeItem(in *StudioChangeItem) ([]byte, error) {
+	if err := checkStudioChangeItemValue(in); err != nil {
+		return nil, fmt.Errorf("encode StudioChangeItem JSON: %w", err)
+	}
+	if err := validateStudioChangeItemOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate StudioChangeItem value: %w", err)
+	}
+	var body *jsonStudioChangeItemTransport
+	{
+		body = &jsonStudioChangeItemTransport{
+			Kind:      &in.Kind,
+			Key:       &in.Key,
+			ParentKey: in.ParentKey,
+			Change:    &in.Change,
+			Title:     &in.Title,
+		}
+	}
+	if err := validatejsonStudioChangeItemTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StudioChangeItem JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode StudioChangeItem JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateStudioChangeItemValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateStudioChangeItemValue(in *StudioChangeItem) error {
+	if err := checkStudioChangeItemValue(in); err != nil {
+		return fmt.Errorf("validate StudioChangeItem value: %w", err)
+	}
+	if err := validateStudioChangeItemOriginal(in); err != nil {
+		return fmt.Errorf("validate StudioChangeItem value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "StudioChangeItem")
+	}
+
+	var body *jsonStudioChangeItemTransport
+	{
+		body = &jsonStudioChangeItemTransport{
+			Kind:      &in.Kind,
+			Key:       &in.Key,
+			ParentKey: in.ParentKey,
+			Change:    &in.Change,
+			Title:     &in.Title,
+		}
+	}
+	if err := validatejsonStudioChangeItemTransport(body); err != nil {
+		return fmt.Errorf("validate StudioChangeItem value: %w", err)
+	}
+	return nil
+}
+
+// DecodeStudioChangeItem checks JSON field names from the Goa design and returns a service value.
+func DecodeStudioChangeItem(data []byte) (out *StudioChangeItem, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode StudioChangeItem JSON: %w", err)
+	}
+	if err := validateStudioChangeItemJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StudioChangeItem JSON: %w", err)
+	}
+	var body *jsonStudioChangeItemTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StudioChangeItem JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StudioChangeItem JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StudioChangeItem JSON after first value: %w", err)
+	}
+	if err := validatejsonStudioChangeItemTransport(body); err != nil {
+		return out, fmt.Errorf("validate StudioChangeItem JSON: %w", err)
+	}
+	{
+		out = &StudioChangeItem{
+			Kind:      *body.Kind,
+			Key:       *body.Key,
+			ParentKey: body.ParentKey,
+			Change:    *body.Change,
+			Title:     *body.Title,
+		}
+	}
+	return out, nil
+}
+
 // EncodeStudioClientPackageItem turns a service value into JSON using the field names in the Goa design.
 func EncodeStudioClientPackageItem(in *StudioClientPackageItem) ([]byte, error) {
 	if err := checkStudioClientPackageItemValue(in); err != nil {
@@ -37234,6 +37494,8 @@ func EncodeStudioSnapshotResult(in *StudioSnapshotResult) ([]byte, error) {
 			LayoutJSON:          &in.LayoutJSON,
 			BaselineLayoutDirty: &in.BaselineLayoutDirty,
 			SkepticStatus:       &in.SkepticStatus,
+			ComparedWith:        &in.ComparedWith,
+			BaseCommit:          in.BaseCommit,
 		}
 		body.Diagnostics = make([]*jsonStudioDesignDiagnosticItemTransport, len(in.Diagnostics))
 		for i, val := range in.Diagnostics {
@@ -37319,6 +37581,14 @@ func EncodeStudioSnapshotResult(in *StudioSnapshotResult) ([]byte, error) {
 			body.PulsePools[i] = encodeStudioPulsePoolItemToStudioPulsePoolItemTransport(val)
 		}
 		body.DesignDocs = encodeStudioDesignDocsItemToStudioDesignDocsItemTransport(in.DesignDocs)
+		body.Changes = make([]*jsonStudioChangeItemTransport, len(in.Changes))
+		for i, val := range in.Changes {
+			if val == nil {
+				body.Changes[i] = nil
+				continue
+			}
+			body.Changes[i] = encodeStudioChangeItemToStudioChangeItemTransport(val)
+		}
 	}
 	if err := validatejsonStudioSnapshotResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate StudioSnapshotResult JSON: %w", err)
@@ -37359,6 +37629,8 @@ func ValidateStudioSnapshotResultValue(in *StudioSnapshotResult) error {
 			LayoutJSON:          &in.LayoutJSON,
 			BaselineLayoutDirty: &in.BaselineLayoutDirty,
 			SkepticStatus:       &in.SkepticStatus,
+			ComparedWith:        &in.ComparedWith,
+			BaseCommit:          in.BaseCommit,
 		}
 		body.Diagnostics = make([]*jsonStudioDesignDiagnosticItemTransport, len(in.Diagnostics))
 		for i, val := range in.Diagnostics {
@@ -37444,6 +37716,14 @@ func ValidateStudioSnapshotResultValue(in *StudioSnapshotResult) error {
 			body.PulsePools[i] = encodeStudioPulsePoolItemToStudioPulsePoolItemTransport(val)
 		}
 		body.DesignDocs = encodeStudioDesignDocsItemToStudioDesignDocsItemTransport(in.DesignDocs)
+		body.Changes = make([]*jsonStudioChangeItemTransport, len(in.Changes))
+		for i, val := range in.Changes {
+			if val == nil {
+				body.Changes[i] = nil
+				continue
+			}
+			body.Changes[i] = encodeStudioChangeItemToStudioChangeItemTransport(val)
+		}
 	}
 	if err := validatejsonStudioSnapshotResultTransport(body); err != nil {
 		return fmt.Errorf("validate StudioSnapshotResult value: %w", err)
@@ -37488,6 +37768,8 @@ func DecodeStudioSnapshotResult(data []byte) (out *StudioSnapshotResult, err err
 			LayoutJSON:          *body.LayoutJSON,
 			BaselineLayoutDirty: *body.BaselineLayoutDirty,
 			SkepticStatus:       *body.SkepticStatus,
+			ComparedWith:        *body.ComparedWith,
+			BaseCommit:          body.BaseCommit,
 		}
 		out.Diagnostics = make([]*StudioDesignDiagnosticItem, len(body.Diagnostics))
 		for i, val := range body.Diagnostics {
@@ -37573,6 +37855,14 @@ func DecodeStudioSnapshotResult(data []byte) (out *StudioSnapshotResult, err err
 			out.PulsePools[i] = decodeStudioPulsePoolItemTransportToStudioPulsePoolItem(val)
 		}
 		out.DesignDocs = decodeStudioDesignDocsItemTransportToStudioDesignDocsItem(body.DesignDocs)
+		out.Changes = make([]*StudioChangeItem, len(body.Changes))
+		for i, val := range body.Changes {
+			if val == nil {
+				out.Changes[i] = nil
+				continue
+			}
+			out.Changes[i] = decodeStudioChangeItemTransportToStudioChangeItem(val)
+		}
 	}
 	return out, nil
 }
@@ -41647,7 +41937,7 @@ func DecodeTraceStepCueItem(data []byte) (out *TraceStepCueItem, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TraceStepCueItem JSON: %w", err)
 	}
-	if err := validateStudioSnapshotResultJSONValue6("", root, ""); err != nil {
+	if err := validateStudioSnapshotResultJSONValue7("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TraceStepCueItem JSON: %w", err)
 	}
 	var body *jsonTraceStepCueItemTransport
@@ -41763,7 +42053,7 @@ func DecodeTraceTickItem(data []byte) (out *TraceTickItem, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TraceTickItem JSON: %w", err)
 	}
-	if err := validateStudioSnapshotResultJSONValue4("", root, ""); err != nil {
+	if err := validateStudioSnapshotResultJSONValue5("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TraceTickItem JSON: %w", err)
 	}
 	var body *jsonTraceTickItemTransport
@@ -44768,6 +45058,18 @@ func decodeStudioAreaItemTransportToStudioAreaItem(v *jsonStudioAreaItemTranspor
 	return res
 }
 
+func decodeStudioChangeItemTransportToStudioChangeItem(v *jsonStudioChangeItemTransport) *StudioChangeItem {
+	res := &StudioChangeItem{
+		Kind:      *v.Kind,
+		Key:       *v.Key,
+		ParentKey: v.ParentKey,
+		Change:    *v.Change,
+		Title:     *v.Title,
+	}
+
+	return res
+}
+
 func decodeStudioClientPackageItemTransportToStudioClientPackageItem(v *jsonStudioClientPackageItemTransport) *StudioClientPackageItem {
 	res := &StudioClientPackageItem{
 		CallerService: *v.CallerService,
@@ -47296,6 +47598,18 @@ func encodeStudioAreaItemToStudioAreaItemTransport(v *StudioAreaItem) *jsonStudi
 	res.OwnedState = make([]string, len(v.OwnedState))
 	for i, val := range v.OwnedState {
 		res.OwnedState[i] = val
+	}
+
+	return res
+}
+
+func encodeStudioChangeItemToStudioChangeItemTransport(v *StudioChangeItem) *jsonStudioChangeItemTransport {
+	res := &jsonStudioChangeItemTransport{
+		Kind:      &v.Kind,
+		Key:       &v.Key,
+		ParentKey: v.ParentKey,
+		Change:    &v.Change,
+		Title:     &v.Title,
 	}
 
 	return res
@@ -59497,6 +59811,74 @@ func validateStudioAreaItemJSONValue2(path string, value any, description string
 	return nil
 }
 
+// validateStudioChangeItemJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioChangeItemJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Diff classification against the comparison baseline.",
+			); err != nil {
+				return err
+			}
+		case "key":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Item key within its kind (or parent_key scope).",
+			); err != nil {
+				return err
+			}
+		case "kind":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Domain item category.",
+			); err != nil {
+				return err
+			}
+		case "parent_key":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Enclosing Flow key for step, branch, or example; Service key for method, agent, tool, or client; SoftwareSystem key for container; or Container key for component.",
+			); err != nil {
+				return err
+			}
+		case "title":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Display title or summary (baseline title when change is removed, current title otherwise).",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change",
+				"key",
+				"kind",
+				"parent_key",
+				"title",
+			})
+		}
+	}
+	return nil
+}
+
 // validateStudioClientPackageItemJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStudioClientPackageItemJSONValue(path string, value any, description string) error {
 	field := path
@@ -61787,6 +62169,13 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 			); err != nil {
 				return err
 			}
+		case "base_commit":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Repository commit SHA compared against when compared_with is base_commit.",
+			); err != nil {
+				return err
+			}
 		case "baseline_layout_dirty":
 			if err := validateAgentPolicyItemJSONValue3(
 				generatedJSONChildPath(path, key, false),
@@ -61801,15 +62190,29 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 			); err != nil {
 				return err
 			}
+		case "changes":
+			if err := validateStudioSnapshotResultJSONValue9(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Added, changed, and removed items relative to compared_with (empty when compared_with is none or nothing changed).",
+			); err != nil {
+				return err
+			}
+		case "compared_with":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Comparison baseline used to compute changes: none when viewing repository_head or an initial greenfield Change Card with no prior baseline; base_commit when comparing against the Change Card's starting repository commit; confirmed_revision when comparing a waiting mid-build Proposed Revision against the agreed revision in force.",
+			); err != nil {
+				return err
+			}
 		case "decision_answers":
-			if err := validateStudioSnapshotResultJSONValue8(
+			if err := validateStudioSnapshotResultJSONValue10(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Revision-bound Decision answer records.",
 			); err != nil {
 				return err
 			}
 		case "decisions":
-			if err := validateStudioSnapshotResultJSONValue9(
+			if err := validateStudioSnapshotResultJSONValue11(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "All declared Decision Pins across Flows.",
 			); err != nil {
@@ -61823,14 +62226,14 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 				return err
 			}
 		case "diagnostics":
-			if err := validateStudioSnapshotResultJSONValue10(
+			if err := validateStudioSnapshotResultJSONValue12(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Structured system design evaluation diagnostics.",
 			); err != nil {
 				return err
 			}
 		case "flows":
-			if err := validateStudioSnapshotResultJSONValue11(
+			if err := validateStudioSnapshotResultJSONValue13(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Declared causal Flows.",
 			); err != nil {
@@ -61865,14 +62268,14 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 				return err
 			}
 		case "pulse_pools":
-			if err := validateStudioSnapshotResultJSONValue12(
+			if err := validateStudioSnapshotResultJSONValue14(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Declared Pulse worker pools.",
 			); err != nil {
 				return err
 			}
 		case "pulse_streams":
-			if err := validateStudioSnapshotResultJSONValue13(
+			if err := validateStudioSnapshotResultJSONValue15(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Declared Pulse event streams.",
 			); err != nil {
@@ -61893,14 +62296,14 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 				return err
 			}
 		case "service_contracts":
-			if err := validateStudioSnapshotResultJSONValue14(
+			if err := validateStudioSnapshotResultJSONValue16(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Per-service Contract Sheet summaries.",
 			); err != nil {
 				return err
 			}
 		case "skeptic_findings":
-			if err := validateStudioSnapshotResultJSONValue15(
+			if err := validateStudioSnapshotResultJSONValue3(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Server-owned Skeptic findings.",
 			); err != nil {
@@ -61928,7 +62331,7 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 				return err
 			}
 		case "trace_ticks":
-			if err := validateStudioSnapshotResultJSONValue3(
+			if err := validateStudioSnapshotResultJSONValue4(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Compiled Step-through TraceTicks across Flows, Branches, and Examples.",
 			); err != nil {
@@ -61938,8 +62341,11 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 			return unknownJSONFieldError(path, key, []string{
 				"agreement",
 				"areas",
+				"base_commit",
 				"baseline_layout_dirty",
 				"change_id",
+				"changes",
+				"compared_with",
 				"decision_answers",
 				"decisions",
 				"design_docs",
@@ -61992,33 +62398,6 @@ func validateStudioSnapshotResultJSONValue2(path string, value any, description 
 	return nil
 }
 
-// validateStudioSnapshotResultJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotResultJSONValue8(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateDecisionAnswerStateItemJSONValue(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // validateStudioSnapshotResultJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStudioSnapshotResultJSONValue9(path string, value any, description string) error {
 	field := path
@@ -62036,7 +62415,7 @@ func validateStudioSnapshotResultJSONValue9(path string, value any, description 
 		if item == nil {
 			continue
 		}
-		if err := validateStudioDecisionItemJSONValue(
+		if err := validateStudioChangeItemJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -62063,7 +62442,7 @@ func validateStudioSnapshotResultJSONValue10(path string, value any, description
 		if item == nil {
 			continue
 		}
-		if err := validateStoryRefreshResultJSONValue3(
+		if err := validateDecisionAnswerStateItemJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -62090,7 +62469,7 @@ func validateStudioSnapshotResultJSONValue11(path string, value any, description
 		if item == nil {
 			continue
 		}
-		if err := validateStudioFlowItemJSONValue(
+		if err := validateStudioDecisionItemJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -62117,7 +62496,7 @@ func validateStudioSnapshotResultJSONValue12(path string, value any, description
 		if item == nil {
 			continue
 		}
-		if err := validateStudioPulsePoolItemJSONValue(
+		if err := validateStoryRefreshResultJSONValue3(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -62144,7 +62523,7 @@ func validateStudioSnapshotResultJSONValue13(path string, value any, description
 		if item == nil {
 			continue
 		}
-		if err := validateStudioPulseStreamItemJSONValue(
+		if err := validateStudioFlowItemJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -62171,7 +62550,7 @@ func validateStudioSnapshotResultJSONValue14(path string, value any, description
 		if item == nil {
 			continue
 		}
-		if err := validateStudioServiceContractItemJSONValue(
+		if err := validateStudioPulsePoolItemJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -62198,7 +62577,34 @@ func validateStudioSnapshotResultJSONValue15(path string, value any, description
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardResultJSONValue8(
+		if err := validateStudioPulseStreamItemJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioSnapshotResultJSONValue16 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotResultJSONValue16(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioServiceContractItemJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -62225,7 +62631,7 @@ func validateStudioSnapshotResultJSONValue3(path string, value any, description 
 		if item == nil {
 			continue
 		}
-		if err := validateStudioSnapshotResultJSONValue4(
+		if err := validateChangeCardResultJSONValue8(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -62237,6 +62643,33 @@ func validateStudioSnapshotResultJSONValue3(path string, value any, description 
 
 // validateStudioSnapshotResultJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStudioSnapshotResultJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioSnapshotResultJSONValue5(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioSnapshotResultJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotResultJSONValue5(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -62277,7 +62710,7 @@ func validateStudioSnapshotResultJSONValue4(path string, value any, description 
 				return err
 			}
 		case "steps":
-			if err := validateStudioSnapshotResultJSONValue5(
+			if err := validateStudioSnapshotResultJSONValue6(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Steps firing concurrently at this rank.",
 			); err != nil {
@@ -62303,8 +62736,8 @@ func validateStudioSnapshotResultJSONValue4(path string, value any, description 
 	return nil
 }
 
-// validateStudioSnapshotResultJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotResultJSONValue5(path string, value any, description string) error {
+// validateStudioSnapshotResultJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotResultJSONValue6(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -62320,7 +62753,7 @@ func validateStudioSnapshotResultJSONValue5(path string, value any, description 
 		if item == nil {
 			continue
 		}
-		if err := validateStudioSnapshotResultJSONValue6(
+		if err := validateStudioSnapshotResultJSONValue7(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -62330,8 +62763,8 @@ func validateStudioSnapshotResultJSONValue5(path string, value any, description 
 	return nil
 }
 
-// validateStudioSnapshotResultJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotResultJSONValue6(path string, value any, description string) error {
+// validateStudioSnapshotResultJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotResultJSONValue7(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -62358,7 +62791,7 @@ func validateStudioSnapshotResultJSONValue6(path string, value any, description 
 				return err
 			}
 		case "c4_edge_keys":
-			if err := validateStudioSnapshotResultJSONValue7(
+			if err := validateStudioSnapshotResultJSONValue8(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "All C4 relationship keys traversed by this step.",
 			); err != nil {
@@ -62414,8 +62847,8 @@ func validateStudioSnapshotResultJSONValue6(path string, value any, description 
 	return nil
 }
 
-// validateStudioSnapshotResultJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotResultJSONValue7(path string, value any, description string) error {
+// validateStudioSnapshotResultJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotResultJSONValue8(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -71178,6 +71611,50 @@ func checkStudioAreaItemStudioAreaItemValue(in *StudioAreaItem, field string, ac
 	return nil
 }
 
+// checkStudioChangeItemValue checks text and cycles before conversion.
+func checkStudioChangeItemValue(in *StudioChangeItem) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkStudioChangeItemStudioChangeItemValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkStudioChangeItemStudioChangeItemValue checks one generated value on the active path.
+func checkStudioChangeItemStudioChangeItemValue(in *StudioChangeItem, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Kind)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "kind", false))
+		}
+		if !utf8.ValidString(string(in.Key)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "key", false))
+		}
+		if in.ParentKey != nil {
+			if !utf8.ValidString(string(*in.ParentKey)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "parent_key", false))
+			}
+		}
+		if !utf8.ValidString(string(in.Change)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "change", false))
+		}
+		if !utf8.ValidString(string(in.Title)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "title", false))
+		}
+	}
+	return nil
+}
+
 // checkStudioClientPackageItemValue checks text and cycles before conversion.
 func checkStudioClientPackageItemValue(in *StudioClientPackageItem) error {
 	if in == nil {
@@ -72290,6 +72767,21 @@ func checkStudioSnapshotResultStudioSnapshotResultValue(in *StudioSnapshotResult
 		}
 		if err := checkStudioDesignDocsItemStudioDesignDocsItemValue(in.DesignDocs, generatedJSONChildPath(field, "design_docs", false), active); err != nil {
 			return err
+		}
+		if !utf8.ValidString(string(in.ComparedWith)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "compared_with", false))
+		}
+		if in.BaseCommit != nil {
+			if !utf8.ValidString(string(*in.BaseCommit)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "base_commit", false))
+			}
+		}
+		for index1, item1 := range in.Changes {
+			_ = index1
+			_ = item1
+			if err := checkStudioChangeItemStudioChangeItemValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "changes", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

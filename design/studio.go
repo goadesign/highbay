@@ -409,6 +409,44 @@ var StudioAgreementReadiness = Type("StudioAgreementReadiness", func() {
 	Required("state", "blockers")
 })
 
+// StudioChangeItem describes one added, changed, or removed item relative to a Change Card's comparison baseline.
+var StudioChangeItem = Type("StudioChangeItem", func() {
+	Description("One added, changed, or removed element, relationship, flow, step, contract, or design document relative to the snapshot's comparison baseline.")
+	Attribute("kind", String, "Domain item category.", func() {
+		Enum(
+			"person",
+			"software_system",
+			"container",
+			"component",
+			"relationship",
+			"area",
+			"flow",
+			"step",
+			"branch",
+			"example",
+			"service",
+			"method",
+			"agent",
+			"tool",
+			"client",
+			"stream",
+			"pool",
+			"doc",
+		)
+	})
+	Attribute("key", String, "Item key within its kind (or parent_key scope).", func() { MinLength(1) })
+	Attribute("parent_key", String, "Enclosing Flow key for step, branch, or example; Service key for method, agent, tool, or client; SoftwareSystem key for container; or Container key for component.", func() {
+		MinLength(1)
+	})
+	Attribute("change", String, "Diff classification against the comparison baseline.", func() {
+		Enum("added", "changed", "removed")
+	})
+	Attribute("title", String, "Display title or summary (baseline title when change is removed, current title otherwise).", func() {
+		MinLength(1)
+	})
+	Required("kind", "key", "change", "title")
+})
+
 // StudioSnapshotResult is the complete live twin payload rendered by the System Studio.
 var StudioSnapshotResult = Type("StudioSnapshotResult", func() {
 	Description("Complete System Studio snapshot for repository HEAD, an active Change Card revision, or a waiting proposed revision.")
@@ -441,6 +479,13 @@ var StudioSnapshotResult = Type("StudioSnapshotResult", func() {
 	Attribute("pulse_streams", ArrayOf(StudioPulseStreamItem), "Declared Pulse event streams.")
 	Attribute("pulse_pools", ArrayOf(StudioPulsePoolItem), "Declared Pulse worker pools.")
 	Attribute("design_docs", StudioDesignDocsItem, "Modular docs/design/ specifications and read-only Go design source tree.")
+	Attribute("compared_with", String, "Comparison baseline used to compute changes: none when viewing repository_head or an initial greenfield Change Card with no prior baseline; base_commit when comparing against the Change Card's starting repository commit; confirmed_revision when comparing a waiting mid-build Proposed Revision against the agreed revision in force.", func() {
+		Enum("none", "base_commit", "confirmed_revision")
+	})
+	Attribute("base_commit", String, "Repository commit SHA compared against when compared_with is base_commit.", func() {
+		MinLength(1)
+	})
+	Attribute("changes", ArrayOf(StudioChangeItem), "Added, changed, and removed items relative to compared_with (empty when compared_with is none or nothing changed).")
 	Required(
 		"subject_kind",
 		"head_verified",
@@ -461,6 +506,8 @@ var StudioSnapshotResult = Type("StudioSnapshotResult", func() {
 		"pulse_streams",
 		"pulse_pools",
 		"design_docs",
+		"compared_with",
+		"changes",
 	)
 })
 

@@ -6106,8 +6106,21 @@ paths:
                                         - Quia illum.
                                         - Odit consequatur consequuntur alias.
                                       title: "y"
+                                base_commit: p
                                 baseline_layout_dirty: false
                                 change_id: Consectetur illo.
+                                changes:
+                                    - change: changed
+                                      key: "y"
+                                      kind: doc
+                                      parent_key: s
+                                      title: 6tj
+                                    - change: changed
+                                      key: "y"
+                                      kind: doc
+                                      parent_key: s
+                                      title: 6tj
+                                compared_with: confirmed_revision
                                 decision_answers:
                                     - answer: r5
                                       decision_key: g
@@ -26412,8 +26425,31 @@ paths:
                                         - Quia illum.
                                         - Odit consequatur consequuntur alias.
                                       title: "y"
+                                base_commit: db
                                 baseline_layout_dirty: true
                                 change_id: Est saepe nulla vitae sit.
+                                changes:
+                                    - change: changed
+                                      key: "y"
+                                      kind: doc
+                                      parent_key: s
+                                      title: 6tj
+                                    - change: changed
+                                      key: "y"
+                                      kind: doc
+                                      parent_key: s
+                                      title: 6tj
+                                    - change: changed
+                                      key: "y"
+                                      kind: doc
+                                      parent_key: s
+                                      title: 6tj
+                                    - change: changed
+                                      key: "y"
+                                      kind: doc
+                                      parent_key: s
+                                      title: 6tj
+                                compared_with: confirmed_revision
                                 decision_answers:
                                     - answer: r5
                                       decision_key: g
@@ -47318,6 +47354,67 @@ components:
                 - key
                 - title
                 - owned_state
+        StudioChangeItem:
+            type: object
+            properties:
+                change:
+                    type: string
+                    description: Diff classification against the comparison baseline.
+                    example: changed
+                    enum:
+                        - added
+                        - changed
+                        - removed
+                key:
+                    type: string
+                    description: Item key within its kind (or parent_key scope).
+                    example: "y"
+                    minLength: 1
+                kind:
+                    type: string
+                    description: Domain item category.
+                    example: doc
+                    enum:
+                        - person
+                        - software_system
+                        - container
+                        - component
+                        - relationship
+                        - area
+                        - flow
+                        - step
+                        - branch
+                        - example
+                        - service
+                        - method
+                        - agent
+                        - tool
+                        - client
+                        - stream
+                        - pool
+                        - doc
+                parent_key:
+                    type: string
+                    description: Enclosing Flow key for step, branch, or example; Service key for method, agent, tool, or client; SoftwareSystem key for container; or Container key for component.
+                    example: s
+                    minLength: 1
+                title:
+                    type: string
+                    description: Display title or summary (baseline title when change is removed, current title otherwise).
+                    example: 6tj
+                    minLength: 1
+            description: One added, changed, or removed element, relationship, flow, step, contract, or design document relative to the snapshot's comparison baseline.
+            example:
+                change: changed
+                key: "y"
+                kind: doc
+                parent_key: s
+                title: 6tj
+            required:
+                - kind
+                - key
+                - change
+                - title
         StudioClientPackageItem:
             type: object
             properties:
@@ -49441,6 +49538,11 @@ components:
                             - Quia illum.
                             - Odit consequatur consequuntur alias.
                           title: "y"
+                base_commit:
+                    type: string
+                    description: Repository commit SHA compared against when compared_with is base_commit.
+                    example: db
+                    minLength: 1
                 baseline_layout_dirty:
                     type: boolean
                     description: True when viewing repository_head with unsaved drags in baseline_layout.json ready to write to diagram/layout.json.
@@ -49449,6 +49551,40 @@ components:
                     type: string
                     description: Bound Change Card ID when subject_kind is proposal or confirmed.
                     example: Est saepe nulla vitae sit.
+                changes:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/StudioChangeItem'
+                    description: Added, changed, and removed items relative to compared_with (empty when compared_with is none or nothing changed).
+                    example:
+                        - change: changed
+                          key: "y"
+                          kind: doc
+                          parent_key: s
+                          title: 6tj
+                        - change: changed
+                          key: "y"
+                          kind: doc
+                          parent_key: s
+                          title: 6tj
+                        - change: changed
+                          key: "y"
+                          kind: doc
+                          parent_key: s
+                          title: 6tj
+                        - change: changed
+                          key: "y"
+                          kind: doc
+                          parent_key: s
+                          title: 6tj
+                compared_with:
+                    type: string
+                    description: 'Comparison baseline used to compute changes: none when viewing repository_head or an initial greenfield Change Card with no prior baseline; base_commit when comparing against the Change Card''s starting repository commit; confirmed_revision when comparing a waiting mid-build Proposed Revision against the agreed revision in force.'
+                    example: confirmed_revision
+                    enum:
+                        - none
+                        - base_commit
+                        - confirmed_revision
                 decision_answers:
                     type: array
                     items:
@@ -51092,8 +51228,31 @@ components:
                         - Quia illum.
                         - Odit consequatur consequuntur alias.
                       title: "y"
+                base_commit: db
                 baseline_layout_dirty: true
                 change_id: Est saepe nulla vitae sit.
+                changes:
+                    - change: changed
+                      key: "y"
+                      kind: doc
+                      parent_key: s
+                      title: 6tj
+                    - change: changed
+                      key: "y"
+                      kind: doc
+                      parent_key: s
+                      title: 6tj
+                    - change: changed
+                      key: "y"
+                      kind: doc
+                      parent_key: s
+                      title: 6tj
+                    - change: changed
+                      key: "y"
+                      kind: doc
+                      parent_key: s
+                      title: 6tj
+                compared_with: confirmed_revision
                 decision_answers:
                     - answer: r5
                       decision_key: g
@@ -52664,6 +52823,8 @@ components:
                 - pulse_streams
                 - pulse_pools
                 - design_docs
+                - compared_with
+                - changes
         SubmitDesignReviewPayload:
             type: object
             properties:
