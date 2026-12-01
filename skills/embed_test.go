@@ -1,4 +1,4 @@
-// Package skills tests the embedded /highbay agent skill.
+// This file tests the embedded /highbay agent skill.
 package skills
 
 import (
@@ -21,4 +21,8 @@ func TestSkillAsksSystemChoicesAsDecisions(t *testing.T) {
 	// Only a Change Card ambiguity's answer arrives in pending_answers.
 	assert.Contains(t, md, "When the user answers a Change Card ambiguity with another option or their\n  own words")
 	assert.NotContains(t, md, "When the user chooses another option or writes their own answer")
+	// The skill settles Decision answers the way the Golden Path does.
+	assert.NotContains(t, md, "only for exploratory ideas")
+	assert.NotContains(t, md, "satisfies the declared `Option` delta")
+	assert.NotContains(t, md, "4-layer")
 }

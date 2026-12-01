@@ -131,10 +131,10 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
 - When the design needs a module, run `GOWORK=off go get` and
   `GOWORK=off go mod tidy` in the draft.
 - To see how Highbay reads your draft, call `refresh_story` and read the result
-  with `get_story_refresh`, or inspect the evaluated 4-layer System Studio twin
+  with `get_story_refresh`, or inspect the evaluated system design
   with `get_studio_snapshot`. To discard unsaved edits, delete the draft and
   refresh.
-- In a 4-layer System Studio project, author all four mutually verified layers
+- In a project with a system design, author its four connected parts
   in `.highbay-draft`:
   1. **Causal Flows & Decision Pins (`design/stories/`):** Model domain flows
      and open product/boundary choices with `Decision(key, prompt, func() { ... })`.
@@ -142,7 +142,8 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
      declare explicit structural `Option` deltas (`AddsContainer`, `AddsCall`,
      `AddsStream`, `AddsConfirmation`, `MovesArea`, etc.) on alternative options
      so Highbay previews and verifies transitions mechanically, use
-     `DraftOption(label)` only for exploratory ideas, and link any resolved
+     `DraftOption(label)` for an alternative that is not drawn yet or that
+     changes no structure Highbay checks, and link any resolved
      Skeptic `needs_decision` finding with `AddressesFinding("finding_NN")`.
   2. **C4 System & Container Model (`diagram/model/`):** Declare explicit
      `Key("<key>")` on every `SoftwareSystem`, `Container(<svcDesign>.<Service>, ...)`,
@@ -155,9 +156,11 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
   4. **Modular System Design Doc (`docs/design/`):** Anchor narrative guarantees
      and invariants with `@symbol` references verified by `refresh_story`.
 - When the user selects a `Decision` option on the Studio page that requires a
-  draft change, Highbay sends you a `Studio target: decision` message; update
-  the 4-layer draft so it satisfies the declared `Option` delta, run
-  `refresh_story`, and submit `revise_change`. Highbay also runs an independent
+  draft change, Highbay sends you a `Studio target: decision` message. For an
+  option with structural changes, revise the draft to apply the option's
+  promised changes; for a `DraftOption` or the user's own words, revise the
+  draft to implement the answer and declare it as an `Option` with
+  `NoStructuralChange()`. Then run `refresh_story` and submit `revise_change`. Highbay also runs an independent
   read-only `skeptic` review on complete Studio drafts (`list_changes`,
   `get_change`, `get_studio_snapshot`, `submit_design_review`).
 - If the builder reports that a hook reformatted a design file, run the same
@@ -167,7 +170,7 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
 
 When Highbay launches or attaches your session in the read-only `skeptic` role:
 
-1. Inspect the active Change Card and its evaluated 4-layer System Studio twin
+1. Inspect the active Change Card and its evaluated system design
    with `list_changes`, `get_change`, and `get_studio_snapshot` (never modify
    files in the workspace or `.highbay-draft`).
 2. Examine domain failure modes, partial-outage behavior, idempotency, state
@@ -179,17 +182,17 @@ When Highbay launches or attaches your session in the read-only `skeptic` role:
    - Use `status: "needs_decision"` when a concrete failure scenario or tradeoff
      requires a human product/boundary choice (or explicit dismissal) before
      Agreement, and `status: "model_reviewed"` for examined areas that hold up.
-   - Never claim compiler verification—the 4-layer Studio compiler owns
+   - Never claim compiler verification—Highbay's design evaluator owns
      structural and schema verification.
 
 ## Follow the build
 
 - `get_build` reads a change's build: the revision built, whether each role
   read its assignment, the active `base_generation` and per-service `slices`
-  (when building a 4-layer System Studio change), and the test writer's state.
+  (when building a system design's change), and the test writer's state.
   When it reports `drafted_before_drop` after the user dropped a build, call
   `refresh_story` and `revise_change` before the next build.
-- In a 4-layer System Studio build, Highbay synthesizes a shared generated base
+- In a system design's build, Highbay synthesizes a shared generated base
   commit (`highbay/base-<n>-g0`), assigns each affected service slice
   (`highbay/build-<n>-<service_key>`) to up to 4 parallel Builder copies (or
   the Tester alone when only Flows or Examples changed), enforces slice
