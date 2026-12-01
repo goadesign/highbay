@@ -62,6 +62,8 @@ const (
 type fakeTarget struct {
 	// key is the key the target was started with.
 	key string
+	// allowed restricts accepted prompt IDs when non-nil; nil defaults to fakePromptID.
+	allowed []string
 	// mu guards last, the text of the last accepted update.
 	mu   sync.Mutex
 	last string
@@ -102,6 +104,9 @@ func TestMain(m *testing.M) {
 
 // ListPrompts reports the editable prompt registered by this fake target.
 func (f *fakeTarget) ListPrompts(_ context.Context, _ *genprompts.ListPromptsPayload) (*genprompts.ListPromptsResult, error) {
+	if f.allowed != nil {
+		return &genprompts.ListPromptsResult{PromptIDs: append([]string{}, f.allowed...)}, nil
+	}
 	return &genprompts.ListPromptsResult{PromptIDs: []string{fakePromptID}}, nil
 }
 
@@ -115,7 +120,18 @@ func (f *fakeTarget) OverridePrompt(_ context.Context, p *genprompts.OverridePro
 	case "other-prompt":
 		return &genprompts.OverridePromptResult{PromptID: "/private/secret/path?key=abc123", Version: "v1"}, nil
 	}
-	if p.PromptID != fakePromptID {
+	allowed := []string{fakePromptID}
+	if f.allowed != nil {
+		allowed = f.allowed
+	}
+	foundPrompt := false
+	for _, id := range allowed {
+		if id == p.PromptID {
+			foundPrompt = true
+			break
+		}
+	}
+	if !foundPrompt {
 		return nil, genprompts.MakeUnknownPrompt(fmt.Errorf("no prompt %s", p.PromptID))
 	}
 	if strings.Contains(p.Template, "{{") && !strings.Contains(p.Template, "}}") {
@@ -193,6 +209,8 @@ func serveFakeTarget() int {
 		}
 		fmt.Fprintln(os.Stderr, "no provider key")
 		return 2
+	case "multi-service":
+		return serveMultiServiceFakeTargets()
 	}
 	target := &fakeTarget{key: os.Getenv(suite.LiveKeyEnv)}
 	mux := goahttp.NewMuxer()
@@ -1243,4 +1261,173 @@ func TestStoredEvaluatorLiveTargetSurvivesDrop(t *testing.T) {
 	require.NoError(t, err)
 	_, err = cp.StopLiveTarget(user)
 	require.NoError(t, err)
+}
+
+// TestMultiServiceLiveTargetRoutingAndStatus verifies end-to-end multi-service
+// live target registration, GetLiveTarget Services reporting, explicit
+// service_key routing, unique omitted service_key auto-routing, duplicate
+// prompt_id ambiguity refusal (invalid_prompt), blank service_key refusal,
+// unknown service refusal (prompt_not_found), and independent per-(service_key, prompt_id) drafts.
+func TestMultiServiceLiveTargetRoutingAndStatus(t *testing.T) {
+	t.Parallel()
+	cp, _ := newLiveControlPlane(t, "multi-service")
+	user := asCaller("alice@example.com", CallerUser)
+	commit := strings.Repeat("b", 40)
+
+	started, err := cp.StartLiveTarget(user, &genhighbay.StartLiveTargetPayload{
+		ChangeID: liveTestChangeID, CandidateCommit: commit,
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_, stopErr := cp.StopLiveTarget(user)
+		assert.NoError(t, stopErr)
+	})
+	assert.NotEmpty(t, started.URL)
+
+	status, err := cp.GetLiveTarget(user)
+	require.NoError(t, err)
+	running, ok := status.LiveTarget.AsRunning()
+	require.True(t, ok)
+	require.Len(t, running.Services, 3)
+	assert.Equal(t, "audit", running.Services[0].ServiceKey)
+	assert.Empty(t, running.Services[0].AvailablePrompts)
+	assert.NotNil(t, running.Services[0].AvailablePrompts)
+	assert.Equal(t, "intake", running.Services[1].ServiceKey)
+	assert.Equal(t, []string{"shared.system", "intake.route"}, running.Services[1].AvailablePrompts)
+	assert.Equal(t, "triage", running.Services[2].ServiceKey)
+	assert.Equal(t, []string{"shared.system", "triage.plan"}, running.Services[2].AvailablePrompts)
+	assert.Equal(t, running.Services[1].URL, running.URL)
+
+	readLast := func(baseURL string) string {
+		t.Helper()
+		resp, gErr := http.Get(baseURL + "/last")
+		require.NoError(t, gErr)
+		defer func() { assert.NoError(t, resp.Body.Close()) }()
+		b, rErr := io.ReadAll(resp.Body)
+		require.NoError(t, rErr)
+		return string(b)
+	}
+	draftWithService := func(svc, promptID, content string) (*genhighbay.DraftOverrideResult, error) {
+		p := &genhighbay.DraftOverridePayload{
+			TargetKind: TargetKindPromptTemplate,
+			PromptID:   &promptID,
+			NewContent: content,
+		}
+		if svc != "" {
+			p.ServiceKey = &svc
+		}
+		return cp.DraftOverride(user, p)
+	}
+
+	// 1. Omitted service_key with ambiguous prompt_id -> invalid_prompt naming both services.
+	_, err = draftWithService("", "shared.system", "Ambiguous text")
+	require.Error(t, err)
+	assert.Equal(t, "invalid_prompt", goaErrorName(err))
+	assert.ErrorContains(t, err, "intake, triage")
+	assert.Empty(t, readLast(running.Services[1].URL))
+	assert.Empty(t, readLast(running.Services[2].URL))
+
+	// 2. Blank service_key -> invalid_prompt; unknown service_key or wrong prompt -> prompt_not_found.
+	_, err = draftWithService("   ", "triage.plan", "Blank svc")
+	require.Error(t, err)
+	assert.Equal(t, "invalid_prompt", goaErrorName(err))
+	_, err = draftWithService("ghost", "shared.system", "Nope")
+	require.Error(t, err)
+	assert.Equal(t, "prompt_not_found", goaErrorName(err))
+	_, err = draftWithService("audit", "triage.plan", "Nope")
+	require.Error(t, err)
+	assert.Equal(t, "prompt_not_found", goaErrorName(err))
+
+	// 3. Explicit service_key routes shared.system independently to intake and triage.
+	vBefore, err := cp.ListChanges(user)
+	require.NoError(t, err)
+	rIntake, err := draftWithService("intake", "shared.system", "Intake prompt v1")
+	require.NoError(t, err)
+	assert.True(t, rIntake.AppliedInStore)
+	assert.Equal(t, "Intake prompt v1", readLast(running.Services[1].URL))
+	assert.Empty(t, readLast(running.Services[2].URL))
+
+	vAfterIntake, err := cp.ListChanges(user)
+	require.NoError(t, err)
+	assert.NotEqual(t, vBefore.Version, vAfterIntake.Version)
+
+	rTriage, err := draftWithService("triage", "shared.system", "Triage prompt v1")
+	require.NoError(t, err)
+	assert.True(t, rTriage.AppliedInStore)
+	assert.Equal(t, "Intake prompt v1", readLast(running.Services[1].URL))
+	assert.Equal(t, "Triage prompt v1", readLast(running.Services[2].URL))
+
+	// 4. Omitted service_key with unique prompt_id auto-routes to triage.
+	rUnique, err := draftWithService("", "triage.plan", "Plan prompt v1")
+	require.NoError(t, err)
+	assert.True(t, rUnique.AppliedInStore)
+	assert.Equal(t, "Plan prompt v1", readLast(running.Services[2].URL))
+
+	// 5. RunningLiveTarget.Prompts records all three entries sorted by (service_key, prompt_id).
+	status, err = cp.GetLiveTarget(user)
+	require.NoError(t, err)
+	running, ok = status.LiveTarget.AsRunning()
+	require.True(t, ok)
+	require.Len(t, running.Prompts, 3)
+	require.NotNil(t, running.Prompts[0].ServiceKey)
+	assert.Equal(t, "intake", *running.Prompts[0].ServiceKey)
+	assert.Equal(t, "shared.system", running.Prompts[0].PromptID)
+	require.NotNil(t, running.Prompts[1].ServiceKey)
+	assert.Equal(t, "triage", *running.Prompts[1].ServiceKey)
+	assert.Equal(t, "shared.system", running.Prompts[1].PromptID)
+	require.NotNil(t, running.Prompts[2].ServiceKey)
+	assert.Equal(t, "triage", *running.Prompts[2].ServiceKey)
+	assert.Equal(t, "triage.plan", running.Prompts[2].PromptID)
+}
+
+// serveMultiServiceFakeTargets starts three independent loopback prompt servers
+// (intake, triage, audit) and prints a multi-service suite.LiveReady line.
+func serveMultiServiceFakeTargets() int {
+	key := os.Getenv(suite.LiveKeyEnv)
+	specs := []struct {
+		name    string
+		prompts []string
+	}{
+		{name: "intake", prompts: []string{"shared.system", "intake.route"}},
+		{name: "triage", prompts: []string{"shared.system", "triage.plan"}},
+		{name: "audit", prompts: []string{}},
+	}
+	services := make(map[string]suite.LiveService, len(specs))
+	var listeners []net.Listener
+	var handlers []http.Handler
+	for _, sp := range specs {
+		target := &fakeTarget{key: key, allowed: sp.prompts}
+		mux := goahttp.NewMuxer()
+		srv := genpromptsserver.New(genprompts.NewEndpoints(target), mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, nil, nil)
+		genpromptsserver.Mount(mux, srv)
+		root := http.NewServeMux()
+		root.Handle("/prompts/", mux)
+		root.HandleFunc("GET /last", func(w http.ResponseWriter, _ *http.Request) {
+			target.mu.Lock()
+			defer target.mu.Unlock()
+			fmt.Fprint(w, target.last)
+		})
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			return 2
+		}
+		services[sp.name] = suite.LiveService{
+			URL:       "http://" + ln.Addr().String(),
+			PromptIDs: sp.prompts,
+		}
+		listeners = append(listeners, ln)
+		handlers = append(handlers, root)
+	}
+	ready := suite.LiveReady{URL: services["intake"].URL, Services: services}
+	if err := json.NewEncoder(os.Stdout).Encode(ready); err != nil {
+		return 2
+	}
+	errCh := make(chan error, len(listeners))
+	for i, ln := range listeners {
+		go func(l net.Listener, h http.Handler) {
+			errCh <- http.Serve(l, h)
+		}(ln, handlers[i])
+	}
+	<-errCh
+	return 0
 }

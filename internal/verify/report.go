@@ -298,6 +298,9 @@ type BuilderScenario struct {
 	// ID is the scenario name for repair scenarios and "holdout-<n>" for
 	// holdouts.
 	ID string `json:"id"`
+	// Holdout reports whether this entry is a redacted holdout outcome. It is
+	// kept out of JSON output so the wire schema stays unchanged.
+	Holdout bool `json:"-"`
 	// Outcome is how the scenario ended.
 	Outcome Outcome `json:"outcome"`
 	// Checks are the repair scenario's checks with their diagnostics; empty
@@ -335,6 +338,7 @@ func (r Report) ForBuilders() BuilderReport {
 		if s.Holdout {
 			holdouts++
 			bs.ID = fmt.Sprintf("holdout-%d", holdouts)
+			bs.Holdout = true
 		} else if s.Detail != nil {
 			bs.Error = s.Detail.Error
 			if s.Detail.Result != nil {

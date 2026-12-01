@@ -26,6 +26,9 @@ const (
 	// helpers it starts, such as a workflow development server. Its value is
 	// the caller's own.
 	pathEnv = "PATH"
+	// BuildToolsDirEnv points generated C4 cluster suites at Highbay's
+	// operator-installed build tools directory (for example pinned Temporal).
+	BuildToolsDirEnv = "HIGHBAY_BUILD_TOOLS_DIR"
 	// tmpEnv is a temporary folder inside the run's own folder, so nothing
 	// the program writes lands in a folder another run or the server uses.
 	tmpEnv = "TMPDIR"
@@ -43,26 +46,27 @@ const (
 // verification run, from environ, the caller's environment, which holds the
 // provider request settings the run was given. The operator's evaluator
 // (TestsEvaluator) gets environ unchanged. A program agents wrote
-// (TestsWritten) gets only PATH from environ and TMPDIR set to tmpDir, a
-// folder inside the run's own folder: no provider setting, because Highbay's
-// own test layout plans with a scripted model in verification.
+// (TestsWritten) gets only PATH, BuildToolsDirEnv (when set), and TMPDIR set
+// to tmpDir, a folder inside the run's own folder: no provider setting, because
+// Highbay's own test layout plans with a scripted model in verification.
 func ProgramEnv(p Plan, environ []string, tmpDir string) []string {
 	if p.Tests == TestsEvaluator {
 		return environ
 	}
-	env := pick(environ, pathEnv)
+	env := pick(environ, pathEnv, BuildToolsDirEnv)
 	return append(env, tmpEnv+"="+tmpDir)
 }
 
 // LiveProgramEnv returns the environment of a live target's test program.
 // An operator's evaluator keeps environ unchanged. Accepted written tests get
-// only their helpers' PATH, private TMPDIR, live key and the chosen gateway:
-// Highbay serves a direct model in the executor, never in the test program.
+// only their helpers' PATH, BuildToolsDirEnv (when set), private TMPDIR, live
+// key and the chosen gateway: Highbay serves a direct model in the executor,
+// never in the test program.
 func LiveProgramEnv(p Plan, environ []string) []string {
 	if p.Tests == TestsEvaluator {
 		return environ
 	}
-	return pick(environ, pathEnv, tmpEnv, suite.LiveKeyEnv, LiveModelGatewayEnv)
+	return pick(environ, pathEnv, BuildToolsDirEnv, tmpEnv, suite.LiveKeyEnv, LiveModelGatewayEnv)
 }
 
 // Check returns an error unless s is TestsEvaluator or TestsWritten, the only

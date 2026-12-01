@@ -54,13 +54,20 @@ func (s *Server) Supervise(ctx context.Context, assignments controlplane.Assignm
 }
 
 // assignmentNotice is the fixed text that tells a role to read its pending
-// review or build assignment. The guide has none.
-func assignmentNotice(role string) string {
+// review, build, or verification repair assignment. The guide has none.
+func assignmentNotice(role, noticeKind string) string {
 	switch role {
 	case "skeptic":
 		return "Highbay: a Studio design revision is ready for independent Skeptic review. Use list_changes, get_change, and get_studio_snapshot to inspect the pending revision, then call submit_design_review. Highbay reads no replies."
 	case "builder":
-		return "Highbay: you have an unread assignment. Use list_builder_assignments and get_builder_assignment to read it. Highbay reads no replies."
+		switch noticeKind {
+		case controlplane.NoticeVerificationRepair:
+			return "Highbay: verification did not pass for the assembled candidate. Use list_builder_assignments, get_builder_assignment, list_verifications, and get_verification to reopen your service slice and inspect the public findings, repair the slice, run check_project, and call verify_change again. Highbay reads no replies."
+		case controlplane.NoticeVerificationHoldout:
+			return "Highbay: build-level verification did not pass on a hidden holdout check. Use list_builder_assignments, get_builder_assignment, and get_verification to reopen your service slice, review the agreed design, Story flows, and cross-service behavior, repair any gaps, run check_project, and call verify_change again. Highbay reads no replies."
+		default:
+			return "Highbay: you have an unread assignment. Use list_builder_assignments and get_builder_assignment to read it. Highbay reads no replies."
+		}
 	case "test_writer":
 		return "Highbay: you have an unread assignment. Use list_test_writer_assignments and get_test_writer_assignment to read it. Highbay reads no replies."
 	}
@@ -250,7 +257,7 @@ func (s *Server) notifyAssignments(ctx context.Context, assignments controlplane
 				worker = role
 			}
 		}
-		text := assignmentNotice(owed.Role)
+		text := assignmentNotice(owed.Role, owed.NoticeKind)
 		if worker.Handle == "" || text == "" || s.team.observed.notifiedOf(owed) || !s.team.observed.listening(worker.Handle, channel) {
 			continue
 		}

@@ -165,6 +165,25 @@ func fakeSuiteLive() int {
 	if mode == "suite-hangs" {
 		time.Sleep(time.Hour)
 	}
+	if mode == "ready-services" {
+		ready := suite.LiveReady{
+			URL: "http://127.0.0.1:4100",
+			Services: map[string]suite.LiveService{
+				"intake": {URL: "http://127.0.0.1:4100", PromptIDs: []string{"intake.classify"}},
+				"triage": {URL: "http://127.0.0.1:4101", PromptIDs: []string{}},
+			},
+		}
+		if err := json.NewEncoder(os.Stdout).Encode(ready); err != nil {
+			return 2
+		}
+		time.Sleep(time.Hour)
+		return 0
+	}
+	if mode == "bad-services-origin" {
+		fmt.Println(`{"url":"http://127.0.0.1:4100","services":{"intake":{"url":"http://127.0.0.1:4100","prompt_ids":[]},"triage":{"url":"http://example.com:4101","prompt_ids":[]}}}`)
+		time.Sleep(time.Hour)
+		return 0
+	}
 	if err := json.NewEncoder(os.Stdout).Encode(map[string]string{"url": "http://127.0.0.1:4100"}); err != nil {
 		return 2
 	}
@@ -802,4 +821,45 @@ func TestAwaitReadyCapturesDetailOnTimeoutAndLeavesTheTargetToItsOwner(t *testin
 	require.NoError(t, p.Stop())
 	requireGroupGone(t, pgid)
 	assert.NoDirExists(t, p.Dir())
+}
+
+// TestLiveProcessRelaysAndValidatesMultiServiceRegistry verifies that the live
+// executor decodes, validates, and relays multi-service LiveReady.Services to
+// LiveProcess and rejects non-loopback or inconsistent service maps.
+func TestLiveProcessRelaysAndValidatesMultiServiceRegistry(t *testing.T) {
+	self, err := os.Executable()
+	require.NoError(t, err)
+
+	t.Run("relays valid services registry", func(t *testing.T) {
+		t.Setenv(liveFakeEnv, "ready-services")
+		p, err := startLive(t.Context(), t.TempDir(), evaluatorPlan, "secret-key", []string{self}, os.Environ())
+		require.NoError(t, err)
+		t.Cleanup(func() { assert.NoError(t, p.Stop()) })
+		assert.Equal(t, "http://127.0.0.1:4100", p.URL)
+		assert.Equal(t, map[string]suite.LiveService{
+			"intake": {URL: "http://127.0.0.1:4100", PromptIDs: []string{"intake.classify"}},
+			"triage": {URL: "http://127.0.0.1:4101", PromptIDs: []string{}},
+		}, p.Services)
+	})
+
+	t.Run("rejects non-loopback service origin", func(t *testing.T) {
+		t.Setenv(liveFakeEnv, "bad-services-origin")
+		_, err := startLive(t.Context(), t.TempDir(), evaluatorPlan, "secret-key", []string{self}, os.Environ())
+		require.Error(t, err)
+		var start *LiveStartError
+		require.ErrorAs(t, err, &start)
+		assert.Equal(t, summaryLiveSuite, start.Summary)
+	})
+
+	t.Run("decodeLiveLine validates contract strictly", func(t *testing.T) {
+		_, err := decodeLiveLine(`{"error":"boom","url":"http://127.0.0.1:4100"}`)
+		require.Error(t, err)
+		_, err = decodeLiveLine(`{"url":"http://127.0.0.1:4100","services":{"a":{"url":"http://127.0.0.1:4101","prompt_ids":[]}}}`)
+		require.Error(t, err, "entry URL must match a declared service")
+		_, err = decodeLiveLine(`{"url":"http://127.0.0.1:4100","services":{"a":{"url":"http://127.0.0.1:4100","prompt_ids":["p","p"]}}}`)
+		require.Error(t, err, "duplicate prompt IDs must fail")
+		got, err := decodeLiveLine(`{"url":"http://127.0.0.1:4100","services":{"a":{"url":"http://127.0.0.1:4100","prompt_ids":["p"]}}}`)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"p"}, got.Services["a"].PromptIDs)
+	})
 }

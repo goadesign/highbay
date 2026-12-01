@@ -57,7 +57,7 @@ func TestOneBuildSelectsTheNewestMatchingPassedRun(t *testing.T) {
 				writeListedRun(t, runs, owner, &snapshot, strings.Repeat(fixture.id, 32), start.Add(fixture.after), fixture.passed)
 			}
 			saved := buildFile{ChangeID: "x", RequestRevision: card.RequestRevision, StartedAt: start}
-			got, err := cp.newestPassedBuild("alice@example.com", saved)
+			got, err := cp.newestPassedBuild(t.Context(), "alice@example.com", saved)
 			require.NoError(t, err)
 			if tc.want == "" {
 				assert.Nil(t, got)
@@ -80,7 +80,7 @@ func TestOneBuildDoesNotTreatUnreadableEvidenceAsUnfinished(t *testing.T) {
 	id := strings.Repeat("a", 32)
 	writeListedRun(t, runs, "alice@example.com", card, id, start, true)
 	require.NoError(t, os.WriteFile(filepath.Join(runs, id, "result.json"), []byte("{"), 0o600))
-	got, err := cp.newestPassedBuild("alice@example.com", buildFile{ChangeID: "x", RequestRevision: card.RequestRevision, StartedAt: start})
+	got, err := cp.newestPassedBuild(t.Context(), "alice@example.com", buildFile{ChangeID: "x", RequestRevision: card.RequestRevision, StartedAt: start})
 	assert.Error(t, err)
 	assert.Nil(t, got)
 }

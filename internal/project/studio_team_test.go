@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	genchorus "github.com/goadesign/chorus/gen/view"
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
@@ -141,6 +142,59 @@ func TestStudioMultiBuilderTerminalIsolationAndShrink(t *testing.T) {
 	for _, term := range fakes.core.terminals {
 		assert.NotEqual(t, "builder", term.Labels[labelRole], "stale builder terminal must be pruned on TestWriterOnly build")
 	}
+}
+
+// TestStudioNotifyHoldoutAndRepairNotices verifies that notifyAssignments posts
+// identical build-level redacted holdout wakeup notices to every Studio Builder
+// slot and targeted repair notices to matched slots without leaking details.
+func TestStudioNotifyHoldoutAndRepairNotices(t *testing.T) {
+	server, fakes := teamServer(t)
+	record, _ := server.currentTeam()
+	channel := "#" + record.Team
+	require.NoError(t, server.RegisterBuildRoles(t.Context(), controlplane.SliceBuilders{
+		Builders: []controlplane.BuilderWorkerSlot{
+			{Slot: 1, Folder: t.TempDir(), ServiceKey: "intake"},
+			{Slot: 2, Folder: t.TempDir(), ServiceKey: "triage"},
+		},
+		TestWriterFolder: t.TempDir(),
+	}))
+	h1 := teamName("builder-1", record.ID)
+	h2 := teamName("builder-2", record.ID)
+	server.team.observed.chorusRead(&genchorus.SwarmView{
+		Agents: []*genchorus.Agent{
+			{Handle: h1, Channels: []string{channel}},
+			{Handle: h2, Channels: []string{channel}},
+		},
+	}, true, "")
+
+	// 1. Holdout-only failure wakes every registered Builder identically with fixed text.
+	server.notifyAssignments(t.Context(), controlplane.TeamAssignments{
+		BuilderHasWork: true,
+		Unread: []controlplane.AssignmentGeneration{
+			{Role: "builder", Handle: h1, Generation: "gen-holdout-1", NoticeKind: controlplane.NoticeVerificationHoldout},
+			{Role: "builder", Handle: h2, Generation: "gen-holdout-2", NoticeKind: controlplane.NoticeVerificationHoldout},
+		},
+	})
+	posts := fakes.chorus.posted()
+	require.Len(t, posts, 2)
+	assert.Contains(t, posts[0].Text, "@"+h1+" ")
+	assert.Contains(t, posts[1].Text, "@"+h2+" ")
+	assert.Equal(t, posts[0].Text[len("@"+h1+" "):], posts[1].Text[len("@"+h2+" "):], "holdout notice wording must be identical across all Builders")
+	assert.Contains(t, posts[0].Text, "hidden holdout check")
+	assert.NotContains(t, posts[0].Text, "intake")
+	assert.NotContains(t, posts[0].Text, "triage")
+
+	// 2. Public failure targeting h2 wakes only h2 with the public repair wording.
+	server.notifyAssignments(t.Context(), controlplane.TeamAssignments{
+		BuilderHasWork: true,
+		Unread: []controlplane.AssignmentGeneration{
+			{Role: "builder", Handle: h2, Generation: "gen-repair-2", NoticeKind: controlplane.NoticeVerificationRepair},
+		},
+	})
+	posts = fakes.chorus.posted()
+	require.Len(t, posts, 3)
+	assert.Contains(t, posts[2].Text, "@"+h2+" ")
+	assert.Contains(t, posts[2].Text, "inspect the public findings")
 }
 
 // TestStudioStaleServiceTerminalTicketRefused verifies that a service-scoped

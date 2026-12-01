@@ -721,7 +721,10 @@ func (c *ControlPlane) startStudioBuild(
 
 // synthesizeStudioBaseZero writes the agreed 4-layer DesignSource, runs code
 // generation + genpublish, scaffolds initial service.go stubs for brand-new
-// services, and commits refs/heads/highbay/base-<n>-g0 with parent baseCommit.
+// services, and creates the g0 commit object with parent baseCommit (which
+// startStudioBuild publishes to refs/heads/highbay/base-<n>-g0 after saving
+// buildFile). The eval/ test suite is prepared later by testwriter.Checker.Prepare
+// when the Tester starts its assignment against g0.
 func (c *ControlPlane) synthesizeStudioBaseZero(
 	ctx context.Context,
 	repo, prefix, baseCommit, stageRootDir, stageModuleDir string,

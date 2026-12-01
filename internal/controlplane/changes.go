@@ -214,7 +214,7 @@ func (c *ControlPlane) changeList(ctx context.Context, span trace.Span, owner st
 		}
 		if run, ok := latest[record.card.ChangeID]; ok {
 			item.LatestVerification = latestVerification(
-				run, c.verificationInputsCurrent(record, saved, activeFound, run.Request.Plan),
+				run, c.verificationInputsCurrent(record, saved, activeFound, run.Request),
 			)
 		}
 		if record.proposed != nil {
@@ -387,25 +387,60 @@ func latestVerification(run verifyrun.Run, inputsCurrent bool) *genhighbay.Lates
 	}
 }
 
-// verificationInputsCurrent compares only the agreed revision and selected
-// tests. Written tests use the build already read by the owning operation;
-// stored evaluator inputs remain independent of build assignments.
+// studioProvenanceRequired reports whether record, build, or req carries
+// Studio provenance that must bind to an active, undropped Studio build.
+// Legacy non-Studio cards under stored verification return false so their
+// build-independent input semantics remain unchanged.
+func studioProvenanceRequired(record storedChangeCard, build buildFile, req *verifyrun.Request) bool {
+	if isStudioBuildCard(record) || (record.card != nil && build.ChangeID == record.card.ChangeID && build.StudioBuild) {
+		return true
+	}
+	return req != nil && (req.StoryContext.AttemptID != "" || req.StoryContext.BaseGeneration != nil)
+}
+
+// studioRunMatchesBuildIdentity reports whether req carries the exact recorded
+// Studio build provenance (build number, start time, attempt ID, base
+// generation, and accepted-at bound) matching build.
+func studioRunMatchesBuildIdentity(build buildFile, req verifyrun.Request) bool {
+	return !req.AcceptedAt.Before(build.StartedAt) &&
+		req.StoryContext.State == verifyrun.StoryRecorded &&
+		req.StoryContext.BuildNumber == build.Number &&
+		req.StoryContext.BuildStartedAt.Equal(build.StartedAt) &&
+		req.StoryContext.AttemptID != "" && req.StoryContext.AttemptID == build.AttemptID &&
+		req.StoryContext.BaseGeneration != nil && *req.StoryContext.BaseGeneration == build.BaseGeneration
+}
+
+// verificationInputsCurrent compares only the agreed revision, Studio build
+// attempt/base generation/assembled commit bindings, and selected tests.
+// Written tests use the build already read by the owning operation; stored
+// evaluator inputs remain independent of build assignments for legacy cards
+// while Studio cards and builds require an active, undropped Studio build.
 // A matching run remains historical evidence of its recorded candidate; it
 // does not establish the state of a working tree, deployment or approval.
 func (c *ControlPlane) verificationInputsCurrent(
 	record storedChangeCard,
 	build buildFile,
 	found bool,
-	plan verify.Plan,
+	req verifyrun.Request,
 ) bool {
+	plan := req.Plan
 	if agreed := record.agreedRevision(); agreed == "" || plan.RequestRevision != agreed {
 		return false
 	}
-	if found && build.ChangeID == record.card.ChangeID && build.StudioBuild {
+	if studioProvenanceRequired(record, build, &req) {
+		if !found || build.ChangeID != record.card.ChangeID || !build.StudioBuild || !c.usableBuild(build) || !buildInForce(build, record) {
+			return false
+		}
 		if build.AssembledCommit == "" || plan.CandidateCommit != build.AssembledCommit {
 			return false
 		}
 		if !build.TestWriterOnly && !allSlicesCheckedAt(build) {
+			return false
+		}
+		if plan.Tests == verify.TestsWritten && plan.BaseCommit != build.testsBaseCommit() {
+			return false
+		}
+		if !studioRunMatchesBuildIdentity(build, req) {
 			return false
 		}
 	}

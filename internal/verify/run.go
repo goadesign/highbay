@@ -77,6 +77,15 @@ type (
 		// the operator's evaluator, TestsWritten for a test module agents on
 		// this machine wrote.
 		Tests TestsSource
+		// BaseCommit, when non-empty, names the immutable Studio build base
+		// commit (highbay/base-<n>-g<k>) for this run. When set, Prepare
+		// forbids go.work/go.work.sum in the candidate checkout and, for
+		// TestsWritten, in the base and suite checkouts; compiles candidate
+		// binaries with GOWORK=off (candidate.BuildModule); and for
+		// TestsWritten stages only {go.mod, go.sum} and ContractFilesClosure
+		// from BaseCommit beside <SuiteCommit>/<SuiteModule> while checking
+		// module graph compatibility before compiling the suite.
+		BaseCommit string `json:",omitempty"`
 	}
 
 	// TestsSource says who wrote a plan's test program.
@@ -252,6 +261,9 @@ func Prepare(ctx context.Context, p Plan, buildCacheDir string) (Prepared, error
 			return Prepared{}, stageError(StageCheckout, summaryPlan, fmt.Errorf("%s commit %q is not a full commit ID", name, commit))
 		}
 	}
+	if p.BaseCommit != "" && !IsCommitID(p.BaseCommit) {
+		return Prepared{}, stageError(StageCheckout, summaryPlan, fmt.Errorf("base commit %q is not a full commit ID", p.BaseCommit))
+	}
 	for name, pkg := range p.Binaries {
 		if err := ValidateArtifactName(name); err != nil {
 			return Prepared{}, stageError(StageCheckout, summaryPlan, err)
@@ -311,8 +323,21 @@ func Prepare(ctx context.Context, p Plan, buildCacheDir string) (Prepared, error
 			return Prepared{}, stageError(StageCheckout, "The candidate commit does not contain a configured binary package.", fmt.Errorf("binary %q package %q: %w", name, pkg, err))
 		}
 	}
-	toolchain, err := r.prepareBuild(ctx, "candidate", candidateDir, moduleDir, p.WorkDir,
-		slices.Sorted(maps.Values(p.Binaries)))
+	var (
+		toolchain      buildToolchain
+		buildCandidate = candidate.Build
+	)
+	if p.BaseCommit != "" {
+		if err := rejectGoWorkFiles(candidateDir, moduleDir); err != nil {
+			return Prepared{}, stageError(StageCheckout, "The candidate commit contains a Go workspace file (go.work), which is not allowed.", err)
+		}
+		toolchain, err = r.prepareGoBuild(ctx, "candidate", moduleDir, p.WorkDir, "off",
+			slices.Sorted(maps.Values(p.Binaries)))
+		buildCandidate = candidate.BuildModule
+	} else {
+		toolchain, err = r.prepareBuild(ctx, "candidate", candidateDir, moduleDir, p.WorkDir,
+			slices.Sorted(maps.Values(p.Binaries)))
+	}
 	if err != nil {
 		return Prepared{}, stageError(StageBuild, summaryCandidateBuild, err)
 	}
@@ -320,7 +345,7 @@ func Prepare(ctx context.Context, p Plan, buildCacheDir string) (Prepared, error
 	for _, name := range slices.Sorted(maps.Keys(p.Binaries)) {
 		out := filepath.Join(candidateBinDir, name)
 		logFile := filepath.Join(r.evidenceDir, "build-"+name+".log")
-		if err := candidate.Build(ctx, candidate.BuildSpec{
+		if err := buildCandidate(ctx, candidate.BuildSpec{
 			SourceDir: candidateDir, ModuleDir: moduleDir, Package: p.Binaries[name], Out: out,
 			GOROOT: toolchain.goroot, ModCache: toolchain.modCache, WorkDir: toolchain.workDir,
 			BuildCacheDir: buildCacheDir, LogFile: logFile,
@@ -338,42 +363,50 @@ func Prepare(ctx context.Context, p Plan, buildCacheDir string) (Prepared, error
 		artifactFlags = append(artifactFlags, "--artifact", name+"="+out)
 	}
 
-	suiteDir := filepath.Join(p.WorkDir, "suite")
-	if err := r.checkout(ctx, "suite", p.SuiteRepo, p.SuiteCommit, suiteDir); err != nil {
-		return Prepared{}, stageError(StageCheckout, "Checking out the evaluator suite failed.", err)
-	}
-	suiteModuleDir, err := resolveInside(suiteDir, p.SuiteModule)
-	if err != nil {
-		return Prepared{}, stageError(StageCheckout, summaryPlan, fmt.Errorf("suite module %q: %w", p.SuiteModule, err))
-	}
-	if _, err := resolveInside(suiteModuleDir, p.SuiteCommand); err != nil {
-		return Prepared{}, stageError(StageCheckout, summaryPlan, fmt.Errorf("suite command %q: %w", p.SuiteCommand, err))
-	}
-	// Written tests are an independent module. Stored evaluators retain the
-	// checkout's workspace for lookup, download and compile alike.
-	buildSuite := candidate.BuildModule
-	var suiteToolchain buildToolchain
-	if p.Tests == TestsWritten {
-		suiteToolchain, err = r.prepareGoBuild(ctx, "suite", suiteModuleDir, p.WorkDir, "off", []string{p.SuiteCommand})
+	var suiteBin string
+	if p.BaseCommit != "" && p.Tests == TestsWritten {
+		suiteBin, err = r.prepareWrittenStudioSuite(ctx, p, buildCacheDir, suiteBinDir)
+		if err != nil {
+			return Prepared{}, err
+		}
 	} else {
-		suiteToolchain, err = r.prepareBuild(ctx, "suite", suiteDir, suiteModuleDir, p.WorkDir, []string{p.SuiteCommand})
-		buildSuite = candidate.Build
-	}
-	if err != nil {
-		return Prepared{}, stageError(StageBuild, summarySuiteBuild, err)
-	}
-	// Keep the full checkout for both sources, including local replacements
-	// into sibling modules, even when the written test module ignores go.work.
-	suiteBin := filepath.Join(suiteBinDir, "suite")
-	suiteLog := filepath.Join(r.evidenceDir, "build-suite.log")
-	if err := buildSuite(ctx, candidate.BuildSpec{
-		SourceDir: suiteDir, ModuleDir: suiteModuleDir, Package: p.SuiteCommand, Out: suiteBin,
-		GOROOT: suiteToolchain.goroot, ModCache: suiteToolchain.modCache, WorkDir: suiteToolchain.workDir,
-		BuildCacheDir: buildCacheDir, LogFile: suiteLog,
-	}, (*exec.Cmd).Run); err != nil {
-		// As for the candidate: compiler output goes only into the private error.
-		return Prepared{}, stageError(StageBuild, summarySuiteBuild,
-			fmt.Errorf("build suite: %w%s", err, excerptFile(suiteLog, "build output")))
+		suiteDir := filepath.Join(p.WorkDir, "suite")
+		if err := r.checkout(ctx, "suite", p.SuiteRepo, p.SuiteCommit, suiteDir); err != nil {
+			return Prepared{}, stageError(StageCheckout, "Checking out the evaluator suite failed.", err)
+		}
+		suiteModuleDir, err := resolveInside(suiteDir, p.SuiteModule)
+		if err != nil {
+			return Prepared{}, stageError(StageCheckout, summaryPlan, fmt.Errorf("suite module %q: %w", p.SuiteModule, err))
+		}
+		if _, err := resolveInside(suiteModuleDir, p.SuiteCommand); err != nil {
+			return Prepared{}, stageError(StageCheckout, summaryPlan, fmt.Errorf("suite command %q: %w", p.SuiteCommand, err))
+		}
+		// Written tests are an independent module. Stored evaluators retain the
+		// checkout's workspace for lookup, download and compile alike.
+		buildSuite := candidate.BuildModule
+		var suiteToolchain buildToolchain
+		if p.Tests == TestsWritten {
+			suiteToolchain, err = r.prepareGoBuild(ctx, "suite", suiteModuleDir, p.WorkDir, "off", []string{p.SuiteCommand})
+		} else {
+			suiteToolchain, err = r.prepareBuild(ctx, "suite", suiteDir, suiteModuleDir, p.WorkDir, []string{p.SuiteCommand})
+			buildSuite = candidate.Build
+		}
+		if err != nil {
+			return Prepared{}, stageError(StageBuild, summarySuiteBuild, err)
+		}
+		// Keep the full checkout for both sources, including local replacements
+		// into sibling modules, even when the written test module ignores go.work.
+		suiteBin = filepath.Join(suiteBinDir, "suite")
+		suiteLog := filepath.Join(r.evidenceDir, "build-suite.log")
+		if err := buildSuite(ctx, candidate.BuildSpec{
+			SourceDir: suiteDir, ModuleDir: suiteModuleDir, Package: p.SuiteCommand, Out: suiteBin,
+			GOROOT: suiteToolchain.goroot, ModCache: suiteToolchain.modCache, WorkDir: suiteToolchain.workDir,
+			BuildCacheDir: buildCacheDir, LogFile: suiteLog,
+		}, (*exec.Cmd).Run); err != nil {
+			// As for the candidate: compiler output goes only into the private error.
+			return Prepared{}, stageError(StageBuild, summarySuiteBuild,
+				fmt.Errorf("build suite: %w%s", err, excerptFile(suiteLog, "build output")))
+		}
 	}
 	return Prepared{
 		Binding:       binding,
