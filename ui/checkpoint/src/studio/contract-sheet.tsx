@@ -321,7 +321,12 @@ function ServiceContract({
           ))}
         </Part>
       )}
-      <RemovedLine items={removedItems(studio, ["method", "agent", "tool", "client"], contract.service_key)} />
+      <RemovedLine
+        items={[
+          ...removedItems(studio, ["method", "agent", "tool", "client"], contract.service_key),
+          ...removedItems(studio, ["component"], contract.container_key ?? contract.service_key),
+        ]}
+      />
     </>
   );
 }

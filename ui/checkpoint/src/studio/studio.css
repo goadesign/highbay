@@ -1699,7 +1699,9 @@ button.studio-doc-ref:focus-visible {
    disabled. */
 .studio-revision-adopt[aria-disabled="true"],
 .studio-new-change-send[aria-disabled="true"],
-.studio-contract-ask-send[aria-disabled="true"] {
+.studio-contract-ask-send[aria-disabled="true"],
+.studio-overview-ask[aria-disabled="true"],
+.studio-review-note-ask[aria-disabled="true"] {
   opacity: 0.6;
   cursor: not-allowed;
 }

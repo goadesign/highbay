@@ -48,6 +48,7 @@ export function ViewPane({
   onStopPreview,
   onAnswerDecision,
   onGesture,
+  onAskArchitect,
   onDismissFinding,
   asked,
   onAsked,
@@ -76,6 +77,8 @@ export function ViewPane({
   onStopPreview: () => void;
   onAnswerDecision?: (decision: StudioDecisionItem, answer: string) => Promise<void> | void;
   onGesture?: (gesture: StudioGesture) => Promise<void> | void;
+  // onAskArchitect hands the Architect words about the change on screen.
+  onAskArchitect?: (text: string) => Promise<void> | void;
   onDismissFinding?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
   asked: AskedSteps;
   onAsked: (key: string, entry: AskedStep | null) => void;
@@ -113,6 +116,7 @@ export function ViewPane({
           asked={asked}
           onAsked={onAsked}
           onGo={onGo}
+          onAskArchitect={onAskArchitect}
         />
       )}
       {view === "system" && (

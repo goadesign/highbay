@@ -31,7 +31,12 @@ const { navigate, evaluate, setViewport } = require("./browser_harness.cjs");
 //     Incident Intake service, some removed: the marks on the flow's title
 //     and steps, the line of what it removed from the flow, whether Flows
 //     says the flows were left as they were, and the marks of Services as a
-//     list and of the service's sheet with its line of removed items;
+//     list and of the service's sheet with its line of removed items, the
+//     System view's own line of what it removed from the system (a
+//     container and a relationship), and Services as a list not repeating
+//     it; then a change only the landscape draws: the key and view Show
+//     what changed on the diagram turned to, and the view after the user
+//     picked the containers;
 //   - errors: what failed on the page meanwhile.
 async function cardChecks(tab, page, fixtureText) {
   const settle = () => evaluate(tab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
@@ -89,11 +94,15 @@ async function cardChecks(tab, page, fixtureText) {
   facts.asked.handed = await evaluate(tab, "window.studioProto.actions.slice()");
   // The overview hands the questions to the Architect in one press.
   facts.asked.ask_offered = (await count(".studio-overview-ask")) === 1;
-  if (facts.asked.ask_offered) {
-    await evaluate(tab, "document.querySelector('.studio-overview-ask').click()");
+  // Pressed twice: the second press hands nothing more, and the keyboard
+  // stays on the button, which says the questions were sent.
+  for (let press = 0; press < 2 && facts.asked.ask_offered; press++) {
+    await evaluate(tab, "(() => { const ask = document.querySelector('.studio-overview-ask'); if (ask) { ask.focus(); ask.click(); } })()");
     await settle();
   }
   facts.asked.asked = await evaluate(tab, "window.studioProto.actions.filter((action) => action.startsWith('architect:'))");
+  facts.asked.ask_keyboard = await evaluate(tab, "document.activeElement !== null && document.activeElement.classList.contains('studio-overview-ask')");
+  facts.asked.ask_said = await text(".studio-change-overview [role=\"status\"]");
   await collect();
 
   // A revision with such a question, proposed while the change is built and
@@ -218,6 +227,8 @@ async function cardChecks(tab, page, fixtureText) {
     { kind: "service", key: "intake", change: "changed", title: intake.title },
     { kind: "method", key: intake.methods[0].name, parent_key: "intake", change: "changed", title: intake.methods[0].name },
     { kind: "method", key: "old_method", parent_key: "intake", change: "removed", title: "old_method" },
+    { kind: "container", key: "pager", parent_key: "incident_platform", change: "removed", title: "Pager" },
+    { kind: "relationship", key: "old_call", change: "removed", title: "Calls the pager" },
   ];
   await fresh(marked);
   facts.marks.flow_mark = await text(".studio-flow-title [data-mark=\"change\"]");
@@ -229,8 +240,10 @@ async function cardChecks(tab, page, fixtureText) {
   while (Date.now() < listed && (await count(".studio-service[data-service-key=\"intake\"]")) === 0) {
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
+  facts.marks.system_removed = await text(".studio-system-main > .studio-removed");
   await evaluate(tab, "(() => { const list = document.querySelector('.studio-system-list'); if (list) { list.open = true; } })()");
   await settle();
+  facts.marks.list_removed = await count(".studio-system-list .studio-removed");
   facts.marks.outline_mark = await text(".studio-service[data-service-key=\"intake\"] [data-mark=\"change\"]");
   await evaluate(tab, "document.querySelector('.studio-service[data-service-key=\"intake\"] .studio-service-open').click()");
   const opened = Date.now() + 5000;
@@ -240,6 +253,30 @@ async function cardChecks(tab, page, fixtureText) {
   await settle();
   facts.marks.method_mark = await text(".studio-contract-sheet li[data-method=\"" + intake.methods[0].name + "\"] [data-mark=\"change\"]");
   facts.marks.sheet_removed = await text(".studio-contract-sheet .studio-removed");
+  await collect();
+
+  // A change only the landscape draws: showing it turns the diagram to
+  // that view; the user may then pick another.
+  const landscape = fixture("8_verified_day2_diff");
+  landscape.studio.changes = [{ kind: "software_system", key: "incident_platform", change: "changed", title: "Incident Platform" }];
+  await fresh(landscape);
+  await evaluate(tab, "(() => { const show = document.querySelector('.studio-flows-show-change'); if (show) { show.click(); } })()");
+  const turned = Date.now() + 5000;
+  while (Date.now() < turned && (await count(".studio-contract-sheet")) === 0) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  await settle();
+  const picked = "(document.querySelector('.studio-system-picker select') || { value: '' }).value";
+  facts.marks.shown_key = await evaluate(tab, "(document.querySelector('.studio-contract-sheet') || { dataset: {} }).dataset.selectedKey || ''");
+  facts.marks.shown_view = await evaluate(tab, picked);
+  await evaluate(
+    tab,
+    "(() => { const select = document.querySelector('.studio-system-picker select'); if (!select) { return; }" +
+      " Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, 'containers');" +
+      " select.dispatchEvent(new Event('change', { bubbles: true })); })()"
+  );
+  await settle();
+  facts.marks.picked_view = await evaluate(tab, picked);
   await collect();
   return facts;
 }

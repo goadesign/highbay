@@ -10,18 +10,19 @@
 // changes: what it adds drawn as proposals, what it changes or removes
 // marked.
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { StudioDecisionOptionItem, StudioSnapshotResult } from "../types";
 import { Button } from "../components/shadcn";
 import { type Badge, ModelViewer, type ModelViewerHandle, type ViewLayout } from "../vendor/model-viewer/model-viewer.js";
-import { diagramMarks } from "./change-marks";
+import { diagramMarks, removedFromSystem } from "./change-marks";
+import { RemovedLine } from "./removed-line";
 import { ContractSheet } from "./contract-sheet";
 import type { StudioGesture } from "./gestures";
 import { deltaText } from "./decisions";
 import { optionPreview } from "./option-preview";
 import type { StudioPlace } from "./doc-refs";
 import { SystemOutline } from "./studio-outlines";
-import { defaultView, modelViews } from "./system-model";
+import { defaultView, modelViews, viewsDrawing } from "./system-model";
 
 // SystemViewProps gives the view the snapshot to draw, what is selected, and
 // what to do with a selection, a new arrangement or an exported diagram.
@@ -104,6 +105,21 @@ export function SystemView({
   const viewer = useRef<ModelViewerHandle>(null);
   const diagram = useRef<HTMLDivElement>(null);
   const viewKey = views.some((view) => view.key === chosen) ? chosen : defaultView(views);
+  // A selection made elsewhere (a reference, Show what changed on the
+  // diagram) may name an element the view on screen does not draw: the
+  // view turns to the first one that does. Only a new selection turns it;
+  // the user may then pick a view that does not draw it.
+  const shownView = useRef(viewKey);
+  shownView.current = viewKey;
+  useEffect(() => {
+    if (selectedKey === null || shownView.current === undefined) {
+      return;
+    }
+    const drawing = viewsDrawing(studio.model_json, selectedKey);
+    if (drawing.length > 0 && !drawing.includes(shownView.current)) {
+      setChosen(drawing[0]);
+    }
+  }, [selectedKey, studio.model_json]);
 
   if (viewKey === undefined) {
     // No diagram yet: the list says why.
@@ -154,6 +170,9 @@ export function SystemView({
   return (
     <div className="studio-system">
       <div className="studio-system-main">
+        {/* What the change removed from the system is not drawn: it is
+            named here. */}
+        <RemovedLine items={removedFromSystem(studio)} />
         <div className="studio-system-bar">
           {views.length > 1 ? (
             <label className="studio-system-picker">
@@ -245,6 +264,7 @@ export function SystemView({
         <summary>Services as a list</summary>
         <SystemOutline
           studio={studio}
+          removed={false}
           onOpen={(key, button) => {
             opener.current = button;
             setOnDiagram(null);

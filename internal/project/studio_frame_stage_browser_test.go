@@ -119,6 +119,14 @@ type studioFrameStage struct {
 		// back to the button that opened it.
 		ReasonHasKeyboard  bool `json:"reason_has_keyboard"`
 		EscapeKeyboardBack bool `json:"escape_keyboard_back"`
+		// Asked is what pressing Ask the Architect on the first note above
+		// the flows handed the page, AskedLabel what the button then said,
+		// AskedKeyboard whether the keyboard stayed on it, and
+		// ExpectedAskedNote the title of that note.
+		Asked             []string `json:"asked"`
+		AskedLabel        string   `json:"asked_label"`
+		AskedKeyboard     bool     `json:"asked_keyboard"`
+		ExpectedAskedNote string   `json:"expected_asked_note"`
 		// Status is what the bar said while only review notes awaited the
 		// user.
 		Status string `json:"status"`
@@ -282,6 +290,12 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	assert.Equal(t, stage.Checks.ExpectedHanded, stage.Checks.HandedInFlow, "dismissals handed from the flows")
 	assert.True(t, stage.Checks.ReasonHasKeyboard, "opening the reason to dismiss a note does not move the keyboard to it")
 	assert.True(t, stage.Checks.EscapeKeyboardBack, "Escape does not give the keyboard back to Dismiss with reason")
+	if assert.Len(t, stage.Checks.Asked, 1, "requests handed to the Architect from a review note") {
+		assert.Contains(t, stage.Checks.Asked[0], stage.Checks.ExpectedAskedNote, "the request names the note")
+		assert.Contains(t, stage.Checks.Asked[0], `"change_id":"`, "the request names the change")
+	}
+	assert.Equal(t, "Sent to the Architect", stage.Checks.AskedLabel)
+	assert.True(t, stage.Checks.AskedKeyboard, "sending a review note to the Architect moved the keyboard off its button")
 	// A question about a step awaits nothing; a changed step holds agreeing
 	// behind a confirmation on every flow until the design shows it, and so
 	// does Adopt on a proposed revision.

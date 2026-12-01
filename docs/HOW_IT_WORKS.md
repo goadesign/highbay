@@ -169,8 +169,9 @@ until a verification checks it. With a change open, its parts are:
   (methods, agents, agent tools, clients, event streams and job pools) and
   the documents of the Design Doc. What a change removed is no longer drawn,
   so each view lists it on a **Removed** line instead. When a change leaves
-  the flows as they were, Flows says so and offers **Show what changed on
-  the diagram**. Notices about the build and the latest evaluation sit above
+  the flows as they were, Flows says so and, when the change adds or
+  changes something the diagram draws, offers **Show what changed on the
+  diagram**. Notices about the build and the latest evaluation sit above
   the view you chose.
 - **The Team rail** on the right. At its top is the conversation with the
   Architect. While a build is open, **To:** also offers **Builder**, **Tester**

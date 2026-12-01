@@ -118,17 +118,17 @@ export function ChangeOverview({
                 You answer Decisions here; the Architect turns {questions.length === 1 ? "this question" : "these questions"}{" "}
                 into Decisions. The change cannot be agreed until then.
               </p>
-              {onAskArchitect !== undefined && asked?.state !== "sent" && (
+              {onAskArchitect !== undefined && (
                 <Button
                   className="studio-overview-ask"
-                  aria-disabled={asked?.state === "sending"}
+                  aria-disabled={asked?.state === "sending" || asked?.state === "sent"}
                   onClick={() => {
                     const request = architectRequest(
                       subject,
                       "Please turn the questions of this change into Decisions of the design: " +
                         questions.map((question) => question.question).join(" ")
                     );
-                    if (request === undefined || asked?.state === "sending") {
+                    if (request === undefined || asked?.state === "sending" || asked?.state === "sent") {
                       return;
                     }
                     setAsked({ state: "sending" });
@@ -142,10 +142,14 @@ export function ChangeOverview({
                     })();
                   }}
                 >
-                  Ask the Architect to turn {questions.length === 1 ? "it" : "them"} into Decisions
+                  {asked?.state === "sent"
+                    ? "Sent to the Architect"
+                    : "Ask the Architect to turn " + (questions.length === 1 ? "it" : "them") + " into Decisions"}
                 </Button>
               )}
-              {asked?.state === "sent" && <p className="studio-overview-note">Sent to the Architect.</p>}
+              <span className="highbay-visually-hidden" role="status">
+                {asked?.state === "sent" ? "Sent to the Architect." : ""}
+              </span>
               {asked?.state === "failed" && (
                 <p className="studio-change-error" role="alert">
                   That did not go through: {asked.why}

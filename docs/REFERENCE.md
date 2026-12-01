@@ -3739,9 +3739,16 @@ the open document's path). An item with `change: removed` is not in the
 design on screen: each view lists the removed items of its part on a line
 led by `Removed` (`<kind>: <title>`), and the diagram draws no mark for
 them. When the subject changes nothing **Flows** draws (no area, flow,
-step, branch or Decision), **Flows** says `This change leaves the flows as
-they were…` and offers **Show what changed on the diagram**, which selects
-the first changed element of the diagram and opens its sheet.
+step, branch or Decision, and removes no example), **Flows** says `This
+change leaves the flows as they were…`; when the subject adds or changes an
+element or relationship a view of the diagram draws, it offers **Show what
+changed on the diagram**, which selects the first one (preferring one the
+view shown first draws), turns **System (C4)** to a view that draws it, and
+opens its sheet. **System (C4)** names what the change removed from the
+system as a whole (services, people, systems, containers, relationships,
+event streams, job pools) above the diagram. A review note waiting above
+the flows offers **Ask the Architect**, which sends the note to the
+Architect to settle with a Decision.
 
 ### Proposed revisions
 

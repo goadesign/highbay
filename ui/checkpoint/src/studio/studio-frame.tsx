@@ -50,7 +50,7 @@ import type { StudioGesture } from "./gestures";
 import type { StudioPlace } from "./doc-refs";
 import { buildMarks } from "./build-overlays";
 import { StageNotices } from "./stage-notices";
-import { refreshRequest } from "./build-notices";
+import { architectRequest, refreshRequest } from "./build-notices";
 import { ChangeOverview } from "./change-overview";
 import { type FlowWalk, walkHighlights } from "./step-through";
 import { TeamPanel, TeamStrip } from "./studio-team";
@@ -298,6 +298,15 @@ export function StudioFrame({
   // confirming is the bar action the user pressed while some of those
   // changes are not in the design yet, waiting for the user to confirm it.
   const askedOn = subjectId + "/" + subject.studio.subject_kind;
+  // askAboutChange hands the Architect words about the change on screen, at
+  // its newest revision; with no change on screen there is no one to ask.
+  const askAboutChange =
+    onAskArchitect === undefined || subject.change === null
+      ? undefined
+      : (text: string) => {
+          const request = architectRequest(subject, text);
+          return request === undefined ? undefined : onAskArchitect(request.text, request.context);
+        };
   const [asked, setAsked] = useState<{ readonly subjectKey: string; readonly steps: AskedSteps }>({
     subjectKey: askedOn,
     steps: new Map(),
@@ -794,6 +803,7 @@ export function StudioFrame({
                   onAnswerDecision={onAnswerDecision}
                   onGesture={onGesture}
                   onDismissFinding={onDismissFinding}
+                  onAskArchitect={askAboutChange}
                   asked={asked.subjectKey === askedOn ? asked.steps : NO_STEPS}
                   onAsked={recordAsked}
                   onSaveLayout={onSaveLayout}

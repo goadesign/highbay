@@ -44,6 +44,10 @@ type studioFrameCard struct {
 		// to the Architect, Asked what pressing it handed the page.
 		AskOffered bool     `json:"ask_offered"`
 		Asked      []string `json:"asked"`
+		// AskKeyboard is whether the keyboard stayed on the button after
+		// pressing it, AskSaid what the page then announced.
+		AskKeyboard bool   `json:"ask_keyboard"`
+		AskSaid     string `json:"ask_said"`
 	} `json:"asked"`
 	Proposal struct {
 		AdoptDisabled string `json:"adopt_disabled"`
@@ -93,6 +97,18 @@ type studioFrameCard struct {
 		OutlineMark  string `json:"outline_mark"`
 		MethodMark   string `json:"method_mark"`
 		SheetRemoved string `json:"sheet_removed"`
+		// SystemRemoved is the System view's line of what the change
+		// removed from the system; ListRemoved counts such lines in
+		// Services as a list below it.
+		SystemRemoved string `json:"system_removed"`
+		ListRemoved   int    `json:"list_removed"`
+		// ShownKey and ShownView are what Show what changed on the diagram
+		// selected and the view it turned to for a change only the
+		// landscape draws; PickedView the view after the user picked the
+		// containers.
+		ShownKey   string `json:"shown_key"`
+		ShownView  string `json:"shown_view"`
+		PickedView string `json:"picked_view"`
 	} `json:"marks"`
 	// Errors lists what failed on the page meanwhile.
 	Errors []string `json:"errors"`
@@ -126,6 +142,8 @@ func checkStudioFrameCard(t *testing.T, c studioFrameCard) {
 		assert.Contains(t, c.Asked.Asked[0], "Page the on-call lead?", "the request names the question")
 		assert.Contains(t, c.Asked.Asked[0], `"change_id":"`, "the request names the change")
 	}
+	assert.True(t, c.Asked.AskKeyboard, "sending the questions moved the keyboard off the button")
+	assert.Equal(t, "Sent to the Architect.", c.Asked.AskSaid)
 
 	assert.Equal(t, "true", c.Proposal.AdoptDisabled)
 	assert.Contains(t, c.Proposal.Wait, "1 question into Decisions you can answer here")
@@ -162,4 +180,10 @@ func checkStudioFrameCard(t *testing.T, c studioFrameCard) {
 	assert.Equal(t, "Changed", c.Marks.OutlineMark, "the service's mark in Services as a list")
 	assert.Equal(t, "Changed", c.Marks.MethodMark, "the method's mark on the sheet")
 	assert.Contains(t, c.Marks.SheetRemoved, "Method: old_method", "what the change removed from the service")
+	assert.Contains(t, c.Marks.SystemRemoved, "Container: Pager", "what the change removed from the system")
+	assert.Contains(t, c.Marks.SystemRemoved, "Relationship: Calls the pager", "what the change removed from the system")
+	assert.Zero(t, c.Marks.ListRemoved, "Services as a list repeats what the System view lists")
+	assert.Equal(t, "incident_platform", c.Marks.ShownKey, "what Show what changed on the diagram selects")
+	assert.Equal(t, "landscape", c.Marks.ShownView, "the view Show what changed on the diagram turned to")
+	assert.Equal(t, "containers", c.Marks.PickedView, "the view the user picked with the sheet open")
 }

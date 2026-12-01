@@ -43,16 +43,22 @@ export function DesignDocView({ studio, path, onChoosePath, onGo }: DesignDocVie
   const open = entries.find((entry) => entry.path === path && !entry.pending)?.path ?? defaultDoc(entries);
   if (open === undefined) {
     return (
-      <p className="studio-empty">
-        No design document is written yet. The Architect writes one per service once the services are drafted.
-      </p>
+      <>
+        <p className="studio-empty">
+          No design document is written yet. The Architect writes one per service once the services are drafted.
+        </p>
+        <RemovedLine items={removedItems(studio, ["doc"])} />
+      </>
     );
   }
   const docs = studio.design_docs;
   const markdown = docs.markdown_files[open];
   const refs = docs.refs.filter((ref) => ref.file === open);
   // docMark is what the change on screen does to a document, if anything.
-  const docMark = (file: string) => markOf(studio, "doc", file);
+  const docMark = (file: string) => {
+    const mark = markOf(studio, "doc", file);
+    return mark === "removed" ? undefined : mark;
+  };
   const openMark = open === undefined ? undefined : docMark(open);
   return (
     <div className="studio-doc-view">

@@ -99,6 +99,10 @@ export interface FlowsViewProps {
   // a change of flow and so that the bar knows of them.
   asked: AskedSteps;
   onAsked: (key: string, entry: AskedStep | null) => void;
+  // onAskArchitect hands the Architect words about the change on screen; a
+  // review note above the flows uses it to ask for the decision that
+  // settles it. It is undefined when no change is on screen.
+  onAskArchitect?: (text: string) => Promise<void> | void;
   // onGo shows a place in another view; the notice of a change that leaves
   // the flows as they were uses it to show what the change changes on the
   // diagram. Without it the notice offers nothing to press.
@@ -154,6 +158,7 @@ export function FlowsView({
   asked,
   onAsked,
   onGo,
+  onAskArchitect,
 }: FlowsViewProps) {
   const viewRef = useRef<HTMLDivElement>(null);
   const width = useElementWidth(viewRef);
@@ -167,7 +172,7 @@ export function FlowsView({
     );
   }
   const untouched = flowsUntouched(studio);
-  const changedElement = firstDiagramChange(studio);
+  const changedElement = useMemo(() => (untouched ? firstDiagramChange(studio) : undefined), [untouched, studio]);
   return (
     <div className="studio-flows" ref={viewRef}>
       {untouched && (
@@ -185,7 +190,7 @@ export function FlowsView({
       {notes.length > 0 && (
         <section className="studio-review-notes" aria-label="Review notes that need your decision">
           {notes.map((note) => (
-            <ReviewNoteLine key={note.id} note={note} onDismiss={onDismissFinding} />
+            <ReviewNoteLine key={note.id} note={note} onDismiss={onDismissFinding} onAsk={onAskArchitect} />
           ))}
         </section>
       )}
@@ -743,20 +748,58 @@ function BandMark({ mark }: { mark: Mark | undefined }) {
 function ReviewNoteLine({
   note,
   onDismiss,
+  onAsk,
 }: {
   note: SkepticFindingItem;
   onDismiss?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
+  // onAsk hands the Architect words about the change on screen; without it
+  // the note does not offer to ask.
+  onAsk?: (text: string) => Promise<void> | void;
 }) {
+  // asked is where handing the note to the Architect stands.
+  const [asked, setAsked] = useState<{ state: "sending" | "sent" } | { state: "failed"; why: string } | undefined>(undefined);
+  const ask = () => {
+    if (onAsk === undefined || asked?.state === "sending" || asked?.state === "sent") {
+      return;
+    }
+    setAsked({ state: "sending" });
+    void (async () => {
+      try {
+        await onAsk("Please settle this review note with a decision of the design: " + note.title + ". " + note.skeptic_view);
+        setAsked({ state: "sent" });
+      } catch (problem) {
+        setAsked({ state: "failed", why: problem instanceof Error ? problem.message : String(problem) });
+      }
+    })();
+  };
   return (
     <div className="studio-decision" data-review-note={note.id} data-open="true">
       <Badge variant="warning">Review note needs your decision</Badge>
       <span className="studio-decision-prompt">{note.title}</span>
       <span className="studio-decision-detail">{note.skeptic_view}</span>
       <span className="studio-decision-detail studio-review-note-settle">
-        Dismiss it if it does not apply, or ask the Architect, in the conversation, to answer it with a decision of
-        the design.
+        Dismiss it if it does not apply, or ask the Architect to settle it with a decision of the design.
       </span>
-      <ReviewNoteDismissal finding={note} onDismiss={onDismiss} />
+      <span className="studio-change-actions">
+        <ReviewNoteDismissal finding={note} onDismiss={onDismiss} />
+        {onAsk !== undefined && (
+          <Button
+            className="studio-review-note-ask"
+            aria-disabled={asked?.state === "sending" || asked?.state === "sent"}
+            onClick={ask}
+          >
+            {asked?.state === "sent" ? "Sent to the Architect" : "Ask the Architect"}
+          </Button>
+        )}
+      </span>
+      <span className="highbay-visually-hidden" role="status">
+        {asked?.state === "sent" ? "Sent to the Architect." : ""}
+      </span>
+      {asked?.state === "failed" && (
+        <span className="studio-change-error" role="alert">
+          That did not go through: {asked.why}
+        </span>
+      )}
     </div>
   );
 }

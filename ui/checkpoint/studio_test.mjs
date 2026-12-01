@@ -797,10 +797,10 @@ test("what a change does to the system is read as the server reports it", () => 
     { kind: "flow", key: flow.key, change: "changed", title: flow.title },
     { kind: "example", key: "paginate", parent_key: flow.key, change: "added", title: "Paginate spans" },
     { kind: "decision", key: "gate", parent_key: flow.key, change: "removed", title: "Gate rollbacks?" },
-    { kind: "container", key: "intake", change: "changed", title: "Incident Intake" },
+    { kind: "container", key: "intake", parent_key: "incident_platform", change: "changed", title: "Incident Intake" },
     { kind: "relationship", key: "commander_reads_spans", change: "added", title: "Reads error spans" },
     { kind: "method", key: "read_error_spans", parent_key: service.service_key, change: "changed", title: "read_error_spans" },
-    { kind: "container", key: "pager", change: "removed", title: "Pager" },
+    { kind: "container", key: "pager", parent_key: "incident_platform", change: "removed", title: "Pager" },
     { kind: "service", key: "pager", change: "removed", title: "Pager Service" },
     { kind: "method", key: "page", parent_key: "pager", change: "removed", title: "page" },
   ];
@@ -829,10 +829,78 @@ test("what a change does to the system is read as the server reports it", () => 
   // Views list what was removed from their part of the design.
   assert.deepEqual(marks.removedItems(day2.studio, ["decision"], flow.key).map((item) => item.key), ["gate"]);
   assert.deepEqual(marks.removedItems(day2.studio, ["method"], "pager").map((item) => item.key), ["page"]);
-  assert.deepEqual(marks.removedItems(day2.studio, ["service", "container"]).map((item) => item.kind), ["container", "service"]);
+  // What the change removed from the system as a whole is named once: the
+  // container a removed service stood for is the service.
+  assert.deepEqual(
+    marks.removedFromSystem(day2.studio).map((item) => item.kind + ":" + item.key),
+    ["service:pager"]
+  );
+  const wider = structuredClone(day2);
+  wider.studio.changes.push(
+    { kind: "container", key: "events_db", parent_key: "incident_platform", change: "removed", title: "Events Store" },
+    { kind: "relationship", key: "old_call", change: "removed", title: "Calls the pager" },
+    { kind: "stream", key: "old_events", change: "removed", title: "old_events" },
+    { kind: "pool", key: "old_jobs", change: "removed", title: "old_jobs" },
+    { kind: "component", key: "writer", parent_key: "events_db", change: "removed", title: "Writer" },
+    { kind: "component", key: "parser", parent_key: "intake", change: "removed", title: "Parser" },
+    { kind: "person", key: "manager", change: "removed", title: "Manager" }
+  );
+  assert.deepEqual(
+    marks.removedFromSystem(wider.studio).map((item) => item.key),
+    ["pager", "events_db", "old_call", "old_events", "old_jobs", "writer", "manager"],
+    "a component of a service's container is listed on its sheet instead"
+  );
+  // A component names the container it is in, a container of the model
+  // that is not a service too.
+  const stored = structuredClone(day2);
+  const model = JSON.parse(stored.studio.model_json);
+  model.model.softwareSystems.find((system) => system.key === "incident_platform").containers.push({ id: "store1", key: "events_db", name: "Events Store" });
+  stored.studio.model_json = JSON.stringify(model);
+  stored.studio.changes = [{ kind: "component", key: "writer", parent_key: "events_db", change: "changed", title: "Writer" }];
+  assert.deepEqual(marks.changeLines(stored.studio)[0], { change: "changed", kind: "Component", title: "Writer", within: "Events Store" });
+  // Flows says a change leaves the flows as they were only when it shows
+  // nothing of it: a removed example is listed there.
+  const services = structuredClone(day2);
+  services.studio.changes = [{ kind: "container", key: "intake", parent_key: "incident_platform", change: "changed", title: "Incident Intake" }];
+  assert.equal(marks.flowsUntouched(services.studio), true);
+  services.studio.changes.push({ kind: "example", key: "old", parent_key: flow.key, change: "removed", title: "Old example" });
+  assert.equal(marks.flowsUntouched(services.studio), false);
+  // Show what changed on the diagram picks what the view shown first draws:
+  // the services, not the system they are drawn within.
+  const both = structuredClone(day2);
+  both.studio.changes = [
+    { kind: "software_system", key: "incident_platform", change: "changed", title: "Incident Platform" },
+    { kind: "container", key: "intake", parent_key: "incident_platform", change: "changed", title: "Incident Intake" },
+  ];
+  assert.equal(marks.firstDiagramChange(both.studio), "intake");
+  // Drawn only by another view, it is still shown; drawn by none, not.
+  both.studio.changes = [both.studio.changes[0]];
+  assert.equal(marks.firstDiagramChange(both.studio), "incident_platform");
+  both.studio.changes = [{ kind: "component", key: "parser", parent_key: "intake", change: "added", title: "Parser" }];
+  assert.equal(marks.firstDiagramChange(both.studio), undefined);
   // A revision proposed while its change is built compares with the agreed one.
   const proposed = structuredClone(day2);
   proposed.studio.compared_with = "confirmed_revision";
   delete proposed.studio.base_commit;
   assert.equal(marks.comparedWithWords(proposed.studio), "the revision agreed before it");
+});
+
+test("a request to the Architect names the newest revision and fits what the Architect is handed", () => {
+  const { architectRequest } = load("src/studio/build-notices.tsx");
+  const subject = fixture("6_ready_to_agree");
+  assert.deepEqual(architectRequest(subject, "Settle the note"), {
+    text: "Settle the note",
+    context: { change_id: subject.change.change_id, request_revision: subject.change.request_revision },
+  });
+  // A proposal waiting is the revision the Architect would revise.
+  const proposed = structuredClone(subject);
+  proposed.change.proposed_revision = { ...structuredClone(subject.change), request_revision: "9".repeat(64) };
+  assert.equal(architectRequest(proposed, "Settle the note").context.request_revision, "9".repeat(64));
+  // send_team_message takes 3500 characters at most: longer words are cut.
+  assert.equal(architectRequest(subject, "y".repeat(3500)).text, "y".repeat(3500));
+  const cut = architectRequest(subject, "x".repeat(4000)).text;
+  assert.equal(cut.length, 3500);
+  assert.ok(cut.endsWith("…"), cut.slice(-3));
+  // With no change on screen there is no one to ask.
+  assert.equal(architectRequest({ ...subject, change: null }, "Settle the note"), undefined);
 });

@@ -815,6 +815,15 @@ async function stageChecks(tab, page, fixtureText) {
   await evaluate(tab, "document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
   await settle();
   facts.checks.escape_keyboard_back = await evaluate(tab, "document.activeElement === document.querySelector('.studio-review-notes .studio-check-dismiss')");
+  // A note the user thinks applies is handed to the Architect in one
+  // press; the keyboard stays on the button, which says it was sent.
+  await fresh(unsettled);
+  await evaluate(tab, "(() => { const ask = document.querySelector('.studio-review-notes .studio-review-note-ask'); if (ask) { ask.focus(); ask.click(); } })()");
+  await settle();
+  facts.checks.asked = await evaluate(tab, "window.studioProto.actions.filter((action) => action.startsWith('architect:'))");
+  facts.checks.asked_label = await evaluate(tab, "(document.querySelector('.studio-review-notes .studio-review-note-ask') || { textContent: '' }).textContent");
+  facts.checks.asked_keyboard = await evaluate(tab, "document.activeElement !== null && document.activeElement.classList.contains('studio-review-note-ask')");
+  facts.checks.expected_asked_note = waiting[0].title;
   await collect();
 
   // The Verification Evidence sheet, with the approval on record and

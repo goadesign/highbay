@@ -7,6 +7,7 @@
 
 import type { StudioChangeItem, StudioSnapshotResult } from "../types";
 import type { DiffMark } from "../vendor/model-viewer/model-viewer.js";
+import { defaultView, indexModel, modelViews, viewsDrawing } from "./system-model";
 
 // ChangeKind is the kind of an item the server reports.
 export type ChangeKind = StudioChangeItem["kind"];
@@ -152,15 +153,64 @@ export function removedItems(studio: StudioSnapshotResult, kinds: readonly Chang
 const FLOW_KINDS: ReadonlySet<ChangeKind> = new Set(["area", "flow", "step", "branch", "decision"]);
 
 // flowsUntouched reports whether the subject changes items of the system
-// but none the Flows view draws, so that the flows look as they were.
+// but none the Flows view shows, so that the flows look as they were. A
+// removed example is shown, on the line of what the flow lost.
 export function flowsUntouched(studio: StudioSnapshotResult): boolean {
-  return compared(studio) && studio.changes.length > 0 && !studio.changes.some((item) => FLOW_KINDS.has(item.kind));
+  return (
+    compared(studio) &&
+    studio.changes.length > 0 &&
+    !studio.changes.some((item) => FLOW_KINDS.has(item.kind) || (item.kind === "example" && item.change === "removed"))
+  );
 }
 
 // firstDiagramChange returns the key of the first element or relationship
-// of the diagram the subject changes, or undefined when it changes none.
+// the subject adds or changes that a view of the diagram draws: preferably
+// one the view shown first draws, so that showing it needs no other view.
+// It is undefined when no view draws one.
 export function firstDiagramChange(studio: StudioSnapshotResult): string | undefined {
-  return studio.changes.find((item) => DIAGRAM_KINDS.has(item.kind) && item.change !== "removed")?.key;
+  const first = defaultView(modelViews(studio.model_json));
+  let elsewhere: string | undefined;
+  for (const item of studio.changes) {
+    if (!DIAGRAM_KINDS.has(item.kind) || item.change === "removed") {
+      continue;
+    }
+    const views = viewsDrawing(studio.model_json, item.key);
+    if (first !== undefined && views.includes(first)) {
+      return item.key;
+    }
+    if (elsewhere === undefined && views.length > 0) {
+      elsewhere = item.key;
+    }
+  }
+  return elsewhere;
+}
+
+// removedFromSystem returns what the subject removes from the system as a
+// whole, which no single service's sheet holds: services, people, software
+// systems, containers (a container a removed service of the same key stood
+// for is named once, as the service), relationships, event streams, job
+// pools, and components whose container is not a service of the design.
+export function removedFromSystem(studio: StudioSnapshotResult): StudioChangeItem[] {
+  const removed = studio.changes.filter((item) => item.change === "removed");
+  const services = new Set(removed.filter((item) => item.kind === "service").map((item) => item.key));
+  const containers = new Set(studio.service_contracts.map((contract) => contract.container_key ?? contract.service_key));
+  return removed.filter((item) => {
+    switch (item.kind) {
+      case "service":
+      case "person":
+      case "software_system":
+      case "relationship":
+      case "stream":
+      case "pool":
+        return true;
+      case "container":
+        return !services.has(item.key);
+      case "component":
+        return item.parent_key === undefined || !containers.has(item.parent_key);
+      default:
+        return false;
+    }
+  });
 }
 
 // MARK_WORDS names a change on a badge.
@@ -199,6 +249,7 @@ function parentTitle(studio: StudioSnapshotResult, kind: ChangeKind, parentKey: 
     case "component":
       return (
         studio.service_contracts.find((contract) => (contract.container_key ?? contract.service_key) === parentKey)?.title ??
+        indexModel(studio.model_json).element(parentKey)?.name ??
         removed("container")
       );
     default:
