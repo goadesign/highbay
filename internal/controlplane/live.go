@@ -493,7 +493,7 @@ func (c *ControlPlane) draftLive(ctx context.Context, lt *liveTarget, serviceKey
 	defer span.End()
 	lt.draftMu.Lock()
 	defer lt.draftMu.Unlock()
-	res, err := targetClient.OverridePrompt(ctx, &genprompts.OverridePromptPayload{Key: lt.key, PromptID: promptID, Template: template})
+	res, err := targetClient.OverridePrompt(ctx, &genprompts.OverridePromptPayload{Key: &lt.key, PromptID: promptID, Template: template})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "live target prompt update failed")
