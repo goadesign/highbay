@@ -286,7 +286,7 @@ var ConfirmIntentPayload = Type("ConfirmIntentPayload", func() {
 	Attribute("change_id", String, "Change identifier.")
 	Attribute("request_revision", String, "Reviewed CP1 request_revision digest being confirmed.")
 	Attribute("answers", MapOf(String, String), "Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide first (send_team_message with a revise_answers context); the user confirms the revision that implements it.")
-	Attribute("examples", ArrayOf(ExampleItem), "The complete confirmed example table, including examples you edited or added. Keep an existing example's id when you edit it, and give an example you add a new, unique, non-blank id; ids are saved as sent.")
+	Attribute("examples", ArrayOf(ExampleItem), "The complete confirmed example table, including examples you edited or added; may be empty [] on Studio changes whose concrete examples live on evaluated Story flows. Keep an existing example's id when you edit it, and give an example you add a new, unique, non-blank id; ids are saved as sent.")
 	Attribute("waive_skeptic", Boolean, "When true, Agree without review waives an unstarted or still-running Skeptic pass and records skeptic_status as waived_while_running; already-landed needs_decision findings are never waived.", func() {
 		Default(false)
 	})

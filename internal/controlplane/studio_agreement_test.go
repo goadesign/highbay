@@ -377,6 +377,7 @@ func seedStudioRefreshOp(
 		snapshotDigest: "snap-" + tag,
 		designSource:   encoded,
 		designDeps:     map[string]string{"goa.design/goa/v3": "v3.26.2#h1:test"},
+		stories:        cloneStorySummaries(sysEval.Stories),
 		systemEval:     sysEval,
 	}
 	cp.storyRefreshMu.Unlock()

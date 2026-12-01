@@ -1002,8 +1002,9 @@ type ConfirmIntentPayloadTransport struct {
 	// revision that implements it.
 	Answers map[string]string `json:"answers"`
 	// The complete confirmed example table, including examples you edited or
-	// added. Keep an existing example's id when you edit it, and give an example
-	// you add a new, unique, non-blank id; ids are saved as sent.
+	// added; may be empty [] on Studio changes whose concrete examples live on
+	// evaluated Story flows. Keep an existing example's id when you edit it, and
+	// give an example you add a new, unique, non-blank id; ids are saved as sent.
 	Examples []*ConfirmIntentPayloadExampleItemTransport `json:"examples"`
 	// When true, Agree without review waives an unstarted or still-running Skeptic
 	// pass and records skeptic_status as waived_while_running; already-landed
@@ -7797,8 +7798,10 @@ type GetTestWriterAssignmentResultTransport struct {
 	// every answer.
 	Answers []*GetTestWriterAssignmentResultConfirmedAnswerTransport `json:"answers"`
 	// The confirmation examples as agreed at request_revision, exactly as the user
-	// confirmed them, copied when this build started. The tests must hold the
-	// service to each expected outcome.
+	// confirmed them, copied when this build started; may be empty on Studio
+	// builds whose concrete examples live on Story flows (see
+	// required_tests[].example_ids). The tests must hold the service to each
+	// expected outcome.
 	Examples []*GetTestWriterAssignmentResultExampleItemTransport `json:"examples"`
 	// The existing behaviors the change as agreed at request_revision keeps,
 	// copied when this build started; empty when it names none. The tests must

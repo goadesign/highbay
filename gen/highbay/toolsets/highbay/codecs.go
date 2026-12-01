@@ -2742,12 +2742,12 @@ var confirmIntentPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("examples")},
 		JSONType:    "array",
-		Description: "The complete confirmed example table, including examples you edited or added. Keep an existing example's id when you edit it, and give an example you add a new, unique, non-blank id; ids are saved as sent.",
+		Description: "The complete confirmed example table, including examples you edited or added; may be empty [] on Studio changes whose concrete examples live on evaluated Story flows. Keep an existing example's id when you edit it, and give an example you add a new, unique, non-blank id; ids are saved as sent.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("examples"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "The complete confirmed example table, including examples you edited or added. Keep an existing example's id when you edit it, and give an example you add a new, unique, non-blank id; ids are saved as sent.",
+		Description: "The complete confirmed example table, including examples you edited or added; may be empty [] on Studio changes whose concrete examples live on evaluated Story flows. Keep an existing example's id when you edit it, and give an example you add a new, unique, non-blank id; ids are saved as sent.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("id")},
@@ -9784,12 +9784,12 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("examples")},
 		JSONType:    "array",
-		Description: "The confirmation examples as agreed at request_revision, exactly as the user confirmed them, copied when this build started. The tests must hold the service to each expected outcome.",
+		Description: "The confirmation examples as agreed at request_revision, exactly as the user confirmed them, copied when this build started; may be empty on Studio builds whose concrete examples live on Story flows (see required_tests[].example_ids). The tests must hold the service to each expected outcome.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("examples"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "The confirmation examples as agreed at request_revision, exactly as the user confirmed them, copied when this build started. The tests must hold the service to each expected outcome.",
+		Description: "The confirmation examples as agreed at request_revision, exactly as the user confirmed them, copied when this build started; may be empty on Studio builds whose concrete examples live on Story flows (see required_tests[].example_ids). The tests must hold the service to each expected outcome.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("id")},
@@ -29066,7 +29066,7 @@ func validateConfirmIntentPayloadJSONValue(path string, value any, description s
 		case "examples":
 			if err := validateProposeChangeResultRootExamplesJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The complete confirmed example table, including examples you edited or added. Keep an existing example's id when you edit it, and give an example you add a new, unique, non-blank id; ids are saved as sent.",
+				typed[key], "The complete confirmed example table, including examples you edited or added; may be empty [] on Studio changes whose concrete examples live on evaluated Story flows. Keep an existing example's id when you edit it, and give an example you add a new, unique, non-blank id; ids are saved as sent.",
 			); err != nil {
 				return err
 			}
@@ -34714,7 +34714,7 @@ func validateGetTestWriterAssignmentResultJSONValue(path string, value any, desc
 		case "examples":
 			if err := validateProposeChangeResultRootExamplesJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The confirmation examples as agreed at request_revision, exactly as the user confirmed them, copied when this build started. The tests must hold the service to each expected outcome.",
+				typed[key], "The confirmation examples as agreed at request_revision, exactly as the user confirmed them, copied when this build started; may be empty on Studio builds whose concrete examples live on Story flows (see required_tests[].example_ids). The tests must hold the service to each expected outcome.",
 			); err != nil {
 				return err
 			}

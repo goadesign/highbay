@@ -366,6 +366,8 @@ func TestGoCallersGetTheDesignRules(t *testing.T) {
 	blankSummary := refundAnalysis(" \n\t")
 	noExamples := refundAnalysis("Refunds up to $50 are instant.")
 	noExamples.Examples = []*genhighbay.CP1AnalysisExample{}
+	nilExamples := refundAnalysis("Refunds up to $50 are instant.")
+	nilExamples.Examples = nil
 	nullQuestion := refundAnalysis("Refunds up to $50 are instant.", nil)
 	unknownKind := refundAnalysis("Refunds up to $50 are instant.")
 	unknownKind.Examples[0].VerificationKind = "eyeballed"
@@ -377,6 +379,7 @@ func TestGoCallersGetTheDesignRules(t *testing.T) {
 	}{
 		{"blank summary", "chg-blank", blankSummary, "summary"},
 		{"no examples", "chg-none", noExamples, "examples"},
+		{"nil examples", "chg-nil", nilExamples, "examples"},
 		{"null question", "chg-null", nullQuestion, "ambiguities"},
 		{"unknown verification_kind", "chg-kind", unknownKind, "verification_kind"},
 		{"missing analysis", "chg-missing", nil, "analysis"},

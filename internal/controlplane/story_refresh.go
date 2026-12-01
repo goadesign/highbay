@@ -725,6 +725,14 @@ func storyRefreshDiagnostic(err error, timeout time.Duration, timedOut bool) str
 	return diag
 }
 
+// cloneNonEmptySlice returns a shallow copy of s, normalizing empty slices to nil.
+func cloneNonEmptySlice[T any](s []T) []T {
+	if len(s) == 0 {
+		return nil
+	}
+	return slices.Clone(s)
+}
+
 // cloneStorySummaries returns a deep copy of stories, normalizing empty slices to nil.
 func cloneStorySummaries(stories []designeval.StorySummary) []designeval.StorySummary {
 	if len(stories) == 0 {
@@ -732,14 +740,10 @@ func cloneStorySummaries(stories []designeval.StorySummary) []designeval.StorySu
 	}
 	out := make([]designeval.StorySummary, len(stories))
 	for i, s := range stories {
-		var actors []designeval.StoryActor
-		if len(s.Actors) > 0 {
-			actors = slices.Clone(s.Actors)
-		}
 		out[i] = designeval.StorySummary{
 			Name:        s.Name,
 			Description: s.Description,
-			Actors:      actors,
+			Actors:      cloneNonEmptySlice(s.Actors),
 		}
 		if len(s.Flows) > 0 {
 			flows := make([]designeval.StoryFlow, len(s.Flows))
@@ -750,6 +754,7 @@ func cloneStorySummaries(stories []designeval.StorySummary) []designeval.StorySu
 					Description: f.Description,
 					Complete:    f.Complete,
 					Questions:   cloneStoryQuestions(f.Questions),
+					ExampleIDs:  cloneNonEmptySlice(f.ExampleIDs),
 				}
 				if len(f.Steps) > 0 {
 					steps := make([]designeval.StoryStep, len(f.Steps))
@@ -779,15 +784,11 @@ func cloneStoryQuestions(questions []designeval.StoryQuestion) []designeval.Stor
 	}
 	out := make([]designeval.StoryQuestion, len(questions))
 	for i, q := range questions {
-		var options []string
-		if len(q.Options) > 0 {
-			options = slices.Clone(q.Options)
-		}
 		out[i] = designeval.StoryQuestion{
 			Key:         q.Key,
 			Prompt:      q.Prompt,
 			Description: q.Description,
-			Options:     options,
+			Options:     cloneNonEmptySlice(q.Options),
 		}
 	}
 	return out

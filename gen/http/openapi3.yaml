@@ -37403,7 +37403,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/ExampleItem'
-                    description: The complete confirmed example table, including examples you edited or added. Keep an existing example's id when you edit it, and give an example you add a new, unique, non-blank id; ids are saved as sent.
+                    description: The complete confirmed example table, including examples you edited or added; may be empty [] on Studio changes whose concrete examples live on evaluated Story flows. Keep an existing example's id when you edit it, and give an example you add a new, unique, non-blank id; ids are saved as sent.
                     example:
                         - expected_outcome: Excepturi at deleniti quia.
                           id: Facilis minima.
@@ -53668,7 +53668,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/ExampleItem'
-                    description: The confirmation examples as agreed at request_revision, exactly as the user confirmed them, copied when this build started. The tests must hold the service to each expected outcome.
+                    description: The confirmation examples as agreed at request_revision, exactly as the user confirmed them, copied when this build started; may be empty on Studio builds whose concrete examples live on Story flows (see required_tests[].example_ids). The tests must hold the service to each expected outcome.
                     example:
                         - expected_outcome: Excepturi at deleniti quia.
                           id: Facilis minima.

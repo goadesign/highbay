@@ -103,6 +103,14 @@ func TestCoverageSnapshotPersistence(t *testing.T) {
 	require.NoError(t, json.Unmarshal(studioRaw, &loadedStudio))
 	assert.Equal(t, studioCtx, loadedStudio)
 
+	// TestCoverageSnapshot itself round-trips symmetrically via MarshalJSON /
+	// UnmarshalJSON for Studio snapshots carrying flow-scoped example IDs.
+	snapRaw, err := json.Marshal(studioRecord)
+	require.NoError(t, err)
+	var loadedSnap TestCoverageSnapshot
+	require.NoError(t, json.Unmarshal(snapRaw, &loadedSnap))
+	assert.Equal(t, *studioRecord, loadedSnap)
+
 	badCrossRecord := *studioRecord
 	badCrossRecord.CoverageStatements = []*genhighbay.TestCoverageStatement{{
 		Scenario:    "flow_a",

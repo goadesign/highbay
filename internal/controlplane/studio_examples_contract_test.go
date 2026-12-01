@@ -110,8 +110,15 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 	assert.NotNil(t, confirmed.Examples)
 	assert.Empty(t, confirmed.Examples)
 
-	// 4. RequiredTests carry each finished flow's ExampleIDs in declaration order.
-	required, err := requiredStoryTests(sysEval.Stories)
+	// 4. Persisted card reload (through cloneStorySummaries & cards.save/load)
+	// preserves flow ExampleIDs, and RequiredTests carry each finished flow's
+	// ExampleIDs in declaration order.
+	cp.mu.RLock()
+	reloadedCard, cardFound, cardErr := cp.cards.load(confirmed.ChangeID)
+	cp.mu.RUnlock()
+	require.NoError(t, cardErr)
+	require.True(t, cardFound)
+	required, err := requiredStoryTests(reloadedCard.stories)
 	require.NoError(t, err)
 	require.Len(t, required, 2)
 	assert.Equal(t, "auto_triage", required[0].Scenario)
@@ -119,15 +126,16 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 	assert.Equal(t, "canary_rollback", required[1].Scenario)
 	assert.Equal(t, []string{"happy_path", "rollback_aborted"}, required[1].ExampleIds)
 
-	// 5. Open build + report_tests_finished validate flow-scoped ExampleIDs,
-	// accept shared local keys across distinct flows, reject cross-flow keys,
-	// and round-trip cleanly through open-build storage and verifyrun.StoryContext.
+	// 5. Open build (from cloned card stories) + report_tests_finished validate
+	// flow-scoped ExampleIDs, accept shared local keys across distinct flows,
+	// reject cross-flow keys, and round-trip cleanly through open-build storage
+	// and verifyrun.StoryContext.
 	saved := buildFile{
 		ChangeID:           confirmed.ChangeID,
 		RequestRevision:    confirmed.RequestRevision,
 		StartedAt:          time.Now().UTC(),
 		Roles:              buildRolesBuilderAndTestWriter,
-		Stories:            sysEval.Stories,
+		Stories:            cloneStorySummaries(reloadedCard.stories),
 		DesignSource:       "studio",
 		Answers:            []*genhighbay.ConfirmedAnswer{},
 		Examples:           confirmed.Examples,
@@ -148,6 +156,15 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 	err = cp.cards.saveOpenBuild(saved)
 	cp.mu.Unlock()
 	require.NoError(t, err)
+
+	// GetBuild exposes RequiredTests[].ExampleIds from the persisted open build.
+	gotBuild, err := cp.GetBuild(userCtx, &genhighbay.GetBuildPayload{ChangeID: confirmed.ChangeID})
+	require.NoError(t, err)
+	startedBuild, ok := gotBuild.Build.AsStarted()
+	require.True(t, ok)
+	require.Len(t, startedBuild.RequiredTests, 2)
+	assert.Equal(t, []string{"happy_path", "triage_escalates"}, startedBuild.RequiredTests[0].ExampleIds)
+	assert.Equal(t, []string{"happy_path", "rollback_aborted"}, startedBuild.RequiredTests[1].ExampleIds)
 
 	twCtx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "tests", Kind: CallerTestWriter})
 	_, err = cp.ReportTestsFinished(twCtx, &genhighbay.ReportTestsFinishedPayload{
@@ -325,4 +342,244 @@ func TestLegacyCardStillRequiresAtLeastOneExample(t *testing.T) {
 		Examples:        []*genhighbay.ExampleItem{},
 	})
 	require.ErrorContains(t, err, "at least one example is required")
+
+	// HTTP boundary: omitted / null examples return 400 (missing_field), while
+	// legacy empty examples: [] returns 422 (unprocessable).
+	srv := httptest.NewServer(NewHTTPHandler(cp, workflowAuthenticator(map[string]Principal{
+		"alice": {ID: "alice@example.com"},
+	})))
+	t.Cleanup(srv.Close)
+
+	for _, tc := range []struct {
+		name       string
+		body       string
+		wantStatus int
+	}{
+		{
+			name:       "null examples",
+			body:       `{"change_id":"http-null","prompt":"Legacy","analysis":{"summary":"S","ambiguities":[],"examples":null,"preserved_behaviors":[]}}`,
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name:       "omitted examples",
+			body:       `{"change_id":"http-omit","prompt":"Legacy","analysis":{"summary":"S","ambiguities":[],"preserved_behaviors":[]}}`,
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name:       "legacy empty examples",
+			body:       `{"change_id":"http-empty","prompt":"Legacy","analysis":{"summary":"S","ambiguities":[],"examples":[],"preserved_behaviors":[]}}`,
+			wantStatus: http.StatusUnprocessableEntity,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			status, raw := httpCall(t, srv.URL, "alice-guide", http.MethodPost, "/changes/propose", tc.body)
+			assert.Equal(t, tc.wantStatus, status, raw)
+		})
+	}
+}
+
+// TestStudioExamplesTransitionsAndValidation verifies Legacy->Studio and
+// Studio->Legacy revision transitions, proposal adoption with empty examples,
+// blank/duplicate flow ExampleIDs rejection, and zero-service Studio agreement
+// rejection.
+func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
+	t.Parallel()
+	cp := newBuildControlPlane(t, Options{})
+	userCtx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
+
+	// 1. Legacy card transitions to Studio via story_refresh_op_id and retires
+	// check_01, then transitions back to a legacy refresh where examples: [] is
+	// rejected again until a card-level example is provided.
+	wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
+	seedLegacyOp := func(opID, tag string) string {
+		cp.storyRefreshMu.Lock()
+		if cp.storyRefreshes == nil {
+			cp.storyRefreshes = make(map[storyRefreshKey]*storyRefreshOp)
+		}
+		cp.storyRefreshes[storyRefreshKey{
+			owner:        "alice@example.com",
+			workspaceDir: wsDir,
+			workspaceDev: wsDev,
+			workspaceIno: wsIno,
+		}] = &storyRefreshOp{
+			id:             opID,
+			state:          storyRefreshStateSucceeded,
+			evalOutcome:    designeval.OutcomeSucceeded,
+			snapshotDigest: "snap-legacy-" + tag,
+			designSource:   "package design\n",
+			systemEval:     nil,
+		}
+		cp.storyRefreshMu.Unlock()
+		return opID
+	}
+	legacyOp := seedLegacyOp("op-trans-legacy-1", "1")
+	legacy, err := cp.ProposeChange(userCtx, &genhighbay.ProposeChangePayload{
+		ChangeID:         "transition-card",
+		Prompt:           "Transition from legacy to Studio and back",
+		StoryRefreshOpID: &legacyOp,
+		Analysis:         studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	require.Len(t, legacy.Examples, 1)
+
+	sysEval := baseStudioSystemEval()
+	sysEval.Decisions = []*genhighbay.StudioDecisionItem{}
+	sysEval.Stories = []designeval.StorySummary{{
+		Name: "Incidents",
+		Flows: []designeval.StoryFlow{{
+			Key: "auto-triage", Title: "Auto Triage", Complete: true,
+			ExampleIDs: []string{"happy_path"},
+		}},
+	}}
+	studioOp := seedStudioRefreshOp(t, cp, "alice@example.com", "op-trans-studio", "trans-studio", sysEval)
+	toStudio, err := cp.ReviseChange(userCtx, &genhighbay.ReviseChangePayload{
+		ChangeID:         legacy.ChangeID,
+		RequestRevision:  legacy.RequestRevision,
+		Prompt:           legacy.Prompt,
+		RevisionNote:     "Adopt 4-layer Studio snapshot and retire legacy card example",
+		StoryRefreshOpID: &studioOp,
+		Analysis: &genhighbay.CP1RevisionAnalysis{
+			Summary:            legacy.Summary,
+			Ambiguities:        []*genhighbay.CP1AnalysisAmbiguity{},
+			Examples:           []*genhighbay.CP1RevisionAnalysisExample{},
+			RemovedExampleIds:  []string{"check_01"},
+			PreservedBehaviors: []string{},
+		},
+	})
+	require.NoError(t, err)
+	assert.Empty(t, toStudio.Examples)
+
+	// Studio -> Legacy refresh re-enforces >= 1 card-level example.
+	backToLegacyOp := seedLegacyOp("op-trans-legacy-2", "2")
+	_, err = cp.ReviseChange(userCtx, &genhighbay.ReviseChangePayload{
+		ChangeID:         toStudio.ChangeID,
+		RequestRevision:  toStudio.RequestRevision,
+		Prompt:           toStudio.Prompt,
+		RevisionNote:     "Drop back to non-Studio without card examples",
+		StoryRefreshOpID: &backToLegacyOp,
+		Analysis: &genhighbay.CP1RevisionAnalysis{
+			Summary:            toStudio.Summary,
+			Ambiguities:        []*genhighbay.CP1AnalysisAmbiguity{},
+			Examples:           []*genhighbay.CP1RevisionAnalysisExample{},
+			RemovedExampleIds:  []string{},
+			PreservedBehaviors: []string{},
+		},
+	})
+	require.ErrorContains(t, err, "at least one example is required")
+
+	// Confirm, propose a Studio revision adding a Flow Example beside the
+	// confirmed card, and adopt it with empty card-level examples [].
+	confirmed, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+		ChangeID:        toStudio.ChangeID,
+		RequestRevision: toStudio.RequestRevision,
+		Answers:         map[string]string{},
+		Examples:        []*genhighbay.ExampleItem{},
+		WaiveSkeptic:    true,
+	})
+	require.NoError(t, err)
+	sysEval2 := baseStudioSystemEval()
+	sysEval2.Decisions = []*genhighbay.StudioDecisionItem{}
+	sysEval2.Flows[0].Examples = append(sysEval2.Flows[0].Examples, &genhighbay.StudioFlowExampleItem{
+		Key:    "escalated_alert",
+		Title:  "Escalated alert",
+		Input:  "severity=critical",
+		Expect: "pages responder",
+	})
+	sysEval2.Stories = []designeval.StorySummary{{
+		Name: "Incidents",
+		Flows: []designeval.StoryFlow{{
+			Key: "auto-triage", Title: "Auto Triage", Complete: true,
+			ExampleIDs: []string{"happy_path", "escalated_alert"},
+		}},
+	}}
+	studioOp2 := seedStudioRefreshOp(t, cp, "alice@example.com", "op-trans-studio-2", "trans-studio-2", sysEval2)
+	proposedBeside, err := cp.ReviseChange(userCtx, &genhighbay.ReviseChangePayload{
+		ChangeID:         confirmed.ChangeID,
+		RequestRevision:  confirmed.RequestRevision,
+		Prompt:           confirmed.Prompt,
+		RevisionNote:     "Add escalated_alert Flow Example beside confirmed Studio card",
+		StoryRefreshOpID: &studioOp2,
+		Analysis: &genhighbay.CP1RevisionAnalysis{
+			Summary:            "Refined Studio summary.",
+			Ambiguities:        []*genhighbay.CP1AnalysisAmbiguity{},
+			Examples:           []*genhighbay.CP1RevisionAnalysisExample{},
+			RemovedExampleIds:  []string{},
+			PreservedBehaviors: []string{},
+		},
+	})
+	require.NoError(t, err)
+	require.NotNil(t, proposedBeside.ProposedRevision)
+	adopted, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+		ChangeID:        confirmed.ChangeID,
+		RequestRevision: proposedBeside.ProposedRevision.RequestRevision,
+		Answers:         map[string]string{},
+		Examples:        []*genhighbay.ExampleItem{},
+		WaiveSkeptic:    true,
+	})
+	require.NoError(t, err)
+	assert.Empty(t, adopted.Examples)
+	assert.Nil(t, adopted.ProposedRevision)
+
+	// Refining an already-confirmed Studio card with empty examples (unchanged
+	// no-op and clearing an added example) also succeeds.
+	unchangedConfirm, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+		ChangeID:        adopted.ChangeID,
+		RequestRevision: adopted.RequestRevision,
+		Answers:         map[string]string{},
+		Examples:        []*genhighbay.ExampleItem{},
+		WaiveSkeptic:    true,
+	})
+	require.NoError(t, err)
+	assert.Empty(t, unchangedConfirm.Examples)
+
+	// 2. Studio card with zero ServiceContracts is blocked at Agreement so
+	// StartBuild never falls through to a non-Studio build with empty examples.
+	zeroSvcEval := baseStudioSystemEval()
+	zeroSvcEval.Decisions = []*genhighbay.StudioDecisionItem{}
+	zeroSvcEval.ServiceContracts = nil
+	zeroSvcOp := seedStudioRefreshOp(t, cp, "alice@example.com", "op-zero-svc", "zero-svc", zeroSvcEval)
+	zeroCard, err := cp.ProposeChange(userCtx, &genhighbay.ProposeChangePayload{
+		ChangeID:         "zero-svc-studio",
+		Prompt:           "Story-only draft before declaring Goa services",
+		StoryRefreshOpID: &zeroSvcOp,
+		Analysis: &genhighbay.CP1Analysis{
+			Summary:            "Frame 1 Story-only draft.",
+			Ambiguities:        []*genhighbay.CP1AnalysisAmbiguity{},
+			Examples:           []*genhighbay.CP1AnalysisExample{},
+			PreservedBehaviors: []string{},
+		},
+	})
+	require.NoError(t, err)
+	_, err = cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+		ChangeID:        zeroCard.ChangeID,
+		RequestRevision: zeroCard.RequestRevision,
+		Answers:         map[string]string{},
+		Examples:        []*genhighbay.ExampleItem{},
+		WaiveSkeptic:    true,
+	})
+	require.ErrorContains(t, err, "at least one Goa service contract")
+
+	// 3. Blank and duplicate flow ExampleIDs are rejected by StoryScenarios and
+	// open-build validation.
+	for _, tc := range []struct {
+		name string
+		ids  []string
+		want string
+	}{
+		{name: "blank example ID", ids: []string{"   "}, want: "blank example ID"},
+		{name: "duplicate example ID", ids: []string{"happy_path", "happy_path"}, want: "repeats example ID"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			badStories := []designeval.StorySummary{{
+				Name:  "Incidents",
+				Flows: []designeval.StoryFlow{{Key: "auto-triage", Title: "Auto Triage", Complete: true, ExampleIDs: tc.ids}},
+			}}
+			_, _, sErr := designeval.StoryScenarios(badStories)
+			require.ErrorContains(t, sErr, tc.want)
+
+			badBuild := codecOpenBuild()
+			badBuild.Stories = badStories
+			require.ErrorContains(t, validateOpenBuild(badBuild), tc.want)
+		})
+	}
 }

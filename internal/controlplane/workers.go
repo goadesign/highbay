@@ -184,7 +184,7 @@ func (c *ControlPlane) GetTestWriterAssignment(
 	if owned.file.Roles != buildRolesBuilderAndTestWriter && owned.file.Roles != buildRolesTestWriterOnly {
 		return nil, genhighbay.MakeNotFound(errors.New("this build has no test-writer assignment because it was started with stored verification settings"))
 	}
-	if len(owned.file.Examples) == 0 && (!owned.file.StudioBuild || len(owned.file.Stories) == 0) {
+	if !hasAgreedTerms(owned.file) {
 		return nil, fmt.Errorf("the build of change %q holds none of the agreed answers, examples and preserved behaviors; "+
 			"the user builds this change again on the views page", owned.file.ChangeID)
 	}
@@ -223,7 +223,7 @@ func (c *ControlPlane) GetTestWriterAssignment(
 			"this build has no test-writer assignment because it was started with stored verification settings",
 		)), "read assignment")
 	}
-	if len(owned.file.Examples) == 0 && (!owned.file.StudioBuild || len(owned.file.Stories) == 0) {
+	if !hasAgreedTerms(owned.file) {
 		return nil, recordBuildError(span, fmt.Errorf(
 			"the build of change %q holds none of the agreed answers, examples and preserved behaviors; "+
 				"the user builds this change again on the views page", owned.file.ChangeID,
@@ -295,7 +295,7 @@ func (c *ControlPlane) GetTestWriterAssignment(
 			"this build has no test-writer assignment because it was started with stored verification settings",
 		)), "read assignment")
 	}
-	if len(held.file.Examples) == 0 && (!held.file.StudioBuild || len(held.file.Stories) == 0) {
+	if !hasAgreedTerms(held.file) {
 		c.mu.Unlock()
 		return nil, recordBuildError(span, fmt.Errorf(
 			"the build of change %q holds none of the agreed answers, examples and preserved behaviors; "+
@@ -769,6 +769,19 @@ func copyOffBranchRefusal(
 		Uncommitted:      uncommitted,
 		UncommittedCount: facts.UncommittedCount,
 	}
+}
+
+// hasAgreedTerms reports whether saved carries the agreed answers, examples,
+// and preserved behaviors required for Test Writer assignments and frozen
+// coverage snapshots. Legacy builds written before agreed terms existed leave
+// Examples empty/nil; Studio builds require non-nil slices and allow empty
+// Examples when agreed Stories supply the flows and flow-scoped examples.
+func hasAgreedTerms(saved buildFile) bool {
+	if saved.StudioBuild {
+		return saved.Answers != nil && saved.Examples != nil && saved.PreservedBehaviors != nil &&
+			(len(saved.Examples) > 0 || len(saved.Stories) > 0)
+	}
+	return len(saved.Examples) > 0
 }
 
 // formatRefusalBranch formats a branch name from CopyFacts for recovery prose.

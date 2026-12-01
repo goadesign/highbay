@@ -92,7 +92,7 @@ func proposedCardContent(
 	allowEmptyExamples bool,
 ) ([]*genhighbay.AmbiguityQuestion, []*genhighbay.ExampleItem, []string, error) {
 	if !allowEmptyExamples && len(in.Examples) == 0 {
-		return nil, nil, nil, errors.New("at least one example is required")
+		return nil, nil, nil, errors.New("examples: at least one example is required")
 	}
 	ambiguities, err := validateAmbiguities(changeID, in.Ambiguities, nil)
 	if err != nil {
@@ -130,7 +130,7 @@ func revisedCardContent(
 	allowEmptyExamples bool,
 ) ([]*genhighbay.AmbiguityQuestion, []*genhighbay.ExampleItem, []string, error) {
 	if !allowEmptyExamples && len(in.Examples) == 0 {
-		return nil, nil, nil, errors.New("at least one example is required")
+		return nil, nil, nil, errors.New("examples: at least one example is required")
 	}
 	priorExamples := prior.Examples
 	ambiguities, err := validateAmbiguities(changeID, in.Ambiguities, prior.Ambiguities)
