@@ -38,7 +38,7 @@ func TestBuilderCopyCheckPublishesOnlyInItsCopy(t *testing.T) {
 	installFakeDocker(t)
 	for _, prefix := range []string{".", "apps/shop"} {
 		t.Run(prefix, func(t *testing.T) {
-			project, cp, card, assignment := buildGenerationFixture(t, prefix)
+			project, cp, card, assignment := builderCheckCopyFixture(t, prefix)
 			configureBuilderCopyCheck(t, cp)
 			// An agreed revision may advance while the builder repairs files
 			// in its existing assignment; these tools do not generate design.
@@ -117,7 +117,7 @@ func TestBuilderCopyCheckRefusesBeforeStarting(t *testing.T) {
 	t.Parallel()
 	for _, state := range []string{"unread", "dropped", "off branch", "busy", "nested link", "missing folder"} {
 		t.Run(state, func(t *testing.T) {
-			project, cp, card, assignment := buildGenerationFixture(t, "apps/shop")
+			project, cp, card, assignment := builderCheckCopyFixture(t, "apps/shop")
 			configureBuilderCopyCheck(t, cp)
 			writeBuildDesignFixture(t, project, "go.sum", "user sum\n")
 			writeBuildDesignFixture(t, assignment.WorkingFolder, "go.sum", "builder sum\n")
@@ -191,7 +191,7 @@ func TestBuilderCopyCheckTurnCoversCleanup(t *testing.T) {
 	installFakeDocker(t)
 	for _, canceled := range []bool{false, true} {
 		t.Run(fmt.Sprintf("canceled=%t", canceled), func(t *testing.T) {
-			_, cp, _, _ := buildGenerationFixture(t, ".")
+			_, cp, _, _ := builderCheckCopyFixture(t, ".")
 			configureBuilderCopyCheck(t, cp)
 			daemon := newFakeDockerDaemon(t)
 			t.Setenv("DOCKER_HOST", daemon.hostURI)
@@ -254,7 +254,7 @@ func TestBuilderCopyCheckTurnCoversCleanup(t *testing.T) {
 // operation directory exists but before the helper takes ownership of it.
 func TestBuilderCopyCheckReleasesAfterLaunchFailure(t *testing.T) {
 	t.Parallel()
-	_, cp, _, _ := buildGenerationFixture(t, ".")
+	_, cp, _, _ := builderCheckCopyFixture(t, ".")
 	configureBuilderCopyCheck(t, cp)
 	cp.checkHelper = func() *exec.Cmd { return exec.Command(filepath.Join(t.TempDir(), "missing-helper")) }
 	for _, tool := range []string{checkToolProject, checkToolDependencies} {
@@ -272,7 +272,7 @@ func TestBuilderCopyCheckReleasesAfterLaunchFailure(t *testing.T) {
 // MCP tool result preserve the busy-copy refusal before any helper starts.
 func TestBuilderCopyCheckBusyHTTPMCP(t *testing.T) {
 	t.Parallel()
-	_, cp, _, assignment := buildGenerationFixture(t, ".")
+	_, cp, _, assignment := builderCheckCopyFixture(t, ".")
 	configureBuilderCopyCheck(t, cp)
 	design, err := os.ReadFile(filepath.Join(assignment.WorkingFolder, "design", "design.go"))
 	require.NoError(t, err)
@@ -424,6 +424,49 @@ func configureBuilderCopyCheck(t *testing.T, cp *ControlPlane) {
 	require.NoError(t, os.Mkdir(cp.checkWorkDir, 0o700))
 }
 
+// builderCheckCopyFixture creates a real numbered builder copy at prefix, seeds
+// its saved open build record, and marks the builder assignment read without
+// invoking StartBuild or Goa generation during setup.
+func builderCheckCopyFixture(t *testing.T, prefix string) (
+	string, *ControlPlane, *genhighbay.ChangeCardResult, *genhighbay.BuilderAssignment,
+) {
+	t.Helper()
+	repo, project := productionBuildProject(t, prefix, reviewEval)
+	cp := newControlPlane(t, Options{
+		WorkspaceDir: project,
+		Team:         &TeamBinding{Owner: "alice@example.com", Service: &teamServiceFixture{}},
+	})
+	writeBuildDesignFixture(t, project, "go.mod", "module example.com/shop\n\ngo 1.27.3\n\nrequire goa.design/goa/v3 v3.35.0\n")
+	writeBuildDesignFixture(t, project, "design/design.go", buildProbeDesign)
+	runGitForTest(t, project, "add", "go.mod", "design/design.go")
+	runGitForTest(t, repo, "commit", "--quiet", "-m", "Save fixture design")
+	proposed := saveProposedCardFixture(t, cp, "alice@example.com", "generation",
+		"Build the shop.", refundAnalysis("Build the shop."))
+	record := loadMetadataRecord(t, cp, proposed.ChangeID)
+	var err error
+	record.designSource, err = encodeDesignSource(map[string]string{"design/design.go": buildProbeDesign})
+	require.NoError(t, err)
+	record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, record.designSource)
+	require.NoError(t, err)
+	saveMetadataRecord(t, cp, record)
+	proposed = attachBuildSnapshot(t, cp, proposed.ChangeID)
+	card, err := cp.ConfirmIntent(asCaller("alice@example.com", CallerUser), &genhighbay.ConfirmIntentPayload{
+		ChangeID: proposed.ChangeID, RequestRevision: proposed.RequestRevision,
+		Answers: map[string]string{}, Examples: proposed.Examples,
+	})
+	require.NoError(t, err)
+	saved := fixtureOpenBuild(t, cp, card, buildRolesBuilderAndTestWriter)
+	cp.mu.Lock()
+	err = cp.cards.saveOpenBuild(saved)
+	cp.mu.Unlock()
+	require.NoError(t, err)
+	makeBuildFixtureBuilderCopy(t, cp)
+	assignment, err := cp.GetBuilderAssignment(asCaller("alice@example.com", CallerBuilder),
+		&genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	return project, cp, card, assignment
+}
+
 // TestBuilderCheckVerdictStaysWithTheCheckedBuild runs the real check while
 // another start replaces the open build: the verdict of the copy that was
 // checked is not put on the later start, it is saved while the copy's turn
@@ -431,7 +474,7 @@ func configureBuilderCopyCheck(t *testing.T, cp *ControlPlane) {
 // on that start.
 func TestBuilderCheckVerdictStaysWithTheCheckedBuild(t *testing.T) {
 	installFakeDocker(t)
-	_, cp, _, assignment := buildGenerationFixture(t, ".")
+	_, cp, _, assignment := builderCheckCopyFixture(t, ".")
 	configureBuilderCopyCheck(t, cp)
 	daemon := newFakeDockerDaemon(t)
 	t.Setenv("DOCKER_HOST", daemon.hostURI)
@@ -478,10 +521,20 @@ func TestBuilderCheckVerdictStaysWithTheCheckedBuild(t *testing.T) {
 // start records nothing, and building the change again starts without one.
 func TestBuilderCheckRecordBelongsToItsBuild(t *testing.T) {
 	t.Parallel()
-	cp := newBuildControlPlane(t, Options{})
-	agreed := confirmAgreedTerms(t, cp, "chg")
-	_, err := cp.StartBuild(agreedUser, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: agreed.RequestRevision})
-	require.NoError(t, err)
+	repo, _, cp := newStudioBuildHarness(t)
+	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	twoFiles, twoEval, twoDeps, goMod := studioTwoServiceDesign(t)
+	agreed := confirmStudioChange(t, cp, "chg", head, twoFiles, goMod, twoDeps, twoEval)
+	seeded := fixtureOpenBuild(t, cp, agreed, buildRolesBuilderAndTestWriter)
+	seeded.StudioBuild = true
+	seeded.AttemptID = "attempt-1"
+	seeded.BaseCommits = map[int]string{0: seeded.Base}
+	seeded.WorkerSlots = []savedBuilderWorkerSlot{{Slot: 0, Handle: "builder"}}
+	seeded.Slices = []sliceAssignment{{ServiceKey: "alpha", State: "active", WorkerSlot: 0, WorkerHandle: "builder"}}
+	cp.mu.Lock()
+	saveErr := cp.cards.saveOpenBuild(seeded)
+	cp.mu.Unlock()
+	require.NoError(t, saveErr)
 	open, found, err := cp.cards.loadOpenBuild()
 	require.NoError(t, err)
 	require.True(t, found)
@@ -500,7 +553,7 @@ func TestBuilderCheckRecordBelongsToItsBuild(t *testing.T) {
 	assert.False(t, *recorded.Builder.LastCheckPassed)
 	require.NotNil(t, recorded.Builder.LastCheckAt)
 
-	_, err = startBuildAgain(t, cp, agreedUser, "chg", agreed.RequestRevision)
+	_, err = startBuildAgain(t, cp, asCaller(studioOwner, CallerUser), "chg", agreed.RequestRevision)
 	require.NoError(t, err)
 	again, _, err := cp.cards.loadOpenBuild()
 	require.NoError(t, err)
