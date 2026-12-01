@@ -40,6 +40,18 @@ func TestPlaybookLeavesConfirmationToTheUser(t *testing.T) {
 	assert.NotContains(t, md, "and confirm the revised card")
 }
 
+// TestPlaybookAsksSystemChoicesAsDecisions verifies that the playbook every
+// role reads tells the guide to pin a system design's open choices as
+// Decisions in the Story, with no Change Card ambiguities, so the guide is
+// never told to ask the same question two ways.
+func TestPlaybookAsksSystemChoicesAsDecisions(t *testing.T) {
+	t.Parallel()
+
+	md := ResourceMarkdown()
+	assert.Contains(t, md, "every open choice for the user is a `Decision` pinned to the flow or step it affects, never a Change Card ambiguity: send `analysis.ambiguities: []`")
+	assert.Contains(t, md, "The ambiguity rules that follow apply to a single-service project's Change Card.")
+}
+
 // TestPlaybookRegeneratesEveryDesignWithHighbay verifies that the playbook's
 // executable regeneration step, which the highbay://golden-path resource
 // carries, names highbay gen for every design, including gRPC designs that use
