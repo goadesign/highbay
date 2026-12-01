@@ -45,7 +45,7 @@ func TestStarterPlanReadsTheCommittedLayout(t *testing.T) {
 			writeStarterAt(t, project, tc.module)
 			head := commitAllForLayoutTest(t, repo)
 
-			plan, err := planServer(t, project).starterPlanAt(t.Context(), head, head, testWriterActs)
+			plan, err := planServer(t, project).starterPlanAt(t.Context(), head, head, "", testWriterActs)
 			require.NoError(t, err)
 			assert.Equal(t, verify.Plan{
 				CandidateRepo:   repo,
@@ -74,7 +74,7 @@ func TestStarterPlanReadsTheCommittedLayout(t *testing.T) {
 		require.NoError(t, os.RemoveAll(filepath.Join(repo, "eval", "gen")))
 		candidate := commitAllForLayoutTest(t, repo)
 
-		plan, err := planServer(t, repo).starterPlanAt(t.Context(), candidate, tests, testWriterActs)
+		plan, err := planServer(t, repo).starterPlanAt(t.Context(), candidate, tests, "", testWriterActs)
 		require.NoError(t, err)
 		assert.Equal(t, map[string]string{"orders": "./cmd/orders"}, plan.Binaries, "the tests' commit has no cmd/orders")
 		assert.Equal(t, "./gen/cmd/orders-evals", plan.SuiteCommand, "the candidate commit has no eval/gen")
@@ -92,7 +92,7 @@ func TestStarterPlanReadsTheCommittedLayout(t *testing.T) {
 		writeStarterAt(t, repo, "example.com/shop")
 		candidate := commitAllForLayoutTest(t, repo)
 
-		_, err := planServer(t, repo).starterPlanAt(t.Context(), candidate, tests, testWriterActs)
+		_, err := planServer(t, repo).starterPlanAt(t.Context(), candidate, tests, "", testWriterActs)
 		var refusal *layoutRefusal
 		require.ErrorAs(t, err, &refusal)
 		assert.Equal(t, refusedTestModuleChanged, refusal.reason)
@@ -116,7 +116,7 @@ func TestStarterPlanReadsTheCommittedLayout(t *testing.T) {
 		require.NoError(t, os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module example.com/other\n"), 0o600))
 		require.NoError(t, os.RemoveAll(filepath.Join(repo, "cmd")))
 
-		plan, err := planServer(t, repo).starterPlanAt(t.Context(), head, head, testWriterActs)
+		plan, err := planServer(t, repo).starterPlanAt(t.Context(), head, head, "", testWriterActs)
 		require.NoError(t, err)
 		assert.Equal(t, map[string]string{"shop": "./cmd/shop"}, plan.Binaries)
 	})
@@ -131,7 +131,7 @@ func TestStarterPlanReadsTheCommittedLayout(t *testing.T) {
 		require.NoError(t, os.WriteFile(filepath.Join(worktree, "eval", "NOTES"), []byte("feature tests\n"), 0o600))
 		head := commitAllForLayoutTest(t, worktree)
 
-		plan, err := planServer(t, worktree).starterPlanAt(t.Context(), head, head, testWriterActs)
+		plan, err := planServer(t, worktree).starterPlanAt(t.Context(), head, head, "", testWriterActs)
 		require.NoError(t, err)
 		assert.Equal(t, worktree, plan.CandidateRepo)
 		assert.Equal(t, head, plan.SuiteCommit)
@@ -149,7 +149,7 @@ func TestStarterPlanReadsTheCommittedLayout(t *testing.T) {
 		cp := planServer(t, repo)
 		t.Setenv("GIT_DIR", filepath.Join(other, ".git"))
 
-		plan, err := cp.starterPlanAt(t.Context(), head, head, testWriterActs)
+		plan, err := cp.starterPlanAt(t.Context(), head, head, "", testWriterActs)
 		require.NoError(t, err)
 		assert.Equal(t, map[string]string{"shop": "./cmd/shop"}, plan.Binaries)
 	})
@@ -325,7 +325,7 @@ func TestStarterPlanRefusesUnusableRepositories(t *testing.T) {
 			if tc.after != nil {
 				tc.after(t, workspace)
 			}
-			_, err := cp.starterPlanAt(t.Context(), commit, commit, builderActs)
+			_, err := cp.starterPlanAt(t.Context(), commit, commit, "", builderActs)
 			require.Error(t, err)
 			var refusal *layoutRefusal
 			if tc.refusal == nil {

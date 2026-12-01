@@ -27,6 +27,7 @@ func TestProgramEnvGivesWrittenTestsOnlyTheirRunsNames(t *testing.T) {
 		"HOME=/Users/operator",
 		"TMPDIR=/var/tmp/server",
 		"HIGHBAY_TEST_SERVER_VAR=present",
+		"HIGHBAY_BUILD_TOOLS_DIR=/opt/highbay/tools",
 		"ANTHROPIC_API_KEY=ant-k",
 		"ANTHROPIC_BASE_URL=https://gateway.invalid",
 		"ANTHROPIC_ADMIN_KEY=admin-k",
@@ -60,7 +61,7 @@ func TestProgramEnvGivesWrittenTestsOnlyTheirRunsNames(t *testing.T) {
 		{
 			name: "verification of written tests",
 			got:  ProgramEnv(written, server, "/runs/r1/work/tmp"),
-			want: []string{"PATH=/usr/bin:/bin", "TMPDIR=/runs/r1/work/tmp"},
+			want: []string{"PATH=/usr/bin:/bin", BuildToolsDirEnv + "=/opt/highbay/tools", "TMPDIR=/runs/r1/work/tmp"},
 		},
 		{
 			name: "live copy with the operator's evaluator",
@@ -71,18 +72,18 @@ func TestProgramEnvGivesWrittenTestsOnlyTheirRunsNames(t *testing.T) {
 			name: "live copy of written tests with a direct provider",
 			got:  LiveProgramEnv(written, live(LiveModelProviderEnv+"=anthropic", LiveModelNameEnv+"=claude")),
 			want: []string{
-				"PATH=/usr/bin:/bin", "TMPDIR=/runs/live/tmp", suite.LiveKeyEnv + "=live-key",
+				"PATH=/usr/bin:/bin", BuildToolsDirEnv + "=/opt/highbay/tools", "TMPDIR=/runs/live/tmp", suite.LiveKeyEnv + "=live-key",
 			},
 		},
 		{
 			name: "live copy of written tests through a gateway",
 			got:  LiveProgramEnv(written, live(LiveModelGatewayEnv+"=127.0.0.1:9090")),
-			want: []string{"PATH=/usr/bin:/bin", "TMPDIR=/runs/live/tmp", suite.LiveKeyEnv + "=live-key", LiveModelGatewayEnv + "=127.0.0.1:9090"},
+			want: []string{"PATH=/usr/bin:/bin", BuildToolsDirEnv + "=/opt/highbay/tools", "TMPDIR=/runs/live/tmp", suite.LiveKeyEnv + "=live-key", LiveModelGatewayEnv + "=127.0.0.1:9090"},
 		},
 		{
 			name: "live copy of written tests with a provider live copies cannot use",
 			got:  LiveProgramEnv(written, live(LiveModelProviderEnv+"=other")),
-			want: []string{"PATH=/usr/bin:/bin", "TMPDIR=/runs/live/tmp", suite.LiveKeyEnv + "=live-key"},
+			want: []string{"PATH=/usr/bin:/bin", BuildToolsDirEnv + "=/opt/highbay/tools", "TMPDIR=/runs/live/tmp", suite.LiveKeyEnv + "=live-key"},
 		},
 	}
 	for _, tc := range cases {
@@ -103,6 +104,7 @@ func TestRunGivesEachStepOnlyItsSourcesEnvironment(t *testing.T) {
 		"PATH=" + os.Getenv("PATH"),
 		"HOME=/Users/operator",
 		"HIGHBAY_TEST_SERVER_VAR=present",
+		"HIGHBAY_BUILD_TOOLS_DIR=/opt/highbay/tools",
 		"ANTHROPIC_API_KEY=ant-k",
 		"OPENAI_API_KEY=oai-k",
 	}
@@ -158,6 +160,7 @@ func TestRunGivesEachStepOnlyItsSourcesEnvironment(t *testing.T) {
 				if tc.tests == TestsWritten {
 					assert.Contains(t, seen, "TMPDIR="+tmp, "the %s step", step)
 					assert.Contains(t, seen, "PATH="+os.Getenv("PATH"), "the %s step", step)
+					assert.Contains(t, seen, BuildToolsDirEnv+"=/opt/highbay/tools", "the %s step", step)
 				}
 			}
 		})

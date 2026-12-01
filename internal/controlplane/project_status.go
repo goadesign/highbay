@@ -3,9 +3,14 @@ package controlplane
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/verifyrun"
@@ -132,7 +137,15 @@ func (c *ControlPlane) projectChangeStage(
 
 	runs, err := verifyrun.List(c.runsDir, record.owner, record.card.ChangeID)
 	if err != nil {
-		return "", "", fmt.Errorf("read project verification runs: %w", err)
+		_, span := c.tracer("highbay/controlplane").Start(
+			ctx,
+			"highbay.controlplane.read_project_runs",
+			trace.WithAttributes(attribute.String("highbay.change_id", record.card.ChangeID)),
+		)
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "read project verification runs")
+		span.End()
+		return "", "", errors.New("saved verification records could not be read")
 	}
 	stage, attention := "build", ""
 	var passed []verifyrun.Run
@@ -142,10 +155,10 @@ func (c *ControlPlane) projectChangeStage(
 			continue
 		}
 		pass := run.State.Kind == verifyrun.StateCompleted && run.State.Report.Passed
-		if pass {
+		if pass && (!build.StudioBuild || studioRunMatchesBuildIdentity(*build, run.Request)) {
 			passed = append(passed, run)
 		}
-		if !c.verificationInputsCurrent(record, *build, true, run.Request.Plan) {
+		if !c.verificationInputsCurrent(record, *build, true, run.Request) {
 			continue
 		}
 		switch {

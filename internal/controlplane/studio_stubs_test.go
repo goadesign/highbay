@@ -137,7 +137,7 @@ func TestStudioSnapshotAndStubRefusals(t *testing.T) {
 		NewContent: "updated prompt",
 	})
 	require.ErrorAs(t, err, &svcErr)
-	assert.Equal(t, "prompt_not_found", svcErr.GoaErrorName())
+	assert.Equal(t, "no_live_target", svcErr.GoaErrorName())
 
 	_, err = cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        card.ChangeID,

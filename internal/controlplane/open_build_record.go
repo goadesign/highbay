@@ -72,6 +72,9 @@ type (
 		// AssembledCommit is the combined candidate commit on refs/heads/highbay/build-<n>
 		// once every slice is verified at BaseGeneration (or BaseCommits[0] on TestWriterOnly).
 		AssembledCommit string `json:"assembled_commit,omitempty"`
+		// LastRepairedRunID records the failed verification run ID that last
+		// reopened checked Studio slices for repair so reopening occurs once per failed run.
+		LastRepairedRunID string `json:"last_repaired_run_id,omitempty"`
 		// TestWriterOnly marks a Studio build where |S| == 0 and only Flows or Examples changed.
 		TestWriterOnly bool `json:"test_writer_only,omitempty"`
 	}
@@ -121,6 +124,10 @@ type (
 		FindingCount int `json:"finding_count"`
 		// Findings retains actionable failure notes for the Builder when a transplant re-check demotes the slice.
 		Findings []string `json:"findings,omitempty"`
+		// RepairNoticeKind retains NoticeVerificationRepair or NoticeVerificationHoldout
+		// when verification failure reopens this slice so sibling Builders still receive
+		// the exact repair/holdout notice even if another slot reopened the build first.
+		RepairNoticeKind string `json:"repair_notice_kind,omitempty"`
 		// LastCheckPassed and LastCheckAt record the latest check_project on this slice.
 		LastCheckPassed *bool      `json:"last_check_passed,omitempty"`
 		LastCheckAt     *time.Time `json:"last_check_at,omitempty"`

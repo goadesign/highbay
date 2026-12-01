@@ -545,6 +545,15 @@ type (
 		builderSlotTurns [testwriter.MaxParallelBuilders + 1]chan struct{}
 		// baseGenMu serializes Studio update_dependencies base_generation transitions.
 		baseGenMu sync.Mutex
+		// studioRunMu serializes Studio VerifyChange run acceptance against
+		// maybeReopenStudioSlicesForRepair slice reopening so a newly started or
+		// late-finishing verification run is never invalidated by an older failure.
+		// Lock order: workspaceMu -> studioRunMu -> mu.
+		studioRunMu sync.Mutex
+		// studioRepairBeforeLock is an optional test hook invoked in
+		// maybeReopenStudioSlicesForRepair between its unlocked preflight and
+		// acquiring studioRunMu.
+		studioRepairBeforeLock func()
 		// workingCopyTurn is the one lock on the project's test working copy,
 		// a channel with room for one value: a sender takes the turn, a
 		// receive releases it, and a waiter can give up when its context
@@ -1266,20 +1275,24 @@ func (c *ControlPlane) DraftOverride(ctx context.Context, p *genhighbay.DraftOve
 			Message:         "Compiled Go business rule cannot be overridden in prompt.Store; requires Go rebuild and CP4 verification.",
 		}, nil
 	case TargetKindPromptTemplate:
-		if p.ServiceKey != nil {
-			return nil, genhighbay.MakePromptNotFound(errors.New("multi-service live target prompt routing is not yet enabled on this server; nothing changed"))
-		}
 		if p.PromptID == nil || strings.TrimSpace(*p.PromptID) == "" {
 			return nil, errors.New("prompt_id is required when target_kind is prompt_template")
 		}
 		if strings.TrimSpace(p.NewContent) == "" {
 			return nil, errors.New("new_content is required when target_kind is prompt_template")
 		}
+		serviceKey := ""
+		if p.ServiceKey != nil {
+			serviceKey = strings.TrimSpace(*p.ServiceKey)
+			if serviceKey == "" {
+				return nil, genhighbay.MakeInvalidPrompt(errors.New("service_key must not be blank when provided; omit service_key to auto-route unique prompts"))
+			}
+		}
 		lt, err := c.boundLive()
 		if err != nil {
 			return nil, err
 		}
-		return c.draftLive(ctx, lt, strings.TrimSpace(*p.PromptID), p.NewContent)
+		return c.draftLive(ctx, lt, serviceKey, strings.TrimSpace(*p.PromptID), p.NewContent)
 	default:
 		return nil, fmt.Errorf("unsupported target_kind %q", p.TargetKind)
 	}

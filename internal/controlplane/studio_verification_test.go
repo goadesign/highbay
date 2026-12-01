@@ -1,0 +1,997 @@
+// This file tests Slice 2B-3 Studio verification contracts in controlplane:
+// multi-binary starterPlanAt derivation from g0 gen/highbay_imports.json,
+// full candidate-vs-base contract verification gate (go.work, docs/design,
+// ContractFilesClosure, DesignDeps, importguard) enforced by both VerifyChange
+// and StartLiveTarget, verificationInputsCurrent Studio attempt/base_generation
+// binding, and holdout-safe Report.ForBuilders() Builder wakeup routing.
+package controlplane
+
+import (
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"maps"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"goa.design/goa-ai/eval"
+	"golang.org/x/mod/module"
+	modzip "golang.org/x/mod/zip"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/testmodule"
+	"github.com/goadesign/highbay/internal/verify"
+	"github.com/goadesign/highbay/internal/verifyrun"
+)
+
+// TestStudioStarterPlanMultiBinaryAndContractGate verifies:
+//   - starterPlanAt derives multi-binary Plan.Binaries and Plan.BaseCommit from
+//     the Studio base commit's gen/highbay_imports.json without requiring ./cmd/<mod>;
+//   - checkStudioCandidateContracts accepts a clean assembled Studio candidate
+//     and refuses candidates that add go.work, edit docs/design/, tamper with
+//     gen/ ContractFilesClosure, drift DesignDeps, or violate importguard
+//     boundaries;
+//   - StartLiveTarget enforces checkStudioCandidateContracts before stopping an
+//     already-running live target.
+func TestStudioStarterPlanMultiBinaryAndContractGate(t *testing.T) {
+	const localHighbayVer = "v0.99.0-test"
+	configureStudioGateHighbayProxy(t, localHighbayVer)
+
+	repo, _, cp := newStudioBuildHarness(t)
+	twoFiles, _, _, _ := studioTwoServiceDesign(t)
+
+	// Add github.com/goadesign/highbay so generated services/<svc>/cmd/<svc>/main.go
+	// (importing verify/service) compiles cleanly under importguard.Check.
+	modInput := maps.Clone(twoFiles)
+	modInput["go.mod"] = "module example.com/studiobuild\n\ngo 1.27.3\n\nrequire (\n" +
+		"\tgithub.com/goadesign/highbay " + localHighbayVer + "\n" +
+		"\tgithub.com/goadesign/highbay/story " + testmodule.HighbayVersion(t, "github.com/goadesign/highbay/story") + "\n" +
+		"\tgithub.com/kr/text " + testmodule.KRTextVersion + "\n" +
+		"\tgo.opentelemetry.io/contrib/instrumentation/net/http/otelhttp " + testmodule.HighbayVersion(t, "go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp") + "\n" +
+		"\tgo.opentelemetry.io/otel " + testmodule.HighbayVersion(t, "go.opentelemetry.io/otel") + "\n" +
+		"\tgoa.design/clue " + testmodule.HighbayVersion(t, "goa.design/clue") + "\n" +
+		"\tgoa.design/goa-ai " + testmodule.HighbayVersion(t, "goa.design/goa-ai") + "\n" +
+		"\tgoa.design/goa/v3 " + testmodule.HighbayVersion(t, "goa.design/goa/v3") + "\n" +
+		"\tgoa.design/model " + testmodule.HighbayVersion(t, "goa.design/model") + "\n" +
+		"\tgolang.org/x/sync " + testmodule.HighbayVersion(t, "golang.org/x/sync") + "\n" +
+		")\n"
+	modInput["cmd_dep_anchor.go"] = "package studiobuild\n\nimport (\n" +
+		"\t_ \"github.com/goadesign/highbay/verify/service\"\n" +
+		"\t_ \"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp\"\n" +
+		"\t_ \"go.opentelemetry.io/otel\"\n" +
+		"\t_ \"goa.design/clue/clue\"\n" +
+		"\t_ \"goa.design/clue/health\"\n" +
+		"\t_ \"golang.org/x/sync/errgroup\"\n" +
+		")\n"
+	tidied := testmodule.Tidy(t, modInput)
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.mod"), []byte(tidied["go.mod"]), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.sum"), []byte(tidied["go.sum"]), 0o600))
+	productionBuildGit(t, repo, "add", "go.mod", "go.sum")
+	productionBuildGit(t, repo, "commit", "-m", "Include highbay runtime module")
+	head := strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "HEAD"))
+
+	sysEval, err := cp.evaluator.EvaluateSystem(t.Context(), twoFiles, map[string]string{
+		"go.mod": tidied["go.mod"],
+		"go.sum": tidied["go.sum"],
+	})
+	require.NoError(t, err)
+
+	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
+	card := confirmStudioChange(t, cp, "chg-studio-gate", head, twoFiles, tidied["go.mod"], sysEval.DesignDeps, sysEval)
+
+	_, err = cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+		ChangeID:        card.ChangeID,
+		RequestRevision: card.RequestRevision,
+	})
+	require.NoError(t, err)
+
+	cp.mu.RLock()
+	saved, found, err := cp.cards.loadOpenBuild()
+	cp.mu.RUnlock()
+	require.NoError(t, err)
+	require.True(t, found)
+	g0 := saved.CurrentBaseCommit()
+	require.NotEmpty(t, g0)
+
+	// 1. Add minimal generated eval entry point on a tests branch from g0 so
+	// starterPlanAt can build a multi-binary Studio plan.
+	testsCommit := commitStudioMutation(t, repo, g0, "highbay/tests-1", map[string]string{
+		"eval/gen/cmd/studiobuild-evals/main.go": "package main\n\nfunc main() {}\n",
+	})
+	plan, err := cp.starterPlanAt(t.Context(), g0, testsCommit, g0, testWriterActs)
+	require.NoError(t, err)
+	assert.Equal(t, g0, plan.BaseCommit)
+	assert.Equal(t, map[string]string{
+		"alpha": "./services/alpha/cmd/alpha",
+		"beta":  "./services/beta/cmd/beta",
+	}, plan.Binaries)
+	assert.Equal(t, "./gen/cmd/studiobuild-evals", plan.SuiteCommand)
+
+	// Missing gen/highbay_imports.json on base is refused as no_test_layout.
+	noInvBase := commitStudioDeletion(t, repo, g0, "tmp-no-inv", importguard.InventoryPath)
+	_, err = cp.starterPlanAt(t.Context(), g0, testsCommit, noInvBase, testWriterActs)
+	var refusal *layoutRefusal
+	require.ErrorAs(t, err, &refusal)
+	assert.Equal(t, refusedNoLayout, refusal.reason)
+
+	// 2. Clean candidate matching g0 passes checkStudioCandidateContracts.
+	cleanCandidate := commitStudioMutation(t, repo, g0, "cand-clean", map[string]string{
+		"services/alpha/helper.go": "package alpha\n\nconst HelperReady = true\n",
+	})
+	require.NoError(t, cp.checkStudioCandidateContracts(t.Context(), repo, saved, cleanCandidate))
+
+	// 3. Mutation matrix: every contract bypass is refused with conflict.
+	t.Run("rejects committed go.work", func(t *testing.T) {
+		cand := commitStudioMutation(t, repo, g0, "cand-gowork", map[string]string{
+			"go.work": "go 1.24\n\nuse .\n",
+		})
+		err := cp.checkStudioCandidateContracts(t.Context(), repo, saved, cand)
+		require.Error(t, err)
+		assert.Equal(t, "conflict", goaErrorName(err))
+		assert.ErrorContains(t, err, "go.work")
+	})
+
+	t.Run("rejects modified docs/design", func(t *testing.T) {
+		cand := commitStudioMutation(t, repo, g0, "cand-doc", map[string]string{
+			"docs/design/alpha.md": "# Tampered Alpha\n\n@service:alpha implements @method:alpha.ping.\n",
+		})
+		err := cp.checkStudioCandidateContracts(t.Context(), repo, saved, cand)
+		require.Error(t, err)
+		assert.Equal(t, "conflict", goaErrorName(err))
+		assert.ErrorContains(t, err, "docs/design/alpha.md")
+	})
+
+	t.Run("rejects tampered ContractFilesClosure gen file", func(t *testing.T) {
+		cand := commitStudioMutation(t, repo, g0, "cand-gen", map[string]string{
+			"gen/tampered.go": "package gen\n",
+		})
+		err := cp.checkStudioCandidateContracts(t.Context(), repo, saved, cand)
+		require.Error(t, err)
+		assert.Equal(t, "conflict", goaErrorName(err))
+		assert.ErrorContains(t, err, "gen/tampered.go")
+	})
+
+	t.Run("rejects DesignDeps drift in go.mod", func(t *testing.T) {
+		badDepsSaved := saved
+		badDepsSaved.DesignDeps = maps.Clone(saved.DesignDeps)
+		badDepsSaved.DesignDeps["goa.design/goa/v3"] = "v3.99.99#tampered"
+		err := cp.checkStudioCandidateContracts(t.Context(), repo, badDepsSaved, cleanCandidate)
+		require.Error(t, err)
+		assert.Equal(t, "conflict", goaErrorName(err))
+		assert.ErrorContains(t, err, "goa.design/goa/v3")
+	})
+
+	t.Run("rejects forbidden cross-service import via importguard", func(t *testing.T) {
+		cand := commitStudioMutation(t, repo, g0, "cand-importguard", map[string]string{
+			"services/alpha/leak.go": "package alpha\n\nimport _ \"example.com/studiobuild/services/beta\"\n",
+		})
+		err := cp.checkStudioCandidateContracts(t.Context(), repo, saved, cand)
+		require.Error(t, err)
+		assert.Equal(t, "conflict", goaErrorName(err))
+		assert.ErrorContains(t, err, "Studio package boundaries")
+	})
+
+	// 4. StartLiveTarget runs the same Studio candidate gate via livePlan and
+	// refuses tampered candidates before touching any live target.
+	cp.liveConfigured = true
+	cp.verifier = writtenTestVerification{runs: &VerificationConfig{
+		RunsDir: t.TempDir(),
+		Plan:    verify.Plan{ReportDir: t.TempDir()},
+		Timeout: time.Minute,
+	}}
+	cp.mu.Lock()
+	saved.TestWriter.State = testsAccepted
+	saved.TestWriter.Commit = testsCommit
+	saved.TestWriter.CheckedAt = time.Now().UTC()
+	saveErr := cp.cards.saveOpenBuild(saved)
+	cp.mu.Unlock()
+	require.NoError(t, saveErr)
+
+	tamperedLive := commitStudioMutation(t, repo, g0, "cand-live-tamper", map[string]string{
+		"go.work": "go 1.24\n\nuse .\n",
+	})
+	_, err = cp.StartLiveTarget(userCtx, &genhighbay.StartLiveTargetPayload{
+		ChangeID:        card.ChangeID,
+		CandidateCommit: tamperedLive,
+	})
+	require.Error(t, err)
+	assert.Equal(t, "conflict", goaErrorName(err))
+	assert.ErrorContains(t, err, "go.work")
+
+	// StartLiveTarget maps outside-design gate refusals (design_changed_outside)
+	// onto start_live_target's declared conflict error rather than HTTP 500.
+	savedOutside := saved
+	savedOutside.MadeFrom.Start.FolderVersions = map[string]string{
+		"design/design.go": strings.Repeat("f", 64),
+	}
+	cp.mu.Lock()
+	saveErr = cp.cards.saveOpenBuild(savedOutside)
+	cp.mu.Unlock()
+	require.NoError(t, saveErr)
+	_, err = cp.StartLiveTarget(userCtx, &genhighbay.StartLiveTargetPayload{
+		ChangeID:        card.ChangeID,
+		CandidateCommit: cleanCandidate,
+	})
+	require.Error(t, err)
+	assert.Equal(t, "conflict", goaErrorName(err), "StartLiveTarget must map design_changed_outside onto conflict")
+	cp.mu.Lock()
+	saveErr = cp.cards.saveOpenBuild(saved)
+	cp.mu.Unlock()
+	require.NoError(t, saveErr)
+}
+
+// TestStudioVerificationInputsCurrentAndRepairWakeupRouting verifies:
+//   - verificationInputsCurrent requires matching Studio AttemptID, BaseGeneration,
+//     and Plan.BaseCommit;
+//   - holdout-only verification failures wake ALL registered Builder slots
+//     identically with NoticeVerificationHoldout and zero holdout detail;
+//   - public verification failures naming services/<svc>/ wake only the owning
+//     Builder slot with NoticeVerificationRepair;
+//   - non-completed runs and public failures without a specific service path
+//     wake all registered Builder slots with NoticeVerificationRepair.
+func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
+	t.Parallel()
+	runsDir := t.TempDir()
+	reportDir := t.TempDir()
+	cp := newBuildControlPlane(t, Options{
+		BuildCacheDir:   t.TempDir(),
+		RunsDir:         runsDir,
+		WrittenTestRuns: &WrittenTestRuns{ReportDir: reportDir, Timeout: time.Minute},
+	})
+	card := buildableChange(t, cp, "chg-wakeup")
+	g0 := strings.Repeat("1", 40)
+	assembled := strings.Repeat("2", 40)
+	testsCommit := strings.Repeat("3", 40)
+	startedAt := time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC)
+
+	cp.mu.RLock()
+	rec, found, err := cp.cards.load(card.ChangeID)
+	cp.mu.RUnlock()
+	require.NoError(t, err)
+	require.True(t, found)
+
+	madeFrom := madeFromSnapshot{Start: madeFromStart{Write: 1, ProjectCommit: g0}}
+	if rec.madeFrom != nil {
+		madeFrom = *rec.madeFrom
+	}
+	saved := buildFile{
+		ChangeID:           card.ChangeID,
+		RequestRevision:    card.RequestRevision,
+		StartedAt:          startedAt,
+		Number:             1,
+		Base:               g0,
+		GoMod:              "module example.com/wakeup\n\ngo 1.24\n",
+		MadeFrom:           madeFrom,
+		Answers:            []*genhighbay.ConfirmedAnswer{},
+		Examples:           []*genhighbay.ExampleItem{},
+		PreservedBehaviors: []string{},
+		Roles:              buildRolesBuilderAndTestWriter,
+		Builder:            builderAssignment{Read: true},
+		TestWriter:         testWriterAssignment{State: testsAccepted, Commit: testsCommit, CheckedAt: startedAt.Add(time.Second), Read: true},
+		StudioBuild:        true,
+		AttemptID:          "attempt-alpha",
+		BaseGeneration:     1,
+		BaseCommits:        map[int]string{0: g0, 1: g0},
+		AssembledCommit:    assembled,
+		WorkerSlots: []savedBuilderWorkerSlot{
+			{Slot: 1, Handle: "builder-1-abc"},
+			{Slot: 2, Handle: "builder-2-abc"},
+		},
+		Slices: []sliceAssignment{
+			{
+				ServiceKey: "intake", State: "checked", WorkerSlot: 1, WorkerHandle: "builder-1-abc",
+				BaseGeneration: 1, SliceCommit: strings.Repeat("4", 40), TreeDigest: strings.Repeat("5", 40),
+				ProofDigest: strings.Repeat("6", 64), Read: true,
+			},
+			{
+				ServiceKey: "triage", State: "checked", WorkerSlot: 2, WorkerHandle: "builder-2-abc",
+				BaseGeneration: 1, SliceCommit: strings.Repeat("7", 40), TreeDigest: strings.Repeat("8", 40),
+				ProofDigest: strings.Repeat("9", 64), Read: true,
+			},
+		},
+	}
+	cp.mu.Lock()
+	saveErr := cp.cards.saveOpenBuild(saved)
+	cp.mu.Unlock()
+	require.NoError(t, saveErr)
+
+	gen1 := 1
+	gen0 := 0
+	currentReq := verifyrun.Request{
+		RunID:      strings.Repeat("a", 32),
+		Owner:      "alice@example.com",
+		ChangeID:   card.ChangeID,
+		AcceptedAt: startedAt.Add(time.Minute),
+		Plan: verify.Plan{
+			CandidateCommit: assembled,
+			BaseCommit:      g0,
+			RequestRevision: card.RequestRevision,
+			SuiteCommit:     testsCommit,
+			Tests:           verify.TestsWritten,
+			ReportDir:       reportDir,
+		},
+		StoryContext: verifyrun.StoryContext{
+			State:          verifyrun.StoryRecorded,
+			BuildNumber:    1,
+			BuildStartedAt: startedAt,
+			AttemptID:      "attempt-alpha",
+			BaseGeneration: &gen1,
+		},
+	}
+	assert.True(t, cp.verificationInputsCurrent(rec, saved, true, currentReq))
+
+	staleGen := currentReq
+	staleGen.StoryContext.BaseGeneration = &gen0
+	assert.False(t, cp.verificationInputsCurrent(rec, saved, true, staleGen), "mismatched base_generation must invalidate run")
+
+	staleAttempt := currentReq
+	staleAttempt.StoryContext.AttemptID = "attempt-other"
+	assert.False(t, cp.verificationInputsCurrent(rec, saved, true, staleAttempt), "mismatched attempt_id must invalidate run")
+
+	staleBase := currentReq
+	staleBase.Plan.BaseCommit = strings.Repeat("9", 40)
+	assert.False(t, cp.verificationInputsCurrent(rec, saved, true, staleBase), "mismatched BaseCommit must invalidate run")
+
+	missingStory := currentReq
+	missingStory.StoryContext = verifyrun.StoryContext{}
+	assert.False(t, cp.verificationInputsCurrent(rec, saved, true, missingStory), "missing StoryContext must fail closed on Studio build")
+
+	missingAttempt := currentReq
+	missingAttempt.StoryContext.AttemptID = ""
+	assert.False(t, cp.verificationInputsCurrent(rec, saved, true, missingAttempt), "missing AttemptID must fail closed on Studio build")
+
+	missingGen := currentReq
+	missingGen.StoryContext.BaseGeneration = nil
+	assert.False(t, cp.verificationInputsCurrent(rec, saved, true, missingGen), "missing BaseGeneration must fail closed on Studio build")
+
+	missingBase := currentReq
+	missingBase.Plan.BaseCommit = ""
+	assert.False(t, cp.verificationInputsCurrent(rec, saved, true, missingBase), "missing BaseCommit must fail closed on Studio written-test run")
+
+	// Helper to assemble a real verify.Report with public and holdout scenarios.
+	makeReport := func(publicPassed, holdoutPassed bool, publicDiag, holdoutDiag string) verify.Report {
+		t.Helper()
+		now := startedAt.Add(2 * time.Minute)
+		art := []eval.Artifact{{Name: "candidate:intake", URI: "sha256:aaa"}, {Name: "candidate:triage", URI: "sha256:bbb"}}
+		exitCode := 1
+		if publicPassed && holdoutPassed {
+			exitCode = 0
+		}
+		rep, rErr := verify.Assemble(
+			verify.Binding{
+				CandidateCommit: assembled,
+				RequestRevision: card.RequestRevision,
+				SuiteID:         "incident_suite",
+				SuiteCommit:     testsCommit,
+				Artifacts:       map[string]string{"intake": "aaa", "triage": "bbb"},
+				Environment:     "sim",
+			},
+			verify.Suite{
+				ID:          "incident_suite",
+				Environment: "sim",
+				Scenarios: []verify.Scenario{
+					{ID: "public_flow", Holdout: false},
+					{ID: "secret_escalation_holdout", Holdout: true},
+				},
+			},
+			eval.Report{
+				SuiteID: "incident_suite",
+				Passed:  publicPassed && holdoutPassed,
+				Scenarios: []eval.ScenarioReport{
+					{
+						ID:        "public_flow",
+						StartedAt: now,
+						Passed:    publicPassed,
+						Result: &eval.Result{
+							Artifacts: art,
+							Checks:    []eval.Check{{Name: "public check", Passed: publicPassed, Diagnostic: publicDiag}},
+						},
+					},
+					{
+						ID:        "secret_escalation_holdout",
+						StartedAt: now,
+						Passed:    holdoutPassed,
+						Result: &eval.Result{
+							Artifacts: art,
+							Checks:    []eval.Check{{Name: "holdout check", Passed: holdoutPassed, Diagnostic: holdoutDiag}},
+						},
+					},
+				},
+			},
+			exitCode,
+		)
+		require.NoError(t, rErr)
+		require.Equal(t, publicPassed && holdoutPassed, rep.Passed)
+		return rep
+	}
+
+	// 1. Holdout-only failure MUST wake ALL Builder slots identically with
+	// NoticeVerificationHoldout, even though the raw holdout detail names services/triage/.
+	holdoutRun := verifyrun.Run{
+		Request: currentReq,
+		State: verifyrun.State{
+			Kind:   verifyrun.StateCompleted,
+			Report: makeReport(true, false, "", "services/triage/handler.go missed escalation"),
+		},
+	}
+	holdoutUnread, err := studioVerificationRepairUnread(saved, rec, holdoutRun)
+	require.NoError(t, err)
+	require.Len(t, holdoutUnread, 2, "holdout-only failure must wake every Builder slot")
+	assert.Equal(t, "builder-1-abc", holdoutUnread[0].Handle)
+	assert.Equal(t, NoticeVerificationHoldout, holdoutUnread[0].NoticeKind)
+	assert.Equal(t, "builder-2-abc", holdoutUnread[1].Handle)
+	assert.Equal(t, NoticeVerificationHoldout, holdoutUnread[1].NoticeKind)
+
+	// 2. Public failure naming services/triage/ wakes ONLY triage's Builder slot.
+	publicTriageRun := verifyrun.Run{
+		Request: currentReq,
+		State: verifyrun.State{
+			Kind:   verifyrun.StateCompleted,
+			Report: makeReport(false, true, "services/triage/service.go returned 500", ""),
+		},
+	}
+	publicUnread, err := studioVerificationRepairUnread(saved, rec, publicTriageRun)
+	require.NoError(t, err)
+	require.Len(t, publicUnread, 1, "public failure referencing services/triage/ wakes only triage's Builder")
+	assert.Equal(t, "builder-2-abc", publicUnread[0].Handle)
+	assert.Equal(t, NoticeVerificationRepair, publicUnread[0].NoticeKind)
+	assert.NotEqual(t, holdoutUnread[1].Generation, publicUnread[0].Generation)
+
+	// 3. Not-completed run wakes all Builder slots with NoticeVerificationRepair.
+	notDoneRun := verifyrun.Run{
+		Request: currentReq,
+		State:   verifyrun.State{Kind: verifyrun.StateNotCompleted},
+	}
+	notDoneUnread, err := studioVerificationRepairUnread(saved, rec, notDoneRun)
+	require.NoError(t, err)
+	require.Len(t, notDoneUnread, 2)
+	assert.Equal(t, NoticeVerificationRepair, notDoneUnread[0].NoticeKind)
+	assert.Equal(t, NoticeVerificationRepair, notDoneUnread[1].NoticeKind)
+
+	// 4. End-to-end through assignmentGenerations + maybeReopenStudioSlicesForRepair:
+	// write the holdout-only run to runsDir, verify WorkerHasWork is true for ALL
+	// slots + Unread emits holdout notices, then verify maybeReopenStudioSlicesForRepair
+	// reopens BOTH slices identically, clears AssembledCommit, and is idempotent.
+	writeStudioRunOnDisk(t, runsDir, reportDir, holdoutRun)
+	assignments, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.True(t, assignments.BuilderHasWork)
+	assert.True(t, assignments.WorkerHasWork["builder-1-abc"])
+	assert.True(t, assignments.WorkerHasWork["builder-2-abc"])
+	require.Len(t, assignments.Unread, 2)
+	assert.Equal(t, NoticeVerificationHoldout, assignments.Unread[0].NoticeKind)
+	assert.Equal(t, NoticeVerificationHoldout, assignments.Unread[1].NoticeKind)
+
+	ownerPrincipal := Principal{ID: "alice@example.com", CallerID: "builder-1-abc", Kind: CallerBuilder}
+	needsRepair1, err := cp.slotHasUnrepairedStudioFailure(t.Context(), saved, rec, ownerPrincipal.ID, 1)
+	require.NoError(t, err)
+	assert.True(t, needsRepair1)
+	needsRepair2, err := cp.slotHasUnrepairedStudioFailure(t.Context(), saved, rec, ownerPrincipal.ID, 2)
+	require.NoError(t, err)
+	assert.True(t, needsRepair2)
+
+	// Non-verifier Slot 2 must see an unread assignment in ListBuilderAssignments
+	// so WaitForBuilderAssignment wakes up and restarted Builders obtain change_id.
+	require.NoError(t, os.MkdirAll(filepath.Join(cp.activeWorkspaceDir, ".highbay-build-2"), 0o700))
+	slot2Ctx := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "builder-2-abc", Kind: CallerBuilder})
+	slot2List, err := cp.ListBuilderAssignments(slot2Ctx)
+	require.NoError(t, err)
+	require.Len(t, slot2List.Assignments, 1, "non-verifier Slot 2 must see unrepaired failure in ListBuilderAssignments")
+	assert.Equal(t, card.ChangeID, slot2List.Assignments[0].ChangeID)
+	assert.False(t, slot2List.Assignments[0].Read, "unrepaired failure must surface Read=false so WaitForBuilderAssignment wakes")
+
+	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
+	cp.mu.RLock()
+	reopenedHoldout, found, err := cp.cards.loadOpenBuild()
+	cp.mu.RUnlock()
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Empty(t, reopenedHoldout.AssembledCommit, "holdout repair reopen must clear AssembledCommit")
+	assert.Equal(t, holdoutRun.Request.RunID, reopenedHoldout.LastRepairedRunID)
+	require.Len(t, reopenedHoldout.Slices, 2)
+	for _, sl := range reopenedHoldout.Slices {
+		assert.Equal(t, "active", sl.State, "holdout-only failure must reopen every slice identically")
+		assert.Empty(t, sl.SliceCommit)
+		assert.False(t, sl.Read)
+		assert.Equal(t, NoticeVerificationHoldout, sl.RepairNoticeKind)
+	}
+	// Even after Slot 1 marks its reopened slice read before Supervise polls,
+	// sibling Slot 2 still receives NoticeVerificationHoldout in assignmentGenerations.
+	reopenedHoldout.Slices[0].Read = true
+	cp.mu.Lock()
+	saveErr = cp.cards.saveOpenBuild(reopenedHoldout)
+	cp.mu.Unlock()
+	require.NoError(t, saveErr)
+	afterEarlyReopen, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	require.Len(t, afterEarlyReopen.Unread, 1)
+	assert.Equal(t, "builder-2-abc", afterEarlyReopen.Unread[0].Handle)
+	assert.Equal(t, NoticeVerificationHoldout, afterEarlyReopen.Unread[0].NoticeKind)
+
+	// 5. Targeted public failure referencing services/triage/ wakes & reopens ONLY
+	// triage (slot 2), preserving intake (slot 1) as "checked".
+	saved.LastRepairedRunID = ""
+	cp.mu.Lock()
+	saveErr = cp.cards.saveOpenBuild(saved)
+	cp.mu.Unlock()
+	require.NoError(t, saveErr)
+	publicTriageRun.Request.RunID = strings.Repeat("b", 32)
+	publicTriageRun.Request.AcceptedAt = startedAt.Add(3 * time.Minute)
+	writeStudioRunOnDisk(t, runsDir, reportDir, publicTriageRun)
+
+	slot1NeedsPublic, err := cp.slotHasUnrepairedStudioFailure(t.Context(), saved, rec, ownerPrincipal.ID, 1)
+	require.NoError(t, err)
+	assert.False(t, slot1NeedsPublic, "clean intake slot 1 must not be marked for triage public failure")
+	slot2NeedsPublic, err := cp.slotHasUnrepairedStudioFailure(t.Context(), saved, rec, ownerPrincipal.ID, 2)
+	require.NoError(t, err)
+	assert.True(t, slot2NeedsPublic)
+
+	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
+	cp.mu.RLock()
+	reopenedPublic, found, err := cp.cards.loadOpenBuild()
+	cp.mu.RUnlock()
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Empty(t, reopenedPublic.AssembledCommit)
+	assert.Equal(t, publicTriageRun.Request.RunID, reopenedPublic.LastRepairedRunID)
+	assert.Equal(t, "checked", reopenedPublic.Slices[0].State, "clean sibling intake must remain checked")
+	assert.NotEmpty(t, reopenedPublic.Slices[0].SliceCommit)
+	assert.Equal(t, "active", reopenedPublic.Slices[1].State, "failing triage slice must reopen to active")
+	assert.Equal(t, 2, reopenedPublic.Slices[1].WorkerSlot)
+	assert.Equal(t, NoticeVerificationRepair, reopenedPublic.Slices[1].RepairNoticeKind)
+	assert.Empty(t, reopenedPublic.Slices[1].SliceCommit)
+
+	// 6. An earlier PASSED current run must NEVER be erased by a newer failed run.
+	passedRun := verifyrun.Run{
+		Request: currentReq,
+		State: verifyrun.State{
+			Kind:   verifyrun.StateCompleted,
+			Report: makeReport(true, true, "", ""),
+		},
+	}
+	passedRun.Request.RunID = strings.Repeat("c", 32)
+	passedRun.Request.AcceptedAt = startedAt.Add(2 * time.Minute)
+	writeStudioRunOnDisk(t, runsDir, reportDir, passedRun)
+	saved.LastRepairedRunID = ""
+	cp.mu.Lock()
+	saveErr = cp.cards.saveOpenBuild(saved)
+	cp.mu.Unlock()
+	require.NoError(t, saveErr)
+
+	latestFailed, err := cp.latestCurrentStudioFailedRun(t.Context(), saved, rec, ownerPrincipal.ID)
+	require.NoError(t, err)
+	assert.Nil(t, latestFailed, "an earlier PASSED current run must prevent any later failed run from reopening slices")
+	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
+	cp.mu.RLock()
+	preservedPassed, found, err := cp.cards.loadOpenBuild()
+	cp.mu.RUnlock()
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, assembled, preservedPassed.AssembledCommit, "passed build must keep its AssembledCommit intact")
+}
+
+// TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks verifies:
+//   - maybeReopenStudioSlicesForRepair keeps each Builder slot's most recently
+//     checked slice (the branch currently checked out in .highbay-build-<slot>)
+//     pinned to that exact slot on both 2-of-3 public failures and holdout-only
+//     reopens so no sibling worktree collides on git switch;
+//   - sibling Builder unread repair generation stays identical before and after
+//     reopen so Supervise does not send duplicate pings; and
+//   - diffContractClosureEntries rejects symlinked closure roots and *_gen.go
+//     files injected inside design/ or services/*/design/.
+func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *testing.T) {
+	t.Parallel()
+
+	// 1. Closure diff enforces full directory-tree immutability (including nested
+	// go.mod, *_test.go, *_gen.go, testdata, hidden files) and rejects non-regular
+	// closure roots (including docs).
+	baseEntries := map[string]committedTreeEntry{
+		"design/design.go": {mode: "100644", oid: strings.Repeat("1", 40)},
+	}
+	candEntries := map[string]committedTreeEntry{
+		"design/design.go":               {mode: "100644", oid: strings.Repeat("1", 40)},
+		"design/extra_gen.go":            {mode: "100644", oid: strings.Repeat("2", 40)},
+		"design/hack_test.go":            {mode: "100644", oid: strings.Repeat("8", 40)},
+		"gen/alpha/go.mod":               {mode: "100644", oid: strings.Repeat("9", 40)},
+		"services/alpha/design/x_gen.go": {mode: "100644", oid: strings.Repeat("3", 40)},
+		"services/ghost":                 {mode: "120000", oid: strings.Repeat("4", 40)},
+		"services/ghost/design":          {mode: "120000", oid: strings.Repeat("5", 40)},
+		"docs":                           {mode: "120000", oid: strings.Repeat("a", 40)},
+		"docs/design":                    {mode: "120000", oid: strings.Repeat("6", 40)},
+		"services/alpha/regular_impl.go": {mode: "100644", oid: strings.Repeat("7", 40)},
+	}
+	diffs := diffContractClosureEntries(baseEntries, candEntries)
+	assert.Equal(t, []string{
+		"design/extra_gen.go",
+		"design/hack_test.go",
+		"docs",
+		"docs/design",
+		"gen/alpha/go.mod",
+		"services/alpha/design/x_gen.go",
+		"services/ghost",
+		"services/ghost/design",
+	}, diffs)
+
+	// 2. 3-slice (intake, triage, audit) / 2-worker-slot repair reopen:
+	// Slot 1 checked intake (t+1m) then audit (t+3m) -> .highbay-build-1 holds audit.
+	// Slot 2 checked triage (t+2m) -> .highbay-build-2 holds triage.
+	runsDir := t.TempDir()
+	reportDir := t.TempDir()
+	cp := newBuildControlPlane(t, Options{
+		BuildCacheDir:   t.TempDir(),
+		RunsDir:         runsDir,
+		WrittenTestRuns: &WrittenTestRuns{ReportDir: reportDir, Timeout: time.Minute},
+	})
+	card := buildableChange(t, cp, "chg-worktree-collision")
+	g0 := strings.Repeat("1", 40)
+	assembled := strings.Repeat("2", 40)
+	testsCommit := strings.Repeat("3", 40)
+	startedAt := time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC)
+	t1 := startedAt.Add(1 * time.Minute)
+	t2 := startedAt.Add(2 * time.Minute)
+	t3 := startedAt.Add(3 * time.Minute)
+
+	cp.mu.RLock()
+	rec, found, err := cp.cards.load(card.ChangeID)
+	cp.mu.RUnlock()
+	require.NoError(t, err)
+	require.True(t, found)
+
+	madeFrom := madeFromSnapshot{Start: madeFromStart{Write: 1, ProjectCommit: g0}}
+	if rec.madeFrom != nil {
+		madeFrom = *rec.madeFrom
+	}
+	baseSaved := buildFile{
+		ChangeID:           card.ChangeID,
+		RequestRevision:    card.RequestRevision,
+		StartedAt:          startedAt,
+		Number:             1,
+		Base:               g0,
+		GoMod:              "module example.com/collision\n\ngo 1.24\n",
+		MadeFrom:           madeFrom,
+		Answers:            []*genhighbay.ConfirmedAnswer{},
+		Examples:           []*genhighbay.ExampleItem{},
+		PreservedBehaviors: []string{},
+		Roles:              buildRolesBuilderAndTestWriter,
+		Builder:            builderAssignment{Read: true},
+		TestWriter:         testWriterAssignment{State: testsAccepted, Commit: testsCommit, CheckedAt: t1, Read: true},
+		StudioBuild:        true,
+		AttemptID:          "attempt-wt",
+		BaseGeneration:     1,
+		BaseCommits:        map[int]string{0: g0, 1: g0},
+		AssembledCommit:    assembled,
+		WorkerSlots: []savedBuilderWorkerSlot{
+			{Slot: 1, Handle: "builder-1"},
+			{Slot: 2, Handle: "builder-2"},
+		},
+		Slices: []sliceAssignment{
+			{
+				ServiceKey: "intake", State: "checked", WorkerSlot: 1, WorkerHandle: "builder-1",
+				BaseGeneration: 1, SliceCommit: strings.Repeat("4", 40), TreeDigest: strings.Repeat("5", 40),
+				ProofDigest: strings.Repeat("6", 64), LastCheckAt: &t1, Read: true,
+			},
+			{
+				ServiceKey: "triage", State: "checked", WorkerSlot: 2, WorkerHandle: "builder-2",
+				BaseGeneration: 1, SliceCommit: strings.Repeat("7", 40), TreeDigest: strings.Repeat("8", 40),
+				ProofDigest: strings.Repeat("9", 64), LastCheckAt: &t2, Read: true,
+			},
+			{
+				ServiceKey: "audit", State: "checked", WorkerSlot: 1, WorkerHandle: "builder-1",
+				BaseGeneration: 1, SliceCommit: strings.Repeat("a", 40), TreeDigest: strings.Repeat("b", 40),
+				ProofDigest: strings.Repeat("c", 64), LastCheckAt: &t3, Read: true,
+			},
+		},
+	}
+	gen1 := 1
+	ownerPrincipal := Principal{ID: "alice@example.com", CallerID: "builder-1", Kind: CallerBuilder}
+	makeRun := func(runID string, accepted time.Time, publicPassed, holdoutPassed bool, publicDiag string) verifyrun.Run {
+		t.Helper()
+		exitCode := 1
+		if publicPassed && holdoutPassed {
+			exitCode = 0
+		}
+		art := []eval.Artifact{
+			{Name: "candidate:intake", URI: "sha256:a"},
+			{Name: "candidate:triage", URI: "sha256:b"},
+			{Name: "candidate:audit", URI: "sha256:c"},
+		}
+		rep, rErr := verify.Assemble(
+			verify.Binding{
+				CandidateCommit: assembled, RequestRevision: card.RequestRevision,
+				SuiteID: "suite", SuiteCommit: testsCommit,
+				Artifacts: map[string]string{"intake": "a", "triage": "b", "audit": "c"}, Environment: "sim",
+			},
+			verify.Suite{
+				ID: "suite", Environment: "sim",
+				Scenarios: []verify.Scenario{{ID: "pub", Holdout: false}, {ID: "hold", Holdout: true}},
+			},
+			eval.Report{
+				SuiteID: "suite", Passed: publicPassed && holdoutPassed,
+				Scenarios: []eval.ScenarioReport{
+					{ID: "pub", StartedAt: accepted, Passed: publicPassed, Result: &eval.Result{Artifacts: art, Checks: []eval.Check{{Name: "c", Passed: publicPassed, Diagnostic: publicDiag}}}},
+					{ID: "hold", StartedAt: accepted, Passed: holdoutPassed, Result: &eval.Result{Artifacts: art, Checks: []eval.Check{{Name: "h", Passed: holdoutPassed, Diagnostic: "holdout"}}}},
+				},
+			},
+			exitCode,
+		)
+		require.NoError(t, rErr)
+		return verifyrun.Run{
+			Request: verifyrun.Request{
+				RunID: runID, Owner: ownerPrincipal.ID, ChangeID: card.ChangeID, AcceptedAt: accepted,
+				Plan: verify.Plan{
+					CandidateCommit: assembled, BaseCommit: g0, RequestRevision: card.RequestRevision,
+					SuiteCommit: testsCommit, Tests: verify.TestsWritten, ReportDir: reportDir,
+				},
+				StoryContext: verifyrun.StoryContext{
+					State: verifyrun.StoryRecorded, BuildNumber: 1, BuildStartedAt: startedAt,
+					AttemptID: "attempt-wt", BaseGeneration: &gen1,
+				},
+			},
+			State: verifyrun.State{Kind: verifyrun.StateCompleted, Report: rep},
+		}
+	}
+
+	saveOpen := func(b buildFile) {
+		t.Helper()
+		cp.mu.Lock()
+		sErr := cp.cards.saveOpenBuild(b)
+		cp.mu.Unlock()
+		require.NoError(t, sErr)
+	}
+
+	// Case A: 2-of-3 public failure (services/intake/ + services/audit/, NOT triage).
+	// Slot 1 MUST keep audit (currently checked out in .highbay-build-1); Slot 2 gets intake!
+	saveOpen(baseSaved)
+	pubRun := makeRun(strings.Repeat("d", 32), startedAt.Add(4*time.Minute), false, true, "services/intake/a.go and services/audit/b.go failed")
+	writeStudioRunOnDisk(t, runsDir, reportDir, pubRun)
+
+	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
+	cp.mu.RLock()
+	reopenedPub, found, err := cp.cards.loadOpenBuild()
+	cp.mu.RUnlock()
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, "active", reopenedPub.Slices[2].State)
+	assert.Equal(t, 1, reopenedPub.Slices[2].WorkerSlot, "Slot 1 must keep currently checked-out audit branch")
+	assert.Equal(t, "checked", reopenedPub.Slices[1].State, "clean triage stays checked")
+	assert.Equal(t, "active", reopenedPub.Slices[0].State)
+	assert.Equal(t, 2, reopenedPub.Slices[0].WorkerSlot, "idle Slot 2 takes intake (not audit)")
+
+	// Case B: Holdout-only failure reopening all 3 slices.
+	// Slot 1 MUST keep audit, Slot 2 MUST keep triage, and intake enters queued.
+	// Also verify Slot 2's unread generation matches before and after reopen (no duplicate ping).
+	saveOpen(baseSaved)
+	holdRun := makeRun(strings.Repeat("e", 32), startedAt.Add(5*time.Minute), true, false, "")
+	writeStudioRunOnDisk(t, runsDir, reportDir, holdRun)
+
+	beforeReopen, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	var slot2BeforeGen string
+	for _, u := range beforeReopen.Unread {
+		if u.Handle == "builder-2" {
+			slot2BeforeGen = u.Generation
+		}
+	}
+	require.NotEmpty(t, slot2BeforeGen)
+
+	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
+	cp.mu.RLock()
+	reopenedHold, found, err := cp.cards.loadOpenBuild()
+	cp.mu.RUnlock()
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, "active", reopenedHold.Slices[2].State)
+	assert.Equal(t, 1, reopenedHold.Slices[2].WorkerSlot, "Slot 1 keeps audit on holdout reopen")
+	assert.Equal(t, "active", reopenedHold.Slices[1].State)
+	assert.Equal(t, 2, reopenedHold.Slices[1].WorkerSlot, "Slot 2 keeps triage on holdout reopen")
+	assert.Equal(t, "queued", reopenedHold.Slices[0].State, "earlier intake slice enters queued rather than colliding with Slot 1's worktree")
+	assert.Empty(t, reopenedHold.Slices[0].RepairNoticeKind, "queued slice must leave RepairNoticeKind empty so claiming it generates a fresh per-service wakeup")
+
+	afterReopen, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	var slot2AfterGen string
+	for _, u := range afterReopen.Unread {
+		if u.Handle == "builder-2" {
+			slot2AfterGen = u.Generation
+		}
+	}
+	assert.Equal(t, slot2BeforeGen, slot2AfterGen, "pre-reopen and post-reopen repair generation must match to prevent duplicate sibling pings")
+
+	// When Slot 1 finishes audit and claims queued intake, intake MUST generate a
+	// fresh unread generation distinct from Slot 1's initial holdout wakeup.
+	var slot1InitialGen string
+	for _, u := range beforeReopen.Unread {
+		if u.Handle == "builder-1" {
+			slot1InitialGen = u.Generation
+		}
+	}
+	require.NotEmpty(t, slot1InitialGen)
+	reopenedHold.Slices[2].State = "checked"
+	reopenedHold.Slices[2].SliceCommit = strings.Repeat("a", 40)
+	reopenedHold.Slices[2].TreeDigest = strings.Repeat("b", 40)
+	reopenedHold.Slices[2].ProofDigest = strings.Repeat("c", 64)
+	reopenedHold.Slices[2].Read = true
+	reopenedHold.Slices[2].RepairNoticeKind = ""
+	reopenedHold.Slices[0].State = "active"
+	reopenedHold.Slices[0].WorkerSlot = 1
+	reopenedHold.Slices[0].WorkerHandle = "builder-1"
+	reopenedHold.Slices[0].Read = false
+	saveOpen(reopenedHold)
+	afterClaimQueued, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	var slot1QueuedGen string
+	for _, u := range afterClaimQueued.Unread {
+		if u.Handle == "builder-1" {
+			slot1QueuedGen = u.Generation
+		}
+	}
+	require.NotEmpty(t, slot1QueuedGen)
+	assert.NotEqual(t, slot1InitialGen, slot1QueuedGen, "claiming a queued slice must emit a fresh wakeup digest")
+
+	// Case C: Real Git worktrees beat equalized LastCheckAt timestamps (e.g. after
+	// update_dependencies stamps all transplanted slices with identical now).
+	// Create real worktrees where .highbay-build-1 holds highbay/build-1-intake
+	// (lower index) and .highbay-build-2 holds highbay/build-1-triage while
+	// intake and audit share identical LastCheckAt == t3.
+	wtWorkspace := cp.activeWorkspaceDir
+	productionBuildGit(t, wtWorkspace, "branch", "highbay/build-1-intake")
+	productionBuildGit(t, wtWorkspace, "branch", "highbay/build-1-triage")
+	productionBuildGit(t, wtWorkspace, "branch", "highbay/build-1-audit")
+	productionBuildGit(t, wtWorkspace, "worktree", "add", filepath.Join(wtWorkspace, ".highbay-build-1"), "highbay/build-1-intake")
+	productionBuildGit(t, wtWorkspace, "worktree", "add", filepath.Join(wtWorkspace, ".highbay-build-2"), "highbay/build-1-triage")
+
+	equalized := baseSaved
+	equalized.Slices = slices.Clone(baseSaved.Slices)
+	equalized.Slices[0].LastCheckAt = &t3
+	equalized.Slices[2].LastCheckAt = &t3
+	saveOpen(equalized)
+	pubEqRun := makeRun(strings.Repeat("f", 32), startedAt.Add(6*time.Minute), false, true, "services/intake/a.go and services/audit/b.go failed")
+	writeStudioRunOnDisk(t, runsDir, reportDir, pubEqRun)
+
+	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
+	cp.mu.RLock()
+	reopenedEq, found, err := cp.cards.loadOpenBuild()
+	cp.mu.RUnlock()
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, 1, reopenedEq.Slices[0].WorkerSlot, "real Git worktree holding intake must pin intake to Slot 1 even with equalized LastCheckAt")
+	assert.Equal(t, 2, reopenedEq.Slices[2].WorkerSlot, "idle Slot 2 takes non-checked-out audit without colliding with .highbay-build-1")
+}
+
+// configureStudioGateHighbayProxy serves the local Highbay tree from a
+// temporary file:// GOPROXY backed by the host module cache without polluting
+// GOMODCACHE or adding local replace directives to the test module.
+func configureStudioGateHighbayProxy(t *testing.T, ver string) {
+	t.Helper()
+	origCacheBytes, err := exec.CommandContext(t.Context(), "go", "env", "GOMODCACHE").Output()
+	require.NoError(t, err)
+	origCache := strings.TrimSpace(string(origCacheBytes))
+	require.NotEmpty(t, origCache)
+
+	repoRoot, err := filepath.Abs("../..")
+	require.NoError(t, err)
+
+	proxyDir := t.TempDir()
+	modVerDir := filepath.Join(proxyDir, "github.com", "goadesign", "highbay", "@v")
+	require.NoError(t, os.MkdirAll(modVerDir, 0o700))
+
+	minMod := []byte("module github.com/goadesign/highbay\n\ngo 1.27.3\n")
+	require.NoError(t, os.WriteFile(filepath.Join(modVerDir, ver+".mod"), minMod, 0o600))
+	infoJSON := fmt.Sprintf(`{"Version":%q,"Time":"2026-11-30T00:00:00Z"}`, ver)
+	require.NoError(t, os.WriteFile(filepath.Join(modVerDir, ver+".info"), []byte(infoJSON), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(modVerDir, "list"), []byte(ver+"\n"), 0o600))
+
+	// Stage only go.mod and verify/service so the temporary proxy archive does
+	// not pull Highbay's server-side dependencies into the test module.
+	modStage := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(modStage, "go.mod"), minMod, 0o600))
+	svcDir := filepath.Join(modStage, "verify", "service")
+	require.NoError(t, os.MkdirAll(svcDir, 0o700))
+	listenerRaw, err := os.ReadFile(filepath.Join(repoRoot, "verify", "service", "listener.go"))
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(svcDir, "listener.go"), listenerRaw, 0o600))
+
+	zipFile, err := os.Create(filepath.Join(modVerDir, ver+".zip"))
+	require.NoError(t, err)
+	zipErr := modzip.CreateFromDir(zipFile, module.Version{Path: "github.com/goadesign/highbay", Version: ver}, modStage)
+	closeErr := zipFile.Close()
+	require.NoError(t, zipErr)
+	require.NoError(t, closeErr)
+
+	tmpCache := t.TempDir()
+	t.Cleanup(func() {
+		walkErr := filepath.WalkDir(tmpCache, func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return nil
+			}
+			mode := fs.FileMode(0o600)
+			if d.IsDir() {
+				mode = 0o700
+			}
+			if chErr := os.Chmod(p, mode); chErr != nil {
+				t.Logf("chmod %s: %v", p, chErr)
+			}
+			return nil
+		})
+		if walkErr != nil {
+			t.Logf("walk temp modcache: %v", walkErr)
+		}
+	})
+	origProxyBytes, err := exec.CommandContext(t.Context(), "go", "env", "GOPROXY").Output()
+	require.NoError(t, err)
+	origProxy := strings.TrimSpace(string(origProxyBytes))
+	proxy := "file://" + proxyDir + ",file://" + filepath.Join(origCache, "cache", "download")
+	if origProxy != "" && origProxy != "off" {
+		proxy += "," + origProxy
+	}
+	t.Setenv("GOMODCACHE", tmpCache)
+	t.Setenv("GOPROXY", proxy)
+	t.Setenv("GONOSUMDB", "*")
+	t.Setenv("GOSUMDB", "off")
+}
+
+// commitStudioMutation exports baseCommit into a temporary staging tree, writes
+// files, creates a commit parented on baseCommit, and records refs/heads/<branch>.
+func commitStudioMutation(t *testing.T, repo, baseCommit, branch string, files map[string]string) string {
+	t.Helper()
+	stage := t.TempDir()
+	treeDir := filepath.Join(stage, "tree")
+	require.NoError(t, os.MkdirAll(treeDir, 0o700))
+	require.NoError(t, exportCommitToDir(t.Context(), repo, baseCommit, filepath.Join(stage, "export.index"), treeDir))
+	for rel, content := range files {
+		full := filepath.Join(treeDir, filepath.FromSlash(rel))
+		require.NoError(t, os.MkdirAll(filepath.Dir(full), 0o700))
+		require.NoError(t, os.WriteFile(full, []byte(content), 0o600))
+	}
+	commit, err := commitStagedModuleTree(t.Context(), repo, "", baseCommit, treeDir, filepath.Join(stage, "commit.index"), "mutate "+branch)
+	require.NoError(t, err)
+	_, err = runGitWrite(t.Context(), repo, "update-ref", "refs/heads/"+branch, commit)
+	require.NoError(t, err)
+	return commit
+}
+
+// commitStudioDeletion exports baseCommit, removes relPath, and commits on branch.
+func commitStudioDeletion(t *testing.T, repo, baseCommit, branch, relPath string) string {
+	t.Helper()
+	stage := t.TempDir()
+	treeDir := filepath.Join(stage, "tree")
+	require.NoError(t, os.MkdirAll(treeDir, 0o700))
+	require.NoError(t, exportCommitToDir(t.Context(), repo, baseCommit, filepath.Join(stage, "export.index"), treeDir))
+	require.NoError(t, os.Remove(filepath.Join(treeDir, filepath.FromSlash(relPath))))
+	commit, err := commitStagedModuleTree(t.Context(), repo, "", baseCommit, treeDir, filepath.Join(stage, "commit.index"), "delete "+relPath)
+	require.NoError(t, err)
+	_, err = runGitWrite(t.Context(), repo, "update-ref", "refs/heads/"+branch, commit)
+	require.NoError(t, err)
+	return commit
+}
+
+// writeStudioRunOnDisk persists a completed verification run (request.json +
+// result.json in runsDir and <digest>.json in reportDir) for assignmentGenerations tests.
+func writeStudioRunOnDisk(t *testing.T, runsDir, reportDir string, run verifyrun.Run) {
+	t.Helper()
+	dir := filepath.Join(runsDir, run.Request.RunID)
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	reqRaw, err := json.Marshal(run.Request)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "request.json"), reqRaw, 0o600))
+	repRaw, err := json.Marshal(run.State.Report)
+	require.NoError(t, err)
+	digest := run.State.Report.Digest
+	require.NotEmpty(t, digest)
+	require.NoError(t, os.WriteFile(filepath.Join(reportDir, digest+".json"), repRaw, 0o600))
+	resRaw, err := json.Marshal(verifyrun.Result{
+		Kind:         verifyrun.ResultReport,
+		ReportDigest: digest,
+	})
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "result.json"), resRaw, 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "lock"), nil, 0o600))
+}

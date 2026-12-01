@@ -133,8 +133,12 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 		if err == nil {
 			err = candidateBuildRefusal(p.CandidateCommit, held.file.Base, testwriter.BuilderRole.Branch(held.file.Number), check)
 		}
-		if err == nil && !held.file.StudioBuild {
-			err = checkCandidateDesign(ctx, c.activeWorkspaceDir, held.file, p.CandidateCommit)
+		if err == nil {
+			if held.file.StudioBuild {
+				err = c.checkStudioCandidateContracts(ctx, c.activeWorkspaceDir, held.file, p.CandidateCommit)
+			} else {
+				err = checkCandidateDesign(ctx, c.activeWorkspaceDir, held.file, p.CandidateCommit)
+			}
 		}
 	}
 	c.workspaceMu.RUnlock()
@@ -150,23 +154,36 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 	// The work directory lives inside the run's own directory, which only
 	// the evaluator can read; it is kept as the run's evidence.
 	plan.WorkDir = filepath.Join(verCfg.RunsDir, runID, "work")
+	storyCtx := verifyrun.StoryContext{
+		State:          verifyrun.StoryRecorded,
+		BuildNumber:    held.file.Number,
+		BuildStartedAt: held.file.StartedAt,
+		Stories:        held.file.Stories,
+		TestCoverage:   coverage,
+	}
+	if held.file.StudioBuild {
+		baseGen := held.file.BaseGeneration
+		storyCtx.AttemptID = held.file.AttemptID
+		storyCtx.BaseGeneration = &baseGen
+	}
 	req := verifyrun.Request{
-		RunID:      runID,
-		Owner:      principal.ID,
-		ChangeID:   p.ChangeID,
-		AcceptedAt: time.Now().UTC(),
-		Timeout:    verCfg.Timeout,
-		Plan:       plan,
-		StoryContext: verifyrun.StoryContext{
-			State:          verifyrun.StoryRecorded,
-			BuildNumber:    held.file.Number,
-			BuildStartedAt: held.file.StartedAt,
-			Stories:        held.file.Stories,
-			TestCoverage:   coverage,
-		},
+		RunID:        runID,
+		Owner:        principal.ID,
+		ChangeID:     p.ChangeID,
+		AcceptedAt:   time.Now().UTC(),
+		Timeout:      verCfg.Timeout,
+		Plan:         plan,
+		StoryContext: storyCtx,
 	}
 	// Observe the selected inputs before accepting work. A later edit can
 	// invalidate this observation, but no failed read can hide an accepted run.
+	// On Studio builds, studioRunMu serializes run acceptance against repair
+	// reopening so an older failed run cannot clear AssembledCommit while this
+	// run is being started.
+	if held.file.StudioBuild {
+		c.studioRunMu.Lock()
+		defer c.studioRunMu.Unlock()
+	}
 	c.mu.RLock()
 	currentBuild, buildErr := c.verificationBuild(principal, p.ChangeID, p.RequestRevision)
 	if buildErr != nil {
@@ -182,7 +199,7 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 		c.mu.RUnlock()
 		return nil, genhighbay.MakeConflict(errors.New("the open build changed while preparing verification: read get_builder_assignment and verify again"))
 	}
-	inputsCurrent, err := c.currentVerificationInputs(principal, p.ChangeID, plan)
+	inputsCurrent, err := c.currentVerificationInputs(principal, p.ChangeID, req)
 	c.mu.RUnlock()
 	if err != nil {
 		return nil, verificationStartInputError(span, p.ChangeID, err)
@@ -326,7 +343,7 @@ func (c *ControlPlane) readVerificationRun(
 				"the test writer reads only the runs of a change it has an assignment for, and change %q has none", req.ChangeID))
 		}
 	}
-	inputsCurrent, err := c.currentVerificationInputs(principal, req.ChangeID, req.Plan)
+	inputsCurrent, err := c.currentVerificationInputs(principal, req.ChangeID, req)
 	c.mu.RUnlock()
 	if err != nil {
 		span.RecordError(err)
@@ -414,7 +431,7 @@ func (c *ControlPlane) ListVerifications(ctx context.Context, p *genhighbay.List
 				return nil, fmt.Errorf("list verifications for %q: saved binaries location could not be read", p.ChangeID)
 			}
 			out = append(out, statusResult(r.Request, r.State,
-				c.verificationInputsCurrent(record, build, buildFound, r.Request.Plan), binariesDir))
+				c.verificationInputsCurrent(record, build, buildFound, r.Request), binariesDir))
 		}
 		return &genhighbay.VerificationListResult{
 			ChangeID: p.ChangeID,
@@ -473,7 +490,7 @@ func verificationBinariesDirectory(
 func (c *ControlPlane) currentVerificationInputs(
 	principal Principal,
 	changeID string,
-	plan verify.Plan,
+	req verifyrun.Request,
 ) (bool, error) {
 	record, exists, err := c.cards.load(changeID)
 	if err != nil {
@@ -490,7 +507,7 @@ func (c *ControlPlane) currentVerificationInputs(
 	if err != nil {
 		return false, err
 	}
-	return c.verificationInputsCurrent(record, build, found, plan), nil
+	return c.verificationInputsCurrent(record, build, found, req), nil
 }
 
 // runTestSource renders where a run's tests came from, from its stored plan,

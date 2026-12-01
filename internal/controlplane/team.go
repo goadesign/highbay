@@ -173,10 +173,13 @@ type (
 	// AssignmentGeneration names one currently owed read. Handle is non-empty
 	// when a specific Studio Builder worker slot owes the read. Generation is
 	// opaque to the team owner and contains no work text, identifiers or findings.
+	// NoticeKind selects the fixed wakeup wording (NoticeAssignment,
+	// NoticeVerificationRepair, or NoticeVerificationHoldout).
 	AssignmentGeneration struct {
 		Role       string
 		Handle     string
 		Generation string
+		NoticeKind string
 	}
 	// AssignmentReader returns the bound owner's current worker work and unread
 	// assignment generations. An error means unknown, neither no_work nor an
@@ -185,6 +188,15 @@ type (
 )
 
 const (
+	// NoticeAssignment selects the standard unread-assignment wakeup sentence.
+	NoticeAssignment = ""
+	// NoticeVerificationRepair selects the fixed wakeup sentence directing one
+	// or more Studio Builders to inspect public verification findings and repair.
+	NoticeVerificationRepair = "verification_repair"
+	// NoticeVerificationHoldout selects the fixed build-level wakeup sentence
+	// sent identically to every Studio Builder when only holdout checks failed.
+	NoticeVerificationHoldout = "verification_holdout"
+
 	// PolicyCodexServerDisabled reports `[mcp_servers.<srv>] enabled = false` in Codex config.toml.
 	PolicyCodexServerDisabled PolicyRefusalKind = "codex_server_disabled"
 	// PolicyCodexServerApproval reports a non-`approve` `default_tools_approval_mode` in Codex config.toml.
@@ -669,29 +681,53 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 	}
 	for _, build := range builds {
 		saved := build.file
+		var latestFailedRun *verifyrun.Run
+		anyPassed := false
 		if c.runsDir != "" {
 			runs, err := verifyrun.List(c.runsDir, c.team.Owner, saved.ChangeID)
 			if err != nil {
 				return TeamAssignments{}, err
 			}
 			for _, run := range runs {
-				if run.Request.Plan.RequestRevision != saved.RequestRevision || run.Request.AcceptedAt.Before(saved.StartedAt) || !c.verificationInputsCurrent(build.record, saved, true, run.Request.Plan) {
+				if run.Request.Plan.RequestRevision != saved.RequestRevision || run.Request.AcceptedAt.Before(saved.StartedAt) || !c.verificationInputsCurrent(build.record, saved, true, run.Request) {
 					continue
 				}
 				switch run.State.Kind {
 				case verifyrun.StateRunning:
 					result.VerificationInFlight = true
 				case verifyrun.StateCompleted, verifyrun.StateNotCompleted:
+					passed := run.State.Kind == verifyrun.StateCompleted && run.State.Report.Passed
+					if passed {
+						anyPassed = true
+					}
 					if result.LatestCompletedRunID == "" {
 						result.LatestCompletedRunID = run.Request.RunID
-						result.LatestRunPassed = run.State.Kind == verifyrun.StateCompleted && run.State.Report.Passed
+						result.LatestRunPassed = passed
+						if !passed {
+							failedCopy := run
+							latestFailedRun = &failedCopy
+						}
 					}
 				}
 			}
+			if anyPassed {
+				result.LatestRunPassed = true
+				latestFailedRun = nil
+			}
 		}
-		builderWork, err := c.builderHasWork(c.team.Owner, build)
+		builderWork, err := c.builderHasWork(ctx, c.team.Owner, build)
 		if err != nil {
 			return TeamAssignments{}, err
+		}
+		var repairUnread []AssignmentGeneration
+		if saved.StudioBuild && !saved.TestWriterOnly && builderWork &&
+			!result.VerificationInFlight && !result.LatestRunPassed &&
+			latestFailedRun != nil && latestFailedRun.Request.RunID != saved.LastRepairedRunID &&
+			allSlicesCheckedAt(saved) && saved.AssembledCommit != "" {
+			repairUnread, err = studioVerificationRepairUnread(saved, build.record, *latestFailedRun)
+			if err != nil {
+				return TeamAssignments{}, err
+			}
 		}
 		if saved.StudioBuild && !saved.TestWriterOnly && len(saved.WorkerSlots) > 0 {
 			result.WorkerHasWork = make(map[string]bool, len(saved.WorkerSlots))
@@ -709,57 +745,81 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 					result.WorkerSlices[ws.Handle] = saved.Slices[idx].ServiceKey
 				}
 			}
+			for _, rw := range repairUnread {
+				if rw.Handle != "" {
+					result.WorkerHasWork[rw.Handle] = true
+				}
+			}
 		}
 		if builderWork {
 			result.BuilderHasWork = true
 			if saved.StudioBuild && !saved.TestWriterOnly {
-				for _, ws := range saved.WorkerSlots {
-					slotWork := studioSlotHasWork(saved, ws.Slot, builderWork)
-					activeIdx := activeSliceIndexForSlot(saved, ws.Slot)
-					if activeIdx >= 0 {
-						sl := saved.Slices[activeIdx]
-						if !sl.Read || sl.PendingBaseGen != nil {
-							pendingGen := -1
-							if sl.PendingBaseGen != nil {
-								pendingGen = *sl.PendingBaseGen
+				if len(repairUnread) > 0 {
+					result.Unread = append(result.Unread, repairUnread...)
+				} else {
+					for _, ws := range saved.WorkerSlots {
+						slotWork := studioSlotHasWork(saved, ws.Slot, builderWork)
+						activeIdx := activeSliceIndexForSlot(saved, ws.Slot)
+						if activeIdx >= 0 {
+							sl := saved.Slices[activeIdx]
+							if !sl.Read || sl.PendingBaseGen != nil {
+								var (
+									generation string
+									gErr       error
+								)
+								noticeKind := sl.RepairNoticeKind
+								if sl.PendingBaseGen != nil {
+									noticeKind = ""
+								}
+								if noticeKind != "" && saved.LastRepairedRunID != "" {
+									generation, gErr = studioRepairGeneration(saved, saved.LastRepairedRunID, noticeKind, ws.Slot)
+								} else {
+									pendingGen := -1
+									if sl.PendingBaseGen != nil {
+										pendingGen = *sl.PendingBaseGen
+									}
+									generation, gErr = assignmentGeneration(struct {
+										Change, Revision string
+										Started          time.Time
+										Slot             int
+										ServiceKey       string
+										BaseGen          int
+										PendingGen       int
+										Accepted         string
+										RepairRunID      string
+										NoticeKind       string
+									}{
+										saved.ChangeID, saved.RequestRevision, saved.StartedAt,
+										ws.Slot, sl.ServiceKey, sl.BaseGeneration, pendingGen, saved.TestWriter.Commit,
+										saved.LastRepairedRunID, noticeKind,
+									})
+								}
+								if gErr != nil {
+									return TeamAssignments{}, gErr
+								}
+								result.Unread = append(result.Unread, AssignmentGeneration{
+									Role: "builder", Handle: ws.Handle, Generation: generation, NoticeKind: noticeKind,
+								})
 							}
-							generation, gErr := assignmentGeneration(struct {
-								Change, Revision string
-								Started          time.Time
-								Slot             int
-								ServiceKey       string
-								BaseGen          int
-								PendingGen       int
-								Accepted         string
-							}{
-								saved.ChangeID, saved.RequestRevision, saved.StartedAt,
-								ws.Slot, sl.ServiceKey, sl.BaseGeneration, pendingGen, saved.TestWriter.Commit,
-							})
-							if gErr != nil {
-								return TeamAssignments{}, gErr
+						} else if slotWork {
+							if !saved.Builder.Read {
+								generation, gErr := assignmentGeneration(struct {
+									Change, Revision string
+									Started          time.Time
+									Slot             int
+									Assembled        string
+									Accepted         string
+								}{
+									saved.ChangeID, saved.RequestRevision, saved.StartedAt,
+									ws.Slot, saved.AssembledCommit, saved.TestWriter.Commit,
+								})
+								if gErr != nil {
+									return TeamAssignments{}, gErr
+								}
+								result.Unread = append(result.Unread, AssignmentGeneration{
+									Role: "builder", Handle: ws.Handle, Generation: generation,
+								})
 							}
-							result.Unread = append(result.Unread, AssignmentGeneration{
-								Role: "builder", Handle: ws.Handle, Generation: generation,
-							})
-						}
-					} else if slotWork {
-						if !saved.Builder.Read {
-							generation, gErr := assignmentGeneration(struct {
-								Change, Revision string
-								Started          time.Time
-								Slot             int
-								Assembled        string
-								Accepted         string
-							}{
-								saved.ChangeID, saved.RequestRevision, saved.StartedAt,
-								ws.Slot, saved.AssembledCommit, saved.TestWriter.Commit,
-							})
-							if gErr != nil {
-								return TeamAssignments{}, gErr
-							}
-							result.Unread = append(result.Unread, AssignmentGeneration{
-								Role: "builder", Handle: ws.Handle, Generation: generation,
-							})
 						}
 					}
 				}

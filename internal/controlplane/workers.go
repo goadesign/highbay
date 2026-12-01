@@ -319,9 +319,9 @@ func (c *ControlPlane) GetTestWriterAssignment(
 		var copy buildCopy
 		if prepErr == nil {
 			if c.buildCopyFactory != nil || !hasCopy {
-				copy, prepErr = c.openBuildCopy(work, workspace, layout)
+				copy, prepErr = c.openBuildCopy(work, workspace, layout, held.file.StudioBuild, held.file.DesignDeps)
 			} else {
-				copy, prepErr = c.newWriterBuildCopy(wc, layout)
+				copy, prepErr = c.newWriterBuildCopy(wc, layout, held.file.StudioBuild, held.file.DesignDeps)
 			}
 		}
 		if prepErr == nil {
