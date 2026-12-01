@@ -39,11 +39,11 @@ type (
 		CandidateCommit string
 		// CandidateModule is the Go module directory inside the candidate
 		// repository that the binaries are built from, such as
-		// "examples/orders" or ".". After symbolic links are resolved it must
+		// "examples/incidents" or ".". After symbolic links are resolved it must
 		// still be inside the checkout.
 		CandidateModule string
 		// Binaries maps each artifact name to its package path inside
-		// CandidateModule, such as "./cmd/orders". A name is the artifact ID
+		// CandidateModule, such as "./services/intake/cmd/intake". A name is the artifact ID
 		// the suite receives as --artifact name=path: it must be non-empty,
 		// not "." or "..", and contain no "/", "\\", "=" or NUL. Each package
 		// path is "." or starts with "./", and after symbolic links are
