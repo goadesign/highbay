@@ -339,7 +339,7 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 		var syntax scanner.ErrorList
 		var source *committedDesignCanonicalError
 		if errors.As(err, &syntax) && errors.As(err, &source) {
-			return candidateDesignRefusal(candidateCommit, []string{source.file})
+			return studioCandidateContractRefusal(candidateCommit, baseCommit, []string{source.file})
 		}
 		if errors.Is(err, errCommittedDesignNotRegular) {
 			return genhighbay.MakeConflict(fmt.Errorf(
@@ -356,7 +356,7 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 		}
 	}
 	if len(changedDesign) > 0 {
-		return candidateDesignRefusal(candidateCommit, changedDesign)
+		return studioCandidateContractRefusal(candidateCommit, baseCommit, changedDesign)
 	}
 	mergeBase, found, err := mergeBaseCommit(work, repo, candidateCommit, project)
 	if err != nil {
@@ -379,10 +379,7 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 		return err
 	}
 	if closureDiffs := diffContractClosureEntries(baseEntries, candEntries); len(closureDiffs) > 0 {
-		return genhighbay.MakeConflict(fmt.Errorf(
-			"candidate commit %s differs from Studio base %s in immutable design or contract files (%s); restore them to base generation %s and try again",
-			candidateCommit, baseCommit, formatBoundedPaths(closureDiffs), baseCommit,
-		))
+		return studioCandidateContractRefusal(candidateCommit, baseCommit, closureDiffs)
 	}
 
 	// 4. Read immutable manifests and base import inventory under fast Git
@@ -501,4 +498,13 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 		))
 	}
 	return nil
+}
+
+// studioCandidateContractRefusal identifies the build base that owns the
+// rejected files. A Builder restores those files and checks the slice again.
+func studioCandidateContractRefusal(candidate, base string, files []string) error {
+	return genhighbay.MakeConflict(fmt.Errorf(
+		"candidate commit %s differs from the build base in immutable design or contract files (%s). Restore those files from %s, then check the corrected slices and use the assembled commit",
+		candidate, formatBoundedPaths(files), base,
+	))
 }

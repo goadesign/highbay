@@ -87,7 +87,7 @@ type (
 		// resolve inside SourceDir.
 		ModuleDir string
 		// Package is the package to build, relative to ModuleDir, such as
-		// "./cmd/orders".
+		// "./services/incidents/cmd/incidents".
 		Package string
 		// Out is the output binary path; its directory must exist.
 		Out string
@@ -223,8 +223,8 @@ func (a Artifact) Digest() string {
 // which the suite receives as `--artifact name=path`. highbay verify accepts a
 // scenario only when its result carries one such record for every bound
 // binary, with the digest the verifier measured. For example, the binary bound
-// as orders with digest 9f2c… yields
-// eval.Artifact{Name: "candidate:orders", URI: "sha256:9f2c…"}.
+// as incidents with digest 9f2c… yields
+// eval.Artifact{Name: "candidate:incidents", URI: "sha256:9f2c…"}.
 func (a Artifact) Evidence(name string) eval.Artifact {
 	return eval.Artifact{Name: "candidate:" + name, URI: "sha256:" + a.digest}
 }

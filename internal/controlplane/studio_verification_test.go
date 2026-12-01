@@ -147,6 +147,20 @@ func TestStudioStarterPlanMultiBinaryAndContractGate(t *testing.T) {
 		require.Error(t, err)
 		assert.Equal(t, "conflict", goaErrorName(err))
 		assert.ErrorContains(t, err, "docs/design/alpha.md")
+		assert.ErrorContains(t, err, "Restore those files from "+g0)
+		assert.NotContains(t, err.Error(), "generate_code")
+	})
+
+	t.Run("rejects unparseable authored design", func(t *testing.T) {
+		const name = "services/alpha/design/design.go"
+		cand := commitStudioMutation(t, repo, g0, "cand-design-syntax", map[string]string{
+			name: "package design\nvar )\n",
+		})
+		err := cp.checkStudioCandidateContracts(t.Context(), repo, saved, cand)
+		require.ErrorContains(t, err, "Restore those files from "+g0)
+		assert.Equal(t, "conflict", goaErrorName(err))
+		assert.ErrorContains(t, err, name)
+		assert.NotContains(t, err.Error(), "generate_code")
 	})
 
 	t.Run("rejects tampered ContractFilesClosure gen file", func(t *testing.T) {

@@ -414,7 +414,7 @@ func (e *Evaluator) Close() error {
 }
 
 // Summary returns a one-line count of what r declares, such as
-// `"orders": 3 container(s), 2 boundary edge(s), 1 agent policy(s), 4 tool contract(s)`.
+// `"incidents": 3 container(s), 2 boundary edge(s), 1 agent policy(s), 4 tool contract(s)`.
 // The system name is Go-quoted, so the line stays a single line whatever the
 // design names its system. `highbay preview` prints it to stderr, and
 // preview_architecture returns it as its banner.

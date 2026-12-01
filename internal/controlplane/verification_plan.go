@@ -392,13 +392,13 @@ func checkCandidateDesign(
 }
 
 // candidateDesignRefusal names differing candidate files and the builder's
-// existing generation recovery without exposing raw parser/read diagnostics.
+// recovery step without exposing raw parser or read diagnostics.
 func candidateDesignRefusal(candidate string, files []string) error {
 	names := make([]string, len(files))
 	for i, file := range files {
 		names[i] = testwriter.ShownName(file)
 	}
-	return genhighbay.MakeConflict(fmt.Errorf("candidate commit %s differs from this build's agreed design in %s: call generate_code, commit the agreed design, and call verify_change again", candidate, strings.Join(names, ", ")))
+	return genhighbay.MakeConflict(fmt.Errorf("candidate commit %s differs from this build's agreed design in %s. Restore the design the user agreed to, commit it, and call verify_change again. If that design is unavailable, ask the user to build a refreshed revision", candidate, strings.Join(names, ", ")))
 }
 
 // candidateBuildRefusal gives the builder the branch and working-copy repair

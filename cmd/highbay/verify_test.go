@@ -389,26 +389,6 @@ func TestRunPrintsHelpAndDispatchesCommands(t *testing.T) {
 	}
 }
 
-func captureStderr(t *testing.T, fn func()) string {
-	t.Helper()
-	r, w, err := os.Pipe()
-	require.NoError(t, err)
-	t.Cleanup(func() {
-		_ = r.Close()
-		_ = w.Close()
-	})
-	saved := os.Stderr
-	os.Stderr = w
-	func() {
-		defer func() { os.Stderr = saved }()
-		fn()
-	}()
-	require.NoError(t, w.Close())
-	out, err := io.ReadAll(r)
-	require.NoError(t, err)
-	return string(out)
-}
-
 // without returns a copy of args with every occurrence of the flag named name
 // and its value removed.
 func without(args []string, name string) []string {

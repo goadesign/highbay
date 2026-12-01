@@ -1,8 +1,8 @@
 // This file implements update_dependencies: run go mod tidy for every
 // builder-owned workspace module in a protected copy inside Linux containers
 // (leaving out the starter test module eval when the project's tests belong to
-// the test writer), then write only the changed go.mod, go.sum and go.work.sum
-// files back to the live workspace through descriptors that never follow a link.
+// the test writer), then write only changed go.mod and go.sum files back
+// through descriptors that never follow a link.
 package controlplane
 
 import (
@@ -52,9 +52,8 @@ var (
 // UpdateDependencies runs go mod tidy for every Go module of the open build's
 // builder folder in a protected copy (except the starter test module eval when the
 // project has no stored verification settings, because those tests belong to
-// the test writer), populates go.work.sum when the copy has a go.work, and
-// publishes only the changed manifests. The work runs in a check helper
-// process that finishes and cleans up the operation even if this server dies.
+// the test writer) and publishes only changed go.mod and go.sum files.
+// A check helper process finishes and cleans up even if this server dies.
 // Modules are published one at a time with Go's normal partial semantics. Once
 // a manifest is replaced, later failures are reported next to the written
 // paths, never instead of them. It requires an authenticated principal and a
@@ -364,7 +363,7 @@ func (op *checkOperation) replaceManifest(
 func (op *checkOperation) updateMessage(
 	written, notes []string, warning string, failures []moduleOutcome, studioStatus string,
 ) string {
-	head := "No go.mod, go.sum or go.work.sum needed changes."
+	head := "No go.mod or go.sum needed changes."
 	list := ""
 	if len(written) > 0 {
 		head = fmt.Sprintf("Wrote %d file(s): ", len(written))

@@ -79,9 +79,9 @@ func TestBuilderCopyV1CandidateDesign(t *testing.T) {
 				}
 				assert.Nil(t, result)
 				assertRefusalSays(t, err, "conflict", want)
-				assert.ErrorContains(t, err, "call generate_code, commit the agreed design, and call verify_change again")
+				assert.ErrorContains(t, err, "Restore the design the user agreed to, commit it, and call verify_change again")
 				assert.NotContains(t, err.Error(), "pretend.go")
-				assertVerifyDesignTransportRefusal(t, cp, payload, "conflict", want, "generate_code")
+				assertVerifyDesignTransportRefusal(t, cp, payload, "conflict", want, "Restore the design")
 			})
 		}
 	}
