@@ -368,11 +368,15 @@ func TestBuilderCopyCheckSpanOutcomes(t *testing.T) {
 			case "unread":
 				cp.mu.Lock()
 				build, found, err := cp.cards.loadOpenBuild()
+				var saveErr error
+				if err == nil && found {
+					build.Builder.Read = false
+					saveErr = cp.cards.saveOpenBuild(build)
+				}
+				cp.mu.Unlock()
 				require.NoError(t, err)
 				require.True(t, found)
-				build.Builder.Read = false
-				require.NoError(t, cp.cards.saveOpenBuild(build))
-				cp.mu.Unlock()
+				require.NoError(t, saveErr)
 			case "dropped":
 				build, found, err := cp.cards.loadOpenBuild()
 				require.NoError(t, err)
@@ -411,60 +415,6 @@ func TestBuilderCopyCheckSpanOutcomes(t *testing.T) {
 			}
 		})
 	}
-}
-
-// configureBuilderCopyCheck adds the production helper configuration to the
-// build fixture without rebuilding its already-read numbered assignment.
-func configureBuilderCopyCheck(t *testing.T, cp *ControlPlane) {
-	t.Helper()
-	cp.checker = candidate.NewContainerRunner()
-	cp.checkHelper = testCheckHelper(t)
-	cp.checkTimeout = time.Minute
-	cp.checkWorkDir = filepath.Join(cp.cards.dir, "check-work")
-	require.NoError(t, os.Mkdir(cp.checkWorkDir, 0o700))
-}
-
-// builderCheckCopyFixture creates a real numbered builder copy at prefix, seeds
-// its saved open build record, and marks the builder assignment read without
-// invoking StartBuild or Goa generation during setup.
-func builderCheckCopyFixture(t *testing.T, prefix string) (
-	string, *ControlPlane, *genhighbay.ChangeCardResult, *genhighbay.BuilderAssignment,
-) {
-	t.Helper()
-	repo, project := productionBuildProject(t, prefix, reviewEval)
-	cp := newControlPlane(t, Options{
-		WorkspaceDir: project,
-		Team:         &TeamBinding{Owner: "alice@example.com", Service: &teamServiceFixture{}},
-	})
-	writeBuildDesignFixture(t, project, "go.mod", "module example.com/shop\n\ngo 1.27.3\n\nrequire goa.design/goa/v3 v3.35.0\n")
-	writeBuildDesignFixture(t, project, "design/design.go", buildProbeDesign)
-	runGitForTest(t, project, "add", "go.mod", "design/design.go")
-	runGitForTest(t, repo, "commit", "--quiet", "-m", "Save fixture design")
-	proposed := saveProposedCardFixture(t, cp, "alice@example.com", "generation",
-		"Build the shop.", refundAnalysis("Build the shop."))
-	record := loadMetadataRecord(t, cp, proposed.ChangeID)
-	var err error
-	record.designSource, err = encodeDesignSource(map[string]string{"design/design.go": buildProbeDesign})
-	require.NoError(t, err)
-	record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, record.designSource)
-	require.NoError(t, err)
-	saveMetadataRecord(t, cp, record)
-	proposed = attachBuildSnapshot(t, cp, proposed.ChangeID)
-	card, err := cp.ConfirmIntent(asCaller("alice@example.com", CallerUser), &genhighbay.ConfirmIntentPayload{
-		ChangeID: proposed.ChangeID, RequestRevision: proposed.RequestRevision,
-		Answers: map[string]string{}, Examples: proposed.Examples,
-	})
-	require.NoError(t, err)
-	saved := fixtureOpenBuild(t, cp, card, buildRolesBuilderAndTestWriter)
-	cp.mu.Lock()
-	err = cp.cards.saveOpenBuild(saved)
-	cp.mu.Unlock()
-	require.NoError(t, err)
-	makeBuildFixtureBuilderCopy(t, cp)
-	assignment, err := cp.GetBuilderAssignment(asCaller("alice@example.com", CallerBuilder),
-		&genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
-	require.NoError(t, err)
-	return project, cp, card, assignment
 }
 
 // TestBuilderCheckVerdictStaysWithTheCheckedBuild runs the real check while
@@ -682,4 +632,58 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 			}
 		})
 	}
+}
+
+// configureBuilderCopyCheck adds the production helper configuration to the
+// build fixture without rebuilding its already-read numbered assignment.
+func configureBuilderCopyCheck(t *testing.T, cp *ControlPlane) {
+	t.Helper()
+	cp.checker = candidate.NewContainerRunner()
+	cp.checkHelper = testCheckHelper(t)
+	cp.checkTimeout = time.Minute
+	cp.checkWorkDir = filepath.Join(cp.cards.dir, "check-work")
+	require.NoError(t, os.Mkdir(cp.checkWorkDir, 0o700))
+}
+
+// builderCheckCopyFixture creates a real numbered builder copy at prefix, seeds
+// its saved open build record, and marks the builder assignment read without
+// invoking StartBuild or Goa generation during setup.
+func builderCheckCopyFixture(t *testing.T, prefix string) (
+	string, *ControlPlane, *genhighbay.ChangeCardResult, *genhighbay.BuilderAssignment,
+) {
+	t.Helper()
+	repo, project := productionBuildProject(t, prefix, reviewEval)
+	cp := newControlPlane(t, Options{
+		WorkspaceDir: project,
+		Team:         &TeamBinding{Owner: "alice@example.com", Service: &teamServiceFixture{}},
+	})
+	writeBuildDesignFixture(t, project, "go.mod", "module example.com/shop\n\ngo 1.27.3\n\nrequire goa.design/goa/v3 v3.35.0\n")
+	writeBuildDesignFixture(t, project, "design/design.go", buildProbeDesign)
+	runGitForTest(t, project, "add", "go.mod", "design/design.go")
+	runGitForTest(t, repo, "commit", "--quiet", "-m", "Save fixture design")
+	proposed := saveProposedCardFixture(t, cp, "alice@example.com", "generation",
+		"Build the shop.", refundAnalysis("Build the shop."))
+	record := loadMetadataRecord(t, cp, proposed.ChangeID)
+	var err error
+	record.designSource, err = encodeDesignSource(map[string]string{"design/design.go": buildProbeDesign})
+	require.NoError(t, err)
+	record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, record.designSource)
+	require.NoError(t, err)
+	saveMetadataRecord(t, cp, record)
+	proposed = attachBuildSnapshot(t, cp, proposed.ChangeID)
+	card, err := cp.ConfirmIntent(asCaller("alice@example.com", CallerUser), &genhighbay.ConfirmIntentPayload{
+		ChangeID: proposed.ChangeID, RequestRevision: proposed.RequestRevision,
+		Answers: map[string]string{}, Examples: proposed.Examples,
+	})
+	require.NoError(t, err)
+	saved := fixtureOpenBuild(t, cp, card, buildRolesBuilderAndTestWriter)
+	cp.mu.Lock()
+	err = cp.cards.saveOpenBuild(saved)
+	cp.mu.Unlock()
+	require.NoError(t, err)
+	makeBuildFixtureBuilderCopy(t, cp)
+	assignment, err := cp.GetBuilderAssignment(asCaller("alice@example.com", CallerBuilder),
+		&genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	return project, cp, card, assignment
 }
