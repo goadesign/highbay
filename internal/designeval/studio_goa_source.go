@@ -7,10 +7,15 @@ package designeval
 const studioGoaSource = `package main
 
 import (
+	"crypto/sha256"
+	"fmt"
+	"path"
 	"slices"
 	"strings"
 
 	mcpexpr "goa.design/goa-ai/expr/mcp"
+	"goa.design/goa/v3/codegen"
+	"goa.design/goa/v3/codegen/generator"
 	goaexpr "goa.design/goa/v3/expr"
 )
 
@@ -29,9 +34,69 @@ type (
 		GoaMethod string
 		HTTPClientBlocker string
 	}
+	studioServicePkg struct {
+		pkg        string
+		mcpPkg     string
+		hasHTTP    bool
+		hasGRPC    bool
+		hasJSONRPC bool
+	}
 )
 
+var (
+	authoredStudioServiceExprs []*goaexpr.ServiceExpr
+	studioServicePkgs          map[string]studioServicePkg
+)
+
+func init() {
+	generator.RegisterPluginLast("highbay_studio_packages", "gen", func() generator.Plugin {
+		return generator.Plugin{
+			Plan: func(plan *generator.Plan) error {
+				if len(authoredStudioServiceExprs) == 0 {
+					return nil
+				}
+				servicePlan := plan.Service(goaexpr.Root)
+				attachedMCP := goaexpr.Root.Services[len(authoredStudioServiceExprs):]
+				mcpIdx := 0
+				studioServicePkgs = make(map[string]studioServicePkg, len(authoredStudioServiceExprs))
+				for _, svc := range authoredStudioServiceExprs {
+					svcImp, _, err := servicePlan.ServicePackageImports(svc)
+					if err != nil {
+						return fmt.Errorf("resolve Studio service package for %q: %w", svc.Name, err)
+					}
+					var mcpPkg string
+					if mcpexpr.Root.GetMCP(svc) != nil {
+						if mcpIdx >= len(attachedMCP) {
+							return fmt.Errorf("missing prepared MCP service for %q", svc.Name)
+						}
+						mcpImp, _, err := servicePlan.ServicePackageImports(attachedMCP[mcpIdx])
+						if err != nil {
+							return fmt.Errorf("resolve Studio MCP service package for %q: %w", svc.Name, err)
+						}
+						mcpPkg = path.Base(mcpImp.Path)
+						mcpIdx++
+					}
+					api := goaexpr.Root.API
+					studioServicePkgs[svc.Name] = studioServicePkg{
+						pkg:        path.Base(svcImp.Path),
+						mcpPkg:     mcpPkg,
+						hasHTTP:    api != nil && api.HTTP.Service(svc.Name) != nil,
+						hasGRPC:    api != nil && api.GRPC.Service(svc.Name) != nil,
+						hasJSONRPC: api != nil && api.JSONRPC.Service(svc.Name) != nil,
+					}
+				}
+				return nil
+			},
+			Generate: func(_ *generator.Plan, files []*codegen.File) ([]*codegen.File, error) {
+				return files, nil
+			},
+		}
+	})
+}
+
 func snapshotStudioServices(api *goaexpr.APIExpr) []studioService {
+	authoredStudioServiceExprs = slices.Clone(goaexpr.Root.Services)
+	studioServicePkgs = nil
 	services := make([]studioService, 0, len(goaexpr.Root.Services))
 	for _, service := range goaexpr.Root.Services {
 		name := service.Name
@@ -123,5 +188,78 @@ func studioText(value string) *string {
 		return nil
 	}
 	return &value
+}
+
+func recordStudioServiceGenerated(out *output) {
+	if len(studioServicePkgs) == 0 || len(out.Declarations) == 0 {
+		return
+	}
+	genKeys := make([]string, 0, len(out.Declarations))
+	for k, v := range out.Declarations {
+		if v != "" && strings.HasPrefix(k, "Generated:") {
+			genKeys = append(genKeys, k)
+		}
+	}
+	slices.Sort(genKeys)
+	for svcName, info := range studioServicePkgs {
+		var lines []string
+		for _, k := range genKeys {
+			rel := strings.TrimPrefix(k, "Generated:")
+			if ownsGeneratedServicePath(rel, info) {
+				lines = append(lines, rel+"="+out.Declarations[k])
+			}
+		}
+		if len(lines) > 0 {
+			sum := sha256.Sum256([]byte(strings.Join(lines, "\n")))
+			out.Declarations["ServiceGenerated:"+svcName] = fmt.Sprintf("%x", sum)
+		}
+	}
+}
+
+func ownsGeneratedServicePath(rel string, info studioServicePkg) bool {
+	if rest, ok := strings.CutPrefix(rel, "gen/"+info.pkg+"/"); ok {
+		if (!strings.Contains(rest, "/") && strings.HasSuffix(rest, ".go")) ||
+			strings.HasPrefix(rest, "views/") ||
+			strings.HasPrefix(rest, "toolsets/") ||
+			strings.HasPrefix(rest, "agents/") ||
+			strings.HasPrefix(rest, "registry/") {
+			return true
+		}
+	}
+	if info.hasHTTP {
+		if (strings.HasPrefix(rel, "gen/http/"+info.pkg+"/server/") && rel != "gen/http/"+info.pkg+"/server/cli.go") ||
+			strings.HasPrefix(rel, "gen/http/"+info.pkg+"/client/") {
+			return true
+		}
+	}
+	if info.hasGRPC {
+		if rest, ok := strings.CutPrefix(rel, "gen/grpc/"+info.pkg+"/"); ok {
+			if (strings.HasPrefix(rest, "server/") && rest != "server/cli.go") ||
+				strings.HasPrefix(rest, "client/") ||
+				strings.HasSuffix(rest, ".proto") {
+				return true
+			}
+		}
+	}
+	if info.hasJSONRPC {
+		if (strings.HasPrefix(rel, "gen/jsonrpc/"+info.pkg+"/server/") && rel != "gen/jsonrpc/"+info.pkg+"/server/cli.go") ||
+			strings.HasPrefix(rel, "gen/jsonrpc/"+info.pkg+"/client/") {
+			return true
+		}
+	}
+	if info.mcpPkg != "" {
+		if rest, ok := strings.CutPrefix(rel, "gen/"+info.mcpPkg+"/"); ok {
+			if (!strings.Contains(rest, "/") && strings.HasSuffix(rest, ".go")) ||
+				strings.HasPrefix(rest, "internal/") ||
+				strings.HasPrefix(rest, "views/") {
+				return true
+			}
+		}
+		if (strings.HasPrefix(rel, "gen/jsonrpc/"+info.mcpPkg+"/server/") && rel != "gen/jsonrpc/"+info.mcpPkg+"/server/cli.go") ||
+			strings.HasPrefix(rel, "gen/jsonrpc/"+info.mcpPkg+"/client/") {
+			return true
+		}
+	}
+	return false
 }
 `

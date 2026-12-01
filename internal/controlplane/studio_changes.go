@@ -445,33 +445,18 @@ func serviceContractDiffFingerprint(
 ) string {
 	decls := make(map[string]string)
 	if sysEval != nil && len(sysEval.Declarations) > 0 {
-		serviceKeys := make([]string, 0, len(sysEval.ServiceContracts)+1)
-		for _, item := range sysEval.ServiceContracts {
-			if item != nil && item.ServiceKey != "" {
-				serviceKeys = append(serviceKeys, item.ServiceKey)
-			}
-		}
-		serviceKeys = append(serviceKeys, sc.ServiceKey)
-		genPrefixes := designeval.GeneratedServicePrefixes(serviceKeys)[sc.ServiceKey]
-
 		prefix := "Service:" + sc.ServiceKey
 		if svcDecl := sysEval.Declarations[prefix]; svcDecl != "" {
 			decls[prefix] = svcDecl
 		}
+		genKey := "ServiceGenerated:" + sc.ServiceKey
+		if genDecl := sysEval.Declarations[genKey]; genDecl != "" {
+			decls[genKey] = genDecl
+		}
 		methodPrefix := prefix + "/Method:"
 		for k, v := range sysEval.Declarations {
-			if v == "" {
-				continue
-			}
-			if strings.HasPrefix(k, methodPrefix) {
+			if strings.HasPrefix(k, methodPrefix) && v != "" {
 				decls[k] = v
-				continue
-			}
-			for _, genPrefix := range genPrefixes {
-				if strings.HasPrefix(k, genPrefix) {
-					decls[k] = v
-					break
-				}
 			}
 		}
 		streamsByKey := make(map[string]*genhighbay.StudioPulseStreamItem, len(sysEval.PulseStreams))

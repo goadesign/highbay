@@ -39,8 +39,8 @@ const (
 	// appends its synthetic protocol service to Goa's root.
 	harnessServicePreGen = "\n\tstudioServices := snapshotStudioServices(goaexpr.Root.API)"
 
-	// harnessServiceCall publishes the authored service contracts.
-	harnessServiceCall = "\n\tout.Services = studioServices"
+	// harnessServiceCall publishes the authored service contracts and per-service generated digests.
+	harnessServiceCall = "\n\tout.Services = studioServices\n\trecordStudioServiceGenerated(&out)"
 
 	// harnessStoryAPIGuard skips Goa's synthesized default API when a design
 	// declares Stories without declaring a Goa API or Service.

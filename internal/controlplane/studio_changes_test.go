@@ -401,14 +401,14 @@ func TestComputeStudioChangesDetectsCompilerDeclarationMultiTransportAndLocation
 		assert.Equal(t, "changed", got["container:sys/ledger_db"])
 	})
 
-	t.Run("generated HTTP transport route digest edit marks service and bound C4 container changed", func(t *testing.T) {
+	t.Run("ServiceGenerated transport digest edit marks service and bound C4 container changed", func(t *testing.T) {
 		beforeGen := makeEval(modelV1, httpDescV1, `{"payload":{"limit":"int"}}`, `{"fields":["id"]}`, `{"fields":["id"]}`, "fp-db-1", nil, nil)
-		beforeGen.Declarations["Generated:gen/http/alpha/server/paths.go"] = "digest-route-v1"
-		beforeGen.Declarations["Generated:gen/http/alpha_other/server/paths.go"] = "digest-sibling-v1"
+		beforeGen.Declarations["ServiceGenerated:alpha"] = "digest-route-v1"
+		beforeGen.Declarations["ServiceGenerated:alpha_other"] = "digest-sibling-v1"
 
 		afterGen := makeEval(modelV1, httpDescV1, `{"payload":{"limit":"int"}}`, `{"fields":["id"]}`, `{"fields":["id"]}`, "fp-db-1", nil, nil)
-		afterGen.Declarations["Generated:gen/http/alpha/server/paths.go"] = "digest-route-v2"
-		afterGen.Declarations["Generated:gen/http/alpha_other/server/paths.go"] = "digest-sibling-v1"
+		afterGen.Declarations["ServiceGenerated:alpha"] = "digest-route-v2"
+		afterGen.Declarations["ServiceGenerated:alpha_other"] = "digest-sibling-v1"
 
 		got := indexChangesForTest(computeStudioChanges(beforeGen, afterGen, nil, nil))
 		assert.Equal(t, "changed", got["service:/alpha"])
