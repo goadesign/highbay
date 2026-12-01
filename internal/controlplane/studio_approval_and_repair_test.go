@@ -189,9 +189,22 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 	ownerPrincipal := Principal{ID: "alice@example.com", CallerID: "builder-1", Kind: CallerBuilder}
 	makeMixedRun := func(runID string, accepted time.Time, scenarios []eval.ScenarioReport) verifyrun.Run {
 		t.Helper()
+		art := []eval.Artifact{
+			{Name: "candidate:intake", URI: "sha256:a"},
+			{Name: "candidate:triage", URI: "sha256:b"},
+			{Name: "candidate:audit", URI: "sha256:c"},
+		}
 		suiteScenarios := make([]verify.Scenario, len(scenarios))
+		withArt := make([]eval.ScenarioReport, len(scenarios))
 		for i, sc := range scenarios {
 			suiteScenarios[i] = verify.Scenario{ID: sc.ID}
+			copied := sc
+			if copied.Result != nil && len(copied.Result.Artifacts) == 0 {
+				res := *copied.Result
+				res.Artifacts = art
+				copied.Result = &res
+			}
+			withArt[i] = copied
 		}
 		rep, rErr := verify.Assemble(
 			verify.Binding{
@@ -200,7 +213,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 				Artifacts: map[string]string{"intake": "a", "triage": "b", "audit": "c"}, Environment: "sim",
 			},
 			verify.Suite{ID: "mixed_suite", Environment: "sim", Scenarios: suiteScenarios},
-			eval.Report{SuiteID: "mixed_suite", Passed: false, Scenarios: scenarios},
+			eval.Report{SuiteID: "mixed_suite", Passed: false, Scenarios: withArt},
 			1,
 		)
 		require.NoError(t, rErr)
@@ -331,6 +344,121 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 	_, unboundSvcs, unboundSlots := studioFailedRepairTargets(baseSaved, recWithEval, unboundRun)
 	assert.Equal(t, []string{"intake", "triage", "audit"}, unboundSvcs)
 	assert.Len(t, unboundSlots, 3)
+
+	// Case 5 (#659): ONE unmapped public scenario with TWO independently failing
+	// checks — Check 1 naming services/triage/service.go and Check 2 reporting
+	// only HTTP 500 — must NOT drop intake; generic repair scope reopens ALL slices.
+	saveState(baseSaved, nil)
+	sameFlowTwoChecks := makeMixedRun(strings.Repeat("5", 32), startedAt.Add(8*time.Minute), []eval.ScenarioReport{
+		{
+			ID: "end_to_end_http", StartedAt: startedAt.Add(8 * time.Minute), Passed: false,
+			Result: &eval.Result{Checks: []eval.Check{
+				{Name: "triage check", Passed: false, Diagnostic: "services/triage/service.go returned 500"},
+				{Name: "intake check", Passed: false, Diagnostic: "expected HTTP 201, received HTTP 500"},
+			}},
+		},
+	})
+	writeStudioRunOnDisk(t, runsDir, reportDir, sameFlowTwoChecks)
+	twoCheckUnread, err := studioVerificationRepairUnread(baseSaved, rec, sameFlowTwoChecks)
+	require.NoError(t, err)
+	require.Len(t, twoCheckUnread, 3, "an unattributed failed check in the same scenario must keep generic all-slice repair scope")
+	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID))
+	cp.mu.RLock()
+	reopenedTwoChecks, found, err := cp.cards.loadOpenBuild()
+	cp.mu.RUnlock()
+	require.NoError(t, err)
+	require.True(t, found)
+	for _, sl := range reopenedTwoChecks.Slices {
+		assert.Equal(t, "active", sl.State, "slice %s must reopen when one check in the scenario is unattributed", sl.ServiceKey)
+	}
+
+	// Case 6 (H2): A multi-service Story flow (intake -> triage via Pulse) whose
+	// failing check prints only the caller's path (services/intake/client.go)
+	// still reopens BOTH intake and downstream triage, keeping clean audit checked.
+	callerPathRun := makeMixedRun(strings.Repeat("6", 32), startedAt.Add(9*time.Minute), []eval.ScenarioReport{
+		{
+			ID: "intake_fans_out", StartedAt: startedAt.Add(9 * time.Minute), Passed: false,
+			Result: &eval.Result{Checks: []eval.Check{
+				{Name: "caller", Passed: false, Diagnostic: "services/intake/client.go: downstream call returned HTTP 500"},
+			}},
+		},
+	})
+	_, callerSvcs, callerSlots := studioFailedRepairTargets(baseSaved, recWithEval, callerPathRun)
+	assert.Equal(t, []string{"intake", "triage"}, callerSvcs, "caller path must not mask downstream Story participant triage")
+	assert.Len(t, callerSlots, 2)
+
+	// Case 7 (H1): Transitive C4 Clients (intake -> triage_ctr) + Pulse chain
+	// (triage -> alerts.triaged -> audit) plus ContainerKey-addressed step.Calls
+	// pull in all reachable services while keeping isolated billing checked.
+	fourSaved := baseSaved
+	fourSaved.WorkerSlots = append(append([]savedBuilderWorkerSlot{}, baseSaved.WorkerSlots...), savedBuilderWorkerSlot{Slot: 4, Handle: "builder-4"})
+	fourSaved.Slices = append(append([]sliceAssignment{}, baseSaved.Slices...), sliceAssignment{
+		ServiceKey: "billing", State: "checked", WorkerSlot: 4, WorkerHandle: "builder-4",
+		BaseGeneration: 1, SliceCommit: strings.Repeat("d", 40), TreeDigest: strings.Repeat("e", 40),
+		ProofDigest: strings.Repeat("f", 64), LastCheckAt: &t3, Read: true,
+	})
+	transitiveEval := &designeval.SystemEvaluation{
+		Outcome: designeval.OutcomeSucceeded,
+		Bindings: designeval.CrossLayerBindings{
+			AreaContainers: map[string]string{"intake_area": "intake_ctr"},
+		},
+		ServiceContracts: []*genhighbay.StudioServiceContractItem{
+			{
+				ServiceKey: "intake", ContainerKey: strPtr("intake_ctr"), Title: "Intake",
+				Clients: []*genhighbay.StudioClientPackageItem{{CallerService: "intake", PackageName: "triage", TargetKey: "triage_ctr", Kind: "grpc"}},
+			},
+			{
+				ServiceKey: "triage", ContainerKey: strPtr("triage_ctr"), Title: "Triage",
+				Publishes: []*genhighbay.StudioFlowStreamEventItem{{StreamKey: "alerts", Topic: "triaged"}},
+			},
+			{
+				ServiceKey: "audit", ContainerKey: strPtr("audit_ctr"), Title: "Audit",
+				Subscribes: []*genhighbay.StudioFlowStreamEventItem{{StreamKey: "alerts", Topic: "triaged"}},
+			},
+			{ServiceKey: "billing", ContainerKey: strPtr("billing_ctr"), Title: "Billing"},
+		},
+		Flows: []*genhighbay.StudioFlowItem{
+			{
+				Key: "intake-accepts-alert", Title: "Intake accepts alert", Complete: true,
+				Steps: []*genhighbay.StudioFlowStepItem{
+					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller")},
+					{Key: "accepted", Kind: "happens", AreaKey: strPtr("intake_area"), IsOutcome: true},
+				},
+			},
+		},
+	}
+	recTransitive := rec
+	recTransitive.systemEval = transitiveEval
+	transRun := makeMixedRun(strings.Repeat("7", 32), startedAt.Add(10*time.Minute), []eval.ScenarioReport{
+		{
+			ID: "intake_accepts_alert", StartedAt: startedAt.Add(10 * time.Minute), Passed: false,
+			Result: &eval.Result{Checks: []eval.Check{{Name: "http", Passed: false, Diagnostic: "expected HTTP 201, received HTTP 500"}}},
+		},
+	})
+	_, transSvcs, transSlots := studioFailedRepairTargets(fourSaved, recTransitive, transRun)
+	assert.Equal(t, []string{"intake", "triage", "audit"}, transSvcs, "transitive C4 client + Pulse chain must be included while isolated billing stays checked")
+	assert.Len(t, transSlots, 3)
+
+	// Case 8 (H2): OutcomeNotRun / OutcomeHarnessError on a known Story scenario
+	// must NEVER narrow repair scope (a crashing sibling binary can cause not_run).
+	notRunRep, nrErr := verify.Assemble(
+		verify.Binding{
+			CandidateCommit: assembled, RequestRevision: card.RequestRevision,
+			SuiteID: "mixed_suite", SuiteCommit: testsCommit,
+			Artifacts: map[string]string{"intake": "a", "triage": "b", "audit": "c"}, Environment: "sim",
+		},
+		verify.Suite{ID: "mixed_suite", Environment: "sim", Scenarios: []verify.Scenario{{ID: "intake_accepts_alert"}}},
+		eval.Report{SuiteID: "mixed_suite", Passed: false, Scenarios: []eval.ScenarioReport{}},
+		1,
+	)
+	require.NoError(t, nrErr)
+	notRunVerify := verifyrun.Run{
+		Request: transRun.Request,
+		State:   verifyrun.State{Kind: verifyrun.StateCompleted, Report: notRunRep},
+	}
+	_, notRunSvcs, notRunSlots := studioFailedRepairTargets(baseSaved, recWithEval, notRunVerify)
+	assert.Equal(t, []string{"intake", "triage", "audit"}, notRunSvcs, "OutcomeNotRun must reopen every slice")
+	assert.Len(t, notRunSlots, 3)
 }
 
 // TestReviewStudioApprovalRequiresCurrentRunBinding exercises the real owner
@@ -651,4 +779,60 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	revRes := <-revResCh
 	require.NoError(t, <-revErrCh)
 	assert.Equal(t, genhighbay.ApprovalKindBlocked, revRes.Review.Approval.Kind(), "concurrent BaseGeneration advance during review must block approval offer")
+
+	// 6 (H3): Dropping a Studio build under storedVerification (Options.Verification)
+	// must keep InputsCurrent=false (both on the dropped run AND on pre-update runs),
+	// hide the previously saved approval on GetChange, and block ReviewVerification.
+	f.target.artifactsReading, f.target.artifactsRelease = nil, nil
+	g4Report := passingReport(t, f.card.RequestRevision, commit, reportSpec{
+		SuiteID: "orders_g4_drop", SuiteCommit: f.cfg.Plan.SuiteCommit,
+		Environment: "sim", Artifacts: f.target.artifacts,
+	})
+	f.target.report = g4Report
+	gen4 := 4
+	g4Req := f.req
+	g4Req.RunID = verifyrun.NewRunID()
+	g4Req.AcceptedAt = build.StartedAt.Add(5 * time.Second)
+	g4Req.StoryContext = verifyrun.StoryContext{
+		State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
+		AttemptID: build.AttemptID, BaseGeneration: &gen4,
+	}
+	writeRun(g4Req, g4Report)
+	approvedG4, err := cp.ApproveMerge(user, &genhighbay.ApproveMergePayload{
+		ChangeID: f.card.ChangeID, RequestRevision: f.card.RequestRevision,
+		CandidateCommit: commit, ReportDigest: g4Report.Digest,
+	})
+	require.NoError(t, err)
+	require.NotNil(t, approvedG4.Approval)
+
+	// Mark the open build dropped in made_from.json (exact mechanism DropBuild uses).
+	cp.mu.Lock()
+	prov, hasProv, provErr := cp.cards.loadMadeFrom()
+	require.NoError(t, provErr)
+	if !hasProv {
+		prov = madeFromRecord{Start: build.MadeFrom.Start}
+	}
+	prov.Write = max(prov.Write, build.MadeFrom.Start.Write) + 1
+	prov.Start.Write = prov.Write
+	prov.Start.Dropped = &droppedBuild{
+		ChangeID:  build.ChangeID,
+		StartedAt: build.StartedAt,
+		Number:    build.Number,
+	}
+	require.NoError(t, cp.cards.saveMadeFrom(prov))
+	cp.mu.Unlock()
+
+	cardAfterDrop, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: f.card.ChangeID})
+	require.NoError(t, err)
+	assert.Nil(t, cardAfterDrop.Approval, "dropping a Studio build must hide its saved approval on GetChange")
+
+	reviewDroppedG4, err := cp.ReviewVerification(user, &genhighbay.GetVerificationPayload{RunID: g4Req.RunID})
+	require.NoError(t, err)
+	assert.False(t, reviewDroppedG4.InputsCurrent, "dropped Studio build run must not flip to InputsCurrent=true")
+	assert.Equal(t, genhighbay.ApprovalKindBlocked, reviewDroppedG4.Review.Approval.Kind())
+
+	reviewDroppedPreUpdate, err := cp.ReviewVerification(user, &genhighbay.GetVerificationPayload{RunID: f.req.RunID})
+	require.NoError(t, err)
+	assert.False(t, reviewDroppedPreUpdate.InputsCurrent, "dropped Studio build must never flip pre-update run to InputsCurrent=true")
+	assert.Equal(t, genhighbay.ApprovalKindBlocked, reviewDroppedPreUpdate.Review.Approval.Kind())
 }

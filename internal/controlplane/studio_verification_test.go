@@ -692,6 +692,11 @@ func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *te
 		if publicPassed && holdoutPassed {
 			exitCode = 0
 		}
+		art := []eval.Artifact{
+			{Name: "candidate:intake", URI: "sha256:a"},
+			{Name: "candidate:triage", URI: "sha256:b"},
+			{Name: "candidate:audit", URI: "sha256:c"},
+		}
 		rep, rErr := verify.Assemble(
 			verify.Binding{
 				CandidateCommit: assembled, RequestRevision: card.RequestRevision,
@@ -705,8 +710,8 @@ func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *te
 			eval.Report{
 				SuiteID: "suite", Passed: publicPassed && holdoutPassed,
 				Scenarios: []eval.ScenarioReport{
-					{ID: "pub", StartedAt: accepted, Passed: publicPassed, Result: &eval.Result{Checks: []eval.Check{{Name: "c", Passed: publicPassed, Diagnostic: publicDiag}}}},
-					{ID: "hold", StartedAt: accepted, Passed: holdoutPassed, Result: &eval.Result{Checks: []eval.Check{{Name: "h", Passed: holdoutPassed, Diagnostic: "holdout"}}}},
+					{ID: "pub", StartedAt: accepted, Passed: publicPassed, Result: &eval.Result{Artifacts: art, Checks: []eval.Check{{Name: "c", Passed: publicPassed, Diagnostic: publicDiag}}}},
+					{ID: "hold", StartedAt: accepted, Passed: holdoutPassed, Result: &eval.Result{Artifacts: art, Checks: []eval.Check{{Name: "h", Passed: holdoutPassed, Diagnostic: "holdout"}}}},
 				},
 			},
 			exitCode,

@@ -117,13 +117,19 @@ func (c *ControlPlane) reviewRunApproval(
 	var (
 		openBuild    buildFile
 		openFound    bool
+		activeFound  bool
 		openErr      error
 		studioRunCur = true
 	)
 	if err == nil {
 		openBuild, openFound, openErr = c.cards.loadOpenBuild()
-		if openErr == nil && openFound && openBuild.ChangeID == req.ChangeID && openBuild.StudioBuild {
-			studioRunCur = c.verificationInputsCurrent(record, openBuild, true, req)
+		if openErr == nil {
+			activeFound, openErr = c.activeBuildFound(openBuild, openFound)
+		}
+		if openErr == nil && studioProvenanceRequired(record, openBuild, &req) {
+			studioRunCur = activeFound && openBuild.ChangeID == req.ChangeID &&
+				openBuild.StudioBuild && c.usableBuild(openBuild) &&
+				c.verificationInputsCurrent(record, openBuild, true, req)
 		}
 	}
 	c.mu.RUnlock()
@@ -133,52 +139,60 @@ func (c *ControlPlane) reviewRunApproval(
 	if openErr != nil {
 		return genhighbay.Approval{}, openErr
 	}
-	card, err := c.currentCard(ctx, record)
-	if err != nil {
-		return genhighbay.Approval{}, err
-	}
-	if studioRunCur && card.RequestRevision == req.Plan.RequestRevision {
-		var saved *genhighbay.ApprovalItem
-		if card.Approval != nil {
-			saved = card.Approval
-		} else if card.UnverifiedApproval != nil {
-			saved = card.UnverifiedApproval.Approval
+	if studioRunCur {
+		card, err := c.currentCard(ctx, record)
+		if err != nil {
+			return genhighbay.Approval{}, err
 		}
-		if saved != nil && saved.ReportDigest == state.Report.Digest &&
-			saved.CandidateCommit == req.Plan.CandidateCommit && saved.SuiteCommit == req.Plan.SuiteCommit {
-			// currentCard performs external reads; do not return a record for an
-			// agreement or selected tests that changed during those reads.
-			c.mu.RLock()
-			now, readErr := c.ownedCard(principal, req.ChangeID)
-			var tests string
-			nowStudioCur := true
-			if readErr == nil {
-				var selection testSelection
-				selection, readErr = c.testsChoice(principal, req.ChangeID, req.Plan.RequestRevision)
-				tests = selection.commit
+		if card.RequestRevision == req.Plan.RequestRevision {
+			var saved *genhighbay.ApprovalItem
+			if card.Approval != nil {
+				saved = card.Approval
+			} else if card.UnverifiedApproval != nil {
+				saved = card.UnverifiedApproval.Approval
 			}
-			if readErr == nil {
-				nowBuild, nowFound, bErr := c.cards.loadOpenBuild()
-				if bErr != nil {
-					readErr = bErr
-				} else if nowFound && nowBuild.ChangeID == req.ChangeID && nowBuild.StudioBuild {
-					nowStudioCur = c.verificationInputsCurrent(now, nowBuild, true, req)
+			if saved != nil && saved.ReportDigest == state.Report.Digest &&
+				saved.CandidateCommit == req.Plan.CandidateCommit && saved.SuiteCommit == req.Plan.SuiteCommit {
+				// currentCard performs external reads; do not return a record for an
+				// agreement or selected tests that changed during those reads.
+				c.mu.RLock()
+				now, readErr := c.ownedCard(principal, req.ChangeID)
+				var tests string
+				nowStudioCur := true
+				if readErr == nil {
+					var selection testSelection
+					selection, readErr = c.testsChoice(principal, req.ChangeID, req.Plan.RequestRevision)
+					tests = selection.commit
 				}
+				if readErr == nil {
+					nowBuild, nowFound, bErr := c.cards.loadOpenBuild()
+					var nowActive bool
+					if bErr == nil {
+						nowActive, bErr = c.activeBuildFound(nowBuild, nowFound)
+					}
+					if bErr != nil {
+						readErr = bErr
+					} else if studioProvenanceRequired(now, nowBuild, &req) {
+						nowStudioCur = nowActive && nowBuild.ChangeID == req.ChangeID &&
+							nowBuild.StudioBuild && c.usableBuild(nowBuild) &&
+							c.verificationInputsCurrent(now, nowBuild, true, req)
+					}
+				}
+				unchanged := readErr == nil && nowStudioCur && now.card.RequestRevision == req.Plan.RequestRevision &&
+					now.card.Approval != nil && now.card.Approval.ReportDigest == saved.ReportDigest &&
+					tests == saved.SuiteCommit
+				c.mu.RUnlock()
+				if readErr != nil && !expectedRequestRefusal(readErr) {
+					return genhighbay.Approval{}, readErr
+				}
+				if !unchanged {
+					return blockedRunApproval("The agreement or tests changed while reading this approval. Refresh this result."), nil
+				}
+				if card.UnverifiedApproval != nil {
+					return genhighbay.NewApprovalUnverified(card.UnverifiedApproval), nil
+				}
+				return genhighbay.NewApprovalRecorded(saved), nil
 			}
-			unchanged := readErr == nil && nowStudioCur && now.card.RequestRevision == req.Plan.RequestRevision &&
-				now.card.Approval != nil && now.card.Approval.ReportDigest == saved.ReportDigest &&
-				tests == saved.SuiteCommit
-			c.mu.RUnlock()
-			if readErr != nil && !expectedRequestRefusal(readErr) {
-				return genhighbay.Approval{}, readErr
-			}
-			if !unchanged {
-				return blockedRunApproval("The agreement or tests changed while reading this approval. Refresh this result."), nil
-			}
-			if card.UnverifiedApproval != nil {
-				return genhighbay.NewApprovalUnverified(card.UnverifiedApproval), nil
-			}
-			return genhighbay.NewApprovalRecorded(saved), nil
 		}
 	}
 	payload := &genhighbay.ApproveMergePayload{

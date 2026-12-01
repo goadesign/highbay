@@ -1,7 +1,7 @@
 // This file routes Studio verification failures to the Builder slices and
 // worker slots that owe repair, using only Builder-safe Report.ForBuilders()
-// diagnostics plus agreed Story flow service ownership, and reopens checked
-// slices while preserving each Builder worktree's checked-out branch.
+// diagnostics plus agreed Story flow transitive service ownership, and reopens
+// checked slices while preserving each Builder worktree's checked-out branch.
 package controlplane
 
 import (
@@ -19,14 +19,14 @@ import (
 
 // studioFailedRepairTargets classifies a failed current verification run of an
 // assembled Studio build using ONLY run.State.Kind, verify.Report.ForBuilders(),
-// and agreed Story flow service ownership (never raw holdout scenario names,
-// evidence, or operator diagnostics). It returns the fixed wakeup notice kind,
-// the service keys to reopen for repair, and the registered Builder slots to
-// wake. Holdout-only failures always reopen every slice and wake every Builder
-// slot identically so zero holdout detail or failing service leaks. Public
-// failures narrow only when EVERY failed public scenario attributes cleanly;
-// any unattributed failed public scenario falls back to reopening every slice
-// and waking every Builder slot.
+// and agreed Story flow transitive service ownership (never raw holdout
+// scenario names, evidence, or operator diagnostics). It returns the fixed
+// wakeup notice kind, the service keys to reopen for repair, and the registered
+// Builder slots to wake. Holdout-only failures always reopen every slice and
+// wake every Builder slot identically so zero holdout detail or failing service
+// leaks. Public failures narrow only when EVERY failed public scenario and
+// independent check attributes cleanly; any non-assertion outcome (not_run or
+// harness_error) or unattributed failure falls back to every slice and slot.
 func studioFailedRepairTargets(
 	saved buildFile, record storedChangeCard, run verifyrun.Run,
 ) (noticeKind string, targetServices []string, targetSlots []savedBuilderWorkerSlot) {
@@ -118,12 +118,19 @@ func studioVerificationRepairUnread(
 	return out, nil
 }
 
-// matchPublicFailureTargets attributes EVERY failed non-holdout scenario in
-// report independently: first by explicit services/<svc>/ path references in
-// that scenario's public diagnostics, then by conclusive Story flow service
-// ownership when record carries the matching 4-layer SystemEvaluation. If ANY
-// failed public scenario cannot be attributed to at least one slice service, it
-// returns (nil, nil) so the caller reopens and wakes every slice and slot.
+// matchPublicFailureTargets attributes EVERY non-passed public scenario in
+// report independently:
+//   - OutcomeNotRun and OutcomeHarnessError always return (nil, nil) because a
+//     crashing sibling service or failed artifact check can prevent unrelated
+//     scenarios from running with path-free diagnostics.
+//   - Known Story scenarios always include their full transitive service
+//     membership unioned with any explicit services/<svc>/ path references so
+//     caller paths never mask downstream Story participants and unpathed checks
+//     stay covered by the owning flow's service closure.
+//   - Unknown/non-Story scenarios (or inconclusive Story flows) narrow ONLY
+//     when EVERY independent failed check and non-empty scenario error names at
+//     least one slice via services/<svc>/; any unattributed check or error
+//     returns (nil, nil) so the caller reopens and wakes every slice and slot.
 func matchPublicFailureTargets(
 	saved buildFile, record storedChangeCard, report verify.BuilderReport,
 ) ([]string, []savedBuilderWorkerSlot) {
@@ -134,16 +141,23 @@ func matchPublicFailureTargets(
 		if s.Outcome == verify.OutcomePassed || s.Holdout {
 			continue
 		}
-		scenarioMatched := matchScenarioServicePaths(saved.Slices, s)
-		if len(scenarioMatched) == 0 {
-			scenarioMatched = scenarioServices[s.ID]
-		}
-		if len(scenarioMatched) == 0 {
-			// At least one failed public scenario has neither path evidence nor
-			// conclusive Story flow ownership; fall back to waking every slice.
+		if s.Outcome != verify.OutcomeFailed {
 			return nil, nil
 		}
-		for svc := range scenarioMatched {
+		if flowSvcs := scenarioServices[s.ID]; len(flowSvcs) > 0 {
+			for svc := range flowSvcs {
+				matchedServices[svc] = true
+			}
+			for svc := range matchScenarioServicePaths(saved.Slices, s) {
+				matchedServices[svc] = true
+			}
+			continue
+		}
+		attributed, ok := attributeUnmappedScenarioChecks(saved.Slices, s)
+		if !ok {
+			return nil, nil
+		}
+		for svc := range attributed {
 			matchedServices[svc] = true
 		}
 	}
@@ -184,13 +198,74 @@ func matchPublicFailureTargets(
 	return svcs, slots
 }
 
-// matchScenarioServicePaths extracts slice service keys explicitly referenced
-// via services/<svc>/ paths in one failed non-holdout scenario's public text.
+// attributeUnmappedScenarioChecks verifies that EVERY independent failure item
+// in an unmapped public scenario (its non-empty Error, every failed check, or
+// its ID when neither is present) names at least one slice service via
+// services/<svc>/. It returns (nil, false) if any independent failure lacks
+// explicit attribution.
+func attributeUnmappedScenarioChecks(
+	slices []sliceAssignment, s verify.BuilderScenario,
+) (map[string]bool, bool) {
+	out := make(map[string]bool)
+	sawItem := false
+	if s.Error != "" {
+		sawItem = true
+		matched := scanSliceServicePaths(slices, s.Error)
+		if len(matched) == 0 {
+			return nil, false
+		}
+		for svc := range matched {
+			out[svc] = true
+		}
+	}
+	for _, chk := range s.Checks {
+		if chk.Passed {
+			continue
+		}
+		sawItem = true
+		matched := scanSliceServicePaths(slices, chk.Name, chk.Diagnostic)
+		if len(matched) == 0 {
+			return nil, false
+		}
+		for svc := range matched {
+			out[svc] = true
+		}
+	}
+	if !sawItem {
+		matched := scanSliceServicePaths(slices, s.ID)
+		if len(matched) == 0 {
+			return nil, false
+		}
+		for svc := range matched {
+			out[svc] = true
+		}
+	}
+	return out, len(out) > 0
+}
+
+// matchScenarioServicePaths extracts every slice service key referenced via
+// services/<svc>/ paths anywhere in one failed non-holdout scenario's public
+// text.
 func matchScenarioServicePaths(slices []sliceAssignment, s verify.BuilderScenario) map[string]bool {
+	matched := scanSliceServicePaths(slices, s.ID, s.Error)
+	for _, chk := range s.Checks {
+		if chk.Passed {
+			continue
+		}
+		for svc := range scanSliceServicePaths(slices, chk.Name, chk.Diagnostic) {
+			matched[svc] = true
+		}
+	}
+	return matched
+}
+
+// scanSliceServicePaths extracts slice service keys explicitly referenced via
+// services/<svc>/ across texts.
+func scanSliceServicePaths(slices []sliceAssignment, texts ...string) map[string]bool {
 	matched := make(map[string]bool)
-	scanText := func(text string) {
+	for _, text := range texts {
 		if text == "" {
-			return
+			continue
 		}
 		for _, sl := range slices {
 			if sl.ServiceKey != "" && strings.Contains(text, "services/"+sl.ServiceKey+"/") {
@@ -198,23 +273,16 @@ func matchScenarioServicePaths(slices []sliceAssignment, s verify.BuilderScenari
 			}
 		}
 	}
-	scanText(s.ID)
-	scanText(s.Error)
-	for _, chk := range s.Checks {
-		if chk.Passed {
-			continue
-		}
-		scanText(chk.Name)
-		scanText(chk.Diagnostic)
-	}
 	return matched
 }
 
 // studioScenarioServices maps each generated Story scenario identifier to the
-// conclusive set of active build slice services participating in its owning
-// Story flow. Flows with duplicate keys, empty steps, unbound non-actor steps,
-// or no slice service participation are omitted so unattributed failures safely
-// fall back to waking every slice.
+// conclusive transitive closure of active build slice services reachable from
+// its owning Story flow (via step Areas, ServiceKey or ContainerKey Calls,
+// C4 client dependencies on ServiceContracts, and Pulse stream/pool hops).
+// Flows with duplicate keys, empty steps, unbound non-actor steps, or zero
+// reachable slice services are omitted so unattributed failures safely fall
+// back to waking every slice.
 func studioScenarioServices(saved buildFile, record storedChangeCard) map[string]map[string]bool {
 	if record.systemEval == nil || record.card == nil || record.card.RequestRevision != saved.RequestRevision {
 		return nil
@@ -238,7 +306,7 @@ func studioScenarioServices(saved buildFile, record storedChangeCard) map[string
 	streamSubscribers := make(map[string][]string)
 	poolProcessors := make(map[string][]string)
 	for _, sc := range eval.ServiceContracts {
-		if sc.ServiceKey == "" {
+		if sc == nil || sc.ServiceKey == "" {
 			continue
 		}
 		if sc.ContainerKey != nil && *sc.ContainerKey != "" {
@@ -248,12 +316,61 @@ func studioScenarioServices(saved buildFile, record storedChangeCard) map[string
 			containerToService[sc.ServiceKey] = sc.ServiceKey
 		}
 		for _, sub := range sc.Subscribes {
+			if sub == nil {
+				continue
+			}
 			key := sub.StreamKey + "\x00" + sub.Topic
 			streamSubscribers[key] = append(streamSubscribers[key], sc.ServiceKey)
 		}
 		for _, proc := range sc.Processes {
+			if proc == nil {
+				continue
+			}
 			key := proc.PoolKey + "\x00" + proc.JobType
 			poolProcessors[key] = append(poolProcessors[key], sc.ServiceKey)
+		}
+	}
+
+	// Build service-to-service transitive reachability across C4 Clients and
+	// Pulse streams/pools so downstream services not explicitly drawn on every
+	// Story step remain inside the flow's repair scope.
+	serviceDeps := make(map[string]map[string]bool, len(eval.ServiceContracts))
+	addDep := func(from, to string) {
+		if from == "" || to == "" || from == to {
+			return
+		}
+		if serviceDeps[from] == nil {
+			serviceDeps[from] = make(map[string]bool)
+		}
+		serviceDeps[from][to] = true
+	}
+	for _, sc := range eval.ServiceContracts {
+		if sc == nil || sc.ServiceKey == "" {
+			continue
+		}
+		for _, cli := range sc.Clients {
+			if cli == nil || cli.TargetKey == "" {
+				continue
+			}
+			if target := containerToService[cli.TargetKey]; target != "" {
+				addDep(sc.ServiceKey, target)
+			}
+		}
+		for _, pub := range sc.Publishes {
+			if pub == nil {
+				continue
+			}
+			for _, subSvc := range streamSubscribers[pub.StreamKey+"\x00"+pub.Topic] {
+				addDep(sc.ServiceKey, subSvc)
+			}
+		}
+		for _, disp := range sc.Dispatches {
+			if disp == nil {
+				continue
+			}
+			for _, procSvc := range poolProcessors[disp.PoolKey+"\x00"+disp.JobType] {
+				addDep(sc.ServiceKey, procSvc)
+			}
 		}
 	}
 
@@ -279,7 +396,7 @@ func studioScenarioServices(saved buildFile, record storedChangeCard) map[string
 		if flow == nil || len(flow.Steps) == 0 {
 			continue
 		}
-		svcs := make(map[string]bool)
+		seeds := make(map[string]bool)
 		conclusive := true
 		for _, step := range flow.Steps {
 			if step == nil {
@@ -294,27 +411,32 @@ func studioScenarioServices(saved buildFile, record storedChangeCard) map[string
 					break
 				}
 				stepBound = true
-				if svc := containerToService[containerKey]; sliceServices[svc] {
-					svcs[svc] = true
+				if svc := containerToService[containerKey]; svc != "" {
+					seeds[svc] = true
 				}
 			}
 			for _, call := range step.Calls {
 				if call == nil || call.ServiceKey == "" {
 					continue
 				}
-				stepBound = true
-				if sliceServices[call.ServiceKey] {
-					svcs[call.ServiceKey] = true
+				if svc := containerToService[call.ServiceKey]; svc != "" {
+					seeds[svc] = true
+					stepBound = true
+				} else if sliceServices[call.ServiceKey] {
+					seeds[call.ServiceKey] = true
+					stepBound = true
+				} else if eval.Bindings.Containers[call.ServiceKey] {
+					stepBound = true
 				}
 			}
 			for _, pub := range step.Publishes {
 				if pub == nil {
 					continue
 				}
-				stepBound = true
-				for _, subSvc := range streamSubscribers[pub.StreamKey+"\x00"+pub.Topic] {
-					if sliceServices[subSvc] {
-						svcs[subSvc] = true
+				if subs := streamSubscribers[pub.StreamKey+"\x00"+pub.Topic]; len(subs) > 0 {
+					stepBound = true
+					for _, subSvc := range subs {
+						seeds[subSvc] = true
 					}
 				}
 			}
@@ -322,10 +444,10 @@ func studioScenarioServices(saved buildFile, record storedChangeCard) map[string
 				if disp == nil {
 					continue
 				}
-				stepBound = true
-				for _, procSvc := range poolProcessors[disp.PoolKey+"\x00"+disp.JobType] {
-					if sliceServices[procSvc] {
-						svcs[procSvc] = true
+				if procs := poolProcessors[disp.PoolKey+"\x00"+disp.JobType]; len(procs) > 0 {
+					stepBound = true
+					for _, procSvc := range procs {
+						seeds[procSvc] = true
 					}
 				}
 			}
@@ -333,10 +455,10 @@ func studioScenarioServices(saved buildFile, record storedChangeCard) map[string
 				if proc == nil {
 					continue
 				}
-				stepBound = true
-				for _, procSvc := range poolProcessors[proc.PoolKey+"\x00"+proc.JobType] {
-					if sliceServices[procSvc] {
-						svcs[procSvc] = true
+				if procs := poolProcessors[proc.PoolKey+"\x00"+proc.JobType]; len(procs) > 0 {
+					stepBound = true
+					for _, procSvc := range procs {
+						seeds[procSvc] = true
 					}
 				}
 			}
@@ -351,7 +473,33 @@ func studioScenarioServices(saved buildFile, record storedChangeCard) map[string
 				break
 			}
 		}
-		if conclusive && len(svcs) > 0 {
+		if !conclusive || len(seeds) == 0 {
+			continue
+		}
+		// Compute full transitive closure over serviceDeps, then keep active slice services.
+		visited := make(map[string]bool, len(seeds))
+		queue := make([]string, 0, len(seeds))
+		for svc := range seeds {
+			visited[svc] = true
+			queue = append(queue, svc)
+		}
+		for len(queue) > 0 {
+			cur := queue[0]
+			queue = queue[1:]
+			for dep := range serviceDeps[cur] {
+				if !visited[dep] {
+					visited[dep] = true
+					queue = append(queue, dep)
+				}
+			}
+		}
+		svcs := make(map[string]bool)
+		for svc := range visited {
+			if sliceServices[svc] {
+				svcs[svc] = true
+			}
+		}
+		if len(svcs) > 0 {
 			out[sc.Scenario] = svcs
 		}
 	}
@@ -413,10 +561,10 @@ func checkedOutSliceServicesBySlot(ctx context.Context, workspace string, buildN
 }
 
 // latestCurrentStudioFailedRun scans all current verification runs for an
-// assembled Studio build and returns the newest failed run ONLY when no
-// current run is still running and no current run has passed (preserving
-// "a later failed run never erases a pass"), and that run has not already
-// reopened slices.
+// assembled Studio build without holding c.mu during disk I/O, and returns the
+// newest failed run ONLY when no current run is still running and no current
+// run has passed (preserving "a later failed run never erases a pass"), and
+// that run has not already reopened slices. Callers must NOT hold c.mu.
 func (c *ControlPlane) latestCurrentStudioFailedRun(
 	saved buildFile, record storedChangeCard, owner string,
 ) (*verifyrun.Run, error) {
@@ -427,6 +575,8 @@ func (c *ControlPlane) latestCurrentStudioFailedRun(
 	if err != nil {
 		return nil, err
 	}
+	c.mu.RLock()
+	defer c.mu.RUnlock()
 	var newestFailed *verifyrun.Run
 	for _, run := range runs {
 		if run.Request.Plan.RequestRevision != saved.RequestRevision ||
@@ -460,6 +610,7 @@ func (c *ControlPlane) latestCurrentStudioFailedRun(
 
 // slotHasUnrepairedStudioFailure reports whether slot is targeted for repair
 // by an unrepaired current failed verification run of an assembled Studio build.
+// Callers must NOT hold c.mu.
 func (c *ControlPlane) slotHasUnrepairedStudioFailure(
 	saved buildFile, record storedChangeCard, owner string, slot int,
 ) (bool, error) {
@@ -482,7 +633,8 @@ func (c *ControlPlane) slotHasUnrepairedStudioFailure(
 // current verification run, preserving every slice's existing branch commits
 // and recording RepairNoticeKind on active reopened slices so sibling Builders
 // still receive the exact repair/holdout notice while queued slices stay free
-// to generate fresh wakeups.
+// to generate fresh wakeups. All Git and verifyrun.List disk I/O executes
+// before taking c.mu.Lock so concurrent readers and writers are never stalled.
 func (c *ControlPlane) maybeReopenStudioSlicesForRepair(
 	ctx context.Context, principal Principal, changeID string,
 ) error {
@@ -497,14 +649,17 @@ func (c *ControlPlane) maybeReopenStudioSlicesForRepair(
 	if err != nil || !recFound {
 		return nil
 	}
+	if !owned.file.StudioBuild || owned.file.TestWriterOnly || owned.file.AssembledCommit == "" || !allSlicesCheckedAt(owned.file) {
+		return nil
+	}
+	// Query real Git worktrees and verification runs outside c.mu so disk I/O
+	// never blocks concurrent readers/writers, reading worktree state first and
+	// verification runs right before the short lock-and-compare save.
+	checkedOutBySlot := checkedOutSliceServicesBySlot(ctx, c.currentWorkspaceDir(), owned.file.Number)
 	failed, err := c.latestCurrentStudioFailedRun(owned.file, rec, principal.ID)
 	if err != nil || failed == nil {
 		return err
 	}
-	// Query real Git worktrees BEFORE taking c.mu.Lock so even when
-	// update_dependencies equalized LastCheckAt across transplanted slices, we
-	// pin each slot's actually checked-out branch to that slot.
-	checkedOutBySlot := checkedOutSliceServicesBySlot(ctx, c.activeWorkspaceDir, owned.file.Number)
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -515,15 +670,23 @@ func (c *ControlPlane) maybeReopenStudioSlicesForRepair(
 	if err != nil || !found || saved.ChangeID != changeID || !saved.StudioBuild || saved.TestWriterOnly {
 		return err
 	}
+	// Confirm the open build did not move, reopen, or change generation while
+	// unlocked I/O ran, and verify the observed failed run is still current.
+	if saved.Number != owned.file.Number ||
+		!saved.StartedAt.Equal(owned.file.StartedAt) ||
+		saved.AttemptID != owned.file.AttemptID ||
+		saved.BaseGeneration != owned.file.BaseGeneration ||
+		saved.AssembledCommit != owned.file.AssembledCommit ||
+		saved.LastRepairedRunID == failed.Request.RunID ||
+		!allSlicesCheckedAt(saved) {
+		return nil
+	}
 	lockedRec, lockedFound, err := c.cards.load(saved.ChangeID)
 	if err != nil || !lockedFound {
 		return err
 	}
-	// Re-verify under c.mu.Lock so a concurrent run started or passed in the gap
-	// cannot be overwritten by an earlier failure.
-	failed, err = c.latestCurrentStudioFailedRun(saved, lockedRec, principal.ID)
-	if err != nil || failed == nil {
-		return err
+	if !c.verificationInputsCurrent(lockedRec, saved, true, failed.Request) {
+		return nil
 	}
 	noticeKind, targetServices, _ := studioFailedRepairTargets(saved, lockedRec, *failed)
 	if len(targetServices) == 0 {
