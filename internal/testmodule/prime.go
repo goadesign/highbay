@@ -213,8 +213,11 @@ func PrimeProfiles() ([]PrimeProfile, error) {
 					"goa.design/clue/clue",
 					"goa.design/clue/health",
 					"goa.design/goa-ai/dsl",
+					"goa.design/goa-ai/eval",
 					"goa.design/goa-ai/eval/dsl",
+					"goa.design/goa-ai/features/model/anthropic",
 					"goa.design/goa-ai/features/model/gateway",
+					"goa.design/goa-ai/features/model/openai",
 					"goa.design/goa-ai/runtime/agent/engine/temporal",
 					"goa.design/goa-ai/runtime/agent/runtime",
 					"goa.design/goa-ai/runtime/agent/storage/inmem",
@@ -224,7 +227,10 @@ func PrimeProfiles() ([]PrimeProfile, error) {
 					"goa.design/pulse/streaming",
 				),
 			},
-			ExtraCommands: [][]string{{"get", "github.com/goadesign/highbay@" + StudioHighbayVersion}},
+			ExtraCommands: [][]string{
+				{"get", "github.com/goadesign/highbay@" + StudioHighbayVersion},
+				{"mod", "tidy"},
+			},
 		},
 		{
 			Name: "published-highbay-suite",

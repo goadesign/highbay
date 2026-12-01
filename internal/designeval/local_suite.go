@@ -1,3 +1,4 @@
+// This file compiles a Studio evaluator against its adjacent authored system.
 package designeval
 
 import (

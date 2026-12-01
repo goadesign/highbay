@@ -49,6 +49,14 @@ func (h *Hooks) UnknownItem(ctx context.Context) (eval.Result, error) {
 	return h.ask(ctx, "How much is coffee?", "[scripted] I could not find a price for coffee.", false)
 }
 
+// check returns a deterministic check; a failing one carries the diagnostic.
+func check(name string, passed bool, format string, args ...any) eval.Check {
+	if passed {
+		return eval.Check{Name: name, Passed: true}
+	}
+	return eval.Check{Name: name, Diagnostic: fmt.Sprintf(format, args...)}
+}
+
 // ask starts a fresh pricing service for one scenario and checks how the
 // helper uses the catalog result to answer the caller's question.
 func (h *Hooks) ask(ctx context.Context, question, want string, wantKnown bool) (res eval.Result, err error) {
@@ -78,12 +86,4 @@ func (h *Hooks) ask(ctx context.Context, question, want string, wantKnown bool) 
 			"lookup_price result %+v, want known=%t", ex, wantKnown),
 	}
 	return res, nil
-}
-
-// check returns a deterministic check; a failing one carries the diagnostic.
-func check(name string, passed bool, format string, args ...any) eval.Check {
-	if passed {
-		return eval.Check{Name: name, Passed: true}
-	}
-	return eval.Check{Name: name, Diagnostic: fmt.Sprintf(format, args...)}
 }

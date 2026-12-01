@@ -6,20 +6,6 @@ import (
 	. "goa.design/goa/v3/dsl"
 )
 
-// catalog is the toolset the helper agent may call.
-var catalog = Toolset("catalog", func() {
-	Description("Look up the price of an item.")
-
-	Tool("lookup_price", "Look up one item's price in cents; known is false when the catalog has no price for it.", func() {
-		Args(func() {
-			Attribute("item", String, "Item to price, such as tea.", func() { MinLength(1) })
-			Required("item")
-		})
-		Return(Price)
-		BindTo("[[.Name]]", "price")
-	})
-})
-
 // Definition is the pricing contract bound to the service in the system diagram.
 var Definition = Service("[[.Name]]", func() {
 	Description("Answers price questions.")
@@ -70,4 +56,18 @@ var Price = Type("Price", func() {
 	Attribute("known", Boolean, "Whether the catalog has a price for the item.")
 	Attribute("cents", Int, "Price in cents; 0 when known is false.")
 	Required("item", "known", "cents")
+})
+
+// catalog is the toolset the helper agent may call.
+var catalog = Toolset("catalog", func() {
+	Description("Look up the price of an item.")
+
+	Tool("lookup_price", "Look up one item's price in cents; known is false when the catalog has no price for it.", func() {
+		Args(func() {
+			Attribute("item", String, "Item to price, such as tea.", func() { MinLength(1) })
+			Required("item")
+		})
+		Return(Price)
+		BindTo("[[.Name]]", "price")
+	})
 })

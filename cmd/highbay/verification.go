@@ -166,7 +166,7 @@ func (runtime projectRuntime) runVerify(args []string) error {
 // Without a configuration directory, the run keeps the operator's environment
 // so an evaluator can still use its own tools on PATH.
 func (runtime projectRuntime) standaloneVerifyToolsEnv() ([]string, error) {
-	if _, explicit := os.LookupEnv(verify.BuildToolsDirEnv); explicit {
+	if strings.TrimSpace(os.Getenv(verify.BuildToolsDirEnv)) != "" {
 		return nil, nil
 	}
 	configDir, err := runtime.configRoot()

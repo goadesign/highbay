@@ -213,7 +213,7 @@ func TestInitLeavesNothingWhenAStepFails(t *testing.T) {
 	assert.Equal(t, [][]string{
 		{"go", "mod", "tidy"},
 		{"go", "get", "github.com/goadesign/highbay@" + published},
-		{"go", "mod", "download", "all"},
+		{"go", "list", "-mod=mod", "-deps", "./..."},
 		{"go", "mod", "tidy"},
 		step.Args,
 	}, ran)
@@ -323,8 +323,8 @@ func TestInitWritesTheProjectWithTheServiceName(t *testing.T) {
 	assertOnly(t, tmp)
 	assert.Equal(t, "bakery", name)
 	assert.Equal(t, []string{
-		"go mod tidy", "go get github.com/goadesign/highbay@" + published, "go mod download all", "go mod tidy", "go vet ./...", "go test ./...",
-		"go mod tidy", "go get github.com/goadesign/highbay@" + published, "go mod download all", "go mod tidy", "go vet ./...", "go test ./...",
+		"go mod tidy", "go get github.com/goadesign/highbay@" + published, "go list -mod=mod -deps ./...", "go mod tidy", "go vet ./...", "go test ./...",
+		"go mod tidy", "go get github.com/goadesign/highbay@" + published, "go list -mod=mod -deps ./...", "go mod tidy", "go vet ./...", "go test ./...",
 	}, ran, "no command generates code on the host")
 	require.Len(t, gen.inputs, 2, "one generation per module")
 	assert.Equal(t, []string{
@@ -571,8 +571,8 @@ func TestPrepareCommitsInitialScaffoldAndStripsRedirectingGitEnv(t *testing.T) {
 	gitPrefix := "git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c core.worktree= -c init.templateDir= -c core.attributesFile=/dev/null -c core.autocrlf=false -c core.safecrlf=false"
 	repoPrefix := gitPrefix + " --git-dir=.git --work-tree=."
 	assert.Equal(t, []string{
-		"go mod tidy", "go get github.com/goadesign/highbay@" + published, "go mod download all", "go mod tidy", "go vet ./...", "go test ./...",
-		"go mod tidy", "go get github.com/goadesign/highbay@" + published, "go mod download all", "go mod tidy", "go vet ./...", "go test ./...",
+		"go mod tidy", "go get github.com/goadesign/highbay@" + published, "go list -mod=mod -deps ./...", "go mod tidy", "go vet ./...", "go test ./...",
+		"go mod tidy", "go get github.com/goadesign/highbay@" + published, "go list -mod=mod -deps ./...", "go mod tidy", "go vet ./...", "go test ./...",
 		gitPrefix + " init --template=",
 		repoPrefix + " add -A",
 		repoPrefix + " commit --no-verify -m Initial scaffold",

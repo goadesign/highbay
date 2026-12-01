@@ -1,3 +1,4 @@
+// These tests exercise the filesystem boundary between a Studio system and its evaluator.
 package designeval
 
 import (

@@ -1,5 +1,6 @@
 //go:build e2e && docker
 
+// This journey exercises the operator's stored evaluator against an assembled Studio candidate.
 package main
 
 import (

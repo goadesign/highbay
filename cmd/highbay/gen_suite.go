@@ -1,3 +1,4 @@
+// This file recognizes adjacent Studio evaluators for standalone generation.
 package main
 
 import (

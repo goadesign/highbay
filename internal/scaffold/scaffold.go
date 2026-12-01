@@ -88,8 +88,8 @@ type (
 		// Service is the candidate service and binary name, the last element
 		// of the module path, such as "shop".
 		Service string
-		// CandidatePackage is the candidate command package relative to the
-		// project directory, such as "./cmd/shop".
+		// CandidatePackage is the service command's package relative to the
+		// system module, such as ./services/shop/cmd/shop.
 		CandidatePackage string
 	}
 
@@ -540,13 +540,13 @@ func build(
 		designFiles = slices.DeleteFunc(designFiles, func(name string) bool {
 			return strings.HasSuffix(name, ".md")
 		})
-		// The service command and evaluator both use this Highbay runtime.
-		// Download the selected modules after pinning, so generation can load
-		// their packages with readonly manifests even when go get upgraded one.
+		// Pin the Highbay runtime used by both generated modules. Load the
+		// authored packages so go.sum records their selected versions before
+		// the generator reads the manifests in readonly mode.
 		steps := [][]string{
 			{"go", "mod", "tidy"},
 			{"go", "get", highbayModule + "@" + d.HighbayVersion},
-			{"go", "mod", "download", "all"},
+			{"go", "list", "-mod=mod", "-deps", "./..."},
 		}
 		if err := phase("Resolving the " + m.label + "'s Go modules"); err != nil {
 			return err

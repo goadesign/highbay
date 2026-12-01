@@ -1,5 +1,6 @@
 //go:build e2e && docker
 
+// This journey checks, verifies, and merges a worked starter through the real project server.
 package main
 
 import (
