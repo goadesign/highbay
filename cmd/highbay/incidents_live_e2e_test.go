@@ -228,7 +228,7 @@ func TestIncidentsLiveCopyAppliesADraftThroughTheProjectServer(t *testing.T) {
 
 	assert.Contains(t, incidentsDraftRefusal(t, stepContext(t, journeyQuickWait), client, incidentsSystemPrompt, "Hello {{ .Name"), "does not render",
 		"text that does not render is refused")
-	assert.Contains(t, incidentsDraftRefusal(t, stepContext(t, journeyQuickWait), client, "commander.incident-commander.other", "Hello."), "no prompt with this ID",
+	assert.Contains(t, incidentsDraftRefusal(t, stepContext(t, journeyQuickWait), client, "commander.incident-commander.other", "Hello."), `service "commander" on the running live target has no prompt "commander.incident-commander.other"`,
 		"an unregistered prompt is refused")
 
 	liveStatus, err := cp.GetLiveTarget(controlplane.WithPrincipal(t.Context(), controlplane.Principal{ID: "operator@example.com", CallerID: "user", Kind: controlplane.CallerUser}))
