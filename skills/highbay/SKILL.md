@@ -103,8 +103,10 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
   implements whenever another option would change the design, Story, examples
   or preserved behaviors. Never write that inside an option's text. The page
   lets the user confirm only that option.
-- When the user chooses another option or writes their own answer, the page
-  sends you their answers and `get_change` lists them in `pending_answers`.
+- When the user answers a Change Card ambiguity with another option or their
+  own words, the page sends you their answers and `get_change` lists them in
+  `pending_answers`. (A Story Decision's answer is settled as the Golden Path
+  describes, not through `pending_answers` or `draft_option`.)
   Revise the change (`revise_change`) so the draft implements each one: repeat
   that question's text exactly, include the user's exact answer in its
   `options`, and set its `draft_option` to it. Highbay refuses a revision that
