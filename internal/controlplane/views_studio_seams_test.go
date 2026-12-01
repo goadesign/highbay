@@ -96,12 +96,17 @@ await until(() => readRefusal(page) && !bar(page, "chg-a"), "a failed read of ch
 await control(origin, "reply", {
   key: "GET /changes/chg-b",
   status: 503,
-  body: { name: "unavailable", id: "card-b-503", message: "Saved change card temporarily unreadable.", temporary: true, timeout: false, fault: false },
+  body: { name: "unavailable", id: "card-b-503", message: "The card of chg-b is temporarily unreadable.", temporary: true, timeout: false, fault: false },
 });
 page.$(".studio-workstreams").click();
 await until(() => page.$('.studio-workstreams-drawer .studio-change[data-change-id="chg-b"] .studio-change-open'), "Workstreams did not list chg-b");
 page.$('.studio-workstreams-drawer .studio-change[data-change-id="chg-b"] .studio-change-open').click();
-await until(() => page.sent("GET", "/changes/chg-b").some((r) => r.status === 503), "the read of chg-b did not fail");
+// The page has said that chg-b could not be read: it holds that failure,
+// not chg-a's, when the user goes back.
+await until(
+  () => readRefusal(page)?.textContent.includes("The card of chg-b is temporarily unreadable."),
+  "the failed read of chg-b was not said"
+);
 await control(origin, "hold", { key: "GET /changes/chg-a" });
 page.win.history.back();
 await until(
