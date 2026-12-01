@@ -40,15 +40,18 @@ func TestPlaybookLeavesConfirmationToTheUser(t *testing.T) {
 	assert.NotContains(t, md, "and confirm the revised card")
 }
 
-// TestPlaybookRegeneratesWithHighbayGenAndKeepsTheGRPCRoute verifies that the
-// playbook's executable regeneration step, which the highbay://golden-path
-// resource carries, names highbay gen, and that the module-pinned
-// goa gen route remains for gRPC designs highbay gen refuses.
-func TestPlaybookRegeneratesWithHighbayGenAndKeepsTheGRPCRoute(t *testing.T) {
+// TestPlaybookRegeneratesEveryDesignWithHighbay verifies that the playbook's
+// executable regeneration step, which the highbay://golden-path resource
+// carries, names highbay gen for every design, including gRPC designs that use
+// Highbay's pinned protobuf tools, and no longer sends agents to a separate goa
+// command that skips the generated C4 clients and service commands.
+func TestPlaybookRegeneratesEveryDesignWithHighbay(t *testing.T) {
 	t.Parallel()
 
 	md := ResourceMarkdown()
 	assert.Contains(t, md, "highbay gen -dir")
-	assert.Contains(t, md, "gRPC")
-	assert.Contains(t, md, "go run goa.design/goa/v3/cmd/goa gen")
+	assert.Contains(t, md, "for gRPC designs, Highbay's pinned protobuf compiler and Go plugins, which `highbay up -protobuf -yes` installs")
+	assert.Contains(t, md, "never a separately installed `goa` or `protoc`")
+	assert.NotContains(t, md, "go run goa.design/goa/v3/cmd/goa gen")
+	assert.NotContains(t, md, "refuses a design with gRPC")
 }
