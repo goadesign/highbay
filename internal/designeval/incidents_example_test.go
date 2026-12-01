@@ -80,6 +80,7 @@ func TestExamplesIncidentsContractsAndSuite(t *testing.T) {
 		{ID: "alert_deduplication_and_correlation"},
 		{ID: "rejected_rollback_pins_feature_flag"},
 		{ID: "bounded_error_spans_cursor_pagination"},
+		{ID: "mitigation_recovery_and_idempotent_replay"},
 		{ID: "holdout_unauthorized_rollback_blocked", Holdout: true},
 		{ID: "auto_triage_and_rollback", FlowKey: "auto_triage_and_rollback", CoveredExampleIDs: []string{"sev1_checkout_canary"}},
 	}, suiteEval.Scenarios)
