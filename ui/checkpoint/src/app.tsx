@@ -46,7 +46,7 @@ import { UpdateBanner, type UpdateProgress } from "./components/update-banner";
 import type { StudioSelection } from "./studio-page/requests";
 import { StudioPage } from "./studio-page/studio-page";
 import type { Outcome } from "./studio-page/transport";
-import { forgetUnsentDrafts, unsentDrafts } from "./studio/unsent";
+import { forgetUnsentDrafts, onUnsentChange, unsentDrafts } from "./studio/unsent";
 import {
   type ChangeCardResult,
   type ChangeList,
@@ -167,6 +167,12 @@ export function bootstrapViewsPage() {
   // Team, conversation & agent choices
   let teamSnapshot: TeamSnapshot | null = null;
   let teamError: string | null = null;
+  // teamAgain and conversationAgain are true when the team or the
+  // conversation was asked for while a read of it ran; listReads counts the
+  // reads of the list of changes started, so that only the latest applies.
+  let teamAgain = false;
+  let conversationAgain = false;
+  let listReads = 0;
   let teamConversation: TeamConversation | null = null;
   let conversationError: string | null = null;
   let agentOptions: InstalledAgentOption[] | null = null;
@@ -421,6 +427,26 @@ export function bootstrapViewsPage() {
     };
   }
 
+  // sendInSession sends what the Studio and the terminals ask, and ends the
+  // page's session when the server refuses it, as runTracked does for the
+  // page's own reads: the user then sees that the session ended, with the
+  // words they had not sent.
+  async function sendInSession<K extends OperationName>(
+    op: K,
+    request: Operations[K]["request"],
+    signal?: AbortSignal,
+  ): Promise<Outcome<Operations[K]["result"]>> {
+    if (session === null) {
+      endSession();
+      return { ok: false, kind: "session", status: 401, message: "Session ended." };
+    }
+    const outcome = await send(op, request, signal);
+    if (!outcome.ok && outcome.kind === "session") {
+      endSession();
+    }
+    return outcome;
+  }
+
   async function runTracked<K extends OperationName>(
     busyKey: string,
     op: K,
@@ -546,14 +572,32 @@ export function bootstrapViewsPage() {
     void loadAgentOptions(true);
   };
 
+  // loadTeam reads the team. Asked while a read of it runs, it reads once
+  // more when that read ends: the running read may have started before what
+  // the page was woken for.
   async function loadTeam() {
     if (isBusy("get_team")) {
+      teamAgain = true;
       return;
     }
+    do {
+      teamAgain = false;
+      await readTeam();
+    } while (teamAgain);
+  }
+
+  // readTeam reads the team once. A refusal is shown with Retry while the
+  // page has no team yet (the session's own end is said elsewhere).
+  async function readTeam() {
     const outcome = await runTracked("get_team", "get_team", {});
     if (!outcome.ok) {
+      if (outcome.kind !== "session") {
+        teamError = outcome.message;
+        syncAllRegions();
+      }
       return;
     }
+    teamError = null;
     teamSnapshot = outcome.result;
     if (awaitingSentMessageId !== null) {
       const targetTo = awaitingSentRecipient ?? "guide";
@@ -636,11 +680,21 @@ export function bootstrapViewsPage() {
   }
 
   // loadConversation reads the team's conversation, and stops waiting for
-  // a reply once an agent answered the message the user sent.
+  // a reply once an agent answered the message the user sent. Asked while a
+  // read of it runs, it reads once more when that read ends.
   async function loadConversation() {
     if (isBusy("get_team_conversation")) {
+      conversationAgain = true;
       return;
     }
+    do {
+      conversationAgain = false;
+      await readConversation();
+    } while (conversationAgain);
+  }
+
+  // readConversation reads the team's conversation once.
+  async function readConversation() {
     const outcome = await runTracked("get_team_conversation", "get_team_conversation", {});
     if (!outcome.ok) {
       conversationError = outcome.message;
@@ -677,10 +731,17 @@ export function bootstrapViewsPage() {
   // request), and opens the only change of a project when the user has
   // chosen nothing yet. Every read makes the Studio read its subject again.
   async function loadChanges(): Promise<boolean> {
+    // Only the latest read started applies its answer: an earlier read that
+    // ends later would put back what a newer one replaced.
+    listReads += 1;
+    const started = listReads;
     const hadEmptyLoadedList = changeList !== null && changeList.changes.length === 0;
     const previous = new Map((changeList?.changes ?? []).map((c) => [c.change_id, c]));
     const hadListError = listError !== null;
     const outcome = await runTracked("list_changes", "list_changes", {});
+    if (started !== listReads) {
+      return true;
+    }
     if (!outcome.ok) {
       listError = outcome.message;
       if (outcome.kind !== "session") {
@@ -1063,7 +1124,7 @@ export function bootstrapViewsPage() {
               updateProgress = { kind: "installing", targetVersion: target };
               syncAllRegions();
               void (async () => {
-                const out = await send("apply_update", { version: target });
+                const out = await sendInSession("apply_update", { version: target });
                 if (!out.ok) {
                   updateProgress = {
                     kind: out.status === 409 ? "conflict" : "error",
@@ -1113,7 +1174,7 @@ export function bootstrapViewsPage() {
         viewEl.dataset.subject = selection.changeId ?? "repository_head";
         viewRoot.render(
           <StudioPage
-            send={send}
+            send={sendInSession}
             projectName={projectName}
             selection={selection}
             onSelect={(next) => {
@@ -1130,7 +1191,7 @@ export function bootstrapViewsPage() {
               void loadChanges();
               void loadTeam();
             }}
-            following={!waitOutage}
+            following={!waitOutage && listError === null && sessionState === "active"}
             onMessageSent={(message, request, asksForChange) => {
               if (request.to !== "skeptic") {
                 rememberSent(message.id, request.text, request.to);
@@ -1185,7 +1246,7 @@ export function bootstrapViewsPage() {
               role: StudioRole,
               signal: AbortSignal,
             ): Promise<TerminalTicketOutcome> => {
-              const out = await send("create_terminal_ticket", { role }, signal);
+              const out = await sendInSession("create_terminal_ticket", { role }, signal);
               if (!out.ok) {
                 return { ok: false, message: out.message };
               }
@@ -1546,7 +1607,7 @@ export function bootstrapViewsPage() {
     statusEl.textContent = "Highbay ready.";
 
     if (/^v?\d+\.\d+\.\d+$/.test(serverVersion)) {
-      void send("get_update_status", {}).then((out) => {
+      void sendInSession("get_update_status", {}).then((out) => {
         if (out.ok && out.result.update_available) {
           updateStatus = out.result;
           syncAllRegions();
@@ -1569,6 +1630,10 @@ export function bootstrapViewsPage() {
       viewEl.focus();
     });
   }
+
+  // The page offers what waits for the Studio's unsent words (a new link,
+  // an update) again once the Studio holds none.
+  onUnsentChange(syncAllRegions);
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {

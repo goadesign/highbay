@@ -53,7 +53,7 @@ export function humanizeSlug(raw: string): string {
 }
 
 // changeShortTitle derives a scannable title from the first sentence or clause
-// of summary so tabs, chips, and Kanban cards never show raw slugs or digests.
+// of summary so titles never show raw slugs or digests.
 export function changeShortTitle(summary: string, fallbackId: string, maxChars = 56): string {
   const normalized = summary.replace(/\s+/g, " ").trim();
   if (normalized === "") {

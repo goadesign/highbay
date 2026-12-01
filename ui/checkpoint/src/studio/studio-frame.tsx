@@ -143,7 +143,7 @@ export interface StudioFrameProps {
   checking?: boolean;
   // onReadRun reads the review of a verification run the user chose in the
   // evidence sheet; it rejects with the reason it could not be read.
-  onReadRun?: (runId: string) => Promise<VerificationReviewResult>;
+  onReadRun?: (runId: string, signal: AbortSignal) => Promise<VerificationReviewResult>;
   onReviewRevision?: (revision: string) => void;
   onAdoptRevision?: (revision: string) => Promise<void> | void;
   onDeclineRevision?: (revision: string) => Promise<void> | void;
@@ -558,7 +558,9 @@ export function StudioFrame({
         <div className="studio-bar-end">
           <StatusText id={statusId} current={current} onShowDecisions={showDecisions} />
           <PrimaryButton action={action} current={current} describedBy={statusId} busy={pressing.has(subjectId)} onPress={pressable(action) ? pressBar : undefined} />
-          {!single && (
+          {/* A maximized rail shows the team whatever the pill says; the
+              conversation's own control gives the stage back. */}
+          {!single && !railMaximized && (
             <Button
               ref={teamPillRef}
               className="studio-team-pill"
@@ -570,7 +572,7 @@ export function StudioFrame({
               Team ({teamSize(subject.team)})
             </Button>
           )}
-          {menu}
+          {menu !== undefined && <div className="studio-bar-menu">{menu}</div>}
         </div>
       </header>
 

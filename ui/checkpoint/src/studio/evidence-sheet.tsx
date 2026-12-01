@@ -45,7 +45,8 @@ import { plural } from "./words";
 // onAskArchitect sends the Architect a request about the change. While the
 // page reads the subject again (checking), landing waits for the read: the
 // approval it offers may no longer hold. onReadRun reads the review of a run
-// the user chose; it rejects with the reason it could not be read.
+// the user chose, until signal stops it; it rejects with the reason it
+// could not be read.
 export interface EvidenceSheetProps {
   subject: StudioSubject;
   onClose: () => void;
@@ -54,7 +55,7 @@ export interface EvidenceSheetProps {
   onRefresh?: () => Promise<void> | void;
   onAskArchitect?: (text: string, context: RefineChangeContext) => Promise<void> | void;
   checking?: boolean;
-  onReadRun?: (runId: string) => Promise<VerificationReviewResult>;
+  onReadRun?: (runId: string, signal: AbortSignal) => Promise<VerificationReviewResult>;
 }
 
 // EvidenceSheet renders the sheet.
@@ -93,20 +94,21 @@ export function EvidenceSheet({
     readonly review?: VerificationReviewResult;
     readonly failure?: string;
   } | null>(null);
+  // readAgain counts the user's Retry of a review that could not be read.
+  const [readAgain, setReadAgain] = useState(0);
   useEffect(() => {
     if (shownId === undefined || onReadRun === undefined) {
       return;
     }
-    let current = true;
-    onReadRun(shownId).then(
-      (review) => current && setShownReview({ runId: shownId, review }),
+    const reading = new AbortController();
+    onReadRun(shownId, reading.signal).then(
+      (review) => !reading.signal.aborted && setShownReview({ runId: shownId, review }),
       (problem: unknown) =>
-        current && setShownReview({ runId: shownId, failure: problem instanceof Error ? problem.message : String(problem) })
+        !reading.signal.aborted &&
+        setShownReview({ runId: shownId, failure: problem instanceof Error ? problem.message : String(problem) })
     );
-    return () => {
-      current = false;
-    };
-  }, [shownId, onReadRun]);
+    return () => reading.abort();
+  }, [shownId, onReadRun, readAgain]);
   const shownRead = shownReview !== null && shownReview.runId === shownId ? shownReview : null;
   const fix = shown !== null ? fixRequest(shown) : run !== null ? fixRequest(run) : undefined;
 
@@ -171,10 +173,24 @@ export function EvidenceSheet({
           <p className="studio-evidence-verdict">{verdictWords(shown)}</p>
           {shownReport !== null && <Scenarios report={shownReport} />}
           <Verified run={shown} report={shownReport} context={shownRead?.review?.review.story_context} />
-          {shownRead?.failure !== undefined && (
-            <p className="studio-change-error" role="alert">
-              What this run's build was checked against could not be read: {shownRead.failure}
+          {onReadRun !== undefined && shownRead === null && (
+            <p className="studio-change-detail studio-evidence-reading" role="status">
+              Reading what this run's build was checked against…
             </p>
+          )}
+          {shownRead?.failure !== undefined && (
+            <div className="studio-change-error studio-evidence-read-failure" role="alert">
+              <p>What this run's build was checked against could not be read: {shownRead.failure}</p>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setShownReview(null);
+                  setReadAgain((count) => count + 1);
+                }}
+              >
+                Retry
+              </Button>
+            </div>
           )}
         </>
       ) : (

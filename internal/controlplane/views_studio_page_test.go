@@ -50,22 +50,13 @@ function queued(page) {
 
 // agreeableStudioDesign returns a Studio design with nothing left to decide
 // and each service's specification written, which a Change Card adopting it
-// can be agreed to at once. Its outcome step takes a declared step kind
-// ("reaction"): the page refuses a snapshot whose step kind its contract
-// does not declare.
+// can be agreed to at once.
 func agreeableStudioDesign() *designeval.SystemEvaluation {
 	design := baseStudioSystemEval()
 	design.Decisions = nil
 	for _, contract := range design.ServiceContracts {
 		doc := "docs/design/" + contract.ServiceKey + ".md"
 		contract.DocFile = &doc
-	}
-	for _, flow := range design.Flows {
-		for _, step := range flow.Steps {
-			if step.Kind == "outcome" {
-				step.Kind = "reaction"
-			}
-		}
 	}
 	return design
 }

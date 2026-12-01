@@ -2033,11 +2033,11 @@ button.studio-doc-ref:focus-visible {
    stands, then the views. */
 @media (max-width: 700px) {
   .studio[data-surfaces="single"] .studio-bar {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:
-      "identity primary"
-      "work status"
-      "views views";
+      "identity primary menu"
+      "work status status"
+      "views views views";
   }
 
   .studio[data-surfaces="single"] .studio-bar-identity {
@@ -2060,6 +2060,12 @@ button.studio-doc-ref:focus-visible {
 
   .studio[data-surfaces="single"] .studio-primary {
     grid-area: primary;
+  }
+
+  /* The page's menu keeps the top right corner, where its popover opens
+     leftwards inside the screen. */
+  .studio[data-surfaces="single"] .studio-bar-menu {
+    grid-area: menu;
   }
 
   /* The status shares the second row with the change. It spans both

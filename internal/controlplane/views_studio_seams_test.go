@@ -1,0 +1,227 @@
+// This file drives the seams between the views page and the Studio on the
+// served page: which actions the Studio offers while what it shows may be
+// stale, whose selection a request that settles late returns to, how a
+// refused session or a failed read of the list or the team reaches the
+// user, and how the page follows the Studio's unsent words.
+package controlplane
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+)
+
+// studioSeamsSetup returns a page server whose project holds two Studio
+// cards the user can agree to, chg-a and chg-b, with "touch" changing the
+// list's version so that the page reads again.
+func studioSeamsSetup(t *testing.T) (*ControlPlane, *pageServer) {
+	t.Helper()
+	cp := pageControlPlane(t, Options{})
+	op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("c3", 16), "seams", agreeableStudioDesign())
+	guide := asCaller(pageOwner, CallerGuide)
+	for _, id := range []string{"chg-a", "chg-b"} {
+		_, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+			ChangeID:         id,
+			Prompt:           "Correlate paging alerts for " + id,
+			StoryRefreshOpID: &op,
+			Analysis:         studioCP1Analysis(),
+		})
+		require.NoError(t, err)
+	}
+	ps := startPageServer(t, cp)
+	touches := 0
+	ps.act("touch", func() { touchChangeList(t, cp, &touches) })
+	return cp, ps
+}
+
+// TestViewsPageStudioActsOnlyOnWhatItShows verifies that the Studio offers
+// no action while what it shows may be stale: after a read of the shown
+// change failed, while it opens another change (also when the shown
+// change's read had failed), and that the page holds one main landmark.
+func TestViewsPageStudioActsOnlyOnWhatItShows(t *testing.T) {
+	_, ps := studioSeamsSetup(t)
+	runPageScript(t, ps, nil, viewsPageScriptHelpers+studioLandingScriptHelpers+`
+const page = await openPage(origin, { link: input.link });
+const agree = (id) => bar(page, id)?.textContent === "Agree without review";
+const reading = (path) => page.requests.some((r) => r.path === path && r.status === undefined && !r.aborted);
+await until(() => page.$(".studio-workstreams"), "the Studio did not show the project");
+await openChange(page, "chg-a");
+await until(() => agree("chg-a"), "chg-a offered no Agree");
+expect(page.$$("main").length === 1, "the page holds " + page.$$("main").length + " main landmarks");
+
+// While the Studio opens another change, it offers no action on the one
+// it still shows.
+await settled(page);
+await control(origin, "hold", { key: "GET /changes/chg-b" });
+page.$(".studio-workstreams").click();
+await until(() => page.$('.studio-workstreams-drawer .studio-change[data-change-id="chg-b"] .studio-change-open'), "Workstreams did not list chg-b");
+page.$('.studio-workstreams-drawer .studio-change[data-change-id="chg-b"] .studio-change-open').click();
+await until(() => reading("/changes/chg-b"), "the page did not start reading chg-b");
+expect(shows(page, "chg-a") && !bar(page, "chg-a"), "while it opened chg-b, the Studio offered chg-a's actions");
+await control(origin, "release", { key: "GET /changes/chg-b" });
+await until(() => shows(page, "chg-b") && agree("chg-b"), "chg-b did not open with its actions");
+
+// A read of the shown change that fails withholds its actions; opening
+// another change meanwhile does not bring them back.
+await settled(page);
+await control(origin, "reply", {
+  key: "GET /changes/chg-b",
+  status: 503,
+  body: { name: "unavailable", id: "card-503", message: "Saved change card temporarily unreadable.", temporary: true, timeout: false, fault: false },
+});
+await control(origin, "act", { key: "touch" });
+await until(() => readRefusal(page) && !bar(page, "chg-b"), "a failed read of chg-b left its actions offered");
+await control(origin, "hold", { key: "GET /changes/chg-a" });
+page.$(".studio-workstreams").click();
+await until(() => page.$('.studio-workstreams-drawer .studio-change[data-change-id="chg-a"] .studio-change-open'), "Workstreams did not list chg-a");
+page.$('.studio-workstreams-drawer .studio-change[data-change-id="chg-a"] .studio-change-open').click();
+await until(() => reading("/changes/chg-a"), "the page did not start reading chg-a");
+expect(shows(page, "chg-b") && !bar(page, "chg-b"), "opening chg-a brought back the actions of chg-b, whose read had failed");
+await control(origin, "release", { key: "GET /changes/chg-a" });
+await until(() => shows(page, "chg-a") && agree("chg-a"), "chg-a did not open with its actions");
+page.close();
+`)
+}
+
+// TestViewsPageStudioKeepsTheUsersSelection verifies that declining a
+// proposal returns to its change only while the user stays on it: a
+// decline that settles after the user opened another change leaves that
+// change on screen.
+func TestViewsPageStudioKeepsTheUsersSelection(t *testing.T) {
+	cp, ps := studioSeamsSetup(t)
+	user := WithPrincipal(t.Context(), Principal{ID: pageOwner, CallerID: pageUserID, Kind: CallerUser})
+	guide := asCaller(pageOwner, CallerGuide)
+	card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: "chg-a"})
+	require.NoError(t, err)
+	agreed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+		Answers: map[string]string{}, Examples: card.Examples, WaiveSkeptic: true,
+	})
+	require.NoError(t, err)
+	revised := agreeableStudioDesign()
+	revised.Flows[0].Title = "Correlate alert spike, gate rollback and page the secondary"
+	op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("d4", 16), "seams-revised", revised)
+	proposed, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		ChangeID:         agreed.ChangeID,
+		RequestRevision:  agreed.RequestRevision,
+		Prompt:           "Page the secondary on-call too",
+		RevisionNote:     "Adds the secondary page.",
+		StoryRefreshOpID: &op,
+		Analysis:         studioCP1RevisionAnalysis(agreed.Examples),
+	})
+	require.NoError(t, err)
+	require.NotNil(t, proposed.ProposedRevision)
+	runPageScript(t, ps, nil, viewsPageScriptHelpers+studioLandingScriptHelpers+`
+const page = await openPage(origin, { link: input.link });
+await until(() => page.$(".studio-workstreams"), "the Studio did not show the project");
+await openChange(page, "chg-a");
+await until(() => page.$(".studio-revision-decline"), "the proposal of chg-a offered no Decline");
+await control(origin, "hold", { key: "POST /changes/decline" });
+page.$(".studio-revision-decline").click();
+await until(() => page.sent("POST", "/changes/decline").length === 1, "Decline was not sent");
+await openChange(page, "chg-b");
+await control(origin, "release", { key: "POST /changes/decline" });
+await until(() => page.sent("POST", "/changes/decline").some((r) => r.status === 200), "Decline was not taken");
+await settled(page);
+expect(
+  shows(page, "chg-b") && page.$("#highbay-checkpoint-view").dataset.subject === "chg-b",
+  "a decline that settled after the user opened chg-b took the page back to chg-a"
+);
+page.close();
+`)
+}
+
+// TestViewsPageEndsTheSessionTheStudioWasRefused verifies that a request
+// of the Studio the server refuses for the session ends the page's session,
+// listing the words the user had not sent, and that while the page cannot
+// read the list of changes the Studio offers no action.
+func TestViewsPageEndsTheSessionTheStudioWasRefused(t *testing.T) {
+	_, ps := studioSeamsSetup(t)
+	runPageScript(t, ps, nil, viewsPageScriptHelpers+studioLandingScriptHelpers+`
+const page = await openPage(origin, { link: input.link });
+await until(() => page.$(".studio-workstreams"), "the Studio did not show the project");
+await openChange(page, "chg-a");
+await until(() => bar(page, "chg-a")?.textContent === "Agree without review", "chg-a offered no Agree");
+
+// While the list of changes cannot be read, the Studio offers no action;
+// once it is read again, it does.
+await settled(page);
+await control(origin, "reply", {
+  key: "GET /changes",
+  status: 503,
+  body: { name: "unavailable", id: "list-503", message: "The list is temporarily unreadable.", temporary: true, timeout: false, fault: false },
+});
+await control(origin, "act", { key: "touch" });
+await until(
+  () => page.sent("GET", "/changes").some((r) => r.status === 503) && !bar(page, "chg-a"),
+  "a failed read of the list of changes left the Studio's actions offered"
+);
+await until(() => bar(page, "chg-a")?.textContent === "Agree without review", "the Studio did not offer its actions once the list was read again");
+
+// The server refuses the session of the Studio's request: the session
+// ends, and the words the user had not sent are listed.
+page.$(".studio-workstreams").click();
+await until(() => page.$(".studio-new-change"), "Workstreams offered no new change");
+page.$(".studio-new-change").click();
+await until(() => page.$(".studio-new-change-text"), "the new change form did not open");
+page.type(page.$(".studio-new-change-text"), "Page the secondary on-call");
+page.$(".studio-workstreams-drawer").dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+await control(origin, "reply", {
+  key: "POST /changes/confirm",
+  status: 401,
+  body: { name: "unauthorized", id: "session-401", message: "The session ended.", temporary: false, timeout: false, fault: false },
+});
+bar(page, "chg-a").click();
+await until(() => page.$("#highbay-session-ended"), "a Studio request refused for the session did not end the page's session");
+expect(
+  page.text("#highbay-session-ended-edits").includes("Page the secondary on-call"),
+  "the ended session did not list the Studio's unsent words: " + page.text("#highbay-session-ended-edits")
+);
+expect(!bar(page, "chg-a"), "the Studio offered actions after its session ended");
+page.close();
+`)
+}
+
+// TestViewsPageSaysTheTeamCouldNotBeRead verifies that a first read of the
+// team that fails says why with Retry, and that Retry opens the Studio.
+func TestViewsPageSaysTheTeamCouldNotBeRead(t *testing.T) {
+	_, ps := studioSeamsSetup(t)
+	runPageScript(t, ps, nil, viewsPageScriptHelpers+studioLandingScriptHelpers+`
+await control(origin, "reply", {
+  key: "GET /team",
+  status: 503,
+  body: { name: "unavailable", id: "team-503", message: "The team is temporarily unreadable.", temporary: true, timeout: false, fault: false },
+});
+const page = await openPage(origin, { link: input.link });
+const refusal = () => page.$$("[role=alert]").find((el) => el.textContent.includes("The team could not be read"));
+await until(refusal, "a failed first read of the team was not said");
+expect(refusal().textContent.includes("The team is temporarily unreadable."), "the team's refusal did not say why");
+refusal().querySelector("button").click();
+await until(() => page.$(".studio-workstreams"), "Retry did not read the team and show the Studio");
+page.close();
+`)
+}
+
+// TestViewsPageOffersTheLinkOnceStudioWordsAreGone verifies that a new
+// link held while the Studio held words not sent can be opened as soon as
+// those words are gone.
+func TestViewsPageOffersTheLinkOnceStudioWordsAreGone(t *testing.T) {
+	_, ps := studioSeamsSetup(t)
+	runPageScript(t, ps, nil, viewsPageScriptHelpers+studioLandingScriptHelpers+`
+const page = await openPage(origin, { link: input.link });
+await until(() => page.$(".studio-workstreams"), "the Studio did not show the project");
+page.$(".studio-workstreams").click();
+await until(() => page.$(".studio-new-change"), "Workstreams offered no new change");
+page.$(".studio-new-change").click();
+await until(() => page.$(".studio-new-change-text"), "the new change form did not open");
+page.type(page.$(".studio-new-change-text"), "Page the secondary on-call");
+page.win.location.hash = "link=another-link";
+await until(() => page.$("#highbay-pending-link") && page.$("#highbay-open-pending-link").disabled, "the new link was not held while the Studio held words not sent");
+page.$(".studio-new-change-form .studio-new-change-cancel").click();
+await until(() => !page.$("#highbay-open-pending-link").disabled, "the held link could not be opened once the Studio's words were gone");
+page.close();
+`)
+}

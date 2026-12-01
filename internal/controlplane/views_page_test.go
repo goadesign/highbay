@@ -1035,6 +1035,7 @@ await until(
 
 const maxBtn = page.$("#highbay-conversation-maximize");
 expect(maxBtn && maxBtn.getAttribute("aria-pressed") === "false", "Maximize button missing or pressed initially");
+expect(page.$(".studio-team-pill")?.getAttribute("aria-expanded") === "true", "the Team pill did not say the rail is open");
 maxBtn.click();
 await until(
   () =>
@@ -1042,6 +1043,9 @@ await until(
     page.$("#highbay-conversation-maximize").getAttribute("aria-pressed") === "true",
   "clicking Maximize did not switch the Studio to data-rail=maximized"
 );
+// A maximized rail shows the team whatever the Team pill would say; the
+// conversation's own control gives the stage back.
+expect(!page.$(".studio-team-pill"), "the Team pill stayed beside a maximized rail");
 expect(
   page.$$("button.shadcn-btn-primary").length <= 1,
   "Maximized chat exceeded single primary button invariant"
@@ -1053,6 +1057,7 @@ await until(
     page.$("#highbay-conversation-maximize").getAttribute("aria-pressed") === "false",
   "Escape did not restore Split view from maximized chat"
 );
+expect(page.$(".studio-team-pill")?.getAttribute("aria-expanded") === "true", "the Team pill did not come back with the rail open");
 expect(
   page.win.localStorage.length === 1 && page.win.localStorage.getItem("highbay.session") !== null,
   "chat layout controls wrote extra keys to localStorage"

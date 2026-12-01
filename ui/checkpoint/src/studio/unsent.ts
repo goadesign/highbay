@@ -16,6 +16,35 @@ export interface UnsentDraft {
 // drafts holds each part's unsent words by the part's own key.
 const drafts = new Map<symbol, UnsentDraft>();
 
+// listeners are told when the Studio starts or stops holding unsent words;
+// held is whether it did when they were last told.
+const listeners = new Set<() => void>();
+let held = false;
+
+// onUnsentChange calls listener each time the Studio starts or stops
+// holding words not sent, so that the page can offer what waits for them
+// (a new link, an update) again; it returns the call that stops it.
+export function onUnsentChange(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+// tell tells the listeners, once the changes under way are done, when
+// whether the Studio holds words not sent changed.
+function tell(): void {
+  queueMicrotask(() => {
+    const now = drafts.size > 0;
+    if (now !== held) {
+      held = now;
+      for (const listener of listeners) {
+        listener();
+      }
+    }
+  });
+}
+
 // unsentDrafts lists the words the user wrote in the Studio and did not
 // send, in the order the parts started holding them.
 export function unsentDrafts(): readonly UnsentDraft[] {
@@ -29,6 +58,7 @@ export function unsentDrafts(): readonly UnsentDraft[] {
 export function forgetUnsentDrafts(): void {
   drafts.clear();
   window.removeEventListener("beforeunload", warnBeforeLeaving);
+  tell();
 }
 
 // warnBeforeLeaving asks the browser to confirm leaving the page while any
@@ -53,11 +83,13 @@ export function useUnsentDraft(label: string, words: string): void {
     if (drafts.size === 1) {
       window.addEventListener("beforeunload", warnBeforeLeaving);
     }
+    tell();
     return () => {
       drafts.delete(key);
       if (drafts.size === 0) {
         window.removeEventListener("beforeunload", warnBeforeLeaving);
       }
+      tell();
     };
   }, [unsent, label, words]);
 }

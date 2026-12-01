@@ -6,6 +6,7 @@
 // (dismiss_skeptic_finding).
 
 import React, { useId, useState } from "react";
+import { useUnsentDraft } from "./unsent";
 import type { SkepticFindingItem, StudioDesignDiagnosticItem } from "../types";
 import { Button } from "../components/shadcn";
 import { addresses, decisionSettled } from "./decisions";
@@ -90,6 +91,8 @@ function ReviewNote({
   const reasonId = useId();
   const [dismissing, setDismissing] = useState(false);
   const [reason, setReason] = useState("");
+  // A reason written and not sent counts as unsent words.
+  useUnsentDraft("Reason to dismiss a review note", dismissing ? reason : "");
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string | undefined>(undefined);
   // The decision that addresses the note, and whether the user settled it.

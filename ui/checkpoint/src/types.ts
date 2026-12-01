@@ -60,29 +60,10 @@ export interface ApproveAndMergePayload {
   target_branch: string;
 }
 
-export interface ApproveMergePayload {
-  candidate_commit: string;
-  change_id: string;
-  report_digest: string;
-  request_revision: string;
-}
-
 export interface ArchitectureElementContext {
   change_id?: string;
   element_id: string;
   element_name: string;
-}
-
-export interface ArchitecturePreviewResult {
-  agent_policies: AgentPolicyItem[];
-  banner: string;
-  change_id: string;
-  containers: C4ContainerItem[];
-  design_digest: string;
-  edges: C4EdgeItem[];
-  request_revision: string;
-  system_name: string;
-  tools: ToolContractItem[];
 }
 
 export type AttachRoleTerminalStreamingBody = TerminalClientFrame;
@@ -120,19 +101,6 @@ export interface BuilderVerificationReport {
   report_digest: string;
   scenarios: VerificationScenario[];
   suite_failed: boolean;
-}
-
-export interface C4ContainerItem {
-  description: string;
-  id: string;
-  kind: "service" | "agent" | "toolset" | "person" | "system" | "container" | "component";
-  name: string;
-}
-
-export interface C4EdgeItem {
-  from_id: string;
-  protocol: string;
-  to_id: string;
 }
 
 export interface ChangeBuild {
@@ -322,19 +290,6 @@ export interface OpenBuildSummary {
   change_id: string;
   request_revision: string;
   started_at: string;
-}
-
-export interface OpenViewsResult {
-  channel: string;
-  handle: string;
-  message: string;
-  opened: boolean;
-  team: string;
-}
-
-export interface PreviewArchitecturePayload {
-  change_id: string;
-  request_revision: string;
 }
 
 export interface ProjectTeam {
@@ -1028,8 +983,6 @@ export interface GetChangeRequest {
 
 export type GetStoryRefreshRequest = Record<string, never>;
 
-export type OpenViewsRequest = Record<string, never>;
-
 export type SetBuildQueueRequest = SetBuildQueuePayload;
 
 export type SetBuildPausedRequest = SetBuildPausedPayload;
@@ -1069,20 +1022,12 @@ export type ConfirmIntentRequest = ConfirmIntentPayload;
 
 export type DeclineRevisionRequest = DeclineRevisionPayload;
 
-export type ApproveMergeRequest = ApproveMergePayload;
-
 export type MergeChangeRequest = MergeChangePayload & { "change_id": string };
 
 export type ApproveAndMergeRequest = ApproveAndMergePayload & { "change_id": string };
 
-export type PreviewArchitectureRequest = PreviewArchitecturePayload;
-
 export interface ListVerificationsRequest {
   "change_id": string;
-}
-
-export interface GetVerificationRequest {
-  "run_id": string;
 }
 
 export interface ReviewVerificationRequest {
@@ -1136,7 +1081,6 @@ export interface Operations {
   wait_for_changes: { request: WaitForChangesRequest; result: ChangeListVersion; failure: ServerError };
   get_change: { request: GetChangeRequest; result: ChangeCardResult; failure: ServerError };
   get_story_refresh: { request: GetStoryRefreshRequest; result: StoryRefreshResult; failure: ServerError };
-  open_views: { request: OpenViewsRequest; result: OpenViewsResult; failure: ServerError };
   set_build_queue: { request: SetBuildQueueRequest; result: ChangeList; failure: ServerError };
   set_build_paused: { request: SetBuildPausedRequest; result: ChangeList; failure: ServerError };
   start_build: { request: StartBuildRequest; result: StartBuildResult; failure: ServerError | OpenBuildRefusal };
@@ -1153,12 +1097,9 @@ export interface Operations {
   dismiss_team_notice: { request: DismissTeamNoticeRequest; result: undefined; failure: ServerError };
   confirm_intent: { request: ConfirmIntentRequest; result: ChangeCardResult; failure: ServerError };
   decline_revision: { request: DeclineRevisionRequest; result: ChangeCardResult; failure: ServerError };
-  approve_merge: { request: ApproveMergeRequest; result: ChangeCardResult; failure: ServerError };
   merge_change: { request: MergeChangeRequest; result: MergeChangeResult; failure: ServerError };
   approve_and_merge: { request: ApproveAndMergeRequest; result: MergeChangeResult; failure: ServerError };
-  preview_architecture: { request: PreviewArchitectureRequest; result: ArchitecturePreviewResult; failure: ServerError };
   list_verifications: { request: ListVerificationsRequest; result: VerificationListResult; failure: ServerError };
-  get_verification: { request: GetVerificationRequest; result: VerificationStatusResult; failure: ServerError };
   review_verification: { request: ReviewVerificationRequest; result: VerificationReviewResult; failure: ServerError };
   list_traces: { request: ListTracesRequest; result: TraceList; failure: ServerError };
   get_live_target: { request: GetLiveTargetRequest; result: LiveTargetStatus; failure: ServerError };
@@ -1254,10 +1195,6 @@ function encodeGetStoryRefresh(_request: GetStoryRefreshRequest): EncodedRequest
   return { path: "/workspace/story/refresh", body: undefined };
 }
 
-function encodeOpenViews(_request: OpenViewsRequest): EncodedRequest {
-  return { path: "/views/open", body: undefined };
-}
-
 function encodeSetBuildQueue(request: SetBuildQueueRequest): EncodedRequest {
   return { path: "/builds/queue", body: JSON.stringify(request) };
 }
@@ -1335,10 +1272,6 @@ function encodeDeclineRevision(request: DeclineRevisionRequest): EncodedRequest 
   return { path: "/changes/decline", body: JSON.stringify(request) };
 }
 
-function encodeApproveMerge(request: ApproveMergeRequest): EncodedRequest {
-  return { path: "/changes/approve", body: JSON.stringify(request) };
-}
-
 function encodeMergeChange(request: MergeChangeRequest): EncodedRequest {
   const { change_id: _change_id, ...payload } = request;
   return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/merge", body: JSON.stringify(payload) };
@@ -1349,16 +1282,8 @@ function encodeApproveAndMerge(request: ApproveAndMergeRequest): EncodedRequest 
   return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/approve-and-merge", body: JSON.stringify(payload) };
 }
 
-function encodePreviewArchitecture(request: PreviewArchitectureRequest): EncodedRequest {
-  return { path: "/changes/preview", body: JSON.stringify(request) };
-}
-
 function encodeListVerifications(request: ListVerificationsRequest): EncodedRequest {
   return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/verifications", body: undefined };
-}
-
-function encodeGetVerification(request: GetVerificationRequest): EncodedRequest {
-  return { path: "/verifications/" + encodeURIComponent(String(request.run_id)), body: undefined };
 }
 
 function encodeReviewVerification(request: ReviewVerificationRequest): EncodedRequest {
@@ -1477,10 +1402,6 @@ function decodeGetStoryRefreshFailure(_status: number, value: unknown): value is
   return isServerError(value);
 }
 
-function decodeOpenViewsFailure(_status: number, value: unknown): value is Operations["open_views"]["failure"] {
-  return isServerError(value);
-}
-
 function decodeSetBuildQueueFailure(_status: number, value: unknown): value is Operations["set_build_queue"]["failure"] {
   return isServerError(value);
 }
@@ -1547,10 +1468,6 @@ function decodeDeclineRevisionFailure(_status: number, value: unknown): value is
   return isServerError(value);
 }
 
-function decodeApproveMergeFailure(_status: number, value: unknown): value is Operations["approve_merge"]["failure"] {
-  return isServerError(value);
-}
-
 function decodeMergeChangeFailure(_status: number, value: unknown): value is Operations["merge_change"]["failure"] {
   return isServerError(value);
 }
@@ -1559,15 +1476,7 @@ function decodeApproveAndMergeFailure(_status: number, value: unknown): value is
   return isServerError(value);
 }
 
-function decodePreviewArchitectureFailure(_status: number, value: unknown): value is Operations["preview_architecture"]["failure"] {
-  return isServerError(value);
-}
-
 function decodeListVerificationsFailure(_status: number, value: unknown): value is Operations["list_verifications"]["failure"] {
-  return isServerError(value);
-}
-
-function decodeGetVerificationFailure(_status: number, value: unknown): value is Operations["get_verification"]["failure"] {
   return isServerError(value);
 }
 
@@ -1629,7 +1538,6 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   wait_for_changes: { method: "GET", success: 200, encode: encodeWaitForChanges, decode: isChangeListVersion, decodeFailure: decodeWaitForChangesFailure },
   get_change: { method: "GET", success: 200, encode: encodeGetChange, decode: isChangeCardResult, decodeFailure: decodeGetChangeFailure },
   get_story_refresh: { method: "GET", success: 200, encode: encodeGetStoryRefresh, decode: isStoryRefreshResult, decodeFailure: decodeGetStoryRefreshFailure },
-  open_views: { method: "POST", success: 200, encode: encodeOpenViews, decode: isOpenViewsResult, decodeFailure: decodeOpenViewsFailure },
   set_build_queue: { method: "PUT", success: 200, encode: encodeSetBuildQueue, decode: isChangeList, decodeFailure: decodeSetBuildQueueFailure },
   set_build_paused: { method: "PUT", success: 200, encode: encodeSetBuildPaused, decode: isChangeList, decodeFailure: decodeSetBuildPausedFailure },
   start_build: { method: "POST", success: 200, encode: encodeStartBuild, decode: isStartBuildResult, decodeFailure: decodeStartBuildFailure },
@@ -1646,12 +1554,9 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   dismiss_team_notice: { method: "POST", success: 204, encode: encodeDismissTeamNotice, decode: isNoContent, decodeFailure: decodeDismissTeamNoticeFailure },
   confirm_intent: { method: "POST", success: 200, encode: encodeConfirmIntent, decode: isChangeCardResult, decodeFailure: decodeConfirmIntentFailure },
   decline_revision: { method: "POST", success: 200, encode: encodeDeclineRevision, decode: isChangeCardResult, decodeFailure: decodeDeclineRevisionFailure },
-  approve_merge: { method: "POST", success: 200, encode: encodeApproveMerge, decode: isChangeCardResult, decodeFailure: decodeApproveMergeFailure },
   merge_change: { method: "POST", success: 200, encode: encodeMergeChange, decode: isMergeChangeResult, decodeFailure: decodeMergeChangeFailure },
   approve_and_merge: { method: "POST", success: 200, encode: encodeApproveAndMerge, decode: isMergeChangeResult, decodeFailure: decodeApproveAndMergeFailure },
-  preview_architecture: { method: "POST", success: 200, encode: encodePreviewArchitecture, decode: isArchitecturePreviewResult, decodeFailure: decodePreviewArchitectureFailure },
   list_verifications: { method: "GET", success: 200, encode: encodeListVerifications, decode: isVerificationListResult, decodeFailure: decodeListVerificationsFailure },
-  get_verification: { method: "GET", success: 200, encode: encodeGetVerification, decode: isVerificationStatusResult, decodeFailure: decodeGetVerificationFailure },
   review_verification: { method: "GET", success: 200, encode: encodeReviewVerification, decode: isVerificationReviewResult, decodeFailure: decodeReviewVerificationFailure },
   list_traces: { method: "GET", success: 200, encode: encodeListTraces, decode: isTraceList, decodeFailure: decodeListTracesFailure },
   get_live_target: { method: "GET", success: 200, encode: encodeGetLiveTarget, decode: isLiveTargetStatus, decodeFailure: decodeGetLiveTargetFailure },
@@ -1921,30 +1826,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "ApproveMergePayload": {
-    "type": "object",
-    "required": [
-      "change_id",
-      "request_revision",
-      "candidate_commit",
-      "report_digest"
-    ],
-    "properties": {
-      "candidate_commit": {
-        "type": "string"
-      },
-      "change_id": {
-        "type": "string"
-      },
-      "report_digest": {
-        "type": "string"
-      },
-      "request_revision": {
-        "type": "string"
-      }
-    },
-    "additionalProperties": false
-  },
   "ArchitectureElementContext": {
     "type": "object",
     "required": [
@@ -1960,62 +1841,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "element_name": {
         "type": "string"
-      }
-    },
-    "additionalProperties": false
-  },
-  "ArchitecturePreviewResult": {
-    "type": "object",
-    "required": [
-      "change_id",
-      "request_revision",
-      "design_digest",
-      "system_name",
-      "containers",
-      "edges",
-      "agent_policies",
-      "tools",
-      "banner"
-    ],
-    "properties": {
-      "agent_policies": {
-        "type": "array",
-        "items": {
-          "$ref": "#/$defs/AgentPolicyItem"
-        }
-      },
-      "banner": {
-        "type": "string"
-      },
-      "change_id": {
-        "type": "string"
-      },
-      "containers": {
-        "type": "array",
-        "items": {
-          "$ref": "#/$defs/C4ContainerItem"
-        }
-      },
-      "design_digest": {
-        "type": "string"
-      },
-      "edges": {
-        "type": "array",
-        "items": {
-          "$ref": "#/$defs/C4EdgeItem"
-        }
-      },
-      "request_revision": {
-        "type": "string"
-      },
-      "system_name": {
-        "type": "string"
-      },
-      "tools": {
-        "type": "array",
-        "items": {
-          "$ref": "#/$defs/ToolContractItem"
-        }
       }
     },
     "additionalProperties": false
@@ -2147,59 +1972,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "suite_failed": {
         "type": "boolean"
-      }
-    },
-    "additionalProperties": false
-  },
-  "C4ContainerItem": {
-    "type": "object",
-    "required": [
-      "id",
-      "name",
-      "kind",
-      "description"
-    ],
-    "properties": {
-      "description": {
-        "type": "string"
-      },
-      "id": {
-        "type": "string"
-      },
-      "kind": {
-        "type": "string",
-        "enum": [
-          "service",
-          "agent",
-          "toolset",
-          "person",
-          "system",
-          "container",
-          "component"
-        ]
-      },
-      "name": {
-        "type": "string"
-      }
-    },
-    "additionalProperties": false
-  },
-  "C4EdgeItem": {
-    "type": "object",
-    "required": [
-      "from_id",
-      "to_id",
-      "protocol"
-    ],
-    "properties": {
-      "from_id": {
-        "type": "string"
-      },
-      "protocol": {
-        "type": "string"
-      },
-      "to_id": {
-        "type": "string"
       }
     },
     "additionalProperties": false
@@ -3366,50 +3138,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "started_at": {
         "type": "string",
         "format": "date-time"
-      }
-    },
-    "additionalProperties": false
-  },
-  "OpenViewsResult": {
-    "type": "object",
-    "required": [
-      "opened",
-      "message",
-      "team",
-      "channel",
-      "handle"
-    ],
-    "properties": {
-      "channel": {
-        "type": "string"
-      },
-      "handle": {
-        "type": "string"
-      },
-      "message": {
-        "type": "string"
-      },
-      "opened": {
-        "type": "boolean"
-      },
-      "team": {
-        "type": "string"
-      }
-    },
-    "additionalProperties": false
-  },
-  "PreviewArchitecturePayload": {
-    "type": "object",
-    "required": [
-      "change_id",
-      "request_revision"
-    ],
-    "properties": {
-      "change_id": {
-        "type": "string"
-      },
-      "request_revision": {
-        "type": "string"
       }
     },
     "additionalProperties": false
@@ -7369,11 +7097,6 @@ export function isApplyUpdateResult(value: unknown): value is ApplyUpdateResult 
   return matchesSchema(value, { $ref: "#/$defs/ApplyUpdateResult" });
 }
 
-// isArchitecturePreviewResult validates a parsed answer against the generated ArchitecturePreviewResult schema.
-export function isArchitecturePreviewResult(value: unknown): value is ArchitecturePreviewResult {
-  return matchesSchema(value, { $ref: "#/$defs/ArchitecturePreviewResult" });
-}
-
 // isBrowserSessionResult validates a parsed answer against the generated BrowserSessionResult schema.
 export function isBrowserSessionResult(value: unknown): value is BrowserSessionResult {
   return matchesSchema(value, { $ref: "#/$defs/BrowserSessionResult" });
@@ -7427,11 +7150,6 @@ export function isModelConnection(value: unknown): value is ModelConnection {
 // isOpenBuildRefusal validates a parsed answer against the generated OpenBuildRefusal schema.
 export function isOpenBuildRefusal(value: unknown): value is OpenBuildRefusal {
   return matchesSchema(value, { $ref: "#/$defs/OpenBuildRefusal" });
-}
-
-// isOpenViewsResult validates a parsed answer against the generated OpenViewsResult schema.
-export function isOpenViewsResult(value: unknown): value is OpenViewsResult {
-  return matchesSchema(value, { $ref: "#/$defs/OpenViewsResult" });
 }
 
 // isProjectTeam validates a parsed answer against the generated ProjectTeam schema.
@@ -7517,11 +7235,6 @@ export function isVerificationListResult(value: unknown): value is VerificationL
 // isVerificationReviewResult validates a parsed answer against the generated VerificationReviewResult schema.
 export function isVerificationReviewResult(value: unknown): value is VerificationReviewResult {
   return matchesSchema(value, { $ref: "#/$defs/VerificationReviewResult" });
-}
-
-// isVerificationStatusResult validates a parsed answer against the generated VerificationStatusResult schema.
-export function isVerificationStatusResult(value: unknown): value is VerificationStatusResult {
-  return matchesSchema(value, { $ref: "#/$defs/VerificationStatusResult" });
 }
 
 // isWriteBaselineLayoutResult validates a parsed answer against the generated WriteBaselineLayoutResult schema.

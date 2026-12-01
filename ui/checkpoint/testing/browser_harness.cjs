@@ -872,11 +872,29 @@ async function runStudioLayoutAndTerminalScenario(dt, input, facts) {
       const archVisible = document.getElementById("highbay-conversation-panel")?.getBoundingClientRect().height > 200;
       tabWork?.click();
       await frames();
+      // The page's menu keeps the bar's first row, at its right, and its
+      // popover opens inside the screen.
+      const menu = document.getElementById("highbay-more-menu");
+      const identity = document.querySelector(".studio-bar-identity");
+      const menuRect = menu?.querySelector("summary")?.getBoundingClientRect();
+      const identityRect = identity?.getBoundingClientRect();
+      let popoverInside = false;
+      if (menu) {
+        menu.open = true;
+        await frames();
+        const popover = menu.querySelector(".highbay-more-popover")?.getBoundingClientRect();
+        popoverInside = popover !== undefined && popover.left >= 0 && popover.right <= document.documentElement.clientWidth + 1;
+        menu.open = false;
+        await frames();
+      }
       return {
         document_scroll_width: document.documentElement.scrollWidth,
         viewport_width: document.documentElement.clientWidth,
         min_tab_height: Math.round(minTabHeight),
-        architect_tab_switched: Boolean(archVisible)
+        architect_tab_switched: Boolean(archVisible),
+        menu_in_first_row:
+          menuRect !== undefined && identityRect !== undefined && Math.abs(menuRect.top - identityRect.top) < 16 && menuRect.left > identityRect.right,
+        menu_popover_inside: popoverInside
       };
     })()`
   );
@@ -1048,6 +1066,14 @@ async function runStudioLayoutAndTerminalScenario(dt, input, facts) {
         };
       })()`
     );
+    // Narrower than the drawer needs for them, its resize handle and Split
+    // toggle hide.
+    await setViewport(tab, 1000, 820, false);
+    terminalFacts.narrow_hides_resize = await evaluate(
+      tab,
+      "(() => { const sash = document.getElementById('highbay-terminal-resize'); return sash !== null && getComputedStyle(sash).display === 'none'; })()"
+    );
+    await setViewport(tab, 1280, 820, false);
     await evaluate(tab, "document.querySelector('.studio-role[data-role=\"guide\"] .studio-role-terminal')?.click(), true");
     const closedToggle = await until(tab, "document.getElementById('highbay-terminal-drawer') === null");
     terminalFacts.toggled_closed = !closedToggle.timed_out;

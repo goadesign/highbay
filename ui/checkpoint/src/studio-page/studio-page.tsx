@@ -87,10 +87,15 @@ export interface StudioPageProps {
 }
 
 // StudioPage renders the Studio for the selection, or says why it cannot.
-// While what the Studio shows may be stale (its last read of the selection
-// failed, or the page cannot follow the server's changes) it keeps showing
-// it but offers none of its actions: none is taken on facts the server may
-// no longer hold, such as whether the passed build may still be approved.
+// While what the Studio shows may be stale it keeps showing it but offers
+// none of its actions: while it opens another selection, while the last
+// read of what it shows or of the selection failed, and while the page
+// cannot follow the server's changes. No action is taken on facts the
+// server may no longer hold, such as whether the passed build may still be
+// approved. While it reads the selection it shows again, its actions stay:
+// each request names what the server checks when it commits (the revision,
+// the build's start, the queue as listed now), and landing the change
+// waits for the read.
 export function StudioPage(props: StudioPageProps) {
   const { send, selection, changes, team, version, onChanged, onSelect, guideChoice, workerChoices } = props;
   // loaded is the last subject read, with the key of the selection it was
@@ -102,7 +107,9 @@ export function StudioPage(props: StudioPageProps) {
   // reading is true while a read of the selection runs: the Studio keeps
   // showing what it read before, and landing the change waits for the read.
   const [reading, setReading] = useState(false);
-  const [notice, setNotice] = useState<string | undefined>(undefined);
+  // notice says why the user's arrangement of a diagram was not saved, for
+  // the key of the subject it was arranged on.
+  const [notice, setNotice] = useState<{ readonly key: string; readonly message: string } | null>(null);
   const reads = useRef<AbortController | null>(null);
   const key = selectionKey(selection);
   // Kept in refs so that a read started for one version does not start
@@ -137,12 +144,18 @@ export function StudioPage(props: StudioPageProps) {
     void read();
   }, [read, version]);
   useEffect(() => () => reads.current?.abort(), []);
+  // latest holds the reader and the key of the latest selection, for
+  // requests that settle after the user chose another selection.
+  const latest = useRef({ read, key });
+  useEffect(() => {
+    latest.current = { read, key };
+  }, [read, key]);
   // readRun reads the review of a verification run the user chose. It stays
   // the same function while the transport does, so the sheet reads a run's
   // review once per choice.
   const readRun = useCallback(
-    async (runId: string): Promise<VerificationReviewResult> => {
-      const outcome = await send("review_verification", { run_id: runId });
+    async (runId: string, signal: AbortSignal): Promise<VerificationReviewResult> => {
+      const outcome = await send("review_verification", { run_id: runId }, signal);
       if (!outcome.ok) {
         throw new Error(outcome.message);
       }
@@ -188,24 +201,51 @@ export function StudioPage(props: StudioPageProps) {
     workspace: shown.workspace === null || changes === null ? shown.workspace : { ...shown.workspace, changes },
   };
   const changeId = subject.change?.change_id;
-  const stale = failure !== undefined || !props.following;
+  const shownKey = loaded.key;
+  const stale =
+    !props.following ||
+    shownKey !== key ||
+    (failed !== null && (failed.key === key || failed.key === shownKey));
 
-
-  // run sends one request, rejects with the server's message when it is
-  // refused, and reads everything again when it is taken.
-  const run = async <K extends OperationName>(op: K, request: Operations[K]["request"]): Promise<Operations[K]["result"]> => {
+  // send sends one request and rejects with the server's message when it
+  // is refused.
+  const sendOrThrow = async <K extends OperationName>(
+    op: K,
+    request: Operations[K]["request"]
+  ): Promise<Operations[K]["result"]> => {
     const outcome = await send(op, request);
     if (!outcome.ok) {
       throw new Error(outcome.message);
     }
-    onChanged();
-    void read();
     return outcome.result;
   };
-  // message sends a message to an agent, and tells the page it was sent.
+  // taken tells the page the server took a request, and reads the latest
+  // selection again: the one on screen when the request settles, which
+  // the user may have changed meanwhile.
+  const taken = () => {
+    onChanged();
+    void latest.current.read();
+  };
+  // run sends one request and, once it is taken, reads everything again.
+  const run = async <K extends OperationName>(op: K, request: Operations[K]["request"]): Promise<Operations[K]["result"]> => {
+    const result = await sendOrThrow(op, request);
+    taken();
+    return result;
+  };
+  // message sends a message to an agent and tells the page it was sent
+  // before the page reads again, so that the page waits for its reply
+  // from the read that follows.
   const message = async (request: SendTeamMessageRequest, asksForChange: boolean) => {
-    const sent = await run("send_team_message", request);
+    const sent = await sendOrThrow("send_team_message", request);
     props.onMessageSent?.(sent, request, asksForChange);
+    taken();
+  };
+  // returnTo shows a change again after its proposal was settled, unless
+  // the user chose another selection meanwhile.
+  const returnTo = (id: string) => {
+    if (latest.current.key === shownKey) {
+      onSelect({ changeId: id });
+    }
   };
   // need returns the request a handler needs, or rejects saying why the
   // Studio cannot send it.
@@ -265,18 +305,21 @@ export function StudioPage(props: StudioPageProps) {
       await run("merge_change", mergeRequest(need(changeId, "There is no change to merge."), payload));
     },
     onAdoptRevision: async (revision) => {
+      const id = need(changeId, "There is no change to adopt it for.");
       await run("confirm_intent", need(adoptRequest(subject, revision), "That revision is no longer proposed."));
-      onSelect({ changeId: need(changeId, "There is no change to adopt it for.") });
+      returnTo(id);
     },
     onDeclineRevision: async (revision) => {
       const id = need(changeId, "There is no change to decline it for.");
       await run("decline_revision", declineRequest(id, revision));
-      onSelect({ changeId: id });
+      returnTo(id);
     },
     onAnswerDecision: async (decision, answer) => {
       const studio = await run("answer_decision", need(answerRequest(subject, decision, answer), "There is no change to answer on."));
       // The answer's own snapshot is shown until the next read arrives.
-      setLoaded((last) => (last !== null && last.key === key ? { key, subject: { ...last.subject, studio } } : last));
+      setLoaded((last) =>
+        last !== null && last.key === shownKey ? { key: shownKey, subject: { ...last.subject, studio } } : last
+      );
     },
     onGesture: async (gesture) => {
       await message(gestureMessage(subject, gesture), false);
@@ -284,7 +327,13 @@ export function StudioPage(props: StudioPageProps) {
     onSaveLayout: (viewKey, viewLayoutJson) => {
       void (async () => {
         const outcome = await send("save_diagram_layout", layoutRequest(subject, viewKey, viewLayoutJson));
-        setNotice(outcome.ok ? undefined : "Your arrangement of the diagram was not saved: " + outcome.message);
+        setNotice((last) =>
+          outcome.ok
+            ? last !== null && last.key === shownKey
+              ? null
+              : last
+            : { key: shownKey, message: "Your arrangement of the diagram was not saved: " + outcome.message }
+        );
       })();
     },
     onWriteBaselineLayout: async () => {
@@ -301,14 +350,19 @@ export function StudioPage(props: StudioPageProps) {
             Opening {selection.changeId === null ? "the design in the repository" : "the change"}…
           </p>
         )}
-        {failure === undefined && !props.following && (
+        {failure === undefined && shownKey === key && failed !== null && failed.key === shownKey && (
           <p className="studio-page-status" role="status">
-            The Studio offers its actions again once the page reconnects to the Highbay server.
+            The Studio shows what it read before, without its actions, until it reads the design again.
           </p>
         )}
-        {notice !== undefined && (
+        {failure === undefined && !props.following && (
+          <p className="studio-page-status" role="status">
+            The Studio offers its actions again once the page follows the Highbay server again.
+          </p>
+        )}
+        {notice !== null && notice.key === shownKey && (
           <p className="studio-change-error studio-page-notice" role="alert">
-            {notice}
+            {notice.message}
           </p>
         )}
       </div>

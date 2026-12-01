@@ -43,7 +43,15 @@ export function TeamPanel({
           ))}
         </ul>
       )}
-      {!terminalsOnly && <ChecksDrawer subject={subject} onDismissFinding={onDismissFinding} />}
+      {!terminalsOnly && (
+        // Keyed by the change, so that what was being written about one
+        // change's review notes is not shown on another's.
+        <ChecksDrawer
+          key={subject.change?.change_id ?? "repository_head"}
+          subject={subject}
+          onDismissFinding={onDismissFinding}
+        />
+      )}
     </div>
   );
 }

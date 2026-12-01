@@ -37,7 +37,6 @@ const PAGE_OPERATIONS = [
   "highbay#wait_for_changes",
   "highbay#get_change",
   "highbay#get_story_refresh",
-  "highbay#open_views",
   "highbay#set_build_queue",
   "highbay#set_build_paused",
   "highbay#start_build",
@@ -54,12 +53,9 @@ const PAGE_OPERATIONS = [
   "highbay#dismiss_team_notice",
   "highbay#confirm_intent",
   "highbay#decline_revision",
-  "highbay#approve_merge",
   "highbay#merge_change",
   "highbay#approve_and_merge",
-  "highbay#preview_architecture",
   "highbay#list_verifications",
-  "highbay#get_verification",
   "highbay#review_verification",
   "highbay#list_traces",
   "highbay#get_live_target",
@@ -868,7 +864,7 @@ ${stylesCss}
     <a id="highbay-skip-link" class="highbay-skip-link" href="#highbay-checkpoint-view">Skip to the current stage</a>
     <p id="highbay-checkpoint-status" class="highbay-visually-hidden" role="status" aria-live="polite">Opening Highbay...</p>
     <div id="highbay-checkpoint-notices"></div>
-    <main id="highbay-checkpoint-view" data-stage="starting" aria-label="Workspace stage" tabindex="-1"></main>
+    <div id="highbay-checkpoint-view" data-stage="starting" tabindex="-1"></div>
     <section id="highbay-terminal-region" aria-label="Role terminal" hidden></section>
   </div>
   <script>${scriptText}</script>

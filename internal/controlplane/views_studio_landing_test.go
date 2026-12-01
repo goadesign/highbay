@@ -449,7 +449,18 @@ await until(
   () => evidence().includes(input.passedBinariesDir) && evidence().includes("The evaluator suite at") && !page.$(".studio-evidence .studio-evidence-notice"),
   "the passed evaluator run showed a written-tests notice or the wrong tests"
 );
+// A review of the chosen run that cannot be read says why, with Retry.
+await control(origin, "reply", {
+  key: "GET /verifications/" + input.earlierWrittenRunID + "/review",
+  status: 503,
+  body: unavailable("run-review-503", "The run's review is temporarily unreadable."),
+});
 runButton(input.earlierWrittenRunID).click();
+await until(
+  () => page.text(".studio-evidence-read-failure").includes("The run's review is temporarily unreadable."),
+  "a review of the chosen run that could not be read was not said"
+);
+page.$(".studio-evidence-read-failure button").click();
 await until(
   () =>
     page.$(".studio-evidence .studio-evidence-notice") &&
@@ -458,8 +469,8 @@ await until(
   "an earlier written-tests run did not show its notice, tests commit and frozen coverage: " + evidence()
 );
 expect(
-  page.sent("GET", "/verifications/" + input.earlierWrittenRunID + "/review").length === 1,
-  "the chosen run's review was not read exactly once"
+  page.sent("GET", "/verifications/" + input.earlierWrittenRunID + "/review").length === 2,
+  "the chosen run's review was not read once, then once more on Retry"
 );
 runButton(input.failedRunID).click();
 await until(() => page.$(".studio-evidence-refresh"), "the evidence did not offer Check again for a blocked approval");

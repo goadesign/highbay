@@ -103,6 +103,11 @@ type (
 			ViewportWidth        int  `json:"viewport_width"`
 			MinTabHeight         int  `json:"min_tab_height"`
 			ArchitectTabSwitched bool `json:"architect_tab_switched"`
+			// MenuInFirstRow is whether the page's menu sits in the bar's
+			// first row, right of the project's name; MenuPopoverInside
+			// whether its popover opens inside the screen.
+			MenuInFirstRow    bool `json:"menu_in_first_row"`
+			MenuPopoverInside bool `json:"menu_popover_inside"`
 		} `json:"phone"`
 		Composer *struct {
 			AttachmentPillRendered bool `json:"attachment_pill_rendered"`
@@ -112,15 +117,18 @@ type (
 			RecalledOnFirstLine    bool `json:"recalled_on_first_line"`
 		} `json:"composer,omitempty"`
 		Terminal *struct {
-			Connected      bool   `json:"connected"`
-			RenderedOutput bool   `json:"rendered_output"`
-			FitsViewport   bool   `json:"fits_viewport"`
-			HasResizeSash  bool   `json:"has_resize_sash"`
-			HasInterrupt   bool   `json:"has_interrupt"`
-			HasRestart     bool   `json:"has_restart"`
-			HasStop        bool   `json:"has_stop"`
-			ToggledClosed  bool   `json:"toggled_closed"`
-			EscapedFocusID string `json:"escaped_focus_id"`
+			Connected      bool `json:"connected"`
+			RenderedOutput bool `json:"rendered_output"`
+			FitsViewport   bool `json:"fits_viewport"`
+			HasResizeSash  bool `json:"has_resize_sash"`
+			// NarrowHidesResize is whether the drawer's resize handle hides
+			// at 1000px, narrower than the drawer needs for it.
+			NarrowHidesResize bool   `json:"narrow_hides_resize"`
+			HasInterrupt      bool   `json:"has_interrupt"`
+			HasRestart        bool   `json:"has_restart"`
+			HasStop           bool   `json:"has_stop"`
+			ToggledClosed     bool   `json:"toggled_closed"`
+			EscapedFocusID    string `json:"escaped_focus_id"`
 		} `json:"terminal,omitempty"`
 	}
 
@@ -596,6 +604,8 @@ func checkOnboardingAndStudioInBrowser(t *testing.T) {
 
 	assert.LessOrEqual(t, facts.Studio.Phone.DocumentScrollWidth, facts.Studio.Phone.ViewportWidth)
 	assert.GreaterOrEqual(t, facts.Studio.Phone.MinTabHeight, 44, "mobile surface tabs must have >= 44px touch targets")
+	assert.True(t, facts.Studio.Phone.MenuInFirstRow, "the page's menu left the bar's first row on a phone")
+	assert.True(t, facts.Studio.Phone.MenuPopoverInside, "the page's menu opened outside the screen on a phone")
 	assert.True(t, facts.Studio.Phone.ArchitectTabSwitched, "switching to the Team surface must reveal the conversation")
 
 	if assert.NotNil(t, facts.Studio.Composer) {
@@ -614,6 +624,7 @@ func checkOnboardingAndStudioInBrowser(t *testing.T) {
 		assert.True(t, facts.Studio.Terminal.RenderedOutput, "xterm.js did not render PTY output")
 		assert.True(t, facts.Studio.Terminal.FitsViewport, "docked terminal overflowed viewport")
 		assert.True(t, facts.Studio.Terminal.HasResizeSash, "missing terminal resize separator")
+		assert.True(t, facts.Studio.Terminal.NarrowHidesResize, "the terminal drawer kept its resize handle at 1000px")
 		assert.False(t, facts.Studio.Terminal.HasInterrupt, "terminal toolbar must not render Interrupt (Ctrl+C)")
 		assert.False(t, facts.Studio.Terminal.HasRestart, "terminal toolbar must not render Restart")
 		assert.False(t, facts.Studio.Terminal.HasStop, "terminal toolbar must not render Stop")
