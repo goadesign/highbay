@@ -10,7 +10,8 @@ import React, { useId, useMemo } from "react";
 import type { StudioDesignDocRefItem, StudioSnapshotResult } from "../types";
 import { Badge } from "../components/shadcn";
 import { renderMessageMarkdown } from "../components/conversation";
-import { MARK_TONES, MARK_WORDS, markOf } from "./change-marks";
+import { MARK_TONES, MARK_WORDS, markOf, removedItems } from "./change-marks";
+import { RemovedLine } from "./removed-line";
 import { type DocEntry, type StudioPlace, REF_KIND_LABELS, defaultDoc, docEntries, docParts, resolveRef } from "./doc-refs";
 
 // GROUP_TITLES names the parts of the picker, in order.
@@ -88,6 +89,7 @@ export function DesignDocView({ studio, path, onChoosePath, onGo }: DesignDocVie
           </Badge>
         )}
       </div>
+      <RemovedLine items={removedItems(studio, ["doc"])} />
       {markdown !== undefined ? (
         <article className="studio-doc-page" data-doc-path={open}>
           {renderMessageMarkdown(markdown, {

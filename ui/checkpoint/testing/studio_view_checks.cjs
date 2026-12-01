@@ -992,6 +992,18 @@ async function stageChecks(tab, page, fixtureText) {
   );
   await clickIf(".studio-revision-banner .studio-pending-go");
   facts.pending.adopted_after = await evaluate(tab, "window.studioProto.actions.filter((action) => action.startsWith('adopt:')).length");
+  // Asked again, the confirmation goes away by itself once the proposal
+  // shows the change.
+  await fresh(proposing);
+  await stepChange("reword", "Page the incident commander");
+  await click(".studio-revision-adopt");
+  const proposingRevised = structuredClone(proposing);
+  proposingRevised.studio.flows[0].steps[0].summary = "Page the incident commander";
+  await mountAgain(proposingRevised);
+  facts.pending.adopt_after_revision = await evaluate(
+    tab,
+    "(document.querySelector('.studio-revision-banner .studio-pending-confirm') || { textContent: '' }).textContent"
+  );
   await collect();
 
   // On a small window, Workstreams opened from the Team surface is shown.

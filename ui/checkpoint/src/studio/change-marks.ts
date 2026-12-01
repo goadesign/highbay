@@ -29,7 +29,7 @@ export interface ChangeLine {
 }
 
 // KIND_WORDS names each kind of item in plain words.
-const KIND_WORDS: Readonly<Record<ChangeKind, string>> = {
+export const KIND_WORDS: Readonly<Record<ChangeKind, string>> = {
   person: "Person",
   software_system: "System",
   container: "Container",
@@ -124,9 +124,27 @@ export function markOf(
 }
 
 // diagramMarks returns the marks of the elements and relationships of the
-// system's diagram, by key, as the model viewer takes them.
+// system's diagram, by key, as the model viewer takes them. A removed item
+// is not drawn, so it has no mark; leaving it out also keeps its key from
+// marking a drawn item of the same key.
 export function diagramMarks(studio: StudioSnapshotResult): Record<string, DiffMark> {
-  return Object.fromEntries(studio.changes.filter((item) => DIAGRAM_KINDS.has(item.kind)).map((item) => [item.key, item.change]));
+  return Object.fromEntries(
+    studio.changes.filter((item) => DIAGRAM_KINDS.has(item.kind) && item.change !== "removed").map((item) => [item.key, item.change])
+  );
+}
+
+// diagramMarkOf returns what the subject does to an element or relationship
+// of the diagram still drawn, by its key, if anything.
+export function diagramMarkOf(studio: StudioSnapshotResult, key: string): StudioChangeItem["change"] | undefined {
+  return studio.changes.find((item) => DIAGRAM_KINDS.has(item.kind) && item.key === key && item.change !== "removed")?.change;
+}
+
+// removedItems returns what the subject removes of the given kinds: those
+// inside the flow or service parentKey names, or, without parentKey, those
+// that belong to none. A removed item is not in the design on screen, so a
+// view lists it rather than marking it.
+export function removedItems(studio: StudioSnapshotResult, kinds: readonly ChangeKind[], parentKey?: string): StudioChangeItem[] {
+  return studio.changes.filter((item) => item.change === "removed" && kinds.includes(item.kind) && item.parent_key === parentKey);
 }
 
 // FLOW_KINDS are the kinds the Flows view draws: a change to one of them
@@ -160,20 +178,29 @@ export const MARK_TONES: Readonly<Record<StudioChangeItem["change"], "success" |
   removed: "destructive",
 };
 
-// parentTitle returns the title of the flow or service an item belongs to,
-// or undefined when the design on screen does not have it.
+// parentTitle returns the title of the flow, service or container an item
+// belongs to: from the design on screen, or, when the change removed that
+// parent too, from the change that removed it. It is undefined when neither
+// names it.
 function parentTitle(studio: StudioSnapshotResult, kind: ChangeKind, parentKey: string): string | undefined {
+  const removed = (parentKind: ChangeKind) =>
+    studio.changes.find((item) => item.kind === parentKind && item.key === parentKey && item.change === "removed")?.title;
   switch (kind) {
     case "step":
     case "branch":
     case "example":
     case "decision":
-      return studio.flows.find((flow) => flow.key === parentKey)?.title;
+      return studio.flows.find((flow) => flow.key === parentKey)?.title ?? removed("flow");
     case "method":
     case "agent":
     case "tool":
     case "client":
-      return studio.service_contracts.find((contract) => contract.service_key === parentKey)?.title;
+      return studio.service_contracts.find((contract) => contract.service_key === parentKey)?.title ?? removed("service");
+    case "component":
+      return (
+        studio.service_contracts.find((contract) => (contract.container_key ?? contract.service_key) === parentKey)?.title ??
+        removed("container")
+      );
     default:
       return undefined;
   }

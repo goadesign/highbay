@@ -4,7 +4,7 @@
 // far the build of the change is, that the newest draft does not evaluate
 // and the views show the previous design, and what the evaluation reported.
 
-import React, { useId, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import type { StudioDesignDiagnosticItem } from "../types";
 import { Alert, Button } from "../components/shadcn";
 import { type BuildHandlers, BuildSetupNotice, BuildStartNotice, RestartBuild } from "./build-notices";
@@ -126,14 +126,28 @@ function RevisionBanner({
   const waitId = useId();
   const change = subject.change;
   const proposal = change?.proposed_revision;
+  const reviewing = proposal !== undefined && subject.studio.request_revision === proposal.request_revision;
+  // Questions of the earlier card format are not answered in the Studio, so
+  // a proposal that has them cannot be adopted here.
+  const questions = proposal?.ambiguities?.length ?? 0;
+  const agreeable = subject.studio.agreement?.state === "ready" && questions === 0;
+  // confirmShown is true while the confirmation still asks the right thing:
+  // the proposal on screen can be adopted, nothing is being sent, a change
+  // is still pending, and the page still offers to adopt. Otherwise it is
+  // dropped, and the keyboard it held goes back to Adopt it.
+  const confirmShown =
+    confirming && reviewing && agreeable && sending === undefined && pending.length > 0 && handlers.onAdopt !== undefined;
+  useEffect(() => {
+    if (confirming && !confirmShown) {
+      setConfirming(false);
+      if (document.activeElement === null || document.activeElement === document.body) {
+        adoptButton.current?.focus();
+      }
+    }
+  }, [confirming, confirmShown]);
   if (change === null || proposal === undefined) {
     return null;
   }
-  const reviewing = subject.studio.request_revision === proposal.request_revision;
-  // Questions of the earlier card format are not answered in the Studio, so
-  // a proposal that has them cannot be adopted here.
-  const questions = proposal.ambiguities?.length ?? 0;
-  const agreeable = subject.studio.agreement?.state === "ready" && questions === 0;
   // Why the proposal cannot be adopted yet: its questions of the earlier
   // card format, or the first thing the server says stands in the way.
   const waitingFor =
@@ -171,7 +185,7 @@ function RevisionBanner({
           Before adopting it: {waitingFor}
         </p>
       )}
-      {confirming && reviewing && agreeable && sending === undefined && pending.length > 0 && (
+      {confirmShown && (
         <PendingConfirm
           pending={pending}
           consequence="Adopting now agrees to the revision as it is; the change comes in a later revision."

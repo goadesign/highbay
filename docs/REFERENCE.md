@@ -3729,10 +3729,19 @@ added, <n> removed`, or `· nothing changed`), and the opened overview's
 `What it changes` says `Compared with commit <short sha>.` (or `the revision
 agreed before it`) and lists each item of `changes` as `<Added|Changed|
 Removed> <kind>: <title>`, with `(in <flow or service>)` for an item inside
-one. The views mark the same items: a flow's title and its steps in
-**Flows**, the elements and relationships of **System (C4)** (a previewed
-option shows its own changes instead), and the service, methods, agents,
-agent tools and clients of a contract sheet.
+one. The views mark the same items `Added` or `Changed`: a flow's title,
+its steps and its Decisions in **Flows**, the elements and relationships of
+**System (C4)** (a previewed option shows its own changes instead), each
+service of **Services as a list**, the service, methods, agents, agent
+tools, clients, event streams and job pools of a contract sheet, and the
+documents of **Design Doc** (in the picker, `<title> · Changed`, and beside
+the open document's path). An item with `change: removed` is not in the
+design on screen: each view lists the removed items of its part on a line
+led by `Removed` (`<kind>: <title>`), and the diagram draws no mark for
+them. When the subject changes nothing **Flows** draws (no area, flow,
+step, branch or Decision), **Flows** says `This change leaves the flows as
+they were…` and offers **Show what changed on the diagram**, which selects
+the first changed element of the diagram and opens its sheet.
 
 ### Proposed revisions
 

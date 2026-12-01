@@ -2,8 +2,9 @@
    views and a rail for the team. It uses the page's design tokens
    (styles.css) and adds no color of its own.
 
-   Amber (the warning tokens) is kept for what awaits the user of the Studio:
-   a decision to make. Nothing else is drawn in it. */
+   Amber (the warning tokens) is kept for what awaits the user of the Studio
+   (a decision or review note to settle, a confirmation to give) and for
+   what a change changed; green and red mark what it added and removed. */
 
 .studio {
   --studio-bar-height: 48px;
@@ -1287,6 +1288,22 @@
 .studio-system-problem {
   margin: 0;
   color: var(--destructive);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+/* The diagram's zoom buttons are touch targets like the page's other
+   buttons on coarse or narrow screens. */
+@media (pointer: coarse), (max-width: 767px) {
+  .studio-system-viewer .mdl-zoom button {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}
+
+/* A line naming what the change removed from a part of the design. */
+.studio-removed {
+  margin: 0.25rem 0 0.5rem;
   font-size: 0.875rem;
   overflow-wrap: anywhere;
 }

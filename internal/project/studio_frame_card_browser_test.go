@@ -83,6 +83,17 @@ type studioFrameCard struct {
 			ShownKey   string   `json:"shown_key"`
 		} `json:"expected"`
 	} `json:"day2"`
+	// Marks is what each view draws for a change to the flow, a step and a
+	// service's contract, some removed.
+	Marks struct {
+		FlowMark     string `json:"flow_mark"`
+		StepMarks    int    `json:"step_marks"`
+		FlowRemoved  string `json:"flow_removed"`
+		Untouched    int    `json:"untouched"`
+		OutlineMark  string `json:"outline_mark"`
+		MethodMark   string `json:"method_mark"`
+		SheetRemoved string `json:"sheet_removed"`
+	} `json:"marks"`
 	// Errors lists what failed on the page meanwhile.
 	Errors []string `json:"errors"`
 }
@@ -141,4 +152,14 @@ func checkStudioFrameCard(t *testing.T, c studioFrameCard) {
 	assert.Equal(t, c.Day2.Expected.ShownKey, c.Day2.ShownKey, "what Show what changed on the diagram selects")
 	assert.Positive(t, c.Day2.DiagramMarks, "marks the diagram draws")
 	assert.NotContains(t, c.Day2.FirstSummary, "·", "a change compared with nothing counts changes")
+
+	// Each view marks what the change changes there, and lists what it
+	// removed, which is no longer drawn.
+	assert.Equal(t, "Changed", c.Marks.FlowMark, "the flow's mark")
+	assert.Equal(t, 1, c.Marks.StepMarks, "steps marked")
+	assert.Contains(t, c.Marks.FlowRemoved, "Step: Old step", "what the change removed from the flow")
+	assert.Zero(t, c.Marks.Untouched, "Flows says a change to the flow leaves the flows as they were")
+	assert.Equal(t, "Changed", c.Marks.OutlineMark, "the service's mark in Services as a list")
+	assert.Equal(t, "Changed", c.Marks.MethodMark, "the method's mark on the sheet")
+	assert.Contains(t, c.Marks.SheetRemoved, "Method: old_method", "what the change removed from the service")
 }

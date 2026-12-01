@@ -5,6 +5,8 @@
 import React from "react";
 import type { StudioServiceContractItem, StudioSnapshotResult } from "../types";
 import { Badge } from "../components/shadcn";
+import { MARK_TONES, MARK_WORDS, diagramMarkOf, markOf, removedItems } from "./change-marks";
+import { RemovedLine } from "./removed-line";
 
 // TRANSPORT_LABELS names the ways a service is reached.
 const TRANSPORT_LABELS: Readonly<Record<string, string>> = {
@@ -41,11 +43,19 @@ export function SystemOutline({ studio, onOpen }: SystemOutlineProps) {
     );
   }
   return (
-    <ul className="studio-services">
-      {studio.service_contracts.map((contract) => (
-        <ServiceOutline key={contract.service_key} contract={contract} onOpen={onOpen} />
-      ))}
-    </ul>
+    <>
+      <ul className="studio-services">
+        {studio.service_contracts.map((contract) => (
+          <ServiceOutline
+            key={contract.service_key}
+            contract={contract}
+            mark={markOf(studio, "service", contract.service_key) ?? diagramMarkOf(studio, contract.container_key ?? contract.service_key)}
+            onOpen={onOpen}
+          />
+        ))}
+      </ul>
+      <RemovedLine items={removedItems(studio, ["service", "container", "person", "software_system"])} />
+    </>
   );
 }
 
@@ -54,9 +64,12 @@ export function SystemOutline({ studio, onOpen }: SystemOutlineProps) {
 // that opens the service's contract.
 function ServiceOutline({
   contract,
+  mark,
   onOpen,
 }: {
   contract: StudioServiceContractItem;
+  // mark is what the change on screen does to the service, if anything.
+  mark: ReturnType<typeof markOf>;
   onOpen?: (key: string, opener: HTMLElement) => void;
 }) {
   const facts: string[] = [];
@@ -90,6 +103,11 @@ function ServiceOutline({
           </Badge>
         ))}
         {contract.doc_file === undefined && <Badge variant="outline">Specification pending</Badge>}
+        {mark !== undefined && (
+          <Badge variant={MARK_TONES[mark]} data-mark="change" title="What this change does to the service.">
+            {MARK_WORDS[mark]}
+          </Badge>
+        )}
       </div>
       {contract.description !== undefined && <p className="studio-service-description">{contract.description}</p>}
       {contract.owned_state.length > 0 && (

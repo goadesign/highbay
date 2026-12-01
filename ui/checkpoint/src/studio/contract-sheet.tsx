@@ -11,7 +11,8 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { StudioClientPackageItem, StudioMethodSummaryItem, StudioServiceContractItem, StudioSnapshotResult } from "../types";
 import { Badge, Button } from "../components/shadcn";
-import { type ChangeKind, MARK_TONES, MARK_WORDS, markOf } from "./change-marks";
+import { type ChangeKind, MARK_TONES, MARK_WORDS, diagramMarkOf, markOf, removedItems } from "./change-marks";
+import { RemovedLine } from "./removed-line";
 import { type StudioPlace, docOfSymbol } from "./doc-refs";
 import { type StudioGesture, askAboutDiagram } from "./gestures";
 import { type ModelElement, type ModelRelationship, carries, containerOf, indexModel } from "./system-model";
@@ -108,7 +109,7 @@ export function ContractSheet({ studio, selectedKey, takeKeyboard, onClose, onGo
       </div>
       {contract !== undefined && <ServiceContract contract={contract} studio={studio} onGo={onGo} />}
       {relationship !== undefined && <Relationship relationship={relationship} studio={studio} />}
-      {element !== undefined && <Element element={element} />}
+      {element !== undefined && <Element element={element} studio={studio} />}
       {contract !== undefined && (
         <AskAboutIt
           key={"container:" + target}
@@ -281,12 +282,14 @@ function ServiceContract({
         <Part title="Events">
           {contract.publishes.map((event) => (
             <li key={"p" + event.stream_key + event.topic}>
-              Publishes <code>{event.topic}</code> on <code>{event.stream_key}</code>
+              Publishes <code>{event.topic}</code> on <code>{event.stream_key}</code>{" "}
+              <ChangeMark mark={markOf(studio, "stream", event.stream_key)} what="event stream" />
             </li>
           ))}
           {contract.subscribes.map((event) => (
             <li key={"s" + event.stream_key + event.topic}>
-              Consumes <code>{event.topic}</code> from <code>{event.stream_key}</code>
+              Consumes <code>{event.topic}</code> from <code>{event.stream_key}</code>{" "}
+              <ChangeMark mark={markOf(studio, "stream", event.stream_key)} what="event stream" />
             </li>
           ))}
         </Part>
@@ -295,12 +298,14 @@ function ServiceContract({
         <Part title="Jobs">
           {contract.dispatches.map((job) => (
             <li key={"d" + job.pool_key + job.job_type}>
-              Hands over <code>{job.job_type}</code> to <code>{job.pool_key}</code>
+              Hands over <code>{job.job_type}</code> to <code>{job.pool_key}</code>{" "}
+              <ChangeMark mark={markOf(studio, "pool", job.pool_key)} what="job pool" />
             </li>
           ))}
           {contract.processes.map((job) => (
             <li key={"r" + job.pool_key + job.job_type}>
-              Runs <code>{job.job_type}</code> from <code>{job.pool_key}</code>
+              Runs <code>{job.job_type}</code> from <code>{job.pool_key}</code>{" "}
+              <ChangeMark mark={markOf(studio, "pool", job.pool_key)} what="job pool" />
             </li>
           ))}
         </Part>
@@ -316,6 +321,7 @@ function ServiceContract({
           ))}
         </Part>
       )}
+      <RemovedLine items={removedItems(studio, ["method", "agent", "tool", "client"], contract.service_key)} />
     </>
   );
 }
@@ -329,6 +335,7 @@ function Relationship({ relationship, studio }: { relationship: ModelRelationshi
   const clients = (caller?.clients ?? []).filter((client) => carries(relationship, client));
   return (
     <>
+      <ChangeMark mark={diagramMarkOf(studio, relationship.key)} what="relationship" />
       {relationship.description !== "" && <p className="studio-contract-text">{relationship.description}</p>}
       {relationship.technology !== undefined && <Fact name="Carried by" values={[relationship.technology]} />}
       {clients.length > 0 && (
@@ -346,8 +353,9 @@ function Relationship({ relationship, studio }: { relationship: ModelRelationshi
   );
 }
 
-// Element renders what the model says of an element that has no contract.
-function Element({ element }: { element: ModelElement }) {
+// Element renders what the model says of an element that has no contract,
+// and what the change on screen does to it.
+function Element({ element, studio }: { element: ModelElement; studio: StudioSnapshotResult }) {
   const kinds: Readonly<Record<ModelElement["kind"], string>> = {
     person: "Person",
     system: element.external ? "Outside system" : "Software system",
@@ -359,6 +367,7 @@ function Element({ element }: { element: ModelElement }) {
   };
   return (
     <>
+      <ChangeMark mark={diagramMarkOf(studio, element.key)} what={kinds[element.kind].toLowerCase()} />
       <Fact name="Kind" values={[element.technology === undefined ? kinds[element.kind] : kinds[element.kind] + " · " + element.technology]} />
       {element.description !== undefined && <p className="studio-contract-text">{element.description}</p>}
     </>

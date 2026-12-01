@@ -32,7 +32,8 @@ import type {
 } from "../types";
 import { Badge, Button } from "../components/shadcn";
 import { type CardBox, type FlowLayout, GUTTER, edgePath, layoutFlow } from "../layout/flows-layout";
-import { MARK_TONES, MARK_WORDS, firstDiagramChange, flowsUntouched, markOf } from "./change-marks";
+import { MARK_TONES, MARK_WORDS, firstDiagramChange, flowsUntouched, markOf, removedItems } from "./change-marks";
+import { RemovedLine } from "./removed-line";
 import type { StudioPlace } from "./doc-refs";
 import { ReviewNoteDismissal } from "./checks-drawer";
 import { DecisionPanel } from "./decision-panel";
@@ -180,6 +181,7 @@ export function FlowsView({
           )}
         </p>
       )}
+      <RemovedLine items={removedItems(studio, ["flow", "area"])} />
       {notes.length > 0 && (
         <section className="studio-review-notes" aria-label="Review notes that need your decision">
           {notes.map((note) => (
@@ -370,6 +372,7 @@ function Flow({
         )}
       </h3>
       {flow.description !== undefined && <p className="studio-flow-description">{flow.description}</p>}
+      <RemovedLine items={removedItems(studio, ["step", "branch", "decision", "example"], flow.key)} />
       {flow.decisions.length > 0 && (
         <div className="studio-flow-decisions">
           {flow.decisions.map((decision) => (

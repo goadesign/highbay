@@ -27,6 +27,11 @@ const { navigate, evaluate, setViewport } = require("./browser_harness.cjs");
 //     lists, the mark on the flow's title, and, with a service of the
 //     diagram reported changed too, how many marks the diagram draws; and
 //     the ready-to-agree fixture, compared with nothing, for its summary;
+//   - marks: the same day-2 change with changes to its flow, a step and the
+//     Incident Intake service, some removed: the marks on the flow's title
+//     and steps, the line of what it removed from the flow, whether Flows
+//     says the flows were left as they were, and the marks of Services as a
+//     list and of the service's sheet with its line of removed items;
 //   - errors: what failed on the page meanwhile.
 async function cardChecks(tab, page, fixtureText) {
   const settle = () => evaluate(tab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
@@ -40,7 +45,7 @@ async function cardChecks(tab, page, fixtureText) {
   const count = (selector) => evaluate(tab, "document.querySelectorAll(" + JSON.stringify(selector) + ").length");
   const isOpen = () => evaluate(tab, "document.querySelector('.studio-change-overview').open");
   const fixture = (name) => JSON.parse(fixtureText(name));
-  const facts = { ready: {}, asked: {}, agreed: {}, proposal: {}, day2: {}, errors: [] };
+  const facts = { ready: {}, asked: {}, agreed: {}, proposal: {}, day2: {}, marks: {}, errors: [] };
   const collect = async () => facts.errors.push(...(await evaluate(tab, "window.studioProto.errors.slice()")));
   await setViewport(tab, 1440, 900, false);
 
@@ -199,6 +204,42 @@ async function cardChecks(tab, page, fixtureText) {
   };
   await fresh(ready);
   facts.day2.first_summary = await text(".studio-change-overview summary");
+  await collect();
+
+  // A change that touches the flow, its steps and a service's contract,
+  // and removes some of them: each view marks or lists what it changes.
+  const marked = fixture("8_verified_day2_diff");
+  const markedFlow = marked.studio.flows[0];
+  const intake = marked.studio.service_contracts.find((contract) => contract.service_key === "intake");
+  marked.studio.changes = [
+    { kind: "flow", key: markedFlow.key, change: "changed", title: markedFlow.title },
+    { kind: "step", key: markedFlow.steps[0].key, parent_key: markedFlow.key, change: "added", title: "First step" },
+    { kind: "step", key: "old_step", parent_key: markedFlow.key, change: "removed", title: "Old step" },
+    { kind: "service", key: "intake", change: "changed", title: intake.title },
+    { kind: "method", key: intake.methods[0].name, parent_key: "intake", change: "changed", title: intake.methods[0].name },
+    { kind: "method", key: "old_method", parent_key: "intake", change: "removed", title: "old_method" },
+  ];
+  await fresh(marked);
+  facts.marks.flow_mark = await text(".studio-flow-title [data-mark=\"change\"]");
+  facts.marks.step_marks = await count("li.studio-step [data-mark=\"change\"]");
+  facts.marks.flow_removed = await text(".studio-flow .studio-removed");
+  facts.marks.untouched = await count(".studio-flows-untouched");
+  await evaluate(tab, "document.getElementById('studio-tab-system').click()");
+  const listed = Date.now() + 5000;
+  while (Date.now() < listed && (await count(".studio-service[data-service-key=\"intake\"]")) === 0) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  await evaluate(tab, "(() => { const list = document.querySelector('.studio-system-list'); if (list) { list.open = true; } })()");
+  await settle();
+  facts.marks.outline_mark = await text(".studio-service[data-service-key=\"intake\"] [data-mark=\"change\"]");
+  await evaluate(tab, "document.querySelector('.studio-service[data-service-key=\"intake\"] .studio-service-open').click()");
+  const opened = Date.now() + 5000;
+  while (Date.now() < opened && (await count(".studio-contract-sheet")) === 0) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  await settle();
+  facts.marks.method_mark = await text(".studio-contract-sheet li[data-method=\"" + intake.methods[0].name + "\"] [data-mark=\"change\"]");
+  facts.marks.sheet_removed = await text(".studio-contract-sheet .studio-removed");
   await collect();
   return facts;
 }

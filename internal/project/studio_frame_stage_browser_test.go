@@ -144,6 +144,9 @@ type studioFrameStage struct {
 			Adopted int    `json:"adopted"`
 		} `json:"adopt"`
 		AdoptedAfter int `json:"adopted_after"`
+		// AdoptAfterRevision is the Adopt confirmation once the proposal
+		// shows the change ("" when it went away).
+		AdoptAfterRevision string `json:"adopt_after_revision"`
 	} `json:"pending"`
 	Live struct {
 		Banner       string   `json:"banner"`
@@ -299,6 +302,7 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	assert.Contains(t, pending.Adopt.Confirm, "Adopting now agrees to the revision as it is", "Adopt with a pending change")
 	assert.Zero(t, pending.Adopt.Adopted, "Adopt went ahead before the user confirmed")
 	assert.Equal(t, 1, pending.AdoptedAfter, "Adopt did not go ahead once confirmed")
+	assert.Empty(t, pending.AdoptAfterRevision, "the Adopt confirmation stays once the proposal shows the change")
 	// The Try Live drawer asks the Builder to start a target when none
 	// runs; with one running it lists its services and hands the page a
 	// stop, a prompt draft for one service and another model.
