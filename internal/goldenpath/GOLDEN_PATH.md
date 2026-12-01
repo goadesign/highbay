@@ -4,10 +4,10 @@ Rules for agents building services with Goa, Goa-AI, Model, Pulse and Clue. Rule
 
 ## 0. Loop
 
-1. The guide changes the design in its draft, refreshes it and proposes a revision for the user to adopt. The builder reads its assignment and calls `generate_code` in its working copy: Highbay writes the agreed `design/` and regenerates `gen/`; the builder edits neither directory. Ask the guide about design changes. Implement in the hand-written code, then build and test with `check_project`. While a build runs with a test writer (without stored verification settings), `eval/` belongs to the test writer, which reports to regenerate it or runs `highbay gen -dir eval` from a shell; outside such a build, the builder can regenerate `eval/` with `generate_code` and `target: "eval"`. The writer leaves Highbay's Story table unchanged, runs every Go command with `GOWORK=off` and does not commit: Highbay commits accepted tests. An operator can regenerate a local module with `highbay gen -dir <module root>` from a shell, using that module's own dependency versions. Generation runs as an ordinary process with the user's file and network access.
-2. Never edit `gen/`. A compiler error in `gen/` means the design or the application code is wrong.
+1. The guide changes the design in its draft, refreshes it and proposes a revision for the user to adopt. Builders never edit the design (`design/`, `services/<svc>/design/`, `diagram/`, `docs/design/`) or generated code; ask the guide about design changes. In a system whose services live under `services/<svc>/`, Highbay generates the agreed contracts, client packages and each service's `cmd/<svc>/main.go` into the build's base commit; a builder implements only the hand-written files under the `services/<service_key>/` its assignment names, and its `generate_code` call only refreshes the generated mocks of external clients. In a single-service project, the builder calls `generate_code` in its working copy: Highbay writes the agreed `design/` and regenerates `gen/`. Implement in the hand-written code, then build and test with `check_project`. While a build runs with a test writer (without stored verification settings), `eval/` belongs to the test writer, which reports to regenerate it or runs `highbay gen -dir eval` from a shell; outside such a build, a single-service builder can regenerate `eval/` with `generate_code` and `target: "eval"`. The writer leaves Highbay's Story table unchanged, runs every Go command with `GOWORK=off` and does not commit: Highbay commits accepted tests. An operator can regenerate a local module with `highbay gen -dir <module root>` from a shell, using that module's own dependency versions. Generation runs as an ordinary process with the user's file and network access.
+2. Never edit `gen/` or any `*_gen.go` file. A compiler error in generated code means the design or the application code is wrong.
 3. `goa example` writes scaffolding once and never updates it. Port design changes into existing implementations by hand.
-4. `highbay gen` refuses a design with gRPC transports, because it runs Goa's generator without protoc. Generate such a design with the `goa` command pinned to the module version, `go run goa.design/goa/v3/cmd/goa gen <module>/design`, never a separately installed `goa`.
+4. Generate with `highbay gen` or `generate_code`, never a separately installed `goa` or `protoc`. Both use the module's own Goa versions and, for gRPC designs, Highbay's pinned protobuf compiler and Go plugins, which `highbay up -protobuf -yes` installs. Never set `protoc:cmd`. In a system with `services/`, generation also writes the C4 client packages, each service's command and the import inventory that plain `goa gen` does not.
 5. After a signature change, regenerate, compile, and fix every caller the compiler reports. Then add behavior tests. Compiling proves types, not behavior.
 
 ## 1. Contract
@@ -28,11 +28,12 @@ Rules for agents building services with Goa, Goa-AI, Model, Pulse and Clue. Rule
 ## 2. Services
 
 - Name systems and services after their domain capability. Use the same words in the design, code and docs.
+- A system is one repository holding one or more services under `services/<svc>/`, each declaring its Goa contract in `services/<svc>/design/`. Group business rules into Areas inside a service, and add a service only when part of the system needs its own deployment, scaling or durable state. Work that crosses Areas inside one service stays in process; work that crosses services needs a declared gRPC, HTTP, MCP or Pulse contract.
 - Edge services take external HTTP/SSE/MCP traffic, authenticate, start traces, and route. Domain services expose internal gRPC and own logic and state.
 - Exactly one service owns each piece of durable state. Other services call its API and never read or write its tables, collections or keys.
 - The service struct implements the generated interface. Pass every dependency into its constructor as an interface.
-- Construct clients, connections and timeouts in `main` and pass them in. Runtime packages never take addresses or transport settings.
-- Call downstream services through their generated clients, behind the narrow interface the caller needs. Add a wrapper package only when it owns behavior or translation.
+- Construct clients, connections and timeouts in `main` and pass them in. Runtime packages never take addresses or transport settings. In a system with `services/`, Highbay generates `services/<svc>/cmd/<svc>/main.go`, which builds the clients the design selects and passes them to the service's `New(ctx, Dependencies)`; the builder implements `New`.
+- Call downstream services through their generated clients, behind the narrow interface the caller needs. Add a wrapper package only when it owns behavior or translation. In a system with `services/`, a service reaches another only through the client package Highbay generates from their C4 relationship, `services/<caller>/clients/<pkg>/`, which has its own request and result types and a generated `mocks/` package. Highbay's import check refuses an import of another service, of a design package, or of generated code outside the service's own contract.
 - Set a timeout on every outbound call. Pass `ctx` through every call.
 - When work spans more than one service or transaction, finish it on the server in a durable workflow. Never depend on a client to retry for correctness.
 
@@ -98,6 +99,7 @@ Rules for agents building services with Goa, Goa-AI, Model, Pulse and Clue. Rule
 - Define event payloads as typed types in the design. Decide up front which events must never be lost.
 - Choose each consumer's delivery guarantee explicitly. Work that must not be lost needs retained events and acknowledged consumption with redelivery; make those handlers idempotent and acknowledge after processing.
 - Pulse readers give each reader every event from its own position, without acknowledgement; sinks spread events across consumers; pools run jobs and move them off failed nodes. Never trim a stream by count if trimming could delete unfinished work.
+- In a system with `services/`, declare streams and pools with the Story Pulse language in `design/events.go` (`pulse.Stream` with `pulse.Event`, `pulse.Pool` with `pulse.Job`), and declare each producer and consumer on its C4 relationship with `Publishes`, `Subscribes`, `Dispatches` or `Processes`. Services use the stream and pool clients Highbay generates from those relationships; only generated wiring imports `goa.design/pulse`. A declared stream keeps every event unless it sets `pulse.MaxLen(n)`. The rules below apply to code that calls Pulse directly.
 - In `goa.design/pulse/streaming`, create streams with `streaming.NewStream` and publish events with `stream.Add`: use `stream.NewReader` (`WithReaderTopic` or `WithReaderTopicPattern`) for fan-out and `stream.NewSink` (acknowledging with `Sink.Ack`, tuning `WithSinkAckGracePeriod`, and reserving `WithSinkNoAck` for disposable telemetry) for competing consumer groups. `streaming.NewStream` trims at 1,000 events by default, and `WithStreamMaxLen` changes that count; both apply Redis `XADD MAXLEN` without checking pending `Sink` acknowledgments. For a stream whose unfinished work must not be trimmed, pass `WithUnboundedStream()` and remove settled events explicitly.
 - In `goa.design/pulse/pool`, join consistent-hash worker pools with `pool.AddNode` (`WithMaxQueuedJobs`, `WithWorkerTTL`, `WithAckGracePeriod`): edge or API producers also pass `pool.WithClientOnly()` and dispatch jobs via `node.DispatchJob(ctx, key, payload)`, while worker processes attach idempotent `pool.JobHandler` (`Start` / `Stop`) implementations via `node.AddWorker` (`node.Close` stops this node's workers and requeues their jobs; `node.Shutdown` stops workers across all nodes).
 - In `goa.design/pulse/rmap`, join replicated state maps with `rmap.Join(ctx, name, rdb, opts...)` (`Set`, `Inc`, `TestAndSet`, `Delete`, `Subscribe`) for small, read-heavy cluster state such as feature flags and Goa-AI's `middleware.NewAdaptiveRateLimiter`. Never use `rmap` as primary entity storage.
@@ -114,7 +116,7 @@ Rules for agents building services with Goa, Goa-AI, Model, Pulse and Clue. Rule
 ## 9. Tests
 
 - Unit tests cover pure logic: table-driven and deterministic, with no network or database.
-- Every method has a component test for its success path and each designed error, with generated mocks and asserted calls.
+- Every method has a component test for its success path and each designed error, with generated mocks and asserted calls. In a system with `services/`, use the mocks in each client package's `mocks/`.
 - Integration tests use the generated clients, create and clean up their own state, and run in any order.
 - Test conversions over every input variant, and assert the output, not just that no error occurred.
 - Test agents with the in-memory engine. Fake models through `model.Provider`.
@@ -125,6 +127,7 @@ Rules for agents building services with Goa, Goa-AI, Model, Pulse and Clue. Rule
 
 - Keep the C4 model in the design as code, with `goa.design/model/dsl` (`Person`, `SoftwareSystem`, `Container`, `Uses`, `Views`). `goa gen` renders it.
 - Each service and external dependency appears in the model with its real connections and technology. Update the model in the same change as the design.
+- In a system with `services/`, the model lives in `diagram/`, and `highbay gen` writes `diagram/design.json` from it. Pass each Goa service to exactly one `Container()`. A relationship that calls a service declares `Transport("grpc")`, `Transport("http")` or `Transport("mcp")` and `Calls(...)` naming the operations; Highbay generates the caller's client from it. A relationship to an external system gets an editable `client.go` instead. `Prop("clientPackage", "<name>")` names the client package.
 
 ## 11. Change and rollout
 
@@ -140,6 +143,7 @@ Rules for agents building services with Goa, Goa-AI, Model, Pulse and Clue. Rule
 - Let the model supply the authenticated caller, its scope or credentials.
 - Read the runtime's run, session, turn or call IDs from `context.Context`, or fall back silently to a default value.
 - Share durable state between services.
+- Import another service's packages; call it through its generated client.
 - Depend on client retries for correctness.
 - Hide failures: no discarded errors, no unrecorded error paths, no filtered telemetry.
 - Repeat auth checks inside an already authorized flow.
