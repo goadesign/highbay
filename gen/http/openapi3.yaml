@@ -6102,12 +6102,16 @@ paths:
                                 baseline_layout_dirty: false
                                 change_id: Consectetur illo.
                                 changes:
-                                    - change: changed
+                                    - after: uue
+                                      before: hp
+                                      change: changed
                                       key: "y"
                                       kind: decision
                                       parent_key: s
                                       title: 6tj
-                                    - change: changed
+                                    - after: uue
+                                      before: hp
+                                      change: changed
                                       key: "y"
                                       kind: decision
                                       parent_key: s
@@ -26421,22 +26425,30 @@ paths:
                                 baseline_layout_dirty: true
                                 change_id: Est saepe nulla vitae sit.
                                 changes:
-                                    - change: changed
+                                    - after: uue
+                                      before: hp
+                                      change: changed
                                       key: "y"
                                       kind: decision
                                       parent_key: s
                                       title: 6tj
-                                    - change: changed
+                                    - after: uue
+                                      before: hp
+                                      change: changed
                                       key: "y"
                                       kind: decision
                                       parent_key: s
                                       title: 6tj
-                                    - change: changed
+                                    - after: uue
+                                      before: hp
+                                      change: changed
                                       key: "y"
                                       kind: decision
                                       parent_key: s
                                       title: 6tj
-                                    - change: changed
+                                    - after: uue
+                                      before: hp
+                                      change: changed
                                       key: "y"
                                       kind: decision
                                       parent_key: s
@@ -47296,6 +47308,18 @@ components:
         StudioChangeItem:
             type: object
             properties:
+                after:
+                    type: string
+                    description: Concise plain-English summary or added Markdown excerpt from the target revision when change is changed or added.
+                    example: uue
+                    minLength: 1
+                    maxLength: 2000
+                before:
+                    type: string
+                    description: Concise plain-English summary or removed Markdown excerpt from the comparison baseline when change is changed or removed.
+                    example: hp
+                    minLength: 1
+                    maxLength: 2000
                 change:
                     type: string
                     description: Diff classification against the comparison baseline.
@@ -47345,6 +47369,8 @@ components:
                     minLength: 1
             description: One added, changed, or removed element, relationship, flow, step, decision, contract, or design document relative to the snapshot's comparison baseline.
             example:
+                after: uue
+                before: hp
                 change: changed
                 key: "y"
                 kind: decision
@@ -49497,22 +49523,30 @@ components:
                         $ref: '#/components/schemas/StudioChangeItem'
                     description: Added, changed, and removed items relative to compared_with (empty when compared_with is none or nothing changed).
                     example:
-                        - change: changed
+                        - after: uue
+                          before: hp
+                          change: changed
                           key: "y"
                           kind: decision
                           parent_key: s
                           title: 6tj
-                        - change: changed
+                        - after: uue
+                          before: hp
+                          change: changed
                           key: "y"
                           kind: decision
                           parent_key: s
                           title: 6tj
-                        - change: changed
+                        - after: uue
+                          before: hp
+                          change: changed
                           key: "y"
                           kind: decision
                           parent_key: s
                           title: 6tj
-                        - change: changed
+                        - after: uue
+                          before: hp
+                          change: changed
                           key: "y"
                           kind: decision
                           parent_key: s
@@ -51172,22 +51206,30 @@ components:
                 baseline_layout_dirty: true
                 change_id: Est saepe nulla vitae sit.
                 changes:
-                    - change: changed
+                    - after: uue
+                      before: hp
+                      change: changed
                       key: "y"
                       kind: decision
                       parent_key: s
                       title: 6tj
-                    - change: changed
+                    - after: uue
+                      before: hp
+                      change: changed
                       key: "y"
                       kind: decision
                       parent_key: s
                       title: 6tj
-                    - change: changed
+                    - after: uue
+                      before: hp
+                      change: changed
                       key: "y"
                       kind: decision
                       parent_key: s
                       title: 6tj
-                    - change: changed
+                    - after: uue
+                      before: hp
+                      change: changed
                       key: "y"
                       kind: decision
                       parent_key: s

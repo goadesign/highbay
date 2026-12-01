@@ -191,6 +191,16 @@ func studioText(value string) *string {
 }
 
 func recordStudioServiceGenerated(out *output) {
+	for _, svc := range out.Services {
+		for _, m := range svc.Methods {
+			if m.Name != "" && m.GoaMethod != "" && m.Name != m.GoaMethod {
+				if out.Declarations == nil {
+					out.Declarations = make(map[string]string)
+				}
+				out.Declarations["MCPMethodTarget:"+svc.ServiceKey+"/"+m.Name] = m.GoaMethod
+			}
+		}
+	}
 	if len(studioServicePkgs) == 0 || len(out.Declarations) == 0 {
 		return
 	}

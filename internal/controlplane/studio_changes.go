@@ -25,8 +25,9 @@ type (
 		key string
 	}
 
-	// studioDiffEntry holds the identity, display title, and canonical digest of
-	// one Studio element, relationship, flow item, decision, contract item, or document.
+	// studioDiffEntry holds the identity, display title, plain-English summaries,
+	// and canonical digest of one Studio element, relationship, flow item,
+	// decision, contract item, or document.
 	studioDiffEntry struct {
 		// kind is one of the 19 StudioChangeItem.Kind values.
 		kind string
@@ -36,6 +37,12 @@ type (
 		parentKey string
 		// title is the non-empty human-facing display label.
 		title string
+		// summary is the concise plain-English contract or structure summary.
+		summary string
+		// detail holds secondary schema detail used when summary is identical on a changed item.
+		detail string
+		// docText holds the raw Markdown text when kind is "doc".
+		docText string
 		// fingerprint is the canonical SHA-256 JSON digest of the item's state.
 		fingerprint string
 	}
@@ -127,16 +134,16 @@ func computeStudioChanges(
 	for id, afterEntry := range after {
 		beforeEntry, existed := before[id]
 		if !existed {
-			changes = append(changes, newStudioChangeItem(afterEntry, "added"))
+			changes = append(changes, newStudioChangeItem(nil, &afterEntry, "added"))
 			continue
 		}
 		if beforeEntry.fingerprint != afterEntry.fingerprint {
-			changes = append(changes, newStudioChangeItem(afterEntry, "changed"))
+			changes = append(changes, newStudioChangeItem(&beforeEntry, &afterEntry, "changed"))
 		}
 	}
 	for id, beforeEntry := range before {
 		if _, exists := after[id]; !exists {
-			changes = append(changes, newStudioChangeItem(beforeEntry, "removed"))
+			changes = append(changes, newStudioChangeItem(&beforeEntry, nil, "removed"))
 		}
 	}
 
@@ -155,17 +162,32 @@ func computeStudioChanges(
 	return changes
 }
 
-// newStudioChangeItem constructs one StudioChangeItem from entry and changeKind.
-func newStudioChangeItem(entry studioDiffEntry, changeKind string) *genhighbay.StudioChangeItem {
-	item := &genhighbay.StudioChangeItem{
-		Kind:   entry.kind,
-		Key:    entry.key,
-		Change: changeKind,
-		Title:  cmp.Or(strings.TrimSpace(entry.title), entry.key),
+// newStudioChangeItem constructs one StudioChangeItem with bounded Before/After
+// summaries from beforeEntry and afterEntry according to changeKind.
+func newStudioChangeItem(
+	beforeEntry, afterEntry *studioDiffEntry,
+	changeKind string,
+) *genhighbay.StudioChangeItem {
+	primary := afterEntry
+	if changeKind == "removed" || primary == nil {
+		primary = beforeEntry
 	}
-	if entry.parentKey != "" {
-		parent := entry.parentKey
+	item := &genhighbay.StudioChangeItem{
+		Kind:   primary.kind,
+		Key:    primary.key,
+		Change: changeKind,
+		Title:  cmp.Or(strings.TrimSpace(primary.title), primary.key),
+	}
+	if primary.parentKey != "" {
+		parent := primary.parentKey
 		item.ParentKey = &parent
+	}
+	beforeText, afterText := studioChangeBeforeAfter(beforeEntry, afterEntry, changeKind, item.Title)
+	if beforeText != "" {
+		item.Before = &beforeText
+	}
+	if afterText != "" {
+		item.After = &afterText
 	}
 	return item
 }
@@ -195,6 +217,7 @@ func collectStudioDiffEntries(
 				kind:        "area",
 				key:         area.Key,
 				title:       area.Title,
+				summary:     summarizeStudioArea(area),
 				fingerprint: jsonFingerprint(area),
 			})
 		}
@@ -203,9 +226,10 @@ func collectStudioDiffEntries(
 				continue
 			}
 			put(studioDiffEntry{
-				kind:  "flow",
-				key:   flow.Key,
-				title: flow.Title,
+				kind:    "flow",
+				key:     flow.Key,
+				title:   flow.Title,
+				summary: summarizeStudioFlow(flow),
 				fingerprint: jsonFingerprint(struct {
 					Title       string                             `json:"title"`
 					Description *string                            `json:"description,omitempty"`
@@ -229,6 +253,8 @@ func collectStudioDiffEntries(
 					key:         step.Key,
 					parentKey:   flow.Key,
 					title:       step.Summary,
+					summary:     summarizeStudioStep(step),
+					detail:      summarizeStudioStepDetail(step),
 					fingerprint: jsonFingerprint(step),
 				})
 			}
@@ -241,6 +267,7 @@ func collectStudioDiffEntries(
 					key:         br.Label,
 					parentKey:   flow.Key,
 					title:       br.Label,
+					summary:     summarizeStudioBranch(br),
 					fingerprint: jsonFingerprint(br),
 				})
 			}
@@ -253,6 +280,8 @@ func collectStudioDiffEntries(
 					key:         dec.Key,
 					parentKey:   cmp.Or(dec.FlowKey, flow.Key),
 					title:       dec.Prompt,
+					summary:     summarizeStudioDecision(dec),
+					detail:      summarizeStudioDecisionDetail(dec),
 					fingerprint: jsonFingerprint(dec),
 				})
 			}
@@ -265,6 +294,8 @@ func collectStudioDiffEntries(
 					key:         ex.Key,
 					parentKey:   flow.Key,
 					title:       ex.Title,
+					summary:     summarizeStudioExample(ex),
+					detail:      summarizeStudioExampleSteps(ex),
 					fingerprint: jsonFingerprint(ex),
 				})
 			}
@@ -278,6 +309,8 @@ func collectStudioDiffEntries(
 				key:         dec.Key,
 				parentKey:   dec.FlowKey,
 				title:       dec.Prompt,
+				summary:     summarizeStudioDecision(dec),
+				detail:      summarizeStudioDecisionDetail(dec),
 				fingerprint: jsonFingerprint(dec),
 			})
 		}
@@ -289,6 +322,7 @@ func collectStudioDiffEntries(
 				kind:        "service",
 				key:         sc.ServiceKey,
 				title:       sc.Title,
+				summary:     summarizeStudioServiceContract(sc),
 				fingerprint: serviceContractDiffFingerprint(sysEval, peerEval, sc),
 			})
 			methodsByName := make(map[string][]*genhighbay.StudioMethodSummaryItem)
@@ -316,17 +350,25 @@ func collectStudioDiffEntries(
 					}
 					return cmp.Compare(derefStr(a.Description), derefStr(b.Description))
 				})
+				goaMethod := cmp.Or(
+					sysEval.Declarations["MCPMethodTarget:"+sc.ServiceKey+"/"+name],
+					peerDeclarationValue(peerEval, "MCPMethodTarget:"+sc.ServiceKey+"/"+name),
+					name,
+				)
+				declJSON := sysEval.Declarations["Service:"+sc.ServiceKey+"/Method:"+goaMethod]
 				put(studioDiffEntry{
 					kind:      "method",
 					key:       name,
 					parentKey: sc.ServiceKey,
 					title:     name,
+					summary:   summarizeStudioMethodExposures(exposures),
+					detail:    summarizeMethodDeclaration(declJSON),
 					fingerprint: jsonFingerprint(struct {
 						Exposures   []*genhighbay.StudioMethodSummaryItem `json:"exposures"`
 						Declaration string                                `json:"declaration,omitempty"`
 					}{
 						Exposures:   exposures,
-						Declaration: sysEval.Declarations["Service:"+sc.ServiceKey+"/Method:"+name],
+						Declaration: declJSON,
 					}),
 				})
 			}
@@ -339,6 +381,7 @@ func collectStudioDiffEntries(
 					key:         ag.AgentID,
 					parentKey:   sc.ServiceKey,
 					title:       ag.AgentID,
+					summary:     summarizeAgentPolicy(ag),
 					fingerprint: jsonFingerprint(ag),
 				})
 			}
@@ -351,6 +394,8 @@ func collectStudioDiffEntries(
 					key:         tc.ID,
 					parentKey:   sc.ServiceKey,
 					title:       tc.Name,
+					summary:     summarizeToolContract(tc),
+					detail:      summarizeToolContractDetail(tc),
 					fingerprint: jsonFingerprint(tc),
 				})
 			}
@@ -363,6 +408,7 @@ func collectStudioDiffEntries(
 					key:         cl.PackageName,
 					parentKey:   sc.ServiceKey,
 					title:       cl.PackageName + " -> " + cl.TargetKey,
+					summary:     summarizeClientPackage(cl),
 					fingerprint: jsonFingerprint(cl),
 				})
 			}
@@ -378,9 +424,11 @@ func collectStudioDiffEntries(
 				}
 			}
 			put(studioDiffEntry{
-				kind:  "stream",
-				key:   st.Key,
-				title: st.Key,
+				kind:    "stream",
+				key:     st.Key,
+				title:   st.Key,
+				summary: summarizePulseStream(st),
+				detail:  summarizeTypeDeclarationMap(topicTypes),
 				fingerprint: jsonFingerprint(struct {
 					Stream     *genhighbay.StudioPulseStreamItem `json:"stream"`
 					TopicTypes map[string]string                 `json:"topic_types,omitempty"`
@@ -401,9 +449,11 @@ func collectStudioDiffEntries(
 				}
 			}
 			put(studioDiffEntry{
-				kind:  "pool",
-				key:   pl.Key,
-				title: pl.Key,
+				kind:    "pool",
+				key:     pl.Key,
+				title:   pl.Key,
+				summary: summarizePulsePool(pl),
+				detail:  summarizeTypeDeclarationMap(jobTypes),
 				fingerprint: jsonFingerprint(struct {
 					Pool     *genhighbay.StudioPulsePoolItem `json:"pool"`
 					JobTypes map[string]string               `json:"job_types,omitempty"`
@@ -428,6 +478,7 @@ func collectStudioDiffEntries(
 				kind:        "doc",
 				key:         path,
 				title:       path,
+				docText:     content,
 				fingerprint: jsonFingerprint(content),
 			})
 		}
@@ -512,6 +563,14 @@ func serviceContractDiffFingerprint(
 	})
 }
 
+// peerDeclarationValue reads key from peerEval.Declarations when peerEval is non-nil.
+func peerDeclarationValue(peerEval *designeval.SystemEvaluation, key string) string {
+	if peerEval == nil {
+		return ""
+	}
+	return peerEval.Declarations[key]
+}
+
 // collectC4ModelDiffEntries extracts C4 People, SoftwareSystems, Containers
 // (enriched with Structural.Containers and bound ServiceContract digests),
 // Components, and Relationships from ModelJSON via walkC4ModelJSON.
@@ -550,7 +609,7 @@ func collectC4ModelDiffEntries(
 
 	walkC4ModelJSON(
 		sysEval.ModelJSON,
-		func(kind, key, parentKey, title, baseDigest string) {
+		func(kind, key, parentKey, title, summary, baseDigest string) {
 			fp := baseDigest
 			if kind == "container" {
 				var structuralFP string
@@ -572,10 +631,11 @@ func collectC4ModelDiffEntries(
 				key:         key,
 				parentKey:   parentKey,
 				title:       title,
+				summary:     summary,
 				fingerprint: fp,
 			})
 		},
-		func(edgeKey, _, srcKey, dstKey, description, baseDigest string) {
+		func(edgeKey, _, srcKey, dstKey, description, summary, baseDigest string) {
 			title := srcKey + " -> " + dstKey
 			if desc := strings.TrimSpace(description); desc != "" {
 				title += ": " + desc
@@ -591,6 +651,7 @@ func collectC4ModelDiffEntries(
 				kind:        "relationship",
 				key:         edgeKey,
 				title:       title,
+				summary:     summary,
 				fingerprint: fp,
 			})
 		},

@@ -8224,6 +8224,12 @@ type StudioChangeItemResponseBody struct {
 	// Display title or summary (baseline title when change is removed, current
 	// title otherwise).
 	Title string `form:"title" json:"title" xml:"title"`
+	// Concise plain-English summary or removed Markdown excerpt from the
+	// comparison baseline when change is changed or removed.
+	Before *string `form:"before,omitempty" json:"before,omitempty" xml:"before,omitempty"`
+	// Concise plain-English summary or added Markdown excerpt from the target
+	// revision when change is changed or added.
+	After *string `form:"after,omitempty" json:"after,omitempty" xml:"after,omitempty"`
 }
 
 // CP1AnalysisRequestBody is used to define fields on request body types.

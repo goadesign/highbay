@@ -212,6 +212,7 @@
         "title": "commander -\u003e intake: Reads bounded error spans"
       },
       {
+        "after": "POST /webhooks/alerts {\"service_slug\":\"checkout\",\"severity\":\"sev2\",\"symptom\":\"75 anomalous error spans\"} -\u003e All 75 spans paginated across 2 bounded windows before proposing rollback",
         "change": "added",
         "key": "sev2_cursor_pagination",
         "kind": "example",
@@ -231,6 +232,8 @@
         "title": "Incident Intake"
       },
       {
+        "after": "mcp_tool (responder_id, incident_id, cursor, release_tag) -\u003e spans, returned, total, truncated, next_cursor [errors: not_found, invalid_alert] — Read a bounded page of error spans from intake's telemetry store.",
+        "before": "mcp_tool (responder_id, incident_id, cursor) -\u003e spans, returned, total, truncated, next_cursor [errors: not_found, invalid_alert] — Read a bounded page of error spans from intake's telemetry store.",
         "change": "changed",
         "key": "read_error_spans",
         "kind": "method",
@@ -238,6 +241,8 @@
         "title": "read_error_spans"
       },
       {
+        "after": "inputs: cursor (string), incident_id* (string, minLength=1), release_tag (string) · injected: responder_id · bounded result",
+        "before": "inputs: cursor (string), incident_id* (string, minLength=1) · injected: responder_id · bounded result",
         "change": "changed",
         "key": "commander.incident_commander/intake-telemetry.read_error_spans",
         "kind": "tool",
@@ -245,6 +250,8 @@
         "title": "read_error_spans"
       },
       {
+        "after": "3. **Bounded Telemetry MCP Tool:** @method:intake.read_error_spans injects `responder_id` from run context (`Inject`) and filters spans by optional `release_tag` and paginates windows with `BoundedResult` so the commander agent never loads unbounded span windows into model context.",
+        "before": "3. **Bounded Telemetry MCP Tool:** @method:intake.read_error_spans injects `responder_id` from run context (`Inject`) and paginates spans with `BoundedResult` so the commander agent never loads unbounded span windows into model context.",
         "change": "changed",
         "key": "docs/design/intake.md",
         "kind": "doc",

@@ -445,6 +445,14 @@ var StudioChangeItem = Type("StudioChangeItem", func() {
 	Attribute("title", String, "Display title or summary (baseline title when change is removed, current title otherwise).", func() {
 		MinLength(1)
 	})
+	Attribute("before", String, "Concise plain-English summary or removed Markdown excerpt from the comparison baseline when change is changed or removed.", func() {
+		MinLength(1)
+		MaxLength(2000)
+	})
+	Attribute("after", String, "Concise plain-English summary or added Markdown excerpt from the target revision when change is changed or added.", func() {
+		MinLength(1)
+		MaxLength(2000)
+	})
 	Required("kind", "key", "change", "title")
 })
 
