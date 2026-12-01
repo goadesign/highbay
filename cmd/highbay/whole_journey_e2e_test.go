@@ -315,12 +315,18 @@ func (j *wholeJourney) commitStarter(t *testing.T) {
 // effects; ensures the team through the CLI's management client; and turns a
 // browser link into the user's page session.
 func (j *wholeJourney) serveProject(t *testing.T) {
+	runtime := testProjectRuntime()
+	bindFixtureTeamEffects(&runtime)
+	j.serveProjectWithRuntime(t, runtime)
+}
+
+// serveProjectWithRuntime opens the project's management, user, and guide
+// sessions using the supplied test-owned team effects.
+func (j *wholeJourney) serveProjectWithRuntime(t *testing.T, runtime projectRuntime) {
 	state, err := fixtureProjectState(j.dir)
 	require.NoError(t, err)
 	j.state = state
 	j.t.Chdir(j.dir)
-	runtime := testProjectRuntime()
-	bindFixtureTeamEffects(&runtime)
 	j.startServer(t, runtime)
 
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
@@ -351,16 +357,20 @@ func (j *wholeJourney) serveProject(t *testing.T) {
 		credentialDoer{client: &http.Client{}, header: header},
 		goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
 	j.user = &genhighbay.Client{
-		GetTeamEndpoint:         transport.GetTeam(),
-		ConfirmIntentEndpoint:   transport.ConfirmIntent(),
-		StartBuildEndpoint:      transport.StartBuild(),
-		GetBuildEndpoint:        transport.GetBuild(),
-		DropBuildEndpoint:       transport.DropBuild(),
-		GetTestFindingsEndpoint: transport.GetTestFindings(),
-		ListChangesEndpoint:     transport.ListChanges(),
-		GetChangeEndpoint:       transport.GetChange(),
-		ApproveMergeEndpoint:    transport.ApproveMerge(),
-		SetBuildPausedEndpoint:  transport.SetBuildPaused(),
+		GetTeamEndpoint:            transport.GetTeam(),
+		GetStudioSnapshotEndpoint:  transport.GetStudioSnapshot(),
+		AnswerDecisionEndpoint:     transport.AnswerDecision(),
+		ReviewVerificationEndpoint: transport.ReviewVerification(),
+		ApproveAndMergeEndpoint:    transport.ApproveAndMerge(),
+		ConfirmIntentEndpoint:      transport.ConfirmIntent(),
+		StartBuildEndpoint:         transport.StartBuild(),
+		GetBuildEndpoint:           transport.GetBuild(),
+		DropBuildEndpoint:          transport.DropBuild(),
+		GetTestFindingsEndpoint:    transport.GetTestFindings(),
+		ListChangesEndpoint:        transport.ListChanges(),
+		GetChangeEndpoint:          transport.GetChange(),
+		ApproveMergeEndpoint:       transport.ApproveMerge(),
+		SetBuildPausedEndpoint:     transport.SetBuildPaused(),
 	}
 	seen, err := j.user.GetTeam(ctx)
 	require.NoError(t, err, "the user's session reads the team")

@@ -23,7 +23,8 @@ const (
 	// harnessStoryRecordCall records the design's Stories with storySummaries
 	// (story_reader.go) when the target module loads the portable Story DSL
 	// module.
-	harnessStoryRecordCall = "\n\tout.Stories = storySummaries()"
+	harnessStoryRecordCall       = "\n\tout.Stories = storySummaries(timelineStepKind)"
+	harnessStudioStoryRecordCall = "\n\tout.Stories = storySummaries(studioSummaryStepKind)"
 
 	// harnessStoryLayerField adds Studio's causal Story and Pulse records.
 	harnessStoryLayerField = "\n\t\tStoryLayer studioStoryLayer `json:\"story_layer\"`"
@@ -633,6 +634,9 @@ func evaluateProgram(loaded map[string]bool, studio bool) map[string]string {
 		field = harnessStoryOutputField
 		preEval = harnessStoryPreEval
 		call = harnessStoryRecordCall
+		if studio {
+			call = harnessStudioStoryRecordCall
+		}
 		apiGuard = harnessStoryAPIGuard
 	}
 	if loaded[harnessModelModule] {

@@ -20,7 +20,6 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/internal/testwriter"
-	"github.com/goadesign/highbay/verify/candidate"
 )
 
 // resolveBuilderSlot maps a Builder principal's CallerID to its assigned copy
@@ -222,12 +221,12 @@ func studioSlotHasWork(saved buildFile, slot int, builderWork bool) bool {
 	return slot == verifierBuilderSlot(saved)
 }
 
-// studioBuilderAssignmentForSlot renders BuilderAssignment for a specific Studio
-// Builder worker slot.
+// studioBuilderAssignmentForSlot renders the Studio assignment. Studio only
+// builds the root Go module and does not allow Go workspace files.
 func studioBuilderAssignmentForSlot(
-	held heldBuild, slot int, folder string, goworkOff bool,
+	held heldBuild, slot int, folder string,
 ) *genhighbay.BuilderAssignment {
-	res := builderAssignmentResult(held, folder, goworkOff)
+	res := builderAssignmentResult(held, folder, true)
 	baseGen := held.file.BaseGeneration
 	res.BaseGeneration = &baseGen
 	if held.file.AssembledCommit != "" {
@@ -416,7 +415,7 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 
 	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
-	repo, folder, copyRoot, err := builderSlotCopyFolder(work, c.activeWorkspaceDir, slot)
+	repo, folder, _, err := builderSlotCopyFolder(work, c.activeWorkspaceDir, slot)
 	if err != nil {
 		return nil, recordBuildError(span, err, "read builder slot folder")
 	}
@@ -488,11 +487,6 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 		}
 	}
 
-	folder, goworkOff, err := builderWorkingFolder(folder, copyRoot)
-	if err != nil {
-		return nil, recordBuildError(span, err, "read builder working folder")
-	}
-
 	c.mu.Lock()
 	held, err := c.workerOwnedBuild(principal, changeID)
 	if err != nil {
@@ -536,7 +530,7 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 	}
 	c.mu.Unlock()
 
-	return studioBuilderAssignmentForSlot(held, slot, folder, goworkOff), nil
+	return studioBuilderAssignmentForSlot(held, slot, folder), nil
 }
 
 // builderCopyReadyForSlot validates that the caller's Studio slice copy (or
@@ -684,16 +678,12 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 		}
 	}
 
-	goWork, err := candidate.GoWork(copyRoot, folder)
-	if err != nil {
-		return builderReadyCopy{}, genhighbay.MakeUnprocessable(fmt.Errorf("read builder Go workspace: %w", err))
-	}
 	return builderReadyCopy{
 		build:           held,
 		repo:            repo,
 		copyRoot:        copyRoot,
 		folder:          folder,
-		goWork:          goWork,
+		goWork:          "off",
 		slot:            slot,
 		sliceServiceKey: sl.ServiceKey,
 	}, nil

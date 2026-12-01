@@ -105,7 +105,10 @@ func trustedSuiteRefresh(
 		refresh, err = genhighbay.DecodeStoryRefreshResult(trustedSuiteCall(t, ctx, client, "get_story_refresh", []byte(`{}`)))
 		require.NoError(t, err)
 	}
-	require.Equal(t, "succeeded", refresh.State, "%v", refresh.Diagnostic)
+	if refresh.State != "succeeded" && refresh.Diagnostic != nil {
+		t.Fatalf("Story refresh %s: %s", refresh.State, *refresh.Diagnostic)
+	}
+	require.Equal(t, "succeeded", refresh.State)
 	require.NotNil(t, refresh.OpID)
 	return refresh
 }

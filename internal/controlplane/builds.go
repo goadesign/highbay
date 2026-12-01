@@ -183,16 +183,12 @@ func (c *ControlPlane) ListBuilderAssignments(ctx context.Context) (*genhighbay.
 				cancel()
 				continue
 			}
-			_, folder, copyRoot, fErr := builderSlotCopyFolder(work, c.activeWorkspaceDir, slot)
+			_, folder, _, fErr := builderSlotCopyFolder(work, c.activeWorkspaceDir, slot)
 			cancel()
 			if fErr != nil {
 				return nil, fErr
 			}
-			folder, goworkOff, fErr := builderWorkingFolder(folder, copyRoot)
-			if fErr != nil {
-				return nil, fErr
-			}
-			assign := studioBuilderAssignmentForSlot(held, slot, folder, goworkOff)
+			assign := studioBuilderAssignmentForSlot(held, slot, folder)
 			if repairPending {
 				assign.Read = false
 			}

@@ -88,7 +88,7 @@ type (
 // storySummaries returns the Stories the evaluated design declared, in
 // declaration order, or none when the Story module recorded no root. The
 // evaluation program calls it after the design's DSL ran.
-func storySummaries() []storySummary {
+func storySummaries(stepKind func(*storyexpr.StepExpr) string) []storySummary {
 	if storyexpr.Root == nil {
 		return nil
 	}
@@ -131,7 +131,7 @@ func storySummaries() []storySummary {
 					ActorKey:    step.ActorKey,
 					Summary:     step.Summary,
 					Description: step.Description,
-					Kind:        string(step.Kind),
+					Kind:        stepKind(step),
 					Questions:   describeStoryQuestions(step.Questions),
 				})
 			}
@@ -140,6 +140,11 @@ func storySummaries() []storySummary {
 		stories = append(stories, summary)
 	}
 	return stories
+}
+
+// timelineStepKind reads the step vocabulary supported by legacy Story modules.
+func timelineStepKind(step *storyexpr.StepExpr) string {
+	return string(step.Kind)
 }
 
 // describeStoryQuestions copies the open questions of a flow or a step.

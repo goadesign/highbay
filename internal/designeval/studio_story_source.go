@@ -134,6 +134,19 @@ func snapshotStoryLayer() studioStoryLayer {
 	return layer
 }
 
+// studioSummaryStepKind reports the step's position in the coarse Story
+// summary. The separate Studio graph retains the causal step kind and edges.
+func studioSummaryStepKind(step *storyexpr.StepExpr) string {
+	switch {
+	case step.InitiatesFlow():
+		return "start"
+	case step.ResolvesOutcome():
+		return "outcome"
+	default:
+		return "step"
+	}
+}
+
 func snapshotStudioFlow(flow *storyexpr.FlowExpr) studioFlow {
 	item := studioFlow{
 		Key: flow.Key, Title: flow.Title, Description: studioText(flow.Description), Complete: flow.Complete(),

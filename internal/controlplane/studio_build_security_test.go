@@ -806,6 +806,11 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 
 	goWorkPath := filepath.Join(assign.WorkingFolder, "go.work")
 	require.NoError(t, os.WriteFile(goWorkPath, []byte("go 1.24\n\nuse .\n"), 0o600))
+	workspaceAssignment, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{
+		ChangeID: assign.ChangeID,
+	})
+	require.NoError(t, err)
+	assert.True(t, workspaceAssignment.GoworkOff, "the Studio assignment always tells Builders to run with GOWORK=off")
 	goWorkChk, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
 	assert.False(t, goWorkChk.Passed)
