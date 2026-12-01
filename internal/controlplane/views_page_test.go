@@ -1046,7 +1046,6 @@ await until(
 // A maximized rail shows the team whatever the Team pill would say; the
 // conversation's own control gives the stage back.
 expect(!page.$(".studio-team-pill"), "the Team pill stayed beside a maximized rail");
-expect(!page.$(".studio-split"), "Split stayed beside a maximized rail, which hides the stage");
 expect(
   page.$$("button.shadcn-btn-primary").length <= 1,
   "Maximized chat exceeded single primary button invariant"
@@ -1067,6 +1066,15 @@ expect(
 // 3. Propose a Change Card (auto-opens on 0 -> 1 transition), seed two user prompts, and verify ArrowUp/ArrowDown draft-preserving history.
 await propose("chg-chat", "Build refund approvals with audit notes.", "Refund approved");
 await until(() => shows(page, "chg-chat"), "the Studio did not open chg-chat on its own");
+
+// With a change shown, a maximized rail offers no Split, which needs the
+// stage the rail hides; Split comes back with the rail.
+expect(page.$(".studio-split"), "the Studio offered no Split beside its rail");
+page.$("#highbay-conversation-maximize").click();
+await until(() => studio().dataset.rail === "maximized", "Maximize did not maximize the rail beside chg-chat");
+expect(!page.$(".studio-split"), "Split stayed beside a maximized rail, which hides the stage");
+page.doc.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+await until(() => studio().dataset.rail === "open" && page.$(".studio-split"), "Split did not come back with the rail");
 
 const sendPrompt = async (promptText) => {
   const before = page.sent("POST", "/team/messages").length;
