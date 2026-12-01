@@ -737,6 +737,9 @@ func ValidateGetStoryRefreshResultTransport(body *GetStoryRefreshResultTransport
 	if body.Stories == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("stories", "body"))
 	}
+	if body.Diagnostics == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("diagnostics", "body"))
+	}
 	if body.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
@@ -748,9 +751,21 @@ func ValidateGetStoryRefreshResultTransport(body *GetStoryRefreshResultTransport
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"none", "running", "succeeded", "failed"}))
 		}
 	}
+	if body.EvalOutcome != nil {
+		if !(*body.EvalOutcome == "succeeded" || *body.EvalOutcome == "succeeded_with_diagnostics" || *body.EvalOutcome == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.eval_outcome", *body.EvalOutcome, []any{"succeeded", "succeeded_with_diagnostics", "failed"}))
+		}
+	}
 	for _, e := range body.Stories {
 		if e != nil {
 			if err2 := ValidateStorySummaryItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Diagnostics {
+		if e != nil {
+			if err2 := ValidateStudioDesignDiagnosticItemTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -1501,6 +1516,9 @@ func ValidateRefreshStoryResultTransport(body *RefreshStoryResultTransport) (err
 	if body.Stories == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("stories", "body"))
 	}
+	if body.Diagnostics == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("diagnostics", "body"))
+	}
 	if body.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
@@ -1512,9 +1530,21 @@ func ValidateRefreshStoryResultTransport(body *RefreshStoryResultTransport) (err
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"none", "running", "succeeded", "failed"}))
 		}
 	}
+	if body.EvalOutcome != nil {
+		if !(*body.EvalOutcome == "succeeded" || *body.EvalOutcome == "succeeded_with_diagnostics" || *body.EvalOutcome == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.eval_outcome", *body.EvalOutcome, []any{"succeeded", "succeeded_with_diagnostics", "failed"}))
+		}
+	}
 	for _, e := range body.Stories {
 		if e != nil {
 			if err2 := ValidateStorySummaryItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Diagnostics {
+		if e != nil {
+			if err2 := ValidateStudioDesignDiagnosticItemTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}

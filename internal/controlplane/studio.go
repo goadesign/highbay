@@ -147,7 +147,7 @@ func (c *ControlPlane) AnswerDecision(
 	latest := current.latest()
 	if latest.systemEval == nil {
 		c.mu.Unlock()
-		return nil, genhighbay.MakeNotFound(fmt.Errorf("change_id %q has no evaluated 4-layer Studio decisions", p.ChangeID))
+		return nil, genhighbay.MakeNotFound(fmt.Errorf("change_id %q has no evaluated System Studio decisions", p.ChangeID))
 	}
 	decision := findDecision(latest.systemEval.Decisions, p.DecisionKey)
 	if decision == nil {
@@ -188,7 +188,7 @@ func (c *ControlPlane) AnswerDecision(
 	if notifyArchitect {
 		gesture := "ask_architect"
 		msgText := fmt.Sprintf(
-			"Decision %q (%s): apply answer %q in the 4-layer draft, run refresh_story, and call revise_change.",
+			"Decision %q (%s): apply answer %q in the system design draft, run refresh_story, and call revise_change.",
 			decisionKey, decisionPrompt, p.Answer,
 		)
 		var ctxUnion genhighbay.Context

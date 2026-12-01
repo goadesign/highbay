@@ -58,7 +58,7 @@
         },
         {
           "kind": "evaluation_failed",
-          "message": "4-layer system design evaluation failed: undefined: intakedesign.MissingToolset in Agent(\"incident-commander\")"
+          "message": "system design evaluation failed: undefined: intakedesign.MissingToolset in Agent(\"incident-commander\")"
         }
       ],
       "state": "blocked"

@@ -5057,7 +5057,7 @@ paths:
             tags:
                 - highbay
             summary: start_build highbay
-            description: 'The user starts building a confirmed change at its agreed revision, the one in force, on the project owner''s bound team. A project has one open build. Building another change is refused with previous_change_open until the user has merged a passed run of the open build into the branch checked out in the project folder or dropped it with drop_build. Building the open build''s own change again keeps its number and base and replaces its assignments; while no verification of it has passed, replaces must name the open build the page showed, else unfinished_build_open; once that build is merged or dropped, building its change again starts a new build. Highbay first checks, without effects, merge or drop, a revision drafted before a drop, and the agreed design against the project''s commit; numbers a new build one more than any highbay/build-<n> or highbay/tests-<n> branch and the open build; and saves it with its base, the project''s commit, by one rename. Then it makes a missing working copy (.highbay-build, and .highbay-tests when a test writer is used) on the build''s own branch and registers the builder and the test writer in their copies. Build moves no existing copy: each joins the build''s branch when its worker first reads the assignment. A refused start saves nothing; after the save, a server stop leaves the build saved, and building again makes a missing copy and registers the roles. After the start''s turns are released, bringing the team up has its own 45-second limit. get_build reads the saved build without this start''s transient team outcome.'
+            description: 'The user starts building a confirmed change at its agreed revision, the one in force, on the project owner''s bound team. A project has one open build. Building another change is refused with previous_change_open until the user has merged a passed run of the open build into the branch checked out in the project folder or dropped it with drop_build. Building the open build''s own change again keeps its number and base and replaces its assignments; while no verification of it has passed, replaces must name the open build the page showed, else unfinished_build_open; once that build is merged or dropped, building its change again starts a new build. Highbay first checks, without effects, merge or drop, a revision drafted before a drop, and the agreed design against the project''s commit; numbers a new build one more than any highbay/build-<n> or highbay/tests-<n> branch and the open build; and saves it with its base (and, on a System Studio build, synthesizes immutable base commit highbay/base-<n>-g0 with generated contracts and per-service slice assignments) by one rename. Then it makes missing working copies (1..4 .highbay-build / .highbay-build-1..4 slice copies on highbay/build-<n>-<service_key> or .highbay-build on highbay/build-<n>, plus .highbay-tests when a test writer is used, or .highbay-tests alone for Flow/Example-only Studio changes) and registers the active worker slots. Build moves no existing copy: each joins its branch when its worker first reads the assignment. A refused start saves nothing; after the save, a server stop leaves the build saved, and building again makes any missing copy and registers the roles. After the start''s turns are released, bringing the team up has its own 45-second limit. get_build reads the saved build without this start''s transient team outcome.'
             operationId: highbay#start_build
             parameters:
                 - name: change_id
@@ -6029,7 +6029,7 @@ paths:
             tags:
                 - highbay
             summary: answer_decision highbay
-            description: Record the user's answer to one Studio Decision Pin bound to seen_revision. If a concurrent Architect revision changed that Decision's options since seen_revision, the answer is recorded as options_updated requiring reconfirmation; if the chosen option differs from draft_option or is custom text, Highbay notifies the Architect to revise the draft and verifies the option's structural deltas on the transition.
+            description: Record the user's answer to one Studio Decision Pin bound to seen_revision. If a concurrent Architect revision changed that Decision's options since seen_revision, the answer is recorded as options_updated requiring reconfirmation; an option marked NoStructuralChange confirms immediately (confirmed); a DraftOption choice records draft until modeled; and an option declaring structural Option deltas or custom user text records pending_architect, notifies the Architect to revise the draft, and verifies the structural deltas on revise_change.
             operationId: highbay#answer_decision
             parameters:
                 - name: change_id
@@ -10747,7 +10747,7 @@ paths:
             tags:
                 - highbay
             summary: verify_change highbay
-            description: 'Start Checkpoint 4 verification of a candidate commit for the owner''s confirmed Change Card revision and return its run_id at once. The change''s build must be the project''s open build, not dropped, and the builder''s working copy must have joined it. Before any run Highbay checks, with git in the project''s repository: the candidate is on the build''s branch highbay/build-<n>, descends from the build''s base and is not that base, and holds no commit of another build''s branch that the base lacks; its design/ files, read by the design walk in gofmt form, are the build''s design source version for version; and every design version at its merge base with the project''s commit is one the revision was made from. With verification settings stored with highbay verification set, the run uses the operator''s evaluator. Otherwise Highbay must have accepted the build''s tests: the run builds the candidate''s programs from the candidate commit and runs the generated entry point of the tests at the accepted commit. The server builds the commit and runs the tests in a separate process that keeps running when the caller disconnects or the server restarts; the builds, the tests and the programs they start run as ordinary processes with the user''s file and network access. get_verification reads its state. Only the builder view of the report is ever returned, with where its tests came from. A candidate the user already merged still verifies.'
+            description: 'Start Checkpoint 4 verification of a candidate commit for the owner''s confirmed Change Card revision and return its run_id at once. The change''s build must be the project''s open build, not dropped, and the builder''s working copy must have joined it. On a System Studio slice build, every service slice must be checked at the current base_generation and candidate_commit must equal assembled_commit on highbay/build-<n>. Before any run Highbay checks, with git in the project''s repository: the candidate is on highbay/build-<n>, descends from the build''s base and is not that base (except Tester-only Flow/Example builds), and holds no commit of another build''s branch that the base lacks; its authored design files across design/, services/*/design/, diagram/, and docs/design/ match the build''s agreed design source version for version; and every design version at its merge base with the project''s commit is one the revision was made from. With verification settings stored with highbay verification set, the run uses the operator''s evaluator. Otherwise Highbay must have accepted the build''s tests: the run builds the candidate''s service binaries from the candidate commit and runs the generated entry point of the tests at the accepted commit. The server builds the commit and runs the tests in a separate process that keeps running when the caller disconnects or the server restarts; the builds, the tests and the programs they start run as ordinary processes with the user''s file and network access. get_verification reads its state. Only the builder view of the report is ever returned, with where its tests came from. A candidate the user already merged still verifies.'
             operationId: highbay#verify_change
             parameters:
                 - name: change_id
@@ -10829,7 +10829,7 @@ paths:
 
                         design_changed_outside: A design file at the candidate's merge base with the project's commit is not a version the revision was made from: it was changed outside Highbay. The message names the file and the commit. When the change is uncommitted, the user commits the design change in the project folder, then asks the guide to call update_draft, refresh_story and revise_change.
 
-                        conflict: The Change Card is not confirmed or its request_revision does not match, the candidate commit is not in the project's repository, the project folder was replaced after the server started, the candidate's design/ files differ from the build's design source (the message names them; call generate_code, commit and verify again), or (without stored verification settings) the candidate changes hand-written files in the test module.
+                        conflict: The Change Card is not confirmed or its request_revision does not match, the candidate commit is not in the project's repository or (on a Studio slice build) is not the current assembled_commit after all slices pass check_project, the project folder was replaced after the server started, the candidate's authored design files differ from the build's design source, or (without stored verification settings) the candidate changes hand-written files in the test module.
 
                         no_build: No build of this change is open (the user built another change or none), the user dropped it, or the open build is for another revision of the change. The message names what Highbay found and the user's step.
 
@@ -17125,7 +17125,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "422":
-                    description: 'unprocessable: The submitted answers or examples did not satisfy the Change Card''s requirements; the message states which check failed.'
+                    description: 'unprocessable: The submitted answers, examples, or System Studio Agreement gate checks did not pass (such as an unresolved Decision on a finished Flow, an unaddressed non-stale Skeptic needs_decision finding, a system design diagnostic or missing service specification, missing Flow or Example coverage, or an unwaived pending/running Skeptic review); the message states which check failed.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -26318,7 +26318,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'dirty_worktree: Commit or stash tracked working-tree changes before writing diagram/layout.json.'
+                    description: 'dirty_worktree: Commit or stash tracked working-tree changes, or finish or abort the Git operation already in progress, before writing diagram/layout.json.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -26348,7 +26348,7 @@ paths:
             tags:
                 - highbay
             summary: get_studio_snapshot highbay
-            description: Return the 4-layer System Studio snapshot for repository HEAD (when change_id is omitted) or for a Change Card revision (in force or proposed).
+            description: Return the System Studio snapshot for repository HEAD (when change_id is omitted) or for a Change Card revision (in force or proposed).
             operationId: highbay#get_studio_snapshot
             parameters:
                 - name: change_id
@@ -29176,7 +29176,7 @@ paths:
             tags:
                 - highbay
             summary: check_project highbay
-            description: Copy the builder's working folder's live files (uncommitted edits included) into a protected per-operation copy and run go test ./... for every Go module in it (without stored verification settings, leaving out the starter test module whose tests the test writer writes, and saying so), each in a Linux container with no network. Nothing in the working folder changes. Returns passed and a bounded message; read the full output with read_check_output. It reads only the builder's working copy, never the project folder. It refuses as generate_code does when no build is open, the build was dropped, the assignment was not read since the build started, or the copy is off its branch.
+            description: Copy the builder's working folder's live files (or, on a clean committed Studio service slice, export the slice commit at its base_generation) into a protected per-operation copy and run go test in a Linux container with no network (scoped to services/<service_key>/... and importguard on a Studio slice, or ./... otherwise, leaving out the starter test module when no stored verification settings exist). Nothing in the working folder changes. On a clean Studio slice commit that passes, Highbay records the verified slice, assigns the next queued slice if any, and assembles highbay/build-<n> once every slice is checked. Returns passed and a bounded message; read the full output with read_check_output.
             operationId: highbay#check_project
             responses:
                 "200":
@@ -29213,6 +29213,8 @@ paths:
                         copy_off_branch: Your working copy is not on the build's branch: the message states its branch, the build's branch and what is uncommitted, and the goal. Put your work there with git, commit it, and call again.
 
                         working_folder_missing: Your working folder is missing; ask the user to build this change again on the views page.
+
+                        conflict: All Studio service slices assigned to this Builder slot are already verified at the current base_generation; wait for sibling slices and tests to finish before calling verify_change.
                     content:
                         application/json:
                             schema:
@@ -29238,6 +29240,14 @@ paths:
                                         id: 123abc
                                         message: parameter 'p' must be an integer
                                         name: assignment_unread
+                                        temporary: false
+                                        timeout: false
+                                conflict:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: conflict
                                         temporary: false
                                         timeout: false
                                 no_build:
@@ -29417,6 +29427,8 @@ paths:
                         copy_off_branch: Your working copy is not on the build's branch: the message states its branch, the build's branch and what is uncommitted, and the goal. Put your work there with git, commit it, and call again.
 
                         working_folder_missing: Your working folder is missing; ask the user to build this change again on the views page.
+
+                        conflict: All Studio service slices assigned to this Builder slot are already verified, or the open build or shared Studio base changed while resolving dependencies; read the current assignment before retrying.
                     content:
                         application/json:
                             schema:
@@ -29442,6 +29454,14 @@ paths:
                                         id: 123abc
                                         message: parameter 'p' must be an integer
                                         name: assignment_unread
+                                        temporary: false
+                                        timeout: false
+                                conflict:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: conflict
                                         temporary: false
                                         timeout: false
                                 no_build:
@@ -29598,7 +29618,7 @@ paths:
             tags:
                 - highbay
             summary: generate_code highbay
-            description: 'Write the open build''s agreed design into the builder''s working folder and regenerate its code. Highbay replaces, creates or removes the Go files under the builder''s design/ so that design/ holds exactly the build''s design source (never a test file or testdata; a linked design/ is refused), then compares each module the design imports with the go.mod the revision was made from: when the builder''s go.mod lacks a module or requires an older version, the call names go get <module>@<version> and go mod tidy, prefixed GOWORK=off when the assignment''s gowork_off is true, writes design/ and generates nothing until they are run. A differing replace directive for a module the design imports is also named, including the saved replacement line or the fact that none was saved, so the builder corrects go.mod before calling again. Otherwise it compiles and runs the design as an ordinary process with the user''s file and network access and atomically replaces gen/, preserving top-level user files and leaving go.mod and go.sum unchanged. With target eval it regenerates the working folder''s eval/ module from its own design. Return the written paths and warnings; a warning after gen/ publication still means generation succeeded. It compiles the design only; it does not build the application or run tests.'
+            description: 'Write the open build''s agreed design into the builder''s working folder and regenerate its code. On a System Studio slice build, contracts under gen/ and services/<service_key>/ are pre-generated onto highbay/base-<n>-g<k> when the build starts, target candidate refreshes only generated external-client mocks under services/<service_key>/clients/<ext>/mocks/mock_gen.go, and target eval is refused with unprocessable. On a single-package build, Highbay replaces, creates or removes the Go files under the builder''s design/ so that design/ holds exactly the build''s design source (never a test file or testdata; a linked design/ is refused), then compares each module the design imports with the go.mod the revision was made from: when the builder''s go.mod lacks a module or requires an older version, the call names go get <module>@<version> and go mod tidy, prefixed GOWORK=off when the assignment''s gowork_off is true, writes design/ and generates nothing until they are run. A differing replace directive for a module the design imports is also named, including the saved replacement line or the fact that none was saved, so the builder corrects go.mod before calling again. Otherwise it compiles and runs the design as an ordinary process with the user''s file and network access and atomically replaces gen/, preserving top-level user files and leaving go.mod and go.sum unchanged. With target eval on a single-package build, it regenerates the working folder''s eval/ module from its own design. Return the written paths and warnings; a warning after gen/ publication still means generation succeeded. It compiles the design only; it does not build the application or run tests.'
             operationId: highbay#generate_code
             requestBody:
                 description: Request body for generate_code.
@@ -29650,7 +29670,7 @@ paths:
 
                         working_folder_missing: Your working folder is missing; ask the user to build this change again on the views page.
 
-                        conflict: The open build is for a revision that is no longer the change's revision in force; the user builds again.
+                        conflict: The open build is for a revision that is no longer the change's revision in force, or all Studio service slices assigned to this Builder slot are already verified.
                     content:
                         application/json:
                             schema:
@@ -29714,7 +29734,7 @@ paths:
                     description: |-
                         missing_modules: The builder's go.mod lacks a module the agreed design imports, requires an older version than the revision was made with, or has a differing replace directive. design/ was written and gen/ was not; the message names each required go get, go mod tidy or replacement correction in the working folder.
 
-                        unprocessable: The selected module of the working folder is absent, replaced, or invalid; correct its files and call again.
+                        unprocessable: The selected module of the working folder is absent, replaced, or invalid, or target eval was requested on a System Studio slice build; correct its files or target and call again.
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -29823,7 +29843,7 @@ paths:
             tags:
                 - highbay
             summary: get_story_refresh highbay
-            description: 'Return the project owner''s current in-memory Story refresh operation for the guide''s draft, the same one for every caller acting for the owner: op_id, state (none, running, succeeded, or failed), snapshot_digest, draft_folder, and the evaluated stories (empty when the design does not load the Story module) or a failure diagnostic. When no refresh has been run yet in this server process for the guide''s draft, state is none with the intended draft_folder and a message instructing the caller to run refresh_story; this read succeeds before a go.mod or draft folder exists.'
+            description: 'Return the project owner''s current in-memory Story refresh operation for the guide''s draft, the same one for every caller acting for the owner: op_id, state (none, running, succeeded, or failed), eval_outcome, snapshot_digest, draft_folder, evaluated stories, structured diagnostics, or a failure diagnostic. When no refresh has been run yet in this server process for the guide''s draft, state is none with the intended draft_folder and a message instructing the caller to run refresh_story; this read succeeds before a go.mod or draft folder exists.'
             operationId: highbay#get_story_refresh
             responses:
                 "200":
@@ -29834,7 +29854,27 @@ paths:
                                 $ref: '#/components/schemas/StoryRefreshResult'
                             example:
                                 diagnostic: Natus tenetur laborum aut veniam est delectus.
+                                diagnostics:
+                                    - code: missing_service_doc
+                                      file: Reiciendis molestias vitae qui ipsum omnis dignissimos.
+                                      flow_key: 3ro
+                                      line: 8946358437192059606
+                                      message: "0"
+                                      target_key: Praesentium magnam et fugiat qui fugit.
+                                    - code: missing_service_doc
+                                      file: Reiciendis molestias vitae qui ipsum omnis dignissimos.
+                                      flow_key: 3ro
+                                      line: 8946358437192059606
+                                      message: "0"
+                                      target_key: Praesentium magnam et fugiat qui fugit.
+                                    - code: missing_service_doc
+                                      file: Reiciendis molestias vitae qui ipsum omnis dignissimos.
+                                      flow_key: 3ro
+                                      line: 8946358437192059606
+                                      message: "0"
+                                      target_key: Praesentium magnam et fugiat qui fugit.
                                 draft_folder: Qui ipsa corrupti sequi molestiae minus.
+                                eval_outcome: succeeded
                                 message: Repellat necessitatibus quia.
                                 op_id: Sunt blanditiis rerum dicta aut est.
                                 snapshot_digest: Ullam et voluptates totam adipisci est quos.
@@ -30597,7 +30637,7 @@ paths:
             tags:
                 - highbay
             summary: refresh_story highbay
-            description: 'Read the guide''s draft, .highbay-draft in the project folder: its go.mod, go.sum and the Go files under design/ in gofmt form, never the rest of the project. When the draft is missing, Highbay makes it first, from the newest design a Change Card holds whose versions are all on the draft''s made-from list, with the project''s go.mod and go.sum, or else from the project folder; after the user dropped a build, it makes the draft again from the project folder and says so in message until a revision is saved. Compute the canonical snapshot_digest and start or reuse the project owner''s in-memory Story refresh operation, which every caller acting for the owner reads; it is reused only while the draft and its made-from list are unchanged. Return promptly with op_id, state, snapshot_digest and draft_folder while evaluation continues on a server-owned context that survives client disconnects. A succeeded operation keeps the design, Stories, architecture, the draft''s go.mod and the made-from list it read; propose_change and revise_change save them with the revision. A design file Go cannot parse, or one that imports a package of the project outside design/, is refused with its file and line.'
+            description: 'Read the guide''s draft, .highbay-draft in the project folder: its go.mod, go.sum, Go design files under design/, services/*/design/, and diagram/ in gofmt form, diagram/layout.json, and Markdown specifications under docs/design/, never the rest of the project. When the draft is missing, Highbay makes it first, from the newest design a Change Card holds whose versions are all on the draft''s made-from list, with the project''s go.mod and go.sum, or else from the project folder; after the user dropped a build, it makes the draft again from the project folder and says so in message until a revision is saved. Compute the canonical snapshot_digest and start or reuse the project owner''s in-memory Story refresh operation, which every caller acting for the owner reads; it is reused only while the draft and its made-from list are unchanged. Return promptly with op_id, state, snapshot_digest and draft_folder while evaluation continues on a server-owned context that survives client disconnects. A succeeded operation keeps the evaluated system design, Stories, architecture, diagnostics, the draft''s go.mod and the made-from list it read; propose_change and revise_change save them with the revision. A Go design file that Go cannot parse, or that imports a package of the project outside design/, services/*/design/, and diagram/, is refused with its file and line.'
             operationId: highbay#refresh_story
             responses:
                 "200":
@@ -30608,7 +30648,21 @@ paths:
                                 $ref: '#/components/schemas/StoryRefreshResult'
                             example:
                                 diagnostic: Consequatur minima temporibus enim minima consectetur.
+                                diagnostics:
+                                    - code: missing_service_doc
+                                      file: Reiciendis molestias vitae qui ipsum omnis dignissimos.
+                                      flow_key: 3ro
+                                      line: 8946358437192059606
+                                      message: "0"
+                                      target_key: Praesentium magnam et fugiat qui fugit.
+                                    - code: missing_service_doc
+                                      file: Reiciendis molestias vitae qui ipsum omnis dignissimos.
+                                      flow_key: 3ro
+                                      line: 8946358437192059606
+                                      message: "0"
+                                      target_key: Praesentium magnam et fugiat qui fugit.
                                 draft_folder: Dolor animi natus.
+                                eval_outcome: succeeded
                                 message: Et suscipit soluta repellat.
                                 op_id: Minus voluptas qui dicta molestiae omnis reprehenderit.
                                 snapshot_digest: Possimus nulla ut reprehenderit.
@@ -31368,7 +31422,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "422":
-                    description: 'unprocessable: The project folder holds no go.mod (run init_project or create go.mod), a draft file Go cannot parse or that imports the project outside design/ (the message names the file and line), or the draft is a link or a file rather than a folder.'
+                    description: 'unprocessable: The project folder holds no go.mod (run init_project or create go.mod), an authored Go design file under design/, services/*/design/, or diagram/ cannot be parsed or imports a project package outside those design directories (the message names the file and line), a docs/design/ or diagram/layout.json entry is invalid, or the draft is a link or a file rather than a folder.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -32238,7 +32292,7 @@ components:
                     example: Qui debitis libero suscipit.
                 service_key:
                     type: string
-                    description: Service key under services/<service_key>/ owned by this slice assignment in a 4-layer System Studio build; modify only non-generated files under services/<service_key>/ outside design/.
+                    description: Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.
                     example: "5"
                     minLength: 1
                 slice_branch:
@@ -32874,7 +32928,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/CP1AnalysisAmbiguity'
-                    description: 'Open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Never silently assume unstated capabilities or external features; surface them here (including an option to omit an unconfirmed capability when optional) instead of baking them in as defaults. Never ask whether to replace Highbay''s worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.'
+                    description: 'In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior (including an option to omit an unconfirmed capability when optional). In a system design, pin open choices as Decisions in design/stories/ and send an empty list ([]). Never ask whether to replace Highbay''s worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.'
                     example:
                         - draft_option: "\U00031313"
                           explanation: 3dy
@@ -32908,7 +32962,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/CP1AnalysisExample'
-                    description: Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass. For 4-layer System Studio proposals whose concrete examples live on evaluated Story Flows, pass an empty list ([]). Non-Studio proposals require at least one example.
+                    description: Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass. For System Studio proposals whose concrete examples live on evaluated Story Flows, pass an empty list ([]). Non-Studio proposals require at least one example.
                     example:
                         - expected_outcome: "\U0008C8CE"
                           input_summary: "\U00047F85"
@@ -32943,7 +32997,7 @@ components:
                     description: Concise plain-English description (2–4 sentences) of what the product or change will do for its users, grounded strictly in what the requester stated (plus any draft_option choices flagged in ambiguities—never unstated capabilities, devices, or integrations). Never describe file paths, candidate runner flags, or removal of Highbay's worked example.
                     example: "\U00018467"
                     pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
-            description: 'Product-level Change Card shown to the requester on the Highbay browser page to confirm intent before code is written. Write every field for a requester who knows only their own goal, not the repository: use plain domain language about observable user behavior, never repository file paths (such as design/design.go), Highbay candidate runner flags (such as -listen), or internal Goa/Goa-AI symbol names unless the requester explicitly asked about a CLI or API surface. Ground the draft design, Story, summary, and examples strictly in capabilities, devices, channels, and external systems the requester stated or the project already declares; never invent or assume unstated hardware, sensors, client apps, data feeds, or external API capabilities as product defaults, and put any open question about what exists in the requester''s environment into ambiguities. When the project was created with Highbay''s worked example (init_project with worked_example: true) and the requester is building their own product, replace that example silently in your draft: never mention or ask about it on the Change Card. Highbay checks structure and cross-field rules; it cannot judge whether the analysis is complete or correct.'
+            description: 'Product-level Change Card shown to the requester on the Highbay browser page to confirm intent before code is written. Write every field for a requester who knows only their own goal, not the repository: use plain domain language about observable user behavior, never repository file paths (such as design/design.go), Highbay candidate runner flags (such as -listen), or internal Goa/Goa-AI symbol names unless the requester explicitly asked about a CLI or API surface. Ground the draft design, Story, summary, and examples strictly in capabilities, devices, channels, and external systems the requester stated or the project already declares; never invent or assume unstated hardware, sensors, client apps, data feeds, or external API capabilities as product defaults, and raise any open question about what exists in the requester''s environment as a Decision in design/stories/ on a system design (sending ambiguities: []) or in ambiguities in a project without a system design. When the project was created with Highbay''s worked example (init_project with worked_example: true) and the requester is building their own product, replace that example silently in your draft: never mention or ask about it on the Change Card. Highbay checks structure and cross-field rules; it cannot judge whether the analysis is complete or correct.'
             example:
                 ambiguities:
                     - draft_option: "\U00031313"
@@ -33088,7 +33142,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/CP1AnalysisAmbiguity'
-                    description: 'Open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Never silently assume unstated capabilities or external features, and never ask about Highbay''s worked example or internal Go/Goa plumbing. Keep the current card''s questions that still apply, each with its text unchanged, so the user''s answers carry over; add a question only for a choice the request and design leave open. Send an empty list when nothing is open.'
+                    description: 'In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Keep the current card''s questions that still apply, each with its text unchanged, so the user''s answers carry over; add a question only for a choice the request and design leave open. In a system design, pin open choices as Decisions in design/stories/ and send an empty list ([]). Never ask about Highbay''s worked example or internal Go/Goa plumbing. Send an empty list when nothing is open.'
                     example:
                         - draft_option: "\U00031313"
                           explanation: 3dy
@@ -33108,7 +33162,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/CP1RevisionAnalysisExample'
-                    description: Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For 4-layer System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example.
+                    description: Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example.
                     example:
                         - expected_outcome: "\U00010DD9"
                           input_summary: "\U00090C97"
@@ -33151,7 +33205,7 @@ components:
                     description: Concise plain-English description (2–4 sentences) of the revised product behavior grounded strictly in what the requester stated and confirmed (plus any draft_option choices flagged in ambiguities—never unstated capabilities, devices, or integrations), without file paths, candidate runner flags, or references to Highbay's worked example.
                     example: "\U00055E1A"
                     pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
-            description: 'Updated product-level Change Card shown to the requester on the Highbay browser page, analyzed against the current Change Card (as get_change returns it at request_revision), the draft design, and highbay://golden-path. Write every field for a requester who knows their own goal, not the repository: use plain domain language without file paths (such as design/design.go), Highbay candidate runner flags (such as -listen), references to Highbay''s worked example, or internal Goa/Goa-AI symbol names unless the requester explicitly asked about a CLI or API surface. Ground the revised draft, Story, summary, and examples strictly in capabilities, devices, channels, and external systems the requester stated or confirmed; never invent or assume unstated capabilities or environment features as product defaults. Keep each question the current card asks, answered or not, repeating its text exactly, unless the revised request or design answers it or removes its scope: the user''s answers carry over to a question whose text is unchanged. A question listed in the card''s pending_answers must stay, with the user''s exact answer among its options and as its draft_option; a question listed in draft_answers must still accept that answer if you keep it. A confirmed answer stays settled unless the revised request or design contradicts it; when you drop its question, restate the decision in summary, examples or preserved_behaviors, because the revised card then no longer records it. An explicit instruction in the revised request or design replaces the decisions, examples and preserved behaviors it affects. Everything else on the current card stays unless the revised request or design changes it. Highbay checks the structure and the example accounting; it cannot judge whether the analysis is complete or correct.'
+            description: 'Updated product-level Change Card shown to the requester on the Highbay browser page, analyzed against the current Change Card (as get_change returns it at request_revision), the draft design, and highbay://golden-path. Write every field for a requester who knows their own goal, not the repository: use plain domain language without file paths (such as design/design.go), Highbay candidate runner flags (such as -listen), references to Highbay''s worked example, or internal Goa/Goa-AI symbol names unless the requester explicitly asked about a CLI or API surface. Ground the revised draft, Story, summary, and examples strictly in capabilities, devices, channels, and external systems the requester stated or confirmed; never invent or assume unstated capabilities or environment features as product defaults. In a system design, ask open choices as Decisions in design/stories/ and send ambiguities: []. In a project without a system design, keep each question the current card asks, answered or not, repeating its text exactly, unless the revised request or design answers it or removes its scope: the user''s answers carry over to a question whose text is unchanged. A question listed in the card''s pending_answers must stay, with the user''s exact answer among its options and as its draft_option; a question listed in draft_answers must still accept that answer if you keep it. A confirmed answer stays settled unless the revised request or design contradicts it; when you drop its question, restate the decision in summary, examples or preserved_behaviors, because the revised card then no longer records it. An explicit instruction in the revised request or design replaces the decisions, examples and preserved behaviors it affects. Everything else on the current card stays unless the revised request or design changes it. Highbay checks the structure and the example accounting; it cannot judge whether the analysis is complete or correct.'
             example:
                 ambiguities:
                     - draft_option: "\U00031313"
@@ -37783,7 +37837,7 @@ components:
                         - project_folder
                 path:
                     type: string
-                    description: Path relative to the folder that folder names, such as design/types.go or go.mod.
+                    description: Path relative to the folder that folder names, such as design/types.go, services/orders/design/design.go, diagram/model/model.go, docs/design/orders.md, or go.mod.
                     example: Aliquam voluptas et maiores voluptas.
                 problem:
                     type: string
@@ -39678,7 +39732,7 @@ components:
                     items:
                         type: string
                         example: Quas officia doloremque ex ut temporibus.
-                    description: Paths of the design/*.go files that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.
+                    description: Paths of the authored design files (design/, services/*/design/, diagram/, and docs/design/) that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.
                     example:
                         - Quas officia doloremque ex ut temporibus.
                         - Quisquam quia neque iste quis.
@@ -43484,7 +43538,7 @@ components:
                         - model_reviewed
                 target_key:
                     type: string
-                    description: Key of the Flow, Step, Area, Container, or Relationship examined.
+                    description: Key of the Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool examined.
                     example: "\U0008E6F7"
                     pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
                 title:
@@ -43543,7 +43597,7 @@ components:
                         - model_reviewed
                 target_key:
                     type: string
-                    description: Key of the targeted Flow, Step, Area, Container, or Relationship.
+                    description: Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.
                     example: z
                     minLength: 1
                 title:
@@ -44707,10 +44761,36 @@ components:
                     type: string
                     description: Safe failure or timeout diagnostic when state is failed; omitted otherwise.
                     example: Consequatur minima temporibus enim minima consectetur.
+                diagnostics:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/StudioDesignDiagnosticItem'
+                    description: Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.
+                    example:
+                        - code: missing_service_doc
+                          file: Reiciendis molestias vitae qui ipsum omnis dignissimos.
+                          flow_key: 3ro
+                          line: 8946358437192059606
+                          message: "0"
+                          target_key: Praesentium magnam et fugiat qui fugit.
+                        - code: missing_service_doc
+                          file: Reiciendis molestias vitae qui ipsum omnis dignissimos.
+                          flow_key: 3ro
+                          line: 8946358437192059606
+                          message: "0"
+                          target_key: Praesentium magnam et fugiat qui fugit.
                 draft_folder:
                     type: string
-                    description: Absolute path intended for the guide's draft, .highbay-draft in the project folder, whose go.mod, go.sum and design/ refresh_story reads. When state is none, this path does not mean the folder exists; refresh_story makes it when needed.
+                    description: Absolute path intended for the guide's draft, .highbay-draft in the project folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and docs/design/ refresh_story reads. When state is none, this path does not mean the folder exists; refresh_story makes it when needed.
                     example: Dolor animi natus.
+                eval_outcome:
+                    type: string
+                    description: 'System evaluation outcome when state is succeeded or failed: succeeded when zero diagnostics remain, succeeded_with_diagnostics when non-fatal cross-layer diagnostics were reported in diagnostics, or failed when compilation failed.'
+                    example: succeeded
+                    enum:
+                        - succeeded
+                        - succeeded_with_diagnostics
+                        - failed
                 message:
                     type: string
                     description: Summary of the current Story refresh state and next action. After a dropped build remakes the draft and until a revision is saved from it, begins by naming the dropped change and saying that edits made before then are gone.
@@ -45478,10 +45558,24 @@ components:
                                   summary: Minima a ipsa odit.
                               title: Consectetur ut consequatur unde deleniti hic voluptatem.
                           name: Eum consectetur accusamus vitae.
-            description: 'Current Story refresh operation of the project''s owner for the guide''s draft: the user, the guide and the builder all act for the owner, so they read the same one. state is none when no refresh has run yet in this server process for the guide''s draft; running while evaluation is in progress; succeeded with the evaluated stories (empty when the design does not load the Story module); or failed with a safe diagnostic.'
+            description: 'Current Story refresh operation of the project''s owner for the guide''s draft: the user, the guide and the builder all act for the owner, so they read the same one. state is none when no refresh has run yet in this server process for the guide''s draft; running while evaluation is in progress; succeeded with the evaluated stories, optional eval_outcome, and structured diagnostics; or failed with a safe diagnostic.'
             example:
                 diagnostic: Consequatur minima temporibus enim minima consectetur.
+                diagnostics:
+                    - code: missing_service_doc
+                      file: Reiciendis molestias vitae qui ipsum omnis dignissimos.
+                      flow_key: 3ro
+                      line: 8946358437192059606
+                      message: "0"
+                      target_key: Praesentium magnam et fugiat qui fugit.
+                    - code: missing_service_doc
+                      file: Reiciendis molestias vitae qui ipsum omnis dignissimos.
+                      flow_key: 3ro
+                      line: 8946358437192059606
+                      message: "0"
+                      target_key: Praesentium magnam et fugiat qui fugit.
                 draft_folder: Dolor animi natus.
+                eval_outcome: succeeded
                 message: Et suscipit soluta repellat.
                 op_id: Minus voluptas qui dicta molestiae omnis reprehenderit.
                 snapshot_digest: Possimus nulla ut reprehenderit.
@@ -46230,6 +46324,7 @@ components:
             required:
                 - state
                 - stories
+                - diagnostics
                 - message
                 - draft_folder
         StoryStepItem:
@@ -47511,7 +47606,7 @@ components:
                     type: string
                     description: Referenced service, edge, decision, or @symbol key.
                     example: Praesentium magnam et fugiat qui fugit.
-            description: Structured cross-layer diagnostic emitted by 4-layer design evaluation.
+            description: Structured cross-layer diagnostic emitted by system design evaluation.
             example:
                 code: missing_service_doc
                 file: Reiciendis molestias vitae qui ipsum omnis dignissimos.
@@ -49477,7 +49572,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/StudioDesignDiagnosticItem'
-                    description: Structured 4-layer evaluation diagnostics.
+                    description: Structured system design evaluation diagnostics.
                     example:
                         - code: missing_service_doc
                           file: Reiciendis molestias vitae qui ipsum omnis dignissimos.
@@ -50497,7 +50592,7 @@ components:
                           unbounded: false
                 refresh_state:
                     type: string
-                    description: Latest 4-layer evaluation state.
+                    description: Latest system design evaluation state.
                     example: succeeded_with_diagnostics
                     enum:
                         - none
@@ -50958,7 +51053,7 @@ components:
                               unbound: false
                               value_summary: Deserunt sit voluptatem eveniet cumque.
                           tick_index: 5958901753687258857
-            description: Complete 4-layer System Studio snapshot for repository HEAD, an active Change Card revision, or a waiting proposed revision.
+            description: Complete System Studio snapshot for repository HEAD, an active Change Card revision, or a waiting proposed revision.
             example:
                 agreement:
                     blockers:

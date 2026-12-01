@@ -3080,6 +3080,7 @@ func (c *Client) BuildCheckProjectRequest(ctx context.Context, v any) (*http.Req
 //   - "no_build" (type *goa.ServiceError): http.StatusConflict
 //   - "assignment_unread" (type *goa.ServiceError): http.StatusConflict
 //   - "working_folder_missing" (type *goa.ServiceError): http.StatusConflict
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "copy_off_branch" (type *highbay.CopyOffBranch): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - "not_implemented" (type *goa.ServiceError): http.StatusNotImplemented
@@ -3181,6 +3182,20 @@ func DecodeCheckProjectResponse(decoder func(*http.Response) goahttp.Decoder, re
 					return nil, goahttp.ErrValidationError("highbay", "check_project", err)
 				}
 				return nil, NewCheckProjectWorkingFolderMissing(&body)
+			case "conflict":
+				var (
+					body CheckProjectConflictResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "check_project", err)
+				}
+				err = ValidateCheckProjectConflictResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "check_project", err)
+				}
+				return nil, NewCheckProjectConflict(&body)
 			case "copy_off_branch":
 				var (
 					body CheckProjectCopyOffBranchResponseBody
@@ -3292,6 +3307,7 @@ func (c *Client) BuildUpdateDependenciesRequest(ctx context.Context, v any) (*ht
 //   - "no_build" (type *goa.ServiceError): http.StatusConflict
 //   - "assignment_unread" (type *goa.ServiceError): http.StatusConflict
 //   - "working_folder_missing" (type *goa.ServiceError): http.StatusConflict
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "copy_off_branch" (type *highbay.CopyOffBranch): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - "not_implemented" (type *goa.ServiceError): http.StatusNotImplemented
@@ -3393,6 +3409,20 @@ func DecodeUpdateDependenciesResponse(decoder func(*http.Response) goahttp.Decod
 					return nil, goahttp.ErrValidationError("highbay", "update_dependencies", err)
 				}
 				return nil, NewUpdateDependenciesWorkingFolderMissing(&body)
+			case "conflict":
+				var (
+					body UpdateDependenciesConflictResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "update_dependencies", err)
+				}
+				err = ValidateUpdateDependenciesConflictResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "update_dependencies", err)
+				}
+				return nil, NewUpdateDependenciesConflict(&body)
 			case "copy_off_branch":
 				var (
 					body UpdateDependenciesCopyOffBranchResponseBody
@@ -9871,6 +9901,22 @@ func unmarshalTraceSpanResponseBodyToHighbayTraceSpan(v *TraceSpanResponseBody) 
 	return res
 }
 
+// unmarshalStudioDesignDiagnosticItemResponseBodyToHighbayStudioDesignDiagnosticItem
+// builds a value of type *highbay.StudioDesignDiagnosticItem from a value of
+// type *StudioDesignDiagnosticItemResponseBody.
+func unmarshalStudioDesignDiagnosticItemResponseBodyToHighbayStudioDesignDiagnosticItem(v *StudioDesignDiagnosticItemResponseBody) *highbay.StudioDesignDiagnosticItem {
+	res := &highbay.StudioDesignDiagnosticItem{
+		Code:      *v.Code,
+		File:      v.File,
+		Line:      v.Line,
+		FlowKey:   v.FlowKey,
+		TargetKey: v.TargetKey,
+		Message:   *v.Message,
+	}
+
+	return res
+}
+
 // unmarshalDraftCorrectionResponseBodyToHighbayDraftCorrection builds a value
 // of type *highbay.DraftCorrection from a value of type
 // *DraftCorrectionResponseBody.
@@ -11142,22 +11188,6 @@ func unmarshalRunApprovalAvailableResponseBodyToHighbayRunApprovalAvailable(v *R
 func unmarshalRunApprovalBlockedResponseBodyToHighbayRunApprovalBlocked(v *RunApprovalBlockedResponseBody) *highbay.RunApprovalBlocked {
 	res := &highbay.RunApprovalBlocked{
 		Reason: *v.Reason,
-	}
-
-	return res
-}
-
-// unmarshalStudioDesignDiagnosticItemResponseBodyToHighbayStudioDesignDiagnosticItem
-// builds a value of type *highbay.StudioDesignDiagnosticItem from a value of
-// type *StudioDesignDiagnosticItemResponseBody.
-func unmarshalStudioDesignDiagnosticItemResponseBodyToHighbayStudioDesignDiagnosticItem(v *StudioDesignDiagnosticItemResponseBody) *highbay.StudioDesignDiagnosticItem {
-	res := &highbay.StudioDesignDiagnosticItem{
-		Code:      *v.Code,
-		File:      v.File,
-		Line:      v.Line,
-		FlowKey:   v.FlowKey,
-		TargetKey: v.TargetKey,
-		Message:   *v.Message,
 	}
 
 	return res

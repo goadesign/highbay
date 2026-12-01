@@ -264,7 +264,7 @@ func TestPrepareWorkerTrustPreservesExplicitRestrictionsAndRefusesNonYolo(t *tes
 			require.Error(t, err)
 			var policyErr *controlplane.TeamPolicyRefusal
 			require.ErrorAs(t, err, &policyErr)
-			step := policyErr.Step("then choose Start workers again.")
+			step := policyErr.Step("then choose Start the agents again.")
 			assert.Contains(t, step, tc.wantStepPart)
 			lowerMsg := strings.ToLower(step)
 			assert.NotContains(t, lowerMsg, "yolo")
@@ -287,7 +287,7 @@ func TestPrepareWorkerTrustPreservesExplicitRestrictionsAndRefusesNonYolo(t *tes
 			if tc.folderRule {
 				var yoloRefusal *controlplane.TeamPolicyRefusal
 				require.ErrorAs(t, yoloErr, &yoloRefusal)
-				assert.Contains(t, yoloRefusal.Step("then choose Start workers again."), tc.wantStepPart)
+				assert.Contains(t, yoloRefusal.Step("then choose Start the agents again."), tc.wantStepPart)
 			} else {
 				require.NoError(t, yoloErr)
 			}
@@ -530,7 +530,7 @@ func TestPrepareWorkerTrustCompletesIndependentPreflightChecks(t *testing.T) {
 		assert.Equal(t, controlplane.PolicyConfigUnusable, policyErr.Kind)
 		assert.Equal(t, "claude", policyErr.Client)
 		assert.Equal(t, "settings.json", policyErr.Detail)
-		step := policyErr.Step("then choose Start workers again.")
+		step := policyErr.Step("then choose Start the agents again.")
 		assert.Contains(t, step, "Claude Code configuration file settings.json could not be read or safely used.")
 		assert.NotContains(t, step, home)
 	})

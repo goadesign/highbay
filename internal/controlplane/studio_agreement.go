@@ -35,17 +35,17 @@ func validateStudioAgreementGate(
 ) (string, error) {
 	if base.systemEval == nil {
 		if opState == storyRefreshStateFailed {
-			msg := "4-layer system design evaluation failed; fix the design compilation errors and run refresh_story before confirming Agreement"
+			msg := "system design evaluation failed; fix the design compilation errors and run refresh_story before confirming Agreement"
 			if opDiag != "" {
-				msg = fmt.Sprintf("4-layer system design evaluation failed: %s", opDiag)
+				msg = fmt.Sprintf("system design evaluation failed: %s", opDiag)
 			}
 			return "", errors.New(msg)
 		}
 		if opState == storyRefreshStateRunning {
-			return "", errors.New("4-layer system design evaluation is currently running; wait for it to finish before confirming Agreement")
+			return "", errors.New("system design evaluation is currently running; wait for it to finish before confirming Agreement")
 		}
 		if waiveSkeptic {
-			return "", errors.New("waive_skeptic applies only to 4-layer System Studio revisions with a pending or running Skeptic review")
+			return "", errors.New("waive_skeptic applies only to System Studio revisions with a pending or running Skeptic review")
 		}
 		return base.skepticStatus, nil
 	}
@@ -217,10 +217,10 @@ func computeStudioAgreementReadiness(
 		(refreshState == storyRefreshStateNone || refreshState == storyRefreshStateRunning)
 	switch {
 	case evalFailed:
-		msg := "4-layer system design evaluation failed; fix the design compilation errors and run refresh_story before confirming Agreement"
+		msg := "system design evaluation failed; fix the design compilation errors and run refresh_story before confirming Agreement"
 		for _, d := range allDiagnostics {
 			if d != nil && d.Code == "compile_error" && d.Message != "" {
-				msg = fmt.Sprintf("4-layer system design evaluation failed: %s", d.Message)
+				msg = fmt.Sprintf("system design evaluation failed: %s", d.Message)
 				break
 			}
 		}
@@ -229,9 +229,9 @@ func computeStudioAgreementReadiness(
 			Message: msg,
 		})
 	case evalNotRun:
-		msg := "4-layer system design has not been evaluated yet; run refresh_story before confirming Agreement"
+		msg := "system design has not been evaluated yet; run refresh_story before confirming Agreement"
 		if refreshState == storyRefreshStateRunning {
-			msg = "4-layer system design evaluation is currently running; wait for it to finish before confirming Agreement"
+			msg = "system design evaluation is currently running; wait for it to finish before confirming Agreement"
 		}
 		blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
 			Kind:    "evaluation_not_run",
@@ -239,7 +239,7 @@ func computeStudioAgreementReadiness(
 		})
 	}
 
-	// 5 & 6. Non-exempt 4-layer diagnostics and missing service specifications.
+	// 5 & 6. Non-exempt system design diagnostics and missing service specifications.
 	if base.systemEval != nil && !evalFailed && !evalNotRun {
 		var diagBlockers, specBlockers []*genhighbay.StudioDesignDiagnosticItem
 		for _, d := range allDiagnostics {
@@ -262,7 +262,7 @@ func computeStudioAgreementReadiness(
 				Kind:      "diagnostic",
 				TargetKey: target,
 				Message: fmt.Sprintf(
-					"4-layer system design still has unresolved diagnostic [%s]: %s; ask your Architect to resolve it and revise the change before confirming Agreement",
+					"system design still has unresolved diagnostic [%s]: %s; ask your Architect to resolve it and revise the change before confirming Agreement",
 					d.Code, d.Message,
 				),
 			})
@@ -326,6 +326,21 @@ func isExemptUnfinishedFlowDiagnostic(
 		return false
 	}
 	return d.FlowKey != nil && unfinishedFlows[*d.FlowKey]
+}
+
+// hasNonExemptStudioDiagnostics reports whether sysEval carries any diagnostic
+// other than unfinished-flow unresolved_key or missing_c4_edge notes.
+func hasNonExemptStudioDiagnostics(sysEval *designeval.SystemEvaluation) bool {
+	if sysEval == nil || len(sysEval.Diagnostics) == 0 {
+		return false
+	}
+	unfinishedFlows := uniqueUnfinishedFlowKeys(sysEval.Flows)
+	for _, d := range sysEval.Diagnostics {
+		if d != nil && !isExemptUnfinishedFlowDiagnostic(d, unfinishedFlows) {
+			return true
+		}
+	}
+	return false
 }
 
 // isDecisionResolvedForAgreement reports whether ans satisfies Agreement:
@@ -428,7 +443,7 @@ func checkStudioFlowOrExampleChange(
 				return nil
 			}
 		}
-		return fmt.Errorf("4-layer system design modifies no finished Flow, Flow Example, or service contract relative to the base design; add or update a finished Flow or Example before confirming Agreement")
+		return fmt.Errorf("system design modifies no finished Flow, Flow Example, or service contract relative to the base design; add or update a finished Flow or Example before confirming Agreement")
 	}
 
 	afterContracts := make(map[string]*genhighbay.StudioServiceContractItem, len(afterEval.ServiceContracts))

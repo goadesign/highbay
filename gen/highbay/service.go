@@ -176,23 +176,26 @@ type Service interface {
 	// Start Checkpoint 4 verification of a candidate commit for the owner's
 	// confirmed Change Card revision and return its run_id at once. The change's
 	// build must be the project's open build, not dropped, and the builder's
-	// working copy must have joined it. Before any run Highbay checks, with git in
-	// the project's repository: the candidate is on the build's branch
-	// highbay/build-<n>, descends from the build's base and is not that base, and
-	// holds no commit of another build's branch that the base lacks; its design/
-	// files, read by the design walk in gofmt form, are the build's design source
-	// version for version; and every design version at its merge base with the
-	// project's commit is one the revision was made from. With verification
-	// settings stored with highbay verification set, the run uses the operator's
-	// evaluator. Otherwise Highbay must have accepted the build's tests: the run
-	// builds the candidate's programs from the candidate commit and runs the
-	// generated entry point of the tests at the accepted commit. The server builds
-	// the commit and runs the tests in a separate process that keeps running when
-	// the caller disconnects or the server restarts; the builds, the tests and the
-	// programs they start run as ordinary processes with the user's file and
-	// network access. get_verification reads its state. Only the builder view of
-	// the report is ever returned, with where its tests came from. A candidate the
-	// user already merged still verifies.
+	// working copy must have joined it. On a System Studio slice build, every
+	// service slice must be checked at the current base_generation and
+	// candidate_commit must equal assembled_commit on highbay/build-<n>. Before
+	// any run Highbay checks, with git in the project's repository: the candidate
+	// is on highbay/build-<n>, descends from the build's base and is not that base
+	// (except Tester-only Flow/Example builds), and holds no commit of another
+	// build's branch that the base lacks; its authored design files across
+	// design/, services/*/design/, diagram/, and docs/design/ match the build's
+	// agreed design source version for version; and every design version at its
+	// merge base with the project's commit is one the revision was made from. With
+	// verification settings stored with highbay verification set, the run uses the
+	// operator's evaluator. Otherwise Highbay must have accepted the build's
+	// tests: the run builds the candidate's service binaries from the candidate
+	// commit and runs the generated entry point of the tests at the accepted
+	// commit. The server builds the commit and runs the tests in a separate
+	// process that keeps running when the caller disconnects or the server
+	// restarts; the builds, the tests and the programs they start run as ordinary
+	// processes with the user's file and network access. get_verification reads
+	// its state. Only the builder view of the report is ever returned, with where
+	// its tests came from. A candidate the user already merged still verifies.
 	VerifyChange(context.Context, *VerifyChangePayload) (res *VerificationStatusResult, err error)
 	// Return the current state of a verification run to the owner who started it:
 	// running, completed with the builder view of its report, or not completed
@@ -281,34 +284,40 @@ type Service interface {
 	// and publication start.
 	InitProject(context.Context, *InitProjectPayload) (res *InitProjectResult, err error)
 	// Write the open build's agreed design into the builder's working folder and
-	// regenerate its code. Highbay replaces, creates or removes the Go files under
-	// the builder's design/ so that design/ holds exactly the build's design
-	// source (never a test file or testdata; a linked design/ is refused), then
-	// compares each module the design imports with the go.mod the revision was
-	// made from: when the builder's go.mod lacks a module or requires an older
-	// version, the call names go get <module>@<version> and go mod tidy, prefixed
-	// GOWORK=off when the assignment's gowork_off is true, writes design/ and
-	// generates nothing until they are run. A differing replace directive for a
-	// module the design imports is also named, including the saved replacement
-	// line or the fact that none was saved, so the builder corrects go.mod before
-	// calling again. Otherwise it compiles and runs the design as an ordinary
-	// process with the user's file and network access and atomically replaces
-	// gen/, preserving top-level user files and leaving go.mod and go.sum
-	// unchanged. With target eval it regenerates the working folder's eval/ module
-	// from its own design. Return the written paths and warnings; a warning after
-	// gen/ publication still means generation succeeded. It compiles the design
-	// only; it does not build the application or run tests.
+	// regenerate its code. On a System Studio slice build, contracts under gen/
+	// and services/<service_key>/ are pre-generated onto highbay/base-<n>-g<k>
+	// when the build starts, target candidate refreshes only generated
+	// external-client mocks under
+	// services/<service_key>/clients/<ext>/mocks/mock_gen.go, and target eval is
+	// refused with unprocessable. On a single-package build, Highbay replaces,
+	// creates or removes the Go files under the builder's design/ so that design/
+	// holds exactly the build's design source (never a test file or testdata; a
+	// linked design/ is refused), then compares each module the design imports
+	// with the go.mod the revision was made from: when the builder's go.mod lacks
+	// a module or requires an older version, the call names go get
+	// <module>@<version> and go mod tidy, prefixed GOWORK=off when the
+	// assignment's gowork_off is true, writes design/ and generates nothing until
+	// they are run. A differing replace directive for a module the design imports
+	// is also named, including the saved replacement line or the fact that none
+	// was saved, so the builder corrects go.mod before calling again. Otherwise it
+	// compiles and runs the design as an ordinary process with the user's file and
+	// network access and atomically replaces gen/, preserving top-level user files
+	// and leaving go.mod and go.sum unchanged. With target eval on a
+	// single-package build, it regenerates the working folder's eval/ module from
+	// its own design. Return the written paths and warnings; a warning after gen/
+	// publication still means generation succeeded. It compiles the design only;
+	// it does not build the application or run tests.
 	GenerateCode(context.Context, *GenerateCodePayload) (res *GenerateCodeResult, err error)
-	// Copy the builder's working folder's live files (uncommitted edits included)
-	// into a protected per-operation copy and run go test ./... for every Go
-	// module in it (without stored verification settings, leaving out the starter
-	// test module whose tests the test writer writes, and saying so), each in a
-	// Linux container with no network. Nothing in the working folder changes.
-	// Returns passed and a bounded message; read the full output with
-	// read_check_output. It reads only the builder's working copy, never the
-	// project folder. It refuses as generate_code does when no build is open, the
-	// build was dropped, the assignment was not read since the build started, or
-	// the copy is off its branch.
+	// Copy the builder's working folder's live files (or, on a clean committed
+	// Studio service slice, export the slice commit at its base_generation) into a
+	// protected per-operation copy and run go test in a Linux container with no
+	// network (scoped to services/<service_key>/... and importguard on a Studio
+	// slice, or ./... otherwise, leaving out the starter test module when no
+	// stored verification settings exist). Nothing in the working folder changes.
+	// On a clean Studio slice commit that passes, Highbay records the verified
+	// slice, assigns the next queued slice if any, and assembles highbay/build-<n>
+	// once every slice is checked. Returns passed and a bounded message; read the
+	// full output with read_check_output.
 	CheckProject(context.Context) (res *CheckProjectResult, err error)
 	// Resolve Go dependencies in a protected copy of the builder's working folder
 	// inside Linux containers. For a Studio service slice, add root requirements
@@ -339,31 +348,33 @@ type Service interface {
 	// decoding and separate verification processes are absent.
 	ListTraces(context.Context, *ListTracesPayload) (res *TraceList, err error)
 	// Read the guide's draft, .highbay-draft in the project folder: its go.mod,
-	// go.sum and the Go files under design/ in gofmt form, never the rest of the
-	// project. When the draft is missing, Highbay makes it first, from the newest
-	// design a Change Card holds whose versions are all on the draft's made-from
-	// list, with the project's go.mod and go.sum, or else from the project folder;
-	// after the user dropped a build, it makes the draft again from the project
-	// folder and says so in message until a revision is saved. Compute the
-	// canonical snapshot_digest and start or reuse the project owner's in-memory
-	// Story refresh operation, which every caller acting for the owner reads; it
-	// is reused only while the draft and its made-from list are unchanged. Return
-	// promptly with op_id, state, snapshot_digest and draft_folder while
-	// evaluation continues on a server-owned context that survives client
-	// disconnects. A succeeded operation keeps the design, Stories, architecture,
-	// the draft's go.mod and the made-from list it read; propose_change and
-	// revise_change save them with the revision. A design file Go cannot parse, or
-	// one that imports a package of the project outside design/, is refused with
-	// its file and line.
+	// go.sum, Go design files under design/, services/*/design/, and diagram/ in
+	// gofmt form, diagram/layout.json, and Markdown specifications under
+	// docs/design/, never the rest of the project. When the draft is missing,
+	// Highbay makes it first, from the newest design a Change Card holds whose
+	// versions are all on the draft's made-from list, with the project's go.mod
+	// and go.sum, or else from the project folder; after the user dropped a build,
+	// it makes the draft again from the project folder and says so in message
+	// until a revision is saved. Compute the canonical snapshot_digest and start
+	// or reuse the project owner's in-memory Story refresh operation, which every
+	// caller acting for the owner reads; it is reused only while the draft and its
+	// made-from list are unchanged. Return promptly with op_id, state,
+	// snapshot_digest and draft_folder while evaluation continues on a
+	// server-owned context that survives client disconnects. A succeeded operation
+	// keeps the evaluated system design, Stories, architecture, diagnostics, the
+	// draft's go.mod and the made-from list it read; propose_change and
+	// revise_change save them with the revision. A Go design file that Go cannot
+	// parse, or that imports a package of the project outside design/,
+	// services/*/design/, and diagram/, is refused with its file and line.
 	RefreshStory(context.Context) (res *StoryRefreshResult, err error)
 	// Return the project owner's current in-memory Story refresh operation for the
 	// guide's draft, the same one for every caller acting for the owner: op_id,
-	// state (none, running, succeeded, or failed), snapshot_digest, draft_folder,
-	// and the evaluated stories (empty when the design does not load the Story
-	// module) or a failure diagnostic. When no refresh has been run yet in this
-	// server process for the guide's draft, state is none with the intended
-	// draft_folder and a message instructing the caller to run refresh_story; this
-	// read succeeds before a go.mod or draft folder exists.
+	// state (none, running, succeeded, or failed), eval_outcome, snapshot_digest,
+	// draft_folder, evaluated stories, structured diagnostics, or a failure
+	// diagnostic. When no refresh has been run yet in this server process for the
+	// guide's draft, state is none with the intended draft_folder and a message
+	// instructing the caller to run refresh_story; this read succeeds before a
+	// go.mod or draft folder exists.
 	GetStoryRefresh(context.Context) (res *StoryRefreshResult, err error)
 	// The guide brings design changes made outside Highbay into its draft, before
 	// drafting a new change and when told a design file changed in the project
@@ -498,15 +509,19 @@ type Service interface {
 	// effects, merge or drop, a revision drafted before a drop, and the agreed
 	// design against the project's commit; numbers a new build one more than any
 	// highbay/build-<n> or highbay/tests-<n> branch and the open build; and saves
-	// it with its base, the project's commit, by one rename. Then it makes a
-	// missing working copy (.highbay-build, and .highbay-tests when a test writer
-	// is used) on the build's own branch and registers the builder and the test
-	// writer in their copies. Build moves no existing copy: each joins the build's
-	// branch when its worker first reads the assignment. A refused start saves
-	// nothing; after the save, a server stop leaves the build saved, and building
-	// again makes a missing copy and registers the roles. After the start's turns
-	// are released, bringing the team up has its own 45-second limit. get_build
-	// reads the saved build without this start's transient team outcome.
+	// it with its base (and, on a System Studio build, synthesizes immutable base
+	// commit highbay/base-<n>-g0 with generated contracts and per-service slice
+	// assignments) by one rename. Then it makes missing working copies (1..4
+	// .highbay-build / .highbay-build-1..4 slice copies on
+	// highbay/build-<n>-<service_key> or .highbay-build on highbay/build-<n>, plus
+	// .highbay-tests when a test writer is used, or .highbay-tests alone for
+	// Flow/Example-only Studio changes) and registers the active worker slots.
+	// Build moves no existing copy: each joins its branch when its worker first
+	// reads the assignment. A refused start saves nothing; after the save, a
+	// server stop leaves the build saved, and building again makes any missing
+	// copy and registers the roles. After the start's turns are released, bringing
+	// the team up has its own 45-second limit. get_build reads the saved build
+	// without this start's transient team outcome.
 	StartBuild(context.Context, *StartBuildPayload) (res *StartBuildResult, err error)
 	// The user drops the project's open build on the views page because the change
 	// will not be taken: Highbay builds nothing on it, and it no longer blocks
@@ -635,15 +650,17 @@ type Service interface {
 	// observation. This read records no approval and changes no workflow state.
 	// Agents use get_verification instead.
 	ReviewVerification(context.Context, *GetVerificationPayload) (res *VerificationReviewResult, err error)
-	// Return the 4-layer System Studio snapshot for repository HEAD (when
-	// change_id is omitted) or for a Change Card revision (in force or proposed).
+	// Return the System Studio snapshot for repository HEAD (when change_id is
+	// omitted) or for a Change Card revision (in force or proposed).
 	GetStudioSnapshot(context.Context, *GetStudioSnapshotPayload) (res *StudioSnapshotResult, err error)
 	// Record the user's answer to one Studio Decision Pin bound to seen_revision.
 	// If a concurrent Architect revision changed that Decision's options since
 	// seen_revision, the answer is recorded as options_updated requiring
-	// reconfirmation; if the chosen option differs from draft_option or is custom
-	// text, Highbay notifies the Architect to revise the draft and verifies the
-	// option's structural deltas on the transition.
+	// reconfirmation; an option marked NoStructuralChange confirms immediately
+	// (confirmed); a DraftOption choice records draft until modeled; and an option
+	// declaring structural Option deltas or custom user text records
+	// pending_architect, notifies the Architect to revise the draft, and verifies
+	// the structural deltas on revise_change.
 	AnswerDecision(context.Context, *AnswerDecisionPayload) (res *StudioSnapshotResult, err error)
 	// Record the user's explicit dismissal reason for one landed Skeptic
 	// needs_decision finding on the Change Card.
@@ -1013,7 +1030,7 @@ type BuilderAssignment struct {
 	// go.work of the project folder around your copy does not take it over.
 	GoworkOff bool
 	// Service key under services/<service_key>/ owned by this slice assignment in
-	// a 4-layer System Studio build; modify only non-generated files under
+	// a System Studio build; modify only non-generated files under
 	// services/<service_key>/ outside design/.
 	ServiceKey *string
 	// Slice Git branch (highbay/build-<n>-<service_key>) checked out in
@@ -1149,13 +1166,15 @@ type C4EdgeItem struct {
 // strictly in capabilities, devices, channels, and external systems the
 // requester stated or the project already declares; never invent or assume
 // unstated hardware, sensors, client apps, data feeds, or external API
-// capabilities as product defaults, and put any open question about what
-// exists in the requester's environment into ambiguities. When the project was
-// created with Highbay's worked example (init_project with worked_example:
-// true) and the requester is building their own product, replace that example
-// silently in your draft: never mention or ask about it on the Change Card.
-// Highbay checks structure and cross-field rules; it cannot judge whether the
-// analysis is complete or correct.
+// capabilities as product defaults, and raise any open question about what
+// exists in the requester's environment as a Decision in design/stories/ on a
+// system design (sending ambiguities: []) or in ambiguities in a project
+// without a system design. When the project was created with Highbay's worked
+// example (init_project with worked_example: true) and the requester is
+// building their own product, replace that example silently in your draft:
+// never mention or ask about it on the Change Card. Highbay checks structure
+// and cross-field rules; it cannot judge whether the analysis is complete or
+// correct.
 type CP1Analysis struct {
 	// Concise plain-English description (2–4 sentences) of what the product or
 	// change will do for its users, grounded strictly in what the requester stated
@@ -1163,21 +1182,21 @@ type CP1Analysis struct {
 	// capabilities, devices, or integrations). Never describe file paths,
 	// candidate runner flags, or removal of Highbay's worked example.
 	Summary string
-	// Open questions only the requester can answer: which capabilities, devices,
-	// channels, or external systems exist in their environment and are in scope,
-	// alongside product, domain, or policy choices that change user-visible
-	// behavior. Never silently assume unstated capabilities or external features;
-	// surface them here (including an option to omit an unconfirmed capability
-	// when optional) instead of baking them in as defaults. Never ask whether to
-	// replace Highbay's worked example or ask about internal Go/Goa plumbing. Do
-	// not ask about details the request already settles. Send an empty list when
-	// nothing is open.
+	// In a project without a system design, open questions only the requester can
+	// answer: which capabilities, devices, channels, or external systems exist in
+	// their environment and are in scope, alongside product, domain, or policy
+	// choices that change user-visible behavior (including an option to omit an
+	// unconfirmed capability when optional). In a system design, pin open choices
+	// as Decisions in design/stories/ and send an empty list ([]). Never ask
+	// whether to replace Highbay's worked example or ask about internal Go/Goa
+	// plumbing. Do not ask about details the request already settles. Send an
+	// empty list when nothing is open.
 	Ambiguities []*CP1AnalysisAmbiguity
 	// Concrete acceptance examples in plain domain terms, never placeholder text,
 	// unstated capabilities, or leftovers of Highbay's worked example; each
-	// becomes a check the change must pass. For 4-layer System Studio proposals
-	// whose concrete examples live on evaluated Story Flows, pass an empty list
-	// ([]). Non-Studio proposals require at least one example.
+	// becomes a check the change must pass. For System Studio proposals whose
+	// concrete examples live on evaluated Story Flows, pass an empty list ([]).
+	// Non-Studio proposals require at least one example.
 	Examples []*CP1AnalysisExample
 	// Existing user-facing behaviors of an established product that this change
 	// must keep, each stated in plain domain terms; send an empty list ([]) on a
@@ -1246,11 +1265,13 @@ type CP1AnalysisExample struct {
 // revised draft, Story, summary, and examples strictly in capabilities,
 // devices, channels, and external systems the requester stated or confirmed;
 // never invent or assume unstated capabilities or environment features as
-// product defaults. Keep each question the current card asks, answered or not,
-// repeating its text exactly, unless the revised request or design answers it
-// or removes its scope: the user's answers carry over to a question whose text
-// is unchanged. A question listed in the card's pending_answers must stay,
-// with the user's exact answer among its options and as its draft_option; a
+// product defaults. In a system design, ask open choices as Decisions in
+// design/stories/ and send ambiguities: []. In a project without a system
+// design, keep each question the current card asks, answered or not, repeating
+// its text exactly, unless the revised request or design answers it or removes
+// its scope: the user's answers carry over to a question whose text is
+// unchanged. A question listed in the card's pending_answers must stay, with
+// the user's exact answer among its options and as its draft_option; a
 // question listed in draft_answers must still accept that answer if you keep
 // it. A confirmed answer stays settled unless the revised request or design
 // contradicts it; when you drop its question, restate the decision in summary,
@@ -1267,20 +1288,20 @@ type CP1RevisionAnalysis struct {
 	// devices, or integrations), without file paths, candidate runner flags, or
 	// references to Highbay's worked example.
 	Summary string
-	// Open questions only the requester can answer: which capabilities, devices,
-	// channels, or external systems exist in their environment and are in scope,
-	// alongside product, domain, or policy choices that change user-visible
-	// behavior. Never silently assume unstated capabilities or external features,
-	// and never ask about Highbay's worked example or internal Go/Goa plumbing.
-	// Keep the current card's questions that still apply, each with its text
-	// unchanged, so the user's answers carry over; add a question only for a
-	// choice the request and design leave open. Send an empty list when nothing is
-	// open.
+	// In a project without a system design, open questions only the requester can
+	// answer: which capabilities, devices, channels, or external systems exist in
+	// their environment and are in scope, alongside product, domain, or policy
+	// choices that change user-visible behavior. Keep the current card's questions
+	// that still apply, each with its text unchanged, so the user's answers carry
+	// over; add a question only for a choice the request and design leave open. In
+	// a system design, pin open choices as Decisions in design/stories/ and send
+	// an empty list ([]). Never ask about Highbay's worked example or internal
+	// Go/Goa plumbing. Send an empty list when nothing is open.
 	Ambiguities []*CP1AnalysisAmbiguity
 	// Concrete acceptance examples in plain domain terms. Give prior_id for each
-	// current example you keep or edit; omit it for new ones. For 4-layer System
-	// Studio revisions whose concrete examples live on evaluated Story Flows, pass
-	// an empty list ([]) (accounting for any retired prior card examples in
+	// current example you keep or edit; omit it for new ones. For System Studio
+	// revisions whose concrete examples live on evaluated Story Flows, pass an
+	// empty list ([]) (accounting for any retired prior card examples in
 	// removed_example_ids). Non-Studio revisions require at least one example.
 	Examples []*CP1RevisionAnalysisExample
 	// IDs of the current card's examples this revision drops. Every current
@@ -1701,8 +1722,9 @@ type DismissTeamNoticePayload struct {
 // and waits, and never edits it. The guide calls update_draft again until none
 // is listed, then refresh_story.
 type DraftCorrection struct {
-	// Path relative to the folder that folder names, such as design/types.go or
-	// go.mod.
+	// Path relative to the folder that folder names, such as design/types.go,
+	// services/orders/design/design.go, diagram/model/model.go,
+	// docs/design/orders.md, or go.mod.
 	Path string
 	// Which folder holds the file to correct: draft_folder is the guide's draft,
 	// at the result's draft_folder; project_folder is the user's project folder,
@@ -2304,11 +2326,11 @@ type ProposedRevisionItem struct {
 	// its draft_option; they then appear in that revision's draft_answers. Never
 	// part of request_revision.
 	PendingAnswers map[string]string
-	// Paths of the design/*.go files that differ between the design source the
-	// confirmed revision was made from and the one this revision was made from
-	// (added, removed or changed), in path order; empty when both were made from
-	// the same design files. Adopting the revision binds it to its own design
-	// source.
+	// Paths of the authored design files (design/, services/*/design/, diagram/,
+	// and docs/design/) that differ between the design source the confirmed
+	// revision was made from and the one this revision was made from (added,
+	// removed or changed), in path order; empty when both were made from the same
+	// design files. Adopting the revision binds it to its own design source.
 	ChangedDesignFiles []string
 }
 
@@ -2609,7 +2631,8 @@ type SetBuildQueuePayload struct {
 // One adversarial domain, failure-mode, or trust-boundary finding submitted by
 // the Skeptic for a reviewed revision.
 type SkepticFindingInput struct {
-	// Key of the Flow, Step, Area, Container, or Relationship examined.
+	// Key of the Flow, Step, Decision, Area, Service, Container, Relationship,
+	// Stream, or Pool examined.
 	TargetKey string
 	// Finding classification: needs_decision requires a Decision resolution or
 	// explicit user dismissal before Agreement; model_reviewed records an examined
@@ -2627,7 +2650,8 @@ type SkepticFindingInput struct {
 type SkepticFindingItem struct {
 	// Server-assigned stable finding identifier (for example finding_01).
 	ID string
-	// Key of the targeted Flow, Step, Area, Container, or Relationship.
+	// Key of the targeted Flow, Step, Decision, Area, Service, Container,
+	// Relationship, Stream, or Pool.
 	TargetKey string
 	// needs_decision or model_reviewed.
 	Status string
@@ -2802,9 +2826,9 @@ type StoryQuestionItem struct {
 // method.
 type StoryRefreshResult struct {
 	// Absolute path intended for the guide's draft, .highbay-draft in the project
-	// folder, whose go.mod, go.sum and design/ refresh_story reads. When state is
-	// none, this path does not mean the folder exists; refresh_story makes it when
-	// needed.
+	// folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and
+	// docs/design/ refresh_story reads. When state is none, this path does not
+	// mean the folder exists; refresh_story makes it when needed.
 	DraftFolder string
 	// Identifier of the owner's current Story refresh operation for the guide's
 	// draft; present when state is running, succeeded, or failed. Pass it as
@@ -2813,6 +2837,11 @@ type StoryRefreshResult struct {
 	OpID *string
 	// Current operation state: none, running, succeeded, or failed.
 	State string
+	// System evaluation outcome when state is succeeded or failed: succeeded when
+	// zero diagnostics remain, succeeded_with_diagnostics when non-fatal
+	// cross-layer diagnostics were reported in diagnostics, or failed when
+	// compilation failed.
+	EvalOutcome *string
 	// Canonical SHA-256 digest of the draft snapshot read when this refresh
 	// started; present when state is running, succeeded, or failed.
 	SnapshotDigest *string
@@ -2820,6 +2849,10 @@ type StoryRefreshResult struct {
 	// when the design declares no Stories or when state is none, running, or
 	// failed).
 	Stories []*StorySummaryItem
+	// Structured system design evaluation diagnostics (missing service docs,
+	// unresolved Story keys, missing C4 relationships, or compile errors); empty
+	// when none exist.
+	Diagnostics []*StudioDesignDiagnosticItem
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string
 	// Summary of the current Story refresh state and next action. After a dropped
@@ -2955,7 +2988,7 @@ type StudioDecisionOptionItem struct {
 	NoStructuralChange bool
 }
 
-// Structured cross-layer diagnostic emitted by 4-layer design evaluation.
+// Structured cross-layer diagnostic emitted by system design evaluation.
 type StudioDesignDiagnosticItem struct {
 	// Diagnostic category.
 	Code string
@@ -3252,12 +3285,12 @@ type StudioSnapshotResult struct {
 	// True when repository_head has a passed verification report; false shows
 	// Design read from repository · Not yet checked.
 	HeadVerified bool
-	// Latest 4-layer evaluation state.
+	// Latest system design evaluation state.
 	RefreshState string
 	// True when the latest draft evaluation failed and the canvas retains the last
 	// valid twin.
 	Stale bool
-	// Structured 4-layer evaluation diagnostics.
+	// Structured system design evaluation diagnostics.
 	Diagnostics []*StudioDesignDiagnosticItem
 	// Generated goa.design/model JSON string consumed directly by ModelViewer.
 	ModelJSON string
@@ -5140,7 +5173,7 @@ type jsonBuilderAssignmentTransport struct {
 	// go.work of the project folder around your copy does not take it over.
 	GoworkOff *bool `json:"gowork_off"`
 	// Service key under services/<service_key>/ owned by this slice assignment in
-	// a 4-layer System Studio build; modify only non-generated files under
+	// a System Studio build; modify only non-generated files under
 	// services/<service_key>/ outside design/.
 	ServiceKey *string `json:"service_key,omitempty"`
 	// Slice Git branch (highbay/build-<n>-<service_key>) checked out in
@@ -5599,21 +5632,21 @@ type jsonCP1AnalysisTransport struct {
 	// capabilities, devices, or integrations). Never describe file paths,
 	// candidate runner flags, or removal of Highbay's worked example.
 	Summary *string `json:"summary"`
-	// Open questions only the requester can answer: which capabilities, devices,
-	// channels, or external systems exist in their environment and are in scope,
-	// alongside product, domain, or policy choices that change user-visible
-	// behavior. Never silently assume unstated capabilities or external features;
-	// surface them here (including an option to omit an unconfirmed capability
-	// when optional) instead of baking them in as defaults. Never ask whether to
-	// replace Highbay's worked example or ask about internal Go/Goa plumbing. Do
-	// not ask about details the request already settles. Send an empty list when
-	// nothing is open.
+	// In a project without a system design, open questions only the requester can
+	// answer: which capabilities, devices, channels, or external systems exist in
+	// their environment and are in scope, alongside product, domain, or policy
+	// choices that change user-visible behavior (including an option to omit an
+	// unconfirmed capability when optional). In a system design, pin open choices
+	// as Decisions in design/stories/ and send an empty list ([]). Never ask
+	// whether to replace Highbay's worked example or ask about internal Go/Goa
+	// plumbing. Do not ask about details the request already settles. Send an
+	// empty list when nothing is open.
 	Ambiguities []*jsonCP1AnalysisAmbiguityTransport `json:"ambiguities"`
 	// Concrete acceptance examples in plain domain terms, never placeholder text,
 	// unstated capabilities, or leftovers of Highbay's worked example; each
-	// becomes a check the change must pass. For 4-layer System Studio proposals
-	// whose concrete examples live on evaluated Story Flows, pass an empty list
-	// ([]). Non-Studio proposals require at least one example.
+	// becomes a check the change must pass. For System Studio proposals whose
+	// concrete examples live on evaluated Story Flows, pass an empty list ([]).
+	// Non-Studio proposals require at least one example.
 	Examples []*jsonCP1AnalysisExampleTransport `json:"examples"`
 	// Existing user-facing behaviors of an established product that this change
 	// must keep, each stated in plain domain terms; send an empty list ([]) on a
@@ -5740,20 +5773,20 @@ type jsonCP1RevisionAnalysisTransport struct {
 	// devices, or integrations), without file paths, candidate runner flags, or
 	// references to Highbay's worked example.
 	Summary *string `json:"summary"`
-	// Open questions only the requester can answer: which capabilities, devices,
-	// channels, or external systems exist in their environment and are in scope,
-	// alongside product, domain, or policy choices that change user-visible
-	// behavior. Never silently assume unstated capabilities or external features,
-	// and never ask about Highbay's worked example or internal Go/Goa plumbing.
-	// Keep the current card's questions that still apply, each with its text
-	// unchanged, so the user's answers carry over; add a question only for a
-	// choice the request and design leave open. Send an empty list when nothing is
-	// open.
+	// In a project without a system design, open questions only the requester can
+	// answer: which capabilities, devices, channels, or external systems exist in
+	// their environment and are in scope, alongside product, domain, or policy
+	// choices that change user-visible behavior. Keep the current card's questions
+	// that still apply, each with its text unchanged, so the user's answers carry
+	// over; add a question only for a choice the request and design leave open. In
+	// a system design, pin open choices as Decisions in design/stories/ and send
+	// an empty list ([]). Never ask about Highbay's worked example or internal
+	// Go/Goa plumbing. Send an empty list when nothing is open.
 	Ambiguities []*jsonCP1AnalysisAmbiguityTransport `json:"ambiguities"`
 	// Concrete acceptance examples in plain domain terms. Give prior_id for each
-	// current example you keep or edit; omit it for new ones. For 4-layer System
-	// Studio revisions whose concrete examples live on evaluated Story Flows, pass
-	// an empty list ([]) (accounting for any retired prior card examples in
+	// current example you keep or edit; omit it for new ones. For System Studio
+	// revisions whose concrete examples live on evaluated Story Flows, pass an
+	// empty list ([]) (accounting for any retired prior card examples in
 	// removed_example_ids). Non-Studio revisions require at least one example.
 	Examples []*jsonCP1RevisionAnalysisExampleTransport `json:"examples"`
 	// IDs of the current card's examples this revision drops. Every current
@@ -6689,8 +6722,9 @@ func validatejsonDismissSkepticFindingPayloadTransport(value *jsonDismissSkeptic
 
 // jsonDraftCorrectionTransport stores JSON fields until they have been validated.
 type jsonDraftCorrectionTransport struct {
-	// Path relative to the folder that folder names, such as design/types.go or
-	// go.mod.
+	// Path relative to the folder that folder names, such as design/types.go,
+	// services/orders/design/design.go, diagram/model/model.go,
+	// docs/design/orders.md, or go.mod.
 	Path *string `json:"path"`
 	// Which folder holds the file to correct: draft_folder is the guide's draft,
 	// at the result's draft_folder; project_folder is the user's project folder,
@@ -8106,11 +8140,11 @@ type jsonProposedRevisionItemTransport struct {
 	// its draft_option; they then appear in that revision's draft_answers. Never
 	// part of request_revision.
 	PendingAnswers map[string]string `json:"pending_answers,omitempty"`
-	// Paths of the design/*.go files that differ between the design source the
-	// confirmed revision was made from and the one this revision was made from
-	// (added, removed or changed), in path order; empty when both were made from
-	// the same design files. Adopting the revision binds it to its own design
-	// source.
+	// Paths of the authored design files (design/, services/*/design/, diagram/,
+	// and docs/design/) that differ between the design source the confirmed
+	// revision was made from and the one this revision was made from (added,
+	// removed or changed), in path order; empty when both were made from the same
+	// design files. Adopting the revision binds it to its own design source.
 	ChangedDesignFiles []string `json:"changed_design_files"`
 }
 
@@ -8994,7 +9028,8 @@ func validatejsonSetBuildQueuePayloadTransport(value *jsonSetBuildQueuePayloadTr
 
 // jsonSkepticFindingInputTransport stores JSON fields until they have been validated.
 type jsonSkepticFindingInputTransport struct {
-	// Key of the Flow, Step, Area, Container, or Relationship examined.
+	// Key of the Flow, Step, Decision, Area, Service, Container, Relationship,
+	// Stream, or Pool examined.
 	TargetKey *string `json:"target_key"`
 	// Finding classification: needs_decision requires a Decision resolution or
 	// explicit user dismissal before Agreement; model_reviewed records an examined
@@ -9051,7 +9086,8 @@ func validatejsonSkepticFindingInputTransport(value *jsonSkepticFindingInputTran
 type jsonSkepticFindingItemTransport struct {
 	// Server-assigned stable finding identifier (for example finding_01).
 	ID *string `json:"id"`
-	// Key of the targeted Flow, Step, Area, Container, or Relationship.
+	// Key of the targeted Flow, Step, Decision, Area, Service, Container,
+	// Relationship, Stream, or Pool.
 	TargetKey *string `json:"target_key"`
 	// needs_decision or model_reviewed.
 	Status *string `json:"status"`
@@ -9548,9 +9584,9 @@ func validatejsonStoryQuestionItemTransport(value *jsonStoryQuestionItemTranspor
 // jsonStoryRefreshResultTransport stores JSON fields until they have been validated.
 type jsonStoryRefreshResultTransport struct {
 	// Absolute path intended for the guide's draft, .highbay-draft in the project
-	// folder, whose go.mod, go.sum and design/ refresh_story reads. When state is
-	// none, this path does not mean the folder exists; refresh_story makes it when
-	// needed.
+	// folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and
+	// docs/design/ refresh_story reads. When state is none, this path does not
+	// mean the folder exists; refresh_story makes it when needed.
 	DraftFolder *string `json:"draft_folder"`
 	// Identifier of the owner's current Story refresh operation for the guide's
 	// draft; present when state is running, succeeded, or failed. Pass it as
@@ -9559,6 +9595,11 @@ type jsonStoryRefreshResultTransport struct {
 	OpID *string `json:"op_id,omitempty"`
 	// Current operation state: none, running, succeeded, or failed.
 	State *string `json:"state"`
+	// System evaluation outcome when state is succeeded or failed: succeeded when
+	// zero diagnostics remain, succeeded_with_diagnostics when non-fatal
+	// cross-layer diagnostics were reported in diagnostics, or failed when
+	// compilation failed.
+	EvalOutcome *string `json:"eval_outcome,omitempty"`
 	// Canonical SHA-256 digest of the draft snapshot read when this refresh
 	// started; present when state is running, succeeded, or failed.
 	SnapshotDigest *string `json:"snapshot_digest,omitempty"`
@@ -9566,6 +9607,10 @@ type jsonStoryRefreshResultTransport struct {
 	// when the design declares no Stories or when state is none, running, or
 	// failed).
 	Stories []*jsonStorySummaryItemTransport `json:"stories"`
+	// Structured system design evaluation diagnostics (missing service docs,
+	// unresolved Story keys, missing C4 relationships, or compile errors); empty
+	// when none exist.
+	Diagnostics []*jsonStudioDesignDiagnosticItemTransport `json:"diagnostics"`
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string `json:"diagnostic,omitempty"`
 	// Summary of the current Story refresh state and next action. After a dropped
@@ -9585,6 +9630,9 @@ func validatejsonStoryRefreshResultTransport(value *jsonStoryRefreshResultTransp
 	if value.Stories == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("stories", "body"))
 	}
+	if value.Diagnostics == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("diagnostics", "body"))
+	}
 	if value.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
@@ -9596,9 +9644,21 @@ func validatejsonStoryRefreshResultTransport(value *jsonStoryRefreshResultTransp
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"none", "running", "succeeded", "failed"}))
 		}
 	}
+	if value.EvalOutcome != nil {
+		if !(*value.EvalOutcome == "succeeded" || *value.EvalOutcome == "succeeded_with_diagnostics" || *value.EvalOutcome == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.eval_outcome", *value.EvalOutcome, []any{"succeeded", "succeeded_with_diagnostics", "failed"}))
+		}
+	}
 	for _, e := range value.Stories {
 		if e != nil {
 			if err2 := validatejsonStorySummaryItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Diagnostics {
+		if e != nil {
+			if err2 := validatejsonStudioDesignDiagnosticItemTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -9992,7 +10052,7 @@ type jsonStudioDesignDiagnosticItemTransport struct {
 	// Repository-relative file path when known.
 	File *string `json:"file,omitempty"`
 	// 1-based line number when known.
-	Line *studioDesignDiagnosticItemIntTransport `json:"line,omitempty"`
+	Line *storyRefreshResultIntTransport `json:"line,omitempty"`
 	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
 	// flow-scoped binding.
 	FlowKey *string `json:"flow_key,omitempty"`
@@ -10928,12 +10988,12 @@ type jsonStudioSnapshotResultTransport struct {
 	// True when repository_head has a passed verification report; false shows
 	// Design read from repository · Not yet checked.
 	HeadVerified *bool `json:"head_verified"`
-	// Latest 4-layer evaluation state.
+	// Latest system design evaluation state.
 	RefreshState *string `json:"refresh_state"`
 	// True when the latest draft evaluation failed and the canvas retains the last
 	// valid twin.
 	Stale *bool `json:"stale"`
-	// Structured 4-layer evaluation diagnostics.
+	// Structured system design evaluation diagnostics.
 	Diagnostics []*jsonStudioDesignDiagnosticItemTransport `json:"diagnostics"`
 	// Generated goa.design/model JSON string consumed directly by ModelViewer.
 	ModelJSON *string `json:"model_json"`
@@ -13488,22 +13548,22 @@ func ValidatesendTeamMessagePayloadIntTransport(value sendTeamMessagePayloadIntT
 	return err
 }
 
-// studioDesignDiagnosticItemIntTransport stores JSON fields until they have been validated.
-type studioDesignDiagnosticItemIntTransport int
+// storyRefreshResultIntTransport stores JSON fields until they have been validated.
+type storyRefreshResultIntTransport int
 
 // UnmarshalJSON reads an exact whole JSON number and stores it within this type's
 // declared range. Decimal and exponent spellings do not change its value.
-func (value *studioDesignDiagnosticItemIntTransport) UnmarshalJSON(data []byte) error {
+func (value *storyRefreshResultIntTransport) UnmarshalJSON(data []byte) error {
 	number, err := rawjson.DecodeInteger[int](data)
 	if err != nil {
-		return fmt.Errorf("decode studioDesignDiagnosticItemIntTransport integer: %w", err)
+		return fmt.Errorf("decode storyRefreshResultIntTransport integer: %w", err)
 	}
-	*value = studioDesignDiagnosticItemIntTransport(number)
+	*value = storyRefreshResultIntTransport(number)
 	return nil
 }
 
-// ValidatestudioDesignDiagnosticItemIntTransport checks decoded JSON before it becomes a service value.
-func ValidatestudioDesignDiagnosticItemIntTransport(value studioDesignDiagnosticItemIntTransport) (err error) {
+// ValidatestoryRefreshResultIntTransport checks decoded JSON before it becomes a service value.
+func ValidatestoryRefreshResultIntTransport(value storyRefreshResultIntTransport) (err error) {
 
 	return err
 }
@@ -15687,8 +15747,16 @@ func validateStoryRefreshResultOriginal(value *StoryRefreshResult) (err error) {
 	if value.Stories == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("stories", "value"))
 	}
+	if value.Diagnostics == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("diagnostics", "value"))
+	}
 	if !(value.State == "none" || value.State == "running" || value.State == "succeeded" || value.State == "failed") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"none", "running", "succeeded", "failed"}))
+	}
+	if value.EvalOutcome != nil {
+		if !(*value.EvalOutcome == "succeeded" || *value.EvalOutcome == "succeeded_with_diagnostics" || *value.EvalOutcome == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.eval_outcome", *value.EvalOutcome, []any{"succeeded", "succeeded_with_diagnostics", "failed"}))
+		}
 	}
 	for _, e := range value.Stories {
 		if e != nil {
@@ -15696,6 +15764,34 @@ func validateStoryRefreshResultOriginal(value *StoryRefreshResult) (err error) {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	for _, e := range value.Diagnostics {
+		if e != nil {
+			if err2 := validateStudioDesignDiagnosticItemOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// validateStudioDesignDiagnosticItemOriginal checks the original typed value before JSON conversion.
+func validateStudioDesignDiagnosticItemOriginal(value *StudioDesignDiagnosticItem) (err error) {
+	if !(value.Code == "compile_error" || value.Code == "unresolved_key" || value.Code == "missing_c4_edge" || value.Code == "option_mismatch" || value.Code == "missing_doc_anchor" || value.Code == "missing_service_doc") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.code", value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
+	}
+	if value.Line != nil {
+		if *value.Line < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("value.line", *value.Line, 1, true))
+		}
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if utf8.RuneCountInString(value.Message) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.message", value.Message, utf8.RuneCountInString(value.Message), 1, true))
 	}
 	return err
 }
@@ -15822,27 +15918,6 @@ func validateStudioProposedDeltaItemOriginal(value *StudioProposedDeltaItem) (er
 		if !(*value.ContainerKind == "service" || *value.ContainerKind == "agent" || *value.ContainerKind == "mcp" || *value.ContainerKind == "store" || *value.ContainerKind == "external") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.container_kind", *value.ContainerKind, []any{"service", "agent", "mcp", "store", "external"}))
 		}
-	}
-	return err
-}
-
-// validateStudioDesignDiagnosticItemOriginal checks the original typed value before JSON conversion.
-func validateStudioDesignDiagnosticItemOriginal(value *StudioDesignDiagnosticItem) (err error) {
-	if !(value.Code == "compile_error" || value.Code == "unresolved_key" || value.Code == "missing_c4_edge" || value.Code == "option_mismatch" || value.Code == "missing_doc_anchor" || value.Code == "missing_service_doc") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.code", value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
-	}
-	if value.Line != nil {
-		if *value.Line < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("value.line", *value.Line, 1, true))
-		}
-	}
-	if value.FlowKey != nil {
-		if utf8.RuneCountInString(*value.FlowKey) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("value.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
-		}
-	}
-	if utf8.RuneCountInString(value.Message) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.message", value.Message, utf8.RuneCountInString(value.Message), 1, true))
 	}
 	return err
 }
@@ -33978,6 +34053,7 @@ func EncodeStoryRefreshResult(in *StoryRefreshResult) ([]byte, error) {
 			DraftFolder:    &in.DraftFolder,
 			OpID:           in.OpID,
 			State:          &in.State,
+			EvalOutcome:    in.EvalOutcome,
 			SnapshotDigest: in.SnapshotDigest,
 			Diagnostic:     in.Diagnostic,
 			Message:        &in.Message,
@@ -33989,6 +34065,14 @@ func EncodeStoryRefreshResult(in *StoryRefreshResult) ([]byte, error) {
 				continue
 			}
 			body.Stories[i] = encodeStorySummaryItemToStorySummaryItemTransport(val)
+		}
+		body.Diagnostics = make([]*jsonStudioDesignDiagnosticItemTransport, len(in.Diagnostics))
+		for i, val := range in.Diagnostics {
+			if val == nil {
+				body.Diagnostics[i] = nil
+				continue
+			}
+			body.Diagnostics[i] = encodeStudioDesignDiagnosticItemToStudioDesignDiagnosticItemTransport(val)
 		}
 	}
 	if err := validatejsonStoryRefreshResultTransport(body); err != nil {
@@ -34022,6 +34106,7 @@ func ValidateStoryRefreshResultValue(in *StoryRefreshResult) error {
 			DraftFolder:    &in.DraftFolder,
 			OpID:           in.OpID,
 			State:          &in.State,
+			EvalOutcome:    in.EvalOutcome,
 			SnapshotDigest: in.SnapshotDigest,
 			Diagnostic:     in.Diagnostic,
 			Message:        &in.Message,
@@ -34033,6 +34118,14 @@ func ValidateStoryRefreshResultValue(in *StoryRefreshResult) error {
 				continue
 			}
 			body.Stories[i] = encodeStorySummaryItemToStorySummaryItemTransport(val)
+		}
+		body.Diagnostics = make([]*jsonStudioDesignDiagnosticItemTransport, len(in.Diagnostics))
+		for i, val := range in.Diagnostics {
+			if val == nil {
+				body.Diagnostics[i] = nil
+				continue
+			}
+			body.Diagnostics[i] = encodeStudioDesignDiagnosticItemToStudioDesignDiagnosticItemTransport(val)
 		}
 	}
 	if err := validatejsonStoryRefreshResultTransport(body); err != nil {
@@ -34070,6 +34163,7 @@ func DecodeStoryRefreshResult(data []byte) (out *StoryRefreshResult, err error) 
 			DraftFolder:    *body.DraftFolder,
 			OpID:           body.OpID,
 			State:          *body.State,
+			EvalOutcome:    body.EvalOutcome,
 			SnapshotDigest: body.SnapshotDigest,
 			Diagnostic:     body.Diagnostic,
 			Message:        *body.Message,
@@ -34081,6 +34175,14 @@ func DecodeStoryRefreshResult(data []byte) (out *StoryRefreshResult, err error) 
 				continue
 			}
 			out.Stories[i] = decodeStorySummaryItemTransportToStorySummaryItem(val)
+		}
+		out.Diagnostics = make([]*StudioDesignDiagnosticItem, len(body.Diagnostics))
+		for i, val := range body.Diagnostics {
+			if val == nil {
+				out.Diagnostics[i] = nil
+				continue
+			}
+			out.Diagnostics[i] = decodeStudioDesignDiagnosticItemTransportToStudioDesignDiagnosticItem(val)
 		}
 	}
 	return out, nil
@@ -35002,7 +35104,7 @@ func EncodeStudioDesignDiagnosticItem(in *StudioDesignDiagnosticItem) ([]byte, e
 			Message:   &in.Message,
 		}
 		if in.Line != nil {
-			line := studioDesignDiagnosticItemIntTransport(*in.Line)
+			line := storyRefreshResultIntTransport(*in.Line)
 			body.Line = &line
 		}
 	}
@@ -35041,7 +35143,7 @@ func ValidateStudioDesignDiagnosticItemValue(in *StudioDesignDiagnosticItem) err
 			Message:   &in.Message,
 		}
 		if in.Line != nil {
-			line := studioDesignDiagnosticItemIntTransport(*in.Line)
+			line := storyRefreshResultIntTransport(*in.Line)
 			body.Line = &line
 		}
 	}
@@ -35057,7 +35159,7 @@ func DecodeStudioDesignDiagnosticItem(data []byte) (out *StudioDesignDiagnosticI
 	if err != nil {
 		return out, fmt.Errorf("decode StudioDesignDiagnosticItem JSON: %w", err)
 	}
-	if err := validateStudioDesignDiagnosticItemJSONValue("", root, ""); err != nil {
+	if err := validateStoryRefreshResultJSONValue3("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StudioDesignDiagnosticItem JSON: %w", err)
 	}
 	var body *jsonStudioDesignDiagnosticItemTransport
@@ -47264,7 +47366,7 @@ func encodeStudioDesignDiagnosticItemToStudioDesignDiagnosticItemTransport(v *St
 		Message:   &v.Message,
 	}
 	if v.Line != nil {
-		line := studioDesignDiagnosticItemIntTransport(*v.Line)
+		line := storyRefreshResultIntTransport(*v.Line)
 		res.Line = &line
 	}
 
@@ -50011,7 +50113,7 @@ func validateBuilderAssignmentJSONValue(path string, value any, description stri
 		case "service_key":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Service key under services/<service_key>/ owned by this slice assignment in a 4-layer System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
+				typed[key], "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
 			); err != nil {
 				return err
 			}
@@ -50848,14 +50950,14 @@ func validateCP1AnalysisJSONValue(path string, value any, description string) er
 		case "ambiguities":
 			if err := validateCP1AnalysisJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Never silently assume unstated capabilities or external features; surface them here (including an option to omit an unconfirmed capability when optional) instead of baking them in as defaults. Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.",
+				typed[key], "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior (including an option to omit an unconfirmed capability when optional). In a system design, pin open choices as Decisions in design/stories/ and send an empty list ([]). Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.",
 			); err != nil {
 				return err
 			}
 		case "examples":
 			if err := validateCP1AnalysisJSONValue5(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass. For 4-layer System Studio proposals whose concrete examples live on evaluated Story Flows, pass an empty list ([]). Non-Studio proposals require at least one example.",
+				typed[key], "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass. For System Studio proposals whose concrete examples live on evaluated Story Flows, pass an empty list ([]). Non-Studio proposals require at least one example.",
 			); err != nil {
 				return err
 			}
@@ -51124,14 +51226,14 @@ func validateCP1RevisionAnalysisJSONValue(path string, value any, description st
 		case "ambiguities":
 			if err := validateCP1RevisionAnalysisJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Never silently assume unstated capabilities or external features, and never ask about Highbay's worked example or internal Go/Goa plumbing. Keep the current card's questions that still apply, each with its text unchanged, so the user's answers carry over; add a question only for a choice the request and design leave open. Send an empty list when nothing is open.",
+				typed[key], "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Keep the current card's questions that still apply, each with its text unchanged, so the user's answers carry over; add a question only for a choice the request and design leave open. In a system design, pin open choices as Decisions in design/stories/ and send an empty list ([]). Never ask about Highbay's worked example or internal Go/Goa plumbing. Send an empty list when nothing is open.",
 			); err != nil {
 				return err
 			}
 		case "examples":
 			if err := validateCP1RevisionAnalysisJSONValue3(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For 4-layer System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example.",
+				typed[key], "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example.",
 			); err != nil {
 				return err
 			}
@@ -52651,7 +52753,7 @@ func validateChangeCardResultJSONValue29(path string, value any, description str
 		case "changed_design_files":
 			if err := validateChangeCardResultJSONValue31(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Paths of the design/*.go files that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
+				typed[key], "Paths of the authored design files (design/, services/*/design/, diagram/, and docs/design/) that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
 			); err != nil {
 				return err
 			}
@@ -53012,7 +53114,7 @@ func validateChangeCardResultJSONValue8(path string, value any, description stri
 		case "target_key":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Key of the targeted Flow, Step, Area, Container, or Relationship.",
+				typed[key], "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 			); err != nil {
 				return err
 			}
@@ -54981,7 +55083,7 @@ func validateDraftCorrectionJSONValue(path string, value any, description string
 		case "path":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Path relative to the folder that folder names, such as design/types.go or go.mod.",
+				typed[key], "Path relative to the folder that folder names, such as design/types.go, services/orders/design/design.go, diagram/model/model.go, docs/design/orders.md, or go.mod.",
 			); err != nil {
 				return err
 			}
@@ -58762,7 +58864,7 @@ func validateSkepticFindingInputJSONValue(path string, value any, description st
 		case "target_key":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Key of the Flow, Step, Area, Container, or Relationship examined.",
+				typed[key], "Key of the Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool examined.",
 			); err != nil {
 				return err
 			}
@@ -58977,10 +59079,24 @@ func validateStoryRefreshResultJSONValue(path string, value any, description str
 			); err != nil {
 				return err
 			}
+		case "diagnostics":
+			if err := validateStoryRefreshResultJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.",
+			); err != nil {
+				return err
+			}
 		case "draft_folder":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Absolute path intended for the guide's draft, .highbay-draft in the project folder, whose go.mod, go.sum and design/ refresh_story reads. When state is none, this path does not mean the folder exists; refresh_story makes it when needed.",
+				typed[key], "Absolute path intended for the guide's draft, .highbay-draft in the project folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and docs/design/ refresh_story reads. When state is none, this path does not mean the folder exists; refresh_story makes it when needed.",
+			); err != nil {
+				return err
+			}
+		case "eval_outcome":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "System evaluation outcome when state is succeeded or failed: succeeded when zero diagnostics remain, succeeded_with_diagnostics when non-fatal cross-layer diagnostics were reported in diagnostics, or failed when compilation failed.",
 			); err != nil {
 				return err
 			}
@@ -59013,7 +59129,7 @@ func validateStoryRefreshResultJSONValue(path string, value any, description str
 				return err
 			}
 		case "stories":
-			if err := validateStoryRefreshResultJSONValue2(
+			if err := validateStoryRefreshResultJSONValue4(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Evaluated domain Stories in declaration order when state is succeeded (empty when the design declares no Stories or when state is none, running, or failed).",
 			); err != nil {
@@ -59022,7 +59138,9 @@ func validateStoryRefreshResultJSONValue(path string, value any, description str
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"diagnostic",
+				"diagnostics",
 				"draft_folder",
+				"eval_outcome",
 				"message",
 				"op_id",
 				"snapshot_digest",
@@ -59036,6 +59154,109 @@ func validateStoryRefreshResultJSONValue(path string, value any, description str
 
 // validateStoryRefreshResultJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStoryRefreshResultJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStoryRefreshResultJSONValue3(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStoryRefreshResultJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStoryRefreshResultJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "code":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Diagnostic category.",
+			); err != nil {
+				return err
+			}
+		case "file":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Repository-relative file path when known.",
+			); err != nil {
+				return err
+			}
+		case "flow_key":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Enclosing Story Flow key when the diagnostic belongs to a Flow step or flow-scoped binding.",
+			); err != nil {
+				return err
+			}
+		case "line":
+			if err := validateAgentPolicyItemJSONValue4(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "1-based line number when known.",
+			); err != nil {
+				return err
+			}
+		case "message":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Plain-English explanation and fix guidance.",
+			); err != nil {
+				return err
+			}
+		case "target_key":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Referenced service, edge, decision, or @symbol key.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"code",
+				"file",
+				"flow_key",
+				"line",
+				"message",
+				"target_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validateStoryRefreshResultJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStoryRefreshResultJSONValue4(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -59660,82 +59881,6 @@ func validateStudioDecisionItemJSONValue5(path string, value any, description st
 				"summary",
 				"target",
 				"transport",
-			})
-		}
-	}
-	return nil
-}
-
-// validateStudioDesignDiagnosticItemJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioDesignDiagnosticItemJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "code":
-			if err := validateAgentPolicyItemJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Diagnostic category.",
-			); err != nil {
-				return err
-			}
-		case "file":
-			if err := validateAgentPolicyItemJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Repository-relative file path when known.",
-			); err != nil {
-				return err
-			}
-		case "flow_key":
-			if err := validateAgentPolicyItemJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Enclosing Story Flow key when the diagnostic belongs to a Flow step or flow-scoped binding.",
-			); err != nil {
-				return err
-			}
-		case "line":
-			if err := validateAgentPolicyItemJSONValue4(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "1-based line number when known.",
-			); err != nil {
-				return err
-			}
-		case "message":
-			if err := validateAgentPolicyItemJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Plain-English explanation and fix guidance.",
-			); err != nil {
-				return err
-			}
-		case "target_key":
-			if err := validateAgentPolicyItemJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Referenced service, edge, decision, or @symbol key.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"code",
-				"file",
-				"flow_key",
-				"line",
-				"message",
-				"target_key",
 			})
 		}
 	}
@@ -61680,7 +61825,7 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 		case "diagnostics":
 			if err := validateStudioSnapshotResultJSONValue10(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Structured 4-layer evaluation diagnostics.",
+				typed[key], "Structured system design evaluation diagnostics.",
 			); err != nil {
 				return err
 			}
@@ -61736,7 +61881,7 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 		case "refresh_state":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Latest 4-layer evaluation state.",
+				typed[key], "Latest system design evaluation state.",
 			); err != nil {
 				return err
 			}
@@ -61918,7 +62063,7 @@ func validateStudioSnapshotResultJSONValue10(path string, value any, description
 		if item == nil {
 			continue
 		}
-		if err := validateStudioDesignDiagnosticItemJSONValue(
+		if err := validateStoryRefreshResultJSONValue3(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -70812,6 +70957,11 @@ func checkStoryRefreshResultStoryRefreshResultValue(in *StoryRefreshResult, fiel
 		if !utf8.ValidString(string(in.State)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "state", false))
 		}
+		if in.EvalOutcome != nil {
+			if !utf8.ValidString(string(*in.EvalOutcome)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "eval_outcome", false))
+			}
+		}
 		if in.SnapshotDigest != nil {
 			if !utf8.ValidString(string(*in.SnapshotDigest)) {
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "snapshot_digest", false))
@@ -70824,9 +70974,52 @@ func checkStoryRefreshResultStoryRefreshResultValue(in *StoryRefreshResult, fiel
 				return err
 			}
 		}
+		for index1, item1 := range in.Diagnostics {
+			_ = index1
+			_ = item1
+			if err := checkStoryRefreshResultStudioDesignDiagnosticItemValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "diagnostics", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
 		if in.Diagnostic != nil {
 			if !utf8.ValidString(string(*in.Diagnostic)) {
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "diagnostic", false))
+			}
+		}
+		if !utf8.ValidString(string(in.Message)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "message", false))
+		}
+	}
+	return nil
+}
+
+// checkStoryRefreshResultStudioDesignDiagnosticItemValue checks one generated value on the active path.
+func checkStoryRefreshResultStudioDesignDiagnosticItemValue(in *StudioDesignDiagnosticItem, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Code)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "code", false))
+		}
+		if in.File != nil {
+			if !utf8.ValidString(string(*in.File)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "file", false))
+			}
+		}
+		if in.FlowKey != nil {
+			if !utf8.ValidString(string(*in.FlowKey)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "flow_key", false))
+			}
+		}
+		if in.TargetKey != nil {
+			if !utf8.ValidString(string(*in.TargetKey)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "target_key", false))
 			}
 		}
 		if !utf8.ValidString(string(in.Message)) {
@@ -71186,44 +71379,8 @@ func checkStudioDesignDiagnosticItemValue(in *StudioDesignDiagnosticItem) error 
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if err := checkStudioDesignDiagnosticItemStudioDesignDiagnosticItemValue(in, "$", active); err != nil {
+	if err := checkStoryRefreshResultStudioDesignDiagnosticItemValue(in, "$", active); err != nil {
 		return err
-	}
-	return nil
-}
-
-// checkStudioDesignDiagnosticItemStudioDesignDiagnosticItemValue checks one generated value on the active path.
-func checkStudioDesignDiagnosticItemStudioDesignDiagnosticItemValue(in *StudioDesignDiagnosticItem, field string, active map[any]bool) error {
-	if in == nil {
-		return nil
-	}
-	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		if !utf8.ValidString(string(in.Code)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "code", false))
-		}
-		if in.File != nil {
-			if !utf8.ValidString(string(*in.File)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "file", false))
-			}
-		}
-		if in.FlowKey != nil {
-			if !utf8.ValidString(string(*in.FlowKey)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "flow_key", false))
-			}
-		}
-		if in.TargetKey != nil {
-			if !utf8.ValidString(string(*in.TargetKey)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "target_key", false))
-			}
-		}
-		if !utf8.ValidString(string(in.Message)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "message", false))
-		}
 	}
 	return nil
 }
@@ -72052,7 +72209,7 @@ func checkStudioSnapshotResultStudioSnapshotResultValue(in *StudioSnapshotResult
 		for index1, item1 := range in.Diagnostics {
 			_ = index1
 			_ = item1
-			if err := checkStudioDesignDiagnosticItemStudioDesignDiagnosticItemValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "diagnostics", false), strconv.Itoa(index1), true), active); err != nil {
+			if err := checkStoryRefreshResultStudioDesignDiagnosticItemValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "diagnostics", false), strconv.Itoa(index1), true), active); err != nil {
 				return err
 			}
 		}
