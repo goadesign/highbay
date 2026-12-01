@@ -270,8 +270,9 @@ A Decision appears with its flow, pinned to a step, marked
 **Decision needed** until it is settled and **Decided** after. It shows the
 Architect's view, the Skeptic's view when a note raised it, and each option
 with the change it makes to the system, such as "Adds a call from …", or
-**Changes nothing in the structure of the system.** An option the Architect
-has not drawn yet is marked **Not drawn yet**. Pointing at an option, or
+**Changes nothing in the structure of the system.** An option whose changes
+the Architect has not added to the design yet is marked **Not in the design
+yet**. Pointing at an option, or
 moving the keyboard to it, previews its change on the System (C4) diagram;
 **Show on the diagram** keeps the preview. **Something else** takes your own
 answer in your words.
@@ -401,7 +402,8 @@ chosen flow or a zoomed diagram, while you look at another.
 **Flows** shows one flow at a time; **Flow** picks another when the design
 has several. Steps are laid out in the order they happen, in lanes named
 after their Area, inside a band for each service; a step with no Area, or
-whose Area no service hosts, sits in **Unassigned**. Each step says its kind, **Trigger**,
+whose Area no service hosts, sits in a band named **No service yet**. Each
+step says its kind, **Trigger**,
 **What happens** or **Reaction**, and may carry **Needs approval**,
 **Outcome**, **Decision needed** or **Decided**. Below 600 pixels of view
 width, the steps are a plain list.

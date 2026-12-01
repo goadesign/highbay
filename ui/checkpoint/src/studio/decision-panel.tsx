@@ -173,8 +173,8 @@ export function DecisionPanel({ decision, studio, onAnswer, onPreview, onRelease
                     <span className="studio-decision-option-label">
                       {option.label}
                       {option.draft && (
-                        <Badge variant="outline" title="The Architect has not drawn this option into the design yet.">
-                          Not drawn yet
+                        <Badge variant="outline" title="The Architect has not added this option's changes to the design yet.">
+                          Not in the design yet
                         </Badge>
                       )}
                     </span>
@@ -191,7 +191,7 @@ export function DecisionPanel({ decision, studio, onAnswer, onPreview, onRelease
                 {onPreview !== undefined && drawsOnDiagram(studio, option) && (
                   <Button
                     className="studio-decision-show"
-                    variant="ghost"
+                    variant="secondary"
                     aria-label={"Show on the diagram: " + option.label}
                     onClick={() => onPreview(decision, option, true)}
                   >

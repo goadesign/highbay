@@ -659,7 +659,7 @@ function Gutter({
             {/* A band is named once, on its first lane. */}
             {lane.first && (
               <span className="studio-band-title">
-                {lane.band === "" ? "Unassigned" : serviceTitles.get(lane.band) ?? lane.band}
+                {lane.band === "" ? "No service yet" : serviceTitles.get(lane.band) ?? lane.band}
               </span>
             )}
             {/* Where the band's service stands in the build. */}

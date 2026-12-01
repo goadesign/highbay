@@ -257,7 +257,7 @@ function BuildBanner({
         </p>
         <span className="studio-change-actions">
           {onShowEvidence !== undefined && runsOf(subject).length > 0 && (
-            <Button variant="ghost" className="studio-show-evidence" onClick={(event) => onShowEvidence(event.currentTarget)}>
+            <Button className="studio-show-evidence" onClick={(event) => onShowEvidence(event.currentTarget)}>
               Verification evidence
             </Button>
           )}

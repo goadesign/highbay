@@ -476,6 +476,16 @@ summary:focus-visible {
   opacity: 0.92;
   background-color: var(--primary);
 }
+/* A disabled primary button drops its fill rather than fading it: faded,
+   the fill still reads as a button to press, and in the dark scheme its
+   label loses contrast. */
+.shadcn-btn-primary:disabled,
+.highbay-btn-primary:disabled {
+  opacity: 1;
+  background-color: var(--surface);
+  border-color: var(--control-border);
+  color: var(--muted-foreground);
+}
 .shadcn-btn-secondary {
   background: var(--surface);
   border-color: var(--control-border);

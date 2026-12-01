@@ -763,3 +763,20 @@ test("the verdict of a run is said in plain words", () => {
   run.state = { type: "running", value: { started_at: "2026-11-29T22:20:00Z" } };
   assert.equal(evidence.verdictWords(run), "Being verified since 2026-11-29T22:20:00Z.");
 });
+
+test("an idle agent is called Idle wherever the page names it", () => {
+  // The conversation header and terminal drawer use the shared role labels;
+  // the Studio's Team rail calls a waiting agent Idle and keeps "Ready" for
+  // the design, so the labels say Idle too.
+  const { describeRoleChip } = load("src/components/role-labels.ts");
+  const waiting = {
+    role: "guide",
+    handle: "guide",
+    state: "waiting",
+    assignment: "nothing_owed",
+    attention: "none",
+    has_terminal: true,
+    terminal_managed: true,
+  };
+  assert.equal(describeRoleChip(waiting, "guide", []).statusLabel, "Idle");
+});
