@@ -334,19 +334,26 @@ func newCheckTestServer(t *testing.T, opts Options) checkClients {
 	return checkClients{cp: cp, workingFolder: working, httpClient: httpC, mcpClient: mcpC}
 }
 
-// readCheckBuilderFixture starts and reads a real numbered build for existing
-// helper tests. Its authored card snapshot replaces no evaluator producer; the
-// Git copy, build and marking-read owners are the production implementations.
-// Recovery-only fixtures do not call it.
+// readCheckBuilderFixture seeds a saved open build, creates its real numbered
+// builder copy, and reads the assignment through the production GetBuilderAssignment
+// owner. Recovery-only fixtures do not call it.
 func readCheckBuilderFixture(t *testing.T, cp *ControlPlane) string {
 	t.Helper()
+	_, err := cp.SetBuildPaused(asCaller("alice@example.com", CallerUser), &genhighbay.SetBuildPausedPayload{Paused: true})
+	require.NoError(t, err)
 	workspace := cp.currentWorkspaceDir()
 	prepareCheckProjectFixture(t, workspace)
 	card := buildableChange(t, cp, "check-builder")
-	_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{
-		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-	})
+	roles := buildRolesBuilderAndTestWriter
+	if cp.storedEvaluator() {
+		roles = buildRolesBuilderOnly
+	}
+	saved := fixtureOpenBuild(t, cp, card, roles)
+	cp.mu.Lock()
+	err = cp.cards.saveOpenBuild(saved)
+	cp.mu.Unlock()
 	require.NoError(t, err)
+	makeBuildFixtureBuilderCopy(t, cp)
 	assignment, err := cp.GetBuilderAssignment(asCaller("alice@example.com", CallerBuilder),
 		&genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
