@@ -7,7 +7,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { roleChoiceError } from "../agent-choices";
 import type {
-  ArchitecturePreviewResult,
   ChangeCardResult,
   ChangeList,
   ChangeListItem,
@@ -125,7 +124,6 @@ export interface ConversationRailProps {
   storyRefresh: StoryRefreshResult | null;
   changes: readonly ChangeListItem[];
   activeCard: ChangeCardResult | null;
-  activeArchitecture: ArchitecturePreviewResult | null;
   sessionSentPrompts: readonly SentPromptEntry[];
   awaitingSentMessageId: string | null;
   awaitingRecipient?: ComposerRecipient | null;
@@ -319,7 +317,6 @@ export function ConversationRail(props: ConversationRailProps) {
     storyRefresh,
     changes,
     activeCard,
-    activeArchitecture,
     sessionSentPrompts,
     awaitingSentMessageId,
     awaitingRecipient = null,
@@ -640,7 +637,6 @@ export function ConversationRail(props: ConversationRailProps) {
   const contextOptions = buildAttachContextOptions(
     changes,
     activeCard,
-    activeArchitecture,
     effectiveRecipient
   );
   const railBounds = computeRailWidthBounds();
@@ -824,7 +820,9 @@ export function ConversationRail(props: ConversationRailProps) {
             if (dragPointerIdRef.current !== event.pointerId) {
               return;
             }
-            const gridEl = document.getElementById("highbay-workspace-columns");
+            // The rail is a column of the Studio's body; its width is measured
+            // from that body's edge.
+            const gridEl = event.currentTarget.closest(".studio-body");
             const rect = gridEl?.getBoundingClientRect();
             const rightEdge = rect !== undefined ? rect.right : window.innerWidth || 1280;
             const rtl =
@@ -2193,7 +2191,6 @@ async function readUploadedFileBytes(file: File): Promise<Uint8Array> {
 function buildAttachContextOptions(
   changes: readonly ChangeListItem[],
   activeCard: ChangeCardResult | null,
-  activeArchitecture: ArchitecturePreviewResult | null,
   recipient: ComposerRecipient = "guide",
 ): AttachContextOption[] {
   const options: AttachContextOption[] = [];
@@ -2236,22 +2233,6 @@ function buildAttachContextOptions(
           },
         });
       }
-    }
-
-    for (const elem of (activeArchitecture?.containers ?? []).slice(0, 3)) {
-      options.push({
-        key: "arch:" + elem.id,
-        group: "Component",
-        label: elem.name,
-        context: {
-          type: "architecture_element",
-          value: {
-            change_id: activeCard.change_id,
-            element_id: elem.id,
-            element_name: elem.name,
-          },
-        },
-      });
     }
   }
 

@@ -6,6 +6,7 @@
 // (dismiss_skeptic_finding).
 
 import React, { useId, useState } from "react";
+import { useUnsentDraft } from "./unsent";
 import type { SkepticFindingItem, StudioDesignDiagnosticItem } from "../types";
 import { Button } from "../components/shadcn";
 import { addresses, decisionSettled } from "./decisions";
@@ -90,6 +91,7 @@ function ReviewNote({
   const reasonId = useId();
   const [dismissing, setDismissing] = useState(false);
   const [reason, setReason] = useState("");
+
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string | undefined>(undefined);
   // The decision that addresses the note, and whether the user settled it.
@@ -97,7 +99,11 @@ function ReviewNote({
   const settled = linked !== undefined && decisionSettled(subject.studio, linked.key);
   const awaiting = finding.status === "needs_decision" && finding.dismissed_reason === undefined && !settled;
   // A note is dismissed on a proposal: what is agreed is not reopened.
-  const dismissable = awaiting && subject.studio.subject_kind === "proposal" && onDismiss !== undefined;
+  // dismissable is true while the note can be dismissed; an open dismissal
+  // keeps its reason, counted as unsent words, even while the page takes
+  // none (while what the Studio shows may be stale).
+  const dismissable = awaiting && subject.studio.subject_kind === "proposal";
+  useUnsentDraft("Reason to dismiss a review note", dismissable && dismissing ? reason : "");
   const where =
     finding.dismissed_reason !== undefined
       ? "Dismissed: " + finding.dismissed_reason
@@ -109,10 +115,13 @@ function ReviewNote({
 
   // dismiss hands the page the note and the reason.
   const dismiss = async () => {
+    if (onDismiss === undefined) {
+      return;
+    }
     setSending(true);
     setFailure(undefined);
     try {
-      await onDismiss?.(finding, reason.trim());
+      await onDismiss(finding, reason.trim());
       setDismissing(false);
     } catch (problem) {
       setFailure(problem instanceof Error ? problem.message : String(problem));
@@ -134,7 +143,7 @@ function ReviewNote({
           The note was not dismissed: {failure}
         </span>
       )}
-      {dismissable && !dismissing && (
+      {dismissable && !dismissing && onDismiss !== undefined && (
         <Button variant="ghost" className="studio-check-dismiss" onClick={() => setDismissing(true)}>
           Dismiss with reason
         </Button>
@@ -159,7 +168,11 @@ function ReviewNote({
             onChange={(event) => setReason(event.target.value)}
           />
           <span className="studio-change-actions">
-            <Button className="studio-check-dismiss-send" type="submit" disabled={reason.trim() === "" || sending}>
+            <Button
+              className="studio-check-dismiss-send"
+              type="submit"
+              disabled={reason.trim() === "" || sending || onDismiss === undefined}
+            >
               {sending ? "Dismissing…" : "Dismiss the note"}
             </Button>
             <Button variant="ghost" onClick={() => setDismissing(false)}>

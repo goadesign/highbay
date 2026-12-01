@@ -24,9 +24,10 @@ func TestCheckpointGeneratedNumericBounds(t *testing.T) {
 	require.True(t, strings.HasSuffix(string(out), "NUMERIC-BOUNDS-PASSED\n"), "unexpected generator proof output:\n%s", out)
 }
 
-// TestViewsPageRejectsOutOfBoundsBuild answers a read with a negative declared
-// count or report. Neither may enable a start as though no build existed;
-// the normal declared-result error and explicit retry recover the page.
+// TestViewsPageRejectsOutOfBoundsBuild answers the build read with a negative
+// declared count or report. The page refuses the answer with its declared-
+// result error instead of showing the change as though no build existed,
+// which would offer to start one, and Retry recovers it.
 func TestViewsPageRejectsOutOfBoundsBuild(t *testing.T) {
 	for _, field := range []string{"required_test_count", "report", "finding_count"} {
 		t.Run(field, func(t *testing.T) {
@@ -44,11 +45,12 @@ else if (input.field === "report") build.test_writer.report = -1;
 else build.required_test_count = -1;
 await control(origin, "reply", { key: "GET " + path, status: 200, body: { change_id: "chg", drafted_before_drop: false, build } });
 const page = await openPage(origin, { link: input.link });
-await until(() => page.$("#highbay-build-error"), "a negative declared bound was accepted");
-expect(page.text("#highbay-build-error").includes("did not match its declared result"), "numeric violation bypassed the normal result decoder");
-expect(!page.$("#highbay-start-build-now") && !page.$("#highbay-queue-this-change"), "an invalid result enabled a build effect");
-page.$("#highbay-build-refresh").click();
-await until(() => page.$("#highbay-start-build-now") || page.$("#highbay-queue-this-change") || page.$("#highbay-queue-status-card"), "a valid result did not recover the page");
+const refusal = () => page.$$(".studio-page-status[role=alert]").find((el) => el.textContent.includes("could not be read"));
+await until(refusal, "a negative declared bound was accepted");
+expect(refusal().textContent.includes("did not match its declared result"), "numeric violation bypassed the normal result decoder");
+expect(!page.$(".studio[data-subject]") && !page.$(".studio-build-now") && !page.$(".studio-primary"), "an invalid result enabled a build effect");
+refusal().querySelector("button").click();
+await until(() => page.$('.studio[data-subject="chg"]') && (page.$(".studio-build-now") || page.$(".studio-primary")), "a valid result did not recover the page");
 expect(page.sent("POST", path).length === 0, "validation or recovery sent a start");
 page.close();
 `)

@@ -13,8 +13,9 @@ import (
 )
 
 // studioFrameCard reports the overview of a card with nothing in the way
-// (Ready), of one with a question of the earlier card format (Asked), and
-// Adopt on a proposed revision with such a question (Proposal).
+// (Ready), of one with a question of the earlier card format (Asked), of an
+// agreed card that kept such a question from its agreed revision (Agreed),
+// and Adopt on a proposed revision with such a question (Proposal).
 type studioFrameCard struct {
 	Ready struct {
 		OpenAtFirst      bool   `json:"open_at_first"`

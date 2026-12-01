@@ -40,6 +40,12 @@ type studioFrameStart struct {
 		Handed             []string `json:"handed"`
 		Expected           []string `json:"expected"`
 		AfterCancel        string   `json:"after_cancel"`
+		// RefusalAfterCancel is what the form said once opened again after
+		// a refused request was cancelled; FormAfterReopenedTaken whether the
+		// form stayed open once a request sent before closing and opening
+		// the drawer was taken.
+		RefusalAfterCancel     string `json:"refusal_after_cancel"`
+		FormAfterReopenedTaken bool   `json:"form_after_reopened_taken"`
 	} `json:"new_change"`
 	Queue struct {
 		Agreed   []string `json:"agreed"`
@@ -83,6 +89,9 @@ func checkStudioFrameStart(t *testing.T, s studioFrameStart) {
 	assert.False(t, s.NewChange.FormAfterTaken, "the form stays open once its request was taken")
 	assert.Equal(t, s.NewChange.Expected, s.NewChange.Handed)
 	assert.Empty(t, s.NewChange.AfterCancel, "Cancel kept the request")
+	assert.Empty(t, s.NewChange.RefusalAfterCancel, "Cancel kept the refusal of the request it discarded")
+	assert.False(t, s.NewChange.FormAfterReopenedTaken,
+		"the form stayed open after its request was taken across closing and opening the drawer")
 
 	assert.Equal(t, []string{"chg-slo-burn"}, s.Queue.Agreed, "the agreed changes offered to queue")
 	assert.NotEmpty(t, s.Queue.Expected)

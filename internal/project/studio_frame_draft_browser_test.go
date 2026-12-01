@@ -15,8 +15,9 @@ import (
 )
 
 // studioFrameDrafts reports draftChecks: the question about a service
-// (Question) and whether leaving the page asks first at each moment
-// (Unsent).
+// (Question), whether leaving the page asks first at each moment (Unsent),
+// and the question about a relationship picked on the diagram
+// (Relationship).
 type studioFrameDrafts struct {
 	Question struct {
 		WhileSent  string   `json:"while_sent"`
@@ -38,6 +39,9 @@ type studioFrameDrafts struct {
 		NewChangeCancelled    bool `json:"new_change_cancelled"`
 		AnswerWritten         bool `json:"answer_written"`
 		StepWritten           bool `json:"step_written"`
+		LiveDraftWritten      bool `json:"live_draft_written"`
+		LiveDraftKept         bool `json:"live_draft_kept"`
+		LiveDraftStillWarns   bool `json:"live_draft_still_warns"`
 	} `json:"unsent"`
 	// Relationship is a question about a relationship picked on the diagram.
 	Relationship struct {
@@ -76,6 +80,9 @@ func checkStudioFrameDrafts(t *testing.T, d studioFrameDrafts) {
 	assert.False(t, u.NewChangeCancelled, "a cancelled new change")
 	assert.True(t, u.AnswerWritten, "an answer in the user's own words")
 	assert.True(t, u.StepWritten, "a change asked on a step")
+	assert.True(t, u.LiveDraftWritten, "a prompt draft for the Builder in Try it live")
+	assert.True(t, u.LiveDraftKept, "the prompt draft left the screen when the live target stopped")
+	assert.True(t, u.LiveDraftStillWarns, "a prompt draft kept after the live target stopped")
 
 	r := d.Relationship
 	assert.Contains(t, r.AskedAbout, "Ask the Architect about the relationship")

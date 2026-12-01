@@ -91,6 +91,17 @@ test("the bar says where each lifecycle fixture stands", () => {
   }
 });
 
+test("a project with changes but nothing designed in the repository is past its welcome", () => {
+  // The Studio then shows the repository's empty design with Workstreams,
+  // where the user opens the changes.
+  const subject = fixture("1_empty_welcome");
+  subject.workspace = fixture("7_building_slices").workspace;
+  assert.equal(model.lifecycle(subject), "first_frame");
+  assert.deepEqual(model.status(subject), { kind: "none" });
+  subject.workspace = { ...subject.workspace, changes: { ...subject.workspace.changes, changes: [] } };
+  assert.equal(model.lifecycle(subject), "welcome");
+});
+
 test("a review still running is the only thing agreeing may waive", () => {
   const subject = fixture("6_ready_to_agree");
   subject.studio.skeptic_status = "running";
@@ -345,7 +356,7 @@ test("the Studio sources use the generated types as they are", () => {
     [/:\s*any\b|<any>|\bas\s+any\b/, "any"],
     [/\)\s+as\s+|\bas\s+(const|unknown|never)\b|\bas\s+[A-Z][A-Za-z]*[<\[;,)]/, "a cast"],
   ];
-  for (const directory of ["src/studio", "src/fixtures", "src/layout"]) {
+  for (const directory of ["src/studio", "src/studio-page", "src/fixtures", "src/layout"]) {
     for (const file of fs.readdirSync(path.join(dirname, directory))) {
       if (!/\.tsx?$/.test(file)) {
         continue;
