@@ -539,7 +539,7 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 	assert.Nil(t, adopted.ProposedRevision)
 
 	// Refining an already-confirmed Studio card with empty examples (unchanged
-	// no-op and clearing an added example) also succeeds.
+	// no-op, adding a card example, and clearing it back to []) also succeeds.
 	unchangedConfirm, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        adopted.ChangeID,
 		RequestRevision: adopted.RequestRevision,
@@ -549,6 +549,32 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Empty(t, unchangedConfirm.Examples)
+
+	withAddedExample, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+		ChangeID:        unchangedConfirm.ChangeID,
+		RequestRevision: unchangedConfirm.RequestRevision,
+		Answers:         map[string]string{},
+		Examples: []*genhighbay.ExampleItem{{
+			ID:               "extra_check",
+			Scenario:         "Temporary check",
+			InputSummary:     "Input",
+			ExpectedOutcome:  "Outcome",
+			VerificationKind: "deterministic",
+		}},
+		WaiveSkeptic: true,
+	})
+	require.NoError(t, err)
+	require.Len(t, withAddedExample.Examples, 1)
+
+	clearedConfirm, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+		ChangeID:        withAddedExample.ChangeID,
+		RequestRevision: withAddedExample.RequestRevision,
+		Answers:         map[string]string{},
+		Examples:        []*genhighbay.ExampleItem{},
+		WaiveSkeptic:    true,
+	})
+	require.NoError(t, err)
+	assert.Empty(t, clearedConfirm.Examples)
 
 	// 2. Studio card with zero ServiceContracts is blocked at Agreement so
 	// StartBuild never falls through to a non-Studio build with empty examples.
