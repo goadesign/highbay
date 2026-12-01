@@ -3545,7 +3545,7 @@ found`.
 | **Workstreams** (or the open change's short title) | Opens the **Changes** drawer (see [Changes and builds](#studio-changes-and-builds)). |
 | **Flows**, **System (C4)**, **Design Doc** | Selects the view. Hidden on the first-goal screen. |
 | **Split** | Shows **Flows** and **System (C4)** together. Hidden on narrow screens. |
-| Status | Where the subject stands, such as `Not evaluated yet`, `Skeptic reviewing…`, `✓ Ready`, `Queued · #2`, `Builds paused · #2 in queue`, `Build dropped`, `✓ Verified`, `✓ Approved · not merged yet` or `✓ Merged`. While Decisions remain open, it is the button `N Decisions left →`, which moves to the first one. |
+| Status | Where the subject stands, such as `Not evaluated yet`, `Skeptic reviewing…`, `✓ Ready`, `Queued · #2`, `Builds paused · #2 in queue`, `Build dropped`, `✓ Verified`, `✓ Approved · not merged yet` or `✓ Merged`. While Decisions remain open, it is the button `N Decisions left →`, which moves to the first one. The count is the snapshot's `decision` and `review_note` blockers, with a review note an open Decision settles counted once with it. |
 | Primary action | One button, described below; absent when the subject needs nothing from the user, and while the page cannot follow the server. |
 | **Team (n)** | Shows or hides the Team rail. Hidden on narrow screens. |
 | `⋯` | **Choose agent / model…** and **Support info…** (see [Team rail and terminals](#studio-team-rail)). |
@@ -3645,9 +3645,11 @@ summary above the stage counts them with the design evaluation's diagnostics
 
 Each review note shows what the Skeptic found and where it stands (`Needs
 your decision`, `Awaiting the decision: …`, `Settled by the decision: …`,
-`Noted by the Skeptic`, or `Dismissed: <reason>`), with ` · the design changed
-since the review` when its target changed. On a proposal, a note that still
-needs a decision offers **Dismiss with reason**: the user answers `Why does
+`Not needed for agreement`, `Noted by the Skeptic`, or `Dismissed: <reason>`),
+with ` · the design changed since the review` when its target changed. On a
+proposal, a note is awaited exactly when the snapshot's `agreement` lists it
+as a `review_note` blocker, and only such a note offers **Dismiss with
+reason**: the user answers `Why does
 this note not need a decision?` (up to 600 characters) and chooses **Dismiss
 the note**, which calls [`dismiss_skeptic_finding`](#dismiss_skeptic_finding),
 or **Keep it**.
@@ -3672,7 +3674,7 @@ are looking at the previous design.`
 ### Changes and builds
 
 The **Changes** drawer (from **Workstreams**) groups the project's Change
-Cards: `Being built` or `Passed · ready to merge` (the open build, with
+Cards: `Being built`, `Passed · ready to merge`, or `Passed · earlier revision` when the open build's revision is no longer the change's agreed one (the open build, with
 **Stop build…**, confirmed with **Stop the build** or cancelled with **Keep
 building**, which calls [`drop_build`](#drop_build)); `Queued to build` (with
 **↑**, **↓** and **Take out**, and **Pause the queue** or **Resume the
@@ -3686,9 +3688,14 @@ Agreeing queues the change; the server starts the build in turn
 ([`start_build`](#start_build)). Notices about the start offer **Build now**
 or **Retry build now** (`start_build`), **Retry build setup** (`start_build`
 with `replaces`), **Start the agents** ([`start_team_agents`](#start_team_agents)),
-**Ask Architect**, and **Restart build…** or **Build again…** (`start_build`
-with `replaces`, after **Restart build** or **Build again**; **Keep it**
-cancels).
+**Ask Architect**, and **Restart build…** (`start_build` with `replaces`,
+after **Restart build**; **Keep it** cancels). After a merge, **Build again…**
+is offered only for a build without services: a system's merged branch holds
+the agreed design, which the server refuses to build again. When an open
+build of an earlier revision of the change holds the queue, the notice says
+it can no longer be approved or merged and offers **Build the adopted
+revision…** (`start_build` with `replaces` naming that build, after **Build
+the adopted revision**; **Keep it** cancels).
 
 While the build runs, the stage notice counts the slices (`N of M services
 built and checked`), and **Flows** and **System (C4)** badge each service with

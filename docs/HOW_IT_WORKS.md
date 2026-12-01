@@ -316,7 +316,8 @@ step or a service. A note that **needs your decision** appears above the flows
 and in the Checks drawer; a note the Skeptic only records says
 **Noted by the Skeptic**. When the Architect revises the change, notes carry
 over to the new revision, and a note whose target changed says
-**the design changed since the review**.
+**the design changed since the review**; when nothing else settles it, it
+reads **Not needed for agreement**.
 
 ### Decisions
 
@@ -524,7 +525,8 @@ queued change at its agreed revision. The status line says where the change
 waits, for example **Queued · #2** or **Builds paused · #1 in queue**.
 
 **Workstreams** opens the list of changes: **Being built** (or
-**Passed · ready to merge**), **Queued to build**, **Waiting for your
+**Passed · ready to merge**, or **Passed · earlier revision** when you have
+since adopted a newer revision), **Queued to build**, **Waiting for your
 agreement**, and **Agreed · not queued**. There you can open any change, ask
 the Architect for a **+ New change**, move queued changes with **↑** and
 **↓**, **Take out** a change, **Queue build** an agreed one, and
@@ -868,11 +870,11 @@ which revision a build, a run or an approval belongs to.
 | --- | --- | --- |
 | The Architect revises an agreed change | The agreed revision stays in force with its answers, build, runs and approval. A banner says the Architect proposed a revision; **Review the revision** shows it, badged **Proposed revision**. | Nothing until you decide. |
 | You decline the proposed revision (**Decline it**) | Everything, exactly as it was. | Nothing. |
-| You adopt it (**Adopt it**, offered once its agreement is ready, including the Skeptic's review; **Back to the build** returns to the agreed revision) | Earlier runs stay readable for their revision. | The adopted revision has a new `request_revision`, no approval, and a place in the build queue. A build of the earlier revision that is still open holds the queue, and Highbay can no longer approve or merge it. To build the adopted revision, stop the earlier build (**Stop build…** in Workstreams). The adopted revision then counts as drafted before the stop: choose **Ask Architect to refresh**, then adopt the refreshed revision. |
+| You adopt it (**Adopt it**, offered once its agreement is ready, including the Skeptic's review; **Back to the build** returns to the agreed revision) | Earlier runs stay readable for their revision. | The adopted revision has a new `request_revision`, no approval, and a place in the build queue. A build of the earlier revision that is still open holds the queue, and Highbay can no longer approve or merge it: Workstreams shows it as **Passed · earlier revision** once it passed. The change offers **Build the adopted revision…**; after **Build the adopted revision**, a new build of the adopted revision replaces the earlier one, whose branches stay in the repository. |
 | The options of a Decision change after you answered, or an edit to the design undoes what an answer settled | Your other answers, and an answer a later settled Decision replaced. | Give that answer again before agreeing. |
 | The Architect revises a proposal the Skeptic reviewed | Review notes carry over; a note whose target changed is marked **the design changed since the review** and no longer blocks. | When the revision changes service boundaries, approval rules or the structure of a flow, the Skeptic reviews again. |
 | You restart a build while it runs or after it passed (**Restart build…**, then **Restart build**) | The agreed revision. The earlier build's branches stay in the repository. | A new build number and a new base commit made on the same project commit the build started from. New slice and tests branches start at that base, so the Builders and the Tester start over, and the tests are checked and accepted again before verification. |
-| You build a merged change again (**Build again…**, then **Build again**) | What you already merged. | Highbay builds the agreed revision again from your checked-out branch. When that branch already holds the agreed design, as it does right after the merge, the start is refused: "No service contracts, specifications, flows, or examples changed from the base commit; revise the Change Card before starting a build." |
+| A change's build is merged | What you merged. | Nothing: the branch holds the agreed design, so the Studio offers no way to build the same revision again. The next step is a revision of the change or another change. |
 | You stop a build (**Stop build…** in Workstreams, then **Stop the build**) | Every commit on its branches; the Studio lists the **Kept branches**. | The build is dropped and its workers' tools say so. Every agreed revision drafted before the stop, including changes waiting in the queue, must be refreshed: its button becomes **Ask Architect to refresh**, the Architect refreshes and revises, and you adopt the revision before it builds. |
 | The Tester reports again | The build. | Its earlier verdict is cleared; Highbay checks the report again. |
 | A verification run fails | Checked slices of services the failure does not reach. | The owning slices reopen; their Builders fix and check them, and the first Builder verifies the new candidate. |
