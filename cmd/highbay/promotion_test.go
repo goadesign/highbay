@@ -19,6 +19,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/verify"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -95,17 +96,34 @@ func TestReleaseTargetMeasuresStagedBinaries(t *testing.T) {
 	target := newReleaseTarget(t, release, t.TempDir())
 	publish(t, release, commit, map[string]string{"orders": "api v1", "orders-worker": "worker v1"})
 
-	artifacts, err := target.CurrentArtifacts(context.Background(), commit)
-	require.NoError(t, err)
-	assert.Equal(t, map[string]string{"orders": digestOf("api v1"), "orders-worker": digestOf("worker v1")}, artifacts)
+	readArtifacts := func() map[string]string {
+		t.Helper()
+		artifacts, err := target.CurrentArtifacts(t.Context(), commit)
+		require.NoError(t, err)
+		return artifacts
+	}
+	original := map[string]string{"orders": digestOf("api v1"), "orders-worker": digestOf("worker v1")}
+	assert.Equal(t, original, readArtifacts())
+	publish(t, release, commit, map[string]string{"orders": "api v1", "orders-worker": "worker v2"})
+	assert.Equal(t, map[string]string{"orders": digestOf("api v1"), "orders-worker": digestOf("worker v2")}, readArtifacts())
+	publish(t, release, commit, map[string]string{"orders": "api v1", "orders-worker": "worker v1"})
+	assert.Equal(t, original, readArtifacts())
 
-	_, err = target.CurrentArtifacts(context.Background(), strings.Repeat("d", 40))
-	assert.ErrorContains(t, err, "open release directory for commit "+strings.Repeat("d", 40))
+	assertRecovery := func(err error, where string) {
+		t.Helper()
+		require.ErrorContains(t, err, where)
+		assert.ErrorContains(t, err, publishReleaseBinariesStep)
+		assert.NotContains(t, err.Error(), "/")
+	}
+
+	absent := strings.Repeat("d", 40)
+	_, err := target.CurrentArtifacts(t.Context(), absent)
+	assertRecovery(err, "open release directory for commit "+absent)
 
 	missing := strings.Repeat("e", 40)
 	publish(t, release, missing, map[string]string{"orders": "api v1"})
 	_, err = target.CurrentArtifacts(context.Background(), missing)
-	assert.ErrorContains(t, err, "read release binary orders-worker for commit "+missing)
+	assertRecovery(err, "read release binary orders-worker for commit "+missing)
 
 	escaping := strings.Repeat("f", 40)
 	publish(t, release, escaping, map[string]string{"orders": "api v1"})
@@ -113,7 +131,10 @@ func TestReleaseTargetMeasuresStagedBinaries(t *testing.T) {
 	require.NoError(t, os.WriteFile(outside, []byte("worker v1"), 0o600))
 	require.NoError(t, os.Symlink(outside, filepath.Join(release, escaping, "orders-worker")))
 	_, err = target.CurrentArtifacts(context.Background(), escaping)
-	assert.ErrorContains(t, err, "path escapes from parent", "a link out of the release directory is not followed")
+	require.ErrorContains(t, err, "path escapes from parent", "a link out of the release directory is not followed")
+	assert.ErrorContains(t, err, publishReleaseBinariesStep)
+	assert.NotContains(t, err.Error(), outside)
+	assert.NotContains(t, err.Error(), release)
 
 	long := strings.Repeat("a", 64)
 	publish(t, release, long, map[string]string{"orders": "api v1", "orders-worker": "worker v1"})
@@ -124,6 +145,25 @@ func TestReleaseTargetMeasuresStagedBinaries(t *testing.T) {
 		_, err = target.CurrentArtifacts(context.Background(), bad)
 		assert.ErrorContains(t, err, "is not a full commit ID", bad)
 	}
+}
+
+// TestReleaseTargetLoadsTheNamedReport reads the evaluator's saved report
+// from the configured report directory and refuses an unknown digest.
+func TestReleaseTargetLoadsTheNamedReport(t *testing.T) {
+	binding := verify.Binding{
+		CandidateCommit: strings.Repeat("c", 40), RequestRevision: strings.Repeat("d", 64),
+		SuiteID: "orders", SuiteCommit: strings.Repeat("e", 40), Environment: "sim",
+		Artifacts: map[string]string{"orders": digestOf("api v1")},
+	}
+	saved := saveReport(t, binding, true)
+	target := newReleaseTarget(t, t.TempDir(), filepath.Dir(saved.path))
+	report, err := target.LoadReport(t.Context(), saved.digest)
+	require.NoError(t, err)
+	assert.Equal(t, saved.digest, report.Digest)
+	assert.Equal(t, binding, report.Binding)
+	assert.True(t, report.Passed)
+	_, err = target.LoadReport(t.Context(), strings.Repeat("f", 64))
+	assert.ErrorIs(t, err, os.ErrNotExist)
 }
 
 // TestReleaseTargetRefusesNonRegularFiles stages a FIFO under a binary's
@@ -247,10 +287,8 @@ func (f *workflowTeamFixture) Supervise(ctx context.Context, _ controlplane.Assi
 	return nil
 }
 
-// confirmedAnalysis returns the analysis these tests propose: the
-// instant-refund request with no open questions, so the card is confirmed at
-// once, one deterministic example at the $50.00 limit, and no preserved
-// behaviors.
+// confirmedAnalysis describes the instant-refund request. The card has no
+// open questions and includes one deterministic example at the $50 limit.
 func confirmedAnalysis() *genhighbay.CP1Analysis {
 	return &genhighbay.CP1Analysis{
 		Summary:     "Refunds up to $50 are instant.",

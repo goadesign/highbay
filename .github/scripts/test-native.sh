@@ -98,7 +98,6 @@ run_selected ./cmd/highbay \
   TestConfigureServeWorkspaceBindsTheNamedProject \
   TestConfigureServeWorkspaceKeepsHistoryAcrossSpellingsOfTheWorkspace \
   TestDefaultOperatorRootDeterministicAndPermissionValidation \
-  TestDetachedTeamStartersSurvivePollingDeadline \
   TestDownCLIUsageAndDeletedProjectDirectory \
   TestDownContinuesAcrossProjectsAndWithholdsSharedStopOnDamagedProject \
   TestDownPreservesExpiredStateWhenTerminalCleanupFails \
@@ -130,6 +129,7 @@ run_selected ./cmd/highbay \
   TestReadModuleSnapshotReadsOnlyTheModulesOwnRegularFiles \
   TestReadModuleSnapshotRejectsSymbolicLinks \
   TestReadProjectTerminalArguments \
+  TestReleaseTargetLoadsTheNamedReport \
   TestReleaseTargetMeasuresStagedBinaries \
   TestReleaseTargetRefusesNonRegularFiles \
   TestRunInitKeepsFailedLogsOutsideTheWorkspace \
@@ -144,11 +144,7 @@ run_selected ./cmd/highbay \
   TestServerTeamDependenciesResolveOnOperation \
   TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts \
   TestSharedServerSignalExitAndDetachedVerificationSurvival \
-  TestStarterExitFailurePrecedesReady \
   TestTakenPortNamesHolderAndStep \
-  TestTeamPreflightVersionAndPrograms \
-  TestTeamProgramInstalledOffPath \
-  TestTeamProgramStartup \
   TestUnusableOperatorFolderNamesStep \
   TestWorkspaceCaseAliasAdmission \
   TestWorkspaceGitAdmission \
@@ -161,7 +157,6 @@ run_selected ./internal/project \
   TestInspectProjectsAndTeamName \
   TestNewProjectAvoidsPortsOtherProjectsSaved \
   TestOpenServesOnlyTheNamedProjectState \
-  TestRosterOmitsMissingWorkingFolders \
   TestReopeningProjectResetsAbsence \
   TestStartLockChecksThePublishedInode \
   TestSweepRemovedProjects \

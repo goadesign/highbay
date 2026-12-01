@@ -335,23 +335,22 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 		assert.Equal(t, want, read.UnverifiedApproval.Approval)
 		assert.Contains(t, read.UnverifiedApproval.Reason, "because the release binaries could not be read")
 		assert.Contains(t, read.UnverifiedApproval.Reason, "Check again in Verification evidence")
-		assert.NotContains(t, read.UnverifiedApproval.Reason, promotion.ReleaseDir)
+		assert.NotContains(t, read.UnverifiedApproval.Reason, "/")
+		response, err := client.ToolsCall(approvalCtx, &genmcphighbay.ToolsCallPayload{
+			Name: "approve_merge", Arguments: approveArgs,
+		})
+		require.NoError(t, err)
+		refusal, ok := response.Outcome.AsComplete()
+		require.True(t, ok)
+		require.NotNil(t, refusal.IsError)
+		require.True(t, *refusal.IsError)
+		message := toolErrorText(refusal.Content)
+		assert.Contains(t, message, publishReleaseBinariesStep)
+		assert.NotContains(t, message, "/")
 	}
 	release := filepath.Join(promotion.ReleaseDir, candidateCommit)
 	require.NoError(t, os.Remove(filepath.Join(release, binary)))
 	assertMissingRelease()
 	require.NoError(t, os.RemoveAll(release))
 	assertMissingRelease()
-	response, err := client.ToolsCall(approvalCtx, &genmcphighbay.ToolsCallPayload{
-		Name: "approve_merge", Arguments: approveArgs,
-	})
-	require.NoError(t, err)
-	refusal, ok := response.Outcome.AsComplete()
-	require.True(t, ok)
-	require.NotNil(t, refusal.IsError)
-	require.True(t, *refusal.IsError)
-	message := toolErrorText(refusal.Content)
-	assert.Contains(t, message, "publish the binaries the run built")
-	assert.Contains(t, message, "in a folder named after the commit")
-	assert.NotContains(t, message, promotion.ReleaseDir)
 }
