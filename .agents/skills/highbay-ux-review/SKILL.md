@@ -21,9 +21,10 @@ the conversation with the Architect, the **Team** rail, and each
 **Terminal** the participant opens. Two agents shape the design before
 anything is built: the Architect drafts it and the Skeptic reviews it
 without editing it.
-If studying guide attachment, also record the original coding session
-where the participant sees it. Observe how long the participant waits and
-what signals they can see before providing any help.
+If the study attaches an existing coding session as the Architect, also
+record that original session where the participant sees it. Observe how
+long the participant waits and what signals they can see before providing
+any help.
 
 That person also knows only what they asked for. A new project starts
 blank, and they have never seen its starting files, Highbay's worked example,
@@ -155,8 +156,8 @@ source out of its view.
 - **what each mid-build change needs** (see the tester brief's "Mid-build
   changes"), recorded as two separate facts: what this machine provides,
   such as model credentials or the access a live demo needs, and what the
-  commit under test provides, such as an operation that regenerates code after a
-  design change. The tester uses them to tell "not supported on this
+  commit under test provides, such as a way to try prompt wording on a
+  running copy of the product without rebuilding it. The tester uses them to tell "not supported on this
   machine" apart from "blocked by a missing Highbay capability".
 
 ## 2. Put the session on the screen and record it
@@ -379,9 +380,9 @@ Report separate outcomes for installing and setting up Highbay, building,
 verifying, approving, and merging the product. Identify participant
 commands, agent commands, harness invocations, and steps completed with
 help. Record the path exercised and the evidence for each step. Where
-applicable, cover starting a guide from the browser, attaching an existing
-guide, sending a message and seeing a reply, answering a Terminal prompt,
-reloading during work, reviewing a proposed revision, and recovering from a
+applicable, cover starting the Architect from the browser, attaching an
+existing coding session as the Architect, sending a message and seeing a
+reply, answering a Terminal prompt, reloading during work, reviewing a proposed revision, and recovering from a
 refused merge. Include which agent choices were available and whether the
 configured tests called for a Tester. Report how the design was settled:
 whether the Skeptic ran on a different coding agent from the Architect,

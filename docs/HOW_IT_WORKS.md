@@ -7,102 +7,27 @@ conversation to the merge. For each step it says what you do and see, what
 each agent does, and what the server records. The [reference](REFERENCE.md)
 holds the exact contract of every command, operation and field.
 
-## Who does what
+A change involves you and four kinds of coding agent. The **Architect**,
+which you talk to, drafts the design. The **Skeptic** reviews the design and
+never edits it. One **Builder** for each affected service writes that
+service's part of the build, its **slice**, and the **Tester** writes the
+scenario tests. The project's Highbay server checks their work and keeps the
+record of what you agreed to and approved.
 
-A change involves you, four kinds of coding agent, and one server per project
-folder. Each agent has its own credential, so the server always knows who is
-calling.
-
-| Who or what | What it is | Trusted for |
-| --- | --- | --- |
-| You, the user | The person who describes the goal and acts in the Studio, the browser workspace. | The only one who answers Decisions, dismisses review notes, agrees to a change, orders or stops builds, approves a result, and merges it into your branch. |
-| Architect (`guide`) | The coding agent you talk to in the Studio's conversation. It drafts the design in its draft folder, `.highbay-draft`, and proposes and revises Change Cards. | Drafting. Highbay checks that the draft evaluates, not that it is right: you judge that when you agree. |
-| Skeptic (`skeptic`) | An independent reviewer that reads the evaluated design and records **review notes**. It runs in a private folder outside the repository. Its Highbay credential can record a review and change nothing else, and its instructions forbid editing files. | Nothing on its word: a note that needs a decision waits for your decision or your reason to dismiss it. |
-| Builder (`builder`) | A coding agent that writes one service's hand-written code at a time, in its own working copy. A build runs from zero to four Builders at once. | Nothing on its word: its work counts only when Highbay checks a commit of it. |
-| Tester (`test_writer`) | The coding agent that writes the build's scenario tests in its own working copy, `.highbay-tests`. | Nothing on its word: its tests count only when Highbay's check accepts them. |
-| The server | The project's Highbay server. It keeps the record of what was agreed, built, accepted and approved, and it runs every check. | Deciding, from the files the agents produce, whether work is done. |
-| The Studio | The page at `/views` that the server serves in your browser; the reference calls it the views page. It talks to the server as you. | Carrying your decisions. No agent has your identity. |
-| Herdr Core | The local process that runs the agents in interactive terminals. | Keeping the terminals alive while you move around the Studio. |
-| Chorus | The local service that carries messages between you and the project's agents. | Carrying conversation. Work counts when Highbay checks it. |
-
-Highbay runs the code the agents write as ordinary processes on this machine,
-with your file and network access: the design at each evaluation, the
-Builders' programs, and the Tester's tests. Verification also starts a Redis
-or Valkey server and a Temporal development server when the design needs
-them. Nothing confines these programs; the roles separate duties, they do not
-wall the agents off from each other. Code running as you can also change the
-compiler cache the project's checks reuse; see
-[project storage and cache trust](REFERENCE.md#project-state-folder).
-
-### Words used on every step
-
-- A **system** is one repository that holds one or more **services**, each
-  under `services/<service>/`. A system with one service is still a system.
-- An **Area** is a group of business rules inside one service, for example
-  "Signal Correlation" inside the `correlator` service.
-- A **Story** describes what the system does, written as Go code in the
-  design. It names actors, Areas and **flows**. A flow is one causal path from
-  a **Trigger**, through steps where something **happens**, to **Reactions**
-  and outcomes, for example "a paging alert arrives, an incident opens, the
-  correlator finds the suspect canary, and the commander rolls it back after
-  on-call confirmation". Authors write it with `Trigger`, `Happens`,
-  `Reaction`, `Branch`, `After` and `When`; see the
-  [Story language](../story/README.md).
-- A flow is **finished** when it has exactly one Trigger, at least one
-  outcome step on its main path, every `Branch` holds steps and reaches an
-  outcome, and every step can be reached from the Trigger through `After` and
-  `When` links. Any other flow is a draft; the Studio marks it
-  **Incomplete**. An open Decision does not make a flow unfinished.
-- An **Example** is a concrete case declared on a flow: its starting
-  `Input`, the value seen at chosen steps (`StepValue`), the expected outcome
-  (`Expect`), and whether code can check that outcome directly
-  (`Kind("deterministic")`) or checking it needs judgment
-  (`Kind("model_judged")`). The kind is a label for you and the Tester; it
-  does not choose how a scenario runs.
-- A **Decision** is an open choice pinned to a flow or one of its steps. Each
-  **option** declares the structural change it makes to the system, such as
-  adding a call between two services, or declares that it changes nothing.
-  You answer it in the Studio, and the answer is bound to the revision you
-  saw.
-- A **review note** is one finding of the Skeptic. A note that needs a
-  decision blocks agreement until a Decision settles it or you dismiss it
-  with a reason.
-- A **Change Card** is the server's record of one change: your request in
-  your words, the Architect's summary, the evaluated design it was made from,
-  the Decision answers, the review notes, and what keeps working.
-- A **`request_revision`** is the digest of one exact version of a Change
-  Card. Building, verifying and approving each name it, so none of them can
-  apply to a version you did not agree to. The revision you agreed to is the
-  **agreed revision**. A revision the Architect drafts after you agreed waits
-  beside it as a **proposed revision** until you adopt or decline it.
-- A **slice** is one affected service's part of a build. The Builder that
-  owns it changes only that service's hand-written code, on its own branch.
-- A **base commit**, `highbay/base-<n>-g<k>`, holds the agreed design and the
-  code Highbay generated from it for build `n`; `k` counts how many times the
-  build's dependencies changed.
-- A **live target** is a running copy of your system that the server builds
-  from a commit, so the Builder can try prompt wording before committing it
-  (see [Trying prompt wording on a live target](#trying-prompt-wording-on-a-live-target)).
-
-### Who may call what
-
-The server decides who may call what from one table. A call by anyone else is
-refused with `forbidden` before anything changes. The agents call the server
-through an MCP (Model Context Protocol) connection named `highbay`. Every
-agent and you can read the Golden Path, Highbay's built-in architecture
-playbook, published as the resource `highbay://golden-path`.
-
-| Caller | Connects through | What it may do |
-| --- | --- | --- |
-| You | The Studio or the user API | Answer Decisions, dismiss review notes, agree to a change or adopt or decline a proposed revision, order and pause the build queue, start or stop a build, approve and merge a result, arrange and save diagrams, choose the model live targets use, stop a live target, start agents, send them messages, and use their terminals. You read everything the Studio shows. |
-| The Architect | Its `highbay` MCP connection | Create a starter project, bring outside design edits into its draft, have the draft evaluated, propose and revise changes, and open the Studio for you. It reads the changes, the Studio's view of the design, builds and verification runs. |
-| The Skeptic | Its `highbay` MCP connection | Record a review of a revision. It reads the changes, the Studio's view of the design, the draft's evaluation and design differences. |
-| A Builder | Its `highbay` MCP connection | Read its assignment, generate code, check its working copy, update its dependencies, run a live target and send prompt drafts to it, and ask the server to verify a commit. It reads the changes, the Studio's view of the design, builds and verification runs. |
-| The Tester | Its `highbay` MCP connection | Read its test assignment and report its tests finished. It reads the build and verification runs. |
-| Local integrations, including the `highbay` command | The server's management credential | Read project status and the team, attach an Architect, open the Studio, hand the server the model provider settings of the shell that runs `highbay`, install an update, and stop the server. It makes no decision about the system. |
-
-The reference lists [every operation and who may call it](REFERENCE.md#mcp-tools--resources)
-and describes [each operation](REFERENCE.md#mcp-tools).
+The design is Go code in your repository. Its **Story** describes what the
+system does as **flows**, each a path from what starts it to an outcome; the
+rest of the design holds the services, their contracts, a C4 model and a
+design doc. An open choice is a **Decision** pinned to a flow, and each of
+the Skeptic's findings is a **review note**. The server keeps each change as
+a **Change Card**: your request, the evaluated design, your answers and the
+review. Each version of a card is a revision: the one you agree to is the
+**agreed revision**, and one the Architect drafts afterwards waits as a
+**proposed revision** until you adopt or decline it. A build starts from a
+**base commit** that holds the agreed design and the code Highbay generates
+from it. After the steps, [Who does what](#who-does-what) says what each
+agent is trusted with and may call, and
+[Words used on every step](#words-used-on-every-step) defines every term the
+steps use.
 
 ## The journey at a glance
 
@@ -372,8 +297,9 @@ answer needs a new proposed revision from the Architect.
 
 ### Dismissing a review note
 
-When a note that needs a decision has no Decision that settles it, open the
-**Checks** drawer, choose **Dismiss with reason**, answer
+When a note that needs a decision has no Decision that settles it, choose
+**Dismiss with reason** on the note above the flows or in the **Checks**
+drawer, answer
 **Why does this note not need a decision?**, and press **Dismiss the note**.
 The reason is saved on the Change Card (`dismiss_skeptic_finding`) and shown
 with the note.
@@ -457,8 +383,8 @@ to the next proposed revision.
 
 Pressing **Agree & Build** (`confirm_intent`) marks the card confirmed,
 records you as the one who confirmed it, saves the Decision answers, review
-notes and review status with it, and computes its `request_revision`: the
-agreed revision. It also adds the change to the end of the build queue.
+notes and review status with it, and computes its `request_revision`, the
+digest that names this exact version of the card: the agreed revision. It also adds the change to the end of the build queue.
 Highbay cannot tell whether the design is complete or correct; you decide
 that when you agree.
 
@@ -535,9 +461,12 @@ The Architect, the Skeptic and the Builders read the same design with
 `get_studio_snapshot`. They read a saved revision's containers, tool
 contracts and guardrails with `preview_architecture`, which reports what the design declares and does not
 compare it with your request. Outside a change,
-`highbay preview -dir <module>` prints what a design module declares.
-
-<!-- PENDING(?): `highbay preview` still prints the single-service result; describe its output for a system once it reports the four parts. -->
+`highbay preview -dir <module>` prints, as JSON, what a design module
+declares: its containers (the services, agents and toolsets, and the C4
+model's people, systems and containers) and the relationships between them,
+each agent's run limits and tools, and each flow's steps and whether the flow
+is finished. It does not report Areas, Decisions, the design doc, or the
+findings the **Checks** drawer lists; the Studio shows those.
 
 ## Building
 
@@ -801,8 +730,10 @@ scenario starts the candidate's services on their own sockets. The run
 starts one Redis server when the design uses Pulse, and one Temporal
 development server when it declares Goa-AI agents; each scenario gets its own
 namespace in them, and the run stops them when it ends. The Tester's program
-starts with only `PATH`, Highbay's tools folder (when set), and a temporary
-folder in its environment: no model key and nothing else of yours. A test of
+starts with only `PATH`, Highbay's tools folder (where
+`highbay up -temporal` installs the Temporal server the run uses before one
+on `PATH`), and a temporary folder in its environment: no model key and
+nothing else of yours. A test of
 an agent plans with a scripted model kept in the test module.
 
 The server returns only the builder view of a report, to you and to the
@@ -836,11 +767,13 @@ Only you approve and merge. When the build passes, the status line says
 **Verification evidence**, which lists every run of the change and shows the
 selected run's scenarios and checks, and **What was verified**: the
 **Candidate commit**, the **Tests** with the notice above, the
-**Report digest**, the folder of the **Binaries** the run built, and the
-stories and required tests of the build it checked. A failed run offers
-**Ask the Architect to fix it**, which sends the Architect the run's ID and
-how many required scenarios did not pass. Passing declared tests does not
-establish behavior those tests do not express.
+**Report digest**, and the stories and required tests of the build it
+checked. When promotion settings are stored with `highbay promotion set`, it
+also shows **Binaries**, the folder of the binaries the run built. A failed
+run offers **Ask the Architect to fix it**, which sends the Architect the
+run's ID and how many required scenarios did not pass, or that the test
+suite itself failed. Passing declared tests does not establish behavior
+those tests do not express.
 
 **Approve and merge into `<branch>`** (`approve_and_merge`) checks the report
 again from its evidence, records your approval on the Change Card (binding the
@@ -903,3 +836,101 @@ which revision a build, a run or an approval belongs to.
 | The Tester reports again | The build. | Its earlier verdict is cleared; Highbay checks the report again. |
 | A verification run fails | Checked slices of services the failure does not reach. | The owning slices reopen; their Builders fix and check them, and the first Builder verifies the new candidate. |
 | The queue could not start a change ("The build could not start: …") | The change's place in the queue. | Fix the cause, then **Retry build now** or **Ask Architect**. |
+
+## Who does what
+
+A change involves you, four kinds of coding agent, and one server per project
+folder. The table names each one, with the role name the server and the
+reference use for each agent, and says what Highbay trusts it for. Each
+agent has its own credential, so the server always knows who is calling.
+
+| Who or what | What it is | Trusted for |
+| --- | --- | --- |
+| You, the user | The person who describes the goal and acts in the Studio, the browser workspace. | The only one who answers Decisions, dismisses review notes, agrees to a change, orders or stops builds, approves a result, and merges it into your branch. |
+| Architect (`guide`) | The coding agent you talk to in the Studio's conversation. It drafts the design in its draft folder, `.highbay-draft`, and proposes and revises Change Cards. | Drafting. Highbay checks that the draft evaluates, not that it is right: you judge that when you agree. |
+| Skeptic (`skeptic`) | An independent reviewer that reads the evaluated design and records **review notes**. It runs in a private folder outside the repository. Its Highbay credential can record a review and change nothing else, and its instructions forbid editing files. | Nothing on its word: a note that needs a decision waits for your decision or your reason to dismiss it. |
+| Builder (`builder`) | A coding agent that writes one service's hand-written code at a time, in its own working copy. A build runs from zero to four Builders at once. | Nothing on its word: its work counts only when Highbay checks a commit of it. |
+| Tester (`test_writer`) | The coding agent that writes the build's scenario tests in its own working copy, `.highbay-tests`. | Nothing on its word: its tests count only when Highbay's check accepts them. |
+| The server | The project's Highbay server. It keeps the record of what was agreed, built, accepted and approved, and it runs every check. | Deciding, from the files the agents produce, whether work is done. |
+| The Studio | The page at `/views` that the server serves in your browser; the reference calls it the views page. It talks to the server as you. | Carrying your decisions. No agent has your identity. |
+| Herdr Core | The local process that runs the agents in interactive terminals. | Keeping the terminals alive while you move around the Studio. |
+| Chorus | The local service that carries messages between you and the project's agents. | Carrying conversation. Work counts when Highbay checks it. |
+
+Highbay runs the code the agents write as ordinary processes on this machine,
+with your file and network access: the design at each evaluation, the
+Builders' programs, and the Tester's tests. Verification also starts a Redis
+or Valkey server and a Temporal development server when the design needs
+them. Nothing confines these programs; the roles separate duties, they do not
+wall the agents off from each other. Code running as you can also change the
+compiler cache the project's checks reuse; see
+[project storage and cache trust](REFERENCE.md#project-state-folder).
+
+### Words used on every step
+
+- A **system** is one repository that holds one or more **services**, each
+  under `services/<service>/`. A system with one service is still a system.
+- An **Area** is a group of business rules inside one service, for example
+  "Signal Correlation" inside the `correlator` service.
+- A **Story** describes what the system does, written as Go code in the
+  design. It names actors, Areas and **flows**. A flow is one causal path from
+  a **Trigger**, through steps where something **happens**, to **Reactions**
+  and outcomes, for example "a paging alert arrives, an incident opens, the
+  correlator finds the suspect canary, and the commander rolls it back after
+  on-call confirmation". Authors write it with `Trigger`, `Happens`,
+  `Reaction`, `Branch`, `After` and `When`; see the
+  [Story language](../story/README.md).
+- A flow is **finished** when it has exactly one Trigger, at least one
+  outcome step on its main path, every `Branch` holds steps and reaches an
+  outcome, and every step can be reached from the Trigger through `After` and
+  `When` links. Any other flow is a draft; the Studio marks it
+  **Incomplete**. An open Decision does not make a flow unfinished.
+- An **Example** is a concrete case declared on a flow: its starting
+  `Input`, the value seen at chosen steps (`StepValue`), the expected outcome
+  (`Expect`), and whether code can check that outcome directly
+  (`Kind("deterministic")`) or checking it needs judgment
+  (`Kind("model_judged")`). The kind is a label for you and the Tester; it
+  does not choose how a scenario runs.
+- A **Decision** is an open choice pinned to a flow or one of its steps. Each
+  **option** declares the structural change it makes to the system, such as
+  adding a call between two services, or declares that it changes nothing.
+  You answer it in the Studio, and the answer is bound to the revision you
+  saw.
+- A **review note** is one finding of the Skeptic. A note that needs a
+  decision blocks agreement until a Decision settles it or you dismiss it
+  with a reason.
+- A **Change Card** is the server's record of one change: your request in
+  your words, the Architect's summary, the evaluated design it was made from,
+  the Decision answers, the review notes, and what keeps working.
+- A **`request_revision`** is the digest of one exact version of a Change
+  Card. Building, verifying and approving each name it, so none of them can
+  apply to a version you did not agree to. The revision you agreed to is the
+  **agreed revision**. A revision the Architect drafts after you agreed waits
+  beside it as a **proposed revision** until you adopt or decline it.
+- A **slice** is one affected service's part of a build. The Builder that
+  owns it changes only that service's hand-written code, on its own branch.
+- A **base commit**, `highbay/base-<n>-g<k>`, holds the agreed design and the
+  code Highbay generated from it for build `n`; `k` counts how many times the
+  build's dependencies changed.
+- A **live target** is a running copy of your system that the server builds
+  from a commit, so the Builder can try prompt wording before committing it
+  (see [Trying prompt wording on a live target](#trying-prompt-wording-on-a-live-target)).
+
+### Who may call what
+
+The server decides who may call what from one table. A call by anyone else is
+refused with `forbidden` before anything changes. The agents call the server
+through an MCP (Model Context Protocol) connection named `highbay`. Every
+agent and you can read the Golden Path, Highbay's built-in architecture
+playbook, published as the resource `highbay://golden-path`.
+
+| Caller | Connects through | What it may do |
+| --- | --- | --- |
+| You | The Studio or the user API | Answer Decisions, dismiss review notes, agree to a change or adopt or decline a proposed revision, order and pause the build queue, start or stop a build, approve and merge a result, arrange and save diagrams, choose the model live targets use, stop a live target, start agents, send them messages, and use their terminals. You read everything the Studio shows. |
+| The Architect | Its `highbay` MCP connection | Create a starter project, bring outside design edits into its draft, have the draft evaluated, propose and revise changes, and open the Studio for you. It reads the changes, the Studio's view of the design, builds and verification runs. |
+| The Skeptic | Its `highbay` MCP connection | Record a review of a revision. It reads the changes, the Studio's view of the design, the draft's evaluation and design differences. |
+| A Builder | Its `highbay` MCP connection | Read its assignment, generate code, check its working copy, update its dependencies, run a live target and send prompt drafts to it, and ask the server to verify a commit. It reads the changes, the Studio's view of the design, builds and verification runs. |
+| The Tester | Its `highbay` MCP connection | Read its test assignment and report its tests finished. It reads the build and verification runs. |
+| Local integrations, including the `highbay` command | The server's management credential | Read project status and the team, attach an Architect, open the Studio, hand the server the model provider settings of the shell that runs `highbay`, install an update, and stop the server. It makes no decision about the system. |
+
+The reference lists [every operation and who may call it](REFERENCE.md#mcp-tools--resources)
+and describes [each operation](REFERENCE.md#mcp-tools).

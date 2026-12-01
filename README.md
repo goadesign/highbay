@@ -18,8 +18,9 @@
 # Highbay
 
 **Design a multi-service platform with your coding agents, agree on it, then
-build and verify it against what you agreed. Services, MCP servers and AI
-agents, with their plumbing generated rather than prompted.**
+build and verify it against what you agreed. Its services, MCP servers and
+the AI agents your product runs get their plumbing generated rather than
+prompted.**
 
 Left alone, coding agents wire every repository and feature differently, and a
 growing platform turns into mismatched services. With Highbay, your coding
@@ -35,6 +36,14 @@ Highbay is an open-source (MIT) local workspace and MCP server that runs the
 coding agents you already use: Claude Code, Codex, Gemini CLI, Cursor,
 Antigravity, Windsurf, Copilot, and VS Code.
 
+Highbay involves two kinds of agent. **Coding agents** design and build your
+repository: Highbay coordinates them, running their terminals with Herdr Core
+and carrying their messages with Chorus. **Product agents** are optional AI
+agents inside the system you build, such as an incident commander that rolls
+back a canary release once a person approves. You design them with
+[Goa-AI](https://github.com/goadesign/goa-ai), and Highbay generates and
+tests them like the rest of the system.
+
 - **One repository, many services, one layout.** A Highbay system keeps each
   service under `services/<service>/`, its flows in `design/stories/`, its
   [C4](https://c4model.com) model in `diagram/`, and its design doc in
@@ -42,7 +51,7 @@ Antigravity, Windsurf, Copilot, and VS Code.
   [`highbay://golden-path`](internal/goldenpath/GOLDEN_PATH.md) rules for
   authentication, OpenTelemetry tracing ([Clue](https://github.com/goadesign/clue)),
   event streams and worker pools ([Pulse](https://github.com/goadesign/pulse)),
-  and durable agents ([Goa-AI](https://github.com/goadesign/goa-ai)).
+  and durable product agents (Goa-AI).
 - **Generated, not prompted.** From the agreed contracts, Highbay generates
   HTTP, gRPC and MCP servers, OpenAPI 3 specs, request validation, each
   service's `main`, and a typed client for every call one service makes to
@@ -117,9 +126,11 @@ by an agent that did not write the code:
    for example because the commander rolls back without the on-call
    engineer's confirmation, Highbay reopens the services that flow involves
    and sends their Builders the failure.
-6. **Approve & Merge.** Open **Verification evidence** to read each scenario's
-   result and the binaries the run built, then press **Approve & Merge…** to
-   record your approval and merge the verified work into your local branch.
+6. **Approve & Merge.** When the status line says **✓ Verified**, press
+   **Approve & Merge…** in the Studio bar. It opens **Verification
+   evidence**, which shows each scenario's result and what the run verified.
+   Press **Approve and merge into `<branch>`** there to record your approval
+   and merge the verified work into your local branch.
 
 Only you can agree on a change, approve a result, or merge. Each agent
 connects to the server with permissions for its role. You can go back at any
@@ -314,8 +325,9 @@ another agent. Two more tools install on request:
 
 - `highbay up -protobuf` installs the pinned protobuf compiler and Go plugins
   that gRPC designs need.
-- `highbay up -temporal` installs the pinned Temporal development server that
-  designs with AI agents need to run their tests.
+- `highbay up -temporal` installs the pinned Temporal development server
+  that the tests of a system with product agents run on. Without it, those
+  tests use `temporal` from your `PATH`.
 
 See [prerequisites and install options](docs/REFERENCE.md#prerequisites).
 
@@ -326,9 +338,9 @@ You can also install from a published Go release with
 Highbay module a new project will use.
 
 **Highbay needs no account and no model key.** Each coding agent uses its own
-sign-in. The Tester's tests receive no provider key; a test of an agent uses a
-scripted model kept in the test module. A provider key or a model gateway
-matters in two cases. The first is when a Builder tries prompt wording on a
+sign-in. The Tester's tests receive no provider key; a test of a product
+agent uses a scripted model kept in the test module. A provider key or a
+model gateway matters in two cases. The first is when a Builder tries prompt wording on a
 *live target*, a running copy of the system that the server starts from a
 commit. The second is when you register a test program of your own that calls
 a live model. For a live target, export the provider's key, such as

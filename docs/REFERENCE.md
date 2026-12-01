@@ -54,7 +54,7 @@ an operation, who may call it, what it returns and how it refuses.
 
 | Need | Why | How to get it |
 | --- | --- | --- |
-| **macOS or Linux** | Highbay runs the code the agents write (the design at each refresh, candidate builds, the candidate service, test listing, and the test program) as ordinary processes with your file and network access. Verification gives the Tester's accepted test program only `PATH`, `TMPDIR` and, when the server's environment sets it, `HIGHBAY_BUILD_TOOLS_DIR`; a live target also gives it a target key and a model gateway, without provider settings (see [`verify_change`](#verify_change) and [`start_live_target`](#start_live_target)). With stored verification settings, the operator's evaluator receives provider settings. Running as you, these programs can still read keys your other programs hold. `check_project` runs the project's tests in Linux containers (see **Docker** below). | — |
+| **macOS or Linux** | Highbay runs the code the agents write (the design at each refresh, candidate builds, the candidate service, test listing, and the test program) as ordinary processes with your file and network access. Verification gives the Tester's accepted test program only `PATH`, `TMPDIR` and `HIGHBAY_BUILD_TOOLS_DIR`, the folder where `highbay up -protobuf` and `highbay up -temporal` install pinned tools; a live target also gives it a target key and a model gateway, without provider settings (see [`verify_change`](#verify_change) and [`start_live_target`](#start_live_target)). With stored verification settings, the operator's evaluator receives provider settings. Running as you, these programs can still read keys your other programs hold. `check_project` runs the project's tests in Linux containers (see **Docker** below). | — |
 | **Go 1.27.3 or later** | `highbay` is a Go program, and the project's checks use Go. Highbay runs Goa with each module's own versions, so no `goa` binary is needed. | [go.dev/dl](https://go.dev/dl/) |
 | **Highbay** | The `highbay` command. | [Install](../README.md#install) lists Homebrew, npm, shell, and Go installation. |
 | **Herdr Core 0.1.22 or later** (`hc`) | Runs the agents' interactive terminals. | `highbay up` verifies and installs it if needed. |
@@ -62,7 +62,7 @@ an operation, who may call it, what it returns and how it refuses.
 | **A coding agent** | The Architect helps you design a change. One installed agent family can fill every role; when another family is installed, Highbay prefers it for the Skeptic (other than the Architect's) and for the Tester (other than the Builder's). | Run `highbay up` to register Highbay with installed clients. |
 | **Git 2.45 or newer**, with a name and address | Startup requires support for `--no-lazy-fetch`, so Highbay's Git reads do not download missing objects. Every build needs the project in a Git repository with a first commit and a Git name and address, with or without stored verification settings, and so does verification, which needs the build. Without stored verification settings, live targets need the repository too. Highbay records accepted tests, and any uncommitted files a working copy holds when it joins a new build, as commits under your Git identity. | Install Git 2.45 or newer on `PATH`; `git config --global user.name …` and `user.email …` configure its identity. |
 | **Docker** (Docker Desktop, or another local engine on a `unix://` socket) | `check_project` and `update_dependencies` run Go in Linux containers. The first check pulls `golang:1.27.3`. | [docker.com](https://www.docker.com/) |
-| **Temporal CLI** (`temporal` on `PATH`) | Only for a system whose design declares Goa-AI agents. Its generated evaluator starts one local Temporal development server per run, when Highbay verifies the system or starts a live target of it. | `brew install temporal` |
+| **Temporal development server** | Only for a system whose design declares Goa-AI agents. Its generated evaluator starts one local Temporal development server per run, when Highbay verifies the system or starts a live target of it. It uses the pinned server that `highbay up -temporal` installed, and `temporal` on `PATH` when no pinned server is installed. | `highbay up -temporal`, or `brew install temporal` |
 | **Redis or Valkey 7 or later** (`redis-server` or `valkey-server` on `PATH`) | Only for a system whose design declares Pulse streams or pools. Its generated evaluator starts one local server per run, when Highbay verifies the system or starts a live target of it, and gives each scenario its own namespace. Highbay never installs it and prints no installation step. When neither program is on `PATH`, the run fails with `resolve Pulse Redis: Pulse checks need redis-server or valkey-server 7 or later`; an older version fails with `version must be 7 or later`. | Install `redis-server` or `valkey-server` yourself. |
 | **Protobuf compiler and Go plugins** | Only for a design that declares gRPC transports. | `highbay up -protobuf` installs the pinned versions. |
 
@@ -125,9 +125,10 @@ If you added a coding agent, rerun `highbay up` and reload the client.
 
 Run `highbay up -protobuf` to install the pinned protobuf compiler and Go
 plugins for gRPC code generation. Run `highbay up -temporal` to install the
-pinned Temporal development server in the same tools directory; evaluators
-that Highbay runs do not use it, and look up `temporal` on `PATH` instead
-(see [Prerequisites](#prerequisites)). These flags install
+pinned Temporal development server in the same tools directory. The
+generated evaluator of a system with Goa-AI agents starts that server when
+it is installed, and `temporal` on `PATH` otherwise (see
+[Prerequisites](#prerequisites)). These flags install
 only the requested tools and print `Pinned <tool> tools are ready.` for each. Add
 `-yes` when running without a terminal. No flag installs Redis or Valkey: a
 system with Pulse streams or pools needs `redis-server` or `valkey-server` 7 or
@@ -544,7 +545,8 @@ absent, and it never replaces an existing entry.
   identifier (`^[a-z][a-z0-9]*$`, not a Go keyword or `main`); otherwise
   `highbay init` refuses with `must end in a service name of lowercase
   letters and digits starting with a letter, other than a Go keyword or
-  main`.- `-highbay-version <version>`: the exact semantic version of
+  main`.
+- `-highbay-version <version>`: the exact semantic version of
   `github.com/goadesign/highbay` that `eval/go.mod` requires. It defaults to the
   version the `highbay` binary was built from and is required for a `(devel)` or
   `+dirty` build; `latest` and branch names are refused.
@@ -607,20 +609,18 @@ Approval never merges or deploys.
 <a id="hbay-preview"></a>
 ### `highbay preview`
 
-<!-- PENDING(?): highbay preview still prints the single-module architecture
-result below; it does not print a Studio system's Areas, causal flows,
-Decisions or design evaluation diagnostics. Replace this section once its
-Studio output is settled. Until then, read a system's full design evaluation
-with get_studio_snapshot. -->
-
 Reads a design module into a snapshot (`go.mod`, `go.sum` and non-test `.go`
 files, never following symlinks; run `go mod tidy` first if `go.sum` is
 missing), evaluates it, and prints the architecture as
 indented JSON to standard output: `system_name`, `declarations`, C4
 `containers` and `edges`, `agent_policies`, `tools`, and `stories` when the
-design declares Stories. Then it writes one
+design declares Stories. For a system, `containers` lists each service,
+agent and toolset and the C4 model's people, systems and containers, and
+each Story's `flows` list their steps and `complete`, which is `true` for a
+finished flow. Then it writes one
 summary line to standard error, such as
-`highbay: "shop": 3 container(s), 2 boundary edge(s), 1 agent policy(s), 4 tool contract(s)`.
+`highbay: "incidents": 14 container(s), 15 boundary edge(s), 1 agent policy(s), 2 tool contract(s)`
+for the [Incidents example](../examples/incidents/README.md).
 It needs no server, no Change Card and no model key. Interrupt and termination
 signals cancel it; it removes its temporary folders before exiting, or names
 one it could not remove. It does not report a system's Areas, Decisions or
@@ -774,9 +774,9 @@ module keeps the tests the table requires.
 An operator tool that checks a commit without a server. It clones the
 committed application and evaluator into a private work folder, builds the
 application's binaries and the evaluator's program, runs
-the evaluator with the caller's shell environment unchanged (unlike
+the evaluator with the caller's shell environment (unlike
 [`verify_change`](#verify_change) on written tests, which gives only `PATH`,
-`TMPDIR` and, when set, `HIGHBAY_BUILD_TOOLS_DIR`), writes the full report to `<report-dir>/<digest>.json`, and
+`TMPDIR` and `HIGHBAY_BUILD_TOOLS_DIR`), writes the full report to `<report-dir>/<digest>.json`, and
 prints the Builder view of the report (hidden scenarios shown only as
 `holdout-N`) to standard output. Then it writes one summary line to standard
 error, such as
@@ -804,9 +804,13 @@ highbay verify \
   -request-revision starter -work-dir "$WORK_DIR" -report-dir "$REPORT_DIR" -builder-view
 ```
 
-A system whose design declares agents or Pulse also needs the `temporal` CLI
-or `redis-server`/`valkey-server` 7 or later on `PATH` (see
-[Prerequisites](#prerequisites)).
+A system whose design declares Goa-AI agents also needs a Temporal
+development server, and one that declares Pulse streams or pools needs
+`redis-server` or `valkey-server` 7 or later on `PATH` (see
+[Prerequisites](#prerequisites)). When the caller's environment does not set
+`HIGHBAY_BUILD_TOOLS_DIR`, `highbay verify` sets it to the account's tools
+folder, so the evaluator starts the pinned server that `highbay up -temporal`
+installed, or `temporal` on `PATH` when none is installed.
 
 To verify your merged branch in a separate run against the tests of a build
 (even if your branch also holds later edits to `eval/`), check out the merged
@@ -1262,7 +1266,7 @@ sends `analysis`:
 | Field | Content |
 | --- | --- |
 | `summary` | The change in plain words. |
-| `ambiguities` | Card-level questions, each a one-sentence `question` with at least two distinct one-line `options`, an optional `explanation` (at most 600 characters) and an optional `draft_option` (the exact string in `options` that the evaluated draft already implements). For a system, the Architect pins open choices to flows as [Decisions](#studio-decisions) instead and sends `[]`. While a card question remains, the Studio does not let the user agree, and tells the user to ask the Architect to turn it into a Decision (`The change still has N questions in the earlier card format. Ask the Architect to turn them into decisions.`). |
+| `ambiguities` | Card-level questions, each a one-sentence `question` with at least two distinct one-line `options`, an optional `explanation` (at most 600 characters) and an optional `draft_option` (the exact string in `options` that the evaluated draft already implements). For a system, the Architect pins open choices to flows as [Decisions](#studio-decisions) instead and sends `[]`. While a card question remains, the Studio does not let the user agree: the status line says `N questions to turn into Decisions`, the change overview lists them under `N Questions the Studio cannot answer`, and the primary button's reason reads `The change still has N questions the Studio cannot answer. Ask the Architect, in the conversation, to turn them into Decisions you can answer here.` |
 | `examples` | Concrete card-level examples (`scenario`, `input_summary`, `expected_outcome`, and `verification_kind`: `deterministic` or `model_judged`). A card whose evaluated design is a system's (see [Design evaluation](#design-evaluation)) may pass `[]` when its examples live on Story flows (`required_tests[].example_ids`); any other card needs at least one (`examples: at least one example is required`). `verification_kind` is a saved label for people and the Tester. Verification runs the scenarios of the selected suite, the tests Highbay accepted for the build or, with stored [verification settings](#highbay-verification-and-highbay-promotion), the operator's evaluator; the label does not select how or whether one runs. |
 | `preserved_behaviors` | The behaviors the change must keep, possibly none. |
 
@@ -1434,9 +1438,9 @@ shows what the server reports there. The blockers:
 | --- | --- | --- |
 | `decision` | A Decision on a finished flow has no answer, or its answer is not settled: `draft`, `pending_architect`, `options_updated`, or `superseded`. An answer is settled when it is `confirmed`, or `superseded` by another Decision whose answer is settled; an answer superseded by an unrelated edit (`intervening_edit`) is not. | `decision "<key>" (<prompt>) has no recorded answer; choose an option before confirming Agreement`, or a message naming the answer's state, such as `decision "<key>" options changed since your answer was recorded; reconfirm your choice before confirming Agreement` |
 | `review_note` | A `needs_decision` review note whose target did not change since the review is neither dismissed nor addressed by a settled Decision. | `Skeptic finding "<id>" (<title>) requires resolution: answer its linked Decision or dismiss it with a reason before confirming Agreement (Agree without review never waives landed findings)` |
-| `evaluation_failed` | The design evaluation failed. | `4-layer system design evaluation failed: …` |
-| `evaluation_not_run` | The draft has not been evaluated yet, or its evaluation is running. | `4-layer system design has not been evaluated yet; run refresh_story …` or `… is currently running; wait for it to finish …` |
-| `diagnostic` | The evaluation reported a diagnostic other than `missing_service_doc`. An `unresolved_key` or `missing_c4_edge` on an unfinished flow does not block. | `4-layer system design still has unresolved diagnostic [<code>]: <message>; ask your Architect to resolve it and revise the change before confirming Agreement` |
+| `evaluation_failed` | The design evaluation failed. | `system design evaluation failed: …` |
+| `evaluation_not_run` | The draft has not been evaluated yet, or its evaluation is running. | `system design has not been evaluated yet; run refresh_story …` or `system design evaluation is currently running; wait for it to finish …` |
+| `diagnostic` | The evaluation reported a diagnostic other than `missing_service_doc`. An `unresolved_key` or `missing_c4_edge` on an unfinished flow does not block. | `system design still has unresolved diagnostic [<code>]: <message>; ask your Architect to resolve it and revise the change before confirming Agreement` |
 | `missing_specification` | A service has no `docs/design/<svc>.md`, that file lacks `@service:<svc>`, or `docs/design/index.md` is missing or empty. | The diagnostic's own message, such as `service "intake" has no specification file at docs/design/intake.md` |
 | `missing_flow_or_example` | The system declares no Goa service; no flow is finished; or, compared with the baseline, no finished flow, flow example or service contract changed, or a changed service is exercised by no new or structurally changed finished flow and by no changed example on a finished flow. | `at least one Goa service contract must be declared before confirming Agreement`, `at least one Studio Flow must reach a complete outcome before confirming Agreement`, or a message naming the service |
 | `skeptic_running` | No other blocker, and `skeptic_status` is `pending` or `running`. | `Skeptic review is still pending or running; wait for submit_design_review or set waive_skeptic=true (Agree without review)` |
@@ -1534,7 +1538,7 @@ revision, bound to `seen_revision`, then gives it a status:
 | --- | --- | --- |
 | An option declaring `NoStructuralChange()` | `confirmed` | Nothing; the Decision is settled. |
 | An option the Architect marked `DraftOption` | `draft` | Highbay messages the Architect to model the option's effect. |
-| An option declaring structural changes, or the user's own words | `pending_architect` | Highbay messages the Architect: `Decision "<key>" (<prompt>): apply answer "<answer>" in the 4-layer draft, run refresh_story, and call revise_change.` The next [`revise_change`](#revise_change) checks that the revision makes the option's changes. |
+| An option declaring structural changes, or the user's own words | `pending_architect` | Highbay messages the Architect: `Decision "<key>" (<prompt>): apply answer "<answer>" in the system design draft, run refresh_story, and call revise_change.` The next [`revise_change`](#revise_change) checks that the revision makes the option's changes. |
 | Any answer, when the Decision's prompt or options differ between `seen_revision` and the latest revision | `options_updated` | No message; the user chooses again. |
 
 A message that cannot be posted fails the call, but the answer stays saved.
@@ -1734,9 +1738,9 @@ For each authored design file (the files [`refresh_story`](#refresh_story)
 reads, apart from `go.mod` and `go.sum`: Go files under `design/`,
 `services/<svc>/design/` and `diagram/`, `docs/design.md` and Markdown under
 `docs/design/`) in the recorded history, `.highbay-draft` or the project
-folder, Highbay compares the project folder's canonical version (Go
-formatted, Markdown with LF line endings) and the draft's version over a
-comparison base: whichever
+folder, Highbay compares the project folder's version and the draft's
+version, each normalized (Go files in `gofmt` form, Markdown with LF line
+endings), over a comparison base: whichever
 was recorded later between the history base (the latest recorded version in the
 project's committed history since the draft's start, or the starting folder
 version when that history supplies none) and the outside version the draft last
@@ -1749,7 +1753,7 @@ current in the recorded history, changes nothing. Otherwise, unless a
   project folder removed it) and lists its path in `taken`.
 - When the draft already holds the project folder's version, or when both
   changed the file and `git merge-file` merges them without conflict (into valid
-  Go, for a Go file), Highbay writes the canonical result into `.highbay-draft`
+  Go, for a Go file), Highbay writes the normalized result into `.highbay-draft`
   and lists its path in `merged`.
 - When a file needs correction, it is listed in `to_correct`
   (`path`, `folder`, `problem`), in path order. `path` is relative to the folder
@@ -1868,7 +1872,7 @@ generate the module again.` for a gRPC design without the pinned protobuf
 tools; `In the folder that holds that go.mod, run: go get
 github.com/goadesign/highbay/story@<version>, then try again.` when a design
 imports the Story language that its `go.mod` does not require; and `target
-module dependencies are older than 4-layer System Studio requires (…); run:
+module dependencies are older than System Studio requires (…); run:
 go get …` when the module's Goa, Goa-AI, Model or Story versions are too old.
 
 ### Project files and checks
@@ -1888,14 +1892,9 @@ Chorus. The link and session credential stay with the server and browser.
 `worked_example?`. **Output:**
 `InitProjectResult` (`dir`, `module_path`, `service_name`, `commit`).
 
-It creates the same system as `highbay init`; `service_name` is the one
-service's name, the last element of `module_path`. Created in place
-(`dir: "."`), it refuses a folder that already holds `go.mod`, `design`,
-`gen`, `internal`, `cmd`, `eval`, `diagram`, `docs`, `services`, `.git`,
-`.gitignore`, `go.sum`, `go.work`, `go.work.sum` or `AGENTS_QUICKSTART.md`.
-
-Creates the [`highbay init`](#highbay-init) starter, blank unless
-`worked_example` is `true`, and runs `go mod tidy`,
+Creates the same system as [`highbay init`](#highbay-init), blank unless
+`worked_example` is `true`; `service_name` is its one service's name, the last
+element of `module_path`. It runs `go mod tidy`,
 `go vet ./...` and `go test ./...` in both modules. The server saves
 `Initial scaffold` with its Git identity and makes the starter its active
 workspace. With an MCP `progressToken`, the server reports each phase.
@@ -1914,10 +1913,11 @@ Highbay creates a child folder named for the service. A named child must match
 `^[a-zA-Z0-9][a-zA-Z0-9._-]*$` and cannot start with `.highbay`. In-place mode
 preserves existing unrelated files, notes (including `README.md` and
 `prompt.txt`, keeping an existing `README.md` outside the starter commit), and
-unrelated symlinks; it refuses existing Go/Highbay project markers (`go.mod`,
-`go.sum`, `go.work`, `go.work.sum`, `*.go`, `.git`, `.gitignore`, `.highbay*`,
-`cmd`, `design`, `eval`, `gen`, `internal`, `AGENTS_QUICKSTART.md`) or collisions
-with generated starter paths. It publishes the checked starter with `.git` last
+unrelated symlinks; it refuses a folder that already holds a Go or Highbay
+project entry (`go.mod`, `go.sum`, `go.work`, `go.work.sum`, any `*.go` file,
+`.git`, `.gitignore`, any `.highbay*` entry, `AGENTS_QUICKSTART.md`, `cmd`,
+`design`, `diagram`, `docs`, `eval`, `gen`, `internal` or `services`) or an
+entry at a path the starter generates. It publishes the checked starter with `.git` last
 and resumes interrupted publication on restart.
 
 | Refusal | When |
@@ -2440,8 +2440,9 @@ design changed outside Highbay is refused as `conflict`):
 
 Tests a separate agent wrote run, like the application, as ordinary processes
 with your file and network access. Their program starts with
-only `PATH`, `TMPDIR` (a folder inside the run directory) and, when the
-server's environment sets it, `HIGHBAY_BUILD_TOOLS_DIR`: no model key and no
+only `PATH`, `TMPDIR` (a folder inside the run directory) and
+`HIGHBAY_BUILD_TOOLS_DIR` (the account's folder of pinned tools, where
+`highbay up -temporal` installs the Temporal server): no model key and no
 other variable of the server. An evaluator named in stored
 verification settings runs with the server's environment, plus every held
 provider's settings.
@@ -3085,7 +3086,7 @@ usable build.
 **Output:** `BuilderAssignmentList` (the open build's assignment while that
 build is open, not dropped, and needs the Builder—until a verification of it
 passes with current inputs; empty otherwise), `BuilderAssignmentWait`
-(`assignments` and canonical `version`, returning immediately when
+(`assignments` and an opaque `version` naming that list, returning immediately when
 `since_version` is omitted or differs, or after up to 30 seconds of server-side
 waiting so workers without Chorus never busy-poll; traced without saving to
 `traces.jsonl`), or one `BuilderAssignment`
@@ -3137,7 +3138,7 @@ earlier `highbay/build-<k>` branch onto that earlier branch).
 (`wait_for_test_writer_assignment`) and `GET /assignments/test-writer/{change_id}`.
 **Output:** the list (the open build's assignment while that build is open, not
 dropped, uses a Tester, and its tests are not yet `accepted`; empty
-otherwise), `TestWriterAssignmentWait` (`assignments` and canonical `version`,
+otherwise), `TestWriterAssignmentWait` (`assignments` and an opaque `version` naming that list,
 waiting up to 30 seconds when `since_version` matches and omitted from
 `traces.jsonl`; after `report_tests_finished`, inspect both the first call
 without `since_version` and subsequent waits, and as soon as the assignment is
@@ -3457,8 +3458,8 @@ registry to route `draft_override` to the service that owns the prompt.
   `HIGHBAY_LIVE_TARGET_KEY`, and the program's live entry point passes it to the
   application through `candidate.Spec.Env`.
 - The Tester's accepted test program receives only `PATH`, `TMPDIR`,
-  `HIGHBAY_LIVE_TARGET_KEY`, `HIGHBAY_LIVE_MODEL_GATEWAY` and, when the
-  server's environment sets it, `HIGHBAY_BUILD_TOOLS_DIR`. It receives no
+  `HIGHBAY_LIVE_TARGET_KEY`, `HIGHBAY_LIVE_MODEL_GATEWAY` and
+  `HIGHBAY_BUILD_TOOLS_DIR`. It receives no
   provider setting or `HIGHBAY_LIVE_MODEL_PROVIDER`/`HIGHBAY_LIVE_MODEL_NAME`.
   For a direct provider, the executor receives that provider's held settings
   over standard input, applies them after preparation, constructs the
@@ -3553,8 +3554,8 @@ parts, top to bottom and left to right:
 | Part | What it is |
 | --- | --- |
 | **Studio bar** | One 48-pixel row: the system's name, the subject badge, **Workstreams**, the view tabs, **Split**, the status, the primary action, **Team (n)** and `⋯`. |
-| **Stage** | The selected view of the subject: **Flows**, **System (C4)** or **Design Doc**, or **Flows** and **System (C4)** side by side with **Split**. Notices about the subject, the change overview and the **Checks** summary sit above it. |
-| **Team rail** | The conversation with the Architect and the team, above the list of agents. |
+| **Stage** | The selected view of the subject: **Flows**, **System (C4)** or **Design Doc**, or **Flows** and **System (C4)** side by side with **Split**. Notices about the subject and the change overview sit above it. |
+| **Team rail** | The conversation with the Architect and the team, above the list of agents, with the **Checks** drawer at the bottom. |
 | **Drawers and sheets** | **Workstreams** (the changes and the build queue), **Verification evidence**, **Try it live**, and the terminal drawer. |
 
 A *subject* is what the Studio shows: the design in the repository's current
@@ -3608,7 +3609,8 @@ declared, badges such as `Needs approval`, `Outcome`, `Decision needed` and
 `Decided`, the contracts it uses (such as `Calls intake.ingest_alert`), and
 `Pending Architect update…` while the Architect works on an answer. With
 several flows, the `Flow` picker selects one; an unfinished flow carries
-`Incomplete`. A design without flows shows `No flow is described yet…`.
+`Incomplete`. A design without flows shows `No flow yet. The first flow
+appears here once the Architect describes what the system does.`
 
 - **▶ Step through** walks a flow example by example, one causal moment at a
   time (`Example`, **Back**, `Moment X of Y`, **Next**, **Stop**), lighting up
@@ -3631,9 +3633,9 @@ While the repository's design has unwritten layout changes
 (`baseline_layout_dirty`), **Write layout to diagram/layout.json** calls
 [`write_baseline_layout`](#write_baseline_layout). Selecting an element on the
 diagram opens its contract sheet: its specification (**Read the specification**), owned state,
-Areas, methods, agents and agent tools, events, jobs and the clients it uses
-(**Read in the design doc**), and `Ask the Architect about …` with **Send to
-the Architect**. **Services as a list** gives the same content without the
+Areas, methods (each with **Read in the design doc** when a document names
+it), agents and agent tools, events, jobs and the clients it uses, and
+`Ask the Architect about …` with **Send to the Architect**. **Services as a list** gives the same content without the
 diagram.
 
 **Design Doc** shows the Markdown documents under `docs/design/` in the
@@ -3668,8 +3670,10 @@ answer stands:
 | `superseded` | `The design changed since you answered. Confirm it or choose again.` |
 
 The Studio calls the Skeptic's findings *review notes*. The **Checks**
-summary above the stage counts them with the design evaluation's diagnostics
-(`Checks: 2 issues · 1 review note`). It names each diagnostic by its code:
+drawer at the bottom of the Team rail counts them with the design
+evaluation's diagnostics (`Checks: 2 issues · 1 review note`, or `errors`
+when the evaluation failed) and opens on each one. It names each diagnostic by
+its code:
 
 | Code | Shown as |
 | --- | --- |
@@ -3689,7 +3693,11 @@ as a `review_note` blocker, and only such a note offers **Dismiss with
 reason**: the user answers `Why does
 this note not need a decision?` (up to 600 characters) and chooses **Dismiss
 the note**, which calls [`dismiss_skeptic_finding`](#dismiss_skeptic_finding),
-or **Keep it**.
+or **Keep it**. The **Flows** view also lists such a note above the flow when
+no open Decision addresses it, badged `Review note needs your decision`, with
+its title, the Skeptic's view and `Dismiss it if it does not apply, or ask the
+Architect, in the conversation, to answer it with a decision of the design.`,
+and offers the same **Dismiss with reason** there.
 
 Above the stage, the change overview shows `This change:`, `What you asked
 for`, `The Architect's note`, `Keeps working` (the preserved behaviors) and
@@ -3757,8 +3765,13 @@ reads `Approve and merge into <target_branch>`
 the merge was blocked, `Merge into <target_branch>`
 ([`merge_change`](#merge_change)). While the page reads the approval again,
 the button is disabled with `Checking the approval again before landing…`.
-**Check again** reads the change again. **Ask the Architect to fix it** sends
-the Architect a message that holds only the counts of failing scenarios.
+**Check again** reads the change again. On a completed run that did not
+pass, **Ask the Architect to fix it** sends the Architect, with the change and
+its revision as context, either `The verification run <run_id> failed: the
+test suite itself failed. Please help fix the change.` or `The verification
+run <run_id> failed: <failed> of <required> required scenarios did not
+pass. Please help fix the change.`, where `<failed>` counts the required
+scenarios that did not pass (`required scenario` when `<required>` is 1).
 
 ### Try it live
 
@@ -3836,16 +3849,16 @@ draft to one: it asks the Builder. It never edits the design, proposes or
 revises a change, or verifies a commit: it asks the Architect or the Builder.
 It never shows prompt text or structural `diff` results.
 
-**Browser policy.** The page is a fixed shell with no project data, built
-from [`ui/checkpoint/`](../ui/checkpoint/). It sends only the operations
+**Browser policy.** The page is one fixed HTML document with no project
+data, built from [`ui/checkpoint/`](../ui/checkpoint/). It sends only the operations
 listed in `PAGE_OPERATIONS` in [`ui/checkpoint/build.mjs`](../ui/checkpoint/build.mjs),
 whose request types and result validators are generated from the OpenAPI
 description, and refuses an answer that does not match. A top-level browser
 navigation to `GET /views` may come from any site when marked
 `Sec-Fetch-Mode: navigate` and `Sec-Fetch-Dest: document`, including a browser
-extension opening the link. This serves only the fixed shell, with `no-store`;
-the one-use credential stays in the fragment. Cross-site iframe and fetch
-requests to the shell are refused. The address/Origin checks remain in force,
+extension opening the link. This serves only that fixed document, with
+`no-store`; the one-use credential stays in the fragment. Cross-site iframe
+and fetch requests for the document are refused. The address/Origin checks remain in force,
 and exchanging the link or using a browser session still requires
 `Sec-Fetch-Site: same-origin`. The server sends this `Content-Security-Policy`:
 
@@ -3907,6 +3920,8 @@ variable set, Highbay sends nothing.
 
 ## Reference platform, repository checks and layout
 
+<a id="reference-platform-examplesorders-and-examplesorders-eval"></a>
+
 ### Reference system
 
 [`examples/incidents`](../examples/incidents/README.md) is a complete
@@ -3954,9 +3969,9 @@ rendering, design, Story, test-writing and prompt logic on Linux for PRs; full
 macOS push/nightly/manual execution still covers them. When a native boundary gains or
 renames a test, update that selector in the same change. New packages retain an
 owner in the complete suites, including packages without tests. Project page tests stay with the project package; control-plane page
-names belong only to the page groups. Separating the other plain packages
-from concurrency owners removes the old serial job phase without reducing
-race coverage. Every command uses `-count=1` and full vet. No job reruns the
+names belong only to the page groups. The other plain packages run in a
+group apart from the concurrency owners, which keep race instrumentation.
+Every command uses `-count=1` and full vet. No job reruns the
 same ordinary roots under an added tag.
 
 Selected test runs must emit at least one named Go test, example or fuzz-seed
@@ -3998,7 +4013,7 @@ runs publish missing archives. A later test failure or timeout does not
 invalidate these compiler inputs or prevent their reuse; checks still run
 in their existing jobs. Producers have a separate 20-minute backstop; the full
 root jobs keep their 30-minute backstop and package alarms. Preparation and
-tests no longer consume one shared job budget. These bounds are not measured
+tests each have their own job budget. These bounds are not measured
 completion times. The archive version changes when this declared closure
 changes; an immutable archive cannot gain missing inputs after an exact hit.
 No arbitrary first-finishing shard can save an incomplete common
@@ -4130,15 +4145,15 @@ covers setup and downloads. These are execution bounds, not measured
 completion times or a reduction in compilation work.
 Passing ordinary checks or compiling tagged files does not prove the tagged
 paths that build and execute candidate code. Changes to candidate execution
-or starter generation need the applicable full suite. On macOS, with the
-Temporal CLI and `redis-server` or `valkey-server` 7 or later for the first
-three:
+or starter generation need the applicable full suite. On macOS, all four
+need the Temporal CLI (`temporal`) on `PATH`, and the first three also need
+`redis-server` or `valkey-server` 7 or later:
 
 ```bash
-(cd examples/incidents/eval && go test -race -tags e2e ./acceptance)
-go test -race -tags e2e ./internal/verify
-go test -race -count=1 -tags e2e ./cmd/highbay
-go test -race -count=1 -timeout 60m -tags scaffold ./internal/scaffold
+(cd examples/incidents/eval && go test -race -count=1 -tags e2e ./acceptance) </dev/null
+go test -count=1 -tags e2e ./internal/verify </dev/null
+go test -race -count=1 -tags e2e ./cmd/highbay </dev/null
+go test -race -count=1 -timeout 60m -tags scaffold ./internal/scaffold </dev/null
 ```
 
 The **Full / opt-in (Linux)** job runs the named native browser tests and the
