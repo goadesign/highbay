@@ -217,18 +217,23 @@ function primaryLabel(action: Exclude<PrimaryAction, { kind: "none" }>): string 
 // undefined, as while what the Studio shows may be stale). While agreeing
 // is not possible yet the button
 // stays in its place, drawn as an outline, and says why when focused or
-// pointed at. While its request runs (busy) it takes no second press.
+// pointed at. While its request runs (busy) it takes no second press. While
+// the Architect has yet to make changes the user asked for (quiet), it is
+// drawn as a secondary button: the status saying so leads, and pressing
+// asks to confirm.
 export function PrimaryButton({
   action,
   current,
   describedBy,
   busy,
+  quiet,
   onPress,
 }: {
   action: PrimaryAction;
   current: Status;
   describedBy: string;
   busy: boolean;
+  quiet: boolean;
   onPress?: (action: PrimaryAction, button: HTMLElement) => void;
 }) {
   if (action.kind === "none" || onPress === undefined) {
@@ -239,7 +244,8 @@ export function PrimaryButton({
   return (
     <Button
       className="studio-primary"
-      variant="primary"
+      variant={quiet ? "secondary" : "primary"}
+      data-quiet={quiet ? "true" : undefined}
       aria-disabled={waiting || busy}
       aria-busy={busy}
       aria-describedby={waiting ? describedBy : undefined}

@@ -35,8 +35,8 @@ const { navigate, evaluate, setViewport } = require("./browser_harness.cjs");
 //     System view's own line of what it removed from the system (a
 //     container and a relationship), and Services as a list not repeating
 //     it; then a change only the landscape draws: the key and view Show
-//     what changed on the diagram turned to, and the view after the user
-//     picked the containers;
+//     what changed on the diagram turned to, the view after the user
+//     picked the containers, and the view once asked again from Flows;
 //   - errors: what failed on the page meanwhile.
 async function cardChecks(tab, page, fixtureText) {
   const settle = () => evaluate(tab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
@@ -277,6 +277,13 @@ async function cardChecks(tab, page, fixtureText) {
   );
   await settle();
   facts.marks.picked_view = await evaluate(tab, picked);
+  // Asked again from Flows, it turns the view back.
+  await evaluate(tab, "document.getElementById('studio-tab-flows').click()");
+  await settle();
+  await evaluate(tab, "(() => { const show = document.querySelector('.studio-flows-show-change'); if (show) { show.click(); } })()");
+  await settle();
+  await settle();
+  facts.marks.shown_again_view = await evaluate(tab, picked);
   await collect();
   return facts;
 }

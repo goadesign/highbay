@@ -127,6 +127,9 @@ type studioFrameStage struct {
 		AskedLabel        string   `json:"asked_label"`
 		AskedKeyboard     bool     `json:"asked_keyboard"`
 		ExpectedAskedNote string   `json:"expected_asked_note"`
+		// AskedAgainLabel is the button once a new revision arrived with
+		// the note still open.
+		AskedAgainLabel string `json:"asked_again_label"`
 		// Status is what the bar said while only review notes awaited the
 		// user.
 		Status string `json:"status"`
@@ -156,6 +159,20 @@ type studioFrameStage struct {
 		// shows the change ("" when it went away).
 		AdoptAfterRevision string `json:"adopt_after_revision"`
 	} `json:"pending"`
+	// Canvas is what a flow wider than its pane offers at its edges: the
+	// aria-disabled of Later steps and Earlier steps at first, whether
+	// pressing Later steps scrolled the canvas, Earlier steps' after it,
+	// Later steps' once pressed until the end and whether the keyboard
+	// stayed on it, and the titles a card cut short.
+	Canvas struct {
+		LaterAtFirst   string   `json:"later_at_first"`
+		EarlierAtFirst string   `json:"earlier_at_first"`
+		Scrolled       bool     `json:"scrolled"`
+		EarlierAfter   string   `json:"earlier_after"`
+		LaterAtEnd     string   `json:"later_at_end"`
+		Keyboard       bool     `json:"keyboard"`
+		ClippedTitles  []string `json:"clipped_titles"`
+	} `json:"canvas"`
 	Live struct {
 		Banner       string   `json:"banner"`
 		Services     int      `json:"services"`
@@ -296,6 +313,7 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	}
 	assert.Equal(t, "Sent to the Architect", stage.Checks.AskedLabel)
 	assert.True(t, stage.Checks.AskedKeyboard, "sending a review note to the Architect moved the keyboard off its button")
+	assert.Equal(t, "Ask the Architect", stage.Checks.AskedAgainLabel, "a new revision with the note open does not offer to ask again")
 	// A question about a step awaits nothing; a changed step holds agreeing
 	// behind a confirmation on every flow until the design shows it, and so
 	// does Adopt on a proposed revision.
@@ -316,6 +334,22 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	assert.Contains(t, pending.Adopt.Confirm, "Adopting now agrees to the revision as it is", "Adopt with a pending change")
 	assert.Zero(t, pending.Adopt.Adopted, "Adopt went ahead before the user confirmed")
 	assert.Equal(t, 1, pending.AdoptedAfter, "Adopt did not go ahead once confirmed")
+	// While a change the user asked for is not in the design, the status
+	// leads and the button is drawn as a secondary one.
+	assert.True(t, pending.OtherFlow.Quiet, "the bar's button is drawn as the primary while a change is pending")
+	assert.False(t, pending.AfterQuestion.Quiet, "a question about a step quiets the bar's button")
+	assert.False(t, pending.Revised.Quiet, "the bar's button stays quiet once the design shows the change")
+
+	// A flow wider than its pane offers its later steps at its right edge;
+	// pressing it scrolls the canvas and offers the earlier ones, keeping
+	// the keyboard; no title is cut short.
+	assert.Equal(t, "false", stage.Canvas.LaterAtFirst, "a flow wider than its pane does not offer its later steps")
+	assert.Equal(t, "true", stage.Canvas.EarlierAtFirst, "a flow at its start offers earlier steps")
+	assert.True(t, stage.Canvas.Scrolled, "Later steps did not scroll the canvas")
+	assert.Equal(t, "false", stage.Canvas.EarlierAfter, "the scrolled canvas does not offer its earlier steps")
+	assert.Equal(t, "true", stage.Canvas.LaterAtEnd, "the canvas at its end still offers later steps")
+	assert.True(t, stage.Canvas.Keyboard, "reaching the end of the canvas moved the keyboard off Later steps")
+	assert.Empty(t, stage.Canvas.ClippedTitles, "titles cut short on the canvas")
 	assert.Empty(t, pending.AdoptAfterRevision, "the Adopt confirmation stays once the proposal shows the change")
 	// The Try Live drawer asks the Builder to start a target when none
 	// runs; with one running it lists its services and hands the page a
@@ -350,6 +384,8 @@ type studioFramePending struct {
 	Status  string `json:"status"`
 	Confirm string `json:"confirm"`
 	Agreed  int    `json:"agreed"`
+	// Quiet is whether the bar's button was drawn as a secondary button.
+	Quiet bool `json:"quiet"`
 }
 
 // studioFrameNoteState is what the Checks drawer shows of a fixture's

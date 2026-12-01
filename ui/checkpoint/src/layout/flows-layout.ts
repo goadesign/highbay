@@ -97,8 +97,8 @@ export interface FlowLayout {
   readonly edges: readonly FlowEdge[];
 }
 
-// The sizes of the canvas, in pixels. A card holds its kind, two lines of
-// what happens, two lines of what it does through the contracts and a row
+// The sizes of the canvas, in pixels. A card holds its kind, three lines
+// of what happens, a line of what it does through the contracts and a row
 // of marks; the gaps around it leave room for the pins that hang on its top
 // and bottom edges. GUTTER is the strip at the left that names bands and
 // lanes.

@@ -703,18 +703,20 @@ function verifiedCommit(subject: StudioSubject): string | undefined {
   return taking?.state === "passed" ? taking.candidate_commit : undefined;
 }
 
-// checkedBadge labels a verified result "Checked · <short commit>
-// (<environment>)", leaving out what is not known.
+// checkedBadge labels a verified result "Checked · <short commit>". The
+// environment the tests declared (such as sim) is a word of the tests, not
+// of the user: the badge's detail and the verification evidence name it.
 function checkedBadge(commit: string | undefined, environment?: string): SubjectBadge {
   if (commit === undefined) {
     return { tone: "success", label: "Checked", detail: "Verification passed." };
   }
   const short = commit.slice(0, 7);
-  return environment === undefined
-    ? { tone: "success", label: "Checked · " + short, detail: "Verification passed at commit " + short + "." }
-    : {
-        tone: "success",
-        label: "Checked · " + short + " (" + environment + ")",
-        detail: "Verification passed at commit " + short + " in the " + environment + " environment.",
-      };
+  return {
+    tone: "success",
+    label: "Checked · " + short,
+    detail:
+      environment === undefined
+        ? "Verification passed at commit " + short + "."
+        : "Verification passed at commit " + short + ", with the tests' environment " + environment + ".",
+  };
 }

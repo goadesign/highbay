@@ -461,14 +461,16 @@ const MAX_REQUEST = 3500;
 // architectRequest addresses words to the Architect about the change on
 // screen, at its newest revision: the proposal waiting, if one is, since
 // that is the revision the Architect would revise. Words longer than the
-// Architect is handed are cut, ending in "…".
+// Architect is handed are cut, ending in "…": counted in characters, as the
+// server counts them, so that no character is split.
 export function architectRequest(subject: StudioSubject, text: string): ArchitectRequest | undefined {
   const change = subject.change;
   if (change === null) {
     return undefined;
   }
+  const characters = Array.from(text);
   return {
-    text: text.length <= MAX_REQUEST ? text : text.slice(0, MAX_REQUEST - 1) + "…",
+    text: characters.length <= MAX_REQUEST ? text : characters.slice(0, MAX_REQUEST - 1).join("") + "…",
     context: {
       change_id: change.change_id,
       request_revision: change.proposed_revision?.request_revision ?? change.request_revision,

@@ -3606,10 +3606,11 @@ Architect**) is not in the design on screen yet, **Agree & Build**, **Agree
 without review**, **Approve & Merge…**, **Merge…** and the revision banner's
 **Adopt it** first ask you to confirm under the bar: `You asked the Architect
 to change <n> step(s) (<names>), and the design does not show that change
-yet.` **Wait for the Architect** keeps the design as it is; **Agree as it
-is**, **Review the merge** or **Adopt as it is** goes ahead. The question
-goes away by itself once the design shows the change or the action is no
-longer offered. The page keeps these requests for the change on screen only:
+yet.` Until then the bar draws such a button as a secondary one, so that
+the status leads. **Wait for the Architect** keeps the design as it is;
+**Agree as it is**, **Review the merge** or **Adopt as it is** goes ahead.
+The question goes away by itself once the design shows the change or the
+action is no longer offered. The page keeps these requests for the change on screen only:
 another change, or the revision proposed for it, starts with none.
 
 ### Views
@@ -3618,7 +3619,12 @@ another change, or the revision proposed for it, starts with none.
 **Trigger**, **What happens** or **Reaction**, with `Branch:` and `Sees:` when
 declared, badges such as `Needs approval`, `Outcome`, `Decision needed` and
 `Decided`, the contracts it uses (such as `Calls intake.ingest_alert`), and
-`Pending Architect update…` while the Architect works on an answer. With
+`Pending Architect update…` while the Architect works on an answer. A card
+shows up to three lines of what happens and one line of the contracts; the
+whole text is the card's tooltip. When the flow is wider than its pane,
+**Later steps →** and **← Earlier steps** at the top of the canvas scroll it
+by most of a pane; a side with nothing hidden keeps its control, out of
+sight and disabled, for the keyboard. With
 several flows, the `Flow` picker selects one; an unfinished flow carries
 `Incomplete`. A design without flows shows `No flow yet. The first flow
 appears here once the Architect describes what the system does.`
@@ -3712,8 +3718,13 @@ the note**, which calls [`dismiss_skeptic_finding`](#dismiss_skeptic_finding),
 or **Keep it**. The **Flows** view also lists such a note above the flow when
 no open Decision addresses it, badged `Review note needs your decision`, with
 its title, the Skeptic's view and `Dismiss it if it does not apply, or ask the
-Architect, in the conversation, to answer it with a decision of the design.`,
-and offers the same **Dismiss with reason** there.
+Architect to settle it with a decision of the design.`, and offers there
+the same **Dismiss with reason** and **Ask the Architect**. **Ask the
+Architect** sends the note's title and the Skeptic's view to the Architect
+with `send_team_message`, about the change's newest revision (the proposal
+waiting, if one is); the button then reads `Sent to the Architect`. Every
+request the page sends the Architect is cut to `send_team_message`'s 3500
+characters.
 
 Above the stage, the change overview shows `This change:`, `What you asked
 for`, `The Architect's note`, `Keeps working` (the preserved behaviors) and
@@ -3746,9 +3757,7 @@ changed on the diagram**, which selects the first one (preferring one the
 view shown first draws), turns **System (C4)** to a view that draws it, and
 opens its sheet. **System (C4)** names what the change removed from the
 system as a whole (services, people, systems, containers, relationships,
-event streams, job pools) above the diagram. A review note waiting above
-the flows offers **Ask the Architect**, which sends the note to the
-Architect to settle with a Decision.
+event streams, job pools) above the diagram.
 
 ### Proposed revisions
 

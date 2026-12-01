@@ -514,6 +514,7 @@ async function stageChecks(tab, page, fixtureText) {
     revision: {},
     evidence: {},
     review: {},
+    canvas: {},
     errors: [],
   };
   const collect = async () => facts.errors.push(...(await evaluate(tab, "window.studioProto.errors.slice()")));
@@ -824,6 +825,13 @@ async function stageChecks(tab, page, fixtureText) {
   facts.checks.asked_label = await evaluate(tab, "(document.querySelector('.studio-review-notes .studio-review-note-ask') || { textContent: '' }).textContent");
   facts.checks.asked_keyboard = await evaluate(tab, "document.activeElement !== null && document.activeElement.classList.contains('studio-review-note-ask')");
   facts.checks.expected_asked_note = waiting[0].title;
+  // A new revision with the note still open offers to ask again.
+  const nextRevision = structuredClone(unsettled);
+  nextRevision.studio.request_revision = "4".repeat(64);
+  nextRevision.change.request_revision = "4".repeat(64);
+  await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(JSON.stringify(nextRevision)) + ")");
+  await settle();
+  facts.checks.asked_again_label = await evaluate(tab, "(document.querySelector('.studio-review-notes .studio-review-note-ask') || { textContent: '' }).textContent");
   await collect();
 
   // The Verification Evidence sheet, with the approval on record and
@@ -955,7 +963,8 @@ async function stageChecks(tab, page, fixtureText) {
   const pendingFacts = "(() => ({ badges: document.querySelectorAll('.studio-step-pending').length," +
     " status: (document.querySelector('.studio-status') || { textContent: '' }).textContent," +
     " confirm: (document.querySelector('.studio-pending-confirm') || { textContent: '' }).textContent," +
-    " agreed: window.studioProto.actions.filter((action) => action.startsWith('primary:')).length }))()";
+    " agreed: window.studioProto.actions.filter((action) => action.startsWith('primary:')).length," +
+    " quiet: (document.querySelector('.studio-primary') || { dataset: {} }).dataset.quiet === 'true' }))()";
   const twoFlows = fixture("6_ready_to_agree");
   const firstFlow = twoFlows.studio.flows[0].key;
   const second = structuredClone(twoFlows.studio.flows[0]);
@@ -1037,6 +1046,37 @@ async function stageChecks(tab, page, fixtureText) {
   }
   await fresh(approval);
   facts.unshowable = await evaluate(tab, "document.querySelector('.studio-decision-show') !== null");
+  await collect();
+
+  // A flow wider than its pane offers its hidden steps at its edges, and
+  // its cards show each step's whole title.
+  await fresh(fixture("6_ready_to_agree"));
+  const side = (name) =>
+    "(document.querySelector('.studio-flow-more[data-side=\"" + name + "\"]') || { getAttribute: () => 'absent' }).getAttribute('aria-disabled')";
+  facts.canvas.later_at_first = await evaluate(tab, side("later"));
+  facts.canvas.earlier_at_first = await evaluate(tab, side("earlier"));
+  await evaluate(
+    tab,
+    "(() => { const later = document.querySelector('.studio-flow-more[data-side=\"later\"]'); if (later) { later.focus(); later.click(); } })()"
+  );
+  await waitFor(side("earlier") + " === 'false'", 5000);
+  facts.canvas.scrolled = await evaluate(tab, "(document.querySelector('.studio-flow-scroll') || { scrollLeft: 0 }).scrollLeft > 0");
+  facts.canvas.earlier_after = await evaluate(tab, side("earlier"));
+  // Pressed until nothing is left on the right, it keeps the keyboard.
+  const offset = "document.querySelector('.studio-flow-scroll').scrollLeft";
+  for (let press = 0; press < 10 && (await evaluate(tab, side("later"))) === "false"; press++) {
+    const from = await evaluate(tab, offset);
+    await evaluate(tab, "(() => { const later = document.querySelector('.studio-flow-more[data-side=\"later\"]'); if (later) { later.click(); } })()");
+    await waitFor(offset + " !== " + from + " && " + side("later") + " !== null", 5000);
+    await new Promise((resolve) => setTimeout(resolve, 600));
+  }
+  facts.canvas.later_at_end = await evaluate(tab, side("later"));
+  facts.canvas.keyboard = await evaluate(tab, "document.activeElement !== null && document.activeElement.dataset.side === 'later'");
+  facts.canvas.clipped_titles = await evaluate(
+    tab,
+    "[...document.querySelectorAll('.studio-flow-canvas[data-drawn=\"true\"] .studio-step-summary')]" +
+      ".filter((title) => title.scrollHeight > title.clientHeight + 1).map((title) => title.textContent)"
+  );
   await collect();
   return facts;
 }

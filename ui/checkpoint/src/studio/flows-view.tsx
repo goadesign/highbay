@@ -31,7 +31,7 @@ import type {
   StudioSnapshotResult,
 } from "../types";
 import { Badge, Button } from "../components/shadcn";
-import { type CardBox, type FlowLayout, GUTTER, edgePath, layoutFlow } from "../layout/flows-layout";
+import { CARD_WIDTH, type CardBox, type FlowLayout, GUTTER, edgePath, layoutFlow } from "../layout/flows-layout";
 import { MARK_TONES, MARK_WORDS, firstDiagramChange, flowsUntouched, markOf, removedItems } from "./change-marks";
 import { RemovedLine } from "./removed-line";
 import type { StudioPlace } from "./doc-refs";
@@ -190,7 +190,13 @@ export function FlowsView({
       {notes.length > 0 && (
         <section className="studio-review-notes" aria-label="Review notes that need your decision">
           {notes.map((note) => (
-            <ReviewNoteLine key={note.id} note={note} onDismiss={onDismissFinding} onAsk={onAskArchitect} />
+            <ReviewNoteLine
+              key={note.id}
+              note={note}
+              revision={studio.request_revision}
+              onDismiss={onDismissFinding}
+              onAsk={onAskArchitect}
+            />
           ))}
         </section>
       )}
@@ -297,6 +303,48 @@ function Flow({
     [flow.steps, studio.areas, studio.service_contracts]
   );
   const cards = useMemo(() => new Map(layout.cards.map((card) => [card.key, card])), [layout]);
+  // The canvas is often wider than its pane, which hides steps on either
+  // side; a scrollbar at the bottom of a tall canvas is out of sight. The
+  // edges offer to bring the hidden steps into view: wide says whether the
+  // canvas is wider than its pane, earlier and later whether steps are
+  // hidden on the left and on the right.
+  const scroller = useRef<HTMLDivElement>(null);
+  const [hidden, setHidden] = useState({ wide: false, earlier: false, later: false });
+  useEffect(() => {
+    const pane = scroller.current;
+    if (!drawn || pane === null) {
+      return;
+    }
+    const measure = () => {
+      const wide = pane.scrollWidth > pane.clientWidth + 1;
+      const earlier = wide && pane.scrollLeft > 1;
+      const later = wide && pane.scrollLeft + pane.clientWidth < pane.scrollWidth - 1;
+      setHidden((was) =>
+        was.wide === wide && was.earlier === earlier && was.later === later ? was : { wide, earlier, later }
+      );
+    };
+    measure();
+    pane.addEventListener("scroll", measure, { passive: true });
+    const resized = new ResizeObserver(measure);
+    resized.observe(pane);
+    return () => {
+      pane.removeEventListener("scroll", measure);
+      resized.disconnect();
+    };
+  }, [drawn, layout.width]);
+  // reveal scrolls the canvas by most of what its pane shows beside the
+  // names at the left edge, keeping a column in view from where it was.
+  const reveal = (direction: -1 | 1) => {
+    const pane = scroller.current;
+    if (pane === null) {
+      return;
+    }
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    pane.scrollBy({
+      left: direction * Math.max(CARD_WIDTH, pane.clientWidth - GUTTER - CARD_WIDTH / 2),
+      behavior: still ? "auto" : "smooth",
+    });
+  };
   const areaTitles = new Map(studio.areas.map((area) => [area.key, area.title]));
   const open = new Set(openDecisions(studio).map((decision) => decision.key));
   const pins = new Map<string, StudioDecisionItem[]>();
@@ -417,116 +465,144 @@ function Flow({
           decisions and the walk's controls stay where they are. The strip
           of names at its left edge is kept out of where a step is brought
           into view. */}
-      <div className="studio-flow-scroll" style={drawn ? { scrollPaddingLeft: GUTTER } : undefined}>
-        <div
-          className="studio-flow-canvas"
-          data-drawn={drawn ? "true" : "false"}
-          style={drawn ? { width: layout.width, height: layout.height } : undefined}
-        >
-          {drawn && <Backdrop layout={layout} />}
-          <ol className="studio-steps">
-            {flow.steps.map((step, index) => {
-              const cues = stepCues(step).join(" · ");
-              const decisions = pins.get(step.key) ?? [];
-              const awaiting = decisions.filter((decision) => open.has(decision.key)).length;
-              const pending = asked.get(flow.key + "/" + step.key)?.version === version;
-              const stepMark = markOf(studio, "step", step.key, flow.key);
-              return (
-                <li
-                  key={step.key}
-                  ref={(element) => {
-                    if (element) {
-                      items.current.set(step.key, element);
-                    } else {
-                      items.current.delete(step.key);
-                    }
-                  }}
-                  className="studio-step"
-                  data-kind={step.kind}
-                  data-step-key={step.key}
-                  data-walk={moments === undefined ? undefined : moments.get(step.key) ?? "outside"}
-                  aria-current={moments?.get(step.key) === "now" ? "step" : undefined}
-                  style={drawn ? cardStyle(cards.get(step.key)) : undefined}
-                  tabIndex={step.key === current ? 0 : -1}
-                  onFocus={(event) => {
-                    setFocused(step.key);
-                    // The browser brings a focused step into its pane, but
-                    // not out from under the names at the left edge.
-                    if (drawn) {
-                      event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
-                    }
-                  }}
-                  onKeyDown={(event) => onKeyDown(event, index)}
-                >
-                  <div className="studio-step-head">
-                    <span className="studio-step-kind">{STEP_KIND_LABELS[step.kind]}</span>
-                    {/* The canvas shows the area as the lane the card sits in. */}
-                    {step.area_key !== undefined && (
-                      <span className="studio-step-area">{areaTitles.get(step.area_key) ?? step.area_key}</span>
-                    )}
-                    {step.branch_label !== undefined && (
-                      <span className="studio-step-branch" title={drawn ? "Branch: " + step.branch_label : undefined}>
-                        Branch: {step.branch_label}
-                      </span>
-                    )}
-                  </div>
-                  {onGesture !== undefined && (
-                    <button
-                      type="button"
-                      className="studio-step-change"
-                      aria-label={"Change the step: " + stepName(step)}
-                      aria-expanded={changing === step.key}
-                      onClick={() => setChanging(changing === step.key ? undefined : step.key)}
-                    >
-                      <span aria-hidden="true">⋯</span>
-                    </button>
-                  )}
-                  {/* A card holds two lines of each; the whole text shows on hover. */}
-                  <p className="studio-step-summary" title={drawn ? stepName(step) : undefined}>
-                    {stepName(step)}
-                  </p>
-                  {cues !== "" && (
-                    <p className="studio-step-cues" title={drawn ? cues : undefined}>
-                      {cues}
-                    </p>
-                  )}
-                  {step.sees !== undefined && <p className="studio-step-detail">Sees: {step.sees}</p>}
-                  {(step.requires_confirmation || step.is_outcome || decisions.length > 0 || pending || stepMark !== undefined) && (
-                    <div className="studio-step-marks">
-                      {stepMark !== undefined && (
-                        <Badge variant={MARK_TONES[stepMark]} data-mark="change" title="What this change does to the step.">
-                          {MARK_WORDS[stepMark]}
-                        </Badge>
+      <div className="studio-flow-frame" data-earlier={hidden.earlier} data-later={hidden.later}>
+        <div className="studio-flow-scroll" ref={scroller} style={drawn ? { scrollPaddingLeft: GUTTER } : undefined}>
+          <div
+            className="studio-flow-canvas"
+            data-drawn={drawn ? "true" : "false"}
+            style={drawn ? { width: layout.width, height: layout.height } : undefined}
+          >
+            {drawn && <Backdrop layout={layout} />}
+            <ol className="studio-steps">
+              {flow.steps.map((step, index) => {
+                const cues = stepCues(step).join(" · ");
+                const decisions = pins.get(step.key) ?? [];
+                const awaiting = decisions.filter((decision) => open.has(decision.key)).length;
+                const pending = asked.get(flow.key + "/" + step.key)?.version === version;
+                const stepMark = markOf(studio, "step", step.key, flow.key);
+                return (
+                  <li
+                    key={step.key}
+                    ref={(element) => {
+                      if (element) {
+                        items.current.set(step.key, element);
+                      } else {
+                        items.current.delete(step.key);
+                      }
+                    }}
+                    className="studio-step"
+                    data-kind={step.kind}
+                    data-step-key={step.key}
+                    data-walk={moments === undefined ? undefined : moments.get(step.key) ?? "outside"}
+                    aria-current={moments?.get(step.key) === "now" ? "step" : undefined}
+                    style={drawn ? cardStyle(cards.get(step.key)) : undefined}
+                    tabIndex={step.key === current ? 0 : -1}
+                    onFocus={(event) => {
+                      setFocused(step.key);
+                      // The browser brings a focused step into its pane, but
+                      // not out from under the names at the left edge.
+                      if (drawn) {
+                        event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+                      }
+                    }}
+                    onKeyDown={(event) => onKeyDown(event, index)}
+                  >
+                    <div className="studio-step-head">
+                      <span className="studio-step-kind">{STEP_KIND_LABELS[step.kind]}</span>
+                      {/* The canvas shows the area as the lane the card sits in. */}
+                      {step.area_key !== undefined && (
+                        <span className="studio-step-area">{areaTitles.get(step.area_key) ?? step.area_key}</span>
                       )}
-                      {step.requires_confirmation && (
-                        <Badge variant="outline" data-mark="approval" title="This step waits for a person's approval.">
-                          Needs approval
-                        </Badge>
-                      )}
-                      {step.is_outcome && (
-                        <Badge variant="success" data-mark="outcome">
-                          Outcome
-                        </Badge>
-                      )}
-                      {/* On the canvas these two hang on the edges of the card. */}
-                      {decisions.length > 0 && (
-                        <Badge className="studio-step-pin" variant={awaiting > 0 ? "warning" : "success"} data-mark="decision">
-                          {awaiting === 0 ? "Decided" : awaiting === 1 ? "Decision needed" : awaiting + " decisions needed"}
-                        </Badge>
-                      )}
-                      {pending && (
-                        <Badge className="studio-step-pending" variant="outline" data-mark="pending">
-                          Pending Architect update…
-                        </Badge>
+                      {step.branch_label !== undefined && (
+                        <span className="studio-step-branch" title={drawn ? "Branch: " + step.branch_label : undefined}>
+                          Branch: {step.branch_label}
+                        </span>
                       )}
                     </div>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-          {drawn && <Gutter layout={layout} studio={studio} marks={marks} />}
+                    {onGesture !== undefined && (
+                      <button
+                        type="button"
+                        className="studio-step-change"
+                        aria-label={"Change the step: " + stepName(step)}
+                        aria-expanded={changing === step.key}
+                        onClick={() => setChanging(changing === step.key ? undefined : step.key)}
+                      >
+                        <span aria-hidden="true">⋯</span>
+                      </button>
+                    )}
+                    {/* A card holds three lines of what happens and one of what
+                        it does; the whole text shows on hover. */}
+                    <p className="studio-step-summary" title={drawn ? stepName(step) : undefined}>
+                      {stepName(step)}
+                    </p>
+                    {cues !== "" && (
+                      <p className="studio-step-cues" title={drawn ? cues : undefined}>
+                        {cues}
+                      </p>
+                    )}
+                    {step.sees !== undefined && <p className="studio-step-detail">Sees: {step.sees}</p>}
+                    {(step.requires_confirmation || step.is_outcome || decisions.length > 0 || pending || stepMark !== undefined) && (
+                      <div className="studio-step-marks">
+                        {stepMark !== undefined && (
+                          <Badge variant={MARK_TONES[stepMark]} data-mark="change" title="What this change does to the step.">
+                            {MARK_WORDS[stepMark]}
+                          </Badge>
+                        )}
+                        {step.requires_confirmation && (
+                          <Badge variant="outline" data-mark="approval" title="This step waits for a person's approval.">
+                            Needs approval
+                          </Badge>
+                        )}
+                        {step.is_outcome && (
+                          <Badge variant="success" data-mark="outcome">
+                            Outcome
+                          </Badge>
+                        )}
+                        {/* On the canvas these two hang on the edges of the card. */}
+                        {decisions.length > 0 && (
+                          <Badge className="studio-step-pin" variant={awaiting > 0 ? "warning" : "success"} data-mark="decision">
+                            {awaiting === 0 ? "Decided" : awaiting === 1 ? "Decision needed" : awaiting + " decisions needed"}
+                          </Badge>
+                        )}
+                        {pending && (
+                          <Badge className="studio-step-pending" variant="outline" data-mark="pending">
+                            Pending Architect update…
+                          </Badge>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+            {drawn && <Gutter layout={layout} studio={studio} marks={marks} />}
+          </div>
         </div>
+        {/* Both controls stay while the canvas is wider than its pane, so the
+            keyboard keeps its place when one side has nothing left to show. */}
+        {drawn && hidden.wide && (
+          <>
+            <button
+              type="button"
+              className="studio-flow-more"
+              data-side="earlier"
+              style={{ left: GUTTER + 8 }}
+              aria-disabled={!hidden.earlier}
+              onClick={() => hidden.earlier && reveal(-1)}
+            >
+              ← Earlier steps
+            </button>
+            <button
+              type="button"
+              className="studio-flow-more"
+              data-side="later"
+              aria-disabled={!hidden.later}
+              onClick={() => hidden.later && reveal(1)}
+            >
+              Later steps →
+            </button>
+          </>
+        )}
       </div>
     </section>
   );
@@ -748,27 +824,35 @@ function BandMark({ mark }: { mark: Mark | undefined }) {
 function ReviewNoteLine({
   note,
   onDismiss,
+  revision,
   onAsk,
 }: {
   note: SkepticFindingItem;
+  // revision is the revision on screen; the note was asked about on it.
+  revision: string | undefined;
   onDismiss?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
   // onAsk hands the Architect words about the change on screen; without it
   // the note does not offer to ask.
   onAsk?: (text: string) => Promise<void> | void;
 }) {
-  // asked is where handing the note to the Architect stands.
-  const [asked, setAsked] = useState<{ state: "sending" | "sent" } | { state: "failed"; why: string } | undefined>(undefined);
+  // asked is where handing the note to the Architect stands, on the
+  // revision it was handed on: a new revision with the note still open
+  // offers to ask again.
+  const [handed, setAsked] = useState<
+    (({ state: "sending" | "sent" } | { state: "failed"; why: string }) & { revision: string | undefined }) | undefined
+  >(undefined);
+  const asked = handed?.revision === revision ? handed : undefined;
   const ask = () => {
     if (onAsk === undefined || asked?.state === "sending" || asked?.state === "sent") {
       return;
     }
-    setAsked({ state: "sending" });
+    setAsked({ state: "sending", revision });
     void (async () => {
       try {
         await onAsk("Please settle this review note with a decision of the design: " + note.title + ". " + note.skeptic_view);
-        setAsked({ state: "sent" });
+        setAsked({ state: "sent", revision });
       } catch (problem) {
-        setAsked({ state: "failed", why: problem instanceof Error ? problem.message : String(problem) });
+        setAsked({ state: "failed", why: problem instanceof Error ? problem.message : String(problem), revision });
       }
     })();
   };

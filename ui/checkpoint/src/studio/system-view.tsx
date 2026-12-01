@@ -31,6 +31,9 @@ export interface SystemViewProps {
   // selectedKey is the key of the selected element or relationship, null
   // when nothing is. The sheet shows what the design says of it.
   selectedKey: string | null;
+  // jumps counts the selections asked from outside the diagram; each one
+  // turns the view to one that draws what is selected.
+  jumps: number;
   // onSelect receives the key the user selects, null when the user clears
   // the selection.
   onSelect: (key: string | null) => void;
@@ -67,6 +70,7 @@ export interface SystemViewProps {
 export function SystemView({
   studio,
   selectedKey,
+  jumps,
   onSelect,
   onGo,
   preview,
@@ -107,8 +111,8 @@ export function SystemView({
   const viewKey = views.some((view) => view.key === chosen) ? chosen : defaultView(views);
   // A selection made elsewhere (a reference, Show what changed on the
   // diagram) may name an element the view on screen does not draw: the
-  // view turns to the first one that does. Only a new selection turns it;
-  // the user may then pick a view that does not draw it.
+  // view turns to the first one that does. Only a new selection or jump
+  // turns it; the user may then pick a view that does not draw it.
   const shownView = useRef(viewKey);
   shownView.current = viewKey;
   useEffect(() => {
@@ -119,7 +123,7 @@ export function SystemView({
     if (drawing.length > 0 && !drawing.includes(shownView.current)) {
       setChosen(drawing[0]);
     }
-  }, [selectedKey, studio.model_json]);
+  }, [selectedKey, jumps, studio.model_json]);
 
   if (viewKey === undefined) {
     // No diagram yet: the list says why.

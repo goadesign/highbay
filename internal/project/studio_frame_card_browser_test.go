@@ -105,10 +105,12 @@ type studioFrameCard struct {
 		// ShownKey and ShownView are what Show what changed on the diagram
 		// selected and the view it turned to for a change only the
 		// landscape draws; PickedView the view after the user picked the
-		// containers.
-		ShownKey   string `json:"shown_key"`
-		ShownView  string `json:"shown_view"`
-		PickedView string `json:"picked_view"`
+		// containers, and ShownAgainView the view once asked again from
+		// Flows.
+		ShownKey       string `json:"shown_key"`
+		ShownView      string `json:"shown_view"`
+		PickedView     string `json:"picked_view"`
+		ShownAgainView string `json:"shown_again_view"`
 	} `json:"marks"`
 	// Errors lists what failed on the page meanwhile.
 	Errors []string `json:"errors"`
@@ -186,4 +188,5 @@ func checkStudioFrameCard(t *testing.T, c studioFrameCard) {
 	assert.Equal(t, "incident_platform", c.Marks.ShownKey, "what Show what changed on the diagram selects")
 	assert.Equal(t, "landscape", c.Marks.ShownView, "the view Show what changed on the diagram turned to")
 	assert.Equal(t, "containers", c.Marks.PickedView, "the view the user picked with the sheet open")
+	assert.Equal(t, "landscape", c.Marks.ShownAgainView, "Show what changed on the diagram asked again")
 }

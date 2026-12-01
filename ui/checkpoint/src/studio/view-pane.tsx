@@ -38,6 +38,7 @@ export function ViewPane({
   highlighted,
   marks,
   selectedKey,
+  jumps,
   onSelect,
   docPath,
   onChooseDoc,
@@ -67,6 +68,8 @@ export function ViewPane({
   highlighted: ReadonlySet<string>;
   marks: ReadonlyMap<string, Mark>;
   selectedKey: string | null;
+  // jumps counts the selections asked from outside the diagram.
+  jumps: number;
   onSelect: (key: string | null) => void;
   docPath: string | undefined;
   onChooseDoc: (path: string) => void;
@@ -123,6 +126,7 @@ export function ViewPane({
         <SystemView
           studio={subject.studio}
           selectedKey={selectedKey}
+          jumps={jumps}
           onSelect={onSelect}
           onGo={onGo}
           highlighted={highlighted}

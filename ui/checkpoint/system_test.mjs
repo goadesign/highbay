@@ -72,6 +72,11 @@ test("a view draws the elements and relationships it lists, not the system it is
   assert.deepEqual(system.viewsDrawing(studio.model_json, "incident_platform"), ["landscape"]);
   assert.deepEqual(system.viewsDrawing(studio.model_json, "oncall_engineer"), ["landscape", "containers"]);
   assert.deepEqual(system.viewsDrawing(studio.model_json, "no_such_key"), []);
+  // Also when the container view lists its system among its elements.
+  const listed = JSON.parse(studio.model_json);
+  const containers = listed.views.containerViews[0];
+  containers.elements.push({ id: containers.softwareSystemId });
+  assert.deepEqual(system.viewsDrawing(JSON.stringify(listed), "incident_platform"), ["landscape"]);
   assert.deepEqual(system.viewsDrawing("", "intake"), []);
 });
 

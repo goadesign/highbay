@@ -75,12 +75,16 @@ const SURFACES: readonly StudioSurface[] = ["design", "team", "terminals"];
 
 // ViewPlaces is where each view stands for one subject, named by subjectId:
 // the change's ID, or "repository_head" for the design in the repository.
-// visited lists the views shown so far, which stay on the page.
+// visited lists the views shown so far, which stay on the page. jumps
+// counts the selections asked from outside the diagram (a reference, Show
+// what changed on the diagram): each turns the System view to a view that
+// draws what it selects, also when it selects the same element again.
 interface ViewPlaces {
   readonly subjectId: string;
   readonly flowKey?: string;
   readonly walk: FlowWalk | null;
   readonly selectedKey: string | null;
+  readonly jumps: number;
   readonly docPath?: string;
   readonly preview: Preview | null;
   readonly visited: ReadonlySet<StudioView>;
@@ -541,7 +545,7 @@ export function StudioFrame({
           place({ flowKey: to.flowKey });
           break;
         case "system":
-          place({ selectedKey: to.selectedKey });
+          setPlaces((current) => ({ ...current, selectedKey: to.selectedKey, jumps: current.jumps + 1 }));
           break;
         case "doc":
           place({ docPath: to.path });
@@ -655,7 +659,14 @@ export function StudioFrame({
         )}
         <div className="studio-bar-end">
           <StatusText id={statusId} current={shownStatus} onShowDecisions={showDecisions} />
-          <PrimaryButton action={action} current={current} describedBy={statusId} busy={pressing.has(subjectId)} onPress={pressable(action) ? pressBar : undefined} />
+          <PrimaryButton
+            action={action}
+            current={current}
+            describedBy={statusId}
+            busy={pressing.has(subjectId)}
+            quiet={pending.length > 0 && landsOrAgrees(action)}
+            onPress={pressable(action) ? pressBar : undefined}
+          />
           {/* A maximized rail shows the team whatever the pill says; the
               conversation's own control gives the stage back. */}
           {!single && !railMaximized && (
@@ -792,6 +803,7 @@ export function StudioFrame({
                   highlighted={highlighted}
                   marks={marks}
                   selectedKey={places.selectedKey}
+                  jumps={places.jumps}
                   onSelect={(selectedKey) => place({ selectedKey })}
                   docPath={places.docPath}
                   onChooseDoc={(docPath) => place({ docPath })}
@@ -898,7 +910,7 @@ function surfaceLabel(surface: StudioSurface, team: number, chat: boolean): stri
 // the first flow and document, nothing walked, selected or previewed, and
 // no view shown yet.
 function freshPlaces(subjectId: string): ViewPlaces {
-  return { subjectId, walk: null, selectedKey: null, preview: null, visited: new Set() };
+  return { subjectId, walk: null, selectedKey: null, jumps: 0, preview: null, visited: new Set() };
 }
 
 

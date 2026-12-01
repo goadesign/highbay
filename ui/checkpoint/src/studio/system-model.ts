@@ -88,8 +88,13 @@ export function viewsDrawing(modelJson: string, key: string): string[] {
       if (!isPlainObject(view) || typeof view.key !== "string" || view.key === "") {
         continue;
       }
+      // A container view is about a software system and a component view
+      // about a container, drawn as the view's boundary.
+      const boundary = typeof view.softwareSystemId === "string" ? view.softwareSystemId : view.containerId;
       const ids = [...(Array.isArray(view.elements) ? view.elements : []), ...(Array.isArray(view.relationships) ? view.relationships : [])];
-      if (ids.some((item) => isPlainObject(item) && typeof item.id === "string" && index.keyOf(item.id) === key)) {
+      const draws = (item: unknown) =>
+        isPlainObject(item) && typeof item.id === "string" && item.id !== boundary && index.keyOf(item.id) === key;
+      if (ids.some(draws)) {
         drawn.push(view.key);
       }
     }

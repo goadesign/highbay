@@ -296,7 +296,8 @@ While Decisions await you, the status line says so, for example
 review notes wait, it says **1 review note to settle →**, and with both,
 **3 left to decide →**. While a change you asked for on a step is not in the
 design yet, a status that would invite you to agree or merge reads
-**Waiting for the Architect (1 step)** instead. When you
+**Waiting for the Architect (1 step)** instead, and the button that would
+agree or merge is no longer highlighted. When you
 press **Answer**, the page sends your answer with the revision you saw
 (`answer_decision`):
 
@@ -321,7 +322,10 @@ When a note that needs a decision has no Decision that settles it, choose
 drawer, answer
 **Why does this note not need a decision?**, and press **Dismiss the note**.
 The reason is saved on the Change Card (`dismiss_skeptic_finding`) and shown
-with the note.
+with the note. When the note does apply, press **Ask the Architect** on the
+note above the flows instead: the Studio sends the note to the Architect,
+which settles it with a Decision for you to answer, and the button then
+reads **Sent to the Architect**.
 
 ### A short example
 
@@ -423,8 +427,11 @@ after their Area, inside a band for each service; a step with no Area, or
 whose Area no service hosts, sits in a band named **No service yet**. Each
 step says its kind, **Trigger**,
 **What happens** or **Reaction**, and may carry **Needs approval**,
-**Outcome**, **Decision needed** or **Decided**. Below 600 pixels of view
-width, the steps are a plain list.
+**Outcome**, **Decision needed** or **Decided**. A card shows up to three
+lines of what happens and one line of the contracts the step uses; pointing
+at it shows the whole text. When the flow is wider than its pane,
+**Later steps →** and **← Earlier steps** at the top of the canvas scroll it
+sideways. Below 600 pixels of view width, the steps are a plain list.
 
 **▶ Step through** walks the flow with one of its Examples, chosen under
 **Example**. **Back**, **Next** and the slider move through the moments, for

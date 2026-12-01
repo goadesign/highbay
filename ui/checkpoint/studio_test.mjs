@@ -79,7 +79,7 @@ test("the bar says where each lifecycle fixture stands", () => {
       lifecycle: "verified",
       status: { kind: "approved" },
       primary: { kind: "merge" },
-      badge: "Checked · bbbbbbb (sim)",
+      badge: "Checked · bbbbbbb",
     },
   ];
   for (const want of cases) {
@@ -301,7 +301,8 @@ test("the status follows a build to its end", () => {
   assert.equal(model.lifecycle(merged), "verified");
   assert.deepEqual(model.status(merged), { kind: "merged" });
   assert.deepEqual(model.primaryAction(merged), { kind: "none" });
-  assert.equal(model.subjectBadge(merged).label, "Checked · bbbbbbb (sim)");
+  assert.equal(model.subjectBadge(merged).label, "Checked · bbbbbbb");
+  assert.equal(model.subjectBadge(merged).detail, "Verification passed at commit bbbbbbb, with the tests' environment sim.");
   // Even when the approval can no longer be shown with the card.
   delete merged.change.approval;
   assert.equal(model.lifecycle(merged), "verified");
@@ -901,6 +902,12 @@ test("a request to the Architect names the newest revision and fits what the Arc
   const cut = architectRequest(subject, "x".repeat(4000)).text;
   assert.equal(cut.length, 3500);
   assert.ok(cut.endsWith("…"), cut.slice(-3));
+  // Characters are counted as the server counts them, and none is split.
+  const wide = "🚨".repeat(3500);
+  assert.equal(architectRequest(subject, wide).text, wide);
+  const cutWide = Array.from(architectRequest(subject, "🚨".repeat(3600)).text);
+  assert.equal(cutWide.length, 3500);
+  assert.deepEqual(cutWide.slice(-2), ["🚨", "…"]);
   // With no change on screen there is no one to ask.
   assert.equal(architectRequest({ ...subject, change: null }, "Settle the note"), undefined);
 });
