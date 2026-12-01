@@ -187,15 +187,15 @@ export function TryLive({ live, model, onClose, onStopLiveTarget, onConfigureMod
         </div>
       </div>
 
-      {/* Without a handler (while what the Studio shows may be stale) the
-          draft stays and cannot be sent. */}
-      {running !== undefined && (
+      {/* Without a handler (while what the Studio shows may be stale), or
+          once the live target stopped, the draft stays and cannot be sent. */}
+      {(running !== undefined || draft.trim() !== "") && (
         <form
           className="studio-live-part studio-live-draft"
           onSubmit={(event) => {
             event.preventDefault();
             const words = draft.trim();
-            if (words !== "" && onAskBuilder !== undefined) {
+            if (words !== "" && running !== undefined && onAskBuilder !== undefined) {
               void send(
                 "Asking the Builder",
                 () =>
@@ -239,7 +239,7 @@ export function TryLive({ live, model, onClose, onStopLiveTarget, onConfigureMod
           <Button
             className="studio-live-draft-send"
             type="submit"
-            disabled={draft.trim() === "" || sending !== undefined || onAskBuilder === undefined}
+            disabled={draft.trim() === "" || sending !== undefined || running === undefined || onAskBuilder === undefined}
           >
             Ask the Builder to try it
           </Button>

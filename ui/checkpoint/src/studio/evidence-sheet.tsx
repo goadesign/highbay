@@ -232,7 +232,7 @@ export function EvidenceSheet({
         {offer.kind === "none" && onRefresh !== undefined && mayChangeOnRead(subject) && (
           <Button
             className="studio-evidence-refresh"
-            disabled={sending !== undefined}
+            disabled={sending !== undefined || checking}
             onClick={() => void send("Checking again", onRefresh)}
           >
             Check again

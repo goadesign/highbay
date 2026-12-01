@@ -173,6 +173,10 @@ export function bootstrapViewsPage() {
   let teamAgain = false;
   let conversationAgain = false;
   let listReads = 0;
+  // recoverWithList is true while the wait for changes came back from an
+  // outage with a new version: the page follows the server again only once
+  // it has read the list of that version, in the same step.
+  let recoverWithList = false;
   let teamConversation: TeamConversation | null = null;
   let conversationError: string | null = null;
   let agentOptions: InstalledAgentOption[] | null = null;
@@ -756,6 +760,14 @@ export function bootstrapViewsPage() {
     }
     changeList = outcome.result;
     studioReads += 1;
+    if (recoverWithList) {
+      // The list of the version the page was woken for after an outage:
+      // the page follows the server again, with this list.
+      recoverWithList = false;
+      waitOutage = false;
+      delete statusEl.dataset.connectionWarning;
+      statusEl.textContent = "This page is up to date with the Highbay server again.";
+    }
 
     const newlyCreated = changeList.changes.find((c) => !previous.has(c.change_id));
     // The Architect saves a revision in place while the change still needs
@@ -860,12 +872,14 @@ export function bootstrapViewsPage() {
             continue;
           }
           const recoveringFromOutage = waitOutage;
-          waitOutage = false;
-          delete statusEl.dataset.connectionWarning;
           if (outcome.result.version !== since) {
+            // After an outage the page follows the server again when the
+            // list of this version is read (see loadChanges).
+            recoverWithList = recoveringFromOutage;
             void probeSessionBuild();
             const [changesOk] = await Promise.all([loadChanges(), loadTeam(), loadConversation()]);
             if (!changesOk) {
+              recoverWithList = false;
               if (sessionState !== "active" || document.hidden) {
                 break;
               }
@@ -873,14 +887,12 @@ export function bootstrapViewsPage() {
               retryMs = Math.min(WAIT_RETRY_MAX_MS, retryMs * 2);
               continue;
             }
-            if (recoveringFromOutage) {
-              statusEl.textContent = "This page is up to date with the Highbay server again.";
-              syncAllRegions();
-            }
             observedSince = changeList?.version ?? outcome.result.version;
           } else if (recoveringFromOutage) {
             // Nothing changed while the server did not answer, but what the
             // Studio read before the outage may be stale: read it again.
+            waitOutage = false;
+            delete statusEl.dataset.connectionWarning;
             statusEl.textContent = "This page is up to date with the Highbay server again.";
             studioReads += 1;
             syncAllRegions();

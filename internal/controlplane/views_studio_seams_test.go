@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 )
 
 // studioSeamsSetup returns a page server whose project holds two Studio
@@ -239,6 +240,84 @@ await until(
 expect(!bar(page, "chg-a"), "a read that ended during the outage made the Studio offer chg-a's actions after it");
 await control(origin, "release", { key: "GET /changes/chg-a" });
 await until(() => bar(page, "chg-a")?.textContent === "Agree without review", "chg-a did not offer its actions once read after the second outage");
+
+// An outage during which the server's version changed: the page follows
+// the server again only once it has read the list of that version, and the
+// Studio offers no action until then.
+const readingList = () => page.requests.some((r) => r.path === "/changes" && r.status === undefined && !r.aborted);
+await settled(page);
+await control(origin, "reply", { key: "GET /change-updates", status: 503, body: { ...unavailable, id: "wait-503-changed" } });
+await until(() => page.status().includes("Reconnecting") && !bar(page, "chg-a"), "the third outage did not begin");
+await control(origin, "act", { key: "touch" });
+await control(origin, "hold", { key: "GET /changes" });
+await until(readingList, "the page did not read the list after the outage", 15000);
+await sleep(300);
+expect(!bar(page, "chg-a"), "the Studio offered chg-a's actions before the list after the outage was read");
+expect(page.status().includes("Reconnecting"), "the page said it follows the server before reading the list after the outage");
+await control(origin, "release", { key: "GET /changes" });
+await until(
+  () => page.status() === "This page is up to date with the Highbay server again." && bar(page, "chg-a")?.textContent === "Agree without review",
+  "the page did not follow the server again once the list was read"
+);
+page.close();
+`)
+}
+
+// TestViewsPageStudioKeepsWordsAcrossABackgroundRevision verifies that a
+// revision the Architect saves while the user writes an answer keeps the
+// answer on screen.
+func TestViewsPageStudioKeepsWordsAcrossABackgroundRevision(t *testing.T) {
+	cp := pageControlPlane(t, Options{})
+	withFlowDecisions := func(design *designeval.SystemEvaluation) *designeval.SystemEvaluation {
+		for _, flow := range design.Flows {
+			for _, decision := range design.Decisions {
+				if decision.FlowKey == flow.Key {
+					flow.Decisions = append(flow.Decisions, decision)
+				}
+			}
+		}
+		return design
+	}
+	op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("f6", 16), "decisions", withFlowDecisions(baseStudioSystemEval()))
+	guide := asCaller(pageOwner, CallerGuide)
+	card, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-r",
+		Prompt:           "Gate canary rollbacks on responder confirmation",
+		StoryRefreshOpID: &op,
+		Analysis:         studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	ps := startPageServer(t, cp)
+	ps.act("revise", func() {
+		revised := withFlowDecisions(baseStudioSystemEval())
+		revised.Flows[0].Title = "Correlate alert spike, gate rollback and page the secondary"
+		next := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("a7", 16), "decisions-revised", revised)
+		_, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+			ChangeID:         card.ChangeID,
+			RequestRevision:  card.RequestRevision,
+			Prompt:           "Page the secondary on-call too",
+			RevisionNote:     "Adds the secondary page.",
+			StoryRefreshOpID: &next,
+			Analysis:         studioCP1RevisionAnalysis(card.Examples),
+		})
+		require.NoError(t, err)
+	})
+	runPageScript(t, ps, map[string]any{"revision": card.RequestRevision}, viewsPageScriptHelpers+studioLandingScriptHelpers+`
+const page = await openPage(origin, { link: input.link });
+await until(() => shows(page, "chg-r"), "chg-r did not open");
+const own = () => page.$('.studio-decision[data-decision-key="rollback_gate"] input[aria-label="Your own answer"]');
+await until(own, "the decision offered no answer of the user's own");
+page.type(own(), "Keep audits in the commander's own table");
+own().focus();
+await control(origin, "act", { key: "revise" });
+await until(
+  () => page.text(".studio-flow-title").includes("page the secondary"),
+  "the Studio did not show the revision the Architect saved"
+);
+expect(
+  own()?.value === "Keep audits in the commander's own table",
+  "a revision saved in the background dropped the answer the user was writing"
+);
 page.close();
 `)
 }

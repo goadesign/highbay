@@ -542,7 +542,7 @@ export function StudioFrame({
         {!welcome && (
           <div className="studio-views">
             <ViewTabs view={view} splitOn={splitOn} onSelect={selectView} />
-            {!single && (
+            {!single && !railMaximized && (
               <Button
                 className="studio-split"
                 variant="pill"
@@ -651,9 +651,11 @@ export function StudioFrame({
                   shown; a new subject starts them afresh. */}
               {VIEW_TITLES.filter(([name]) => panes.includes(name) || places.visited.has(name)).map(([name]) => (
                 <ViewPane
-                  // Keyed by the revision on screen too, so that what is being
-                  // written on one revision is not shown on another.
-                  key={subjectId + "@" + (subject.studio.request_revision ?? "") + "/" + name}
+                  // Keyed by the kind of subject too (a change, or a proposal
+                  // of it), so that what is written on the change is not shown
+                  // on its proposal; a revision saved in the background keeps
+                  // what is being written.
+                  key={subjectId + "/" + subject.studio.subject_kind + "/" + name}
                   view={name}
                   shown={panes.includes(name)}
                   subject={subject}

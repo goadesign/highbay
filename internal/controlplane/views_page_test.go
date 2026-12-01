@@ -1046,6 +1046,7 @@ await until(
 // A maximized rail shows the team whatever the Team pill would say; the
 // conversation's own control gives the stage back.
 expect(!page.$(".studio-team-pill"), "the Team pill stayed beside a maximized rail");
+expect(!page.$(".studio-split"), "Split stayed beside a maximized rail, which hides the stage");
 expect(
   page.$$("button.shadcn-btn-primary").length <= 1,
   "Maximized chat exceeded single primary button invariant"

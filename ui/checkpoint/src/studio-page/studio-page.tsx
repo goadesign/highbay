@@ -174,9 +174,13 @@ export function StudioPage(props: StudioPageProps) {
     }
   }, [send, selectedId, selectedRevision]);
 
+  // The Studio reads its selection while the page follows the server, and
+  // again each time the page reports a change or follows the server again.
   useEffect(() => {
-    void read();
-  }, [read, version]);
+    if (props.following) {
+      void read();
+    }
+  }, [read, version, props.following]);
   useEffect(() => () => reads.current?.abort(), []);
   // latest holds the reader and the key of the latest selection, for
   // requests that settle after the user chose another selection.
@@ -410,7 +414,7 @@ export function StudioPage(props: StudioPageProps) {
         railWidth={props.railWidth}
         railMaximized={props.railMaximized}
         onOpenChange={(id) => onSelect({ changeId: id })}
-        onRefreshEvidence={() => read()}
+        onRefreshEvidence={props.following ? () => read() : undefined}
         checking={reading}
         onReadRun={readRun}
         onReviewRevision={(revision) => {

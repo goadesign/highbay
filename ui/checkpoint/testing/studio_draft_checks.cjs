@@ -148,6 +148,16 @@ async function draftChecks(tab, page, fixtureText) {
   await click(".studio-try-live");
   await type(".studio-live-draft-words", "Page the secondary when nobody acknowledges");
   facts.unsent.live_draft_written = await warns();
+  // The live target stops: the draft stays on screen, unsent.
+  const stopped = fixture("8_verified_day2_diff");
+  stopped.workspace.live = { live_target: { state: "none" } };
+  await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(JSON.stringify(stopped)) + ")");
+  await settle();
+  facts.unsent.live_draft_kept = await evaluate(
+    tab,
+    "(document.querySelector('.studio-live-draft-words') || { value: '' }).value === 'Page the secondary when nobody acknowledges'"
+  );
+  facts.unsent.live_draft_still_warns = await warns();
   await collect();
 
   // A question about a relationship of the diagram, picked on the diagram.
