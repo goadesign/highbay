@@ -317,7 +317,7 @@ func containsServicePath(text, serviceKey string) bool {
 		if pos == 0 || !isPathIdentByte(text[pos-1]) {
 			return true
 		}
-		offset = pos + len(needle)
+		offset = pos + 1
 	}
 	return false
 }
@@ -462,23 +462,6 @@ func (c *ControlPlane) latestCurrentStudioFailedRun(
 	return c.selectUnrepairedStudioFailedRun(runs, saved, record), nil
 }
 
-// latestCurrentStudioFailedRunLocked re-scans current verification runs while
-// the caller already holds c.studioRunMu and c.mu (write lock), ensuring no
-// late-finishing pass or concurrently started VerifyChange run is overwritten
-// when reopening slices for repair.
-func (c *ControlPlane) latestCurrentStudioFailedRunLocked(
-	ctx context.Context, saved buildFile, record storedChangeCard, owner string,
-) (*verifyrun.Run, error) {
-	if !saved.StudioBuild || saved.TestWriterOnly || saved.AssembledCommit == "" || !allSlicesCheckedAt(saved) || c.runsDir == "" {
-		return nil, nil
-	}
-	runs, err := c.readStudioVerificationRuns(ctx, owner, saved.ChangeID)
-	if err != nil {
-		return nil, err
-	}
-	return c.selectUnrepairedStudioFailedRun(runs, saved, record), nil
-}
-
 // slotHasUnrepairedStudioFailure reports whether slot is targeted for repair
 // by an unrepaired current failed verification run of an assembled Studio build.
 // Callers must NOT hold c.mu.
@@ -538,6 +521,17 @@ func (c *ControlPlane) maybeReopenStudioSlicesForRepair(
 
 	c.studioRunMu.Lock()
 	defer c.studioRunMu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	// Re-scan runs under studioRunMu (outside c.mu.Lock) so concurrent
+	// control-plane readers/writers are never blocked during disk I/O while
+	// still linearizing cleanly against VerifyChange and late-finishing passes.
+	runs, err := c.readStudioVerificationRuns(ctx, principal.ID, changeID)
+	if err != nil {
+		return err
+	}
+
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if err := ctx.Err(); err != nil {
@@ -556,8 +550,7 @@ func (c *ControlPlane) maybeReopenStudioSlicesForRepair(
 		return nil
 	}
 	// Confirm the open build did not move, reopen, or change generation while
-	// unlocked I/O ran, and re-verify runs under studioRunMu + c.mu so a
-	// late-finishing pass or concurrently started VerifyChange run is preserved.
+	// unlocked I/O ran, and verify the latest scanned runs still require repair.
 	if saved.Number != owned.file.Number ||
 		!saved.StartedAt.Equal(owned.file.StartedAt) ||
 		saved.AttemptID != owned.file.AttemptID ||
@@ -570,9 +563,9 @@ func (c *ControlPlane) maybeReopenStudioSlicesForRepair(
 	if err != nil || !lockedFound {
 		return err
 	}
-	failed, err = c.latestCurrentStudioFailedRunLocked(ctx, saved, lockedRec, principal.ID)
-	if err != nil || failed == nil {
-		return err
+	failed = c.selectUnrepairedStudioFailedRun(runs, saved, lockedRec)
+	if failed == nil {
+		return nil
 	}
 	noticeKind, targetServices, _ := studioFailedRepairTargets(saved, lockedRec, *failed)
 	if len(targetServices) == 0 {

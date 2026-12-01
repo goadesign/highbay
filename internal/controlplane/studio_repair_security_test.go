@@ -390,6 +390,23 @@ func TestStudioVerificationRunsPathRedactionOnRealOSError(t *testing.T) {
 	if err == nil {
 		rec, recFound, err = cp.cards.load(f.card.ChangeID)
 	}
+	if err == nil && recFound {
+		// Seed a saved approval matching the current build and suite so
+		// GetChange enters currentCardWithPromotion -> findCurrentStudioRunForDigest.
+		approvedCard := *rec.card
+		approvedCard.Approval = &genhighbay.ApprovalItem{
+			ApprovedBy:      "alice@example.com",
+			ReportDigest:    f.target.report.Digest,
+			CandidateCommit: commit,
+			SuiteID:         f.target.report.Binding.SuiteID,
+			SuiteCommit:     f.cfg.Plan.SuiteCommit,
+			Environment:     f.target.report.Binding.Environment,
+			Artifacts:       f.target.artifacts,
+			ScenarioCount:   f.target.report.Counts.Required,
+		}
+		rec.card = &approvedCard
+		err = cp.cards.save(rec)
+	}
 	cp.mu.Unlock()
 	require.NoError(t, err)
 	require.True(t, found)
@@ -421,9 +438,8 @@ func TestStudioVerificationRunsPathRedactionOnRealOSError(t *testing.T) {
 	assert.NotContains(t, approveErr.Error(), f.cfg.RunsDir, "ApproveMerge must not leak runsDir")
 
 	_, getChangeErr := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: f.card.ChangeID})
-	if getChangeErr != nil {
-		assert.NotContains(t, getChangeErr.Error(), f.cfg.RunsDir, "GetChange must not leak runsDir")
-	}
+	require.Error(t, getChangeErr, "GetChange with saved Studio approval must fail when runsDir is unreadable")
+	assert.NotContains(t, getChangeErr.Error(), f.cfg.RunsDir, "GetChange must not leak runsDir")
 }
 
 // TestStudioRepairDoesNotDeadlockWorkspaceMuWithQueuedWriter proves that
@@ -734,10 +750,12 @@ func TestStudioRepairRoutingSuiteErrorPathBoundaryAndStepFailClosed(t *testing.T
 	assert.Equal(t, NoticeVerificationRepair, kindHoldErr, "SuiteError with holdout failure uses general repair notice")
 	assert.ElementsMatch(t, []string{"intake", "triage"}, svcsHoldErr)
 
-	// 2. scanSliceServicePaths non-identifier prefix boundary check.
+	// 2. scanSliceServicePaths non-identifier prefix boundary check (including
+	// overlapping self-prefix when serviceKey itself is "services").
 	assert.Empty(t, scanSliceServicePaths(saved.Slices, "external_services/intake/stub.go", "my-services/triage/mock.go"))
 	assert.Equal(t, map[string]bool{"intake": true}, scanSliceServicePaths(saved.Slices, "/repo/services/intake/handler.go"))
 	assert.Equal(t, map[string]bool{"intake": true}, scanSliceServicePaths(saved.Slices, "external_services/intake/x and services/intake/handler.go"))
+	assert.Equal(t, map[string]bool{"services": true}, scanSliceServicePaths([]sliceAssignment{{ServiceKey: "services"}}, "external_services/services/services/handler.go"))
 
 	// 3. Unknown Area container, unresolved Dispatch pool job, and empty Publish
 	// topic all fail closed (fall back to all slices).
