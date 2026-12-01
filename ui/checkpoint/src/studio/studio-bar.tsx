@@ -199,7 +199,9 @@ function primaryLabel(action: Exclude<PrimaryAction, { kind: "none" }>): string 
 }
 
 // PrimaryButton renders the bar's single button, or nothing when no action
-// moves the work forward. While agreeing is not possible yet the button
+// moves the work forward or the page gave no handler for it (onPress is
+// undefined, as while what the Studio shows may be stale). While agreeing
+// is not possible yet the button
 // stays in its place, drawn as an outline, and says why when focused or
 // pointed at. While its request runs (busy) it takes no second press.
 export function PrimaryButton({
@@ -215,7 +217,7 @@ export function PrimaryButton({
   busy: boolean;
   onPress?: (action: PrimaryAction, button: HTMLElement) => void;
 }) {
-  if (action.kind === "none") {
+  if (action.kind === "none" || onPress === undefined) {
     return null;
   }
   const label = primaryLabel(action);
@@ -230,7 +232,7 @@ export function PrimaryButton({
       title={waiting ? waitingReason(current) : undefined}
       onClick={(event) => {
         if (!waiting && !busy) {
-          onPress?.(action, event.currentTarget);
+          onPress(action, event.currentTarget);
         }
       }}
     >

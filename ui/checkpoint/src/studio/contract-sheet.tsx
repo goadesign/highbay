@@ -78,9 +78,13 @@ export function ContractSheet({ studio, selectedKey, takeKeyboard, onClose, onGo
   const title =
     contract?.title ??
     (relationship !== undefined ? relationship.source.name + " → " + relationship.destination.name : element?.name);
-  // ask sends the user's question about the target, named in the words.
-  const ask = (kind: "container" | "relationship", key: string, name: string) => (question: string) =>
-    onGesture?.(askAboutDiagram(kind, key, name, question));
+  // ask sends the user's question about the target, named in the words;
+  // there is none while the page takes no question.
+  const ask =
+    onGesture === undefined
+      ? () => undefined
+      : (kind: "container" | "relationship", key: string, name: string) => (question: string) =>
+          onGesture(askAboutDiagram(kind, key, name, question));
   return (
     <section
       className="studio-contract-sheet"
@@ -104,14 +108,14 @@ export function ContractSheet({ studio, selectedKey, takeKeyboard, onClose, onGo
       {contract !== undefined && <ServiceContract contract={contract} studio={studio} onGo={onGo} />}
       {relationship !== undefined && <Relationship relationship={relationship} studio={studio} />}
       {element !== undefined && <Element element={element} />}
-      {onGesture !== undefined && contract !== undefined && (
+      {contract !== undefined && (
         <AskAboutIt
           key={"container:" + target}
           name={"the service “" + contract.title + "” (" + target + ")"}
           onAsk={ask("container", target, "the service “" + contract.title + "” (" + target + ")")}
         />
       )}
-      {onGesture !== undefined && relationship !== undefined && (
+      {relationship !== undefined && (
         <AskAboutIt
           key={"relationship:" + selectedKey}
           name={"the relationship " + title + " (" + selectedKey + ")"}
@@ -126,15 +130,20 @@ export function ContractSheet({ studio, selectedKey, takeKeyboard, onClose, onGo
 // sheet shows, named by name. onAsk sends it and may return a promise: while
 // it runs the form says so, a rejection keeps the question and says why, and
 // once it is taken the field is cleared and the form says it was sent.
-function AskAboutIt({ name, onAsk }: { name: string; onAsk: (question: string) => Promise<void> | void }) {
+// Without onAsk (while what the Studio shows may be stale) the question is
+// kept and cannot be sent.
+function AskAboutIt({ name, onAsk }: { name: string; onAsk?: (question: string) => Promise<void> | void }) {
   const fieldId = useId();
   const [question, setQuestion] = useState("");
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [failure, setFailure] = useState<string | undefined>(undefined);
   const asked = question.trim();
-  useUnsentDraft(asked !== "");
+  useUnsentDraft("Question about " + name, question);
   const send = async () => {
+    if (onAsk === undefined) {
+      return;
+    }
     setSending(true);
     setSent(false);
     setFailure(undefined);
@@ -194,7 +203,7 @@ function AskAboutIt({ name, onAsk }: { name: string; onAsk: (question: string) =
           That did not go through: {failure}
         </p>
       )}
-      <Button type="submit" className="studio-contract-ask-send" aria-disabled={asked === "" || sending}>
+      <Button type="submit" className="studio-contract-ask-send" aria-disabled={asked === "" || sending || onAsk === undefined}>
         Send to the Architect
       </Button>
     </form>

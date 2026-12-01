@@ -10,7 +10,7 @@ import React, { useEffect, useId, useRef, useState } from "react";
 import type { ChangeBuild, ChangeList } from "../types";
 import { Button } from "../components/shadcn";
 import { type ChangeRow, changeGroups, moved } from "./changes-model";
-import { NewChangeForm } from "./new-change";
+import { NewChangeForm, type NewChange } from "./new-change";
 
 // WorkstreamsProps gives the drawer the project's changes, the change on
 // screen, and the page's handlers. A handler may return a promise: the
@@ -27,16 +27,11 @@ export interface WorkstreamsProps {
   currentChangeId: string | null;
   onClose: () => void;
   onOpenChange?: (changeId: string) => void;
-  // onNewChange sends the Architect the user's request for a new change and
-  // resolves to whether it was taken.
-  onNewChange?: (request: string) => Promise<boolean>;
-  // newChangeDraft is the request the user is writing, kept by the frame so
-  // that it survives closing the drawer; onNewChangeDraft keeps the edits.
-  // newChangeSending and newChangeFailure say how the last request went.
-  newChangeDraft: string;
-  onNewChangeDraft: (text: string) => void;
-  newChangeSending: boolean;
-  newChangeFailure?: string;
+  // newChange is the user's request for a new change, kept by the frame so
+  // that it survives closing the drawer. The drawer offers to start one only
+  // while it can be sent (newChange.sendable); a request already written
+  // stays on screen either way.
+  newChange?: NewChange;
   // onSetBuildQueue receives the queue in its new order.
   onSetBuildQueue?: (changeIds: string[]) => Promise<void> | void;
   onSetBuildPaused?: (paused: boolean) => Promise<void> | void;
@@ -51,11 +46,7 @@ export function Workstreams({
   currentChangeId,
   onClose,
   onOpenChange,
-  onNewChange,
-  newChangeDraft,
-  onNewChangeDraft,
-  newChangeSending,
-  newChangeFailure,
+  newChange,
   onSetBuildQueue,
   onSetBuildPaused,
   onDropBuild,
@@ -68,9 +59,6 @@ export function Workstreams({
   // stopping names the build the user is asked to confirm stopping; the
   // confirmation applies to that build only.
   const [stopping, setStopping] = useState<{ readonly changeId: string; readonly startedAt: string } | null>(null);
-  // composing is true while the form of a new change is open; it opens
-  // again with the drawer while a request is being written.
-  const [composing, setComposing] = useState(newChangeDraft !== "" || newChangeSending);
   useEffect(() => {
     drawer.current?.focus();
   }, []);
@@ -127,8 +115,8 @@ export function Workstreams({
         <h2 id={titleId} className="studio-drawer-title">
           Changes
         </h2>
-        {onNewChange !== undefined && !composing && (
-          <Button className="studio-new-change" onClick={() => setComposing(true)}>
+        {newChange !== undefined && newChange.sendable && !newChange.composing && (
+          <Button className="studio-new-change" onClick={newChange.compose}>
             + New change
           </Button>
         )}
@@ -146,23 +134,7 @@ export function Workstreams({
           That did not go through: {failure}
         </p>
       )}
-      {composing && onNewChange !== undefined && (
-        <NewChangeForm
-          draft={newChangeDraft}
-          onDraft={onNewChangeDraft}
-          sending={newChangeSending}
-          failure={newChangeFailure}
-          onSend={async (request) => {
-            if (await onNewChange(request)) {
-              setComposing(false);
-            }
-          }}
-          onCancel={() => {
-            onNewChangeDraft("");
-            setComposing(false);
-          }}
-        />
-      )}
+      {newChange !== undefined && newChange.composing && <NewChangeForm request={newChange} />}
       {groups === undefined ? (
         <p className="studio-empty">The list of changes is not loaded yet.</p>
       ) : (

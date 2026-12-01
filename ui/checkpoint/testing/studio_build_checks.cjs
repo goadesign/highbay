@@ -25,7 +25,8 @@ const { navigate, evaluate, setViewport } = require("./browser_harness.cjs");
 //     closes once another build is open, and what a merged change offers;
 //   - refused: what the bar says when the page refuses its request;
 //   - scoped: that a change's notice request, restart question, bar request
-//     and refusal stay with that change when another is shown;
+//     and refusal stay with that change when another is shown, also while
+//     both changes' bar requests are under way;
 //   - errors: what failed on the page meanwhile.
 async function buildChecks(tab, page, fixtureText) {
   const settle = () => evaluate(tab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
@@ -256,6 +257,21 @@ async function buildChecks(tab, page, fixtureText) {
   await mount(other(held));
   await mount(held);
   facts.scoped.refused_after_return = await present(".studio-bar-refused");
+  // With both changes' requests under way, each change's bar stays busy
+  // with its own, and a refusal arriving for the change not shown does not
+  // replace the refusal said on the one shown.
+  await fresh(other(held));
+  await evaluate(tab, "window.studioProto.hold = true");
+  await click(".studio-primary");
+  await mount(held);
+  await click(".studio-primary");
+  await mount(other(held));
+  facts.scoped.bar_busy_on_return = await evaluate(tab, "document.querySelector('.studio-primary').getAttribute('aria-busy')");
+  await evaluate(tab, "window.studioProto.settle('the build queue is locked')");
+  await settle();
+  await evaluate(tab, "window.studioProto.settle('the other change moved on')");
+  await settle();
+  facts.scoped.refusal_kept = await text(".studio-bar-refused");
   await collect();
   return facts;
 }

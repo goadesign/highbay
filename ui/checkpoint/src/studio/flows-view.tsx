@@ -262,12 +262,15 @@ function Flow({
   // back to the step. The step awaits the Architect from then on, unless the
   // page says the change could not be sent.
   const send = async (step: StudioFlowStepItem, gesture: StudioGesture) => {
+    if (onGesture === undefined) {
+      return;
+    }
     setAsked((before) => new Map(before).set(step.key, version));
     setRefused(undefined);
     setChanging(undefined);
     items.current.get(step.key)?.focus();
     try {
-      await onGesture?.(gesture);
+      await onGesture(gesture);
     } catch (problem) {
       setAsked((before) => new Map([...before].filter(([key]) => key !== step.key)));
       setRefused({ step: stepName(step), why: problem instanceof Error ? problem.message : String(problem) });
@@ -309,7 +312,7 @@ function Flow({
             studio={studio}
             flow={flow}
             step={step}
-            onSend={(gesture) => void send(step, gesture)}
+            onSend={onGesture === undefined ? undefined : (gesture) => void send(step, gesture)}
             onClose={() => {
               setChanging(undefined);
               items.current.get(step.key)?.focus();

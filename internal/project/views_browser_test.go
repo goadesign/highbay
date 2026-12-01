@@ -52,7 +52,6 @@ type (
 		Link             string           `json:"link"`
 		ChangeIDs        []string         `json:"change_ids"`
 		StoryChangeID    string           `json:"story_change_id,omitempty"`
-		StoryFlow        string           `json:"story_flow,omitempty"`
 		ConfirmBody      string           `json:"confirm_body,omitempty"`
 	}
 
@@ -91,12 +90,36 @@ type (
 			FeedHeight                       int     `json:"feed_height"`
 			FeedShare                        float64 `json:"feed_share"`
 			PrimaryButtonCount               int     `json:"primary_button_count"`
+			// ComposerRight and RailRight are the right edges of the
+			// conversation's composer and of the rail that holds it;
+			// TerminalBesideName is whether the Architect's Terminal button
+			// sits on the line of its name in the Team rail.
+			// RailWidened is whether the keyboard widened the rail, and
+			// CollapsedRailWidth the rail's width once collapsed after that.
+			RailWidened        bool `json:"rail_widened"`
+			CollapsedRailWidth int  `json:"collapsed_rail_width"`
+			ComposerRight      int  `json:"composer_right"`
+			RailRight          int  `json:"rail_right"`
+			TerminalBesideName bool `json:"terminal_beside_name"`
 		} `json:"desktop"`
 		Phone struct {
 			DocumentScrollWidth  int  `json:"document_scroll_width"`
 			ViewportWidth        int  `json:"viewport_width"`
 			MinTabHeight         int  `json:"min_tab_height"`
 			ArchitectTabSwitched bool `json:"architect_tab_switched"`
+			// MenuInFirstRow is whether the page's menu sits in the bar's
+			// first row, right of the project's name; MenuPopoverInside
+			// whether its popover opens inside the screen.
+			MenuInFirstRow    bool `json:"menu_in_first_row"`
+			MenuPopoverInside bool `json:"menu_popover_inside"`
+			// WorkstreamsWidth is the width of the Workstreams button
+			// beside the bar's button.
+			WorkstreamsWidth int `json:"workstreams_width"`
+			// WelcomeWithoutPrimary is whether the welcome's bar had no
+			// button; WelcomeMenuFlushRight whether the menu then kept the
+			// bar's right edge.
+			WelcomeWithoutPrimary bool `json:"welcome_without_primary"`
+			WelcomeMenuFlushRight bool `json:"welcome_menu_flush_right"`
 		} `json:"phone"`
 		Composer *struct {
 			AttachmentPillRendered bool `json:"attachment_pill_rendered"`
@@ -106,19 +129,23 @@ type (
 			RecalledOnFirstLine    bool `json:"recalled_on_first_line"`
 		} `json:"composer,omitempty"`
 		Terminal *struct {
-			Connected      bool   `json:"connected"`
-			RenderedOutput bool   `json:"rendered_output"`
-			FitsViewport   bool   `json:"fits_viewport"`
-			HasResizeSash  bool   `json:"has_resize_sash"`
-			HasInterrupt   bool   `json:"has_interrupt"`
-			HasRestart     bool   `json:"has_restart"`
-			HasStop        bool   `json:"has_stop"`
-			ToggledClosed  bool   `json:"toggled_closed"`
-			EscapedFocusID string `json:"escaped_focus_id"`
+			Connected      bool `json:"connected"`
+			RenderedOutput bool `json:"rendered_output"`
+			FitsViewport   bool `json:"fits_viewport"`
+			HasResizeSash  bool `json:"has_resize_sash"`
+			// NarrowHidesResize is whether the drawer's resize handle hides
+			// at 1000px, narrower than the drawer needs for it.
+			NarrowHidesResize bool   `json:"narrow_hides_resize"`
+			HasInterrupt      bool   `json:"has_interrupt"`
+			HasRestart        bool   `json:"has_restart"`
+			HasStop           bool   `json:"has_stop"`
+			ToggledClosed     bool   `json:"toggled_closed"`
+			EscapedFocusID    string `json:"escaped_focus_id"`
 		} `json:"terminal,omitempty"`
 	}
 
-	// responsiveWidthFacts records horizontal overflow and mobile-tab visibility at one width.
+	// responsiveWidthFacts records horizontal overflow and whether the Studio's
+	// surface tabs (Design, Team, Terminals) show at one width.
 	responsiveWidthFacts struct {
 		Width               int  `json:"width"`
 		DocumentScrollWidth int  `json:"document_scroll_width"`
@@ -227,11 +254,15 @@ type (
 		Console                   []string          `json:"console"`
 	}
 
-	// storyFacts records vertical Story journey rendering and horizontal containment.
+	// storyFacts records the Studio opened on the story's change from the
+	// Workstreams drawer: whether it opened, and whether its views stay
+	// inside the stage without horizontal scroll. How the Flows view lays out
+	// a long flow is TestStudioFrameInARealBrowser's to check, on the Studio
+	// fixtures; this project's design is a Story of the earlier format, which
+	// the Studio shows no flow for.
 	storyFacts struct {
 		Found               bool        `json:"found"`
-		Steps               int         `json:"steps"`
-		JourneyRight        float64     `json:"journey_right"`
+		PanesRight          float64     `json:"panes_right"`
 		StageRight          float64     `json:"stage_right"`
 		DocumentScrollWidth int         `json:"document_scroll_width"`
 		ViewportWidth       int         `json:"viewport_width"`
@@ -272,16 +303,16 @@ type (
 const longStoryFlow = "audited-refund"
 
 // TestViewsPageInARealBrowser verifies security, session lifecycle, responsive
-// 3-surface Studio geometry, and live WebSocket terminal attachment in Chromium.
+// Studio geometry, and live WebSocket terminal attachment in Chromium.
 func TestViewsPageInARealBrowser(t *testing.T) {
-	t.Run("project session, security policy, and responsive Studio board", checkViewsSessionInBrowser)
+	t.Run("project session, security policy, and responsive Studio", checkViewsSessionInBrowser)
 	t.Run("first-run onboarding, viewport geometry, and live terminal WebSocket", checkOnboardingAndStudioInBrowser)
 }
 
 // checkViewsSessionInBrowser verifies link exchange, Sec-Fetch-Site wire marks,
-// zero cookies, CSP enforcement, framing refusal, cross-origin refusal, vertical
-// Story layout without horizontal scroll, responsive widths down to 320px, live
-// reload, restart sign-out, and deferred #link= reload.
+// zero cookies, CSP enforcement, framing refusal, cross-origin refusal, a
+// change opened from Workstreams without horizontal scroll, responsive widths
+// down to 320px, live reload, restart sign-out, and deferred #link= reload.
 func checkViewsSessionInBrowser(t *testing.T) {
 	executable := findBrowser(t)
 	node, err := exec.LookPath("node")
@@ -317,12 +348,11 @@ func checkViewsSessionInBrowser(t *testing.T) {
 		Link:            link,
 		ChangeIDs:       changeIDs,
 		StoryChangeID:   "chg-story",
-		StoryFlow:       longStoryFlow,
 		ConfirmBody:     string(confirmBody),
 	})
 	targetAfter := readChange(t, origin, guide, target.ChangeID)
 
-	t.Run("link exchanged once, scrubbed from address, and Kanban cards rendered", func(t *testing.T) {
+	t.Run("link exchanged once, scrubbed from address, and the changes listed in Workstreams", func(t *testing.T) {
 		assert.False(t, facts.Views.ChangeListTimedOut)
 		assert.ElementsMatch(t, changeIDs, facts.Views.ChangeIDs)
 		exchanges := requestsTo(facts.Views.Requests, http.MethodPost, "/project/browser-session")
@@ -405,11 +435,10 @@ func checkViewsSessionInBrowser(t *testing.T) {
 		assert.Nil(t, targetAfter.ConfirmedBy)
 	})
 
-	t.Run("vertical Story journey steps wrap cleanly with zero horizontal scroll", func(t *testing.T) {
+	t.Run("the story's change opens from Workstreams with zero horizontal scroll", func(t *testing.T) {
 		story := facts.Story
 		require.True(t, story.Found)
-		assert.Equal(t, 10, story.Steps)
-		assert.LessOrEqual(t, story.JourneyRight, story.StageRight+1)
+		assert.LessOrEqual(t, story.PanesRight, story.StageRight+1)
 		assert.LessOrEqual(t, story.DocumentScrollWidth, story.ViewportWidth)
 		assert.Empty(t, story.Violations)
 	})
@@ -449,11 +478,12 @@ func checkViewsSessionInBrowser(t *testing.T) {
 	})
 }
 
-// checkOnboardingAndStudioInBrowser verifies Moment-0 welcome, 1280x820 desktop
-// geometry (first unanswered question in initial viewport, >= 60% Architect
-// chat log height, single primary button), 375x800 phone surface tabs and touch
-// targets, light/dark screenshots, and live WebSocket terminal stream with
-// Ctrl+Shift+Escape focus escape.
+// checkOnboardingAndStudioInBrowser verifies the Studio's welcome, 1280x820
+// desktop geometry (the first question to settle in the initial viewport,
+// >= 60% Architect chat log height, single primary button), 375x800 phone
+// surface tabs and touch targets, light/dark screenshots, and the live
+// WebSocket terminal stream opened from the Team rail with Ctrl+Shift+Escape
+// focus escape.
 func checkOnboardingAndStudioInBrowser(t *testing.T) {
 	executable := findBrowser(t)
 	node, err := exec.LookPath("node")
@@ -578,10 +608,23 @@ func checkOnboardingAndStudioInBrowser(t *testing.T) {
 		"Architect message log must own >= 60%% of conversation rail height (feed=%d, rail=%d)",
 		facts.Studio.Desktop.FeedHeight, facts.Studio.Desktop.RailHeight)
 	assert.LessOrEqual(t, facts.Studio.Desktop.PrimaryButtonCount, 1, "at most one primary CTA button per screen")
+	assert.True(t, facts.Studio.Desktop.RailWidened, "the keyboard did not widen the rail")
+	assert.InDelta(t, 80, facts.Studio.Desktop.CollapsedRailWidth, 1, "a widened rail did not collapse to its strip of agents")
+	assert.Positive(t, facts.Studio.Desktop.ComposerRight, "the conversation's composer was not found")
+	assert.LessOrEqual(t, facts.Studio.Desktop.ComposerRight, facts.Studio.Desktop.RailRight,
+		"the conversation's composer runs past the right edge of the Studio's rail")
+	assert.True(t, facts.Studio.Desktop.TerminalBesideName,
+		"the Architect's Terminal button is not on the line of its name in the Team rail")
 
 	assert.LessOrEqual(t, facts.Studio.Phone.DocumentScrollWidth, facts.Studio.Phone.ViewportWidth)
 	assert.GreaterOrEqual(t, facts.Studio.Phone.MinTabHeight, 44, "mobile surface tabs must have >= 44px touch targets")
-	assert.True(t, facts.Studio.Phone.ArchitectTabSwitched, "switching mobile surface to Architect must reveal the conversation rail")
+	assert.True(t, facts.Studio.Phone.MenuInFirstRow, "the page's menu left the bar's first row on a phone")
+	assert.True(t, facts.Studio.Phone.MenuPopoverInside, "the page's menu opened outside the screen on a phone")
+	assert.GreaterOrEqual(t, facts.Studio.Phone.WorkstreamsWidth, 100, "the Workstreams button was squeezed on a phone")
+	assert.True(t, facts.Studio.Phone.WelcomeWithoutPrimary, "the welcome's bar showed a button on a phone")
+	assert.True(t, facts.Studio.Phone.WelcomeMenuFlushRight,
+		"on a phone bar without a button, the page's menu left the bar's right edge")
+	assert.True(t, facts.Studio.Phone.ArchitectTabSwitched, "switching to the Team surface must reveal the conversation")
 
 	if assert.NotNil(t, facts.Studio.Composer) {
 		assert.True(t, facts.Studio.Composer.AttachmentPillRendered, "real project.Server attachment did not render as a pill in ConversationRail")
@@ -599,6 +642,7 @@ func checkOnboardingAndStudioInBrowser(t *testing.T) {
 		assert.True(t, facts.Studio.Terminal.RenderedOutput, "xterm.js did not render PTY output")
 		assert.True(t, facts.Studio.Terminal.FitsViewport, "docked terminal overflowed viewport")
 		assert.True(t, facts.Studio.Terminal.HasResizeSash, "missing terminal resize separator")
+		assert.True(t, facts.Studio.Terminal.NarrowHidesResize, "the terminal drawer kept its resize handle at 1000px")
 		assert.False(t, facts.Studio.Terminal.HasInterrupt, "terminal toolbar must not render Interrupt (Ctrl+C)")
 		assert.False(t, facts.Studio.Terminal.HasRestart, "terminal toolbar must not render Restart")
 		assert.False(t, facts.Studio.Terminal.HasStop, "terminal toolbar must not render Stop")

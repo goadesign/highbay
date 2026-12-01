@@ -70,7 +70,8 @@ export interface StudioWorkspace {
 
 // Lifecycle names where the work on the subject stands. The Studio shows a
 // different surface for each:
-//   welcome            nothing is designed yet and no change is open
+//   welcome            nothing is designed yet, and the project has no
+//                      change: the first goal is the one thing to ask
 //   first_frame        the flows of the change exist, its services do not yet
 //   evaluation_failed  the latest draft does not evaluate; the last valid
 //                      design stays on screen
@@ -195,7 +196,12 @@ export interface BuildProgress {
 // then the previous design and not the one being discussed.
 export function lifecycle(subject: StudioSubject): Lifecycle {
   const { studio, change } = subject;
-  if (change === null && studio.flows.length === 0 && studio.service_contracts.length === 0) {
+  if (
+    change === null &&
+    studio.flows.length === 0 &&
+    studio.service_contracts.length === 0 &&
+    (subject.workspace?.changes.changes.length ?? 0) === 0
+  ) {
     return "welcome";
   }
   if (studio.refresh_state === "failed") {
