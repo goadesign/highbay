@@ -151,7 +151,9 @@ Rules for agents building services with Goa, Goa-AI, Model, Pulse and Clue. Rule
 
 ## Reference
 
-`examples/orders` follows this path:
-- `design/` holds the API, the toolset with `Inject`, `BindTo`, `BoundedResult`, `ContinueWith` and `Confirmation`, and the C4 model.
-- `internal/refundflow` makes one idempotent refund per order.
-- `internal/runstore` keeps the runtime store, owned by one service.
+`examples/incidents` follows this path:
+- `design/` holds the root API, shared types, the Pulse stream and worker pool (`design/events.go`) and the Story (`design/stories/`); `diagram/` holds the C4 model and `docs/design/` the design doc.
+- `services/intake` is the HTTP/SSE edge and MCP server; its `read_error_spans` tool returns `BoundedResult` pages.
+- `services/correlator` consumes `incident_events`, runs its jobs on the `diagnostic_jobs` pool, and answers over gRPC.
+- `services/commander` hosts the Goa-AI agent: its rollback tool takes `responder_id` by `Inject` and waits at `Confirmation`, and its calls to the external Deploy Controller carry an idempotency key.
+- `eval/` is the system's test module.
