@@ -1216,8 +1216,8 @@ type RefreshStoryResponseBody struct {
 	// failed).
 	Stories []*StorySummaryItemResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
 	// Structured system design evaluation diagnostics (missing service docs,
-	// unresolved Story keys, missing C4 relationships, or compile errors) when
-	// reported; omitted when none exist.
+	// unresolved Story keys, missing C4 relationships, or compile errors); empty
+	// when none exist.
 	Diagnostics []*StudioDesignDiagnosticItemResponseBody `form:"diagnostics,omitempty" json:"diagnostics,omitempty" xml:"diagnostics,omitempty"`
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string `form:"diagnostic,omitempty" json:"diagnostic,omitempty" xml:"diagnostic,omitempty"`
@@ -1255,8 +1255,8 @@ type GetStoryRefreshResponseBody struct {
 	// failed).
 	Stories []*StorySummaryItemResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
 	// Structured system design evaluation diagnostics (missing service docs,
-	// unresolved Story keys, missing C4 relationships, or compile errors) when
-	// reported; omitted when none exist.
+	// unresolved Story keys, missing C4 relationships, or compile errors); empty
+	// when none exist.
 	Diagnostics []*StudioDesignDiagnosticItemResponseBody `form:"diagnostics,omitempty" json:"diagnostics,omitempty" xml:"diagnostics,omitempty"`
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string `form:"diagnostic,omitempty" json:"diagnostic,omitempty" xml:"diagnostic,omitempty"`
@@ -1591,7 +1591,7 @@ type GetBuilderAssignmentResponseBody struct {
 	// go.work of the project folder around your copy does not take it over.
 	GoworkOff *bool `form:"gowork_off,omitempty" json:"gowork_off,omitempty" xml:"gowork_off,omitempty"`
 	// Service key under services/<service_key>/ owned by this slice assignment in
-	// a 4-layer System Studio build; modify only non-generated files under
+	// a System Studio build; modify only non-generated files under
 	// services/<service_key>/ outside design/.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 	// Slice Git branch (highbay/build-<n>-<service_key>) checked out in
@@ -1851,12 +1851,12 @@ type GetStudioSnapshotResponseBody struct {
 	// True when repository_head has a passed verification report; false shows
 	// Design read from repository · Not yet checked.
 	HeadVerified *bool `form:"head_verified,omitempty" json:"head_verified,omitempty" xml:"head_verified,omitempty"`
-	// Latest 4-layer evaluation state.
+	// Latest system design evaluation state.
 	RefreshState *string `form:"refresh_state,omitempty" json:"refresh_state,omitempty" xml:"refresh_state,omitempty"`
 	// True when the latest draft evaluation failed and the canvas retains the last
 	// valid twin.
 	Stale *bool `form:"stale,omitempty" json:"stale,omitempty" xml:"stale,omitempty"`
-	// Structured 4-layer evaluation diagnostics.
+	// Structured system design evaluation diagnostics.
 	Diagnostics []*StudioDesignDiagnosticItemResponseBody `form:"diagnostics,omitempty" json:"diagnostics,omitempty" xml:"diagnostics,omitempty"`
 	// Generated goa.design/model JSON string consumed directly by ModelViewer.
 	ModelJSON *string `form:"model_json,omitempty" json:"model_json,omitempty" xml:"model_json,omitempty"`
@@ -1906,12 +1906,12 @@ type AnswerDecisionResponseBody struct {
 	// True when repository_head has a passed verification report; false shows
 	// Design read from repository · Not yet checked.
 	HeadVerified *bool `form:"head_verified,omitempty" json:"head_verified,omitempty" xml:"head_verified,omitempty"`
-	// Latest 4-layer evaluation state.
+	// Latest system design evaluation state.
 	RefreshState *string `form:"refresh_state,omitempty" json:"refresh_state,omitempty" xml:"refresh_state,omitempty"`
 	// True when the latest draft evaluation failed and the canvas retains the last
 	// valid twin.
 	Stale *bool `form:"stale,omitempty" json:"stale,omitempty" xml:"stale,omitempty"`
-	// Structured 4-layer evaluation diagnostics.
+	// Structured system design evaluation diagnostics.
 	Diagnostics []*StudioDesignDiagnosticItemResponseBody `form:"diagnostics,omitempty" json:"diagnostics,omitempty" xml:"diagnostics,omitempty"`
 	// Generated goa.design/model JSON string consumed directly by ModelViewer.
 	ModelJSON *string `form:"model_json,omitempty" json:"model_json,omitempty" xml:"model_json,omitempty"`
@@ -7707,7 +7707,7 @@ type BuilderAssignmentResponseBody struct {
 	// go.work of the project folder around your copy does not take it over.
 	GoworkOff *bool `form:"gowork_off,omitempty" json:"gowork_off,omitempty" xml:"gowork_off,omitempty"`
 	// Service key under services/<service_key>/ owned by this slice assignment in
-	// a 4-layer System Studio build; modify only non-generated files under
+	// a System Studio build; modify only non-generated files under
 	// services/<service_key>/ outside design/.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 	// Slice Git branch (highbay/build-<n>-<service_key>) checked out in
@@ -8228,21 +8228,21 @@ type CP1AnalysisRequestBody struct {
 	// capabilities, devices, or integrations). Never describe file paths,
 	// candidate runner flags, or removal of Highbay's worked example.
 	Summary string `form:"summary" json:"summary" xml:"summary"`
-	// Open questions only the requester can answer: which capabilities, devices,
-	// channels, or external systems exist in their environment and are in scope,
-	// alongside product, domain, or policy choices that change user-visible
-	// behavior. Never silently assume unstated capabilities or external features;
-	// surface them here (including an option to omit an unconfirmed capability
-	// when optional) instead of baking them in as defaults. Never ask whether to
-	// replace Highbay's worked example or ask about internal Go/Goa plumbing. Do
-	// not ask about details the request already settles. Send an empty list when
-	// nothing is open.
+	// In a project without a system design, open questions only the requester can
+	// answer: which capabilities, devices, channels, or external systems exist in
+	// their environment and are in scope, alongside product, domain, or policy
+	// choices that change user-visible behavior (including an option to omit an
+	// unconfirmed capability when optional). In a system design, pin open choices
+	// as Decisions in design/stories/ and send an empty list ([]). Never ask
+	// whether to replace Highbay's worked example or ask about internal Go/Goa
+	// plumbing. Do not ask about details the request already settles. Send an
+	// empty list when nothing is open.
 	Ambiguities []*CP1AnalysisAmbiguityRequestBody `form:"ambiguities" json:"ambiguities" xml:"ambiguities"`
 	// Concrete acceptance examples in plain domain terms, never placeholder text,
 	// unstated capabilities, or leftovers of Highbay's worked example; each
-	// becomes a check the change must pass. For 4-layer System Studio proposals
-	// whose concrete examples live on evaluated Story Flows, pass an empty list
-	// ([]). Non-Studio proposals require at least one example.
+	// becomes a check the change must pass. For System Studio proposals whose
+	// concrete examples live on evaluated Story Flows, pass an empty list ([]).
+	// Non-Studio proposals require at least one example.
 	Examples []*CP1AnalysisExampleRequestBody `form:"examples" json:"examples" xml:"examples"`
 	// Existing user-facing behaviors of an established product that this change
 	// must keep, each stated in plain domain terms; send an empty list ([]) on a
@@ -8306,20 +8306,20 @@ type CP1RevisionAnalysisRequestBody struct {
 	// devices, or integrations), without file paths, candidate runner flags, or
 	// references to Highbay's worked example.
 	Summary string `form:"summary" json:"summary" xml:"summary"`
-	// Open questions only the requester can answer: which capabilities, devices,
-	// channels, or external systems exist in their environment and are in scope,
-	// alongside product, domain, or policy choices that change user-visible
-	// behavior. Never silently assume unstated capabilities or external features,
-	// and never ask about Highbay's worked example or internal Go/Goa plumbing.
-	// Keep the current card's questions that still apply, each with its text
-	// unchanged, so the user's answers carry over; add a question only for a
-	// choice the request and design leave open. Send an empty list when nothing is
-	// open.
+	// In a project without a system design, open questions only the requester can
+	// answer: which capabilities, devices, channels, or external systems exist in
+	// their environment and are in scope, alongside product, domain, or policy
+	// choices that change user-visible behavior. Keep the current card's questions
+	// that still apply, each with its text unchanged, so the user's answers carry
+	// over; add a question only for a choice the request and design leave open. In
+	// a system design, pin open choices as Decisions in design/stories/ and send
+	// an empty list ([]). Never ask about Highbay's worked example or internal
+	// Go/Goa plumbing. Send an empty list when nothing is open.
 	Ambiguities []*CP1AnalysisAmbiguityRequestBody `form:"ambiguities" json:"ambiguities" xml:"ambiguities"`
 	// Concrete acceptance examples in plain domain terms. Give prior_id for each
-	// current example you keep or edit; omit it for new ones. For 4-layer System
-	// Studio revisions whose concrete examples live on evaluated Story Flows, pass
-	// an empty list ([]) (accounting for any retired prior card examples in
+	// current example you keep or edit; omit it for new ones. For System Studio
+	// revisions whose concrete examples live on evaluated Story Flows, pass an
+	// empty list ([]) (accounting for any retired prior card examples in
 	// removed_example_ids). Non-Studio revisions require at least one example.
 	Examples []*CP1RevisionAnalysisExampleRequestBody `form:"examples" json:"examples" xml:"examples"`
 	// IDs of the current card's examples this revision drops. Every current
@@ -15941,15 +15941,13 @@ func NewRefreshStoryStoryRefreshResultOK(body *RefreshStoryResponseBody) *highba
 		}
 		v.Stories[i] = unmarshalStorySummaryItemResponseBodyToHighbayStorySummaryItem(val)
 	}
-	if body.Diagnostics != nil {
-		v.Diagnostics = make([]*highbay.StudioDesignDiagnosticItem, len(body.Diagnostics))
-		for i, val := range body.Diagnostics {
-			if val == nil {
-				v.Diagnostics[i] = nil
-				continue
-			}
-			v.Diagnostics[i] = unmarshalStudioDesignDiagnosticItemResponseBodyToHighbayStudioDesignDiagnosticItem(val)
+	v.Diagnostics = make([]*highbay.StudioDesignDiagnosticItem, len(body.Diagnostics))
+	for i, val := range body.Diagnostics {
+		if val == nil {
+			v.Diagnostics[i] = nil
+			continue
 		}
+		v.Diagnostics[i] = unmarshalStudioDesignDiagnosticItemResponseBodyToHighbayStudioDesignDiagnosticItem(val)
 	}
 
 	return v
@@ -16020,15 +16018,13 @@ func NewGetStoryRefreshResultOK(body *GetStoryRefreshResponseBody) *highbay.Stor
 		}
 		v.Stories[i] = unmarshalStorySummaryItemResponseBodyToHighbayStorySummaryItem(val)
 	}
-	if body.Diagnostics != nil {
-		v.Diagnostics = make([]*highbay.StudioDesignDiagnosticItem, len(body.Diagnostics))
-		for i, val := range body.Diagnostics {
-			if val == nil {
-				v.Diagnostics[i] = nil
-				continue
-			}
-			v.Diagnostics[i] = unmarshalStudioDesignDiagnosticItemResponseBodyToHighbayStudioDesignDiagnosticItem(val)
+	v.Diagnostics = make([]*highbay.StudioDesignDiagnosticItem, len(body.Diagnostics))
+	for i, val := range body.Diagnostics {
+		if val == nil {
+			v.Diagnostics[i] = nil
+			continue
 		}
+		v.Diagnostics[i] = unmarshalStudioDesignDiagnosticItemResponseBodyToHighbayStudioDesignDiagnosticItem(val)
 	}
 
 	return v
@@ -20103,6 +20099,9 @@ func ValidateRefreshStoryResponseBody(body *RefreshStoryResponseBody) (err error
 	if body.Stories == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("stories", "body"))
 	}
+	if body.Diagnostics == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("diagnostics", "body"))
+	}
 	if body.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
@@ -20144,6 +20143,9 @@ func ValidateGetStoryRefreshResponseBody(body *GetStoryRefreshResponseBody) (err
 	}
 	if body.Stories == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("stories", "body"))
+	}
+	if body.Diagnostics == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("diagnostics", "body"))
 	}
 	if body.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))

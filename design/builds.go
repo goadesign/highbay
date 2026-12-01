@@ -244,7 +244,7 @@ var BuilderAssignment = Type("BuilderAssignment", func() {
 	})
 	Attribute("working_folder", String, "Absolute path of the folder to build in: the project's folder inside your working copy, on the build's branch. Run git and go there, never in the project folder.")
 	Attribute("gowork_off", Boolean, "True when no go.work lies in working_folder or in a folder between it and the working copy's root: run every go command there as GOWORK=off go …, so a go.work of the project folder around your copy does not take it over.")
-	Attribute("service_key", String, "Service key under services/<service_key>/ owned by this slice assignment in a 4-layer System Studio build; modify only non-generated files under services/<service_key>/ outside design/.", func() {
+	Attribute("service_key", String, "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.", func() {
 		MinLength(1)
 	})
 	Attribute("slice_branch", String, "Slice Git branch (highbay/build-<n>-<service_key>) checked out in working_folder when building a service slice.", func() {

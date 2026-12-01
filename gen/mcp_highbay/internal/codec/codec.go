@@ -3915,7 +3915,7 @@ type GetBuilderAssignmentResultTransport struct {
 	// go.work of the project folder around your copy does not take it over.
 	GoworkOff *bool `json:"gowork_off"`
 	// Service key under services/<service_key>/ owned by this slice assignment in
-	// a 4-layer System Studio build; modify only non-generated files under
+	// a System Studio build; modify only non-generated files under
 	// services/<service_key>/ outside design/.
 	ServiceKey *string `json:"service_key,omitempty"`
 	// Slice Git branch (highbay/build-<n>-<service_key>) checked out in
@@ -5361,9 +5361,9 @@ type GetStoryRefreshResultTransport struct {
 	// failed).
 	Stories []*GetStoryRefreshResultStorySummaryItemTransport `json:"stories"`
 	// Structured system design evaluation diagnostics (missing service docs,
-	// unresolved Story keys, missing C4 relationships, or compile errors) when
-	// reported; omitted when none exist.
-	Diagnostics []*GetStoryRefreshResultStudioDesignDiagnosticItemTransport `json:"diagnostics,omitempty"`
+	// unresolved Story keys, missing C4 relationships, or compile errors); empty
+	// when none exist.
+	Diagnostics []*GetStoryRefreshResultStudioDesignDiagnosticItemTransport `json:"diagnostics"`
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string `json:"diagnostic,omitempty"`
 	// Summary of the current Story refresh state and next action. After a dropped
@@ -5382,6 +5382,9 @@ func ValidateGetStoryRefreshResultTransport(value *GetStoryRefreshResultTranspor
 	}
 	if value.Stories == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("stories", "body"))
+	}
+	if value.Diagnostics == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("diagnostics", "body"))
 	}
 	if value.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
@@ -6998,12 +7001,12 @@ type GetStudioSnapshotResultTransport struct {
 	// True when repository_head has a passed verification report; false shows
 	// Design read from repository · Not yet checked.
 	HeadVerified *bool `json:"head_verified"`
-	// Latest 4-layer evaluation state.
+	// Latest system design evaluation state.
 	RefreshState *string `json:"refresh_state"`
 	// True when the latest draft evaluation failed and the canvas retains the last
 	// valid twin.
 	Stale *bool `json:"stale"`
-	// Structured 4-layer evaluation diagnostics.
+	// Structured system design evaluation diagnostics.
 	Diagnostics []*GetStudioSnapshotResultStudioDesignDiagnosticItemTransport `json:"diagnostics"`
 	// Generated goa.design/model JSON string consumed directly by ModelViewer.
 	ModelJSON *string `json:"model_json"`
@@ -8495,7 +8498,7 @@ type ListBuilderAssignmentsResultBuilderAssignmentTransport struct {
 	// go.work of the project folder around your copy does not take it over.
 	GoworkOff *bool `json:"gowork_off"`
 	// Service key under services/<service_key>/ owned by this slice assignment in
-	// a 4-layer System Studio build; modify only non-generated files under
+	// a System Studio build; modify only non-generated files under
 	// services/<service_key>/ outside design/.
 	ServiceKey *string `json:"service_key,omitempty"`
 	// Slice Git branch (highbay/build-<n>-<service_key>) checked out in
@@ -10311,21 +10314,21 @@ type ProposeChangePayloadCP1AnalysisTransport struct {
 	// capabilities, devices, or integrations). Never describe file paths,
 	// candidate runner flags, or removal of Highbay's worked example.
 	Summary *string `json:"summary"`
-	// Open questions only the requester can answer: which capabilities, devices,
-	// channels, or external systems exist in their environment and are in scope,
-	// alongside product, domain, or policy choices that change user-visible
-	// behavior. Never silently assume unstated capabilities or external features;
-	// surface them here (including an option to omit an unconfirmed capability
-	// when optional) instead of baking them in as defaults. Never ask whether to
-	// replace Highbay's worked example or ask about internal Go/Goa plumbing. Do
-	// not ask about details the request already settles. Send an empty list when
-	// nothing is open.
+	// In a project without a system design, open questions only the requester can
+	// answer: which capabilities, devices, channels, or external systems exist in
+	// their environment and are in scope, alongside product, domain, or policy
+	// choices that change user-visible behavior (including an option to omit an
+	// unconfirmed capability when optional). In a system design, pin open choices
+	// as Decisions in design/stories/ and send an empty list ([]). Never ask
+	// whether to replace Highbay's worked example or ask about internal Go/Goa
+	// plumbing. Do not ask about details the request already settles. Send an
+	// empty list when nothing is open.
 	Ambiguities []*ProposeChangePayloadCP1AnalysisAmbiguityTransport `json:"ambiguities"`
 	// Concrete acceptance examples in plain domain terms, never placeholder text,
 	// unstated capabilities, or leftovers of Highbay's worked example; each
-	// becomes a check the change must pass. For 4-layer System Studio proposals
-	// whose concrete examples live on evaluated Story Flows, pass an empty list
-	// ([]). Non-Studio proposals require at least one example.
+	// becomes a check the change must pass. For System Studio proposals whose
+	// concrete examples live on evaluated Story Flows, pass an empty list ([]).
+	// Non-Studio proposals require at least one example.
 	Examples []*ProposeChangePayloadCP1AnalysisExampleTransport `json:"examples"`
 	// Existing user-facing behaviors of an established product that this change
 	// must keep, each stated in plain domain terms; send an empty list ([]) on a
@@ -11539,9 +11542,9 @@ type RefreshStoryResultTransport struct {
 	// failed).
 	Stories []*RefreshStoryResultStorySummaryItemTransport `json:"stories"`
 	// Structured system design evaluation diagnostics (missing service docs,
-	// unresolved Story keys, missing C4 relationships, or compile errors) when
-	// reported; omitted when none exist.
-	Diagnostics []*RefreshStoryResultStudioDesignDiagnosticItemTransport `json:"diagnostics,omitempty"`
+	// unresolved Story keys, missing C4 relationships, or compile errors); empty
+	// when none exist.
+	Diagnostics []*RefreshStoryResultStudioDesignDiagnosticItemTransport `json:"diagnostics"`
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string `json:"diagnostic,omitempty"`
 	// Summary of the current Story refresh state and next action. After a dropped
@@ -11560,6 +11563,9 @@ func ValidateRefreshStoryResultTransport(value *RefreshStoryResultTransport) (er
 	}
 	if value.Stories == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("stories", "body"))
+	}
+	if value.Diagnostics == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("diagnostics", "body"))
 	}
 	if value.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
@@ -13367,20 +13373,20 @@ type ReviseChangePayloadCP1RevisionAnalysisTransport struct {
 	// devices, or integrations), without file paths, candidate runner flags, or
 	// references to Highbay's worked example.
 	Summary *string `json:"summary"`
-	// Open questions only the requester can answer: which capabilities, devices,
-	// channels, or external systems exist in their environment and are in scope,
-	// alongside product, domain, or policy choices that change user-visible
-	// behavior. Never silently assume unstated capabilities or external features,
-	// and never ask about Highbay's worked example or internal Go/Goa plumbing.
-	// Keep the current card's questions that still apply, each with its text
-	// unchanged, so the user's answers carry over; add a question only for a
-	// choice the request and design leave open. Send an empty list when nothing is
-	// open.
+	// In a project without a system design, open questions only the requester can
+	// answer: which capabilities, devices, channels, or external systems exist in
+	// their environment and are in scope, alongside product, domain, or policy
+	// choices that change user-visible behavior. Keep the current card's questions
+	// that still apply, each with its text unchanged, so the user's answers carry
+	// over; add a question only for a choice the request and design leave open. In
+	// a system design, pin open choices as Decisions in design/stories/ and send
+	// an empty list ([]). Never ask about Highbay's worked example or internal
+	// Go/Goa plumbing. Send an empty list when nothing is open.
 	Ambiguities []*ReviseChangePayloadCP1AnalysisAmbiguityTransport `json:"ambiguities"`
 	// Concrete acceptance examples in plain domain terms. Give prior_id for each
-	// current example you keep or edit; omit it for new ones. For 4-layer System
-	// Studio revisions whose concrete examples live on evaluated Story Flows, pass
-	// an empty list ([]) (accounting for any retired prior card examples in
+	// current example you keep or edit; omit it for new ones. For System Studio
+	// revisions whose concrete examples live on evaluated Story Flows, pass an
+	// empty list ([]) (accounting for any retired prior card examples in
 	// removed_example_ids). Non-Studio revisions require at least one example.
 	Examples []*ReviseChangePayloadCP1RevisionAnalysisExampleTransport `json:"examples"`
 	// IDs of the current card's examples this revision drops. Every current
@@ -15205,7 +15211,7 @@ type WaitForBuilderAssignmentResultBuilderAssignmentTransport struct {
 	// go.work of the project folder around your copy does not take it over.
 	GoworkOff *bool `json:"gowork_off"`
 	// Service key under services/<service_key>/ owned by this slice assignment in
-	// a 4-layer System Studio build; modify only non-generated files under
+	// a System Studio build; modify only non-generated files under
 	// services/<service_key>/ outside design/.
 	ServiceKey *string `json:"service_key,omitempty"`
 	// Slice Git branch (highbay/build-<n>-<service_key>) checked out in
@@ -21113,15 +21119,13 @@ func EncodeGetStoryRefreshResult(in *highbay.StoryRefreshResult) ([]byte, error)
 			}
 			body.Stories[i] = encodeStorySummaryItemToGetStoryRefreshResultStorySummaryItemTransport(val)
 		}
-		if in.Diagnostics != nil {
-			body.Diagnostics = make([]*GetStoryRefreshResultStudioDesignDiagnosticItemTransport, len(in.Diagnostics))
-			for i, val := range in.Diagnostics {
-				if val == nil {
-					body.Diagnostics[i] = nil
-					continue
-				}
-				body.Diagnostics[i] = encodeStudioDesignDiagnosticItemToGetStoryRefreshResultStudioDesignDiagnosticItemTransport(val)
+		body.Diagnostics = make([]*GetStoryRefreshResultStudioDesignDiagnosticItemTransport, len(in.Diagnostics))
+		for i, val := range in.Diagnostics {
+			if val == nil {
+				body.Diagnostics[i] = nil
+				continue
 			}
+			body.Diagnostics[i] = encodeStudioDesignDiagnosticItemToGetStoryRefreshResultStudioDesignDiagnosticItemTransport(val)
 		}
 	}
 	if err := ValidateGetStoryRefreshResultTransport(body); err != nil {
@@ -22027,15 +22031,13 @@ func EncodeRefreshStoryResult(in *highbay.StoryRefreshResult) ([]byte, error) {
 			}
 			body.Stories[i] = encodeStorySummaryItemToRefreshStoryResultStorySummaryItemTransport(val)
 		}
-		if in.Diagnostics != nil {
-			body.Diagnostics = make([]*RefreshStoryResultStudioDesignDiagnosticItemTransport, len(in.Diagnostics))
-			for i, val := range in.Diagnostics {
-				if val == nil {
-					body.Diagnostics[i] = nil
-					continue
-				}
-				body.Diagnostics[i] = encodeStudioDesignDiagnosticItemToRefreshStoryResultStudioDesignDiagnosticItemTransport(val)
+		body.Diagnostics = make([]*RefreshStoryResultStudioDesignDiagnosticItemTransport, len(in.Diagnostics))
+		for i, val := range in.Diagnostics {
+			if val == nil {
+				body.Diagnostics[i] = nil
+				continue
 			}
+			body.Diagnostics[i] = encodeStudioDesignDiagnosticItemToRefreshStoryResultStudioDesignDiagnosticItemTransport(val)
 		}
 	}
 	if err := ValidateRefreshStoryResultTransport(body); err != nil {

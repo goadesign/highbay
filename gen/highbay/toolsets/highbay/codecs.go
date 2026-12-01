@@ -6279,7 +6279,7 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("service_key")},
 		JSONType:    "string",
-		Description: "Service key under services/<service_key>/ owned by this slice assignment in a 4-layer System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
+		Description: "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("slice_branch")},
@@ -7661,7 +7661,7 @@ var getStoryRefreshPayloadFields = []tools.FieldMetadata{
 var getStoryRefreshResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "Current Story refresh operation of the project's owner for the guide's draft: the user, the guide and the builder all act for the owner, so they read the same one. state is none when no refresh has run yet in this server process for the guide's draft; running while evaluation is in progress; succeeded with the evaluated stories, optional eval_outcome, and any structured diagnostics; or failed with a safe diagnostic.",
+		Description: "Current Story refresh operation of the project's owner for the guide's draft: the user, the guide and the builder all act for the owner, so they read the same one. state is none when no refresh has run yet in this server process for the guide's draft; running while evaluation is in progress; succeeded with the evaluated stories, optional eval_outcome, and structured diagnostics; or failed with a safe diagnostic.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("draft_folder")},
@@ -7871,12 +7871,12 @@ var getStoryRefreshResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics")},
 		JSONType:    "array",
-		Description: "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors) when reported; omitted when none exist.",
+		Description: "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors) when reported; omitted when none exist.",
+		Description: "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("code")},
@@ -7937,7 +7937,7 @@ var getStudioSnapshotPayloadFields = []tools.FieldMetadata{
 var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "Complete 4-layer System Studio snapshot for repository HEAD, an active Change Card revision, or a waiting proposed revision.",
+		Description: "Complete System Studio snapshot for repository HEAD, an active Change Card revision, or a waiting proposed revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("subject_kind")},
@@ -7967,7 +7967,7 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("refresh_state")},
 		JSONType:    "string",
-		Description: "Latest 4-layer evaluation state.",
+		Description: "Latest system design evaluation state.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stale")},
@@ -7977,12 +7977,12 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics")},
 		JSONType:    "array",
-		Description: "Structured 4-layer evaluation diagnostics.",
+		Description: "Structured system design evaluation diagnostics.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Structured 4-layer evaluation diagnostics.",
+		Description: "Structured system design evaluation diagnostics.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("code")},
@@ -10539,7 +10539,7 @@ var listBuilderAssignmentsResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("service_key")},
 		JSONType:    "string",
-		Description: "Service key under services/<service_key>/ owned by this slice assignment in a 4-layer System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
+		Description: "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("slice_branch")},
@@ -11830,12 +11830,12 @@ var proposeChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities")},
 		JSONType:    "array",
-		Description: "Open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Never silently assume unstated capabilities or external features; surface them here (including an option to omit an unconfirmed capability when optional) instead of baking them in as defaults. Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.",
+		Description: "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior (including an option to omit an unconfirmed capability when optional). In a system design, pin open choices as Decisions in design/stories/ and send an empty list ([]). Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Never silently assume unstated capabilities or external features; surface them here (including an option to omit an unconfirmed capability when optional) instead of baking them in as defaults. Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.",
+		Description: "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior (including an option to omit an unconfirmed capability when optional). In a system design, pin open choices as Decisions in design/stories/ and send an empty list ([]). Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("question")},
@@ -11865,12 +11865,12 @@ var proposeChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples")},
 		JSONType:    "array",
-		Description: "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass. For 4-layer System Studio proposals whose concrete examples live on evaluated Story Flows, pass an empty list ([]). Non-Studio proposals require at least one example.",
+		Description: "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass. For System Studio proposals whose concrete examples live on evaluated Story Flows, pass an empty list ([]). Non-Studio proposals require at least one example.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass. For 4-layer System Studio proposals whose concrete examples live on evaluated Story Flows, pass an empty list ([]). Non-Studio proposals require at least one example.",
+		Description: "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass. For System Studio proposals whose concrete examples live on evaluated Story Flows, pass an empty list ([]). Non-Studio proposals require at least one example.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("scenario")},
@@ -12953,7 +12953,7 @@ var refreshStoryPayloadFields = []tools.FieldMetadata{
 var refreshStoryResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "Current Story refresh operation of the project's owner for the guide's draft: the user, the guide and the builder all act for the owner, so they read the same one. state is none when no refresh has run yet in this server process for the guide's draft; running while evaluation is in progress; succeeded with the evaluated stories, optional eval_outcome, and any structured diagnostics; or failed with a safe diagnostic.",
+		Description: "Current Story refresh operation of the project's owner for the guide's draft: the user, the guide and the builder all act for the owner, so they read the same one. state is none when no refresh has run yet in this server process for the guide's draft; running while evaluation is in progress; succeeded with the evaluated stories, optional eval_outcome, and structured diagnostics; or failed with a safe diagnostic.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("draft_folder")},
@@ -13163,12 +13163,12 @@ var refreshStoryResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics")},
 		JSONType:    "array",
-		Description: "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors) when reported; omitted when none exist.",
+		Description: "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors) when reported; omitted when none exist.",
+		Description: "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("code")},
@@ -15426,12 +15426,12 @@ var reviseChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities")},
 		JSONType:    "array",
-		Description: "Open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Never silently assume unstated capabilities or external features, and never ask about Highbay's worked example or internal Go/Goa plumbing. Keep the current card's questions that still apply, each with its text unchanged, so the user's answers carry over; add a question only for a choice the request and design leave open. Send an empty list when nothing is open.",
+		Description: "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Keep the current card's questions that still apply, each with its text unchanged, so the user's answers carry over; add a question only for a choice the request and design leave open. In a system design, pin open choices as Decisions in design/stories/ and send an empty list ([]). Never ask about Highbay's worked example or internal Go/Goa plumbing. Send an empty list when nothing is open.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Never silently assume unstated capabilities or external features, and never ask about Highbay's worked example or internal Go/Goa plumbing. Keep the current card's questions that still apply, each with its text unchanged, so the user's answers carry over; add a question only for a choice the request and design leave open. Send an empty list when nothing is open.",
+		Description: "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Keep the current card's questions that still apply, each with its text unchanged, so the user's answers carry over; add a question only for a choice the request and design leave open. In a system design, pin open choices as Decisions in design/stories/ and send an empty list ([]). Never ask about Highbay's worked example or internal Go/Goa plumbing. Send an empty list when nothing is open.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("question")},
@@ -15461,12 +15461,12 @@ var reviseChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples")},
 		JSONType:    "array",
-		Description: "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For 4-layer System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example.",
+		Description: "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For 4-layer System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example.",
+		Description: "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("prior_id")},
@@ -17381,7 +17381,7 @@ var waitForBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("service_key")},
 		JSONType:    "string",
-		Description: "Service key under services/<service_key>/ owned by this slice assignment in a 4-layer System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
+		Description: "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("slice_branch")},
@@ -23125,15 +23125,13 @@ func MarshalGetStoryRefreshResult(v *GetStoryRefreshResult) ([]byte, error) {
 		}
 		out.Stories[i] = encodeStorySummaryItemToStorySummaryItemTransport(val)
 	}
-	if in.Diagnostics != nil {
-		out.Diagnostics = make([]*toolhttp.StudioDesignDiagnosticItemTransport, len(in.Diagnostics))
-		for i, val := range in.Diagnostics {
-			if val == nil {
-				out.Diagnostics[i] = nil
-				continue
-			}
-			out.Diagnostics[i] = encodeStudioDesignDiagnosticItemToStudioDesignDiagnosticItemTransport(val)
+	out.Diagnostics = make([]*toolhttp.StudioDesignDiagnosticItemTransport, len(in.Diagnostics))
+	for i, val := range in.Diagnostics {
+		if val == nil {
+			out.Diagnostics[i] = nil
+			continue
 		}
+		out.Diagnostics[i] = encodeStudioDesignDiagnosticItemToStudioDesignDiagnosticItemTransport(val)
 	}
 	return json.Marshal(out)
 }
@@ -23175,15 +23173,13 @@ func UnmarshalGetStoryRefreshResult(data []byte) (*GetStoryRefreshResult, error)
 		}
 		out.Stories[i] = decodeStorySummaryItemTransportToStorySummaryItem(val)
 	}
-	if in.Diagnostics != nil {
-		out.Diagnostics = make([]*StudioDesignDiagnosticItem, len(in.Diagnostics))
-		for i, val := range in.Diagnostics {
-			if val == nil {
-				out.Diagnostics[i] = nil
-				continue
-			}
-			out.Diagnostics[i] = decodeStudioDesignDiagnosticItemTransportToStudioDesignDiagnosticItem(val)
+	out.Diagnostics = make([]*StudioDesignDiagnosticItem, len(in.Diagnostics))
+	for i, val := range in.Diagnostics {
+		if val == nil {
+			out.Diagnostics[i] = nil
+			continue
 		}
+		out.Diagnostics[i] = decodeStudioDesignDiagnosticItemTransportToStudioDesignDiagnosticItem(val)
 	}
 	return out, nil
 }
@@ -25055,15 +25051,13 @@ func MarshalRefreshStoryResult(v *RefreshStoryResult) ([]byte, error) {
 		}
 		out.Stories[i] = encodeStorySummaryItemToStorySummaryItemTransport(val)
 	}
-	if in.Diagnostics != nil {
-		out.Diagnostics = make([]*toolhttp.StudioDesignDiagnosticItemTransport, len(in.Diagnostics))
-		for i, val := range in.Diagnostics {
-			if val == nil {
-				out.Diagnostics[i] = nil
-				continue
-			}
-			out.Diagnostics[i] = encodeStudioDesignDiagnosticItemToStudioDesignDiagnosticItemTransport(val)
+	out.Diagnostics = make([]*toolhttp.StudioDesignDiagnosticItemTransport, len(in.Diagnostics))
+	for i, val := range in.Diagnostics {
+		if val == nil {
+			out.Diagnostics[i] = nil
+			continue
 		}
+		out.Diagnostics[i] = encodeStudioDesignDiagnosticItemToStudioDesignDiagnosticItemTransport(val)
 	}
 	return json.Marshal(out)
 }
@@ -25105,15 +25099,13 @@ func UnmarshalRefreshStoryResult(data []byte) (*RefreshStoryResult, error) {
 		}
 		out.Stories[i] = decodeStorySummaryItemTransportToStorySummaryItem(val)
 	}
-	if in.Diagnostics != nil {
-		out.Diagnostics = make([]*StudioDesignDiagnosticItem, len(in.Diagnostics))
-		for i, val := range in.Diagnostics {
-			if val == nil {
-				out.Diagnostics[i] = nil
-				continue
-			}
-			out.Diagnostics[i] = decodeStudioDesignDiagnosticItemTransportToStudioDesignDiagnosticItem(val)
+	out.Diagnostics = make([]*StudioDesignDiagnosticItem, len(in.Diagnostics))
+	for i, val := range in.Diagnostics {
+		if val == nil {
+			out.Diagnostics[i] = nil
+			continue
 		}
+		out.Diagnostics[i] = decodeStudioDesignDiagnosticItemTransportToStudioDesignDiagnosticItem(val)
 	}
 	return out, nil
 }
@@ -27305,14 +27297,14 @@ func validateProposeChangePayloadCP1AnalysisTransportJSONValue(path string, valu
 		case "ambiguities":
 			if err := validateProposeChangePayloadCP1AnalysisTransportAmbiguitiesJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Never silently assume unstated capabilities or external features; surface them here (including an option to omit an unconfirmed capability when optional) instead of baking them in as defaults. Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.",
+				typed[key], "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior (including an option to omit an unconfirmed capability when optional). In a system design, pin open choices as Decisions in design/stories/ and send an empty list ([]). Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.",
 			); err != nil {
 				return err
 			}
 		case "examples":
 			if err := validateProposeChangePayloadCP1AnalysisTransportExamplesJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass. For 4-layer System Studio proposals whose concrete examples live on evaluated Story Flows, pass an empty list ([]). Non-Studio proposals require at least one example.",
+				typed[key], "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass. For System Studio proposals whose concrete examples live on evaluated Story Flows, pass an empty list ([]). Non-Studio proposals require at least one example.",
 			); err != nil {
 				return err
 			}
@@ -29026,14 +29018,14 @@ func validateReviseChangePayloadCP1RevisionAnalysisTransportJSONValue(path strin
 		case "ambiguities":
 			if err := validateProposeChangePayloadCP1AnalysisTransportAmbiguitiesJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Never silently assume unstated capabilities or external features, and never ask about Highbay's worked example or internal Go/Goa plumbing. Keep the current card's questions that still apply, each with its text unchanged, so the user's answers carry over; add a question only for a choice the request and design leave open. Send an empty list when nothing is open.",
+				typed[key], "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Keep the current card's questions that still apply, each with its text unchanged, so the user's answers carry over; add a question only for a choice the request and design leave open. In a system design, pin open choices as Decisions in design/stories/ and send an empty list ([]). Never ask about Highbay's worked example or internal Go/Goa plumbing. Send an empty list when nothing is open.",
 			); err != nil {
 				return err
 			}
 		case "examples":
 			if err := validateReviseChangePayloadCP1RevisionAnalysisTransportExamplesJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For 4-layer System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example.",
+				typed[key], "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example.",
 			); err != nil {
 				return err
 			}
@@ -32455,7 +32447,7 @@ func validateRefreshStoryResultJSONValue(path string, value any, description str
 		case "diagnostics":
 			if err := validateRefreshStoryResultRootDiagnosticsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors) when reported; omitted when none exist.",
+				typed[key], "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.",
 			); err != nil {
 				return err
 			}
@@ -34480,7 +34472,7 @@ func validateListBuilderAssignmentsResultBuilderAssignmentTransportJSONValue(pat
 		case "service_key":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Service key under services/<service_key>/ owned by this slice assignment in a 4-layer System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
+				typed[key], "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
 			); err != nil {
 				return err
 			}
@@ -35713,7 +35705,7 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 		case "diagnostics":
 			if err := validateRefreshStoryResultRootDiagnosticsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Structured 4-layer evaluation diagnostics.",
+				typed[key], "Structured system design evaluation diagnostics.",
 			); err != nil {
 				return err
 			}
@@ -35769,7 +35761,7 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 		case "refresh_state":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Latest 4-layer evaluation state.",
+				typed[key], "Latest system design evaluation state.",
 			); err != nil {
 				return err
 			}

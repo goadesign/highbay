@@ -672,15 +672,8 @@ func (c *ControlPlane) maybeReopenStudioSlicesForRepair(
 		if slotBusy[ws.Slot] {
 			continue
 		}
-		for i := range saved.Slices {
-			if saved.Slices[i].State == "queued" {
-				saved.Slices[i].State = "active"
-				saved.Slices[i].WorkerSlot = ws.Slot
-				saved.Slices[i].WorkerHandle = ws.Handle
-				saved.Slices[i].RepairNoticeKind = noticeKind
-				slotBusy[ws.Slot] = true
-				break
-			}
+		if claimed, _ := claimQueuedSliceForSlot(&saved, ws.Slot, ws.Handle, noticeKind); claimed != "" {
+			slotBusy[ws.Slot] = true
 		}
 	}
 	saved.AssembledCommit = ""

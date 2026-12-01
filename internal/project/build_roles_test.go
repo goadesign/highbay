@@ -291,15 +291,15 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 		required []string
 	}{
 		{"guide", []string{
-			"Set an ambiguity's draft_option to the option your draft already implements whenever another option would change the design, Story, examples or preserved behaviors",
+			"In a project without a system design, set an ambiguity's draft_option to the option your draft already implements whenever another option would change the design, Story, examples or preserved behaviors",
 			"get_change lists them in pending_answers: revise the change so the draft implements each one, repeating that question's text exactly, including their exact answer in its options and setting its draft_option to it",
 			"keep accepting each answer get_change lists in draft_answers on the question you keep",
 			"put what the decision controls and its tradeoffs in its explanation",
 			"ask one short, plain question and wait; never ask for a Go module path, folder name or requirements checklist",
 			"call init_project with dir \".\" and no module path unless the user gave one",
 			"Before that call, tell the user in one sentence that creating the project downloads Go modules and can take a few minutes the first time, and that the Highbay page shows its progress.",
-			"instead of interviewing them in chat: put open product questions",
-			"into the analysis's ambiguities with concrete options, which the user answers on the views page",
+			"instead of interviewing them in chat: in a system design, pin every open product, capability, environment, or boundary choice as a Decision in design/stories/",
+			"in a project without a system design, put open product or capability questions into analysis.ambiguities with concrete options, which the user answers on the views page",
 			"Never invent or assume capabilities, devices, sensors, client apps, channels or external API features the user did not state and the project does not already declare",
 			"never treat unstated capabilities as product defaults",
 			"Keep prompt grounded in what the user asked for and the answers they chose, without adding unconfirmed assumptions",
@@ -314,7 +314,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"pass an empty analysis.ambiguities list ([]) on propose_change and revise_change",
 		}},
 		{"skeptic", []string{
-			"You are the independent read-only Skeptic reviewing evaluated 4-layer System Studio revisions",
+			"You are the independent read-only Skeptic reviewing evaluated System Studio revisions",
 			"Never edit, create, or delete any file, never touch .highbay-draft, and never run git mutations.",
 			"get_studio_snapshot",
 			"submit_design_review",

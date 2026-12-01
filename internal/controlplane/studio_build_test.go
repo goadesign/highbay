@@ -10,8 +10,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"io"
 	"maps"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -152,13 +156,25 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	assert.NotEmpty(t, needsChangesAssign.Findings)
 
 	// 2. Valid uncommitted edit in services/alpha/handler.go passes working-tree check
-	// without sealing SliceCommit yet.
+	// without sealing SliceCommit yet, and clears the stale needs_changes findings.
 	alphaHandler := filepath.Join(assign1.WorkingFolder, "services", "alpha", "handler.go")
 	require.NoError(t, os.WriteFile(alphaHandler, []byte("package alpha\n\nconst Ready = true\n"), 0o600))
 	wtCheck, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
 	assert.True(t, wtCheck.Passed)
 	assert.Contains(t, wtCheck.Message, "uncommitted files were present when check_project started")
+
+	afterWTBuild, err := cp.GetBuild(userCtx, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	afterWTStarted, ok := afterWTBuild.Build.AsStarted()
+	require.True(t, ok)
+	assert.Equal(t, "active", afterWTStarted.Slices[0].State, "passing uncommitted check must clear needs_changes")
+	assert.Equal(t, 0, afterWTStarted.Slices[0].FindingCount)
+	require.NotNil(t, afterWTStarted.Slices[0].LastCheckPassed)
+	assert.True(t, *afterWTStarted.Slices[0].LastCheckPassed)
+	afterWTAssign, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	assert.Empty(t, afterWTAssign.Findings)
 
 	// Verify slice target scoping passed ./services/alpha/... (never ./services/beta/...).
 	lastArgs := daemon.lastTestArgs()
@@ -193,7 +209,7 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Dir(buildLockPath), 0o700))
 	require.NoError(t, os.WriteFile(buildLockPath, []byte("locked\n"), 0o600))
 	_, asmFailErr := cp.CheckProject(builderCtx)
-	require.ErrorContains(t, asmFailErr, "assemble Studio candidate after slice beta passed")
+	require.ErrorContains(t, asmFailErr, "assemble Studio candidate after slice beta passed (call check_project again)")
 	afterAsmFail, err := cp.GetBuild(userCtx, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
 	asmFailStarted, ok := afterAsmFail.Build.AsStarted()
@@ -216,6 +232,46 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	assert.Equal(t, assembled, strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testwriter.BuilderRole.Branch(1))))
 	assert.Contains(t, productionBuildGit(t, repo, "show", assembled+":services/alpha/handler.go"), "const Ready = true")
 	assert.Contains(t, productionBuildGit(t, repo, "show", assembled+":services/beta/handler.go"), "const Ready = true")
+
+	// 5. Once every slice assigned to slot 0 is checked, both check_project and
+	// update_dependencies return HTTP 409 conflict through the generated transport.
+	srv := httptest.NewServer(NewHTTPHandler(cp, fixtureCredentials(map[string]Principal{
+		"builder-tok": {ID: studioOwner, CallerID: "builder", Kind: CallerBuilder},
+	})))
+	defer srv.Close()
+	for _, endpoint := range []string{"/workspace/check", "/workspace/dependencies"} {
+		req, reqErr := http.NewRequestWithContext(t.Context(), http.MethodPost, srv.URL+endpoint, nil)
+		require.NoError(t, reqErr)
+		req.Header.Set("Authorization", "Bearer builder-tok")
+		resp, doErr := http.DefaultClient.Do(req)
+		require.NoError(t, doErr)
+		body, readErr := io.ReadAll(resp.Body)
+		require.NoError(t, errors.Join(readErr, resp.Body.Close()))
+		assert.Equal(t, http.StatusConflict, resp.StatusCode, "%s body: %s", endpoint, string(body))
+		assert.Contains(t, string(body), `"name":"conflict"`)
+	}
+
+	// 6. After DropBuild, late slice-check state helpers see activeBuildFound == false
+	// and never mutate the dropped build.json record on disk.
+	cp.mu.RLock()
+	beforeDrop, hasBeforeDrop, loadErr := cp.cards.loadOpenBuild()
+	cp.mu.RUnlock()
+	require.NoError(t, loadErr)
+	require.True(t, hasBeforeDrop)
+	_, err = cp.DropBuild(userCtx, &genhighbay.DropBuildPayload{
+		ChangeID:  card.ChangeID,
+		StartedAt: startRes.Build.StartedAt,
+	})
+	require.NoError(t, err)
+	require.NoError(t, cp.saveFailedSliceCheck(beforeDrop.AttemptID, 0, "beta", 1, "late failure after drop"))
+	require.NoError(t, cp.recordUnsealedPassingSliceCheck(beforeDrop.AttemptID, 0, "beta"))
+	cp.mu.RLock()
+	afterDrop, hasAfterDrop, loadErr := cp.cards.loadOpenBuild()
+	cp.mu.RUnlock()
+	require.NoError(t, loadErr)
+	require.True(t, hasAfterDrop)
+	assert.Equal(t, "checked", afterDrop.Slices[1].State)
+	assert.Equal(t, assembled, afterDrop.AssembledCommit)
 }
 
 // TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery verifies:

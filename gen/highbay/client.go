@@ -479,9 +479,9 @@ func (c *Client) InitProject(ctx context.Context, p *InitProjectPayload) (res *I
 //   - "assignment_unread" (type *goa.ServiceError): A build started after your last read of your assignment: stop your current work, then call get_builder_assignment for its change.
 //   - "copy_off_branch" (type *CopyOffBranch): Your working copy is not on the build's branch: the message states its branch, the build's branch and what is uncommitted, and the goal. Put your work there with git, commit it, and call again.
 //   - "working_folder_missing" (type *goa.ServiceError): Your working folder is missing; ask the user to build this change again on the views page.
-//   - "conflict" (type *goa.ServiceError): The open build is for a revision that is no longer the change's revision in force, or is a System Studio slice build whose contracts were already generated onto highbay/base-<n>-g<k>.
+//   - "conflict" (type *goa.ServiceError): The open build is for a revision that is no longer the change's revision in force, or all Studio service slices assigned to this Builder slot are already verified.
 //   - "missing_modules" (type *goa.ServiceError): The builder's go.mod lacks a module the agreed design imports, requires an older version than the revision was made with, or has a differing replace directive. design/ was written and gen/ was not; the message names each required go get, go mod tidy or replacement correction in the working folder.
-//   - "unprocessable" (type *goa.ServiceError): The selected module of the working folder is absent, replaced, or invalid; correct its files and call again.
+//   - "unprocessable" (type *goa.ServiceError): The selected module of the working folder is absent, replaced, or invalid, or target eval was requested on a System Studio slice build; correct its files or target and call again.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) GenerateCode(ctx context.Context, p *GenerateCodePayload) (res *GenerateCodeResult, err error) {
@@ -1151,7 +1151,7 @@ func (c *Client) SaveDiagramLayout(ctx context.Context, p *SaveDiagramLayoutPayl
 // WriteBaselineLayout calls the "write_baseline_layout" endpoint of the
 // "highbay" service.
 // WriteBaselineLayout may return the following errors:
-//   - "dirty_worktree" (type *goa.ServiceError): Commit or stash tracked working-tree changes before writing diagram/layout.json.
+//   - "dirty_worktree" (type *goa.ServiceError): Commit or stash tracked working-tree changes, or finish or abort the Git operation already in progress, before writing diagram/layout.json.
 //   - "unprocessable" (type *goa.ServiceError): No unwritten baseline layout changes exist or diagram/layout.json cannot be written.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error

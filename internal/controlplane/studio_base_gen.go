@@ -145,22 +145,8 @@ func assignIdleBuilderSlotsToQueuedSlices(saved *buildFile) {
 		if busySlots[ws.Slot] {
 			continue
 		}
-		for i := range saved.Slices {
-			if saved.Slices[i].State == "queued" {
-				if saved.Slices[i].FindingCount > 0 && len(saved.Slices[i].Findings) > 0 {
-					saved.Slices[i].State = "needs_changes"
-				} else {
-					saved.Slices[i].State = "active"
-				}
-				saved.Slices[i].WorkerSlot = ws.Slot
-				saved.Slices[i].WorkerHandle = ws.Handle
-				if saved.Slices[i].PendingBaseGen == nil {
-					saved.Slices[i].BaseGeneration = saved.BaseGeneration
-				}
-				saved.Slices[i].Read = false
-				busySlots[ws.Slot] = true
-				break
-			}
+		if claimed, _ := claimQueuedSliceForSlot(saved, ws.Slot, ws.Handle, ""); claimed != "" {
+			busySlots[ws.Slot] = true
 		}
 	}
 }
@@ -606,12 +592,12 @@ func (c *ControlPlane) verifyBaseManifestInvariants(
 	evalAfter, err := c.evaluator.EvaluateSystem(ctx, agreedDesign, newManifests)
 	if err != nil {
 		return nil, genhighbay.MakeUnprocessable(fmt.Errorf(
-			"updated dependencies failed 4-layer design evaluation: %w", err,
+			"updated dependencies failed system design evaluation: %w", err,
 		))
 	}
 	if evalAfter.Outcome == designeval.OutcomeFailed {
 		return nil, genhighbay.MakeUnprocessable(errors.New(
-			"updated dependencies introduced 4-layer design compile errors",
+			"updated dependencies introduced system design compile errors",
 		))
 	}
 	if !maps.Equal(evalAfter.DesignDeps, saved.DesignDeps) {

@@ -664,6 +664,7 @@ func storyRefreshResultFromOp(op *storyRefreshOp, folder string) *genhighbay.Sto
 			State:       storyRefreshStateNone,
 			DraftFolder: folder,
 			Stories:     []*genhighbay.StorySummaryItem{},
+			Diagnostics: []*genhighbay.StudioDesignDiagnosticItem{},
 			Message:     "No Story refresh has run for this workspace yet; call refresh_story to evaluate the draft design.",
 		}
 	}
@@ -675,13 +676,14 @@ func storyRefreshResultFromOp(op *storyRefreshOp, folder string) *genhighbay.Sto
 		State:          op.state,
 		SnapshotDigest: &digest,
 		Stories:        []*genhighbay.StorySummaryItem{},
+		Diagnostics:    []*genhighbay.StudioDesignDiagnosticItem{},
 	}
 	if op.evalOutcome != "" {
 		outcome := op.evalOutcome
 		res.EvalOutcome = &outcome
 	}
 	if op.systemEval != nil && len(op.systemEval.Diagnostics) > 0 {
-		res.Diagnostics = cloneStudioDiagnostics(op.systemEval.Diagnostics)
+		res.Diagnostics = slices.Clone(op.systemEval.Diagnostics)
 	}
 	switch op.state {
 	case storyRefreshStateRunning:
@@ -741,38 +743,6 @@ func cloneNonEmptySlice[T any](s []T) []T {
 		return nil
 	}
 	return slices.Clone(s)
-}
-
-// cloneStudioDiagnostics deep-copies a slice of StudioDesignDiagnosticItem pointers.
-func cloneStudioDiagnostics(in []*genhighbay.StudioDesignDiagnosticItem) []*genhighbay.StudioDesignDiagnosticItem {
-	if len(in) == 0 {
-		return nil
-	}
-	out := make([]*genhighbay.StudioDesignDiagnosticItem, 0, len(in))
-	for _, item := range in {
-		if item == nil {
-			continue
-		}
-		cp := *item
-		if item.FlowKey != nil {
-			fk := *item.FlowKey
-			cp.FlowKey = &fk
-		}
-		if item.TargetKey != nil {
-			tk := *item.TargetKey
-			cp.TargetKey = &tk
-		}
-		if item.File != nil {
-			f := *item.File
-			cp.File = &f
-		}
-		if item.Line != nil {
-			ln := *item.Line
-			cp.Line = &ln
-		}
-		out = append(out, &cp)
-	}
-	return out
 }
 
 // cloneStorySummaries returns a deep copy of stories, normalizing empty slices to nil.

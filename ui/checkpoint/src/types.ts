@@ -480,7 +480,7 @@ export interface StoryQuestionItem {
 
 export interface StoryRefreshResult {
   diagnostic?: string;
-  diagnostics?: StudioDesignDiagnosticItem[];
+  diagnostics: StudioDesignDiagnosticItem[];
   draft_folder: string;
   eval_outcome?: "succeeded" | "succeeded_with_diagnostics" | "failed";
   message: string;
@@ -4158,6 +4158,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "required": [
       "state",
       "stories",
+      "diagnostics",
       "message",
       "draft_folder"
     ],

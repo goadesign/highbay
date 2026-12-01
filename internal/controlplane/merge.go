@@ -792,20 +792,12 @@ func checkMergeWorktree(ctx context.Context, repo string) error {
 // clean and no Git merge, rebase, cherry-pick, or revert is in progress before
 // writing diagram/layout.json, mapping both conflicts to dirty_worktree.
 func checkBaselineLayoutWorktree(ctx context.Context, repo string) error {
-	err := checkCleanGitWorktree(
+	return checkCleanGitWorktree(
 		ctx,
 		repo,
 		"Commit or stash these tracked changes before writing diagram/layout.json:\n",
 		genhighbay.MakeDirtyWorktree(errors.New("Finish or abort the Git operation already in progress before writing diagram/layout.json.")),
 	)
-	if err == nil {
-		return nil
-	}
-	var svcErr *goa.ServiceError
-	if errors.As(err, &svcErr) {
-		return err
-	}
-	return genhighbay.MakeUnprocessable(err)
 }
 
 // checkCleanGitWorktree checks tracked working-tree cleanliness and active Git

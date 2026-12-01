@@ -63,7 +63,7 @@ var StorySummaryItem = Type("StorySummaryItem", func() {
 
 // StoryRefreshResult reports the project owner's current Story refresh operation for the guide's draft.
 var StoryRefreshResult = Type("StoryRefreshResult", func() {
-	Description("Current Story refresh operation of the project's owner for the guide's draft: the user, the guide and the builder all act for the owner, so they read the same one. state is none when no refresh has run yet in this server process for the guide's draft; running while evaluation is in progress; succeeded with the evaluated stories, optional eval_outcome, and any structured diagnostics; or failed with a safe diagnostic.")
+	Description("Current Story refresh operation of the project's owner for the guide's draft: the user, the guide and the builder all act for the owner, so they read the same one. state is none when no refresh has run yet in this server process for the guide's draft; running while evaluation is in progress; succeeded with the evaluated stories, optional eval_outcome, and structured diagnostics; or failed with a safe diagnostic.")
 	Attribute("draft_folder", String, "Absolute path intended for the guide's draft, .highbay-draft in the project folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and docs/design/ refresh_story reads. When state is none, this path does not mean the folder exists; refresh_story makes it when needed.")
 	Attribute("op_id", String, "Identifier of the owner's current Story refresh operation for the guide's draft; present when state is running, succeeded, or failed. Pass it as story_refresh_op_id to propose_change or revise_change once state is succeeded to adopt the evaluated Story into a Change Card.")
 	Attribute("state", String, "Current operation state: none, running, succeeded, or failed.", func() {
@@ -74,10 +74,10 @@ var StoryRefreshResult = Type("StoryRefreshResult", func() {
 	})
 	Attribute("snapshot_digest", String, "Canonical SHA-256 digest of the draft snapshot read when this refresh started; present when state is running, succeeded, or failed.")
 	Attribute("stories", ArrayOf(StorySummaryItem), "Evaluated domain Stories in declaration order when state is succeeded (empty when the design declares no Stories or when state is none, running, or failed).")
-	Attribute("diagnostics", ArrayOf(StudioDesignDiagnosticItem), "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors) when reported; omitted when none exist.")
+	Attribute("diagnostics", ArrayOf(StudioDesignDiagnosticItem), "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.")
 	Attribute("diagnostic", String, "Safe failure or timeout diagnostic when state is failed; omitted otherwise.")
 	Attribute("message", String, "Summary of the current Story refresh state and next action. After a dropped build remakes the draft and until a revision is saved from it, begins by naming the dropped change and saying that edits made before then are gone.")
-	Required("state", "stories", "message", "draft_folder")
+	Required("state", "stories", "diagnostics", "message", "draft_folder")
 })
 
 // DraftCorrection is one file to correct before update_draft can bring a
@@ -109,7 +109,7 @@ func storyRefreshMethods() {
 		Result(StoryRefreshResult)
 		Error("unprocessable", ErrorResult, "The project folder holds no go.mod (run init_project or create go.mod), an authored Go design file under design/, services/*/design/, or diagram/ cannot be parsed or imports a project package outside those design directories (the message names the file and line), a docs/design/ or diagram/layout.json entry is invalid, or the draft is a link or a file rather than a folder.")
 		Error("unavailable", ErrorResult, "The control plane is shutting down and is no longer starting Story refresh operations.")
-		Tool("refresh_story", "Start or reuse an evaluation of your draft (design/, services/*/design/, diagram/, and docs/design/) and return op_id, state, snapshot_digest and draft_folder promptly. The design runs as an ordinary process with the user's file and network access. Takes no input. Write the next revision's design only in draft_folder, never in the project folder, and run go there as GOWORK=off go …. Poll get_story_refresh until state is succeeded or failed, and resolve any reported diagnostics before confirming Agreement.")
+		Tool("refresh_story", "Start or reuse an evaluation of your draft (design/, services/*/design/, diagram/, and docs/design/) and return op_id, state, snapshot_digest and draft_folder promptly. The design runs as an ordinary process with the user's file and network access. Takes no input. Write the next revision's design only in draft_folder, never in the project folder, and run go there as GOWORK=off go …. Poll get_story_refresh until state is succeeded or failed, and resolve any blocking diagnostics before the user confirms Agreement (unresolved keys and missing C4 edges inside unfinished Story flows remain advisory).")
 		HTTP(func() {
 			POST("/workspace/story/refresh")
 			Response(StatusOK)

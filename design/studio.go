@@ -195,9 +195,9 @@ var TraceTickItem = Type("TraceTickItem", func() {
 	Required("flow_key", "tick_index", "steps")
 })
 
-// StudioDesignDiagnosticItem reports one structured 4-layer design evaluation diagnostic.
+// StudioDesignDiagnosticItem reports one structured system design evaluation diagnostic.
 var StudioDesignDiagnosticItem = Type("StudioDesignDiagnosticItem", func() {
-	Description("Structured cross-layer diagnostic emitted by 4-layer design evaluation.")
+	Description("Structured cross-layer diagnostic emitted by system design evaluation.")
 	Attribute("code", String, "Diagnostic category.", func() {
 		Enum(
 			"compile_error",
@@ -411,7 +411,7 @@ var StudioAgreementReadiness = Type("StudioAgreementReadiness", func() {
 
 // StudioSnapshotResult is the complete live twin payload rendered by the System Studio.
 var StudioSnapshotResult = Type("StudioSnapshotResult", func() {
-	Description("Complete 4-layer System Studio snapshot for repository HEAD, an active Change Card revision, or a waiting proposed revision.")
+	Description("Complete System Studio snapshot for repository HEAD, an active Change Card revision, or a waiting proposed revision.")
 	Attribute("subject_kind", String, "Which subject this snapshot describes.", func() {
 		Enum("repository_head", "proposal", "confirmed")
 	})
@@ -419,11 +419,11 @@ var StudioSnapshotResult = Type("StudioSnapshotResult", func() {
 	Attribute("request_revision", String, "Bound request_revision when subject_kind is proposal or confirmed.")
 	Attribute("head_commit", String, "Repository HEAD commit when subject_kind is repository_head.")
 	Attribute("head_verified", Boolean, "True when repository_head has a passed verification report; false shows Design read from repository · Not yet checked.")
-	Attribute("refresh_state", String, "Latest 4-layer evaluation state.", func() {
+	Attribute("refresh_state", String, "Latest system design evaluation state.", func() {
 		Enum("none", "running", "succeeded", "succeeded_with_diagnostics", "failed")
 	})
 	Attribute("stale", Boolean, "True when the latest draft evaluation failed and the canvas retains the last valid twin.")
-	Attribute("diagnostics", ArrayOf(StudioDesignDiagnosticItem), "Structured 4-layer evaluation diagnostics.")
+	Attribute("diagnostics", ArrayOf(StudioDesignDiagnosticItem), "Structured system design evaluation diagnostics.")
 	Attribute("model_json", String, "Generated goa.design/model JSON string consumed directly by ModelViewer.")
 	Attribute("layout_json", String, "Merged diagram layout JSON string keyed by viewKey -> elementKey.")
 	Attribute("baseline_layout_dirty", Boolean, "True when viewing repository_head with unsaved drags in baseline_layout.json ready to write to diagram/layout.json.")
@@ -550,7 +550,7 @@ var WriteBaselineLayoutResult = Type("WriteBaselineLayoutResult", func() {
 // studioMethods declares the System Studio HTTP and MCP endpoints on Service("highbay").
 func studioMethods() {
 	Method("get_studio_snapshot", func() {
-		Description("Return the 4-layer System Studio snapshot for repository HEAD (when change_id is omitted) or for a Change Card revision (in force or proposed).")
+		Description("Return the System Studio snapshot for repository HEAD (when change_id is omitted) or for a Change Card revision (in force or proposed).")
 		Payload(func() {
 			Attribute("change_id", String, "Optional Change Card identifier; omit to read repository HEAD.")
 			Attribute("request_revision", String, "Optional specific revision (in force or waiting proposal) of change_id.")
@@ -558,7 +558,7 @@ func studioMethods() {
 		Result(StudioSnapshotResult)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
 		Error("conflict", ErrorResult, "request_revision names neither the revision in force nor the waiting proposed revision.")
-		Tool("get_studio_snapshot", "Read the evaluated 4-layer System Studio snapshot (Flows, C4 model, Contract Sheets, Decisions, Skeptic findings, TraceTicks, and Design Docs) for repository HEAD or a Change Card revision.")
+		Tool("get_studio_snapshot", "Read the evaluated System Studio snapshot (Flows, C4 model, Contract Sheets, Decisions, Skeptic findings, TraceTicks, and Design Docs) for repository HEAD or a Change Card revision.")
 		HTTP(func() {
 			GET("/studio/snapshot")
 			Param("change_id")
@@ -633,7 +633,7 @@ func studioMethods() {
 	Method("write_baseline_layout", func() {
 		Description("Write saved repository HEAD ViewLayout entries (coordinates, bend points, and deleted flags) from baseline_layout.json into diagram/layout.json when the project working tree is clean.")
 		Result(WriteBaselineLayoutResult)
-		Error("dirty_worktree", ErrorResult, "Commit or stash tracked working-tree changes before writing diagram/layout.json.")
+		Error("dirty_worktree", ErrorResult, "Commit or stash tracked working-tree changes, or finish or abort the Git operation already in progress, before writing diagram/layout.json.")
 		Error("unprocessable", ErrorResult, "No unwritten baseline layout changes exist or diagram/layout.json cannot be written.")
 		HTTP(func() {
 			POST("/studio/layout/write")

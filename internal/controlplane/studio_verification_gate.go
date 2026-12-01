@@ -433,16 +433,16 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 	})
 	if evalErr != nil {
 		if compileCtx.Err() != nil || c.serverCtx.Err() != nil {
-			return fmt.Errorf("4-layer design dependency verification interrupted: %w", evalErr)
+			return fmt.Errorf("system design dependency verification interrupted: %w", evalErr)
 		}
 		return genhighbay.MakeConflict(fmt.Errorf(
-			"candidate commit %s failed 4-layer design dependency verification under GOWORK=off: %s",
+			"candidate commit %s failed system design dependency verification under GOWORK=off: %s",
 			candidateCommit, testwriter.WithoutAbsolutePaths(evalErr.Error()),
 		))
 	}
 	if evalRes.Outcome == designeval.OutcomeFailed {
 		return genhighbay.MakeConflict(fmt.Errorf(
-			"candidate commit %s broke 4-layer design compilation with its go.mod/go.sum; restore design dependencies to base %s and try again",
+			"candidate commit %s broke system design compilation with its go.mod/go.sum; restore design dependencies to base %s and try again",
 			candidateCommit, baseCommit,
 		))
 	}
