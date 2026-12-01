@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // studioFrameCard reports the overview of a card with nothing in the way
@@ -52,6 +53,25 @@ type studioFrameCard struct {
 		Questions            int  `json:"questions"`
 		OverviewOpenOnReview bool `json:"overview_open_on_review"`
 	} `json:"agreed"`
+	// Day2 is what a day-2 change, compared with its base commit, shows it
+	// changes: the overview's summary line, the line saying what it was
+	// compared with, the changes listed and how many the snapshot holds,
+	// the mark on the flow's title and the marks the diagram draws; and the
+	// summary of a change compared with nothing (FirstSummary).
+	Day2 struct {
+		Summary      string `json:"summary"`
+		ComparedWith string `json:"compared_with"`
+		Lines        int    `json:"lines"`
+		FlowMark     string `json:"flow_mark"`
+		DiagramMarks int    `json:"diagram_marks"`
+		FirstSummary string `json:"first_summary"`
+		Expected     struct {
+			Lines    int    `json:"lines"`
+			Base     string `json:"base"`
+			Counts   string `json:"counts"`
+			FlowMark string `json:"flow_mark"`
+		} `json:"expected"`
+	} `json:"day2"`
 	// Errors lists what failed on the page meanwhile.
 	Errors []string `json:"errors"`
 }
@@ -88,4 +108,15 @@ func checkStudioFrameCard(t *testing.T, c studioFrameCard) {
 	assert.False(t, c.Agreed.OverviewOpen, "an agreed card has no question left to settle")
 	assert.Zero(t, c.Agreed.Questions)
 	assert.True(t, c.Agreed.OverviewOpenOnReview, "reviewing the proposal kept the agreed revision's closed overview")
+
+	// A day-2 change says on its overview line how much it changes, lists
+	// each change against its base commit, and marks the flow and the
+	// diagram; a change compared with nothing says no count.
+	require.NotEmpty(t, c.Day2.Expected.Counts, "the day-2 fixture changes nothing")
+	assert.Contains(t, c.Day2.Summary, " · "+c.Day2.Expected.Counts, "the overview's summary line")
+	assert.Equal(t, "Compared with commit "+c.Day2.Expected.Base+".", c.Day2.ComparedWith)
+	assert.Equal(t, c.Day2.Expected.Lines, c.Day2.Lines, "changes listed")
+	assert.Equal(t, c.Day2.Expected.FlowMark, c.Day2.FlowMark, "the flow's mark")
+	assert.Positive(t, c.Day2.DiagramMarks, "marks the diagram draws")
+	assert.NotContains(t, c.Day2.FirstSummary, "·", "a change compared with nothing counts changes")
 }

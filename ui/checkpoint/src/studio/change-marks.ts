@@ -1,0 +1,162 @@
+// change-marks.ts reads what the subject on screen changes in the system: the
+// items the server reports added, changed or removed against the subject's
+// baseline (changes), and what that baseline is (compared_with). The server
+// compares; nothing here decides what changed. The views ask it for the mark
+// of a flow, a step, an element of the diagram or an item of a service's
+// contract, and the overview for the whole list. Nothing here draws.
+
+import type { StudioChangeItem, StudioSnapshotResult } from "../types";
+import type { DiffMark } from "../vendor/model-viewer/model-viewer.js";
+
+// ChangeKind is the kind of an item the server reports.
+export type ChangeKind = StudioChangeItem["kind"];
+
+// ChangeCounts counts the changes of the subject by what happened to each.
+export interface ChangeCounts {
+  readonly added: number;
+  readonly changed: number;
+  readonly removed: number;
+}
+
+// ChangeLine is one change as the overview lists it: what happened, the kind
+// of item in plain words, its title, and the flow or service it belongs to
+// when it has one.
+export interface ChangeLine {
+  readonly change: StudioChangeItem["change"];
+  readonly kind: string;
+  readonly title: string;
+  readonly within?: string;
+}
+
+// KIND_WORDS names each kind of item in plain words.
+const KIND_WORDS: Readonly<Record<ChangeKind, string>> = {
+  person: "Person",
+  software_system: "System",
+  container: "Container",
+  component: "Component",
+  relationship: "Relationship",
+  area: "Area",
+  flow: "Flow",
+  step: "Step",
+  branch: "Branch",
+  example: "Example",
+  service: "Service",
+  method: "Method",
+  agent: "Agent",
+  tool: "Agent tool",
+  client: "Client",
+  stream: "Event stream",
+  pool: "Job pool",
+  doc: "Document",
+};
+
+// DIAGRAM_KINDS are the kinds drawn on the system's diagram, whose keys are
+// the keys of its elements and relationships.
+const DIAGRAM_KINDS: ReadonlySet<ChangeKind> = new Set(["person", "software_system", "container", "component", "relationship"]);
+
+// compared reports whether the subject is compared with a baseline at all:
+// the design in the repository, and a first change with no design before it,
+// are not.
+export function compared(studio: StudioSnapshotResult): boolean {
+  return studio.compared_with !== "none";
+}
+
+// comparedWithWords says what the subject is compared with: a commit, by its
+// short SHA, or the revision agreed before it.
+export function comparedWithWords(studio: StudioSnapshotResult): string | undefined {
+  switch (studio.compared_with) {
+    case "none":
+      return undefined;
+    case "base_commit":
+      return studio.base_commit === undefined ? "the commit it started from" : "commit " + studio.base_commit.slice(0, 7);
+    case "confirmed_revision":
+      return "the revision agreed before it";
+  }
+}
+
+// changeCounts counts the subject's changes, or returns undefined when the
+// subject is not compared with anything.
+export function changeCounts(studio: StudioSnapshotResult): ChangeCounts | undefined {
+  if (!compared(studio)) {
+    return undefined;
+  }
+  const count = (change: StudioChangeItem["change"]) => studio.changes.filter((item) => item.change === change).length;
+  return { added: count("added"), changed: count("changed"), removed: count("removed") };
+}
+
+// changeCountWords says the counts in a few words ("1 changed, 1 added"), or
+// "nothing changed"; the order is changed, added, removed.
+export function changeCountWords(counts: ChangeCounts): string {
+  const parts: string[] = [];
+  if (counts.changed > 0) {
+    parts.push(counts.changed + " changed");
+  }
+  if (counts.added > 0) {
+    parts.push(counts.added + " added");
+  }
+  if (counts.removed > 0) {
+    parts.push(counts.removed + " removed");
+  }
+  return parts.length === 0 ? "nothing changed" : parts.join(", ");
+}
+
+// changeLines lists the subject's changes for the overview, in the order the
+// server reports them, each naming the flow or service it belongs to by its
+// title when the design on screen has it.
+export function changeLines(studio: StudioSnapshotResult): ChangeLine[] {
+  return studio.changes.map((item) => {
+    const within = item.parent_key === undefined ? undefined : parentTitle(studio, item.kind, item.parent_key);
+    return { change: item.change, kind: KIND_WORDS[item.kind], title: item.title, ...(within === undefined ? {} : { within }) };
+  });
+}
+
+// markOf returns what happened to one item of the design, named by its kind,
+// key and, for an item inside a flow or a service, that flow's or service's
+// key; undefined when the server reports no change to it.
+export function markOf(
+  studio: StudioSnapshotResult,
+  kind: ChangeKind,
+  key: string,
+  parentKey?: string
+): StudioChangeItem["change"] | undefined {
+  return studio.changes.find((item) => item.kind === kind && item.key === key && item.parent_key === parentKey)?.change;
+}
+
+// diagramMarks returns the marks of the elements and relationships of the
+// system's diagram, by key, as the model viewer takes them.
+export function diagramMarks(studio: StudioSnapshotResult): Record<string, DiffMark> {
+  return Object.fromEntries(studio.changes.filter((item) => DIAGRAM_KINDS.has(item.kind)).map((item) => [item.key, item.change]));
+}
+
+// MARK_WORDS names a change on a badge.
+export const MARK_WORDS: Readonly<Record<StudioChangeItem["change"], string>> = {
+  added: "Added",
+  changed: "Changed",
+  removed: "Removed",
+};
+
+// MARK_TONES gives the badge of a change its tone: green for what is
+// added, amber for what changed, red for what is removed.
+export const MARK_TONES: Readonly<Record<StudioChangeItem["change"], "success" | "warning" | "destructive">> = {
+  added: "success",
+  changed: "warning",
+  removed: "destructive",
+};
+
+// parentTitle returns the title of the flow or service an item belongs to,
+// or undefined when the design on screen does not have it.
+function parentTitle(studio: StudioSnapshotResult, kind: ChangeKind, parentKey: string): string | undefined {
+  switch (kind) {
+    case "step":
+    case "branch":
+    case "example":
+      return studio.flows.find((flow) => flow.key === parentKey)?.title;
+    case "method":
+    case "agent":
+    case "tool":
+    case "client":
+      return studio.service_contracts.find((contract) => contract.service_key === parentKey)?.title;
+    default:
+      return undefined;
+  }
+}

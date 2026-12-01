@@ -780,3 +780,46 @@ test("an idle agent is called Idle wherever the page names it", () => {
   };
   assert.equal(describeRoleChip(waiting, "guide", []).statusLabel, "Idle");
 });
+
+test("what a change does to the system is read as the server reports it", () => {
+  const marks = load("src/studio/change-marks.ts");
+  // A first change, or the design in the repository, compares with nothing.
+  const first = fixture("6_ready_to_agree");
+  assert.equal(marks.compared(first.studio), false);
+  assert.equal(marks.changeCounts(first.studio), undefined);
+  assert.equal(marks.comparedWithWords(first.studio), undefined);
+  // A day-2 change compares with the commit it started from.
+  const day2 = fixture("8_verified_day2_diff");
+  const flow = day2.studio.flows[0];
+  assert.equal(marks.comparedWithWords(day2.studio), "commit " + day2.studio.base_commit.slice(0, 7));
+  assert.deepEqual(marks.changeCounts(day2.studio), { added: 1, changed: 1, removed: 0 });
+  assert.equal(marks.changeCountWords(marks.changeCounts(day2.studio)), "1 changed, 1 added");
+  assert.equal(marks.changeCountWords({ added: 0, changed: 0, removed: 0 }), "nothing changed");
+  assert.equal(marks.markOf(day2.studio, "flow", flow.key), "changed");
+  const example = day2.studio.changes.find((item) => item.kind === "example");
+  assert.equal(marks.markOf(day2.studio, "example", example.key, flow.key), "added");
+  assert.equal(marks.markOf(day2.studio, "example", example.key), undefined, "an example is named within its flow");
+  const lines = marks.changeLines(day2.studio);
+  assert.equal(lines.length, 2);
+  assert.deepEqual(lines.find((line) => line.kind === "Example"), {
+    change: "added",
+    kind: "Example",
+    title: example.title,
+    within: flow.title,
+  });
+  // The diagram's marks are its elements' and relationships' only, by key.
+  assert.deepEqual(marks.diagramMarks(day2.studio), {});
+  const drawn = structuredClone(day2);
+  drawn.studio.changes.push(
+    { kind: "container", key: "intake", change: "changed", title: "Incident Intake" },
+    { kind: "relationship", key: "commander_reads_spans", change: "added", title: "Reads error spans" },
+    { kind: "method", key: "read_error_spans", parent_key: "intake", change: "changed", title: "read_error_spans" }
+  );
+  assert.deepEqual(marks.diagramMarks(drawn.studio), { intake: "changed", commander_reads_spans: "added" });
+  assert.equal(marks.markOf(drawn.studio, "method", "read_error_spans", "intake"), "changed");
+  // A revision proposed while its change is built compares with the agreed one.
+  const proposed = structuredClone(day2);
+  proposed.studio.compared_with = "confirmed_revision";
+  delete proposed.studio.base_commit;
+  assert.equal(marks.comparedWithWords(proposed.studio), "the revision agreed before it");
+});

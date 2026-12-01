@@ -403,6 +403,19 @@
   margin: 0 0 0.2rem;
 }
 
+/* What the change changes: one line per item, led by its mark. */
+.studio-overview-facts .studio-overview-changes {
+  display: grid;
+  gap: 0.25rem;
+  padding-left: 0;
+  list-style: none;
+}
+
+.studio-overview-counts,
+.studio-overview-within {
+  color: var(--muted-foreground);
+}
+
 @media (max-width: 640px) {
   .studio-overview-facts {
     grid-template-columns: minmax(0, 1fr);

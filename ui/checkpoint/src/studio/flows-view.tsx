@@ -32,6 +32,7 @@ import type {
 } from "../types";
 import { Badge, Button } from "../components/shadcn";
 import { type CardBox, type FlowLayout, GUTTER, edgePath, layoutFlow } from "../layout/flows-layout";
+import { MARK_TONES, MARK_WORDS, markOf } from "./change-marks";
 import { ReviewNoteDismissal } from "./checks-drawer";
 import { DecisionPanel } from "./decision-panel";
 import type { StudioGesture } from "./gestures";
@@ -242,6 +243,8 @@ function Flow({
   // change awaits the Architect until the flow moves past the version it
   // was asked on.
   const version = useMemo(() => flowVersion(studio, flow), [studio, flow]);
+  // flowMark is what the change on screen does to this flow, if anything.
+  const flowMark = markOf(studio, "flow", flow.key);
   // refused is the change the page could not send, and why.
   const [refused, setRefused] = useState<{ step: string; why: string } | undefined>(undefined);
   const items = useRef(new Map<string, HTMLLIElement>());
@@ -341,6 +344,11 @@ function Flow({
       <h3 id={"studio-flow-" + flow.key} className="studio-flow-title">
         {flow.title}
         {!flow.complete && <Badge variant="outline">Incomplete</Badge>}
+        {flowMark !== undefined && (
+          <Badge variant={MARK_TONES[flowMark]} data-mark="change" title="What this change does to the flow.">
+            {MARK_WORDS[flowMark]}
+          </Badge>
+        )}
       </h3>
       {flow.description !== undefined && <p className="studio-flow-description">{flow.description}</p>}
       {flow.decisions.length > 0 && (
@@ -395,6 +403,7 @@ function Flow({
               const decisions = pins.get(step.key) ?? [];
               const awaiting = decisions.filter((decision) => open.has(decision.key)).length;
               const pending = asked.get(flow.key + "/" + step.key)?.version === version;
+              const stepMark = markOf(studio, "step", step.key, flow.key);
               return (
                 <li
                   key={step.key}
@@ -455,8 +464,13 @@ function Flow({
                     </p>
                   )}
                   {step.sees !== undefined && <p className="studio-step-detail">Sees: {step.sees}</p>}
-                  {(step.requires_confirmation || step.is_outcome || decisions.length > 0 || pending) && (
+                  {(step.requires_confirmation || step.is_outcome || decisions.length > 0 || pending || stepMark !== undefined) && (
                     <div className="studio-step-marks">
+                      {stepMark !== undefined && (
+                        <Badge variant={MARK_TONES[stepMark]} data-mark="change" title="What this change does to the step.">
+                          {MARK_WORDS[stepMark]}
+                        </Badge>
+                      )}
                       {step.requires_confirmation && (
                         <Badge variant="outline" data-mark="approval" title="This step waits for a person's approval.">
                           Needs approval

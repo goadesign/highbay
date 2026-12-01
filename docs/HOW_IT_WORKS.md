@@ -158,8 +158,15 @@ until a verification checks it. With a change open, its parts are:
     **Choose agent / model…** and **Support info…**.
 - **The stage** under the bar. A folded line, **This change:** and the
   change's summary, opens on **What you asked for**, **The Architect's note**,
-  **Keeps working** and the examples the change is **Checked against**. Notices
-  about the build and the latest evaluation sit above the view you chose.
+  **Keeps working** and the examples the change is **Checked against**. When
+  the change is compared with an earlier design (the commit it started
+  from, or the revision agreed before a proposed one), the line also counts
+  what it changes, such as `· 1 changed, 1 added`, and the opened overview
+  lists each change under **What it changes**, removed items included. The
+  views mark the same changes: **Added**, **Changed** or **Removed** on a
+  flow's title and its steps, on the diagram's elements and relationships,
+  and on the items of a service's contract sheet. Notices about the build
+  and the latest evaluation sit above the view you chose.
 - **The Team rail** on the right. At its top is the conversation with the
   Architect. While a build is open, **To:** also offers **Builder**, **Tester**
   and **Team**. Below it, each agent shows its state (**Starting**, **Working**, **Idle**,

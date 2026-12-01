@@ -14,6 +14,7 @@ import React, { useMemo, useRef, useState } from "react";
 import type { StudioDecisionOptionItem, StudioSnapshotResult } from "../types";
 import { Button } from "../components/shadcn";
 import { type Badge, ModelViewer, type ModelViewerHandle, type ViewLayout } from "../vendor/model-viewer/model-viewer.js";
+import { diagramMarks } from "./change-marks";
 import { ContractSheet } from "./contract-sheet";
 import type { StudioGesture } from "./gestures";
 import { deltaText } from "./decisions";
@@ -83,6 +84,9 @@ export function SystemView({
     () => (previewOption === undefined ? undefined : optionPreview(studio, previewOption.deltas)),
     [studio, previewOption]
   );
+  // changed marks what the change on screen adds, changes or removes on the
+  // diagram; a previewed option shows its own marks instead.
+  const changed = useMemo(() => diagramMarks(studio), [studio]);
   const [chosen, setChosen] = useState<string | undefined>(undefined);
   // onDiagram is the key the user selected on the diagram itself. A
   // selection made anywhere else (the list under the diagram, a reference
@@ -213,7 +217,7 @@ export function SystemView({
               // The page's policy allows no image from another site.
               icons={false}
               proposed={drawn?.proposed}
-              diffMarks={drawn?.diffMarks}
+              diffMarks={drawn?.diffMarks ?? changed}
               highlightedKeys={highlighted}
               badges={badges}
               selectedKey={selectedKey}

@@ -3714,6 +3714,21 @@ Above the stage, the change overview shows `This change:`, `What you asked
 for`, `The Architect's note`, `Keeps working` (the preserved behaviors) and
 `Checked against` (the card-level examples).
 
+The snapshot's `compared_with` says what the subject's `changes` are
+measured against: `none` for the design in the repository and a first
+change with no earlier design, `base_commit` (with `base_commit`) for a
+change compared with the commit it started from, and `confirmed_revision`
+for a revision proposed while the agreed one is built. When it is not
+`none`, the overview's line ends with the counts (`· <n> changed, <n>
+added, <n> removed`, or `· nothing changed`), and the opened overview's
+`What it changes` says `Compared with commit <short sha>.` (or `the revision
+agreed before it`) and lists each item of `changes` as `<Added|Changed|
+Removed> <kind>: <title>`, with `(in <flow or service>)` for an item inside
+one. The views mark the same items: a flow's title and its steps in
+**Flows**, the elements and relationships of **System (C4)** (a previewed
+option shows its own changes instead), and the service, methods, agents,
+agent tools and clients of a contract sheet.
+
 ### Proposed revisions
 
 When the Architect proposes a revision beside an agreed change, a notice

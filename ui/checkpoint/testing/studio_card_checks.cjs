@@ -21,6 +21,12 @@ const { navigate, evaluate, setViewport } = require("./browser_harness.cjs");
 //     first, and whether the overview opens on the question;
 //   - agreed: the building fixture whose agreed card kept such a question:
 //     whether the overview stays closed and lists no question;
+//   - day2: the verified day-2 fixture (8_verified_day2_diff), whose change
+//     the server compared with its base commit: the overview's summary line,
+//     once opened what it says it compared with and how many changes it
+//     lists, the mark on the flow's title, and, with a service of the
+//     diagram reported changed too, how many marks the diagram draws; and
+//     the ready-to-agree fixture, compared with nothing, for its summary;
 //   - errors: what failed on the page meanwhile.
 async function cardChecks(tab, page, fixtureText) {
   const settle = () => evaluate(tab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
@@ -34,7 +40,7 @@ async function cardChecks(tab, page, fixtureText) {
   const count = (selector) => evaluate(tab, "document.querySelectorAll(" + JSON.stringify(selector) + ").length");
   const isOpen = () => evaluate(tab, "document.querySelector('.studio-change-overview').open");
   const fixture = (name) => JSON.parse(fixtureText(name));
-  const facts = { ready: {}, asked: {}, agreed: {}, proposal: {}, errors: [] };
+  const facts = { ready: {}, asked: {}, agreed: {}, proposal: {}, day2: {}, errors: [] };
   const collect = async () => facts.errors.push(...(await evaluate(tab, "window.studioProto.errors.slice()")));
   await setViewport(tab, 1440, 900, false);
 
@@ -116,6 +122,47 @@ async function cardChecks(tab, page, fixtureText) {
   await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(JSON.stringify(reviewing)) + ")");
   await settle();
   facts.agreed.overview_open_on_review = await isOpen();
+  await collect();
+  // A day-2 change says what it changes, against what, on every view.
+  const day2 = fixture("8_verified_day2_diff");
+  day2.studio.changes.push({ kind: "container", key: day2.studio.service_contracts[0].container_key || day2.studio.service_contracts[0].service_key, change: "changed", title: "Incident Intake" });
+  await fresh(day2);
+  facts.day2.summary = await text(".studio-change-overview summary");
+  await evaluate(tab, "document.querySelector('.studio-change-overview summary').click()");
+  await settle();
+  facts.day2.compared_with = await evaluate(
+    tab,
+    "[...document.querySelectorAll('.studio-overview-note')].map((note) => note.textContent).find((said) => said.startsWith('Compared with')) || ''"
+  );
+  facts.day2.lines = await count(".studio-overview-changes li");
+  facts.day2.flow_mark = await text(".studio-flow-title [data-mark=\"change\"]");
+  await evaluate(tab, "document.getElementById('studio-tab-system').click()");
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline && (await count("svg g.node")) === 0) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  await settle();
+  facts.day2.diagram_marks = await count("g.mdl-diff-mark");
+  // What the fixture's changes say, counted as the overview counts them
+  // (changed, added, removed) and the flow's own mark, if any.
+  const tally = (change) => day2.studio.changes.filter((item) => item.change === change).length;
+  const counted = [
+    [tally("changed"), "changed"],
+    [tally("added"), "added"],
+    [tally("removed"), "removed"],
+  ]
+    .filter(([n]) => n > 0)
+    .map(([n, word]) => n + " " + word)
+    .join(", ");
+  const flowChange = day2.studio.changes.find((item) => item.kind === "flow" && item.key === day2.studio.flows[0].key);
+  facts.day2.expected = {
+    lines: day2.studio.changes.length,
+    base: day2.studio.base_commit.slice(0, 7),
+    counts: counted,
+    flow_mark: flowChange === undefined ? "" : flowChange.change.charAt(0).toUpperCase() + flowChange.change.slice(1),
+  };
+  await fresh(ready);
+  facts.day2.first_summary = await text(".studio-change-overview summary");
   await collect();
   return facts;
 }
