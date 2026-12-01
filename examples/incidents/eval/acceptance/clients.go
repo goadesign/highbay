@@ -54,14 +54,17 @@ type (
 	}
 
 	// fakeDeployController implements gendeploycontroller.Service in memory for a
-	// single scenario or live run.
+	// single scenario or live run, deduplicating retries by incident_id and
+	// Idempotency-Key and rejecting conflicting mitigations on the same incident.
 	fakeDeployController struct {
-		// mu guards records and pins.
+		// mu guards records, pins, and byIncident.
 		mu sync.Mutex
-		// records stores executed rollbacks in arrival order.
+		// records stores unique executed rollbacks in arrival order.
 		records []rollbackRecord
-		// pins stores executed feature-flag kill switches in arrival order.
+		// pins stores unique executed feature-flag kill switches in arrival order.
 		pins []flagPinRecord
+		// byIncident maps each mitigated incident_id to its accepted Idempotency-Key.
+		byIncident map[string]string
 	}
 
 	// scenarioClients bundles the started topology scenario, typed service
@@ -90,13 +93,31 @@ type (
 
 // newFakeDeployController constructs an empty scenario-local Deploy Controller fake.
 func newFakeDeployController() *fakeDeployController {
-	return &fakeDeployController{}
+	return &fakeDeployController{
+		byIncident: make(map[string]string),
+	}
 }
 
-// ExecuteRollback records the confirmed rollback and returns its rollback outcome.
+// ExecuteRollback records the confirmed rollback idempotently by incident_id
+// and Idempotency-Key, returning the original outcome on matching retries and
+// conflict when an incident was already mitigated with a different key.
 func (f *fakeDeployController) ExecuteRollback(_ context.Context, p *gendeploycontroller.ExecuteRollbackPayload) (*gendeploycontroller.ExecuteRollbackResult, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if prevKey, exists := f.byIncident[p.IncidentID]; exists {
+		if prevKey != p.IdempotencyKey {
+			return nil, gendeploycontroller.MakeConflict(fmt.Errorf(
+				"incident %s already mitigated with key %q (got %q)",
+				p.IncidentID, prevKey, p.IdempotencyKey,
+			))
+		}
+		return &gendeploycontroller.ExecuteRollbackResult{
+			IncidentID: p.IncidentID,
+			Status:     "rolled_back",
+			Release:    p.SuspectRelease,
+		}, nil
+	}
+	f.byIncident[p.IncidentID] = p.IdempotencyKey
 	f.records = append(f.records, rollbackRecord{
 		IncidentID:  p.IncidentID,
 		ResponderID: p.ResponderID,
@@ -109,10 +130,26 @@ func (f *fakeDeployController) ExecuteRollback(_ context.Context, p *gendeployco
 	}, nil
 }
 
-// PinFeatureFlag records the feature-flag kill switch and returns its outcome.
+// PinFeatureFlag records the feature-flag kill switch idempotently by
+// incident_id and Idempotency-Key, returning the original outcome on matching
+// retries and conflict when an incident was already mitigated with a different key.
 func (f *fakeDeployController) PinFeatureFlag(_ context.Context, p *gendeploycontroller.PinFeatureFlagPayload) (*gendeploycontroller.PinFeatureFlagResult, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if prevKey, exists := f.byIncident[p.IncidentID]; exists {
+		if prevKey != p.IdempotencyKey {
+			return nil, gendeploycontroller.MakeConflict(fmt.Errorf(
+				"incident %s already mitigated with key %q (got %q)",
+				p.IncidentID, prevKey, p.IdempotencyKey,
+			))
+		}
+		return &gendeploycontroller.PinFeatureFlagResult{
+			IncidentID: p.IncidentID,
+			Status:     "flag_pinned",
+			FlagKey:    p.FlagKey,
+		}, nil
+	}
+	f.byIncident[p.IncidentID] = p.IdempotencyKey
 	f.pins = append(f.pins, flagPinRecord{
 		IncidentID:  p.IncidentID,
 		ResponderID: p.ResponderID,

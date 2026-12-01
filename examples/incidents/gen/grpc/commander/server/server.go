@@ -87,6 +87,8 @@ func (s *Server) ConfirmMitigation(ctx context.Context, message *commanderpb.Con
 		en, _, _ := errorOwner(err)
 		if en != nil {
 			switch en.GoaErrorName() {
+			case "invalid_proposal":
+				return nil, goagrpc.NewStatusError(codes.FailedPrecondition, err, goagrpc.NewErrorResponse(err))
 			case "not_found":
 				return nil, goagrpc.NewStatusError(codes.NotFound, err, goagrpc.NewErrorResponse(err))
 			case "conflict":

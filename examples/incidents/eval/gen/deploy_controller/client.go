@@ -30,6 +30,9 @@ func NewClient(executeRollback, pinFeatureFlag goa.Endpoint) *Client {
 
 // ExecuteRollback calls the "execute_rollback" endpoint of the
 // "deploy_controller" service.
+// ExecuteRollback may return the following errors:
+//   - "conflict" (type *goa.ServiceError): Conflicting mitigation request for an already-mitigated incident.
+//   - error: internal error
 func (c *Client) ExecuteRollback(ctx context.Context, p *ExecuteRollbackPayload) (res *ExecuteRollbackResult, err error) {
 	var ires any
 	ires, err = c.ExecuteRollbackEndpoint(ctx, p)
@@ -41,6 +44,9 @@ func (c *Client) ExecuteRollback(ctx context.Context, p *ExecuteRollbackPayload)
 
 // PinFeatureFlag calls the "pin_feature_flag" endpoint of the
 // "deploy_controller" service.
+// PinFeatureFlag may return the following errors:
+//   - "conflict" (type *goa.ServiceError): Conflicting mitigation request for an already-mitigated incident.
+//   - error: internal error
 func (c *Client) PinFeatureFlag(ctx context.Context, p *PinFeatureFlagPayload) (res *PinFeatureFlagResult, err error) {
 	var ires any
 	ires, err = c.PinFeatureFlagEndpoint(ctx, p)

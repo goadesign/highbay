@@ -39,7 +39,8 @@ const (
 type CommanderClient interface {
 	// Start or converge durable AI triage for a correlated incident.
 	TriageIncident(ctx context.Context, in *TriageIncidentRequest, opts ...grpc.CallOption) (*TriageIncidentResponse, error)
-	// Record the on-call engineer's approval or rejection of a pending rollback.
+	// Record or converge the on-call engineer's approval or rejection of a pending
+	// rollback.
 	ConfirmMitigation(ctx context.Context, in *ConfirmMitigationRequest, opts ...grpc.CallOption) (*ConfirmMitigationResponse, error)
 }
 
@@ -80,7 +81,8 @@ func (c *commanderClient) ConfirmMitigation(ctx context.Context, in *ConfirmMiti
 type CommanderServer interface {
 	// Start or converge durable AI triage for a correlated incident.
 	TriageIncident(context.Context, *TriageIncidentRequest) (*TriageIncidentResponse, error)
-	// Record the on-call engineer's approval or rejection of a pending rollback.
+	// Record or converge the on-call engineer's approval or rejection of a pending
+	// rollback.
 	ConfirmMitigation(context.Context, *ConfirmMitigationRequest) (*ConfirmMitigationResponse, error)
 	mustEmbedUnimplementedCommanderServer()
 }

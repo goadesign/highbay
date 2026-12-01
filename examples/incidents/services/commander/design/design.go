@@ -72,7 +72,7 @@ var CommanderService = Service("commander", func() {
 	})
 
 	Method("confirm_mitigation", func() {
-		Description("Record the on-call engineer's approval or rejection of a pending rollback.")
+		Description("Record or converge the on-call engineer's approval or rejection of a pending rollback.")
 		Payload(func() {
 			Field(1, "incident_id", String, "Incident identifier.", func() { MinLength(1) })
 			Field(2, "approved", Boolean, "True to execute canary rollback; false to pin feature flag instead.")
@@ -80,8 +80,10 @@ var CommanderService = Service("commander", func() {
 			Required("incident_id", "approved", "responder_id")
 		})
 		Result(MitigationOutcome)
+		Error("invalid_proposal", ErrorResult, "Pending rollback proposal no longer matches the correlated incident bounds.")
 		GRPC(func() {
 			Response(CodeOK)
+			Response("invalid_proposal", CodeFailedPrecondition)
 		})
 	})
 

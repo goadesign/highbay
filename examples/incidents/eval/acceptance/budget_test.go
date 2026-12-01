@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"testing"
 
+	gendeploycontroller "github.com/goadesign/highbay/examples/incidents/eval/gen/deploy_controller"
 	"github.com/goadesign/highbay/examples/incidents/eval/scriptedmodel"
 	genagent "github.com/goadesign/highbay/examples/incidents/gen/commander/agents/incident_commander"
 	genagentspecs "github.com/goadesign/highbay/examples/incidents/gen/commander/agents/incident_commander/specs"
@@ -17,6 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"goa.design/goa-ai/runtime/agent/model"
 	"goa.design/goa-ai/runtime/agent/prompt"
+	goa "goa.design/goa/v3/pkg"
 )
 
 func TestMeteredProviderTracksStreamUsageAgainstBudget(t *testing.T) {
@@ -134,4 +136,37 @@ func TestUnboundedFortySpanPayloadExceedsTriageBudget(t *testing.T) {
 		"real 25-span bounded window must stay within triageBudget (%s)", bounded.withinBudget(triageBudget).Diagnostic)
 	assert.False(t, unbounded.withinBudget(triageBudget).Passed,
 		"real 40-span unbounded dump must exceed triageBudget")
+}
+
+func TestFakeDeployControllerIdempotencyAndConflict(t *testing.T) {
+	t.Parallel()
+
+	fake := newFakeDeployController()
+	rbPayload := &gendeploycontroller.ExecuteRollbackPayload{
+		IdempotencyKey: "rollback/inc-0001/v2.14.0-canary",
+		IncidentID:     "inc-0001",
+		ResponderID:    "oncall-1",
+		SuspectRelease: "v2.14.0-canary",
+	}
+	res1, err := fake.ExecuteRollback(t.Context(), rbPayload)
+	require.NoError(t, err)
+	assert.Equal(t, "rolled_back", res1.Status)
+
+	res2, err := fake.ExecuteRollback(t.Context(), rbPayload)
+	require.NoError(t, err)
+	assert.Equal(t, "rolled_back", res2.Status)
+
+	records, count := fake.rollbacks()
+	assert.Equal(t, 1, count, "duplicate rollback with same Idempotency-Key must apply once")
+	require.Len(t, records, 1)
+
+	_, conflictErr := fake.PinFeatureFlag(t.Context(), &gendeploycontroller.PinFeatureFlagPayload{
+		IdempotencyKey: "flag-pin/inc-0001/checkout_fast_retry_v2",
+		IncidentID:     "inc-0001",
+		ResponderID:    "oncall-1",
+		FlagKey:        "checkout_fast_retry_v2",
+	})
+	var se *goa.ServiceError
+	require.ErrorAs(t, conflictErr, &se)
+	assert.Equal(t, "conflict", se.Name)
 }

@@ -1,8 +1,10 @@
 package intake
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -136,12 +138,11 @@ func TestIngestAlertCoordinatesConcurrentWaitersOnFailureAndSuccess(t *testing.T
 
 	testCtx, cancelTest := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancelTest()
-	impl := svc.(*Service)
 	hasParkedWaiter := func() bool {
-		impl.mu.Lock()
-		defer impl.mu.Unlock()
-		w, ok := impl.inflight[dedupKey("checkout", "5xx spike")]
-		return ok && w.waiters == 1
+		buf := make([]byte, 256*1024)
+		n := runtime.Stack(buf, true)
+		// Leader is blocked inside PublishIncidentOpenedFunc; waiter is blocked in (*Service).IngestAlert select.
+		return bytes.Count(buf[:n], []byte("(*Service).IngestAlert(")) >= 2
 	}
 
 	type callResult struct {

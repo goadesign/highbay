@@ -10,7 +10,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	gencommander "github.com/goadesign/highbay/examples/incidents/gen/commander"
 	correlatorclient "github.com/goadesign/highbay/examples/incidents/services/commander/clients/correlator"
@@ -23,11 +22,11 @@ import (
 	intakemocks "github.com/goadesign/highbay/examples/incidents/services/commander/clients/intake/mocks"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"goa.design/goa-ai/runtime/agent/api"
 	inmemengine "goa.design/goa-ai/runtime/agent/engine/inmem"
 	"goa.design/goa-ai/runtime/agent/model"
 	"goa.design/goa-ai/runtime/agent/prompt"
 	"goa.design/goa-ai/runtime/agent/rawjson"
+	"goa.design/goa-ai/runtime/agent/run"
 	"goa.design/goa-ai/runtime/agent/runtime"
 	"goa.design/goa-ai/runtime/agent/session"
 	runstore "goa.design/goa-ai/runtime/agent/storage/inmem"
@@ -49,6 +48,8 @@ type (
 		proposedRelease string
 		// incidentID overrides the tool call's incident_id when non-empty.
 		incidentID string
+		// failStreamOnce forces the next Stream call to fail so the workflow ends in StatusFailed.
+		failStreamOnce bool
 		// seenSystemText records each rendered system prompt the model received.
 		seenSystemText []string
 		// callSeq generates unique tool call IDs when re-proposing in resuspend mode.
@@ -75,6 +76,11 @@ func (*stubModelClient) Complete(context.Context, *model.Request) (*model.Respon
 // tool-error recovery, and structured mitigation tool selection.
 func (m *stubModelClient) Stream(_ context.Context, req *model.Request) (model.Streamer, error) {
 	m.mu.Lock()
+	if m.failStreamOnce {
+		m.failStreamOnce = false
+		m.mu.Unlock()
+		return nil, errors.New("model provider transient 503")
+	}
 	mode := m.mode
 	proposedRelease := m.proposedRelease
 	incID := m.incidentID
@@ -178,6 +184,13 @@ func (m *stubModelClient) configure(mode, proposedRelease, incidentID string) {
 	m.mu.Unlock()
 }
 
+// armStreamFailure configures the next Stream call to fail once.
+func (m *stubModelClient) armStreamFailure() {
+	m.mu.Lock()
+	m.failStreamOnce = true
+	m.mu.Unlock()
+}
+
 // systemPrompts returns a snapshot of seen system prompts.
 func (m *stubModelClient) systemPrompts() []string {
 	m.mu.Lock()
@@ -221,7 +234,7 @@ func newTestCommanderWithStore(
 	prompts *prompt.InMemoryStore,
 	mdl *stubModelClient,
 	corr *correlatormocks.Client,
-	deploy *deployctrlmocks.Client,
+	deploy deployctrl.Client,
 	pub *eventmocks.Publisher,
 	intake *intakemocks.Client,
 ) (gencommander.Service, *runtime.Runtime) {
@@ -252,7 +265,7 @@ func newTestCommanderWithModel(
 	t *testing.T,
 	mdl *stubModelClient,
 	corr *correlatormocks.Client,
-	deploy *deployctrlmocks.Client,
+	deploy deployctrl.Client,
 	pub *eventmocks.Publisher,
 	intake *intakemocks.Client,
 ) gencommander.Service {
@@ -268,13 +281,17 @@ func newTestCommanderWithModel(
 
 // TestTriageConfirmRollbackConvergenceAndDecisionConflict verifies single-replica
 // triage, confirming-responder attribution via runtime-owned meta.RunID,
-// idempotent convergence on repeated identical ConfirmMitigation calls without
-// re-calling Deployctrl, and conflict refusal on opposite decisions or post-decision re-triage.
+// non-blocking conflict on concurrent in-flight operations, zero retained
+// inflight entries when idle, idempotent convergence on repeated identical
+// ConfirmMitigation calls, and conflict refusal on opposite decisions or post-decision re-triage.
 func TestTriageConfirmRollbackConvergenceAndDecisionConflict(t *testing.T) {
 	rel := "v2.14.0-canary"
 	flag := "checkout_fast_retry_v2"
+	spansEntered := make(chan struct{}, 1)
+	releaseSpans := make(chan struct{})
 	var (
 		mu        sync.Mutex
+		blockOnce = true
 		spanCall  *intakeclient.ReadErrorSpansPayload
 		rollbacks []deployctrl.RollbackRequest
 		events    []*incidentevents.MitigationCompletedEvent
@@ -316,7 +333,13 @@ func TestTriageConfirmRollbackConvergenceAndDecisionConflict(t *testing.T) {
 		ReadErrorSpansFunc: func(_ context.Context, input *intakeclient.ReadErrorSpansPayload) (*intakeclient.ReadErrorSpansResult, error) {
 			mu.Lock()
 			spanCall = input
+			shouldBlock := blockOnce
+			blockOnce = false
 			mu.Unlock()
+			if shouldBlock {
+				spansEntered <- struct{}{}
+				<-releaseSpans
+			}
 			nextCursor := "1"
 			return &intakeclient.ReadErrorSpansResult{
 				Spans: []*intakeclient.ErrorSpanItem{
@@ -337,11 +360,32 @@ func TestTriageConfirmRollbackConvergenceAndDecisionConflict(t *testing.T) {
 
 	svc := newTestCommanderWithModel(t, mdl, corrMock, deployMock, pubMock, intakeMock)
 
-	triage, err := svc.TriageIncident(t.Context(), &gencommander.TriageIncidentPayload{
+	// Start call 1 and verify concurrent call 2 on the same incident returns conflict immediately.
+	type triageRes struct {
+		out *gencommander.MitigationOutcome
+		err error
+	}
+	triageDone := make(chan triageRes, 1)
+	go func() {
+		out, tErr := svc.TriageIncident(t.Context(), &gencommander.TriageIncidentPayload{
+			IncidentID:  "inc-0001",
+			ResponderID: "oncall-alice",
+		})
+		triageDone <- triageRes{out: out, err: tErr}
+	}()
+	<-spansEntered
+	_, busyErr := svc.TriageIncident(t.Context(), &gencommander.TriageIncidentPayload{
 		IncidentID:  "inc-0001",
 		ResponderID: "oncall-alice",
 	})
-	require.NoError(t, err)
+	var se *goa.ServiceError
+	require.ErrorAs(t, busyErr, &se)
+	assert.Equal(t, "conflict", se.Name, "concurrent operation on same incident must return conflict")
+	close(releaseSpans)
+
+	first := <-triageDone
+	require.NoError(t, first.err)
+	triage := first.out
 	assert.Equal(t, statusAwaitingConfirmation, triage.Status)
 	require.NotNil(t, triage.Release)
 	assert.Equal(t, "v2.14.0-canary", *triage.Release)
@@ -352,6 +396,11 @@ func TestTriageConfirmRollbackConvergenceAndDecisionConflict(t *testing.T) {
 	assert.Empty(t, events)
 	mu.Unlock()
 	assert.NotEmpty(t, mdl.systemPrompts())
+
+	impl := svc.(*Service)
+	impl.mu.Lock()
+	assert.Empty(t, impl.inflight, "inflight map must release entry when RPC finishes")
+	impl.mu.Unlock()
 
 	// Repeating TriageIncident while awaiting confirmation converges idempotently.
 	triageAgain, err := svc.TriageIncident(t.Context(), &gencommander.TriageIncidentPayload{
@@ -396,7 +445,6 @@ func TestTriageConfirmRollbackConvergenceAndDecisionConflict(t *testing.T) {
 		Approved:    false,
 		ResponderID: "oncall-lead",
 	})
-	var se *goa.ServiceError
 	require.ErrorAs(t, flipErr, &se)
 	assert.Equal(t, "conflict", se.Name)
 
@@ -409,34 +457,86 @@ func TestTriageConfirmRollbackConvergenceAndDecisionConflict(t *testing.T) {
 	assert.Equal(t, "conflict", se.Name)
 }
 
-// TestRetriesRecoverTransientFailuresAndInterceptorFailsClosed exercises:
-//  1. Failed triage workflow attempt followed by retry succeeding on attempt 2,
-//     plus transient publish failure on no_action_needed converging on retry;
-//  2. Approved rollback failing transiently on Deployctrl 503 during workflow
-//     execution, then succeeding on ConfirmMitigation retry, and surviving a
-//     transient publish failure without calling Deployctrl twice;
-//  3. Rejected rollback failing transiently on PinFeatureFlag 503 and publish,
-//     then converging cleanly on retries without double-pinning;
-//  4. Re-suspending continuation canceled cleanly without stranding the incident;
-//  5. Non-fault MCP ToolExecutionError (without "cursor" text) recovered by the model; and
-//  6. authorizeConfirmedRollback failing closed on missing/unmatched meta.RunID.
-func TestRetriesRecoverTransientFailuresAndInterceptorFailsClosed(t *testing.T) {
+// TestRetriesIdempotencyRunIDCollisionAndInterceptor exercises:
+//  1. Model Stream failure setting attempt 1 to run.StatusFailed, then retry
+//     advancing to triage/2/<id> without colliding with incident "<id>-2";
+//  2. Ambiguous Deploy Controller HTTP failure (side effect applied on server,
+//     HTTP 503 returned to client) deduplicated via Idempotency-Key across both
+//     approved rollback and rejected flag-pin retries so each executes ONCE;
+//  3. Re-suspending continuation relinquished via CancelRun (verified by passing
+//     its real confirmation ID to PrepareOneShotContinuation);
+//  4. Non-fault MCP ToolExecutionError (without "cursor" text) recovered by the model; and
+//  5. authorizeConfirmedRollback failing closed on unmatched meta.RunID.
+func TestRetriesIdempotencyRunIDCollisionAndInterceptor(t *testing.T) {
 	rel := "v2.14.0-canary"
 	flag := "checkout_fast_retry_v2"
-	var (
-		mu             sync.Mutex
-		failIntakeHard bool
-		failIntakeMCP  bool
-		failRollback   bool
-		failFlagPin    bool
-		failPublish    bool
-		rollbacks      []deployctrl.RollbackRequest
-		flagPins       []deployctrl.FlagPinRequest
-		events         []*incidentevents.MitigationCompletedEvent
-	)
 
-	mdl := &stubModelClient{mode: "no_action", incidentID: "inc-retry-triage"}
-	svc, _ := newTestCommanderWithStore(
+	// Stand up an HTTP Deploy Controller that deduplicates by Idempotency-Key and
+	// can inject an ambiguous failure AFTER applying the side effect!
+	var (
+		dcMu               sync.Mutex
+		failAfterApplyOnce bool
+		seenKeys           = make(map[string]bool)
+		appliedRollbacks   []deployctrl.RollbackRequest
+		appliedFlagPins    []deployctrl.FlagPinRequest
+		failIntakeHard     bool
+		failIntakeMCP      bool
+		failPublish        bool
+		events             []*incidentevents.MitigationCompletedEvent
+	)
+	dcSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		idemKey := r.Header.Get("Idempotency-Key")
+		if idemKey == "" {
+			http.Error(w, "missing Idempotency-Key header", http.StatusBadRequest)
+			return
+		}
+		raw, rErr := io.ReadAll(r.Body)
+		assert.NoError(t, rErr)
+
+		dcMu.Lock()
+		alreadyApplied := seenKeys[idemKey]
+		seenKeys[idemKey] = true
+		injectPostApplyErr := failAfterApplyOnce
+		failAfterApplyOnce = false
+
+		switch r.URL.Path {
+		case "/rollbacks":
+			var req deployctrl.RollbackRequest
+			assert.NoError(t, json.Unmarshal(raw, &req))
+			if !alreadyApplied {
+				appliedRollbacks = append(appliedRollbacks, req)
+			}
+			dcMu.Unlock()
+			if injectPostApplyErr {
+				http.Error(w, "gateway timeout after applying rollback", http.StatusGatewayTimeout)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, wErr := io.WriteString(w, `{"incident_id":"`+req.IncidentID+`","status":"rolled_back","release":"`+req.SuspectRelease+`"}`)
+			assert.NoError(t, wErr)
+		case "/flags/pin":
+			var req deployctrl.FlagPinRequest
+			assert.NoError(t, json.Unmarshal(raw, &req))
+			if !alreadyApplied {
+				appliedFlagPins = append(appliedFlagPins, req)
+			}
+			dcMu.Unlock()
+			if injectPostApplyErr {
+				http.Error(w, "gateway timeout after pinning flag", http.StatusGatewayTimeout)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, wErr := io.WriteString(w, `{"incident_id":"`+req.IncidentID+`","status":"flag_pinned","flag_key":"`+req.FlagKey+`"}`)
+			assert.NoError(t, wErr)
+		default:
+			dcMu.Unlock()
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(dcSrv.Close)
+
+	mdl := &stubModelClient{mode: "rollback", proposedRelease: rel, incidentID: "inc-0001"}
+	svc, rt := newTestCommanderWithStore(
 		t,
 		runstore.New(),
 		prompt.NewInMemoryStore(),
@@ -455,40 +555,11 @@ func TestRetriesRecoverTransientFailuresAndInterceptorFailsClosed(t *testing.T) 
 				}, nil
 			},
 		},
-		&deployctrlmocks.Client{
-			ExecuteCanaryRollbackFunc: func(_ context.Context, req deployctrl.RollbackRequest) (deployctrl.RollbackResult, error) {
-				mu.Lock()
-				defer mu.Unlock()
-				if failRollback {
-					failRollback = false
-					return deployctrl.RollbackResult{}, errors.New("deploy controller 503")
-				}
-				rollbacks = append(rollbacks, req)
-				return deployctrl.RollbackResult{
-					IncidentID: req.IncidentID,
-					Status:     statusRolledBack,
-					Release:    req.SuspectRelease,
-				}, nil
-			},
-			PinFeatureFlagFunc: func(_ context.Context, req deployctrl.FlagPinRequest) (deployctrl.FlagPinResult, error) {
-				mu.Lock()
-				defer mu.Unlock()
-				if failFlagPin {
-					failFlagPin = false
-					return deployctrl.FlagPinResult{}, errors.New("deploy controller flag pin 503")
-				}
-				flagPins = append(flagPins, req)
-				return deployctrl.FlagPinResult{
-					IncidentID: req.IncidentID,
-					Status:     statusFlagPinned,
-					FlagKey:    req.FlagKey,
-				}, nil
-			},
-		},
+		deployctrl.New(dcSrv.URL),
 		&eventmocks.Publisher{
 			PublishMitigationCompletedFunc: func(_ context.Context, value *incidentevents.MitigationCompletedEvent) (string, error) {
-				mu.Lock()
-				defer mu.Unlock()
+				dcMu.Lock()
+				defer dcMu.Unlock()
 				if failPublish {
 					failPublish = false
 					return "", errors.New("pulse stream unavailable")
@@ -499,12 +570,12 @@ func TestRetriesRecoverTransientFailuresAndInterceptorFailsClosed(t *testing.T) 
 		},
 		&intakemocks.Client{
 			ReadErrorSpansFunc: func(context.Context, *intakeclient.ReadErrorSpansPayload) (*intakeclient.ReadErrorSpansResult, error) {
-				mu.Lock()
+				dcMu.Lock()
 				hard := failIntakeHard
 				failIntakeHard = false
 				mcpRej := failIntakeMCP
 				failIntakeMCP = false
-				mu.Unlock()
+				dcMu.Unlock()
 				if hard {
 					return nil, errors.New("intake transport reset")
 				}
@@ -532,71 +603,87 @@ func TestRetriesRecoverTransientFailuresAndInterceptorFailsClosed(t *testing.T) 
 	require.ErrorAs(t, nrErr, &se)
 	assert.Equal(t, "not_ready", se.Name)
 
-	// 1. Triage attempt 1 fails on hard intake error; attempt 2 recovers an MCP
-	// ToolExecutionError (without "cursor" in text), then fails publish; attempt 3
-	// converges on the completed run and publishes no_mitigation!
-	mu.Lock()
-	failIntakeHard = true
-	mu.Unlock()
-	_, err := svc.TriageIncident(t.Context(), &gencommander.TriageIncidentPayload{
-		IncidentID: "inc-retry-triage", ResponderID: "oncall-1",
+	// 1. Model Stream failure sets triage/1/inc-0001 to run.StatusFailed; retry
+	// advances to triage/2/inc-0001 without colliding with incident "inc-0001-2"!
+	mdl.armStreamFailure()
+	_, streamFailErr := svc.TriageIncident(t.Context(), &gencommander.TriageIncidentPayload{
+		IncidentID: "inc-0001", ResponderID: "triager-1",
 	})
-	require.Error(t, err)
+	require.Error(t, streamFailErr)
+	snap1, err := rt.GetRunSnapshot(t.Context(), triageAttemptRunID("inc-0001", 1))
+	require.NoError(t, err)
+	assert.Equal(t, run.StatusFailed, snap1.Status, "attempt 1 must genuinely end in run.StatusFailed")
 
-	mu.Lock()
-	failIntakeMCP = true
-	failPublish = true
-	mu.Unlock()
-	_, err = svc.TriageIncident(t.Context(), &gencommander.TriageIncidentPayload{
-		IncidentID: "inc-retry-triage", ResponderID: "oncall-1",
-	})
-	require.ErrorContains(t, err, "pulse stream unavailable")
-
-	triageConv, err := svc.TriageIncident(t.Context(), &gencommander.TriageIncidentPayload{
-		IncidentID: "inc-retry-triage", ResponderID: "oncall-1",
+	trAttempt2, err := svc.TriageIncident(t.Context(), &gencommander.TriageIncidentPayload{
+		IncidentID: "inc-0001", ResponderID: "triager-1",
 	})
 	require.NoError(t, err)
-	assert.Equal(t, statusNoActionNeeded, triageConv.Status)
+	assert.Equal(t, statusAwaitingConfirmation, trAttempt2.Status)
 
-	// 2. Approved rollback fails Deployctrl 503 during continuation, retries on
-	// second ConfirmMitigation (failing publish), and converges on third call
-	// with exactly 1 Deployctrl call!
-	mdl.configure("rollback", rel, "inc-retry-rb")
-	trRB, err := svc.TriageIncident(t.Context(), &gencommander.TriageIncidentPayload{
-		IncidentID: "inc-retry-rb", ResponderID: "triager-rb",
+	// ConfirmMitigation on "inc-0001-2" must NOT bind to "inc-0001" attempt 2!
+	_, wrongIncErr := svc.ConfirmMitigation(t.Context(), &gencommander.ConfirmMitigationPayload{
+		IncidentID: "inc-0001-2", Approved: true, ResponderID: "attacker",
 	})
-	require.NoError(t, err)
-	assert.Equal(t, statusAwaitingConfirmation, trRB.Status)
+	require.ErrorAs(t, wrongIncErr, &se)
+	assert.Equal(t, "not_found", se.Name)
 
-	mu.Lock()
-	failRollback = true
-	mu.Unlock()
+	// 2. Ambiguous Deploy Controller failure on approved rollback: server applies
+	// rollback on call 1 then returns 504; retry deduplicates via Idempotency-Key
+	// so appliedRollbacks has length 1!
+	dcMu.Lock()
+	failAfterApplyOnce = true
+	dcMu.Unlock()
 	_, err = svc.ConfirmMitigation(t.Context(), &gencommander.ConfirmMitigationPayload{
-		IncidentID: "inc-retry-rb", Approved: true, ResponderID: "approver-rb",
+		IncidentID: "inc-0001", Approved: true, ResponderID: "approver-1",
 	})
-	require.ErrorContains(t, err, "deploy controller 503")
+	require.ErrorContains(t, err, "504")
 
-	mu.Lock()
+	dcMu.Lock()
 	failPublish = true
-	mu.Unlock()
+	dcMu.Unlock()
 	_, err = svc.ConfirmMitigation(t.Context(), &gencommander.ConfirmMitigationPayload{
-		IncidentID: "inc-retry-rb", Approved: true, ResponderID: "approver-rb",
+		IncidentID: "inc-0001", Approved: true, ResponderID: "approver-1",
 	})
 	require.ErrorContains(t, err, "pulse stream unavailable")
 
 	rbConv, err := svc.ConfirmMitigation(t.Context(), &gencommander.ConfirmMitigationPayload{
-		IncidentID: "inc-retry-rb", Approved: true, ResponderID: "approver-rb",
+		IncidentID: "inc-0001", Approved: true, ResponderID: "approver-1",
 	})
 	require.NoError(t, err)
 	assert.Equal(t, statusRolledBack, rbConv.Status)
-	mu.Lock()
-	require.Len(t, rollbacks, 1, "Deployctrl rollback must execute exactly once across retries")
-	assert.Equal(t, "approver-rb", rollbacks[0].ResponderID)
-	mu.Unlock()
+	dcMu.Lock()
+	require.Len(t, appliedRollbacks, 1, "Idempotency-Key must prevent applying rollback twice after post-apply timeout")
+	assert.Equal(t, "approver-1", appliedRollbacks[0].ResponderID)
+	dcMu.Unlock()
 
-	// 3. Rejected rollback with re-suspending continuation ("resuspend") cancels
-	// the extra suspension, survives transient PinFeatureFlag 503 + publish failure,
-	// and converges with exactly 1 flag pin!
+	// 3. Telemetry internal error + MCP ToolExecutionError recovery + publish retry on no_action_needed.
+	mdl.configure("no_action", rel, "inc-no-act")
+	dcMu.Lock()
+	failIntakeHard = true
+	dcMu.Unlock()
+	_, err = svc.TriageIncident(t.Context(), &gencommander.TriageIncidentPayload{
+		IncidentID: "inc-no-act", ResponderID: "oncall-2",
+	})
+	require.ErrorContains(t, err, "intake transport reset")
+
+	dcMu.Lock()
+	failIntakeMCP = true
+	failPublish = true
+	dcMu.Unlock()
+	_, err = svc.TriageIncident(t.Context(), &gencommander.TriageIncidentPayload{
+		IncidentID: "inc-no-act", ResponderID: "oncall-2",
+	})
+	require.ErrorContains(t, err, "pulse stream unavailable")
+
+	noActConv, err := svc.TriageIncident(t.Context(), &gencommander.TriageIncidentPayload{
+		IncidentID: "inc-no-act", ResponderID: "oncall-2",
+	})
+	require.NoError(t, err)
+	assert.Equal(t, statusNoActionNeeded, noActConv.Status)
+
+	// 4. Rejected rollback with re-suspending continuation ("resuspend"): verify
+	// CancelRun transitions the re-suspended continuation to StatusCanceled, and
+	// verify ambiguous PinFeatureFlag post-apply timeout executes only 1 pin!
 	mdl.configure("resuspend", rel, "inc-retry-pin")
 	trPin, err := svc.TriageIncident(t.Context(), &gencommander.TriageIncidentPayload{
 		IncidentID: "inc-retry-pin", ResponderID: "triager-pin",
@@ -604,57 +691,43 @@ func TestRetriesRecoverTransientFailuresAndInterceptorFailsClosed(t *testing.T) 
 	require.NoError(t, err)
 	assert.Equal(t, statusAwaitingConfirmation, trPin.Status)
 
-	mu.Lock()
-	failFlagPin = true
-	mu.Unlock()
+	dcMu.Lock()
+	failAfterApplyOnce = true
+	dcMu.Unlock()
 	_, err = svc.ConfirmMitigation(t.Context(), &gencommander.ConfirmMitigationPayload{
 		IncidentID: "inc-retry-pin", Approved: false, ResponderID: "rejecter-pin",
 	})
-	require.ErrorContains(t, err, "deploy controller flag pin 503")
-	require.Eventually(t, func() bool {
-		_, prepErr := svc.(*Service).agent.PrepareOneShotContinuation(
-			t.Context(),
-			confirmRunIDForTriage("triage-inc-retry-pin"),
-			"unreachable-followup",
-			"turn-unreachable",
-			&api.PendingInputResponse{},
-			runtime.WorkflowOptions{},
-		)
-		return errors.Is(prepErr, runtime.ErrContinuationRejected) || errors.Is(prepErr, session.ErrRunSuspensionNotFound)
-	}, 2*time.Second, time.Millisecond, "re-suspended continuation must be relinquished so no follow-up continuation can run")
+	require.ErrorContains(t, err, "504")
 
-	mu.Lock()
-	failPublish = true
-	mu.Unlock()
-	_, err = svc.ConfirmMitigation(t.Context(), &gencommander.ConfirmMitigationPayload{
-		IncidentID: "inc-retry-pin", Approved: false, ResponderID: "rejecter-pin",
-	})
-	require.ErrorContains(t, err, "pulse stream unavailable")
+	confirmRunID := confirmRunIDForTriage(triageAttemptRunID("inc-retry-pin", 1))
+	meta, err := rt.Store.LoadRun(t.Context(), confirmRunID)
+	require.NoError(t, err)
+	closed, ok := meta.SuspensionResolution.(session.RelinquishedSuspension)
+	require.True(t, ok, "CancelRun must relinquish the re-suspended continuation")
+	assert.Equal(t, singleConfirmationCancelReason, closed.Reason)
 
 	pinConv, err := svc.ConfirmMitigation(t.Context(), &gencommander.ConfirmMitigationPayload{
 		IncidentID: "inc-retry-pin", Approved: false, ResponderID: "rejecter-pin",
 	})
 	require.NoError(t, err)
 	assert.Equal(t, statusFlagPinned, pinConv.Status)
-	mu.Lock()
-	require.Len(t, flagPins, 1, "Deployctrl PinFeatureFlag must execute exactly once across retries")
-	assert.Equal(t, "rejecter-pin", flagPins[0].ResponderID)
-	mu.Unlock()
+	dcMu.Lock()
+	require.Len(t, appliedFlagPins, 1, "Idempotency-Key must prevent applying flag pin twice after post-apply timeout")
+	assert.Equal(t, "rejecter-pin", appliedFlagPins[0].ResponderID)
+	dcMu.Unlock()
 
-	// 4. Verify authorizeConfirmedRollback keys strictly on runtime-owned meta.RunID
-	// and fails closed (never leaving triager ResponderID intact) when lookup fails!
-	impl := svc.(*Service)
-	interceptor := impl.authorizeConfirmedRollback()
-	payload := &gencommander.ExecuteCanaryRollbackPayload{
+	// 5. Verify authorizeConfirmedRollback keys strictly on runtime-owned meta.RunID
+	// and fails closed when lookup fails.
+	interceptor := svc.(*Service).authorizeConfirmedRollback()
+	injErr := interceptor.Inject(t.Context(), &gencommander.ExecuteCanaryRollbackPayload{
 		ResponderID:    "triager-must-not-survive",
-		IncidentID:     "inc-retry-rb", // confirm-inc-retry-rb HAS a valid approval event!
+		IncidentID:     "inc-0001",
 		SuspectRelease: rel,
-	}
-	injErr := interceptor.Inject(t.Context(), payload, &runtime.ToolCallMeta{
-		RunID:      "confirm-other-unapproved-run",
+	}, &runtime.ToolCallMeta{
+		RunID:      "confirm/99/unapproved",
 		ToolCallID: "call-rollback",
 	})
-	require.Error(t, injErr, "interceptor must key on meta.RunID rather than payload.IncidentID and fail closed")
+	require.Error(t, injErr)
 }
 
 // TestTriageRefusesMismatchedProposalAndHonorsPromptOverride verifies:
@@ -751,10 +824,10 @@ func TestTriageRefusesMismatchedProposalAndHonorsPromptOverride(t *testing.T) {
 	assert.Equal(t, statusNoActionNeeded, events[1].Status)
 	mu.Unlock()
 
-	noRollbackOutcome, failedTool, err := svc.(*Service).rollbackOutcomeFromRunLog(t.Context(), triageAttemptRunID("inc-observe", 1))
+	rbLog, err := svc.(*Service).rollbackOutcomeFromRunLog(t.Context(), triageAttemptRunID("inc-observe", 1))
 	require.NoError(t, err)
-	assert.NoError(t, failedTool)
-	assert.Nil(t, noRollbackOutcome)
+	assert.NoError(t, rbLog.toolErr)
+	assert.Nil(t, rbLog.outcome)
 }
 
 // TestExecuteCanaryRollbackAndDeployctrlValidation verifies that ExecuteCanaryRollback

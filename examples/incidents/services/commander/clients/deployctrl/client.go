@@ -91,11 +91,13 @@ func New(addr string) Client {
 	}
 }
 
-// ExecuteCanaryRollback posts a rollback request to POST /rollbacks and verifies
-// that the Deploy Controller confirmed status="rolled_back" with a non-empty release.
+// ExecuteCanaryRollback posts a rollback request to POST /rollbacks with a
+// payload-derived Idempotency-Key and verifies that the Deploy Controller
+// confirmed status="rolled_back" with a non-empty release.
 func (c *httpClient) ExecuteCanaryRollback(ctx context.Context, req RollbackRequest) (RollbackResult, error) {
 	var out RollbackResult
-	if err := c.postJSON(ctx, "/rollbacks", req, &out); err != nil {
+	idemKey := "rollback/" + req.IncidentID + "/" + req.SuspectRelease
+	if err := c.postJSON(ctx, "/rollbacks", idemKey, req, &out); err != nil {
 		return RollbackResult{}, err
 	}
 	if out.Status != "rolled_back" || strings.TrimSpace(out.Release) == "" {
@@ -107,11 +109,13 @@ func (c *httpClient) ExecuteCanaryRollback(ctx context.Context, req RollbackRequ
 	return out, nil
 }
 
-// PinFeatureFlag posts a feature-flag kill-switch request to POST /flags/pin and
-// verifies that the Deploy Controller confirmed status="flag_pinned" with a non-empty flag_key.
+// PinFeatureFlag posts a feature-flag kill-switch request to POST /flags/pin
+// with a payload-derived Idempotency-Key and verifies that the Deploy Controller
+// confirmed status="flag_pinned" with a non-empty flag_key.
 func (c *httpClient) PinFeatureFlag(ctx context.Context, req FlagPinRequest) (FlagPinResult, error) {
 	var out FlagPinResult
-	if err := c.postJSON(ctx, "/flags/pin", req, &out); err != nil {
+	idemKey := "flag-pin/" + req.IncidentID + "/" + req.FlagKey
+	if err := c.postJSON(ctx, "/flags/pin", idemKey, req, &out); err != nil {
 		return FlagPinResult{}, err
 	}
 	if out.Status != "flag_pinned" || strings.TrimSpace(out.FlagKey) == "" {
@@ -123,8 +127,9 @@ func (c *httpClient) PinFeatureFlag(ctx context.Context, req FlagPinRequest) (Fl
 	return out, nil
 }
 
-// postJSON sends payload to path on c.baseURL and JSON-decodes the HTTP 200 body into dst.
-func (c *httpClient) postJSON(ctx context.Context, path string, payload, dst any) error {
+// postJSON sends payload to path on c.baseURL with Idempotency-Key and
+// JSON-decodes the HTTP 200 body into dst.
+func (c *httpClient) postJSON(ctx context.Context, path, idemKey string, payload, dst any) error {
 	if c.baseURL == "" {
 		return errors.New("deploy controller address is not configured")
 	}
@@ -137,6 +142,7 @@ func (c *httpClient) postJSON(ctx context.Context, path string, payload, dst any
 		return fmt.Errorf("build %s request: %w", path, err)
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("Idempotency-Key", idemKey)
 	resp, err := c.client.Do(httpReq)
 	if err != nil {
 		return fmt.Errorf("call deploy controller %s: %w", path, err)

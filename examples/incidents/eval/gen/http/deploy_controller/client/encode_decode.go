@@ -43,6 +43,10 @@ func EncodeExecuteRollbackRequest(encoder func(*http.Request) goahttp.Encoder) f
 		if !ok {
 			return goahttp.ErrInvalidType("deploy_controller", "execute_rollback", "*deploycontroller.ExecuteRollbackPayload", v)
 		}
+		{
+			head := p.IdempotencyKey
+			req.Header.Set("Idempotency-Key", head)
+		}
 		body := NewExecuteRollbackRequestBody(p)
 		if err := encoder(req).Encode(&body); err != nil {
 			return goahttp.ErrEncodingError("deploy_controller", "execute_rollback", err)
@@ -54,6 +58,9 @@ func EncodeExecuteRollbackRequest(encoder func(*http.Request) goahttp.Encoder) f
 // DecodeExecuteRollbackResponse returns a decoder for responses returned by
 // the deploy_controller execute_rollback endpoint. restoreBody controls
 // whether the response body should be restored after having been read.
+// DecodeExecuteRollbackResponse may return the following errors:
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - error: internal error
 func DecodeExecuteRollbackResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
 	return func(resp *http.Response) (result any, decodeErr error) {
 		responseBody := resp.Body
@@ -90,6 +97,20 @@ func DecodeExecuteRollbackResponse(decoder func(*http.Response) goahttp.Decoder,
 			}
 			res := NewExecuteRollbackResultOK(&body)
 			return res, nil
+		case http.StatusConflict:
+			var (
+				body ExecuteRollbackConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("deploy_controller", "execute_rollback", err)
+			}
+			err = ValidateExecuteRollbackConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("deploy_controller", "execute_rollback", err)
+			}
+			return nil, NewExecuteRollbackConflict(&body)
 		default:
 			body, err := io.ReadAll(resp.Body)
 			if err != nil {
@@ -124,6 +145,10 @@ func EncodePinFeatureFlagRequest(encoder func(*http.Request) goahttp.Encoder) fu
 		if !ok {
 			return goahttp.ErrInvalidType("deploy_controller", "pin_feature_flag", "*deploycontroller.PinFeatureFlagPayload", v)
 		}
+		{
+			head := p.IdempotencyKey
+			req.Header.Set("Idempotency-Key", head)
+		}
 		body := NewPinFeatureFlagRequestBody(p)
 		if err := encoder(req).Encode(&body); err != nil {
 			return goahttp.ErrEncodingError("deploy_controller", "pin_feature_flag", err)
@@ -135,6 +160,9 @@ func EncodePinFeatureFlagRequest(encoder func(*http.Request) goahttp.Encoder) fu
 // DecodePinFeatureFlagResponse returns a decoder for responses returned by the
 // deploy_controller pin_feature_flag endpoint. restoreBody controls whether
 // the response body should be restored after having been read.
+// DecodePinFeatureFlagResponse may return the following errors:
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - error: internal error
 func DecodePinFeatureFlagResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
 	return func(resp *http.Response) (result any, decodeErr error) {
 		responseBody := resp.Body
@@ -171,6 +199,20 @@ func DecodePinFeatureFlagResponse(decoder func(*http.Response) goahttp.Decoder, 
 			}
 			res := NewPinFeatureFlagResultOK(&body)
 			return res, nil
+		case http.StatusConflict:
+			var (
+				body PinFeatureFlagConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("deploy_controller", "pin_feature_flag", err)
+			}
+			err = ValidatePinFeatureFlagConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("deploy_controller", "pin_feature_flag", err)
+			}
+			return nil, NewPinFeatureFlagConflict(&body)
 		default:
 			body, err := io.ReadAll(resp.Body)
 			if err != nil {

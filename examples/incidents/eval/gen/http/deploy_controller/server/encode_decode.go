@@ -12,6 +12,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"unicode/utf8"
 
 	deploycontroller "github.com/goadesign/highbay/examples/incidents/eval/gen/deploy_controller"
 	goahttp "goa.design/goa/v3/http"
@@ -54,9 +55,52 @@ func DecodeExecuteRollbackRequest(mux goahttp.Muxer, decoder func(*http.Request)
 		if err != nil {
 			return payload, err
 		}
-		payload = NewExecuteRollbackPayload(&body)
+
+		var (
+			idempotencyKey string
+		)
+		idempotencyKey = r.Header.Get("Idempotency-Key")
+		if idempotencyKey == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("idempotency_key", "header"))
+		}
+		if utf8.RuneCountInString(idempotencyKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("idempotency_key", idempotencyKey, utf8.RuneCountInString(idempotencyKey), 1, true))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewExecuteRollbackPayload(&body, idempotencyKey)
 
 		return payload, nil
+	}
+}
+
+// EncodeExecuteRollbackError returns an encoder for errors returned by the
+// execute_rollback deploy_controller endpoint.
+func EncodeExecuteRollbackError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewExecuteRollbackConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
 	}
 }
 
@@ -96,8 +140,51 @@ func DecodePinFeatureFlagRequest(mux goahttp.Muxer, decoder func(*http.Request) 
 		if err != nil {
 			return payload, err
 		}
-		payload = NewPinFeatureFlagPayload(&body)
+
+		var (
+			idempotencyKey string
+		)
+		idempotencyKey = r.Header.Get("Idempotency-Key")
+		if idempotencyKey == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("idempotency_key", "header"))
+		}
+		if utf8.RuneCountInString(idempotencyKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("idempotency_key", idempotencyKey, utf8.RuneCountInString(idempotencyKey), 1, true))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewPinFeatureFlagPayload(&body, idempotencyKey)
 
 		return payload, nil
+	}
+}
+
+// EncodePinFeatureFlagError returns an encoder for errors returned by the
+// pin_feature_flag deploy_controller endpoint.
+func EncodePinFeatureFlagError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewPinFeatureFlagConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
 	}
 }

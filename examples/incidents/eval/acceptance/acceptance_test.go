@@ -203,6 +203,7 @@ func TestIncidentsAcceptanceSuiteAndLiveTarget(t *testing.T) {
 	assert.Equal(t, "opened", ingested.Status)
 
 	require.NoError(t, liveCmd.Process.Signal(syscall.SIGTERM))
-	require.NoError(t, liveCmd.Wait())
+	waitErr := liveCmd.Wait()
 	liveStopped = true
+	require.NoError(t, waitErr, "live target exit stderr:\n%s", liveStderr.String())
 }

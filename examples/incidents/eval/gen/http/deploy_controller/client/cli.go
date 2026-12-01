@@ -18,7 +18,7 @@ import (
 
 // BuildExecuteRollbackPayload builds the payload for the deploy_controller
 // execute_rollback endpoint from CLI flags.
-func BuildExecuteRollbackPayload(deployControllerExecuteRollbackBody *string) (*deploycontroller.ExecuteRollbackPayload, error) {
+func BuildExecuteRollbackPayload(deployControllerExecuteRollbackBody *string, deployControllerExecuteRollbackIdempotencyKey *string) (*deploycontroller.ExecuteRollbackPayload, error) {
 	var err error
 	var body ExecuteRollbackRequestBody
 	{
@@ -42,18 +42,32 @@ func BuildExecuteRollbackPayload(deployControllerExecuteRollbackBody *string) (*
 			return nil, err
 		}
 	}
+	var idempotencyKey string
+	{
+		if deployControllerExecuteRollbackIdempotencyKey == nil {
+			return nil, fmt.Errorf("missing required flag --idempotency-key")
+		}
+		idempotencyKey = *deployControllerExecuteRollbackIdempotencyKey
+		if utf8.RuneCountInString(idempotencyKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("idempotency_key", idempotencyKey, utf8.RuneCountInString(idempotencyKey), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
 	v := &deploycontroller.ExecuteRollbackPayload{
 		IncidentID:     body.IncidentID,
 		ResponderID:    body.ResponderID,
 		SuspectRelease: body.SuspectRelease,
 	}
+	v.IdempotencyKey = idempotencyKey
 
 	return v, nil
 }
 
 // BuildPinFeatureFlagPayload builds the payload for the deploy_controller
 // pin_feature_flag endpoint from CLI flags.
-func BuildPinFeatureFlagPayload(deployControllerPinFeatureFlagBody *string) (*deploycontroller.PinFeatureFlagPayload, error) {
+func BuildPinFeatureFlagPayload(deployControllerPinFeatureFlagBody *string, deployControllerPinFeatureFlagIdempotencyKey *string) (*deploycontroller.PinFeatureFlagPayload, error) {
 	var err error
 	var body PinFeatureFlagRequestBody
 	{
@@ -77,11 +91,25 @@ func BuildPinFeatureFlagPayload(deployControllerPinFeatureFlagBody *string) (*de
 			return nil, err
 		}
 	}
+	var idempotencyKey string
+	{
+		if deployControllerPinFeatureFlagIdempotencyKey == nil {
+			return nil, fmt.Errorf("missing required flag --idempotency-key")
+		}
+		idempotencyKey = *deployControllerPinFeatureFlagIdempotencyKey
+		if utf8.RuneCountInString(idempotencyKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("idempotency_key", idempotencyKey, utf8.RuneCountInString(idempotencyKey), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
 	v := &deploycontroller.PinFeatureFlagPayload{
 		IncidentID:  body.IncidentID,
 		ResponderID: body.ResponderID,
 		FlagKey:     body.FlagKey,
 	}
+	v.IdempotencyKey = idempotencyKey
 
 	return v, nil
 }

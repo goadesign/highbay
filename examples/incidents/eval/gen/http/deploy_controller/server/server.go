@@ -107,7 +107,7 @@ func NewExecuteRollbackHandler(
 	var (
 		decodeRequest  = DecodeExecuteRollbackRequest(mux, decoder)
 		encodeResponse = EncodeExecuteRollbackResponse(encoder)
-		encodeError    = goahttp.ErrorEncoder(encoder, formatter)
+		encodeError    = EncodeExecuteRollbackError(encoder, formatter)
 	)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
@@ -160,7 +160,7 @@ func NewPinFeatureFlagHandler(
 	var (
 		decodeRequest  = DecodePinFeatureFlagRequest(mux, decoder)
 		encodeResponse = EncodePinFeatureFlagResponse(encoder)
-		encodeError    = goahttp.ErrorEncoder(encoder, formatter)
+		encodeError    = EncodePinFeatureFlagError(encoder, formatter)
 	)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))

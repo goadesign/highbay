@@ -7,14 +7,20 @@
 
 package deploycontroller
 
-import "context"
+import (
+	"context"
+
+	goa "goa.design/goa/v3/pkg"
+)
 
 // Scenario-local loopback HTTP server recording confirmed canary rollbacks and
-// feature-flag kill switches.
+// feature-flag kill switches with per-incident idempotency.
 type Service interface {
-	// Record and execute a confirmed canary rollback.
+	// Record and execute a confirmed canary rollback idempotently by incident_id
+	// and Idempotency-Key.
 	ExecuteRollback(context.Context, *ExecuteRollbackPayload) (res *ExecuteRollbackResult, err error)
-	// Pin a suspect feature flag off without rolling back a release.
+	// Pin a suspect feature flag off idempotently by incident_id and
+	// Idempotency-Key without rolling back a release.
 	PinFeatureFlag(context.Context, *PinFeatureFlagPayload) (res *PinFeatureFlagResult, err error)
 }
 
@@ -37,6 +43,8 @@ var MethodNames = [2]string{"execute_rollback", "pin_feature_flag"}
 // ExecuteRollbackPayload is the payload type of the deploy_controller service
 // execute_rollback method.
 type ExecuteRollbackPayload struct {
+	// Payload-strict idempotency key for safe retries.
+	IdempotencyKey string
 	// Incident identifier.
 	IncidentID string
 	// Responder identity who confirmed the rollback.
@@ -59,6 +67,8 @@ type ExecuteRollbackResult struct {
 // PinFeatureFlagPayload is the payload type of the deploy_controller service
 // pin_feature_flag method.
 type PinFeatureFlagPayload struct {
+	// Payload-strict idempotency key for safe retries.
+	IdempotencyKey string
 	// Incident identifier.
 	IncidentID string
 	// Responder identity authorizing the flag pin.
@@ -76,4 +86,9 @@ type PinFeatureFlagResult struct {
 	Status string
 	// Pinned feature flag key.
 	FlagKey string
+}
+
+// MakeConflict builds a goa.ServiceError from an error.
+func MakeConflict(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "conflict", false, false, false)
 }

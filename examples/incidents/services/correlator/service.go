@@ -156,6 +156,9 @@ func (s *Service) HandleIncidentOpened(ctx context.Context, _ string, value *inc
 		s.mu.Lock()
 		st.dispatched = false
 		s.mu.Unlock()
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return fmt.Errorf("dispatch diagnostic jobs for %s: %w", value.IncidentID, errors.Join(ctxErr, err, cleanupErr))
+		}
 		return fmt.Errorf("dispatch diagnostic jobs for %s: %w", value.IncidentID, errors.Join(err, cleanupErr))
 	}
 
@@ -166,6 +169,9 @@ func (s *Service) HandleIncidentOpened(ctx context.Context, _ string, value *inc
 		s.dispatcher.Stop(stopCtx, traceKey),
 	)
 	if stopErr != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return fmt.Errorf("stop diagnostic jobs for %s: %w", value.IncidentID, errors.Join(ctxErr, stopErr))
+		}
 		return fmt.Errorf("stop diagnostic jobs for %s: %w", value.IncidentID, stopErr)
 	}
 	return nil

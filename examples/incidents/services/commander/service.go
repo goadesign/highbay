@@ -1,9 +1,9 @@
 // Package commander implements the single-replica Incident Commander internal
-// gRPC service and wires the durable Incident Commander Goa-AI agent. Workflow
-// runs, confirmation suspensions, authorization events, and tool outcomes live
-// in Goa-AI's runtime run store (wired per process by cmd/commander), while a
-// per-incident gate serializes concurrent calls for the same incident and
-// preserves one-time Deploy Controller outcomes across transient retry attempts.
+// gRPC service and wires the durable Incident Commander Goa-AI agent. All
+// workflow runs, confirmation suspensions, authorization events, and tool
+// outcomes live in Goa-AI's runtime run store (wired per process by
+// cmd/commander), while downstream Deploy Controller calls carry payload-strict
+// Idempotency-Key headers so retries converge without duplicate side effects.
 package commander
 
 import (
@@ -49,32 +49,11 @@ type (
 		// agent starts and continues durable Incident Commander workflows.
 		agent runtime.AgentClient
 
-		// mu guards incidents map lookup and incidentGate creation.
+		// mu guards inflight.
 		mu sync.Mutex
-		// incidents maps each incident ID to its per-incident serialization gate
-		// and settled Deploy Controller outcome.
-		incidents map[string]*incidentGate
-	}
-
-	// incidentGate serializes concurrent TriageIncident and ConfirmMitigation
-	// calls targeting the same incident_id and retains any completed Deploy
-	// Controller side effect so retries after transient Pulse failures never
-	// double-execute rollbacks or flag pins.
-	incidentGate struct {
-		// turn holds a single token acquired while an operation on this incident runs.
-		turn chan struct{}
-		// suspectRelease caches the validated pending rollback release across continuation.
-		suspectRelease string
-		// releaseGuardErr retains the invalid_proposal message when triage canceled
-		// an out-of-bounds rollback proposal so retries re-publish no_mitigation
-		// and report the same declared refusal.
-		releaseGuardErr string
-		// decided records the accepted confirmation boolean once recorded.
-		decided *bool
-		// deployOutcome caches the completed Deploy Controller outcome once committed.
-		deployOutcome *gencommander.MitigationOutcome
-		// terminalAction names the mitigation.completed action matching deployOutcome.
-		terminalAction string
+		// inflight holds incident IDs with an active in-progress RPC; entries are
+		// removed as soon as the RPC returns so the map stays empty when idle.
+		inflight map[string]struct{}
 	}
 
 	// rollbackConfirmationPayload decodes the suspect_release field recorded on a
@@ -86,6 +65,22 @@ type (
 		IncidentID string `json:"incident_id"`
 		// SuspectRelease is the canary release proposed by the agent.
 		SuspectRelease string `json:"suspect_release"`
+	}
+
+	// telemetryLogResult reports whether read_error_spans failed internally
+	// without ever succeeding during a completed triage run.
+	telemetryLogResult struct {
+		// failedErr is non-nil when read_error_spans recorded only FailureInternal results.
+		failedErr error
+	}
+
+	// rollbackLogResult reports the tool outcome recorded for execute_canary_rollback
+	// inside a confirmation continuation run.
+	rollbackLogResult struct {
+		// outcome holds the decoded MitigationOutcome when the tool call succeeded.
+		outcome *gencommander.MitigationOutcome
+		// toolErr holds the recorded tool failure when the tool call failed.
+		toolErr error
 	}
 )
 
@@ -148,8 +143,8 @@ func New(ctx context.Context, deps Dependencies) (gencommander.Service, func() e
 	}
 
 	svc := &Service{
-		deps:      deps,
-		incidents: make(map[string]*incidentGate),
+		deps:     deps,
+		inflight: make(map[string]struct{}),
 	}
 	if err := genagent.RegisterIncidentCommanderAgent(ctx, deps.Runtime, genagent.IncidentCommanderAgentConfig{
 		Planner: newPlanner(defaultModelID),
@@ -179,8 +174,8 @@ func New(ctx context.Context, deps Dependencies) (gencommander.Service, func() e
 // Failed triage runs advance to a fresh attempt; completed or awaiting-confirmation
 // runs converge idempotently (re-publishing no_mitigation if an earlier publish
 // failed); mismatched rollback proposals cancel the suspension, publish
-// no_mitigation, and return invalid_proposal; and already-decided incidents
-// refuse re-triage with conflict.
+// no_mitigation, and return invalid_proposal; and concurrent or already-decided
+// calls return conflict.
 func (s *Service) TriageIncident(ctx context.Context, p *gencommander.TriageIncidentPayload) (*gencommander.MitigationOutcome, error) {
 	corrCtx, cancelCorr := context.WithTimeout(ctx, ioTimeout)
 	bundle, err := s.deps.Correlator.GetCorrelation(corrCtx, &correlatorclient.GetCorrelationPayload{
@@ -198,19 +193,16 @@ func (s *Service) TriageIncident(ctx context.Context, p *gencommander.TriageInci
 		return nil, gencommander.MakeNotReady(fmt.Errorf("correlation bundle for incident %s is not ready yet", p.IncidentID))
 	}
 
-	execCtx, cancelExec := context.WithTimeout(context.WithoutCancel(ctx), workflowWaitTimeout)
-	defer cancelExec()
-
-	gate, releaseGate, err := s.acquireIncidentGate(execCtx, p.IncidentID)
+	release, err := s.tryAcquireIncident(p.IncidentID)
 	if err != nil {
 		return nil, err
 	}
-	defer releaseGate()
+	defer release()
 
-	if gate.decided != nil {
-		return nil, gencommander.MakeConflict(fmt.Errorf("incident %s has already been decided", p.IncidentID))
-	}
+	execCtx, cancelExec := context.WithTimeout(context.WithoutCancel(ctx), workflowWaitTimeout)
+	defer cancelExec()
 
+	var lastAttemptErr error
 	for attempt := 1; attempt <= maxTriageAttempts; attempt++ {
 		runID := triageAttemptRunID(p.IncidentID, attempt)
 		justRan := false
@@ -235,39 +227,62 @@ func (s *Service) TriageIncident(ctx context.Context, p *gencommander.TriageInci
 			return nil, fmt.Errorf("inspect triage run %s: %w", runID, snapErr)
 		}
 		if snap.Status == run.StatusFailed {
+			lastAttemptErr = fmt.Errorf("triage run %s ended with status failed", runID)
+			if justRan {
+				return nil, lastAttemptErr
+			}
 			continue
 		}
 		if snap.Status == run.StatusCompleted {
-			if telErr, logErr := s.triageTelemetryFailureFromRunLog(execCtx, runID); logErr != nil {
+			telRes, logErr := s.triageTelemetryFailureFromRunLog(execCtx, runID)
+			if logErr != nil {
 				return nil, logErr
-			} else if telErr != nil {
+			}
+			if telRes.failedErr != nil {
+				lastAttemptErr = telRes.failedErr
 				if justRan {
-					return nil, telErr
+					return nil, telRes.failedErr
 				}
 				continue
 			}
 		}
-		return s.triageRunOutcome(execCtx, p.IncidentID, runID, snap.Status, bundle, gate)
+		return s.triageRunOutcome(execCtx, p.IncidentID, runID, snap.Status, bundle)
+	}
+	if lastAttemptErr != nil {
+		return nil, lastAttemptErr
 	}
 	return nil, fmt.Errorf("triage for incident %s exceeded %d failed attempts", p.IncidentID, maxTriageAttempts)
 }
 
 // ConfirmMitigation delivers or converges the confirming engineer's approval or
 // rejection on the incident's suspended triage run under a server-owned timeout.
-// Retries with the same decision converge idempotently without re-invoking an
-// already-succeeded Deploy Controller action, while a second call with the
-// opposite decision is refused with conflict.
+// Retries with the same decision converge idempotently via Deploy Controller
+// Idempotency-Key headers, while a second call with the opposite decision or an
+// already-active operation on the incident is refused with conflict.
 func (s *Service) ConfirmMitigation(ctx context.Context, p *gencommander.ConfirmMitigationPayload) (*gencommander.MitigationOutcome, error) {
-	execCtx, cancelExec := context.WithTimeout(context.WithoutCancel(ctx), workflowWaitTimeout)
-	defer cancelExec()
-
-	gate, releaseGate, err := s.acquireIncidentGate(execCtx, p.IncidentID)
+	release, err := s.tryAcquireIncident(p.IncidentID)
 	if err != nil {
 		return nil, err
 	}
-	defer releaseGate()
+	defer release()
 
-	predecessorRunID, found, err := s.findConfirmationTriageRun(execCtx, p.IncidentID, gate)
+	execCtx, cancelExec := context.WithTimeout(context.WithoutCancel(ctx), workflowWaitTimeout)
+	defer cancelExec()
+
+	corrCtx, cancelCorr := context.WithTimeout(execCtx, ioTimeout)
+	bundle, corrErr := s.deps.Correlator.GetCorrelation(corrCtx, &correlatorclient.GetCorrelationPayload{
+		IncidentID: p.IncidentID,
+	})
+	cancelCorr()
+	if corrErr != nil {
+		var notFound *correlatorclient.NotFoundError
+		if errors.As(corrErr, &notFound) {
+			return nil, gencommander.MakeNotFound(fmt.Errorf("no confirmation is pending for incident %s", p.IncidentID))
+		}
+		return nil, fmt.Errorf("load correlation bundle for confirmation on %s: %w", p.IncidentID, corrErr)
+	}
+
+	predecessorRunID, pendingRelease, found, err := s.findConfirmationTriageRun(execCtx, p.IncidentID, bundle)
 	if err != nil {
 		return nil, err
 	}
@@ -293,9 +308,11 @@ func (s *Service) ConfirmMitigation(ctx context.Context, p *gencommander.Confirm
 			return nil, gencommander.MakeNotFound(fmt.Errorf("no confirmation suspension is active for incident %s", p.IncidentID))
 		}
 		pending := suspension.Pending[0].Confirmation
-		if rel, relErr := extractPendingRelease(p.IncidentID, pending.Payload); relErr == nil {
-			gate.suspectRelease = rel
+		rel, relErr := extractPendingRelease(p.IncidentID, pending.Payload)
+		if relErr != nil {
+			return nil, gencommander.MakeInvalidProposal(relErr)
 		}
+		pendingRelease = rel
 		prepared, prepErr := s.agent.PrepareOneShotContinuation(
 			execCtx,
 			predecessorRunID,
@@ -311,10 +328,17 @@ func (s *Service) ConfirmMitigation(ctx context.Context, p *gencommander.Confirm
 			runtime.WorkflowOptions{},
 		)
 		if prepErr != nil {
+			if errors.Is(prepErr, runtime.ErrContinuationRejected) ||
+				errors.Is(prepErr, session.ErrRunSuspensionNotFound) {
+				return nil, gencommander.MakeNotFound(fmt.Errorf("no confirmation is pending for incident %s", p.IncidentID))
+			}
 			return nil, fmt.Errorf("prepare confirmation continuation for %s: %w", p.IncidentID, prepErr)
 		}
 		handle, startErr := s.agent.StartPrepared(execCtx, prepared)
 		if startErr != nil {
+			if errors.Is(startErr, session.ErrRunConflict) {
+				return nil, gencommander.MakeNotFound(fmt.Errorf("no confirmation is pending for incident %s", p.IncidentID))
+			}
 			return nil, fmt.Errorf("start confirmation continuation for %s: %w", p.IncidentID, startErr)
 		}
 		if _, waitErr := handle.Wait(execCtx); waitErr != nil {
@@ -325,8 +349,6 @@ func (s *Service) ConfirmMitigation(ctx context.Context, p *gencommander.Confirm
 	if snapErr != nil {
 		return nil, fmt.Errorf("snapshot confirmation run %s: %w", nextRunID, snapErr)
 	}
-	// If the model proposed another confirmation during continuation, cancel the
-	// extra suspension so no unreachable pending state lingers.
 	if snap.Status == run.StatusSuspended {
 		if cancelErr := s.deps.Runtime.CancelRun(execCtx, runtime.CancelRequest{
 			RunID:  nextRunID,
@@ -346,91 +368,72 @@ func (s *Service) ConfirmMitigation(ctx context.Context, p *gencommander.Confirm
 			p.IncidentID, recordedApproved,
 		))
 	}
-	decided := recordedApproved
-	gate.decided = &decided
 
 	if p.Approved {
-		if gate.deployOutcome == nil {
-			outcome, toolFailed, logErr := s.rollbackOutcomeFromRunLog(execCtx, nextRunID)
-			if logErr != nil {
-				return nil, logErr
+		rbLog, logErr := s.rollbackOutcomeFromRunLog(execCtx, nextRunID)
+		if logErr != nil {
+			return nil, logErr
+		}
+		outcome := rbLog.outcome
+		if outcome == nil {
+			if justRanContinuation && rbLog.toolErr != nil {
+				return nil, rbLog.toolErr
 			}
-			if outcome == nil {
-				if justRanContinuation && toolFailed != nil {
-					return nil, toolFailed
-				}
-				suspectRelease := gate.suspectRelease
-				if suspectRelease == "" {
-					suspectRelease, err = s.scheduledReleaseFromRunLog(execCtx, predecessorRunID, p.IncidentID)
-					if err != nil {
-						if toolFailed != nil {
-							return nil, toolFailed
-						}
-						return nil, err
+			outcome, err = s.ExecuteCanaryRollback(execCtx, &gencommander.ExecuteCanaryRollbackPayload{
+				ResponderID:    approvedBy,
+				IncidentID:     p.IncidentID,
+				SuspectRelease: pendingRelease,
+			})
+			if err != nil {
+				var se *goa.ServiceError
+				if errors.As(err, &se) && se.GoaErrorName() == "invalid_proposal" {
+					pubErr := s.publishTerminalEvent(execCtx, p.IncidentID, "no_mitigation", statusNoActionNeeded)
+					if pubErr != nil {
+						return nil, errors.Join(err, pubErr)
 					}
 				}
-				outcome, err = s.ExecuteCanaryRollback(execCtx, &gencommander.ExecuteCanaryRollbackPayload{
-					ResponderID:    approvedBy,
-					IncidentID:     p.IncidentID,
-					SuspectRelease: suspectRelease,
-				})
-				if err != nil {
-					return nil, err
-				}
+				return nil, err
 			}
-			gate.deployOutcome = cloneOutcome(outcome)
-			gate.terminalAction = "canary_rollback"
 		}
-		if err := s.publishTerminalEvent(execCtx, p.IncidentID, gate.terminalAction, gate.deployOutcome.Status); err != nil {
+		if err := s.publishTerminalEvent(execCtx, p.IncidentID, "canary_rollback", statusRolledBack); err != nil {
 			return nil, err
 		}
-		return cloneOutcome(gate.deployOutcome), nil
+		return outcome, nil
 	}
 
-	if gate.deployOutcome == nil {
-		corrCtx, cancelCorr := context.WithTimeout(execCtx, ioTimeout)
-		bundle, corrErr := s.deps.Correlator.GetCorrelation(corrCtx, &correlatorclient.GetCorrelationPayload{
-			IncidentID: p.IncidentID,
+	status := statusNoActionNeeded
+	action := "no_mitigation"
+	var releasePtr *string
+	if bundle.ChangedFlag != nil && *bundle.ChangedFlag != "" {
+		pinCtx, cancelPin := context.WithTimeout(execCtx, ioTimeout)
+		pinRes, pinErr := s.deps.Deployctrl.PinFeatureFlag(pinCtx, deployctrl.FlagPinRequest{
+			IncidentID:  p.IncidentID,
+			ResponderID: approvedBy,
+			FlagKey:     *bundle.ChangedFlag,
 		})
-		cancelCorr()
-		if corrErr != nil {
-			return nil, fmt.Errorf("load correlation bundle on rejected rollback for %s: %w", p.IncidentID, corrErr)
+		cancelPin()
+		if pinErr != nil {
+			return nil, fmt.Errorf("pin feature flag after rejected rollback for %s: %w", p.IncidentID, pinErr)
 		}
-		status := statusNoActionNeeded
-		action := "no_mitigation"
-		var release *string
-		if bundle.ChangedFlag != nil && *bundle.ChangedFlag != "" {
-			pinCtx, cancelPin := context.WithTimeout(execCtx, ioTimeout)
-			pinRes, pinErr := s.deps.Deployctrl.PinFeatureFlag(pinCtx, deployctrl.FlagPinRequest{
-				IncidentID:  p.IncidentID,
-				ResponderID: approvedBy,
-				FlagKey:     *bundle.ChangedFlag,
-			})
-			cancelPin()
-			if pinErr != nil {
-				return nil, fmt.Errorf("pin feature flag after rejected rollback for %s: %w", p.IncidentID, pinErr)
-			}
-			pinnedFlag := pinRes.FlagKey
-			status = statusFlagPinned
-			action = "flag_kill_switch"
-			release = &pinnedFlag
-		}
-		gate.deployOutcome = &gencommander.MitigationOutcome{
-			IncidentID: p.IncidentID,
-			Status:     status,
-			Release:    release,
-		}
-		gate.terminalAction = action
+		pinnedFlag := pinRes.FlagKey
+		status = statusFlagPinned
+		action = "flag_kill_switch"
+		releasePtr = &pinnedFlag
 	}
-	if err := s.publishTerminalEvent(execCtx, p.IncidentID, gate.terminalAction, gate.deployOutcome.Status); err != nil {
+	if err := s.publishTerminalEvent(execCtx, p.IncidentID, action, status); err != nil {
 		return nil, err
 	}
-	return cloneOutcome(gate.deployOutcome), nil
+	return &gencommander.MitigationOutcome{
+		IncidentID: p.IncidentID,
+		Status:     status,
+		Release:    releasePtr,
+	}, nil
 }
 
 // ExecuteCanaryRollback verifies that p.SuspectRelease matches the authoritative
 // correlation bundle from correlator before invoking the external Deploy
-// Controller. Terminal event publication belongs exclusively to ConfirmMitigation.
+// Controller with an Idempotency-Key. Terminal event publication belongs
+// exclusively to ConfirmMitigation.
 func (s *Service) ExecuteCanaryRollback(ctx context.Context, p *gencommander.ExecuteCanaryRollbackPayload) (*gencommander.MitigationOutcome, error) {
 	ioCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), ioTimeout)
 	defer cancel()
@@ -442,10 +445,10 @@ func (s *Service) ExecuteCanaryRollback(ctx context.Context, p *gencommander.Exe
 		return nil, fmt.Errorf("verify correlation before rollback for %s: %w", p.IncidentID, err)
 	}
 	if !bundle.Ready || bundle.SuspectRelease == nil || *bundle.SuspectRelease == "" || *bundle.SuspectRelease != p.SuspectRelease {
-		return nil, fmt.Errorf(
+		return nil, gencommander.MakeInvalidProposal(fmt.Errorf(
 			"refusing canary rollback for %s: proposed release %q does not match correlated suspect release",
 			p.IncidentID, p.SuspectRelease,
-		)
+		))
 	}
 
 	result, err := s.deps.Deployctrl.ExecuteCanaryRollback(ioCtx, deployctrl.RollbackRequest{
@@ -518,23 +521,19 @@ func newIntakeTelemetryExecutor(client intakeclient.Client, spec tools.ToolSpec)
 	})
 }
 
-// triageAttemptRunID derives the deterministic Goa-AI run identifier for an
-// incident's triage attempt (1-based).
+// triageAttemptRunID derives an unambiguous Goa-AI run identifier encoding both
+// the positive attempt number and exact incidentID ("triage/<attempt>/<incidentID>").
 func triageAttemptRunID(incidentID string, attempt int) string {
-	if attempt <= 1 {
-		return "triage-" + incidentID
-	}
-	return "triage-" + incidentID + "-" + strconv.Itoa(attempt)
+	return "triage/" + strconv.Itoa(max(1, attempt)) + "/" + incidentID
 }
 
 // confirmRunIDForTriage derives the deterministic continuation run identifier
-// paired with a suspended triage run ID (or returns runID unchanged if already
-// a confirmation continuation ID).
+// paired with a suspended triage run ID ("confirm/<attempt>/<incidentID>").
 func confirmRunIDForTriage(triageRunID string) string {
-	if strings.HasPrefix(triageRunID, "confirm-") {
+	if strings.HasPrefix(triageRunID, "confirm/") {
 		return triageRunID
 	}
-	return "confirm-" + strings.TrimPrefix(triageRunID, "triage-")
+	return "confirm/" + strings.TrimPrefix(triageRunID, "triage/")
 }
 
 // buildTriagePrompt summarizes the correlation bundle for the agent's initial turn.
@@ -555,7 +554,7 @@ func buildTriagePrompt(bundle *correlatorclient.CorrelationBundle) string {
 }
 
 // extractPendingRelease strictly decodes and validates the confirmation or tool
-// payload recorded for execute_canary_rollback.
+// payload recorded for execute_canary_rollback, enforcing exact incident_id match.
 func extractPendingRelease(expectedIncidentID string, raw []byte) (string, error) {
 	if len(raw) == 0 {
 		return "", errors.New("confirmation payload is empty")
@@ -569,7 +568,7 @@ func extractPendingRelease(expectedIncidentID string, raw []byte) (string, error
 	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		return "", errors.New("confirmation payload contains trailing JSON tokens")
 	}
-	if payload.IncidentID != "" && payload.IncidentID != expectedIncidentID {
+	if payload.IncidentID != expectedIncidentID {
 		return "", fmt.Errorf("confirmation incident_id %q does not match %q", payload.IncidentID, expectedIncidentID)
 	}
 	rel := strings.TrimSpace(payload.SuspectRelease)
@@ -577,19 +576,6 @@ func extractPendingRelease(expectedIncidentID string, raw []byte) (string, error
 		return "", errors.New("confirmation payload is missing suspect_release")
 	}
 	return rel, nil
-}
-
-// cloneOutcome returns a shallow copy of out, including its optional Release string.
-func cloneOutcome(out *gencommander.MitigationOutcome) *gencommander.MitigationOutcome {
-	if out == nil {
-		return nil
-	}
-	cp := *out
-	if out.Release != nil {
-		rel := *out.Release
-		cp.Release = &rel
-	}
-	return &cp
 }
 
 // internalToolFailure returns a non-recoverable tool failure for runtime errors.
@@ -620,26 +606,21 @@ func invalidToolFailure(name tools.Ident, err error) *planner.ToolResult {
 	}
 }
 
-// acquireIncidentGate serializes operations on incidentID until the returned
-// release function is called or ctx expires.
-func (s *Service) acquireIncidentGate(ctx context.Context, incidentID string) (*incidentGate, func(), error) {
+// tryAcquireIncident marks incidentID active without blocking, returning
+// conflict when another RPC is already operating on incidentID and removing the
+// entry on release so idle memory stays zero.
+func (s *Service) tryAcquireIncident(incidentID string) (func(), error) {
 	s.mu.Lock()
-	gate, ok := s.incidents[incidentID]
-	if !ok {
-		// Create gate with its single token already held by this caller; release returns it.
-		gate = &incidentGate{turn: make(chan struct{}, 1)}
-		s.incidents[incidentID] = gate
+	defer s.mu.Unlock()
+	if _, busy := s.inflight[incidentID]; busy {
+		return nil, gencommander.MakeConflict(fmt.Errorf("incident %s already has an operation in progress", incidentID))
+	}
+	s.inflight[incidentID] = struct{}{}
+	return func() {
+		s.mu.Lock()
+		delete(s.inflight, incidentID)
 		s.mu.Unlock()
-		return gate, func() { gate.turn <- struct{}{} }, nil
-	}
-	s.mu.Unlock()
-
-	select {
-	case <-ctx.Done():
-		return nil, nil, ctx.Err()
-	case <-gate.turn:
-		return gate, func() { gate.turn <- struct{}{} }, nil
-	}
+	}, nil
 }
 
 // triageRunOutcome converges an existing or newly completed triage run into its
@@ -649,7 +630,6 @@ func (s *Service) triageRunOutcome(
 	incidentID, runID string,
 	status run.Status,
 	bundle *correlatorclient.CorrelationBundle,
-	gate *incidentGate,
 ) (*gencommander.MitigationOutcome, error) {
 	switch status {
 	case run.StatusSuspended:
@@ -659,28 +639,38 @@ func (s *Service) triageRunOutcome(
 		} else if !errors.Is(confErr, session.ErrRunNotFound) {
 			return nil, fmt.Errorf("inspect confirmation state for %s: %w", incidentID, confErr)
 		}
+		if meta, mErr := s.deps.Runtime.Store.LoadRun(ctx, runID); mErr == nil {
+			if _, closed := meta.SuspensionResolution.(session.RelinquishedSuspension); closed {
+				if err := s.publishTerminalEvent(ctx, incidentID, "no_mitigation", statusNoActionNeeded); err != nil {
+					return nil, err
+				}
+				return nil, gencommander.MakeInvalidProposal(fmt.Errorf(
+					"triage run %s was canceled after an invalid rollback proposal",
+					runID,
+				))
+			}
+		}
 		suspension, err := s.deps.Runtime.LoadRunSuspension(ctx, runID)
 		if err != nil {
 			return nil, fmt.Errorf("load confirmation suspension for %s: %w", runID, err)
 		}
 		if len(suspension.Pending) != 1 || suspension.Pending[0].Kind != api.PendingInputKindConfirmation || suspension.Pending[0].Confirmation == nil {
 			msg := fmt.Sprintf("triage run %s suspended for unexpected input", runID)
-			return nil, s.cancelSuspendedProposal(ctx, incidentID, runID, msg, gate)
+			return nil, s.cancelSuspendedProposal(ctx, incidentID, runID, msg)
 		}
 		pending := suspension.Pending[0].Confirmation
 		release, err := extractPendingRelease(incidentID, pending.Payload)
 		if err != nil {
 			msg := fmt.Sprintf("invalid confirmation payload for %s: %v", runID, err)
-			return nil, s.cancelSuspendedProposal(ctx, incidentID, runID, msg, gate)
+			return nil, s.cancelSuspendedProposal(ctx, incidentID, runID, msg)
 		}
 		if bundle.SuspectRelease == nil || *bundle.SuspectRelease == "" || *bundle.SuspectRelease != release {
 			msg := fmt.Sprintf(
 				"refusing rollback proposal for %s: proposed release %q does not match correlated suspect release",
 				incidentID, release,
 			)
-			return nil, s.cancelSuspendedProposal(ctx, incidentID, runID, msg, gate)
+			return nil, s.cancelSuspendedProposal(ctx, incidentID, runID, msg)
 		}
-		gate.suspectRelease = release
 		return &gencommander.MitigationOutcome{
 			IncidentID: incidentID,
 			Status:     statusAwaitingConfirmation,
@@ -700,13 +690,13 @@ func (s *Service) triageRunOutcome(
 		if err := s.publishTerminalEvent(ctx, incidentID, "no_mitigation", statusNoActionNeeded); err != nil {
 			return nil, err
 		}
-		if gate.releaseGuardErr != "" {
-			return nil, gencommander.MakeInvalidProposal(errors.New(gate.releaseGuardErr))
-		}
-		return &gencommander.MitigationOutcome{
-			IncidentID: incidentID,
-			Status:     statusNoActionNeeded,
-		}, nil
+		return nil, gencommander.MakeInvalidProposal(fmt.Errorf(
+			"triage run %s was canceled after an invalid rollback proposal",
+			runID,
+		))
+
+	case run.StatusPending, run.StatusRunning:
+		return nil, gencommander.MakeConflict(fmt.Errorf("triage run %s is still running", runID))
 
 	default:
 		return nil, fmt.Errorf("triage run %s ended with status %s", runID, status)
@@ -716,14 +706,14 @@ func (s *Service) triageRunOutcome(
 // triageTelemetryFailureFromRunLog checks whether read_error_spans failed with
 // an internal transport or server error without ever succeeding in runID, so
 // TriageIncident never concludes no_action_needed when telemetry is unreachable.
-func (s *Service) triageTelemetryFailureFromRunLog(ctx context.Context, runID string) (error, error) {
+func (s *Service) triageTelemetryFailureFromRunLog(ctx context.Context, runID string) (telemetryLogResult, error) {
 	cursor := ""
 	sawSuccess := false
 	var internalErr error
 	for {
 		page, err := s.deps.Runtime.ListRunEvents(ctx, runID, cursor, runEventPageSize)
 		if err != nil {
-			return nil, fmt.Errorf("read triage run events for %s: %w", runID, err)
+			return telemetryLogResult{}, fmt.Errorf("read triage run events for %s: %w", runID, err)
 		}
 		for _, rec := range page.Events {
 			if rec == nil || rec.Type != hooks.ToolResultReceived {
@@ -731,7 +721,7 @@ func (s *Service) triageTelemetryFailureFromRunLog(ctx context.Context, runID st
 			}
 			ev, err := hooks.DecodeRunlogEvent(rec)
 			if err != nil {
-				return nil, fmt.Errorf("decode triage tool result in %s: %w", runID, err)
+				return telemetryLogResult{}, fmt.Errorf("decode triage tool result in %s: %w", runID, err)
 			}
 			tr, ok := ev.(*hooks.ToolResultReceivedEvent)
 			if !ok || tr.ToolName != readErrorSpansToolID {
@@ -755,42 +745,69 @@ func (s *Service) triageTelemetryFailureFromRunLog(ctx context.Context, runID st
 		cursor = page.NextCursor
 	}
 	if !sawSuccess && internalErr != nil {
-		return internalErr, nil
+		return telemetryLogResult{failedErr: internalErr}, nil
 	}
-	return nil, nil
+	return telemetryLogResult{}, nil
 }
 
 // findConfirmationTriageRun locates the suspended triage run for incidentID
-// (either still awaiting confirmation or already continued into confirm-<id>).
-func (s *Service) findConfirmationTriageRun(ctx context.Context, incidentID string, gate *incidentGate) (string, bool, error) {
-	if gate.releaseGuardErr != "" {
-		return "", false, nil
-	}
+// that holds a valid in-bounds confirmation proposal (either still awaiting
+// confirmation or already continued into confirm/<attempt>/<incidentID>).
+func (s *Service) findConfirmationTriageRun(
+	ctx context.Context,
+	incidentID string,
+	bundle *correlatorclient.CorrelationBundle,
+) (string, string, bool, error) {
 	for attempt := 1; attempt <= maxTriageAttempts; attempt++ {
 		runID := triageAttemptRunID(incidentID, attempt)
 		snap, err := s.deps.Runtime.GetRunSnapshot(ctx, runID)
 		if errors.Is(err, session.ErrRunNotFound) {
-			return "", false, nil
+			return "", "", false, nil
 		}
 		if err != nil {
-			return "", false, fmt.Errorf("inspect triage run %s: %w", runID, err)
+			return "", "", false, fmt.Errorf("inspect triage run %s: %w", runID, err)
 		}
 		if snap.Status == run.StatusFailed {
 			continue
 		}
 		if snap.Status == run.StatusCompleted {
-			if telErr, logErr := s.triageTelemetryFailureFromRunLog(ctx, runID); logErr != nil {
-				return "", false, logErr
-			} else if telErr != nil {
+			telRes, logErr := s.triageTelemetryFailureFromRunLog(ctx, runID)
+			if logErr != nil {
+				return "", "", false, logErr
+			}
+			if telRes.failedErr != nil {
 				continue
 			}
+			return "", "", false, nil
 		}
 		if snap.Status == run.StatusSuspended {
-			return runID, true, nil
+			if meta, mErr := s.deps.Runtime.Store.LoadRun(ctx, runID); mErr == nil {
+				if _, closed := meta.SuspensionResolution.(session.RelinquishedSuspension); closed {
+					return "", "", false, nil
+				}
+			}
+			suspension, suspErr := s.deps.Runtime.LoadRunSuspension(ctx, runID)
+			if suspErr != nil || len(suspension.Pending) != 1 || suspension.Pending[0].Confirmation == nil {
+				return "", "", false, nil
+			}
+			rel, relErr := extractPendingRelease(incidentID, suspension.Pending[0].Confirmation.Payload)
+			if relErr != nil {
+				return "", "", false, nil
+			}
+			// If already continued into nextRunID, converge on it even if bundle later changed.
+			nextRunID := confirmRunIDForTriage(runID)
+			if _, confErr := s.deps.Runtime.GetRunSnapshot(ctx, nextRunID); confErr == nil {
+				return runID, rel, true, nil
+			}
+			// Reject proposals that triage canceled via the release guard.
+			if !bundle.Ready || bundle.SuspectRelease == nil || *bundle.SuspectRelease == "" || *bundle.SuspectRelease != rel {
+				return "", "", false, nil
+			}
+			return runID, rel, true, nil
 		}
-		return "", false, nil
+		return "", "", false, nil
 	}
-	return "", false, nil
+	return "", "", false, nil
 }
 
 // authorizeConfirmedRollback overrides p.ResponderID with the confirming
@@ -884,13 +901,13 @@ func (s *Service) decisionFromRunLog(ctx context.Context, runID string) (bool, s
 
 // rollbackOutcomeFromRunLog extracts the structured MitigationOutcome or tool
 // failure produced by execute_canary_rollback from runID's event log.
-func (s *Service) rollbackOutcomeFromRunLog(ctx context.Context, runID string) (*gencommander.MitigationOutcome, error, error) {
+func (s *Service) rollbackOutcomeFromRunLog(ctx context.Context, runID string) (rollbackLogResult, error) {
 	codec := genmitigationsspecs.ExecuteCanaryRollbackResultCodec()
 	cursor := ""
 	for {
 		page, err := s.deps.Runtime.ListRunEvents(ctx, runID, cursor, runEventPageSize)
 		if err != nil {
-			return nil, nil, fmt.Errorf("read confirmation run events for %s: %w", runID, err)
+			return rollbackLogResult{}, fmt.Errorf("read confirmation run events for %s: %w", runID, err)
 		}
 		for _, rec := range page.Events {
 			if rec == nil || rec.Type != hooks.ToolResultReceived {
@@ -898,7 +915,7 @@ func (s *Service) rollbackOutcomeFromRunLog(ctx context.Context, runID string) (
 			}
 			ev, err := hooks.DecodeRunlogEvent(rec)
 			if err != nil {
-				return nil, nil, fmt.Errorf("decode tool result event in %s: %w", runID, err)
+				return rollbackLogResult{}, fmt.Errorf("decode tool result event in %s: %w", runID, err)
 			}
 			tr, ok := ev.(*hooks.ToolResultReceivedEvent)
 			if !ok || tr.ToolName != executeRollbackToolID {
@@ -909,62 +926,34 @@ func (s *Service) rollbackOutcomeFromRunLog(ctx context.Context, runID string) (
 				if tr.Failure.Error != nil && tr.Failure.Error.Message != "" {
 					msg = tr.Failure.Error.Message
 				}
-				return nil, fmt.Errorf("execute_canary_rollback failed in %s: %s", runID, msg), nil
+				return rollbackLogResult{
+					toolErr: fmt.Errorf("execute_canary_rollback failed in %s: %s", runID, msg),
+				}, nil
 			}
 			decoded, err := codec.FromJSON(tr.ResultJSON)
 			if err != nil {
-				return nil, nil, fmt.Errorf("decode execute_canary_rollback result in %s: %w", runID, err)
+				return rollbackLogResult{}, fmt.Errorf("decode execute_canary_rollback result in %s: %w", runID, err)
 			}
-			return &gencommander.MitigationOutcome{
-				IncidentID: decoded.IncidentID,
-				Status:     decoded.Status,
-				Release:    decoded.Release,
-			}, nil, nil
+			return rollbackLogResult{
+				outcome: &gencommander.MitigationOutcome{
+					IncidentID: decoded.IncidentID,
+					Status:     decoded.Status,
+					Release:    decoded.Release,
+				},
+			}, nil
 		}
 		if page.NextCursor == "" {
 			break
 		}
 		cursor = page.NextCursor
 	}
-	return nil, nil, nil
-}
-
-// scheduledReleaseFromRunLog reads the suspect_release argument recorded when
-// triageRunID scheduled execute_canary_rollback.
-func (s *Service) scheduledReleaseFromRunLog(ctx context.Context, triageRunID, incidentID string) (string, error) {
-	cursor := ""
-	for {
-		page, err := s.deps.Runtime.ListRunEvents(ctx, triageRunID, cursor, runEventPageSize)
-		if err != nil {
-			return "", fmt.Errorf("read triage events for %s: %w", triageRunID, err)
-		}
-		for _, rec := range page.Events {
-			if rec == nil || rec.Type != hooks.ToolCallScheduled {
-				continue
-			}
-			ev, err := hooks.DecodeRunlogEvent(rec)
-			if err != nil {
-				return "", fmt.Errorf("decode scheduled tool event in %s: %w", triageRunID, err)
-			}
-			sched, ok := ev.(*hooks.ToolCallScheduledEvent)
-			if !ok || sched.ToolName != executeRollbackToolID {
-				continue
-			}
-			return extractPendingRelease(incidentID, sched.Payload)
-		}
-		if page.NextCursor == "" {
-			break
-		}
-		cursor = page.NextCursor
-	}
-	return "", fmt.Errorf("no scheduled execute_canary_rollback payload found in %s", triageRunID)
+	return rollbackLogResult{}, nil
 }
 
 // cancelSuspendedProposal cancels an invalid suspended triage run without
 // invoking another model turn, publishes no_mitigation, and returns
 // MakeInvalidProposal.
-func (s *Service) cancelSuspendedProposal(ctx context.Context, incidentID, runID, message string, gate *incidentGate) error {
-	gate.releaseGuardErr = message
+func (s *Service) cancelSuspendedProposal(ctx context.Context, incidentID, runID, message string) error {
 	cancelErr := s.deps.Runtime.CancelRun(ctx, runtime.CancelRequest{
 		RunID:  runID,
 		Reason: releaseGuardCancelReason,

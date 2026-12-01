@@ -49,6 +49,7 @@ func (c *Client) TriageIncident(ctx context.Context, p *TriageIncidentPayload) (
 // ConfirmMitigation calls the "confirm_mitigation" endpoint of the "commander"
 // service.
 // ConfirmMitigation may return the following errors:
+//   - "invalid_proposal" (type *goa.ServiceError): Pending rollback proposal no longer matches the correlated incident bounds.
 //   - "not_found" (type *goa.ServiceError): No triage run exists for this incident.
 //   - "conflict" (type *goa.ServiceError): Incident triage or mitigation decision conflicts with an existing decision.
 //   - error: internal error

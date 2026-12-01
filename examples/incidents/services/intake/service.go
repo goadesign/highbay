@@ -50,8 +50,6 @@ type (
 		id string
 		// err holds any publication failure observed by the leader.
 		err error
-		// waiters counts duplicate callers parked on done while publication is in flight.
-		waiters int
 	}
 
 	// incidentRecord holds one incident's metadata, bounded error spans, and
@@ -137,7 +135,6 @@ func (s *Service) IngestAlert(ctx context.Context, p *genintake.IngestAlertPaylo
 			}, nil
 		}
 		if wait, ok := s.inflight[key]; ok {
-			wait.waiters++
 			s.mu.Unlock()
 			select {
 			case <-ctx.Done():

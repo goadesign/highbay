@@ -58,6 +58,44 @@ type PinFeatureFlagResponseBody struct {
 	FlagKey string `form:"flag_key" json:"flag_key" xml:"flag_key"`
 }
 
+// ExecuteRollbackConflictResponseBody is the type of the "deploy_controller"
+// service "execute_rollback" endpoint HTTP response body for the "conflict"
+// error.
+type ExecuteRollbackConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// PinFeatureFlagConflictResponseBody is the type of the "deploy_controller"
+// service "pin_feature_flag" endpoint HTTP response body for the "conflict"
+// error.
+type PinFeatureFlagConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // NewExecuteRollbackResponseBody builds the HTTP response body from the result
 // of the "execute_rollback" endpoint of the "deploy_controller" service.
 func NewExecuteRollbackResponseBody(res *deploycontroller.ExecuteRollbackResult) *ExecuteRollbackResponseBody {
@@ -80,26 +118,57 @@ func NewPinFeatureFlagResponseBody(res *deploycontroller.PinFeatureFlagResult) *
 	return body
 }
 
+// NewExecuteRollbackConflictResponseBody builds the HTTP response body from
+// the result of the "execute_rollback" endpoint of the "deploy_controller"
+// service.
+func NewExecuteRollbackConflictResponseBody(res *goa.ServiceError) *ExecuteRollbackConflictResponseBody {
+	body := &ExecuteRollbackConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewPinFeatureFlagConflictResponseBody builds the HTTP response body from the
+// result of the "pin_feature_flag" endpoint of the "deploy_controller" service.
+func NewPinFeatureFlagConflictResponseBody(res *goa.ServiceError) *PinFeatureFlagConflictResponseBody {
+	body := &PinFeatureFlagConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewExecuteRollbackPayload builds a deploy_controller service
 // execute_rollback endpoint payload.
-func NewExecuteRollbackPayload(body *ExecuteRollbackRequestBody) *deploycontroller.ExecuteRollbackPayload {
+func NewExecuteRollbackPayload(body *ExecuteRollbackRequestBody, idempotencyKey string) *deploycontroller.ExecuteRollbackPayload {
 	v := &deploycontroller.ExecuteRollbackPayload{
 		IncidentID:     *body.IncidentID,
 		ResponderID:    *body.ResponderID,
 		SuspectRelease: *body.SuspectRelease,
 	}
+	v.IdempotencyKey = idempotencyKey
 
 	return v
 }
 
 // NewPinFeatureFlagPayload builds a deploy_controller service pin_feature_flag
 // endpoint payload.
-func NewPinFeatureFlagPayload(body *PinFeatureFlagRequestBody) *deploycontroller.PinFeatureFlagPayload {
+func NewPinFeatureFlagPayload(body *PinFeatureFlagRequestBody, idempotencyKey string) *deploycontroller.PinFeatureFlagPayload {
 	v := &deploycontroller.PinFeatureFlagPayload{
 		IncidentID:  *body.IncidentID,
 		ResponderID: *body.ResponderID,
 		FlagKey:     *body.FlagKey,
 	}
+	v.IdempotencyKey = idempotencyKey
 
 	return v
 }

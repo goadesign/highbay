@@ -16,7 +16,8 @@ option go_package = "/commanderpb";
 service Commander {
 	// Start or converge durable AI triage for a correlated incident.
 	rpc TriageIncident (.commander.TriageIncidentRequest) returns (.commander.TriageIncidentResponse);
-	// Record the on-call engineer's approval or rejection of a pending rollback.
+	// Record or converge the on-call engineer's approval or rejection of a pending
+// rollback.
 	rpc ConfirmMitigation (.commander.ConfirmMitigationRequest) returns (.commander.ConfirmMitigationResponse);
 }
 

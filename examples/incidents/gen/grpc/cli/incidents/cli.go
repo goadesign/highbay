@@ -218,7 +218,7 @@ func commanderUsage() {
 	fmt.Fprintf(os.Stderr, "Usage:\n    %s [globalflags] commander COMMAND [flags]\n\n", os.Args[0])
 	fmt.Fprintln(os.Stderr, "COMMAND:")
 	fmt.Fprintln(os.Stderr, `    triage-incident: Start or converge durable AI triage for a correlated incident.`)
-	fmt.Fprintln(os.Stderr, `    confirm-mitigation: Record the on-call engineer's approval or rejection of a pending rollback.`)
+	fmt.Fprintln(os.Stderr, `    confirm-mitigation: Record or converge the on-call engineer's approval or rejection of a pending rollback.`)
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Additional help:")
 	fmt.Fprintf(os.Stderr, "    %s commander COMMAND --help\n", os.Args[0])
@@ -249,7 +249,7 @@ func commanderConfirmMitigationUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Record the on-call engineer's approval or rejection of a pending rollback.`)
+	fmt.Fprintln(os.Stderr, `Record or converge the on-call engineer's approval or rejection of a pending rollback.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -message JSON: `)

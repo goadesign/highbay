@@ -25,7 +25,8 @@ import (
 type Service interface {
 	// Start or converge durable AI triage for a correlated incident.
 	TriageIncident(context.Context, *TriageIncidentPayload) (res *MitigationOutcome, err error)
-	// Record the on-call engineer's approval or rejection of a pending rollback.
+	// Record or converge the on-call engineer's approval or rejection of a pending
+	// rollback.
 	ConfirmMitigation(context.Context, *ConfirmMitigationPayload) (res *MitigationOutcome, err error)
 	// Internal agent tool target invoking the deploy controller after confirmation.
 	ExecuteCanaryRollback(context.Context, *ExecuteCanaryRollbackPayload) (res *MitigationOutcome, err error)
