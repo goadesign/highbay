@@ -323,7 +323,7 @@ sessions.
 
 `refresh_story` reads the Architect's draft: its `go.mod`, `go.sum` and the
 authored design files under `design/`, `services/<svc>/design/`, `diagram/` and
-`docs/design/` (and a legacy single `docs/design.md`). Hidden paths, `testdata`, `*_test.go` and `*_gen.go` files are
+`docs/design/`. Hidden paths, `testdata`, `*_test.go` and `*_gen.go` files are
 not design files. The control plane treats the draft as a Studio system when a
 path starts with `services/`, `diagram/`, `docs/` or `design/stories/`, is
 `design/events.go`, or a `design/*.go` file uses `story/pulse`, `Area(`,
@@ -464,7 +464,7 @@ joins its copy to the slice branch, and implements the hand-written files
 under `services/<service_key>/`. It may not change that service's design,
 its generated command, its internal generated clients or any `*_gen.go`
 file. `generate_code` only refreshes the mocks of the service's external
-clients, and refuses `target: "eval"` because the Tester owns `eval/`.
+clients; it never writes `eval/`, which the Tester owns.
 `check_project` tests `./services/<service_key>/...` and the root module's
 other packages (not those under `services/`, `eval/`, `design/`, `diagram/`,
 `docs/`, `skills/` or `ui/`), runs the import
@@ -591,9 +591,8 @@ Before a Studio candidate is built for verification or for the live target,
 the candidate-versus-base gate in
 [`studio_verification_gate.go`](../internal/controlplane/studio_verification_gate.go)
 refuses it with `conflict` when it commits a `go.work` or `go.work.sum` file,
-when its authored design (including `docs/design/`) differs from the agreed
-design, when any contract file (`design/`, `services/*/design/`, `diagram/`,
-`diagram/design.json`, `gen/`) differs from the current base commit, when its
+when any design or contract file (`design/`, `services/*/design/`,
+`diagram/`, `docs/design/`, `gen/`) differs from the current base commit, when its
 `go.mod` and `go.sum` change a design dependency's version, or when the import
 guard reports a finding against the base commit's inventory. A run then builds
 `./services/<svc>/cmd/<svc>` for every service in the base commit's

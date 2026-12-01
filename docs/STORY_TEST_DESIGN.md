@@ -201,8 +201,8 @@ the draft:
 
 1. `refresh_story` reads the draft's `go.mod`, `go.sum` and its authored
    design files: Go files under `design/`, `services/<svc>/design/` and
-   `diagram/`, and Markdown under `docs/design/` (and a legacy single
-   `docs/design.md`), never the rest of the project. It starts their evaluation in the background and returns at once
+   `diagram/`, and Markdown under `docs/design/`, never the rest of the
+   project. It starts their evaluation in the background and returns at once
    with an `op_id`.
 2. `get_story_refresh` returns the current evaluation: `none`, `running`,
    `succeeded`, or `failed` with a diagnostic. A system's evaluation connects
@@ -520,7 +520,7 @@ slice. It may not change the service's design, its generated command
 `services/<svc>/cmd/<svc>/main.go`, its internal generated clients or any
 `*_gen.go` file; another service's code, the design and `eval/` belong to
 others. `generate_code` only refreshes the mocks of the service's external
-clients, and refuses `target: "eval"`. `check_project` checks one slice: it
+clients. `check_project` checks one slice: it
 tests `./services/<svc>/...` and the root module's other packages (not those
 under `services/`, `eval/`, `design/`, `diagram/`, `docs/`, `skills/` or
 `ui/`), runs Highbay's import guard for the service, and checks that the

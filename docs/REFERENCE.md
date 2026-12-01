@@ -1200,7 +1200,7 @@ an agreed change is returned in `proposed_revision` with its `prompt`,
 that differ from the ones the agreed revision was made from (added, removed
 or changed), in path order. Those can be any Go file under `design/`,
 `services/<svc>/design/` or `diagram/` other than `_test.go` and `_gen.go`
-files, `docs/design.md`, or a Markdown file under `docs/design/`, outside
+files, or a Markdown file under `docs/design/`, outside
 hidden, `testdata` and `vendor` folders; never `go.mod`, `go.sum` or
 `diagram/*.json`. The server checks each saved
 revision's digest when it reads the file. `not_found` (`404`) means no card
@@ -1670,8 +1670,8 @@ Reads the Architect's draft Go module in `.highbay-draft`, computes its
 `snapshot_digest`, and starts, or reuses, an evaluation of its design. It
 reads `go.mod`, `go.sum` when present, and the authored design files: the Go
 files under `design/` (including `design/stories/` and `design/events.go`),
-`services/<svc>/design/` and `diagram/`, plus `docs/design.md` and the Markdown
-files under `docs/design/`. Test files, hidden, `vendor` and `testdata`
+`services/<svc>/design/` and `diagram/`, plus the Markdown files under
+`docs/design/`. Test files, hidden, `vendor` and `testdata`
 folders and nested modules are left out; a system's evaluation also ignores
 `*_gen.go` files. On the first `refresh_story` after the
 user drops a build with [`drop_build`](#drop_build), Highbay remakes
@@ -1736,8 +1736,7 @@ change when a build or verification reports `design_changed_outside`).
 
 For each authored design file (the files [`refresh_story`](#refresh_story)
 reads, apart from `go.mod` and `go.sum`: Go files under `design/`,
-`services/<svc>/design/` and `diagram/`, `docs/design.md` and Markdown under
-`docs/design/`) in the recorded history, `.highbay-draft` or the project
+`services/<svc>/design/` and `diagram/`, and Markdown under `docs/design/`) in the recorded history, `.highbay-draft` or the project
 folder, Highbay compares the project folder's version and the draft's
 version, each normalized (Go files in `gofmt` form, Markdown with LF line
 endings), over a comparison base: whichever
@@ -1928,81 +1927,62 @@ and resumes interrupted publication on restart.
 
 #### `generate_code`
 
-`POST /workspace/generate`. **Input:** `target?` (`candidate`, the default, or
-`eval`). **Output:** `GenerateCodeResult` (`target`, `files_written`,
-`warnings`).
+`POST /workspace/generate`. **Input:** none. **Output:**
+`GenerateCodeResult` (`files_written`, `warnings`).
 
-A Builder's generation in its own working copy (never in the project folder).
-
-**On a Studio slice** (a build of a system with services, the usual case),
-the build's base commit already holds the agreed design and all of the code
-generated from it, so a Builder never regenerates the design. `generate_code`
-only refreshes the mocks of the slice service's external clients: for each
-external client `services/<service_key>/clients/<client>/`, it reads the
-Builder's `client.go` and writes `services/<service_key>/clients/<client>/mocks/mock_gen.go`,
-using the base commit's `go.mod` and `go.sum`. It writes nothing else, never
-`design/`, `gen/` or another service's files, and with no external client it
+A Builder refreshes the mocks of its slice service's external clients in its
+own working copy (never in the project folder). The build's base commit
+already holds the agreed design and all of the code generated from it, so a
+Builder never regenerates the design. For each external client
+`services/<service_key>/clients/<client>/`, `generate_code` reads the
+Builder's `client.go` and writes
+`services/<service_key>/clients/<client>/mocks/mock_gen.go`, using the base
+commit's `go.mod` and `go.sum`. It writes nothing else, never `design/`,
+`gen/`, `eval/` or another service's files, and with no external client it
 succeeds with `files_written: []`. Call it after changing an external
 client's interface; the [import check](#import-check) refuses an outdated
 mock (`external client mock is outdated. Run generate_code before checking again`).
 The call first moves a clean working copy to the build's latest base commit,
-as [`check_project`](#check_project) does.
-
-**In a project without `services/`** (one Go module with its design in
-`design/`), `candidate` (the default) writes the open build's saved agreed
-design into `design/` of the Builder's working folder, checks that `go.mod`
-there requires the modules that design imports, compiles the design, and
-replaces that module's `gen/` exactly as [`highbay gen`](#highbay-gen) does.
-With `{"target":"eval"}`, it regenerates the `eval/` module of the working
-folder from that module's own design. In a build that runs with a Tester
-(without stored verification settings), `eval/`, `eval/design/` included,
-belongs to the Tester and the Builder leaves it untouched; Highbay
-regenerates `eval/gen/` in `.highbay-tests` when `get_test_writer_assignment`
-marks an assigned build's assignment read and on each report.
+as [`check_project`](#check_project) does. In a build that runs with a
+Tester (without stored verification settings), `eval/`, `eval/design/`
+included, belongs to the Tester; Highbay regenerates `eval/gen/` in
+`.highbay-tests` when `get_test_writer_assignment` marks an assigned build's
+assignment read and on each report.
 
 Every call requires an open, undropped build in force with the Builder's
-assignment read. It compiles only; call [`check_project`](#check_project) to
-build and test before committing. An error means nothing was replaced; a
-warning means generation wrote its files.
+slice assignment read. It writes the mocks only; call
+[`check_project`](#check_project) to build and test before committing. An
+error means nothing was written; a warning means the mocks were written.
 
 | Refusal | When |
 | --- | --- |
 | `no_build` (`409`) | No build is open, the open build was dropped, or the Studio build changes only flows or examples and has no Builder slice (`This Studio build updates Flows or Examples only and has no Builder slice to check.`). |
-| `conflict` (`409`) | The open build is of an earlier revision (`in_force: false`); the user builds the agreed revision first. On a Studio build, also every slice of the Builder's slot is already checked (`call wait_for_builder_assignment until sibling slices and tests finish, then run verify_change`), or the base commit has no import inventory (`start the build again from the views page`). |
+| `conflict` (`409`) | The open build is of an earlier revision (`in_force: false`); the user builds the agreed revision first. Also when every slice of the Builder's slot is already checked (`call wait_for_builder_assignment until sibling slices and tests finish, then run verify_change`), the Builder has no active slice (`generate_code requires an active service slice assignment. Call get_builder_assignment first.`), or the base commit has no import inventory or `go.mod` (`start the build again from the views page`). |
 | `assignment_unread` (`409`) | The Builder has not read the open build's assignment, or its current slice; call `get_builder_assignment` first. Also after a failed verification reopened slices for repair. |
-| `copy_off_branch` (`409`) | The working copy is not on its branch (`highbay/build-<n>`, or the slice's `highbay/build-<n>-<service_key>`), has a Git operation in progress, or, when the base commit moved, holds uncommitted files or could not be rebased onto the new base without conflict (the message then says to run `git rebase <base branch>`). The message names the branch and the files. |
+| `copy_off_branch` (`409`) | The working copy is not on its slice's branch `highbay/build-<n>-<service_key>`, has a Git operation in progress, or, when the base commit moved, holds uncommitted files or could not be rebased onto the new base without conflict (the message then says to run `git rebase <base branch>`). The message names the branch and the files. |
 | `working_folder_missing` (`409`) | The Builder's working folder is missing or not a directory. |
 | `working_copy_busy` (`409`) | Another operation is using the Builder's working copy; call again when it ends. |
-| `missing_modules` (`422`) | Without `services/`: the working copy's `go.mod` lacks a module the agreed design requires, requires an older version, or has a differing `replace` directive. |
-| `unprocessable` (`422`) | The module is absent, replaced or invalid. On a Studio slice, `{"target":"eval"}` (`generate_code(target: "eval") is not permitted from a Studio Builder slice copy; the Test Writer owns eval/.`), a base commit whose inventory does not list the service, or a mock path held by a hand-written file. |
-| A server fault (`500`) | The design does not compile or generation fails; the message states the failed phase and says to call `generate_code` again. |
+| `unprocessable` (`422`) | The working copy's module cannot be opened or read, the base commit's inventory does not list the service, or a client interface cannot be used to generate its mock (for example, a mock path held by a hand-written file). |
+| A server fault (`500`) | Mock generation fails for another reason; the message states the failed phase and says to call `generate_code` again. |
 
 #### `check_project`
 
 `POST /workspace/check`. **Input:** none. **Output:** `CheckProjectResult`
 (`op_id`, `passed`, `message`).
 
-Builds and tests the Builder's working folder in Linux containers, without
-changing its files. On a system's build it checks one slice, as described
-[below](#check_project-on-a-slice); on a build without services, it runs
-`go test ./...` in every Go module of the working folder in
-`.highbay-build` on `highbay/build-<n>` (skipping
-`testdata`, `vendor` and folders starting with `.` or `_`, and leaving out
-`eval` without stored verification settings when the project has the starter
-test layout `go.mod` and `eval/go.mod`: `Left test module eval out (tests
-belong to the test writer)`) on the current files in `.highbay-build`, uncommitted
-edits included, without changing them. The server copies
+Builds and tests the Builder's slice in Linux containers, without changing
+its files, as described [below](#check_project-on-a-slice). The server copies
 the files (leaving out `.git` and `.highbay*`, never following a link) into a
-private folder, then runs each module in two Linux containers from
+private folder, then runs the module in two Linux containers from
 `golang:1.27.3`: first preparing dependencies with your `GOPROXY`,
 `GOSUMDB`, `GOPRIVATE`, `GONOPROXY`, `GONOSUMDB` and `GOINSECURE` and no
 credentials, then testing with no network. Dependency preparation omits package
 names so they cannot displace Go's errors from the failure message. A helper process, `highbay
 check-run`, owns the containers and finishes removing them even when the call
-is canceled or the server stops. `passed` is true only when every module's
-tests pass. `message` (at most 16 KiB) names the first failure; read the full
+is canceled or the server stops. `passed` is true only when the tests
+pass. `message` (at most 16 KiB) names the first failure; read the full
 output with [`read_check_output`](#read_check_output). When the message says
-`go.sum` or `go.work.sum` needs entries or `go.mod` needs an update, call
+`go.sum` needs entries or `go.mod` needs an update, call
 [`update_dependencies`](#update_dependencies).
 
 <a id="check_project-on-a-slice"></a>
@@ -2056,8 +2036,8 @@ The project retains downloaded modules and toolchains in its private
 restarts. Only dependency preparation and tidy may write this cache. Test
 containers mount it read-only, with `GOPROXY=off` and no network; their compiler
 cache, home and temporary files stay private to each command. Every call still
-loads the current module/workspace manifests and runs the tests. Cached downloads
-do not supply missing or replace incorrect `go.sum` or `go.work.sum` entries.
+loads the current module manifests and runs the tests. Cached downloads
+do not supply missing or replace incorrect `go.sum` entries.
 Go checks recorded download identity; reuse does not rehash extracted cached
 files or authenticate changes made by other same-user host programs. Operation
 cleanup never removes the retained directory. Projects keep separate caches.
@@ -2102,20 +2082,19 @@ the package and file:
 `POST /workspace/dependencies`. **Input:** none. **Output:**
 `UpdateDependenciesResult` (`op_id`, `files_written`, `message`).
 
-On a build without services, runs `go mod tidy` for every module of the
-Builder's working folder in
-`.highbay-build` on `highbay/build-<n>` in the same kind of private copy and
-containers, with network, then writes back into `.highbay-build` only the `go.mod`,
-`go.sum` and `go.work.sum` files whose bytes changed. Without stored verification
-settings, when the project has the starter test layout (`go.mod` and `eval/go.mod`
-for `<module>/eval`), `eval` is left out (`Left test module eval out (tests belong
-to the test writer)`). A file that is a symlink, or that
-someone edited during the call, is not written, and `message` says why.
-Modules and files are written one at a time, so a stopped call can leave a
-module with its updated `go.mod` and its earlier `go.sum`; `message` lists
-each file written and not written. Refusals are those of `check_project`.
+Resolves the Go requirements and checksums of the Builder's working copy in
+the same kind of private copy and containers as `check_project`, with
+network and `GOWORK=off`. A module of the copy other than the root runs
+`go mod tidy`, and only its `go.mod` and `go.sum` files whose bytes changed
+are written back. Without stored verification settings, `eval/` belongs to
+the Tester and is left out (`Left test module eval out (tests belong to the
+test writer)`). A file that is a symlink, or that someone edited during the
+call, is not written, and `message` says why. Files are written one at a
+time, so a stopped call can leave a module with its updated `go.mod` and its
+earlier `go.sum`; `message` lists each file written and not written.
+Refusals are those of `check_project`.
 
-For a Studio service slice, Highbay resolves the root requirements and
+For the slice's root module, Highbay resolves the root requirements and
 checksums using the Builder's service files (adding what the slice's
 packages need, never running `go mod tidy` on the root). It checks the
 proposed changes against the agreed design and commits them to a new shared
@@ -2433,8 +2412,8 @@ design changed outside Highbay is refused as `conflict`):
 | Check | Refused (`409`, `conflict` unless named) when |
 | --- | --- |
 | No Go workspace | The commit holds a `go.work` or `go.work.sum` (`Studio builds forbid committed Go workspace files so module isolation holds`). |
-| Agreed design | Its authored design (`design/`, `services/<svc>/design/`, `diagram/`, `docs/design/`, `docs/design.md`) differs from the agreed design (`call generate_code, commit the agreed design, and call verify_change again`). A design file changed outside Highbay is `design_changed_outside`. |
-| Base commit | Its `design/`, `diagram/`, `gen/`, `services/<svc>/design/`, `docs/design/` or `docs/design.md` differ byte for byte from the current base commit's, or a symbolic link stands at one of those roots (`… differs from Studio base <commit> in immutable design or contract files (…); restore them to base generation <commit> and try again`). |
+| Design history | At the candidate's merge base with the project's commit, a design file is not a version the revision was made from: it was changed outside Highbay (`design_changed_outside`). |
+| Base commit | Its `design/`, `diagram/`, `gen/`, `services/<svc>/design/` or `docs/design/` differ byte for byte from the current base commit's, or a symbolic link stands at one of those roots (`candidate commit <commit> differs from the build base in immutable design or contract files (…). Restore those files from <base>, then check the corrected slices and use the assembled commit`). |
 | Design dependencies | Evaluated with its own `go.mod` and `go.sum` under `GOWORK=off`, the design no longer compiles or resolves other design module versions (`Studio builds allow adding runtime libraries only while preserving design module versions`). |
 | Import check | The [import check](#import-check) of all services finds a violation (`… violates Studio package boundaries (…): fix the forbidden imports or external client mocks and verify again`). |
 
@@ -2450,14 +2429,11 @@ provider's settings.
 | Refusal (all `409`) | When and the step |
 | --- | --- |
 | `no_build` | No build is open, the open build belongs to another change or is of another revision (named), the user dropped the build, or the build was started without a Tester while verification settings were stored and they have since been removed. The user builds again. |
-| `assignment_unread` | A build without services: the Builder has not read the open build's assignment; call `get_builder_assignment` first. |
-| `copy_off_branch` | A build without services: `.highbay-build` is not on `highbay/build-<n>` or has a Git operation in progress. |
-| `working_folder_missing` | A build without services: the Builder's working folder is missing or not a directory. |
 | `build_branch_mismatch` | `candidate_commit` is not on the open build's branch `highbay/build-<n>`, does not descend from the project commit the build started from, is that commit itself, or holds commits from another build's branch. |
 | `design_changed_outside` | A design file at `candidate_commit`'s merge base with the project's commit was changed outside Highbay. |
 | `tests_not_accepted` | Highbay has not accepted the build's tests. The message names their state (assigned, reported, needs changes, could not run) and who acts next, and ends with the Builder's own step, for example `the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; your step: call wait_for_builder_assignment until the tests are accepted; then read get_builder_assignment and verify or call start_live_target again`. |
 | `no_test_layout` | A commit lacks the layout, naming what is missing (in a system, also a service's `./services/<svc>/cmd/<svc>`): the Builder fixes its commit, or the Tester reports again for the tests commit. Also an accepted tests commit the repository does not hold (the Tester reports again, or the user builds again), and a project folder in no Git repository (make it one and commit). |
-| `conflict` | The card is not confirmed or `request_revision` is stale; on a Studio build, not every slice is checked and assembled (`Not all Studio service slices are verified and assembled yet; finish check_project on every slice before calling verify_change.`), `candidate_commit` is not the assembled commit (`… read get_builder_assignment and pass assembled_commit`), or a [contract check](#studio-candidate-checks) fails; Highbay is using the Builder's working copy (call `verify_change` again when that operation has ended); `candidate_commit` is not in the repository (commit it and try again), shares no history with the project's current commit, or its `design/` differs from the open build's agreed design (run `generate_code` to restore the agreed design, commit on `highbay/build-<n>`, and verify again); without stored verification settings, `candidate_commit` changes hand-written files of the test module since the last commit it shares with the accepted tests commit (`eval/gen/...` and `eval/AGENTS_QUICKSTART.md` excluded; the message names up to 20 files, notes on `eval/go.mod` changes that renaming the service module is the user's to do on their own branch between changes, and gives the `git restore` or `git rm -f` command to restore or remove them and commit again) or shares no commit with the accepted tests commit (build the change again from the project's current commit, then read the new assignments and verify again); or the project folder was replaced after the server started (stop and start Highbay). |
+| `conflict` | The card is not confirmed or `request_revision` is stale; on a Studio build, not every slice is checked and assembled (`Not all Studio service slices are verified and assembled yet; finish check_project on every slice before calling verify_change.`), `candidate_commit` is not the assembled commit (`… read get_builder_assignment and pass assembled_commit`), or a [contract check](#studio-candidate-checks) fails; Highbay is using the Builder's working copy (call `verify_change` again when that operation has ended); `candidate_commit` is not in the repository (commit it and try again) or shares no history with the project's current commit; without stored verification settings, `candidate_commit` changes hand-written files of the test module since the last commit it shares with the accepted tests commit (`eval/gen/...` and `eval/AGENTS_QUICKSTART.md` excluded; the message names up to 20 files, notes on `eval/go.mod` changes that renaming the service module is the user's to do on their own branch between changes, and gives the `git restore` or `git rm -f` command to restore or remove them and commit again) or shares no commit with the accepted tests commit (build the change again from the project's current commit, then read the new assignments and verify again); or the project folder was replaced after the server started (stop and start Highbay). |
 
 `not_found` (`404`) means no card has this `change_id`. On a system's build,
 `forbidden` (`403`) means the caller is not a Builder registered for the open
@@ -2766,11 +2742,10 @@ A project has one open build, numbered `n`, whose `taking.state` is `building`,
 `passed`, `merged` or `dropped`. Building another change is refused with
 `previous_change_open` until the open build is `merged` or `dropped`. Building
 the open build's own change again before it is `merged` or `dropped` keeps its
-starting commit (requiring `replaces` while `taking.state` is `building`). A
-build without services also keeps its number `n` and makes the assignments
-unread. A system's build gets a new number, with a new base commit and new
-slice and tests branches, so its slices start over and earlier slice commits
-stay on the old branches. Building it again after a merge
+starting commit (requiring `replaces` while `taking.state` is `building`). It
+gets a new number, with a new base commit and new slice and tests branches,
+so its slices start over and earlier slice commits stay on the old
+branches. Building it again after a merge
 starts a new numbered build from the project's current `HEAD` commit, and so
 does a build after a drop once the revision to build was drafted after that
 drop; a revision drafted before it is refused with `drafted_before_drop`. A
@@ -3090,13 +3065,12 @@ passes with current inputs; empty otherwise), `BuilderAssignmentWait`
 `since_version` is omitted or differs, or after up to 30 seconds of server-side
 waiting so workers without Chorus never busy-poll; traced without saving to
 `traces.jsonl`), or one `BuilderAssignment`
-(`change_id`, `request_revision`, `in_force`, `working_folder`, `gowork_off`,
-`read`, `written_tests`, and on a system's build `service_key`,
-`slice_branch`, `base_generation`, `assembled_commit` and `findings`).
+(`change_id`, `request_revision`, `in_force`, `working_folder`, `read`,
+`written_tests`, and on a slice `service_key`, `slice_branch`,
+`base_generation`, `assembled_commit` and `findings`).
 
 The Builder works in `working_folder`, inside its working copy (never in the
-project folder), and runs Go with `GOWORK=off` when `gowork_off` is `true`
-(always on a system's build). `written_tests.state` is `not_used`,
+project folder), and runs every Go command with `GOWORK=off`. `written_tests.state` is `not_used`,
 `not_yet_accepted`, or `accepted` with the tests commit and the verdict's time.
 Reading one assignment marks it read; listing changes nothing.
 
@@ -3117,11 +3091,6 @@ a clean copy onto the latest base commit when the base advanced. After a
 failed verification it first reopens slices for [repair](#studio-repair).
 With every slice of its slot checked, it shows the latest checked slice and
 moves nothing.
-
-On a build without services, on the first `get_builder_assignment` of a new
-numbered build, Highbay joins `.highbay-build` to `highbay/build-<n>` at the
-build's starting commit (first committing any uncommitted files left on an
-earlier `highbay/build-<k>` branch onto that earlier branch).
 
 | Refusal | When |
 | --- | --- |
@@ -3790,9 +3759,9 @@ Agreeing queues the change; the server starts the build in turn
 or **Retry build now** (`start_build`), **Retry build setup** (`start_build`
 with `replaces`), **Start the agents** ([`start_team_agents`](#start_team_agents)),
 **Ask Architect**, and **Restart build…** (`start_build` with `replaces`,
-after **Restart build**; **Keep it** cancels). After a merge, **Build again…**
-is offered only for a build without services: a system's merged branch holds
-the agreed design, which the server refuses to build again. When an open
+after **Restart build**; **Keep it** cancels). After a merge, the merged
+branch holds the agreed design, which the server refuses to build again, so
+the next step is a revision or another change. When an open
 build of an earlier revision of the change holds the queue, the notice says
 it can no longer be approved or merged and offers **Build the adopted
 revision…** (`start_build` with `replaces` naming that build, after **Build
