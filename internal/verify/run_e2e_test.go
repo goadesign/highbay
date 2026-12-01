@@ -56,13 +56,13 @@ func TestRunVerifiesTheIncidentsReference(t *testing.T) {
 		}
 	}
 	assert.True(t, report.Passed, "%+v", report.Counts)
-	assert.Equal(t, Counts{Required: 5, Passed: 5}, report.Counts)
+	assert.Equal(t, Counts{Required: 6, Passed: 6}, report.Counts)
 	assert.Equal(t, "incidents_acceptance", report.Binding.SuiteID)
 	assert.Equal(t, "scripted-model", report.Binding.Environment, "the environment is what the suite declares it ran")
 	assert.Len(t, report.Binding.Artifacts, 3)
 	assert.FileExists(t, filepath.Join(work, "reports", report.Digest+".json"))
 	require.NoError(t, Approve(report.Binding, report))
 	view := report.ForBuilders()
-	assert.Equal(t, "holdout-1", view.Scenarios[3].ID, "the holdout's name is hidden from builders")
-	assert.Empty(t, view.Scenarios[3].Checks, "the holdout's checks are hidden from builders")
+	assert.Equal(t, "holdout-1", view.Scenarios[4].ID, "the holdout's name is hidden from builders")
+	assert.Empty(t, view.Scenarios[4].Checks, "the holdout's checks are hidden from builders")
 }
