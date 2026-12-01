@@ -329,14 +329,16 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	changeID := *p.ChangeID
 	c.mu.RLock()
 	record, exists, err := c.cards.load(changeID)
-	c.mu.RUnlock()
 	if err != nil {
+		c.mu.RUnlock()
 		return nil, err
 	}
 	if !exists {
+		c.mu.RUnlock()
 		return nil, genhighbay.MakeNotFound(fmt.Errorf("unknown change_id %q", changeID))
 	}
 	if record.owner != principal.ID {
+		c.mu.RUnlock()
 		return nil, genhighbay.MakeForbidden(fmt.Errorf("principal %q is not the owner of change_id %q", principal.ID, changeID))
 	}
 
@@ -376,6 +378,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 			}
 			isLatest = record.proposed == nil
 		default:
+			c.mu.RUnlock()
 			return nil, genhighbay.MakeConflict(fmt.Errorf(
 				"request_revision %q names neither the revision in force nor the waiting proposed revision of %q",
 				want, changeID,
@@ -389,6 +392,18 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		} else {
 			subjectKind = "proposal"
 		}
+	}
+
+	// Capture the comparison before Drop can replace the draft's provenance.
+	var baselineEval *designeval.SystemEvaluation
+	var baselineAuthored map[string]string
+	if subjectKind == "proposal" {
+		adopting := record.proposed != nil && targetRev.card == record.proposed.card
+		baselineEval, baselineAuthored, err = c.studioAgreementBaseline(record, targetRev, adopting)
+	}
+	c.mu.RUnlock()
+	if err != nil {
+		return nil, err
 	}
 
 	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
@@ -463,23 +478,6 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		fallbackDocs,
 	)
 	if subjectKind == "proposal" {
-		var baselineEval *designeval.SystemEvaluation
-		var baselineAuthored map[string]string
-		if record.proposed != nil && targetRev.card.RequestRevision == record.proposed.card.RequestRevision && record.systemEval != nil {
-			decoded, decErr := decodeDesignSource(record.designSource)
-			if decErr != nil {
-				return nil, decErr
-			}
-			baselineEval = record.systemEval
-			baselineAuthored = decoded
-		} else if record.proposed == nil && record.card.Status != StatusConfirmed && record.baselineEval != nil {
-			decoded, decErr := decodeDesignSource(record.baselineDesignSource)
-			if decErr != nil {
-				return nil, decErr
-			}
-			baselineEval = record.baselineEval
-			baselineAuthored = decoded
-		}
 		res.Agreement = computeStudioAgreementReadiness(
 			targetRev,
 			baselineEval,

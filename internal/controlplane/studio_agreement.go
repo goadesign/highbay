@@ -10,12 +10,43 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 )
+
+// studioAgreementBaseline selects the design to compare with a revision.
+// The caller holds c.mu, so the card and any Drop come from the same state.
+func (c *ControlPlane) studioAgreementBaseline(
+	record storedChangeCard, base storedRevision, adopting bool,
+) (*designeval.SystemEvaluation, map[string]string, error) {
+	if adopting && record.systemEval != nil {
+		// Re-adopting an unchanged design evaluated in the current post-Drop
+		// draft needs no second design change. The new evaluation must still
+		// satisfy the Agreement checks, including having a finished Flow.
+		if base.madeFrom != nil && base.madeFrom.Start.Dropped != nil &&
+			record.designSource == base.designSource && record.goMod == base.goMod &&
+			maps.Equal(record.designDeps, base.designDeps) {
+			provenance, _, err := c.cards.loadMadeFrom()
+			if err != nil {
+				return nil, nil, err
+			}
+			if draftedBeforeDrop(record, provenance) && base.madeFrom.Start.Write == provenance.Start.Write {
+				return nil, nil, nil
+			}
+		}
+		authored, err := decodeDesignSource(record.designSource)
+		return record.systemEval, authored, err
+	}
+	if !adopting && record.card.Status != StatusConfirmed && record.baselineEval != nil {
+		authored, err := decodeDesignSource(record.baselineDesignSource)
+		return record.baselineEval, authored, err
+	}
+	return nil, nil, nil
+}
 
 // validateStudioAgreementGate enforces the 4-layer System Studio Agreement
 // rules before ConfirmIntent adopts or confirms base: zero evaluation errors or
