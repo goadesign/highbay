@@ -93,15 +93,17 @@ func TestQuickstartSectionsKeepGoaAIsLayout(t *testing.T) {
 		}
 		assert.NotContains(t, text, "`confirm_intent`", "%s does not tell a coding agent to confirm a Change Card; the user confirms it on the views page", name)
 	}
-	assert.Contains(t, quickstartSections["liftoff"], "the user confirms it on the views page")
+	assert.Contains(t, quickstartSections["liftoff"], "The user confirms it on the views page")
 	assert.Contains(t, quickstartSections["liftoff"], "`check_project`")
 	assert.Contains(t, quickstartSections["header"], "section 2 names them", "the header points at liftoff, part 2")
 	assert.Contains(t, quickstartSections["golden-rules"], "`generate_code`")
 	// The builder owns its service slice and its external-client mocks.
 	assert.Contains(t, quickstartSections["liftoff"], "The builder implements only the hand-written files under the `services/<service_key>/` its assignment names")
-	assert.Contains(t, quickstartSections["liftoff"], "uses the assignment's `assembled_commit`")
+	assert.Contains(t, quickstartSections["liftoff"], "pass its `assembled_commit` as `candidate_commit` to `verify_change`")
 	for _, name := range []string{"liftoff", "golden-rules"} {
 		assert.Contains(t, quickstartSections[name], "only refreshes the generated mocks of external clients", name)
+	}
+	for _, name := range []string{"liftoff", "evaluations", "golden-rules"} {
 		assert.NotContains(t, quickstartSections[name], "target: \"eval\"", name)
 	}
 }

@@ -347,7 +347,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"do not commit: Highbay commits what it accepts",
 			"Run every go command as GOWORK=off",
 			"Never bring files or commits from another highbay/ branch",
-			"Never build or start the application itself, which is every program under cmd/, and never run your tests against it: Highbay's verification builds and runs the application.",
+			"Never build or start the application's service commands in this working copy or run your tests against them. Highbay's verification builds and runs the services.",
 			"after reporting, do not stop and do not wait for a message: call wait_for_test_writer_assignment, and while the list it returns still shows your assignment as reported, call it again, passing the version it returned as since_version",
 			"Highbay may reach its verdict before your first call, so decide by what the list shows: as soon as it shows another state or no assignment at all, read get_test_writer_assignment again.",
 			"when your client does not offer that tool, call list_test_writer_assignments about every 30 seconds instead",
