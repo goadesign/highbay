@@ -16,12 +16,12 @@ import (
 	"github.com/goadesign/highbay/internal/testmodule"
 )
 
-// TestRunVerifiesTheOrdersReference runs the whole verifier against this
+// TestRunVerifiesTheIncidentsReference runs the whole verifier against this
 // repository's committed HEAD: it clones the candidate and the evaluator suite,
-// builds the orders binaries, runs the evaluator-owned acceptance suite and
-// assembles a bound report. It needs git, the temporal CLI and macOS or Linux.
+// builds all three incidents binaries (intake, correlator, commander), runs the
+// Studio-generated acceptance and holdout suite, and assembles a bound report.
 // Run with: go test -tags e2e ./internal/verify
-func TestRunVerifiesTheOrdersReference(t *testing.T) {
+func TestRunVerifiesTheIncidentsReference(t *testing.T) {
 	repo, err := filepath.Abs(filepath.Join("..", ".."))
 	require.NoError(t, err)
 	head, err := exec.Command("git", "-C", repo, "rev-parse", "HEAD").Output()
@@ -32,12 +32,16 @@ func TestRunVerifiesTheOrdersReference(t *testing.T) {
 	report, err := Run(t.Context(), Plan{
 		CandidateRepo:   repo,
 		CandidateCommit: commit,
-		CandidateModule: "examples/orders",
-		Binaries:        map[string]string{"orders": "./cmd/orders", "orders-worker": "./cmd/orders-worker"},
+		CandidateModule: "examples/incidents",
+		Binaries: map[string]string{
+			"intake":     "./services/intake/cmd/intake",
+			"correlator": "./services/correlator/cmd/correlator",
+			"commander":  "./services/commander/cmd/commander",
+		},
 		SuiteRepo:       repo,
 		SuiteCommit:     commit,
-		SuiteModule:     "examples/orders-eval",
-		SuiteCommand:    "./cmd/orders_acceptance-evals",
+		SuiteModule:     "examples/incidents/eval",
+		SuiteCommand:    "./gen/cmd/incidents-evals",
 		RequestRevision: "rev-test",
 		WorkDir:         filepath.Join(work, "work"),
 		ReportDir:       filepath.Join(work, "reports"),
@@ -46,18 +50,19 @@ func TestRunVerifiesTheOrdersReference(t *testing.T) {
 	require.NoError(t, err)
 	for _, s := range report.Scenarios {
 		if s.Outcome != OutcomePassed && s.Detail != nil {
-			detail, _ := json.MarshalIndent(s.Detail, "", "  ")
+			detail, marshalErr := json.MarshalIndent(s.Detail, "", "  ")
+			require.NoError(t, marshalErr)
 			t.Logf("scenario %s %s:\n%s", s.ID, s.Outcome, detail)
 		}
 	}
 	assert.True(t, report.Passed, "%+v", report.Counts)
 	assert.Equal(t, Counts{Required: 5, Passed: 5}, report.Counts)
-	assert.Equal(t, "orders_acceptance", report.Binding.SuiteID)
-	assert.Equal(t, "sim", report.Binding.Environment, "the environment is what the suite declares it ran")
-	assert.Len(t, report.Binding.Artifacts, 2)
+	assert.Equal(t, "incidents_acceptance", report.Binding.SuiteID)
+	assert.Equal(t, "scripted-model", report.Binding.Environment, "the environment is what the suite declares it ran")
+	assert.Len(t, report.Binding.Artifacts, 3)
 	assert.FileExists(t, filepath.Join(work, "reports", report.Digest+".json"))
 	require.NoError(t, Approve(report.Binding, report))
 	view := report.ForBuilders()
-	assert.Equal(t, "holdout-1", view.Scenarios[4].ID, "the holdout's name is hidden from builders")
-	assert.Empty(t, view.Scenarios[4].Checks, "the holdout's checks are hidden from builders")
+	assert.Equal(t, "holdout-1", view.Scenarios[3].ID, "the holdout's name is hidden from builders")
+	assert.Empty(t, view.Scenarios[3].Checks, "the holdout's checks are hidden from builders")
 }

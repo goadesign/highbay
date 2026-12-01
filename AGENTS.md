@@ -313,8 +313,8 @@ within the 5-minute PR budget. Close stdin (`</dev/null`) on all commands:
 | Portable Story language | `(cd story && bash ../.github/scripts/go-test.sh -vet=all -- ./...) </dev/null` |
 | Verification flow | `go test -count=1 -tags e2e ./internal/verify </dev/null` |
 | `highbay gen` / `highbay init` generation | `go test -race -count=1 -tags e2e ./cmd/highbay </dev/null` |
-| `examples/orders` | `(cd examples/orders && bash ../../.github/scripts/go-test.sh -- ./...) </dev/null` |
-| `examples/orders` or `examples/orders-eval` | `(cd examples/orders-eval && go test -race -tags e2e ./acceptance) </dev/null` |
+| `examples/incidents` | `(cd examples/incidents && bash ../../.github/scripts/go-test.sh -- ./...) </dev/null` |
+| `examples/incidents/eval` | `(cd examples/incidents/eval && go test -race -tags e2e ./acceptance) </dev/null` |
 | Starter generation | `go test -race -count=1 -timeout 60m -tags scaffold ./internal/scaffold </dev/null` |
 | `hc` integration (opt-in) | `go test -race -count=1 -tags herdr -run TestHC ./internal/hc ./cmd/highbay </dev/null` |
 | Views page policy, session, or layout (opt-in) | `go test -race -count=1 -tags browser ./internal/project </dev/null` |
