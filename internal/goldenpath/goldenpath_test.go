@@ -48,13 +48,16 @@ func TestPlaybookAsksSystemChoicesAsDecisions(t *testing.T) {
 	t.Parallel()
 
 	md := ResourceMarkdown()
-	assert.Contains(t, md, "every open choice for the user is a `Decision` pinned to the flow or step it affects, never a Change Card ambiguity: send `analysis.ambiguities: []`")
-	assert.Contains(t, md, "The ambiguity rules that follow apply only to a project without a system design (no `design/stories/`).")
+	assert.Contains(t, md, "every open choice for the user is a `Decision` in the Story (`design/stories/`), pinned to the flow or step it affects, never a Change Card ambiguity: send `analysis.ambiguities: []`")
+	assert.Contains(t, md, "The ambiguity rules that follow apply only to a project without a system design.")
 	// Every earlier instruction to ask through ambiguities is scoped the same
 	// way: a one-service system is still a system design.
 	assert.Contains(t, md, "a `Decision` in a system design, or an entry in `ambiguities` in a project without one")
 	assert.NotContains(t, md, "which capabilities are in scope in `ambiguities`")
 	assert.NotContains(t, md, "single-service project's Change Card")
+	// A draft with diagram/ or services/ is a system design before it has a
+	// Story, so no instruction may define one by design/stories/ alone.
+	assert.NotContains(t, md, "without a system design (no `design/stories/`)")
 }
 
 // TestPlaybookRegeneratesEveryDesignWithHighbay verifies that the playbook's
