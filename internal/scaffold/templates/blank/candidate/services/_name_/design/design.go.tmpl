@@ -1,0 +1,9 @@
+// Package design declares the [[.Name]] service contract.
+package design
+
+import . "goa.design/goa/v3/dsl"
+
+// Definition is the contract bound to the service in the system diagram.
+var Definition = Service("[[.Name]]", func() {
+	Description("The [[.Name]] service. Its first change defines the operations it offers.")
+})

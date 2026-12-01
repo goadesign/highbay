@@ -91,7 +91,12 @@ func fakeRun(ctx context.Context, plan verify.Plan, environ []string) (verify.Re
 		if err := writeSettingsReport(filepath.Join(filepath.Dir(plan.WorkDir), "suite-report"), verify.ProgramEnv(plan, environ, plan.WorkDir)); err != nil {
 			return verify.Report{}, err
 		}
-		_, judged := lookupEnv(verify.ProgramEnv(plan, environ, plan.WorkDir), "ANTHROPIC_API_KEY")
+		programEnv := verify.ProgramEnv(plan, environ, plan.WorkDir)
+		toolsDir, _ := lookupEnv(programEnv, verify.BuildToolsDirEnv)
+		if err := os.WriteFile(filepath.Join(filepath.Dir(plan.WorkDir), "suite-tools-dir"), []byte(toolsDir), 0o600); err != nil {
+			return verify.Report{}, err
+		}
+		_, judged := lookupEnv(programEnv, "ANTHROPIC_API_KEY")
 		return saveReport(plan, judged)
 	case "pass":
 		if err := os.MkdirAll(filepath.Join(plan.WorkDir, "candidate-bin"), 0o700); err != nil {

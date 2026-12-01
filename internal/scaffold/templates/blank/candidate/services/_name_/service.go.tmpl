@@ -1,0 +1,10 @@
+// Package [[.Pkg]] implements the [[.Name]] service defined in the adjacent design.
+package [[.Pkg]]
+
+import "context"
+
+// New is called by the generated service command. The starter has no
+// operations or service-owned resources yet.
+func New(_ context.Context, _ Dependencies) (struct{}, func() error, error) {
+	return struct{}{}, nil, nil
+}

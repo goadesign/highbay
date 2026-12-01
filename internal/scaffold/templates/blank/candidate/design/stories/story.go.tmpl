@@ -1,0 +1,8 @@
+// Package stories describes the workflows the system supports.
+package stories
+
+import . "github.com/goadesign/highbay/story/dsl"
+
+var _ = Story("[[.Name]]", func() {
+	Description("The first change adds a workflow for the [[.Name]] service.")
+})

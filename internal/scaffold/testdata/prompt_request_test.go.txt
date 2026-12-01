@@ -1,4 +1,4 @@
-package service
+package PROJECT_PACKAGE
 
 import (
 	"context"
@@ -8,9 +8,11 @@ import (
 	"testing"
 
 	genservice "PROJECT_MODULE/gen/PROJECT_PACKAGE"
-	"PROJECT_MODULE/internal/helper"
+	"PROJECT_MODULE/services/PROJECT_NAME/internal/helper"
 	"goa.design/goa-ai/runtime/agent/model"
 	"goa.design/goa-ai/runtime/agent/prompt"
+	"goa.design/goa-ai/runtime/agent/runtime"
+	runstore "goa.design/goa-ai/runtime/agent/storage/inmem"
 )
 
 type (
@@ -36,7 +38,17 @@ func TestAskSendsTheRegisteredPrompt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := New(client, "")
+	rt := runtime.New(runstore.New())
+	if err := rt.RegisterModel("default", client); err != nil {
+		t.Fatal(err)
+	}
+	svc, _, err := New(t.Context(), Dependencies{Runtime: rt})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := rt.Seal(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	var previousRun string
 	for range 2 {
 		out, err := svc.Ask(t.Context(), &genservice.AskPayload{Question: "How much is tea?"})

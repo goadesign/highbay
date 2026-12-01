@@ -29,8 +29,8 @@ func TestInitSendsRegisteredPromptReferences(t *testing.T) {
 		"PROJECT_NAME", "errors",
 	).Replace(string(fixture))))
 	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "internal/service/prompt_request_test.go"), source, 0o600))
-	cmd := exec.CommandContext(t.Context(), "go", "test", "-race", "-count=1", "-timeout=30s", "./internal/service")
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "services/errors/prompt_request_test.go"), source, 0o600))
+	cmd := exec.CommandContext(t.Context(), "go", "test", "-race", "-count=1", "-timeout=30s", "./services/errors")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOWORK=off", "CI=true")
 	// A generated-project test reads no input; nil stdin is /dev/null.

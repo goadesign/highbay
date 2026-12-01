@@ -633,10 +633,12 @@ func (c *ControlPlane) starterPlanAt(ctx context.Context, candidateCommit, tests
 			}
 		}
 	} else {
-		if err := requireLayoutTree(ctx, repoRoot, candidateCommit, path.Join(candidateModule, candidate.CandidatePackage), builderActs); err != nil {
+		// A build recorded before Studio uses the command from its saved layout.
+		command := "./cmd/" + candidate.Service
+		if err := requireLayoutTree(ctx, repoRoot, candidateCommit, path.Join(candidateModule, command), builderActs); err != nil {
 			return verify.Plan{}, err
 		}
-		binaries = map[string]string{candidate.Service: candidate.CandidatePackage}
+		binaries = map[string]string{candidate.Service: command}
 	}
 	tests, err := starterLayoutAt(ctx, repoRoot, testsCommit, candidateModule, testModule, testsActor)
 	if err != nil {

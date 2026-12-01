@@ -81,11 +81,20 @@ func (runtime projectRuntime) localBuildToolsDir(workspaces ...string) (string, 
 	if err != nil {
 		return "", err
 	}
+	dir, err := operatorBuildToolsDir(root)
+	if err != nil {
+		return "", err
+	}
+	return dir, validateWorkspaceDirSeparation("build tools directory", dir, protected...)
+}
+
+// operatorBuildToolsDir locates the account's tools without creating storage.
+// An existing storage root must be private and owned by this account.
+func operatorBuildToolsDir(root string) (string, error) {
 	if err := validateOperatorPrivateDir(root); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return "", operatorRootError(root, err)
 	}
-	dir := filepath.Join(root, "tools")
-	return dir, validateWorkspaceDirSeparation("build tools directory", dir, protected...)
+	return filepath.Join(root, "tools"), nil
 }
 
 // localEvalWorkDir chooses a protected parent for a command's evaluator.

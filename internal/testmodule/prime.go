@@ -192,6 +192,47 @@ func PrimeProfiles() ([]PrimeProfile, error) {
 			},
 		},
 		{
+			// The starter pins the published runtime before generating either
+			// module. The service and evaluator each use part of this closure.
+			Name: "published-studio-starter",
+			Files: map[string]string{
+				"go.mod": "module example.com/shop\n\ngo 1.24\n\nrequire (\n" +
+					"\tgithub.com/goadesign/highbay " + StudioHighbayVersion + "\n" +
+					"\tgithub.com/goadesign/highbay/story " + storyVer + "\n" +
+					"\tgoa.design/goa/v3 " + goaVer + "\n" +
+					"\tgoa.design/goa-ai " + goaAIVer + "\n" +
+					"\tgoa.design/model " + modelVer + "\n" +
+					"\tgithub.com/kr/text " + KRTextVersion + "\n)\n",
+				"design/design.go": blankImports(
+					"github.com/goadesign/highbay/story/dsl",
+					"github.com/goadesign/highbay/verify/candidate",
+					"github.com/goadesign/highbay/verify/service",
+					"github.com/goadesign/highbay/verify/suite",
+					"github.com/goadesign/highbay/verify/targetprompt",
+					"go.temporal.io/sdk/client",
+					"goa.design/clue/clue",
+					"goa.design/clue/health",
+					"goa.design/goa-ai/dsl",
+					"goa.design/goa-ai/eval",
+					"goa.design/goa-ai/eval/dsl",
+					"goa.design/goa-ai/features/model/anthropic",
+					"goa.design/goa-ai/features/model/gateway",
+					"goa.design/goa-ai/features/model/openai",
+					"goa.design/goa-ai/runtime/agent/engine/temporal",
+					"goa.design/goa-ai/runtime/agent/runtime",
+					"goa.design/goa-ai/runtime/agent/storage/inmem",
+					"goa.design/goa/v3/dsl",
+					"goa.design/model/dsl",
+					"goa.design/pulse/pool",
+					"goa.design/pulse/streaming",
+				),
+			},
+			ExtraCommands: [][]string{
+				{"get", "github.com/goadesign/highbay@" + StudioHighbayVersion},
+				{"mod", "tidy"},
+			},
+		},
+		{
 			Name: "published-highbay-suite",
 			Files: map[string]string{
 				"go.mod": "module example.com/shop/eval\n\ngo 1.24\n\nrequire (\n" +

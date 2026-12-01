@@ -78,6 +78,8 @@ func TestLiveExecutorGivesSettingsOnlyToTheTestProgram(t *testing.T) {
 func TestVerificationExecutorGivesSettingsOnlyToTheJudgingSuite(t *testing.T) {
 	isolateProviderFamilies(t)
 	t.Setenv(fakeModeEnv, "judge")
+	t.Setenv(verify.BuildToolsDirEnv, "/stale/tools")
+	toolsDir := t.TempDir()
 	anthropic, err := modelsettings.New("anthropic", map[string]string{"ANTHROPIC_API_KEY": "sentinel-judge-key", "ANTHROPIC_AUTH_TOKEN": "sentinel-judge-token"})
 	require.NoError(t, err)
 	for _, tc := range []struct {
@@ -100,7 +102,7 @@ func TestVerificationExecutorGivesSettingsOnlyToTheJudgingSuite(t *testing.T) {
 					CandidateCommit: strings.Repeat("a", 40), RequestRevision: "rev-1", SuiteCommit: strings.Repeat("b", 40),
 					ReportDir: reports, WorkDir: filepath.Join(root, runID, "work"), Tests: verify.TestsEvaluator,
 				},
-			}, []string{os.Args[0]}, tc.settings, t.TempDir())
+			}, []string{os.Args[0]}, tc.settings, t.TempDir(), verify.BuildToolsDirEnv+"="+toolsDir)
 			require.NoError(t, err)
 			require.NoError(t, Wait(root, runID))
 			_, state, err := Read(root, runID)
@@ -113,6 +115,9 @@ func TestVerificationExecutorGivesSettingsOnlyToTheJudgingSuite(t *testing.T) {
 			suite, err := os.ReadFile(filepath.Join(root, runID, "suite-report"))
 			require.NoError(t, err)
 			assert.Equal(t, tc.suite, string(suite))
+			tools, err := os.ReadFile(filepath.Join(root, runID, "suite-tools-dir"))
+			require.NoError(t, err)
+			assert.Equal(t, toolsDir, string(tools), "the suite observes the tools directory of the launching host")
 			for _, file := range []string{"request.json", "result.json"} {
 				raw, err := os.ReadFile(filepath.Join(root, runID, file))
 				require.NoError(t, err)

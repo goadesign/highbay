@@ -1,57 +1,31 @@
-// Package acceptance runs the starter acceptance scenarios against a pinned
-// [[.Name]] binary. Each scenario starts its own model gateway and [[.Name]] process,
-// asks one question over the public HTTP API, and checks both the answer and
-// the model exchange the gateway recorded. Live starts the same way for
-// Highbay's live CP3 target, with a real model provider.
+// Package acceptance checks the pricing API and the helper's use of its catalog.
 package acceptance
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
-	"os"
-	"path/filepath"
-	"strconv"
-	"time"
 
-	goahttp "goa.design/goa/v3/http"
-	"goa.design/goa-ai/eval"
-	"goa.design/goa-ai/features/model/gateway"
-	"goa.design/goa-ai/runtime/agent/model"
-	"google.golang.org/grpc"
-
-	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/goadesign/highbay/verify/suite"
+	"goa.design/goa-ai/eval"
+	goahttp "goa.design/goa/v3/http"
 
-	genhttp[[.Pkg]] "[[.Module]]/eval/gen/http/[[.Pkg]]/client"
-	gen[[.Pkg]] "[[.Module]]/eval/gen/[[.Pkg]]"
+	genhttpprice "[[.Module]]/gen/http/[[.Pkg]]/client"
+	genprice "[[.Module]]/gen/[[.Pkg]]"
+	gentopology "[[.Module]]/eval/gen/topology"
 	"[[.Module]]/eval/scripted"
 )
 
-// Hooks implements the generated [[.Name]]_acceptance scenario hooks.
+// Hooks supplies the example's pricing scenarios to the generated suite.
 type Hooks struct {
-	// binary is the pinned [[.Name]] binary under test.
-	binary candidate.Artifact
+	// harness starts the candidate and each scenario's scripted model gateway.
+	harness *gentopology.Harness
 }
 
-// gatewayStopTimeout bounds how long stopping the model gateway waits for
-// calls still in flight.
-const gatewayStopTimeout = 10 * time.Second
-
-// Name is the binary name highbay verify binds the [[.Name]] as (-binary [[.Name]]=...).
-const Name = "[[.Name]]"
-
-// systemPromptID is the [[.Name]]'s helper system prompt, which override_prompt replaces.
-const systemPromptID = "[[.Name]].helper.system"
-
-// liveKeyEnv is the variable the [[.Name]] reads its live key from.
-const liveKeyEnv = "HIGHBAY_LIVE_TARGET_KEY"
-
-// New returns the scenario hooks for the pinned [[.Name]] binary.
-func New(binary candidate.Artifact) *Hooks {
-	return &Hooks{binary: binary}
+// New returns the hooks called by the evaluator command.
+func New(harness *gentopology.Harness) *Hooks {
+	return &Hooks{harness: harness}
 }
 
 // PricesTea checks that "How much is tea?" is answered from the lookup_price
@@ -61,7 +35,7 @@ func (h *Hooks) PricesTea(ctx context.Context) (eval.Result, error) {
 }
 
 // PricesCookie is the test the Story's finished flow prices-cookie requires
-// (design/story.go in the project): "How much is cookie?" is answered from the
+// (design/stories/prices.go in the project): "How much is cookie?" is answered from the
 // lookup_price result for cookie, 125 cents, shown as $1.25. A build of a
 // change requires one such method per finished flow of its Story; this one
 // ships with the starter as the example to follow.
@@ -75,113 +49,28 @@ func (h *Hooks) UnknownItem(ctx context.Context) (eval.Result, error) {
 	return h.ask(ctx, "How much is coffee?", "[scripted] I could not find a price for coffee.", false)
 }
 
-// PromptOverrideReachesModel checks that override_prompt rejects a wrong key,
-// accepts the right one, and that the next question's model request carries
-// the new system prompt text.
-func (h *Hooks) PromptOverrideReachesModel(ctx context.Context) (res eval.Result, err error) {
-	res.Artifacts = []eval.Artifact{h.binary.Evidence(Name)}
-	scriptedModel := scripted.New()
-	const key = "scenario-live-key"
-	addr, _, stop, err := h.start(ctx, scriptedModel, key)
-	if err != nil {
-		return res, err
+// check returns a deterministic check; a failing one carries the diagnostic.
+func check(name string, passed bool, format string, args ...any) eval.Check {
+	if passed {
+		return eval.Check{Name: name, Passed: true}
 	}
-	defer func() { err = errors.Join(err, stop()) }()
-
-	c := genhttp[[.Pkg]].NewClient("http", addr, http.DefaultClient, goahttp.RequestEncoder, goahttp.ResponseDecoder, false)
-	client := gen[[.Pkg]].NewClient(c.OverridePrompt(), c.Ask())
-	const text = "You answer questions about item prices. Prices come only from lookup_price. [override]"
-	_, missingKeyErr := client.OverridePrompt(ctx, &gen[[.Pkg]].OverridePromptPayload{PromptID: systemPromptID, Template: text})
-	_, wrongKeyErr := client.OverridePrompt(ctx, &gen[[.Pkg]].OverridePromptPayload{Key: "wrong", PromptID: systemPromptID, Template: text})
-	var unauthorized gen[[.Pkg]].Unauthorized
-	out, err := client.OverridePrompt(ctx, &gen[[.Pkg]].OverridePromptPayload{Key: key, PromptID: systemPromptID, Template: text})
-	if err != nil {
-		return res, fmt.Errorf("override prompt: %w", err)
-	}
-	answer, err := client.Ask(ctx, &gen[[.Pkg]].AskPayload{Question: "How much is tea?"})
-	if err != nil {
-		return res, fmt.Errorf("ask after override: %w", err)
-	}
-	res.Output = answer.Answer
-	ex := scriptedModel.Exchanges()
-	res.Checks = []eval.Check{
-		check("missing_key_rejected", errors.As(missingKeyErr, &unauthorized), "override with a missing key returned %v, want unauthorized", missingKeyErr),
-		check("wrong_key_rejected", errors.As(wrongKeyErr, &unauthorized), "override with a wrong key returned %v, want unauthorized", wrongKeyErr),
-		check("override_accepted", out.PromptID == systemPromptID && out.Version != "", "override returned %+v", out),
-		check("next_request_carries_text", len(ex) > 0 && ex[0].System == text,
-			"the next model request's system text is %q, want %q", firstSystem(ex), text),
-	}
-	return res, nil
+	return eval.Check{Name: name, Diagnostic: fmt.Sprintf(format, args...)}
 }
 
-// Live starts the pinned [[.Name]] for Highbay's live CP3 target the way a
-// scenario does, but planning with provider instead of the scripted model, and
-// with key as its live key. The provider's credentials stay in this process;
-// the [[.Name]] receives only key, through candidate.Spec.Env. The target stops
-// when ctx ends, and Done then reports the cleanup.
-func Live(ctx context.Context, binary candidate.Artifact, key string, provider model.Provider) (suite.LiveTarget, error) {
-	addr, exited, stop, err := (&Hooks{binary: binary}).start(ctx, provider, key)
-	if err != nil {
-		return suite.LiveTarget{}, err
-	}
-	return liveTarget(ctx, addr, exited, stop), nil
-}
-
-// LiveThroughGateway starts the pinned [[.Name]] for Highbay's live CP3 target
-// planning through the model gateway at gatewayAddr, the gateway selected for
-// the live target, and passes that address to the [[.Name]] unchanged.
-func LiveThroughGateway(ctx context.Context, binary candidate.Artifact, key, gatewayAddr string) (suite.LiveTarget, error) {
-	addr, exited, stop, err := (&Hooks{binary: binary}).startCandidate(ctx, gatewayAddr, key)
-	if err != nil {
-		return suite.LiveTarget{}, err
-	}
-	return liveTarget(ctx, addr, exited, stop), nil
-}
-
-// liveTarget returns the target for a started [[.Name]]: it stops when ctx
-// ends or when the [[.Name]] exits, and Done delivers only after stop has
-// cleaned up. Canceling ctx also ends the [[.Name]], so when ctx is canceled
-// the ending is a requested stop whichever case was ready first: Done then
-// carries only stop's own result.
-func liveTarget(ctx context.Context, addr string, exited <-chan struct{}, stop func() error) suite.LiveTarget {
-	done := make(chan error, 1)
-	go func() {
-		var cause error
-		select {
-		case <-ctx.Done():
-		case <-exited:
-			cause = errors.New("[[.Name]] exited")
-		}
-		if ctx.Err() != nil {
-			cause = nil
-		}
-		done <- errors.Join(cause, stop())
-	}()
-	return suite.LiveTarget{URL: "http://" + addr, Done: done}
-}
-
-// firstSystem returns the first exchange's system text, or "".
-func firstSystem(ex []scripted.Exchange) string {
-	if len(ex) == 0 {
-		return ""
-	}
-	return ex[0].System
-}
-
-// ask starts the gateway and the [[.Name]], asks question, and checks the answer
-// and the recorded tool exchange, whose result must say whether the catalog
-// knew the item (wantKnown).
+// ask starts a fresh pricing service for one scenario and checks how the
+// helper uses the catalog result to answer the caller's question.
 func (h *Hooks) ask(ctx context.Context, question, want string, wantKnown bool) (res eval.Result, err error) {
-	res.Artifacts = []eval.Artifact{h.binary.Evidence(Name)}
 	scriptedModel := scripted.New()
-	addr, _, stop, err := h.start(ctx, scriptedModel, "")
+	scenario, err := h.harness.StartScenario(ctx, gentopology.ScenarioOptions{Model: scriptedModel})
 	if err != nil {
 		return res, err
 	}
-	defer func() { err = errors.Join(err, stop()) }()
+	defer func() { err = errors.Join(err, scenario.Close()) }()
+	res.Artifacts = scenario.Artifacts()
+	addr := scenario.Address("[[.Name]]", suite.HTTPListener)
 
-	c := genhttp[[.Pkg]].NewClient("http", addr, http.DefaultClient, goahttp.RequestEncoder, goahttp.ResponseDecoder, false)
-	out, err := gen[[.Pkg]].NewClient(c.OverridePrompt(), c.Ask()).Ask(ctx, &gen[[.Pkg]].AskPayload{Question: question})
+	c := genhttpprice.NewClient("http", addr, http.DefaultClient, goahttp.RequestEncoder, goahttp.ResponseDecoder, false)
+	out, err := genprice.NewClient(c.Ask(), c.Price()).Ask(ctx, &genprice.AskPayload{Question: question})
 	if err != nil {
 		return res, fmt.Errorf("ask %q: %w", question, err)
 	}
@@ -191,148 +80,10 @@ func (h *Hooks) ask(ctx context.Context, question, want string, wantKnown bool) 
 		check("answer", out.Answer == want, "answer is %q, want %q", out.Answer, want),
 		check("tool_called_then_answered", len(ex) == 2 && ex[0].Answer == "" && ex[1].CallID == ex[0].CallID && ex[1].Result != "",
 			"model exchanges %+v: want one lookup_price call, then an answer from that call's result", ex),
+		check("system_prompt", len(ex) == 2 && ex[0].System != "" && ex[1].System == ex[0].System,
+			"want the same nonempty system prompt in both model exchanges"),
 		check("tool_result_known", len(ex) == 2 && ex[1].Known == wantKnown,
 			"lookup_price result %+v, want known=%t", ex, wantKnown),
 	}
 	return res, nil
-}
-
-// start serves provider through a goa-ai gateway on a loopback port and starts
-// the [[.Name]] pointed at it (see startCandidate). stop also stops the gateway
-// within gatewayStopTimeout.
-func (h *Hooks) start(ctx context.Context, provider model.Provider, liveKey string) (addr string, exited <-chan struct{}, stop func() error, err error) {
-	gwAddr, stopGateway, err := serveGateway(provider)
-	if err != nil {
-		return "", nil, nil, err
-	}
-	addr, exited, stopCandidate, err := h.startCandidate(ctx, gwAddr, liveKey)
-	if err != nil {
-		return "", nil, nil, errors.Join(err, stopGateway())
-	}
-	return addr, exited, func() error { return errors.Join(stopCandidate(), stopGateway()) }, nil
-}
-
-// serveGateway serves provider through a goa-ai gateway on a loopback port and
-// returns its address. stop stops it within gatewayStopTimeout.
-func serveGateway(provider model.Provider) (addr string, stop func() error, err error) {
-	gw, err := gateway.NewServer(gateway.WithProvider(provider))
-	if err != nil {
-		return "", nil, fmt.Errorf("create model gateway: %w", err)
-	}
-	gwLn, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return "", nil, fmt.Errorf("listen for model gateway: %w", err)
-	}
-	server := grpc.NewServer()
-	gateway.RegisterGRPCServer(server, gw)
-	served := make(chan error, 1)
-	go func() { served <- server.Serve(gwLn) }()
-	stop = func() error {
-		stopped := make(chan struct{})
-		go func() {
-			server.GracefulStop()
-			close(stopped)
-		}()
-		select {
-		case <-stopped:
-		case <-time.After(gatewayStopTimeout):
-			server.Stop()
-		}
-		if err := <-served; err != nil && !errors.Is(err, grpc.ErrServerStopped) {
-			return fmt.Errorf("model gateway: %w", err)
-		}
-		return nil
-	}
-	return gwLn.Addr().String(), stop, nil
-}
-
-// startCandidate starts the [[.Name]], planning through the model gateway at
-// gatewayAddr. It waits until the [[.Name]] listens or exits. liveKey, when
-// set, is the [[.Name]]'s live key and the only variable added to its
-// environment. exited is closed when the [[.Name]] exits. stop kills the
-// [[.Name]] and removes its state and log, unless the [[.Name]] could not be
-// killed and may still be using them.
-func (h *Hooks) startCandidate(ctx context.Context, gatewayAddr, liveKey string) (addr string, exited <-chan struct{}, stop func() error, err error) {
-	// work holds the [[.Name]]'s state directory and, outside it, its log file.
-	work, err := os.MkdirTemp("", "[[.Name]]-eval-*")
-	if err != nil {
-		return "", nil, nil, fmt.Errorf("create work directory: %w", err)
-	}
-	state := filepath.Join(work, "state")
-	if err := os.Mkdir(state, 0o700); err != nil {
-		return "", nil, nil, errors.Join(fmt.Errorf("create state directory: %w", err), os.RemoveAll(work))
-	}
-	port, err := freePort()
-	if err != nil {
-		return "", nil, nil, errors.Join(err, os.RemoveAll(work))
-	}
-	addr = "127.0.0.1:" + strconv.Itoa(port)
-	proc, err := candidate.Exec(ctx, h.binary, candidate.Spec{
-		Args:     []string{"-listen", addr, "-model-gateway", gatewayAddr},
-		Env:      liveEnv(liveKey),
-		StateDir: state,
-		LogFile:  filepath.Join(work, "[[.Name]].log"),
-	})
-	if err != nil {
-		return "", nil, nil, errors.Join(fmt.Errorf("start [[.Name]]: %w", err), os.RemoveAll(work))
-	}
-	stop = func() error {
-		if err := proc.Kill(); err != nil {
-			return fmt.Errorf("kill [[.Name]]; its state is kept in %s: %w", work, err)
-		}
-		return os.RemoveAll(work)
-	}
-	if err := waitListening(ctx, addr, proc.Done()); err != nil {
-		tail, _, tailErr := proc.Excerpt(4 << 10)
-		return "", nil, nil, errors.Join(fmt.Errorf("[[.Name]] never listened on %s: %w\n%s", addr, err, tail), tailErr, stop())
-	}
-	return addr, proc.Done(), stop, nil
-}
-
-// liveEnv returns the [[.Name]]'s added environment: only its live key, when set.
-func liveEnv(liveKey string) []string {
-	if liveKey == "" {
-		return nil
-	}
-	return []string{liveKeyEnv + "=" + liveKey}
-}
-
-// check returns a deterministic check; a failing one carries the diagnostic.
-func check(name string, passed bool, format string, args ...any) eval.Check {
-	if passed {
-		return eval.Check{Name: name, Passed: true}
-	}
-	return eval.Check{Name: name, Diagnostic: fmt.Sprintf(format, args...)}
-}
-
-// freePort returns a loopback TCP port that was free a moment ago. Another
-// process can take it before the [[.Name]] listens; the scenario then fails
-// with the [[.Name]]'s log rather than testing the wrong server.
-func freePort() (int, error) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return 0, fmt.Errorf("find free port: %w", err)
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	return port, ln.Close()
-}
-
-// waitListening waits up to 30 seconds for addr to accept TCP connections,
-// and stops early when exited is closed because the process ended.
-func waitListening(ctx context.Context, addr string, exited <-chan struct{}) error {
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	for {
-		conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", addr)
-		if err == nil {
-			return conn.Close()
-		}
-		select {
-		case <-exited:
-			return errors.New("the process exited")
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(100 * time.Millisecond):
-		}
-	}
 }

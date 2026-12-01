@@ -9,6 +9,7 @@ import (
 	"maps"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"slices"
 	"strings"
 	"syscall"
@@ -59,7 +60,12 @@ func (runtime projectRuntime) gen(args []string, stdout, stderr io.Writer) (err 
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	ev, err := runtime.newLocalEvaluator(cleanDir)
+	parent := localSuiteParent(files["go.mod"])
+	roots := []string{cleanDir}
+	if parent != "" {
+		roots = append(roots, filepath.Dir(cleanDir))
+	}
+	ev, err := runtime.newLocalEvaluator(roots...)
 	if err != nil {
 		return err
 	}
@@ -70,7 +76,6 @@ func (runtime projectRuntime) gen(args []string, stdout, stderr io.Writer) (err 
 			err = errors.Join(err, ev.Close())
 		}
 	}()
-	parent := localSuiteParent(files["go.mod"])
 	var generated map[string][]byte
 	if parent == "" {
 		generated, err = ev.Generate(ctx, files)

@@ -191,7 +191,7 @@ func dispatch(sub string, args []string, stdout io.Writer, runtime projectRuntim
 	case "gen":
 		return runtime.gen(args, stdout, os.Stderr)
 	case "verify":
-		return runVerify(args)
+		return runtime.runVerify(args)
 	case "approve":
 		return runApprove(args, stdout)
 	case "version", "-version", "--version", "-v":
@@ -581,8 +581,13 @@ func projectServeOptions(state *project.State, environ []string) (controlplane.O
 	if err != nil {
 		return controlplane.Options{}, err
 	}
+	tools := verify.BuildToolsDirEnv + "="
+	toolsEnv := tools + ws.toolsDir
+	liveEnv := slices.DeleteFunc(slices.Clone(environ), func(entry string) bool {
+		return strings.HasPrefix(entry, tools)
+	})
 	live := &controlplane.LiveConfig{
-		Env:          environ,
+		Env:          append(liveEnv, toolsEnv),
 		Command:      self,
 		StartTimeout: defaultProjectVerifyTimeout,
 	}
@@ -600,6 +605,7 @@ func projectServeOptions(state *project.State, environ []string) (controlplane.O
 		InitStageDir:           ws.initStageDir,
 		HighbayVersion:         highbayBuildVersion(),
 		Verification:           ws.verification,
+		VerificationEnv:        []string{toolsEnv},
 		RunsDir:                ws.runsDir,
 		BuildCacheDir:          ws.buildCacheDir,
 		CheckModuleCacheDir:    ws.checkModuleCacheDir,

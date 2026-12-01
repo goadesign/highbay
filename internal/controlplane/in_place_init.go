@@ -33,6 +33,7 @@ type workspaceEntry struct {
 // metadata and the top-level names used by either starter.
 var inPlaceReservedNames = []string{
 	".git", ".gitignore", "go.sum", "go.work", "go.work.sum", "AGENTS_QUICKSTART.md",
+	"diagram", "docs", "services",
 }
 
 // prepareInPlaceRecord snapshots the staged names and identities and checks
