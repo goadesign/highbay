@@ -38,6 +38,10 @@ type builderReadyCopy struct {
 	folder string
 	// goWork is candidate.GoWork's selected file inside copyRoot, or "off".
 	goWork string
+	// slot is the Studio Builder copy slot (0 for .highbay-build, 1..4 for .highbay-build-1..4).
+	slot int
+	// sliceServiceKey is the active service_key on a Studio slice build, or empty on pre-Studio builds.
+	sliceServiceKey string
 }
 
 // GetBuilderAssignment returns the builder's assignment for the caller's
@@ -65,6 +69,9 @@ func (c *ControlPlane) GetBuilderAssignment(
 		return nil, recordBuildError(span, err, "load build")
 	}
 	span.SetAttributes(attribute.String("highbay.request_revision", owned.file.RequestRevision))
+	if owned.file.StudioBuild {
+		return c.getStudioBuilderAssignment(ctx, span, principal, p.ChangeID)
+	}
 
 	select {
 	case c.builderCopyTurn <- struct{}{}:
@@ -173,10 +180,10 @@ func (c *ControlPlane) GetTestWriterAssignment(
 	if err != nil {
 		return nil, err
 	}
-	if owned.file.Roles != buildRolesBuilderAndTestWriter {
+	if owned.file.Roles != buildRolesBuilderAndTestWriter && owned.file.Roles != buildRolesTestWriterOnly {
 		return nil, genhighbay.MakeNotFound(errors.New("this build has no test-writer assignment because it was started with stored verification settings"))
 	}
-	if len(owned.file.Examples) == 0 {
+	if len(owned.file.Examples) == 0 && (!owned.file.StudioBuild || len(owned.file.Stories) == 0) {
 		return nil, fmt.Errorf("the build of change %q holds none of the agreed answers, examples and preserved behaviors; "+
 			"the user builds this change again on the views page", owned.file.ChangeID)
 	}
@@ -210,12 +217,12 @@ func (c *ControlPlane) GetTestWriterAssignment(
 	if err != nil {
 		return nil, recordBuildError(span, err, "load build")
 	}
-	if owned.file.Roles != buildRolesBuilderAndTestWriter {
+	if owned.file.Roles != buildRolesBuilderAndTestWriter && owned.file.Roles != buildRolesTestWriterOnly {
 		return nil, recordBuildError(span, genhighbay.MakeNotFound(errors.New(
 			"this build has no test-writer assignment because it was started with stored verification settings",
 		)), "read assignment")
 	}
-	if len(owned.file.Examples) == 0 {
+	if len(owned.file.Examples) == 0 && (!owned.file.StudioBuild || len(owned.file.Stories) == 0) {
 		return nil, recordBuildError(span, fmt.Errorf(
 			"the build of change %q holds none of the agreed answers, examples and preserved behaviors; "+
 				"the user builds this change again on the views page", owned.file.ChangeID,
@@ -244,7 +251,7 @@ func (c *ControlPlane) GetTestWriterAssignment(
 	}
 	if hasCopy {
 		outcome, facts, joinErr := wc.Join(
-			work, testwriter.TestsRole, owned.file.Number, owned.file.Base, owned.file.ChangeID,
+			work, testwriter.TestsRole, owned.file.Number, owned.file.testsBaseCommit(), owned.file.ChangeID,
 		)
 		if joinErr != nil {
 			return nil, recordBuildError(span, joinErr, "join test-writer copy")
@@ -281,13 +288,13 @@ func (c *ControlPlane) GetTestWriterAssignment(
 			"A new build started while Highbay was moving your working copy; call get_test_writer_assignment again.",
 		)), "load build")
 	}
-	if held.file.Roles != buildRolesBuilderAndTestWriter {
+	if held.file.Roles != buildRolesBuilderAndTestWriter && held.file.Roles != buildRolesTestWriterOnly {
 		c.mu.Unlock()
 		return nil, recordBuildError(span, genhighbay.MakeNotFound(errors.New(
 			"this build has no test-writer assignment because it was started with stored verification settings",
 		)), "read assignment")
 	}
-	if len(held.file.Examples) == 0 {
+	if len(held.file.Examples) == 0 && (!held.file.StudioBuild || len(held.file.Stories) == 0) {
 		c.mu.Unlock()
 		return nil, recordBuildError(span, fmt.Errorf(
 			"the build of change %q holds none of the agreed answers, examples and preserved behaviors; "+
@@ -320,7 +327,7 @@ func (c *ControlPlane) GetTestWriterAssignment(
 			prepErr = work.Err()
 		}
 		if prepErr == nil {
-			prepErr = copy.Prepare(work, testwriter.TestsRole.Branch(held.file.Number), held.file.Base, held.file.Stories)
+			prepErr = copy.Prepare(work, testwriter.TestsRole.Branch(held.file.Number), held.file.testsBaseCommit(), held.file.Stories)
 		}
 		if author := (*testwriter.AuthorError)(nil); prepErr != nil && !errors.As(prepErr, &author) {
 			span.RecordError(prepErr)
@@ -393,7 +400,7 @@ func (c *ControlPlane) ReportTestsFinished(
 		return nil, recordBuildError(span, err, "load build")
 	}
 	saved := held.file
-	if saved.Roles != buildRolesBuilderAndTestWriter {
+	if saved.Roles != buildRolesBuilderAndTestWriter && saved.Roles != buildRolesTestWriterOnly {
 		return nil, genhighbay.MakeNotFound(errors.New("this build has no test-writer assignment because it was started with stored verification settings"))
 	}
 	if held.storedEvaluator {
@@ -466,7 +473,7 @@ func (c *ControlPlane) ReportTestsFinished(
 			held.file.ChangeID, held.file.ChangeID,
 		)), "check assignment read")
 	}
-	if held.file.Roles != buildRolesBuilderAndTestWriter {
+	if held.file.Roles != buildRolesBuilderAndTestWriter && held.file.Roles != buildRolesTestWriterOnly {
 		return nil, genhighbay.MakeNotFound(errors.New("this build has no test-writer assignment because it was started with stored verification settings"))
 	}
 	if held.storedEvaluator {

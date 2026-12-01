@@ -105,6 +105,14 @@ func waitTeamRetry(ctx context.Context) bool {
 	}
 }
 
+// owedNoticeKey distinguishes per-handle Studio Builder notices from role-wide notices.
+func owedNoticeKey(owed controlplane.AssignmentGeneration) string {
+	if owed.Handle != "" {
+		return owed.Role + "/" + owed.Handle
+	}
+	return owed.Role
+}
+
 // followTerminals keeps a subscription to this project's terminals open,
 // dialing herdr-core again whenever the connection ends.
 func (s *Server) followTerminals(ctx context.Context, changed chan<- struct{}) {
@@ -238,7 +246,7 @@ func (s *Server) notifyAssignments(ctx context.Context, assignments controlplane
 	for _, owed := range assignments.Unread {
 		var worker teamRole
 		for _, role := range roles {
-			if role.Role == owed.Role {
+			if role.Role == owed.Role && (owed.Handle == "" || role.Handle == owed.Handle) {
 				worker = role
 			}
 		}
@@ -281,7 +289,7 @@ func (o *teamObservation) terminalsSeen() bool {
 func (o *teamObservation) notifiedOf(owed controlplane.AssignmentGeneration) bool {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
-	return o.notified[owed.Role] == owed.Generation
+	return o.notified[owedNoticeKey(owed)] == owed.Generation
 }
 
 // markNotified records that Highbay posted a notice for owed.
@@ -291,5 +299,5 @@ func (o *teamObservation) markNotified(owed controlplane.AssignmentGeneration) {
 	if o.notified == nil {
 		o.notified = make(map[string]string)
 	}
-	o.notified[owed.Role] = owed.Generation
+	o.notified[owedNoticeKey(owed)] = owed.Generation
 }

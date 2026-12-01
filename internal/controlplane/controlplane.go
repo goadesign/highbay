@@ -33,6 +33,7 @@ import (
 	"github.com/goadesign/highbay/internal/goldenpath"
 	"github.com/goadesign/highbay/internal/modelsettings"
 	"github.com/goadesign/highbay/internal/scaffold"
+	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/traceview"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/verify/candidate"
@@ -539,6 +540,11 @@ type (
 		// builderCopyTurn reserves the builder's copy independently of test checks.
 		// Later copy operations take it without waiting before workingCopyTurn.
 		builderCopyTurn chan struct{}
+		// builderSlotTurns reserves parallel Studio Builder copies (.highbay-build-1..4)
+		// per slot; index 0 aliases builderCopyTurn (.highbay-build).
+		builderSlotTurns [testwriter.MaxParallelBuilders + 1]chan struct{}
+		// baseGenMu serializes Studio update_dependencies base_generation transitions.
+		baseGenMu sync.Mutex
 		// workingCopyTurn is the one lock on the project's test working copy,
 		// a channel with room for one value: a sender takes the turn, a
 		// receive releases it, and a waiter can give up when its context
@@ -762,6 +768,10 @@ func newWithWorkspaceGitTimeout(
 		team:                   *opts.Team,
 		openViews:              opts.OpenViews,
 	}
+	cp.builderSlotTurns[0] = cp.builderCopyTurn
+	for slot := 1; slot <= testwriter.MaxParallelBuilders; slot++ {
+		cp.builderSlotTurns[slot] = make(chan struct{}, 1)
+	}
 	if opts.Stopping != nil {
 		cp.stopping = opts.Stopping.Done()
 	}
@@ -790,6 +800,9 @@ func newWithWorkspaceGitTimeout(
 		// Close and the next start, and its span records the failure, so it
 		// does not stop this server from starting.
 		cp.recoverCheckOperations()
+	}
+	if err := cp.reconcilePendingBaseGeneration(cp.serverCtx); err != nil {
+		return nil, errors.Join(err, cp.Close())
 	}
 	cp.startTeamSupervisor()
 	cp.startReportChecker()

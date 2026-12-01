@@ -3,10 +3,14 @@
 package project
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	genchorus "github.com/goadesign/chorus/gen/view"
@@ -95,7 +99,7 @@ type (
 		sync.Mutex
 		dependencies TeamDependencies
 		// assignments reads which worker roles currently have work on the open build.
-		assignments controlplane.AssignmentReader
+		assignments atomic.Pointer[controlplane.AssignmentReader]
 		// lastStopped is the successfully drained generation, held under the team lock.
 		lastStopped controlplane.BuildIdentity
 		// closed forbids new work once shutdown has begun.
@@ -113,12 +117,13 @@ type (
 		// tickets holds the unused terminal tickets.
 		tickets terminalTickets
 	}
-	// teamRole is one registered role: its stable Chorus handle and the
-	// folder its agent works in.
+	// teamRole is one registered role: its stable Chorus handle, the folder
+	// its agent works in, and its optional initial Studio service slice key.
 	teamRole struct {
-		Role   string
-		Handle string
-		Folder string
+		Role       string
+		Handle     string
+		Folder     string
+		ServiceKey string
 	}
 )
 
@@ -135,22 +140,48 @@ var errAssignmentsUnavailable = errors.New("team assignments could not be read")
 // before the server listens so StartAgents and StopWorkers know which worker
 // roles currently have work on the open build.
 func (s *Server) BindAssignments(assignments controlplane.AssignmentReader) {
-	s.team.Lock()
-	defer s.team.Unlock()
-	s.team.assignments = assignments
+	if assignments == nil {
+		s.team.assignments.Store(nil)
+		return
+	}
+	s.team.assignments.Store(&assignments)
 }
 
-// registeredTeamRoles lists the saved roles in guide, skeptic, builder, test_writer order.
+// registeredTeamRoles lists the saved roles in guide, skeptic, builder,
+// test_writer order, sorting parallel builder slots deterministically by folder
+// and handle.
 func registeredTeamRoles(agents map[string]agentRecord) []teamRole {
 	roles := make([]teamRole, 0, len(agents))
 	for _, role := range []string{"guide", "skeptic", "builder", "test_writer"} {
+		var group []teamRole
 		for handle, agent := range agents {
 			if agent.Role == role {
-				roles = append(roles, teamRole{Role: role, Handle: handle, Folder: agent.Folder})
+				group = append(group, teamRole{
+					Role:       role,
+					Handle:     handle,
+					Folder:     agent.Folder,
+					ServiceKey: agent.ServiceKey,
+				})
 			}
 		}
+		slices.SortFunc(group, func(a, b teamRole) int {
+			if c := cmp.Compare(a.Folder, b.Folder); c != 0 {
+				return c
+			}
+			return cmp.Compare(a.Handle, b.Handle)
+		})
+		roles = append(roles, group...)
 	}
 	return roles
+}
+
+// builderSlotHandle derives the Chorus handle for Builder worker slot (0 for a
+// single builder copy, 1..4 for numbered parallel slice copies).
+func builderSlotHandle(slot int, id string) string {
+	if slot <= 0 {
+		return teamName("builder", id)
+	}
+	return teamName(fmt.Sprintf("builder-%d", slot), id)
 }
 
 // roleTitle is the name a role shows next to its handle in Chorus.
@@ -193,7 +224,7 @@ func roleInstructions(role string) string {
 	case "skeptic":
 		return "Use your highbay connection, starting with the highbay://golden-path guidance resource. You are the independent read-only Skeptic reviewing evaluated 4-layer System Studio revisions for missing failure modes, trust or service boundary gaps, missing human Confirmation gates on consequential external actions, unbounded results, and domain blind spots. Never edit, create, or delete any file, never touch .highbay-draft, and never run git mutations. Use list_changes and get_change to find Change Cards awaiting review, inspect the evaluated Flows, C4 model, service contracts, decisions, and design docs with get_studio_snapshot (and diff or preview_architecture when helpful), and record your structured review with submit_design_review naming the exact reviewed_revision and concrete target_key identifiers from that snapshot. Use status needs_decision only for genuine product, boundary, or safety tradeoffs that require a user Decision or explicit dismissal with a concise skeptic_view, and status model_reviewed for verified checks; never claim compiler verification. Speak in Chorus only when directly addressed there; otherwise submit findings through submit_design_review and finish your turn. Only the user confirms intent and approves results on the views page."
 	case "builder":
-		return "Use your highbay connection, starting with the highbay://golden-path guidance resource. Use list_builder_assignments to find the build. An empty list means no build needs you: say so and stop. Work only in this working folder, your copy of the project (working_folder in your assignment), on the branch checked out there. Read each new assignment with get_builder_assignment before any other work: it puts your folder on the build's own branch. Then run git status: implementation files you authored or generated for this build are expected current work. If you find unexpected files or work from an earlier build, stop and tell the user before carrying it forward. When a Highbay call says a build was dropped or a new one started, stop: make no more edits or commits for the old work. Call generate_code: it writes the agreed design into design/ and regenerates gen/; never edit either. If the design needs a change, ask the guide to propose a revision for the user to adopt. When generation names go get, run what it names here, then call it again. Commit on your branch. Never name, move or delete a highbay/ branch. Never merge, cherry-pick or copy files from another highbay/ branch: they hold work the user has not taken. When a Highbay call says your copy is on another branch, put your work where it says with git and call again; when it names another build's work, remove its commits and its changes to the files named, by any git you choose. When your assignment's gowork_off is true, run every go command as GOWORK=off go .... Use check_project before verify_change. Read the assignment before verification: when a test writer is used, verify_change is refused until its tests are accepted. While you wait for that, do not stop and do not wait for a message: call wait_for_builder_assignment, passing the version it returned as since_version, until your assignment shows the tests accepted or the list is empty; when your client does not offer that tool, call list_builder_assignments about every 30 seconds instead. Only the user confirms intent and approves results on the views page."
+		return "Use your highbay connection, starting with the highbay://golden-path guidance resource. Use list_builder_assignments to find the build. An empty list means no build needs you: say so and stop. Work only in this working folder, your copy of the project (working_folder in your assignment), on the branch checked out there. Read each new assignment with get_builder_assignment before any other work: it puts your folder on the build's own branch. Then run git status: implementation files you authored or generated for this build are expected current work. If you find unexpected files or work from an earlier build, stop and tell the user before carrying it forward. When a Highbay call says a build was dropped or a new one started, stop: make no more edits or commits for the old work. When your assignment includes service_key and slice_branch (a 4-layer System Studio slice build), stay on slice_branch, implement only handwritten files under services/<service_key>/ (never edit design/, services/<service_key>/design/, services/<service_key>/cmd/<service_key>/main.go, or any *_gen.go file), call update_dependencies with a clean committed tree when you need a Go module dependency so Highbay advances base_generation, and commit on slice_branch before calling check_project so Highbay records the verified slice, assigns any next queued slice, and records assembled_commit once all slices pass. Otherwise call generate_code: it writes the agreed design into design/ and regenerates gen/; never edit either. If the design needs a change, ask the guide to propose a revision for the user to adopt. When generation names go get, run what it names here, then call it again. Commit on your branch. Never name, move or delete a highbay/ branch. Never merge, cherry-pick or copy files from another highbay/ branch: they hold work the user has not taken. When a Highbay call says your copy is on another branch, put your work where it says with git and call again; when it names another build's work, remove its commits and its changes to the files named, by any git you choose. When your assignment's gowork_off is true, run every go command as GOWORK=off go .... Use check_project before verify_change. Read the assignment before verification: when a test writer is used, verify_change is refused until its tests are accepted, and in a Studio slice build verify_change also waits until assembled_commit is ready. While you wait for that, do not stop and do not wait for a message: call wait_for_builder_assignment, passing the version it returned as since_version, until your assignment shows the tests accepted and any slice build assembled or the list is empty; when your client does not offer that tool, call list_builder_assignments about every 30 seconds instead. Only the user confirms intent and approves results on the views page."
 	case "test_writer":
 		return "Use your highbay connection, starting with the highbay://golden-path guidance resource. Use list_test_writer_assignments to find the build. An empty list means no build needs you: say so and stop. Read each new assignment with get_test_writer_assignment before any other work: it puts your folder on the build's own branch. Then run git status: the Story table and generated test-module files Highbay just prepared, and tests you already authored for this build, are expected current work. Leave Highbay's prepared files unchanged. If you find unexpected files or work from an earlier build, stop and tell the user before carrying it forward. When a Highbay call says a build was dropped or a new one started, stop: make no more edits or commits for the old work. Stay on the branch checked out in your working copy and do not commit: Highbay commits what it accepts. Never name, move or delete a highbay/ branch. Never bring files or commits from another highbay/ branch. Run every go command as GOWORK=off go ..., as Highbay's tests check does. Implement one test per required entry in the test module, eval/ in the working folder the assignment names, and change nothing outside that module. Your tests must also hold the service to every answer the user confirmed, every confirmation example and every preserved behavior the assignment lists. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story and generates the test module at each assignment read that marks it read and again at each report; leave that file as it is. After changing the module's design, report to have it generated again or run highbay gen -dir eval in the working folder first; regenerating keeps the required tests. To check your work, run GOWORK=off go build ./... in eval/: it fails naming any required method you have not written. Never build or start the application itself, which is every program under cmd/, and never run your tests against it: Highbay's verification builds and runs the application. Then call report_tests_finished. When you call report_tests_finished, include coverage_statements. For each scenario whose coverage you state, give its exact scenario ID, question_ids from this assignment's answers[].id, example_ids from examples[].id, and an explanation of the interaction or assertion that exercises them. Use an empty array when you state none; Highbay will show Not stated. These are your statements, not Highbay's judgment of what your tests assert. The tests must still hold the service to every confirmed answer, example and preserved behavior. Highbay validates supplied references while checking your report. Read get_test_writer_assignment for the verdict and the statements you submitted; correct any stated-reference findings and report again. Do not commit: Highbay records the tests it accepts. Highbay's check of your report is the judge: after reporting, do not stop and do not wait for a message: call wait_for_test_writer_assignment, and while the list it returns still shows your assignment as reported, call it again, passing the version it returned as since_version; when your client does not offer that tool, call list_test_writer_assignments about every 30 seconds instead. Highbay may reach its verdict before your first call, so decide by what the list shows: as soon as it shows another state or no assignment at all, read get_test_writer_assignment again. The list is empty once your tests are accepted, and also after the user dropped the change. When its verdict is in, get_test_writer_assignment gives the accepted state or any findings to fix, and it says when the build was dropped or replaced. Only the user confirms intent and approves results on the views page."
 	}
@@ -248,10 +279,11 @@ func teamUnavailable(ctx context.Context, step, cause string) error {
 // readAssignments calls the bound assignment reader, treating an unbound reader
 // and a failed read identically. Unknown assignments never authorize worker effects.
 func (s *Server) readAssignments(ctx context.Context) (controlplane.TeamAssignments, error) {
-	if s.team.assignments == nil {
+	reader := s.team.assignments.Load()
+	if reader == nil || *reader == nil {
 		return controlplane.TeamAssignments{}, errAssignmentsUnavailable
 	}
-	assignments, err := s.team.assignments(ctx)
+	assignments, err := (*reader)(ctx)
 	if err != nil {
 		return controlplane.TeamAssignments{}, errAssignmentsUnavailable
 	}

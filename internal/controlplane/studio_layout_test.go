@@ -719,6 +719,32 @@ func TestStudioFixturesConformToGeneratedHTTPDecoders(t *testing.T) {
 					}
 				}
 			}
+			topDecisionKeys := make(map[string]bool, len(studio.Decisions))
+			for _, d := range studio.Decisions {
+				if d != nil {
+					topDecisionKeys[d.Key] = true
+				}
+			}
+			confirmedDecisionKeys := make(map[string]bool, len(studio.DecisionAnswers))
+			for _, ans := range studio.DecisionAnswers {
+				if ans != nil && ans.Status == "confirmed" {
+					confirmedDecisionKeys[ans.DecisionKey] = true
+				}
+			}
+			for _, flow := range studio.Flows {
+				if flow == nil {
+					continue
+				}
+				for _, d := range flow.Decisions {
+					if d == nil {
+						continue
+					}
+					assert.Truef(t, topDecisionKeys[d.Key], "fixture %s flow decision %q must also appear in top-level studio.decisions", name, d.Key)
+					if studio.SubjectKind == "confirmed" {
+						assert.Truef(t, confirmedDecisionKeys[d.Key], "confirmed fixture %s decision %q must have a confirmed answer in studio.decision_answers", name, d.Key)
+					}
+				}
+			}
 			if studio.SubjectKind == "proposal" {
 				require.NotNil(t, studio.Agreement, "proposal fixtures must include server Agreement readiness")
 				expected := computeStudioAgreementReadiness(

@@ -319,8 +319,18 @@ func (f *workflowTeamFixture) RestartRole(context.Context, string, *genhighbay.R
 	return errors.New("the test host runs no agents")
 }
 
+// RestartBuilderSlice refuses: this fixture runs no agent.
+func (f *workflowTeamFixture) RestartBuilderSlice(context.Context, string, *genhighbay.RoleAgentChoice) error {
+	return errors.New("the test host runs no agents")
+}
+
 // CreateTerminalTicket refuses: this fixture has no terminals.
 func (f *workflowTeamFixture) CreateTerminalTicket(context.Context, string) (*genhighbay.TerminalTicketResult, error) {
+	return nil, errors.New("the test host has no terminals")
+}
+
+// CreateBuilderSliceTerminalTicket refuses: this fixture has no terminals.
+func (f *workflowTeamFixture) CreateBuilderSliceTerminalTicket(context.Context, string) (*genhighbay.TerminalTicketResult, error) {
 	return nil, errors.New("the test host has no terminals")
 }
 
@@ -367,7 +377,7 @@ func (f *workflowTeamFixture) RegisterBuildRoles(context.Context, controlplane.B
 func (f *workflowTeamFixture) BindAssignments(controlplane.AssignmentReader) {}
 
 // RecordRoleActivity ignores activity in the promotion fixture.
-func (f *workflowTeamFixture) RecordRoleActivity(string, string, string, *controlplane.BuildIdentity) func(bool, string) {
+func (f *workflowTeamFixture) RecordRoleActivity(string, string, string, string, *controlplane.BuildIdentity) func(bool, string) {
 	return nil
 }
 

@@ -167,8 +167,50 @@
     ],
     "baseline_layout_dirty": false,
     "change_id": "chg-day2-span-filter",
-    "decision_answers": [],
-    "decisions": [],
+    "decision_answers": [
+      {
+        "answer": "Always require on-call confirmation before rollback",
+        "decision_key": "rollback_gate",
+        "seen_revision": "4444444444444444444444444444444444444444444444444444444444444444",
+        "status": "confirmed",
+        "verified_at_revision": "4444444444444444444444444444444444444444444444444444444444444444"
+      }
+    ],
+    "decisions": [
+      {
+        "addresses_finding_id": "finding_01",
+        "architect_view": "Require explicit responder confirmation so noisy telemetry spikes cannot trigger cascading rollbacks.",
+        "flow_key": "auto_triage_and_rollback",
+        "key": "rollback_gate",
+        "options": [
+          {
+            "deltas": [],
+            "draft": false,
+            "label": "Always require on-call confirmation before rollback",
+            "no_structural_change": true,
+            "summary": "Commander pauses at Confirmation until the responder approves."
+          },
+          {
+            "deltas": [
+              {
+                "detail": "deploy_controller",
+                "op": "adds_call",
+                "operation": "auto_rollback_canary",
+                "summary": "Direct canary rollback call for canaries < 5m old",
+                "target": "commander",
+                "transport": "http"
+              }
+            ],
+            "draft": true,
+            "label": "Auto-rollback Sev-1 canaries under 5 minutes old",
+            "no_structural_change": false,
+            "summary": "Adds direct deploy_controller call without human confirmation for fresh canaries."
+          }
+        ],
+        "prompt": "Should canary rollback require human responder confirmation during Sev-1?",
+        "step_key": "execute_rollback"
+      }
+    ],
     "design_docs": {
       "decision_docs": {
         "rollback_gate": "docs/design/decisions/rollback_gate.md"

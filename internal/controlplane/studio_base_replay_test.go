@@ -1,0 +1,223 @@
+// This file exercises Studio dependency recovery across a dropped build and
+// interruptions while rechecking an already accepted slice.
+package controlplane
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/testwriter"
+	"github.com/goadesign/highbay/verify/candidate"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// TestStudioDropWhileResolvingDependencies observes a Builder resolving root
+// dependencies while the user drops the build. The older caller must stop at
+// the saved drop decision, before it can publish a new base or update a copy.
+func TestStudioDropWhileResolvingDependencies(t *testing.T) {
+	installFakeDocker(t)
+	resolving, resume := make(chan error, 1), make(chan struct{})
+	release := sync.OnceFunc(func() { close(resume) })
+	defer release()
+	daemon := newFakeDockerDaemon(t)
+	daemon.onStart = func(container *recordedContainer) (string, string, int) {
+		if len(container.Args) < 2 || container.Args[0] != "list" || container.Args[1] != "-mod=mod" {
+			return "", "", 0
+		}
+		for _, mount := range container.Mounts {
+			if mount.ReadOnly || mount.Target == containerModCache {
+				continue
+			}
+			mod := filepath.Join(mount.Source, "go.mod")
+			if raw, err := os.ReadFile(mod); err == nil {
+				resolving <- os.WriteFile(mod, append(raw, []byte("\n// dependency resolved before drop\n")...), 0o600)
+				<-resume
+				return "", "", 0
+			}
+		}
+		return "", "no staged root module", 1
+	}
+	t.Setenv("DOCKER_HOST", daemon.hostURI)
+
+	repo, _, cp := newStudioBuildHarness(t)
+	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	files, evaluation, deps, goMod := studioTwoServiceDesign(t)
+	card := confirmStudioChange(t, cp, "chg-drop-update", head, files, goMod, deps, evaluation)
+	user := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
+	builder := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "builder", Kind: CallerBuilder})
+	started, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+	})
+	require.NoError(t, err)
+	assignment, err := cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	livePath := filepath.Join(assignment.WorkingFolder, "go.mod")
+	before, err := os.ReadFile(livePath)
+	require.NoError(t, err)
+
+	ctx, cancel := context.WithTimeout(builder, 50*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		_, err := cp.UpdateDependencies(ctx)
+		done <- err
+	}()
+	select {
+	case err := <-resolving:
+		require.NoError(t, err)
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	dropped, err := cp.DropBuild(user, &genhighbay.DropBuildPayload{
+		ChangeID: card.ChangeID, StartedAt: started.Build.StartedAt,
+	})
+	require.NoError(t, err)
+	droppedStarted, ok := dropped.Build.AsStarted()
+	require.True(t, ok)
+	require.Equal(t, genhighbay.BuildTakingKindDropped, droppedStarted.Taking.Kind())
+	release()
+	assert.Error(t, <-done, "the old Builder call must refuse publication after the drop")
+
+	assert.Empty(t, productionBuildGit(t, repo, "branch", "--list", testwriter.BaseBranch(1, 1)))
+	after, err := os.ReadFile(livePath)
+	require.NoError(t, err)
+	assert.Equal(t, before, after, "a completed drop keeps the preserved Builder checkout")
+}
+
+// TestStudioBaseReplayKeepsCheckedSlice retains the accepted proof on an
+// interrupted check and binds a completed replay to the actual branch tip.
+func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
+	installFakeDocker(t)
+	daemon := newFakeDockerDaemon(t)
+	t.Setenv("DOCKER_HOST", daemon.hostURI)
+
+	for _, caseName := range []string{"interrupted check", "already published slice"} {
+		t.Run(caseName, func(t *testing.T) {
+			repo := realTempDir(t)
+			saved := codecOpenBuild()
+			productionBuildGit(t, repo, "init")
+			productionBuildGit(t, repo, "config", "user.name", "Base Replay Test")
+			productionBuildGit(t, repo, "config", "user.email", "base-replay-test@example.test")
+			writeTree(t, repo, map[string]string{
+				"go.mod":                  saved.GoMod,
+				importguard.InventoryPath: `{"one":{"service_package":"gen/one","generated":[],"clients":[]}}`,
+			})
+			productionBuildGit(t, repo, "add", "go.mod", importguard.InventoryPath)
+			productionBuildGit(t, repo, "commit", "-m", "Record initial manifests")
+			base := productionBuildGit(t, repo, "rev-parse", "HEAD")
+			writeTree(t, repo, map[string]string{"services/one/service.go": "package one\n"})
+			productionBuildGit(t, repo, "add", "services/one/service.go")
+			productionBuildGit(t, repo, "commit", "-m", "Implement the service")
+			tip := productionBuildGit(t, repo, "rev-parse", "HEAD")
+			tree := productionBuildGit(t, repo, "rev-parse", "HEAD^{tree}")
+			ref := "refs/heads/" + testwriter.SliceBranch(saved.Number, "one")
+			productionBuildGit(t, repo, "update-ref", ref, tip)
+			saved.Base = base
+			saved.StudioBuild = true
+			saved.AttemptID = "replay"
+			saved.BaseCommits = map[int]string{0: base}
+			saved.Slices = []sliceAssignment{{
+				ServiceKey: "one", State: "checked", WorkerSlot: -1,
+				SliceCommit: tip, TreeDigest: tree, ProofDigest: "original-proof",
+			}}
+			saved.WorkerSlots = []savedBuilderWorkerSlot{{Slot: 0, Handle: "builder"}}
+			saved.PendingBaseGen = &pendingBaseGeneration{
+				Generation: 1,
+				GoMod:      saved.GoMod + "// Resolved dependencies\n",
+			}
+			cards, err := openCardStore(realTempDir(t))
+			require.NoError(t, err)
+			t.Cleanup(func() { assert.NoError(t, cards.close()) })
+			require.NoError(t, cards.saveOpenBuild(saved))
+			cp := &ControlPlane{
+				cards: cards, activeWorkspaceDir: repo, checkWorkDir: realTempDir(t),
+				checker: candidate.NewContainerRunner(), checkHelper: testCheckHelper(t), checkTimeout: 30 * time.Second,
+			}
+
+			var previousRef string
+			switch caseName {
+			case "interrupted check":
+				t.Run("cancel", func(t *testing.T) {
+					cancelStudioTransplant(t, cp)
+					interrupted, found, err := cards.loadOpenBuild()
+					require.NoError(t, err)
+					require.True(t, found)
+					assert.Equal(t, saved.PendingBaseGen, interrupted.PendingBaseGen)
+					assert.Equal(t, 0, interrupted.BaseGeneration)
+					assert.Equal(t, saved.Slices, interrupted.Slices)
+					assert.Equal(t, tip, productionBuildGit(t, repo, "rev-parse", ref))
+				})
+			case "already published slice":
+				t.Run("simulate process exit after Git ref publication", func(t *testing.T) {
+					t.Setenv("GIT_COMMITTER_DATE", "2000-01-01T00:00:00Z")
+					current := saved.PendingBaseGen
+					next, err := cp.commitManifestBaseGeneration(
+						t.Context(), repo, "", base, saved.Number, 1, current.GoMod, current.GoSum,
+					)
+					require.NoError(t, err)
+					previous, conflict, err := testwriter.TransplantOntoBase(t.Context(), repo, base, next, tip)
+					require.NoError(t, err)
+					require.False(t, conflict)
+					productionBuildGit(t, repo, "update-ref", ref, previous, tip)
+					previousRef = previous
+				})
+			}
+
+			require.NoError(t, cp.reconcilePendingBaseGeneration(t.Context()))
+			recovered, found, err := cards.loadOpenBuild()
+			require.NoError(t, err)
+			require.True(t, found)
+			assert.Nil(t, recovered.PendingBaseGen)
+			assert.Equal(t, 1, recovered.BaseGeneration)
+			actual := productionBuildGit(t, repo, "rev-parse", ref)
+			if previousRef != "" {
+				assert.Equal(t, previousRef, actual)
+			}
+			require.Len(t, recovered.Slices, 1)
+			assert.Equal(t, "checked", recovered.Slices[0].State)
+			assert.Equal(t, 1, recovered.Slices[0].BaseGeneration)
+			assert.Equal(t, actual, recovered.Slices[0].SliceCommit)
+			assert.Equal(t, computeSliceProofDigest(
+				saved.AttemptID, 1, "one", actual, recovered.Slices[0].TreeDigest, "transplant",
+			), recovered.Slices[0].ProofDigest)
+			assert.NotEmpty(t, recovered.AssembledCommit)
+		})
+	}
+}
+
+// cancelStudioTransplant interrupts Git after replay published the shared base
+// and before the checked slice can be transplanted.
+func cancelStudioTransplant(t *testing.T, cp *ControlPlane) {
+	t.Helper()
+	realGit, err := exec.LookPath("git")
+	require.NoError(t, err)
+	shim := t.TempDir()
+	marker := filepath.Join(shim, "transplanting")
+	require.NoError(t, os.WriteFile(filepath.Join(shim, "git"), []byte(`#!/bin/sh
+for arg in "$@"; do
+    if [ "$arg" = --merges ]; then
+        touch "$HIGHBAY_TEST_STUDIO_GIT_MARKER"
+        exec sleep 5
+    fi
+done
+exec "$HIGHBAY_TEST_STUDIO_REAL_GIT" "$@"
+`), 0o700))
+	t.Setenv("HIGHBAY_TEST_STUDIO_REAL_GIT", realGit)
+	t.Setenv("HIGHBAY_TEST_STUDIO_GIT_MARKER", marker)
+	t.Setenv("PATH", shim+string(os.PathListSeparator)+os.Getenv("PATH"))
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- cp.reconcilePendingBaseGeneration(ctx) }()
+	require.NoError(t, waitForStudioGitMarker(ctx, marker), "replay reached the checked slice")
+	cancel()
+	assert.ErrorIs(t, <-done, context.Canceled)
+}

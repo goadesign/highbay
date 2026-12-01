@@ -181,9 +181,18 @@ When Highbay launches or attaches your session in the read-only `skeptic` role:
 ## Follow the build
 
 - `get_build` reads a change's build: the revision built, whether each role
-  read its assignment and the test writer's state. When it reports
-  `drafted_before_drop` after the user dropped a build, call `refresh_story`
-  and `revise_change` before the next build.
+  read its assignment, the active `base_generation` and per-service `slices`
+  (when building a 4-layer System Studio change), and the test writer's state.
+  When it reports `drafted_before_drop` after the user dropped a build, call
+  `refresh_story` and `revise_change` before the next build.
+- In a 4-layer System Studio build, Highbay synthesizes a shared generated base
+  commit (`highbay/base-<n>-g0`), assigns each affected service slice
+  (`highbay/build-<n>-<service_key>`) to up to 4 parallel Builder copies (or
+  the Tester alone when only Flows or Examples changed), enforces slice
+  ownership under `services/<service_key>/` (locking `design/`,
+  `services/<service_key>/cmd/<service_key>/main.go`, and `*_gen.go`), advances
+  `base_generation` cleanly on `update_dependencies`, and assembles the combined
+  candidate commit on `highbay/build-<n>` once every slice passes `check_project`.
 - `list_verifications` and `get_verification` read the verification runs
   started for a change and their results.
 

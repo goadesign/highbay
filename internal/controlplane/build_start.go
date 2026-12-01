@@ -62,15 +62,14 @@ func (c *ControlPlane) startBuild(
 		attribute.String("highbay.request_revision", p.RequestRevision),
 	))
 	defer span.End()
-	select {
-	case c.builderCopyTurn <- struct{}{}:
-	default:
+	releaseBuilderTurns, gotBuilderTurns := c.acquireAllBuilderSlotTurns()
+	if !gotBuilderTurns {
 		return nil, genhighbay.MakeWorkingCopyBusy(errors.New("Another build is starting or the builder is reading its assignment. Start the build again when that has ended."))
 	}
 	builderTurnHeld := true
 	defer func() {
 		if builderTurnHeld {
-			<-c.builderCopyTurn
+			releaseBuilderTurns()
 		}
 	}()
 	select {
@@ -181,7 +180,8 @@ func (c *ControlPlane) startBuild(
 		return nil, recordBuildError(span, err, "check the design base")
 	}
 	number := 0
-	if reuseBase {
+	studioNumbering := isStudioBuildCard(record) || (openFound && open.StudioBuild)
+	if reuseBase && !studioNumbering {
 		number, base = open.Number, open.Base
 	} else {
 		last := 0
@@ -202,6 +202,24 @@ func (c *ControlPlane) startBuild(
 	}
 	if err := identity(work, workspace); err != nil {
 		return nil, recordBuildError(span, buildStartError(work, workspace, err), "check Git identity")
+	}
+	if isStudioBuildCard(record) {
+		releaseAll := func() {
+			if heldTurn {
+				<-c.workingCopyTurn
+				heldTurn = false
+			}
+			if builderTurnHeld {
+				releaseBuilderTurns()
+				builderTurnHeld = false
+			}
+			cancel()
+		}
+		return c.startStudioBuild(
+			work, accepted, span, team, principal, p, turn, record, checkedHistory,
+			open, openFound, openProgress, source, workspace, repo, prefix, preflightTip,
+			base, number, releaseAll,
+		)
 	}
 	var (
 		copy           buildCopy
@@ -382,7 +400,7 @@ func (c *ControlPlane) startBuild(
 	}
 	<-c.workingCopyTurn
 	heldTurn = false
-	<-c.builderCopyTurn
+	releaseBuilderTurns()
 	builderTurnHeld = false
 	cancel()
 	if accepted.Err() != nil {

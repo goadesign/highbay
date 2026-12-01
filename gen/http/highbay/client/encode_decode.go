@@ -10792,6 +10792,10 @@ func unmarshalBuilderAssignmentResponseBodyToHighbayBuilderAssignment(v *Builder
 		Read:            *v.Read,
 		WorkingFolder:   *v.WorkingFolder,
 		GoworkOff:       *v.GoworkOff,
+		ServiceKey:      v.ServiceKey,
+		SliceBranch:     v.SliceBranch,
+		BaseGeneration:  v.BaseGeneration,
+		AssembledCommit: v.AssembledCommit,
 	}
 	switch string(v.WrittenTests.Kind()) {
 	case "not_used":
@@ -10821,6 +10825,12 @@ func unmarshalBuilderAssignmentResponseBodyToHighbayBuilderAssignment(v *Builder
 		u := res.WrittenTests
 		u.SetAccepted((*highbay.TestsAccepted)(obj))
 		res.WrittenTests = u
+	}
+	if v.Findings != nil {
+		res.Findings = make([]string, len(v.Findings))
+		for i, val := range v.Findings {
+			res.Findings[i] = val
+		}
 	}
 
 	return res

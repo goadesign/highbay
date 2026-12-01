@@ -575,7 +575,7 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 			view.Agents = []*genchorus.Agent{{Handle: skepticHandle, Channels: []string{channel}}}
 		})
 		observeChorus(t, server, fakes)
-		server.refreshAssignments(t.Context(), server.team.assignments)
+		server.refreshAssignments(t.Context(), *server.team.assignments.Load())
 
 		posts := fakes.chorus.posted()
 		require.Len(t, posts, 1)

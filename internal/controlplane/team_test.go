@@ -121,6 +121,12 @@ func (f *teamServiceFixture) SendMessage(
 	ctx context.Context, p *genhighbay.SendTeamMessagePayload, answers []RequestedAnswer,
 ) (*genhighbay.TeamMessage, error) {
 	f.mu.Lock()
+	if p.ServiceKey != nil && !slices.ContainsFunc(f.snapshot.Roles, func(state *genhighbay.TeamRoleState) bool {
+		return state.Role == "builder" && state.ServiceKey != nil && *state.ServiceKey == *p.ServiceKey
+	}) {
+		f.mu.Unlock()
+		return nil, genhighbay.MakeUnprocessable(errors.New("that service-scoped builder role is not part of this project's team yet; it joins when a multi-service build starts"))
+	}
 	f.calls = append(f.calls, "send:"+p.To)
 	f.sent = p
 	f.sentAnswers = answers
@@ -177,11 +183,43 @@ func (f *teamServiceFixture) RestartRole(_ context.Context, role string, choice 
 	return f.restartErr
 }
 
+// RestartBuilderSlice records which service-slice builder the user restarted,
+// or refuses when no builder role owns serviceKey in the fixture snapshot.
+func (f *teamServiceFixture) RestartBuilderSlice(_ context.Context, serviceKey string, choice *genhighbay.RoleAgentChoice) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if !slices.ContainsFunc(f.snapshot.Roles, func(state *genhighbay.TeamRoleState) bool {
+		return state.Role == "builder" && state.ServiceKey != nil && *state.ServiceKey == serviceKey
+	}) {
+		return genhighbay.MakeRoleNotRunning(errors.New("that service-scoped builder role is not part of this project's team yet; it joins when a multi-service build starts"))
+	}
+	client := "saved"
+	if choice != nil {
+		client = choice.Client
+	}
+	f.calls = append(f.calls, "restart:builder/"+serviceKey+":"+client)
+	return f.restartErr
+}
+
 // CreateTerminalTicket records the role and returns the fixture's ticket.
 func (f *teamServiceFixture) CreateTerminalTicket(_ context.Context, role string) (*genhighbay.TerminalTicketResult, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, "ticket:"+role)
+	return &genhighbay.TerminalTicketResult{Ticket: fixtureTerminalTicket, ExpiresAt: "2026-11-26T12:00:30Z"}, nil
+}
+
+// CreateBuilderSliceTerminalTicket records the service slice and returns the
+// fixture's ticket, or refuses when no builder role owns serviceKey.
+func (f *teamServiceFixture) CreateBuilderSliceTerminalTicket(_ context.Context, serviceKey string) (*genhighbay.TerminalTicketResult, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if !slices.ContainsFunc(f.snapshot.Roles, func(state *genhighbay.TeamRoleState) bool {
+		return state.Role == "builder" && state.ServiceKey != nil && *state.ServiceKey == serviceKey
+	}) {
+		return nil, genhighbay.MakeTerminalUnavailable(errors.New("that service-scoped builder role has no live terminal to open"))
+	}
+	f.calls = append(f.calls, "ticket:builder/"+serviceKey)
 	return &genhighbay.TerminalTicketResult{Ticket: fixtureTerminalTicket, ExpiresAt: "2026-11-26T12:00:30Z"}, nil
 }
 
@@ -282,11 +320,11 @@ func (f *teamServiceFixture) BindAssignments(read AssignmentReader) {
 }
 
 // RecordRoleActivity updates the fixture's role snapshot after a work step.
-func (f *teamServiceFixture) RecordRoleActivity(role, changeID, activity string, _ *BuildIdentity) func(bool, string) {
+func (f *teamServiceFixture) RecordRoleActivity(role, callerID, changeID, activity string, _ *BuildIdentity) func(bool, string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for i, state := range f.snapshot.Roles {
-		if state.Role == role {
+		if state.Role == role && (callerID == "" || state.Handle == "" || state.Handle == callerID || role != "builder") {
 			roles := slices.Clone(f.snapshot.Roles)
 			next := *state
 			next.ActiveChangeID = nil

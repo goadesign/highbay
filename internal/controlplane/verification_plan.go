@@ -330,7 +330,11 @@ func (c *ControlPlane) checkBuildCommit(
 		return testwriter.CommitCheck{}, genhighbay.MakeConflict(&layoutRefusal{reason: refusedUnknownCommit, commit: commit})
 	}
 	branches := [2]string{testwriter.BuilderRole.Branch(saved.Number), testwriter.TestsRole.Branch(saved.Number)}
-	return testwriter.CheckBuildCommit(work, workspace, commit, ownBranch, saved.Base, branches, recorded)
+	expectedBase := saved.Base
+	if ownBranch == branches[1] {
+		expectedBase = saved.testsBaseCommit()
+	}
+	return testwriter.CheckBuildCommit(work, workspace, commit, ownBranch, expectedBase, branches, recorded)
 }
 
 // checkCandidateDesign admits the candidate's canonical agreed design only
