@@ -545,6 +545,15 @@ type (
 		builderSlotTurns [testwriter.MaxParallelBuilders + 1]chan struct{}
 		// baseGenMu serializes Studio update_dependencies base_generation transitions.
 		baseGenMu sync.Mutex
+		// studioRunMu serializes Studio VerifyChange run acceptance against
+		// maybeReopenStudioSlicesForRepair slice reopening so a newly started or
+		// late-finishing verification run is never invalidated by an older failure.
+		// Lock order: workspaceMu -> studioRunMu -> mu.
+		studioRunMu sync.Mutex
+		// studioRepairBeforeLock is an optional test hook invoked in
+		// maybeReopenStudioSlicesForRepair between its unlocked preflight and
+		// acquiring studioRunMu.
+		studioRepairBeforeLock func()
 		// workingCopyTurn is the one lock on the project's test working copy,
 		// a channel with room for one value: a sender takes the turn, a
 		// receive releases it, and a waiter can give up when its context

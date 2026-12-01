@@ -177,6 +177,13 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 	}
 	// Observe the selected inputs before accepting work. A later edit can
 	// invalidate this observation, but no failed read can hide an accepted run.
+	// On Studio builds, studioRunMu serializes run acceptance against repair
+	// reopening so an older failed run cannot clear AssembledCommit while this
+	// run is being started.
+	if held.file.StudioBuild {
+		c.studioRunMu.Lock()
+		defer c.studioRunMu.Unlock()
+	}
 	c.mu.RLock()
 	currentBuild, buildErr := c.verificationBuild(principal, p.ChangeID, p.RequestRevision)
 	if buildErr != nil {

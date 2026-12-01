@@ -715,7 +715,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 				latestFailedRun = nil
 			}
 		}
-		builderWork, err := c.builderHasWork(c.team.Owner, build)
+		builderWork, err := c.builderHasWork(ctx, c.team.Owner, build)
 		if err != nil {
 			return TeamAssignments{}, err
 		}

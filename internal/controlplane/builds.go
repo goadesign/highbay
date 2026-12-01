@@ -159,7 +159,7 @@ func (c *ControlPlane) ListBuilderAssignments(ctx context.Context) (*genhighbay.
 	}
 	items := make([]*genhighbay.BuilderAssignment, 0, len(builds))
 	for _, held := range builds {
-		hasWork, err := c.builderHasWork(principal.ID, held)
+		hasWork, err := c.builderHasWork(ctx, principal.ID, held)
 		if err != nil {
 			return nil, err
 		}
@@ -576,8 +576,8 @@ func (c *ControlPlane) usableBuild(saved buildFile) bool {
 // newestPassedBuild reads every run of this change and returns the newest pass
 // accepted for this start's revision, including one accepted exactly at start.
 // A later failed run never erases a pass. Missing run storage proves no pass.
-func (c *ControlPlane) newestPassedBuild(owner string, saved buildFile) (*verifyrun.Run, error) {
-	runs, err := c.eligibleBuildRuns(owner, saved)
+func (c *ControlPlane) newestPassedBuild(ctx context.Context, owner string, saved buildFile) (*verifyrun.Run, error) {
+	runs, err := c.eligibleBuildRuns(ctx, owner, saved)
 	if err != nil || len(runs) == 0 {
 		return nil, err
 	}
@@ -588,14 +588,14 @@ func (c *ControlPlane) newestPassedBuild(owner string, saved buildFile) (*verify
 // of this start's change and revision accepted at or after StartedAt has
 // passed with inputs that are still current (verificationInputsCurrent). A
 // failed run read returns an error rather than reporting no work.
-func (c *ControlPlane) builderHasWork(owner string, held heldBuild) (bool, error) {
+func (c *ControlPlane) builderHasWork(ctx context.Context, owner string, held heldBuild) (bool, error) {
 	if held.file.TestWriterOnly {
 		return false, nil
 	}
 	if held.file.StudioBuild && (!allSlicesCheckedAt(held.file) || held.file.AssembledCommit == "") {
 		return true, nil
 	}
-	runs, err := c.eligibleBuildRuns(owner, held.file)
+	runs, err := c.eligibleBuildRuns(ctx, owner, held.file)
 	if err != nil {
 		return false, err
 	}
@@ -640,7 +640,7 @@ func (c *ControlPlane) startedBuildAt(ctx context.Context, owner string, held he
 		}
 		return startedBuild(held, genhighbay.NewBuildTakingDropped(&genhighbay.BuildDropped{KeptBranches: branches}))
 	}
-	runs, err := c.eligibleBuildRuns(owner, held.file)
+	runs, err := c.eligibleBuildRuns(ctx, owner, held.file)
 	if err != nil {
 		return nil, err
 	}
