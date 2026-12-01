@@ -30,7 +30,7 @@ func TestSystemContractPathClassification(t *testing.T) {
 		{"docs/design/index.md", true},
 		{"docs/design/intake.md", true},
 		{"docs/design/decisions/rollback_gate.md", true},
-		{"docs/design.md", true},
+		{"docs/design.md", false},
 		{"diagram/design.json", false},
 		{"diagram/layout.json", false},
 		{"diagram/arch.svg", false},
@@ -216,4 +216,16 @@ func TestAffectedServicesHandlesUnboundContainersDocsAndExamples(t *testing.T) {
 
 	// Adding an unbound draft service (ContainerKey == nil) does not panic and marks draft_svc.
 	assert.Equal(t, []string{"draft_svc"}, AffectedServices(before, makeEval("202 Accepted", true), beforeFiles, beforeFiles))
+
+	// Mixed persisted pre-ServiceGenerated vs fresh evaluation produces zero phantom slices,
+	// while differing ServiceGenerated digests on both sides mark only that service.
+	withGenOnlyAfter := makeEval("202 Accepted", false)
+	withGenOnlyAfter.Declarations = map[string]string{"ServiceGenerated:intake": "gen-v1"}
+	assert.Empty(t, AffectedServices(before, withGenOnlyAfter, beforeFiles, beforeFiles))
+
+	withGenBefore := makeEval("202 Accepted", false)
+	withGenBefore.Declarations = map[string]string{"ServiceGenerated:intake": "gen-v1", "ServiceGenerated:correlator": "corr-v1"}
+	withGenChanged := makeEval("202 Accepted", false)
+	withGenChanged.Declarations = map[string]string{"ServiceGenerated:intake": "gen-v2", "ServiceGenerated:correlator": "corr-v1"}
+	assert.Equal(t, []string{"intake"}, AffectedServices(withGenBefore, withGenChanged, beforeFiles, beforeFiles))
 }

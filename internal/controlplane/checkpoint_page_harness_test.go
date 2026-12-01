@@ -21,7 +21,6 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/verify"
-	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
 type (
@@ -404,142 +403,19 @@ func (ps *pageServer) intercept(next http.Handler) http.Handler {
 	})
 }
 
-type (
-	// pageVerifications serves verification runs from fixtures through the
-	// real generated encoders, standing in for runs a builder started. Every
-	// other operation reaches the embedded control plane.
-	pageVerifications struct {
-		*ControlPlane
-		// mu guards runs and lists, which test actions change while the
-		// server answers.
-		mu sync.Mutex
-		// runs holds each run's current snapshot by run_id.
-		runs map[string]*genhighbay.VerificationStatusResult
-		// lists holds each change's run_ids, newest first.
-		lists map[string][]string
-	}
-
-	// pageTarget is a promotion target whose staged artifacts a test action
-	// changes while the server answers; absent makes the project have none.
-	pageTarget struct {
-		// mu guards every field.
-		mu sync.Mutex
-		// report is the report LoadReport returns.
-		report verify.Report
-		// artifacts is what CurrentArtifacts returns.
-		artifacts map[string]string
-		// artifactsErr, when set, is what CurrentArtifacts fails with.
-		artifactsErr error
-		// absent makes resolve report no promotion target.
-		absent bool
-	}
-)
-
-// newPageVerifications wraps cp with an empty run fixture set.
-func newPageVerifications(cp *ControlPlane) *pageVerifications {
-	return &pageVerifications{ControlPlane: cp, runs: map[string]*genhighbay.VerificationStatusResult{}, lists: map[string][]string{}}
-}
-
-// set stores each run's snapshot, replacing an earlier one with its run_id.
-func (s *pageVerifications) set(runs ...*genhighbay.VerificationStatusResult) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, run := range runs {
-		s.runs[run.RunID] = run
-	}
-}
-
-// list makes changeID's saved runs exactly runIDs, newest first.
-func (s *pageVerifications) list(changeID string, runIDs ...string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.lists[changeID] = runIDs
-}
-
-// GetVerification returns the run's current fixture snapshot.
-func (s *pageVerifications) GetVerification(
-	_ context.Context,
-	p *genhighbay.GetVerificationPayload,
-) (*genhighbay.VerificationStatusResult, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	run, ok := s.runs[p.RunID]
-	if !ok {
-		return nil, genhighbay.MakeNotFound(errors.New("unknown run_id"))
-	}
-	return run, nil
-}
-
-// ReviewVerification exposes the fixture run through the new user contract.
-// Fixture runs have no recorded Story; admission still uses the real control
-// plane's approval owner and the full saved report rather than inputs_current.
-func (s *pageVerifications) ReviewVerification(
-	ctx context.Context, p *genhighbay.GetVerificationPayload,
-) (*genhighbay.VerificationReviewResult, error) {
-	if _, unavailable := s.verifier.(noVerification); unavailable {
-		return nil, genhighbay.MakeNotImplemented(errVerificationUnavailable)
-	}
-	run, err := s.GetVerification(ctx, p)
-	if err != nil {
-		return nil, err
-	}
-	principal, ok := PrincipalFromContext(ctx)
-	if !ok {
-		return nil, errors.New("page review requires its authenticated user")
-	}
-	req := verifyrun.Request{RunID: run.RunID, Owner: principal.ID, ChangeID: run.ChangeID,
-		Plan: verify.Plan{CandidateCommit: run.CandidateCommit, RequestRevision: run.RequestRevision,
-			SuiteCommit: run.SuiteCommit, Tests: verify.TestsEvaluator}}
-	if _, written := run.TestSource.AsWrittenTests(); written {
-		req.Plan.Tests = verify.TestsWritten
-	}
-	state := verifyrun.State{Kind: verifyrun.StateRunning}
-	approval := blockedRunApproval("This fixture has no full saved report for approval.")
-	if completed, ok := run.State.AsCompleted(); ok {
-		target, err := s.resolvePromotion(ctx)
-		var report verify.Report
-		if err == nil && target != nil {
-			report, err = target.LoadReport(ctx, completed.Report.ReportDigest)
-		} else if err == nil {
-			if runs := verifierRuns(s.verifier); runs != nil {
-				report, err = verifyrun.LoadReport(runs.Plan.ReportDir, completed.Report.ReportDigest)
-			}
-		}
-		if err == nil && report.Digest == completed.Report.ReportDigest {
-			state = verifyrun.State{Kind: verifyrun.StateCompleted, Report: report}
-			approval, err = s.reviewRunApproval(ctx, principal, req, state)
-			if err != nil {
-				approval = blockedRunApproval(err.Error())
-			}
-		}
-	} else {
-		approval, err = s.reviewRunApproval(ctx, principal, req, state)
-		if err != nil {
-			return nil, err
-		}
-	}
-	return &genhighbay.VerificationReviewResult{
-		RunID: run.RunID, ChangeID: run.ChangeID, RequestRevision: run.RequestRevision,
-		CandidateCommit: run.CandidateCommit, SuiteCommit: run.SuiteCommit,
-		AcceptedAt: run.AcceptedAt, InputsCurrent: run.InputsCurrent,
-		CandidateBinariesDir: run.CandidateBinariesDir, TestSource: run.TestSource, State: run.State,
-		Review: &genhighbay.VerificationReview{Approval: approval,
-			StoryContext: genhighbay.NewStoryContextNotRecorded(&genhighbay.RunStoryNotRecorded{})},
-	}, nil
-}
-
-// ListVerifications returns the change's fixture runs, newest first.
-func (s *pageVerifications) ListVerifications(
-	_ context.Context,
-	p *genhighbay.ListVerificationsPayload,
-) (*genhighbay.VerificationListResult, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	runs := make([]*genhighbay.VerificationStatusResult, 0, len(s.lists[p.ChangeID]))
-	for _, id := range s.lists[p.ChangeID] {
-		runs = append(runs, s.runs[id])
-	}
-	return &genhighbay.VerificationListResult{ChangeID: p.ChangeID, Runs: runs}, nil
+// pageTarget is a promotion target whose staged artifacts a test action
+// changes while the server answers; absent makes the project have none.
+type pageTarget struct {
+	// mu guards every field.
+	mu sync.Mutex
+	// report is the report LoadReport returns.
+	report verify.Report
+	// artifacts is what CurrentArtifacts returns.
+	artifacts map[string]string
+	// artifactsErr, when set, is what CurrentArtifacts fails with.
+	artifactsErr error
+	// absent makes resolve report no promotion target.
+	absent bool
 }
 
 // LoadReport returns the report the test made.

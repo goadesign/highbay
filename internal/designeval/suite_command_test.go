@@ -5,15 +5,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	evalexpr "goa.design/goa-ai/eval/expr"
-	"goa.design/goa/v3/codegen"
-	"goa.design/goa/v3/eval"
 )
 
 // TestTestModuleServiceRecognizesHighbaysLayout checks the one rule that names
@@ -45,122 +41,6 @@ func TestTestModuleServiceRecognizesHighbaysLayout(t *testing.T) {
 		})
 	}
 	assert.Equal(t, "./gen/cmd/shop-evals", SuiteCommandPackage("shop"))
-}
-
-// TestHighbaySuiteCommandWritesTheProgramOfAHighbayTestModule calls the plugin as
-// Goa does. A Highbay test module, with exactly one suite and an acceptance
-// package, gets the program at its package and the quickstart section, added
-// to Goa-AI's guide or as the guide's only section; any other module is left
-// as it is, including one at the layout's path without an acceptance
-// package; a suite whose package Goa-AI did not plan is an error naming the
-// file.
-func TestHighbaySuiteCommandWritesTheProgramOfAHighbayTestModule(t *testing.T) {
-	t.Parallel()
-	suiteFile := func(name string) *codegen.File { return &codegen.File{Path: "gen/evals/" + name + "/suite.go"} }
-	roots := func(names ...string) []eval.Root {
-		root := &evalexpr.RootExpr{}
-		for _, n := range names {
-			root.Suites = append(root.Suites, &evalexpr.SuiteExpr{Name: n})
-		}
-		return []eval.Root{root}
-	}
-	t.Run("a Highbay test module with one suite", func(t *testing.T) {
-		guide := namedGuide([]string{"header", "faq"})
-		files, err := highbaySuiteCommand(true)("example.com/shop/eval/gen", roots("shop_acceptance"), []*codegen.File{suiteFile("shop_acceptance"), guide})
-		require.NoError(t, err)
-		require.Len(t, files, 3)
-		program := files[2]
-		assert.Equal(t, "gen/cmd/shop-evals/main.go", program.Path)
-		require.Len(t, program.SectionTemplates, 2)
-		header := program.SectionTemplates[0]
-		imports := header.Data.(map[string]any)["Imports"].([]*codegen.ImportSpec)
-		paths := map[string]string{}
-		for _, spec := range imports {
-			paths[spec.Path] = spec.Name
-		}
-		assert.Contains(t, paths, "example.com/shop/eval/acceptance")
-		assert.Equal(t, "genevals", paths["example.com/shop/eval/gen/evals/shop_acceptance"])
-		assert.Contains(t, paths, "github.com/goadesign/highbay/verify/suite")
-		body := program.SectionTemplates[1]
-		for _, call := range []string{"acceptance.Name", "&acceptance.Hooks{}", "acceptance.New(", "acceptance.Live(", "acceptance.LiveThroughGateway("} {
-			assert.Contains(t, body.Source, call)
-		}
-		assert.Equal(t, suiteCommandData{Service: "shop", Suite: "shop_acceptance", Command: "./gen/cmd/shop-evals", Environment: "scripted-model"}, body.Data)
-		last := guide.SectionTemplates[len(guide.SectionTemplates)-1]
-		assert.Equal(t, "highbay-test-program", last.Name, "the section is added to Goa-AI's guide")
-		assert.Equal(t, testProgramSection, last.Source)
-	})
-	t.Run("a Highbay test module with a Story table", func(t *testing.T) {
-		withTable := append(roots("shop_acceptance"), &storyScenarioRoot{})
-		files, err := highbaySuiteCommand(true)("example.com/shop/eval/gen", withTable, []*codegen.File{suiteFile("shop_acceptance")})
-		require.NoError(t, err)
-		require.Len(t, files, 3)
-		want := suiteCommandData{Service: "shop", Suite: "shop_acceptance", Command: "./gen/cmd/shop-evals", Environment: "scripted-model", StoryTests: true}
-		assert.Equal(t, want, files[1].SectionTemplates[1].Data, "the program is the same")
-		assert.Equal(t, want, files[2].SectionTemplates[0].Data, "the section says what the table declares")
-	})
-	t.Run("a Highbay test module without Goa-AI's guide", func(t *testing.T) {
-		files, err := highbaySuiteCommand(true)("example.com/shop/eval/gen", roots("shop_acceptance"), []*codegen.File{suiteFile("shop_acceptance")})
-		require.NoError(t, err)
-		require.Len(t, files, 3)
-		assert.Equal(t, quickstartPath, files[2].Path)
-		require.Len(t, files[2].SectionTemplates, 1)
-		assert.Equal(t, "highbay-test-program", files[2].SectionTemplates[0].Name)
-	})
-	for _, tc := range []struct {
-		name, genpkg string
-		roots        []eval.Root
-		acceptance   bool
-	}{
-		{name: "no suite", genpkg: "example.com/shop/eval/gen", roots: roots(), acceptance: true},
-		{name: "two suites", genpkg: "example.com/shop/eval/gen", roots: roots("a", "b"), acceptance: true},
-		{name: "no eval root", genpkg: "example.com/shop/eval/gen", acceptance: true},
-		{name: "a module outside Highbay's layout", genpkg: "example.com/shop/gen", roots: roots("shop_acceptance"), acceptance: true},
-		{name: "a module at the layout's path without an acceptance package", genpkg: "example.com/shop/eval/gen", roots: roots("shop_acceptance")},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			in := []*codegen.File{suiteFile("a"), suiteFile("shop_acceptance")}
-			files, err := highbaySuiteCommand(tc.acceptance)(tc.genpkg, tc.roots, in)
-			require.NoError(t, err)
-			assert.Equal(t, in, files, "nothing is written")
-		})
-	}
-	t.Run("a suite Goa-AI planned elsewhere", func(t *testing.T) {
-		_, err := highbaySuiteCommand(true)("example.com/shop/eval/gen", roots("shop_acceptance"), nil)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "gen/evals/shop_acceptance/suite.go")
-	})
-}
-
-// TestHasAcceptancePackage recognizes the acceptance package by a non-test
-// Go file directly in its folder, and nothing else.
-func TestHasAcceptancePackage(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		name  string
-		files map[string]string
-		want  bool
-	}{
-		{name: "a Go file", files: map[string]string{"go.mod": "", "acceptance/acceptance.go": ""}, want: true},
-		{name: "only a test file", files: map[string]string{"acceptance/acceptance_test.go": ""}},
-		{name: "a file below it", files: map[string]string{"acceptance/sub/x.go": ""}},
-		{name: "another folder", files: map[string]string{"design/design.go": "", "scripted/acceptance.go": ""}},
-		{name: "not Go", files: map[string]string{"acceptance/README.md": ""}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			assert.Equal(t, tc.want, HasAcceptancePackage(tc.files))
-		})
-	}
-}
-
-// TestTestProgramSectionNamesTheFiveNames checks that the quickstart section
-// names every name the generated program calls in the author's package.
-func TestTestProgramSectionNamesTheFiveNames(t *testing.T) {
-	t.Parallel()
-	for _, name := range []string{"`Name`", "`Hooks`", "`New`", "`Live`", "`LiveThroughGateway`", "{{ .Command }}", "{{ .Environment }}"} {
-		assert.Contains(t, testProgramSection, name)
-	}
-	assert.True(t, strings.HasPrefix(testProgramSection, "\n---\n\n## "), "it starts at a separator, as Goa-AI's sections do")
 }
 
 // TestGeneratedProgramRunsTheStarterSuite compiles the worked example's
@@ -224,11 +104,10 @@ func TestAModuleOnlyAtTheLayoutsPathGetsNoProgram(t *testing.T) {
 		t.Skip("runs the Go toolchain; the full suite (go test without -short) covers it")
 	}
 	without := legacyEvalModule(t)
-	require.False(t, HasAcceptancePackage(without))
 	gen, err := testEvaluator.Generate(t.Context(), without)
 	require.NoError(t, err)
 	assert.NotContains(t, gen, "gen/cmd/shop-evals/main.go", "no program is written")
-	assert.NotContains(t, string(gen[quickstartPath]), "The test program Highbay builds", "no test-program section is written")
+	assert.Contains(t, gen, "gen/evals/shop_acceptance/suite.go", "ordinary Goa-AI suite code is generated")
 
 	module := maps.Clone(without)
 	for p, b := range gen {
@@ -243,8 +122,7 @@ func TestAModuleOnlyAtTheLayoutsPathGetsNoProgram(t *testing.T) {
 	require.NoError(t, err, "the module builds:\n%s", out)
 }
 
-// legacyEvalModule supplies one standalone suite for the old generator's
-// program-selection and quickstart tests, independently of the Studio starter.
+// legacyEvalModule supplies a standalone Goa-AI suite at an /eval path.
 func legacyEvalModule(t *testing.T) map[string]string {
 	t.Helper()
 	const design = `package design

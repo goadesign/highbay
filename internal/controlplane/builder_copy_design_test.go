@@ -79,9 +79,9 @@ func TestBuilderCopyV1CandidateDesign(t *testing.T) {
 				}
 				assert.Nil(t, result)
 				assertRefusalSays(t, err, "conflict", want)
-				assert.ErrorContains(t, err, "call generate_code, commit the agreed design, and call verify_change again")
+				assert.ErrorContains(t, err, "Restore the design the user agreed to, commit it, and call verify_change again")
 				assert.NotContains(t, err.Error(), "pretend.go")
-				assertVerifyDesignTransportRefusal(t, cp, payload, "conflict", want, "generate_code")
+				assertVerifyDesignTransportRefusal(t, cp, payload, "conflict", want, "Restore the design")
 			})
 		}
 	}
@@ -223,8 +223,7 @@ func builderDesignBaseFixture(
 	require.NoError(t, err)
 	user := asCaller("alice@example.com", CallerUser)
 	card = mustConfirmNoop(t, cp, user, card)
-	_, err = cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, card)
 	assignment, build := readBuilderFixture(t, cp, card)
 	productionBuildGit(t, workspace, "branch", "highbay/tests-1", build.Base)
 	if !stored {

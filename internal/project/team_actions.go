@@ -104,11 +104,6 @@ func (s *Server) RegisterBuildRoles(ctx context.Context, folders controlplane.Bu
 		testWriter *agentRecord
 	)
 	switch value := folders.(type) {
-	case controlplane.BuilderOnly:
-		builders = []plannedBuilder{{slot: 0, record: agentRecord{Role: "builder", Folder: value.BuilderFolder}}}
-	case controlplane.BuilderAndTestWriter:
-		builders = []plannedBuilder{{slot: 0, record: agentRecord{Role: "builder", Folder: value.BuilderFolder}}}
-		testWriter = &agentRecord{Role: "test_writer", Folder: value.TestWriterFolder}
 	case controlplane.SliceBuilders:
 		if len(value.Builders) == 0 || len(value.Builders) > testwriter.MaxParallelBuilders {
 			err := errors.New("slice build registration requires between 1 and 4 builder slots")

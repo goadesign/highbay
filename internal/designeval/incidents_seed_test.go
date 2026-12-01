@@ -334,6 +334,96 @@ var _ = Story("Early intake draft", func() {
 		assert.Contains(t, result.Declarations[declaration], `"incident_id"`)
 	})
 
+	t.Run("ServiceGenerated isolates server CLI, MCP JSON-RPC routes, and MCP package collisions", func(t *testing.T) {
+		// 1. Changing intake's MCP JSON-RPC route updates ServiceGenerated:intake
+		// without affecting sibling services correlator or commander.
+		mcpRouteDraft := maps.Clone(authored)
+		const intakePath = "services/intake/design/design.go"
+		mcpRouteDraft[intakePath] = replaceFixture(t, mcpRouteDraft[intakePath], `POST("/mcp")`, `POST("/v2/mcp")`)
+		mcpRouteEval, err := testEvaluator.EvaluateSystem(t.Context(), mcpRouteDraft, manifests)
+		require.NoError(t, err)
+		assert.NotEmpty(t, sysEval.Declarations["ServiceGenerated:intake"])
+		assert.NotEqual(t, sysEval.Declarations["ServiceGenerated:intake"], mcpRouteEval.Declarations["ServiceGenerated:intake"])
+		assert.Equal(t, sysEval.Declarations["ServiceGenerated:correlator"], mcpRouteEval.Declarations["ServiceGenerated:correlator"])
+		assert.Equal(t, sysEval.Declarations["ServiceGenerated:commander"], mcpRouteEval.Declarations["ServiceGenerated:commander"])
+		assert.Equal(t, []string{"intake"}, AffectedServices(sysEval, mcpRouteEval, nil, nil))
+
+		// 2. API("orders") matching Service("orders") alongside Service("payments"),
+		// plus Service("mcp logs") (HTTP-only) colliding with MCP Service("logs").
+		collisionBase := map[string]string{
+			"design/design.go": `package design
+import (
+	. "goa.design/goa/v3/dsl"
+	. "goa.design/goa-ai/dsl"
+)
+var _ = API("orders", func() {})
+var _ = Service("orders", func() {
+	Method("get", func() {
+		Result(String)
+		HTTP(func() { GET("/orders") })
+	})
+})
+var _ = Service("payments", func() {
+	Method("charge", func() {
+		Result(String)
+		HTTP(func() { POST("/payments/v1") })
+	})
+})
+var _ = Service("mcp logs", func() {
+	Method("tail", func() {
+		Result(String)
+		HTTP(func() { GET("/logs/http") })
+	})
+})
+var _ = Service("logs", func() {
+	MCP("logs-mcp", "1.0.0")
+	JSONRPC(func() { POST("/logs/mcp/v1") })
+	Method("query", func() {
+		Payload(func() { Attribute("q", String, "Log query") })
+		Result(String)
+		Tool("query_logs", "Query logs")
+		JSONRPC(func() {})
+	})
+})
+`,
+		}
+		baseCollisionEval, err := testEvaluator.EvaluateSystem(t.Context(), collisionBase, manifests)
+		require.NoError(t, err)
+		for _, svc := range []string{"orders", "payments", "mcp logs", "logs"} {
+			assert.NotEmpty(t, baseCollisionEval.Declarations["ServiceGenerated:"+svc], "missing ServiceGenerated:%s", svc)
+		}
+
+		// Edit payments only: gen/http/cli/orders/cli.go changes, yet orders stays untouched.
+		paymentsEdited := map[string]string{
+			"design/design.go": replaceFixture(t, collisionBase["design/design.go"], `POST("/payments/v1")`, `POST("/payments/v2")`),
+		}
+		paymentsEval, err := testEvaluator.EvaluateSystem(t.Context(), paymentsEdited, manifests)
+		require.NoError(t, err)
+		assert.NotEqual(t, baseCollisionEval.Declarations["ServiceGenerated:payments"], paymentsEval.Declarations["ServiceGenerated:payments"])
+		assert.Equal(t, baseCollisionEval.Declarations["ServiceGenerated:orders"], paymentsEval.Declarations["ServiceGenerated:orders"], "server-scoped CLI must not contaminate orders")
+		assert.Equal(t, baseCollisionEval.Declarations["ServiceGenerated:mcp logs"], paymentsEval.Declarations["ServiceGenerated:mcp logs"])
+		assert.Equal(t, baseCollisionEval.Declarations["ServiceGenerated:logs"], paymentsEval.Declarations["ServiceGenerated:logs"])
+
+		// Edit logs MCP route only: synthetic mcp_logs2 changes, leaving HTTP "mcp logs" untouched.
+		logsEdited := map[string]string{
+			"design/design.go": replaceFixture(t, collisionBase["design/design.go"], `POST("/logs/mcp/v1")`, `POST("/logs/mcp/v2")`),
+		}
+		logsEval, err := testEvaluator.EvaluateSystem(t.Context(), logsEdited, manifests)
+		require.NoError(t, err)
+		assert.NotEqual(t, baseCollisionEval.Declarations["ServiceGenerated:logs"], logsEval.Declarations["ServiceGenerated:logs"])
+		assert.Equal(t, baseCollisionEval.Declarations["ServiceGenerated:mcp logs"], logsEval.Declarations["ServiceGenerated:mcp logs"], "MCP service logs must not collide with HTTP service mcp logs")
+		assert.Equal(t, baseCollisionEval.Declarations["ServiceGenerated:orders"], logsEval.Declarations["ServiceGenerated:orders"])
+
+		// Edit HTTP "mcp logs" only: gen/mcp_logs/ changes, leaving MCP service "logs" untouched.
+		mcpLogsEdited := map[string]string{
+			"design/design.go": replaceFixture(t, collisionBase["design/design.go"], `GET("/logs/http")`, `GET("/logs/http/v2")`),
+		}
+		mcpLogsEval, err := testEvaluator.EvaluateSystem(t.Context(), mcpLogsEdited, manifests)
+		require.NoError(t, err)
+		assert.NotEqual(t, baseCollisionEval.Declarations["ServiceGenerated:mcp logs"], mcpLogsEval.Declarations["ServiceGenerated:mcp logs"])
+		assert.Equal(t, baseCollisionEval.Declarations["ServiceGenerated:logs"], mcpLogsEval.Declarations["ServiceGenerated:logs"], "HTTP service mcp logs must not contaminate MCP service logs")
+	})
+
 	t.Run("legacy sequence, unused area and repeated decision", func(t *testing.T) {
 		draft := map[string]string{
 			"design/design.go": `package design

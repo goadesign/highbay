@@ -247,14 +247,11 @@ type (
 		goMod string
 		// madeFrom is this revision's immutable design provenance, absent on older cards.
 		madeFrom *madeFromSnapshot
-		// baselineCommit is the 40-hex repository commit SHA from which
-		// baselineDesignSource and baselineEval were evaluated for Day-2 cards.
+		// baselineCommit identifies the repository commit read when evaluating the card's baseline.
 		baselineCommit string
-		// baselineDesignSource holds the committed 4-layer DesignSource at
-		// baselineCommit for Day-2 cards (both unconfirmed and confirmed).
+		// baselineDesignSource holds the committed 4-layer DesignSource at baselineCommit, empty for a new system.
 		baselineDesignSource string
-		// baselineEval holds the evaluated 4-layer SystemEvaluation at
-		// baselineCommit for Day-2 cards (both unconfirmed and confirmed).
+		// baselineEval holds the evaluated 4-layer SystemEvaluation at baselineCommit when available.
 		baselineEval *designeval.SystemEvaluation
 		// skepticStatus records the Skeptic review state of the revision in force.
 		skepticStatus string
@@ -316,14 +313,11 @@ type (
 		goMod string
 		// madeFrom is this revision's immutable design provenance, absent on older cards.
 		madeFrom *madeFromSnapshot
-		// baselineCommit is the 40-hex repository commit SHA from which
-		// baselineDesignSource and baselineEval were evaluated for this revision.
+		// baselineCommit identifies the repository commit read for this revision's baseline.
 		baselineCommit string
-		// baselineDesignSource holds the committed 4-layer DesignSource at
-		// baselineCommit for this revision when a prior baseline existed.
+		// baselineDesignSource holds the committed 4-layer DesignSource at baselineCommit, empty for a new system.
 		baselineDesignSource string
-		// baselineEval holds the evaluated 4-layer SystemEvaluation at
-		// baselineCommit for this revision when a prior baseline existed.
+		// baselineEval holds the evaluated 4-layer SystemEvaluation at baselineCommit when available.
 		baselineEval *designeval.SystemEvaluation
 		// skepticStatus records the Skeptic review state of this proposed revision.
 		skepticStatus string
@@ -552,6 +546,8 @@ type (
 		liveState
 		// buildCopyFactory replaces the copy owner only in deterministic start tests.
 		buildCopyFactory func(context.Context, string, scaffold.Layout) (buildCopy, error)
+		// studioGenerate replaces g0 code generation only in deterministic Studio start tests.
+		studioGenerate func(context.Context, map[string]string) (map[string][]byte, error)
 		// buildIdentityCheck replaces the host identity check in tests.
 		buildIdentityCheck func(context.Context, string) error
 		// builderCopyTurn reserves the builder's copy independently of test checks.
@@ -1029,21 +1025,16 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	}
 	card.RequestRevision = rev
 
-	var baselineCommit string
+	var baselineCommit, baselineDesignSource string
 	var baselineEval *designeval.SystemEvaluation
-	var baselineDesignSource string
 	if snapshot.systemEval != nil && snapshot.madeFrom != nil && snapshot.madeFrom.Start.ProjectCommit != "" {
-		startCommit := snapshot.madeFrom.Start.ProjectCommit
-		evalBase, srcBase, baseErr := c.evaluateProjectCommitBaseline(ctx, startCommit)
+		baselineCommit = snapshot.madeFrom.Start.ProjectCommit
+		var baseErr error
+		baselineEval, baselineDesignSource, baseErr = c.evaluateProjectCommitBaseline(ctx, baselineCommit)
 		if baseErr != nil {
 			span.RecordError(baseErr)
 			span.SetStatus(codes.Error, "evaluate baseline commit for cp1 change card")
 			return nil, baseErr
-		}
-		if evalBase != nil {
-			baselineCommit = startCommit
-			baselineEval = evalBase
-			baselineDesignSource = srcBase
 		}
 	}
 

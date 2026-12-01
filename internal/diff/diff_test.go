@@ -72,7 +72,7 @@ var _ = Service("orders", func() {
 	})
 })
 `
-	oldMod := `module github.com/goadesign/highbay/examples/orders
+	oldMod := `module example.com/orders
 
 go 1.26.2
 
@@ -86,7 +86,7 @@ exclude (
 	example.com/legacy v1.1.0
 )
 `
-	newMod := `module github.com/goadesign/highbay/examples/orders
+	newMod := `module example.com/orders
 
 go 1.26.2
 

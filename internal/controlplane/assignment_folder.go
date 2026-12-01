@@ -1,14 +1,14 @@
-// This file derives the builder's current working folder and Go workspace
-// instruction without changing the assignment or its files.
+// This file resolves the builder's working folder within its copy.
 package controlplane
 
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 
+	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/testwriter"
-	"github.com/goadesign/highbay/verify/candidate"
 )
 
 // builderCopyFolder resolves the project repository root, the builder's
@@ -29,18 +29,22 @@ func builderCopyFolder(
 	return repo, folder, copyRoot, nil
 }
 
-// builderWorkingFolder reports the builder's folder inside .highbay-build and
-// whether GOWORK=off is required. A go.work within the builder copy root
-// belongs to this folder; a workspace above that copy root must not control
-// its Go commands. Callers hold workspaceMu and establish ownership before
-// reading these filesystem facts.
-func builderWorkingFolder(folder, root string) (string, bool, error) {
+// validateBuilderFolder verifies the physical module remains in the builder's
+// copy. Callers hold workspaceMu and establish ownership before the read.
+func validateBuilderFolder(folder, root string) error {
 	if folder == "" {
-		return "", false, errors.New("no builder working folder is bound")
+		return errors.New("no builder working folder is bound")
 	}
-	goWork, err := candidate.GoWork(root, folder)
+	physicalRoot, err := abspath.Eval(root)
 	if err != nil {
-		return "", false, err
+		return fmt.Errorf("resolve builder copy: %w", err)
 	}
-	return folder, goWork == "off", nil
+	physicalFolder, err := abspath.Eval(folder)
+	if err != nil {
+		return fmt.Errorf("resolve builder module: %w", err)
+	}
+	if rel, err := filepath.Rel(physicalRoot, physicalFolder); err != nil || !filepath.IsLocal(rel) {
+		return fmt.Errorf("module directory %s is outside source directory %s", physicalFolder, physicalRoot)
+	}
+	return nil
 }

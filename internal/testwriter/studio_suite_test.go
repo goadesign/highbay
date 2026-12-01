@@ -24,7 +24,7 @@ import (
 )
 
 // TestStudioSuitePrepareAndCheckEnforcesIsolation verifies that when
-// Suite.StudioBuild is true:
+// The suite uses the agreed system base:
 //   - Prepare generates eval/ via GenerateSuite against the base commit's
 //     ContractFilesClosure;
 //   - Check accepts a compliant acceptance package using generated contracts;
@@ -277,10 +277,9 @@ func (*Hooks) PingOK(context.Context) (eval.Result, error) {
 	require.NoError(t, err)
 
 	studioSuite := Suite{
-		Module:      "eval",
-		Command:     "./gen/cmd/studiotw-evals",
-		StudioBuild: true,
-		DesignDeps:  maps.Clone(sysEval.DesignDeps),
+		Module:     "eval",
+		Command:    "./gen/cmd/studiotw-evals",
+		DesignDeps: maps.Clone(sysEval.DesignDeps),
 	}
 
 	// 1. Prepare succeeds via GenerateSuite against baseCommit's ContractFilesClosure.

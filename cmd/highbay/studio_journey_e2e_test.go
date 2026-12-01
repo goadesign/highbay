@@ -188,7 +188,6 @@ func (j *wholeJourney) checkStudioJourneySlices(t *testing.T) {
 				require.NoError(t, err)
 				require.NotNil(t, assignment.ServiceKey)
 				require.Equal(t, service, *assignment.ServiceKey)
-				require.True(t, assignment.GoworkOff)
 				implementation := filepath.Join("services", service, "service.go")
 				path := filepath.Join(assignment.WorkingFolder, implementation)
 				writeJourneyFile(t, path, studioJourneyImplementation(service))

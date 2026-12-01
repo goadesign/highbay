@@ -2068,10 +2068,6 @@ func DecodeGenerateCodeRequest(mux goahttp.Muxer, decoder func(*http.Request) go
 			}
 			return payload, goa.DecodePayloadError(err.Error())
 		}
-		err = ValidateGenerateCodeRequestBody(&body)
-		if err != nil {
-			return payload, err
-		}
 		payload = NewGenerateCodePayload(&body)
 
 		return payload, nil
@@ -2165,19 +2161,6 @@ func EncodeGenerateCodeError(encoder func(context.Context, http.ResponseWriter) 
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusConflict)
-			return enc.Encode(body)
-		case "missing_modules":
-			var res *goa.ServiceError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewGenerateCodeMissingModulesResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusUnprocessableEntity)
 			return enc.Encode(body)
 		case "unprocessable":
 			var res *goa.ServiceError
@@ -8234,7 +8217,6 @@ func marshalHighbayBuilderAssignmentToBuilderAssignmentResponseBody(v *highbay.B
 		InForce:         v.InForce,
 		Read:            v.Read,
 		WorkingFolder:   v.WorkingFolder,
-		GoworkOff:       v.GoworkOff,
 		ServiceKey:      v.ServiceKey,
 		SliceBranch:     v.SliceBranch,
 		BaseGeneration:  v.BaseGeneration,

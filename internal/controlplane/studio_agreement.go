@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -702,11 +703,88 @@ func (c *ControlPlane) activeProposalOpStateLocked(
 	return c.storyOpStateAt(owner, wsDir, wsDev, wsIno)
 }
 
+// studioComparisonBaseline selects the comparison mode ("none", "base_commit",
+// or "confirmed_revision"), optional 40-hex base commit SHA, and baseline
+// SystemEvaluation + DesignSource for targetRev under c.mu so GetStudioSnapshot
+// and ConfirmIntent evaluate Agreement and StudioChanges against one baseline.
+func (c *ControlPlane) studioComparisonBaseline(
+	record storedChangeCard,
+	targetRev storedRevision,
+	adopting bool,
+) (
+	comparedWith, baseCommit string,
+	baseEval *designeval.SystemEvaluation,
+	baseDesignSource string,
+	err error,
+) {
+	if adopting && record.systemEval != nil {
+		// Recovery compares an unchanged agreed design with the commit the new
+		// draft came from. Without a usable baseline, it still compares against
+		// the confirmed revision in force.
+		usableBaseline := targetRev.baselineDesignSource == "" ||
+			(targetRev.baselineEval != nil && targetRev.baselineEval.Outcome != designeval.OutcomeFailed)
+		if targetRev.madeFrom != nil && targetRev.madeFrom.Start.Dropped != nil &&
+			targetRev.baselineCommit != "" && usableBaseline &&
+			record.designSource == targetRev.designSource && record.goMod == targetRev.goMod &&
+			maps.Equal(record.designDeps, targetRev.designDeps) {
+			provenance, _, err := c.cards.loadMadeFrom()
+			if err != nil {
+				return "", "", nil, "", err
+			}
+			if draftedBeforeDrop(record, provenance) && targetRev.madeFrom.Start.Write == provenance.Start.Write {
+				if targetRev.baselineEval != nil && commitIDPattern.MatchString(targetRev.baselineCommit) {
+					return "base_commit", targetRev.baselineCommit, targetRev.baselineEval, targetRev.baselineDesignSource, nil
+				}
+				return "none", "", targetRev.baselineEval, targetRev.baselineDesignSource, nil
+			}
+		}
+		return "confirmed_revision", "", record.systemEval, record.designSource, nil
+	}
+
+	eval := targetRev.baselineEval
+	src := targetRev.baselineDesignSource
+	commit := targetRev.baselineCommit
+	if eval == nil && targetRev.madeFrom == nil && record.baselineEval != nil {
+		eval = record.baselineEval
+		src = record.baselineDesignSource
+		commit = record.baselineCommit
+	}
+	if commit == "" && eval != nil {
+		if targetRev.madeFrom != nil && targetRev.madeFrom.Start.ProjectCommit != "" {
+			commit = targetRev.madeFrom.Start.ProjectCommit
+		} else if targetRev.madeFrom == nil && record.madeFrom != nil && record.madeFrom.Start.ProjectCommit != "" {
+			commit = record.madeFrom.Start.ProjectCommit
+		}
+	}
+	if eval == nil || eval.Outcome == designeval.OutcomeFailed {
+		return "none", "", nil, "", nil
+	}
+	if commitIDPattern.MatchString(commit) {
+		return "base_commit", commit, eval, src, nil
+	}
+	return "none", "", eval, src, nil
+}
+
+// studioAgreementBaseline selects the design to compare against for Agreement.
+// The caller holds c.mu, so the card and any Drop come from the same state.
+func (c *ControlPlane) studioAgreementBaseline(
+	record storedChangeCard, base storedRevision, adopting bool,
+) (*designeval.SystemEvaluation, map[string]string, error) {
+	if !adopting && record.card.Status == StatusConfirmed {
+		return nil, nil, nil
+	}
+	_, _, baseEval, baseSrc, err := c.studioComparisonBaseline(record, base, adopting)
+	if err != nil || baseEval == nil {
+		return nil, nil, err
+	}
+	authored, err := decodeDesignSource(baseSrc)
+	return baseEval, authored, err
+}
+
 // evaluateProjectCommitBaseline evaluates the committed 4-layer system design
 // at commit once during ProposeChange. It propagates actual Git, workspace, or
-// context errors, and returns (nil, "", nil) when commit lacks a compilable
-// 4-layer baseline (missing go.mod/go.sum or failing EvaluateSystem) so the
-// Architect can still propose a Change Card that repairs a broken HEAD.
+// context errors. It keeps the committed authored design when evaluation fails,
+// so recovery can distinguish a new system from one that needs repair.
 func (c *ControlPlane) evaluateProjectCommitBaseline(
 	ctx context.Context,
 	commit string,
@@ -729,8 +807,12 @@ func (c *ControlPlane) evaluateProjectCommitBaseline(
 	if err != nil {
 		return nil, "", err
 	}
-	if !isFourLayerSystemSnapshot(authored) {
+	if len(authored) == 0 {
 		return nil, "", nil
+	}
+	encodedAuthored, err := designSourceFromModuleSnapshot(authored)
+	if err != nil {
+		return nil, "", err
 	}
 	goModBytes, hasMod, err := readGitBlob(ctx, repo, commit, prefix+"go.mod")
 	if err != nil {
@@ -741,7 +823,7 @@ func (c *ControlPlane) evaluateProjectCommitBaseline(
 		return nil, "", err
 	}
 	if !hasMod || !hasSum {
-		return nil, "", nil
+		return nil, encodedAuthored, nil
 	}
 	manifests := map[string]string{
 		"go.mod": string(goModBytes),
@@ -752,11 +834,7 @@ func (c *ControlPlane) evaluateProjectCommitBaseline(
 		if ctx.Err() != nil {
 			return nil, "", ctx.Err()
 		}
-		return nil, "", nil
-	}
-	encodedAuthored, err := designSourceFromModuleSnapshot(authored)
-	if err != nil {
-		return nil, "", err
+		return nil, encodedAuthored, nil
 	}
 	return eval, encodedAuthored, nil
 }

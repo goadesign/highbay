@@ -265,7 +265,7 @@ func studioSlotHasWork(saved buildFile, slot int, builderWork bool) bool {
 func studioBuilderAssignmentForSlot(
 	held heldBuild, slot int, folder string,
 ) *genhighbay.BuilderAssignment {
-	res := builderAssignmentResult(held, folder, true)
+	res := builderAssignmentResult(held, folder)
 	baseGen := held.file.BaseGeneration
 	res.BaseGeneration = &baseGen
 	if held.file.AssembledCommit != "" {
@@ -295,24 +295,6 @@ func studioBuilderAssignmentForSlot(
 		}
 	}
 	return res
-}
-
-// sliceCopyOffBranchRefusal formats CopyOffBranch for a service-slice branch.
-func sliceCopyOffBranchRefusal(
-	role testwriter.Role,
-	changeID, ownBranch string,
-	joined bool,
-	facts testwriter.CopyFacts,
-	operation string,
-) *genhighbay.CopyOffBranch {
-	refusal := copyOffBranchRefusal(role, changeID, 1, joined, facts, operation)
-	oldDefault := role.Branch(1)
-	refusal.Message = strings.ReplaceAll(refusal.Message, oldDefault, ownBranch)
-	if joined {
-		b := ownBranch
-		refusal.BuildBranch = &b
-	}
-	return refusal
 }
 
 // studioBranchTips appends existing highbay/base-<n>-g* and highbay/build-<n>-*
@@ -454,7 +436,7 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 
 	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
-	repo, folder, _, err := builderSlotCopyFolder(work, c.activeWorkspaceDir, slot)
+	_, folder, _, err := builderSlotCopyFolder(work, c.activeWorkspaceDir, slot)
 	if err != nil {
 		return nil, recordBuildError(span, err, "read builder slot folder")
 	}
@@ -505,8 +487,8 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 					sl.ServiceKey, sliceBranch,
 				)), "join slice copy")
 			case testwriter.Refused:
-				joined := copyBranchExists(work, repo, sliceBranch)
-				return nil, recordBuildError(span, sliceCopyOffBranchRefusal(
+				joined := sl.Read || (!facts.Detached && facts.Branch == sliceBranch)
+				return nil, recordBuildError(span, copyOffBranchRefusal(
 					role, owned.file.ChangeID, sliceBranch, joined, facts, "get_builder_assignment",
 				), "join slice copy")
 			}
@@ -688,7 +670,7 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 			return builderReadyCopy{}, factsErr
 		}
 		if facts.Detached || facts.Branch != sliceBranch || facts.Operation != "none" || facts.IndexLock != "" {
-			return builderReadyCopy{}, sliceCopyOffBranchRefusal(
+			return builderReadyCopy{}, copyOffBranchRefusal(
 				role, saved.ChangeID, sliceBranch, true, facts, operation,
 			)
 		}
@@ -724,7 +706,6 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 		repo:            repo,
 		copyRoot:        copyRoot,
 		folder:          folder,
-		goWork:          "off",
 		slot:            slot,
 		sliceServiceKey: sl.ServiceKey,
 	}, nil

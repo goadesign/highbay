@@ -21,7 +21,6 @@ import (
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/internal/testwriter"
-	"github.com/goadesign/highbay/verify/candidate"
 )
 
 // builderReadyCopy holds the open build and resolved paths for a builder
@@ -37,8 +36,6 @@ type builderReadyCopy struct {
 	// folder is the builder's module folder inside copyRoot
 	// (<workspace>/.highbay-build/<prefix>).
 	folder string
-	// goWork is candidate.GoWork's selected file inside copyRoot, or "off".
-	goWork string
 	// slot is the Studio Builder copy slot (0 for .highbay-build, 1..4 for .highbay-build-1..4).
 	slot int
 	// sliceServiceKey is the active service_key on a Studio slice build, or empty on pre-Studio builds.
@@ -122,7 +119,7 @@ func (c *ControlPlane) GetBuilderAssignment(
 		case testwriter.Refused:
 			joined := copyBranchExists(work, repo, testwriter.BuilderRole.Branch(owned.file.Number))
 			return nil, recordBuildError(span, copyOffBranchRefusal(
-				testwriter.BuilderRole, owned.file.ChangeID, owned.file.Number, joined, facts, "get_builder_assignment",
+				testwriter.BuilderRole, owned.file.ChangeID, testwriter.BuilderRole.Branch(owned.file.Number), joined, facts, "get_builder_assignment",
 			), "join builder copy")
 		}
 		if info, statErr := os.Stat(folder); errors.Is(statErr, fs.ErrNotExist) || (statErr == nil && !info.IsDir()) {
@@ -132,8 +129,7 @@ func (c *ControlPlane) GetBuilderAssignment(
 			)), "check builder folder")
 		}
 	}
-	folder, goworkOff, err := builderWorkingFolder(folder, copyRoot)
-	if err != nil {
+	if err := validateBuilderFolder(folder, copyRoot); err != nil {
 		return nil, recordBuildError(span, err, "read builder folder")
 	}
 
@@ -159,7 +155,7 @@ func (c *ControlPlane) GetBuilderAssignment(
 		span.AddEvent("assignment read for the first time")
 	}
 	c.mu.Unlock()
-	return builderAssignmentResult(held, folder, goworkOff), nil
+	return builderAssignmentResult(held, folder), nil
 }
 
 // GetTestWriterAssignment returns the test writer's assignment for the
@@ -266,7 +262,7 @@ func (c *ControlPlane) GetTestWriterAssignment(
 		case testwriter.Refused:
 			joined := copyBranchExists(work, repo, testwriter.TestsRole.Branch(owned.file.Number))
 			return nil, recordBuildError(span, copyOffBranchRefusal(
-				testwriter.TestsRole, owned.file.ChangeID, owned.file.Number, joined, facts, "get_test_writer_assignment",
+				testwriter.TestsRole, owned.file.ChangeID, testwriter.TestsRole.Branch(owned.file.Number), joined, facts, "get_test_writer_assignment",
 			), "join test-writer copy")
 		}
 		if info, statErr := os.Stat(folder); errors.Is(statErr, fs.ErrNotExist) || (statErr == nil && !info.IsDir()) {
@@ -319,9 +315,9 @@ func (c *ControlPlane) GetTestWriterAssignment(
 		var copy buildCopy
 		if prepErr == nil {
 			if c.buildCopyFactory != nil || !hasCopy {
-				copy, prepErr = c.openBuildCopy(work, workspace, layout, held.file.StudioBuild, held.file.DesignDeps)
+				copy, prepErr = c.openBuildCopy(work, workspace, layout, held.file.DesignDeps)
 			} else {
-				copy, prepErr = c.newWriterBuildCopy(wc, layout, held.file.StudioBuild, held.file.DesignDeps)
+				copy, prepErr = c.newWriterBuildCopy(wc, layout, held.file.DesignDeps)
 			}
 		}
 		if prepErr == nil {
@@ -457,7 +453,7 @@ func (c *ControlPlane) ReportTestsFinished(
 		}
 		if facts.Detached || facts.Branch != ownBranch || facts.Operation != "none" || facts.IndexLock != "" {
 			return nil, recordBuildError(span, copyOffBranchRefusal(
-				testwriter.TestsRole, saved.ChangeID, saved.Number, true, facts, "report_tests_finished",
+				testwriter.TestsRole, saved.ChangeID, ownBranch, true, facts, "report_tests_finished",
 			), "check test-writer copy")
 		}
 	}
@@ -647,20 +643,18 @@ func (c *ControlPlane) builderCopyReady(
 		}
 		if facts.Detached || facts.Branch != ownBranch || facts.Operation != "none" || facts.IndexLock != "" {
 			return builderReadyCopy{}, copyOffBranchRefusal(
-				testwriter.BuilderRole, saved.ChangeID, saved.Number, true, facts, operation,
+				testwriter.BuilderRole, saved.ChangeID, ownBranch, true, facts, operation,
 			)
 		}
 	}
-	goWork, err := candidate.GoWork(copyRoot, folder)
-	if err != nil {
-		return builderReadyCopy{}, genhighbay.MakeUnprocessable(fmt.Errorf("read builder Go workspace: %w", err))
+	if err := validateBuilderFolder(folder, copyRoot); err != nil {
+		return builderReadyCopy{}, genhighbay.MakeUnprocessable(err)
 	}
 	return builderReadyCopy{
 		build:    held,
 		repo:     repo,
 		copyRoot: copyRoot,
 		folder:   folder,
-		goWork:   goWork,
 	}, nil
 }
 
@@ -682,13 +676,12 @@ func copyBranchExists(ctx context.Context, repo, branch string) bool {
 // build branch, in the middle of a Git operation, or holding an index lock.
 func copyOffBranchRefusal(
 	role testwriter.Role,
-	changeID string,
-	number int,
+	changeID, ownBranch string,
 	joined bool,
 	facts testwriter.CopyFacts,
 	operation string,
 ) *genhighbay.CopyOffBranch {
-	ownBranch := role.Branch(number)
+	isTester := role == testwriter.TestsRole
 	var branchPtr *string
 	if !facts.Detached && facts.Branch != "" {
 		b := facts.Branch
@@ -720,7 +713,7 @@ func copyOffBranchRefusal(
 
 	if facts.Operation != "none" {
 		opLabel := strings.ReplaceAll(facts.Operation, "_", "-")
-		if role.Folder == testwriter.BuilderRole.Folder {
+		if !isTester {
 			parts = append(parts, fmt.Sprintf("A %s is in progress in your working copy: finish or abort it.", opLabel))
 		} else {
 			parts = append(parts, fmt.Sprintf("A %s is in progress in your working copy: abort it.", opLabel))
@@ -744,7 +737,7 @@ func copyOffBranchRefusal(
 	}
 
 	switch {
-	case !joined && role.Folder == testwriter.BuilderRole.Folder:
+	case !joined && !isTester:
 		parts = append(parts, fmt.Sprintf(
 			"Highbay puts it on change %s's new branch %s only when nothing is uncommitted, or when it is on an earlier highbay/build branch, where Highbay commits what is left. Commit your work on a branch of your own, not one of the user's, then call %s again.",
 			changeID, ownBranch, operation,
@@ -754,7 +747,7 @@ func copyOffBranchRefusal(
 			"Highbay puts it on change %s's new branch %s only when nothing is uncommitted, or when it is on an earlier highbay/tests branch, where Highbay commits what is left. Return your copy to an earlier highbay/tests branch with your files, where Highbay commits them, or remove them; then call %s again.",
 			changeID, ownBranch, operation,
 		))
-	case role.Folder == testwriter.BuilderRole.Folder:
+	case !isTester:
 		parts = append(parts, fmt.Sprintf("Put your work on %s, commit it, and call %s again.", ownBranch, operation))
 	default:
 		parts = append(parts, fmt.Sprintf("Put your test files on %s, uncommitted (Highbay commits what it accepts), and call %s again.", ownBranch, operation))

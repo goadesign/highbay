@@ -2,81 +2,15 @@
 package controlplane
 
 import (
-	"net/http/httptest"
-	"net/url"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	genhighbayclient "github.com/goadesign/highbay/gen/http/highbay/client"
-	genmcpclient "github.com/goadesign/highbay/gen/jsonrpc/mcp_highbay/client"
-	genmcphighbay "github.com/goadesign/highbay/gen/mcp_highbay"
-	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	goahttp "goa.design/goa/v3/http"
 )
-
-// TestBuildGenerationWritesAgreedDesignBeforeDependencyRefusal reaches the
-// generated HTTP consumer, preserving the user's project and prior gen while
-// the builder receives actionable dependency commands for its own copy.
-func TestBuildGenerationWritesAgreedDesignBeforeDependencyRefusal(t *testing.T) {
-	t.Parallel()
-	project, cp, _, assignment := buildGenerationFixture(t, ".")
-	working := assignment.WorkingFolder
-	writeBuildDesignFixture(t, project, "design/design.go", "package design // user's later edit\n")
-	writeBuildDesignFixture(t, working, "design/design.go", "package design // builder's stale design\n")
-	writeBuildDesignFixture(t, working, "design/design_test.go", "package design // builder test\n")
-	writeBuildDesignFixture(t, working, "gen/keep.go", "package gen // prior successful generation\n")
-	module := "module example.com/shop\n\ngo 1.27.3\n"
-	writeBuildDesignFixture(t, working, "go.mod", module)
-	srv := httptest.NewServer(NewHTTPHandler(cp, workflowAuthenticator(map[string]Principal{
-		"generation-token": {ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerBuilder},
-	})))
-	t.Cleanup(srv.Close)
-	origin, err := url.Parse(srv.URL)
-	require.NoError(t, err)
-	transport := genhighbayclient.NewClient(origin.Scheme, origin.Host,
-		generationDoer{client: srv.Client()}, goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
-	client := &genhighbay.Client{GenerateCodeEndpoint: transport.GenerateCode()}
-	_, err = client.GenerateCode(t.Context(), &genhighbay.GenerateCodePayload{})
-	require.Error(t, err)
-	assertServiceError(t, err, "missing_modules")
-	assert.Contains(t, err.Error(), "GOWORK=off go get 'goa.design/goa/v3@v3.35.0'")
-	assert.Contains(t, err.Error(), "GOWORK=off go mod tidy")
-	assert.Contains(t, err.Error(), "generate_code again")
-	mcpTransport := genmcpclient.NewClient(origin.Scheme, origin.Host,
-		generationDoer{client: srv.Client()}, goahttp.RequestEncoder, goahttp.ResponseDecoder, false)
-	mcpClient := &genmcphighbay.Client{ToolsCallEndpoint: mcpTransport.ToolsCall()}
-	args, err := genhighbay.EncodeGenerateCodePayload(&genhighbay.GenerateCodePayload{})
-	require.NoError(t, err)
-	call, err := mcpClient.ToolsCall(t.Context(), &genmcphighbay.ToolsCallPayload{Name: "generate_code", Arguments: args})
-	require.NoError(t, err)
-	complete, ok := call.Outcome.AsComplete()
-	require.True(t, ok)
-	require.NotNil(t, complete.IsError)
-	assert.True(t, *complete.IsError)
-	require.NotEmpty(t, complete.Content)
-	require.NotNil(t, complete.Content[0].Text)
-	assert.Contains(t, *complete.Content[0].Text, "GOWORK=off go get 'goa.design/goa/v3@v3.35.0'")
-	agreed, err := designversion.Canonical("design/design.go", buildProbeDesign)
-	require.NoError(t, err)
-	for name, want := range map[string]string{
-		"design/design.go":      agreed,
-		"design/design_test.go": "package design // builder test\n",
-		"gen/keep.go":           "package gen // prior successful generation\n",
-		"go.mod":                module,
-	} {
-		got, readErr := os.ReadFile(filepath.Join(working, filepath.FromSlash(name)))
-		require.NoError(t, readErr)
-		assert.Equal(t, want, string(got), name)
-	}
-	got, err := os.ReadFile(filepath.Join(project, "design/design.go"))
-	require.NoError(t, err)
-	assert.Equal(t, "package design // user's later edit\n", string(got))
-}
 
 // TestBuildGenerationRefusesBeforeWriting checks real worker readiness and
 // stale-revision refusals against a previously generated builder file.
@@ -202,10 +136,8 @@ func buildGenerationDesignFixture(t *testing.T, prefix, design string) (
 		Answers: map[string]string{}, Examples: proposed.Examples,
 	})
 	require.NoError(t, err)
-	_, err = cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{
-		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-	})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, card)
+	makeBuildFixtureBuilderCopy(t, cp)
 	assignment, err := cp.GetBuilderAssignment(asCaller("alice@example.com", CallerBuilder),
 		&genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)

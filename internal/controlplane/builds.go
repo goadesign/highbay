@@ -200,11 +200,10 @@ func (c *ControlPlane) ListBuilderAssignments(ctx context.Context) (*genhighbay.
 		if fErr != nil {
 			return nil, fErr
 		}
-		folder, goworkOff, fErr := builderWorkingFolder(folder, copyRoot)
-		if fErr != nil {
+		if fErr := validateBuilderFolder(folder, copyRoot); fErr != nil {
 			return nil, fErr
 		}
-		items = append(items, builderAssignmentResult(held, folder, goworkOff))
+		items = append(items, builderAssignmentResult(held, folder))
 	}
 	return &genhighbay.BuilderAssignmentList{Assignments: items}, nil
 }
@@ -326,7 +325,7 @@ func requiredStoryTests(stories []designeval.StorySummary) ([]*genhighbay.Requir
 
 // builderAssignmentResult converts a held build into the builder's
 // assignment.
-func builderAssignmentResult(held heldBuild, folder string, goworkOff bool) *genhighbay.BuilderAssignment {
+func builderAssignmentResult(held heldBuild, folder string) *genhighbay.BuilderAssignment {
 	return &genhighbay.BuilderAssignment{
 		ChangeID:        held.file.ChangeID,
 		RequestRevision: held.file.RequestRevision,
@@ -334,7 +333,6 @@ func builderAssignmentResult(held heldBuild, folder string, goworkOff bool) *gen
 		Read:            held.file.Builder.Read,
 		WrittenTests:    writtenTests(held),
 		WorkingFolder:   folder,
-		GoworkOff:       goworkOff,
 	}
 }
 

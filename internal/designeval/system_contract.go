@@ -144,7 +144,7 @@ const (
 
 // IsAuthoredDesignPath reports whether cleanPath belongs to the authored system
 // contract map saved in DesignSource ({design/**/*.go, services/*/design/**/*.go,
-// diagram/**/*.go, docs/design/**/*.md, docs/design.md}, excluding *_test.go,
+// diagram/**/*.go, docs/design/**/*.md}, excluding *_test.go,
 // *_gen.go, hidden paths, and testdata). Generated files (gen/**,
 // diagram/design.json), diagram/layout.json, SVGs, and Go module manifests stay
 // outside DesignSource.
@@ -153,9 +153,6 @@ func IsAuthoredDesignPath(cleanPath string) bool {
 		return false
 	}
 	parts := strings.Split(cleanPath, "/")
-	if cleanPath == "docs/design.md" {
-		return true
-	}
 	if strings.HasPrefix(cleanPath, "docs/design/") && strings.HasSuffix(cleanPath, ".md") {
 		return true
 	}
@@ -388,6 +385,12 @@ func sameServiceSliceInputs(
 		return false
 	}
 	if !jsonValueEqual(beforeContract, afterContract) {
+		return false
+	}
+	genKey := "ServiceGenerated:" + afterContract.ServiceKey
+	beforeGen := before.Declarations[genKey]
+	afterGen := after.Declarations[genKey]
+	if beforeGen != "" && afterGen != "" && beforeGen != afterGen {
 		return false
 	}
 	if afterKey != "" && !sameContainerCalls(before.Structural.Calls, after.Structural.Calls, afterKey) {

@@ -53,15 +53,8 @@ type (
 		// Command is the suite command's package relative to Module: "." or
 		// a path starting with "./".
 		Command string
-		// StudioBuild marks a 4-layer Studio build whose suite module must be
-		// checked against the immutable base ContractFilesClosure under GOWORK=off:
-		// Prepare and Check read ContractFilesClosure from the build base commit,
-		// invoke Evaluator.GenerateSuite against that closure, reject
-		// go.work/go.work.sum, and compile the suite against a stripped parent
-		// containing zero service implementations.
-		StudioBuild bool
-		// DesignDeps supplies the agreed 4-layer design dependency digests when
-		// StudioBuild is true.
+		// DesignDeps supplies the agreed dependency digests for the base's
+		// authored contract, which is staged beside the evaluator module.
 		DesignDeps map[string]string
 	}
 
@@ -401,15 +394,11 @@ func (c *Checker) Prepare(
 	}
 	projectRel := filepath.ToSlash(rel)
 	modulePath := path.Join(projectRel, s.Module)
-	var studioBase *designeval.ContractFilesClosure
-	if s.StudioBuild {
-		closure, err := readBaseContractClosure(ctx, wc, baseCommit, projectRel, s.DesignDeps)
-		if err != nil {
-			return nil, fmt.Errorf("%w: %w", ErrGeneration, err)
-		}
-		studioBase = &closure
+	closure, err := readBaseContractClosure(ctx, wc, baseCommit, projectRel, s.DesignDeps)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrGeneration, err)
 	}
-	return c.generate(ctx, wc, baseCommit, filepath.Dir(wc.dir), filepath.Base(wc.dir), modulePath, s, studioBase, stories)
+	return c.generate(ctx, wc, baseCommit, filepath.Dir(wc.dir), filepath.Base(wc.dir), modulePath, s, closure, stories)
 }
 
 // Check judges the working copy on branch against stories and base without
@@ -499,26 +488,22 @@ func (c *Checker) Check(
 	if findings := outsideModule(changed, modulePath, baseCommit); len(findings) > 0 {
 		return Verdict{Findings: findings, copy: wc}, nil
 	}
-	var studioBase *designeval.ContractFilesClosure
-	if s.StudioBuild {
-		goWorkPath, err := findGoWorkInTree(src)
-		if err != nil {
-			return Verdict{}, err
-		}
-		if goWorkPath != "" {
-			return Verdict{Findings: []Finding{{
-				Kind: FindingBuild,
-				Message: fmt.Sprintf("Go workspace file %s is not allowed in a Studio build; remove it from your working copy and report again.",
-					goWorkPath),
-			}}, copy: wc}, nil
-		}
-		closure, err := readBaseContractClosure(ctx, wc, baseCommit, projectRel, s.DesignDeps)
-		if err != nil {
-			return Verdict{}, fmt.Errorf("%w: %w", ErrGeneration, err)
-		}
-		studioBase = &closure
+	goWorkPath, err := findGoWorkInTree(src)
+	if err != nil {
+		return Verdict{}, err
 	}
-	required, err := c.generate(ctx, wc, baseCommit, src, ".", modulePath, s, studioBase, stories)
+	if goWorkPath != "" {
+		return Verdict{Findings: []Finding{{
+			Kind: FindingBuild,
+			Message: fmt.Sprintf("Go workspace file %s is not allowed in a Studio build; remove it from your working copy and report again.",
+				goWorkPath),
+		}}, copy: wc}, nil
+	}
+	closure, err := readBaseContractClosure(ctx, wc, baseCommit, projectRel, s.DesignDeps)
+	if err != nil {
+		return Verdict{}, fmt.Errorf("%w: %w", ErrGeneration, err)
+	}
+	required, err := c.generate(ctx, wc, baseCommit, src, ".", modulePath, s, closure, stories)
 	if author := (*AuthorError)(nil); errors.As(err, &author) {
 		return Verdict{Findings: []Finding{author.Finding}, copy: wc}, nil
 	}
@@ -529,17 +514,16 @@ func (c *Checker) Check(
 	if err != nil {
 		return Verdict{}, err
 	}
-	compileSrc := src
-	if studioBase != nil {
-		compileSrc, err = stageStrippedStudioCompileRoot(tmp, projectRel, modulePath, *studioBase, src)
-		if author := (*AuthorError)(nil); errors.As(err, &author) {
-			return Verdict{Findings: []Finding{author.Finding}, copy: wc}, nil
-		}
-		if err != nil {
-			return Verdict{}, err
-		}
+	compileSrc, err := stageStrippedStudioCompileRoot(tmp, projectRel, modulePath, closure, src)
+	if author := (*AuthorError)(nil); errors.As(err, &author) {
+		return Verdict{Findings: []Finding{author.Finding}, copy: wc}, nil
 	}
-	declared, findings, err := c.listScenarios(ctx, wc, baseCommit, tmp, compileSrc, modulePath, s.Command, &keep)
+	if err != nil {
+		return Verdict{}, err
+	}
+	declared, findings, err := c.listScenarios(
+		ctx, wc, baseCommit, tmp, compileSrc, modulePath, s.Command, closure.Manifests, &keep,
+	)
 	if err != nil {
 		return Verdict{}, err
 	}
@@ -897,7 +881,7 @@ func openFolder(dir *os.Root, name, walked string) (*os.Root, error) {
 // from stories, generates the module with that table in place of whatever
 // the author left at its path, so the author's version never counts, then
 // publishes the table and the generated folder, and returns the required
-// scenarios. Studio includes the table in the same generated-file publication
+// scenarios. The table is included in the same generated-file publication
 // as the CLI. A generation that fails writes neither, so a working
 // copy whose preparation failed stays as it was and a later build can still
 // bring it forward; only a link at the table's path is replaced first,
@@ -921,7 +905,7 @@ func openFolder(dir *os.Root, name, walked string) (*os.Root, error) {
 // (loadFailure).
 func (c *Checker) generate(
 	ctx context.Context, wc WorkingCopy, base, top, copyDir, modulePath string, s Suite,
-	studioBase *designeval.ContractFilesClosure, stories []designeval.StorySummary,
+	closure designeval.ContractFilesClosure, stories []designeval.StorySummary,
 ) (_ []designeval.StoryScenario, err error) {
 	copyRoot := filepath.Join(top, filepath.FromSlash(copyDir))
 	author := func(cause error, message string) error {
@@ -967,12 +951,7 @@ func (c *Checker) generate(
 		return nil, author(err, fmt.Sprintf("The suite module could not be read: %v", err))
 	}
 	files[designeval.StoryTestsPath] = string(table)
-	var generated map[string][]byte
-	if studioBase != nil {
-		generated, err = c.evaluator.GenerateSuite(ctx, *studioBase, files)
-	} else {
-		generated, err = c.evaluator.Generate(ctx, files)
-	}
+	generated, err := c.evaluator.GenerateSuite(ctx, closure, files)
 	if err != nil {
 		if ctx.Err() != nil || !designeval.FailedOnModule(err) {
 			return nil, fmt.Errorf("%w: %w", ErrGeneration, err)
@@ -982,7 +961,7 @@ func (c *Checker) generate(
 			// The load may have failed because the dependencies cannot be
 			// downloaded where Highbay runs, which is not the author's to fix
 			// unless the author's own lists are what cannot be downloaded.
-			depErr := c.loadFailure(ctx, wc, base, modulePath, files)
+			depErr := c.loadFailure(ctx, wc, base, modulePath, files, closure.Manifests)
 			switch {
 			case errors.Is(depErr, ErrDependencies):
 				return nil, depErr
@@ -997,18 +976,12 @@ func (c *Checker) generate(
 	}
 	program := path.Join(strings.TrimPrefix(s.Command, "./"), "main.go")
 	if _, ok := generated[program]; !ok {
-		return nil, author(nil, fmt.Sprintf("Highbay generated no test program at %s, because the test module is not "+
-			"a Highbay test module: its go.mod must declare the module path <service module>/%s, as highbay init writes it, "+
-			"and it must keep its %s package, which provides Name, Hooks, New, Live and LiveThroughGateway.",
-			s.Command, designeval.TestModuleDir, designeval.AcceptancePackage))
+		return nil, author(nil, fmt.Sprintf("Highbay generated no evaluator at %s. Keep eval/ next to the agreed system and provide the %s package with Hooks and New, then report again.",
+			s.Command, designeval.AcceptancePackage))
 	}
-	if studioBase != nil {
-		generated[designeval.StoryTestsPath] = table
-	} else if err := writeTable(); err != nil {
-		return nil, err
-	}
+	generated[designeval.StoryTestsPath] = table
 	if err := publish(ctx, root, generated); err != nil {
-		if studioBase != nil && errors.Is(err, genpublish.ErrHandwrittenOutput) {
+		if errors.Is(err, genpublish.ErrHandwrittenOutput) {
 			return nil, author(err, fmt.Sprintf("%s/%s is not a Highbay-generated table. Move your file to another name, then report again.",
 				modulePath, designeval.StoryTestsPath))
 		}
@@ -1059,7 +1032,8 @@ func writeStoryTests(root *os.Root, table []byte) (err error) {
 // private folder; keep is set when processes the build or the listing started
 // may still use it.
 func (c *Checker) listScenarios(
-	ctx context.Context, wc WorkingCopy, baseCommit, tmp, src, modulePath, command string, keep *bool,
+	ctx context.Context, wc WorkingCopy, baseCommit, tmp, src, modulePath, command string,
+	parent map[string]string, keep *bool,
 ) ([]suite.DeclaredScenario, []Finding, error) {
 	moduleDir := filepath.Join(src, filepath.FromSlash(modulePath))
 	finding := func(kind FindingKind, message string) []Finding {
@@ -1077,7 +1051,7 @@ func (c *Checker) listScenarios(
 		if err != nil {
 			return nil, nil, err
 		}
-		base, err := c.dependencyFailure(ctx, wc, baseCommit, tc.goBin(), modulePath, lists)
+		base, err := c.dependencyFailure(ctx, wc, baseCommit, tc.goBin(), modulePath, lists, parent)
 		if err != nil {
 			return nil, nil, err
 		}

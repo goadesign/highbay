@@ -25,16 +25,10 @@ func TestOneBuildLateConsumersPreserveTheNewOpenRecord(t *testing.T) {
 	x := buildableChange(t, cp, "x")
 	y := buildableChange(t, cp, "y")
 	user := asCaller("alice@example.com", CallerUser)
-	_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "x", RequestRevision: x.RequestRevision})
-	require.NoError(t, err)
-	var old buildFile
+	old := saveAssignedBuildFixture(t, cp, x)
 	func() {
 		cp.mu.Lock()
 		defer cp.mu.Unlock()
-		var found bool
-		old, found, err = cp.cards.loadOpenBuild()
-		require.NoError(t, err)
-		require.True(t, found)
 		old.ReportNumber = 1
 		old.TestWriter.State = testsReported
 		require.NoError(t, cp.cards.saveOpenBuild(old))

@@ -68,11 +68,12 @@ const maxListBytes = maxGitStdout
 // error is nil: comparedWith is the base commit when that commit's lists
 // download and only the author's do not, and empty when no comparison could
 // be made, because the base has no such module, or its go.mod cannot be
-// parsed or replaces a module with a local folder, which a download outside
-// the copy cannot follow. Any other error is a failure to decide: git, the
-// file system, or ctx ended.
+// parsed or names a local replacement other than the agreed parent. Both
+// downloads see the same immutable parent manifests. Git, filesystem, and
+// cancellation failures interrupt the comparison.
 func (c *Checker) dependencyFailure(
-	ctx context.Context, wc WorkingCopy, base, goBin, modulePath string, current dependencyLists,
+	ctx context.Context, wc WorkingCopy, base, goBin, modulePath string,
+	current dependencyLists, parent map[string]string,
 ) (comparedWith string, err error) {
 	base, err = wc.git(ctx, wc.dir, nil, "rev-parse", "--verify", base+"^{commit}")
 	if err != nil {
@@ -93,12 +94,13 @@ func (c *Checker) dependencyFailure(
 	if err != nil {
 		return "", nil
 	}
+	parentModule := modfile.ModulePath([]byte(parent["go.mod"]))
 	for _, r := range parsed.Replace {
-		if r.New.Version == "" {
+		if r.New.Version == "" && (r.Old.Path != parentModule || r.Old.Version != "" || r.New.Path != "..") {
 			return "", nil
 		}
 	}
-	downloadErr, err := c.downloadLists(ctx, goBin, based)
+	downloadErr, err := c.downloadLists(ctx, goBin, based, parent)
 	switch {
 	case err != nil:
 		return "", err
@@ -119,7 +121,7 @@ func (c *Checker) dependencyFailure(
 // is dependencyFailure's: an error wrapping ErrDependencies for a cause
 // outside the author's changes, nil for the author's, or a failure to decide.
 func (c *Checker) loadFailure(
-	ctx context.Context, wc WorkingCopy, base, modulePath string, files map[string]string,
+	ctx context.Context, wc WorkingCopy, base, modulePath string, files, parent map[string]string,
 ) error {
 	if err := os.MkdirAll(c.workDir, 0o700); err != nil {
 		return fmt.Errorf("create the check folder: %w", err)
@@ -132,7 +134,7 @@ func (c *Checker) loadFailure(
 	current := dependencyLists{
 		mod: strings.TrimSuffix(files["go.mod"], "\n"), sum: strings.TrimSuffix(sum, "\n"), hasSum: hasSum,
 	}
-	downloadErr, err := c.downloadLists(ctx, tc.goBin(), current)
+	downloadErr, err := c.downloadLists(ctx, tc.goBin(), current, parent)
 	switch {
 	case err != nil:
 		return err
@@ -141,17 +143,17 @@ func (c *Checker) loadFailure(
 	case downloadErr == nil:
 		return nil
 	}
-	_, err = c.dependencyFailure(ctx, wc, base, tc.goBin(), modulePath, current)
+	_, err = c.dependencyFailure(ctx, wc, base, tc.goBin(), modulePath, current, parent)
 	return err
 }
 
 // downloadLists downloads the dependencies lists names, with goBin, in a new
-// module folder of the Checker's own that holds only those two files and is
-// removed afterwards, so the download reads nothing else of a copy. downloaded
-// is the download's own result, and err a failure to set the folder up or to
-// remove it.
+// scratch evaluator module. The sibling's committed manifests resolve the
+// one allowed local replacement. The download cannot read files in the copy
+// or user workspace. downloaded is the download's result and err covers
+// scratch setup or cleanup.
 func (c *Checker) downloadLists(
-	ctx context.Context, goBin string, lists dependencyLists,
+	ctx context.Context, goBin string, lists dependencyLists, parent map[string]string,
 ) (downloaded, err error) {
 	if err := os.MkdirAll(c.workDir, 0o700); err != nil {
 		return nil, fmt.Errorf("create the check folder: %w", err)
@@ -161,15 +163,26 @@ func (c *Checker) downloadLists(
 		return nil, fmt.Errorf("create the check folder: %w", err)
 	}
 	defer func() { err = errors.Join(err, os.RemoveAll(dir)) }()
-	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(lists.mod+"\n"), 0o600); err != nil {
+	for _, name := range []string{"go.mod", "go.sum"} {
+		if content, found := parent[name]; found {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+				return nil, fmt.Errorf("stage the agreed system's manifests for comparison: %w", err)
+			}
+		}
+	}
+	module := filepath.Join(dir, designeval.TestModuleDir)
+	if err := os.Mkdir(module, 0o700); err != nil {
+		return nil, fmt.Errorf("stage the evaluator's manifests for comparison: %w", err)
+	}
+	if err := os.WriteFile(filepath.Join(module, "go.mod"), []byte(lists.mod+"\n"), 0o600); err != nil {
 		return nil, fmt.Errorf("write the lists to download: %w", err)
 	}
 	if lists.hasSum {
-		if err := os.WriteFile(filepath.Join(dir, "go.sum"), []byte(lists.sum+"\n"), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(module, "go.sum"), []byte(lists.sum+"\n"), 0o600); err != nil {
 			return nil, fmt.Errorf("write the lists to download: %w", err)
 		}
 	}
-	return c.download(ctx, goBin, dir), nil
+	return c.download(ctx, goBin, module), nil
 }
 
 // baseDependencyLists returns the go.mod and go.sum that the module at the

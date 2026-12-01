@@ -59,9 +59,8 @@ func TestBuilderCopyRefusalsRoundTripThroughHTTP(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	card := buildableChange(t, cp, "chg")
-	started, err := cp.StartBuild(asCaller("alice@example.com", CallerUser),
-		&genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, card)
+	started := mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), card.ChangeID)
 	branch, own := "'work'", "highbay/build-2"
 	cases := []struct {
 		name, operation string
@@ -88,7 +87,7 @@ func TestBuilderCopyRefusalsRoundTripThroughHTTP(t *testing.T) {
 			if refusal == nil {
 				refusal = &genhighbay.OpenBuildRefusal{
 					Name: tc.name, Message: "The shown build changed; read its facts before dropping it.",
-					ChangeID: "chg", Build: started.Build,
+					ChangeID: "chg", Build: started,
 				}
 			}
 			service := refusalContractService{Service: cp, refusal: refusal}
@@ -99,6 +98,7 @@ func TestBuilderCopyRefusalsRoundTripThroughHTTP(t *testing.T) {
 			defer server.Close()
 			client := genclient.NewClient("http", strings.TrimPrefix(server.URL, "http://"),
 				server.Client(), goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
+			var err error
 			switch tc.operation {
 			case "start":
 				_, err = client.StartBuild()(t.Context(), &genhighbay.StartBuildPayload{
@@ -106,7 +106,7 @@ func TestBuilderCopyRefusalsRoundTripThroughHTTP(t *testing.T) {
 				})
 			case "drop":
 				_, err = client.DropBuild()(t.Context(), &genhighbay.DropBuildPayload{
-					ChangeID: "chg", StartedAt: started.Build.StartedAt,
+					ChangeID: "chg", StartedAt: started.StartedAt,
 				})
 			case "read":
 				_, err = client.GetBuilderAssignment()(t.Context(),
@@ -185,38 +185,26 @@ func TestTypedRequestRefusalsRemainExpected(t *testing.T) {
 	}
 }
 
-// TestBuilderAssignmentNamesItsCurrentFolder derives the Go workspace advice
-// from files in the accepted source root without moving or marking a listed copy.
+// TestBuilderAssignmentNamesItsCurrentFolder verifies that listing leaves
+// the assignment unread and both operations return the same working folder.
 func TestBuilderAssignmentNamesItsCurrentFolder(t *testing.T) {
 	t.Parallel()
-	for _, hasWorkspace := range []bool{false, true} {
-		t.Run(map[bool]string{false: "no workspace", true: "own workspace"}[hasWorkspace], func(t *testing.T) {
-			cp := newBuildControlPlane(t, Options{})
-			folder, _, _ := cp.currentWorkspaceTarget()
-			copyFolder := filepath.Join(folder, testwriter.BuilderRole.Folder)
-			card := buildableChange(t, cp, "chg")
-			_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser),
-				&genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-			require.NoError(t, err)
-			makeBuildFixtureBuilderCopy(t, cp)
-			if hasWorkspace {
-				require.NoError(t, os.WriteFile(filepath.Join(copyFolder, "go.work"),
-					[]byte("go 1.27.3\nuse .\n"), 0o600))
-			}
-			listed, err := cp.ListBuilderAssignments(asCaller("alice@example.com", CallerBuilder))
-			require.NoError(t, err)
-			require.Len(t, listed.Assignments, 1)
-			assert.Equal(t, copyFolder, listed.Assignments[0].WorkingFolder)
-			assert.Equal(t, !hasWorkspace, listed.Assignments[0].GoworkOff)
-			assert.False(t, listed.Assignments[0].Read)
-			read, err := cp.GetBuilderAssignment(asCaller("alice@example.com", CallerBuilder),
-				&genhighbay.GetBuilderAssignmentPayload{ChangeID: "chg"})
-			require.NoError(t, err)
-			assert.Equal(t, copyFolder, read.WorkingFolder)
-			assert.Equal(t, !hasWorkspace, read.GoworkOff)
-			assert.True(t, read.Read)
-		})
-	}
+	cp := newBuildControlPlane(t, Options{})
+	folder, _, _ := cp.currentWorkspaceTarget()
+	copyFolder := filepath.Join(folder, testwriter.BuilderRole.Folder)
+	card := buildableChange(t, cp, "chg")
+	saveAssignedBuildFixture(t, cp, card)
+	makeBuildFixtureBuilderCopy(t, cp)
+	listed, err := cp.ListBuilderAssignments(asCaller("alice@example.com", CallerBuilder))
+	require.NoError(t, err)
+	require.Len(t, listed.Assignments, 1)
+	assert.Equal(t, copyFolder, listed.Assignments[0].WorkingFolder)
+	assert.False(t, listed.Assignments[0].Read)
+	read, err := cp.GetBuilderAssignment(asCaller("alice@example.com", CallerBuilder),
+		&genhighbay.GetBuilderAssignmentPayload{ChangeID: "chg"})
+	require.NoError(t, err)
+	assert.Equal(t, copyFolder, read.WorkingFolder)
+	assert.True(t, read.Read)
 }
 
 // TestBuilderCopyOperationsKeepTheirRoles proves that Drop reports no open
@@ -259,9 +247,7 @@ func TestBuilderAssignmentChecksOwnershipBeforeFolderFacts(t *testing.T) {
 	_, workspace := productionBuildProject(t, "apps/shop", reviewEval)
 	cp := newBuildControlPlane(t, Options{WorkspaceDir: workspace})
 	card := buildableChange(t, cp, "chg")
-	_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser),
-		&genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, card)
 	before := readBuildFile(t, cp, "chg")
 	makeBuildFixtureBuilderCopy(t, cp)
 	_, folder, _, err := builderCopyFolder(t.Context(), workspace)

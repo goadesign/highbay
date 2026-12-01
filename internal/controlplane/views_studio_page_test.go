@@ -283,21 +283,14 @@ func TestViewsPageValidatesDropTargetAndQueueOrder(t *testing.T) {
 	t.Run("drop", func(t *testing.T) {
 		cp := newBuildControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
 		cp.changesWait, cp.changesPoll = 400*time.Millisecond, 20*time.Millisecond
-		user := asCaller(pageOwner, CallerUser)
 		card := buildableChange(t, cp, "drop-original")
 		buildableChange(t, cp, "later-change")
-		first, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision})
-		require.NoError(t, err)
+		first := saveAssignedBuildFixture(t, cp, card)
 		ps := startPageServer(t, cp)
 		ps.act("replace-open", func() {
-			_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
-				ChangeID:        card.ChangeID,
-				RequestRevision: card.RequestRevision,
-				Replaces:        &genhighbay.ReplacedBuild{ChangeID: card.ChangeID, StartedAt: first.Build.StartedAt},
-			})
-			require.NoError(t, err)
+			saveAssignedBuildFixture(t, cp, card)
 		})
-		runPageScript(t, ps, map[string]any{"original": first.Build.StartedAt}, viewsPageScriptHelpers+`
+		runPageScript(t, ps, map[string]any{"original": first.StartedAt.Format(time.RFC3339Nano)}, viewsPageScriptHelpers+`
 const page = await openPage(origin, { link: input.link });
 const listedStart = (r) => r.status === 200 ? JSON.parse(r.answer).open_build?.started_at : undefined;
 await until(() => page.sent("GET", "/changes").some((r) => listedStart(r) === input.original), "page never read original build");
@@ -325,8 +318,7 @@ page.close();
 		cp.changesWait, cp.changesPoll = 400*time.Millisecond, 20*time.Millisecond
 		user := asCaller(pageOwner, CallerUser)
 		card := buildableChange(t, cp, "verdict")
-		_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision})
-		require.NoError(t, err)
+		saveAssignedBuildFixture(t, cp, card)
 		ps := startPageServer(t, cp)
 		ps.act("queue-siblings", func() {
 			refinedExamples := []*genhighbay.ExampleItem{{
@@ -445,19 +437,18 @@ func TestViewsPageBuildingAndSteeringUX(t *testing.T) {
 	cp.changesWait, cp.changesPoll = 400*time.Millisecond, 20*time.Millisecond
 	card := saveBuildStoryCard(t, cp, "chg-building", StatusNeedsConfirmation, refundStory("Refund over the limit"))
 	user := asCaller(pageOwner, CallerUser)
-	_, err := cp.SetBuildPaused(user, &genhighbay.SetBuildPausedPayload{Paused: false})
-	require.NoError(t, err)
 	ps := startPageServer(t, cp)
-	// The user agrees elsewhere: an old-format card is agreed through the
-	// server, which starts its queued build.
+	// The owner agrees in another session. A saved open build then gives
+	// this page the worker recipients it follows during the build.
 	ps.act("agree", func() {
-		_, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		confirmed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 			ChangeID:        card.ChangeID,
 			RequestRevision: card.RequestRevision,
 			Answers:         map[string]string{},
 			Examples:        card.Examples,
 		})
 		require.NoError(t, err)
+		saveAssignedBuildFixture(t, cp, confirmed)
 	})
 	runPageScript(t, ps, nil, viewsPageScriptHelpers+`
 const page = await openPage(origin, { link: input.link });

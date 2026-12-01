@@ -26,11 +26,8 @@ func TestReportCoverageValidatesBeforeMutation(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	card := confirmAgreedTerms(t, cp, "chg")
-	_, err := cp.StartBuild(agreedUser, &genhighbay.StartBuildPayload{
-		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-	})
-	require.NoError(t, err)
-	_, err = cp.GetTestWriterAssignment(agreedTestWriter, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: card.ChangeID})
+	saveAssignedBuildFixture(t, cp, card)
+	_, err := cp.GetTestWriterAssignment(agreedTestWriter, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
 	server := roleServer(t, cp)
 	before := readBuildFile(t, cp, card.ChangeID)
@@ -75,10 +72,7 @@ func TestStoredCoverageUsesTheBuiltAgreement(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	card := confirmAgreedTerms(t, cp, "chg")
-	_, err := cp.StartBuild(agreedUser, &genhighbay.StartBuildPayload{
-		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-	})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, card)
 	base := mustOpenBuildFile(t, cp)
 	base.ReportNumber, base.TestWriter.State = 1, testsReported
 	for _, tc := range []struct {
@@ -160,8 +154,7 @@ func TestWrittenTestSelectionKeepsItsAcceptedCoverage(t *testing.T) {
 	config := verificationConfig(t)
 	cp := newBuildControlPlane(t, verificationSourceOptions(config, false))
 	card := confirmAgreedTerms(t, cp, "chg")
-	_, err := cp.StartBuild(agreedUser, &genhighbay.StartBuildPayload{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, card)
 	saved := mustOpenBuildFile(t, cp)
 	saved.ReportNumber = 1
 	saved.TestWriter = testWriterAssignment{State: testsAccepted, Commit: standInCommit, CheckedAt: time.Now().UTC(),
@@ -169,7 +162,7 @@ func TestWrittenTestSelectionKeepsItsAcceptedCoverage(t *testing.T) {
 			ExampleIds: []genhighbay.TestCoverageReference{}, Explanation: "Report one's tax-boundary assertion."}},
 	}
 	cp.mu.Lock()
-	err = cp.cards.saveOpenBuild(saved)
+	err := cp.cards.saveOpenBuild(saved)
 	cp.mu.Unlock()
 	require.NoError(t, err)
 	cp.mu.RLock()

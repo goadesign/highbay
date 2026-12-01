@@ -4,13 +4,13 @@
 // That module requires Goa and Goa-AI at the target's versions, or the
 // evaluator's when the target does not require one (plus goa.design/model when
 // the target's design loads it), so this file may import only the standard
-// library, Goa and Goa-AI. It uses declaredSuites from suite_command.go,
-// compiled beside it.
+// library, Goa and Goa-AI.
 package designeval
 
 import (
 	"fmt"
 
+	evalexpr "goa.design/goa-ai/eval/expr"
 	"goa.design/goa/v3/codegen"
 	"goa.design/goa/v3/eval"
 )
@@ -55,5 +55,10 @@ func highbayQuickstart(_ string, roots []eval.Root, files []*codegen.File) ([]*c
 // declaresSuites reports whether the design declares an evaluation suite, the
 // fact Goa-AI's evaluations section branches on.
 func declaresSuites(roots []eval.Root) bool {
-	return len(declaredSuites(roots)) > 0
+	for _, r := range roots {
+		if root, ok := r.(*evalexpr.RootExpr); ok {
+			return len(root.Suites) > 0
+		}
+	}
+	return false
 }

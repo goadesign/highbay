@@ -19,7 +19,6 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
-	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -30,9 +29,6 @@ type workflowTeamFixture struct {
 	// registered records the actual StartBuild admission of its worker folders.
 	registered atomic.Bool
 }
-
-// suiteCommit is the evaluator suite commit these tests require.
-var suiteCommit = strings.Repeat("b", 40)
 
 // TestLoadPromotionConfig checks that only a complete configuration with
 // distinct plain binary names outside the bound workspace starts serve.
@@ -100,17 +96,34 @@ func TestReleaseTargetMeasuresStagedBinaries(t *testing.T) {
 	target := newReleaseTarget(t, release, t.TempDir())
 	publish(t, release, commit, map[string]string{"orders": "api v1", "orders-worker": "worker v1"})
 
-	artifacts, err := target.CurrentArtifacts(context.Background(), commit)
-	require.NoError(t, err)
-	assert.Equal(t, map[string]string{"orders": digestOf("api v1"), "orders-worker": digestOf("worker v1")}, artifacts)
+	readArtifacts := func() map[string]string {
+		t.Helper()
+		artifacts, err := target.CurrentArtifacts(t.Context(), commit)
+		require.NoError(t, err)
+		return artifacts
+	}
+	original := map[string]string{"orders": digestOf("api v1"), "orders-worker": digestOf("worker v1")}
+	assert.Equal(t, original, readArtifacts())
+	publish(t, release, commit, map[string]string{"orders": "api v1", "orders-worker": "worker v2"})
+	assert.Equal(t, map[string]string{"orders": digestOf("api v1"), "orders-worker": digestOf("worker v2")}, readArtifacts())
+	publish(t, release, commit, map[string]string{"orders": "api v1", "orders-worker": "worker v1"})
+	assert.Equal(t, original, readArtifacts())
 
-	_, err = target.CurrentArtifacts(context.Background(), strings.Repeat("d", 40))
-	assert.ErrorContains(t, err, "open release directory for commit "+strings.Repeat("d", 40))
+	assertRecovery := func(err error, where string) {
+		t.Helper()
+		require.ErrorContains(t, err, where)
+		assert.ErrorContains(t, err, publishReleaseBinariesStep)
+		assert.NotContains(t, err.Error(), "/")
+	}
+
+	absent := strings.Repeat("d", 40)
+	_, err := target.CurrentArtifacts(t.Context(), absent)
+	assertRecovery(err, "open release directory for commit "+absent)
 
 	missing := strings.Repeat("e", 40)
 	publish(t, release, missing, map[string]string{"orders": "api v1"})
 	_, err = target.CurrentArtifacts(context.Background(), missing)
-	assert.ErrorContains(t, err, "read release binary orders-worker for commit "+missing)
+	assertRecovery(err, "read release binary orders-worker for commit "+missing)
 
 	escaping := strings.Repeat("f", 40)
 	publish(t, release, escaping, map[string]string{"orders": "api v1"})
@@ -118,7 +131,10 @@ func TestReleaseTargetMeasuresStagedBinaries(t *testing.T) {
 	require.NoError(t, os.WriteFile(outside, []byte("worker v1"), 0o600))
 	require.NoError(t, os.Symlink(outside, filepath.Join(release, escaping, "orders-worker")))
 	_, err = target.CurrentArtifacts(context.Background(), escaping)
-	assert.ErrorContains(t, err, "path escapes from parent", "a link out of the release directory is not followed")
+	require.ErrorContains(t, err, "path escapes from parent", "a link out of the release directory is not followed")
+	assert.ErrorContains(t, err, publishReleaseBinariesStep)
+	assert.NotContains(t, err.Error(), outside)
+	assert.NotContains(t, err.Error(), release)
 
 	long := strings.Repeat("a", 64)
 	publish(t, release, long, map[string]string{"orders": "api v1", "orders-worker": "worker v1"})
@@ -129,6 +145,25 @@ func TestReleaseTargetMeasuresStagedBinaries(t *testing.T) {
 		_, err = target.CurrentArtifacts(context.Background(), bad)
 		assert.ErrorContains(t, err, "is not a full commit ID", bad)
 	}
+}
+
+// TestReleaseTargetLoadsTheNamedReport reads the evaluator's saved report
+// from the configured report directory and refuses an unknown digest.
+func TestReleaseTargetLoadsTheNamedReport(t *testing.T) {
+	binding := verify.Binding{
+		CandidateCommit: strings.Repeat("c", 40), RequestRevision: strings.Repeat("d", 64),
+		SuiteID: "orders", SuiteCommit: strings.Repeat("e", 40), Environment: "sim",
+		Artifacts: map[string]string{"orders": digestOf("api v1")},
+	}
+	saved := saveReport(t, binding, true)
+	target := newReleaseTarget(t, t.TempDir(), filepath.Dir(saved.path))
+	report, err := target.LoadReport(t.Context(), saved.digest)
+	require.NoError(t, err)
+	assert.Equal(t, saved.digest, report.Digest)
+	assert.Equal(t, binding, report.Binding)
+	assert.True(t, report.Passed)
+	_, err = target.LoadReport(t.Context(), strings.Repeat("f", 64))
+	assert.ErrorIs(t, err, os.ErrNotExist)
 }
 
 // TestReleaseTargetRefusesNonRegularFiles stages a FIFO under a binary's
@@ -151,141 +186,6 @@ func TestReleaseTargetRefusesNonRegularFiles(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("CurrentArtifacts blocked on a FIFO")
 	}
-}
-
-// TestApproveMergeChecksTheStagedRelease approves a confirmed card against a
-// real saved report and staged release, then replaces the release directory
-// with different binaries and checks that the saved approval is no longer
-// returned, and comes back when the approved binaries are published again.
-func TestApproveMergeChecksTheStagedRelease(t *testing.T) {
-	if testing.Short() {
-		t.Skip("evaluates the real refresh/build prerequisites; the full suite covers release approval")
-	}
-	release := t.TempDir()
-	alice := controlplane.WithPrincipal(context.Background(), controlplane.Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: controlplane.CallerUser})
-
-	// Snapshot and build prerequisites use their actual public owners. The
-	// evaluator report below remains a report fixture, not execution proof.
-	project := newGitRepo(t)
-	files := testmodule.Snapshot(t, "", `package design
-
-import . "goa.design/goa/v3/dsl"
-
-var _ = API("orders", func() {})
-var _ = Service("orders", func() {
-	Method("health", func() {
-		Result(String)
-		HTTP(func() { GET("/health") })
-	})
-})
-`)
-	for name, contents := range files {
-		file := filepath.Join(project, filepath.FromSlash(name))
-		require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
-		require.NoError(t, os.WriteFile(file, []byte(contents), 0o600))
-	}
-	runTestGit(t, project, "config", "user.name", "Highbay Test")
-	runTestGit(t, project, "config", "user.email", "test@example.com")
-	gitCommitAll(t, project, "Create the release approval project")
-	cardsDir := t.TempDir()
-	team := &workflowTeamFixture{}
-	opts := controlplane.Options{BuildCacheDir: testmodule.CompilerCache(t),
-		CardsDir: cardsDir, WorkspaceDir: project,
-		Verification: &controlplane.VerificationConfig{Plan: verify.Plan{SuiteCommit: suiteCommit}},
-		Team:         &controlplane.TeamBinding{Owner: "alice@example.com", Service: team},
-	}
-	cp, err := controlplane.New(opts)
-	require.NoError(t, err)
-	initial := cp
-	t.Cleanup(func() { assert.NoError(t, initial.Close()) })
-	refresh := mustRefreshStory(t, cp, alice)
-	card, err := cp.ProposeChange(alice, &genhighbay.ProposeChangePayload{
-		ChangeID: "chg", Prompt: "Refunds up to $50 are instant.", Analysis: confirmedAnalysis(), StoryRefreshOpID: refresh.OpID,
-	})
-	require.NoError(t, err)
-	// This test starts the build itself, so agreeing must not start it first.
-	_, err = cp.SetBuildPaused(alice, &genhighbay.SetBuildPausedPayload{Paused: true})
-	require.NoError(t, err)
-	card, err = cp.ConfirmIntent(alice, &genhighbay.ConfirmIntentPayload{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Answers: map[string]string{}, Examples: card.Examples})
-	require.NoError(t, err)
-	started, err := cp.StartBuild(alice, &genhighbay.StartBuildPayload{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision})
-	require.NoError(t, err)
-	assert.Equal(t, card.RequestRevision, started.Build.RequestRevision)
-	assert.True(t, team.registered.Load())
-	assert.Equal(t, genhighbay.TeamKindUnavailable, started.Team.Kind(), "this host does not launch agents")
-	builder := controlplane.WithPrincipal(t.Context(), controlplane.Principal{
-		ID: "alice@example.com", CallerID: "builder", Kind: controlplane.CallerBuilder,
-	})
-	assignment, err := cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
-	require.NoError(t, err)
-	require.True(t, assignment.Read)
-	require.NotEqual(t, project, assignment.WorkingFolder)
-	require.NoError(t, os.WriteFile(filepath.Join(assignment.WorkingFolder, "release-notes.txt"),
-		[]byte("The staged release is ready.\n"), 0o600))
-	runTestGit(t, assignment.WorkingFolder, "add", "release-notes.txt")
-	runTestGit(t, assignment.WorkingFolder, "commit", "-qm", "Prepare the staged release")
-	commit := strings.TrimSpace(runTestGit(t, assignment.WorkingFolder, "rev-parse", "HEAD"))
-	publish(t, release, commit, map[string]string{"orders": "api v1", "orders-worker": "worker v1"})
-	require.NoError(t, cp.Close())
-	report := saveReport(t, verify.Binding{
-		CandidateCommit: commit, RequestRevision: card.RequestRevision, SuiteID: "orders", SuiteCommit: suiteCommit,
-		Environment: "sim", Artifacts: map[string]string{"orders": digestOf("api v1"), "orders-worker": digestOf("worker v1")},
-	}, true)
-	opts.PromotionTarget = newReleaseTarget(t, release, filepath.Dir(report.path))
-	cp, err = controlplane.New(opts)
-	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, cp.Close()) })
-
-	approved, err := cp.ApproveMerge(alice, &genhighbay.ApproveMergePayload{
-		ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: commit, ReportDigest: report.digest,
-	})
-	require.NoError(t, err)
-	require.NotNil(t, approved.Approval)
-	assert.Equal(t, digestOf("worker v1"), approved.Approval.Artifacts["orders-worker"])
-	assert.Equal(t, genhighbay.NewApprovalTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}), approved.Approval.TestSource)
-
-	publish(t, release, commit, map[string]string{"orders": "api v1", "orders-worker": "worker v2"})
-	got, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
-	assert.Nil(t, got.Approval, "the staged binaries no longer match the approved ones")
-
-	publish(t, release, commit, map[string]string{"orders": "api v1", "orders-worker": "worker v1"})
-	got, err = cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
-	assert.Equal(t, approved.Approval, got.Approval, "the approval holds again for the approved binaries")
-	assert.Nil(t, got.UnverifiedApproval)
-
-	// Removing a configured binary or the staged commit directory causes the
-	// real releaseTarget.CurrentArtifacts to fail; GetChange still returns the
-	// card with UnverifiedApproval and a path-free reason, and ApproveMerge
-	// refuses with a declared error naming the release folder basename and
-	// recovery step without leaking the host path.
-	require.NoError(t, os.Remove(filepath.Join(release, commit, "orders-worker")))
-	got, err = cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
-	assert.Nil(t, got.Approval)
-	require.NotNil(t, got.UnverifiedApproval)
-	assert.Equal(t, approved.Approval, got.UnverifiedApproval.Approval)
-	assert.Contains(t, got.UnverifiedApproval.Reason, "because the release binaries could not be read")
-	assert.Contains(t, got.UnverifiedApproval.Reason, "Check again in Verification evidence")
-	assert.NotContains(t, got.UnverifiedApproval.Reason, release)
-
-	require.NoError(t, os.RemoveAll(filepath.Join(release, commit)))
-	got, err = cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
-	assert.Nil(t, got.Approval)
-	require.NotNil(t, got.UnverifiedApproval)
-	assert.Equal(t, approved.Approval, got.UnverifiedApproval.Approval)
-	assert.Contains(t, got.UnverifiedApproval.Reason, "because the release binaries could not be read")
-	assert.NotContains(t, got.UnverifiedApproval.Reason, release)
-
-	_, err = cp.ApproveMerge(alice, &genhighbay.ApproveMergePayload{
-		ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: commit, ReportDigest: report.digest,
-	})
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "publish the binaries the run built, whose folder the run's Verification evidence shows, into the release folder that the promotion settings name, in a folder named after the commit, or remove the promotion settings")
-	assert.NotContains(t, err.Error(), "/")
-	assert.NotContains(t, err.Error(), release)
 }
 
 // ReadTeam returns this test host's empty team.
@@ -387,10 +287,8 @@ func (f *workflowTeamFixture) Supervise(ctx context.Context, _ controlplane.Assi
 	return nil
 }
 
-// confirmedAnalysis returns the analysis these tests propose: the
-// instant-refund request with no open questions, so the card is confirmed at
-// once, one deterministic example at the $50.00 limit, and no preserved
-// behaviors.
+// confirmedAnalysis describes the instant-refund request. The card has no
+// open questions and includes one deterministic example at the $50 limit.
 func confirmedAnalysis() *genhighbay.CP1Analysis {
 	return &genhighbay.CP1Analysis{
 		Summary:     "Refunds up to $50 are instant.",

@@ -67,53 +67,34 @@ var (
 )
 
 // populateStudioSnapshotChanges fills ComparedWith, BaseCommit, and Changes on
-// res from stored evaluations and design sources without invoking the compiler.
+// res from the pre-selected baseline evaluation and design source without invoking the compiler.
 func populateStudioSnapshotChanges(
 	res *genhighbay.StudioSnapshotResult,
-	record storedChangeCard,
 	targetRev storedRevision,
+	comparedWith, baseCommit string,
+	baseEval *designeval.SystemEvaluation,
+	baseDesignSource string,
 ) error {
-	if targetRev.systemEval == nil {
+	if targetRev.systemEval == nil || baseEval == nil {
 		return nil
 	}
-	if record.proposed != nil &&
-		targetRev.card.RequestRevision == record.proposed.card.RequestRevision &&
-		record.card.Status == StatusConfirmed &&
-		record.systemEval != nil {
-		baseDocs, err := studioDocsForEvalOrSource(record.systemEval, record.designSource)
+	switch comparedWith {
+	case "confirmed_revision":
+		baseDocs, err := studioDocsForEvalOrSource(baseEval, baseDesignSource)
 		if err != nil {
 			return err
 		}
 		res.ComparedWith = "confirmed_revision"
-		res.Changes = computeStudioChanges(record.systemEval, targetRev.systemEval, baseDocs, res.DesignDocs)
-		return nil
-	}
-
-	baseEval := targetRev.baselineEval
-	baseSrc := targetRev.baselineDesignSource
-	baseCommit := targetRev.baselineCommit
-	if baseEval == nil && record.baselineEval != nil {
-		baseEval = record.baselineEval
-		baseSrc = record.baselineDesignSource
-		baseCommit = record.baselineCommit
-	}
-	if baseCommit == "" {
-		if targetRev.madeFrom != nil && targetRev.madeFrom.Start.ProjectCommit != "" {
-			baseCommit = targetRev.madeFrom.Start.ProjectCommit
-		} else if record.madeFrom != nil && record.madeFrom.Start.ProjectCommit != "" {
-			baseCommit = record.madeFrom.Start.ProjectCommit
+		res.Changes = computeStudioChanges(baseEval, targetRev.systemEval, baseDocs, res.DesignDocs)
+	case "base_commit":
+		baseDocs, err := studioDocsForEvalOrSource(baseEval, baseDesignSource)
+		if err != nil {
+			return err
 		}
+		res.ComparedWith = "base_commit"
+		res.BaseCommit = &baseCommit
+		res.Changes = computeStudioChanges(baseEval, targetRev.systemEval, baseDocs, res.DesignDocs)
 	}
-	if baseEval == nil || !commitIDPattern.MatchString(baseCommit) {
-		return nil
-	}
-	baseDocs, err := studioDocsForEvalOrSource(baseEval, baseSrc)
-	if err != nil {
-		return err
-	}
-	res.ComparedWith = "base_commit"
-	res.BaseCommit = &baseCommit
-	res.Changes = computeStudioChanges(baseEval, targetRev.systemEval, baseDocs, res.DesignDocs)
 	return nil
 }
 
@@ -139,8 +120,8 @@ func computeStudioChanges(
 	beforeEval, afterEval *designeval.SystemEvaluation,
 	beforeDocs, afterDocs *genhighbay.StudioDesignDocsItem,
 ) []*genhighbay.StudioChangeItem {
-	before := collectStudioDiffEntries(beforeEval, beforeDocs)
-	after := collectStudioDiffEntries(afterEval, afterDocs)
+	before := collectStudioDiffEntries(beforeEval, afterEval, beforeDocs)
+	after := collectStudioDiffEntries(afterEval, beforeEval, afterDocs)
 	changes := []*genhighbay.StudioChangeItem{}
 
 	for id, afterEntry := range after {
@@ -192,7 +173,7 @@ func newStudioChangeItem(entry studioDiffEntry, changeKind string) *genhighbay.S
 // collectStudioDiffEntries indexes every comparable item across C4, Areas,
 // Flows, Decisions, ServiceContracts, Pulse topology, and Design Docs.
 func collectStudioDiffEntries(
-	sysEval *designeval.SystemEvaluation,
+	sysEval, peerEval *designeval.SystemEvaluation,
 	docs *genhighbay.StudioDesignDocsItem,
 ) map[studioDiffKey]studioDiffEntry {
 	out := make(map[studioDiffKey]studioDiffEntry)
@@ -205,7 +186,7 @@ func collectStudioDiffEntries(
 	}
 
 	if sysEval != nil {
-		collectC4ModelDiffEntries(sysEval, put)
+		collectC4ModelDiffEntries(sysEval, peerEval, put)
 		for _, area := range sysEval.Areas {
 			if area == nil || area.Key == "" {
 				continue
@@ -308,7 +289,7 @@ func collectStudioDiffEntries(
 				kind:        "service",
 				key:         sc.ServiceKey,
 				title:       sc.Title,
-				fingerprint: serviceContractDiffFingerprint(sysEval, sc),
+				fingerprint: serviceContractDiffFingerprint(sysEval, peerEval, sc),
 			})
 			methodsByName := make(map[string][]*genhighbay.StudioMethodSummaryItem)
 			var methodNames []string
@@ -455,10 +436,11 @@ func collectStudioDiffEntries(
 }
 
 // serviceContractDiffFingerprint hashes sc together with its compiler-evaluated
-// Goa service, method, and Pulse payload declarations so payload/result field
-// type or validation edits mark the service and its C4 container changed.
+// Goa service, method, generated transport, and Pulse payload declarations so
+// payload/result schema or HTTP/gRPC/MCP transport edits mark the service and
+// its C4 container changed.
 func serviceContractDiffFingerprint(
-	sysEval *designeval.SystemEvaluation,
+	sysEval, peerEval *designeval.SystemEvaluation,
 	sc *genhighbay.StudioServiceContractItem,
 ) string {
 	decls := make(map[string]string)
@@ -466,6 +448,11 @@ func serviceContractDiffFingerprint(
 		prefix := "Service:" + sc.ServiceKey
 		if svcDecl := sysEval.Declarations[prefix]; svcDecl != "" {
 			decls[prefix] = svcDecl
+		}
+		genKey := "ServiceGenerated:" + sc.ServiceKey
+		if genDecl := sysEval.Declarations[genKey]; genDecl != "" &&
+			peerEval != nil && peerEval.Declarations[genKey] != "" {
+			decls[genKey] = genDecl
 		}
 		methodPrefix := prefix + "/Method:"
 		for k, v := range sysEval.Declarations {
@@ -529,7 +516,7 @@ func serviceContractDiffFingerprint(
 // (enriched with Structural.Containers and bound ServiceContract digests),
 // Components, and Relationships from ModelJSON via walkC4ModelJSON.
 func collectC4ModelDiffEntries(
-	sysEval *designeval.SystemEvaluation,
+	sysEval, peerEval *designeval.SystemEvaluation,
 	put func(studioDiffEntry),
 ) {
 	if sysEval == nil || strings.TrimSpace(sysEval.ModelJSON) == "" {
@@ -540,7 +527,7 @@ func collectC4ModelDiffEntries(
 		if sc != nil && sc.ContainerKey != nil && *sc.ContainerKey != "" {
 			containerContractFP[*sc.ContainerKey] = append(
 				containerContractFP[*sc.ContainerKey],
-				serviceContractDiffFingerprint(sysEval, sc),
+				serviceContractDiffFingerprint(sysEval, peerEval, sc),
 			)
 		}
 	}

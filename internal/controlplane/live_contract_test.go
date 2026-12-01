@@ -115,10 +115,7 @@ func TestWrittenLiveStartNeedsAModelBeforeLaunching(t *testing.T) {
 		Live: &LiveConfig{Command: []string{self}, Env: append(os.Environ(), liveTargetModeEnv+"=serve")},
 	})
 	card := buildableChange(t, cp, "chg")
-	_, err = cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{
-		ChangeID: "chg", RequestRevision: card.RequestRevision,
-	})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, card)
 	acceptTests(t, cp, "chg", repo.tests)
 	_, err = cp.StartLiveTarget(asCaller("alice@example.com", CallerBuilder), &genhighbay.StartLiveTargetPayload{
 		ChangeID: "chg", CandidateCommit: repo.candidate,
@@ -153,8 +150,7 @@ func TestAQueuedLiveStartUsesTheCurrentAcceptedTestsAndModel(t *testing.T) {
 	card := buildableChange(t, cp, "chg")
 	user := asCaller("alice@example.com", CallerUser)
 	builder := asCaller("alice@example.com", CallerBuilder)
-	_, err = cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, card)
 	acceptTests(t, cp, "chg", repo.tests)
 	firstGateway := "127.0.0.1:9090"
 	_, err = cp.ConfigureModel(user, &genhighbay.ConfigureModelPayload{GatewayAddr: &firstGateway})
@@ -229,8 +225,7 @@ func TestAQueuedLiveStartUsesTheCurrentAcceptedTestsAndModel(t *testing.T) {
 		}},
 		{name: "user built the same revision again", state: "assigned", apply: func(t *testing.T) {
 			acceptTests(t, cp, "chg", repo.candidate)
-			_, err := startBuildAgain(t, cp, user, "chg", card.RequestRevision)
-			require.NoError(t, err)
+			saveAssignedBuildFixture(t, cp, card)
 		}},
 	} {
 		t.Run(transition.name, func(t *testing.T) {

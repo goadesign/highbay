@@ -283,50 +283,26 @@ type Service interface {
 	// MCP progress updates as starter generation/tests, initial commit creation,
 	// and publication start.
 	InitProject(context.Context, *InitProjectPayload) (res *InitProjectResult, err error)
-	// Write the open build's agreed design into the builder's working folder and
-	// regenerate its code. On a System Studio slice build, contracts under gen/
-	// and services/<service_key>/ are pre-generated onto highbay/base-<n>-g<k>
-	// when the build starts, target candidate refreshes only generated
-	// external-client mocks under
-	// services/<service_key>/clients/<ext>/mocks/mock_gen.go, and target eval is
-	// refused with unprocessable. On a single-package build, Highbay replaces,
-	// creates or removes the Go files under the builder's design/ so that design/
-	// holds exactly the build's design source (never a test file or testdata; a
-	// linked design/ is refused), then compares each module the design imports
-	// with the go.mod the revision was made from: when the builder's go.mod lacks
-	// a module or requires an older version, the call names go get
-	// <module>@<version> and go mod tidy, prefixed GOWORK=off when the
-	// assignment's gowork_off is true, writes design/ and generates nothing until
-	// they are run. A differing replace directive for a module the design imports
-	// is also named, including the saved replacement line or the fact that none
-	// was saved, so the builder corrects go.mod before calling again. Otherwise it
-	// compiles and runs the design as an ordinary process with the user's file and
-	// network access and atomically replaces gen/, preserving top-level user files
-	// and leaving go.mod and go.sum unchanged. With target eval on a
-	// single-package build, it regenerates the working folder's eval/ module from
-	// its own design. Return the written paths and warnings; a warning after gen/
-	// publication still means generation succeeded. It compiles the design only;
-	// it does not build the application or run tests.
+	// Read the calling builder's assigned service slice and refresh its generated
+	// external-client mocks. Highbay reads the external-client inventory and Go
+	// module manifests from the build base, then writes the mock files from the
+	// working copy's client interfaces. It returns the files written and any
+	// publication warnings.
 	GenerateCode(context.Context, *GenerateCodePayload) (res *GenerateCodeResult, err error)
-	// Copy the builder's working folder's live files (or, on a clean committed
-	// Studio service slice, export the slice commit at its base_generation) into a
-	// protected per-operation copy and run go test in a Linux container with no
-	// network (scoped to services/<service_key>/... and importguard on a Studio
-	// slice, or ./... otherwise, leaving out the starter test module when no
-	// stored verification settings exist). Nothing in the working folder changes.
-	// On a clean Studio slice commit that passes, Highbay records the verified
-	// slice, assigns the next queued slice if any, and assembles highbay/build-<n>
-	// once every slice is checked. Returns passed and a bounded message; read the
-	// full output with read_check_output.
+	// Check the builder’s assigned working copy in a per-operation copy using Go
+	// modules with GOWORK=off and a Linux container with no network. A Studio
+	// slice runs tests under services/<service_key>/ and validates service
+	// imports. Highbay records a passing check of the clean slice commit at the
+	// current build base, assigns any next queued slice, and assembles
+	// highbay/build-<n> when all slices are checked. The returned result includes
+	// passed and a bounded message. Read the full output with read_check_output.
 	CheckProject(context.Context) (res *CheckProjectResult, err error)
-	// Resolve Go dependencies in a protected copy of the builder's working folder
-	// inside Linux containers. For a Studio service slice, add root requirements
-	// and checksums, validate them against the agreed design, and record them in
-	// the shared base before moving a clean working copy. For other modules, run
-	// go mod tidy and write changed manifests through verified handles. Without
-	// stored verification settings, leave out the starter test module that belongs
-	// to the test writer. Refuses as generate_code does when the build or
-	// assignment is unavailable or the copy is off its branch.
+	// Resolve Go dependencies in a protected copy using GOWORK=off in a Linux
+	// container. Highbay validates changes to a Studio service slice’s root go.mod
+	// and go.sum against the agreed design, records them in the build base, and
+	// advances a clean working copy. Other assigned modules use go mod tidy and
+	// write changed module manifests back. When the test writer owns eval/, the
+	// Builder’s operation skips it.
 	UpdateDependencies(context.Context) (res *UpdateDependenciesResult, err error)
 	// Return one page of at most 16 KiB of the full output a check_project or
 	// update_dependencies operation captured, with a cursor for the next page and
@@ -497,31 +473,19 @@ type Service interface {
 	// never saved in the diagnostics history list_traces reads, so an open page
 	// does not push real operations out of view.
 	WaitForChanges(context.Context, *WaitForChangesPayload) (res *ChangeListVersion, err error)
-	// The user starts building a confirmed change at its agreed revision, the one
-	// in force, on the project owner's bound team. A project has one open build.
-	// Building another change is refused with previous_change_open until the user
-	// has merged a passed run of the open build into the branch checked out in the
-	// project folder or dropped it with drop_build. Building the open build's own
-	// change again keeps its number and base and replaces its assignments; while
-	// no verification of it has passed, replaces must name the open build the page
-	// showed, else unfinished_build_open; once that build is merged or dropped,
-	// building its change again starts a new build. Highbay first checks, without
-	// effects, merge or drop, a revision drafted before a drop, and the agreed
-	// design against the project's commit; numbers a new build one more than any
-	// highbay/build-<n> or highbay/tests-<n> branch and the open build; and saves
-	// it with its base (and, on a System Studio build, synthesizes immutable base
-	// commit highbay/base-<n>-g0 with generated contracts and per-service slice
-	// assignments) by one rename. Then it makes missing working copies (1..4
-	// .highbay-build / .highbay-build-1..4 slice copies on
-	// highbay/build-<n>-<service_key> or .highbay-build on highbay/build-<n>, plus
-	// .highbay-tests when a test writer is used, or .highbay-tests alone for
-	// Flow/Example-only Studio changes) and registers the active worker slots.
-	// Build moves no existing copy: each joins its branch when its worker first
-	// reads the assignment. A refused start saves nothing; after the save, a
-	// server stop leaves the build saved, and building again makes any missing
-	// copy and registers the roles. After the start's turns are released, bringing
-	// the team up has its own 45-second limit. get_build reads the saved build
-	// without this start's transient team outcome.
+	// Start a build of the confirmed change’s agreed revision. The project can
+	// have one open build. Merge a passed result or drop the open build before
+	// building another change. To rebuild the open change before any verification
+	// passes, supply replaces naming the build shown by get_build. Highbay checks
+	// the agreed draft against the project commit, generates contracts at
+	// highbay/base-<n>-g0, and saves the build and its assignments. It then makes
+	// missing copies and registers workers. Builders work on
+	// highbay/build-<n>-<service_key> branches. The Tester uses .highbay-tests for
+	// written tests. A change limited to Flows or Examples can have just a Tester.
+	// Existing copies join their assigned branch when the worker first reads the
+	// assignment. A refusal before saving leaves no build. If setup stops after
+	// saving, start the build again to finish setup. Read the saved result with
+	// get_build.
 	StartBuild(context.Context, *StartBuildPayload) (res *StartBuildResult, err error)
 	// The user drops the project's open build on the views page because the change
 	// will not be taken: Highbay builds nothing on it, and it no longer blocks
@@ -1025,10 +989,6 @@ type BuilderAssignment struct {
 	// working copy, on the build's branch. Run git and go there, never in the
 	// project folder.
 	WorkingFolder string
-	// True when no go.work lies in working_folder or in a folder between it and
-	// the working copy's root: run every go command there as GOWORK=off go …, so a
-	// go.work of the project folder around your copy does not take it over.
-	GoworkOff bool
 	// Service key under services/<service_key>/ owned by this slice assignment in
 	// a System Studio build; modify only non-generated files under
 	// services/<service_key>/ outside design/.
@@ -1608,8 +1568,8 @@ type CopyOffBranch struct {
 	// The branch checked out in the copy, as message shows it; absent when the
 	// copy is detached.
 	Branch *string
-	// The build's own branch, highbay/build-<n> or highbay/tests-<n>; absent
-	// before the copy joined the build.
+	// The worker's branch, highbay/build-<n>-<service_key> or highbay/tests-<n>.
+	// Absent until the copy joins the build.
 	BuildBranch *string
 	// The Git operation in progress in the copy, read from the folder the
 	// project's repository keeps for it. A bisect is none.
@@ -1815,21 +1775,14 @@ type ExampleItem struct {
 // GenerateCodePayload is the payload type of the highbay service generate_code
 // method.
 type GenerateCodePayload struct {
-	// Module to regenerate: candidate (the application, the default when omitted)
-	// or eval (the test module).
-	Target *string
 }
 
 // GenerateCodeResult is the result type of the highbay service generate_code
 // method.
 type GenerateCodeResult struct {
-	// Module that received the generated files.
-	Target string
-	// Sorted paths relative to the selected module that were written, including
-	// AGENTS_QUICKSTART.md when produced and written successfully.
+	// Sorted mock paths relative to the working folder.
 	FilesWritten []string
-	// Problems that did not prevent gen/ publication, such as incomplete cleanup
-	// or a guide that could not be written.
+	// Publication warnings that do not prevent using the generated mocks.
 	Warnings []string
 }
 
@@ -3897,8 +3850,8 @@ type UnverifiedApprovalItem struct {
 type UpdateDependenciesResult struct {
 	// Operation identifier; pass it to read_check_output to read the full output.
 	OpID string
-	// Working-folder-relative go.mod, go.sum and go.work.sum files whose bytes
-	// changed and were written.
+	// Working-folder-relative go.mod and go.sum files whose bytes changed and were
+	// written.
 	FilesWritten []string
 	// At most 16 KiB: what was updated, and Go's message for any module that could
 	// not be.
@@ -4251,11 +4204,6 @@ func MakeDesignChangedOutside(err error) *goa.ServiceError {
 // MakeWorkingCopyBusy builds a goa.ServiceError from an error.
 func MakeWorkingCopyBusy(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "working_copy_busy", false, false, false)
-}
-
-// MakeMissingModules builds a goa.ServiceError from an error.
-func MakeMissingModules(err error) *goa.ServiceError {
-	return goa.NewServiceError(err, "missing_modules", false, false, false)
 }
 
 // MakeUnavailable builds a goa.ServiceError from an error.
@@ -5197,10 +5145,6 @@ type jsonBuilderAssignmentTransport struct {
 	// working copy, on the build's branch. Run git and go there, never in the
 	// project folder.
 	WorkingFolder *string `json:"working_folder"`
-	// True when no go.work lies in working_folder or in a folder between it and
-	// the working copy's root: run every go command there as GOWORK=off go …, so a
-	// go.work of the project folder around your copy does not take it over.
-	GoworkOff *bool `json:"gowork_off"`
 	// Service key under services/<service_key>/ owned by this slice assignment in
 	// a System Studio build; modify only non-generated files under
 	// services/<service_key>/ outside design/.
@@ -5238,9 +5182,6 @@ func validatejsonBuilderAssignmentTransport(value *jsonBuilderAssignmentTranspor
 	}
 	if value.WorkingFolder == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("working_folder", "body"))
-	}
-	if value.GoworkOff == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("gowork_off", "body"))
 	}
 	if value.WrittenTests == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("written_tests", "body"))
@@ -6467,8 +6408,8 @@ type jsonCopyOffBranchTransport struct {
 	// The branch checked out in the copy, as message shows it; absent when the
 	// copy is detached.
 	Branch *string `json:"branch,omitempty"`
-	// The build's own branch, highbay/build-<n> or highbay/tests-<n>; absent
-	// before the copy joined the build.
+	// The worker's branch, highbay/build-<n>-<service_key> or highbay/tests-<n>.
+	// Absent until the copy joins the build.
 	BuildBranch *string `json:"build_branch,omitempty"`
 	// The Git operation in progress in the copy, read from the folder the
 	// project's repository keeps for it. A bisect is none.
@@ -6948,9 +6889,6 @@ func validatejsonExampleItemTransport(value *jsonExampleItemTransport) (err erro
 
 // jsonGenerateCodePayloadTransport stores JSON fields until they have been validated.
 type jsonGenerateCodePayloadTransport struct {
-	// Module to regenerate: candidate (the application, the default when omitted)
-	// or eval (the test module).
-	Target *string `json:"target,omitempty"`
 }
 
 // validatejsonGenerateCodePayloadTransport checks decoded JSON before it becomes a service value.
@@ -6958,23 +6896,15 @@ func validatejsonGenerateCodePayloadTransport(value *jsonGenerateCodePayloadTran
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.Target != nil {
-		if !(*value.Target == "candidate" || *value.Target == "eval") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.target", *value.Target, []any{"candidate", "eval"}))
-		}
-	}
+
 	return err
 }
 
 // jsonGenerateCodeResultTransport stores JSON fields until they have been validated.
 type jsonGenerateCodeResultTransport struct {
-	// Module that received the generated files.
-	Target *string `json:"target"`
-	// Sorted paths relative to the selected module that were written, including
-	// AGENTS_QUICKSTART.md when produced and written successfully.
+	// Sorted mock paths relative to the working folder.
 	FilesWritten []string `json:"files_written"`
-	// Problems that did not prevent gen/ publication, such as incomplete cleanup
-	// or a guide that could not be written.
+	// Publication warnings that do not prevent using the generated mocks.
 	Warnings []string `json:"warnings"`
 }
 
@@ -6983,19 +6913,11 @@ func validatejsonGenerateCodeResultTransport(value *jsonGenerateCodeResultTransp
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.Target == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
-	}
 	if value.FilesWritten == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("files_written", "body"))
 	}
 	if value.Warnings == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("warnings", "body"))
-	}
-	if value.Target != nil {
-		if !(*value.Target == "candidate" || *value.Target == "eval") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.target", *value.Target, []any{"candidate", "eval"}))
-		}
 	}
 	return err
 }
@@ -12988,8 +12910,8 @@ func validatejsonUnverifiedApprovalItemTransport(value *jsonUnverifiedApprovalIt
 type jsonUpdateDependenciesResultTransport struct {
 	// Operation identifier; pass it to read_check_output to read the full output.
 	OpID *string `json:"op_id"`
-	// Working-folder-relative go.mod, go.sum and go.work.sum files whose bytes
-	// changed and were written.
+	// Working-folder-relative go.mod and go.sum files whose bytes changed and were
+	// written.
 	FilesWritten []string `json:"files_written"`
 	// At most 16 KiB: what was updated, and Go's message for any module that could
 	// not be.
@@ -15057,16 +14979,6 @@ func validateDraftUpdateResultOriginal(value *DraftUpdateResult) (err error) {
 	return err
 }
 
-// validateGenerateCodePayloadOriginal checks the original typed value before JSON conversion.
-func validateGenerateCodePayloadOriginal(value *GenerateCodePayload) (err error) {
-	if value.Target != nil {
-		if !(*value.Target == "candidate" || *value.Target == "eval") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.target", *value.Target, []any{"candidate", "eval"}))
-		}
-	}
-	return err
-}
-
 // validateGenerateCodeResultOriginal checks the original typed value before JSON conversion.
 func validateGenerateCodeResultOriginal(value *GenerateCodeResult) (err error) {
 	if value.FilesWritten == nil {
@@ -15074,9 +14986,6 @@ func validateGenerateCodeResultOriginal(value *GenerateCodeResult) (err error) {
 	}
 	if value.Warnings == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("warnings", "value"))
-	}
-	if !(value.Target == "candidate" || value.Target == "eval") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.target", value.Target, []any{"candidate", "eval"}))
 	}
 	return err
 }
@@ -22739,7 +22648,6 @@ func EncodeBuilderAssignment(in *BuilderAssignment) ([]byte, error) {
 			InForce:         &in.InForce,
 			Read:            &in.Read,
 			WorkingFolder:   &in.WorkingFolder,
-			GoworkOff:       &in.GoworkOff,
 			ServiceKey:      in.ServiceKey,
 			SliceBranch:     in.SliceBranch,
 			AssembledCommit: in.AssembledCommit,
@@ -22819,7 +22727,6 @@ func ValidateBuilderAssignmentValue(in *BuilderAssignment) error {
 			InForce:         &in.InForce,
 			Read:            &in.Read,
 			WorkingFolder:   &in.WorkingFolder,
-			GoworkOff:       &in.GoworkOff,
 			ServiceKey:      in.ServiceKey,
 			SliceBranch:     in.SliceBranch,
 			AssembledCommit: in.AssembledCommit,
@@ -22903,7 +22810,6 @@ func DecodeBuilderAssignment(data []byte) (out *BuilderAssignment, err error) {
 			InForce:         *body.InForce,
 			Read:            *body.Read,
 			WorkingFolder:   *body.WorkingFolder,
-			GoworkOff:       *body.GoworkOff,
 			ServiceKey:      body.ServiceKey,
 			SliceBranch:     body.SliceBranch,
 			AssembledCommit: body.AssembledCommit,
@@ -26755,14 +26661,9 @@ func EncodeGenerateCodePayload(in *GenerateCodePayload) ([]byte, error) {
 	if err := checkGenerateCodePayloadValue(in); err != nil {
 		return nil, fmt.Errorf("encode GenerateCodePayload JSON: %w", err)
 	}
-	if err := validateGenerateCodePayloadOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate GenerateCodePayload value: %w", err)
-	}
 	var body *jsonGenerateCodePayloadTransport
 	{
-		body = &jsonGenerateCodePayloadTransport{
-			Target: in.Target,
-		}
+		body = &jsonGenerateCodePayloadTransport{}
 	}
 	if err := validatejsonGenerateCodePayloadTransport(body); err != nil {
 		return nil, fmt.Errorf("validate GenerateCodePayload JSON: %w", err)
@@ -26781,9 +26682,6 @@ func ValidateGenerateCodePayloadValue(in *GenerateCodePayload) error {
 	if err := checkGenerateCodePayloadValue(in); err != nil {
 		return fmt.Errorf("validate GenerateCodePayload value: %w", err)
 	}
-	if err := validateGenerateCodePayloadOriginal(in); err != nil {
-		return fmt.Errorf("validate GenerateCodePayload value: %w", err)
-	}
 
 	if in == nil {
 		return goa.MissingFieldError("result", "GenerateCodePayload")
@@ -26791,9 +26689,7 @@ func ValidateGenerateCodePayloadValue(in *GenerateCodePayload) error {
 
 	var body *jsonGenerateCodePayloadTransport
 	{
-		body = &jsonGenerateCodePayloadTransport{
-			Target: in.Target,
-		}
+		body = &jsonGenerateCodePayloadTransport{}
 	}
 	if err := validatejsonGenerateCodePayloadTransport(body); err != nil {
 		return fmt.Errorf("validate GenerateCodePayload value: %w", err)
@@ -26826,9 +26722,7 @@ func DecodeGenerateCodePayload(data []byte) (out *GenerateCodePayload, err error
 		return out, fmt.Errorf("validate GenerateCodePayload JSON: %w", err)
 	}
 	{
-		out = &GenerateCodePayload{
-			Target: body.Target,
-		}
+		out = &GenerateCodePayload{}
 	}
 	return out, nil
 }
@@ -26843,9 +26737,7 @@ func EncodeGenerateCodeResult(in *GenerateCodeResult) ([]byte, error) {
 	}
 	var body *jsonGenerateCodeResultTransport
 	{
-		body = &jsonGenerateCodeResultTransport{
-			Target: &in.Target,
-		}
+		body = &jsonGenerateCodeResultTransport{}
 		body.FilesWritten = make([]string, len(in.FilesWritten))
 		for i, val := range in.FilesWritten {
 			body.FilesWritten[i] = val
@@ -26882,9 +26774,7 @@ func ValidateGenerateCodeResultValue(in *GenerateCodeResult) error {
 
 	var body *jsonGenerateCodeResultTransport
 	{
-		body = &jsonGenerateCodeResultTransport{
-			Target: &in.Target,
-		}
+		body = &jsonGenerateCodeResultTransport{}
 		body.FilesWritten = make([]string, len(in.FilesWritten))
 		for i, val := range in.FilesWritten {
 			body.FilesWritten[i] = val
@@ -26925,9 +26815,7 @@ func DecodeGenerateCodeResult(data []byte) (out *GenerateCodeResult, err error) 
 		return out, fmt.Errorf("validate GenerateCodeResult JSON: %w", err)
 	}
 	{
-		out = &GenerateCodeResult{
-			Target: *body.Target,
-		}
+		out = &GenerateCodeResult{}
 		out.FilesWritten = make([]string, len(body.FilesWritten))
 		for i, val := range body.FilesWritten {
 			out.FilesWritten[i] = val
@@ -44058,7 +43946,6 @@ func decodeBuilderAssignmentTransportToBuilderAssignment(v *jsonBuilderAssignmen
 		InForce:         *v.InForce,
 		Read:            *v.Read,
 		WorkingFolder:   *v.WorkingFolder,
-		GoworkOff:       *v.GoworkOff,
 		ServiceKey:      v.ServiceKey,
 		SliceBranch:     v.SliceBranch,
 		AssembledCommit: v.AssembledCommit,
@@ -46345,7 +46232,6 @@ func encodeBuilderAssignmentToBuilderAssignmentTransport(v *BuilderAssignment) *
 		InForce:         &v.InForce,
 		Read:            &v.Read,
 		WorkingFolder:   &v.WorkingFolder,
-		GoworkOff:       &v.GoworkOff,
 		ServiceKey:      v.ServiceKey,
 		SliceBranch:     v.SliceBranch,
 		AssembledCommit: v.AssembledCommit,
@@ -50392,13 +50278,6 @@ func validateBuilderAssignmentJSONValue(path string, value any, description stri
 			); err != nil {
 				return err
 			}
-		case "gowork_off":
-			if err := validateAgentPolicyItemJSONValue3(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "True when no go.work lies in working_folder or in a folder between it and the working copy's root: run every go command there as GOWORK=off go …, so a go.work of the project folder around your copy does not take it over.",
-			); err != nil {
-				return err
-			}
 		case "in_force":
 			if err := validateAgentPolicyItemJSONValue3(
 				generatedJSONChildPath(path, key, false),
@@ -50454,7 +50333,6 @@ func validateBuilderAssignmentJSONValue(path string, value any, description stri
 				"base_generation",
 				"change_id",
 				"findings",
-				"gowork_off",
 				"in_force",
 				"read",
 				"request_revision",
@@ -54824,7 +54702,7 @@ func validateCopyOffBranchJSONValue(path string, value any, description string) 
 		case "build_branch":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The build's own branch, highbay/build-<n> or highbay/tests-<n>; absent before the copy joined the build.",
+				typed[key], "The worker's branch, highbay/build-<n>-<service_key> or highbay/tests-<n>. Absent until the copy joins the build.",
 			); err != nil {
 				return err
 			}
@@ -55690,17 +55568,8 @@ func validateGenerateCodePayloadJSONValue(path string, value any, description st
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "target":
-			if err := validateAgentPolicyItemJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Module to regenerate: candidate (the application, the default when omitted) or eval (the test module).",
-			); err != nil {
-				return err
-			}
 		default:
-			return unknownJSONFieldError(path, key, []string{
-				"target",
-			})
+			return unknownJSONFieldError(path, key, []string{})
 		}
 	}
 	return nil
@@ -55729,28 +55598,20 @@ func validateGenerateCodeResultJSONValue(path string, value any, description str
 		case "files_written":
 			if err := validateGenerateCodeResultJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Sorted paths relative to the selected module that were written, including AGENTS_QUICKSTART.md when produced and written successfully.",
-			); err != nil {
-				return err
-			}
-		case "target":
-			if err := validateAgentPolicyItemJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Module that received the generated files.",
+				typed[key], "Sorted mock paths relative to the working folder.",
 			); err != nil {
 				return err
 			}
 		case "warnings":
 			if err := validateGenerateCodeResultJSONValue3(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Problems that did not prevent gen/ publication, such as incomplete cleanup or a guide that could not be written.",
+				typed[key], "Publication warnings that do not prevent using the generated mocks.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"files_written",
-				"target",
 				"warnings",
 			})
 		}
@@ -64781,7 +64642,7 @@ func validateUpdateDependenciesResultJSONValue(path string, value any, descripti
 		case "files_written":
 			if err := validateUpdateDependenciesResultJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Working-folder-relative go.mod, go.sum and go.work.sum files whose bytes changed and were written.",
+				typed[key], "Working-folder-relative go.mod and go.sum files whose bytes changed and were written.",
 			); err != nil {
 				return err
 			}
@@ -68950,11 +68811,6 @@ func checkGenerateCodePayloadGenerateCodePayloadValue(in *GenerateCodePayload, f
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
-		if in.Target != nil {
-			if !utf8.ValidString(string(*in.Target)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "target", false))
-			}
-		}
 	}
 	return nil
 }
@@ -68982,9 +68838,6 @@ func checkGenerateCodeResultGenerateCodeResultValue(in *GenerateCodeResult, fiel
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
-		if !utf8.ValidString(string(in.Target)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "target", false))
-		}
 		for index1, item1 := range in.FilesWritten {
 			_ = index1
 			_ = item1

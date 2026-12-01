@@ -38,10 +38,9 @@ type (
 )
 
 // openBuildCopy creates no second owner or stored copy of working-copy facts.
-// studioBuild, when true, binds Studio 4-layer ContractFilesClosure suite
-// generation and stripped compilation onto the returned checker using designDeps.
+// The checker uses designDeps to verify the authored contract it compiles.
 func (c *ControlPlane) openBuildCopy(
-	ctx context.Context, workspace string, layout scaffold.Layout, studioBuild bool, designDeps map[string]string,
+	ctx context.Context, workspace string, layout scaffold.Layout, designDeps map[string]string,
 ) (buildCopy, error) {
 	if c.buildCopyFactory != nil {
 		return c.buildCopyFactory(ctx, workspace, layout)
@@ -53,13 +52,13 @@ func (c *ControlPlane) openBuildCopy(
 	if !ok {
 		return nil, errors.New("the test writer's working copy does not exist")
 	}
-	return c.newWriterBuildCopy(wc, layout, studioBuild, designDeps)
+	return c.newWriterBuildCopy(wc, layout, designDeps)
 }
 
 // newWriterBuildCopy binds an opened test-writer working copy to its checker
 // and suite layout.
 func (c *ControlPlane) newWriterBuildCopy(
-	wc testwriter.WorkingCopy, layout scaffold.Layout, studioBuild bool, designDeps map[string]string,
+	wc testwriter.WorkingCopy, layout scaffold.Layout, designDeps map[string]string,
 ) (buildCopy, error) {
 	workDir := filepath.Join(c.cards.dir, "test-writer")
 	var checker *testwriter.Checker
@@ -76,10 +75,9 @@ func (c *ControlPlane) newWriterBuildCopy(
 		copy:    wc,
 		checker: checker,
 		suite: testwriter.Suite{
-			Module:      scaffold.SuiteDir,
-			Command:     layout.GeneratedSuiteCommand(),
-			StudioBuild: studioBuild,
-			DesignDeps:  maps.Clone(designDeps),
+			Module:     scaffold.SuiteDir,
+			Command:    layout.GeneratedSuiteCommand(),
+			DesignDeps: maps.Clone(designDeps),
 		},
 	}, nil
 }

@@ -30,7 +30,6 @@ Escaped \@service:literal_escaped is ignored.
 
 	parsed := designdoc.Parse(files)
 	assert.True(t, parsed.HasModularIndex)
-	assert.False(t, parsed.HasLegacyDoc)
 	assert.Len(t, parsed.ServiceDocs, 3)
 	assert.Contains(t, parsed.DecisionDocs, "settlement-boundary")
 
@@ -42,7 +41,7 @@ Escaped \@service:literal_escaped is ignored.
 		Flows:    setOf("place-order", "refund-order"),
 	}
 
-	diags := designdoc.Validate(parsed, inv, false)
+	diags := designdoc.Validate(parsed, inv)
 	assert.Empty(t, diags, "bold **@service:orders**, ./docs/... normalization, and quoted fences must validate cleanly")
 }
 
@@ -59,7 +58,7 @@ func TestOverviewCanSpecifyTheIndexService(t *testing.T) {
 		})
 		assert.True(t, parsed.HasModularIndex)
 		assert.Equal(t, map[string]string{"index": overview, "gateway": gateway}, parsed.ServiceDocs)
-		assert.Empty(t, designdoc.Validate(parsed, inventory, false))
+		assert.Empty(t, designdoc.Validate(parsed, inventory))
 	})
 	t.Run("overview only", func(t *testing.T) {
 		parsed := designdoc.Parse(map[string]string{
@@ -68,7 +67,7 @@ func TestOverviewCanSpecifyTheIndexService(t *testing.T) {
 		})
 		assert.True(t, parsed.HasModularIndex)
 		assert.Equal(t, map[string]string{"gateway": gateway}, parsed.ServiceDocs)
-		diagnostics := designdoc.Validate(parsed, inventory, false)
+		diagnostics := designdoc.Validate(parsed, inventory)
 		require.Len(t, diagnostics, 1)
 		assert.Equal(t, designdoc.CodeMissingServiceDoc, diagnostics[0].Code)
 		assert.Equal(t, overview, diagnostics[0].File)
@@ -104,7 +103,7 @@ Underscore emphasis around snake_case _@event:incident_events.alert_opened_ reso
 		Events:   setOf("incident_events.alert_opened"),
 	}
 
-	diags := designdoc.Validate(parsed, inv, false)
+	diags := designdoc.Validate(parsed, inv)
 	assert.Empty(t, diags, "unclosed <!-- inside fenced HTML and @service:... inside link/autolink URLs must not corrupt or false-match anchors")
 
 	// Verify exact 1-based line tracking when a real prose anchor is unresolved.
@@ -112,7 +111,7 @@ Underscore emphasis around snake_case _@event:incident_events.alert_opened_ reso
 		"docs/design/index.md":  "# Index\n\nOverview.\n",
 		"docs/design/intake.md": "# Intake\n\n```html\n<!-- unclosed\n```\n\nBinds @service:intake and calls @method:intake.missing_op.\n",
 	}
-	brokenDiags := designdoc.Validate(designdoc.Parse(broken), inv, false)
+	brokenDiags := designdoc.Validate(designdoc.Parse(broken), inv)
 	require.Len(t, brokenDiags, 1)
 	assert.Equal(t, "docs/design/intake.md", brokenDiags[0].File)
 	assert.Equal(t, 7, brokenDiags[0].Line)
@@ -150,7 +149,7 @@ func TestValidateReportsMissingServiceDocsAndBrokenAnchors(t *testing.T) {
 		Methods:  setOf("orders.place_order"),
 	}
 
-	diags := designdoc.Validate(parsed, inv, false)
+	diags := designdoc.Validate(parsed, inv)
 	require.Len(t, diags, 4)
 
 	assert.Equal(t, "docs/design/index.md", diags[0].File)
@@ -161,26 +160,20 @@ func TestValidateReportsMissingServiceDocsAndBrokenAnchors(t *testing.T) {
 	assert.Equal(t, "docs/design/refunds.md", diags[3].File)
 }
 
-func TestValidateTemporaryLegacySingleDocBridge(t *testing.T) {
-	files := map[string]string{
-		"docs/design.md": "# Legacy Orders Service\n\nCovers @flow:place-order.\n",
-	}
-	parsed := designdoc.Parse(files)
-	inv := designdoc.SymbolInventory{
-		Services: setOf("orders"),
-		Flows:    setOf("place-order"),
-	}
-
-	assert.Empty(t, designdoc.Validate(parsed, inv, true))
-
-	invBroken := designdoc.SymbolInventory{
-		Services: setOf("orders"),
-		Flows:    setOf(),
-	}
-	diags := designdoc.Validate(parsed, invBroken, true)
-	require.Len(t, diags, 1)
-	assert.Equal(t, designdoc.CodeMissingDocAnchor, diags[0].Code)
-	assert.Equal(t, "@flow:place-order", diags[0].TargetKey)
+// TestFlatDesignDocDoesNotSatisfyModularChecks verifies that a former flat
+// design document is outside the authored document inventory.
+func TestFlatDesignDocDoesNotSatisfyModularChecks(t *testing.T) {
+	parsed := designdoc.Parse(map[string]string{
+		"docs/design.md": "# Orders\n\nCovers @service:orders.\n",
+	})
+	assert.Empty(t, parsed.Files)
+	assert.Empty(t, parsed.Refs)
+	diagnostics := designdoc.Validate(parsed, designdoc.SymbolInventory{Services: setOf("orders")})
+	require.Len(t, diagnostics, 2)
+	assert.Equal(t, designdoc.CodeMissingServiceDoc, diagnostics[0].Code)
+	assert.Equal(t, "docs/design/index.md", diagnostics[0].File)
+	assert.Equal(t, designdoc.CodeMissingServiceDoc, diagnostics[1].Code)
+	assert.Equal(t, "docs/design/orders.md", diagnostics[1].File)
 }
 
 func setOf(items ...string) map[string]struct{} {

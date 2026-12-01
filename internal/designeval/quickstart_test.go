@@ -93,43 +93,31 @@ func TestQuickstartSectionsKeepGoaAIsLayout(t *testing.T) {
 		}
 		assert.NotContains(t, text, "`confirm_intent`", "%s does not tell a coding agent to confirm a Change Card; the user confirms it on the views page", name)
 	}
-	assert.Contains(t, quickstartSections["liftoff"], "the user confirms it on the views page")
+	assert.Contains(t, quickstartSections["liftoff"], "The user confirms it on the views page")
 	assert.Contains(t, quickstartSections["liftoff"], "`check_project`")
 	assert.Contains(t, quickstartSections["header"], "section 2 names them", "the header points at liftoff, part 2")
 	assert.Contains(t, quickstartSections["golden-rules"], "`generate_code`")
-	// A builder in a system with services/ implements one service and never
-	// regenerates the design; only a single-service builder's generate_code
-	// rewrites design/ and gen/.
-	assert.Contains(t, quickstartSections["liftoff"], "the builder implements only the hand-written files under the `services/<service_key>/` its assignment names")
-	assert.Contains(t, quickstartSections["liftoff"], "its `candidate_commit` must be the assignment's `assembled_commit`")
+	// The builder owns its service slice and its external-client mocks.
+	assert.Contains(t, quickstartSections["liftoff"], "The builder implements only the hand-written files under the `services/<service_key>/` its assignment names")
+	assert.Contains(t, quickstartSections["liftoff"], "pass its `assembled_commit` as `candidate_commit` to `verify_change`")
 	for _, name := range []string{"liftoff", "golden-rules"} {
 		assert.Contains(t, quickstartSections[name], "only refreshes the generated mocks of external clients", name)
-		assert.Contains(t, quickstartSections[name], "In a single-service project, the builder calls `generate_code`", name)
+	}
+	for _, name := range []string{"liftoff", "evaluations", "golden-rules"} {
+		assert.NotContains(t, quickstartSections[name], "target: \"eval\"", name)
 	}
 }
 
-// TestGenerateProgramCompilesThePluginAsMain checks the files the
-// generation program is built from: both plugins and the layout rule with
-// their package clauses changed to main, registered in that order, and the
-// section texts as Go literals equal to this package's embedded files.
+// TestGenerateProgramCompilesThePluginAsMain checks that program generation
+// carries its quickstart plugin and text into a separate main package.
 func TestGenerateProgramCompilesThePluginAsMain(t *testing.T) {
-	program := generateProgram(true, studioGeneration{})
-	require.Len(t, program, 5)
-	quickstart := `codegen.RegisterPluginLast("highbay-quickstart", "gen", nil, highbayQuickstart)`
-	suiteCommand := `codegen.RegisterPluginLast("highbay-suite-command", "gen", nil, highbaySuiteCommand(true))`
-	assert.Contains(t, generateProgram(false, studioGeneration{})["main.go"], "highbaySuiteCommand(false)", "the program is told the module has no acceptance package")
-	assert.Contains(t, program["main.go"], quickstart)
-	assert.Contains(t, program["main.go"], suiteCommand)
-	assert.Less(t, strings.Index(program["main.go"], quickstart), strings.Index(program["main.go"], suiteCommand),
-		"the suite command's section is added after Highbay's quickstart sections are replaced")
-
+	program := generateProgram(studioGeneration{})
+	require.Len(t, program, 3)
+	assert.Contains(t, program["main.go"], `codegen.RegisterPluginLast("highbay-quickstart", "gen", nil, highbayQuickstart)`)
 	fset := token.NewFileSet()
-	for _, name := range []string{"quickstart.go", "suite_command.go", "test_layout.go"} {
-		plugin, err := parser.ParseFile(fset, name, program[name], 0)
-		require.NoError(t, err, name)
-		assert.Equal(t, "main", plugin.Name.Name, name)
-	}
-	assert.Contains(t, program["quickstart_sections.go"], "var testProgramSection = "+strconv.Quote(testProgramSection))
+	plugin, err := parser.ParseFile(fset, "quickstart.go", program["quickstart.go"], 0)
+	require.NoError(t, err)
+	assert.Equal(t, "main", plugin.Name.Name)
 
 	sections, err := parser.ParseFile(fset, "quickstart_sections.go", program["quickstart_sections.go"], 0)
 	require.NoError(t, err)

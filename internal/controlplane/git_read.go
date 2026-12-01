@@ -136,9 +136,8 @@ func mergeBaseCommit(ctx context.Context, repoRoot, a, b string) (base string, f
 
 // changedTestModuleFiles returns the hand-written paths under testModule
 // (such as "eval" or "services/shop/eval") that differ between baseCommit and
-// candidateCommit in repoRoot, in git diff-tree's lexical order. Generated
-// generation outputs and their publication record are excluded because
-// generate_code(target: "eval") derives them from the design.
+// candidateCommit in repoRoot, in git diff-tree's lexical order. The evaluator generator derives
+// its outputs and publication records from the design, so this excludes them.
 func changedTestModuleFiles(
 	ctx context.Context, repoRoot, baseCommit, candidateCommit, testModule string,
 ) ([]string, error) {
@@ -164,8 +163,8 @@ func changedTestModuleFiles(
 	return changed, nil
 }
 
-// isGeneratedTestModuleFile reports whether p is a file under testModule that
-// generate_code(target: "eval") manages while publishing the outputs.
+// isGeneratedTestModuleFile reports whether p is an evaluator generator output
+// or its publication record under testModule.
 func isGeneratedTestModuleFile(testModule, p string) bool {
 	return p == path.Join(testModule, "AGENTS_QUICKSTART.md") ||
 		p == path.Join(testModule, genpublish.PendingManifestPath) ||

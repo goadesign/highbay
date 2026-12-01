@@ -49,8 +49,7 @@ func TestListChangesCurrentInputsFollowAcceptedWrittenTests(t *testing.T) {
 	listed(false) // No build has selected accepted written tests.
 	start := func() {
 		t.Helper()
-		_, err := startBuildAgain(t, cp, user, card.ChangeID, card.RequestRevision)
-		require.NoError(t, err)
+		saveAssignedBuildFixture(t, cp, card)
 	}
 	start()
 	listed(false)

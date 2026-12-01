@@ -533,10 +533,8 @@ var _ = Service("orders", func() {
 	card := mustProposeFromRefresh(t, cp, ctx, "chg-clear",
 		"Auto-approve when item_subtotal_cents < 5000; require manager when item_subtotal_cents >= 5000.", clearAnalysis)
 	require.Equal(t, StatusNeedsConfirmation, card.Status)
-	card, err := cp.ConfirmIntent(ctx, &genhighbay.ConfirmIntentPayload{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Answers: map[string]string{}, Examples: card.Examples})
-	require.NoError(t, err)
-	require.Equal(t, StatusConfirmed, card.Status)
 
+	// Preview reads the architecture of a proposal before the user agrees.
 	preview, err := cp.PreviewArchitecture(ctx, &genhighbay.PreviewArchitecturePayload{
 		ChangeID:        card.ChangeID,
 		RequestRevision: card.RequestRevision,

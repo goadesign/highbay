@@ -401,6 +401,24 @@ func TestComputeStudioChangesDetectsCompilerDeclarationMultiTransportAndLocation
 		assert.Equal(t, "changed", got["container:sys/ledger_db"])
 	})
 
+	t.Run("ServiceGenerated transport digest edit marks service and bound C4 container changed", func(t *testing.T) {
+		beforeGen := makeEval(modelV1, httpDescV1, `{"payload":{"limit":"int"}}`, `{"fields":["id"]}`, `{"fields":["id"]}`, "fp-db-1", nil, nil)
+		beforeGen.Declarations["ServiceGenerated:alpha"] = "digest-route-v1"
+		beforeGen.Declarations["ServiceGenerated:alpha_other"] = "digest-sibling-v1"
+
+		afterGen := makeEval(modelV1, httpDescV1, `{"payload":{"limit":"int"}}`, `{"fields":["id"]}`, `{"fields":["id"]}`, "fp-db-1", nil, nil)
+		afterGen.Declarations["ServiceGenerated:alpha"] = "digest-route-v2"
+		afterGen.Declarations["ServiceGenerated:alpha_other"] = "digest-sibling-v1"
+
+		got := indexChangesForTest(computeStudioChanges(beforeGen, afterGen, nil, nil))
+		assert.Equal(t, "changed", got["service:/alpha"])
+		assert.Equal(t, "changed", got["container:sys/alpha"])
+
+		// Mixed stored pre-ServiceGenerated evaluation vs fresh evaluation must not mark unchanged services.
+		assert.Empty(t, computeStudioChanges(base, afterGen, nil, nil))
+		assert.Empty(t, computeStudioChanges(beforeGen, base, nil, nil))
+	})
+
 	t.Run("Person and SoftwareSystem Location External toggle marks both changed", func(t *testing.T) {
 		after := makeEval(modelV2, httpDescV1, `{"payload":{"limit":"int"}}`, `{"fields":["id"]}`, `{"fields":["id"]}`, "fp-db-1", nil, nil)
 		got := indexChangesForTest(computeStudioChanges(base, after, nil, nil))
@@ -506,7 +524,11 @@ func TestStudioSnapshotChangesAcrossLifecycle(t *testing.T) {
 		"proposal", nil, storyRefreshStateNone, false, nil, "{}", false,
 		skepticStatusDidNotRun, nil, nil, nil,
 	)
-	require.NoError(t, populateStudioSnapshotChanges(unEvalSnap, unEvalRec, unEvalTarget))
+	cp1.mu.RLock()
+	unEvalCompared, unEvalCommit, unEvalBase, unEvalSrc, baseSelErr := cp1.studioComparisonBaseline(unEvalRec, unEvalTarget, false)
+	cp1.mu.RUnlock()
+	require.NoError(t, baseSelErr)
+	require.NoError(t, populateStudioSnapshotChanges(unEvalSnap, unEvalTarget, unEvalCompared, unEvalCommit, unEvalBase, unEvalSrc))
 	assert.Equal(t, "none", unEvalSnap.ComparedWith)
 	assert.Empty(t, unEvalSnap.Changes)
 
@@ -523,7 +545,12 @@ func TestStudioSnapshotChangesAcrossLifecycle(t *testing.T) {
 		"proposal", day2Eval, day2Eval.Outcome, false, nil, "{}", false,
 		skepticStatusDidNotRun, nil, nil, nil,
 	)
-	require.NoError(t, populateStudioSnapshotChanges(missingCommitSnap, missingCommitRec, missingCommitTarget))
+	cp1.mu.RLock()
+	mcCompared, mcCommit, mcBase, mcSrc, mcSelErr := cp1.studioComparisonBaseline(missingCommitRec, missingCommitTarget, false)
+	cp1.mu.RUnlock()
+	require.NoError(t, mcSelErr)
+	assert.NotNil(t, mcBase, "missing commit SHA must still preserve baselineEval for Agreement")
+	require.NoError(t, populateStudioSnapshotChanges(missingCommitSnap, missingCommitTarget, mcCompared, mcCommit, mcBase, mcSrc))
 	assert.Equal(t, "none", missingCommitSnap.ComparedWith)
 	assert.Nil(t, missingCommitSnap.BaseCommit)
 	assert.Empty(t, missingCommitSnap.Changes)
