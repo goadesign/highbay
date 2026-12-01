@@ -3601,6 +3601,17 @@ The primary action is one of these:
 
 A refused action shows `That did not go through: <message>`.
 
+While a change you asked for on a step (any change but **Ask the
+Architect**) is not in the design on screen yet, **Agree & Build**, **Agree
+without review**, **Approve & Merge…**, **Merge…** and the revision banner's
+**Adopt it** first ask you to confirm under the bar: `You asked the Architect
+to change <n> step(s) (<names>), and the design does not show that change
+yet.` **Wait for the Architect** keeps the design as it is; **Agree as it
+is**, **Review the merge** or **Adopt as it is** goes ahead. The question
+goes away by itself once the design shows the change or the action is no
+longer offered. The page keeps these requests for the change on screen only:
+another change, or the revision proposed for it, starts with none.
+
 ### Views
 
 **Flows** draws the subject's causal flows. Each step shows its kind label,
@@ -3654,7 +3665,7 @@ A Decision opens as a panel on its flow or step, showing `Decision needed` or
 it, the Skeptic's (`Skeptic:`). It lists one choice per option with the
 structural changes the option declares, or `Changes nothing in the structure
 of the system.` An option the Architect marked with `DraftOption` reads `Not
-drawn yet`. An option whose changes can be drawn offers **Show on the
+in the design yet`. An option whose changes can be drawn offers **Show on the
 diagram**, which draws them dashed on **System (C4)** (`Showing “<option>” on
 the diagram: dashed is proposed.`, **Stop showing**). **Something else** takes the user's own
 words (`Say what you want instead`). **Answer** (or **Change the answer**)
@@ -3827,7 +3838,9 @@ moves focus out of the terminal. A role without a terminal offers `Start
 focus, when a managed agent starts working or newly needs the user.
 
 Below 1,080 pixels, the Studio shows one part at a time, chosen with the tabs
-**Design**, **Team (n)** and **Terminals**.
+**Design**, **Chat & team (n)** (the conversation with the Architect above
+the Team rail's content; **Team (n)** when the page has no conversation) and
+**Terminals**.
 
 ### What the page reads
 

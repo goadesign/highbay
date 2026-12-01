@@ -201,8 +201,12 @@ function expectedDoc(studio) {
   const flow = refs.find((ref) => ref.kind === "flow" && studio.flows.some((item) => item.key === ref.target));
   let method = { service_key: "", doc: "" };
   for (const contract of studio.service_contracts) {
+    // The service's own specification when it mentions the method,
+    // otherwise the first document that does.
+    const own = docs.service_docs[contract.service_key];
     for (const item of contract.methods) {
-      const mention = docs.refs.find((ref) => "@" + ref.kind + ":" + ref.target === item.doc_symbol);
+      const mentions = docs.refs.filter((ref) => "@" + ref.kind + ":" + ref.target === item.doc_symbol);
+      const mention = mentions.find((ref) => ref.file === own) || mentions[0];
       if (mention && method.doc === "") {
         method = { service_key: contract.service_key, doc: mention.file };
       }
@@ -498,6 +502,7 @@ async function stageChecks(tab, page, fixtureText) {
     drawer: {},
     live: {},
     checks: {},
+    pending: {},
     revision: {},
     evidence: {},
     review: {},
@@ -794,6 +799,13 @@ async function stageChecks(tab, page, fixtureText) {
   facts.checks.expected_listed = unsettled.studio.diagnostics.length + unsettled.studio.skeptic_findings.length;
   facts.checks.expected_awaiting = waiting.length;
   facts.checks.handed = await dismissIn(".studio-checks");
+  // Opening the reason moves the keyboard to it; Escape gives it back.
+  await fresh(unsettled);
+  await click(".studio-review-notes .studio-check-dismiss");
+  facts.checks.reason_has_keyboard = await evaluate(tab, "document.activeElement === document.querySelector('.studio-review-notes .studio-check-reason')");
+  await evaluate(tab, "document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
+  await settle();
+  facts.checks.escape_keyboard_back = await evaluate(tab, "document.activeElement === document.querySelector('.studio-review-notes .studio-check-dismiss')");
   await collect();
 
   // The Verification Evidence sheet, with the approval on record and
@@ -883,6 +895,93 @@ async function stageChecks(tab, page, fixtureText) {
   await fresh(failing);
   facts.revision.on_errors = await evaluate(tab, offered);
   facts.revision.handed = [...inForce, ...beforeFailing];
+  await collect();
+
+  // Changes asked on steps the design does not show yet. A question asked
+  // about a step makes it await nothing. A reworded step keeps agreeing
+  // behind a confirmation whichever flow is shown, until the design shows
+  // the change; the confirmation goes away by itself then, and Adopt asks
+  // the same on a proposed revision.
+  const stepChange = async (kind, words) => {
+    await click("li.studio-step .studio-step-change");
+    await click('.studio-step-actions [data-change="' + kind + '"]');
+    await evaluate(
+      tab,
+      "(() => { const field = document.querySelector('.studio-step-actions-words'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, " +
+        JSON.stringify(words) +
+        "); field.dispatchEvent(new Event('input', { bubbles: true })); })()"
+    );
+    await settle();
+    await click(".studio-step-actions-send");
+  };
+  const pickFlow = async (key) => {
+    await evaluate(
+      tab,
+      "(() => { const picker = document.querySelector('.studio-flow-picker select'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(picker, " +
+        JSON.stringify(key) +
+        "); picker.dispatchEvent(new Event('change', { bubbles: true })); })()"
+    );
+    await settle();
+  };
+  const mountAgain = async (subject) => {
+    await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(JSON.stringify(subject)) + ")");
+    await settle();
+  };
+  // clickIf presses what selector names when it is on screen, so that a
+  // confirmation that never showed fails its check rather than the run.
+  const clickIf = async (selector) => {
+    if (await evaluate(tab, "document.querySelector(" + JSON.stringify(selector) + ") !== null")) {
+      await click(selector);
+    }
+  };
+  const pendingFacts = "(() => ({ badges: document.querySelectorAll('.studio-step-pending').length," +
+    " confirm: (document.querySelector('.studio-pending-confirm') || { textContent: '' }).textContent," +
+    " agreed: window.studioProto.actions.filter((action) => action.startsWith('primary:')).length }))()";
+  const twoFlows = fixture("6_ready_to_agree");
+  const firstFlow = twoFlows.studio.flows[0].key;
+  const second = structuredClone(twoFlows.studio.flows[0]);
+  second.key = "second_flow";
+  second.title = "Second flow";
+  second.decisions = [];
+  twoFlows.studio.flows.push(second);
+  facts.pending = {};
+  await fresh(twoFlows);
+  await stepChange("ask", "Why does this step page the on-call?");
+  await click(".studio-primary");
+  facts.pending.after_question = await evaluate(tab, pendingFacts);
+  await fresh(twoFlows);
+  await stepChange("reword", "Page the incident commander");
+  await pickFlow("second_flow");
+  await click(".studio-primary");
+  facts.pending.other_flow = await evaluate(tab, pendingFacts);
+  await clickIf(".studio-pending-wait");
+  facts.pending.wait_keyboard_back = await evaluate(tab, "document.activeElement === document.querySelector('.studio-primary')");
+  await pickFlow(firstFlow);
+  facts.pending.back_on_flow = await evaluate(tab, pendingFacts);
+  await click(".studio-primary");
+  await mountAgain(twoFlows);
+  facts.pending.same_design = await evaluate(tab, pendingFacts);
+  const revised = structuredClone(twoFlows);
+  revised.studio.flows[0].steps[0].summary = "Page the incident commander";
+  await mountAgain(revised);
+  facts.pending.revised = await evaluate(tab, pendingFacts);
+  await click(".studio-primary");
+  facts.pending.agreed_after_revision = await evaluate(tab, pendingFacts);
+  // Adopt on a proposed revision whose step change is pending.
+  const proposing = withProposal();
+  proposing.studio.request_revision = proposed;
+  proposing.studio.subject_kind = "proposal";
+  proposing.studio.agreement = { state: "ready", blockers: [] };
+  await fresh(proposing);
+  await stepChange("reword", "Page the incident commander");
+  await click(".studio-revision-adopt");
+  facts.pending.adopt = await evaluate(
+    tab,
+    "(() => ({ confirm: (document.querySelector('.studio-revision-banner .studio-pending-confirm') || { textContent: '' }).textContent," +
+      " adopted: window.studioProto.actions.filter((action) => action.startsWith('adopt:')).length }))()"
+  );
+  await clickIf(".studio-revision-banner .studio-pending-go");
+  facts.pending.adopted_after = await evaluate(tab, "window.studioProto.actions.filter((action) => action.startsWith('adopt:')).length");
   await collect();
 
   // On a small window, Workstreams opened from the Team surface is shown.

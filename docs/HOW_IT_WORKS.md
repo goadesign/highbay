@@ -184,7 +184,8 @@ The primary button always names the one action that moves the work forward:
 | **Merge…** | When your approval is recorded but its merge did not go through. | Opens **Verification evidence**, where you retry the merge. |
 
 Below 1080 pixels of window width, the Studio shows one surface at a time,
-with tabs **Design**, **Team (N)** and **Terminals**. On a wide screen, Split
+with tabs **Design**, **Chat & team (N)** (the conversation with the
+Architect above the team) and **Terminals**. On a wide screen, Split
 puts the two views side by side once the stage is at least 1200 pixels wide,
 and stacks them otherwise; turning Split on collapses the Team rail when that
 makes room for both. Choosing any view tab ends Split.

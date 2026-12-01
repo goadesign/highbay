@@ -145,7 +145,7 @@ type (
 	}
 
 	// responsiveWidthFacts records horizontal overflow and whether the Studio's
-	// surface tabs (Design, Team, Terminals) show at one width.
+	// surface tabs (Design, Chat & team, Terminals) show at one width.
 	responsiveWidthFacts struct {
 		Width               int  `json:"width"`
 		DocumentScrollWidth int  `json:"document_scroll_width"`

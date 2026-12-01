@@ -114,7 +114,34 @@ type studioFrameStage struct {
 		// handed the page.
 		InFlow       int      `json:"in_flow"`
 		HandedInFlow []string `json:"handed_in_flow"`
+		// ReasonHasKeyboard is whether opening the reason moved the
+		// keyboard to it, and EscapeKeyboardBack whether Escape gave it
+		// back to the button that opened it.
+		ReasonHasKeyboard  bool `json:"reason_has_keyboard"`
+		EscapeKeyboardBack bool `json:"escape_keyboard_back"`
 	} `json:"checks"`
+	// Pending reports what the Studio showed after changes asked on steps:
+	// after a question (AfterQuestion), after a reworded step and pressing
+	// the bar's button on another flow (OtherFlow), back on the step's flow
+	// (BackOnFlow), with the same design mounted again (SameDesign), with
+	// the design that shows the change (Revised) and pressing the button
+	// then (AgreedAfterRevision); whether Wait gave the keyboard back to the
+	// bar's button; and Adopt on a proposed revision with a pending change,
+	// before (Adopt) and after confirming (AdoptedAfter).
+	Pending struct {
+		AfterQuestion       studioFramePending `json:"after_question"`
+		OtherFlow           studioFramePending `json:"other_flow"`
+		WaitKeyboardBack    bool               `json:"wait_keyboard_back"`
+		BackOnFlow          studioFramePending `json:"back_on_flow"`
+		SameDesign          studioFramePending `json:"same_design"`
+		Revised             studioFramePending `json:"revised"`
+		AgreedAfterRevision studioFramePending `json:"agreed_after_revision"`
+		Adopt               struct {
+			Confirm string `json:"confirm"`
+			Adopted int    `json:"adopted"`
+		} `json:"adopt"`
+		AdoptedAfter int `json:"adopted_after"`
+	} `json:"pending"`
 	Live struct {
 		Banner       string   `json:"banner"`
 		Services     int      `json:"services"`
@@ -241,6 +268,26 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	// dismissal without opening the drawer.
 	assert.Equal(t, stage.Checks.ExpectedAwaiting, stage.Checks.InFlow, "review notes above the flows that can be dismissed")
 	assert.Equal(t, stage.Checks.ExpectedHanded, stage.Checks.HandedInFlow, "dismissals handed from the flows")
+	assert.True(t, stage.Checks.ReasonHasKeyboard, "opening the reason to dismiss a note does not move the keyboard to it")
+	assert.True(t, stage.Checks.EscapeKeyboardBack, "Escape does not give the keyboard back to Dismiss with reason")
+	// A question about a step awaits nothing; a changed step holds agreeing
+	// behind a confirmation on every flow until the design shows it, and so
+	// does Adopt on a proposed revision.
+	pending := stage.Pending
+	assert.Zero(t, pending.AfterQuestion.Badges, "a question about a step marks it as awaiting the Architect")
+	assert.Empty(t, pending.AfterQuestion.Confirm, "a question about a step asks to confirm agreeing")
+	assert.Equal(t, 1, pending.AfterQuestion.Agreed, "agreeing after a question did not go ahead")
+	assert.Contains(t, pending.OtherFlow.Confirm, "You asked the Architect to change 1 step", "on another flow")
+	assert.Zero(t, pending.OtherFlow.Agreed, "agreeing went ahead before the user confirmed")
+	assert.True(t, pending.WaitKeyboardBack, "Wait for the Architect does not give the keyboard back to the bar's button")
+	assert.Equal(t, 1, pending.BackOnFlow.Badges, "the step no longer awaits the Architect after switching flows")
+	assert.Contains(t, pending.SameDesign.Confirm, "You asked the Architect to change 1 step", "the same design mounted again")
+	assert.Zero(t, pending.Revised.Badges, "the step awaits the Architect once the design shows the change")
+	assert.Empty(t, pending.Revised.Confirm, "the confirmation stays once the design shows the change")
+	assert.Equal(t, 1, pending.AgreedAfterRevision.Agreed, "agreeing once the design shows the change did not go ahead")
+	assert.Contains(t, pending.Adopt.Confirm, "Adopting now agrees to the revision as it is", "Adopt with a pending change")
+	assert.Zero(t, pending.Adopt.Adopted, "Adopt went ahead before the user confirmed")
+	assert.Equal(t, 1, pending.AdoptedAfter, "Adopt did not go ahead once confirmed")
 	// The Try Live drawer asks the Builder to start a target when none
 	// runs; with one running it lists its services and hands the page a
 	// stop, a prompt draft for one service and another model.
@@ -262,6 +309,16 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	// tests, never an older check's.
 	assert.Equal(t, []string{"rollback_confirmed asserts nothing"}, stage.Build.Findings)
 	assert.Empty(t, stage.Build.OlderFindings, "the banner lists the findings of an older check")
+}
+
+// studioFramePending is what the Studio showed about changes asked on
+// steps: how many steps said they await the Architect, the words of the
+// confirmation under the bar ("" when none), and how many times agreeing
+// was handed to the page so far.
+type studioFramePending struct {
+	Badges  int    `json:"badges"`
+	Confirm string `json:"confirm"`
+	Agreed  int    `json:"agreed"`
 }
 
 // studioFrameNoteState is what the Checks drawer shows of a fixture's

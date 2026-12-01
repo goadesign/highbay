@@ -112,9 +112,11 @@ export interface AskedStep {
 export type AskedSteps = ReadonlyMap<string, AskedStep>;
 
 // flowVersion returns the version of a flow of the design: it changes
-// whenever the flow does, or the revision on screen does.
+// whenever the flow does, the areas its steps sit in do (giving an area its
+// own service changes the areas, not the flow), or the revision on screen
+// does.
 export function flowVersion(studio: StudioSnapshotResult, flow: StudioFlowItem): string {
-  return (studio.request_revision ?? "") + "\n" + JSON.stringify(flow);
+  return (studio.request_revision ?? "") + "\n" + JSON.stringify(flow) + "\n" + JSON.stringify(studio.areas);
 }
 
 // pendingSteps returns the names of the steps whose change the Architect has
@@ -308,21 +310,28 @@ function Flow({
   };
 
   // send hands a change to the page, closes the panel and gives the keyboard
-  // back to the step. The step awaits the Architect from then on, unless the
-  // page says the change could not be sent.
+  // back to the step. A change to the design makes the step await the
+  // Architect from then on, unless the page says it could not be sent; a
+  // question does not, since the Architect may answer it in the conversation
+  // without changing the design.
   const send = async (step: StudioFlowStepItem, gesture: StudioGesture) => {
     if (onGesture === undefined) {
       return;
     }
     const key = flow.key + "/" + step.key;
-    onAsked(key, { flowKey: flow.key, name: stepName(step), version });
+    const changes = gesture.gesture !== "ask_architect";
+    if (changes) {
+      onAsked(key, { flowKey: flow.key, name: stepName(step), version });
+    }
     setRefused(undefined);
     setChanging(undefined);
     items.current.get(step.key)?.focus();
     try {
       await onGesture(gesture);
     } catch (problem) {
-      onAsked(key, null);
+      if (changes) {
+        onAsked(key, null);
+      }
       setRefused({ step: stepName(step), why: problem instanceof Error ? problem.message : String(problem) });
     }
   };

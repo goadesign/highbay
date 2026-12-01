@@ -6,7 +6,7 @@
 // (dismiss_skeptic_finding). The Flows view offers the same dismissal on the
 // note it shows above the flows.
 
-import React, { useId, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { useUnsentDraft } from "./unsent";
 import type { SkepticFindingItem, StudioDesignDiagnosticItem } from "../types";
 import { Button } from "../components/shadcn";
@@ -135,7 +135,9 @@ function ReviewNote({
 // and the reason. Where onDismiss is missing, nothing is offered. An open
 // dismissal keeps its reason, counted as unsent words, even while the page
 // takes none (while what the Studio shows may be stale). A rejected
-// dismissal says why and keeps the reason.
+// dismissal says why and keeps the reason. Opening the reason moves the
+// keyboard to it; Escape or "Keep it" closes it and gives the keyboard back
+// to "Dismiss with reason".
 export function ReviewNoteDismissal({
   finding,
   onDismiss,
@@ -149,6 +151,24 @@ export function ReviewNoteDismissal({
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string | undefined>(undefined);
   useUnsentDraft("Reason to dismiss a review note", dismissing ? reason : "");
+  const field = useRef<HTMLTextAreaElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  // returning is true once the user closed the reason, until the keyboard
+  // is back on the button that opened it.
+  const returning = useRef(false);
+  useEffect(() => {
+    if (dismissing) {
+      field.current?.focus();
+    } else if (returning.current) {
+      returning.current = false;
+      opener.current?.focus();
+    }
+  }, [dismissing]);
+  // keep closes the reason without dismissing the note.
+  const keep = () => {
+    returning.current = true;
+    setDismissing(false);
+  };
 
   // dismiss hands the page the note and the reason.
   const dismiss = async () => {
@@ -175,13 +195,19 @@ export function ReviewNoteDismissal({
         </span>
       )}
       {!dismissing && onDismiss !== undefined && (
-        <Button variant="ghost" className="studio-check-dismiss" onClick={() => setDismissing(true)}>
+        <Button ref={opener} variant="ghost" className="studio-check-dismiss" onClick={() => setDismissing(true)}>
           Dismiss with reason
         </Button>
       )}
       {dismissing && (
         <form
           className="studio-check-form"
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.stopPropagation();
+              keep();
+            }
+          }}
           onSubmit={(event) => {
             event.preventDefault();
             if (reason.trim() !== "") {
@@ -191,6 +217,7 @@ export function ReviewNoteDismissal({
         >
           <label htmlFor={reasonId}>Why does this note not need a decision?</label>
           <textarea
+            ref={field}
             id={reasonId}
             className="highbay-input studio-check-reason"
             rows={2}
@@ -206,7 +233,7 @@ export function ReviewNoteDismissal({
             >
               {sending ? "Dismissing…" : "Dismiss the note"}
             </Button>
-            <Button variant="ghost" onClick={() => setDismissing(false)}>
+            <Button variant="ghost" className="studio-check-keep" onClick={keep}>
               Keep it
             </Button>
           </span>

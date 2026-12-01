@@ -4,12 +4,13 @@
 // far the build of the change is, that the newest draft does not evaluate
 // and the views show the previous design, and what the evaluation reported.
 
-import React, { useId, useState } from "react";
+import React, { useId, useRef, useState } from "react";
 import type { StudioDesignDiagnosticItem } from "../types";
 import { Alert, Button } from "../components/shadcn";
 import { type BuildHandlers, BuildSetupNotice, BuildStartNotice, RestartBuild } from "./build-notices";
 import { type ServiceBuild, serviceBuilds, sliceBadge, testerFindings, testerWords } from "./build-overlays";
 import { runsOf } from "./evidence-model";
+import { PendingConfirm } from "./pending-confirm";
 import { type Status, type StudioSubject, agreedBuild } from "./studio-model";
 import { plural } from "./words";
 
@@ -23,6 +24,7 @@ export function StageNotices({
   current,
   onTryLive,
   onShowEvidence,
+  pending = [],
   revision,
   build,
 }: {
@@ -33,6 +35,10 @@ export function StageNotices({
   // Verification Evidence sheet the same way.
   onTryLive?: (button: HTMLElement) => void;
   onShowEvidence?: (button: HTMLElement) => void;
+  // pending names the steps the user asked the Architect to change whose
+  // change the design on screen does not show yet: adopting the revision on
+  // screen first asks the user to confirm.
+  pending?: readonly string[];
   // revision holds the handlers of the Proposed Revision banner.
   revision: RevisionHandlers;
   // build holds the handlers of the build notices.
@@ -44,7 +50,7 @@ export function StageNotices({
     // not evaluate, the user can still go back to the build or decline it.
     return (
       <div className="studio-notices">
-        <RevisionBanner subject={subject} handlers={revision} />
+        <RevisionBanner subject={subject} handlers={revision} pending={pending} />
         <Alert variant="destructive" className="studio-notice" role="alert">
           <p className="studio-notice-text">
             <strong>You are looking at the previous design.</strong> The newest draft has{" "}
@@ -69,7 +75,7 @@ export function StageNotices({
   }
   return (
     <div className="studio-notices">
-      <RevisionBanner subject={subject} handlers={revision} />
+      <RevisionBanner subject={subject} handlers={revision} pending={pending} />
       <BuildStartNotice subject={subject} current={current} handlers={build} />
       <BuildBanner subject={subject} onTryLive={onTryLive} onShowEvidence={onShowEvidence} handlers={build} />
       {merged && (
@@ -102,8 +108,20 @@ export interface RevisionHandlers {
 // review the proposal or decline it; looking at the proposal, to adopt it
 // once the bar says it can be agreed, to decline it, or to go back to the
 // build. It shows nothing when nothing is proposed.
-function RevisionBanner({ subject, handlers }: { subject: StudioSubject; handlers: RevisionHandlers }) {
+function RevisionBanner({
+  subject,
+  handlers,
+  pending,
+}: {
+  subject: StudioSubject;
+  handlers: RevisionHandlers;
+  pending: readonly string[];
+}) {
   const [sending, setSending] = useState<string | undefined>(undefined);
+  // confirming is true while the user is asked to confirm adopting the
+  // revision before the Architect made the changes asked for on its steps.
+  const [confirming, setConfirming] = useState(false);
+  const adoptButton = useRef<HTMLButtonElement>(null);
   const [failure, setFailure] = useState<string | undefined>(undefined);
   const waitId = useId();
   const change = subject.change;
@@ -153,6 +171,24 @@ function RevisionBanner({ subject, handlers }: { subject: StudioSubject; handler
           Before adopting it: {waitingFor}
         </p>
       )}
+      {confirming && reviewing && agreeable && sending === undefined && pending.length > 0 && (
+        <PendingConfirm
+          pending={pending}
+          consequence="Adopting now agrees to the revision as it is; the change comes in a later revision."
+          goAhead="Adopt as it is"
+          onGoAhead={() => {
+            setConfirming(false);
+            const adopt = handlers.onAdopt;
+            if (adopt !== undefined) {
+              void send("Adopting the revision", adopt);
+            }
+          }}
+          onWait={() => {
+            setConfirming(false);
+            adoptButton.current?.focus();
+          }}
+        />
+      )}
       {sending !== undefined && <p className="studio-change-detail">{sending}…</p>}
       {failure !== undefined && (
         <p className="studio-change-error" role="alert">
@@ -167,13 +203,18 @@ function RevisionBanner({ subject, handlers }: { subject: StudioSubject; handler
         )}
         {reviewing && handlers.onAdopt !== undefined && (
           <Button
+            ref={adoptButton}
             className="studio-revision-adopt"
             aria-disabled={!agreeable || sending !== undefined}
             aria-describedby={agreeable ? undefined : waitId}
             onClick={() => {
               const adopt = handlers.onAdopt;
               if (agreeable && sending === undefined && adopt !== undefined) {
-                void send("Adopting the revision", adopt);
+                if (pending.length > 0) {
+                  setConfirming(true);
+                } else {
+                  void send("Adopting the revision", adopt);
+                }
               }
             }}
           >
