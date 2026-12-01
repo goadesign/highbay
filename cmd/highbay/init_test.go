@@ -32,7 +32,7 @@ func TestInitNextStepsGiveAWorkingFirstRunPath(t *testing.T) {
 			staged: "git add .gitignore README.md go.mod go.sum design diagram docs gen services eval"},
 		{name: "worked example", example: true, created: initCreatedExample,
 			first:  "Created the bakery service as Highbay's worked example:",
-			staged: "git add .gitignore README.md AGENTS_QUICKSTART.md go.mod go.sum design gen internal cmd eval"},
+			staged: "git add .gitignore README.md AGENTS_QUICKSTART.md go.mod go.sum design diagram docs gen services eval"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			staged := strings.Join(scaffold.FirstCommitPaths(tc.example), " ")

@@ -51,7 +51,7 @@ func TestInitBuildsForNamesThatCollideWithTemplatesOrGo(t *testing.T) {
 // tests two modules; no cheaper layer runs Goa's generator on the templates.
 func TestInitCreatesAProjectWhoseSuitePasses(t *testing.T) {
 	prices := []designeval.StoryScenario{
-		{Story: "Prices", Key: "prices-cookie", Scenario: "prices_cookie", Hook: "PricesCookie"},
+		{Story: "Prices", Key: "prices-cookie", Scenario: "prices_cookie", Hook: "PricesCookie", ExampleIDs: []string{"cookie_price"}},
 	}
 	// errors is generated as package errors_, so the example's second case
 	// also proves its imports follow the package goa gen produced. The blank
@@ -66,19 +66,15 @@ func TestInitCreatesAProjectWhoseSuitePasses(t *testing.T) {
 	}{
 		{name: "blank", service: "errors", scenarios: []string{"starts_and_listens"}, stories: []string{"errors"}},
 		{name: "example", example: true, service: "shop", stories: []string{"Prices"}, required: prices,
-			scenarios: []string{"prices_tea", "prompt_override_reaches_model", "unknown_item", "prices_cookie"}},
+			scenarios: []string{"prices_tea", "unknown_item", "prices_cookie"}},
 		{name: "example renamed package", example: true, service: "errors", stories: []string{"Prices"}, required: prices,
-			scenarios: []string{"prices_tea", "prompt_override_reaches_model", "unknown_item", "prices_cookie"}},
+			scenarios: []string{"prices_tea", "unknown_item", "prices_cookie"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			service, scenarios := tc.service, tc.scenarios
 			dir := filepath.Join(t.TempDir(), service)
-			version, command := testmodule.StudioHighbayVersion, "./services/"+service+"/cmd/"+service
-			if tc.example {
-				version, command = published, "./cmd/"+service
-			}
 			name, err := Init(t.Context(), Options{
-				Dir: dir, WorkDir: t.TempDir(), Module: "example.com/" + service, HighbayVersion: version, Example: tc.example,
+				Dir: dir, WorkDir: t.TempDir(), Module: "example.com/" + service, HighbayVersion: published, Example: tc.example,
 			}, RunCommand, starterGenerator(t))
 			require.NoError(t, err)
 			// With the real generator, the project holds exactly what its
@@ -99,7 +95,7 @@ func TestInitCreatesAProjectWhoseSuitePasses(t *testing.T) {
 			test.Env = append(test.Environ(), "GOWORK=off")
 			testOut, err := test.CombinedOutput()
 			require.NoError(t, err, "the generated evaluator's own tests pass:\n%s", testOut)
-			build(dir, name, command)
+			build(dir, name, "./services/"+name+"/cmd/"+name)
 
 			runSuite := func(want []string) {
 				build(filepath.Join(dir, "eval"), name+"-evals", "./gen/cmd/"+name+"-evals")
@@ -138,26 +134,18 @@ func TestInitCreatesAProjectWhoseSuitePasses(t *testing.T) {
 			ev, err := designeval.NewEvaluatorWithCache(t.TempDir(), testmodule.CompilerCache(t))
 			require.NoError(t, err)
 			t.Cleanup(func() { assert.NoError(t, ev.Close()) })
-			suite := testwriter.Suite{Module: SuiteDir, Command: designeval.SuiteCommandPackage(name)}
-			var story []designeval.StorySummary
-			if tc.example {
-				design, err := designeval.ReadModuleSnapshot(dir)
-				require.NoError(t, err)
-				evaluated, err := ev.Evaluate(t.Context(), design)
-				require.NoError(t, err, "the starter's design and Story evaluate")
-				story = evaluated.Stories
-			} else {
-				root, err := os.OpenRoot(dir)
-				require.NoError(t, err)
-				authored, manifests, err := designeval.ReadSystemDesignFromRoot(root)
-				assert.NoError(t, root.Close())
-				require.NoError(t, err)
-				evaluated, err := ev.EvaluateSystem(t.Context(), authored, manifests)
-				require.NoError(t, err, "the starter's four design layers evaluate")
-				require.Empty(t, evaluated.Diagnostics)
-				assert.Empty(t, evaluated.Flows)
-				story = evaluated.Stories
-				suite.StudioBuild, suite.DesignDeps = true, evaluated.DesignDeps
+			root, err := os.OpenRoot(dir)
+			require.NoError(t, err)
+			authored, manifests, err := designeval.ReadSystemDesignFromRoot(root)
+			assert.NoError(t, root.Close())
+			require.NoError(t, err)
+			evaluated, err := ev.EvaluateSystem(t.Context(), authored, manifests)
+			require.NoError(t, err, "the starter's design layers evaluate")
+			require.Empty(t, evaluated.Diagnostics)
+			story := evaluated.Stories
+			suite := testwriter.Suite{
+				Module: SuiteDir, Command: designeval.SuiteCommandPackage(name),
+				StudioBuild: true, DesignDeps: evaluated.DesignDeps,
 			}
 			var stories []string
 			for _, s := range story {

@@ -128,7 +128,9 @@ func TestCheckProjectRepairsDependenciesOnOneServer(t *testing.T) {
 	}
 	gatewayAddr := startModelGateway(t, &scriptedModelProvider{})
 	workspace := t.TempDir()
-	opts, err := serveOptions(os.Environ(), workspace)
+	project := filepath.Join(workspace, "shop")
+	initPreStudioStarter(t, project, false)
+	opts, err := serveOptions(os.Environ(), project)
 	require.NoError(t, err)
 	// A test executable has no released module version in its build info.
 	opts.HighbayVersion = starterHighbayVersion
@@ -159,12 +161,6 @@ func TestCheckProjectRepairsDependenciesOnOneServer(t *testing.T) {
 		SetBuildPausedEndpoint: userTransport.SetBuildPaused(),
 	}
 
-	shopModule := "example.com/shop"
-	args, err := genhighbay.EncodeInitProjectPayload(&genhighbay.InitProjectPayload{ModulePath: &shopModule})
-	require.NoError(t, err)
-	initialized, err := genhighbay.DecodeInitProjectResult(journeyCall(t, client, "init_project", args, journeyCallTimeout))
-	require.NoError(t, err)
-	project := initialized.Dir
 	assignment := journeyBuild(t, client, user)
 	dir := assignment.WorkingFolder
 	require.NotEqual(t, project, dir, "the builder acts in its assignment, not the user's project")

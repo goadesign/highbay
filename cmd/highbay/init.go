@@ -50,7 +50,7 @@ const (
 	// initCreatedBlank says what `highbay init` created by default.
 	initCreatedBlank = "Created the %s service as a blank project: no methods yet, an empty Story (design/stories/) and an evaluator suite (eval/) with one test that the program starts."
 	// initCreatedExample says what `highbay init -example` created.
-	initCreatedExample = "Created the %s service as Highbay's worked example: a price-answering service with a helper agent, its Story (design/story.go) and its evaluator suite (eval/)."
+	initCreatedExample = "Created the %s service as Highbay's worked example: a price-answering service with a helper agent, its Story (design/stories/prices.go) and its evaluator suite (eval/)."
 )
 
 // init creates a starter project with scaffold.Init and prints the commands

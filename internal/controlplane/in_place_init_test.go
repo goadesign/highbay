@@ -374,7 +374,7 @@ func TestInitProjectCreatesABlankProjectUnlessAskedForTheWorkedExample(t *testin
 				ModulePath: &shopModule, WorkedExample: tc.example,
 			})
 			require.NoError(t, err)
-			design, err := os.ReadFile(filepath.Join(result.Dir, "design", "design.go"))
+			design, err := os.ReadFile(filepath.Join(result.Dir, "services", "shop", "design", "design.go"))
 			require.NoError(t, err)
 			assert.Equal(t, tc.example, strings.Contains(string(design), `Method("ask"`), "the example's ask method")
 			assert.Equal(t, !tc.example, !strings.Contains(string(design), "Method("), "the blank service declares no method")

@@ -35,7 +35,7 @@ import (
 
 // starterHighbayVersion is a published Highbay version the starter's evaluator
 // module requires, as the scaffold tests use.
-const starterHighbayVersion = testmodule.PublishedHighbayVersion
+const starterHighbayVersion = testmodule.StudioHighbayVersion
 
 // starterInitWait bounds the init_project call that creates the starter. The
 // server sets no limit of its own on that call: it generates, builds, tests
@@ -241,14 +241,11 @@ func TestGenOnAFreshStarterChangesNothingAndKeepsModulesApart(t *testing.T) {
 	assertVerifyRefusedWithoutBuild(t, client, opts.RunsDir, "operator@example.com", "unbuilt", candidateCommit)
 	t.Logf("initial refresh and refused verification: %s", time.Since(phaseStart))
 
-	// The operator stores verification and promotion after initialization; a
-	// server restart adopts them.
-	writeStarterVerification(t, workspace, dir, initialized.ModulePath, initialized.Commit)
-	promotion := writeStarterPromotion(t, workspace, initialized.ServiceName)
+	// Restart the same server to prove its adopted workspace survives.
 	state, err := fixtureProjectState(workspace)
 	require.NoError(t, err)
 	// init_project's real published child and its descendants find this same project record.
-	for _, folder := range []string{dir, filepath.Join(dir, "internal")} { // the worked example has internal/
+	for _, folder := range []string{dir, filepath.Join(dir, "services", "shop", "internal")} {
 		found, err := project.Discover(filepath.Dir(state.Dir), folder)
 		require.NoError(t, err)
 		assert.Equal(t, state.Record.ID, found.Record.ID)
@@ -272,10 +269,6 @@ func TestGenOnAFreshStarterChangesNothingAndKeepsModulesApart(t *testing.T) {
 	require.NoError(t, err)
 	transport = genmcpclient.NewClient(serverURL.Scheme, serverURL.Host, &bearerDoer{client: srv.Client(), token: "test-token"}, goahttp.RequestEncoder, goahttp.ResponseDecoder, false)
 	client = &genmcphighbay.Client{ToolsCallEndpoint: transport.ToolsCall()}
-	userTransport := genhttpclient.NewClient(serverURL.Scheme, serverURL.Host,
-		&bearerDoer{client: srv.Client(), token: "test-token"},
-		goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
-	user := &genhighbay.Client{StartBuildEndpoint: userTransport.StartBuild(), SetBuildPausedEndpoint: userTransport.SetBuildPaused()}
 	// The control-plane owner reloads the actual initialized child from workspace.json.
 	result, err = client.ToolsCall(stepContext(t, journeyQuickWait), call)
 	require.NoError(t, err)
@@ -286,9 +279,6 @@ func TestGenOnAFreshStarterChangesNothingAndKeepsModulesApart(t *testing.T) {
 	require.NotEmpty(t, complete.Content)
 	require.NotNil(t, complete.Content[0].Text)
 	assert.Contains(t, *complete.Content[0].Text, "already initialized at "+dir)
-	phaseStart = time.Now()
-	assertTrustedSuiteJourney(t, client, user, dir, opts.CardsDir, opts.RunsDir, initialized.Commit, "initialized", promotion)
-	t.Logf("trusted suite journey: %s", time.Since(phaseStart))
 
 	edits := []struct {
 		// module is the module directory highbay gen runs in.
@@ -302,7 +292,7 @@ func TestGenOnAFreshStarterChangesNothingAndKeepsModulesApart(t *testing.T) {
 		other string
 	}{
 		{module: dir, design: "design/design.go", old: "Answers price questions", new: "Answers every price question", other: "eval"},
-		{module: evalDir, design: "eval/design/design.go", old: "Proves through the public API", new: "Shows through the public API", other: "gen"},
+		{module: evalDir, design: "eval/design/design.go", old: "Checks that the helper answers price questions", new: "Proves that the helper answers price questions", other: "gen"},
 	}
 	for _, e := range edits {
 		before := files(t, dir, e.other)
@@ -318,6 +308,48 @@ func TestGenOnAFreshStarterChangesNothingAndKeepsModulesApart(t *testing.T) {
 		assert.NotContains(t, out.String(), "changed: 0\n", "the edit changes generated files in %s", e.module)
 		assert.Equal(t, before, files(t, dir, e.other), "regenerating %s leaves %s unchanged", e.module, e.other)
 	}
+
+	t.Run("existing_project_keeps_the_operator_evaluator", func(t *testing.T) {
+		testPreStudioOperatorEvaluator(t, gatewayAddr)
+	})
+}
+
+// testPreStudioOperatorEvaluator keeps the stored evaluator and promotion
+// journey on the already shipped layout. Its builder deliberately edits the
+// evaluator folder, which a Studio service slice has no permission to write.
+func testPreStudioOperatorEvaluator(t *testing.T, gatewayAddr string) {
+	t.Helper()
+	isolateLocalWork(t)
+	dir := filepath.Join(t.TempDir(), "shop")
+	commit := initPreStudioStarter(t, dir, true)
+	writeStarterVerification(t, dir, dir, "example.com/shop", commit)
+	promotion := writeStarterPromotion(t, dir, "shop")
+	opts, err := serveOptions(os.Environ(), dir)
+	require.NoError(t, err)
+	opts.BuildCacheDir = testmodule.CompilerCache(t)
+	opts.Team = fixtureWorkflowTeam("operator@example.com")
+	cp, err := controlplane.New(opts)
+	require.NoError(t, err)
+	t.Cleanup(func() { closeRetaining(cp, dir, opts.CardsDir, opts.RunsDir) })
+	operator := controlplane.WithPrincipal(t.Context(), controlplane.Principal{
+		ID: "operator@example.com", CallerID: "user", Kind: controlplane.CallerUser,
+	})
+	_, err = cp.ConfigureModel(operator, &genhighbay.ConfigureModelPayload{GatewayAddr: &gatewayAddr})
+	require.NoError(t, err)
+	auth := workflowAuthenticator(map[string]controlplane.Principal{
+		"test-token": {ID: "operator@example.com"},
+	})
+	srv := httptest.NewServer(controlplane.NewHTTPHandler(cp, auth))
+	t.Cleanup(srv.Close)
+	serverURL, err := url.Parse(srv.URL)
+	require.NoError(t, err)
+	doer := &bearerDoer{client: srv.Client(), token: "test-token"}
+	wire := genmcpclient.NewClient(serverURL.Scheme, serverURL.Host, doer, goahttp.RequestEncoder, goahttp.ResponseDecoder, false)
+	client := &genmcphighbay.Client{ToolsCallEndpoint: wire.ToolsCall()}
+	userTransport := genhttpclient.NewClient(serverURL.Scheme, serverURL.Host, doer,
+		goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
+	user := &genhighbay.Client{StartBuildEndpoint: userTransport.StartBuild(), SetBuildPausedEndpoint: userTransport.SetBuildPaused()}
+	assertTrustedSuiteJourney(t, client, user, dir, opts.CardsDir, opts.RunsDir, commit, "trusted-suite", promotion)
 }
 
 // normalized returns every file under gen/ and the agent guide, with header

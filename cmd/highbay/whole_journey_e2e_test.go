@@ -13,7 +13,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -280,31 +279,14 @@ func newWholeJourney(t *testing.T) *wholeJourney {
 	return &wholeJourney{t: t, workspace: workspace}
 }
 
-// commitStarter creates the worked example with highbay init -example, which
-// ships its Story and the helper agent this journey's changes extend, and
-// runs, in a POSIX shell from the workspace, exactly the commands highbay
-// init prints to make the first commit: its first block of indented lines,
-// up to the closing highbay, which starts the project's server and which the
-// next leg replaces with the in-process server. Those commands must commit
-// every file the starter has, or every user's first commit leaves one out.
+// commitStarter prepares the pre-Studio pricing repository that this
+// journey extends through the legacy working-copy and test-writer contracts.
 func (j *wholeJourney) commitStarter(t *testing.T) {
 	dir := filepath.Join(j.workspace, "shop")
-	var printed strings.Builder
-	require.NoError(t, runInit([]string{
-		"-dir", dir, "-module", "example.com/shop", "-highbay-version", starterHighbayVersion, "-example",
-	}, &printed))
-	commands := printedFirstCommit(t, printed.String())
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
-	defer cancel()
-	shell := exec.CommandContext(ctx, "/bin/sh", "-c", strings.Join(commands[:len(commands)-1], " && "))
-	shell.Dir = j.workspace
-	shell.Env = testGitEnv()
-	out, err := shell.CombinedOutput()
-	require.NoError(t, err, "the printed commands %q: %s", commands, out)
-	commit := strings.TrimSpace(runTestGit(t, dir, "rev-parse", "HEAD"))
+	commit := initPreStudioStarter(t, dir, true)
 	assert.Regexp(t, "^[0-9a-f]{40}$", commit)
 	assert.Empty(t, runTestGit(t, dir, "status", "--porcelain", "--untracked-files=all"),
-		"the printed commands commit every file the starter has")
+		"the fixture commits every file in the existing repository")
 	physical, err := filepath.EvalSymlinks(dir)
 	require.NoError(t, err)
 	j.dir, j.projectCommit = physical, commit

@@ -25,7 +25,7 @@ import (
 )
 
 // published is a Highbay version that exists on the module proxy.
-const published = testmodule.PublishedHighbayVersion
+const published = testmodule.StudioHighbayVersion
 
 func TestValidVersionAcceptsOnlyExactVersions(t *testing.T) {
 	for v, want := range map[string]bool{
@@ -322,16 +322,19 @@ func TestInitWritesTheProjectWithTheServiceName(t *testing.T) {
 	assertOnly(t, tmp)
 	assert.Equal(t, "bakery", name)
 	assert.Equal(t, []string{
-		"go mod tidy", "go mod tidy", "go vet ./...", "go test ./...",
+		"go mod tidy", "go get github.com/goadesign/highbay@" + published, "go mod tidy", "go vet ./...", "go test ./...",
 		"go mod tidy", "go get github.com/goadesign/highbay@" + published, "go mod tidy", "go vet ./...", "go test ./...",
 	}, ran, "no command generates code on the host")
 	require.Len(t, gen.inputs, 2, "one generation per module")
-	assert.Equal(t, []string{"design/design.go", "design/model.go", "design/story.go", "go.mod", "go.sum"}, slices.Sorted(maps.Keys(gen.inputs[0])))
+	assert.Equal(t, []string{
+		"design/design.go", "design/stories/prices.go", "diagram/model/model.go", "go.mod", "go.sum",
+		"services/bakery/design/design.go",
+	}, slices.Sorted(maps.Keys(gen.inputs[0])))
 	assert.Contains(t, gen.inputs[0]["go.mod"], "module example.com/bakery\n")
 	assert.Equal(t, []string{
-		"acceptance/acceptance.go", "acceptance/acceptance_test.go", "design/design.go",
-		"design/story_tests.go", "go.mod", "go.sum",
-	}, slices.Sorted(maps.Keys(gen.inputs[1])), "the test module is generated with its acceptance package and Story table")
+		"acceptance/acceptance.go", "design/design.go", "go.mod", "go.sum",
+	}, slices.Sorted(maps.Keys(gen.inputs[1])))
+	assert.Equal(t, "example.com/bakery", gen.suiteParent)
 	assert.Contains(t, gen.inputs[1]["go.mod"], "module example.com/bakery/eval\n")
 	assert.Equal(t, 1, gen.closes)
 	rootGoMod, err := os.ReadFile(filepath.Join(dir, "go.mod"))
@@ -340,12 +343,10 @@ func TestInitWritesTheProjectWithTheServiceName(t *testing.T) {
 	require.NoError(t, err)
 	layout, err := StarterLayout(rootGoMod, evalGoMod)
 	require.NoError(t, err, "the project server accepts the modules Init writes")
-	info, err := os.Stat(filepath.Join(dir, filepath.FromSlash(layout.CandidatePackage)))
-	require.NoError(t, err, "Init writes the candidate command directory the layout names")
-	assert.True(t, info.IsDir())
+	assert.Equal(t, name, layout.Service)
 	assert.NoDirExists(t, filepath.Join(dir, SuiteDir, "cmd"),
 		"the evaluator suite's only program is the generated one, "+layout.GeneratedSuiteCommand())
-	info, err = os.Stat(dir)
+	info, err := os.Stat(dir)
 	require.NoError(t, err)
 	assert.Equal(t, os.FileMode(0o755), info.Mode().Perm())
 	err = filepath.WalkDir(dir, func(p string, e os.DirEntry, err error) error {
@@ -365,22 +366,17 @@ func TestInitWritesTheProjectWithTheServiceName(t *testing.T) {
 	})
 	require.NoError(t, err)
 	for _, f := range []string{
-		"go.mod", ".gitignore", "README.md", "design/design.go", "design/model.go",
-		"internal/helper/planner.go", "internal/service/service.go", "cmd/bakery/main.go",
-		"eval/go.mod", "eval/design/design.go", "eval/scripted/scripted.go",
-		"eval/acceptance/acceptance.go",
-		"gen/bakery/service.go", quickstartGuide, "eval/gen/bakery/service.go", "eval/" + quickstartGuide,
+		"go.mod", ".gitignore", "README.md", "design/design.go", "diagram/model/model.go",
+		"services/bakery/internal/helper/planner.go", "services/bakery/service.go",
+		"eval/go.mod", "eval/design/design.go", "eval/scripted/scripted.go", "eval/acceptance/acceptance.go",
+		"gen/bakery/service.go", quickstartGuide,
 	} {
 		assert.FileExists(t, filepath.Join(dir, f))
 	}
 	mod, err := os.ReadFile(filepath.Join(dir, "eval", "go.mod"))
 	require.NoError(t, err)
 	assert.Contains(t, string(mod), "module example.com/bakery/eval")
-	assert.NotContains(t, string(mod), "replace")
-	main, err := os.ReadFile(filepath.Join(dir, "cmd", "bakery", "main.go"))
-	require.NoError(t, err)
-	assert.Contains(t, string(main), `genbakery "example.com/bakery/gen/bakery"`)
-	assert.NotContains(t, string(main), "[[")
+	assert.Contains(t, string(mod), "replace example.com/bakery => ..")
 	assertOnly(t, dir, FirstCommitPaths(true)...)
 	assertReadmeStagesTheProject(t, dir)
 	assertOnly(t, parent, "bakery")
@@ -397,41 +393,17 @@ func TestInitImportsThePackageGoaGenerated(t *testing.T) {
 	name, err := Init(t.Context(), Options{Dir: dir, WorkDir: t.TempDir(), Module: "example.com/errors", HighbayVersion: published, Example: true}, run, &fakeGenerator{pkgs: []string{"errors_"}})
 	require.NoError(t, err)
 	assert.Equal(t, "errors", name)
-	main, err := os.ReadFile(filepath.Join(dir, "cmd", "errors", "main.go"))
-	require.NoError(t, err)
-	assert.Contains(t, string(main), `generrors_ "example.com/errors/gen/errors_"`)
-	assert.Contains(t, string(main), `genhttperrors_ "example.com/errors/gen/http/errors_/server"`)
-	svc, err := os.ReadFile(filepath.Join(dir, "internal", "service", "service.go"))
+	svc, err := os.ReadFile(filepath.Join(dir, "services", "errors", "service.go"))
 	require.NoError(t, err)
 	assert.Contains(t, string(svc), `"example.com/errors/gen/errors_/agents/helper"`)
 	acc, err := os.ReadFile(filepath.Join(dir, "eval", "acceptance", "acceptance.go"))
 	require.NoError(t, err)
-	assert.Contains(t, string(acc), `"example.com/errors/eval/gen/http/errors_/client"`)
-	assert.Contains(t, string(acc), `generrors_ "example.com/errors/eval/gen/errors_"`)
-	design, err := os.ReadFile(filepath.Join(dir, "design", "design.go"))
+	assert.Contains(t, string(acc), `"example.com/errors/gen/http/errors_/client"`)
+	assert.Contains(t, string(acc), `genprice "example.com/errors/gen/errors_"`)
+	assert.Contains(t, string(svc), "package errors_")
+	design, err := os.ReadFile(filepath.Join(dir, "services", "errors", "design", "design.go"))
 	require.NoError(t, err)
 	assert.Contains(t, string(design), `Service("errors"`, "the DSL keeps the service name")
-}
-
-func TestInitRequiresExactlyOneLegacyGeneratedService(t *testing.T) {
-	for _, tc := range []struct {
-		name    string
-		pkgs    []string
-		wantErr string
-	}{
-		{name: "none", wantErr: "produced 0 service packages"},
-		{name: "two", pkgs: []string{"shop", "other"}, wantErr: "produced 2 service packages"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			parent := t.TempDir()
-			run := func(_ context.Context, moduleDir, _ string, args ...string) error {
-				return fakeGo(moduleDir, args)
-			}
-			_, err := Init(t.Context(), Options{Dir: filepath.Join(parent, "shop"), WorkDir: t.TempDir(), Module: "example.com/shop", HighbayVersion: published, Example: true}, run, &fakeGenerator{pkgs: tc.pkgs})
-			require.ErrorContains(t, err, tc.wantErr)
-			assertOnly(t, parent)
-		})
-	}
 }
 
 func TestInitLeavesNoProjectWhenGenerationFails(t *testing.T) {
@@ -446,6 +418,7 @@ func TestInitLeavesNoProjectWhenGenerationFails(t *testing.T) {
 		wantErr string
 	}{
 		{name: "generation fails", gen: &fakeGenerator{err: errors.New("design/design.go:3: boom")}, wantErr: "generate code for module .: design/design.go:3: boom"},
+		{name: "missing implementation package", gen: &fakeGenerator{}, wantErr: "read generated implementation package for shop"},
 		{name: "closing the generator fails", gen: &fakeGenerator{pkgs: []string{"shop"}, closeErr: errors.New("workspace not removed")}, wantErr: "workspace not removed"},
 		{name: "path outside the module", gen: &fakeGenerator{pkgs: []string{"shop"}, extra: map[string]string{"../escape.go": "x"}}, wantErr: `refusing to write "../escape.go"`},
 		{name: "path outside gen/", gen: &fakeGenerator{pkgs: []string{"shop"}, extra: map[string]string{"design/design.go": "x"}}, wantErr: `refusing to write "design/design.go"`},
@@ -491,54 +464,16 @@ func TestInitReadmeFirstRunSnippetsMatchTheProject(t *testing.T) {
 	readmeRaw, err := os.ReadFile(filepath.Join(dir, "README.md"))
 	require.NoError(t, err)
 	readme := string(readmeRaw)
-	evalDesign, err := os.ReadFile(filepath.Join(dir, "eval", "design", "design.go"))
-	require.NoError(t, err)
-
-	scenarios := scenarioNames(string(evalDesign))
-	require.NotEmpty(t, scenarios)
-	for _, name := range scenarios {
-		assert.Contains(t, readme, "`"+name+"`", "README names scenario %s", name)
-	}
-
-	assert.Contains(t, readme, "REPORT_DIR=\"$VERIFY_DIR/reports\"")
-	assert.Contains(t, readme, "-report-dir \"$REPORT_DIR\" -builder-view")
-	assert.Contains(t, readme, "while `-builder-view` hides holdout scenario names and checks\nin the completed report JSON and summary line (if a run fails before writing a\nreport, `stderr` prints operator setup/execution failure diagnostics).")
-	assert.Contains(t, readme, "planner.ToolFailureProvider")
-	// A project created with highbay init is committed and then started with
-	// highbay, which opens the views page; the operator's highbay verify comes
-	// after that, not as a first step.
 	first := between(t, readme, "## Next steps", "For each change:")
 	assertInOrder(t, first, "git commit -m", "\nhighbay\n```", "views page")
-	assert.NotContains(t, first, "highbay verify", "highbay verify is an operator tool listed after the change steps")
-	// Each change is proposed by the guide and confirmed by the user on the
-	// views page, then regenerated, built and tested uncommitted with
-	// check_project, committed, and verified by the builder, in that order;
-	// keeping a drafted prompt follows the same order. Only the user's
-	// browser session may call confirm_intent, so the README never tells a
-	// reader to call it.
-	steps := between(t, readme, "For each change:", "## Change checkpoints")
-	assertInOrder(t, steps, "The guide", "`propose_change`", "You confirm it on the views page", "The builder", "`generate_code`", "`check_project`", "`update_dependencies`", "`read_check_output`", "The builder commits on its own branch,", "`verify_change`", "operator tools", "highbay verify")
-	assert.NotContains(t, readme, "`confirm_intent`")
-	draft := between(t, readme, "To try prompt wording on a running", "the confirmed Change Card")
-	assertInOrder(t, draft, "builder calls `start_live_target`", "the builder writes", "`check_project`", "commits,", "`verify_change`")
-	cli := between(t, readme, "`highbay verify` checks a commit.", "## Change checkpoints")
-	assertInOrder(t, cli, "The builder", "`check_project`", "before it commits")
-
-	candDesign, err := os.ReadFile(filepath.Join(dir, "design", "design.go"))
-	require.NoError(t, err)
-	assert.Contains(t, string(candDesign), `Required("prompt_id", "template")`, "override_prompt leaves key optional so a missing X-Live-Target-Key header reaches APIKeyAuth and answers 401")
-	assert.NotContains(t, string(candDesign), `Required("key", "prompt_id", "template")`)
-
-	evalAcceptance, err := os.ReadFile(filepath.Join(dir, "eval", "acceptance", "acceptance.go"))
-	require.NoError(t, err)
-	assert.Contains(t, string(evalAcceptance), `"missing_key_rejected"`)
-
-	assert.Contains(t, readme, "The guide writes only in the draft folder returned by `update_draft` or")
-	assert.Contains(t, readme, "The card saves that evaluated design\nand Story, not later project-folder edits.")
-	assert.Contains(t, readme, "The builder reads its new assignment before working in its own project")
-	assert.Contains(t, readme, "Highbay commits the tests it accepts.")
-	assert.Contains(t, readme, "`story_refresh_op_id`")
-	assert.Contains(t, readme, "`request_revision`")
+	steps := between(t, readme, "For each change:", "## Project files")
+	assertInOrder(t, steps, "The guide", "agree", "The builder reads", "`check_project`",
+		"The builder commits", "`verify_change`")
+	draft := between(t, readme, "## Try a prompt change", "## Verify a commit")
+	assertInOrder(t, draft, "`start_live_target`", "`draft_override`", "`check_project`", "commit")
+	assert.Contains(t, readme, "-binary bakery=./services/bakery/cmd/bakery")
+	assert.Contains(t, readme, "-suite-command ./gen/cmd/bakery-evals")
+	assert.Contains(t, readme, "-report-dir \"$REPORT_DIR\" -builder-view")
 
 	// Highbay keeps project state outside the project, so the starter ignores
 	// only its own build and report output.
@@ -837,10 +772,15 @@ func (g *fakeGenerator) Generate(_ context.Context, files map[string]string) (ma
 	out := map[string][]byte{}
 	for _, pkg := range g.pkgs {
 		out["gen/"+pkg+"/service.go"] = []byte("package " + pkg + "\n")
-		// Default starters read the implementation package from the generated
-		// dependencies declaration before writing the business factory.
-		if _, studio := files["diagram/model/model.go"]; studio {
-			out["services/"+pkg+"/dependencies_gen.go"] = []byte("package " + pkg + "\n\ntype Dependencies struct{}\n")
+		for name := range files {
+			service, ok := strings.CutPrefix(name, "services/")
+			if !ok {
+				continue
+			}
+			service, ok = strings.CutSuffix(service, "/design/design.go")
+			if ok {
+				out["services/"+service+"/dependencies_gen.go"] = []byte("package " + pkg + "\n\ntype Dependencies struct{}\n")
+			}
 		}
 	}
 	for p, content := range g.extra {

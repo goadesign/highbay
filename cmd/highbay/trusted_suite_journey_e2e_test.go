@@ -170,6 +170,16 @@ func writeStarterVerification(t *testing.T, workspace, dir, modulePath, suiteCom
 // on a Story evaluation; each later call waits within journeyQuickWait.
 func assertVerifyRefusedWithoutBuild(t *testing.T, client *genmcphighbay.Client, runsDir, owner, changeID, candidateCommit string) {
 	t.Helper()
+	draft, err := genhighbay.DecodeDraftUpdateResult(trustedSuiteCall(
+		t, stepContext(t, journeyQuickWait), client, "update_draft", []byte(`{}`)))
+	require.NoError(t, err)
+	path := filepath.Join(draft.DraftFolder, "design", "stories", "prices.go")
+	body, err := os.ReadFile(path)
+	require.NoError(t, err)
+	const old = "The helper answers $1.25 from the catalog."
+	require.Contains(t, string(body), old)
+	updated := strings.Replace(string(body), old, "The helper states the price in dollars: $1.25.", 1)
+	require.NoError(t, os.WriteFile(path, []byte(updated), 0o600))
 	refresh := trustedSuiteRefresh(t, stepContext(t, journeyStepWait), client)
 	args, err := genhighbay.EncodeProposeChangePayload(&genhighbay.ProposeChangePayload{
 		ChangeID: changeID, Prompt: "Keep answering price questions.", StoryRefreshOpID: refresh.OpID,
@@ -188,6 +198,7 @@ func assertVerifyRefusedWithoutBuild(t *testing.T, client *genmcphighbay.Client,
 	require.NoError(t, err)
 	args, err = genhighbay.EncodeConfirmIntentPayload(&genhighbay.ConfirmIntentPayload{
 		ChangeID: changeID, RequestRevision: proposed.RequestRevision, Answers: map[string]string{}, Examples: proposed.Examples,
+		WaiveSkeptic: true, // This fixture exercises build admission without a Skeptic agent.
 	})
 	require.NoError(t, err)
 	card, err := genhighbay.DecodeChangeCardResult(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client, "confirm_intent", args))
