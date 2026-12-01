@@ -2,8 +2,6 @@
 package controlplane
 
 import (
-	"context"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,7 +9,6 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
@@ -43,17 +40,10 @@ func TestMergedBuildReplayStartsFresh(t *testing.T) {
 			})
 			card := confirmTwoServiceBuild(t, cp, repo, "replay")
 			user := asCaller("alice@example.com", CallerUser)
-			first := saveAssignedBuildFixture(t, cp, card)
-			makeBuildFixtureBuilderCopy(t, cp)
-			if !configured {
-				_, err := testwriter.MakeCopy(t.Context(), repo, testwriter.TestsRole,
-					testwriter.TestsRole.Branch(first.Number), first.Base)
-				require.NoError(t, err)
-				fixture := &buildCopyFixture{folder: fixtureTestWriterFolder(t, cp)}
-				cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
-					return fixture, nil
-				}
-			}
+			first, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
+				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+			})
+			require.NoError(t, err)
 			builder, err := cp.GetBuilderAssignment(asCaller("alice@example.com", CallerBuilder),
 				&genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
 			require.NoError(t, err)
@@ -64,23 +54,22 @@ func TestMergedBuildReplayStartsFresh(t *testing.T) {
 				require.NoError(t, err)
 				assert.True(t, writer.Progress.Read)
 			}
-			cp.mu.RLock()
-			original, found, err := cp.cards.loadOpenBuild()
-			cp.mu.RUnlock()
-			require.NoError(t, err)
-			require.True(t, found)
-			writeWorkspaceFiles(t, builder.WorkingFolder, map[string]string{"candidate.txt": "merged implementation\n"})
-			productionBuildGit(t, builder.WorkingFolder, "add", "--", "candidate.txt")
-			productionBuildGit(t, builder.WorkingFolder, "commit", "--quiet", "-m", "Implement replay fixture")
-			candidate := productionBuildGit(t, builder.WorkingFolder, "rev-parse", "HEAD")
-			tests := original.Base
-			writeReplayPassedRun(t, cfg.RunsDir, card, original, candidate, tests, configured)
+			original := assembleCheckedStudioFixture(t, cp, repo, "merged implementation")
+			plan := cfg.Plan
+			plan.Tests = verify.TestsEvaluator
+			if !configured {
+				plan.Tests = verify.TestsWritten
+				plan.SuiteCommit = original.testsBaseCommit()
+				plan.BaseCommit = original.testsBaseCommit()
+			}
+			writeStudioPassFixture(t, cp, original, plan, strings.Repeat("a", 32), time.Nanosecond)
+			candidate := original.AssembledCommit
 			before, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
 			require.NoError(t, err)
 			beforeBuild, ok := before.Build.AsStarted()
 			require.True(t, ok)
-			assert.Equal(t, genhighbay.BuildTakingKindPassed, beforeBuild.Taking.Kind())
-			productionBuildGit(t, repo, "merge", "--no-edit", candidate)
+			require.Equal(t, genhighbay.BuildTakingKindPassed, beforeBuild.Taking.Kind())
+			productionBuildGit(t, repo, "merge", "--no-ff", "--no-edit", candidate)
 			writeWorkspaceFiles(t, repo, map[string]string{"later.txt": "current branch after merge\n"})
 			productionBuildGit(t, repo, "add", "--", "later.txt")
 			productionBuildGit(t, repo, "commit", "--quiet", "-m", "Continue after merging")
@@ -92,12 +81,43 @@ func TestMergedBuildReplayStartsFresh(t *testing.T) {
 			require.Equal(t, genhighbay.BuildTakingKindMerged, mergedBuild.Taking.Kind())
 			assert.True(t, mergedBuild.InForce)
 			assert.False(t, merged.DraftedBeforeDrop)
-			next, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
-				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+			// A follow-up adds an Example and changes a service contract on
+			// top of the merged design. Both roles must get a fresh build.
+			readDraftForTest(t, cp)
+			updated, err := cp.UpdateDraft(agreedGuide)
+			require.NoError(t, err)
+			require.Empty(t, updated.ToCorrect)
+			files, _, _, _ := studioTwoServiceDesign(t)
+			const flow = "design/stories/flows.go"
+			const service = "services/alpha/design/design.go"
+			require.Contains(t, files[flow], "Alpha recorded item")
+			require.Contains(t, files[service], "Payload(String)")
+			files[flow] = strings.Replace(files[flow], "Alpha recorded item", "Alpha recorded and confirmed item", 1)
+			files[service] = strings.Replace(files[service], "Payload(String)", "Payload(String, func() { MaxLength(80) })", 1)
+			writeWorkspaceFiles(t, filepath.Join(repo, draftFolderName), files)
+			refresh := mustRefreshStory(t, cp, agreedGuide)
+			payload := revisionPayload(card.ChangeID, card.RequestRevision, "Confirm the recorded item.", card.Examples[0].ID)
+			payload.Analysis.Ambiguities = []*genhighbay.CP1AnalysisAmbiguity{}
+			payload.StoryRefreshOpID = refresh.OpID
+			revised, err := cp.ReviseChange(agreedGuide, payload)
+			require.NoError(t, err)
+			proposal := revised.ProposedRevision
+			require.NotNil(t, proposal)
+			status := derefStr(proposal.SkepticStatus)
+			followUp, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+				ChangeID: card.ChangeID, RequestRevision: proposal.RequestRevision,
+				Answers: map[string]string{}, Examples: proposal.Examples,
+				WaiveSkeptic: status == skepticStatusPending || status == skepticStatusRunning,
 			})
-			require.NoError(t, err, "merged replay requires no replaces payload")
-			assert.NotEqual(t, first.StartedAt.Format(time.RFC3339Nano), next.Build.StartedAt)
-			assert.Equal(t, card.RequestRevision, next.Build.RequestRevision)
+			require.NoError(t, err)
+			require.NotEqual(t, card.RequestRevision, followUp.RequestRevision)
+
+			next, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
+				ChangeID: card.ChangeID, RequestRevision: followUp.RequestRevision,
+			})
+			require.NoError(t, err, "a new revision after a merged build requires no replaces payload")
+			assert.NotEqual(t, first.Build.StartedAt, next.Build.StartedAt)
+			assert.Equal(t, followUp.RequestRevision, next.Build.RequestRevision)
 			assert.False(t, next.Build.Builder.Read)
 			assert.False(t, next.Build.TestWriter.Read)
 			assert.Zero(t, next.Build.TestWriter.Report)
@@ -118,7 +138,7 @@ func TestMergedBuildReplayStartsFresh(t *testing.T) {
 			require.True(t, found)
 			assert.Equal(t, original.Number+1, saved.Number)
 			assert.Equal(t, current, saved.Base)
-			assert.Equal(t, original.RequestRevision, saved.RequestRevision)
+			assert.Equal(t, followUp.RequestRevision, saved.RequestRevision)
 			builder, err = cp.GetBuilderAssignment(asCaller("alice@example.com", CallerBuilder),
 				&genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
 			require.NoError(t, err)
@@ -137,36 +157,72 @@ func TestMergedBuildReplayStartsFresh(t *testing.T) {
 	}
 }
 
-// writeReplayPassedRun seeds a well-formed historical pass for the real commits
-// and selected test source. It does not claim the candidate or tests were run.
-func writeReplayPassedRun(
-	t *testing.T, runs string, card *genhighbay.ChangeCardResult, build buildFile,
-	candidate, tests string, configured bool,
+// assembleCheckedStudioFixture records passing slice checks against real
+// commits and calls the assembler. It does not run the service checks.
+func assembleCheckedStudioFixture(t *testing.T, cp *ControlPlane, repo, content string) buildFile {
+	t.Helper()
+	saved := mustOpenBuildFile(t, cp)
+	require.True(t, saved.StudioBuild)
+	require.Len(t, saved.WorkerSlots, 1)
+	slot := saved.WorkerSlots[0]
+	folder := filepath.Join(repo, testwriter.BuilderSlotRole(slot.Slot).Folder)
+	attached := productionBuildGit(t, folder, "branch", "--show-current")
+	base := saved.BaseCommits[saved.BaseGeneration]
+	now := time.Now().UTC()
+	for i := range saved.Slices {
+		slice := &saved.Slices[i]
+		branch := testwriter.SliceBranch(saved.Number, slice.ServiceKey)
+		rel := filepath.Join("services", slice.ServiceKey, "fixture.txt")
+		if branch == attached {
+			writeWorkspaceFiles(t, folder, map[string]string{rel: content})
+			productionBuildGit(t, folder, "add", "--", rel)
+			productionBuildGit(t, folder, "commit", "--quiet", "-m", "Implement "+slice.ServiceKey)
+			slice.SliceCommit = productionBuildGit(t, folder, "rev-parse", "HEAD")
+		} else {
+			slice.SliceCommit = commitStudioMutation(t, repo, base, branch, map[string]string{rel: content})
+		}
+		slice.State = "checked"
+		slice.WorkerSlot, slice.WorkerHandle = slot.Slot, slot.Handle
+		slice.BaseGeneration = saved.BaseGeneration
+		slice.TreeDigest = productionBuildGit(t, repo, "rev-parse", slice.SliceCommit+":services/"+slice.ServiceKey)
+		slice.ProofDigest = computeSliceProofDigest(saved.AttemptID, saved.BaseGeneration,
+			slice.ServiceKey, slice.SliceCommit, slice.TreeDigest, "fixture-check")
+		slice.LastCheckAt = &now
+	}
+	candidate, err := assembleStudioCandidate(t.Context(), repo, saved)
+	require.NoError(t, err)
+	saved.AssembledCommit = candidate
+	cp.mu.Lock()
+	err = cp.cards.saveOpenBuild(saved)
+	cp.mu.Unlock()
+	require.NoError(t, err)
+	return saved
+}
+
+// writeStudioPassFixture saves a report bound to the actual assembled commit,
+// selected tests, and Studio attempt. Verification execution has its own test.
+func writeStudioPassFixture(
+	t *testing.T, cp *ControlPlane, build buildFile, plan verify.Plan, runID string, afterStart time.Duration,
 ) {
 	t.Helper()
-	spec := reportSpec{SuiteID: "orders_acceptance", SuiteCommit: tests,
-		Environment: "sim", Artifacts: map[string]string{"orders": strings.Repeat("a", 64)}}
-	report := passingReport(t, card.RequestRevision, candidate, spec)
-	reports := filepath.Join(runs, "reports")
-	require.NoError(t, os.MkdirAll(reports, 0o700))
-	raw, err := json.Marshal(report)
-	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(filepath.Join(reports, report.Digest+".json"), raw, 0o600))
-	id := strings.Repeat("a", 32)
-	dir := filepath.Join(runs, id)
-	require.NoError(t, os.MkdirAll(dir, 0o700))
-	source := verify.TestsWritten
-	if configured {
-		source = verify.TestsEvaluator
-	}
-	raw, err = json.Marshal(verifyrun.Request{
-		RunID: id, Owner: "alice@example.com", ChangeID: card.ChangeID,
-		AcceptedAt: build.StartedAt.Add(time.Nanosecond),
-		Plan: verify.Plan{CandidateCommit: candidate, RequestRevision: card.RequestRevision,
-			SuiteCommit: tests, ReportDir: reports, WorkDir: filepath.Join(dir, "work"), Tests: source},
+	plan.RequestRevision = build.RequestRevision
+	plan.CandidateCommit = build.AssembledCommit
+	plan.ReportDir = filepath.Join(cp.runsDir, "reports")
+	plan.WorkDir = filepath.Join(cp.runsDir, runID, "work")
+	require.NoError(t, os.MkdirAll(plan.ReportDir, 0o700))
+	report := passingReport(t, plan.RequestRevision, plan.CandidateCommit, reportSpec{
+		SuiteID: "studiobuild_acceptance", SuiteCommit: plan.SuiteCommit, Environment: "sim",
+		Artifacts: map[string]string{"alpha": strings.Repeat("a", 64), "beta": strings.Repeat("b", 64)},
 	})
-	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "request.json"), raw, 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "lock"), nil, 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "result.json"), []byte(`{"kind":"report","report_digest":"`+report.Digest+`"}`), 0o600))
+	writeStudioRunOnDisk(t, cp.runsDir, plan.ReportDir, verifyrun.Run{
+		Request: verifyrun.Request{
+			RunID: runID, Owner: cp.team.Owner, ChangeID: build.ChangeID,
+			AcceptedAt: build.StartedAt.Add(afterStart), Plan: plan,
+			StoryContext: verifyrun.StoryContext{
+				State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
+				AttemptID: build.AttemptID, BaseGeneration: &build.BaseGeneration, Stories: build.Stories,
+			},
+		},
+		State: verifyrun.State{Kind: verifyrun.StateCompleted, Report: report},
+	})
 }

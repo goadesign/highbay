@@ -10,6 +10,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testwriter"
+	"github.com/goadesign/highbay/internal/verify"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -103,17 +104,17 @@ func TestOneBuildPassRemainsReadableAfterItsBranchMovesOrDisappears(t *testing.T
 			})
 			card := confirmTwoServiceBuild(t, cp, workspace, "x")
 			user := asCaller("alice@example.com", CallerUser)
-			saved := saveAssignedBuildFixture(t, cp, card)
-			productionBuildGit(t, workspace, "switch", "--quiet", "-c", "fixture-candidate")
-			require.NoError(t, os.WriteFile(filepath.Join(workspace, "candidate.txt"), []byte("candidate change\n"), 0o600))
-			productionBuildGit(t, workspace, "add", "--", "candidate.txt")
-			productionBuildGit(t, workspace, "commit", "--quiet", "-m", "Create the candidate fixture")
-			candidate := productionBuildGit(t, workspace, "rev-parse", "HEAD")
-			productionBuildGit(t, workspace, "switch", "--quiet", "-")
+			first, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
+				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+			})
+			require.NoError(t, err)
+			saved := assembleCheckedStudioFixture(t, cp, workspace, "candidate change")
+			candidate := saved.AssembledCommit
 			branch := testwriter.BuilderRole.Branch(saved.Number)
-			productionBuildGit(t, workspace, "branch", branch, candidate)
 			runID := strings.Repeat("a", 32)
-			writeListedRunAt(t, cfg.RunsDir, "alice@example.com", card, runID, saved.StartedAt.Add(time.Nanosecond), true, candidate)
+			plan := cfg.Plan
+			plan.Tests = verify.TestsEvaluator
+			writeStudioPassFixture(t, cp, saved, plan, runID, time.Nanosecond)
 			before, err := cp.ListChanges(user)
 			require.NoError(t, err)
 			if action == "moved" {
@@ -137,7 +138,7 @@ func TestOneBuildPassRemainsReadableAfterItsBranchMovesOrDisappears(t *testing.T
 			assert.Equal(t, before.Version, after.Version)
 			restarted, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "x", RequestRevision: card.RequestRevision})
 			require.NoError(t, err, "the matching pass permits restart without replaces")
-			assert.NotEqual(t, saved.StartedAt.Format(time.RFC3339Nano), restarted.Build.StartedAt)
+			assert.NotEqual(t, first.Build.StartedAt, restarted.Build.StartedAt)
 		})
 	}
 }

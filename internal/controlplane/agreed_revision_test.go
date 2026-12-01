@@ -609,21 +609,21 @@ func TestAWaitingProposalsDesignFilesBlockInitialization(t *testing.T) {
 // it no longer in force on all three.
 func TestBuildsFollowTheAgreedRevision(t *testing.T) {
 	t.Parallel()
-	ws := t.TempDir()
-	writeWorkspaceFiles(t, ws, validWorkspaceStub("package design\n"))
-	cp := newBuildControlPlane(t, Options{WorkspaceDir: ws})
-	agreedOp := seedStoryRefreshForTest(t, cp, agreedOwner, storyRefreshStateSucceeded, sampleAdoptedStories(), "")
-	proposeWithStory(t, cp, agreedGuide, "chg", agreedOp)
-	proposed := attachBuildSnapshot(t, cp, "chg")
-	agreed, err := cp.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
-		ChangeID: "chg", RequestRevision: proposed.RequestRevision, Answers: map[string]string{}, Examples: proposed.Examples,
+	workspace, _, cp := newStudioBuildHarness(t, func(opts *Options) {
+		opts.Team.Owner = agreedOwner
 	})
-	require.NoError(t, err)
+	agreed := confirmTwoServiceBuild(t, cp, workspace, "chg")
+	readDraftForTest(t, cp)
+	files, _, _, _ := studioTwoServiceDesign(t)
+	const story = "design/stories/flows.go"
+	files[story] = strings.Replace(files[story], `Flow("ping_flow"`, `Flow("ping_followup"`, 1)
+	writeWorkspaceFiles(t, filepath.Join(workspace, draftFolderName), files)
+	refresh := mustRefreshStory(t, cp, agreedGuide)
 	propose := func(rev string) *genhighbay.ProposedRevisionItem {
 		t.Helper()
-		draftOp := seedStoryRefreshForTest(t, cp, agreedOwner, storyRefreshStateSucceeded, pageStories(), "")
-		payload := revisionPayload("chg", rev, "Refunds up to $60 are instant.", agreed.Examples[0].ID)
-		payload.StoryRefreshOpID = &draftOp
+		payload := revisionPayload("chg", rev, "Add the follow-up ping flow.", agreed.Examples[0].ID)
+		payload.Analysis.Ambiguities = []*genhighbay.CP1AnalysisAmbiguity{}
+		payload.StoryRefreshOpID = refresh.OpID
 		revised, err := cp.ReviseChange(agreedGuide, payload)
 		require.NoError(t, err)
 		require.NotNil(t, revised.ProposedRevision)
@@ -631,21 +631,20 @@ func TestBuildsFollowTheAgreedRevision(t *testing.T) {
 	}
 	proposal := propose(agreed.RequestRevision)
 
-	_, err = cp.StartBuild(agreedUser, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: proposal.RequestRevision})
+	_, err := cp.StartBuild(agreedUser, &genhighbay.StartBuildPayload{
+		ChangeID: agreed.ChangeID, RequestRevision: proposal.RequestRevision,
+	})
 	assertServiceError(t, err, "conflict")
-	principal, ok := PrincipalFromContext(agreedUser)
-	require.True(t, ok)
-	cp.mu.RLock()
-	selected, err := cp.buildableCard(principal, "chg", agreed.RequestRevision)
-	cp.mu.RUnlock()
-	require.NoError(t, err, "build admission still selects the agreed revision")
-	saveAssignedBuildFixture(t, cp, selected.card)
-	assert.True(t, mustStartedBuild(t, cp, agreedUser, "chg").InForce)
+	started, err := cp.StartBuild(agreedUser, &genhighbay.StartBuildPayload{
+		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision,
+	})
+	require.NoError(t, err, "a waiting proposal leaves the agreed revision buildable")
+	assert.Equal(t, agreed.RequestRevision, started.Build.RequestRevision)
+	assert.True(t, started.Build.InForce)
 	tests, err := cp.GetTestWriterAssignment(agreedTestWriter, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
 	require.NoError(t, err)
-	assert.Equal(t, flowKeys(storySummaryItems(sampleAdoptedStories())), flowKeys(tests.Stories), "the build holds the agreed Story, not the proposal's")
+	assert.Equal(t, []string{"ping_flow"}, flowKeys(tests.Stories), "the build holds the agreed Story")
 
-	makeBuildFixtureBuilderCopy(t, cp)
 	inForce := func() map[string]bool {
 		t.Helper()
 		build := mustStartedBuild(t, cp, agreedUser, "chg")
@@ -664,7 +663,14 @@ func TestBuildsFollowTheAgreedRevision(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, all(true), inForce(), "declining leaves the build in force")
 
-	adoptProposal(t, cp, "chg", propose(agreed.RequestRevision))
+	later := propose(agreed.RequestRevision)
+	status := derefStr(later.SkepticStatus)
+	_, err = cp.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
+		ChangeID: agreed.ChangeID, RequestRevision: later.RequestRevision,
+		Answers: map[string]string{}, Examples: later.Examples,
+		WaiveSkeptic: status == skepticStatusPending || status == skepticStatusRunning,
+	})
+	require.NoError(t, err)
 	assert.Equal(t, all(false), inForce(), "adopting makes the earlier build no longer in force")
 }
 

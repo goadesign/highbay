@@ -262,21 +262,17 @@ func TestOlderPassedRunCanEstablishMerged(t *testing.T) {
 	})
 	card := confirmTwoServiceBuild(t, cp, workspace, "x")
 	user := asCaller("alice@example.com", CallerUser)
-	saved := saveAssignedBuildFixture(t, cp, card)
-	productionBuildGit(t, workspace, "switch", "--quiet", "-c", "highbay/build-1")
-	require.NoError(t, os.WriteFile(filepath.Join(workspace, "old.txt"), []byte("old\n"), 0o600))
-	productionBuildGit(t, workspace, "add", "old.txt")
-	productionBuildGit(t, workspace, "commit", "--quiet", "-m", "Old candidate")
-	old := productionBuildGit(t, workspace, "rev-parse", "HEAD")
-	productionBuildGit(t, workspace, "switch", "--quiet", "-")
-	productionBuildGit(t, workspace, "switch", "--quiet", "-c", "new-fixture")
-	require.NoError(t, os.WriteFile(filepath.Join(workspace, "new.txt"), []byte("new\n"), 0o600))
-	productionBuildGit(t, workspace, "add", "new.txt")
-	productionBuildGit(t, workspace, "commit", "--quiet", "-m", "New candidate")
-	newer := productionBuildGit(t, workspace, "rev-parse", "HEAD")
-	productionBuildGit(t, workspace, "switch", "--quiet", "-")
-	writeListedRunAt(t, cfg.RunsDir, "alice@example.com", card, strings.Repeat("a", 32), saved.StartedAt.Add(time.Second), true, old)
-	writeListedRunAt(t, cfg.RunsDir, "alice@example.com", card, strings.Repeat("b", 32), saved.StartedAt.Add(2*time.Second), true, newer)
+	_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+	})
+	require.NoError(t, err)
+	plan := cfg.Plan
+	plan.Tests = verify.TestsEvaluator
+	older := assembleCheckedStudioFixture(t, cp, workspace, "old candidate")
+	writeStudioPassFixture(t, cp, older, plan, strings.Repeat("a", 32), time.Second)
+	saved := assembleCheckedStudioFixture(t, cp, workspace, "new candidate")
+	writeStudioPassFixture(t, cp, saved, plan, strings.Repeat("b", 32), 2*time.Second)
+	old, newer := older.AssembledCommit, saved.AssembledCommit
 	read, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "x"})
 	require.NoError(t, err)
 	started, ok := read.Build.AsStarted()
@@ -284,6 +280,9 @@ func TestOlderPassedRunCanEstablishMerged(t *testing.T) {
 	passed, ok := started.Taking.AsPassed()
 	require.True(t, ok)
 	assert.Equal(t, newer, passed.CandidateCommit)
+	currentAssignments, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	require.False(t, currentAssignments.BuilderHasWork, "the selected evaluator passed on the current assembled candidate")
 	// Choosing new evaluator inputs makes the old passes stale for more work,
 	// but does not erase the user's ability to take that historical build.
 	cp.mu.Lock()
@@ -308,7 +307,12 @@ func TestOlderPassedRunCanEstablishMerged(t *testing.T) {
 	assert.False(t, afterMerged.TestWriterHasWork)
 	assert.Empty(t, afterMerged.Unread)
 	project := productionBuildGit(t, workspace, "rev-parse", "HEAD")
-	y := confirmTwoServiceBuild(t, cp, workspace, "y")
+	files, _, _, goMod := studioTwoServiceDesign(t)
+	const flow = "design/stories/flows.go"
+	files[flow] = strings.Replace(files[flow], "Alpha recorded item", "Alpha recorded and confirmed item", 1)
+	eval, err := cp.evaluator.EvaluateSystem(t.Context(), files, map[string]string{"go.mod": goMod, "go.sum": studioBuildSeed.goSum})
+	require.NoError(t, err)
+	y := confirmStudioChange(t, cp, "y", project, files, goMod, eval.DesignDeps, eval)
 	_, err = cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "y", RequestRevision: y.RequestRevision})
 	require.NoError(t, err)
 	cp.mu.RLock()
