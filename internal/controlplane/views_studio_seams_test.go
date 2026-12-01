@@ -251,12 +251,17 @@ await until(() => page.status().includes("Reconnecting") && !bar(page, "chg-a"),
 await control(origin, "act", { key: "touch" });
 await control(origin, "hold", { key: "GET /changes" });
 await until(readingList, "the page did not read the list after the outage", 15000);
-await sleep(300);
-expect(!bar(page, "chg-a"), "the Studio offered chg-a's actions before the list after the outage was read");
+// The user opens another change meanwhile: it is read, but offers no
+// action on the list from before the outage.
+page.$(".studio-workstreams").click();
+await until(() => page.$('.studio-workstreams-drawer .studio-change[data-change-id="chg-b"] .studio-change-open'), "Workstreams did not list chg-b");
+page.$('.studio-workstreams-drawer .studio-change[data-change-id="chg-b"] .studio-change-open').click();
+await until(() => shows(page, "chg-b"), "chg-b was not read while the list after the outage was");
+expect(!bar(page, "chg-b"), "the Studio offered chg-b's actions before the list after the outage was read");
 expect(page.status().includes("Reconnecting"), "the page said it follows the server before reading the list after the outage");
 await control(origin, "release", { key: "GET /changes" });
 await until(
-  () => page.status() === "This page is up to date with the Highbay server again." && bar(page, "chg-a")?.textContent === "Agree without review",
+  () => page.status() === "This page is up to date with the Highbay server again." && bar(page, "chg-b")?.textContent === "Agree without review",
   "the page did not follow the server again once the list was read"
 );
 page.close();
