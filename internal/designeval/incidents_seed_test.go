@@ -106,6 +106,12 @@ func TestIncidentsV2SeedEvaluatesEndToEnd(t *testing.T) {
 	assert.True(t, sysEval.Flows[0].Complete)
 	require.Len(t, sysEval.Stories, 1)
 	require.Len(t, sysEval.Stories[0].Flows, 1)
+	var kinds []string
+	for _, step := range sysEval.Stories[0].Flows[0].Steps {
+		kinds = append(kinds, step.Kind)
+	}
+	assert.Equal(t, []string{"start", "step", "step", "step", "step", "step", "step", "outcome"}, kinds,
+		"causal steps reach the Story summary as start, step and outcome")
 	assert.Equal(t, []string{"sev1_checkout_canary"}, sysEval.Stories[0].Flows[0].ExampleIDs)
 	require.Len(t, sysEval.Decisions, 1)
 	assert.Equal(t, "rollback_gate", sysEval.Decisions[0].Key)

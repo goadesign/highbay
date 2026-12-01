@@ -66,11 +66,6 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 		writeJourneyFile(t, filepath.Join(draft.DraftFolder, name), content)
 	}
 	refresh := trustedSuiteRefresh(t, stepContext(t, journeyStepWait), j.guide)
-	require.Len(t, refresh.Stories, 1)
-	require.Len(t, refresh.Stories[0].Flows, 1)
-	steps := refresh.Stories[0].Flows[0].Steps
-	require.Len(t, steps, 3)
-	assert.Equal(t, []string{"start", "step", "outcome"}, []string{steps[0].Kind, steps[1].Kind, steps[2].Kind})
 	args, err := genhighbay.EncodeProposeChangePayload(&genhighbay.ProposeChangePayload{
 		ChangeID:         studioJourneyID,
 		Prompt:           "Route support tickets to a queue and return a receipt.",
