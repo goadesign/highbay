@@ -89,8 +89,10 @@ export function viewsDrawing(modelJson: string, key: string): string[] {
         continue;
       }
       // A container view is about a software system and a component view
-      // about a container, drawn as the view's boundary.
-      const boundary = typeof view.softwareSystemId === "string" ? view.softwareSystemId : view.containerId;
+      // about a container, drawn as the view's boundary. A system context
+      // view draws the system it is about as its central element.
+      const boundary =
+        list === "containerViews" ? view.softwareSystemId : list === "componentViews" ? view.containerId : undefined;
       const ids = [...(Array.isArray(view.elements) ? view.elements : []), ...(Array.isArray(view.relationships) ? view.relationships : [])];
       const draws = (item: unknown) =>
         isPlainObject(item) && typeof item.id === "string" && item.id !== boundary && index.keyOf(item.id) === key;

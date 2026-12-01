@@ -77,6 +77,11 @@ test("a view draws the elements and relationships it lists, not the system it is
   const containers = listed.views.containerViews[0];
   containers.elements.push({ id: containers.softwareSystemId });
   assert.deepEqual(system.viewsDrawing(JSON.stringify(listed), "incident_platform"), ["landscape"]);
+  // A context view draws the system it is about as its central element.
+  listed.views.systemContextViews = [
+    { key: "context", softwareSystemId: containers.softwareSystemId, elements: [{ id: containers.softwareSystemId }] },
+  ];
+  assert.deepEqual(system.viewsDrawing(JSON.stringify(listed), "incident_platform"), ["landscape", "context"]);
   assert.deepEqual(system.viewsDrawing("", "intake"), []);
 });
 

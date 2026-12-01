@@ -465,7 +465,7 @@ function Flow({
           decisions and the walk's controls stay where they are. The strip
           of names at its left edge is kept out of where a step is brought
           into view. */}
-      <div className="studio-flow-frame" data-earlier={hidden.earlier} data-later={hidden.later}>
+      <div className="studio-flow-frame" data-later={hidden.later}>
         <div className="studio-flow-scroll" ref={scroller} style={drawn ? { scrollPaddingLeft: GUTTER } : undefined}>
           <div
             className="studio-flow-canvas"
