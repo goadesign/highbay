@@ -501,11 +501,33 @@ branch, including a manual merge. A status read never starts or stops agents.
 <a id="hbay-init"></a>
 ### `highbay init`
 
-<!-- PENDING(3A): describe the starter system `highbay init` creates: its
-services under services/<svc>/, its Story under design/stories/, its C4 model
-in diagram/, its design doc in docs/design/, its eval/ module and the scenario
-it declares; what -example creates; and the
-module requirements (Story language version) of each module. -->
+The starter is a system with one service, named after the last element of
+`-module`:
+
+```text
+<dir>/
+  go.mod, go.sum, README.md, .gitignore
+  design/design.go                 the root API
+  design/stories/                  the Story: empty, or the worked example's flow
+  diagram/model/model.go           the C4 model
+  docs/design/index.md             the design doc's overview
+  docs/design/<service>.md         the service's specification
+  services/<service>/design/       the service's contract
+  services/<service>/service.go    the hand-written service, with New
+  services/<service>/cmd/<service>/main.go, gen/   generated
+  eval/                            the test module, with its own go.mod
+```
+
+Its test module declares the evaluation suite with one scenario,
+`starts_and_listens`, and Highbay writes its Story table and generated code
+from the system. With `-example`, the service answers prices with a helper
+agent, the Story declares the finished flow `prices-cookie` (scenario
+`prices_cookie`), the test
+module adds `prices_tea` and `unknown_item` and a scripted model, and
+`AGENTS_QUICKSTART.md` is written at the root. The printed first commit
+stages `.gitignore`, `README.md`, `go.mod`, `go.sum`, `design`, `diagram`,
+`docs`, `gen`, `services` and `eval` (and `AGENTS_QUICKSTART.md` with
+`-example`).
 
 Creates a starter system in `<dir>` with a test module in `<dir>/eval`. It
 resolves dependencies, generates each module's code with the generator
@@ -522,9 +544,7 @@ absent, and it never replaces an existing entry.
   identifier (`^[a-z][a-z0-9]*$`, not a Go keyword or `main`); otherwise
   `highbay init` refuses with `must end in a service name of lowercase
   letters and digits starting with a letter, other than a Go keyword or
-  main`. <!-- PENDING(3A): confirm the -module rule for the multi-service
-  starter. -->
-- `-highbay-version <version>`: the exact semantic version of
+  main`.- `-highbay-version <version>`: the exact semantic version of
   `github.com/goadesign/highbay` that `eval/go.mod` requires. It defaults to the
   version the `highbay` binary was built from and is required for a `(devel)` or
   `+dirty` build; `latest` and branch names are refused.
@@ -1867,10 +1887,11 @@ Chorus. The link and session credential stay with the server and browser.
 `worked_example?`. **Output:**
 `InitProjectResult` (`dir`, `module_path`, `service_name`, `commit`).
 
-<!-- PENDING(3A): describe the starter system init_project creates (as for
-highbay init), the service name it derives from module_path, the result's
-service_name for a system with several services, and the in-place markers it
-refuses for that layout. -->
+It creates the same system as `highbay init`; `service_name` is the one
+service's name, the last element of `module_path`. Created in place
+(`dir: "."`), it refuses a folder that already holds `go.mod`, `design`,
+`gen`, `internal`, `cmd`, `eval`, `diagram`, `docs`, `services`, `.git`,
+`.gitignore`, `go.sum`, `go.work`, `go.work.sum` or `AGENTS_QUICKSTART.md`.
 
 Creates the [`highbay init`](#highbay-init) starter, blank unless
 `worked_example` is `true`, and runs `go mod tidy`,
@@ -3477,8 +3498,6 @@ registry to route `draft_override` to the service that owns the prompt.
   escaped, or rewritten by a URL parser or an
   SDK, is not recognized and is exported as printed; a custom-headers value
   is recognized only as a whole, not header by header.
-<!-- PENDING(3A): name the starter's test module that implements this
-contract (highbay init -example) and the prompt it replaces. -->
 In the Incidents example, the `commander` service implements it for its
 agent's system prompt, `commander.incident-commander.system`.
 

@@ -64,7 +64,9 @@ to: Highbay's Tester preparation and report check do it during a build, and
 `highbay gen -dir eval` does it from a shell (see
 [the system's test module](REFERENCE.md#system-test-module)).
 
-<!-- PENDING(3A): describe what highbay init and init_project create for a new system. -->
+`highbay init` and `init_project` create a system with one service in this
+layout, named after the last element of the module path, with a test module
+in `eval/`.
 
 ### 2. Single HTTP/SSE/MCP Edge Gateway, Internal gRPC Services, Generated Clients
 - **One Edge Service**: Expose a single stateless HTTP/SSE/MCP edge service that terminates TLS, validates authentication tokens (`JWTAuth`, `OAuth2`, `APIKeyAuth`), enforces CORS, and streams real-time updates to clients.

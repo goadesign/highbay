@@ -89,7 +89,7 @@ by an agent that did not write the code:
    project and drafts the design in its own copy of it. It writes flows,
    services, a C4 model and a design doc. The **Studio** shows the flows as
    soon as they evaluate, while the services are still being written.
-   <!-- PENDING(3A): name what the starter project contains. -->
+
 2. **Review and decide.** Move between **Flows**, **System (C4)** and
    **Design Doc**, or show two side by side with **Split**. Step through a flow
    with one of its examples and the same step lights up on the diagram. Each
@@ -356,7 +356,9 @@ the global package with `npm install -g @goadesign/highbay@latest`. See the
 **In an empty folder,** run `highbay`, choose a coding agent if asked, and
 describe your goal on the welcome screen. The Architect creates the project
 and its first commit, then drafts your design.
-<!-- PENDING(3A): describe the multi-service starter that init_project creates. -->
+The starter is a system with one service, named after the last element of
+the module path: its contract, C4 model, design doc, empty Story and a test
+module with one scenario that starts the service.
 See [`init_project`](docs/REFERENCE.md#init_project).
 
 **In a system you already have,** Highbay needs a Goa project in Highbay's
@@ -380,7 +382,7 @@ for operators and browser automation.
 These commands need no server, no agents and no model key. They run Goa with
 the module's own versions, so no separately installed `goa` is needed.
 
-<!-- PENDING(3A): confirm init's flags and output for a multi-service system, and what preview prints for one. -->
+
 
 ```bash
 # Create a new system and its test module.

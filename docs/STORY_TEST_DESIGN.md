@@ -177,7 +177,11 @@ valid, and no keyword rule refuses one.
 A system's design imports the language, so its `go.mod` must require the
 Story module.
 
-<!-- PENDING(3A): describe the Story and eval module that highbay init and init_project create for a new system; today they create the older single-service layout. -->
+A new system's Story, `design/stories/story.go`, declares no flow yet, so
+its test module requires no Story test; its one scenario, `starts_and_listens`,
+checks that the service starts. The worked example's Story declares the
+finished flow `prices-cookie` (scenario `prices_cookie`), and its test module adds the scenarios
+`prices_tea` and `unknown_item`.
 
 The Architect changes the design by editing Go source and Markdown in its
 draft, never in the project folder. The draft is the folder `.highbay-draft` in

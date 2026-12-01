@@ -166,7 +166,26 @@ creates the project and its first commit with
 progress, for example **Setting up the project**, then **Drafting the design**
 and **Checking the design**.
 
-<!-- PENDING(3A): what `highbay init` and `init_project` create for a new system (services/<svc>/, diagram/, docs/design/, design/stories/, eval/). Today they create the earlier single-service layout. -->
+A new project starts as a system with one service, named after the last
+element of its module path:
+
+```text
+<dir>/
+  go.mod, go.sum, README.md, .gitignore
+  design/design.go                 the root API
+  design/stories/                  the Story: empty, or the worked example's flow
+  diagram/model/model.go           the C4 model
+  docs/design/index.md             the design doc's overview
+  docs/design/<service>.md         the service's specification
+  services/<service>/design/       the service's contract
+  services/<service>/service.go    the hand-written service, with New
+  services/<service>/cmd/<service>/main.go, gen/   generated
+  eval/                            the test module, with its own go.mod
+```
+
+Its test module declares one scenario, which checks that the service starts
+and listens. The worked example, which you get only by asking for it, is a
+price-answering service with a helper agent and three scenarios.
 
 If you already have a coding session in the project, invoke `/highbay`
 (`$highbay` in Codex) with your request. Its first Highbay tool call starts
