@@ -172,6 +172,16 @@ func TestIncidentsLiveCopyAppliesADraftThroughTheProjectServer(t *testing.T) {
 	proposed, err := genhighbay.DecodeChangeCardResult(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client, "propose_change", args))
 	require.NoError(t, err)
 
+	userCtx := controlplane.WithPrincipal(t.Context(), controlplane.Principal{ID: "operator@example.com", CallerID: "user", Kind: controlplane.CallerUser})
+	_, err = cp.AnswerDecision(userCtx, &genhighbay.AnswerDecisionPayload{
+		ChangeID:        proposed.ChangeID,
+		RequestRevision: proposed.RequestRevision,
+		DecisionKey:     "rollback_gate",
+		SeenRevision:    proposed.RequestRevision,
+		Answer:          "Always require on-call confirmation before rollback",
+	})
+	require.NoError(t, err)
+
 	args, err = genhighbay.EncodeConfirmIntentPayload(&genhighbay.ConfirmIntentPayload{
 		ChangeID:        proposed.ChangeID,
 		RequestRevision: proposed.RequestRevision,
