@@ -384,7 +384,7 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 	}
 	defer releaseTurn()
 
-	if err := c.maybeReopenStudioSlicesForRepair(ctx, principal, changeID); err != nil {
+	if err := c.maybeReopenStudioSlicesForRepair(ctx, principal, changeID, c.activeWorkspaceDir); err != nil {
 		return nil, recordBuildError(span, err, "reopen failed slices for repair")
 	}
 
@@ -600,7 +600,7 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 	}
 	sliceIdx := activeSliceIndexForSlot(saved, slot)
 	if sliceIdx < 0 {
-		if needsRepair, rErr := c.slotHasUnrepairedStudioFailure(saved, record, principal.ID, slot); rErr != nil {
+		if needsRepair, rErr := c.slotHasUnrepairedStudioFailure(ctx, saved, record, principal.ID, slot); rErr != nil {
 			return builderReadyCopy{}, rErr
 		} else if needsRepair {
 			return builderReadyCopy{}, genhighbay.MakeAssignmentUnread(errors.New(

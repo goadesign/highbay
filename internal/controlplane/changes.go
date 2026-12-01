@@ -428,7 +428,7 @@ func (c *ControlPlane) verificationInputsCurrent(
 		return false
 	}
 	if studioProvenanceRequired(record, build, &req) {
-		if !found || build.ChangeID != record.card.ChangeID || !build.StudioBuild || !c.usableBuild(build) {
+		if !found || build.ChangeID != record.card.ChangeID || !build.StudioBuild || !c.usableBuild(build) || !buildInForce(build, record) {
 			return false
 		}
 		if build.AssembledCommit == "" || plan.CandidateCommit != build.AssembledCommit {

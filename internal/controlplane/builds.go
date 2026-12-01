@@ -174,7 +174,7 @@ func (c *ControlPlane) ListBuilderAssignments(ctx context.Context) (*genhighbay.
 				continue
 			}
 			slotWork := studioSlotHasWork(held.file, slot, hasWork)
-			repairPending, rErr := c.slotHasUnrepairedStudioFailure(held.file, held.record, principal.ID, slot)
+			repairPending, rErr := c.slotHasUnrepairedStudioFailure(ctx, held.file, held.record, principal.ID, slot)
 			if rErr != nil {
 				cancel()
 				return nil, rErr

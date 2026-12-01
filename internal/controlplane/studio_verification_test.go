@@ -468,10 +468,10 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	assert.Equal(t, NoticeVerificationHoldout, assignments.Unread[1].NoticeKind)
 
 	ownerPrincipal := Principal{ID: "alice@example.com", CallerID: "builder-1-abc", Kind: CallerBuilder}
-	needsRepair1, err := cp.slotHasUnrepairedStudioFailure(saved, rec, ownerPrincipal.ID, 1)
+	needsRepair1, err := cp.slotHasUnrepairedStudioFailure(t.Context(), saved, rec, ownerPrincipal.ID, 1)
 	require.NoError(t, err)
 	assert.True(t, needsRepair1)
-	needsRepair2, err := cp.slotHasUnrepairedStudioFailure(saved, rec, ownerPrincipal.ID, 2)
+	needsRepair2, err := cp.slotHasUnrepairedStudioFailure(t.Context(), saved, rec, ownerPrincipal.ID, 2)
 	require.NoError(t, err)
 	assert.True(t, needsRepair2)
 
@@ -485,7 +485,7 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	assert.Equal(t, card.ChangeID, slot2List.Assignments[0].ChangeID)
 	assert.False(t, slot2List.Assignments[0].Read, "unrepaired failure must surface Read=false so WaitForBuilderAssignment wakes")
 
-	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID))
+	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
 	cp.mu.RLock()
 	reopenedHoldout, found, err := cp.cards.loadOpenBuild()
 	cp.mu.RUnlock()
@@ -524,14 +524,14 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	publicTriageRun.Request.AcceptedAt = startedAt.Add(3 * time.Minute)
 	writeStudioRunOnDisk(t, runsDir, reportDir, publicTriageRun)
 
-	slot1NeedsPublic, err := cp.slotHasUnrepairedStudioFailure(saved, rec, ownerPrincipal.ID, 1)
+	slot1NeedsPublic, err := cp.slotHasUnrepairedStudioFailure(t.Context(), saved, rec, ownerPrincipal.ID, 1)
 	require.NoError(t, err)
 	assert.False(t, slot1NeedsPublic, "clean intake slot 1 must not be marked for triage public failure")
-	slot2NeedsPublic, err := cp.slotHasUnrepairedStudioFailure(saved, rec, ownerPrincipal.ID, 2)
+	slot2NeedsPublic, err := cp.slotHasUnrepairedStudioFailure(t.Context(), saved, rec, ownerPrincipal.ID, 2)
 	require.NoError(t, err)
 	assert.True(t, slot2NeedsPublic)
 
-	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID))
+	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
 	cp.mu.RLock()
 	reopenedPublic, found, err := cp.cards.loadOpenBuild()
 	cp.mu.RUnlock()
@@ -563,10 +563,10 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	cp.mu.Unlock()
 	require.NoError(t, saveErr)
 
-	latestFailed, err := cp.latestCurrentStudioFailedRun(saved, rec, ownerPrincipal.ID)
+	latestFailed, err := cp.latestCurrentStudioFailedRun(t.Context(), saved, rec, ownerPrincipal.ID)
 	require.NoError(t, err)
 	assert.Nil(t, latestFailed, "an earlier PASSED current run must prevent any later failed run from reopening slices")
-	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID))
+	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
 	cp.mu.RLock()
 	preservedPassed, found, err := cp.cards.loadOpenBuild()
 	cp.mu.RUnlock()
@@ -747,7 +747,7 @@ func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *te
 	pubRun := makeRun(strings.Repeat("d", 32), startedAt.Add(4*time.Minute), false, true, "services/intake/a.go and services/audit/b.go failed")
 	writeStudioRunOnDisk(t, runsDir, reportDir, pubRun)
 
-	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID))
+	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
 	cp.mu.RLock()
 	reopenedPub, found, err := cp.cards.loadOpenBuild()
 	cp.mu.RUnlock()
@@ -776,7 +776,7 @@ func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *te
 	}
 	require.NotEmpty(t, slot2BeforeGen)
 
-	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID))
+	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
 	cp.mu.RLock()
 	reopenedHold, found, err := cp.cards.loadOpenBuild()
 	cp.mu.RUnlock()
@@ -850,7 +850,7 @@ func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *te
 	pubEqRun := makeRun(strings.Repeat("f", 32), startedAt.Add(6*time.Minute), false, true, "services/intake/a.go and services/audit/b.go failed")
 	writeStudioRunOnDisk(t, runsDir, reportDir, pubEqRun)
 
-	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID))
+	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
 	cp.mu.RLock()
 	reopenedEq, found, err := cp.cards.loadOpenBuild()
 	cp.mu.RUnlock()

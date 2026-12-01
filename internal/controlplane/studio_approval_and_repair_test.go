@@ -266,7 +266,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, unread, 3, "any unattributed failed public scenario must wake every Builder slot")
 
-	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID))
+	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
 	cp.mu.RLock()
 	reopenedAll, found, err := cp.cards.loadOpenBuild()
 	cp.mu.RUnlock()
@@ -302,7 +302,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 	assert.Equal(t, "builder-1", unreadNarrow[0].Handle)
 	assert.Equal(t, "builder-2", unreadNarrow[1].Handle)
 
-	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID))
+	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
 	cp.mu.RLock()
 	reopenedNarrow, found, err := cp.cards.loadOpenBuild()
 	cp.mu.RUnlock()
@@ -362,7 +362,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 	twoCheckUnread, err := studioVerificationRepairUnread(baseSaved, rec, sameFlowTwoChecks)
 	require.NoError(t, err)
 	require.Len(t, twoCheckUnread, 3, "an unattributed failed check in the same scenario must keep generic all-slice repair scope")
-	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID))
+	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
 	cp.mu.RLock()
 	reopenedTwoChecks, found, err := cp.cards.loadOpenBuild()
 	cp.mu.RUnlock()
@@ -438,6 +438,66 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 	_, transSvcs, transSlots := studioFailedRepairTargets(fourSaved, recTransitive, transRun)
 	assert.Equal(t, []string{"intake", "triage", "audit"}, transSvcs, "transitive C4 client + Pulse chain must be included while isolated billing stays checked")
 	assert.Len(t, transSlots, 3)
+
+	// Case 7b (M1): Unmapped non-Story public scenario naming only caller path
+	// services/intake/client.go expands transitively across C4/Pulse serviceDeps
+	// to {intake, triage, audit} while isolated billing stays checked.
+	unmappedCallerRun := makeMixedRun(strings.Repeat("8", 32), startedAt.Add(11*time.Minute), []eval.ScenarioReport{
+		{
+			ID: "smoke_alert_pipeline", StartedAt: startedAt.Add(11 * time.Minute), Passed: false,
+			Result: &eval.Result{Checks: []eval.Check{{Name: "caller", Passed: false, Diagnostic: "services/intake/client.go: downstream call returned HTTP 500"}}},
+		},
+	})
+	_, unmappedTransSvcs, unmappedTransSlots := studioFailedRepairTargets(fourSaved, recTransitive, unmappedCallerRun)
+	assert.Equal(t, []string{"intake", "triage", "audit"}, unmappedTransSvcs, "unmapped caller path expands through C4/Pulse deps while isolated billing stays checked")
+	assert.Len(t, unmappedTransSlots, 3)
+
+	// Case 7c (L3 + M2): ContainerKey-addressed step.Calls resolves triage via
+	// triage_ctr, while an unresolved step.Calls target on a bound-Area step
+	// fails closed to reopening all slices.
+	containerCallEval := &designeval.SystemEvaluation{
+		Outcome:  designeval.OutcomeSucceeded,
+		Bindings: designeval.CrossLayerBindings{AreaContainers: map[string]string{"intake_area": "intake_ctr"}},
+		ServiceContracts: []*genhighbay.StudioServiceContractItem{
+			{ServiceKey: "intake", ContainerKey: strPtr("intake_ctr"), Title: "Intake"},
+			{ServiceKey: "triage", ContainerKey: strPtr("triage_ctr"), Title: "Triage"},
+			{ServiceKey: "audit", ContainerKey: strPtr("audit_ctr"), Title: "Audit"},
+		},
+		Flows: []*genhighbay.StudioFlowItem{
+			{
+				Key: "intake-accepts-alert", Title: "Intake accepts alert", Complete: true,
+				Steps: []*genhighbay.StudioFlowStepItem{
+					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller")},
+					{
+						Key: "accepted", Kind: "happens", AreaKey: strPtr("intake_area"), IsOutcome: true,
+						Calls: []*genhighbay.StudioFlowCallItem{{ServiceKey: "triage_ctr", Operation: "classify"}},
+					},
+				},
+			},
+			{
+				Key: "unbound-flow", Title: "Unbound call", Complete: true,
+				Steps: []*genhighbay.StudioFlowStepItem{
+					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller")},
+					{
+						Key: "done", Kind: "happens", AreaKey: strPtr("intake_area"), IsOutcome: true,
+						Calls: []*genhighbay.StudioFlowCallItem{{ServiceKey: "missing_target", Operation: "op"}},
+					},
+				},
+			},
+		},
+	}
+	recContainerCall := rec
+	recContainerCall.systemEval = containerCallEval
+	_, ctrCallSvcs, _ := studioFailedRepairTargets(baseSaved, recContainerCall, transRun)
+	assert.Equal(t, []string{"intake", "triage"}, ctrCallSvcs, "ContainerKey-addressed step.Calls must include triage while keeping audit checked")
+	badCallRun := makeMixedRun(strings.Repeat("9", 32), startedAt.Add(12*time.Minute), []eval.ScenarioReport{
+		{
+			ID: "unbound_flow", StartedAt: startedAt.Add(12 * time.Minute), Passed: false,
+			Result: &eval.Result{Checks: []eval.Check{{Name: "call", Passed: false, Diagnostic: "expected 200, got 500"}}},
+		},
+	})
+	_, badCallSvcs, _ := studioFailedRepairTargets(baseSaved, recContainerCall, badCallRun)
+	assert.Equal(t, []string{"intake", "triage", "audit"}, badCallSvcs, "unresolved step.Calls on a bound-Area step must fall back to all slices")
 
 	// Case 8 (H2): OutcomeNotRun / OutcomeHarnessError on a known Story scenario
 	// must NEVER narrow repair scope (a crashing sibling binary can cause not_run).
@@ -835,4 +895,21 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, reviewDroppedPreUpdate.InputsCurrent, "dropped Studio build must never flip pre-update run to InputsCurrent=true")
 	assert.Equal(t, genhighbay.ApprovalKindBlocked, reviewDroppedPreUpdate.Review.Approval.Kind())
+
+	// 7 (Pass 7 H1 + H2 + Pass 6 M4/M5): Corrupt run under runsDir returns a
+	// path-free error (never leaking c.runsDir) across Builder repair reads and
+	// ApproveMerge/GetChange; dropped build is never mutated by repair reopen.
+	corruptRunDir := filepath.Join(f.cfg.RunsDir, verifyrun.NewRunID())
+	require.NoError(t, os.MkdirAll(corruptRunDir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(corruptRunDir, "request.json"), []byte("{not-json"), 0o600))
+	_, failedRunErr := cp.latestCurrentStudioFailedRun(t.Context(), build, rec, "alice@example.com")
+	require.Error(t, failedRunErr)
+	assert.NotContains(t, failedRunErr.Error(), f.cfg.RunsDir, "Builder repair read error must not leak private runsDir path")
+	require.NoError(t, os.RemoveAll(corruptRunDir))
+
+	// A pre-update passing run lacking attempt_id/base_generation must NOT be
+	// treated as a merged pass by projectChangeStage.
+	stage, _, stageErr := cp.projectChangeStage(t.Context(), rec, &build)
+	require.NoError(t, stageErr)
+	assert.NotEqual(t, "merged", stage, "projectChangeStage must ignore pre-update Studio passes lacking attempt_id/base_generation")
 }
