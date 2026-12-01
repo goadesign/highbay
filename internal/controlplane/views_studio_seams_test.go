@@ -217,6 +217,28 @@ expect(!bar(page, "chg-a"), "following the server again offered chg-a's actions 
 expect(page.text(".studio-page-lines").includes("Reading the design again"), "the Studio did not say it reads the design again");
 await control(origin, "release", { key: "GET /changes/chg-a" });
 await until(() => bar(page, "chg-a")?.textContent === "Agree without review", "chg-a did not offer its actions once read after the outage");
+
+// A read under way when an outage begins, which ends during it, does not
+// make what the Studio shows current again.
+const unavailable = { name: "unavailable", id: "wait-503-again", message: "The update channel is temporarily unavailable.", temporary: true, timeout: false, fault: false };
+const readingA = () => page.requests.some((r) => r.path === "/changes/chg-a" && r.status === undefined && !r.aborted);
+await settled(page);
+await control(origin, "hold", { key: "GET /changes/chg-a" });
+await control(origin, "act", { key: "touch" });
+await until(readingA, "the page did not read chg-a again");
+await control(origin, "reply", { key: "GET /change-updates", status: 503, body: unavailable });
+await until(() => page.status().includes("Reconnecting"), "the second outage did not begin");
+await control(origin, "release", { key: "GET /changes/chg-a" });
+await until(() => !readingA(), "the read under way did not end during the outage");
+await control(origin, "hold", { key: "GET /changes/chg-a" });
+await until(
+  () => page.status() === "This page is up to date with the Highbay server again." && readingA(),
+  "the page did not follow the server again and read chg-a",
+  15000
+);
+expect(!bar(page, "chg-a"), "a read that ended during the outage made the Studio offer chg-a's actions after it");
+await control(origin, "release", { key: "GET /changes/chg-a" });
+await until(() => bar(page, "chg-a")?.textContent === "Agree without review", "chg-a did not offer its actions once read after the second outage");
 page.close();
 `)
 }
