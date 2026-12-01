@@ -12,6 +12,7 @@ github.com/goadesign/highbay/internal/verifyrun
 github.com/goadesign/highbay/verify/candidate
 github.com/goadesign/highbay/verify/suite
 github.com/goadesign/highbay/examples/incidents/eval/acceptance
+github.com/goadesign/highbay/examples/incidents/services/commander
 github.com/goadesign/highbay/examples/incidents/services/correlator
 github.com/goadesign/highbay/examples/incidents/services/intake
 github.com/goadesign/highbay/examples/orders/cmd/orders

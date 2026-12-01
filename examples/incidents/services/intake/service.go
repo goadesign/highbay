@@ -50,6 +50,8 @@ type (
 		id string
 		// err holds any publication failure observed by the leader.
 		err error
+		// waiters counts duplicate callers parked on done while publication is in flight.
+		waiters int
 	}
 
 	// incidentRecord holds one incident's metadata, bounded error spans, and
@@ -135,6 +137,7 @@ func (s *Service) IngestAlert(ctx context.Context, p *genintake.IngestAlertPaylo
 			}, nil
 		}
 		if wait, ok := s.inflight[key]; ok {
+			wait.waiters++
 			s.mu.Unlock()
 			select {
 			case <-ctx.Done():
@@ -307,6 +310,9 @@ func (s *Service) HandleIncidentCorrelated(_ context.Context, eventID string, va
 	if eventID != "" {
 		rec.seenEvents[eventID] = true
 	}
+	if rec.mitigated {
+		return nil
+	}
 	rec.timeline = append(rec.timeline, &genintake.TimelineEvent{
 		IncidentID: value.IncidentID,
 		Stage:      "correlated",
@@ -331,6 +337,9 @@ func (s *Service) HandleMitigationCompleted(_ context.Context, eventID string, v
 	}
 	if eventID != "" {
 		rec.seenEvents[eventID] = true
+	}
+	if rec.mitigated {
+		return nil
 	}
 	rec.timeline = append(rec.timeline, &genintake.TimelineEvent{
 		IncidentID: value.IncidentID,

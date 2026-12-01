@@ -47,21 +47,27 @@ var CommanderService = Service("commander", func() {
 	Description("Runs the durable Incident Commander Goa-AI agent, inspects error spans via intake MCP, and gates production rollbacks on human confirmation.")
 
 	Error("not_found", ErrorResult, "No triage run exists for this incident.")
+	Error("conflict", ErrorResult, "Incident triage or mitigation decision conflicts with an existing decision.")
 
 	GRPC(func() {
 		Response("not_found", CodeNotFound)
+		Response("conflict", CodeAborted)
 	})
 
 	Method("triage_incident", func() {
-		Description("Start durable AI triage for a correlated incident.")
+		Description("Start or converge durable AI triage for a correlated incident.")
 		Payload(func() {
 			Field(1, "incident_id", String, "Incident identifier.", func() { MinLength(1) })
 			Field(2, "responder_id", String, "On-call responder identity.", func() { MinLength(1) })
 			Required("incident_id", "responder_id")
 		})
 		Result(MitigationOutcome)
+		Error("not_ready", ErrorResult, "Incident correlation bundle is not ready yet.")
+		Error("invalid_proposal", ErrorResult, "Agent proposed a mitigation outside the correlated incident bounds.")
 		GRPC(func() {
 			Response(CodeOK)
+			Response("not_ready", CodeFailedPrecondition)
+			Response("invalid_proposal", CodeFailedPrecondition)
 		})
 	})
 

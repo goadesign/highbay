@@ -32,7 +32,10 @@ func NewClient(triageIncident, confirmMitigation, executeCanaryRollback goa.Endp
 // TriageIncident calls the "triage_incident" endpoint of the "commander"
 // service.
 // TriageIncident may return the following errors:
+//   - "not_ready" (type *goa.ServiceError): Incident correlation bundle is not ready yet.
+//   - "invalid_proposal" (type *goa.ServiceError): Agent proposed a mitigation outside the correlated incident bounds.
 //   - "not_found" (type *goa.ServiceError): No triage run exists for this incident.
+//   - "conflict" (type *goa.ServiceError): Incident triage or mitigation decision conflicts with an existing decision.
 //   - error: internal error
 func (c *Client) TriageIncident(ctx context.Context, p *TriageIncidentPayload) (res *MitigationOutcome, err error) {
 	var ires any
@@ -47,6 +50,7 @@ func (c *Client) TriageIncident(ctx context.Context, p *TriageIncidentPayload) (
 // service.
 // ConfirmMitigation may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No triage run exists for this incident.
+//   - "conflict" (type *goa.ServiceError): Incident triage or mitigation decision conflicts with an existing decision.
 //   - error: internal error
 func (c *Client) ConfirmMitigation(ctx context.Context, p *ConfirmMitigationPayload) (res *MitigationOutcome, err error) {
 	var ires any
@@ -61,6 +65,7 @@ func (c *Client) ConfirmMitigation(ctx context.Context, p *ConfirmMitigationPayl
 // "commander" service.
 // ExecuteCanaryRollback may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No triage run exists for this incident.
+//   - "conflict" (type *goa.ServiceError): Incident triage or mitigation decision conflicts with an existing decision.
 //   - error: internal error
 func (c *Client) ExecuteCanaryRollback(ctx context.Context, p *ExecuteCanaryRollbackPayload) (res *MitigationOutcome, err error) {
 	var ires any

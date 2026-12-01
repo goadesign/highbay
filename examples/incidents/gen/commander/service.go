@@ -23,7 +23,7 @@ import (
 // Runs the durable Incident Commander Goa-AI agent, inspects error spans via
 // intake MCP, and gates production rollbacks on human confirmation.
 type Service interface {
-	// Start durable AI triage for a correlated incident.
+	// Start or converge durable AI triage for a correlated incident.
 	TriageIncident(context.Context, *TriageIncidentPayload) (res *MitigationOutcome, err error)
 	// Record the on-call engineer's approval or rejection of a pending rollback.
 	ConfirmMitigation(context.Context, *ConfirmMitigationPayload) (res *MitigationOutcome, err error)
@@ -92,6 +92,21 @@ type TriageIncidentPayload struct {
 // MakeNotFound builds a goa.ServiceError from an error.
 func MakeNotFound(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "not_found", false, false, false)
+}
+
+// MakeConflict builds a goa.ServiceError from an error.
+func MakeConflict(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "conflict", false, false, false)
+}
+
+// MakeNotReady builds a goa.ServiceError from an error.
+func MakeNotReady(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "not_ready", false, false, false)
+}
+
+// MakeInvalidProposal builds a goa.ServiceError from an error.
+func MakeInvalidProposal(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "invalid_proposal", false, false, false)
 }
 
 // jsonMitigationOutcomeTransport stores JSON fields until they have been validated.

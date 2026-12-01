@@ -134,75 +134,95 @@ func TestIngestAlertCoordinatesConcurrentWaitersOnFailureAndSuccess(t *testing.T
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, closeFn()) })
 
+	testCtx, cancelTest := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancelTest()
+	impl := svc.(*Service)
+	hasParkedWaiter := func() bool {
+		impl.mu.Lock()
+		defer impl.mu.Unlock()
+		w, ok := impl.inflight[dedupKey("checkout", "5xx spike")]
+		return ok && w.waiters == 1
+	}
+
 	type callResult struct {
 		res *genintake.IngestAlertResult
 		err error
 	}
 	firstDone := make(chan callResult, 1)
 	go func() {
-		res, callErr := svc.IngestAlert(t.Context(), &genintake.IngestAlertPayload{
+		res, callErr := svc.IngestAlert(testCtx, &genintake.IngestAlertPayload{
 			ServiceSlug: "checkout", Severity: "sev1", Symptom: "5xx spike",
 		})
 		firstDone <- callResult{res: res, err: callErr}
 	}()
 
-	candidateID := <-publishEntered
+	select {
+	case candidateID := <-publishEntered:
+		// While PublishIncidentOpened is in flight, readers must see not_found.
+		_, readErr := svc.ReadErrorSpans(testCtx, &genintake.ReadErrorSpansPayload{IncidentID: candidateID})
+		var se *goa.ServiceError
+		require.ErrorAs(t, readErr, &se)
+		assert.Equal(t, "not_found", se.Name)
 
-	// While PublishIncidentOpened is in flight, readers must see not_found.
-	_, readErr := svc.ReadErrorSpans(t.Context(), &genintake.ReadErrorSpansPayload{IncidentID: candidateID})
-	var se *goa.ServiceError
-	require.ErrorAs(t, readErr, &se)
-	assert.Equal(t, "not_found", se.Name)
+		streamErr := svc.StreamTimeline(testCtx, &genintake.StreamTimelinePayload{IncidentID: candidateID}, &memoryTimelineStream{})
+		require.ErrorAs(t, streamErr, &se)
+		assert.Equal(t, "not_found", se.Name)
 
-	streamErr := svc.StreamTimeline(t.Context(), &genintake.StreamTimelinePayload{IncidentID: candidateID}, &memoryTimelineStream{})
-	require.ErrorAs(t, streamErr, &se)
-	assert.Equal(t, "not_found", se.Name)
+		// Start a concurrent duplicate while call 1 is still blocked in PublishIncidentOpened.
+		dup1Done := make(chan callResult, 1)
+		go func() {
+			res, callErr := svc.IngestAlert(testCtx, &genintake.IngestAlertPayload{
+				ServiceSlug: "checkout", Severity: "sev1", Symptom: "5xx spike",
+			})
+			dup1Done <- callResult{res: res, err: callErr}
+		}()
+		require.Eventually(t, hasParkedWaiter, 2*time.Second, time.Millisecond)
 
-	// Start two concurrent duplicates while call 1 is still blocked in PublishIncidentOpened.
-	dupEntered := make(chan struct{})
-	dup1Done := make(chan callResult, 1)
-	go func() {
-		close(dupEntered)
-		res, callErr := svc.IngestAlert(t.Context(), &genintake.IngestAlertPayload{
-			ServiceSlug: "checkout", Severity: "sev1", Symptom: "5xx spike",
-		})
-		dup1Done <- callResult{res: res, err: callErr}
-	}()
-	<-dupEntered
-	// Yield briefly while holding the leader blocked so dup1 parks on <-wait.done.
-	time.Sleep(15 * time.Millisecond)
+		// Fail call 1: dup1 must wake from <-wait.done, loop via continue, and enter call 2.
+		releasePublish <- errors.New("pulse unavailable")
+		firstOut := <-firstDone
+		require.ErrorContains(t, firstOut.err, "pulse unavailable")
 
-	// Fail call 1: dup1 must wake from <-wait.done, loop via continue, and enter call 2.
-	releasePublish <- errors.New("pulse unavailable")
-	firstOut := <-firstDone
-	require.ErrorContains(t, firstOut.err, "pulse unavailable")
+		// dup1 is now the leader on call 2; attach dup2 while call 2 is blocked to test waiter success.
+		var secondCandidateID string
+		select {
+		case secondCandidateID = <-publishEntered:
+		case <-testCtx.Done():
+			t.Fatal("timed out waiting for dup1 to retry PublishIncidentOpened")
+		}
+		assert.NotEqual(t, candidateID, secondCandidateID)
 
-	// dup1 is now the leader on call 2; attach dup2 while call 2 is blocked to test waiter success.
-	secondCandidateID := <-publishEntered
-	assert.NotEqual(t, candidateID, secondCandidateID)
+		dup2Done := make(chan callResult, 1)
+		go func() {
+			res, callErr := svc.IngestAlert(testCtx, &genintake.IngestAlertPayload{
+				ServiceSlug: "checkout", Severity: "sev1", Symptom: "5xx spike",
+			})
+			dup2Done <- callResult{res: res, err: callErr}
+		}()
+		require.Eventually(t, hasParkedWaiter, 2*time.Second, time.Millisecond)
 
-	dup2Entered := make(chan struct{})
-	dup2Done := make(chan callResult, 1)
-	go func() {
-		close(dup2Entered)
-		res, callErr := svc.IngestAlert(t.Context(), &genintake.IngestAlertPayload{
-			ServiceSlug: "checkout", Severity: "sev1", Symptom: "5xx spike",
-		})
-		dup2Done <- callResult{res: res, err: callErr}
-	}()
-	<-dup2Entered
-	time.Sleep(15 * time.Millisecond)
-
-	// Succeed call 2: dup1 returns "opened" and dup2 returns "deduplicated" with no call 3.
-	releasePublish <- nil
-	out1 := <-dup1Done
-	out2 := <-dup2Done
-	require.NoError(t, out1.err)
-	require.NoError(t, out2.err)
-	assert.Equal(t, "opened", out1.res.Status)
-	assert.Equal(t, secondCandidateID, out1.res.IncidentID)
-	assert.Equal(t, "deduplicated", out2.res.Status)
-	assert.Equal(t, secondCandidateID, out2.res.IncidentID)
+		// Succeed call 2: dup1 returns "opened" and dup2 returns "deduplicated" with no call 3.
+		releasePublish <- nil
+		var out1, out2 callResult
+		select {
+		case out1 = <-dup1Done:
+		case <-testCtx.Done():
+			t.Fatal("timed out waiting for dup1 result")
+		}
+		select {
+		case out2 = <-dup2Done:
+		case <-testCtx.Done():
+			t.Fatal("timed out waiting for dup2 result")
+		}
+		require.NoError(t, out1.err)
+		require.NoError(t, out2.err)
+		assert.Equal(t, "opened", out1.res.Status)
+		assert.Equal(t, secondCandidateID, out1.res.IncidentID)
+		assert.Equal(t, "deduplicated", out2.res.Status)
+		assert.Equal(t, secondCandidateID, out2.res.IncidentID)
+	case <-testCtx.Done():
+		t.Fatal("timed out waiting for initial PublishIncidentOpened")
+	}
 
 	pubMu.Lock()
 	totalPubs := pubCalls

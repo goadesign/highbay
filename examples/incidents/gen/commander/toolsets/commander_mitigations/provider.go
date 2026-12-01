@@ -114,6 +114,8 @@ func (p *Provider) HandleToolCall(ctx context.Context, msg toolregistry.ToolCall
 					switch name {
 					case "not_found":
 						return planner.FailureDomainRejection, true
+					case "conflict":
+						return planner.FailureDomainRejection, true
 					default:
 						return "", false
 					}

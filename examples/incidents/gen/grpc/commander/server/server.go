@@ -53,8 +53,14 @@ func (s *Server) TriageIncident(ctx context.Context, message *commanderpb.Triage
 		en, _, _ := errorOwner(err)
 		if en != nil {
 			switch en.GoaErrorName() {
+			case "not_ready":
+				return nil, goagrpc.NewStatusError(codes.FailedPrecondition, err, goagrpc.NewErrorResponse(err))
+			case "invalid_proposal":
+				return nil, goagrpc.NewStatusError(codes.FailedPrecondition, err, goagrpc.NewErrorResponse(err))
 			case "not_found":
 				return nil, goagrpc.NewStatusError(codes.NotFound, err, goagrpc.NewErrorResponse(err))
+			case "conflict":
+				return nil, goagrpc.NewStatusError(codes.Aborted, err, goagrpc.NewErrorResponse(err))
 			}
 		}
 		return nil, goagrpc.EncodeError(err)
@@ -83,6 +89,8 @@ func (s *Server) ConfirmMitigation(ctx context.Context, message *commanderpb.Con
 			switch en.GoaErrorName() {
 			case "not_found":
 				return nil, goagrpc.NewStatusError(codes.NotFound, err, goagrpc.NewErrorResponse(err))
+			case "conflict":
+				return nil, goagrpc.NewStatusError(codes.Aborted, err, goagrpc.NewErrorResponse(err))
 			}
 		}
 		return nil, goagrpc.EncodeError(err)

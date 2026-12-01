@@ -165,6 +165,8 @@ func NewIncidentCommanderCommanderMitigationsExec(opts ...ExecOpt) runtime.ToolC
 						switch name {
 						case "not_found":
 							return planner.FailureDomainRejection, true
+						case "conflict":
+							return planner.FailureDomainRejection, true
 						default:
 							return "", false
 						}

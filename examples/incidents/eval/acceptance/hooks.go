@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"slices"
-	"strings"
 	"time"
 
 	gentopology "github.com/goadesign/highbay/examples/incidents/eval/gen/topology"
@@ -471,9 +470,9 @@ func deref(p *string) string {
 	return *p
 }
 
-// isInvalidCursorMCPError verifies that err is an MCP tool execution error
-// reporting an invalid pagination cursor rather than an unrelated failure.
+// isInvalidCursorMCPError verifies that err is a non-fault MCP tool execution
+// error (isError=true) rather than a transport or server fault.
 func isInvalidCursorMCPError(err error) bool {
 	var mcpErr *mcpruntime.ToolExecutionError
-	return errors.As(err, &mcpErr) && strings.Contains(mcpErr.Error(), "cursor")
+	return errors.As(err, &mcpErr) && mcpErr.Response.IsError
 }

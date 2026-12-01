@@ -10,11 +10,13 @@ import (
 	"testing"
 
 	"github.com/goadesign/highbay/examples/incidents/eval/scriptedmodel"
+	genagent "github.com/goadesign/highbay/examples/incidents/gen/commander/agents/incident_commander"
 	genagentspecs "github.com/goadesign/highbay/examples/incidents/gen/commander/agents/incident_commander/specs"
 	genintakemcp "github.com/goadesign/highbay/examples/incidents/gen/intake/toolsets/intake_mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"goa.design/goa-ai/runtime/agent/model"
+	"goa.design/goa-ai/runtime/agent/prompt"
 )
 
 func TestMeteredProviderTracksStreamUsageAgainstBudget(t *testing.T) {
@@ -74,11 +76,14 @@ func TestUnboundedFortySpanPayloadExceedsTriageBudget(t *testing.T) {
 		return content
 	}
 
+	promptReg := prompt.NewRegistry(prompt.NewInMemoryStore())
+	require.NoError(t, genagent.RegisterPrompts(promptReg))
+	renderedSys, err := genagent.RenderSystemPromptWithRegistry(t.Context(), promptReg, prompt.Scope{})
+	require.NoError(t, err)
+
 	sysMsg := &model.Message{
-		Role: model.ConversationRoleSystem,
-		Parts: []model.Part{model.TextPart{
-			Text: "You are the Incident Commander agent.\nInspect bounded error spans via read_error_spans and review the correlation bundle before proposing any mitigation.\nNever execute a canary rollback without human responder confirmation.",
-		}},
+		Role:  model.ConversationRoleSystem,
+		Parts: []model.Part{model.TextPart{Text: renderedSys.Text}},
 	}
 	userMsg := &model.Message{
 		Role: model.ConversationRoleUser,

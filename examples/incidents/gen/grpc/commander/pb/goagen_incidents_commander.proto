@@ -14,7 +14,7 @@ option go_package = "/commanderpb";
 // Runs the durable Incident Commander Goa-AI agent, inspects error spans via
 // intake MCP, and gates production rollbacks on human confirmation.
 service Commander {
-	// Start durable AI triage for a correlated incident.
+	// Start or converge durable AI triage for a correlated incident.
 	rpc TriageIncident (.commander.TriageIncidentRequest) returns (.commander.TriageIncidentResponse);
 	// Record the on-call engineer's approval or rejection of a pending rollback.
 	rpc ConfirmMitigation (.commander.ConfirmMitigationRequest) returns (.commander.ConfirmMitigationResponse);
