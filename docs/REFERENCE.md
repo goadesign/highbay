@@ -3936,18 +3936,13 @@ pipeline: all 14 macOS ordinary jobs, the Linux checks, tagged journeys,
 browser/Herdr suites and Docker checks. Nightly runs at 07:17 UTC and manual
 full runs execute that same pipeline.
 
-<!-- PENDING(2.5A): this section describes today's CI, whose Orders jobs,
-compiler inputs and acceptance command go away with examples/orders and
-examples/orders-eval. Replace them with the incidents example's jobs, and
-correct the job count, when that cutover lands. -->
-
 | Linux PR owner | Work |
 | --- | --- |
 | Eleven root groups | Two complementary control-plane page groups; two complementary groups of other control-plane tests; selected compiler tests from the test writer and design evaluator, plus each package's remaining tests; the Story-table generator CLI test and its complement; other packages outside/inside the concurrency-owner list. |
-| Story and Orders evaluator | All ordinary tests of both modules, selecting each module's own Go toolchain. |
-| Orders | All ordinary Orders tests with its module toolchain. |
+| Story and Incidents evaluator | All ordinary tests of the Story module and of the Incidents system test module (`examples/incidents/eval`), selecting each module's own Go toolchain. |
+| Incidents | All ordinary tests of the Incidents system module with its module toolchain. |
 | Build profiles | Ordinary product linking, then build and full vet for `e2e`, `scaffold`, `herdr`, `browser` and `e2e,docker`. The combined Docker profile includes its container tests; `docker` alone adds none. |
-| Generated contracts | Formatting, concurrency-owner checks, TypeScript, root/target-prompt/example Goa regeneration, page consistency and Node consumer tests. |
+| Generated contracts | Formatting, concurrency-owner checks, TypeScript, root and target-prompt Goa regeneration, `highbay gen` of both Incidents modules, page consistency and Node consumer tests. |
 
 [The root selector](../.github/scripts/test-root.sh) owns the complete Linux
 partitions and the full macOS push/nightly/manual partitions. New roots, examples and
@@ -3997,8 +3992,8 @@ real networked starter-template initialization in `highbay init` stays owned by
 **Full / starter** and **Full / generation**),
 the declared race/plain compilation,
 CGO-free product dependencies and pinned Goa generator, then compiles Story,
-Orders and Orders Eval with their own dependency versions and plain/race
-selections, including the tagged acceptance tests. Only trusted non-pull-request
+Incidents and the Incidents test module with their own dependency versions and
+plain/race selections, including the tagged acceptance tests. Only trusted non-pull-request
 runs publish missing archives. A later test failure or timeout does not
 invalidate these compiler inputs or prevent their reuse; checks still run
 in their existing jobs. Producers have a separate 20-minute backstop; the full
@@ -4015,8 +4010,8 @@ populate archives that pull requests can restore; private project state and
 credentials are never cached.
 
 The producer's macOS and Linux dependency lists contain only standard-library
-native inputs: `net`, `os/user`, `runtime/cgo` and the race runtime. Orders'
-`modernc.org/sqlite` dependency is pure Go. Go's own action keys include the
+native inputs: `net`, `os/user`, `runtime/cgo` and the race runtime. The
+Incidents modules add no other native input. Go's own action keys include the
 Go toolchain, compiler options and C compiler identity. The archive uses the
 OS image family (`ImageOS`), allowing concurrently served weekly image builds
 with the same system ABI to share it. Go does not detect arbitrary external
@@ -4061,11 +4056,12 @@ CI=true bash .github/scripts/test-root.sh cli-first </dev/null
 
 The **Full / docker-check** job stays in the integration workflow on trusted
 pushes, nightly and manual runs. On Ubuntu with its Docker engine, it runs the
-intact dependency-repair journey through one server, then the container owner's
+intact dependency-repair journey through one server, the three-service Studio
+journey (`TestStudioThreeServiceJourney`), then the container owner's
 `TestContainerEngineEndToEnd` and `TestLocalEngineContainerLifecycleFacts`.
-It keeps `-tags=e2e,docker`, race instrumentation, the journey's 40-minute
-package alarm, the container owner's 20-minute alarm and the 50-minute job
-backstop. Pull requests do not execute this job automatically. To run the
+It keeps `-tags=e2e,docker`, race instrumentation, the dependency-repair
+journey's 40-minute package alarm, the Studio journey's 25-minute alarm, the
+container owner's 20-minute alarm and the 50-minute job backstop. Pull requests do not execute this job automatically. To run the
 journey locally with a running Docker engine:
 
 ```sh
@@ -4117,13 +4113,15 @@ Manual dispatch requires `integration.yml` to exist on the repository's default
 branch, even when `--ref` names another branch. Scheduled runs also require the
 workflow on that branch and execute its latest commit. Until then, full coverage
 comes from an integration-branch push or a rerun of that push run.
-This runs the verifier, generation, starter, whole-project journey and Orders
-acceptance suites alongside complete native ordinary coverage. Once manual
+This runs the verifier, generation, starter, journey and Incidents acceptance
+suites alongside complete native ordinary coverage. Once manual
 dispatch is available, it can check a candidate head before merging. Tagged jobs
 select only their named roots: ordinary CLI, verifier and scaffold tests belong to the full
-root partitions, and ordinary acceptance budget and hook tests belong to
-the ordinary Orders evaluator owner. The separate journey job owns the
-whole-project journey; the verifier retains its macOS and Linux profiles. The workflow lists
+root partitions, and ordinary acceptance tests belong to the ordinary
+Incidents evaluator owner. The separate journey job, on Ubuntu with Docker and
+Temporal, owns the whole-project journey and the stored-evaluator Studio
+journey (`TestStudioStoredEvaluatorJourney`); the verifier retains its macOS and
+Linux profiles. The workflow lists
 each selected set explicitly, so adding a build tag does not rerun ordinary
 tests in another job. **Full / generation** uses a
 60-minute package alarm and a 70-minute job backstop for the suite's project
@@ -4133,10 +4131,11 @@ completion times or a reduction in compilation work.
 Passing ordinary checks or compiling tagged files does not prove the tagged
 paths that build and execute candidate code. Changes to candidate execution
 or starter generation need the applicable full suite. On macOS, with the
-Temporal CLI for the first three:
+Temporal CLI and `redis-server` or `valkey-server` 7 or later for the first
+three:
 
 ```bash
-(cd examples/orders-eval && go test -race -tags e2e ./acceptance)
+(cd examples/incidents/eval && go test -race -tags e2e ./acceptance)
 go test -race -tags e2e ./internal/verify
 go test -race -count=1 -tags e2e ./cmd/highbay
 go test -race -count=1 -timeout 60m -tags scaffold ./internal/scaffold
