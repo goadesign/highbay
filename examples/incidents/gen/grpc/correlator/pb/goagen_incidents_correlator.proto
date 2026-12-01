@@ -1,0 +1,38 @@
+// Code generated with goa, DO NOT EDIT.
+//
+// correlator protocol buffer definition
+//
+// Command:
+// $ highbay gen
+
+syntax = "proto3";
+
+package correlator;
+
+option go_package = "/correlatorpb";
+
+// Subscribes to incident_events, fans out parallel deploy-diff and
+// trace-anomaly pool jobs, and serves correlation bundles over gRPC.
+service Correlator {
+	// Return the current deploy-diff and trace-anomaly correlation bundle for an
+// incident.
+	rpc GetCorrelation (.correlator.GetCorrelationRequest) returns (.correlator.GetCorrelationResponse);
+}
+
+message GetCorrelationRequest {
+	// Incident identifier.
+	optional string incident_id = 1;
+}
+
+message GetCorrelationResponse {
+	// Incident identifier.
+	optional string incident_id = 1;
+	// Suspect canary release tag when identified.
+	optional string suspect_release = 2;
+	// Recently toggled feature flag key when identified.
+	optional string changed_flag = 3;
+	// Observed 5xx error rate percentage.
+	optional double error_rate_pct = 4;
+	// True once both deploy-diff and trace-anomaly jobs have reported.
+	optional bool ready = 5;
+}
