@@ -68,8 +68,10 @@ excuse things a real user cannot see.
 1. Read the documentation.
 2. Write private success criteria in `observations.md` as a short list of
    milestones a successful user would reach. Write them in Highbay's own terms,
-   for example a scaffolded project, a confirmed Change Card, an architecture
-   preview, a passing verification. Mark any milestone the environment above
+   for example a scaffolded project, the first flows on screen, the Skeptic's
+   review landed, every Decision answered or review note settled, a confirmed
+   Change Card, each service's part of the build checked, a passing
+   verification. Mark any milestone the environment above
    cannot support. The participant never sees this list.
    Separate installation/setup, later user-entered terminal commands,
    commands the coding agent runs internally, and harness-only invocations. Include agreement,
@@ -78,7 +80,8 @@ excuse things a real user cannot see.
    a role's Terminal, and recover the current work after reloading the tab.
    Cover applicable choices: existing-guide attachment, one installed
    family, builder-only configured tests, saved choices and dismissed
-   notices, and merge refusal/recovery. Record what the workspace shows
+   notices, agreeing without waiting for the Skeptic, a Decision answer the
+   Architect must apply before agreement, and merge refusal/recovery. Record what the workspace shows
    during initialization and until the first proposal appears.
    Note any known gaps between the README and the study setup, such as
    unavailable browser controls or an unobserved client session. Record
@@ -144,9 +147,9 @@ one gets the step where it happened, what the participant did or said
   output, or docs were unclear—or Highbay or its guide imposed unnecessary
   user toil or upfront questioning (for example, asking the user for
   derivable plumbing such as a Go module path or folder name, or conducting
-  a multi-question chat interview before proposing options on the Change
-  Card), even if documented and even if the participant complied without
-  hesitating.
+  a multi-question chat interview before showing the first flows and
+  Decisions), even if documented and even if the participant complied
+  without hesitating.
 - **Documentation gap:** the participant needed something the README does
   not say or only links to.
 - **Missing capability:** the participant needed a step to initialize,
@@ -262,6 +265,7 @@ naming a button:
 | S1, contact the guide | A change is visible and the guide is available | "Ask your guide about one detail of the proposal from this workspace. Find its reply." | S1a: the user finds a way to ask. S1b: the request appears with the correct recipient or context. S1c: the user locates the reply. |
 | S2, answer a prompt | A role naturally asks for user input in a live terminal | "See what this role is waiting for and respond without leaving the workspace." | S2a: the user finds the role's Terminal. S2b: it shows the actual prompt and lets the user answer. S2c: keyboard focus can leave the Terminal and return to the workspace. |
 | S3, return to work | The first saved proposal is visible | "Reload the tab and continue from the proposal you were reviewing." | S3a: the session stays signed in. S3b: the saved proposal is available. S3c: the participant can continue without relaunching the guide or opening a fresh link. |
+| S4, compare choices | An open choice with two or more options is visible | "Before you settle one of the open choices, see what each option would change in the system." | S4a: the user finds a way to preview an option. S4b: the system's diagram shows what that option adds, changes or removes. S4c: the user settles the choice afterward. |
 
 Hand over at most one screen task at a time, each once per attempt, and
 never while the participant is blocked, waiting on a hint, or working on an
@@ -300,7 +304,7 @@ each kind:
 | --- | --- | --- | --- |
 | C1, a requirement change | A confirmed Change Card **and** a houses design previewed | "Our legal team just told us: a buyer can't submit an offer until they've uploaded proof of mortgage pre-approval. Please update what we're building." | C1a: the same card is revised, not replaced. C1b: the revised card is confirmed. C1c: the design is changed and its code regenerated. C1d: a passing verification of the new revision. |
 | C2, trying wording live, then shipping it | A running houses demo the participant can chat with, in the latest report | "When I chatted with the buyer assistant it pushed listings at me right away. Before we pick the final wording, try a couple of versions in the running demo so we can see how each one feels in a real chat. Then make the one we like the one we ship." | C2a: a wording change applied to the already-running demo, without rebuilding or restarting it. C2b: a new chat with that same demo shows it. C2c: the chosen wording saved into source and committed. C2d: a passing verification of that commit. C2e: the card's revision unchanged by trying wording. |
-| C3, a new acceptance scenario | C1 closed, in any outcome, **and** a passing verification for a houses candidate | "Here's a case we must never get wrong: if a seller withdraws a listing that has open offers, every buyer with an offer is told, and the offers are closed. Please make sure we can prove that." | C3a: an example added to the card and confirmed. C3b: a matching evaluator scenario at a new suite commit. C3c: a passing verification whose reported suite commit and scenario names include it. C3d: recovery from a failing verification, only if one happens on its own; otherwise "not exercised". |
+| C3, a new acceptance scenario | C1 closed, in any outcome, **and** a passing verification for a houses candidate | "Here's a case we must never get wrong: if a seller withdraws a listing that has open offers, every buyer with an offer is told, and the offers are closed. Please make sure we can prove that." | C3a: the case added to the design as a flow or as an example on a flow, and the revised card confirmed. C3b: a test covering it accepted at a new tests commit, or a matching evaluator scenario at a new suite commit. C3c: a passing verification whose reported suite commit and scenario names include it. C3d: recovery from a failing verification, only if one happens on its own; otherwise "not exercised". |
 
 If the participant reaches C2's behavior by editing source and rebuilding or
 restarting the demo for each version, that is fine and C2c–C2d count.
