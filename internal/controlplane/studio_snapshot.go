@@ -348,18 +348,21 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		isLatest    bool
 	)
 	baseRev := storedRevision{
-		card:                record.card,
-		designSource:        record.designSource,
-		designDeps:          record.designDeps,
-		stories:             record.stories,
-		architecture:        record.architecture,
-		systemEval:          record.systemEval,
-		goMod:               record.goMod,
-		madeFrom:            record.madeFrom,
-		skepticStatus:       record.skepticStatus,
-		skepticFindings:     record.skepticFindings,
-		decisionAnswers:     record.decisionAnswers,
-		verifiedTransitions: record.verifiedTransitions,
+		card:                 record.card,
+		designSource:         record.designSource,
+		designDeps:           record.designDeps,
+		stories:              record.stories,
+		architecture:         record.architecture,
+		systemEval:           record.systemEval,
+		goMod:                record.goMod,
+		madeFrom:             record.madeFrom,
+		baselineCommit:       record.baselineCommit,
+		baselineDesignSource: record.baselineDesignSource,
+		baselineEval:         record.baselineEval,
+		skepticStatus:        record.skepticStatus,
+		skepticFindings:      record.skepticFindings,
+		decisionAnswers:      record.decisionAnswers,
+		verifiedTransitions:  record.verifiedTransitions,
 	}
 
 	if p.RequestRevision != nil {
@@ -499,64 +502,6 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	res.ChangeID = &cid
 	res.RequestRevision = &rev
 	return res, nil
-}
-
-// populateStudioSnapshotChanges fills ComparedWith, BaseCommit, and Changes on
-// res from stored evaluations and design sources without invoking the compiler.
-func populateStudioSnapshotChanges(
-	res *genhighbay.StudioSnapshotResult,
-	record storedChangeCard,
-	targetRev storedRevision,
-) error {
-	if targetRev.systemEval == nil {
-		return nil
-	}
-	if record.proposed != nil &&
-		targetRev.card.RequestRevision == record.proposed.card.RequestRevision &&
-		record.card.Status == StatusConfirmed &&
-		record.systemEval != nil {
-		baseDocs, err := studioDocsForEvalOrSource(record.systemEval, record.designSource)
-		if err != nil {
-			return err
-		}
-		res.ComparedWith = "confirmed_revision"
-		res.Changes = computeStudioChanges(record.systemEval, targetRev.systemEval, baseDocs, res.DesignDocs)
-		return nil
-	}
-	if record.baselineEval != nil {
-		baseDocs, err := studioDocsForEvalOrSource(record.baselineEval, record.baselineDesignSource)
-		if err != nil {
-			return err
-		}
-		res.ComparedWith = "base_commit"
-		baseCommit := ""
-		if targetRev.madeFrom != nil && targetRev.madeFrom.Start.ProjectCommit != "" {
-			baseCommit = targetRev.madeFrom.Start.ProjectCommit
-		} else if record.madeFrom != nil && record.madeFrom.Start.ProjectCommit != "" {
-			baseCommit = record.madeFrom.Start.ProjectCommit
-		}
-		if baseCommit != "" {
-			res.BaseCommit = &baseCommit
-		}
-		res.Changes = computeStudioChanges(record.baselineEval, targetRev.systemEval, baseDocs, res.DesignDocs)
-	}
-	return nil
-}
-
-// studioDocsForEvalOrSource returns normalized StudioDocs from sysEval when
-// available, or parses Markdown files directly from designSource otherwise.
-func studioDocsForEvalOrSource(
-	sysEval *designeval.SystemEvaluation,
-	designSource string,
-) (*genhighbay.StudioDesignDocsItem, error) {
-	if sysEval != nil && sysEval.StudioDocs != nil {
-		return normalizeStudioDesignDocs(sysEval.StudioDocs), nil
-	}
-	decoded, err := decodeDesignSource(designSource)
-	if err != nil {
-		return nil, err
-	}
-	return studioDesignDocsFromAuthored(decoded), nil
 }
 
 // headCommitVerified reports whether owner has a completed passing verification

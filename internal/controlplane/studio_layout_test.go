@@ -931,6 +931,29 @@ func copyIncidentsRepo(t *testing.T) string {
 		day2Stories := strings.TrimSuffix(origStories, "\t\t})\n\t})\n})\n") + "\t\t})" + day2ExampleBlock + "\n\t})\n})\n"
 		day2Authored["design/stories/incidents.go"] = day2Stories
 		sharedIncidentsRepo.day2StoriesSource = day2Stories
+
+		origIntakeDesign := day2Authored["services/intake/design/design.go"]
+		day2IntakeDesign := strings.Replace(
+			origIntakeDesign,
+			"Attribute(\"cursor\", String, \"Opaque pagination cursor.\")",
+			"Attribute(\"cursor\", String, \"Opaque pagination cursor.\")\n\t\t\tAttribute(\"release_tag\", String, \"Optional release tag filter.\")",
+			1,
+		)
+		day2IntakeDesign = strings.Replace(
+			day2IntakeDesign,
+			"Attribute(\"cursor\", String, \"Pagination cursor.\")",
+			"Attribute(\"cursor\", String, \"Pagination cursor.\")\n\t\t\tAttribute(\"release_tag\", String, \"Optional release tag filter.\")",
+			1,
+		)
+		day2Authored["services/intake/design/design.go"] = day2IntakeDesign
+
+		day2Authored["docs/design/intake.md"] = strings.Replace(
+			day2Authored["docs/design/intake.md"],
+			"paginates spans with `BoundedResult`",
+			"filters spans by optional `release_tag` and paginates windows with `BoundedResult`",
+			1,
+		)
+
 		day2Eval, day2Err := seedCP.evaluator.EvaluateSystem(context.Background(), day2Authored, map[string]string{
 			"go.mod": tidied["go.mod"],
 			"go.sum": tidied["go.sum"],

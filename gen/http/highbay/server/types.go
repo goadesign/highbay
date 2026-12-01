@@ -8248,9 +8248,9 @@ type StudioChangeItemResponseBody struct {
 	Kind string `form:"kind" json:"kind" xml:"kind"`
 	// Item key within its kind (or parent_key scope).
 	Key string `form:"key" json:"key" xml:"key"`
-	// Enclosing Flow key for step, branch, or example; Service key for method,
-	// agent, tool, or client; SoftwareSystem key for container; or Container key
-	// for component.
+	// Enclosing Flow key for step, branch, decision, or example; Service key for
+	// method, agent, tool, or client; SoftwareSystem key for container; or
+	// Container key for component.
 	ParentKey *string `form:"parent_key,omitempty" json:"parent_key,omitempty" xml:"parent_key,omitempty"`
 	// Diff classification against the comparison baseline.
 	Change string `form:"change" json:"change" xml:"change"`

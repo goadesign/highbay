@@ -6,21 +6,29 @@ package controlplane
 
 import (
 	"cmp"
-	"encoding/json"
 	"slices"
 	"strings"
-
-	"goa.design/model/mdl"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 )
 
 type (
+	// studioDiffKey uniquely identifies one comparable Studio item by its
+	// domain category, enclosing scope key (when applicable), and item key.
+	studioDiffKey struct {
+		// kind is one of the 19 StudioChangeItem.Kind values.
+		kind string
+		// parentKey is the enclosing scope key when applicable, or empty.
+		parentKey string
+		// key is the item's key within its kind and optional parentKey.
+		key string
+	}
+
 	// studioDiffEntry holds the identity, display title, and canonical digest of
-	// one Studio element, relationship, flow item, contract item, or document.
+	// one Studio element, relationship, flow item, decision, contract item, or document.
 	studioDiffEntry struct {
-		// kind is one of the 18 StudioChangeItem.Kind values.
+		// kind is one of the 19 StudioChangeItem.Kind values.
 		kind string
 		// key is the item's key within its kind (and optional parentKey).
 		key string
@@ -45,17 +53,85 @@ var (
 		"flow":            7,
 		"step":            8,
 		"branch":          9,
-		"example":         10,
-		"service":         11,
-		"method":          12,
-		"agent":           13,
-		"tool":            14,
-		"client":          15,
-		"stream":          16,
-		"pool":            17,
-		"doc":             18,
+		"decision":        10,
+		"example":         11,
+		"service":         12,
+		"method":          13,
+		"agent":           14,
+		"tool":            15,
+		"client":          16,
+		"stream":          17,
+		"pool":            18,
+		"doc":             19,
 	}
 )
+
+// populateStudioSnapshotChanges fills ComparedWith, BaseCommit, and Changes on
+// res from stored evaluations and design sources without invoking the compiler.
+func populateStudioSnapshotChanges(
+	res *genhighbay.StudioSnapshotResult,
+	record storedChangeCard,
+	targetRev storedRevision,
+) error {
+	if targetRev.systemEval == nil {
+		return nil
+	}
+	if record.proposed != nil &&
+		targetRev.card.RequestRevision == record.proposed.card.RequestRevision &&
+		record.card.Status == StatusConfirmed &&
+		record.systemEval != nil {
+		baseDocs, err := studioDocsForEvalOrSource(record.systemEval, record.designSource)
+		if err != nil {
+			return err
+		}
+		res.ComparedWith = "confirmed_revision"
+		res.Changes = computeStudioChanges(record.systemEval, targetRev.systemEval, baseDocs, res.DesignDocs)
+		return nil
+	}
+
+	baseEval := targetRev.baselineEval
+	baseSrc := targetRev.baselineDesignSource
+	baseCommit := targetRev.baselineCommit
+	if baseEval == nil && record.baselineEval != nil {
+		baseEval = record.baselineEval
+		baseSrc = record.baselineDesignSource
+		baseCommit = record.baselineCommit
+	}
+	if baseCommit == "" {
+		if targetRev.madeFrom != nil && targetRev.madeFrom.Start.ProjectCommit != "" {
+			baseCommit = targetRev.madeFrom.Start.ProjectCommit
+		} else if record.madeFrom != nil && record.madeFrom.Start.ProjectCommit != "" {
+			baseCommit = record.madeFrom.Start.ProjectCommit
+		}
+	}
+	if baseEval == nil || !commitIDPattern.MatchString(baseCommit) {
+		return nil
+	}
+	baseDocs, err := studioDocsForEvalOrSource(baseEval, baseSrc)
+	if err != nil {
+		return err
+	}
+	res.ComparedWith = "base_commit"
+	res.BaseCommit = &baseCommit
+	res.Changes = computeStudioChanges(baseEval, targetRev.systemEval, baseDocs, res.DesignDocs)
+	return nil
+}
+
+// studioDocsForEvalOrSource returns normalized StudioDocs from sysEval when
+// available, or parses Markdown files directly from designSource otherwise.
+func studioDocsForEvalOrSource(
+	sysEval *designeval.SystemEvaluation,
+	designSource string,
+) (*genhighbay.StudioDesignDocsItem, error) {
+	if sysEval != nil && sysEval.StudioDocs != nil {
+		return normalizeStudioDesignDocs(sysEval.StudioDocs), nil
+	}
+	decoded, err := decodeDesignSource(designSource)
+	if err != nil {
+		return nil, err
+	}
+	return studioDesignDocsFromAuthored(decoded), nil
+}
 
 // computeStudioChanges returns all added, changed, and removed items between
 // (beforeEval, beforeDocs) and (afterEval, afterDocs) in deterministic order.
@@ -114,18 +190,18 @@ func newStudioChangeItem(entry studioDiffEntry, changeKind string) *genhighbay.S
 }
 
 // collectStudioDiffEntries indexes every comparable item across C4, Areas,
-// Flows, ServiceContracts, Pulse topology, and Design Docs.
+// Flows, Decisions, ServiceContracts, Pulse topology, and Design Docs.
 func collectStudioDiffEntries(
 	sysEval *designeval.SystemEvaluation,
 	docs *genhighbay.StudioDesignDocsItem,
-) map[string]studioDiffEntry {
-	out := make(map[string]studioDiffEntry)
+) map[studioDiffKey]studioDiffEntry {
+	out := make(map[studioDiffKey]studioDiffEntry)
 	put := func(entry studioDiffEntry) {
 		if entry.kind == "" || entry.key == "" || entry.fingerprint == "" {
 			return
 		}
 		entry.title = cmp.Or(strings.TrimSpace(entry.title), entry.key)
-		out[entry.kind+"\x00"+entry.parentKey+"\x00"+entry.key] = entry
+		out[studioDiffKey{kind: entry.kind, parentKey: entry.parentKey, key: entry.key}] = entry
 	}
 
 	if sysEval != nil {
@@ -146,10 +222,22 @@ func collectStudioDiffEntries(
 				continue
 			}
 			put(studioDiffEntry{
-				kind:        "flow",
-				key:         flow.Key,
-				title:       flow.Title,
-				fingerprint: jsonFingerprint(flow),
+				kind:  "flow",
+				key:   flow.Key,
+				title: flow.Title,
+				fingerprint: jsonFingerprint(struct {
+					Title       string                             `json:"title"`
+					Description *string                            `json:"description,omitempty"`
+					Complete    bool                               `json:"complete"`
+					Steps       []*genhighbay.StudioFlowStepItem   `json:"steps"`
+					Branches    []*genhighbay.StudioFlowBranchItem `json:"branches"`
+				}{
+					Title:       flow.Title,
+					Description: flow.Description,
+					Complete:    flow.Complete,
+					Steps:       flow.Steps,
+					Branches:    flow.Branches,
+				}),
 			})
 			for _, step := range flow.Steps {
 				if step == nil || step.Key == "" {
@@ -175,6 +263,18 @@ func collectStudioDiffEntries(
 					fingerprint: jsonFingerprint(br),
 				})
 			}
+			for _, dec := range flow.Decisions {
+				if dec == nil || dec.Key == "" {
+					continue
+				}
+				put(studioDiffEntry{
+					kind:        "decision",
+					key:         dec.Key,
+					parentKey:   cmp.Or(dec.FlowKey, flow.Key),
+					title:       dec.Prompt,
+					fingerprint: jsonFingerprint(dec),
+				})
+			}
 			for _, ex := range flow.Examples {
 				if ex == nil || ex.Key == "" {
 					continue
@@ -188,6 +288,18 @@ func collectStudioDiffEntries(
 				})
 			}
 		}
+		for _, dec := range sysEval.Decisions {
+			if dec == nil || dec.Key == "" {
+				continue
+			}
+			put(studioDiffEntry{
+				kind:        "decision",
+				key:         dec.Key,
+				parentKey:   dec.FlowKey,
+				title:       dec.Prompt,
+				fingerprint: jsonFingerprint(dec),
+			})
+		}
 		for _, sc := range sysEval.ServiceContracts {
 			if sc == nil || sc.ServiceKey == "" {
 				continue
@@ -196,18 +308,45 @@ func collectStudioDiffEntries(
 				kind:        "service",
 				key:         sc.ServiceKey,
 				title:       sc.Title,
-				fingerprint: jsonFingerprint(sc),
+				fingerprint: serviceContractDiffFingerprint(sysEval, sc),
 			})
+			methodsByName := make(map[string][]*genhighbay.StudioMethodSummaryItem)
+			var methodNames []string
 			for _, m := range sc.Methods {
 				if m == nil || m.Name == "" {
 					continue
 				}
+				if _, seen := methodsByName[m.Name]; !seen {
+					methodNames = append(methodNames, m.Name)
+				}
+				methodsByName[m.Name] = append(methodsByName[m.Name], m)
+			}
+			for _, name := range methodNames {
+				exposures := slices.Clone(methodsByName[name])
+				slices.SortFunc(exposures, func(a, b *genhighbay.StudioMethodSummaryItem) int {
+					if c := cmp.Compare(a.Kind, b.Kind); c != 0 {
+						return c
+					}
+					if c := cmp.Compare(derefStr(a.PayloadSummary), derefStr(b.PayloadSummary)); c != 0 {
+						return c
+					}
+					if c := cmp.Compare(derefStr(a.ResultSummary), derefStr(b.ResultSummary)); c != 0 {
+						return c
+					}
+					return cmp.Compare(derefStr(a.Description), derefStr(b.Description))
+				})
 				put(studioDiffEntry{
-					kind:        "method",
-					key:         m.Name,
-					parentKey:   sc.ServiceKey,
-					title:       m.Name,
-					fingerprint: jsonFingerprint(m),
+					kind:      "method",
+					key:       name,
+					parentKey: sc.ServiceKey,
+					title:     name,
+					fingerprint: jsonFingerprint(struct {
+						Exposures   []*genhighbay.StudioMethodSummaryItem `json:"exposures"`
+						Declaration string                                `json:"declaration,omitempty"`
+					}{
+						Exposures:   exposures,
+						Declaration: sysEval.Declarations["Service:"+sc.ServiceKey+"/Method:"+name],
+					}),
 				})
 			}
 			for _, ag := range sc.Agents {
@@ -251,22 +390,46 @@ func collectStudioDiffEntries(
 			if st == nil || st.Key == "" {
 				continue
 			}
+			topicTypes := make(map[string]string, len(st.Topics))
+			for topic, typeName := range st.Topics {
+				if decl := sysEval.Declarations["Type:"+typeName]; decl != "" {
+					topicTypes[topic] = decl
+				}
+			}
 			put(studioDiffEntry{
-				kind:        "stream",
-				key:         st.Key,
-				title:       st.Key,
-				fingerprint: jsonFingerprint(st),
+				kind:  "stream",
+				key:   st.Key,
+				title: st.Key,
+				fingerprint: jsonFingerprint(struct {
+					Stream     *genhighbay.StudioPulseStreamItem `json:"stream"`
+					TopicTypes map[string]string                 `json:"topic_types,omitempty"`
+				}{
+					Stream:     st,
+					TopicTypes: topicTypes,
+				}),
 			})
 		}
 		for _, pl := range sysEval.PulsePools {
 			if pl == nil || pl.Key == "" {
 				continue
 			}
+			jobTypes := make(map[string]string, len(pl.Jobs))
+			for job, typeName := range pl.Jobs {
+				if decl := sysEval.Declarations["Type:"+typeName]; decl != "" {
+					jobTypes[job] = decl
+				}
+			}
 			put(studioDiffEntry{
-				kind:        "pool",
-				key:         pl.Key,
-				title:       pl.Key,
-				fingerprint: jsonFingerprint(pl),
+				kind:  "pool",
+				key:   pl.Key,
+				title: pl.Key,
+				fingerprint: jsonFingerprint(struct {
+					Pool     *genhighbay.StudioPulsePoolItem `json:"pool"`
+					JobTypes map[string]string               `json:"job_types,omitempty"`
+				}{
+					Pool:     pl,
+					JobTypes: jobTypes,
+				}),
 			})
 		}
 	}
@@ -291,9 +454,80 @@ func collectStudioDiffEntries(
 	return out
 }
 
+// serviceContractDiffFingerprint hashes sc together with its compiler-evaluated
+// Goa service, method, and Pulse payload declarations so payload/result field
+// type or validation edits mark the service and its C4 container changed.
+func serviceContractDiffFingerprint(
+	sysEval *designeval.SystemEvaluation,
+	sc *genhighbay.StudioServiceContractItem,
+) string {
+	decls := make(map[string]string)
+	if sysEval != nil && len(sysEval.Declarations) > 0 {
+		prefix := "Service:" + sc.ServiceKey
+		if svcDecl := sysEval.Declarations[prefix]; svcDecl != "" {
+			decls[prefix] = svcDecl
+		}
+		methodPrefix := prefix + "/Method:"
+		for k, v := range sysEval.Declarations {
+			if strings.HasPrefix(k, methodPrefix) && v != "" {
+				decls[k] = v
+			}
+		}
+		streamsByKey := make(map[string]*genhighbay.StudioPulseStreamItem, len(sysEval.PulseStreams))
+		for _, st := range sysEval.PulseStreams {
+			if st != nil && st.Key != "" {
+				streamsByKey[st.Key] = st
+			}
+		}
+		for _, list := range [][]*genhighbay.StudioFlowStreamEventItem{sc.Publishes, sc.Subscribes} {
+			for _, ev := range list {
+				if ev == nil {
+					continue
+				}
+				if st := streamsByKey[ev.StreamKey]; st != nil {
+					if typeName := st.Topics[ev.Topic]; typeName != "" {
+						typeKey := "Type:" + typeName
+						if decl := sysEval.Declarations[typeKey]; decl != "" {
+							decls[typeKey] = decl
+						}
+					}
+				}
+			}
+		}
+		poolsByKey := make(map[string]*genhighbay.StudioPulsePoolItem, len(sysEval.PulsePools))
+		for _, pl := range sysEval.PulsePools {
+			if pl != nil && pl.Key != "" {
+				poolsByKey[pl.Key] = pl
+			}
+		}
+		for _, list := range [][]*genhighbay.StudioFlowPoolJobItem{sc.Dispatches, sc.Processes} {
+			for _, job := range list {
+				if job == nil {
+					continue
+				}
+				if pl := poolsByKey[job.PoolKey]; pl != nil {
+					if typeName := pl.Jobs[job.JobType]; typeName != "" {
+						typeKey := "Type:" + typeName
+						if decl := sysEval.Declarations[typeKey]; decl != "" {
+							decls[typeKey] = decl
+						}
+					}
+				}
+			}
+		}
+	}
+	return jsonFingerprint(struct {
+		Contract     *genhighbay.StudioServiceContractItem `json:"contract"`
+		Declarations map[string]string                     `json:"declarations,omitempty"`
+	}{
+		Contract:     sc,
+		Declarations: decls,
+	})
+}
+
 // collectC4ModelDiffEntries extracts C4 People, SoftwareSystems, Containers
-// (enriched with bound ServiceContract digests so contract-only edits mark
-// their C4 container as changed), Components, and Relationships from ModelJSON.
+// (enriched with Structural.Containers and bound ServiceContract digests),
+// Components, and Relationships from ModelJSON via walkC4ModelJSON.
 func collectC4ModelDiffEntries(
 	sysEval *designeval.SystemEvaluation,
 	put func(studioDiffEntry),
@@ -301,15 +535,13 @@ func collectC4ModelDiffEntries(
 	if sysEval == nil || strings.TrimSpace(sysEval.ModelJSON) == "" {
 		return
 	}
-	var design mdl.Design
-	if err := json.Unmarshal([]byte(sysEval.ModelJSON), &design); err != nil || design.Model == nil {
-		return
-	}
-
 	containerContractFP := make(map[string][]string)
 	for _, sc := range sysEval.ServiceContracts {
 		if sc != nil && sc.ContainerKey != nil && *sc.ContainerKey != "" {
-			containerContractFP[*sc.ContainerKey] = append(containerContractFP[*sc.ContainerKey], jsonFingerprint(sc))
+			containerContractFP[*sc.ContainerKey] = append(
+				containerContractFP[*sc.ContainerKey],
+				serviceContractDiffFingerprint(sysEval, sc),
+			)
 		}
 	}
 	for k := range containerContractFP {
@@ -329,154 +561,51 @@ func collectC4ModelDiffEntries(
 		slices.Sort(edgeLookups[k])
 	}
 
-	idToKey := make(map[string]string)
-	var allRels []*mdl.Relationship
-	for _, p := range design.Model.People {
-		if p == nil {
-			continue
-		}
-		key := cmp.Or(p.Key, p.ID)
-		idToKey[p.ID] = key
-		fp := jsonFingerprint(struct {
-			Name        string            `json:"name"`
-			Description string            `json:"description"`
-			Tags        string            `json:"tags"`
-			Properties  map[string]string `json:"properties"`
-		}{p.Name, p.Description, p.Tags, p.Properties})
-		put(studioDiffEntry{
-			kind:        "person",
-			key:         key,
-			title:       p.Name,
-			fingerprint: fp,
-		})
-		allRels = append(allRels, p.Relationships...)
-	}
-	for _, sys := range design.Model.Systems {
-		if sys == nil {
-			continue
-		}
-		sysKey := cmp.Or(sys.Key, sys.ID)
-		idToKey[sys.ID] = sysKey
-		sysFP := jsonFingerprint(struct {
-			Name        string            `json:"name"`
-			Description string            `json:"description"`
-			Tags        string            `json:"tags"`
-			Properties  map[string]string `json:"properties"`
-		}{sys.Name, sys.Description, sys.Tags, sys.Properties})
-		put(studioDiffEntry{
-			kind:        "software_system",
-			key:         sysKey,
-			title:       sys.Name,
-			fingerprint: sysFP,
-		})
-		allRels = append(allRels, sys.Relationships...)
-		for _, cont := range sys.Containers {
-			if cont == nil {
-				continue
+	walkC4ModelJSON(
+		sysEval.ModelJSON,
+		func(kind, key, parentKey, title, baseDigest string) {
+			fp := baseDigest
+			if kind == "container" {
+				var structuralFP string
+				if snap, ok := sysEval.Structural.Containers[key]; ok {
+					structuralFP = snap.Fingerprint
+				}
+				fp = jsonFingerprint(struct {
+					BaseDigest            string   `json:"base_digest"`
+					StructuralFingerprint string   `json:"structural_fingerprint,omitempty"`
+					ServiceContracts      []string `json:"service_contracts,omitempty"`
+				}{
+					BaseDigest:            baseDigest,
+					StructuralFingerprint: structuralFP,
+					ServiceContracts:      containerContractFP[key],
+				})
 			}
-			contKey := cmp.Or(cont.Key, cont.ID)
-			idToKey[cont.ID] = contKey
-			contFP := jsonFingerprint(struct {
-				Name             string            `json:"name"`
-				Description      string            `json:"description"`
-				Technology       string            `json:"technology"`
-				ServiceName      string            `json:"service_name"`
-				Tags             string            `json:"tags"`
-				Properties       map[string]string `json:"properties"`
-				ServiceContracts []string          `json:"service_contracts"`
+			put(studioDiffEntry{
+				kind:        kind,
+				key:         key,
+				parentKey:   parentKey,
+				title:       title,
+				fingerprint: fp,
+			})
+		},
+		func(edgeKey, _, srcKey, dstKey, description, baseDigest string) {
+			title := srcKey + " -> " + dstKey
+			if desc := strings.TrimSpace(description); desc != "" {
+				title += ": " + desc
+			}
+			fp := jsonFingerprint(struct {
+				BaseDigest string   `json:"base_digest"`
+				Bindings   []string `json:"bindings,omitempty"`
 			}{
-				Name:             cont.Name,
-				Description:      cont.Description,
-				Technology:       cont.Technology,
-				ServiceName:      cont.ServiceName,
-				Tags:             cont.Tags,
-				Properties:       cont.Properties,
-				ServiceContracts: containerContractFP[contKey],
+				BaseDigest: baseDigest,
+				Bindings:   edgeLookups[edgeKey],
 			})
 			put(studioDiffEntry{
-				kind:        "container",
-				key:         contKey,
-				parentKey:   sysKey,
-				title:       cont.Name,
-				fingerprint: contFP,
+				kind:        "relationship",
+				key:         edgeKey,
+				title:       title,
+				fingerprint: fp,
 			})
-			allRels = append(allRels, cont.Relationships...)
-			for _, comp := range cont.Components {
-				if comp == nil {
-					continue
-				}
-				compKey := cmp.Or(comp.Key, comp.ID)
-				idToKey[comp.ID] = compKey
-				compFP := jsonFingerprint(struct {
-					Name        string            `json:"name"`
-					Description string            `json:"description"`
-					Technology  string            `json:"technology"`
-					Tags        string            `json:"tags"`
-					Properties  map[string]string `json:"properties"`
-				}{comp.Name, comp.Description, comp.Technology, comp.Tags, comp.Properties})
-				put(studioDiffEntry{
-					kind:        "component",
-					key:         compKey,
-					parentKey:   contKey,
-					title:       comp.Name,
-					fingerprint: compFP,
-				})
-				allRels = append(allRels, comp.Relationships...)
-			}
-		}
-	}
-	for _, rel := range allRels {
-		if rel == nil {
-			continue
-		}
-		edgeKey := cmp.Or(rel.Key, rel.ID)
-		if edgeKey == "" {
-			continue
-		}
-		srcKey := cmp.Or(idToKey[rel.SourceID], rel.SourceID)
-		dstKey := cmp.Or(idToKey[rel.DestinationID], rel.DestinationID)
-		fp := jsonFingerprint(struct {
-			SourceKey        string                   `json:"source"`
-			DestinationKey   string                   `json:"destination"`
-			Description      string                   `json:"description"`
-			Tags             string                   `json:"tags"`
-			URL              string                   `json:"url"`
-			Technology       string                   `json:"technology"`
-			InteractionStyle mdl.InteractionStyleKind `json:"interaction_style"`
-			Properties       map[string]string        `json:"properties"`
-			Transport        string                   `json:"transport"`
-			Calls            []string                 `json:"calls"`
-			Publishes        []*mdl.StreamTopics      `json:"publishes"`
-			Subscribes       []*mdl.StreamTopics      `json:"subscribes"`
-			Dispatches       []*mdl.PoolJobs          `json:"dispatches"`
-			Processes        []*mdl.PoolJobs          `json:"processes"`
-			Bindings         []string                 `json:"bindings"`
-		}{
-			SourceKey:        srcKey,
-			DestinationKey:   dstKey,
-			Description:      rel.Description,
-			Tags:             rel.Tags,
-			URL:              rel.URL,
-			Technology:       rel.Technology,
-			InteractionStyle: rel.InteractionStyle,
-			Properties:       rel.Properties,
-			Transport:        rel.Transport,
-			Calls:            rel.Calls,
-			Publishes:        rel.Publishes,
-			Subscribes:       rel.Subscribes,
-			Dispatches:       rel.Dispatches,
-			Processes:        rel.Processes,
-			Bindings:         edgeLookups[edgeKey],
-		})
-		title := srcKey + " -> " + dstKey
-		if desc := strings.TrimSpace(rel.Description); desc != "" {
-			title += ": " + desc
-		}
-		put(studioDiffEntry{
-			kind:        "relationship",
-			key:         edgeKey,
-			title:       title,
-			fingerprint: fp,
-		})
-	}
+		},
+	)
 }

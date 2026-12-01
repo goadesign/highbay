@@ -411,7 +411,7 @@ var StudioAgreementReadiness = Type("StudioAgreementReadiness", func() {
 
 // StudioChangeItem describes one added, changed, or removed item relative to a Change Card's comparison baseline.
 var StudioChangeItem = Type("StudioChangeItem", func() {
-	Description("One added, changed, or removed element, relationship, flow, step, contract, or design document relative to the snapshot's comparison baseline.")
+	Description("One added, changed, or removed element, relationship, flow, step, decision, contract, or design document relative to the snapshot's comparison baseline.")
 	Attribute("kind", String, "Domain item category.", func() {
 		Enum(
 			"person",
@@ -423,6 +423,7 @@ var StudioChangeItem = Type("StudioChangeItem", func() {
 			"flow",
 			"step",
 			"branch",
+			"decision",
 			"example",
 			"service",
 			"method",
@@ -435,7 +436,7 @@ var StudioChangeItem = Type("StudioChangeItem", func() {
 		)
 	})
 	Attribute("key", String, "Item key within its kind (or parent_key scope).", func() { MinLength(1) })
-	Attribute("parent_key", String, "Enclosing Flow key for step, branch, or example; Service key for method, agent, tool, or client; SoftwareSystem key for container; or Container key for component.", func() {
+	Attribute("parent_key", String, "Enclosing Flow key for step, branch, decision, or example; Service key for method, agent, tool, or client; SoftwareSystem key for container; or Container key for component.", func() {
 		MinLength(1)
 	})
 	Attribute("change", String, "Diff classification against the comparison baseline.", func() {
@@ -483,7 +484,7 @@ var StudioSnapshotResult = Type("StudioSnapshotResult", func() {
 		Enum("none", "base_commit", "confirmed_revision")
 	})
 	Attribute("base_commit", String, "Repository commit SHA compared against when compared_with is base_commit.", func() {
-		MinLength(1)
+		Pattern("^[0-9a-f]{40}$")
 	})
 	Attribute("changes", ArrayOf(StudioChangeItem), "Added, changed, and removed items relative to compared_with (empty when compared_with is none or nothing changed).")
 	Required(
