@@ -147,8 +147,9 @@ jobs:
   generated:
     name: Linux / generated contracts
     runs-on: ubuntu-latest
-    # Warm PR runs finish under 2m; cold dependency-change runs compile goa,
-    # cmd/highbay, and examples/incidents{,/eval} without a pre-warmed archive.
+    # Outer builds use the restored GOCACHE archive when warm; inner highbay-gen
+    # evaluations share the operator build-cache across examples/incidents{,/eval}.
+    # Keep a 10m cold backstop (matching profiles) for go.mod/go.sum cache misses.
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2

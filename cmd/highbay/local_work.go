@@ -25,16 +25,19 @@ import (
 // bound by a test runtime) or the operator-private build-cache directory beside
 // designeval-work across CLI invocations.
 func (runtime projectRuntime) newLocalEvaluator(roots ...string) (*designeval.Evaluator, error) {
-	if runtime.evalBuildCacheDir != "" {
-		evalWorkDir, err := runtime.localEvalWorkDir(roots...)
-		if err != nil {
-			return nil, err
-		}
-		return designeval.NewEvaluatorWithCache(evalWorkDir, runtime.evalBuildCacheDir)
-	}
-	evalWorkDir, buildCacheDir, err := runtime.localEvalStorage(roots...)
+	evalWorkDir, err := runtime.localEvalWorkDir(roots...)
 	if err != nil {
 		return nil, err
+	}
+	if runtime.evalBuildCacheDir != "" {
+		return designeval.NewEvaluatorWithCache(evalWorkDir, runtime.evalBuildCacheDir)
+	}
+	buildCacheDir, err := runtime.localBuildCacheDir(roots...)
+	if err != nil {
+		return nil, err
+	}
+	if buildCacheDir == "" {
+		return designeval.NewEvaluatorInDir(evalWorkDir), nil
 	}
 	return designeval.NewEvaluatorWithCache(evalWorkDir, buildCacheDir)
 }
@@ -60,27 +63,9 @@ func (runtime projectRuntime) protobufResolver(
 // launcher. It checks both the startup and target Git workspaces before
 // resolving an install path. This is read-only until installation is authorized.
 func (runtime projectRuntime) localBuildToolsDir(workspaces ...string) (string, error) {
-	startup, err := abspath.Eval(".")
+	protected, err := localWorkspaceProtectedDirs(workspaces...)
 	if err != nil {
 		return "", err
-	}
-	protected, err := workspaceProtectedDirs(startup, context.WithTimeout)
-	if err != nil {
-		return "", err
-	}
-	for _, workspace := range workspaces {
-		physical, err := abspath.Eval(workspace)
-		if err != nil {
-			return "", err
-		}
-		if slices.Contains(protected, physical) {
-			continue
-		}
-		roots, err := workspaceProtectedDirs(physical, context.WithTimeout)
-		if err != nil {
-			return "", err
-		}
-		protected = append(protected, roots...)
 	}
 	root, err := runtime.operatorRootCandidate(protected[0], protected[1:]...)
 	if err != nil {
@@ -91,6 +76,74 @@ func (runtime projectRuntime) localBuildToolsDir(workspaces ...string) (string, 
 		return "", err
 	}
 	return dir, validateWorkspaceDirSeparation("build tools directory", dir, protected...)
+}
+
+// localBuildCacheDir provisions and validates the shared 0o700 operator-private
+// Go package cache directly under the account's validated operator root,
+// checking all startup and target enclosing Git workspace boundaries and never
+// deriving cache location from evaluator scratch aliases or TMPDIR fallbacks.
+// Without a user configuration directory, it returns ("", nil) so the command
+// uses ephemeral per-invocation evaluator scratch instead of persistent TMPDIR state.
+func (runtime projectRuntime) localBuildCacheDir(workspaces ...string) (string, error) {
+	configDir, err := runtime.configRoot()
+	if err != nil || configDir == "" {
+		return "", nil
+	}
+	protected, err := localWorkspaceProtectedDirs(workspaces...)
+	if err != nil {
+		return "", err
+	}
+	root, err := runtime.operatorRoot(protected[0], protected[1:]...)
+	if err != nil {
+		return "", err
+	}
+	dir := filepath.Join(root, "build-cache")
+	if err := validateWorkspaceDirSeparation("build cache directory", dir, protected...); err != nil {
+		return "", err
+	}
+	if err := markOperatorPrivateDir(dir); err != nil {
+		return "", err
+	}
+	cache, err := abspath.Eval(dir)
+	if err != nil {
+		return "", err
+	}
+	if err := validateWorkspaceDirSeparation("build cache directory", cache, protected...); err != nil {
+		return "", err
+	}
+	if err := validateOperatorPrivateDir(cache); err != nil {
+		return "", err
+	}
+	return cache, nil
+}
+
+// localWorkspaceProtectedDirs collects physical startup, target, and enclosing
+// Git repository/worktree roots so persistent operator storage stays outside
+// every builder-reachable tree.
+func localWorkspaceProtectedDirs(workspaces ...string) ([]string, error) {
+	startup, err := abspath.Eval(".")
+	if err != nil {
+		return nil, err
+	}
+	protected, err := workspaceProtectedDirs(startup, context.WithTimeout)
+	if err != nil {
+		return nil, err
+	}
+	for _, workspace := range workspaces {
+		physical, err := abspath.Eval(workspace)
+		if err != nil {
+			return nil, err
+		}
+		if slices.Contains(protected, physical) {
+			continue
+		}
+		roots, err := workspaceProtectedDirs(physical, context.WithTimeout)
+		if err != nil {
+			return nil, err
+		}
+		protected = append(protected, roots...)
+	}
+	return protected, nil
 }
 
 // operatorBuildToolsDir locates the account's tools without creating storage.
@@ -122,44 +175,6 @@ func (runtime projectRuntime) localEvalWorkDir(roots ...string) (string, error) 
 		failures = append(failures, err)
 	}
 	return "", fmt.Errorf("cannot find protected design evaluator storage outside the workspace: %w", errors.Join(failures...))
-}
-
-// localEvalStorage selects one operator candidate where both designeval-work
-// and the shared 0o700 build-cache directory satisfy workspace separation and
-// operator-private ownership checks.
-func (runtime projectRuntime) localEvalStorage(roots ...string) (string, string, error) {
-	startup, err := abspath.Eval(".")
-	if err != nil {
-		return "", "", err
-	}
-	protected, err := physicalLocalRoots(append(roots, startup))
-	if err != nil {
-		return "", "", err
-	}
-	var failures []error
-	for _, candidate := range runtime.localOperatorCandidates(startup) {
-		work, err := createProtectedDir(filepath.Join(candidate, "designeval-work"), protected)
-		if err != nil {
-			failures = append(failures, err)
-			continue
-		}
-		cacheTarget := filepath.Join(filepath.Dir(work), "build-cache")
-		if err := validateWorkspaceDirSeparation("build cache directory", cacheTarget, protected...); err != nil {
-			failures = append(failures, err)
-			continue
-		}
-		if err := markOperatorPrivateDir(cacheTarget); err != nil {
-			failures = append(failures, err)
-			continue
-		}
-		cache, err := abspath.Eval(cacheTarget)
-		if err != nil {
-			failures = append(failures, err)
-			continue
-		}
-		return work, cache, nil
-	}
-	return "", "", fmt.Errorf("cannot find protected design evaluator storage outside the workspace: %w", errors.Join(failures...))
 }
 
 // localInitWorkDir chooses protected staging on the destination filesystem.
