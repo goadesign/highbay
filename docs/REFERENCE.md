@@ -3602,7 +3602,9 @@ and three lines of who runs it and the contracts; the whole text is the
 card's tooltip. When the flow is wider than its pane,
 **Later steps →** and **← Earlier steps**, beside **▶ Step through** above
 the canvas, scroll it by most of a pane; a side with nothing hidden keeps its control, out of
-sight and disabled, for the keyboard. With
+sight and disabled, for the keyboard. **Whole flow** beside them zooms the
+canvas out to the width of its pane, so that every step shows at once, and
+then reads **Actual size**, which brings the canvas and its edges back. With
 several flows, the `Flow` picker selects one; an unfinished flow carries
 `Incomplete`. A design without flows shows `No flow yet. The first flow
 appears here once the Architect describes what the system does.`

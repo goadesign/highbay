@@ -332,6 +332,22 @@ function Flow({
     [flow.steps, studio.areas, studio.service_contracts]
   );
   const cards = useMemo(() => new Map(layout.cards.map((card) => [card.key, card])), [layout]);
+  // whole shows the flow whole: the canvas is zoomed out to the width of its
+  // pane (never in), so that every step shows at once; zoom is that factor.
+  const [whole, setWhole] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  useEffect(() => {
+    const pane = scroller.current;
+    if (!drawn || !whole || pane === null) {
+      setZoom(1);
+      return;
+    }
+    const fit = () => setZoom(Math.min(1, pane.clientWidth / layout.width));
+    fit();
+    const resized = new ResizeObserver(fit);
+    resized.observe(pane);
+    return () => resized.disconnect();
+  }, [drawn, whole, layout.width]);
   // The canvas is often wider than its pane, which hides steps on either
   // side; a scrollbar at the bottom of a tall canvas is out of sight. The
   // edges offer to bring the hidden steps into view: wide says whether the
@@ -360,7 +376,7 @@ function Flow({
       pane.removeEventListener("scroll", measure);
       resized.disconnect();
     };
-  }, [drawn, layout.width]);
+  }, [drawn, layout.width, zoom]);
   // reveal scrolls the canvas by most of what its pane shows beside the
   // names at the left edge, keeping a column in view from where it was.
   const reveal = (direction: -1 | 1) => {
@@ -489,30 +505,47 @@ function Flow({
         </div>
       )}
       {/* Step through, and the controls that bring the canvas's hidden
-          steps into view: both stay while the canvas is wider than its
-          pane, so the keyboard keeps its place when one side has nothing
-          left to show. They sit beside the canvas, never on its cards. */}
+          steps into view, or show the flow whole: they stay while the
+          canvas is wider than its pane or shown whole, so the keyboard
+          keeps its place when one side has nothing left to show. They sit
+          beside the canvas, never on its cards. */}
       <div className="studio-flow-controls" ref={controls} data-walking={walk !== undefined} data-drawn={drawn}>
         <StepThrough flow={flow} runs={runs} walk={walk} onChange={onPlace} />
-        {drawn && hidden.wide && (
+        {drawn && (hidden.wide || whole) && (
           <div className="studio-flow-pager">
+            {!whole && (
+              <>
+                <button
+                  type="button"
+                  className="studio-flow-more"
+                  data-side="earlier"
+                  aria-disabled={!hidden.earlier}
+                  onClick={() => hidden.earlier && reveal(-1)}
+                >
+                  ← Earlier steps
+                </button>
+                <button
+                  type="button"
+                  className="studio-flow-more"
+                  data-side="later"
+                  aria-disabled={!hidden.later}
+                  onClick={() => hidden.later && reveal(1)}
+                >
+                  Later steps →
+                </button>
+              </>
+            )}
             <button
               type="button"
-              className="studio-flow-more"
-              data-side="earlier"
-              aria-disabled={!hidden.earlier}
-              onClick={() => hidden.earlier && reveal(-1)}
+              className="studio-flow-more studio-flow-whole"
+              onClick={() => {
+                if (!whole) {
+                  scroller.current?.scrollTo({ left: 0 });
+                }
+                setWhole(!whole);
+              }}
             >
-              ← Earlier steps
-            </button>
-            <button
-              type="button"
-              className="studio-flow-more"
-              data-side="later"
-              aria-disabled={!hidden.later}
-              onClick={() => hidden.later && reveal(1)}
-            >
-              Later steps →
+              {whole ? "Actual size" : "Whole flow"}
             </button>
           </div>
         )}
@@ -546,7 +579,7 @@ function Flow({
           <div
             className="studio-flow-canvas"
             data-drawn={drawn ? "true" : "false"}
-            style={drawn ? { width: layout.width, height: layout.height } : undefined}
+            style={drawn ? { width: layout.width, height: layout.height, zoom } : undefined}
           >
             {drawn && <Backdrop layout={layout} />}
             <ol className="studio-steps">

@@ -453,7 +453,8 @@ lines of what happens and three of who runs it and the contracts it uses,
 such as "Agent incident-commander · Calls correlator.get_correlation,
 intake.read_error_spans"; pointing at it shows the whole text. When the flow is wider than its pane,
 **Later steps →** and **← Earlier steps**, beside **▶ Step through** above
-the canvas, scroll it sideways. Below 600 pixels of view width, the steps are a plain list.
+the canvas, scroll it sideways, and **Whole flow** zooms it out to show
+every step at once (**Actual size** brings it back). Below 600 pixels of view width, the steps are a plain list.
 
 **▶ Step through** walks the flow with one of its Examples, chosen under
 **Example**. **Back**, **Next** and the slider move through the moments, for

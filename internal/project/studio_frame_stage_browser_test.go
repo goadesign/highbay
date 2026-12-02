@@ -228,6 +228,16 @@ type studioFrameStage struct {
 		LaterAtEnd     string   `json:"later_at_end"`
 		Keyboard       bool     `json:"keyboard"`
 		ClippedTitles  []string `json:"clipped_titles"`
+		// WholeLabel is the label of the flow's zoom control once pressed,
+		// WholeFits whether every step then fits the pane's width, and
+		// WholeCovering the controls then drawn over a card; ActualLabel
+		// and ActualPager are its label and whether Later steps is back
+		// once pressed again.
+		WholeLabel    string `json:"whole_label"`
+		WholeFits     bool   `json:"whole_fits"`
+		WholeCovering int    `json:"whole_covering"`
+		ActualLabel   string `json:"actual_label"`
+		ActualPager   bool   `json:"actual_pager"`
 	} `json:"canvas"`
 	Live struct {
 		Banner       string   `json:"banner"`
@@ -431,6 +441,11 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	assert.Equal(t, "true", stage.Canvas.LaterAtEnd, "the canvas at its end still offers later steps")
 	assert.True(t, stage.Canvas.Keyboard, "reaching the end of the canvas moved the keyboard off Later steps")
 	assert.Empty(t, stage.Canvas.ClippedTitles, "titles cut short on the canvas")
+	assert.Equal(t, "Actual size", stage.Canvas.WholeLabel, "the zoom control once the flow is shown whole")
+	assert.True(t, stage.Canvas.WholeFits, "a step lies outside the pane with the flow shown whole")
+	assert.Zero(t, stage.Canvas.WholeCovering, "a control drawn over a card with the flow shown whole")
+	assert.Equal(t, "Whole flow", stage.Canvas.ActualLabel, "the zoom control back at actual size")
+	assert.True(t, stage.Canvas.ActualPager, "Later steps does not come back at actual size")
 	// A Decision names its step, and Show the step brings it into view
 	// with the keyboard on it.
 	require.NotEmpty(t, stage.ShowStep.ExpectedKey, "the first-draft fixture's Decision names no step")

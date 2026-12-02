@@ -939,6 +939,14 @@ async function main() {
             await navigate(tab, page);
             await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
           }
+          // The flow shown whole, where the canvas offers it.
+          if (await evaluate(tab, "document.querySelector('.studio-flow-whole') !== null")) {
+            await evaluate(tab, "document.querySelector('.studio-flow-whole').click()");
+            await evaluate(tab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
+            await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_whole.png"));
+            await navigate(tab, page);
+            await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+          }
         }
         const flows = JSON.parse(text).studio.flows;
         const observed = {
@@ -1040,12 +1048,16 @@ async function main() {
           if (input.capture_directory) {
             await evaluate(tab, 'document.querySelector(".studio-split").click()');
             // As the user sees it once the diagram has settled in its pane:
-            // the views take their places, the diagram draws and is fitted.
+            // the views take their places, the diagram draws and is shown
+            // whole beside the flow (or two seconds pass).
             await evaluate(
               tab,
-              "new Promise((resolve) => { const end = performance.now() + 5000; const wait = () => {" +
-                " const drawn = document.querySelector('.studio-system-viewer g.node') !== null;" +
-                " if (drawn || performance.now() > end) { setTimeout(resolve, drawn ? 1000 : 0); } else { requestAnimationFrame(wait); } }; wait(); })"
+              "new Promise((resolve) => { const end = performance.now() + 2000; const wait = () => {" +
+                " const viewer = document.querySelector('.studio-system-viewer'); const nodes = viewer === null ? [] : [...viewer.querySelectorAll('g.node')];" +
+                " const box = viewer === null ? null : viewer.getBoundingClientRect();" +
+                " const whole = nodes.length > 0 && nodes.every((node) => { const at = node.getBoundingClientRect();" +
+                " return at.left >= box.left - 1 && at.right <= box.right + 1 && at.top >= box.top - 1 && at.bottom <= box.bottom + 1; });" +
+                " if (whole || performance.now() > end) { resolve(); } else { requestAnimationFrame(wait); } }; wait(); })"
             );
             await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_split.png"));
             await navigate(tab, page);

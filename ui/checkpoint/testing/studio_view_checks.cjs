@@ -1233,6 +1233,24 @@ async function stageChecks(tab, page, fixtureText) {
     "[...document.querySelectorAll('.studio-flow-canvas[data-drawn=\"true\"] .studio-step-summary')]" +
       ".filter((title) => title.scrollHeight > title.clientHeight + 1).map((title) => title.textContent)"
   );
+  // Whole flow zooms the canvas out to its pane: every step shows at once,
+  // and Actual size brings back the canvas and its edges.
+  await evaluate(tab, "document.querySelector('.studio-flow-whole').click()");
+  await settle();
+  await settle();
+  facts.canvas.whole_label = await evaluate(tab, "document.querySelector('.studio-flow-whole').textContent");
+  facts.canvas.whole_fits = await evaluate(
+    tab,
+    "(() => { const scroller = document.querySelector('.studio-flow-scroll'); const box = scroller.getBoundingClientRect();" +
+      " return scroller.scrollWidth <= scroller.clientWidth + 1 && [...scroller.querySelectorAll('li.studio-step')].every((step) => {" +
+      " const at = step.getBoundingClientRect(); return at.left >= box.left - 1 && at.right <= box.right + 1; }); })()"
+  );
+  facts.canvas.whole_covering = await evaluate(tab, covering);
+  await evaluate(tab, "document.querySelector('.studio-flow-whole').click()");
+  await settle();
+  await settle();
+  facts.canvas.actual_label = await evaluate(tab, "document.querySelector('.studio-flow-whole').textContent");
+  facts.canvas.actual_pager = (await evaluate(tab, side("later"))) !== "absent";
   // The day-2 flow at the primary desktop size, whose first lane holds a
   // card at the canvas's top right.
   await setViewport(tab, 1280, 820, false);
