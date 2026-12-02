@@ -923,4 +923,81 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Equal(t, skepticStatusReviewed, reviewC2.SkepticStatus)
+
+	// Pre-fix saved card upgrade: loading an incomplete card persisted on disk with
+	// skeptic_status="pending" and revision_targets populated normalizes model-visible
+	// status to did_not_run and rejects SubmitDesignReview.
+	opLegacy := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999993", "legacy-saved-incomplete", evalIncomplete)
+	legacyCard, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-legacy-saved-pending",
+		Prompt:           "Simulate pre-fix saved incomplete card",
+		StoryRefreshOpID: &opLegacy,
+		Analysis:         studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	cp.mu.Lock()
+	legacyRec, ok, err := cp.cards.load(legacyCard.ChangeID)
+	require.NoError(t, err)
+	require.True(t, ok)
+	pending := skepticStatusPending
+	legacyRec.skepticStatus = pending
+	legacyRec.card.SkepticStatus = &pending
+	legacyRec.revisionTargets = map[string]map[string]string{
+		legacyCard.RequestRevision: allTargetFingerprints(evalIncomplete),
+	}
+	require.NoError(t, cp.cards.save(legacyRec))
+	cp.mu.Unlock()
+
+	loadedLegacy, err := cp.GetChange(skepticCtx, &genhighbay.GetChangePayload{ChangeID: legacyCard.ChangeID})
+	require.NoError(t, err)
+	require.NotNil(t, loadedLegacy.SkepticStatus)
+	assert.Equal(t, skepticStatusDidNotRun, *loadedLegacy.SkepticStatus)
+	snapLegacy, err := cp.GetStudioSnapshot(skepticCtx, &genhighbay.GetStudioSnapshotPayload{ChangeID: &legacyCard.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, skepticStatusDidNotRun, snapLegacy.SkepticStatus)
+	_, err = cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID:         legacyCard.ChangeID,
+		ReviewedRevision: legacyCard.RequestRevision,
+		Findings:         []*genhighbay.SkepticFindingInput{},
+	})
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
+
+	// Complete card whose initial Skeptic launch failed (did_not_run) preserves
+	// did_not_run across copy-only revisions even if EnsureSkeptic later succeeds.
+	failLaunch := true
+	teamFail := &teamServiceFixture{
+		ensureSkeptic: func(context.Context) error {
+			if failLaunch {
+				return errors.New("agent unavailable")
+			}
+			return nil
+		},
+	}
+	cpDidNotRun := pageControlPlane(t, Options{
+		Team: &TeamBinding{Owner: studioOwner, Service: teamFail},
+	})
+	opDNR1 := seedStudioRefreshOp(t, cpDidNotRun, studioOwner, "99999999999999999999999999999992", "dnr-v1", evalCompleteC)
+	cardDNR1, err := cpDidNotRun.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-complete-did-not-run-copy",
+		Prompt:           "Preserve did_not_run across copy-only revisions",
+		StoryRefreshOpID: &opDNR1,
+		Analysis:         studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	require.NotNil(t, cardDNR1.SkepticStatus)
+	assert.Equal(t, skepticStatusDidNotRun, *cardDNR1.SkepticStatus)
+	failLaunch = false
+	opDNR2 := seedStudioRefreshOp(t, cpDidNotRun, studioOwner, "99999999999999999999999999999991", "dnr-v2-copy", evalCompleteC)
+	cardDNR2, err := cpDidNotRun.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+		ChangeID:         cardDNR1.ChangeID,
+		RequestRevision:  cardDNR1.RequestRevision,
+		Prompt:           cardDNR1.Prompt,
+		RevisionNote:     "Copy-only edit after initial did_not_run",
+		StoryRefreshOpID: &opDNR2,
+		Analysis:         studioCP1RevisionAnalysis(cardDNR1.Examples),
+	})
+	require.NoError(t, err)
+	require.NotNil(t, cardDNR2.SkepticStatus)
+	assert.Equal(t, skepticStatusDidNotRun, *cardDNR2.SkepticStatus, "copy-only revision on a complete did_not_run card must preserve did_not_run")
 }

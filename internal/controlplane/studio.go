@@ -266,30 +266,30 @@ func (c *ControlPlane) SubmitDesignReview(
 	latest := record.latest()
 	latestRev := latest.card.RequestRevision
 	isExactLatest := p.ReviewedRevision == latestRev
+	if isExactLatest && latest.systemEval != nil && !isCompleteStudioDraft(latest.systemEval) {
+		return nil, genhighbay.MakeUnprocessable(fmt.Errorf(
+			"reviewed_revision %q of change_id %q is incomplete and not yet eligible for Skeptic review",
+			p.ReviewedRevision, p.ChangeID,
+		))
+	}
+	if p.ReviewedRevision == record.card.RequestRevision && record.systemEval != nil && !isCompleteStudioDraft(record.systemEval) {
+		return nil, genhighbay.MakeUnprocessable(fmt.Errorf(
+			"reviewed_revision %q of change_id %q is incomplete and not yet eligible for Skeptic review",
+			p.ReviewedRevision, p.ChangeID,
+		))
+	}
 
 	beforeTargets, hasBeforeTargets := record.revisionTargets[p.ReviewedRevision]
 	knownRevision := hasBeforeTargets
 	if !knownRevision {
 		switch {
 		case isExactLatest:
-			if latest.systemEval != nil && !isCompleteStudioDraft(latest.systemEval) {
-				return nil, genhighbay.MakeUnprocessable(fmt.Errorf(
-					"reviewed_revision %q of change_id %q is incomplete and not yet eligible for Skeptic review",
-					p.ReviewedRevision, p.ChangeID,
-				))
-			}
 			knownRevision = true
 			if latest.systemEval != nil {
 				beforeTargets = allTargetFingerprints(latest.systemEval)
 				hasBeforeTargets = true
 			}
 		case p.ReviewedRevision == record.card.RequestRevision:
-			if record.systemEval != nil && !isCompleteStudioDraft(record.systemEval) {
-				return nil, genhighbay.MakeUnprocessable(fmt.Errorf(
-					"reviewed_revision %q of change_id %q is incomplete and not yet eligible for Skeptic review",
-					p.ReviewedRevision, p.ChangeID,
-				))
-			}
 			knownRevision = true
 			if record.systemEval != nil {
 				beforeTargets = allTargetFingerprints(record.systemEval)
@@ -615,7 +615,7 @@ func applyRevisionStudioTransitions(prior storedRevision, next *storedRevision, 
 	switch {
 	case !isCompleteStudioDraft(next.systemEval):
 		next.skepticStatus = skepticStatusDidNotRun
-	case prior.skepticStatus == "" || prior.skepticStatus == skepticStatusDidNotRun || !isCompleteStudioDraft(prior.systemEval):
+	case prior.skepticStatus == "" || !isCompleteStudioDraft(prior.systemEval):
 		next.skepticStatus = skepticStatusPending
 	case refreshed && skepticTriggerChanged(prior.systemEval, next.systemEval):
 		next.skepticStatus = skepticStatusPending

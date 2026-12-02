@@ -1211,7 +1211,7 @@ revision:
 
 | Field | Meaning |
 | --- | --- |
-| `skeptic_status` | `pending` (a review is owed), `running` (the Skeptic was started), `reviewed`, `same_model_family` (reviewed, but the Skeptic and the Architect run the same agent family), `waived_while_running` (the user agreed without waiting for the review), or `did_not_run` (the Skeptic could not be started, or no review applies, as for a card saved before the Studio). |
+| `skeptic_status` | `pending` (a complete Studio revision owes review), `running` (the Skeptic was started), `reviewed`, `same_model_family` (reviewed, but the Skeptic and the Architect run the same agent family), `waived_while_running` (the user agreed without waiting for the review), or `did_not_run` (the Skeptic could not be started, the Studio draft is still incomplete, or no review applies, as for a card saved before the Studio). |
 | `skeptic_findings` | The review notes, as [`submit_design_review`](#submit_design_review) records them, carried forward across revisions. |
 
 The Studio reads a card's full design through
@@ -1283,11 +1283,12 @@ design.
 When the evaluated design is a system's, Highbay also evaluates the design of
 the project commit the draft started from, the baseline the
 [agreement check](#confirm_intent) compares against (a commit whose design
-does not compile leaves no baseline and refuses nothing), and sets
-`skeptic_status` to `pending`. When the saved revision's evaluation reports
-no diagnostic that blocks agreement, Highbay starts the Skeptic; otherwise
-`skeptic_status` stays `pending` until a later revision clears those
-diagnostics (see [`submit_design_review`](#submit_design_review)).
+does not compile leaves no baseline and refuses nothing). When the saved
+revision's evaluation reports no diagnostic that blocks agreement (and at least
+one flow is finished, when it has flows), Highbay sets `skeptic_status` to
+`pending` and starts the Skeptic; otherwise `skeptic_status` is `did_not_run`
+until a later revision completes the draft (see
+[`submit_design_review`](#submit_design_review)).
 
 | Refusal | When |
 | --- | --- |
@@ -1354,10 +1355,13 @@ an omitted `story_refresh_op_id` when the revision being revised has no design.
 On a system's card, the new revision also carries over the review and the
 Decision answers:
 
-- **Review.** A revision with `story_refresh_op_id` whose structure changed
+- **Review.** When the new revision is incomplete (an evaluation diagnostic
+  blocks agreement, or it has flows with none finished), `skeptic_status` is
+  `did_not_run`. When it is complete, a card whose prior revision was
+  incomplete—or a revision with `story_refresh_op_id` whose structure changed
   (containers, calls, streams, flows, or a step's key, kind, links, Area,
-  agent or confirmation) sets `skeptic_status` to `pending`, so the Skeptic
-  reviews it again; otherwise the status carries over. Review notes carry
+  agent or confirmation)—sets `skeptic_status` to `pending`, so the Skeptic
+  reviews it; otherwise the prior status carries over. Review notes carry
   over, and a note whose target changed or disappeared is marked
   `stale_target`. Notes the Skeptic submitted after the user agreed without
   waiting for the review attach to this revision.
@@ -1578,22 +1582,21 @@ the Skeptic only. **Input:** `change_id`, `reviewed_revision` (the revision it
 read), `findings`. **Output:** `SubmitDesignReviewResult` (`change_id`,
 `request_revision`, `skeptic_status`, `findings`).
 
-**When the Skeptic runs.** `propose_change` on a system's card, and
-`revise_change` with a structural change, set `skeptic_status` to `pending`.
-Highbay decides whether to start the Skeptic only when one of them saves the
-revision, and only for the project owner's team. When that revision's
-evaluation reports no diagnostic that blocks agreement (and at least one
-flow is finished, when it has flows), Highbay starts the Skeptic, with the saved choice or an
-installed agent of another family than the Architect's when one exists, and
-sets `running`; if it cannot start one, it sets `did_not_run`. When the
-evaluation has a diagnostic that blocks agreement at that moment, nothing
-starts the Skeptic later: `skeptic_status` stays `pending` until a later
-revision. Findings the [agreement gate](#agreement-gate) does not count,
-such as `unresolved_key` on an unfinished flow, do not keep it from
-starting. The Skeptic works in a private folder outside the
-repository and may only read: its tools are `list_changes`, `get_change`,
-`get_story_refresh`, `get_studio_snapshot`, `preview_architecture`, `diff`,
-the Golden Path and `submit_design_review`.
+**When the Skeptic runs.** When `propose_change` saves a complete system
+revision—or `revise_change` saves a complete revision whose prior revision was
+incomplete or whose structure/flows changed—Highbay sets `skeptic_status` to
+`pending`. Highbay decides whether to start the Skeptic when saving that
+revision, for the project owner's team: it starts the Skeptic with the saved
+choice or an installed agent of another family than the Architect's when one
+exists, and sets `running`; if it cannot start one, it sets `did_not_run`. When
+the saved revision's evaluation has a diagnostic that blocks agreement (or has
+flows with none finished), `skeptic_status` is `did_not_run` until a later
+revision completes the draft. Findings the [agreement gate](#agreement-gate)
+does not count, such as `unresolved_key` on an unfinished flow, do not keep it
+from starting. The Skeptic works in a private folder outside the repository and
+may only read: its tools are `list_changes`, `get_change`, `get_story_refresh`,
+`get_studio_snapshot`, `preview_architecture`, `diff`, the Golden Path and
+`submit_design_review`.
 
 Each finding names the `target_key` it examined (a flow, step, Area, service,
 container, Decision, stream, pool or C4 relationship of `reviewed_revision`),
@@ -1619,7 +1622,7 @@ the card in force does not change.
 | --- | --- |
 | `not_found` (`404`) | No card has this `change_id`. |
 | `forbidden` (`403`) | The card belongs to another owner. |
-| `unprocessable` (`422`) | A blank `target_key`, `title` or `skeptic_view`; a `reviewed_revision` that is not a revision of this card; or a `target_key` that names nothing in `reviewed_revision`. |
+| `unprocessable` (`422`) | A blank `target_key`, `title` or `skeptic_view`; a `reviewed_revision` that is not a revision of this card; an incomplete Studio revision whose evaluation still blocks agreement or has no finished flow (historical intermediate revisions saved before complete-draft tracking retain their recorded target map); or a `target_key` that names nothing in `reviewed_revision`. |
 
 #### `save_diagram_layout`
 

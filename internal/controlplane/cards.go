@@ -330,6 +330,12 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 	if hex.EncodeToString(sum[:])+".json" != fileName {
 		return storedChangeCard{}, fmt.Errorf("change card file for %q does not hold that card", label)
 	}
+	if f.SystemEval != nil && !isCompleteStudioDraft(f.SystemEval) {
+		if f.SkepticStatus == skepticStatusPending || f.SkepticStatus == skepticStatusRunning {
+			f.SkepticStatus = skepticStatusDidNotRun
+		}
+		delete(f.RevisionTargets, f.Card.RequestRevision)
+	}
 	card, stories, err := decodeRevision(
 		label, f.Owner, f.Card, f.DesignSource, f.DesignDeps, f.Stories,
 		f.SkepticStatus, f.SkepticFindings,
@@ -382,6 +388,12 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 	}
 	if f.Proposed.Card == nil || f.Proposed.Card.ChangeID != card.ChangeID {
 		return storedChangeCard{}, fmt.Errorf("change card %q has a proposed revision of another change", label)
+	}
+	if f.Proposed.SystemEval != nil && !isCompleteStudioDraft(f.Proposed.SystemEval) {
+		if f.Proposed.SkepticStatus == skepticStatusPending || f.Proposed.SkepticStatus == skepticStatusRunning {
+			f.Proposed.SkepticStatus = skepticStatusDidNotRun
+		}
+		delete(f.RevisionTargets, f.Proposed.Card.RequestRevision)
 	}
 	proposal, proposalStories, err := decodeRevision(
 		label, f.Owner, f.Proposed.Card, f.Proposed.DesignSource, f.Proposed.DesignDeps,
