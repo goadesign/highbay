@@ -335,6 +335,9 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 			f.SkepticStatus = skepticStatusDidNotRun
 		}
 		delete(f.RevisionTargets, f.Card.RequestRevision)
+		if len(f.RevisionTargets) == 0 {
+			f.RevisionTargets = nil
+		}
 	}
 	card, stories, err := decodeRevision(
 		label, f.Owner, f.Card, f.DesignSource, f.DesignDeps, f.Stories,
@@ -393,7 +396,10 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 		if f.Proposed.SkepticStatus == skepticStatusPending || f.Proposed.SkepticStatus == skepticStatusRunning {
 			f.Proposed.SkepticStatus = skepticStatusDidNotRun
 		}
-		delete(f.RevisionTargets, f.Proposed.Card.RequestRevision)
+		delete(record.revisionTargets, f.Proposed.Card.RequestRevision)
+		if len(record.revisionTargets) == 0 {
+			record.revisionTargets = nil
+		}
 	}
 	proposal, proposalStories, err := decodeRevision(
 		label, f.Owner, f.Proposed.Card, f.Proposed.DesignSource, f.Proposed.DesignDeps,

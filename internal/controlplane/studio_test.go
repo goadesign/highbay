@@ -963,6 +963,82 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
 
+	// Confirmed card A + pre-fix saved incomplete proposal B -> docs-only ReviseChange C:
+	// late submission of B must be rejected while valid late submission of A still succeeds.
+	opPropA := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999990", "prop-confirmed-a", evalCompleteC)
+	propCardA, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-legacy-saved-proposal",
+		Prompt:           "Verify saved incomplete proposal target cleanup",
+		StoryRefreshOpID: &opPropA,
+		Analysis:         studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	_, err = cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID:         propCardA.ChangeID,
+		ReviewedRevision: propCardA.RequestRevision,
+		Findings:         []*genhighbay.SkepticFindingInput{},
+	})
+	require.NoError(t, err)
+	confirmedPropA, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+		ChangeID:        propCardA.ChangeID,
+		RequestRevision: propCardA.RequestRevision,
+		Answers:         map[string]string{},
+		Examples:        propCardA.Examples,
+	})
+	require.NoError(t, err)
+	opPropB := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999989", "prop-incomplete-b", evalIncomplete)
+	withPropB, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+		ChangeID:         confirmedPropA.ChangeID,
+		RequestRevision:  confirmedPropA.RequestRevision,
+		Prompt:           confirmedPropA.Prompt,
+		RevisionNote:     "Incomplete Day-2 proposal B",
+		StoryRefreshOpID: &opPropB,
+		Analysis:         studioCP1RevisionAnalysis(confirmedPropA.Examples),
+	})
+	require.NoError(t, err)
+	require.NotNil(t, withPropB.ProposedRevision)
+	revPropB := withPropB.ProposedRevision.RequestRevision
+
+	cp.mu.Lock()
+	propRec, ok, err := cp.cards.load(confirmedPropA.ChangeID)
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.NotNil(t, propRec.proposed)
+	propRec.proposed.skepticStatus = pending
+	propRec.proposed.card.SkepticStatus = &pending
+	propRec.revisionTargets[revPropB] = allTargetFingerprints(evalIncomplete)
+	require.NoError(t, cp.cards.save(propRec))
+	cp.mu.Unlock()
+
+	opPropC := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999988", "prop-complete-c", evalCompleteC)
+	withPropC, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+		ChangeID:         confirmedPropA.ChangeID,
+		RequestRevision:  revPropB,
+		Prompt:           confirmedPropA.Prompt,
+		RevisionNote:     "Completed Day-2 proposal C with docs fix",
+		StoryRefreshOpID: &opPropC,
+		Analysis:         studioCP1RevisionAnalysis(confirmedPropA.Examples),
+	})
+	require.NoError(t, err)
+	require.NotNil(t, withPropC.ProposedRevision)
+	assert.Equal(t, skepticStatusRunning, derefStr(withPropC.ProposedRevision.SkepticStatus))
+
+	_, err = cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID:         confirmedPropA.ChangeID,
+		ReviewedRevision: revPropB,
+		Findings:         []*genhighbay.SkepticFindingInput{},
+	})
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "unprocessable", svcErr.GoaErrorName(), "replaced pre-fix incomplete proposal B must remain unprocessable")
+
+	lateReviewA, err := cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID:         confirmedPropA.ChangeID,
+		ReviewedRevision: confirmedPropA.RequestRevision,
+		Findings:         []*genhighbay.SkepticFindingInput{},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, skepticStatusRunning, lateReviewA.SkepticStatus, "valid late review of confirmed A succeeds without marking C reviewed")
+
 	// Complete card whose initial Skeptic launch failed (did_not_run) preserves
 	// did_not_run across copy-only revisions even if EnsureSkeptic later succeeds.
 	failLaunch := true
