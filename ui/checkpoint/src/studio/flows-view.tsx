@@ -440,6 +440,24 @@ function Flow({
     }
   };
 
+  // decisionStep names the step a decision is about, when the flow draws it,
+  // and shows it: the view scrolls the step into its middle, across the
+  // canvas too, and the keyboard moves to it.
+  const decisionStep = (decision: StudioDecisionItem) => {
+    const step = decision.step_key === undefined ? undefined : flow.steps.find((item) => item.key === decision.step_key);
+    if (step === undefined) {
+      return undefined;
+    }
+    return {
+      name: stepName(step),
+      onShow: () => {
+        const item = items.current.get(step.key);
+        item?.scrollIntoView({ block: "center", inline: "center" });
+        item?.focus({ preventScroll: true });
+      },
+    };
+  };
+
   return (
     <section className="studio-flow" aria-labelledby={"studio-flow-" + flow.key}>
       <h3 id={"studio-flow-" + flow.key} className="studio-flow-title">
@@ -463,6 +481,7 @@ function Flow({
               onAnswer={onAnswerDecision}
               onPreview={onPreviewOption}
               onRelease={onReleasePreview}
+              step={decisionStep(decision)}
             />
           ))}
         </div>

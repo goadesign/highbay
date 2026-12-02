@@ -12,12 +12,13 @@ const { evaluate, navigate, setViewport } = require("./browser_harness.cjs");
 // shows first (the first container view, else the first view the model
 // declares), how many elements it draws and their keys, and the first
 // service of the list under the diagram: the key that names it on the
-// diagram and its title. A fixture without a model has no view; one without
-// a service has an empty first service.
+// diagram and its title, and whether the change marks an element or a
+// relationship the view draws (marked). A fixture without a model has no
+// view; one without a service has an empty first service.
 function expectedSystem(studio) {
   const contract = studio.service_contracts[0];
   const first_service = contract ? { key: contract.container_key || contract.service_key, title: contract.title } : { key: "", title: "" };
-  const none = { view: "", nodes: 0, element_keys: [], first_service };
+  const none = { view: "", nodes: 0, element_keys: [], first_service, marked: false };
   if (studio.model_json === "") {
     return none;
   }
@@ -39,7 +40,12 @@ function expectedSystem(studio) {
   };
   [...(model.model.people || []), ...(model.model.softwareSystems || [])].forEach(walk);
   const elements = first.elements || [];
-  return { view: first.key, nodes: elements.length, element_keys: elements.map((element) => keys.get(element.id) || element.id), first_service };
+  const element_keys = elements.map((element) => keys.get(element.id) || element.id);
+  const diagramKinds = ["person", "software_system", "container", "component"];
+  const marked = studio.changes.some(
+    (item) => diagramKinds.includes(item.kind) && item.change !== "removed" && element_keys.includes(item.key)
+  );
+  return { view: first.key, nodes: elements.length, element_keys, first_service, marked };
 }
 
 // systemView opens the System (C4) view and uses it: it waits for the
@@ -77,9 +83,23 @@ async function systemView(tab, expected, whileSheetOpen, whenFirstDrawn = async 
   if (expected.nodes > 0) {
     await waitFor(count + " >= " + expected.nodes);
   }
+  // A view the change marks, or one on a narrow viewer, is first shown
+  // whole: every element inside the viewer.
+  const narrow = "document.querySelector('.studio-system-viewer').clientWidth < 600";
+  const whole =
+    "(() => { const box = document.querySelector('.studio-system-viewer').getBoundingClientRect();" +
+    " return [...document.querySelectorAll('.studio-system-viewer g.node')].every((node) => { const at = node.getBoundingClientRect();" +
+    " return at.left >= box.left - 1 && at.right <= box.right + 1 && at.top >= box.top - 1 && at.bottom <= box.bottom + 1; }); })()";
+  const firstNarrow = expected.nodes > 0 && (await evaluate(tab, narrow));
+  if (expected.nodes > 0 && (expected.marked || firstNarrow)) {
+    await waitFor(whole, 3000);
+  }
+  const wholeAtFirst = expected.nodes > 0 && (await evaluate(tab, whole));
   await whenFirstDrawn();
   const facts = {
     nodes: await evaluate(tab, count),
+    narrow: firstNarrow,
+    whole_at_first: wholeAtFirst,
     saved_after_reset: 0,
     saved_after_drag: 0,
     exported: false,
@@ -524,6 +544,7 @@ async function stageChecks(tab, page, fixtureText) {
     evidence: {},
     review: {},
     canvas: {},
+    show_step: {},
     errors: [],
   };
   const collect = async () => facts.errors.push(...(await evaluate(tab, "window.studioProto.errors.slice()")));
@@ -855,6 +876,24 @@ async function stageChecks(tab, page, fixtureText) {
   facts.checks.decision_summary = await evaluate(tab, "(document.querySelector('.studio-checks-summary') || { textContent: '' }).textContent");
   await click(".studio-checks-summary");
   facts.checks.decision_awaiting = await evaluate(tab, "document.querySelectorAll('.studio-check-state[data-awaiting=\"true\"]').length");
+  // A Decision names the step it is about; Show the step brings that step
+  // into the view, clear of everything over it, with the keyboard on it.
+  const deciding = fixture("2_first_frame_story");
+  await fresh(deciding);
+  facts.show_step.about = await evaluate(tab, "(document.querySelector('.studio-decision-step') || { textContent: '' }).textContent");
+  await click(".studio-decision-show-step");
+  await settle();
+  facts.show_step.focused = await evaluate(tab, "(document.activeElement && document.activeElement.dataset.stepKey) || ''");
+  facts.show_step.clear = await evaluate(
+    tab,
+    "(() => { const step = document.activeElement; const pane = step.closest('.studio-pane').getBoundingClientRect(); const box = step.getBoundingClientRect();" +
+      " const shown = document.elementFromPoint(box.left + box.width / 2, box.top + 12);" +
+      " return box.left >= pane.left && box.right <= pane.right && box.top >= pane.top && box.bottom <= pane.bottom && shown !== null && step.contains(shown); })()"
+  );
+  const decided = deciding.studio.flows[0].decisions[0];
+  const decidedStep = deciding.studio.flows[0].steps.find((step) => step.key === decided.step_key);
+  facts.show_step.expected_key = decided.step_key;
+  facts.show_step.expected_name = decidedStep.summary;
   // A new revision with the note still open offers to ask again.
   const nextRevision = structuredClone(unsettled);
   nextRevision.studio.request_revision = "4".repeat(64);

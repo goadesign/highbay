@@ -294,7 +294,10 @@ reads **Not needed for agreement**.
 ### Decisions
 
 A Decision appears with its flow, pinned to a step, marked
-**Decision needed** until it is settled and **Decided** after. It shows the
+**Decision needed** until it is settled and **Decided** after. It names the
+step it is about, for example "About the step “Deploy controller rolls back
+suspect canary after responder confirmation”.", with **Show the step**,
+which brings that step into view. It shows the
 Architect's view, the Skeptic's view when a note raised it, and each option
 with the change it makes to the system, such as "Adds a call from …", or
 **Changes nothing in the structure of the system.** An option whose changes
@@ -470,7 +473,9 @@ for it." The Studio does not edit the design: the step shows
 **System (C4)** draws the C4 model the design declares. **View** picks among
 the views the model declares, such as a context, containers or deployment
 view. A view opens at a size you can read; when it is larger than the pane,
-it opens at its top and you scroll or drag to see the rest. **Zoom in**,
+it opens at its top and you scroll or drag to see the rest. On a phone, and
+when the change marks what a view draws, the view opens whole, however
+small, so that you see every mark; zoom in from there. **Zoom in**,
 **Zoom out** and **Show the whole diagram**, at the diagram's bottom right,
 or the `+`, `-` and `0` keys change the zoom. Drag elements to arrange a view; the Studio saves the arrangement on
 the Change Card, or, for the design in the repository, on the server until

@@ -43,10 +43,14 @@ export interface DecisionPanelProps {
   // onRelease receives the decision when it stops taking an answer here:
   // the page drops any preview of its options, held or not.
   onRelease?: (decision: StudioDecisionItem) => void;
+  // step names the step of the flow on screen the decision is about, and
+  // shows it when the user asks; undefined when the decision names no step
+  // the flow draws.
+  step?: { name: string; onShow: () => void };
 }
 
 // DecisionPanel renders one decision.
-export function DecisionPanel({ decision, studio, onAnswer, onPreview, onRelease }: DecisionPanelProps) {
+export function DecisionPanel({ decision, studio, onAnswer, onPreview, onRelease, step }: DecisionPanelProps) {
   const name = useId();
   const state = answerState(studio, decision.key);
   const settled = decisionSettled(studio, decision.key);
@@ -110,6 +114,14 @@ export function DecisionPanel({ decision, studio, onAnswer, onPreview, onRelease
         </Badge>
       )}
       <span className="studio-decision-prompt">{decision.prompt}</span>
+      {step !== undefined && (
+        <p className="studio-decision-step">
+          About the step “{step.name}”.{" "}
+          <Button className="studio-decision-show-step" onClick={step.onShow}>
+            Show the step
+          </Button>
+        </p>
+      )}
       {decision.architect_view !== undefined && (
         <p className="studio-decision-view">
           <strong>Architect:</strong> {decision.architect_view}

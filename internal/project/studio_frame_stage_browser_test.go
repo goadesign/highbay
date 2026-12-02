@@ -188,6 +188,17 @@ type studioFrameStage struct {
 	// pressing Later steps scrolled the canvas, Earlier steps' after it,
 	// Later steps' once pressed until the end and whether the keyboard
 	// stayed on it, and the titles a card cut short.
+	// ShowStep is a Decision's line about its step: what it says, the step
+	// the keyboard is on after Show the step, whether that step then shows
+	// in the view clear of anything over it, and the step the fixture's
+	// Decision names (key and summary).
+	ShowStep struct {
+		About        string `json:"about"`
+		Focused      string `json:"focused"`
+		Clear        bool   `json:"clear"`
+		ExpectedKey  string `json:"expected_key"`
+		ExpectedName string `json:"expected_name"`
+	} `json:"show_step"`
 	Canvas struct {
 		Covering       int      `json:"covering"`
 		Day2Offered    string   `json:"day2_offered"`
@@ -392,6 +403,12 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	assert.Equal(t, "true", stage.Canvas.LaterAtEnd, "the canvas at its end still offers later steps")
 	assert.True(t, stage.Canvas.Keyboard, "reaching the end of the canvas moved the keyboard off Later steps")
 	assert.Empty(t, stage.Canvas.ClippedTitles, "titles cut short on the canvas")
+	// A Decision names its step, and Show the step brings it into view
+	// with the keyboard on it.
+	require.NotEmpty(t, stage.ShowStep.ExpectedKey, "the first-draft fixture's Decision names no step")
+	assert.Equal(t, "About the step “"+stage.ShowStep.ExpectedName+"”. Show the step", stage.ShowStep.About, "a Decision's step")
+	assert.Equal(t, stage.ShowStep.ExpectedKey, stage.ShowStep.Focused, "the step the keyboard is on after Show the step")
+	assert.True(t, stage.ShowStep.Clear, "the step shown is out of view or under something")
 	assert.Empty(t, pending.AdoptAfterRevision, "the Adopt confirmation stays once the proposal shows the change")
 	// The Try Live drawer asks the Builder to start a target when none
 	// runs; with one running it lists its services and hands the page a

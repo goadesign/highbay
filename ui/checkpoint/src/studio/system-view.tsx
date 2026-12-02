@@ -24,6 +24,17 @@ import type { StudioPlace } from "./doc-refs";
 import { SystemOutline } from "./studio-outlines";
 import { defaultView, modelViews, viewsDrawing } from "./system-model";
 
+// NARROW_VIEWER is the width, in pixels, under which the viewer at its
+// readable zoom shows little more than a corner of a system's diagram, as
+// on a phone.
+const NARROW_VIEWER = 600;
+
+// QUIET_MS is how long the drawing of a view stays unchanged before the
+// view counts as laid out, and FIT_WITHIN_MS how long after a view is given
+// it may still be shown whole, in milliseconds.
+const QUIET_MS = 300;
+const FIT_WITHIN_MS = 10000;
+
 // SystemViewProps gives the view the snapshot to draw, what is selected, and
 // what to do with a selection, a new arrangement or an exported diagram.
 export interface SystemViewProps {
@@ -124,6 +135,47 @@ export function SystemView({
       setChosen(drawing[0]);
     }
   }, [selectedKey, jumps, studio.model_json]);
+  // A view is first shown whole, however small, on a viewer too narrow for
+  // its readable zoom to show more than a corner of it, and when the change
+  // on screen marks what the view draws, so that every mark is in sight;
+  // the user zooms in from there. The viewer lays a view out some time
+  // after it is given and then fits it at no less than a readable zoom, and
+  // says nothing when it is done: the view is shown whole once the drawing
+  // has stopped changing for QUIET_MS, unless the user moved or zoomed it
+  // first, and not at all after FIT_WITHIN_MS.
+  const marked = viewKey !== undefined && Object.keys(changed).some((key) => viewsDrawing(studio.model_json, key).includes(viewKey));
+  useEffect(() => {
+    const box = diagram.current;
+    if (box === null || !(marked || box.clientWidth < NARROW_VIEWER)) {
+      return;
+    }
+    let quiet = 0;
+    const stop = () => {
+      observer.disconnect();
+      window.clearTimeout(quiet);
+      window.clearTimeout(giveUp);
+      for (const type of ["pointerdown", "wheel", "keydown"]) {
+        box.removeEventListener(type, stop);
+      }
+    };
+    const fitWhenQuiet = () => {
+      window.clearTimeout(quiet);
+      quiet = window.setTimeout(() => {
+        if (box.querySelector("g.node") !== null) {
+          stop();
+          viewer.current?.fit();
+        }
+      }, QUIET_MS);
+    };
+    const observer = new MutationObserver(fitWhenQuiet);
+    observer.observe(box, { subtree: true, childList: true, attributes: true });
+    const giveUp = window.setTimeout(stop, FIT_WITHIN_MS);
+    for (const type of ["pointerdown", "wheel", "keydown"]) {
+      box.addEventListener(type, stop);
+    }
+    fitWhenQuiet();
+    return stop;
+  }, [viewKey, marked]);
 
   if (viewKey === undefined) {
     // No diagram yet: the list says why.

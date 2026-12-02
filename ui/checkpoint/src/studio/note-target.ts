@@ -2,8 +2,10 @@
 // Skeptic gave it. The server accepts a key in several forms and keeps it as
 // given: a bare key (a step, a Decision, a flow, an area, a service, an
 // element of the diagram, an event stream, a job pool or a relationship), a
-// key led by its kind ("area:", "flow:", "service:", "container:",
-// "stream:", "pool:", "edge:" or "relationship:"), or a step or a Decision
+// key led by its kind ("area:", "flow:", "service:", "person:", "system:",
+// "container:", "component:", "stream:", "pool:", "edge:" or
+// "relationship:"), a relationship by the ID the model gives it, or a step
+// or a Decision
 // named within its flow ("<flow>/<key>" or "<flow>.<key>"). Nothing here
 // draws.
 
@@ -20,10 +22,33 @@ export interface NoteTarget {
 }
 
 // TargetKind is a kind that may lead a target key.
-type TargetKind = "area" | "flow" | "service" | "container" | "stream" | "pool" | "edge" | "relationship";
+type TargetKind =
+  | "area"
+  | "flow"
+  | "service"
+  | "person"
+  | "system"
+  | "container"
+  | "component"
+  | "stream"
+  | "pool"
+  | "edge"
+  | "relationship";
 
 // KINDS are the kinds that may lead a target key.
-const KINDS: readonly TargetKind[] = ["area", "flow", "service", "container", "stream", "pool", "edge", "relationship"];
+const KINDS: readonly TargetKind[] = [
+  "area",
+  "flow",
+  "service",
+  "person",
+  "system",
+  "container",
+  "component",
+  "stream",
+  "pool",
+  "edge",
+  "relationship",
+];
 
 // BARE are the kinds a bare key may name after the steps and Decisions of
 // the flows, in the order they are looked up.
@@ -92,7 +117,10 @@ function ofKind(studio: StudioSnapshotResult, kind: TargetKind, key: string): No
       const service = studio.service_contracts.find((item) => item.service_key === key);
       return service === undefined ? undefined : { words: "the service “" + service.title + "”" };
     }
-    case "container": {
+    case "person":
+    case "system":
+    case "container":
+    case "component": {
       const element = indexModel(studio.model_json).element(key);
       return element === undefined ? undefined : { words: "“" + element.name + "” on the diagram" };
     }
@@ -102,7 +130,9 @@ function ofKind(studio: StudioSnapshotResult, kind: TargetKind, key: string): No
       return studio.pulse_pools.some((item) => item.key === key) ? { words: "the job pool “" + key + "”" } : undefined;
     case "edge":
     case "relationship": {
-      const relationship = indexModel(studio.model_json).relationship(key);
+      // By its key, or by the ID the model gives it.
+      const index = indexModel(studio.model_json);
+      const relationship = index.relationship(key) ?? index.relationship(index.keyOf(key) ?? "");
       return relationship === undefined
         ? undefined
         : { words: "“" + relationship.source.name + "” to “" + relationship.destination.name + "” on the diagram" };

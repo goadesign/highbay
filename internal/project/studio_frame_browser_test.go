@@ -297,7 +297,12 @@ type (
 	// sheet, and ListKeyboardReturned whether Escape on the sheet closed it
 	// and gave the keyboard back to that service of the list.
 	studioFrameSystem struct {
-		Nodes                int    `json:"nodes"`
+		Nodes int `json:"nodes"`
+		// Narrow tells whether the viewer was narrower than 600px when it
+		// first drew the view, WholeAtFirst whether every element was then
+		// inside it.
+		Narrow               bool   `json:"narrow"`
+		WholeAtFirst         bool   `json:"whole_at_first"`
 		SavedAfterReset      int    `json:"saved_after_reset"`
 		SavedAfterDrag       int    `json:"saved_after_drag"`
 		Exported             bool   `json:"exported"`
@@ -317,7 +322,10 @@ type (
 	// holds and their keys, and the first service of the list under the
 	// diagram. The view is empty when the fixture has no model.
 	studioFrameExpectedSystem struct {
-		View         string   `json:"view"`
+		View string `json:"view"`
+		// Marked tells whether the fixture's change marks an element the
+		// view draws.
+		Marked       bool     `json:"marked"`
 		Nodes        int      `json:"nodes"`
 		ElementKeys  []string `json:"element_keys"`
 		FirstService struct {
@@ -658,6 +666,11 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 					assert.Nil(t, c.System)
 				} else if assert.NotNil(t, c.System) && assert.NotNil(t, c.ExpectedSystem) {
 					assert.Equal(t, c.ExpectedSystem.Nodes, c.System.Nodes, "elements drawn in the diagram")
+					// A view the change marks, or one on a narrow viewer,
+					// is first shown whole.
+					if c.ExpectedSystem.Nodes > 0 && (c.ExpectedSystem.Marked || c.System.Narrow) {
+						assert.True(t, c.System.WholeAtFirst, "elements outside the viewer when it first drew the view")
+					}
 					if c.ExpectedSystem.Nodes > 0 {
 						assert.Equal(t, 1, c.System.SavedAfterReset, "arrangements handed to the page by Reset layout")
 						assert.Greater(t, c.System.SavedAfterDrag, c.System.SavedAfterReset,

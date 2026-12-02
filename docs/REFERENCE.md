@@ -3625,7 +3625,10 @@ appears here once the Architect describes what the system does.`
 **System (C4)** draws the C4 model with the `View` picker, **Reset layout** and
 **Export SVG** (a download in the browser; nothing goes to the server). A
 view opens fitted to the pane but never smaller than a readable size; a view
-larger than that opens at its top left and scrolls. **Zoom in**, **Zoom out**
+larger than that opens at its top left and scrolls. Two views open whole,
+however small: on a pane narrower than 600 pixels, such as a phone's, and a
+view the subject's `changes` mark, so that every mark is in sight; the user
+zooms in from there. **Zoom in**, **Zoom out**
 and **Show the whole diagram** at the diagram's bottom right, and the `+`,
 `-` and `0` keys, change the zoom; **Show the whole diagram** fits the whole
 view whatever its size.
@@ -3653,7 +3656,10 @@ written yet…`.
 ### Decisions and review notes
 
 A Decision opens as a panel on its flow or step, showing `Decision needed` or
-`Decided`, the Architect's view (`Architect:`) and, when a review note led to
+`Decided`, the step it is about when it names one the flow draws (`About the
+step “<summary>”.` and **Show the step**, which brings that step into the
+middle of the view and moves the keyboard to it), the Architect's view
+(`Architect:`) and, when a review note led to
 it, the Skeptic's (`Skeptic:`). It lists one choice per option with the
 structural changes the option declares, or `Changes nothing in the structure
 of the system.` An option the Architect marked with `DraftOption` reads `Not
@@ -3707,7 +3713,8 @@ no open Decision addresses it, badged `Review note to settle`, with its
 title, what it is about (`About the step “<summary>”.`, or the Decision,
 flow, area, service, event stream, job pool, diagram element or relationship
 its `target_key` names, in any form `submit_design_review` accepts, such as
-`<flow>/<step>` or `service:<key>`), the Skeptic's view and `Dismiss it if it does not apply, or ask the
+`<flow>/<step>`, `service:<key>`, `person:<key>` or a relationship's model
+ID), the Skeptic's view and `Dismiss it if it does not apply, or ask the
 Architect to settle it with a decision of the design.`, and offers there
 the same **Dismiss with reason** and **Ask the Architect**. **Ask the
 Architect** sends the note's title and the Skeptic's view to the Architect

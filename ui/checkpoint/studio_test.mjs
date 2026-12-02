@@ -806,9 +806,13 @@ test("a review note says what it is about in any form of key the server accepts"
   assert.equal(words("pool:diagnostic_jobs"), "the job pool “diagnostic_jobs”");
   assert.equal(words("edge:read_correlation"), "“Incident Commander” to “Signal Correlator” on the diagram");
   assert.equal(words("relationship:read_correlation"), "“Incident Commander” to “Signal Correlator” on the diagram");
+  assert.equal(words("person:oncall_engineer"), "“On-Call Engineer” on the diagram");
+  assert.equal(words("component:no_such_component"), undefined);
   // Bare, the same items.
   assert.equal(words("incident_events"), "the event stream “incident_events”");
   assert.equal(words("read_correlation"), "“Incident Commander” to “Signal Correlator” on the diagram");
+  // A relationship by the ID the model gives it.
+  assert.equal(words("1h2i0n7"), "“Incident Commander” to “Signal Correlator” on the diagram");
   // Only a step carries where it is.
   assert.equal(noteTarget(studio, "service:intake").step, undefined);
   // Nothing of that key, or a kind the server does not take.
