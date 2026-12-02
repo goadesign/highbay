@@ -183,16 +183,17 @@ func run(ctx context.Context) (retErr error) {
 
 	group.Go(func() error {
 		<-serving.Done()
-		stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		// Exceed net/http's 5-to-6-second StateNew idle threshold with scheduler headroom.
+		stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 		defer cancel()
 		drained := make(chan struct{})
 		go func() {
 			defer close(drained)
 			grpcServer.GracefulStop()
 		}()
-		err := httpServer.Shutdown(stop)
-		if err != nil {
-			err = errors.Join(err, httpServer.Close())
+		var err error
+		if shutdownErr := httpServer.Shutdown(stop); shutdownErr != nil {
+			err = errors.Join(fmt.Errorf("drain HTTP requests: %w", shutdownErr), httpServer.Close())
 		}
 		select {
 		case <-drained:

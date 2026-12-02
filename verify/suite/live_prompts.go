@@ -25,6 +25,7 @@ func DiscoverPromptIDs(ctx context.Context, origin, key string) ([]string, error
 		return nil, err
 	}
 	doer := &http.Client{
+		Transport:     &http.Transport{DisableKeepAlives: true},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 	wire := genpromptsclient.NewClient(u.Scheme, u.Host, doer, goahttp.RequestEncoder, goahttp.ResponseDecoder, false)

@@ -9,10 +9,12 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -208,6 +210,14 @@ func assertGeneratedC4Live(t *testing.T, binary string, args []string, fixture g
 	var evidence string
 	require.NoError(t, errors.Join(json.NewDecoder(response.Body).Decode(&evidence), response.Body.Close()))
 	assert.Equal(t, fixture.liveEvidence, evidence)
+	// Hold an unread TCP connection across shutdown to verify StateNew sockets close cleanly.
+	unreadConn, err := net.Dial("tcp", strings.TrimPrefix(ready.URL, "http://"))
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		if closeErr := unreadConn.Close(); closeErr != nil && !errors.Is(closeErr, net.ErrClosed) {
+			t.Errorf("close unread live probe socket: %v", closeErr)
+		}
+	})
 	require.NoError(t, run.Process.Signal(os.Interrupt))
 	err = run.Wait()
 	require.NoError(t, err, "%s", diagnostics.String())
