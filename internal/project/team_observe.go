@@ -6,9 +6,6 @@ package project
 
 import (
 	"maps"
-	"path/filepath"
-	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -54,13 +51,6 @@ type (
 		// guideClient records the coding-agent client family reported by the
 		// most recently attached or started guide session.
 		guideClient string
-		// drainGen increments each time a handle's cached Chorus watch is
-		// invalidated by a non-self cursor advance or an active Highbay RPC.
-		drainGen uint64
-		// justDrained maps a Chorus handle to the drainGen at which its cached
-		// WatchingOnThisServer became stale, cleared once a Chorus read started
-		// at or after that generation confirms current watch state.
-		justDrained map[string]uint64
 	}
 	// roleActivity binds the step to its worker assignment when observed.
 	roleActivity struct {
@@ -174,87 +164,24 @@ func (o *teamObservation) terminalsLost() {
 	o.terminals, o.terminalsKnown = nil, false
 }
 
-// chorusRead records the outcome of a Chorus read started at callGen, clears
-// accepted design-role activity only when idleWatching transitions from false
-// to true, and reports whether the supervisor should recheck shortly because a
-// watch drained a non-self message just before defer releaseWatch completed.
-// A nil view leaves prior swarm data intact.
-func (o *teamObservation) chorusRead(
-	view *genchorus.SwarmView, connected bool, guide string, callGen uint64,
-) bool {
+// chorusRead records the outcome of a Chorus read. An external guide's own
+// watcher ends its visible work step. A nil view leaves prior facts intact.
+func (o *teamObservation) chorusRead(view *genchorus.SwarmView, connected bool, guide string) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if !connected {
-		o.chorusConnected = false
-		clear(o.justDrained)
-		return false
-	}
-	wasExternalGuideIdle := guide != "" && o.idleWatching(guide)
-	var wasRoleIdle [2]bool
-	for _, terminal := range o.terminals {
-		if terminal.State != hc.StateLive || !isCodexTerminal(terminal) {
-			continue
-		}
-		switch terminal.Labels[labelRole] {
-		case "guide":
-			wasRoleIdle[0] = wasRoleIdle[0] || o.idleWatching(terminal.Labels["chorus.handle"])
-		case "skeptic":
-			wasRoleIdle[1] = wasRoleIdle[1] || o.idleWatching(terminal.Labels["chorus.handle"])
-		}
-	}
-	for handle, gen := range o.justDrained {
-		if gen <= callGen {
-			delete(o.justDrained, handle)
-		}
-	}
-	recheck := false
 	if view != nil {
-		prev := o.view
-		for handle := range o.justDrained {
-			if !watchingIn(view, handle) {
-				delete(o.justDrained, handle)
-			}
-		}
-		if prev != nil {
-			for _, agent := range view.Agents {
-				if agent.WatchingOnThisServer && nonSelfReadAdvanced(prev, view, agent.Handle) {
-					o.markWatchDrained(agent.Handle)
-					recheck = true
-				}
-			}
-		}
 		o.view = view
-	}
-	o.chorusConnected = true
-	liveGuide := false
-	for _, terminal := range o.terminals {
-		if terminal.State != hc.StateLive {
-			continue
-		}
-		role := terminal.Labels[labelRole]
-		if role == "guide" {
-			liveGuide = true
-		}
-		if !isCodexTerminal(terminal) {
-			continue
-		}
-		handle := terminal.Labels["chorus.handle"]
-		switch role {
-		case "guide":
-			if !wasRoleIdle[0] && o.idleWatching(handle) && (o.activity["guide"] == nil || !o.activity["guide"].pending) {
+		if guide != "" && o.watching(guide) {
+			liveGuide := false
+			for _, terminal := range o.terminals {
+				liveGuide = liveGuide || terminal.State == hc.StateLive && terminal.Labels[labelRole] == "guide"
+			}
+			if !liveGuide {
 				delete(o.activity, "guide")
 			}
-		case "skeptic":
-			if !wasRoleIdle[1] && o.idleWatching(handle) && (o.activity["skeptic"] == nil || !o.activity["skeptic"].pending) {
-				delete(o.activity, "skeptic")
-			}
 		}
 	}
-	if !liveGuide && guide != "" && !wasExternalGuideIdle && o.idleWatching(guide) &&
-		(o.activity["guide"] == nil || !o.activity["guide"].pending) {
-		delete(o.activity, "guide")
-	}
-	return recheck
+	o.chorusConnected = connected
 }
 
 // assignmentsRead records the outcome of an assignment read and drops notified
@@ -368,13 +295,6 @@ func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) 
 		state.HasTerminal = true
 		state.TerminalManaged = live[0].Labels[labelManaged] == "true"
 		state.State, state.Attention = terminalState(now, live[0], shell)
-		step := o.activity[activityKey(role.Role, role.Handle)]
-		if state.State == "working" && isCodexTerminal(live[0]) &&
-			o.idleWatching(role.Handle) &&
-			(step == nil || !step.pending) &&
-			(role.Role == "guide" || o.assignmentsKnown && !o.assignments.HasWorkForWorker(role.Role, role.Handle)) {
-			state.State = "waiting"
-		}
 	case len(terminals) > 0:
 		// The role's program ended. That outranks Chorus, which shows an
 		// agent as recently active for minutes after it is gone.
@@ -387,7 +307,7 @@ func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) 
 	case (role.Role == "guide" || role.Role == "skeptic") && o.present(now, role.Handle):
 		// A design role session outside herdr-core is known only through Chorus.
 		state.State = "working"
-		if o.idleWatching(role.Handle) {
+		if o.watching(role.Handle) {
 			state.State = "waiting"
 		}
 	case !known:
@@ -407,19 +327,6 @@ func (o *teamObservation) recordRoleActivity(
 ) func(bool, string) {
 	key := activityKey(role, callerID)
 	o.mu.Lock()
-	if o.view != nil {
-		if callerID != "" && watchingIn(o.view, callerID) {
-			o.markWatchDrained(callerID)
-		} else if callerID == "" {
-			for _, terminal := range o.terminals {
-				handle := terminal.Labels["chorus.handle"]
-				if terminal.State == hc.StateLive && terminal.Labels[labelRole] == role &&
-					handle != "" && watchingIn(o.view, handle) {
-					o.markWatchDrained(handle)
-				}
-			}
-		}
-	}
 	previous := o.activity[key]
 	if previous != nil && previous.pending {
 		previous = previous.previous
@@ -571,88 +478,14 @@ func (o *teamObservation) attachedGuideClient() string {
 	return o.guideClient
 }
 
-// currentDrainGen returns the latest Chorus watch-invalidation generation.
-func (o *teamObservation) currentDrainGen() uint64 {
-	o.mu.RLock()
-	defer o.mu.RUnlock()
-	return o.drainGen
-}
-
-// hasLiveCodexTerminal reports whether any live observed terminal runs Codex.
-func (o *teamObservation) hasLiveCodexTerminal() bool {
-	o.mu.RLock()
-	defer o.mu.RUnlock()
-	for _, terminal := range o.terminals {
-		if terminal.State == hc.StateLive && isCodexTerminal(terminal) {
-			return true
+// watching reports whether Chorus holds a watch for handle. o.mu is held.
+func (o *teamObservation) watching(handle string) bool {
+	for _, agent := range o.view.Agents {
+		if agent.Handle == handle {
+			return agent.WatchingOnThisServer
 		}
 	}
 	return false
-}
-
-// noteChannelPostCommitted invalidates cached idle Chorus watches only for
-// subscribed non-sender handles actually woken by the committed channel post
-// (@<handle>, @all, or ReplyTo author), matching Chorus's publication wake
-// contract without a second recipient-resolution switch.
-func (o *teamObservation) noteChannelPostCommitted(
-	channel, sender, text string, replyTo *int,
-) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	if o.view == nil || !o.chorusConnected {
-		return
-	}
-	mentions := extractChorusMentions(text)
-	if replyTo != nil && *replyTo > 0 {
-		if author := replyAuthorInView(o.view, channel, *replyTo); author != "" {
-			lower := strings.ToLower(author)
-			if !slices.Contains(mentions, lower) {
-				mentions = append(mentions, lower)
-			}
-		}
-	}
-	if len(mentions) == 0 {
-		return
-	}
-	senderLower := strings.ToLower(sender)
-	allMentioned := slices.Contains(mentions, "all")
-	for _, agent := range o.view.Agents {
-		if !agent.WatchingOnThisServer || !slices.Contains(agent.Channels, channel) {
-			continue
-		}
-		lower := strings.ToLower(agent.Handle)
-		if lower == senderLower {
-			continue
-		}
-		if allMentioned || slices.Contains(mentions, lower) {
-			o.markWatchDrained(agent.Handle)
-		}
-	}
-}
-
-// markWatchDrained records that handle's cached WatchingOnThisServer predates a
-// non-self cursor advance or an active Highbay RPC. o.mu is held.
-func (o *teamObservation) markWatchDrained(handle string) {
-	if handle == "" {
-		return
-	}
-	o.drainGen++
-	if o.justDrained == nil {
-		o.justDrained = make(map[string]uint64)
-	}
-	o.justDrained[handle] = o.drainGen
-}
-
-// idleWatching reports whether Chorus holds an active watch for handle with no
-// unread wake and no unconfirmed post-drain or post-RPC watch state. o.mu is held.
-func (o *teamObservation) idleWatching(handle string) bool {
-	if handle == "" || o.view == nil || !o.chorusConnected {
-		return false
-	}
-	if _, stale := o.justDrained[handle]; stale {
-		return false
-	}
-	return watchingIn(o.view, handle) && !hasUnreadWakeIn(o.view, handle)
 }
 
 // listening reports whether handle has joined channel in Chorus, so a post
@@ -675,182 +508,6 @@ func (o *teamObservation) listening(handle, channel string) bool {
 		}
 	}
 	return false
-}
-
-// watchingIn reports whether view lists an active Chorus watch for handle.
-func watchingIn(view *genchorus.SwarmView, handle string) bool {
-	for _, agent := range view.Agents {
-		if agent.Handle == handle {
-			return agent.WatchingOnThisServer
-		}
-	}
-	return false
-}
-
-// hasUnreadWakeIn reports whether view carries an unread channel mention/reply
-// or unread direct message that wakes handle's Chorus watch.
-func hasUnreadWakeIn(view *genchorus.SwarmView, handle string) bool {
-	for _, ch := range view.Channels {
-		for _, pos := range ch.Positions {
-			if pos.Handle == handle && pos.Mentioned {
-				return true
-			}
-		}
-	}
-	for _, inbox := range view.Inboxes {
-		if inbox.Recipient == handle && inbox.Behind > 0 {
-			return true
-		}
-	}
-	return false
-}
-
-// nonSelfReadAdvanced reports whether handle's read cursor advanced between
-// prev and curr across at least one message not authored by handle. In Chorus,
-// drainUnread commits that cursor right before defer releaseWatch ends the
-// watch without emitting a second replicated-map notification.
-func nonSelfReadAdvanced(prev, curr *genchorus.SwarmView, handle string) bool {
-	for _, ch := range curr.Channels {
-		var prevPos *genchorus.Position
-		for _, pCh := range prev.Channels {
-			if pCh.Name != ch.Name {
-				continue
-			}
-			for _, pPos := range pCh.Positions {
-				if pPos.Handle == handle {
-					prevPos = pPos
-					break
-				}
-			}
-			break
-		}
-		if prevPos == nil {
-			continue
-		}
-		for _, pos := range ch.Positions {
-			if pos.Handle == handle && pos.ReadSeq > prevPos.ReadSeq &&
-				hasNonSelfMessageInRange(ch.Messages, prevPos.ReadSeq, pos.ReadSeq, handle) {
-				return true
-			}
-		}
-	}
-	for _, inbox := range curr.Inboxes {
-		if inbox.Recipient != handle {
-			continue
-		}
-		prevRead := 0
-		for _, pInbox := range prev.Inboxes {
-			if pInbox.Recipient == handle {
-				prevRead = pInbox.ReadSeq
-				break
-			}
-		}
-		if inbox.ReadSeq > prevRead &&
-			hasNonSelfMessageInRange(inbox.Messages, prevRead, inbox.ReadSeq, handle) {
-			return true
-		}
-	}
-	return false
-}
-
-// hasNonSelfMessageInRange reports whether messages cannot prove that every
-// entry in (fromSeq, toSeq] was authored by handle. messages is ordered
-// oldest-first by Seq; work is bounded by len(messages), never toSeq-fromSeq.
-func hasNonSelfMessageInRange(
-	messages []*genchorus.Message, fromSeq, toSeq int, handle string,
-) bool {
-	if toSeq <= fromSeq {
-		return false
-	}
-	if toSeq-fromSeq > len(messages) {
-		return true
-	}
-	expected := fromSeq + 1
-	for _, msg := range messages {
-		if msg.Seq < expected {
-			continue
-		}
-		if msg.Seq > toSeq {
-			break
-		}
-		if msg.Seq != expected || msg.Sender != handle {
-			return true
-		}
-		expected++
-	}
-	return expected <= toSeq
-}
-
-// replyAuthorInView returns the sender of message seq in channel from view's
-// pin or retained message slice, or "" when absent.
-func replyAuthorInView(view *genchorus.SwarmView, channel string, seq int) string {
-	for _, ch := range view.Channels {
-		if ch.Name != channel {
-			continue
-		}
-		if ch.Pin != nil && ch.Pin.Seq == seq {
-			return ch.Pin.Sender
-		}
-		for i := len(ch.Messages) - 1; i >= 0; i-- {
-			if ch.Messages[i].Seq == seq {
-				return ch.Messages[i].Sender
-			}
-			if ch.Messages[i].Seq < seq {
-				break
-			}
-		}
-		break
-	}
-	return ""
-}
-
-// extractChorusMentions extracts lowercase @<handle> tokens (including "all")
-// from text using Chorus's exact ASCII token boundary rules.
-func extractChorusMentions(text string) []string {
-	var handles []string
-	for i := 0; i < len(text); i++ {
-		if text[i] != '@' {
-			continue
-		}
-		if i > 0 && isChorusHandleByte(text[i-1]) {
-			continue
-		}
-		start := i + 1
-		if start >= len(text) || !isChorusAlnumByte(text[start]) {
-			continue
-		}
-		end := start + 1
-		for end < len(text) && isChorusHandleByte(text[end]) {
-			end++
-		}
-		if end-start <= 32 {
-			h := strings.ToLower(text[start:end])
-			if !slices.Contains(handles, h) {
-				handles = append(handles, h)
-			}
-		}
-		i = end - 1
-	}
-	return handles
-}
-
-// isChorusAlnumByte reports whether b is an ASCII letter or digit.
-func isChorusAlnumByte(b byte) bool {
-	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
-}
-
-// isChorusHandleByte reports whether b is a valid Chorus handle character.
-func isChorusHandleByte(b byte) bool {
-	return isChorusAlnumByte(b) || b == '_' || b == '-'
-}
-
-// isCodexTerminal reports whether t runs the Codex CLI, which stays in-turn
-// ("working") while waiting on chorus watch via write_stdin.
-func isCodexTerminal(t hc.Terminal) bool {
-	if t.Status != nil && t.Status.App == "codex" {
-		return true
-	}
-	return len(t.Argv) > 0 && filepath.Base(t.Argv[0]) == "codex"
 }
 
 // terminalState derives a role's state and attention from its one live

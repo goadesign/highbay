@@ -24,7 +24,7 @@ func observeChorus(t *testing.T, server *Server, fakes *teamFakes) {
 	view, err := fakes.chorus.View(t.Context(), &genchorus.ViewPayload{})
 	require.NoError(t, err)
 	record, roles := server.currentTeam()
-	server.team.observed.chorusRead(view, true, server.guide(record, roles).Handle, server.team.observed.currentDrainGen())
+	server.team.observed.chorusRead(view, true, server.guide(record, roles).Handle)
 }
 
 // TestMessageText checks the text Chorus stores for each recipient and each

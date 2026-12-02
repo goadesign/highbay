@@ -249,115 +249,13 @@ func TestRoleStateOfAGuideWithoutATerminal(t *testing.T) {
 			if test.agent != nil {
 				view.Agents = []*genchorus.Agent{test.agent}
 			}
-			observed.chorusRead(view, test.connected, guide.Handle, observed.currentDrainGen())
+			observed.chorusRead(view, test.connected, guide.Handle)
 			got := observed.roleState(now, guide, "/bin/zsh")
 			assert.Equal(t, test.want, got.State)
 			assert.False(t, got.HasTerminal)
 			assert.Equal(t, "no_work", got.Assignment, "the guide has no assignments")
 		})
 	}
-}
-
-// TestCodexManagedTerminalChorusWatchWaiting verifies that a Codex terminal
-// staying in-turn ("working") while holding an active Chorus watch reports
-// "waiting" once no assignment work or in-flight Highbay RPC remains, while a
-// Claude Code terminal with a background watcher keeps reporting "working"
-// during an active turn.
-func TestCodexManagedTerminalChorusWatchWaiting(t *testing.T) {
-	t.Parallel()
-	now := time.Unix(1_700_000_000, 0)
-	skeptic := teamRole{Role: "skeptic", Handle: "skeptic-1"}
-	guide := teamRole{Role: "guide", Handle: "guide-1"}
-
-	var observed teamObservation
-	codexSkeptic := hc.Terminal{
-		Address:  "t1",
-		State:    hc.StateLive,
-		Argv:     []string{"/opt/homebrew/bin/codex"},
-		Labels:   map[string]string{labelRole: "skeptic", labelManaged: "true", "chorus.handle": skeptic.Handle},
-		Reported: true,
-		Status:   &hc.Status{App: "codex", State: "working"},
-		Foreground: &hc.Foreground{
-			Argv: []string{"/opt/homebrew/bin/codex"},
-		},
-	}
-	claudeGuide := hc.Terminal{
-		Address:  "t2",
-		State:    hc.StateLive,
-		Argv:     []string{"/usr/local/bin/claude"},
-		Labels:   map[string]string{labelRole: "guide", labelManaged: "true", "chorus.handle": guide.Handle},
-		Reported: true,
-		Status:   &hc.Status{App: "claude-code", State: "working"},
-		Foreground: &hc.Foreground{
-			Argv: []string{"/usr/local/bin/claude"},
-		},
-	}
-	observed.replaceTerminals([]hc.Terminal{codexSkeptic, claudeGuide})
-	observed.assignmentsRead(controlplane.TeamAssignments{SkepticHasWork: true}, true)
-	observed.chorusRead(&genchorus.SwarmView{
-		Agents: []*genchorus.Agent{
-			{Handle: skeptic.Handle, WatchingOnThisServer: true},
-			{Handle: guide.Handle, WatchingOnThisServer: true},
-		},
-	}, true, guide.Handle, observed.currentDrainGen())
-
-	// While SkepticHasWork is true, Codex Skeptic stays "working".
-	assert.Equal(t, "working", observed.roleState(now, skeptic, "/bin/zsh").State)
-	// Claude Code with a background watcher during an active turn stays "working".
-	assert.Equal(t, "working", observed.roleState(now, guide, "/bin/zsh").State)
-
-	// Once SkepticHasWork clears, Codex Skeptic holding an active Chorus watch reports "waiting".
-	observed.assignmentsRead(controlplane.TeamAssignments{SkepticHasWork: false}, true)
-	assert.Equal(t, "waiting", observed.roleState(now, skeptic, "/bin/zsh").State)
-
-	// Starting a Highbay RPC invalidates the cached watch until a post-RPC Chorus read confirms a new watch.
-	finish := observed.recordRoleActivity("skeptic", skeptic.Handle, "chg-1", "Submitting review", nil)
-	assert.Equal(t, "working", observed.roleState(now, skeptic, "/bin/zsh").State)
-	finish(true, "chg-1")
-	afterAccept := observed.roleState(now, skeptic, "/bin/zsh")
-	assert.Equal(t, "working", afterAccept.State, "accepted step stays working until Chorus confirms a new idle watch")
-	if assert.NotNil(t, afterAccept.Activity) {
-		assert.Equal(t, "Submitting review", *afterAccept.Activity)
-	}
-
-	// A Chorus read started before finish() (callGen < drainGen) cannot clear the accepted step.
-	observed.chorusRead(nil, true, guide.Handle, 0)
-	stillWorking := observed.roleState(now, skeptic, "/bin/zsh")
-	assert.Equal(t, "working", stillWorking.State)
-	assert.NotNil(t, stillWorking.Activity)
-
-	// A Chorus read started at or after drainGen confirms the idle watch and clears the finished step.
-	observed.chorusRead(&genchorus.SwarmView{
-		Agents: []*genchorus.Agent{
-			{Handle: skeptic.Handle, WatchingOnThisServer: true},
-		},
-	}, true, guide.Handle, observed.currentDrainGen())
-	skepticState := observed.roleState(now, skeptic, "/bin/zsh")
-	assert.Equal(t, "waiting", skepticState.State)
-	assert.Nil(t, skepticState.Activity)
-
-	// Large trimmed cursor gap completes in O(len(messages)), never O(toSeq-fromSeq).
-	assert.True(t, hasNonSelfMessageInRange(
-		[]*genchorus.Message{
-			{Seq: 9_999_999, Sender: skeptic.Handle},
-			{Seq: 10_000_000, Sender: skeptic.Handle},
-		},
-		1, 10_000_000, skeptic.Handle,
-	))
-	assert.False(t, hasNonSelfMessageInRange(
-		[]*genchorus.Message{
-			{Seq: 2, Sender: skeptic.Handle},
-			{Seq: 3, Sender: skeptic.Handle},
-		},
-		1, 3, skeptic.Handle,
-	))
-	assert.True(t, hasNonSelfMessageInRange(
-		[]*genchorus.Message{
-			{Seq: 2, Sender: skeptic.Handle},
-			{Seq: 3, Sender: guide.Handle},
-		},
-		1, 3, skeptic.Handle,
-	))
 }
 
 // TestRoleAssignment checks a worker's assignment state for each outcome of

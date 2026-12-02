@@ -3210,14 +3210,14 @@ connection. The browser sends messages through Chorus and opens live
 terminals through the project server. An external coding session may
 attach as the Architect (`guide`) and take terminal input in its own client.
 Chorus-connected sessions keep `chorus watch <handle> -wait 24h </dev/null`
-armed across turns (as a background task in Claude Code, or inside the turn via
-`write_stdin` in Codex once current work finishes); a live Codex terminal
-holding an idle `chorus watch` with no owed work or in-flight Highbay step
-reports `state: "waiting"`. Managed terminals receive launch instructions when
-started and attached sessions read the installed `/highbay` skill
-(`highbay setup -global`); after upgrading Highbay, run `highbay setup -global`
-and restart already-running agent terminals (or re-invoke `/highbay` in an
-attached session) so existing sessions pick up updated waiting instructions.
+armed across turns (as a background task in Claude Code, which finishes its turn
+and reports `state: "waiting"`, or inside the turn via `write_stdin` in Codex
+once current work finishes, which stays `state: "working"` while its turn remains
+open). Managed terminals receive launch instructions when started and attached
+sessions read the installed `/highbay` skill (`highbay setup -global`); after
+upgrading Highbay, run `highbay setup -global` and restart already-running agent
+terminals (or re-invoke `/highbay` in an attached session) so existing sessions
+pick up updated waiting instructions.
 
 The roles are `guide` (the Architect), `skeptic`, `builder` and
 `test_writer` (the Tester). A system's build with parallel slices registers

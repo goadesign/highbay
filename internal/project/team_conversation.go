@@ -163,7 +163,6 @@ func (s *Server) SendMessage(
 		return nil, userTeamError(teamUnavailable(ctx, "post_message", "chorus"))
 	}
 	committed = true
-	s.team.observed.noteChannelPostCommitted("#"+record.Team, user, text, p.ReplyTo)
 	return teamMessage(posted.Target, posted.Message, user, roles), nil
 }
 
