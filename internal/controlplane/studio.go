@@ -272,17 +272,34 @@ func (c *ControlPlane) SubmitDesignReview(
 	if !knownRevision {
 		switch {
 		case isExactLatest:
+			if latest.systemEval != nil && !isCompleteStudioDraft(latest.systemEval) {
+				return nil, genhighbay.MakeUnprocessable(fmt.Errorf(
+					"reviewed_revision %q of change_id %q is incomplete and not yet eligible for Skeptic review",
+					p.ReviewedRevision, p.ChangeID,
+				))
+			}
 			knownRevision = true
 			if latest.systemEval != nil {
 				beforeTargets = allTargetFingerprints(latest.systemEval)
 				hasBeforeTargets = true
 			}
 		case p.ReviewedRevision == record.card.RequestRevision:
+			if record.systemEval != nil && !isCompleteStudioDraft(record.systemEval) {
+				return nil, genhighbay.MakeUnprocessable(fmt.Errorf(
+					"reviewed_revision %q of change_id %q is incomplete and not yet eligible for Skeptic review",
+					p.ReviewedRevision, p.ChangeID,
+				))
+			}
 			knownRevision = true
 			if record.systemEval != nil {
 				beforeTargets = allTargetFingerprints(record.systemEval)
 				hasBeforeTargets = true
 			}
+		case slices.Contains(record.revisionOrder, p.ReviewedRevision):
+			return nil, genhighbay.MakeUnprocessable(fmt.Errorf(
+				"reviewed_revision %q of change_id %q was incomplete and not eligible for Skeptic review",
+				p.ReviewedRevision, p.ChangeID,
+			))
 		}
 	}
 	if !knownRevision {
@@ -493,15 +510,6 @@ func applyRevisionStudioTransitions(prior storedRevision, next *storedRevision, 
 	linkSkepticFindingsToDecisions(carriedFindings, next.systemEval.Decisions)
 	next.skepticFindings = carriedFindings
 
-	switch {
-	case prior.skepticStatus == "":
-		next.skepticStatus = skepticStatusPending
-	case refreshed && skepticTriggerChanged(prior.systemEval, next.systemEval):
-		next.skepticStatus = skepticStatusPending
-	default:
-		next.skepticStatus = prior.skepticStatus
-	}
-
 	var priorDecisions []*genhighbay.StudioDecisionItem
 	if prior.systemEval != nil {
 		priorDecisions = prior.systemEval.Decisions
@@ -602,6 +610,21 @@ func applyRevisionStudioTransitions(prior storedRevision, next *storedRevision, 
 		next.pendingOptionChecks = pendingChecks
 	} else {
 		next.pendingOptionChecks = nil
+	}
+
+	switch {
+	case !isCompleteStudioDraft(next.systemEval):
+		next.skepticStatus = skepticStatusDidNotRun
+	case prior.skepticStatus == "" || prior.skepticStatus == skepticStatusDidNotRun || !isCompleteStudioDraft(prior.systemEval):
+		next.skepticStatus = skepticStatusPending
+	case refreshed && skepticTriggerChanged(prior.systemEval, next.systemEval):
+		next.skepticStatus = skepticStatusPending
+	default:
+		next.skepticStatus = prior.skepticStatus
+	}
+	if next.card != nil && next.skepticStatus != "" {
+		s := next.skepticStatus
+		next.card.SkepticStatus = &s
 	}
 }
 

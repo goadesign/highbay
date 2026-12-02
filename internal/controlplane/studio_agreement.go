@@ -51,7 +51,11 @@ func validateStudioAgreementGate(
 		return base.skepticStatus, nil
 	}
 
-	status := cmp.Or(base.skepticStatus, skepticStatusPending)
+	defaultStatus := skepticStatusDidNotRun
+	if isCompleteStudioDraft(base.systemEval) {
+		defaultStatus = skepticStatusPending
+	}
+	status := cmp.Or(base.skepticStatus, defaultStatus)
 	switch status {
 	case skepticStatusReviewed, skepticStatusSameModelFamily, skepticStatusDidNotRun,
 		skepticStatusWaivedWhileRunning, skepticStatusPending, skepticStatusRunning:

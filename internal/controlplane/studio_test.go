@@ -848,4 +848,79 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, afterReviewB.Unread, 1)
 	assert.Equal(t, genA, afterReviewB.Unread[0].Generation)
+
+	// Incomplete Studio card C (missing_service_doc) reports skeptic_status="did_not_run",
+	// rejects early SubmitDesignReview, and triggers Skeptic once a doc-only ReviseChange
+	// completes the draft without changing Structural or Flows.
+	intakeKey := "intake"
+	evalIncomplete := baseStudioSystemEval()
+	evalIncomplete.Decisions = nil
+	evalIncomplete.Diagnostics = []*genhighbay.StudioDesignDiagnosticItem{
+		{
+			Code:      "missing_service_doc",
+			TargetKey: &intakeKey,
+			Message:   `Service "intake" is missing docs/design/intake.md.`,
+		},
+	}
+	evalIncomplete.Outcome = designeval.OutcomeSucceededWithDiagnostics
+	opIDC1 := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999995", "incomplete-card-c1", evalIncomplete)
+	cardC, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-incomplete-then-complete",
+		Prompt:           "Draft card missing service specification initially",
+		StoryRefreshOpID: &opIDC1,
+		Analysis:         studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	require.NotNil(t, cardC.SkepticStatus)
+	assert.Equal(t, skepticStatusDidNotRun, *cardC.SkepticStatus, "incomplete Studio draft must report did_not_run, not pending")
+	snapC1, err := cp.GetStudioSnapshot(skepticCtx, &genhighbay.GetStudioSnapshotPayload{ChangeID: &cardC.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, skepticStatusDidNotRun, snapC1.SkepticStatus)
+	withIncompleteC, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	require.Len(t, withIncompleteC.Unread, 1, "incomplete card C must not emit an Unread Skeptic generation")
+
+	var svcErr *goa.ServiceError
+	_, err = cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID:         cardC.ChangeID,
+		ReviewedRevision: cardC.RequestRevision,
+		Findings:         []*genhighbay.SkepticFindingInput{},
+	})
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
+
+	evalCompleteC := baseStudioSystemEval()
+	evalCompleteC.Decisions = nil
+	opIDC2 := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999994", "complete-card-c2", evalCompleteC)
+	revisedC, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+		ChangeID:         cardC.ChangeID,
+		RequestRevision:  cardC.RequestRevision,
+		Prompt:           cardC.Prompt,
+		RevisionNote:     "Added docs/design/intake.md without structural or flow changes",
+		StoryRefreshOpID: &opIDC2,
+		Analysis:         studioCP1RevisionAnalysis(cardC.Examples),
+	})
+	require.NoError(t, err)
+	require.NotNil(t, revisedC.SkepticStatus)
+	assert.Equal(t, skepticStatusRunning, *revisedC.SkepticStatus, "completing a previously incomplete draft must trigger Skeptic review")
+	withCompleteC, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	require.Len(t, withCompleteC.Unread, 2, "completed card C must emit its own Unread Skeptic generation alongside A")
+
+	// Submitting against C's earlier incomplete revision remains rejected even after C becomes complete.
+	_, err = cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID:         cardC.ChangeID,
+		ReviewedRevision: cardC.RequestRevision,
+		Findings:         []*genhighbay.SkepticFindingInput{},
+	})
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
+
+	reviewC2, err := cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID:         cardC.ChangeID,
+		ReviewedRevision: revisedC.RequestRevision,
+		Findings:         []*genhighbay.SkepticFindingInput{},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, skepticStatusReviewed, reviewC2.SkepticStatus)
 }

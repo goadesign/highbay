@@ -358,10 +358,12 @@ func (c *ControlPlane) saveRevision(
 	var revOrder []string
 	if next.systemEval != nil {
 		next.draftSeq = c.nextDraftSeqLocked()
-		if revTargets == nil {
-			revTargets = make(map[string]map[string]string, 1)
+		if isCompleteStudioDraft(next.systemEval) {
+			if revTargets == nil {
+				revTargets = make(map[string]map[string]string, 1)
+			}
+			revTargets[next.card.RequestRevision] = allTargetFingerprints(next.systemEval)
 		}
-		revTargets[next.card.RequestRevision] = allTargetFingerprints(next.systemEval)
 		if opts := decisionOptionsFingerprints(next.systemEval); len(opts) > 0 {
 			if revDecOpts == nil {
 				revDecOpts = make(map[string]map[string]string, 1)

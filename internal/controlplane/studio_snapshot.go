@@ -455,7 +455,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 
 	skepticStatus := targetRev.skepticStatus
 	if skepticStatus == "" {
-		if targetRev.systemEval != nil && subjectKind == "proposal" {
+		if isCompleteStudioDraft(targetRev.systemEval) && subjectKind == "proposal" {
 			skepticStatus = skepticStatusPending
 		} else {
 			skepticStatus = skepticStatusDidNotRun

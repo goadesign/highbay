@@ -998,7 +998,11 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	status := StatusNeedsConfirmation
 	var skepticStatus string
 	if snapshot.systemEval != nil {
-		skepticStatus = "pending"
+		if isCompleteStudioDraft(snapshot.systemEval) {
+			skepticStatus = skepticStatusPending
+		} else {
+			skepticStatus = skepticStatusDidNotRun
+		}
 	}
 
 	card := &genhighbay.ChangeCardResult{
@@ -1073,8 +1077,10 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	var draftSeq uint64
 	if snapshot.systemEval != nil {
 		draftSeq = c.nextDraftSeqLocked()
-		revTargets = map[string]map[string]string{
-			rev: allTargetFingerprints(snapshot.systemEval),
+		if isCompleteStudioDraft(snapshot.systemEval) {
+			revTargets = map[string]map[string]string{
+				rev: allTargetFingerprints(snapshot.systemEval),
+			}
 		}
 		if opts := decisionOptionsFingerprints(snapshot.systemEval); len(opts) > 0 {
 			revDecOpts = map[string]map[string]string{rev: opts}

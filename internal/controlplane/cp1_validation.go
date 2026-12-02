@@ -577,10 +577,12 @@ func (c *ControlPlane) confirmLocked(
 	revTargets := cloneRevisionTargets(record.revisionTargets)
 	revDecOpts := cloneRevisionTargets(record.revisionDecisionOptions)
 	if base.systemEval != nil {
-		if revTargets == nil {
-			revTargets = make(map[string]map[string]string, 1)
+		if isCompleteStudioDraft(base.systemEval) {
+			if revTargets == nil {
+				revTargets = make(map[string]map[string]string, 1)
+			}
+			revTargets[rev] = allTargetFingerprints(base.systemEval)
 		}
-		revTargets[rev] = allTargetFingerprints(base.systemEval)
 		if opts := decisionOptionsFingerprints(base.systemEval); len(opts) > 0 {
 			if revDecOpts == nil {
 				revDecOpts = make(map[string]map[string]string, 1)
