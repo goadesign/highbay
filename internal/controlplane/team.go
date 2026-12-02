@@ -849,8 +849,8 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 	}
 	if skepticWork {
 		result.SkepticHasWork = true
-		if len(skepticPending) > 0 {
-			generation, err := assignmentGeneration(skepticPending)
+		for _, item := range skepticPending {
+			generation, err := assignmentGeneration(item)
 			if err != nil {
 				return TeamAssignments{}, err
 			}

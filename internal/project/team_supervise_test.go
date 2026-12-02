@@ -200,6 +200,83 @@ func TestSuperviseNotifiesUnreadAssignments(t *testing.T) {
 	})
 }
 
+// TestSuperviseDeduplicatesOverlappingSkepticGenerations verifies that
+// overlapping Skeptic revisions ([A] -> [A, B] -> [A], simultaneous [C, D] -> [C],
+// transient read failures, and rollback re-entry [A] -> [] -> [A]) notify once
+// per newly owed revision without re-announcing unchanged owed revisions.
+func TestSuperviseDeduplicatesOverlappingSkepticGenerations(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		server, fakes := teamServer(t)
+		server.team.dependencies.DiscoverAgents = func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
+			return []*genhighbay.InstalledAgentOption{
+				{Client: "codex", Program: "/bin/codex", ModelSupported: true},
+			}, nil
+		}
+		skepticSet := func(gens ...string) controlplane.TeamAssignments {
+			unread := make([]controlplane.AssignmentGeneration, 0, len(gens))
+			for _, g := range gens {
+				unread = append(unread, controlplane.AssignmentGeneration{Role: "skeptic", Generation: g})
+			}
+			return controlplane.TeamAssignments{
+				SkepticHasWork: len(gens) > 0,
+				Unread:         unread,
+			}
+		}
+		source := &assignmentSource{assignments: skepticSet("gen-a")}
+		supervise(t, server, source)
+		require.NoError(t, server.EnsureSkeptic(t.Context()))
+		record, _ := server.currentTeam()
+		skepticHandle, channel := teamName("skeptic", record.ID), "#"+record.Team
+		fakes.chorus.set(func(view *genchorus.SwarmView) {
+			view.Agents = []*genchorus.Agent{{Handle: skepticHandle, Channels: []string{channel}}}
+		})
+		time.Sleep(time.Second)
+		synctest.Wait()
+		require.Len(t, fakes.chorus.posted(), 1, "initial revision A wakes Skeptic once")
+
+		// Card B arrives alongside unreviewed card A -> wakes once for B.
+		source.set(skepticSet("gen-a", "gen-b"), nil)
+		time.Sleep(teamAssignmentInterval)
+		synctest.Wait()
+		require.Len(t, fakes.chorus.posted(), 2, "new card B wakes Skeptic once while A remains owed")
+
+		// Skeptic reviews only B, leaving A owed -> must NOT re-announce A.
+		source.set(skepticSet("gen-a"), nil)
+		time.Sleep(teamAssignmentInterval)
+		synctest.Wait()
+		assert.Len(t, fakes.chorus.posted(), 2, "reviewing B must not re-announce unchanged running card A")
+
+		// Transient read error preserves notified state for A.
+		source.set(controlplane.TeamAssignments{}, errors.New("temporary read error"))
+		time.Sleep(teamAssignmentInterval)
+		synctest.Wait()
+		source.set(skepticSet("gen-a"), nil)
+		time.Sleep(teamAssignmentInterval)
+		synctest.Wait()
+		assert.Len(t, fakes.chorus.posted(), 2, "transient assignment read failure must not re-announce A")
+
+		// Simultaneous [C, D] arriving before one scan coalesces into one Chorus post,
+		// and reviewing D leaves C without a duplicate notice.
+		source.set(skepticSet("gen-c", "gen-d"), nil)
+		time.Sleep(teamAssignmentInterval)
+		synctest.Wait()
+		require.Len(t, fakes.chorus.posted(), 3, "simultaneous [C, D] coalesces into one Chorus notice")
+		source.set(skepticSet("gen-c"), nil)
+		time.Sleep(teamAssignmentInterval)
+		synctest.Wait()
+		assert.Len(t, fakes.chorus.posted(), 3, "reviewing D after coalesced [C, D] must not re-announce C")
+
+		// Clearing all owed work and later re-entering gen-c (e.g. rollback revision) wakes Skeptic again.
+		source.set(skepticSet(), nil)
+		time.Sleep(teamAssignmentInterval)
+		synctest.Wait()
+		source.set(skepticSet("gen-c"), nil)
+		time.Sleep(teamAssignmentInterval)
+		synctest.Wait()
+		assert.Len(t, fakes.chorus.posted(), 4, "re-entering gen-c after leaving Unread wakes Skeptic again")
+	})
+}
+
 // TestSuperviseStopsWorkersOfAFinishedBuild checks that the workers of a
 // merged build are ended without anyone asking.
 func TestSuperviseStopsWorkersOfAFinishedBuild(t *testing.T) {

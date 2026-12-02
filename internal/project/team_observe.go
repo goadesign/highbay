@@ -39,9 +39,10 @@ type (
 		assignmentsKnown bool
 		// activity keeps the most recent Highbay work step for each registered role.
 		activity map[string]*roleActivity
-		// notified maps a worker role to the assignment generation Highbay
-		// last told it about in Chorus.
-		notified map[string]string
+		// notified records each [owedNoticeKey, Generation] pair still present in
+		// assignments.Unread that Highbay has already announced in Chorus during
+		// this server run.
+		notified map[[2]string]bool
 		// guideStopped is when Highbay last ended the guide's terminal;
 		// zero when it has not, or since a guide started or attached again.
 		// Chorus keeps showing the guide as recently active for minutes
@@ -183,11 +184,24 @@ func (o *teamObservation) chorusRead(view *genchorus.SwarmView, connected bool, 
 	o.chorusConnected = connected
 }
 
-// assignmentsRead records the outcome of an assignment read.
+// assignmentsRead records the outcome of an assignment read and drops notified
+// generation markers that have left assignments.Unread on a known read.
 func (o *teamObservation) assignmentsRead(assignments controlplane.TeamAssignments, known bool) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.assignments, o.assignmentsKnown = assignments, known
+	if !known || len(o.notified) == 0 {
+		return
+	}
+	stillUnread := make(map[[2]string]bool, len(assignments.Unread))
+	for _, owed := range assignments.Unread {
+		stillUnread[owedGenerationKey(owed)] = true
+	}
+	for key := range o.notified {
+		if !stillUnread[key] {
+			delete(o.notified, key)
+		}
+	}
 }
 
 // workerSlices returns a copy of the latest observed handle-to-service_key map

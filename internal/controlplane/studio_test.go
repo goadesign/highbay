@@ -818,5 +818,34 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	assert.True(t, afterRevise.SkepticHasWork)
 	require.Len(t, afterRevise.Unread, 1)
 	assert.Equal(t, "skeptic", afterRevise.Unread[0].Role)
-	assert.NotEqual(t, firstGen, afterRevise.Unread[0].Generation)
+	genA := afterRevise.Unread[0].Generation
+	assert.NotEqual(t, firstGen, genA)
+
+	// Proposing a second card B alongside running card A emits an independent
+	// Unread generation for B without mutating A's generation, and reviewing B
+	// leaves A's exact generation intact.
+	opIDB := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999996", "second-card-b", evalDraft)
+	cardB, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-second-skeptic-card",
+		Prompt:           "Add parallel notification routing card",
+		StoryRefreshOpID: &opIDB,
+		Analysis:         studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	bothUnread, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	require.Len(t, bothUnread.Unread, 2)
+	gotGens := []string{bothUnread.Unread[0].Generation, bothUnread.Unread[1].Generation}
+	assert.Contains(t, gotGens, genA)
+
+	_, err = cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID:         cardB.ChangeID,
+		ReviewedRevision: cardB.RequestRevision,
+		Findings:         []*genhighbay.SkepticFindingInput{},
+	})
+	require.NoError(t, err)
+	afterReviewB, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	require.Len(t, afterReviewB.Unread, 1)
+	assert.Equal(t, genA, afterReviewB.Unread[0].Generation)
 }
