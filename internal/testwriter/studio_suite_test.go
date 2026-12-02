@@ -6,6 +6,7 @@ package testwriter
 
 import (
 	"fmt"
+	"io"
 	"io/fs"
 	"maps"
 	"os"
@@ -17,6 +18,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/mod/module"
+	"golang.org/x/mod/sumdb/dirhash"
 	modzip "golang.org/x/mod/zip"
 
 	"github.com/goadesign/highbay/internal/designeval"
@@ -34,7 +36,7 @@ import (
 func TestStudioSuitePrepareAndCheckEnforcesIsolation(t *testing.T) {
 	skipInShortMode(t)
 	const localHighbayVer = "v0.99.0-test"
-	configureLocalHighbayProxy(t, localHighbayVer)
+	highbaySum := configureLocalHighbayProxy(t, localHighbayVer)
 
 	rootFiles := map[string]string{
 		"go.mod": "module example.com/studiotw\n\ngo 1.24\n\nrequire (\n" +
@@ -197,6 +199,7 @@ func (*Hooks) PingOK(context.Context) (eval.Result, error) {
 `
 
 	stageDir := t.TempDir()
+	tidyTree["eval/go.sum"] += highbaySum
 	for rel, content := range tidyTree {
 		full := filepath.Join(stageDir, filepath.FromSlash(rel))
 		require.NoError(t, os.MkdirAll(filepath.Dir(full), 0o700))
@@ -253,6 +256,7 @@ func (*Hooks) PingOK(context.Context) (eval.Result, error) {
 	return eval.Result{}, nil
 }
 `
+	tidyTree["eval/go.sum"] += highbaySum
 	for rel, content := range tidyTree {
 		full := filepath.Join(stageDir, filepath.FromSlash(rel))
 		require.NoError(t, os.MkdirAll(filepath.Dir(full), 0o700))
@@ -321,9 +325,11 @@ func (*Hooks) PingOK(context.Context) (eval.Result, error) {
 
 // configureLocalHighbayProxy publishes the local Highbay working tree as a
 // temporary file:// GOPROXY module backed by the host's existing module cache
-// so Studio eval/ fixtures compile against current verify/suite without local
-// replace directives or polluting the host's GOMODCACHE.
-func configureLocalHighbayProxy(t *testing.T, ver string) {
+// and configured GOPROXY, returning the exact go.sum lines for the synthetic
+// module version so Studio eval/ fixtures compile against current verify/suite
+// without local replace directives, polluting the host's GOMODCACHE, or
+// disabling GOSUMDB/GONOSUMDB checksum verification.
+func configureLocalHighbayProxy(t *testing.T, ver string) string {
 	t.Helper()
 	goEnvVal := func(name string) string {
 		cmd := exec.CommandContext(t.Context(), "go", "env", name)
@@ -334,7 +340,6 @@ func configureLocalHighbayProxy(t *testing.T, ver string) {
 	origCache := goEnvVal("GOMODCACHE")
 	require.NotEmpty(t, origCache)
 	origProxy := goEnvVal("GOPROXY")
-	origNoSumDB := goEnvVal("GONOSUMDB")
 
 	repoRoot, err := filepath.Abs("../..")
 	require.NoError(t, err)
@@ -343,9 +348,10 @@ func configureLocalHighbayProxy(t *testing.T, ver string) {
 	modVerDir := filepath.Join(proxyDir, "github.com", "goadesign", "highbay", "@v")
 	require.NoError(t, os.MkdirAll(modVerDir, 0o700))
 
+	modPath := filepath.Join(modVerDir, ver+".mod")
 	goModBytes, err := os.ReadFile(filepath.Join(repoRoot, "go.mod"))
 	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(filepath.Join(modVerDir, ver+".mod"), goModBytes, 0o600))
+	require.NoError(t, os.WriteFile(modPath, goModBytes, 0o600))
 	infoJSON := fmt.Sprintf(`{"Version":%q,"Time":"2026-11-30T00:00:00Z"}`, ver)
 	require.NoError(t, os.WriteFile(filepath.Join(modVerDir, ver+".info"), []byte(infoJSON), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(modVerDir, "list"), []byte(ver+"\n"), 0o600))
@@ -385,12 +391,20 @@ func configureLocalHighbayProxy(t *testing.T, ver string) {
 		return os.WriteFile(dst, data, 0o600)
 	}))
 
-	zipFile, err := os.Create(filepath.Join(modVerDir, ver+".zip"))
+	zipPath := filepath.Join(modVerDir, ver+".zip")
+	zipFile, err := os.Create(zipPath)
 	require.NoError(t, err)
 	zipErr := modzip.CreateFromDir(zipFile, module.Version{Path: "github.com/goadesign/highbay", Version: ver}, modStage)
 	closeErr := zipFile.Close()
 	require.NoError(t, zipErr)
 	require.NoError(t, closeErr)
+
+	zipHash, err := dirhash.HashZip(zipPath, dirhash.DefaultHash)
+	require.NoError(t, err)
+	modHash, err := dirhash.Hash1([]string{"go.mod"}, func(string) (io.ReadCloser, error) {
+		return os.Open(modPath)
+	})
+	require.NoError(t, err)
 
 	tmpCache := t.TempDir()
 	t.Cleanup(func() {
@@ -415,13 +429,9 @@ func configureLocalHighbayProxy(t *testing.T, ver string) {
 	if origProxy != "" && origProxy != "off" {
 		proxy += "," + origProxy
 	}
-	noSumDB := "github.com/goadesign/highbay"
-	if origNoSumDB != "" {
-		noSumDB += "," + origNoSumDB
-	}
 	t.Setenv("GOMODCACHE", tmpCache)
 	t.Setenv("GOPROXY", proxy)
-	t.Setenv("GONOSUMDB", noSumDB)
+	return fmt.Sprintf("github.com/goadesign/highbay %s %s\ngithub.com/goadesign/highbay %s/go.mod %s\n", ver, zipHash, ver, modHash)
 }
 
 // runGoModTidyInDir runs `go mod tidy` with GOWORK=off in dir.
