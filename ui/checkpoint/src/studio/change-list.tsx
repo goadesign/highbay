@@ -43,7 +43,7 @@ function ChangeDetail({ line }: { line: ChangeLine }) {
   if (line.before !== undefined && line.after !== undefined) {
     const diff = wordDiff(line.before, line.after);
     return (
-      <dl className="studio-change-detail">
+      <dl className="studio-change-diff">
         <div>
           <dt>Before</dt>
           <dd data-side="before">
@@ -64,10 +64,10 @@ function ChangeDetail({ line }: { line: ChangeLine }) {
     return null;
   }
   if (line.change !== "changed") {
-    return <p className="studio-change-detail">{text}</p>;
+    return <p className="studio-change-diff">{text}</p>;
   }
   return (
-    <dl className="studio-change-detail">
+    <dl className="studio-change-diff">
       <div>
         <dt>{line.after === undefined ? "Takes out" : "Adds"}</dt>
         <dd data-side={line.after === undefined ? "before" : "after"}>{text}</dd>

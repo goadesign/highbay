@@ -41,9 +41,9 @@ import { DecisionPanel } from "./decision-panel";
 import type { StudioGesture } from "./gestures";
 import { StepActions } from "./step-actions";
 import { type FlowWalk, type TraceRun, type Walk, type WalkPlace, cuesAt, stepMoments, traceRuns, walkAt } from "./step-through";
+import { noteTarget } from "./note-target";
 import { stepCues, stepName } from "./steps";
 import { openDecisions, unsettledReviewNotes } from "./studio-model";
-import { indexModel } from "./system-model";
 import { useElementWidth } from "./use-element-width";
 import type { Badge as Mark } from "../vendor/model-viewer/model-viewer.js";
 
@@ -198,7 +198,7 @@ export function FlowsView({
             <ReviewNoteLine
               key={note.id}
               note={note}
-              about={noteSubject(studio, note.target_key)}
+              about={noteTarget(studio, note.target_key)?.words}
               revision={studio.request_revision}
               onDismiss={onDismissFinding}
               onAsk={onAskArchitect}
@@ -233,7 +233,14 @@ export function FlowsView({
           onGesture={onGesture}
           asked={asked}
           onAsked={onAsked}
-          noted={new Set(notes.map((note) => note.target_key))}
+          noted={
+            new Set(
+              notes.flatMap((note) => {
+                const step = noteTarget(studio, note.target_key)?.step;
+                return step !== undefined && step.flowKey === flow.key ? [step.key] : [];
+              })
+            )
+          }
         />
       )}
     </div>
@@ -272,8 +279,8 @@ function Flow({
   onGesture?: (gesture: StudioGesture) => Promise<void> | void;
   asked: AskedSteps;
   onAsked: (key: string, entry: AskedStep | null) => void;
-  // noted holds the keys of what the review notes above the flows are
-  // about; a step among them carries a Review note mark.
+  // noted holds the keys of the steps of the flow the review notes above
+  // the flows are about; each carries a Review note mark.
   noted: ReadonlySet<string>;
 }) {
   // focused is the step the keyboard was last on. The Tab key enters the
@@ -860,33 +867,6 @@ function BandMark({ mark }: { mark: Mark | undefined }) {
 // the reviewer found and why it matters, and the two ways to settle it:
 // dismiss it here with a reason, or have the Architect answer it with a
 // decision of the design.
-// noteSubject names what a review note is about, by the target key the
-// Skeptic gave: a step, a Decision, a flow or an area of the design, or an
-// element of the diagram. It is undefined when the design on screen has
-// nothing of that key.
-function noteSubject(studio: StudioSnapshotResult, key: string): string | undefined {
-  for (const flow of studio.flows) {
-    const step = flow.steps.find((item) => item.key === key);
-    if (step !== undefined) {
-      return "the step “" + stepName(step) + "”";
-    }
-  }
-  const decision = [...studio.decisions, ...studio.flows.flatMap((flow) => flow.decisions)].find((item) => item.key === key);
-  if (decision !== undefined) {
-    return "the Decision “" + decision.prompt + "”";
-  }
-  const flow = studio.flows.find((item) => item.key === key);
-  if (flow !== undefined) {
-    return "the flow “" + flow.title + "”";
-  }
-  const area = studio.areas.find((item) => item.key === key);
-  if (area !== undefined) {
-    return "the area “" + area.title + "”";
-  }
-  const element = indexModel(studio.model_json).element(key);
-  return element === undefined ? undefined : "“" + element.name + "” on the diagram";
-}
-
 function ReviewNoteLine({
   note,
   about,

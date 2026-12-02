@@ -136,6 +136,11 @@ type studioFrameStage struct {
 		Status       string `json:"status"`
 		Summary      string `json:"summary"`
 		ReadySummary string `json:"ready_summary"`
+		// DecisionSummary is the Checks line while a note waits for the
+		// open Decision that settles it, DecisionAwaiting the notes the
+		// opened drawer then says await the user.
+		DecisionSummary  string `json:"decision_summary"`
+		DecisionAwaiting int    `json:"decision_awaiting"`
 		// About is what the first note above the flows says it is about,
 		// ExpectedAbout the summary of the step it targets; NotedSteps are
 		// the steps marked Review note, ExpectedNoted the targets of the
@@ -328,6 +333,9 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	assert.Equal(t, stage.Checks.ExpectedHanded, stage.Checks.HandedInFlow, "dismissals handed from the flows")
 	assert.Contains(t, stage.Checks.Summary, fmt.Sprintf(", %d to settle", stage.Checks.ExpectedAwaiting), "the Checks line's notes to settle")
 	assert.Contains(t, stage.Checks.ReadySummary, ", none to settle", "the Checks line when ready")
+	require.Positive(t, stage.Checks.DecisionAwaiting, "the open Decisions fixture has no note awaiting the user")
+	assert.Contains(t, stage.Checks.DecisionSummary, fmt.Sprintf(", %d to settle", stage.Checks.DecisionAwaiting),
+		"the Checks line while a note waits for its Decision")
 	require.NotEmpty(t, stage.Checks.ExpectedAbout, "the fixture's first note targets no step")
 	assert.Equal(t, "About the step “"+stage.Checks.ExpectedAbout+"”.", stage.Checks.About, "what the note is about")
 	assert.Equal(t, "Review note to settle", stage.Checks.NoteBadge, "the note's badge")

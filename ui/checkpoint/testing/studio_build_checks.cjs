@@ -244,6 +244,16 @@ async function buildChecks(tab, page, fixtureText) {
   delete unapproved.change.approval;
   await fresh(unapproved);
   facts.verdict.verified = await text(".studio-build-summary");
+  // Checked with the project's stored verification tests, and with one
+  // service.
+  const evaluator = structuredClone(unapproved);
+  evaluator.build.build.taking.tests = { source: "evaluator" };
+  await fresh(evaluator);
+  facts.verdict.evaluator = await text(".studio-build-summary");
+  const single = structuredClone(unapproved);
+  single.studio.service_contracts = single.studio.service_contracts.slice(0, 1);
+  await fresh(single);
+  facts.verdict.single = await text(".studio-build-summary");
   await fresh(fixture("7_building_slices"));
   facts.verdict.building = await text(".studio-build-summary");
   await collect();

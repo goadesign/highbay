@@ -3676,8 +3676,9 @@ The Studio calls the Skeptic's findings *review notes*. The **Checks**
 drawer at the bottom of the Team rail counts them with the design
 evaluation's diagnostics (`Checks: 2 issues · 2 review notes, 1 to settle`,
 or `errors` when the evaluation failed) and opens on each one. The notes to
-settle are those the bar counts (`none to settle` when there are none); the
-others are settled by a Decision, dismissed, or need nothing from the user.
+settle are those that await you, by themselves or through the open Decision
+that settles them (`none to settle` when there are none); the others are
+settled, dismissed, or need nothing from the user.
 Above the views, the newest draft's diagnostics read `<n> issue(s) the
 Architect must fix before you can agree`: the agreement gate counts each
 one. It names each diagnostic by
@@ -3703,8 +3704,10 @@ this note not need a decision?` (up to 600 characters) and chooses **Dismiss
 the note**, which calls [`dismiss_skeptic_finding`](#dismiss_skeptic_finding),
 or **Keep it**. The **Flows** view also lists such a note above the flow when
 no open Decision addresses it, badged `Review note to settle`, with its
-title, what it is about (`About the step “<summary>”.`, or a Decision, flow,
-area or diagram element named by its `target_key`), the Skeptic's view and `Dismiss it if it does not apply, or ask the
+title, what it is about (`About the step “<summary>”.`, or the Decision,
+flow, area, service, event stream, job pool, diagram element or relationship
+its `target_key` names, in any form `submit_design_review` accepts, such as
+`<flow>/<step>` or `service:<key>`), the Skeptic's view and `Dismiss it if it does not apply, or ask the
 Architect to settle it with a decision of the design.`, and offers there
 the same **Dismiss with reason** and **Ask the Architect**. **Ask the
 Architect** sends the note's title and the Skeptic's view to the Architect
@@ -3729,7 +3732,8 @@ the opened overview's
 agreed before it`) and lists each item of `changes` as `<Added|Changed|
 Removed> <kind>: <title>`, with `(in <flow or service>)` for an item inside
 one; a service and the container it runs, changed the same way, are one
-line and one count, as the service. Under a line goes what the item said
+line and one count, as the service, unless the container's `before` or
+`after` says something the service's does not. Under a line goes what the item said
 and says, when the server gives it: an item's `after` (an added item) or
 `before` (a removed one) as one line of text; for a changed item, `Before`
 and `After` rows with the words that differ marked (struck out on `Before`,
@@ -3800,9 +3804,12 @@ the adopted revision**; **Keep it** cancels).
 
 While the build runs, the stage notice counts the slices (`N of M services
 built and checked`); once the build passed, it says `Verified: the services
-passed the accepted tests, run together`, or, once someone approved the
+passed the accepted tests, run together` (`the project's stored verification
+tests` when the run used the evaluator of the stored verification settings,
+and `Verified: the service passed …` for a design of one service), or, once
+someone approved the
 result and it is not merged yet, `Verified and approved by <approved_by> ·
-not merged into <branch> yet`. **Flows** and **Flows** and **System (C4)** badge each service with
+not merged into <branch> yet`. **Flows** and **System (C4)** badge each service with
 its slice state: `Queued`, `Building`, `Builder needs you`, `1 finding` or
 `N findings` after a failed check, or `Checked`. When the Tester's tests need changes, the page reads
 [`get_test_findings`](#get_test_findings) and lists them under `What the

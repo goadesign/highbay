@@ -171,9 +171,9 @@ async function cardChecks(tab, page, fixtureText) {
   facts.day2.details = await evaluate(
     tab,
     `[...document.querySelectorAll(".studio-overview-changes li")].map((line) => {
-      const side = (name) => (line.querySelector('.studio-change-detail dd[data-side="' + name + '"]') || { textContent: "" }).textContent;
-      const label = (name) => (line.querySelector('.studio-change-detail dd[data-side="' + name + '"]') || { previousElementSibling: null }).previousElementSibling;
-      const single = line.querySelector("p.studio-change-detail");
+      const side = (name) => (line.querySelector('.studio-change-diff dd[data-side="' + name + '"]') || { textContent: "" }).textContent;
+      const label = (name) => (line.querySelector('.studio-change-diff dd[data-side="' + name + '"]') || { previousElementSibling: null }).previousElementSibling;
+      const single = line.querySelector("p.studio-change-diff");
       return {
         line: line.firstElementChild.textContent,
         before: side("before"),

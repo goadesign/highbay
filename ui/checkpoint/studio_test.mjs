@@ -782,6 +782,41 @@ test("an idle agent is called Idle wherever the page names it", () => {
   assert.equal(describeRoleChip(waiting, "guide", []).statusLabel, "Idle");
 });
 
+test("a review note says what it is about in any form of key the server accepts", () => {
+  const { noteTarget } = load("src/studio/note-target.ts");
+  const { studio } = fixture("4_open_decisions_skeptic");
+  const flow = studio.flows[0];
+  const step = flow.steps[0];
+  const words = (key) => noteTarget(studio, key)?.words;
+  const onStep = { words: "the step “" + step.summary + "”", step: { flowKey: flow.key, key: step.key } };
+  // A step, bare or named within its flow.
+  assert.deepEqual(noteTarget(studio, step.key), onStep);
+  assert.deepEqual(noteTarget(studio, flow.key + "/" + step.key), onStep);
+  assert.deepEqual(noteTarget(studio, flow.key + "." + step.key), onStep);
+  // A Decision, bare or within its flow.
+  const decision = studio.decisions[0];
+  assert.equal(words(decision.key), "the Decision “" + decision.prompt + "”");
+  assert.equal(words(decision.flow_key + "/" + decision.key), "the Decision “" + decision.prompt + "”");
+  // An item led by its kind.
+  assert.equal(words("flow:" + flow.key), "the flow “" + flow.title + "”");
+  assert.equal(words("area:" + studio.areas[0].key), "the area “" + studio.areas[0].title + "”");
+  assert.equal(words("service:intake"), "the service “Incident Intake”");
+  assert.equal(words("container:intake"), "“Incident Intake” on the diagram");
+  assert.equal(words("stream:incident_events"), "the event stream “incident_events”");
+  assert.equal(words("pool:diagnostic_jobs"), "the job pool “diagnostic_jobs”");
+  assert.equal(words("edge:read_correlation"), "“Incident Commander” to “Signal Correlator” on the diagram");
+  assert.equal(words("relationship:read_correlation"), "“Incident Commander” to “Signal Correlator” on the diagram");
+  // Bare, the same items.
+  assert.equal(words("incident_events"), "the event stream “incident_events”");
+  assert.equal(words("read_correlation"), "“Incident Commander” to “Signal Correlator” on the diagram");
+  // Only a step carries where it is.
+  assert.equal(noteTarget(studio, "service:intake").step, undefined);
+  // Nothing of that key, or a kind the server does not take.
+  assert.equal(noteTarget(studio, "no_such_key"), undefined);
+  assert.equal(noteTarget(studio, "service:no_such_key"), undefined);
+  assert.equal(noteTarget(studio, flow.key + "/no_such_step"), undefined);
+});
+
 test("the words that differ between before and after are marked", () => {
   const { wordDiff } = load("src/studio/text-diff.ts");
   const runs = (parts) => parts.map((part) => (part.differs ? "[" + part.text + "]" : part.text)).join("");
@@ -847,6 +882,25 @@ test("what a change does to the system is read as the server reports it", () => 
   assert.deepEqual(lines[5], { change: "changed", kind: "Method", title: "read_error_spans", within: service.title });
   // A container whose service does not change the same way stays listed.
   assert.deepEqual(lines[3], { change: "changed", kind: "Container", title: "Incident Intake" });
+  // A container whose service changes the same way is listed as the
+  // service, unless it says something the service's line does not.
+  const folded = fixture("8_verified_day2_diff");
+  const contract = folded.studio.service_contracts[0];
+  const container = contract.container_key ?? contract.service_key;
+  const listedKinds = (containerSays) => {
+    folded.studio.changes = [
+      { kind: "service", key: contract.service_key, change: "changed", title: contract.title },
+      { kind: "container", key: container, change: "changed", title: contract.title, ...containerSays },
+    ];
+    return marks.changeLines(folded.studio).map((line) => line.kind);
+  };
+  assert.deepEqual(listedKinds({}), ["Service"]);
+  assert.deepEqual(listedKinds({ before: "Go service", after: "Go service, gRPC" }), ["Service", "Container"]);
+  folded.studio.changes = [
+    { kind: "service", key: contract.service_key, change: "changed", title: contract.title, before: "a", after: "b" },
+    { kind: "container", key: container, change: "changed", title: contract.title, before: "a", after: "b" },
+  ];
+  assert.deepEqual(marks.changeLines(folded.studio).map((line) => line.kind), ["Service"], "a container that says what its service says");
   // What an item said before and says after the change is carried as the
   // server gives it, and only then.
   day2.studio.changes[5] = { ...day2.studio.changes[5], before: "query (cursor)", after: "query (cursor, tag)" };

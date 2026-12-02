@@ -127,17 +127,26 @@ export function changeLines(studio: StudioSnapshotResult): ChangeLine[] {
 // listedChanges returns the changes the overview lists and counts: the
 // server reports a service and the container it runs as two items, and
 // when both change the same way they are one part of the design, listed
-// once, as the service. The views still mark each where it is drawn.
+// once, as the service, unless the container's line says something the
+// service's does not (the container's own description changed, say). The
+// views still mark each where it is drawn.
 function listedChanges(studio: StudioSnapshotResult): StudioChangeItem[] {
   const containerOf = new Map(
     studio.service_contracts.map((contract) => [contract.service_key, contract.container_key ?? contract.service_key])
   );
-  const services = new Set(
+  const services = new Map(
     studio.changes
       .filter((item) => item.kind === "service")
-      .map((item) => item.change + "/" + (containerOf.get(item.key) ?? item.key))
+      .map((item) => [item.change + "/" + (containerOf.get(item.key) ?? item.key), item])
   );
-  return studio.changes.filter((item) => item.kind !== "container" || !services.has(item.change + "/" + item.key));
+  return studio.changes.filter((item) => {
+    const service = item.kind === "container" ? services.get(item.change + "/" + item.key) : undefined;
+    if (service === undefined) {
+      return true;
+    }
+    const says = item.before !== undefined || item.after !== undefined;
+    return says && (item.before !== service.before || item.after !== service.after);
+  });
 }
 
 // markOf returns what happened to one item of the design, named by its kind,

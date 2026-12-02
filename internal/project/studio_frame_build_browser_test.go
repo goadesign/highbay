@@ -92,6 +92,8 @@ type (
 			ApprovedBy string `json:"approved_by"`
 			Into       string `json:"into"`
 			Verified   string `json:"verified"`
+			Evaluator  string `json:"evaluator"`
+			Single     string `json:"single"`
 			Building   string `json:"building"`
 		} `json:"verdict"`
 		// Refused is the bar's request refused by the page: aria-busy while
@@ -216,6 +218,9 @@ func checkStudioFrameBuilds(t *testing.T, b studioFrameBuilds) {
 		b.Verdict.Approved, "an approved build not merged")
 	assert.Equal(t, "Verified: the services passed the accepted tests, run together", b.Verdict.Verified,
 		"a verified build not approved")
+	assert.Equal(t, "Verified: the services passed the project's stored verification tests, run together", b.Verdict.Evaluator,
+		"a build verified with the project's stored tests")
+	assert.Equal(t, "Verified: the service passed the accepted tests", b.Verdict.Single, "a verified build of one service")
 	assert.NotContains(t, b.Verdict.Building, "Verified", "a build under way")
 
 	// What one change's bar and notices do stays with that change.

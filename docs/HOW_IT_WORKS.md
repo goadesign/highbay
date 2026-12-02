@@ -174,7 +174,8 @@ until a verification checks it. With a change open, its parts are:
   change adds or changes. What a change removed is no longer drawn, so each
   view lists it on a **Removed** line instead. When a change leaves the
   steps of the flows as they were, Flows says so and lists what it changes
-  (a service and the container it runs, changed together, are one line)
+  (a service and the container it runs, changed together, are one line
+  unless the container changed in its own way)
   and, when the
   change adds or changes something the diagram draws, offers **Show what
   changed on the diagram**. Notices about the build and the latest
@@ -578,7 +579,9 @@ agents stopped, it offers **Start the agents**. While a build runs, the stage
 says how far it is, for example "1 of 3 services built and checked", and
 names any service whose Builder needs you or whose slice came back with
 findings. Once the build passed it says "Verified: the services passed the
-accepted tests, run together"; once the result is approved and not merged
+accepted tests, run together" ("the project's stored verification tests"
+with stored verification settings, and "the service passed" for a design of
+one service); once the result is approved and not merged
 yet (an approval recorded without merging, or a merge a Git check refused),
 it says who approved it, for example "Verified and approved by
 you@example.com · not merged into main yet", and **Merge…** merges it.

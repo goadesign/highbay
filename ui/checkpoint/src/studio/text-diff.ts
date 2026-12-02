@@ -38,12 +38,15 @@ export function wordDiff(before: string, after: string): WordDiff {
   }
   const midA = a.slice(head, a.length - tail);
   const midB = b.slice(head, b.length - tail);
-  // kept[i][j] is the length of the longest run of words midA[i:] and
-  // midB[j:] keep in order.
-  const kept = Array.from({ length: midA.length + 1 }, () => new Array<number>(midB.length + 1).fill(0));
+  // kept(i, j) is the length of the longest run of words midA[i:] and
+  // midB[j:] keep in order, in one table of (midA.length + 1) rows; a line
+  // the server gives holds at most a few hundred words.
+  const width = midB.length + 1;
+  const table = new Uint16Array((midA.length + 1) * width);
+  const kept = (i: number, j: number) => table[i * width + j];
   for (let i = midA.length - 1; i >= 0; i--) {
     for (let j = midB.length - 1; j >= 0; j--) {
-      kept[i][j] = midA[i] === midB[j] ? kept[i + 1][j + 1] + 1 : Math.max(kept[i + 1][j], kept[i][j + 1]);
+      table[i * width + j] = midA[i] === midB[j] ? kept(i + 1, j + 1) + 1 : Math.max(kept(i + 1, j), kept(i, j + 1));
     }
   }
   const outA: DiffPart[] = [];
@@ -68,7 +71,7 @@ export function wordDiff(before: string, after: string): WordDiff {
       push(outB, midB[j], false);
       i++;
       j++;
-    } else if (j >= midB.length || (i < midA.length && kept[i + 1][j] >= kept[i][j + 1])) {
+    } else if (j >= midB.length || (i < midA.length && kept(i + 1, j) >= kept(i, j + 1))) {
       push(outA, midA[i], true);
       i++;
     } else {

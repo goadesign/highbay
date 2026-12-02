@@ -451,7 +451,7 @@
   gap: 0.15rem;
 }
 
-.studio-change-detail {
+.studio-change-diff {
   display: grid;
   gap: 0.1rem;
   margin: 0;
@@ -462,32 +462,32 @@
   overflow-wrap: anywhere;
 }
 
-.studio-change-detail > div {
+.studio-change-diff > div {
   display: grid;
   grid-template-columns: 4.5rem minmax(0, 1fr);
   gap: 0.5rem;
 }
 
-.studio-change-detail dt {
+.studio-change-diff dt {
   color: var(--muted-foreground);
 }
 
-.studio-change-detail dd {
+.studio-change-diff dd {
   margin: 0;
 }
 
-.studio-change-detail del,
-.studio-change-detail ins {
+.studio-change-diff del,
+.studio-change-diff ins {
   border-radius: 2px;
   color: inherit;
 }
 
-.studio-change-detail del {
+.studio-change-diff del {
   background: var(--destructive-soft);
   text-decoration-color: var(--destructive);
 }
 
-.studio-change-detail ins {
+.studio-change-diff ins {
   background: var(--success-soft);
   text-decoration-color: var(--success);
   text-underline-offset: 2px;
@@ -913,12 +913,22 @@
   gap: 0.5rem;
 }
 
+/* The example's name may be long: its picker shrinks to the row, never
+   past the view's edge. */
 .studio-walk-run {
   display: flex;
   align-items: center;
   gap: 0.4rem;
+  min-width: 0;
+  max-width: 100%;
   font-size: 0.875rem;
   font-weight: 600;
+}
+
+.studio-walk-run .highbay-input {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
 }
 
 .studio-walk-position {
@@ -1253,10 +1263,6 @@
   margin: 0;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-}
-
-.studio-flow-canvas[data-drawn="true"] .studio-step-cues {
   -webkit-line-clamp: 3;
 }
 

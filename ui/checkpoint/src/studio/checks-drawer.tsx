@@ -11,7 +11,7 @@ import { useUnsentDraft } from "./unsent";
 import type { SkepticFindingItem, StudioDesignDiagnosticItem } from "../types";
 import { Button } from "../components/shadcn";
 import { addresses, decisionSettled } from "./decisions";
-import { type StudioSubject, reviewNoteBlocks, unsettledReviewNotes } from "./studio-model";
+import { type StudioSubject, reviewNoteBlocks } from "./studio-model";
 import { plural } from "./words";
 
 // MAX_REASON is the longest reason the server records for a dismissal.
@@ -46,9 +46,10 @@ export function ChecksDrawer({ subject, onDismissFinding }: ChecksDrawerProps) {
     counts.push(plural(studio.diagnostics.length, failed ? "error" : "issue", failed ? "errors" : "issues"));
   }
   if (studio.skeptic_findings.length > 0) {
-    // The notes left to settle are those the bar counts; the others are
-    // settled by a Decision, dismissed, or need nothing from the user.
-    const open = unsettledReviewNotes(studio).length;
+    // The notes left to settle are those the drawer says await the user,
+    // by themselves or through the Decision that settles them; the others
+    // are settled, dismissed, or need nothing from the user.
+    const open = studio.skeptic_findings.filter((finding) => noteAwaits(subject, finding)).length;
     counts.push(
       plural(studio.skeptic_findings.length, "review note", "review notes") +
         ", " +
@@ -99,18 +100,7 @@ function ReviewNote({
   // The decision that addresses the note, and whether the user settled it.
   const linked = subject.studio.decisions.find((decision) => addresses(decision, finding));
   const settled = linked !== undefined && decisionSettled(subject.studio, linked.key);
-  // On a proposal, whether the note awaits the user is the server's verdict:
-  // a note whose target changed since the review no longer does. An agreed
-  // change has no verdict; a note that landed after agreement awaits the next
-  // revision while nothing settled it.
-  const awaiting =
-    subject.studio.agreement !== undefined
-      ? reviewNoteBlocks(subject.studio, finding.id)
-      : subject.studio.subject_kind !== "proposal" &&
-        finding.status === "needs_decision" &&
-        finding.dismissed_reason === undefined &&
-        !finding.stale_target &&
-        !settled;
+  const awaiting = noteAwaits(subject, finding);
   // A note is dismissed on a proposal: what is agreed is not reopened.
   const dismissable = awaiting && subject.studio.subject_kind === "proposal";
   const where =
@@ -134,6 +124,25 @@ function ReviewNote({
       </span>
       {dismissable && <ReviewNoteDismissal finding={finding} onDismiss={onDismiss} />}
     </li>
+  );
+}
+
+// noteAwaits reports whether a review note awaits the user. On a proposal
+// it is the server's verdict, whether a Decision addresses the note or not:
+// a note whose target changed since the review no longer does. An agreed
+// change has no verdict; a note that landed after agreement awaits the
+// next revision while nothing settled it.
+function noteAwaits(subject: StudioSubject, finding: SkepticFindingItem): boolean {
+  if (subject.studio.agreement !== undefined) {
+    return reviewNoteBlocks(subject.studio, finding.id);
+  }
+  const linked = subject.studio.decisions.find((decision) => addresses(decision, finding));
+  return (
+    subject.studio.subject_kind !== "proposal" &&
+    finding.status === "needs_decision" &&
+    finding.dismissed_reason === undefined &&
+    !finding.stale_target &&
+    !(linked !== undefined && decisionSettled(subject.studio, linked.key))
   );
 }
 

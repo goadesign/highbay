@@ -849,6 +849,12 @@ async function stageChecks(tab, page, fixtureText) {
   // Ready, the notes are all settled.
   await fresh(fixture("6_ready_to_agree"));
   facts.checks.ready_summary = await evaluate(tab, "(document.querySelector('.studio-checks-summary') || { textContent: '' }).textContent");
+  // A note an open Decision settles is left to settle, as the drawer says,
+  // until the Decision is answered.
+  await fresh(fixture("4_open_decisions_skeptic"));
+  facts.checks.decision_summary = await evaluate(tab, "(document.querySelector('.studio-checks-summary') || { textContent: '' }).textContent");
+  await click(".studio-checks-summary");
+  facts.checks.decision_awaiting = await evaluate(tab, "document.querySelectorAll('.studio-check-state[data-awaiting=\"true\"]').length");
   // A new revision with the note still open offers to ask again.
   const nextRevision = structuredClone(unsettled);
   nextRevision.studio.request_revision = "4".repeat(64);

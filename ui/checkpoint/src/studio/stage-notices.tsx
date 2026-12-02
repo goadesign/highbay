@@ -387,18 +387,27 @@ function BuildBanner({
 }
 
 // verdictWords says, once the agreed build passed, what verifying it
-// showed: that the services passed the accepted tests and, once someone
+// showed: that the design's services passed the tests the run used (the
+// project's stored verification tests, or the tests Highbay accepted for
+// the build), run together when there are several, and, once someone
 // approved the result (from the Studio, when a local Git check then refused
 // the merge, or with an approval recorded without merging, such as
 // approve_merge's), who, and that it is not merged yet. The bar's button
 // does what is left. It is undefined before the build passed.
 function verdictWords(subject: StudioSubject): string | undefined {
-  if (agreedBuild(subject)?.taking.state !== "passed") {
+  const taking = agreedBuild(subject)?.taking;
+  if (taking?.state !== "passed") {
     return undefined;
   }
   const approval = coveringApproval(subject);
   if (approval === undefined) {
-    return "Verified: the services passed the accepted tests, run together";
+    const tests = taking.tests.source === "evaluator" ? "the project's stored verification tests" : "the accepted tests";
+    const services = subject.studio.service_contracts.length;
+    return services > 1
+      ? "Verified: the services passed " + tests + ", run together"
+      : services === 1
+        ? "Verified: the service passed " + tests
+        : "Verified: " + tests + " passed";
   }
   const into = subject.workspace?.changes.target_branch ?? "your branch";
   return "Verified and approved by " + approval.approved_by + " · not merged into " + into + " yet";

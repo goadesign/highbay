@@ -416,11 +416,15 @@ type (
 		Says            string   `json:"says"`
 		Moments         int      `json:"moments"`
 		HappeningInView bool     `json:"happening_in_view"`
-		// ControlsInView tells whether Next and Back are in view at the
-		// last moment, and LastClear whether the step happening then shows
-		// clear of them.
+		// ControlsInView tells whether Back, Next, Stop and the example's
+		// picker are in view at the last moment, NoSideways whether the
+		// view then does not scroll sideways, and LastClear whether the
+		// step happening shows clear of the controls; FirstClear whether
+		// the first step does once the walk is back at its first moment.
 		ControlsInView bool `json:"controls_in_view"`
+		NoSideways     bool `json:"no_sideways"`
 		LastClear      bool `json:"last_clear"`
+		FirstClear     bool `json:"first_clear"`
 		Stopped        bool `json:"stopped"`
 	}
 
@@ -745,6 +749,8 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 					assert.True(t, c.Walk.HappeningInView, "the step happening is out of view")
 					assert.True(t, c.Walk.ControlsInView, "Next and Back out of view at the walk's last moment")
 					assert.True(t, c.Walk.LastClear, "the step happening at the last moment is out of view or under the controls")
+					assert.True(t, c.Walk.NoSideways, "the view scrolls sideways while walking")
+					assert.True(t, c.Walk.FirstClear, "the first step, walked back to, is out of view or under the controls")
 					assert.True(t, c.Walk.Stopped, "stopping leaves steps marked")
 				} else {
 					assert.False(t, c.Walk.Offered, "Step through is offered without a walk")

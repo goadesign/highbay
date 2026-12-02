@@ -279,14 +279,26 @@ const KEYBOARD =
 // forward, and stops. It reports the steps marked as happening at the first
 // two moments, what the walk says at the first, how many moments it has,
 // whether the step happening is brought into view, whether, at the last
-// moment, Next and Back are still in view with the step happening shown
-// clear of them, and whether stopping clears the marks.
+// moment, Back, Next, Stop and the example's picker are still in view, the
+// view does not scroll sideways, and the step happening shows clear of the
+// controls, whether the first step does once the walk is back at its first
+// moment, and whether stopping clears the marks.
 const WALK =
   "(" +
   function walk() {
     const settled = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const happening = () =>
       [...document.querySelectorAll('li.studio-step[data-walk="now"]')].map((step) => step.dataset.stepKey);
+    // clear reports whether the step happening shows in the view, clear of
+    // the controls: what the browser shows just inside its top left corner
+    // is the step.
+    const clear = () => {
+      const pane = document.querySelector(".studio-pane:not([hidden])").getBoundingClientRect();
+      const step = document.querySelector('li.studio-step[data-walk="now"]');
+      const box = step.getBoundingClientRect();
+      const shown = document.elementFromPoint(Math.max(box.left, pane.left) + 12, Math.max(box.top, pane.top) + 12);
+      return box.top >= pane.top - 0.5 && box.top < pane.bottom && shown !== null && step.contains(shown);
+    };
     const start = document.querySelector(".studio-walk-start");
     if (!start) {
       return { offered: false };
@@ -320,18 +332,37 @@ const WALK =
           return forward(facts.moments - 2);
         })
         .then(() => {
-          const pane = document.querySelector(".studio-pane:not([hidden])").getBoundingClientRect();
+          const paneElement = document.querySelector(".studio-pane:not([hidden])");
+          const pane = paneElement.getBoundingClientRect();
           const inside = (selector) => {
             const box = document.querySelector(selector).getBoundingClientRect();
-            return box.width > 0 && box.top >= pane.top - 0.5 && box.bottom <= pane.bottom + 0.5;
+            return (
+              box.width > 0 &&
+              box.top >= pane.top - 0.5 &&
+              box.bottom <= pane.bottom + 0.5 &&
+              box.left >= pane.left - 0.5 &&
+              box.right <= pane.right + 0.5
+            );
           };
-          facts.controls_in_view = inside(".studio-walk-next") && inside(".studio-walk-back");
-          // Clear: what the browser shows at the step's top left corner,
-          // just inside it, is the step.
-          const step = document.querySelector('li.studio-step[data-walk="now"]');
-          const box = step.getBoundingClientRect();
-          const shown = document.elementFromPoint(Math.max(box.left, pane.left) + 12, Math.max(box.top, pane.top) + 12);
-          facts.last_clear = box.top >= pane.top - 0.5 && box.top < pane.bottom && shown !== null && step.contains(shown);
+          facts.controls_in_view =
+            inside(".studio-walk-next") &&
+            inside(".studio-walk-back") &&
+            inside(".studio-walk-stop") &&
+            (document.querySelector(".studio-walk-run") === null || inside(".studio-walk-run"));
+          facts.no_sideways = paneElement.scrollWidth <= paneElement.clientWidth + 1;
+          facts.last_clear = clear();
+          // Back to the first moment, which scrolls the view back up.
+          const back = (left) => {
+            if (left <= 0) {
+              return settled().then(settled);
+            }
+            document.querySelector(".studio-walk-back").click();
+            return settled().then(() => back(left - 1));
+          };
+          return back(facts.moments - 1);
+        })
+        .then(() => {
+          facts.first_clear = clear();
           document.querySelector(".studio-walk-stop").click();
           return settled();
         })
@@ -572,14 +603,29 @@ const SPLIT =
         shortest_pane: Math.min(...panes.map((pane) => pane.height)),
       };
     };
+    // steady waits until the stage keeps the same arrangement for three
+    // frames, or two seconds: the stage arranges its views by its own
+    // width, which it learns a frame or more after the rail moves.
+    const steady = () => {
+      const deadline = performance.now() + 2000;
+      let last = "";
+      let same = 0;
+      const frame = () =>
+        settled().then(() => {
+          const now = JSON.stringify(stage());
+          same = now === last ? same + 1 : 0;
+          last = now;
+          return same >= 3 || performance.now() > deadline ? stage() : frame();
+        });
+      return frame();
+    };
     document.querySelector(".studio-split").click();
-    return settled().then(() => {
-      const after = stage();
+    return steady().then((after) => {
       if (after.rail !== "collapsed") {
         return after;
       }
       document.querySelector(".studio-team-pill").click();
-      return settled().then(() => ({ ...after, with_rail_reopened: stage() }));
+      return steady().then((reopened) => ({ ...after, with_rail_reopened: reopened }));
     });
   }.toString() +
   ")()";
