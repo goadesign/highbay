@@ -407,7 +407,7 @@ func configureLocalHighbayProxy(t *testing.T, ver string) {
 		}
 	})
 	t.Setenv("GOMODCACHE", tmpCache)
-	t.Setenv("GOPROXY", "file://"+filepath.Join(origCache, "cache", "download")+",file://"+proxyDir)
+	t.Setenv("GOPROXY", "file://"+filepath.Join(origCache, "cache", "download")+",file://"+proxyDir+",https://proxy.golang.org,direct")
 	t.Setenv("GONOSUMDB", "*")
 	t.Setenv("GOSUMDB", "off")
 }

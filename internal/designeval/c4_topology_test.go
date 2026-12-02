@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -101,10 +102,11 @@ func verifyGeneratedC4Evaluator(t *testing.T, evaluator *Evaluator, fixture gene
 		"acceptance/hooks.go": fixture.hooks,
 	}))
 	binary := filepath.Join(dir, "evaluator")
+	tidyEnv := append(goEnv(), "GOWORK=off", "GOCACHE="+testmodule.CompilerCache(t))
 	build := exec.CommandContext(t.Context(), "go", "build", "-mod=readonly", "-o", binary, "./gen/cmd/design-evals")
 	build.Dir = dir
-	build.Env = append(goEnv(), "GOWORK=off", "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
-	tidyC4Fixture(t, dir, build.Env)
+	build.Env = append(slices.Clone(tidyEnv), "GOPROXY=off")
+	tidyC4Fixture(t, dir, tidyEnv)
 	out, err := build.CombinedOutput()
 	require.NoError(t, err, "%s", out)
 	describe := exec.CommandContext(t.Context(), binary, "--describe")
@@ -133,7 +135,7 @@ func verifyGeneratedC4Evaluator(t *testing.T, evaluator *Evaluator, fixture gene
 	t.Cleanup(func() { assert.NoError(t, project.Close()) })
 	_, err = genpublish.Publish(t.Context(), project, candidateCode)
 	require.NoError(t, err)
-	tidyC4Fixture(t, stagedSystem, build.Env)
+	tidyC4Fixture(t, stagedSystem, tidyEnv)
 	// Compile the shared dependency graph once for both commands.
 	candidateBuild := exec.CommandContext(t.Context(), "go", "build", "-mod=readonly", "-o", dir,
 		"./services/intake/cmd/intake", "./services/alerts/cmd/alerts")

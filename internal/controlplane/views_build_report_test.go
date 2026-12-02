@@ -372,6 +372,7 @@ func pageReportModule(t *testing.T, authored map[string]string) map[string]strin
 	})
 	mod := strings.Replace(studioBuildSeed.goMod, "module "+parent+"\n", "module "+parent+"/eval\n", 1)
 	mod += "\nrequire " + parent + " v0.0.0\nreplace " + parent + " => ..\n"
+	mod += "\nrequire goa.design/goa-ai " + testmodule.HighbayVersion(t, "goa.design/goa-ai") + "\n"
 	mod += "\nrequire github.com/goadesign/highbay " + testmodule.StudioHighbayVersion + "\n"
 	files := map[string]string{
 		"go.mod":                   mod,

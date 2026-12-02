@@ -43,6 +43,10 @@ type (
 	sharedStudioBuildSeed struct {
 		// once guards one-time construction.
 		once sync.Once
+		// owner names the first test that initialized the seed.
+		owner string
+		// ready reports whether once.Do completed without aborting early.
+		ready bool
 		// err records any setup failure.
 		err error
 		// entries holds the initial starter repository tree (go.mod, go.sum, eval/go.mod, eval/go.sum).
@@ -724,6 +728,7 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 func initStudioBuildSeed(t *testing.T) {
 	t.Helper()
 	studioBuildSeed.once.Do(func() {
+		studioBuildSeed.owner = t.Name()
 		tmpDir, err := os.MkdirTemp("", "highbay-studio-build-seed-*")
 		if err != nil {
 			studioBuildSeed.err = err
@@ -808,8 +813,10 @@ func initStudioBuildSeed(t *testing.T) {
 			return
 		}
 		studioBuildSeed.fiveSvcDeps = maps.Clone(studioBuildSeed.fiveSvcEval.DesignDeps)
+		studioBuildSeed.ready = true
 	})
 	require.NoError(t, studioBuildSeed.err)
+	require.Truef(t, studioBuildSeed.ready, "studio build seed setup failed in %s", studioBuildSeed.owner)
 }
 
 // buildMinimalStudioDesign builds a complete, valid 4-layer Studio file map for services.
@@ -1090,11 +1097,8 @@ func confirmStudioChange(
 		workspaceDev: wsDev,
 		workspaceIno: wsIno,
 	}
-	cp.storyRefreshMu.Lock()
-	if cp.storyRefreshes == nil {
-		cp.storyRefreshes = make(map[storyRefreshKey]*storyRefreshOp)
-	}
-	cp.storyRefreshes[key] = &storyRefreshOp{
+	require.NotNil(t, sysEval)
+	op := &storyRefreshOp{
 		id:             opID,
 		state:          storyRefreshStateSucceeded,
 		evalOutcome:    sysEval.Outcome,
@@ -1107,6 +1111,11 @@ func confirmStudioChange(
 		goMod:          goMod,
 		madeFrom:       snapMadeFrom,
 	}
+	cp.storyRefreshMu.Lock()
+	if cp.storyRefreshes == nil {
+		cp.storyRefreshes = make(map[storyRefreshKey]*storyRefreshOp)
+	}
+	cp.storyRefreshes[key] = op
 	cp.storyRefreshMu.Unlock()
 
 	guideCtx := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, CallerID: "guide-1", Kind: CallerGuide})
