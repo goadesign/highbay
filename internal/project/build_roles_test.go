@@ -328,8 +328,10 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 		{"skeptic", []string{
 			"You are the independent read-only Skeptic reviewing evaluated System Studio revisions",
 			"Never edit, create, or delete any file, never touch .highbay-draft, and never run git mutations.",
+			"find every Change Card revision awaiting Skeptic review",
 			"get_studio_snapshot",
 			"submit_design_review",
+			"finish your turn once none remain",
 			"never claim compiler verification",
 		}},
 		{"builder", []string{

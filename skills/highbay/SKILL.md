@@ -174,13 +174,14 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
 
 When Highbay launches or attaches your session in the read-only `skeptic` role:
 
-1. Inspect the active Change Card and its evaluated system design
-   with `list_changes`, `get_change`, and `get_studio_snapshot` (never modify
-   files in the workspace or `.highbay-draft`).
+1. Inspect every Change Card revision awaiting Skeptic review and its evaluated
+   system design with `list_changes`, `get_change`, and `get_studio_snapshot`
+   (never modify files in the workspace or `.highbay-draft`).
 2. Examine domain failure modes, partial-outage behavior, idempotency, state
    ownership, and external/agent trust boundaries across all four layers.
-3. Submit structured findings for the exact `request_revision` you inspected via
-   `submit_design_review`:
+3. Submit structured findings for each pending revision via
+   `submit_design_review` (naming its exact `reviewed_revision`) and finish your
+   turn only once none remain:
    - Every `target_key` must name an existing `Flow`, `Step` (or `<flow>.<step>`),
      `Area`, `Container`, `Service`, `Stream`, `Pool`, or C4 `Uses` relationship key.
    - Use `status: "needs_decision"` when a concrete failure scenario or tradeoff
