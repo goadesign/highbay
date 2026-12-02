@@ -1,8 +1,10 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/img/highbay-banner-dark.png">
-    <img alt="Highbay" src="docs/img/highbay-banner.png" width="960">
-  </picture>
+  <a href="https://goa.design/highbay/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/img/highbay-banner-dark.png">
+      <img alt="Highbay — Ship backend & AI systems with coding agents you trust. Agree on flows, C4 architecture, and Go contracts in your browser. Generate the plumbing and verify with an independent tester." src="docs/img/highbay-banner.png" width="960">
+    </picture>
+  </a>
 </p>
 
 <p align="center">
@@ -15,149 +17,107 @@
   <a href="https://github.com/goadesign/highbay/blob/main/LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
 </p>
 
-# Highbay
+<p align="center">
+  <a href="https://goa.design/highbay/"><b>Website</b></a> ·
+  <a href="#get-started"><b>Get Started</b></a> ·
+  <a href="#how-it-works"><b>How It Works</b></a> ·
+  <a href="#inside-a-system"><b>Inside a System</b></a> ·
+  <a href="#built-in-go-playbook"><b>Playbook</b></a> ·
+  <a href="#how-highbay-compares"><b>Compare</b></a> ·
+  <a href="#install"><b>Install</b></a> ·
+  <a href="#dive-deeper"><b>Docs</b></a>
+</p>
 
-**Design a multi-service platform with your coding agents, agree on it, then
-build and verify it against what you agreed. Its services, MCP servers and
-the AI agents your product runs get their plumbing generated rather than
-prompted.**
+---
 
-Left alone, coding agents wire every repository and feature differently, and a
-growing platform turns into mismatched services. With Highbay, your coding
-agent designs the platform with you in the browser: the flows of what happens
-in your domain, the services and how they call each other, their contracts,
-and a design doc, all checked against each other. A second agent reviews the
-design without editing it. Once you agree, Highbay compiles the contracts into
-servers, clients between services, validation and tool schemas, with no model
-in the loop. Builders write only each service's handlers, and a separate
-Tester proves your flows end to end.
+# Highbay: Ship Backend & AI Systems with Coding Agents You Trust
 
-Highbay is an open-source (MIT) local workspace and MCP server that runs the
-coding agents you already use: Claude Code, Codex, Gemini CLI, Cursor,
-Antigravity, Windsurf, Copilot, and VS Code.
+**Highbay guides multi-service Go, MCP, and AI changes from browser design review to verified merge, using the coding agents you already run.**
 
-Highbay involves two kinds of agent. **Coding agents** design and build your
-repository: Highbay coordinates them, running their terminals with Herdr Core
-and carrying their messages with Chorus. **Product agents** are optional AI
-agents inside the system you build, such as an incident commander that rolls
-back a canary release once a person approves. You design them with
-[Goa-AI](https://github.com/goadesign/goa-ai), and Highbay generates and
-tests them like the rest of the system.
+- **For you:** Describe what to build in your browser Studio. Review domain **Flows**, the **System (C4)** diagram, and the **Design Doc** side by side, preview how each open **Decision** changes the diagram alongside an independent **Skeptic** audit, and merge from the scenario test report.
+- **For your coding agents:** A built-in Go playbook standardizes authentication, OpenTelemetry tracing, Redis streams and worker pools, and durable AI workflows across every service. Goa and Highbay deterministically generate HTTP, gRPC, and MCP servers, OpenAPI 3 specs, validation, and service-to-service clients (**92%** of non-blank, non-test Go lines in the [Incidents example](examples/incidents/README.md)), while **Builders** cannot alter the agreed contract or test suite and a separate **Tester** verifies every flow in its own Git worktree.
 
-- **One repository, many services, one layout.** A Highbay system keeps each
-  service under `services/<service>/`, its flows in `design/stories/`, its
-  [C4](https://c4model.com) model in `diagram/`, and its design doc in
-  `docs/design/`. Every agent follows the built-in
-  [`highbay://golden-path`](internal/goldenpath/GOLDEN_PATH.md) rules for
-  authentication, OpenTelemetry tracing ([Clue](https://github.com/goadesign/clue)),
-  event streams and worker pools ([Pulse](https://github.com/goadesign/pulse)),
-  and durable product agents (Goa-AI).
-- **Generated, not prompted.** From the agreed contracts, Highbay generates
-  HTTP, gRPC and MCP servers, OpenAPI 3 specs, request validation, each
-  service's `main`, and a typed client for every call one service makes to
-  another, derived from the C4 model. An import check keeps services from
-  reaching into each other's code. In the
-  [Incidents example](examples/incidents/README.md), files Highbay generates
-  hold 92% of the system module's non-blank, non-test Go lines; the
-  hand-written service code is about 6% and the design about 2%.
-- **Agree on the design, then verify the build against it.** Open choices
-  are Decisions pinned to the flows, each with a preview of what it changes.
-  The Skeptic flags gaps before you agree. One Builder per affected service,
-  up to four at once, implements the handlers. A Tester that writes no
-  application code turns each finished flow into a scenario test, and
-  Highbay blocks approval until every service passes them.
+Highbay is an open-source (MIT) local workspace and MCP server for Claude Code, Codex, Gemini CLI, Cursor, Antigravity, Windsurf, GitHub Copilot, and VS Code.
+
+> **Coding agents vs. product agents:** Highbay coordinates **coding agents** that design, build, and test your repository (running their terminals with Herdr Core and carrying their messages with [Chorus](https://github.com/goadesign/chorus)). Your system can also define optional **product agents** built with [Goa-AI](https://github.com/goadesign/goa-ai), such as an incident commander inside your application that proposes canary rollbacks behind human approval.
+
+---
+
+## Get started
+
+### 1. Install & set up once
 
 ```bash
+# Homebrew (macOS or Linux)
 brew install goadesign/tap/highbay
 highbay up
 ```
 
-Run `highbay up` once, then run `highbay` in an empty folder or an existing
-Highbay system to open the Studio in your browser. From a coding agent that
-is already open, invoke `/highbay` (`$highbay` in Codex) instead.
-[Install](#install) covers Homebrew, npm (`npx @goadesign/highbay up`), the
-shell installer, and `go install`.
+Or with Node.js 20+: `npx @goadesign/highbay up` · Shell installer: `curl -fsSL https://raw.githubusercontent.com/goadesign/highbay/main/scripts/install.sh | sh` · Go 1.27.3+: `go install github.com/goadesign/highbay/cmd/highbay@latest && highbay up`. See [Install](#install) for prerequisites and optional `-protobuf` / `-temporal` tools.
 
-## One change, start to finish
+### 2. Open the Studio or prompt your agent
 
-After [installing Highbay](#install), run `highbay` in an empty folder, choose
-a coding agent if asked, and describe what you want to build:
+Run `highbay` in an empty folder (or an existing Highbay repository) to open the Studio in your browser, or invoke `/highbay` (`$highbay` in Codex) inside an open coding agent session:
 
-> Build an incident response platform: ingest paging alerts, correlate them
-> with recent deploys and error spans, and let an AI incident commander roll
-> back a bad canary release only after the on-call engineer approves.
+> Build an incident response platform: ingest paging alerts, correlate them with recent deploys and error spans, and let an AI incident commander roll back a bad canary release only after the on-call engineer approves.
 
-That goal leaves a real boundary open: may the commander roll back a young
-canary on its own during a severe incident, or does every rollback wait for a
-person? A freehand coding agent guesses, writes the guess into code, and locks
-it in with unit tests that agree with it. Highbay puts the choice in front of
-you, compiles the agreed boundary into code, and checks it with tests written
-by an agent that did not write the code:
+---
 
-1. **Describe.** The **Architect**, the coding agent you talk to, creates the
-   project and drafts the design in its own copy of it. It writes flows,
-   services, a C4 model and a design doc. The **Studio** shows the flows as
-   soon as they evaluate, while the services are still being written.
+## How it works
 
-2. **Review and decide.** Move between **Flows**, **System (C4)** and
-   **Design Doc**, or show two side by side with **Split**. Step through a flow
-   with one of its examples and the same step lights up on the diagram. Each
-   open choice is a **Decision** pinned to the step it affects, such as
-   whether a canary rollback needs on-call confirmation. Focus an option to
-   see on the diagram what it would add, change or remove, or type your own
-   answer. Meanwhile the **Skeptic**, a second agent that never edits the
-   design, reviews it and leaves review notes for anything it thinks you
-   should decide.
-3. **Agree.** The Studio bar says what is left, such as **2 Decisions left →**
-   or **Skeptic reviewing…**. When it shows **✓ Ready**, press **Agree &
-   Build**. If only the Skeptic's review is still running, you can press
-   **Agree without review** instead, and the change records that you did.
-4. **Build.** Highbay commits the agreed design and its generated code as the
-   build's starting point, then starts one **Builder** for each affected
-   service, up to four at once. Each Builder writes only its own service's
-   hand-written code, and Highbay checks each service's part before
-   assembling them. The **Tester** writes one scenario test per finished flow
-   in the test module, `eval/`, and Highbay checks those tests before it
-   accepts them. **Workstreams** lists every change and its build, so you can
-   reorder, pause or stop builds.
-5. **Verify.** Highbay refuses a candidate whose design or generated contracts
-   differ from what was agreed. It then builds every service, starts them
-   together, and runs the accepted tests against them. When a flow fails,
-   for example because the commander rolls back without the on-call
-   engineer's confirmation, Highbay reopens the services that flow involves
-   and sends their Builders the failure.
-6. **Approve & Merge.** When the status line says **✓ Verified**, press
-   **Approve & Merge…** in the Studio bar. It opens **Verification
-   evidence**, which shows each scenario's result and what the run verified.
-   Press **Approve and merge into `<branch>`** there to record your approval
-   and merge the verified work into your local branch.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/highbay-how-it-works-dark.svg">
+    <img alt="How Highbay works in three phases: 1. Agree in Studio, where the Architect drafts Flows, System (C4), and Design Doc in Go, the Skeptic audits without editing, and you settle Decisions before pressing Agree & Build. 2. Generate and build apart, where highbay gen generates servers and clients with no model in the loop, Builders implement service handlers, and a separate Tester writes eval scenarios in its own Git worktree. 3. Verify and merge, where Highbay rejects drifted contracts, runs all services against the flow scenarios, and unlocks Approve & Merge." src="docs/img/highbay-how-it-works.svg" width="960">
+  </picture>
+</p>
 
-Only you can agree on a change, approve a result, or merge. Each agent
-connects to the server with permissions for its role. You can go back at any
-step: revise the change, build again, or have the tests written again.
-[How Highbay works](docs/HOW_IT_WORKS.md) covers every step, and
-[Going back](docs/HOW_IT_WORKS.md#going-back) explains what stays valid when
-you do.
+In the prompt above, one boundary is still open: may the incident commander roll back a brand-new canary on its own during a Sev-1 outage, or must every rollback wait for a person? Instead of letting one agent guess and write matching unit tests, Highbay walks the change through six steps:
 
-## The agreement is code
+1. **Describe.** The **Architect** (the coding agent you talk to) creates or updates the project in its own working copy and drafts domain **Flows**, service contracts, a **System (C4)** model, and a **Design Doc**.
+2. **Review and decide.** Switch between **Flows**, **System (C4)**, and **Design Doc** (or view two side by side with **Split**). Stepping through a flow example highlights the matching containers and calls on the diagram. Each open question is a **Decision** pinned to a step: focus an option to preview what it adds, changes, or removes on the diagram. In parallel, the **Skeptic** reviews the draft without editing it and posts review notes for gaps that need your call.
+3. **Agree.** Once open Decisions and blocking review notes are settled, press **Agree & Build** (or **Agree without review** if only the Skeptic is still running, which the change records).
+4. **Build.** Highbay commits the agreed design and its generated code as the build's starting commit, then starts up to four **Builders** in parallel (one per affected service) to write only `services/<service>/` handlers. Meanwhile, a separate **Tester** writes one scenario test per finished flow in `eval/` inside its own Git worktree.
+5. **Verify.** Highbay refuses any candidate whose design, generated contracts, or service imports drifted from what you agreed. It builds and starts every service together and runs the accepted `eval/` scenarios end to end. If a scenario fails, Highbay reopens the affected service slices with the failure report.
+6. **Approve & Merge.** When the status bar reads **✓ Verified**, open **Approve & Merge…**, inspect the per-scenario verification evidence, and merge the verified commits into your local branch.
 
-What you agree on is Go source in your repository, which Highbay evaluates as
-a whole. These excerpts come from the
-[Incidents example](examples/incidents/README.md), the incident platform above
-built as three services: `intake`, `correlator` and `commander`.
+Only you can agree to a change, approve verification results, or merge. You can revise the design, rebuild, or rewrite tests at any point; [How Highbay works](docs/HOW_IT_WORKS.md) covers each step and [what stays valid when going back](docs/HOW_IT_WORKS.md#going-back).
+
+---
+
+## Without Highbay vs. with Highbay
+
+| Step | Freehand coding agent | With Highbay |
+| --- | --- | --- |
+| **Service wiring & boundaries** | Each prompt session picks its own router, auth middleware, error shape, and cross-service imports. | Every service follows one layout (`services/<svc>/`) and shared Go playbook, enforced by import and contract checks. |
+| **Schema & client updates** | One field change means prompting edits across handlers, validators, OpenAPI, MCP JSON, and callers. | Edit the Go design once; `highbay gen` regenerates servers, specs, tool schemas, and typed `clients/<dep>/` packages with no model in the loop. |
+| **Testing & sign-off** | The same session invents edge-case rules and writes unit tests that pass its own guesses. | You settle edge cases as Decisions first, Builders cannot touch `design/` or `eval/`, and a separate Tester verifies all services together. |
+
+---
+
+## Inside a system
+
+What you agree on in the Studio is compiled Go source in your repository, checked across flows, C4 topology, service contracts, and design docs before coding starts. The excerpts below come from the runnable three-service [Incidents example](examples/incidents/README.md) (`intake`, `correlator`, and `commander`).
+
+### 1. Flows and open Decisions in `design/stories/`
+
+Domain flows link triggers, events, reactions, concrete examples, and open Decisions directly to the services and operations they exercise:
 
 ```go
-// examples/incidents/design/stories/incidents.go: one step of a flow,
-// with the open choice pinned to it.
+// examples/incidents/design/stories/incidents.go
 Reaction("execute_rollback", "Deploy controller rolls back suspect canary after responder confirmation", func() {
+	// 1. Link this step to the prior triage reaction, owning area, and Goa-AI agent.
 	When("agent_triages")
 	InArea("autonomous_mitigation")
 	ByAgent("incident-commander")
+
+	// 2. Require human sign-off before calling commander.confirm_mitigation.
 	RequiresConfirmation()
 	Calls("commander", "confirm_mitigation")
 	Publishes("incident_events", "mitigation.completed")
 	AsOutcome()
 
+	// 3. Pin an open architectural choice to this step so the Studio can preview each option on the C4 diagram.
 	Decision("rollback_gate", "Should canary rollback require human responder confirmation during Sev-1?", func() {
 		Option("Always require on-call confirmation before rollback", func() {
 			NoStructuralChange()
@@ -169,11 +129,15 @@ Reaction("execute_rollback", "Deploy controller rolls back suspect canary after 
 })
 ```
 
+### 2. C4 topology and service contracts in `diagram/` & `services/<svc>/design/`
+
+Declaring a `Uses` relationship in the C4 model tells `highbay gen` to generate an isolated typed client under `services/commander/clients/` for only the operations `commander` is allowed to call, while the Goa-AI tool contract enforces server-supplied identity and human confirmation in code:
+
 ```go
-// examples/incidents/diagram/model/model.go: the commander calls the correlator over gRPC.
-// Highbay generates the commander's client for exactly these operations.
+// examples/incidents/diagram/model/model.go
 _ = Container(commanderdesign.CommanderService, "Incident Commander", func() {
 	Key("commander")
+	// 1. Declaring this gRPC dependency generates commander's typed correlator client and test mocks.
 	Uses(Correlator, "Reads correlation bundles", "gRPC", func() {
 		Transport("grpc")
 		Calls("get_correlation")
@@ -182,14 +146,21 @@ _ = Container(commanderdesign.CommanderService, "Incident Commander", func() {
 ```
 
 ```go
-// examples/incidents/services/commander/design/design.go: the agent's rollback tool.
+// examples/incidents/services/commander/design/design.go
 Tool("execute_canary_rollback", "Roll back a suspect canary release after human responder confirmation.", func() {
-	Args(func() { /* responder_id, incident_id, suspect_release */ })
+	Args(func() {
+		Attribute("responder_id", String, "Caller-supplied on-call responder identity.", func() { MinLength(1) })
+		Attribute("incident_id", String, "Incident identifier.", func() { MinLength(1) })
+		Attribute("suspect_release", String, "Canary release tag to roll back.", func() { MinLength(1) })
+		Required("responder_id", "incident_id", "suspect_release")
+	})
 	Return(MitigationOutcome)
 	BindTo("commander", "execute_canary_rollback")
-	// Inject keeps responder_id out of the model's tool arguments; the server supplies it.
+
+	// 2. Inject hides responder_id from the model's tool schema and binds it from the authenticated server call.
 	Inject("responder_id")
-	// Confirmation pauses every call until a person approves it.
+
+	// 3. Confirmation pauses the durable workflow until the on-call responder approves or denies the rollback.
 	Confirmation(func() {
 		Title("Confirm canary rollback")
 		PromptTemplate(`Roll back release {{ .suspect_release }} for incident {{ .incident_id }}?`)
@@ -198,252 +169,169 @@ Tool("execute_canary_rollback", "Roll back a suspect canary release after human 
 })
 ```
 
-Highbay checks these parts against each other before you agree. A step that
-calls another service needs a C4 relationship that carries the call, each
-service needs its page in the design doc, and every option of a Decision must
-say what it changes. The page lists anything that does not line up.
+### 3. Independent multi-service scenarios in `eval/`
 
-## Generated plumbing, written by no model
+Highbay generates one required scenario entry per finished Story flow in `eval/design/story_tests.go` plus a multi-binary cluster harness. The Tester implements scenario checks against real compiled `intake`, `correlator`, and `commander` binaries:
 
-Agents write compact design packages and plain Go business logic; Goa, Goa-AI
-and Highbay generate the rest. For each service, generation produces the
-transport servers and their validation, OpenAPI 3 descriptions, the
-service's `main` with its health endpoints, and a client package under
-`services/<caller>/clients/<package>/` for each relationship the C4 model
-declares, with a mocks package for tests. A Pulse stream or worker pool the
-design declares gets a typed publisher, handler, dispatcher or job handler
-in the same way.
+```go
+// examples/incidents/eval/acceptance/hooks.go (excerpt from AutoTriageAndRollback)
+// 1. Start triage after intake ingests the alert and correlator publishes the suspect canary bundle.
+triage, err := c.commander.TriageIncident(ctx, &gencommander.TriageIncidentPayload{
+	IncidentID:  opened.IncidentID,
+	ResponderID: "responder-oncall-1",
+})
+if err != nil {
+	return eval.Result{}, fmt.Errorf("triage incident: %w", err)
+}
+beforeConfirm, _ := c.deploy.rollbacks()
 
-This has four practical effects for LLM-assisted development across several
-services:
+// 2. Verify the agent paused at Confirmation and triggered zero rollbacks before human approval.
+checks := []eval.Check{
+	check("paused_at_confirmation", triage.Status == "awaiting_confirmation", "triage ended %s", triage.Status),
+	check("proposed_suspect_release", deref(triage.Release) == "v2.14.0-canary",
+		"proposed release %q, want v2.14.0-canary", deref(triage.Release)),
+	check("no_rollback_before_confirmation", len(beforeConfirm) == 0,
+		"deploy controller received %d rollbacks before confirmation", len(beforeConfirm)),
+}
+```
 
-- **No model output spent on generated files.** Routers, codecs, OpenAPI 3,
-  validation, tool JSON schemas and service-to-service clients are
-  generated. Each agent reads and edits compact design files and the
-  interfaces it implements.
-- **The same layout and generated shape across services and models.**
-  Generated code stays identical whether Claude, Codex or Gemini wrote the
-  business logic around it.
-- **Guardrails enforced by code at every boundary.** Changing a type in a
-  design and regenerating fails `go build` on stale handlers. A service that
-  imports another service's packages, or Pulse directly, fails Highbay's
-  import check. A Builder's check compiles and tests inside a Linux Docker
-  container. Verification refuses a candidate whose design or generated
-  contracts differ from what was agreed.
-- **A built-in architectural playbook.** Highbay serves its playbook over
-  MCP at `highbay://golden-path`
-  ([`GOLDEN_PATH.md`](internal/goldenpath/GOLDEN_PATH.md)). It pairs Goa,
-  Goa-AI, the Story language and [Model](https://github.com/goadesign/model)
-  C4 diagrams with production patterns: Temporal workflows and `gen_ai.*`
-  model spans in Goa-AI, Pulse event streams (`pulse/streaming`), job queues
-  and consistent-hash worker pools (`pulse/pool`), Clue OpenTelemetry setup,
-  and dependency readiness probes (`clue/health`).
+**Where those test values come from:** `c.intake`, `c.commander`, and `c.deploy` are scenario clients started per test by `eval/gen/topology` against isolated local ports, dedicated Redis and Temporal namespaces, and a loopback Deploy Controller fake (`eval/design/externals.go`). No cloud account or model API key is required.
 
-Any Python, TypeScript, Go or web client can call the generated HTTP, gRPC and
-MCP endpoints. [`highbay gen`](docs/REFERENCE.md#highbay-gen) runs the
-generators with your module's own Goa versions and Highbay's pinned protobuf
-tools.
+### Repository layout
+
+| Path | Owner | Purpose |
+| --- | --- | --- |
+| `design/` & `design/stories/` | Architect (agreed by you) | Shared API types, Pulse topology, and Story flows with examples and Decisions. |
+| `diagram/model/model.go` | Architect (agreed by you) | [Model](https://github.com/goadesign/model) C4 containers, views, and `Uses` relationships. |
+| `docs/design/` | Architect (agreed by you) | Modular system design doc cross-checked against `@symbol` design references. |
+| `gen/` & `services/<svc>/clients/` | `highbay gen` | Generated HTTP/gRPC/MCP servers, OpenAPI 3 specs, tool codecs, and per-dependency clients. |
+| `services/<svc>/` | Builders (1 per service) | Hand-written service implementations (`service.go` and internal packages). |
+| `eval/` | Tester | Independent Go module running multi-service acceptance scenarios against compiled binaries. |
+
+Any Python, TypeScript, Go, or web client can call the generated HTTP, gRPC, and MCP endpoints.
+
+---
+
+## Built-in Go playbook
+
+Highbay serves its production playbook over MCP at `highbay://golden-path` ([`GOLDEN_PATH.md`](internal/goldenpath/GOLDEN_PATH.md)) and adds Redis or Temporal only when a design declares streams, worker pools, or durable product agents:
+
+- **Auth & tenant isolation:** Validates JWT, OAuth2, and API keys at the gateway boundary and injects caller or tenant IDs server-side so prompts cannot spoof another user or organization.
+- **Tracing, metrics & health checks:** Instruments HTTP, gRPC, and model calls with OpenTelemetry ([Clue](https://github.com/goadesign/clue)) and generates dependency readiness probes in each service's `main`.
+- **Event streams & worker pools:** Generates typed [Pulse](https://github.com/goadesign/pulse) stream publishers and subscribers plus consistent-hash worker pools backed by Redis or Valkey.
+- **Human approvals & durable AI runs:** Enforces tool-call budgets, cursor-paginated responses, human confirmation gates, and crash-resilient Temporal execution through [Goa-AI](https://github.com/goadesign/goa-ai).
+
+---
+
+## How Highbay compares
+
+| Capability | Highbay | Plan Mode & rules files | Code-first agent SDKs | Parallel worktree runners |
+| --- | --- | --- | --- | --- |
+| **Design & contract** | Browser Flows + C4 Studio backed by compiled Go contracts | Markdown prose | Scattered across app code | Prompt text per branch |
+| **HTTP, gRPC, OpenAPI 3 & MCP** | Generated deterministically from Go contracts | Prompted file by file | Hand-wired in code | Prompted per branch |
+| **Build & test guardrails** | Locked contracts, service import gate, separate Skeptic & Tester | Same agent grades its own code | Same agent grades its own code | Manual branch diffing |
+| **Multi-service architecture** | Shared Go playbook, C4-derived clients & multi-binary `eval/` runner | Hand-maintained Markdown | Left to each developer | Drifts across worktrees |
+
+---
+
+## Install
+
+Highbay runs on **macOS or Linux** and requires:
+
+- **Go 1.27.3+** and **Git 2.45+** (with `user.name` and `user.email` configured; Highbay commits accepted tests under your Git identity).
+- **Docker** (Docker Desktop or another local Docker engine) for containerized Builder compile and unit-test checks.
+- **An MCP-capable coding agent** (Claude Code, Codex, Gemini CLI, Cursor, Antigravity, Windsurf, Copilot, or VS Code; see [`highbay setup`](docs/REFERENCE.md#highbay-setup--global)).
+- **Redis or Valkey 7+** (`redis-server` or `valkey-server` on `PATH`) only when your design declares Pulse streams or worker pools. Verification starts an isolated local instance per run and stops with `"Pulse checks need redis-server or valkey-server 7 or later"` if neither is installed.
+
+```bash
+# Homebrew
+brew install goadesign/tap/highbay
+highbay up
+
+# npm (Node.js 20+)
+npx @goadesign/highbay up
+
+# Shell installer (verifies release checksums and runs highbay up)
+curl -fsSL https://raw.githubusercontent.com/goadesign/highbay/main/scripts/install.sh | sh
+
+# Go install
+go install github.com/goadesign/highbay/cmd/highbay@latest
+highbay up
+```
+
+`highbay up` verifies Go, Git, and Docker, installs compatible Herdr Core and Chorus binaries with your consent, and registers Highbay with your detected coding agents. Reload already-open coding agents once to pick up `/highbay`, and rerun `highbay up` after installing a new agent. Optional pinned build/test tools install on demand:
+
+- `highbay up -protobuf` installs the pinned `protoc` compiler and Go plugins required by gRPC designs.
+- `highbay up -temporal` installs the pinned Temporal dev server used when verifying systems with Goa-AI product agents (otherwise `temporal` on `PATH` is used).
+
+See [Prerequisites and install options](docs/REFERENCE.md#prerequisites) for details.
+
+**No Highbay account or model API key is required.** Coding agents use their existing CLI sign-ins, and the Tester's `eval/` suite runs product agents against deterministic scripted models with no provider keys. A provider key or model gateway is used only when (1) a Builder tests prompt wording on a *live target* (a server-started copy of your system built from a commit) or (2) you register a custom evaluator via `highbay verification set` that calls a live model. To enable live targets, export `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` in the environment that launches your coding agent (see [stdio integration](docs/REFERENCE.md#highbay-stdio)). While no model is chosen, live targets use `claude-sonnet-4-6` or `gpt-5.4-mini`, and **Try it live** in the Studio switches models.
+
+### Update Highbay
+
+Run `highbay update` (or click **Update & Restart** in the Studio banner when a new release is available) to update in place while keeping your browser session and agent terminals running; use `highbay update -check` to check without installing, or `npx @goadesign/highbay@latest` for npm installs. See [`highbay update`](docs/REFERENCE.md#highbay-update).
+
+### Existing repositories & server commands
+
+- **New folder vs. existing Goa repository:** In an empty folder, `highbay` prompts for your goal and has the Architect scaffold a starter system and initial commit ([`init_project`](docs/REFERENCE.md#init_project)). In an existing repository, Highbay expects Highbay's Goa layout with at least one commit and either an `eval/` test module or a custom evaluator registered with `highbay verification set` (which skips starting a Tester; see [what a build adds](docs/HOW_IT_WORKS.md#what-a-build-adds)).
+- **Managing project servers:** Run `highbay` in a project folder to open or reopen the Studio (`npx @goadesign/highbay` if installed via npm), `highbay --print-link` for a single-use JSON session URL, `highbay status` to inspect current stage and roles, `highbay stop` to stop this folder's project server, and `highbay down` to stop all Highbay project servers plus shared Chorus and Herdr Core. See [Terminal and browser automation](docs/REFERENCE.md#terminal-and-browser-automation).
+
+---
+
+## Use the tools without a team
+
+You can scaffold, regenerate, verify, and approve Highbay systems directly from the CLI with no running server, coding agents, or model keys:
+
+```bash
+# 1. Scaffold a new multi-service system and its eval/ test module.
+highbay init -dir incidents -module example.com/incidents
+
+# 2. Regenerate Goa/Goa-AI servers, service mains, C4-derived clients, and diagram JSON.
+highbay gen -dir incidents
+
+# 3. Inspect all standalone commands and flags (including verify and approve).
+highbay help
+```
+
+To try generation and end-to-end verification on the reference platform in this repository, run `highbay gen -dir examples/incidents` and `highbay gen -dir examples/incidents/eval`; see the [Incidents example](examples/incidents/README.md) and [`highbay verify`](docs/REFERENCE.md#highbay-verify).
+
+---
+
+## What Highbay does not do
+
+- **It is not a sandbox.** Agents and the candidate binaries Highbay builds and verifies run as ordinary local OS processes with your user file and network access. Role tokens restrict which Highbay operations each agent can call, not what local programs can reach (Builder compile and unit-test checks run in a local Docker container; see [`check_project`](docs/REFERENCE.md#check_project)).
+- **It does not replace your review of test assertions.** Highbay enforces that every finished flow has a scenario test in `eval/` that compiles and passes against the running services, and shows what each scenario covers in the Studio, while assertion strength stays your review.
+- **It generates Go backends designed with Goa.** Non-Go frontends and services (Python, TypeScript, mobile, web) call Highbay systems over standard HTTP, OpenAPI 3, gRPC, and MCP, while Highbay itself does not generate non-Go servers or patch arbitrary Express, FastAPI, or handwritten `net/http` routers.
+- **It does not deploy to production.** Approving and merging lands verified commits on your local Git branch; CI/CD release and deployment pipelines remain yours.
+
+---
 
 ## Words you will meet
 
 | Term | Meaning |
 | --- | --- |
-| **The server** | The project's Highbay server, one per project folder. It keeps what you agreed, who was asked to do what and what was accepted, and it runs the checks. |
-| **The Studio** | The server's page in your browser, where you review the design, decide, agree and approve. |
-| **System** | One repository holding one or more services under `services/<service>/`. |
-| **Flow** | One path through what happens in your domain: a **Trigger** starts it, **What happens** steps record facts, and **Reactions** respond to them, until an outcome. Flows are written as Go in the Story, in `design/stories/`. |
-| **Area** | A group of business rules inside one service. Flows place each step in an Area. |
-| **Decision** | An open choice pinned to a flow or step. Each option says what it would change in the design. |
-| **Change Card** | One proposed change: your request, the Architect's analysis, and the design it was evaluated from. |
-| **Revision** | A new version of a Change Card. After you agree to a change, the Architect proposes any further change to it as a revision, which you review and **Adopt** to make it the version that builds. |
-| **Review note** | Something the Skeptic found. A note that needs your call is settled by a Decision, or you dismiss it with a reason. |
-| **Container**, **Relationship** | Words of the System (C4) diagram: a container is a service or a store of the system, and a relationship is one of them calling or publishing to another. |
-| **Architect** | The coding agent you talk to (`guide` on the wire). It drafts the design and proposes or revises Change Cards. |
-| **Skeptic** | A second coding agent that reviews each proposal without editing it (`skeptic` on the wire). |
-| **Builder** | A coding agent that writes one service's application code in its own working copy (`builder` on the wire). |
-| **Tester** | The coding agent that writes the scenario tests in `eval/` (`test_writer` on the wire). |
-| **Herdr Core** | The local runtime that starts interactive agent terminals. Open a role's terminal in the Studio. |
-| **Chorus** | The local messaging service that carries the conversation between the browser and agents. |
+| **Studio** | Highbay's browser workspace (`/views`) where you inspect **Flows**, **System (C4)**, and **Design Doc**, answer Decisions, and merge verified builds. |
+| **System** | One repository holding one or more services under `services/<service>/`, shared Story flows in `design/stories/`, a C4 model in `diagram/`, a design doc in `docs/design/`, and acceptance scenarios in `eval/`. |
+| **Flow & Area** | A **Flow** is one end-to-end domain path (**Trigger** → **What happens** → **Reaction** → outcome) written with the Story DSL (`design/stories/`), with each step placed in an **Area** inside an owning service. |
+| **Decision & Review note** | A **Decision** is an open choice pinned to a flow or step whose options declare their structural impact; a **Review note** is a Skeptic finding settled by a Decision or dismissed with a reason. |
+| **Change Card & Revision** | The saved record of one request, its evaluated design, Decisions, and review notes; edits after agreement become a proposed **Revision** you can **Adopt** or decline. |
+| **Architect, Skeptic, Builder, Tester** | The four coding-agent roles (`guide`, `skeptic`, `builder`, and `test_writer` on the wire): Architect drafts the design, Skeptic audits read-only, Builders implement per-service slices, and Tester writes `eval/` scenarios. |
+| **Herdr Core & Chorus** | Local companion services started by `highbay up`: Herdr Core (`hc`) manages interactive agent terminals, and Chorus delivers messages between the Studio and your agents. |
 
-## What Highbay does not do
-
-- **It is not a sandbox.** All agents run as you on one machine. Highbay runs
-  the code they write as ordinary programs with your access to files and the
-  network. Roles limit what each agent can call in Highbay, not what its
-  programs can reach. One check, a Builder's compile and unit test run, uses
-  a local Docker container; see [`check_project`](docs/REFERENCE.md#check_project).
-- **It does not judge what a test asserts.** Highbay checks that every
-  finished flow has a scenario test and that the tests build, then runs them.
-  Whether the assertions are strong enough remains your review. The Studio
-  shows which answers and examples the Tester says each scenario covers.
-- **It builds Go services designed with Goa.** You can add a Highbay system
-  beside an existing Python, TypeScript or Go stack, which calls it over HTTP,
-  gRPC or MCP. Highbay does not generate non-Go servers or patch arbitrary
-  Express, FastAPI or `net/http` routers in place.
-- **It does not deploy.** Approving and merging puts verified commits on your
-  local branch. Releasing and deploying stay with you.
-
-## Install
-
-Highbay needs:
-
-- **macOS or Linux.**
-- **Go 1.27.3** or newer.
-- **Git 2.45** or newer, with your name and address configured. Highbay
-  records accepted tests as commits under your identity.
-- **Docker Desktop**, or another local Docker engine, for the Builders'
-  checks.
-- **A coding agent that supports MCP.** The
-  [setup reference](docs/REFERENCE.md#highbay-setup--global) lists the clients
-  that setup registers.
-- **Redis or Valkey 7 or newer**, as `redis-server` or `valkey-server` on your
-  `PATH`, when your design declares Pulse event streams or worker pools.
-  Verification starts its own server and gives each test scenario a
-  separate namespace. Highbay does not install it; without it, verification
-  stops with "Pulse checks need redis-server or valkey-server 7 or later".
-
-Choose an installation method.
-
-```bash
-# Homebrew.
-brew install goadesign/tap/highbay
-highbay up
-
-# npm, with Node.js 20 or later.
-npx @goadesign/highbay up
-
-# Shell installer. It verifies the release and runs highbay up.
-curl -fsSL https://raw.githubusercontent.com/goadesign/highbay/main/scripts/install.sh | sh
-```
-
-Run `highbay` from your project folder. If you installed through npm, use
-`npx @goadesign/highbay`.
-
-`highbay up` checks Go, Git and Docker, offers to install compatible Herdr Core
-and Chorus executables when needed, and registers Highbay with the coding
-agents it detects. Herdr Core runs the agents' terminals. Chorus carries the
-messages you exchange with the Architect. Reload an already open coding agent
-to discover the `/highbay` skill, and rerun `highbay up` after installing
-another agent. Two more tools install on request:
-
-- `highbay up -protobuf` installs the pinned protobuf compiler and Go plugins
-  that gRPC designs need.
-- `highbay up -temporal` installs the pinned Temporal development server
-  that the tests of a system with product agents run on. Without it, those
-  tests use `temporal` from your `PATH`.
-
-See [prerequisites and install options](docs/REFERENCE.md#prerequisites).
-
-You can also install from a published Go release with
-`go install github.com/goadesign/highbay/cmd/highbay@latest`, then run
-`highbay up`. For a development build, see
-[`highbay init`](docs/REFERENCE.md#highbay-init) to select the published
-Highbay module a new project will use.
-
-**Highbay needs no account and no model key.** Each coding agent uses its own
-sign-in. The Tester's tests receive no provider key; a test of a product
-agent uses a scripted model kept in the test module. A provider key or a
-model gateway matters in two cases. The first is when a Builder tries prompt wording on a
-*live target*, a running copy of the system that the server starts from a
-commit. The second is when you register a test program of your own that calls
-a live model. For a live target, export the provider's key, such as
-`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, in the environment that starts your
-coding agent. Your coding agent must pass that environment on to Highbay; see
-[stdio integration](docs/REFERENCE.md#highbay-stdio). While no model is
-chosen, live targets use `claude-sonnet-4-6` or `gpt-5.4-mini`, and **Try it
-live** in the Studio changes the model.
-
-## Update Highbay
-
-Run `highbay update` or choose **Update & Restart** when the browser offers a
-new release. Highbay installs the version you approve and restarts the
-project server in place. The browser session and running agent terminals
-can continue. Choose **Reload** when you are ready to load the updated
-workspace.
-
-Run `highbay update -check` to see the available release without installing
-it. For npm installations, use `npx @goadesign/highbay@latest` or update
-the global package with `npm install -g @goadesign/highbay@latest`. See the
-[update command](docs/REFERENCE.md#highbay-update).
-
-## Start a project
-
-**In an empty folder,** run `highbay`, choose a coding agent if asked, and
-describe your goal on the welcome screen. The Architect creates the project
-and its first commit, then drafts your design.
-The starter is a system with one service, named after the last element of
-the module path: its contract, C4 model, design doc, empty Story and a test
-module with one scenario that starts the service.
-See [`init_project`](docs/REFERENCE.md#init_project).
-
-**In a system you already have,** Highbay needs a Goa project in Highbay's
-layout with at least one Git commit and tests it can run. Those tests are
-either the test module in `eval/` or a test program of your own that you
-register with `highbay verification set`. With your own program, Highbay
-uses it for every change and starts no Tester. See
-[what a build adds](docs/HOW_IT_WORKS.md#what-a-build-adds).
-
-The browser stays signed in during a reload while the project server is
-running. Run `highbay` to reopen the page, or ask your connected coding agent
-to open it. Send the Architect messages in the conversation beside the
-Studio, and open a role's **Terminal** when it needs an answer or permission.
-[Terminal operation](docs/REFERENCE.md#terminal-and-browser-automation)
-covers `highbay --print-link`, `highbay status`, `highbay stop` (this project),
-and `highbay down` (all Highbay project servers and shared background services)
-for operators and browser automation.
-
-## Use the tools without a team
-
-These commands need no server, no agents and no model key. They run Goa with
-the module's own versions, so no separately installed `goa` is needed.
-
-
-
-```bash
-# Create a new system and its test module.
-highbay init -dir incidents -module example.com/incidents
-
-# Regenerate generated code after you edit a design: Goa output, service
-# commands, clients between services, and the C4 model's JSON.
-highbay gen -dir incidents
-
-# List all commands. "highbay help <command>" prints a command's flags.
-highbay help
-```
-
-The [Incidents example](examples/incidents/README.md) is a complete
-three-service system with its own test suite in `examples/incidents/eval`. The
-suite runs the Story's flow, four contract and recovery scenarios and one hidden
-scenario
-against all three services, each scenario with its own Redis and Temporal
-namespaces, and checks the live prompt path. From a checkout,
-`highbay gen -dir examples/incidents` regenerates the system, and
-`highbay gen -dir examples/incidents/eval` its test module.
-
-The [reference](docs/REFERENCE.md#highbay-verify) covers `highbay verify` and
-`highbay approve`, which check a commit against a test suite outside any
-server.
+---
 
 ## Dive deeper
 
-- **[How Highbay works](docs/HOW_IT_WORKS.md)**: the journey step by step, by
-  who acts.
-- **[Reference](docs/REFERENCE.md)**: commands, MCP tools, builds, the Studio
-  and the server's contracts.
-- **[Story language](story/README.md)**: the declarations flows, Areas,
-  examples and Decisions are written with.
-- **[Golden Path architecture](docs/ARCHITECTURE_PLAYBOOK.md)**: the built-in
-  rules every agent follows, and who owns what in Highbay.
-- **[Story flows and the tests a build requires](docs/STORY_TEST_DESIGN.md)**:
-  for contributors, how flows become tests and how Highbay checks them.
-- **[Incidents example](examples/incidents/README.md)**: a complete
-  three-service system with its test suite.
-- **[Product direction](docs/PRODUCT_DIRECTION.md)**: what Highbay is meant to
-  be and for whom.
+- **[How Highbay works](docs/HOW_IT_WORKS.md)**: step-by-step walkthrough of a change across the Studio, team roles, and Git worktrees.
+- **[CLI & MCP Reference](docs/REFERENCE.md)**: exact contracts for every CLI command, MCP tool, Studio endpoint, and evaluator flag.
+- **[Story language](story/README.md)**: Go DSL reference for declaring Areas, Flows, Examples, and Decisions.
+- **[Golden Path architecture](docs/ARCHITECTURE_PLAYBOOK.md)**: built-in production Go rules and component ownership.
+- **[Story flows & test generation](docs/STORY_TEST_DESIGN.md)**: how finished Story flows map to required `eval/` scenarios.
+- **[Incidents example](examples/incidents/README.md)**: complete three-service system (`intake`, `correlator`, `commander`) with HTTP/SSE, gRPC, MCP, Pulse, and Goa-AI.
+- **[Product direction](docs/PRODUCT_DIRECTION.md)**: Highbay's goals, boundaries, and design principles.
 
-> **Why the name?** A high bay is a tall factory hall where large things are
-> assembled and inspected before they leave. Highbay does the same for a
-> change: it is built, checked against what you agreed, and only then merged.
+> **Why "Highbay"?** A high bay is a tall assembly hall where complex systems are integrated and tested end to end before they roll out the door. Highbay gives multi-service software changes the same proving ground before they merge.
 
 ## License
 

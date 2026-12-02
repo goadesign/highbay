@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 288" width="960" height="288" fill="none" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif">
+  <!-- Outer Canvas -->
+  <rect x="1" y="1" width="958" height="286" rx="20" fill="#0B111E" stroke="#1E293B" stroke-width="2"/>
+
+  <!-- ==================== CARD 1: AGREE IN STUDIO ==================== -->
+  <rect x="22" y="22" width="284" height="244" rx="16" fill="#101827" stroke="#1E293B" stroke-width="1.5"/>
+  <circle cx="48" cy="50" r="13" fill="#172554" stroke="#1D4ED8" stroke-width="1.2"/>
+  <text x="48" y="54.5" text-anchor="middle" font-size="13" font-weight="700" fill="#60A5FA">1</text>
+  <text x="70" y="55" font-size="16" font-weight="700" fill="#F1F5F9">Agree in Studio</text>
+  <text x="38" y="80" font-size="12.5" fill="#94A3B8">Review flows, C4 &amp; open choices first</text>
+
+  <!-- Architect drafts -->
+  <rect x="38" y="96" width="252" height="46" rx="10" fill="#162032" stroke="#1E293B"/>
+  <text x="50" y="114" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700" fill="#60A5FA">Architect</text>
+  <text x="120" y="114" font-size="11" font-weight="600" fill="#94A3B8">drafts design in Go</text>
+  <text x="50" y="132" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#CBD5E1">Flows · System (C4) · Design Doc</text>
+
+  <!-- Skeptic reviews -->
+  <rect x="38" y="150" width="252" height="46" rx="10" fill="#271D0B" stroke="#78350F"/>
+  <text x="50" y="168" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700" fill="#FBBF24">Skeptic</text>
+  <text x="106" y="168" font-size="11" font-weight="600" fill="#FDE68A">audits without editing</text>
+  <text x="50" y="186" font-size="11.5" fill="#FDE68A">Flags missing boundaries as Decisions</text>
+
+  <!-- You agree -->
+  <rect x="38" y="204" width="252" height="44" rx="10" fill="#172554" stroke="#1D4ED8"/>
+  <text x="50" y="222" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700" fill="#60A5FA">You</text>
+  <text x="80" y="222" font-size="11" font-weight="600" fill="#BFDBFE">settle Decisions on diagram</text>
+  <text x="50" y="239" font-size="11.5" font-weight="700" fill="#F1F5F9">✓ Agree &amp; Build locks the contract</text>
+
+  <!-- Arrow 1 -> 2 -->
+  <circle cx="322" cy="144" r="12" fill="#162032" stroke="#334155" stroke-width="1.2"/>
+  <path d="M 319 139 L 325 144 L 319 149" stroke="#CBD5E1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- ==================== CARD 2: GENERATE & BUILD APART ==================== -->
+  <rect x="338" y="22" width="284" height="244" rx="16" fill="#101827" stroke="#1E293B" stroke-width="1.5"/>
+  <circle cx="364" cy="50" r="13" fill="#3B1222" stroke="#9F1239" stroke-width="1.2"/>
+  <text x="364" y="54.5" text-anchor="middle" font-size="13" font-weight="700" fill="#FB7185">2</text>
+  <text x="386" y="55" font-size="16" font-weight="700" fill="#F1F5F9">Generate &amp; build apart</text>
+  <text x="354" y="80" font-size="12.5" fill="#94A3B8">Codegen first, then isolated worktrees</text>
+
+  <!-- Deterministic codegen -->
+  <rect x="354" y="96" width="252" height="46" rx="10" fill="#0F292A" stroke="#115E59"/>
+  <text x="366" y="114" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700" fill="#2DD4BF">highbay gen</text>
+  <text x="450" y="114" font-size="11" font-weight="600" fill="#99F6E4">no model in loop</text>
+  <text x="366" y="132" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#CCFBF1">gen/ servers + clients/&lt;dep&gt;/</text>
+
+  <!-- Builders -->
+  <rect x="354" y="150" width="252" height="46" rx="10" fill="#162032" stroke="#1E293B"/>
+  <text x="366" y="168" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700" fill="#F1F5F9">Builders</text>
+  <text x="428" y="168" font-size="11" fill="#94A3B8">1 per service (up to 4)</text>
+  <text x="366" y="186" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#CBD5E1">services/&lt;svc&gt;/ handlers only</text>
+
+  <!-- Tester -->
+  <rect x="354" y="204" width="252" height="44" rx="10" fill="#2A121F" stroke="#881337"/>
+  <text x="366" y="222" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700" fill="#FB7185">Tester</text>
+  <text x="414" y="222" font-size="11" font-weight="600" fill="#FECDD3">separate Git worktree</text>
+  <text x="366" y="239" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#FFE4E6">eval/ scenario per finished flow</text>
+
+  <!-- Arrow 2 -> 3 -->
+  <circle cx="638" cy="144" r="12" fill="#162032" stroke="#334155" stroke-width="1.2"/>
+  <path d="M 635 139 L 641 144 L 635 149" stroke="#CBD5E1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- ==================== CARD 3: VERIFY & MERGE ==================== -->
+  <rect x="654" y="22" width="284" height="244" rx="16" fill="#101827" stroke="#1E293B" stroke-width="1.5"/>
+  <circle cx="680" cy="50" r="13" fill="#0F292A" stroke="#115E59" stroke-width="1.2"/>
+  <text x="680" y="54.5" text-anchor="middle" font-size="13" font-weight="700" fill="#2DD4BF">3</text>
+  <text x="702" y="55" font-size="16" font-weight="700" fill="#F1F5F9">Verify &amp; merge</text>
+  <text x="670" y="80" font-size="12.5" fill="#94A3B8">End-to-end cluster check before merge</text>
+
+  <!-- Contract check -->
+  <rect x="670" y="96" width="252" height="46" rx="10" fill="#162032" stroke="#1E293B"/>
+  <text x="682" y="114" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700" fill="#F1F5F9">Contract &amp; import gate</text>
+  <text x="682" y="132" font-size="11.5" fill="#CBD5E1">Refuses drifted design/ or eval/</text>
+
+  <!-- Multi-service run -->
+  <rect x="670" y="150" width="252" height="46" rx="10" fill="#162032" stroke="#1E293B"/>
+  <text x="682" y="168" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700" fill="#2DD4BF">Live service cluster</text>
+  <text x="682" y="186" font-size="11.5" fill="#CBD5E1">Runs all services + flow scenarios</text>
+
+  <!-- Approve & Merge -->
+  <rect x="670" y="204" width="252" height="44" rx="10" fill="#0F292A" stroke="#115E59"/>
+  <text x="682" y="222" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700" fill="#2DD4BF">You → Approve &amp; Merge</text>
+  <text x="682" y="239" font-size="11.5" font-weight="700" fill="#F1F5F9">✓ Verified commits land on branch</text>
+</svg>
