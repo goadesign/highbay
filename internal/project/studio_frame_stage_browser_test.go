@@ -37,6 +37,9 @@ type studioFrameStage struct {
 		AwaitingProposal  studioFrameNoteState `json:"awaiting_proposal"`
 		AwaitingAgreed    studioFrameNoteState `json:"awaiting_agreed"`
 		NarrowDrawerShown bool                 `json:"narrow_drawer_shown"`
+		// WholeAfterHidden tells whether, on a phone, a diagram whose marks
+		// changed while another surface hid it opened whole on return.
+		WholeAfterHidden bool `json:"whole_after_hidden"`
 	} `json:"review"`
 	Kept struct {
 		Own                string `json:"own"`
@@ -141,6 +144,12 @@ type studioFrameStage struct {
 		// opened drawer then says await the user.
 		DecisionSummary  string `json:"decision_summary"`
 		DecisionAwaiting int    `json:"decision_awaiting"`
+		// SettleLine is what the first note says about settling it,
+		// Suggested the reason its dismissal opens with, and
+		// ExpectedSuggested the answer of the Decision on its step.
+		SettleLine        string `json:"settle_line"`
+		Suggested         string `json:"suggested"`
+		ExpectedSuggested string `json:"expected_suggested"`
 		// About is what the first note above the flows says it is about,
 		// ExpectedAbout the summary of the step it targets; NotedSteps are
 		// the steps marked Review note, ExpectedNoted the targets of the
@@ -325,6 +334,7 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	assert.False(t, stage.Review.StopConfirmKept, "the confirmation to stop a build stays for another build")
 	assert.Equal(t, "Answer in one sentence", stage.Review.RefusedDraft, "the prompt draft after a refused request")
 	assert.True(t, stage.Review.NarrowDrawerShown, "Workstreams opened from the Team surface is hidden")
+	assert.True(t, stage.Review.WholeAfterHidden, "a diagram marked while hidden does not open whole on a phone")
 	// The Checks drawer starts closed, lists every check, marks the note
 	// that waits for the user, and hands the page its dismissal.
 	assert.True(t, stage.Checks.StartsClosed, "the Checks drawer starts open")
@@ -344,6 +354,9 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	assert.Equal(t, stage.Checks.ExpectedHanded, stage.Checks.HandedInFlow, "dismissals handed from the flows")
 	assert.Contains(t, stage.Checks.Summary, fmt.Sprintf(", %d to settle", stage.Checks.ExpectedAwaiting), "the Checks line's notes to settle")
 	assert.Contains(t, stage.Checks.ReadySummary, ", none to settle", "the Checks line when ready")
+	require.NotEmpty(t, stage.Checks.ExpectedSuggested, "the unsettled note's step has no answered Decision")
+	assert.Contains(t, stage.Checks.SettleLine, "You answered the Decision", "a note on a step whose Decision is answered")
+	assert.Equal(t, stage.Checks.ExpectedSuggested, stage.Checks.Suggested, "the reason the dismissal opens with")
 	require.Positive(t, stage.Checks.DecisionAwaiting, "the open Decisions fixture has no note awaiting the user")
 	assert.Contains(t, stage.Checks.DecisionSummary, fmt.Sprintf(", %d to settle", stage.Checks.DecisionAwaiting),
 		"the Checks line while a note waits for its Decision")

@@ -128,6 +128,31 @@ const DRAWN =
           return cues !== null && cues.scrollHeight > cues.clientHeight + 1;
         })
         .map((step) => step.dataset.stepKey),
+      // Whether the change's line scrolls away with the view: it is inside
+      // what the user scrolls the view with, and out of sight once that is
+      // scrolled to its end. False when the view runs past the window with
+      // nothing the user can scroll; null when the view fits.
+      overview_scrolls: (() => {
+        const pane = document.querySelector(".studio-pane:not([hidden])");
+        const overview = document.querySelector(".studio-change-overview");
+        if (pane === null || overview === null) {
+          return null;
+        }
+        const scrolls = (element) =>
+          ["auto", "scroll"].includes(getComputedStyle(element).overflowY) && element.scrollHeight > element.clientHeight + 1;
+        let scroller = pane;
+        while (scroller !== null && !scrolls(scroller)) {
+          scroller = scroller.parentElement;
+        }
+        if (scroller === null) {
+          return pane.getBoundingClientRect().bottom > window.innerHeight + 1 ? false : null;
+        }
+        const was = scroller.scrollTop;
+        scroller.scrollTop = scroller.scrollHeight;
+        const away = scroller.contains(overview) && overview.getBoundingClientRect().bottom <= scroller.getBoundingClientRect().top + 1;
+        scroller.scrollTop = was;
+        return away;
+      })(),
       errors: window.studioProto.errors.slice(),
     };
   }.toString() +
@@ -245,9 +270,19 @@ const KEYBOARD =
             const active = document.activeElement;
             const open = active !== null && active.matches('.studio-decision[data-open="true"]');
             const box = active.getBoundingClientRect();
-            const pane = active.closest(".studio-pane").getBoundingClientRect();
-            const shown = Math.max(0, pane.top);
-            const end = Math.min(window.innerHeight, pane.bottom);
+            // What scrolls the item is the pane, or the stage when it
+            // scrolls as one: the item shows inside every box around it
+            // that scrolls, and inside the window.
+            let shown = 0;
+            let end = window.innerHeight;
+            for (let around = active.parentElement; around !== null; around = around.parentElement) {
+              const style = getComputedStyle(around);
+              if (style.overflowY !== "visible") {
+                const bounds = around.getBoundingClientRect();
+                shown = Math.max(shown, bounds.top);
+                end = Math.min(end, bounds.bottom);
+              }
+            }
             facts.decisions_link_focuses_open_item =
               open && box.height > 0 && box.top >= shown - 1 && box.top < end && (box.height > end - shown || box.bottom <= end + 1);
           });
@@ -289,15 +324,37 @@ const WALK =
     const settled = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const happening = () =>
       [...document.querySelectorAll('li.studio-step[data-walk="now"]')].map((step) => step.dataset.stepKey);
+    // shown returns the part of the pane on screen: its box cut by every
+    // box around it that scrolls (the pane itself, or the stage when it
+    // scrolls as one) and by the window.
+    const shown = () => {
+      const pane = document.querySelector(".studio-pane:not([hidden])");
+      const view = pane.getBoundingClientRect();
+      let top = Math.max(view.top, 0);
+      let bottom = Math.min(view.bottom, window.innerHeight);
+      let left = Math.max(view.left, 0);
+      let right = Math.min(view.right, window.innerWidth);
+      for (let around = pane.parentElement; around !== null; around = around.parentElement) {
+        const style = getComputedStyle(around);
+        if (style.overflowY !== "visible" || style.overflowX !== "visible") {
+          const box = around.getBoundingClientRect();
+          top = Math.max(top, box.top);
+          bottom = Math.min(bottom, box.bottom);
+          left = Math.max(left, box.left);
+          right = Math.min(right, box.right);
+        }
+      }
+      return { top, bottom, left, right };
+    };
     // clear reports whether the step happening shows in the view, clear of
     // the controls: what the browser shows just inside its top left corner
     // is the step.
     const clear = () => {
-      const pane = document.querySelector(".studio-pane:not([hidden])").getBoundingClientRect();
+      const pane = shown();
       const step = document.querySelector('li.studio-step[data-walk="now"]');
       const box = step.getBoundingClientRect();
-      const shown = document.elementFromPoint(Math.max(box.left, pane.left) + 12, Math.max(box.top, pane.top) + 12);
-      return box.top >= pane.top - 0.5 && box.top < pane.bottom && shown !== null && step.contains(shown);
+      const hit = document.elementFromPoint(Math.max(box.left, pane.left) + 12, Math.max(box.top, pane.top) + 12);
+      return box.top >= pane.top - 0.5 && box.top < pane.bottom && hit !== null && step.contains(hit);
     };
     const start = document.querySelector(".studio-walk-start");
     if (!start) {
@@ -317,7 +374,7 @@ const WALK =
         .then(() => {
           facts.second = happening();
           const step = document.querySelector('li.studio-step[data-walk="now"]');
-          const pane = step.closest(".studio-pane").getBoundingClientRect();
+          const pane = shown();
           const box = step.getBoundingClientRect();
           // In view: its top left corner is inside the pane.
           facts.happening_in_view = box.left >= pane.left && box.left < pane.right && box.top >= pane.top && box.top < pane.bottom;
@@ -333,7 +390,7 @@ const WALK =
         })
         .then(() => {
           const paneElement = document.querySelector(".studio-pane:not([hidden])");
-          const pane = paneElement.getBoundingClientRect();
+          const pane = shown();
           const inside = (selector) => {
             const box = document.querySelector(selector).getBoundingClientRect();
             return (

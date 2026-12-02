@@ -157,9 +157,13 @@ function noteAwaits(subject: StudioSubject, finding: SkepticFindingItem): boolea
 export function ReviewNoteDismissal({
   finding,
   onDismiss,
+  suggested,
 }: {
   finding: SkepticFindingItem;
   onDismiss?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
+  // suggested is the reason the field opens with, for the user to send or
+  // edit; it opens empty without one.
+  suggested?: string;
 }) {
   const reasonId = useId();
   const [dismissing, setDismissing] = useState(false);
@@ -211,7 +215,16 @@ export function ReviewNoteDismissal({
         </span>
       )}
       {!dismissing && onDismiss !== undefined && (
-        <Button ref={opener} className="studio-check-dismiss" onClick={() => setDismissing(true)}>
+        <Button
+          ref={opener}
+          className="studio-check-dismiss"
+          onClick={() => {
+            if (reason === "" && suggested !== undefined) {
+              setReason(suggested.slice(0, MAX_REASON));
+            }
+            setDismissing(true);
+          }}
+        >
           Dismiss with reason
         </Button>
       )}

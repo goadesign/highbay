@@ -3715,7 +3715,14 @@ flow, area, service, event stream, job pool, diagram element or relationship
 its `target_key` names, in any form `submit_design_review` accepts, such as
 `<flow>/<step>`, `service:<key>`, `person:<key>` or a relationship's model
 ID), the Skeptic's view and `Dismiss it if it does not apply, or ask the
-Architect to settle it with a decision of the design.`, and offers there
+Architect to settle it with a decision of the design.` When the user
+answered a Decision on what the note is about (the Decision its
+`target_key` names, or one on the step it names), that last line reads
+`You answered the Decision “<prompt>” on it: <answer>. If that answer
+settles the note, dismiss it with that reason; otherwise ask the Architect
+to settle it with a decision of the design.`, and **Dismiss with reason**
+opens with `Settled by the answer to “<prompt>”: <answer>` to send or edit.
+The note offers there
 the same **Dismiss with reason** and **Ask the Architect**. **Ask the
 Architect** sends the note's title and the Skeptic's view to the Architect
 with `send_team_message`, about the change's newest revision (the proposal

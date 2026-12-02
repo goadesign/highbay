@@ -2241,6 +2241,32 @@ button.studio-doc-ref:focus-visible {
   border-left: 0;
 }
 
+/* With one surface at a time, as on a phone, the stage scrolls as one: the
+   change's line and the notices above the view scroll away with it rather
+   than stay over it and leave it a strip of the screen. What stays at the
+   top while the steps scroll stays at the top of the stage, and the diagram
+   keeps most of the screen's height. */
+.studio[data-surfaces="single"] .studio-stage {
+  overflow-y: auto;
+}
+
+.studio[data-surfaces="single"] .studio-panes {
+  flex: 0 0 auto;
+}
+
+.studio[data-surfaces="single"] .studio-pane {
+  overflow: visible;
+}
+
+.studio[data-surfaces="single"] .studio-flow-controls[data-walking="true"],
+.studio[data-surfaces="single"] .studio-flow-controls[data-walking="true"][data-drawn="false"] .studio-walk-controls {
+  top: 0;
+}
+
+.studio[data-surfaces="single"] .studio-system-stage {
+  min-height: max(20rem, 60vh);
+}
+
 /* Until the Studio's first read, a narrow screen stacks what the page says
    (loading, or why the design could not be read, with Retry) above the
    conversation with the Architect. */

@@ -79,6 +79,9 @@ async function systemView(tab, expected, whileSheetOpen, whenFirstDrawn = async 
     }
   };
   await evaluate(tab, 'document.getElementById("studio-tab-system").click()');
+  // Where the stage scrolls as one, the diagram may start below what the
+  // notices above it take: the user scrolls down to it.
+  await evaluate(tab, 'document.querySelector(".studio-system-viewer") && document.querySelector(".studio-system-viewer").scrollIntoView({ block: "nearest" })');
   const count = 'document.querySelectorAll(".studio-system-viewer g.node").length';
   if (expected.nodes > 0) {
     await waitFor(count + " >= " + expected.nodes);
@@ -844,6 +847,18 @@ async function stageChecks(tab, page, fixtureText) {
   const notedStep = unsettled.studio.flows.flatMap((flow) => flow.steps).find((step) => step.key === firstNote.target_key);
   facts.checks.expected_about = notedStep === undefined ? "" : notedStep.summary;
   facts.checks.expected_noted = waiting.map((finding) => finding.target_key);
+  // A note on a step whose Decision the user answered says so, and its
+  // dismissal opens with that answer as the reason.
+  facts.checks.settle_line = await evaluate(tab, "(document.querySelector('.studio-review-notes .studio-review-note-settle') || { textContent: '' }).textContent");
+  await click(".studio-review-notes .studio-check-dismiss");
+  facts.checks.suggested = await evaluate(tab, "(document.querySelector('.studio-review-notes .studio-check-reason') || { value: '' }).value");
+  const answeredDecision = unsettled.studio.decisions.find((decision) => decision.step_key === firstNote.target_key || decision.key === firstNote.target_key);
+  const answered =
+    answeredDecision === undefined
+      ? undefined
+      : unsettled.studio.decision_answers.find((item) => item.decision_key === answeredDecision.key && item.status === "confirmed");
+  facts.checks.expected_suggested =
+    answered === undefined ? "" : "Settled by the answer to “" + answeredDecision.prompt + "”: " + answered.answer;
   facts.checks.starts_closed = await evaluate(tab, "document.querySelector('.studio-checks').open === false");
   await click(".studio-checks-summary");
   facts.checks.listed = await evaluate(tab, "document.querySelectorAll('.studio-check').length");
@@ -1098,6 +1113,29 @@ async function stageChecks(tab, page, fixtureText) {
     tab,
     "(document.querySelector('.studio-revision-banner .studio-pending-confirm') || { textContent: '' }).textContent"
   );
+  await collect();
+
+  // On a phone, a diagram whose marks change while another surface hides
+  // it opens whole once the user is back on it.
+  await setViewport(tab, 375, 812, true);
+  const unmarked = fixture("8_verified_day2_diff");
+  unmarked.studio.changes = [];
+  await fresh(unmarked);
+  await evaluate(tab, 'document.getElementById("studio-tab-system").click()');
+  await waitFor("document.querySelectorAll('.studio-system-viewer g.node').length > 0");
+  await evaluate(tab, "[...document.querySelectorAll('.studio-surface-tab')].find((tab) => tab.textContent.startsWith('Team')).click()");
+  await settle();
+  await mountAgain(fixture("8_verified_day2_diff"));
+  await evaluate(tab, "[...document.querySelectorAll('.studio-surface-tab')].find((tab) => tab.textContent.startsWith('Design')).click()");
+  await settle();
+  await evaluate(tab, 'document.querySelector(".studio-system-viewer") && document.querySelector(".studio-system-viewer").scrollIntoView({ block: "nearest" })');
+  const wholeOnReturn =
+    "(() => { const viewer = document.querySelector('.studio-system-viewer'); if (viewer === null) { return false; } const box = viewer.getBoundingClientRect();" +
+    " const nodes = [...viewer.querySelectorAll('g.node')]; return nodes.length > 0 && nodes.every((node) => { const at = node.getBoundingClientRect();" +
+    " return at.left >= box.left - 1 && at.right <= box.right + 1 && at.top >= box.top - 1 && at.bottom <= box.bottom + 1; }); })()";
+  await waitFor(wholeOnReturn, 3000);
+  facts.review.whole_after_hidden = await evaluate(tab, wholeOnReturn);
+  await setViewport(tab, 1440, 900, false);
   await collect();
 
   // On a small window, Workstreams opened from the Team surface is shown.

@@ -111,12 +111,14 @@ export const BAND_GAP = 12;
 export const GUTTER = 176;
 
 // layoutFlow places the steps of one flow. containers lists the services of
-// the design in the order their bands are shown; areas lists its areas in
-// the order their lanes are shown. A step that names an area the design does
-// not have, or no area, goes to the lane without an area of the Unassigned
-// band. An area that names no service is a lane of the Unassigned band; an
-// area whose service is not listed brings that service's band after the
-// listed ones.
+// the design; areas lists its areas in the order their lanes are shown. A
+// step that names an area the design does not have, or no area, goes to the
+// lane without an area of the Unassigned band. An area that names no service
+// is a lane of the Unassigned band; an area whose service is not listed
+// brings that service's band after the listed ones. Below the Unassigned
+// band, the services' bands come in the order the flow first reaches them,
+// so that it reads from the top whatever order the design lists its
+// services in; a band the flow never reaches keeps its place after them.
 export function layoutFlow(
   steps: readonly FlowStep[],
   areas: readonly FlowArea[],
@@ -125,15 +127,24 @@ export function layoutFlow(
   const columns = stepColumns(steps);
   const areaBand = new Map(areas.map((area) => [area.key, area.container_key ?? ""]));
 
-  // Bands: Unassigned while a step or an area needs it, the listed services,
-  // then the services areas bring.
+  // Bands: Unassigned while a step or an area needs it, then the listed
+  // services and those areas bring, by the first column the flow reaches
+  // each in (a stable sort keeps the listed order between equals).
   const loose = steps.some((step) => step.area_key === undefined || !areaBand.has(step.area_key));
-  const bandKeys = loose || areas.some((area) => area.container_key === undefined) ? [""] : [];
+  const services: string[] = [];
   for (const key of [...containers, ...areaBand.values()]) {
-    if (key !== "" && !bandKeys.includes(key)) {
-      bandKeys.push(key);
+    if (key !== "" && !services.includes(key)) {
+      services.push(key);
     }
   }
+  const reached = new Map<string, number>();
+  for (const step of steps) {
+    const band = step.area_key === undefined ? "" : areaBand.get(step.area_key) ?? "";
+    reached.set(band, Math.min(reached.get(band) ?? Number.MAX_SAFE_INTEGER, columns.get(step.key) ?? 0));
+  }
+  const firstReached = (band: string) => reached.get(band) ?? Number.MAX_SAFE_INTEGER;
+  services.sort((a, b) => firstReached(a) - firstReached(b));
+  const bandKeys = [...(loose || areas.some((area) => area.container_key === undefined) ? [""] : []), ...services];
   // Lanes: in the Unassigned band, the lane of the steps without an area
   // while there is one, then its areas; in a service's band, its areas, or a
   // single lane without an area when it has none.

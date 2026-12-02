@@ -181,6 +181,9 @@ type (
 		// CuesCut names the steps on the canvas whose line of who does it
 		// and what it does through the contracts is cut short.
 		CuesCut []string `json:"cues_cut"`
+		// OverviewScrolls tells whether the change's line scrolls away with
+		// the view, nil when the view has nothing to scroll.
+		OverviewScrolls *bool `json:"overview_scrolls"`
 		// Errors lists what failed on the page.
 		Errors []string `json:"errors"`
 		// Keyboard is where the keyboard ended up when the frame was used
@@ -584,6 +587,11 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 				}
 				assert.Zero(t, c.OverlappingSteps, "steps drawn over each other")
 				assert.Empty(t, c.CuesCut, "steps whose calls and events are cut short on the canvas")
+				// With one surface at a time, the change's line and the
+				// notices scroll away with the view rather than stay over it.
+				if c.Surfaces != "all" && c.OverviewScrolls != nil {
+					assert.True(t, *c.OverviewScrolls, "the change's line stays over the view on one surface at a time")
+				}
 				// The Tab key stops on one step; the arrows move from there.
 				if c.ExpectedSteps > 0 {
 					assert.Equal(t, 1, c.StepTabStops, "steps the Tab key stops on")

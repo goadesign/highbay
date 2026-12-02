@@ -79,9 +79,14 @@ test("a step sits one column after the last step it follows, in the lane of its 
   assert.deepEqual(where("execute_rollback"), [6, "commander", "autonomous_mitigation", 0]);
   assert.deepEqual(where("rollback_rejected"), [6, "commander", "autonomous_mitigation", 1]);
 
-  // Bands from top to bottom: the services as listed. Every step has an
-  // area, so there is no Unassigned band.
+  // Bands from top to bottom: the services in the order the flow reaches
+  // them. Every step has an area, so there is no Unassigned band.
   assert.deepEqual(result.bands.map((band) => band.key), ["intake", "correlator", "commander"]);
+  // Listed in another order, the services still come as the flow reaches
+  // them: the flow reads from the top.
+  const listed = incident();
+  const reordered = layout.layoutFlow(listed.steps, listed.areas, ["correlator", "commander", "intake"]);
+  assert.deepEqual(reordered.bands.map((band) => band.key), ["intake", "correlator", "commander"]);
   assert.deepEqual(result.lanes.map((lane) => [lane.band, lane.key]), [
     ["intake", "alert_ingestion"],
     ["correlator", "signal_correlation"],

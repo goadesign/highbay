@@ -211,7 +211,9 @@ The primary button always names the one action that moves the work forward:
 
 Below 1080 pixels of window width, the Studio shows one surface at a time,
 with tabs **Design**, **Chat & team (N)** (the conversation with the
-Architect above the team) and **Terminals**. On a wide screen, Split
+Architect above the team) and **Terminals**. There the change's line and
+the notices above the view scroll away with it, so the view keeps the
+screen. On a wide screen, Split
 puts the two views side by side once the stage is at least 1200 pixels wide,
 and stacks them otherwise; turning Split on collapses the Team rail when that
 makes room for both. Choosing any view tab ends Split.
@@ -440,8 +442,10 @@ chosen flow or a zoomed diagram, while you look at another.
 
 **Flows** shows one flow at a time; **Flow** picks another when the design
 has several. Steps are laid out in the order they happen, in lanes named
-after their Area, inside a band for each service; a step with no Area, or
-whose Area no service hosts, sits in a band named **No service yet**. Each
+after their Area, inside a band for each service, from the band of the
+flow's first step down, whatever order the design lists its services in; a
+step with no Area, or whose Area no service hosts, sits in a band named
+**No service yet**, at the top. Each
 step says its kind, **Trigger**,
 **What happens** or **Reaction**, and may carry **Needs approval**,
 **Outcome**, **Decision needed** or **Decided**. A card shows up to three

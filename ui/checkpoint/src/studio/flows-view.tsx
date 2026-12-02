@@ -38,6 +38,7 @@ import { ChangeList } from "./change-list";
 import type { StudioPlace } from "./doc-refs";
 import { ReviewNoteDismissal } from "./checks-drawer";
 import { DecisionPanel } from "./decision-panel";
+import { answerState, decisionSettled } from "./decisions";
 import type { StudioGesture } from "./gestures";
 import { StepActions } from "./step-actions";
 import { type FlowWalk, type TraceRun, type Walk, type WalkPlace, cuesAt, stepMoments, traceRuns, walkAt } from "./step-through";
@@ -199,6 +200,7 @@ export function FlowsView({
               key={note.id}
               note={note}
               about={noteTarget(studio, note.target_key)?.words}
+              answered={answeredOn(studio, note.target_key)}
               revision={studio.request_revision}
               onDismiss={onDismissFinding}
               onAsk={onAskArchitect}
@@ -886,9 +888,22 @@ function BandMark({ mark }: { mark: Mark | undefined }) {
 // the reviewer found and why it matters, and the two ways to settle it:
 // dismiss it here with a reason, or have the Architect answer it with a
 // decision of the design.
+// answeredOn returns the answered Decision on what a review note is about:
+// the Decision its target key names, or one on the step it names. Its
+// answer may already settle the note.
+function answeredOn(studio: StudioSnapshotResult, key: string): { prompt: string; answer: string } | undefined {
+  const stepKey = noteTarget(studio, key)?.step?.key;
+  const decision = studio.decisions.find(
+    (item) => (item.key === key || (stepKey !== undefined && item.step_key === stepKey)) && decisionSettled(studio, item.key)
+  );
+  const answer = decision === undefined ? undefined : answerState(studio, decision.key)?.answer;
+  return decision === undefined || answer === undefined ? undefined : { prompt: decision.prompt, answer };
+}
+
 function ReviewNoteLine({
   note,
   about,
+  answered,
   onDismiss,
   revision,
   onAsk,
@@ -896,6 +911,8 @@ function ReviewNoteLine({
   note: SkepticFindingItem;
   // about names what the note is about, when the design on screen has it.
   about: string | undefined;
+  // answered is the answered Decision on what the note is about, if any.
+  answered: { prompt: string; answer: string } | undefined;
   // revision is the revision on screen; the note was asked about on it.
   revision: string | undefined;
   onDismiss?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
@@ -930,11 +947,22 @@ function ReviewNoteLine({
       <span className="studio-decision-prompt">{note.title}</span>
       {about !== undefined && <span className="studio-decision-detail studio-review-note-about">About {about}.</span>}
       <span className="studio-decision-detail">{note.skeptic_view}</span>
-      <span className="studio-decision-detail studio-review-note-settle">
-        Dismiss it if it does not apply, or ask the Architect to settle it with a decision of the design.
-      </span>
+      {answered === undefined ? (
+        <span className="studio-decision-detail studio-review-note-settle">
+          Dismiss it if it does not apply, or ask the Architect to settle it with a decision of the design.
+        </span>
+      ) : (
+        <span className="studio-decision-detail studio-review-note-settle">
+          You answered the Decision “{answered.prompt}” on it: {answered.answer}. If that answer settles the note,
+          dismiss it with that reason; otherwise ask the Architect to settle it with a decision of the design.
+        </span>
+      )}
       <span className="studio-change-actions">
-        <ReviewNoteDismissal finding={note} onDismiss={onDismiss} />
+        <ReviewNoteDismissal
+          finding={note}
+          onDismiss={onDismiss}
+          suggested={answered === undefined ? undefined : "Settled by the answer to “" + answered.prompt + "”: " + answered.answer}
+        />
         {onAsk !== undefined && (
           <Button
             className="studio-review-note-ask"
