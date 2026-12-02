@@ -3594,10 +3594,12 @@ another change, or the revision proposed for it, starts with none.
 **Flows** draws the subject's causal flows. Each step shows its kind label,
 **Trigger**, **What happens** or **Reaction**, with `Branch:` and `Sees:` when
 declared, badges such as `Needs approval`, `Outcome`, `Decision needed` and
-`Decided`, the contracts it uses (such as `Calls intake.ingest_alert`), and
-`Pending Architect update…` while the Architect works on an answer. A card
-shows up to three lines of what happens and one line of the contracts; the
-whole text is the card's tooltip. When the flow is wider than its pane,
+`Decided`, who runs it and the contracts it uses, each verb once (such as
+`Agent incident-commander · Calls correlator.get_correlation,
+intake.read_error_spans`), and `Pending Architect update…` while the
+Architect works on an answer. A card shows up to three lines of what happens
+and three lines of who runs it and the contracts; the whole text is the
+card's tooltip. When the flow is wider than its pane,
 **Later steps →** and **← Earlier steps**, beside **▶ Step through** above
 the canvas, scroll it by most of a pane; a side with nothing hidden keeps its control, out of
 sight and disabled, for the keyboard. With
@@ -3607,7 +3609,10 @@ appears here once the Architect describes what the system does.`
 
 - **▶ Step through** walks a flow example by example, one causal moment at a
   time (`Example`, **Back**, `Moment X of Y`, **Next**, **Stop**), lighting up
-  the C4 containers and relationships each moment uses. The walk comes from
+  the C4 containers and relationships each moment uses. While it walks, its
+  controls stay at the top of the view as the steps scroll under them; where
+  the steps are a list, only the row of `Example`, **Back**, **Next** and
+  **Stop** stays, without the slider. The walk comes from
   the snapshot's `trace_ticks`. A step not yet bound reads `Not connected to a
   service yet`; a flow without an example reads `This flow has no example to
   step through yet.`
@@ -3794,7 +3799,10 @@ revision…** (`start_build` with `replaces` naming that build, after **Build
 the adopted revision**; **Keep it** cancels).
 
 While the build runs, the stage notice counts the slices (`N of M services
-built and checked`), and **Flows** and **System (C4)** badge each service with
+built and checked`); once the build passed, it says `Verified: the services
+passed the accepted tests, run together`, or, once someone approved the
+result and it is not merged yet, `Verified and approved by <approved_by> ·
+not merged into <branch> yet`. **Flows** and **Flows** and **System (C4)** badge each service with
 its slice state: `Queued`, `Building`, `Builder needs you`, `1 finding` or
 `N findings` after a failed check, or `Checked`. When the Tester's tests need changes, the page reads
 [`get_test_findings`](#get_test_findings) and lists them under `What the

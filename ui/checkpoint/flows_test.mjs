@@ -409,7 +409,8 @@ test("a step says who does it and what it does through the contracts", () => {
   const flow = STUDIO_FIXTURES["6_ready_to_agree"].studio.flows[0];
   const cues = (key) => steps.stepCues(flow.steps.find((item) => item.key === key));
   assert.deepEqual(cues("webhook_arrives"), ["Started by alert_webhook", "Calls intake.ingest_alert"]);
-  assert.deepEqual(cues("jobs_dispatched"), ["Hands over diff_recent_deploy", "Hands over scan_trace_anomalies"]);
+  // A verb is said once, with all it applies to.
+  assert.deepEqual(cues("jobs_dispatched"), ["Hands over diff_recent_deploy, scan_trace_anomalies"]);
   assert.deepEqual(cues("diff_deploy_worker"), ["Runs diff_recent_deploy"]);
   assert.deepEqual(cues("execute_rollback"), [
     "Agent incident-commander",

@@ -27,6 +27,9 @@ const { navigate, evaluate, setViewport } = require("./browser_harness.cjs");
 //   - earlier: an open build of an earlier revision of the change, which
 //     holds the queue: what the notice says, and building the adopted
 //     revision in its place after confirming;
+//   - verdict: the first line of the build card once the build passed,
+//     approved and not merged (the fixture as it is), and not approved yet,
+//     and while the build is under way;
 //   - refused: what the bar says when the page refuses its request;
 //   - scoped: that a change's notice request, restart question, bar request
 //     and refusal stay with that change when another is shown, also while
@@ -62,6 +65,7 @@ async function buildChecks(tab, page, fixtureText) {
     stopped: {},
     restart: {},
     earlier: {},
+    verdict: {},
     refused: {},
     scoped: {},
     errors: [],
@@ -227,6 +231,21 @@ async function buildChecks(tab, page, fixtureText) {
         replaces: { change_id: earlier.change.change_id, started_at: earlier.build.build.started_at },
       }),
   ];
+  await collect();
+
+  // Once the build passed, the build card says what verifying it showed
+  // and what is left to do; while it is under way, it says nothing of it.
+  const approved = fixture("8_verified_day2_diff");
+  await fresh(approved);
+  facts.verdict.approved = await text(".studio-build-summary");
+  facts.verdict.approved_by = approved.change.approval.approved_by;
+  facts.verdict.into = approved.workspace.changes.target_branch;
+  const unapproved = fixture("8_verified_day2_diff");
+  delete unapproved.change.approval;
+  await fresh(unapproved);
+  facts.verdict.verified = await text(".studio-build-summary");
+  await fresh(fixture("7_building_slices"));
+  facts.verdict.building = await text(".studio-build-summary");
   await collect();
 
   // The page refuses the bar's request: the bar says why and takes presses

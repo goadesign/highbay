@@ -299,9 +299,18 @@ function Flow({
   const happening = walk === undefined ? undefined : cuesAt(walk.run, walk.position)[0]?.step_key;
   const walkId = walk?.run.id;
   const walkPosition = walk?.position;
+  // The controls of the walk stay at the top of the view while the steps
+  // scroll under them (all of them above the canvas, their row of Back and
+  // Next above a list): the step brought into view stops below them.
+  const controls = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (happening !== undefined) {
-      items.current.get(happening)?.scrollIntoView({ block: "nearest", inline: "center" });
+    const step = happening === undefined ? undefined : items.current.get(happening);
+    if (step !== undefined) {
+      const pinned = step.closest('.studio-flow-canvas[data-drawn="true"]')
+        ? controls.current
+        : controls.current?.querySelector<HTMLElement>(".studio-walk-controls");
+      step.style.scrollMarginTop = (pinned?.offsetHeight ?? 0) + "px";
+      step.scrollIntoView({ block: "nearest", inline: "center" });
     }
   }, [happening, walkId, walkPosition]);
   const layout = useMemo(
@@ -455,7 +464,7 @@ function Flow({
           steps into view: both stay while the canvas is wider than its
           pane, so the keyboard keeps its place when one side has nothing
           left to show. They sit beside the canvas, never on its cards. */}
-      <div className="studio-flow-controls">
+      <div className="studio-flow-controls" ref={controls} data-walking={walk !== undefined} data-drawn={drawn}>
         <StepThrough flow={flow} runs={runs} walk={walk} onChange={onPlace} />
         {drawn && hidden.wide && (
           <div className="studio-flow-pager">
@@ -569,8 +578,8 @@ function Flow({
                         <span aria-hidden="true">⋯</span>
                       </button>
                     )}
-                    {/* A card holds three lines of what happens and one of what
-                        it does; the whole text shows on hover. */}
+                    {/* A card holds three lines of what happens and three of who
+                        does it and what it does; the whole text shows on hover. */}
                     <p className="studio-step-summary" title={drawn ? stepName(step) : undefined}>
                       {stepName(step)}
                     </p>

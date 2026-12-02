@@ -120,6 +120,14 @@ const DRAWN =
         );
         return pairs;
       })(),
+      // The steps on the canvas whose line of who does it and what it does
+      // through the contracts is cut short.
+      cues_cut: [...document.querySelectorAll('.studio-flow-canvas[data-drawn="true"] li.studio-step')]
+        .filter((step) => {
+          const cues = step.querySelector(".studio-step-cues");
+          return cues !== null && cues.scrollHeight > cues.clientHeight + 1;
+        })
+        .map((step) => step.dataset.stepKey),
       errors: window.studioProto.errors.slice(),
     };
   }.toString() +
@@ -270,8 +278,9 @@ const KEYBOARD =
 // WALK starts "Step through" on the flow on screen, goes one moment
 // forward, and stops. It reports the steps marked as happening at the first
 // two moments, what the walk says at the first, how many moments it has,
-// whether the step happening is brought into view, and whether stopping
-// clears the marks.
+// whether the step happening is brought into view, whether, at the last
+// moment, Next and Back are still in view with the step happening shown
+// clear of them, and whether stopping clears the marks.
 const WALK =
   "(" +
   function walk() {
@@ -300,6 +309,29 @@ const WALK =
           const box = step.getBoundingClientRect();
           // In view: its top left corner is inside the pane.
           facts.happening_in_view = box.left >= pane.left && box.left < pane.right && box.top >= pane.top && box.top < pane.bottom;
+          // On to the last moment, as someone reading a long flow would.
+          const forward = (left) => {
+            if (left <= 0) {
+              return settled().then(settled);
+            }
+            document.querySelector(".studio-walk-next").click();
+            return settled().then(() => forward(left - 1));
+          };
+          return forward(facts.moments - 2);
+        })
+        .then(() => {
+          const pane = document.querySelector(".studio-pane:not([hidden])").getBoundingClientRect();
+          const inside = (selector) => {
+            const box = document.querySelector(selector).getBoundingClientRect();
+            return box.width > 0 && box.top >= pane.top - 0.5 && box.bottom <= pane.bottom + 0.5;
+          };
+          facts.controls_in_view = inside(".studio-walk-next") && inside(".studio-walk-back");
+          // Clear: what the browser shows at the step's top left corner,
+          // just inside it, is the step.
+          const step = document.querySelector('li.studio-step[data-walk="now"]');
+          const box = step.getBoundingClientRect();
+          const shown = document.elementFromPoint(Math.max(box.left, pane.left) + 12, Math.max(box.top, pane.top) + 12);
+          facts.last_clear = box.top >= pane.top - 0.5 && box.top < pane.bottom && shown !== null && step.contains(shown);
           document.querySelector(".studio-walk-stop").click();
           return settled();
         })

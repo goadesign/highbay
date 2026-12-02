@@ -178,6 +178,9 @@ type (
 		// cut, as "step:mark".
 		Marks    int      `json:"marks"`
 		CutMarks []string `json:"cut_marks"`
+		// CuesCut names the steps on the canvas whose line of who does it
+		// and what it does through the contracts is cut short.
+		CuesCut []string `json:"cues_cut"`
 		// Errors lists what failed on the page.
 		Errors []string `json:"errors"`
 		// Keyboard is where the keyboard ended up when the frame was used
@@ -413,7 +416,12 @@ type (
 		Says            string   `json:"says"`
 		Moments         int      `json:"moments"`
 		HappeningInView bool     `json:"happening_in_view"`
-		Stopped         bool     `json:"stopped"`
+		// ControlsInView tells whether Next and Back are in view at the
+		// last moment, and LastClear whether the step happening then shows
+		// clear of them.
+		ControlsInView bool `json:"controls_in_view"`
+		LastClear      bool `json:"last_clear"`
+		Stopped        bool `json:"stopped"`
 	}
 
 	// studioFrameExpectedWalk is the first walk of a fixture's first flow:
@@ -563,6 +571,7 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 					assert.Equal(t, "false", c.FlowDrawn, "the flow is drawn as a canvas on a phone")
 				}
 				assert.Zero(t, c.OverlappingSteps, "steps drawn over each other")
+				assert.Empty(t, c.CuesCut, "steps whose calls and events are cut short on the canvas")
 				// The Tab key stops on one step; the arrows move from there.
 				if c.ExpectedSteps > 0 {
 					assert.Equal(t, 1, c.StepTabStops, "steps the Tab key stops on")
@@ -734,6 +743,8 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 					assert.NotEmpty(t, c.ExpectedWalk.Value, "the walk's first step shows nothing to check")
 					assert.Contains(t, c.Walk.Says, c.ExpectedWalk.Value, "what the first step shows")
 					assert.True(t, c.Walk.HappeningInView, "the step happening is out of view")
+					assert.True(t, c.Walk.ControlsInView, "Next and Back out of view at the walk's last moment")
+					assert.True(t, c.Walk.LastClear, "the step happening at the last moment is out of view or under the controls")
 					assert.True(t, c.Walk.Stopped, "stopping leaves steps marked")
 				} else {
 					assert.False(t, c.Walk.Offered, "Step through is offered without a walk")

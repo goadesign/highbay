@@ -441,8 +441,9 @@ whose Area no service hosts, sits in a band named **No service yet**. Each
 step says its kind, **Trigger**,
 **What happens** or **Reaction**, and may carry **Needs approval**,
 **Outcome**, **Decision needed** or **Decided**. A card shows up to three
-lines of what happens and one line of the contracts the step uses; pointing
-at it shows the whole text. When the flow is wider than its pane,
+lines of what happens and three of who runs it and the contracts it uses,
+such as "Agent incident-commander · Calls correlator.get_correlation,
+intake.read_error_spans"; pointing at it shows the whole text. When the flow is wider than its pane,
 **Later steps →** and **← Earlier steps**, beside **▶ Step through** above
 the canvas, scroll it sideways. Below 600 pixels of view width, the steps are a plain list.
 
@@ -451,7 +452,8 @@ the canvas, scroll it sideways. Below 600 pixels of view width, the steps are a 
 example **Moment 3 of 7**, marking the steps that happened, are happening and
 are to come. For each step happening, it shows the contract it uses and the
 Example's value, and the System (C4) view highlights the services and calls
-involved. A flow without an Example says
+involved. Its controls stay at the top of the view while the steps scroll
+under them (on a phone, the row of **Back** and **Next**). A flow without an Example says
 **This flow has no example to step through yet.**
 
 Each step's **⋯** asks the Architect for a change: **Add a step after**,
@@ -575,7 +577,11 @@ build was saved but its working copies or agents were not, the Studio says
 agents stopped, it offers **Start the agents**. While a build runs, the stage
 says how far it is, for example "1 of 3 services built and checked", and
 names any service whose Builder needs you or whose slice came back with
-findings.
+findings. Once the build passed it says "Verified: the services passed the
+accepted tests, run together"; once the result is approved and not merged
+yet (an approval recorded without merging, or a merge a Git check refused),
+it says who approved it, for example "Verified and approved by
+you@example.com · not merged into main yet", and **Merge…** merges it.
 
 With stored verification settings, the build uses the evaluator those
 settings name and starts no Tester, and a change that touches only flows or

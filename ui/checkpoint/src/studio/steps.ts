@@ -11,8 +11,9 @@ export function stepName(step: Pick<StudioFlowStepItem, "key" | "summary">): str
 
 // stepCues says who starts or runs the step, then what it does through the
 // contracts: the methods and tools it calls, the events it publishes, the
-// jobs it hands over and the jobs it runs. Each cue names what the design
-// names, by its key.
+// jobs it hands over and the jobs it runs, each verb once with all it
+// applies to ("Calls intake.read_error_spans, correlator.get_correlation").
+// Each cue names what the design names, by its key.
 export function stepCues(step: StudioFlowStepItem): string[] {
   const cues: string[] = [];
   if (step.actor_key !== undefined) {
@@ -21,17 +22,14 @@ export function stepCues(step: StudioFlowStepItem): string[] {
   if (step.by_agent !== undefined) {
     cues.push("Agent " + step.by_agent);
   }
-  for (const call of step.calls) {
-    cues.push("Calls " + call.service_key + "." + call.operation);
-  }
-  for (const event of step.publishes) {
-    cues.push("Publishes " + event.topic);
-  }
-  for (const job of step.dispatches) {
-    cues.push("Hands over " + job.job_type);
-  }
-  for (const job of step.processes) {
-    cues.push("Runs " + job.job_type);
-  }
+  const cue = (verb: string, names: readonly string[]) => {
+    if (names.length > 0) {
+      cues.push(verb + " " + names.join(", "));
+    }
+  };
+  cue("Calls", step.calls.map((call) => call.service_key + "." + call.operation));
+  cue("Publishes", step.publishes.map((event) => event.topic));
+  cue("Hands over", step.dispatches.map((job) => job.job_type));
+  cue("Runs", step.processes.map((job) => job.job_type));
   return cues;
 }

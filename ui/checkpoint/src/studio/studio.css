@@ -1092,6 +1092,46 @@
   column-gap: 1rem;
 }
 
+/* While the user steps through a flow, Step through stays at the top of
+   the view as the steps scroll under it, so that Back and Next stay at
+   hand on a long flow and on a phone. */
+.studio-flow-controls[data-walking="true"] {
+  position: sticky;
+  top: -1rem;
+  z-index: 4;
+  margin: 0 -1rem;
+  padding: 0 1rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--background);
+}
+
+/* Where the steps are a list, as on a phone, the view is short: only the
+   row of Back and Next stays, without the slider, and what each moment
+   says scrolls with the steps. */
+.studio-flow-controls[data-walking="true"][data-drawn="false"],
+.studio-flow-controls[data-walking="true"][data-drawn="false"] > .studio-walk {
+  display: contents;
+}
+
+.studio-flow-controls[data-walking="true"][data-drawn="false"] .studio-walk-controls {
+  position: sticky;
+  top: -1rem;
+  z-index: 4;
+  margin: 0.75rem -1rem 0;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--background);
+}
+
+.studio-flow-controls[data-walking="true"][data-drawn="false"] .studio-walk-slider {
+  display: none;
+}
+
+.studio-flow-controls[data-walking="true"][data-drawn="false"] .studio-walk-example,
+.studio-flow-controls[data-walking="true"][data-drawn="false"] .studio-walk-says {
+  margin-top: 0.4rem;
+}
+
 .studio-flow-controls > .studio-walk,
 .studio-flow-controls > .studio-walk-none {
   flex: 0 1 auto;
@@ -1170,8 +1210,8 @@
 /* On the canvas a card is a box of a fixed size, so its text is sized in
    pixels like the box: it holds the same lines whatever the reader's
    default text size. From top to bottom it holds its kind (and branch),
-   three lines of what happens, one line of who does it and what it does
-   through the contracts, and its marks. The lane names the area. */
+   three lines of what happens, three lines of who does it and what it
+   does through the contracts, and its marks. The lane names the area. */
 .studio-flow-canvas[data-drawn="true"] .studio-step {
   position: absolute;
   box-sizing: border-box;
@@ -1217,7 +1257,7 @@
 }
 
 .studio-flow-canvas[data-drawn="true"] .studio-step-cues {
-  -webkit-line-clamp: 1;
+  -webkit-line-clamp: 3;
 }
 
 .studio-flow-canvas[data-drawn="true"] .studio-step-summary {

@@ -388,7 +388,7 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	// The Try Live drawer asks the Builder to start a target when none
 	// runs; with one running it lists its services and hands the page a
 	// stop, a prompt draft for one service and another model.
-	assert.Contains(t, stage.Live.Banner, "3 of 3 services built and checked")
+	assert.Contains(t, stage.Live.Banner, "Verified and approved by")
 	assert.Equal(t, 2, stage.Live.Services, "services of the running live target")
 	assert.Equal(t, []string{
 		"builder::Please start the live target for this build so I can try it.",

@@ -98,12 +98,12 @@ export interface FlowLayout {
 }
 
 // The sizes of the canvas, in pixels. A card holds its kind, three lines
-// of what happens, a line of what it does through the contracts and a row
-// of marks; the gaps around it leave room for the pins that hang on its top
+// of what happens, three lines of who does it and what it does through the
+// contracts, and a row of marks; the gaps around it leave room for the pins that hang on its top
 // and bottom edges. GUTTER is the strip at the left that names bands and
 // lanes.
 export const CARD_WIDTH = 232;
-export const CARD_HEIGHT = 128;
+export const CARD_HEIGHT = 158;
 export const COLUMN_GAP = 48;
 export const ROW_GAP = 24;
 export const LANE_PADDING = 14;

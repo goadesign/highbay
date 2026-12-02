@@ -11,7 +11,7 @@ import { type BuildHandlers, BuildSetupNotice, BuildStartNotice, RestartBuild } 
 import { type ServiceBuild, serviceBuilds, sliceBadge, testerFindings, testerWords } from "./build-overlays";
 import { runsOf } from "./evidence-model";
 import { PendingConfirm, pendingWords } from "./pending-confirm";
-import { type Status, type StudioSubject, agreed, agreedBuild } from "./studio-model";
+import { type Status, type StudioSubject, agreed, agreedBuild, coveringApproval } from "./studio-model";
 import { plural } from "./words";
 
 // StageNotices shows, above the views, what the user must know before
@@ -300,7 +300,8 @@ function building(subject: StudioSubject): boolean {
 // far the build is: how many services are built and checked when the build
 // is divided by service, whether it passed otherwise, where the Tester's
 // tests stand, and which services need attention (a slice returned with
-// findings, or a Builder that needs the user). It offers to try the build
+// findings, or a Builder that needs the user). Once the build passed, its
+// first line is what verifying it showed instead (verdictWords). It offers to try the build
 // live, to see the evidence of its verification runs once there is any, to
 // start again a build that cannot go on by itself, and to restart the
 // build. It shows nothing when no build is under way or passed.
@@ -321,13 +322,12 @@ function BuildBanner({
     return null;
   }
   const checked = slices.filter((slice) => slice.state === "checked").length;
-  const progress =
-    slices.length > 0
-      ? checked + " of " + plural(slices.length, "service", "services") + " built and checked"
-      : build.taking.state === "passed"
-        ? "The build passed its checks"
-        : "The Builder is building the change";
   const tester = testerWords(build.test_writer.tests);
+  const summary =
+    verdictWords(subject) ??
+    (slices.length > 0
+      ? checked + " of " + plural(slices.length, "service", "services") + " built and checked"
+      : "The Builder is building the change") + (tester === undefined ? "" : " · " + tester);
   const findings = testerFindings(subject);
   const attention = slices.filter((slice) => slice.state === "needs_changes" || slice.builder === "needs_you");
   const title = (slice: ServiceBuild) =>
@@ -335,10 +335,7 @@ function BuildBanner({
   return (
     <div className="studio-build-banner" role="status">
       <div className="studio-build-head">
-        <p className="studio-build-summary">
-          {progress}
-          {tester === undefined ? "" : " · " + tester}
-        </p>
+        <p className="studio-build-summary">{summary}</p>
         <span className="studio-change-actions">
           {onShowEvidence !== undefined && runsOf(subject).length > 0 && (
             <Button className="studio-show-evidence" onClick={(event) => onShowEvidence(event.currentTarget)}>
@@ -387,6 +384,24 @@ function BuildBanner({
       <RestartBuild subject={subject} onStartBuild={handlers.onStartBuild} />
     </div>
   );
+}
+
+// verdictWords says, once the agreed build passed, what verifying it
+// showed: that the services passed the accepted tests and, once someone
+// approved the result (from the Studio, when a local Git check then refused
+// the merge, or with an approval recorded without merging, such as
+// approve_merge's), who, and that it is not merged yet. The bar's button
+// does what is left. It is undefined before the build passed.
+function verdictWords(subject: StudioSubject): string | undefined {
+  if (agreedBuild(subject)?.taking.state !== "passed") {
+    return undefined;
+  }
+  const approval = coveringApproval(subject);
+  if (approval === undefined) {
+    return "Verified: the services passed the accepted tests, run together";
+  }
+  const into = subject.workspace?.changes.target_branch ?? "your branch";
+  return "Verified and approved by " + approval.approved_by + " · not merged into " + into + " yet";
 }
 
 // DiagnosticList lists what an evaluation reported behind a one-line summary.
