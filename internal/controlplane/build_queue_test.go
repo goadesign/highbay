@@ -37,6 +37,10 @@ type (
 	buildQueueSeedState struct {
 		// once ensures the seed repository and evaluation are constructed at most once.
 		once sync.Once
+		// owner names the first test that initialized the seed.
+		owner string
+		// ready reports whether once.Do completed without aborting early.
+		ready bool
 		// entries holds the snapshotted initial starter repository files and .git tree.
 		entries []cachedFixtureTreeEntry
 		// goMod holds the tidied root go.mod text for the seed module.
@@ -468,6 +472,7 @@ func initBuildQueueSeed(t *testing.T) {
 	t.Helper()
 	cacheDir := testmodule.CompilerCache(t)
 	buildQueueSeed.once.Do(func() {
+		buildQueueSeed.owner = t.Name()
 		tmpDir, err := os.MkdirTemp("", "highbay-build-queue-seed-*")
 		if err != nil {
 			buildQueueSeed.err = err
@@ -555,8 +560,13 @@ func initBuildQueueSeed(t *testing.T) {
 			}
 		}
 		buildQueueSeed.generated, buildQueueSeed.err = ev.Generate(context.Background(), genInput)
+		if buildQueueSeed.err != nil {
+			return
+		}
+		buildQueueSeed.ready = true
 	})
 	require.NoError(t, buildQueueSeed.err)
+	require.Truef(t, buildQueueSeed.ready, "build queue seed setup failed in %s", buildQueueSeed.owner)
 }
 
 // cloneQueueSeedGenerated returns a deep copy of the seed's generated g0 files.

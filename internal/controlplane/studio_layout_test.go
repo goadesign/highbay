@@ -32,6 +32,10 @@ type (
 	cachedIncidentsRepo struct {
 		// once guards one-time construction of entries and headSnap.
 		once sync.Once
+		// owner names the first test that initialized the seed.
+		owner string
+		// ready reports whether once.Do completed without aborting early.
+		ready bool
 		// entries holds the committed repository files copied into per-test temp dirs.
 		entries []cachedFixtureTreeEntry
 		// headSnap holds the evaluated GetStudioSnapshot for Day-1 incidents_v2.
@@ -837,6 +841,7 @@ func TestStudioFixturesConformToGeneratedHTTPDecoders(t *testing.T) {
 func copyIncidentsRepo(t *testing.T) string {
 	t.Helper()
 	sharedIncidentsRepo.once.Do(func() {
+		sharedIncidentsRepo.owner = t.Name()
 		srcDir := filepath.Join("..", "designeval", "testdata", "incidents_v2")
 		tmpRepo, err := os.MkdirTemp("", "highbay-incidents-seed-*")
 		if err != nil {
@@ -986,8 +991,10 @@ func copyIncidentsRepo(t *testing.T) string {
 		sharedIncidentsRepo.day2Eval = day2Eval
 		sharedIncidentsRepo.day2TraceTicks = day2Eval.TraceTicks
 		sharedIncidentsRepo.day2Services = designeval.AffectedServices(headEval, day2Eval, headAuthored, day2Authored)
+		sharedIncidentsRepo.ready = true
 	})
 	require.NoError(t, sharedIncidentsRepo.err)
+	require.Truef(t, sharedIncidentsRepo.ready, "shared incidents repo setup failed in %s", sharedIncidentsRepo.owner)
 	dst := filepath.Join(t.TempDir(), "incidents")
 	require.NoError(t, materializeFixtureTree(dst, sharedIncidentsRepo.entries))
 	return dst
