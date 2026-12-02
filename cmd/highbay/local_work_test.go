@@ -284,13 +284,18 @@ func TestNewLocalEvaluatorDefaultRuntimeCreatesPrivateOperatorBuildCache(t *test
 		assert.NoDirExists(t, filepath.Join(inRepoTmp, fmt.Sprintf("highbay-operator-%d", os.Getuid()), "build-cache"))
 
 		// And if configRoot itself lies inside the enclosing Git repository,
-		// localBuildCacheDir fails closed without falling back to TMPDIR or sibling dirs.
+		// localBuildCacheDir refuses it and newLocalEvaluator declines persistent
+		// reuse in favor of ephemeral scratch without writing any build-cache.
 		inRepoCfg := filepath.Join(gitRoot, ".config")
 		rtInRepo := testProjectRuntimeAt(inRepoCfg)
 		rtInRepo.evalBuildCacheDir = ""
-		_, err = rtInRepo.newLocalEvaluator(nestedMod)
-		require.ErrorContains(t, err, "must be outside the workspace")
+		_, cacheErr := rtInRepo.localBuildCacheDir(nestedMod)
+		require.ErrorContains(t, cacheErr, "must be outside the workspace")
+		evInRepo, err := rtInRepo.newLocalEvaluator(nestedMod)
+		require.NoError(t, err)
+		require.NoError(t, evInRepo.Close())
 		assert.NoDirExists(t, filepath.Join(inRepoCfg, "highbay", "operator", "build-cache"))
+		assert.NoDirExists(t, filepath.Join(inRepoTmp, fmt.Sprintf("highbay-operator-%d", os.Getuid()), "build-cache"))
 	})
 
 	t.Run("symlinked_designeval_work_never_redirects_build_cache", func(t *testing.T) {
@@ -316,6 +321,50 @@ func TestNewLocalEvaluatorDefaultRuntimeCreatesPrivateOperatorBuildCache(t *test
 		assert.NoDirExists(t, filepath.Join(externalParent, "build-cache"))
 		assert.NoFileExists(t, filepath.Join(externalParent, operatorPrivateMarker))
 		assert.NoFileExists(t, filepath.Join(externalScratch, operatorPrivateMarker))
+	})
+
+	t.Run("blocked_build_cache_file_declines_persistent_cache_without_failing_evaluator", func(t *testing.T) {
+		operator := isolateLocalWork(t)
+		workspace, destination, tmp := t.TempDir(), t.TempDir(), t.TempDir()
+		t.Chdir(workspace)
+		t.Setenv("TMPDIR", tmp)
+
+		opRoot := filepath.Join(operator, "highbay", "operator")
+		require.NoError(t, markOperatorPrivateDir(opRoot))
+		blockedCache := filepath.Join(opRoot, "build-cache")
+		require.NoError(t, os.WriteFile(blockedCache, []byte("keep-file"), 0o600))
+
+		rt := testProjectRuntimeAt(operator)
+		rt.evalBuildCacheDir = ""
+		_, cacheErr := rt.localBuildCacheDir(destination)
+		require.Error(t, cacheErr)
+		ev, err := rt.newLocalEvaluator(destination)
+		require.NoError(t, err)
+		require.NoError(t, ev.Close())
+
+		data, err := os.ReadFile(blockedCache)
+		require.NoError(t, err)
+		assert.Equal(t, "keep-file", string(data))
+		assert.NoDirExists(t, filepath.Join(tmp, fmt.Sprintf("highbay-operator-%d", os.Getuid()), "build-cache"))
+	})
+
+	t.Run("missing_git_on_path_declines_persistent_cache_without_failing_evaluator", func(t *testing.T) {
+		operator := isolateLocalWork(t)
+		workspace, destination, tmp := t.TempDir(), t.TempDir(), t.TempDir()
+		t.Chdir(workspace)
+		t.Setenv("TMPDIR", tmp)
+		t.Setenv("PATH", t.TempDir())
+
+		rt := testProjectRuntimeAt(operator)
+		rt.evalBuildCacheDir = ""
+		_, cacheErr := rt.localBuildCacheDir(destination)
+		require.Error(t, cacheErr)
+		ev, err := rt.newLocalEvaluator(destination)
+		require.NoError(t, err)
+		require.NoError(t, ev.Close())
+
+		assert.NoDirExists(t, filepath.Join(operator, "highbay", "operator", "build-cache"))
+		assert.NoDirExists(t, filepath.Join(tmp, fmt.Sprintf("highbay-operator-%d", os.Getuid()), "build-cache"))
 	})
 
 	t.Run("unconfigured_config_root_uses_ephemeral_scratch_without_persistent_cache", func(t *testing.T) {

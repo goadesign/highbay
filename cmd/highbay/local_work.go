@@ -21,9 +21,11 @@ import (
 )
 
 // newLocalEvaluator constructs a design evaluator whose scratch directory lives
-// under localEvalWorkDir(roots...) and shares either evalBuildCacheDir (when
-// bound by a test runtime) or the operator-private build-cache directory beside
-// designeval-work across CLI invocations.
+// under localEvalWorkDir(roots...). When evalBuildCacheDir is bound by a test
+// runtime it uses that cache; otherwise it shares the 0o700 operator-private
+// build-cache under runtime.operatorRoot when placement and Git boundary checks
+// succeed, declining persistent reuse in favor of ephemeral per-invocation
+// scratch inside evalWorkDir when they do not.
 func (runtime projectRuntime) newLocalEvaluator(roots ...string) (*designeval.Evaluator, error) {
 	evalWorkDir, err := runtime.localEvalWorkDir(roots...)
 	if err != nil {
@@ -32,14 +34,12 @@ func (runtime projectRuntime) newLocalEvaluator(roots ...string) (*designeval.Ev
 	if runtime.evalBuildCacheDir != "" {
 		return designeval.NewEvaluatorWithCache(evalWorkDir, runtime.evalBuildCacheDir)
 	}
-	buildCacheDir, err := runtime.localBuildCacheDir(roots...)
-	if err != nil {
-		return nil, err
+	if buildCacheDir, err := runtime.localBuildCacheDir(roots...); err == nil && buildCacheDir != "" {
+		if ev, cacheErr := designeval.NewEvaluatorWithCache(evalWorkDir, buildCacheDir); cacheErr == nil {
+			return ev, nil
+		}
 	}
-	if buildCacheDir == "" {
-		return designeval.NewEvaluatorInDir(evalWorkDir), nil
-	}
-	return designeval.NewEvaluatorWithCache(evalWorkDir, buildCacheDir)
+	return designeval.NewEvaluatorInDir(evalWorkDir), nil
 }
 
 // protobufResolver binds the CLI's consent to one generation. A server
