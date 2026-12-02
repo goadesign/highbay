@@ -2,8 +2,9 @@
    views and a rail for the team. It uses the page's design tokens
    (styles.css) and adds no color of its own.
 
-   Amber (the warning tokens) is kept for what awaits the user of the Studio:
-   a decision to make. Nothing else is drawn in it. */
+   Amber (the warning tokens) is kept for what awaits the user of the Studio
+   (a decision or review note to settle, a confirmation to give) and for
+   what a change changed; green and red mark what it added and removed. */
 
 .studio {
   --studio-bar-height: 48px;
@@ -234,6 +235,16 @@
   overflow: hidden;
 }
 
+/* What the drawers lie over: the change's line, the notices and the views,
+   in the stage's column. */
+.studio-stage-content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
 .studio-stage[hidden],
 .studio-rail[hidden] {
   display: none;
@@ -356,6 +367,24 @@
   overflow-wrap: anywhere;
 }
 
+/* The confirmation asked under the bar before agreeing or landing while a
+   change the user asked the Architect for is not in the design yet. */
+.studio-pending-confirm {
+  box-sizing: border-box;
+  max-width: calc(var(--studio-measure) + 2rem);
+  margin: 0.6rem 1rem 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--warning);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--warning-soft);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.studio-pending-confirm p {
+  margin: 0 0 0.5rem;
+}
+
 .studio-overview-label {
   color: var(--muted-foreground);
 }
@@ -383,6 +412,95 @@
 
 .studio-overview-note {
   margin: 0 0 0.2rem;
+}
+
+/* What the change changes: one line per item, led by its mark. */
+.studio-flows-untouched p,
+.studio-flows-changes {
+  margin: 0;
+}
+
+.studio-overview-facts .studio-overview-changes,
+.studio-flows-changes {
+  display: grid;
+  gap: 0.25rem;
+  padding-left: 0;
+  list-style: none;
+}
+
+/* Flows says when a change leaves the flows as they were. */
+.studio-flows-untouched {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--surface);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+/* The counts read as what opens the list of changes. */
+.studio-overview-counts {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.studio-overview-within {
+  color: var(--muted-foreground);
+}
+
+/* Under a line, what the item said before and says after the change, in
+   smaller type set off by a rule; the words that differ are tinted and,
+   for those who cannot tell the tints apart, struck out or underlined. */
+.studio-overview-changes li,
+.studio-flows-changes li {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.studio-change-diff {
+  display: grid;
+  gap: 0.1rem;
+  margin: 0;
+  padding-left: 0.6rem;
+  border-left: 2px solid var(--border);
+  color: var(--foreground);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.studio-change-diff > div {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.studio-change-diff dt {
+  color: var(--muted-foreground);
+}
+
+.studio-change-diff dd {
+  margin: 0;
+}
+
+.studio-change-diff del,
+.studio-change-diff ins {
+  border-radius: 2px;
+  color: inherit;
+}
+
+.studio-change-diff del {
+  background: var(--destructive-soft);
+  text-decoration-color: var(--destructive);
+}
+
+.studio-change-diff ins {
+  background: var(--success-soft);
+  text-decoration-color: var(--success);
+  text-underline-offset: 2px;
 }
 
 @media (max-width: 640px) {
@@ -627,6 +745,7 @@
 .studio-decision-answer,
 .studio-decision-detail,
 .studio-decision-view,
+.studio-decision-step,
 .studio-decision-status,
 .studio-decision-form {
   flex-basis: 100%;
@@ -805,12 +924,22 @@
   gap: 0.5rem;
 }
 
+/* The example's name may be long: its picker shrinks to the row, never
+   past the view's edge. */
 .studio-walk-run {
   display: flex;
   align-items: center;
   gap: 0.4rem;
+  min-width: 0;
+  max-width: 100%;
   font-size: 0.875rem;
   font-weight: 600;
+}
+
+.studio-walk-run .highbay-input {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
 }
 
 .studio-walk-position {
@@ -975,6 +1104,113 @@
   overflow-x: auto;
 }
 
+/* Step through and the canvas controls share a row above the canvas; the
+   controls keep to its right, and wrap below a walk that needs the room. */
+.studio-flow-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  column-gap: 1rem;
+}
+
+/* While the user steps through a flow, Step through stays at the top of
+   the view as the steps scroll under it, so that Back and Next stay at
+   hand on a long flow and on a phone. */
+.studio-flow-controls[data-walking="true"] {
+  position: sticky;
+  top: -1rem;
+  z-index: 4;
+  margin: 0 -1rem;
+  padding: 0 1rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--background);
+}
+
+/* Where the steps are a list, as on a phone, the view is short: only the
+   row of Back and Next stays, without the slider, and what each moment
+   says scrolls with the steps. */
+.studio-flow-controls[data-walking="true"][data-drawn="false"],
+.studio-flow-controls[data-walking="true"][data-drawn="false"] > .studio-walk {
+  display: contents;
+}
+
+.studio-flow-controls[data-walking="true"][data-drawn="false"] .studio-walk-controls {
+  position: sticky;
+  top: -1rem;
+  z-index: 4;
+  margin: 0.75rem -1rem 0;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--background);
+}
+
+.studio-flow-controls[data-walking="true"][data-drawn="false"] .studio-walk-slider {
+  display: none;
+}
+
+.studio-flow-controls[data-walking="true"][data-drawn="false"] .studio-walk-example,
+.studio-flow-controls[data-walking="true"][data-drawn="false"] .studio-walk-says {
+  margin-top: 0.4rem;
+}
+
+.studio-flow-controls > .studio-walk,
+.studio-flow-controls > .studio-walk-none {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.studio-flow-pager {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+  margin: 0.75rem 0 0 auto;
+}
+
+/* The frame holds the canvas; an edge that hides steps fades out. */
+.studio-flow-frame {
+  position: relative;
+}
+
+.studio-flow-frame[data-later="true"]::after {
+  content: "";
+  position: absolute;
+  top: 0.75rem;
+  right: 0;
+  bottom: 0;
+  width: 40px;
+  background: linear-gradient(to right, transparent, var(--background));
+  pointer-events: none;
+}
+
+.studio-flow-more {
+  padding: 4px 10px;
+  border: 1px solid var(--control-border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.studio-flow-more:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A side with nothing hidden keeps its control for the keyboard, out of
+   sight unless the keyboard is on it. */
+.studio-flow-more[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.studio-flow-more[aria-disabled="true"]:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .studio-flow-canvas[data-drawn="false"] {
   max-width: var(--studio-measure);
 }
@@ -994,9 +1230,9 @@
 
 /* On the canvas a card is a box of a fixed size, so its text is sized in
    pixels like the box: it holds the same lines whatever the reader's
-   default text size. From top to bottom it holds its kind (and branch), two
-   lines of what happens, two lines of who does it and what it does through
-   the contracts, and its marks. The lane names the area. */
+   default text size. From top to bottom it holds its kind (and branch),
+   three lines of what happens, three lines of who does it and what it
+   does through the contracts, and its marks. The lane names the area. */
 .studio-flow-canvas[data-drawn="true"] .studio-step {
   position: absolute;
   box-sizing: border-box;
@@ -1038,7 +1274,7 @@
   margin: 0;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
 }
 
 .studio-flow-canvas[data-drawn="true"] .studio-step-summary {
@@ -1072,6 +1308,7 @@
    leaves around it: a decision on its top edge, a change the Architect has
    yet to make on its bottom edge. */
 .studio-flow-canvas[data-drawn="true"] .studio-step-pin,
+.studio-flow-canvas[data-drawn="true"] .studio-step-note,
 .studio-flow-canvas[data-drawn="true"] .studio-step-pending {
   position: absolute;
   box-shadow: 0 0 0 2px var(--surface);
@@ -1080,6 +1317,12 @@
 .studio-flow-canvas[data-drawn="true"] .studio-step-pin {
   top: -11px;
   right: 10px;
+}
+
+/* A review note's mark hangs on the top edge, opposite the decision. */
+.studio-flow-canvas[data-drawn="true"] .studio-step-note {
+  top: -11px;
+  left: 10px;
 }
 
 .studio-flow-canvas[data-drawn="true"] .studio-step-pending {
@@ -1239,6 +1482,22 @@
 .studio-system-problem {
   margin: 0;
   color: var(--destructive);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+/* The diagram's zoom buttons are touch targets like the page's other
+   buttons on coarse or narrow screens. */
+@media (pointer: coarse), (max-width: 767px) {
+  .studio-system-viewer .mdl-zoom button {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}
+
+/* A line naming what the change removed from a part of the design. */
+.studio-removed {
+  margin: 0.25rem 0 0.5rem;
   font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
@@ -1420,6 +1679,9 @@
 
 .studio-doc-view {
   display: grid;
+  /* One column no wider than the pane: a wide block inside a document
+     scrolls by itself rather than widening the page. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   min-width: 0;
 }
@@ -1447,9 +1709,16 @@
 }
 
 .studio-doc-page {
+  min-width: 0;
   max-width: var(--studio-measure);
   line-height: 1.55;
   overflow-wrap: anywhere;
+}
+
+.studio-doc-page pre,
+.studio-doc-page table {
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 /* Headings of a document, larger than the headings of a chat message. */
@@ -1624,7 +1893,9 @@ button.studio-doc-ref:focus-visible {
    disabled. */
 .studio-revision-adopt[aria-disabled="true"],
 .studio-new-change-send[aria-disabled="true"],
-.studio-contract-ask-send[aria-disabled="true"] {
+.studio-contract-ask-send[aria-disabled="true"],
+.studio-overview-ask[aria-disabled="true"],
+.studio-review-note-ask[aria-disabled="true"] {
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -1978,6 +2249,32 @@ button.studio-doc-ref:focus-visible {
 
 .studio[data-surfaces="single"] .studio-rail {
   border-left: 0;
+}
+
+/* With one surface at a time, as on a phone, the stage scrolls as one: the
+   change's line and the notices above the view scroll away with it rather
+   than stay over it and leave it a strip of the screen. What stays at the
+   top while the steps scroll stays at the top of the stage, and the diagram
+   keeps most of the screen's height. */
+.studio[data-surfaces="single"] .studio-stage-content {
+  overflow-y: auto;
+}
+
+.studio[data-surfaces="single"] .studio-panes {
+  flex: 0 0 auto;
+}
+
+.studio[data-surfaces="single"] .studio-pane {
+  overflow: visible;
+}
+
+.studio[data-surfaces="single"] .studio-flow-controls[data-walking="true"],
+.studio[data-surfaces="single"] .studio-flow-controls[data-walking="true"][data-drawn="false"] .studio-walk-controls {
+  top: 0;
+}
+
+.studio[data-surfaces="single"] .studio-system-stage {
+  min-height: max(20rem, 60vh);
 }
 
 /* Until the Studio's first read, a narrow screen stacks what the page says

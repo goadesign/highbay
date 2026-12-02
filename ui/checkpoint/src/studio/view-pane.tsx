@@ -3,11 +3,11 @@
 // decision the system's diagram may still show.
 
 import React from "react";
-import type { StudioDecisionItem, StudioDecisionOptionItem } from "../types";
+import type { SkepticFindingItem, StudioDecisionItem, StudioDecisionOptionItem } from "../types";
 import type { Badge as Mark } from "../vendor/model-viewer/model-viewer.js";
 import type { StudioPlace } from "./doc-refs";
 import { DesignDocView } from "./design-doc-view";
-import { FlowsView } from "./flows-view";
+import { type AskedStep, type AskedSteps, FlowsView } from "./flows-view";
 import type { StudioGesture } from "./gestures";
 import type { FlowWalk } from "./step-through";
 import { type StudioView, VIEW_TITLES } from "./studio-bar";
@@ -38,6 +38,7 @@ export function ViewPane({
   highlighted,
   marks,
   selectedKey,
+  jumps,
   onSelect,
   docPath,
   onChooseDoc,
@@ -48,6 +49,10 @@ export function ViewPane({
   onStopPreview,
   onAnswerDecision,
   onGesture,
+  onAskArchitect,
+  onDismissFinding,
+  asked,
+  onAsked,
   onSaveLayout,
   onExportSvg,
   onWriteBaselineLayout,
@@ -63,6 +68,8 @@ export function ViewPane({
   highlighted: ReadonlySet<string>;
   marks: ReadonlyMap<string, Mark>;
   selectedKey: string | null;
+  // jumps counts the selections asked from outside the diagram.
+  jumps: number;
   onSelect: (key: string | null) => void;
   docPath: string | undefined;
   onChooseDoc: (path: string) => void;
@@ -73,6 +80,11 @@ export function ViewPane({
   onStopPreview: () => void;
   onAnswerDecision?: (decision: StudioDecisionItem, answer: string) => Promise<void> | void;
   onGesture?: (gesture: StudioGesture) => Promise<void> | void;
+  // onAskArchitect hands the Architect words about the change on screen.
+  onAskArchitect?: (text: string) => Promise<void> | void;
+  onDismissFinding?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
+  asked: AskedSteps;
+  onAsked: (key: string, entry: AskedStep | null) => void;
   onSaveLayout?: (viewKey: string, viewLayoutJson: string) => void;
   onExportSvg?: (viewKey: string, svg: string) => void;
   onWriteBaselineLayout?: () => Promise<void> | void;
@@ -103,16 +115,23 @@ export function ViewPane({
           onPreviewOption={onPreviewOption}
           onReleasePreview={onReleasePreview}
           onGesture={onGesture}
+          onDismissFinding={onDismissFinding}
+          asked={asked}
+          onAsked={onAsked}
+          onGo={onGo}
+          onAskArchitect={onAskArchitect}
         />
       )}
       {view === "system" && (
         <SystemView
           studio={subject.studio}
           selectedKey={selectedKey}
+          jumps={jumps}
           onSelect={onSelect}
           onGo={onGo}
           highlighted={highlighted}
           marks={marks}
+          beside={labelled}
           preview={preview}
           onStopPreview={onStopPreview}
           onGesture={onGesture}

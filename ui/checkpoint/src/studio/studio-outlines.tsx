@@ -5,6 +5,8 @@
 import React from "react";
 import type { StudioServiceContractItem, StudioSnapshotResult } from "../types";
 import { Badge } from "../components/shadcn";
+import { MARK_TONES, MARK_WORDS, diagramMarkOf, markOf, removedFromSystem } from "./change-marks";
+import { RemovedLine } from "./removed-line";
 
 // TRANSPORT_LABELS names the ways a service is reached.
 const TRANSPORT_LABELS: Readonly<Record<string, string>> = {
@@ -26,26 +28,41 @@ export interface SystemOutlineProps extends OutlineProps {
   // the service on the diagram and the button, to give the keyboard back to
   // when what it opened closes.
   onOpen?: (key: string, opener: HTMLElement) => void;
+  // removed tells whether the outline lists what the change removed from
+  // the system; a view that lists it itself turns it off.
+  removed?: boolean;
 }
 
 // SystemOutline lists the services of the design with how each is reached,
 // the state it owns, and what it exposes and exchanges with the others.
-export function SystemOutline({ studio, onOpen }: SystemOutlineProps) {
+export function SystemOutline({ studio, onOpen, removed = true }: SystemOutlineProps) {
+  const lost = removed ? <RemovedLine items={removedFromSystem(studio)} /> : null;
   if (studio.service_contracts.length === 0) {
     return (
-      <p className="studio-empty">
-        {studio.flows.length === 0
-          ? "No service is designed yet. Services appear here once the first flow is drafted."
-          : "The Architect is drafting the services from the flows. They appear here when the draft evaluates."}
-      </p>
+      <>
+        <p className="studio-empty">
+          {studio.flows.length === 0
+            ? "No service is designed yet. Services appear here once the first flow is drafted."
+            : "The Architect is drafting the services from the flows. They appear here when the draft evaluates."}
+        </p>
+        {lost}
+      </>
     );
   }
   return (
-    <ul className="studio-services">
-      {studio.service_contracts.map((contract) => (
-        <ServiceOutline key={contract.service_key} contract={contract} onOpen={onOpen} />
-      ))}
-    </ul>
+    <>
+      <ul className="studio-services">
+        {studio.service_contracts.map((contract) => (
+          <ServiceOutline
+            key={contract.service_key}
+            contract={contract}
+            mark={markOf(studio, "service", contract.service_key) ?? diagramMarkOf(studio, contract.container_key ?? contract.service_key)}
+            onOpen={onOpen}
+          />
+        ))}
+      </ul>
+      {lost}
+    </>
   );
 }
 
@@ -54,9 +71,12 @@ export function SystemOutline({ studio, onOpen }: SystemOutlineProps) {
 // that opens the service's contract.
 function ServiceOutline({
   contract,
+  mark,
   onOpen,
 }: {
   contract: StudioServiceContractItem;
+  // mark is what the change on screen does to the service, if anything.
+  mark: ReturnType<typeof markOf>;
   onOpen?: (key: string, opener: HTMLElement) => void;
 }) {
   const facts: string[] = [];
@@ -90,6 +110,11 @@ function ServiceOutline({
           </Badge>
         ))}
         {contract.doc_file === undefined && <Badge variant="outline">Specification pending</Badge>}
+        {mark !== undefined && (
+          <Badge variant={MARK_TONES[mark]} data-mark="change" title="What this change does to the service.">
+            {MARK_WORDS[mark]}
+          </Badge>
+        )}
       </div>
       {contract.description !== undefined && <p className="studio-service-description">{contract.description}</p>}
       {contract.owned_state.length > 0 && (

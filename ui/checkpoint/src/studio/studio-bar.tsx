@@ -79,7 +79,7 @@ export function StatusText({ id, current, onShowDecisions }: { id: string; curre
         data-status="decisions"
         onClick={onShowDecisions}
       >
-        {plural(current.left, "Decision", "Decisions")} left <span aria-hidden="true">→</span>
+        {decisionsLabel(current)} <span aria-hidden="true">→</span>
       </button>
     );
   }
@@ -91,6 +91,18 @@ export function StatusText({ id, current, onShowDecisions }: { id: string; curre
   );
 }
 
+// decisionsLabel words what awaits the user's decision: decisions, review
+// notes, or both.
+function decisionsLabel(current: Extract<Status, { kind: "decisions" }>): string {
+  if (current.notes === 0) {
+    return plural(current.left, "Decision", "Decisions") + " left";
+  }
+  if (current.notes === current.left) {
+    return plural(current.notes, "review note", "review notes") + " to settle";
+  }
+  return current.left + " left to decide";
+}
+
 // statusLabel words a status that is not a count of decisions.
 function statusLabel(current: Exclude<Status, { kind: "none" } | { kind: "decisions" }>): string {
   switch (current.kind) {
@@ -99,7 +111,7 @@ function statusLabel(current: Exclude<Status, { kind: "none" } | { kind: "decisi
         ? "Architect is fixing " + plural(current.errors, "error", "errors") + "…"
         : "Draft has " + plural(current.errors, "error", "errors");
     case "card_questions":
-      return plural(current.count, "card question", "card questions") + " to settle";
+      return plural(current.count, "question", "questions") + " to turn into Decisions";
     case "not_evaluated":
       return "Not evaluated yet";
     case "updating":
@@ -107,7 +119,7 @@ function statusLabel(current: Exclude<Status, { kind: "none" } | { kind: "decisi
     case "drafting_services":
       return "Drafting services…";
     case "writing_specs":
-      return "Writing service specifications (" + current.done + "/" + current.total + ")…";
+      return "Writing specs (" + current.done + "/" + current.total + ")…";
     case "issues":
       return current.architectWorking
         ? "Architect is fixing " + plural(current.count, "issue", "issues") + "…"
@@ -125,7 +137,7 @@ function statusLabel(current: Exclude<Status, { kind: "none" } | { kind: "decisi
     case "building":
       return current.progress === undefined
         ? "Building…"
-        : "Building · " + current.progress.checked + " of " + plural(current.progress.total, "service", "services") + " checked…";
+        : "Building · " + current.progress.checked + " of " + current.progress.total + " checked…";
     case "dropped":
       return "Build dropped";
     case "verified":
@@ -134,6 +146,8 @@ function statusLabel(current: Exclude<Status, { kind: "none" } | { kind: "decisi
       return "✓ Approved · not merged yet";
     case "merged":
       return "✓ Merged";
+    case "asked":
+      return "Waiting for the Architect (" + plural(current.steps, "step", "steps") + ")";
   }
 }
 
@@ -165,7 +179,7 @@ function waitingReason(current: Status): string {
       return (
         "The change still has " +
         plural(current.count, "question", "questions") +
-        " in the earlier card format. Ask the Architect to turn them into decisions."
+        " to turn into Decisions. Ask the Architect, from the overview below or in the conversation, to turn them into Decisions you can answer here."
       );
     case "drafting_services":
       return "The services are still being drafted.";
@@ -203,32 +217,40 @@ function primaryLabel(action: Exclude<PrimaryAction, { kind: "none" }>): string 
 // undefined, as while what the Studio shows may be stale). While agreeing
 // is not possible yet the button
 // stays in its place, drawn as an outline, and says why when focused or
-// pointed at. While its request runs (busy) it takes no second press.
+// pointed at. While its request runs (busy) it takes no second press. While
+// the Architect has yet to make changes the user asked for (quiet), it is
+// drawn as a secondary button: the status saying so leads, and pressing
+// asks to confirm.
 export function PrimaryButton({
   action,
   current,
   describedBy,
   busy,
+  quiet,
   onPress,
 }: {
   action: PrimaryAction;
   current: Status;
   describedBy: string;
   busy: boolean;
+  quiet: boolean;
   onPress?: (action: PrimaryAction, button: HTMLElement) => void;
 }) {
   if (action.kind === "none" || onPress === undefined) {
     return null;
   }
-  const label = primaryLabel(action);
+  // A quiet button first asks to confirm, as its trailing "…" says.
+  const named = primaryLabel(action);
+  const label = quiet && !named.endsWith("…") ? named + "…" : named;
   const waiting = action.kind === "agree_and_build" && !action.enabled;
   return (
     <Button
       className="studio-primary"
-      variant="primary"
+      variant={quiet ? "default" : "primary"}
+      data-quiet={quiet ? "true" : undefined}
       aria-disabled={waiting || busy}
       aria-busy={busy}
-      aria-describedby={waiting ? describedBy : undefined}
+      aria-describedby={waiting || quiet ? describedBy : undefined}
       title={waiting ? waitingReason(current) : undefined}
       onClick={(event) => {
         if (!waiting && !busy) {

@@ -31,7 +31,7 @@ test("the bar says where each lifecycle fixture stands", () => {
       // The flows exist and a question is open; the services are not drafted.
       name: "2_first_frame_story",
       lifecycle: "first_frame",
-      status: { kind: "decisions", left: 1 },
+      status: { kind: "decisions", left: 1, notes: 0 },
       primary: { kind: "agree_and_build", enabled: false },
       badge: "Proposal",
     },
@@ -47,7 +47,7 @@ test("the bar says where each lifecycle fixture stands", () => {
       // One decision, which also settles the review note that asked for it.
       name: "4_open_decisions_skeptic",
       lifecycle: "open_decisions",
-      status: { kind: "decisions", left: 1 },
+      status: { kind: "decisions", left: 1, notes: 0 },
       primary: { kind: "agree_and_build", enabled: false },
       badge: "Proposal",
     },
@@ -79,7 +79,7 @@ test("the bar says where each lifecycle fixture stands", () => {
       lifecycle: "verified",
       status: { kind: "approved" },
       primary: { kind: "merge" },
-      badge: "Checked · bbbbbbb (sim)",
+      badge: "Checked · bbbbbbb",
     },
   ];
   for (const want of cases) {
@@ -131,7 +131,7 @@ test("the bar counts the decisions the server says await the user, not the answe
   // on screen says.
   const subject = verdict(fixture("6_ready_to_agree"), "blocked", ["decision", "rollback_gate"]);
   assert.deepEqual(model.openDecisions(subject.studio).map((decision) => decision.key), ["rollback_gate"]);
-  assert.deepEqual(model.status(subject), { kind: "decisions", left: 1 });
+  assert.deepEqual(model.status(subject), { kind: "decisions", left: 1, notes: 0 });
   assert.equal(model.lifecycle(subject), "open_decisions");
   assert.deepEqual(model.primaryAction(subject), { kind: "agree_and_build", enabled: false });
 
@@ -149,14 +149,14 @@ test("a review note the server counts awaits the user once, with the decision th
   // note shows with its decision and is counted once.
   const linked = fixture("4_open_decisions_skeptic");
   assert.deepEqual(model.unsettledReviewNotes(linked.studio), []);
-  assert.deepEqual(model.status(linked), { kind: "decisions", left: 1 });
+  assert.deepEqual(model.status(linked), { kind: "decisions", left: 1, notes: 0 });
 
   // A note no open decision settles awaits the user by itself.
   const alone = fixture("6_ready_to_agree");
   const note = alone.studio.skeptic_findings.find((finding) => finding.status === "needs_decision");
   verdict(alone, "blocked", ["review_note", note.id]);
   assert.deepEqual(model.unsettledReviewNotes(alone.studio).map((finding) => finding.id), [note.id]);
-  assert.deepEqual(model.status(alone), { kind: "decisions", left: 1 });
+  assert.deepEqual(model.status(alone), { kind: "decisions", left: 1, notes: 1 });
   assert.deepEqual(model.primaryAction(alone), { kind: "agree_and_build", enabled: false });
 });
 
@@ -301,7 +301,8 @@ test("the status follows a build to its end", () => {
   assert.equal(model.lifecycle(merged), "verified");
   assert.deepEqual(model.status(merged), { kind: "merged" });
   assert.deepEqual(model.primaryAction(merged), { kind: "none" });
-  assert.equal(model.subjectBadge(merged).label, "Checked · bbbbbbb (sim)");
+  assert.equal(model.subjectBadge(merged).label, "Checked · bbbbbbb");
+  assert.equal(model.subjectBadge(merged).detail, "Verification passed at commit bbbbbbb, with the tests' environment sim.");
   // Even when the approval can no longer be shown with the card.
   delete merged.change.approval;
   assert.equal(model.lifecycle(merged), "verified");
@@ -351,7 +352,7 @@ test("the repository's design is labeled by whether it was checked", () => {
 
 test("a build says how many services passed their check", () => {
   assert.deepEqual(model.buildProgress(fixture("7_building_slices")), { checked: 1, total: 3 });
-  assert.deepEqual(model.buildProgress(fixture("8_verified_day2_diff")), { checked: 1, total: 1 });
+  assert.deepEqual(model.buildProgress(fixture("8_verified_day2_diff")), { checked: 3, total: 3 });
   assert.equal(model.buildProgress(fixture("6_ready_to_agree")), undefined);
 });
 
@@ -762,4 +763,253 @@ test("the verdict of a run is said in plain words", () => {
   assert.equal(evidence.verdictWords(run), "The verification did not complete at its build step: go build failed");
   run.state = { type: "running", value: { started_at: "2026-11-29T22:20:00Z" } };
   assert.equal(evidence.verdictWords(run), "Being verified since 2026-11-29T22:20:00Z.");
+});
+
+test("an idle agent is called Idle wherever the page names it", () => {
+  // The conversation header and terminal drawer use the shared role labels;
+  // the Studio's Team rail calls a waiting agent Idle and keeps "Ready" for
+  // the design, so the labels say Idle too.
+  const { describeRoleChip } = load("src/components/role-labels.ts");
+  const waiting = {
+    role: "guide",
+    handle: "guide",
+    state: "waiting",
+    assignment: "nothing_owed",
+    attention: "none",
+    has_terminal: true,
+    terminal_managed: true,
+  };
+  assert.equal(describeRoleChip(waiting, "guide", []).statusLabel, "Idle");
+});
+
+test("a review note says what it is about in any form of key the server accepts", () => {
+  const { noteTarget } = load("src/studio/note-target.ts");
+  const { studio } = fixture("4_open_decisions_skeptic");
+  const flow = studio.flows[0];
+  const step = flow.steps[0];
+  const words = (key) => noteTarget(studio, key)?.words;
+  const onStep = { words: "the step “" + step.summary + "”", step: { flowKey: flow.key, key: step.key } };
+  // A step, bare or named within its flow.
+  assert.deepEqual(noteTarget(studio, step.key), onStep);
+  assert.deepEqual(noteTarget(studio, flow.key + "/" + step.key), onStep);
+  assert.deepEqual(noteTarget(studio, flow.key + "." + step.key), onStep);
+  // A Decision, bare or within its flow.
+  const decision = studio.decisions[0];
+  assert.equal(words(decision.key), "the Decision “" + decision.prompt + "”");
+  assert.equal(words(decision.flow_key + "/" + decision.key), "the Decision “" + decision.prompt + "”");
+  // An item led by its kind.
+  assert.equal(words("flow:" + flow.key), "the flow “" + flow.title + "”");
+  assert.equal(words("area:" + studio.areas[0].key), "the area “" + studio.areas[0].title + "”");
+  assert.equal(words("service:intake"), "the service “Incident Intake”");
+  assert.equal(words("container:intake"), "“Incident Intake” on the diagram");
+  assert.equal(words("stream:incident_events"), "the event stream “incident_events”");
+  assert.equal(words("pool:diagnostic_jobs"), "the job pool “diagnostic_jobs”");
+  assert.equal(words("edge:read_correlation"), "“Incident Commander” to “Signal Correlator” on the diagram");
+  assert.equal(words("relationship:read_correlation"), "“Incident Commander” to “Signal Correlator” on the diagram");
+  assert.equal(words("person:oncall_engineer"), "“On-Call Engineer” on the diagram");
+  assert.equal(words("component:no_such_component"), undefined);
+  // Bare, the same items.
+  assert.equal(words("incident_events"), "the event stream “incident_events”");
+  assert.equal(words("read_correlation"), "“Incident Commander” to “Signal Correlator” on the diagram");
+  // A relationship by the ID the model gives it.
+  assert.equal(words("1h2i0n7"), "“Incident Commander” to “Signal Correlator” on the diagram");
+  // Only a step carries where it is.
+  assert.equal(noteTarget(studio, "service:intake").step, undefined);
+  // Nothing of that key, or a kind the server does not take.
+  assert.equal(noteTarget(studio, "no_such_key"), undefined);
+  assert.equal(noteTarget(studio, "service:no_such_key"), undefined);
+  assert.equal(noteTarget(studio, flow.key + "/no_such_step"), undefined);
+});
+
+test("the words that differ between before and after are marked", () => {
+  const { wordDiff } = load("src/studio/text-diff.ts");
+  const runs = (parts) => parts.map((part) => (part.differs ? "[" + part.text + "]" : part.text)).join("");
+  // An input put in is marked on the after side alone, its comma with it.
+  const added = wordDiff("mcp_tool (responder_id, cursor) -> spans", "mcp_tool (responder_id, cursor, release_tag) -> spans");
+  assert.equal(runs(added.before), "mcp_tool (responder_id, cursor) -> spans");
+  assert.equal(runs(added.after), "mcp_tool (responder_id, cursor[, release_tag]) -> spans");
+  // A word replaced is marked on both sides; the words around it are not.
+  const replaced = wordDiff("paginates spans with BoundedResult", "filters and paginates windows with BoundedResult");
+  assert.equal(runs(replaced.before), "paginates [spans] with BoundedResult");
+  assert.equal(runs(replaced.after), "[filters and ]paginates [windows] with BoundedResult");
+  // Each side reads as its whole line, in any script.
+  const accents = wordDiff("Résumé de l’incident", "Résumé détaillé de l’incident");
+  assert.equal(accents.before.map((part) => part.text).join(""), "Résumé de l’incident");
+  assert.equal(runs(accents.after), "Résumé [détaillé ]de l’incident");
+  // A word is marked whole, not the letters it gained.
+  assert.equal(runs(wordDiff("one café", "one cafés").after), "one [cafés]");
+  // Lines with nothing in common are marked whole.
+  assert.deepEqual(wordDiff("a", "b"), { before: [{ text: "a", differs: true }], after: [{ text: "b", differs: true }] });
+});
+
+test("what a change does to the system is read as the server reports it", () => {
+  const marks = load("src/studio/change-marks.ts");
+  // A first change, or the design in the repository, compares with nothing.
+  const first = fixture("6_ready_to_agree");
+  assert.equal(marks.compared(first.studio), false);
+  assert.equal(marks.changeCounts(first.studio), undefined);
+  assert.equal(marks.comparedWithWords(first.studio), undefined);
+  // A day-2 change compares with the commit it started from; its changes,
+  // here a known list, are read as given.
+  const day2 = fixture("8_verified_day2_diff");
+  const flow = day2.studio.flows[0];
+  const service = day2.studio.service_contracts[0];
+  day2.studio.changes = [
+    { kind: "flow", key: flow.key, change: "changed", title: flow.title },
+    { kind: "example", key: "paginate", parent_key: flow.key, change: "added", title: "Paginate spans" },
+    { kind: "decision", key: "gate", parent_key: flow.key, change: "removed", title: "Gate rollbacks?" },
+    { kind: "container", key: "intake", parent_key: "incident_platform", change: "changed", title: "Incident Intake" },
+    { kind: "relationship", key: "commander_reads_spans", change: "added", title: "Reads error spans" },
+    { kind: "method", key: "read_error_spans", parent_key: service.service_key, change: "changed", title: "read_error_spans" },
+    { kind: "container", key: "pager", parent_key: "incident_platform", change: "removed", title: "Pager" },
+    { kind: "service", key: "pager", change: "removed", title: "Pager Service" },
+    { kind: "method", key: "page", parent_key: "pager", change: "removed", title: "page" },
+  ];
+  assert.equal(marks.comparedWithWords(day2.studio), "commit " + day2.studio.base_commit.slice(0, 7));
+  // A removed service and the container it ran are one part of the
+  // design, listed and counted once, as the service.
+  assert.deepEqual(marks.changeCounts(day2.studio), { added: 2, changed: 3, removed: 3 });
+  assert.equal(marks.changeCountWords(marks.changeCounts(day2.studio)), "3 changed, 2 added, 3 removed");
+  assert.equal(marks.changeCountWords({ added: 0, changed: 0, removed: 0 }), "nothing changed");
+  assert.equal(marks.markOf(day2.studio, "flow", flow.key), "changed");
+  assert.equal(marks.markOf(day2.studio, "example", "paginate", flow.key), "added");
+  assert.equal(marks.markOf(day2.studio, "example", "paginate"), undefined, "an example is named within its flow");
+  assert.equal(marks.markOf(day2.studio, "decision", "gate", flow.key), "removed");
+  assert.equal(marks.markOf(day2.studio, "method", "read_error_spans", service.service_key), "changed");
+  const lines = marks.changeLines(day2.studio);
+  assert.equal(lines.length, 8);
+  assert.deepEqual(lines[6], { change: "removed", kind: "Service", title: "Pager Service" });
+  // A removed item of a removed service names the service from its removal.
+  assert.deepEqual(lines[7], { change: "removed", kind: "Method", title: "page", within: "Pager Service" });
+  assert.deepEqual(lines[1], { change: "added", kind: "Example", title: "Paginate spans", within: flow.title });
+  assert.deepEqual(lines[2], { change: "removed", kind: "Decision", title: "Gate rollbacks?", within: flow.title });
+  assert.deepEqual(lines[5], { change: "changed", kind: "Method", title: "read_error_spans", within: service.title });
+  // A container whose service does not change the same way stays listed.
+  assert.deepEqual(lines[3], { change: "changed", kind: "Container", title: "Incident Intake" });
+  // A container whose service changes the same way is listed as the
+  // service, unless it says something the service's line does not.
+  const folded = fixture("8_verified_day2_diff");
+  const contract = folded.studio.service_contracts[0];
+  const container = contract.container_key ?? contract.service_key;
+  const listedKinds = (containerSays) => {
+    folded.studio.changes = [
+      { kind: "service", key: contract.service_key, change: "changed", title: contract.title },
+      { kind: "container", key: container, change: "changed", title: contract.title, ...containerSays },
+    ];
+    return marks.changeLines(folded.studio).map((line) => line.kind);
+  };
+  assert.deepEqual(listedKinds({}), ["Service"]);
+  assert.deepEqual(listedKinds({ before: "Go service", after: "Go service, gRPC" }), ["Service", "Container"]);
+  folded.studio.changes = [
+    { kind: "service", key: contract.service_key, change: "changed", title: contract.title, before: "a", after: "b" },
+    { kind: "container", key: container, change: "changed", title: contract.title, before: "a", after: "b" },
+  ];
+  assert.deepEqual(marks.changeLines(folded.studio).map((line) => line.kind), ["Service"], "a container that says what its service says");
+  // What an item said before and says after the change is carried as the
+  // server gives it, and only then.
+  day2.studio.changes[5] = { ...day2.studio.changes[5], before: "query (cursor)", after: "query (cursor, tag)" };
+  day2.studio.changes[1] = { ...day2.studio.changes[1], after: "alert -> two pages" };
+  assert.deepEqual(marks.changeLines(day2.studio)[5], {
+    change: "changed",
+    kind: "Method",
+    title: "read_error_spans",
+    within: service.title,
+    before: "query (cursor)",
+    after: "query (cursor, tag)",
+  });
+  assert.deepEqual(marks.changeLines(day2.studio)[1], {
+    change: "added",
+    kind: "Example",
+    title: "Paginate spans",
+    within: flow.title,
+    after: "alert -> two pages",
+  });
+  // The diagram's marks are its drawn elements' and relationships' only, by
+  // key: a removed container is not drawn and has none.
+  assert.deepEqual(marks.diagramMarks(day2.studio), { intake: "changed", commander_reads_spans: "added" });
+  assert.equal(marks.diagramMarkOf(day2.studio, "intake"), "changed");
+  assert.equal(marks.diagramMarkOf(day2.studio, "pager"), undefined);
+  // Views list what was removed from their part of the design.
+  assert.deepEqual(marks.removedItems(day2.studio, ["decision"], flow.key).map((item) => item.key), ["gate"]);
+  assert.deepEqual(marks.removedItems(day2.studio, ["method"], "pager").map((item) => item.key), ["page"]);
+  // What the change removed from the system as a whole is named once: the
+  // container a removed service stood for is the service.
+  assert.deepEqual(
+    marks.removedFromSystem(day2.studio).map((item) => item.kind + ":" + item.key),
+    ["service:pager"]
+  );
+  const wider = structuredClone(day2);
+  wider.studio.changes.push(
+    { kind: "container", key: "events_db", parent_key: "incident_platform", change: "removed", title: "Events Store" },
+    { kind: "relationship", key: "old_call", change: "removed", title: "Calls the pager" },
+    { kind: "stream", key: "old_events", change: "removed", title: "old_events" },
+    { kind: "pool", key: "old_jobs", change: "removed", title: "old_jobs" },
+    { kind: "component", key: "writer", parent_key: "events_db", change: "removed", title: "Writer" },
+    { kind: "component", key: "parser", parent_key: "intake", change: "removed", title: "Parser" },
+    { kind: "person", key: "manager", change: "removed", title: "Manager" }
+  );
+  assert.deepEqual(
+    marks.removedFromSystem(wider.studio).map((item) => item.key),
+    ["pager", "events_db", "old_call", "old_events", "old_jobs", "writer", "manager"],
+    "a component of a service's container is listed on its sheet instead"
+  );
+  // A component names the container it is in, a container of the model
+  // that is not a service too.
+  const stored = structuredClone(day2);
+  const model = JSON.parse(stored.studio.model_json);
+  model.model.softwareSystems.find((system) => system.key === "incident_platform").containers.push({ id: "store1", key: "events_db", name: "Events Store" });
+  stored.studio.model_json = JSON.stringify(model);
+  stored.studio.changes = [{ kind: "component", key: "writer", parent_key: "events_db", change: "changed", title: "Writer" }];
+  assert.deepEqual(marks.changeLines(stored.studio)[0], { change: "changed", kind: "Component", title: "Writer", within: "Events Store" });
+  // Flows says a change leaves the flows as they were only when it shows
+  // nothing of it: a removed example is listed there.
+  const services = structuredClone(day2);
+  services.studio.changes = [{ kind: "container", key: "intake", parent_key: "incident_platform", change: "changed", title: "Incident Intake" }];
+  assert.equal(marks.flowsUntouched(services.studio), true);
+  services.studio.changes.push({ kind: "example", key: "old", parent_key: flow.key, change: "removed", title: "Old example" });
+  assert.equal(marks.flowsUntouched(services.studio), false);
+  // Show what changed on the diagram picks what the view shown first draws:
+  // the services, not the system they are drawn within.
+  const both = structuredClone(day2);
+  both.studio.changes = [
+    { kind: "software_system", key: "incident_platform", change: "changed", title: "Incident Platform" },
+    { kind: "container", key: "intake", parent_key: "incident_platform", change: "changed", title: "Incident Intake" },
+  ];
+  assert.equal(marks.firstDiagramChange(both.studio), "intake");
+  // Drawn only by another view, it is still shown; drawn by none, not.
+  both.studio.changes = [both.studio.changes[0]];
+  assert.equal(marks.firstDiagramChange(both.studio), "incident_platform");
+  both.studio.changes = [{ kind: "component", key: "parser", parent_key: "intake", change: "added", title: "Parser" }];
+  assert.equal(marks.firstDiagramChange(both.studio), undefined);
+  // A revision proposed while its change is built compares with the agreed one.
+  const proposed = structuredClone(day2);
+  proposed.studio.compared_with = "confirmed_revision";
+  delete proposed.studio.base_commit;
+  assert.equal(marks.comparedWithWords(proposed.studio), "the revision agreed before it");
+});
+
+test("a request to the Architect names the newest revision and fits what the Architect is handed", () => {
+  const { architectRequest } = load("src/studio/build-notices.tsx");
+  const subject = fixture("6_ready_to_agree");
+  assert.deepEqual(architectRequest(subject, "Settle the note"), {
+    text: "Settle the note",
+    context: { change_id: subject.change.change_id, request_revision: subject.change.request_revision },
+  });
+  // A proposal waiting is the revision the Architect would revise.
+  const proposed = structuredClone(subject);
+  proposed.change.proposed_revision = { ...structuredClone(subject.change), request_revision: "9".repeat(64) };
+  assert.equal(architectRequest(proposed, "Settle the note").context.request_revision, "9".repeat(64));
+  // send_team_message takes 3500 characters at most: longer words are cut.
+  assert.equal(architectRequest(subject, "y".repeat(3500)).text, "y".repeat(3500));
+  const cut = architectRequest(subject, "x".repeat(4000)).text;
+  assert.equal(cut.length, 3500);
+  assert.ok(cut.endsWith("…"), cut.slice(-3));
+  // Characters are counted as the server counts them, and none is split.
+  const wide = "🚨".repeat(3500);
+  assert.equal(architectRequest(subject, wide).text, wide);
+  const cutWide = Array.from(architectRequest(subject, "🚨".repeat(3600)).text);
+  assert.equal(cutWide.length, 3500);
+  assert.deepEqual(cutWide.slice(-2), ["🚨", "…"]);
+  // With no change on screen there is no one to ask.
+  assert.equal(architectRequest({ ...subject, change: null }, "Settle the note"), undefined);
 });

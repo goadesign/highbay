@@ -62,6 +62,48 @@ export function modelViews(modelJson: string): ModelView[] {
   return views;
 }
 
+// viewsDrawing returns, in the order modelViews lists them, the keys of
+// the views that draw the element or relationship key names: those whose
+// elements or relationships list it. The system a container or component
+// view is about is drawn as that view's boundary, not as an element, so
+// those views do not draw it.
+export function viewsDrawing(modelJson: string, key: string): string[] {
+  let model: unknown;
+  try {
+    model = modelJson === "" ? undefined : JSON.parse(modelJson);
+  } catch {
+    model = undefined;
+  }
+  if (!isPlainObject(model) || !isPlainObject(model.views)) {
+    return [];
+  }
+  const index = indexModel(modelJson);
+  const drawn: string[] = [];
+  for (const [list] of VIEW_LISTS) {
+    const declared: unknown = model.views[list];
+    if (!Array.isArray(declared)) {
+      continue;
+    }
+    for (const view of declared) {
+      if (!isPlainObject(view) || typeof view.key !== "string" || view.key === "") {
+        continue;
+      }
+      // A container view is about a software system and a component view
+      // about a container, drawn as the view's boundary. A system context
+      // view draws the system it is about as its central element.
+      const boundary =
+        list === "containerViews" ? view.softwareSystemId : list === "componentViews" ? view.containerId : undefined;
+      const ids = [...(Array.isArray(view.elements) ? view.elements : []), ...(Array.isArray(view.relationships) ? view.relationships : [])];
+      const draws = (item: unknown) =>
+        isPlainObject(item) && typeof item.id === "string" && item.id !== boundary && index.keyOf(item.id) === key;
+      if (ids.some(draws)) {
+        drawn.push(view.key);
+      }
+    }
+  }
+  return drawn;
+}
+
 // defaultView returns the key of the view to show first: the services of the
 // system (the first container view) when the design has one, otherwise its
 // first view.
@@ -113,6 +155,9 @@ export interface ModelRelationship {
 // the viewer uses for them: their key, or their ID when they have no key.
 export interface ModelIndex {
   element(key: string): ModelElement | undefined;
+  // keyOf returns the key of the element or relationship the model names
+  // by id (views name what they draw by id).
+  keyOf(id: string): string | undefined;
   relationship(key: string): ModelRelationship | undefined;
   // between lists the relationships from one element to another, by the
   // keys of both, in the order the model declares them.
@@ -145,6 +190,8 @@ const CHILDREN: Readonly<Record<ModelElement["kind"], Children>> = {
 export function indexModel(modelJson: string): ModelIndex {
   const elements = new Map<string, ModelElement>();
   const byID = new Map<string, ModelElement>();
+  // keys holds the key of each element and relationship by its id.
+  const keys = new Map<string, string>();
   const pending: Array<{ raw: Record<string, unknown>; source: ModelElement }> = [];
   // add records one element with its relationships, then its children. An
   // instance takes the name of the container it runs, which is recorded
@@ -166,6 +213,7 @@ export function indexModel(modelJson: string): ModelIndex {
     };
     elements.set(element.key, element);
     byID.set(raw.id, element);
+    keys.set(raw.id, element.key);
     for (const relationship of list(raw.relationships)) {
       if (isPlainObject(relationship)) {
         pending.push({ raw: relationship, source: element });
@@ -207,6 +255,9 @@ export function indexModel(modelJson: string): ModelIndex {
     const key = text(raw.key) ?? text(raw.id);
     const carried = (typeof raw.linkedRelationshipId === "string" ? rawByID.get(raw.linkedRelationshipId) : undefined) ?? raw;
     if (destination !== undefined && key !== undefined) {
+      if (typeof raw.id === "string") {
+        keys.set(raw.id, key);
+      }
       relationships.set(key, {
         key,
         description: text(raw.description) ?? "",
@@ -222,6 +273,7 @@ export function indexModel(modelJson: string): ModelIndex {
   }
   return {
     element: (key) => elements.get(key),
+    keyOf: (id) => keys.get(id),
     relationship: (key) => relationships.get(key),
     between: (sourceKey, destinationKey) =>
       [...relationships.values()].filter(

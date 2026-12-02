@@ -178,6 +178,12 @@ type (
 		// cut, as "step:mark".
 		Marks    int      `json:"marks"`
 		CutMarks []string `json:"cut_marks"`
+		// CuesCut names the steps on the canvas whose line of who does it
+		// and what it does through the contracts is cut short.
+		CuesCut []string `json:"cues_cut"`
+		// OverviewScrolls tells whether the change's line scrolls away with
+		// the view, nil when the view has nothing to scroll.
+		OverviewScrolls *bool `json:"overview_scrolls"`
 		// Errors lists what failed on the page.
 		Errors []string `json:"errors"`
 		// Keyboard is where the keyboard ended up when the frame was used
@@ -257,6 +263,25 @@ type (
 		CutMarks                 []string `json:"cut_marks"`
 		SaysRefusal              string   `json:"says_refusal"`
 		PendingAfterRefusal      bool     `json:"pending_after_refusal"`
+		// Press is what pressing the bar's button did while the step
+		// awaited the Architect.
+		Press studioFrameGesturePress `json:"press"`
+	}
+
+	// studioFrameGesturePress reports the bar's button pressed while a
+	// change asked on a step awaits the Architect: whether it could be
+	// pressed and its label, the confirmation the bar then asked (its words
+	// and whether it took the keyboard), how often the action went ahead
+	// before and after the user confirmed, and whether the confirmation
+	// closed.
+	studioFrameGesturePress struct {
+		Pressable            bool   `json:"pressable"`
+		Label                string `json:"label"`
+		Confirm              string `json:"confirm"`
+		ConfirmTakesKeyboard bool   `json:"confirm_takes_keyboard"`
+		WentAheadAtOnce      int    `json:"went_ahead_at_once"`
+		WentAheadAfter       int    `json:"went_ahead_after"`
+		ConfirmClosed        bool   `json:"confirm_closed"`
 	}
 
 	// studioFrameSystem reports the System (C4) view: how many elements
@@ -275,7 +300,12 @@ type (
 	// sheet, and ListKeyboardReturned whether Escape on the sheet closed it
 	// and gave the keyboard back to that service of the list.
 	studioFrameSystem struct {
-		Nodes                int    `json:"nodes"`
+		Nodes int `json:"nodes"`
+		// Narrow tells whether the viewer was narrower than 600px when it
+		// first drew the view, WholeAtFirst whether every element was then
+		// inside it.
+		Narrow               bool   `json:"narrow"`
+		WholeAtFirst         bool   `json:"whole_at_first"`
 		SavedAfterReset      int    `json:"saved_after_reset"`
 		SavedAfterDrag       int    `json:"saved_after_drag"`
 		Exported             bool   `json:"exported"`
@@ -295,7 +325,10 @@ type (
 	// holds and their keys, and the first service of the list under the
 	// diagram. The view is empty when the fixture has no model.
 	studioFrameExpectedSystem struct {
-		View         string   `json:"view"`
+		View string `json:"view"`
+		// Marked tells whether the fixture's change marks an element the
+		// view draws.
+		Marked       bool     `json:"marked"`
 		Nodes        int      `json:"nodes"`
 		ElementKeys  []string `json:"element_keys"`
 		FirstService struct {
@@ -343,9 +376,12 @@ type (
 	// reference to a flow, what the sheet of the diagram showed and whether
 	// it held the keyboard after a reference to a service, the file shown
 	// after "Read in the design doc" on a method of the sheet, and the
-	// source file opened from the picker with the length of its text.
+	// source file opened from the picker with the length of its text. Fits
+	// is whether the view first shown fits its pane, with nothing to
+	// scroll sideways.
 	studioFrameDoc struct {
 		Path             string `json:"path"`
+		Fits             bool   `json:"fits"`
 		Document         bool   `json:"document"`
 		Headings         int    `json:"headings"`
 		Refs             int    `json:"refs"`
@@ -391,7 +427,16 @@ type (
 		Says            string   `json:"says"`
 		Moments         int      `json:"moments"`
 		HappeningInView bool     `json:"happening_in_view"`
-		Stopped         bool     `json:"stopped"`
+		// ControlsInView tells whether Back, Next, Stop and the example's
+		// picker are in view at the last moment, NoSideways whether the
+		// view then does not scroll sideways, and LastClear whether the
+		// step happening shows clear of the controls; FirstClear whether
+		// the first step does once the walk is back at its first moment.
+		ControlsInView bool `json:"controls_in_view"`
+		NoSideways     bool `json:"no_sideways"`
+		LastClear      bool `json:"last_clear"`
+		FirstClear     bool `json:"first_clear"`
+		Stopped        bool `json:"stopped"`
 	}
 
 	// studioFrameExpectedWalk is the first walk of a fixture's first flow:
@@ -441,6 +486,11 @@ type (
 		Panes         int     `json:"panes"`
 		NarrowestPane float64 `json:"narrowest_pane"`
 		ShortestPane  float64 `json:"shortest_pane"`
+		// DiagramNodes counts the elements the diagram beside the flow
+		// draws once Split is on, and DiagramWhole tells whether every one
+		// shows inside its viewer.
+		DiagramNodes int  `json:"diagram_nodes"`
+		DiagramWhole bool `json:"diagram_whole"`
 		// WithRailReopened is the stage once the user reopened a rail
 		// that Split had collapsed.
 		WithRailReopened *studioFrameSplit `json:"with_rail_reopened,omitempty"`
@@ -457,6 +507,16 @@ const (
 	// "dark", for people who review the captures of both. Light when unset.
 	studioFrameSchemeEnv = "HIGHBAY_TEST_STUDIO_COLOR_SCHEME"
 )
+
+// landsOrAgrees holds the labels of the bar's button that agree to the
+// design or land its build: the actions that ask to be confirmed while a
+// change asked of the Architect is not in the design yet.
+var landsOrAgrees = map[string]bool{
+	"Agree & Build":        true,
+	"Agree without review": true,
+	"Approve & Merge…":     true,
+	"Merge…":               true,
+}
 
 // TestStudioFrameInARealBrowser draws the Studio frame for every lifecycle
 // fixture at every supported window size and checks time, size and layout.
@@ -531,6 +591,12 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 					assert.Equal(t, "false", c.FlowDrawn, "the flow is drawn as a canvas on a phone")
 				}
 				assert.Zero(t, c.OverlappingSteps, "steps drawn over each other")
+				assert.Empty(t, c.CuesCut, "steps whose calls and events are cut short on the canvas")
+				// With one surface at a time, the change's line and the
+				// notices scroll away with the view rather than stay over it.
+				if c.Surfaces != "all" && c.OverviewScrolls != nil {
+					assert.True(t, *c.OverviewScrolls, "the change's line stays over the view on one surface at a time")
+				}
 				// The Tab key stops on one step; the arrows move from there.
 				if c.ExpectedSteps > 0 {
 					assert.Equal(t, 1, c.StepTabStops, "steps the Tab key stops on")
@@ -588,6 +654,20 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 					// awaits the Architect.
 					assert.Contains(t, c.Gesture.SaysRefusal, "the Architect is not in the team")
 					assert.False(t, c.Gesture.PendingAfterRefusal, "a refused change leaves the step awaiting the Architect")
+					// While the change awaits the Architect, agreeing or
+					// landing first asks the user to confirm, naming the
+					// step, and goes ahead only once confirmed.
+					press := c.Gesture.Press
+					if c.Fixture == "6_ready_to_agree" || c.Fixture == "8_verified_day2_diff" {
+						require.True(t, press.Pressable, "the bar's button cannot be pressed")
+					}
+					if press.Pressable && landsOrAgrees[press.Label] {
+						assert.Contains(t, press.Confirm, "You asked the Architect to change 1 step", "the bar's confirmation")
+						assert.True(t, press.ConfirmTakesKeyboard, "the confirmation does not take the keyboard")
+						assert.Zero(t, press.WentAheadAtOnce, "the action went ahead before the user confirmed")
+						assert.Equal(t, 1, press.WentAheadAfter, "the action did not go ahead once confirmed")
+						assert.True(t, press.ConfirmClosed, "the confirmation stays open")
+					}
 				} else {
 					assert.False(t, c.Gesture.Offered, "a change is offered without a step")
 				}
@@ -599,6 +679,11 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 					assert.Nil(t, c.System)
 				} else if assert.NotNil(t, c.System) && assert.NotNil(t, c.ExpectedSystem) {
 					assert.Equal(t, c.ExpectedSystem.Nodes, c.System.Nodes, "elements drawn in the diagram")
+					// A view the change marks, or one on a narrow viewer,
+					// is first shown whole.
+					if c.ExpectedSystem.Nodes > 0 && (c.ExpectedSystem.Marked || c.System.Narrow) {
+						assert.True(t, c.System.WholeAtFirst, "elements outside the viewer when it first drew the view")
+					}
 					if c.ExpectedSystem.Nodes > 0 {
 						assert.Equal(t, 1, c.System.SavedAfterReset, "arrangements handed to the page by Reset layout")
 						assert.Greater(t, c.System.SavedAfterDrag, c.System.SavedAfterReset,
@@ -654,6 +739,7 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 					want, got := c.ExpectedDoc, c.Doc
 					assert.Equal(t, want.First, got.Path, "the file shown first")
 					assert.Equal(t, want.First == "", got.SaysNone, "saying there is no document")
+					assert.True(t, got.Fits, "the Design Doc runs past the side of its pane")
 					if want.IsDocument {
 						assert.True(t, got.Document, "the document is not drawn as one")
 						assert.Positive(t, got.Headings, "the document has no real heading")
@@ -687,6 +773,10 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 					assert.NotEmpty(t, c.ExpectedWalk.Value, "the walk's first step shows nothing to check")
 					assert.Contains(t, c.Walk.Says, c.ExpectedWalk.Value, "what the first step shows")
 					assert.True(t, c.Walk.HappeningInView, "the step happening is out of view")
+					assert.True(t, c.Walk.ControlsInView, "Next and Back out of view at the walk's last moment")
+					assert.True(t, c.Walk.LastClear, "the step happening at the last moment is out of view or under the controls")
+					assert.True(t, c.Walk.NoSideways, "the view scrolls sideways while walking")
+					assert.True(t, c.Walk.FirstClear, "the first step, walked back to, is out of view or under the controls")
 					assert.True(t, c.Walk.Stopped, "stopping leaves steps marked")
 				} else {
 					assert.False(t, c.Walk.Offered, "Step through is offered without a walk")
@@ -729,6 +819,10 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 			assert.Equal(t, 2, c.AfterSplit.Panes)
 			assert.Equal(t, "side", c.AfterSplit.Split)
 			assert.GreaterOrEqual(t, c.AfterSplit.NarrowestPane, 600.0, "each view side by side")
+			// Beside the flow, the diagram is an overview: shown whole.
+			if c.AfterSplit.DiagramNodes > 0 {
+				assert.True(t, c.AfterSplit.DiagramWhole, "the diagram beside the flow is not shown whole")
+			}
 			if c.Width >= 1720 {
 				assert.Equal(t, "open", c.AfterSplit.Rail)
 				assert.Nil(t, c.AfterSplit.WithRailReopened)

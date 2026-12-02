@@ -64,6 +64,27 @@ test("the System view offers the views the model declares, the services first", 
   assert.equal(system.defaultView([]), undefined);
 });
 
+test("a view draws the elements and relationships it lists, not the system it is about", () => {
+  const studio = STUDIO_FIXTURES["8_verified_day2_diff"].studio;
+  assert.deepEqual(system.viewsDrawing(studio.model_json, "intake"), ["containers"]);
+  assert.deepEqual(system.viewsDrawing(studio.model_json, "read_spans_mcp"), ["containers"]);
+  // The container view draws the system it is about as its boundary.
+  assert.deepEqual(system.viewsDrawing(studio.model_json, "incident_platform"), ["landscape"]);
+  assert.deepEqual(system.viewsDrawing(studio.model_json, "oncall_engineer"), ["landscape", "containers"]);
+  assert.deepEqual(system.viewsDrawing(studio.model_json, "no_such_key"), []);
+  // Also when the container view lists its system among its elements.
+  const listed = JSON.parse(studio.model_json);
+  const containers = listed.views.containerViews[0];
+  containers.elements.push({ id: containers.softwareSystemId });
+  assert.deepEqual(system.viewsDrawing(JSON.stringify(listed), "incident_platform"), ["landscape"]);
+  // A context view draws the system it is about as its central element.
+  listed.views.systemContextViews = [
+    { key: "context", softwareSystemId: containers.softwareSystemId, elements: [{ id: containers.softwareSystemId }] },
+  ];
+  assert.deepEqual(system.viewsDrawing(JSON.stringify(listed), "incident_platform"), ["landscape", "context"]);
+  assert.deepEqual(system.viewsDrawing("", "intake"), []);
+});
+
 test("a key of the diagram names an element or a relationship of the model", () => {
   const studio = STUDIO_FIXTURES["6_ready_to_agree"].studio;
   const index = system.indexModel(studio.model_json);

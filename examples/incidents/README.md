@@ -41,6 +41,7 @@ generated with Highbay Studio:
 
 ```bash
 highbay gen -dir examples/incidents
+highbay gen -dir examples/incidents/eval
 (cd examples/incidents && GOWORK=off go test -race -vet=all ./...)
 (cd examples/incidents/eval && GOWORK=off go test -race -tags e2e ./acceptance)
 ```

@@ -22,6 +22,7 @@ type studioFrameEvidence struct {
 		Listed      int      `json:"listed"`
 		Verdict     string   `json:"verdict"`
 		Bound       string   `json:"bound"`
+		BoundRule   string   `json:"bound_rule"`
 		LandOffered bool     `json:"land_offered"`
 		Handed      []string `json:"handed"`
 		Expected    []string `json:"expected"`
@@ -51,6 +52,7 @@ func checkStudioFrameEvidence(t *testing.T, e studioFrameEvidence) {
 	assert.Equal(t, 2, e.Runs.Listed)
 	assert.Contains(t, e.Runs.Verdict, "Verification failed: 1 of 2 required scenarios passed")
 	assert.True(t, strings.HasPrefix(e.Runs.Bound, "Merging applies to the passed build's run"), e.Runs.Bound)
+	assert.Equal(t, "none", e.Runs.BoundRule, "the line saying what merging applies to is set off like a change's before and after")
 	assert.True(t, e.Runs.LandOffered, "the passed build can still be merged")
 	assert.NotEmpty(t, e.Runs.Expected)
 	assert.Equal(t, e.Runs.Expected, e.Runs.Handed)

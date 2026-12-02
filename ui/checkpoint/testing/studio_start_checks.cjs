@@ -108,6 +108,7 @@ async function startChecks(tab, page, fixtureText) {
     diagnostic: "design/stories/incidents.go:12: unknown step rollback",
     draft_folder: ".highbay-draft",
     stories: [],
+    diagnostics: [],
   };
   await fresh(failing);
   facts.welcome.progress = await text(".studio-welcome-progress p");

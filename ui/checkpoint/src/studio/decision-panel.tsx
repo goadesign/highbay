@@ -20,6 +20,7 @@
 import React, { useEffect, useId, useState } from "react";
 import type { DecisionAnswerStateItem, StudioDecisionItem, StudioDecisionOptionItem, StudioSnapshotResult } from "../types";
 import { Badge, Button } from "../components/shadcn";
+import { MARK_TONES, MARK_WORDS, markOf } from "./change-marks";
 import { type Picked, addresses, answerState, decisionSettled, deltaText, pickedFrom, replacedBy } from "./decisions";
 import { optionPreview } from "./option-preview";
 import { useUnsentDraft } from "./unsent";
@@ -42,13 +43,19 @@ export interface DecisionPanelProps {
   // onRelease receives the decision when it stops taking an answer here:
   // the page drops any preview of its options, held or not.
   onRelease?: (decision: StudioDecisionItem) => void;
+  // step names the step of the flow on screen the decision is about, and
+  // shows it when the user asks; undefined when the decision names no step
+  // the flow draws.
+  step?: { name: string; onShow: () => void };
 }
 
 // DecisionPanel renders one decision.
-export function DecisionPanel({ decision, studio, onAnswer, onPreview, onRelease }: DecisionPanelProps) {
+export function DecisionPanel({ decision, studio, onAnswer, onPreview, onRelease, step }: DecisionPanelProps) {
   const name = useId();
   const state = answerState(studio, decision.key);
   const settled = decisionSettled(studio, decision.key);
+  // changeMark is what the change on screen does to the decision, if anything.
+  const changeMark = markOf(studio, "decision", decision.key, decision.flow_key);
   const [changing, setChanging] = useState(false);
   // edited is what the user picked or typed since the form last showed the
   // server's answer; it is undefined while the form shows that answer.
@@ -101,7 +108,20 @@ export function DecisionPanel({ decision, studio, onAnswer, onPreview, onRelease
   return (
     <div className="studio-decision" data-decision-key={decision.key} data-open={settled ? "false" : "true"}>
       <Badge variant={settled ? "success" : "warning"}>{settled ? "Decided" : "Decision needed"}</Badge>
+      {changeMark !== undefined && (
+        <Badge variant={MARK_TONES[changeMark]} data-mark="change" title="What this change does to the decision.">
+          {MARK_WORDS[changeMark]}
+        </Badge>
+      )}
       <span className="studio-decision-prompt">{decision.prompt}</span>
+      {step !== undefined && (
+        <p className="studio-decision-step">
+          About the step “{step.name}”.{" "}
+          <Button className="studio-decision-show-step" onClick={step.onShow}>
+            Show the step
+          </Button>
+        </p>
+      )}
       {decision.architect_view !== undefined && (
         <p className="studio-decision-view">
           <strong>Architect:</strong> {decision.architect_view}
@@ -173,8 +193,8 @@ export function DecisionPanel({ decision, studio, onAnswer, onPreview, onRelease
                     <span className="studio-decision-option-label">
                       {option.label}
                       {option.draft && (
-                        <Badge variant="outline" title="The Architect has not drawn this option into the design yet.">
-                          Not drawn yet
+                        <Badge variant="outline" title="The Architect has not added this option's changes to the design yet.">
+                          Not in the design yet
                         </Badge>
                       )}
                     </span>
@@ -191,7 +211,7 @@ export function DecisionPanel({ decision, studio, onAnswer, onPreview, onRelease
                 {onPreview !== undefined && drawsOnDiagram(studio, option) && (
                   <Button
                     className="studio-decision-show"
-                    variant="ghost"
+                    variant="secondary"
                     aria-label={"Show on the diagram: " + option.label}
                     onClick={() => onPreview(decision, option, true)}
                   >

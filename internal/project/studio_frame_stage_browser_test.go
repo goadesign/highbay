@@ -37,6 +37,16 @@ type studioFrameStage struct {
 		AwaitingProposal  studioFrameNoteState `json:"awaiting_proposal"`
 		AwaitingAgreed    studioFrameNoteState `json:"awaiting_agreed"`
 		NarrowDrawerShown bool                 `json:"narrow_drawer_shown"`
+		// WholeAfterHidden tells whether, on a phone, a diagram whose marks
+		// changed while another surface hid it opened whole on return.
+		WholeAfterHidden bool `json:"whole_after_hidden"`
+		// DrawerAtStageTop tells whether, on a phone, a drawer opened with
+		// the view scrolled down lies at the top of the stage, and
+		// ScrollKeptOpen and ScrollKeptClosed whether the view stayed
+		// where it was while it was open and once it closed.
+		DrawerAtStageTop bool `json:"drawer_at_stage_top"`
+		ScrollKeptOpen   bool `json:"scroll_kept_open"`
+		ScrollKeptClosed bool `json:"scroll_kept_closed"`
 	} `json:"review"`
 	Kept struct {
 		Own                string `json:"own"`
@@ -109,7 +119,126 @@ type studioFrameStage struct {
 		ExpectedAwaiting int      `json:"expected_awaiting"`
 		Handed           []string `json:"handed"`
 		ExpectedHanded   []string `json:"expected_handed"`
+		// InFlow counts the review notes above the flows that offer to be
+		// dismissed, and HandedInFlow is what dismissing the first of them
+		// handed the page.
+		InFlow       int      `json:"in_flow"`
+		HandedInFlow []string `json:"handed_in_flow"`
+		// ReasonHasKeyboard is whether opening the reason moved the
+		// keyboard to it, and EscapeKeyboardBack whether Escape gave it
+		// back to the button that opened it.
+		ReasonHasKeyboard  bool `json:"reason_has_keyboard"`
+		EscapeKeyboardBack bool `json:"escape_keyboard_back"`
+		// Asked is what pressing Ask the Architect on the first note above
+		// the flows handed the page, AskedLabel what the button then said,
+		// AskedKeyboard whether the keyboard stayed on it, and
+		// ExpectedAskedNote the title of that note.
+		Asked             []string `json:"asked"`
+		AskedLabel        string   `json:"asked_label"`
+		AskedKeyboard     bool     `json:"asked_keyboard"`
+		ExpectedAskedNote string   `json:"expected_asked_note"`
+		// AskedAgainLabel is the button once a new revision arrived with
+		// the note still open.
+		AskedAgainLabel string `json:"asked_again_label"`
+		// Status is what the bar said while only review notes awaited the
+		// user; Summary is the Checks line then, and ReadySummary once the
+		// notes are all settled.
+		Status       string `json:"status"`
+		Summary      string `json:"summary"`
+		ReadySummary string `json:"ready_summary"`
+		// DecisionSummary is the Checks line while a note waits for the
+		// open Decision that settles it, DecisionAwaiting the notes the
+		// opened drawer then says await the user.
+		DecisionSummary  string `json:"decision_summary"`
+		DecisionAwaiting int    `json:"decision_awaiting"`
+		// SettleLine is what the first note says about settling it,
+		// Suggested the reason its dismissal opens with, and
+		// ExpectedSuggested the answer of the Decision on its step.
+		SettleLine string `json:"settle_line"`
+		// SettleLineReplaced is that line once the Decision's answer was
+		// replaced.
+		SettleLineReplaced string `json:"settle_line_replaced"`
+		Suggested          string `json:"suggested"`
+		ExpectedSuggested  string `json:"expected_suggested"`
+		// About is what the first note above the flows says it is about,
+		// ExpectedAbout the summary of the step it targets; NotedSteps are
+		// the steps marked Review note, ExpectedNoted the targets of the
+		// notes awaiting the user.
+		About         string   `json:"about"`
+		NoteBadge     string   `json:"note_badge"`
+		ExpectedAbout string   `json:"expected_about"`
+		NotedSteps    []string `json:"noted_steps"`
+		ExpectedNoted []string `json:"expected_noted"`
 	} `json:"checks"`
+	// Pending reports what the Studio showed after changes asked on steps:
+	// after a question (AfterQuestion), after a reworded step and pressing
+	// the bar's button on another flow (OtherFlow), back on the step's flow
+	// (BackOnFlow), with the same design mounted again (SameDesign), with
+	// the design that shows the change (Revised) and pressing the button
+	// then (AgreedAfterRevision); whether Wait gave the keyboard back to the
+	// bar's button; and Adopt on a proposed revision with a pending change,
+	// before (Adopt) and after confirming (AdoptedAfter).
+	Pending struct {
+		AfterQuestion       studioFramePending `json:"after_question"`
+		OtherFlow           studioFramePending `json:"other_flow"`
+		WaitKeyboardBack    bool               `json:"wait_keyboard_back"`
+		BackOnFlow          studioFramePending `json:"back_on_flow"`
+		SameDesign          studioFramePending `json:"same_design"`
+		Revised             studioFramePending `json:"revised"`
+		AgreedAfterRevision studioFramePending `json:"agreed_after_revision"`
+		Adopt               struct {
+			Confirm string `json:"confirm"`
+			Adopted int    `json:"adopted"`
+		} `json:"adopt"`
+		AdoptedAfter int `json:"adopted_after"`
+		// AdoptAfterRevision is the Adopt confirmation once the proposal
+		// shows the change ("" when it went away).
+		AdoptAfterRevision string `json:"adopt_after_revision"`
+		// OnAgreed is what the page said after a step change was asked
+		// while the agreed change builds, OnProposal after one was asked on
+		// a change not agreed yet.
+		OnAgreed   string `json:"on_agreed"`
+		OnProposal string `json:"on_proposal"`
+	} `json:"pending"`
+	// Canvas is what a flow wider than its pane offers beside it: how many
+	// controls are drawn over a card (at 1440, and on the day-2 flow at
+	// 1280, where Day2Offered is Later steps' aria-disabled); the
+	// aria-disabled of Later steps and Earlier steps at first, whether
+	// pressing Later steps scrolled the canvas, Earlier steps' after it,
+	// Later steps' once pressed until the end and whether the keyboard
+	// stayed on it, and the titles a card cut short.
+	// ShowStep is a Decision's line about its step: what it says, the step
+	// the keyboard is on after Show the step, whether that step then shows
+	// in the view clear of anything over it, and the step the fixture's
+	// Decision names (key and summary).
+	ShowStep struct {
+		About        string `json:"about"`
+		Focused      string `json:"focused"`
+		Clear        bool   `json:"clear"`
+		ExpectedKey  string `json:"expected_key"`
+		ExpectedName string `json:"expected_name"`
+	} `json:"show_step"`
+	Canvas struct {
+		Covering       int      `json:"covering"`
+		Day2Offered    string   `json:"day2_offered"`
+		LaterAtFirst   string   `json:"later_at_first"`
+		EarlierAtFirst string   `json:"earlier_at_first"`
+		Scrolled       bool     `json:"scrolled"`
+		EarlierAfter   string   `json:"earlier_after"`
+		LaterAtEnd     string   `json:"later_at_end"`
+		Keyboard       bool     `json:"keyboard"`
+		ClippedTitles  []string `json:"clipped_titles"`
+		// WholeLabel is the label of the flow's zoom control once pressed,
+		// WholeFits whether every step then fits the pane's width, and
+		// WholeCovering the controls then drawn over a card; ActualLabel
+		// and ActualPager are its label and whether Later steps is back
+		// once pressed again.
+		WholeLabel    string `json:"whole_label"`
+		WholeFits     bool   `json:"whole_fits"`
+		WholeCovering int    `json:"whole_covering"`
+		ActualLabel   string `json:"actual_label"`
+		ActualPager   bool   `json:"actual_pager"`
+	} `json:"canvas"`
 	Live struct {
 		Banner       string   `json:"banner"`
 		Services     int      `json:"services"`
@@ -225,6 +354,10 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	assert.False(t, stage.Review.StopConfirmKept, "the confirmation to stop a build stays for another build")
 	assert.Equal(t, "Answer in one sentence", stage.Review.RefusedDraft, "the prompt draft after a refused request")
 	assert.True(t, stage.Review.NarrowDrawerShown, "Workstreams opened from the Team surface is hidden")
+	assert.True(t, stage.Review.WholeAfterHidden, "a diagram marked while hidden does not open whole on a phone")
+	assert.True(t, stage.Review.DrawerAtStageTop, "a drawer opened on a phone scrolled down is not at the top of the stage")
+	assert.True(t, stage.Review.ScrollKeptOpen, "opening a drawer on a phone moves the view under it")
+	assert.True(t, stage.Review.ScrollKeptClosed, "closing a drawer on a phone moves the view")
 	// The Checks drawer starts closed, lists every check, marks the note
 	// that waits for the user, and hands the page its dismissal.
 	assert.True(t, stage.Checks.StartsClosed, "the Checks drawer starts open")
@@ -232,10 +365,98 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	require.Positive(t, stage.Checks.ExpectedAwaiting, "the fixture has no review note waiting for the user")
 	assert.Equal(t, stage.Checks.ExpectedAwaiting, stage.Checks.Awaiting, "review notes waiting for the user")
 	assert.Equal(t, stage.Checks.ExpectedHanded, stage.Checks.Handed, "dismissals handed to the page")
+	// Each note above the flows, where Decisions left leads, offers the same
+	// dismissal without opening the drawer.
+	assert.Equal(t, stage.Checks.ExpectedAwaiting, stage.Checks.InFlow, "review notes above the flows that can be dismissed")
+	notes := "review notes"
+	if stage.Checks.ExpectedAwaiting == 1 {
+		notes = "review note"
+	}
+	assert.Equal(t, fmt.Sprintf("%d %s to settle →", stage.Checks.ExpectedAwaiting, notes), stage.Checks.Status,
+		"the bar's status while only review notes await the user")
+	assert.Equal(t, stage.Checks.ExpectedHanded, stage.Checks.HandedInFlow, "dismissals handed from the flows")
+	assert.Contains(t, stage.Checks.Summary, fmt.Sprintf(", %d to settle", stage.Checks.ExpectedAwaiting), "the Checks line's notes to settle")
+	assert.Contains(t, stage.Checks.ReadySummary, ", none to settle", "the Checks line when ready")
+	require.NotEmpty(t, stage.Checks.ExpectedSuggested, "the unsettled note's step has no answered Decision")
+	assert.Contains(t, stage.Checks.SettleLine, "You answered the Decision", "a note on a step whose Decision is answered")
+	assert.Equal(t, stage.Checks.ExpectedSuggested, stage.Checks.Suggested, "the reason the dismissal opens with")
+	assert.True(t, strings.HasPrefix(stage.Checks.SettleLineReplaced, "Dismiss it if it does not apply"),
+		"a note whose step's answer was replaced: %q", stage.Checks.SettleLineReplaced)
+	require.Positive(t, stage.Checks.DecisionAwaiting, "the open Decisions fixture has no note awaiting the user")
+	assert.Contains(t, stage.Checks.DecisionSummary, fmt.Sprintf(", %d to settle", stage.Checks.DecisionAwaiting),
+		"the Checks line while a note waits for its Decision")
+	require.NotEmpty(t, stage.Checks.ExpectedAbout, "the fixture's first note targets no step")
+	assert.Equal(t, "About the step “"+stage.Checks.ExpectedAbout+"”.", stage.Checks.About, "what the note is about")
+	assert.Equal(t, "Review note to settle", stage.Checks.NoteBadge, "the note's badge")
+	assert.ElementsMatch(t, stage.Checks.ExpectedNoted, stage.Checks.NotedSteps, "steps marked Review note")
+	assert.True(t, stage.Checks.ReasonHasKeyboard, "opening the reason to dismiss a note does not move the keyboard to it")
+	assert.True(t, stage.Checks.EscapeKeyboardBack, "Escape does not give the keyboard back to Dismiss with reason")
+	if assert.Len(t, stage.Checks.Asked, 1, "requests handed to the Architect from a review note") {
+		assert.Contains(t, stage.Checks.Asked[0], stage.Checks.ExpectedAskedNote, "the request names the note")
+		assert.Contains(t, stage.Checks.Asked[0], `"change_id":"`, "the request names the change")
+	}
+	assert.Equal(t, "Sent to the Architect", stage.Checks.AskedLabel)
+	assert.True(t, stage.Checks.AskedKeyboard, "sending a review note to the Architect moved the keyboard off its button")
+	assert.Equal(t, "Ask the Architect", stage.Checks.AskedAgainLabel, "a new revision with the note open does not offer to ask again")
+	// A question about a step awaits nothing; a changed step holds agreeing
+	// behind a confirmation on every flow until the design shows it, and so
+	// does Adopt on a proposed revision.
+	pending := stage.Pending
+	assert.Zero(t, pending.AfterQuestion.Badges, "a question about a step marks it as awaiting the Architect")
+	assert.Empty(t, pending.AfterQuestion.Confirm, "a question about a step asks to confirm agreeing")
+	assert.Equal(t, 1, pending.AfterQuestion.Agreed, "agreeing after a question did not go ahead")
+	assert.Contains(t, pending.OtherFlow.Confirm, "You asked the Architect to change 1 step", "on another flow")
+	assert.Equal(t, "Waiting for the Architect (1 step)", pending.OtherFlow.Status, "the bar's status while a change is pending")
+	assert.Equal(t, "✓ Ready", pending.Revised.Status, "the bar's status once the design shows the change")
+	assert.Zero(t, pending.OtherFlow.Agreed, "agreeing went ahead before the user confirmed")
+	assert.True(t, pending.WaitKeyboardBack, "Wait for the Architect does not give the keyboard back to the bar's button")
+	assert.Equal(t, 1, pending.BackOnFlow.Badges, "the step no longer awaits the Architect after switching flows")
+	assert.Contains(t, pending.SameDesign.Confirm, "You asked the Architect to change 1 step", "the same design mounted again")
+	assert.Zero(t, pending.Revised.Badges, "the step awaits the Architect once the design shows the change")
+	assert.Empty(t, pending.Revised.Confirm, "the confirmation stays once the design shows the change")
+	assert.Equal(t, 1, pending.AgreedAfterRevision.Agreed, "agreeing once the design shows the change did not go ahead")
+	assert.Contains(t, pending.Adopt.Confirm, "Adopting now agrees to the revision as it is", "Adopt with a pending change")
+	assert.Zero(t, pending.Adopt.Adopted, "Adopt went ahead before the user confirmed")
+	assert.Equal(t, 1, pending.AdoptedAfter, "Adopt did not go ahead once confirmed")
+	// While a change the user asked for is not in the design, the status
+	// leads and the button is drawn as a secondary one.
+	assert.True(t, pending.OtherFlow.Quiet, "the bar's button is drawn as the primary while a change is pending")
+	assert.Equal(t, "Agree & Build…", pending.OtherFlow.Label, "the quiet button does not say it asks first")
+	assert.Contains(t, pending.OnAgreed, "You asked the Architect to change 1 step", "a step change on an agreed change")
+	assert.Contains(t, pending.OnAgreed, "offers you to review and adopt", "where a step change on an agreed change is adopted")
+	assert.Contains(t, pending.OnProposal, "Agreeing now agrees to the design as it is, without your change.", "what agreeing does")
+	assert.Contains(t, pending.OnAgreed, "merging leaves your change out", "what merging does before it is adopted")
+	assert.False(t, pending.AfterQuestion.Quiet, "a question about a step quiets the bar's button")
+	assert.False(t, pending.Revised.Quiet, "the bar's button stays quiet once the design shows the change")
+
+	// A flow wider than its pane offers its later steps at its right edge;
+	// pressing it scrolls the canvas and offers the earlier ones, keeping
+	// the keyboard; no title is cut short.
+	assert.Zero(t, stage.Canvas.Covering, "canvas controls cover a card")
+	assert.Equal(t, "false", stage.Canvas.Day2Offered, "the day-2 flow at 1280 does not offer its later steps")
+	assert.Equal(t, "false", stage.Canvas.LaterAtFirst, "a flow wider than its pane does not offer its later steps")
+	assert.Equal(t, "true", stage.Canvas.EarlierAtFirst, "a flow at its start offers earlier steps")
+	assert.True(t, stage.Canvas.Scrolled, "Later steps did not scroll the canvas")
+	assert.Equal(t, "false", stage.Canvas.EarlierAfter, "the scrolled canvas does not offer its earlier steps")
+	assert.Equal(t, "true", stage.Canvas.LaterAtEnd, "the canvas at its end still offers later steps")
+	assert.True(t, stage.Canvas.Keyboard, "reaching the end of the canvas moved the keyboard off Later steps")
+	assert.Empty(t, stage.Canvas.ClippedTitles, "titles cut short on the canvas")
+	assert.Equal(t, "Actual size", stage.Canvas.WholeLabel, "the zoom control once the flow is shown whole")
+	assert.True(t, stage.Canvas.WholeFits, "a step lies outside the pane with the flow shown whole")
+	assert.Zero(t, stage.Canvas.WholeCovering, "a control drawn over a card with the flow shown whole")
+	assert.Equal(t, "Whole flow", stage.Canvas.ActualLabel, "the zoom control back at actual size")
+	assert.True(t, stage.Canvas.ActualPager, "Later steps does not come back at actual size")
+	// A Decision names its step, and Show the step brings it into view
+	// with the keyboard on it.
+	require.NotEmpty(t, stage.ShowStep.ExpectedKey, "the first-draft fixture's Decision names no step")
+	assert.Equal(t, "About the step “"+stage.ShowStep.ExpectedName+"”. Show the step", stage.ShowStep.About, "a Decision's step")
+	assert.Equal(t, stage.ShowStep.ExpectedKey, stage.ShowStep.Focused, "the step the keyboard is on after Show the step")
+	assert.True(t, stage.ShowStep.Clear, "the step shown is out of view or under something")
+	assert.Empty(t, pending.AdoptAfterRevision, "the Adopt confirmation stays once the proposal shows the change")
 	// The Try Live drawer asks the Builder to start a target when none
 	// runs; with one running it lists its services and hands the page a
 	// stop, a prompt draft for one service and another model.
-	assert.Contains(t, stage.Live.Banner, "1 of 1 service built and checked")
+	assert.Contains(t, stage.Live.Banner, "Verified and approved by")
 	assert.Equal(t, 2, stage.Live.Services, "services of the running live target")
 	assert.Equal(t, []string{
 		"builder::Please start the live target for this build so I can try it.",
@@ -253,6 +474,22 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	// tests, never an older check's.
 	assert.Equal(t, []string{"rollback_confirmed asserts nothing"}, stage.Build.Findings)
 	assert.Empty(t, stage.Build.OlderFindings, "the banner lists the findings of an older check")
+}
+
+// studioFramePending is what the Studio showed about changes asked on
+// steps: how many steps said they await the Architect, what the bar's
+// status said, the words of the
+// confirmation under the bar ("" when none), and how many times agreeing
+// was handed to the page so far.
+type studioFramePending struct {
+	Badges  int    `json:"badges"`
+	Status  string `json:"status"`
+	Confirm string `json:"confirm"`
+	Agreed  int    `json:"agreed"`
+	// Quiet is whether the bar's button was drawn as a secondary button,
+	// Label what it said.
+	Quiet bool   `json:"quiet"`
+	Label string `json:"label"`
 }
 
 // studioFrameNoteState is what the Checks drawer shows of a fixture's

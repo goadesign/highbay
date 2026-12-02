@@ -1864,18 +1864,21 @@ function recipientLabel(to: ComposerRecipient): string {
   }
 }
 
+// recipientPlaceholder names whom the composer's message goes to. It stays
+// short enough not to be cut in a narrow rail; the empty conversation says
+// how to send and recall earlier prompts.
 function recipientPlaceholder(to: ComposerRecipient): string {
   switch (to) {
     case "guide":
-      return "Ask or steer the Architect… (Enter to send, ↑ for history)";
+      return "Ask or steer the Architect…";
     case "skeptic":
-      return "Message Skeptic… (Enter to send, ↑ for history)";
+      return "Message Skeptic…";
     case "builder":
-      return "Message Builder… (Enter to send, ↑ for history)";
+      return "Message Builder…";
     case "test_writer":
-      return "Message Tester… (Enter to send, ↑ for history)";
+      return "Message Tester…";
     case "team":
-      return "Message the whole team… (Enter to send, ↑ for history)";
+      return "Message the whole team…";
   }
 }
 

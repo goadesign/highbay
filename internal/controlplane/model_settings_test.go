@@ -176,7 +176,7 @@ func TestModelChoiceTextsSayTheDefaultFollowsOnlyWithoutAChoice(t *testing.T) {
 	readme := documentText(t, "../../README.md")
 	assert.Contains(t, openAPI, "While no model is chosen, a hand_over_model_settings call that holds a provider's settings selects that provider's default model")
 	assert.Contains(t, reference, "While no model is chosen, a hand-over that holds a provider's settings selects that provider's default model")
-	assert.Contains(t, strings.ToLower(readme), "while no model is chosen, live targets then use")
+	assert.Contains(t, strings.ToLower(readme), "while no model is chosen, live targets use")
 	for _, stale := range []string{
 		"the first hand_over_model_settings that holds a provider's settings selects",
 		"until `highbay` hands over a provider's settings, which selects",
@@ -208,7 +208,7 @@ func TestSettingsTextsPromiseOnlyWhatTheCodeDoes(t *testing.T) {
 		}},
 		{name: "REFERENCE.md", text: reference, promises: []string{
 			"a live target using stored verification settings receives the chosen provider's held settings",
-			"the test writer's accepted program receives none, in verification or a live target",
+			"the tester's accepted program receives none, in verification or a live target",
 			"the check helper also receives none",
 		}},
 	} {

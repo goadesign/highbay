@@ -79,9 +79,14 @@ test("a step sits one column after the last step it follows, in the lane of its 
   assert.deepEqual(where("execute_rollback"), [6, "commander", "autonomous_mitigation", 0]);
   assert.deepEqual(where("rollback_rejected"), [6, "commander", "autonomous_mitigation", 1]);
 
-  // Bands from top to bottom: the services as listed. Every step has an
-  // area, so there is no Unassigned band.
+  // Bands from top to bottom: the services in the order the flow reaches
+  // them. Every step has an area, so there is no Unassigned band.
   assert.deepEqual(result.bands.map((band) => band.key), ["intake", "correlator", "commander"]);
+  // Listed in another order, the services still come as the flow reaches
+  // them: the flow reads from the top.
+  const listed = incident();
+  const reordered = layout.layoutFlow(listed.steps, listed.areas, ["correlator", "commander", "intake"]);
+  assert.deepEqual(reordered.bands.map((band) => band.key), ["intake", "correlator", "commander"]);
   assert.deepEqual(result.lanes.map((lane) => [lane.band, lane.key]), [
     ["intake", "alert_ingestion"],
     ["correlator", "signal_correlation"],
@@ -409,7 +414,8 @@ test("a step says who does it and what it does through the contracts", () => {
   const flow = STUDIO_FIXTURES["6_ready_to_agree"].studio.flows[0];
   const cues = (key) => steps.stepCues(flow.steps.find((item) => item.key === key));
   assert.deepEqual(cues("webhook_arrives"), ["Started by alert_webhook", "Calls intake.ingest_alert"]);
-  assert.deepEqual(cues("jobs_dispatched"), ["Hands over diff_recent_deploy", "Hands over scan_trace_anomalies"]);
+  // A verb is said once, with all it applies to.
+  assert.deepEqual(cues("jobs_dispatched"), ["Hands over diff_recent_deploy, scan_trace_anomalies"]);
   assert.deepEqual(cues("diff_deploy_worker"), ["Runs diff_recent_deploy"]);
   assert.deepEqual(cues("execute_rollback"), [
     "Agent incident-commander",

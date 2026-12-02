@@ -11,6 +11,8 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { StudioClientPackageItem, StudioMethodSummaryItem, StudioServiceContractItem, StudioSnapshotResult } from "../types";
 import { Badge, Button } from "../components/shadcn";
+import { type ChangeKind, MARK_TONES, MARK_WORDS, diagramMarkOf, markOf, removedItems } from "./change-marks";
+import { RemovedLine } from "./removed-line";
 import { type StudioPlace, docOfSymbol } from "./doc-refs";
 import { type StudioGesture, askAboutDiagram } from "./gestures";
 import { type ModelElement, type ModelRelationship, carries, containerOf, indexModel } from "./system-model";
@@ -107,7 +109,7 @@ export function ContractSheet({ studio, selectedKey, takeKeyboard, onClose, onGo
       </div>
       {contract !== undefined && <ServiceContract contract={contract} studio={studio} onGo={onGo} />}
       {relationship !== undefined && <Relationship relationship={relationship} studio={studio} />}
-      {element !== undefined && <Element element={element} />}
+      {element !== undefined && <Element element={element} studio={studio} />}
       {contract !== undefined && (
         <AskAboutIt
           key={"container:" + target}
@@ -221,8 +223,11 @@ function ServiceContract({
   onGo: (place: StudioPlace) => void;
 }) {
   const areas = contract.area_keys.map((key) => studio.areas.find((area) => area.key === key)?.title ?? key);
+  // markIn is what the change on screen does to an item of this service.
+  const markIn = (kind: ChangeKind, key: string) => markOf(studio, kind, key, contract.service_key);
   return (
     <>
+      <ChangeMark mark={markOf(studio, "service", contract.service_key)} what="service" />
       {contract.description !== undefined && <p className="studio-contract-text">{contract.description}</p>}
       {contract.doc_file === undefined ? (
         <Badge variant="outline">Specification pending</Badge>
@@ -240,7 +245,7 @@ function ServiceContract({
       {contract.methods.length > 0 && (
         <Part title="Methods">
           {contract.methods.map((method) => (
-            <MethodLine key={method.name} method={method} studio={studio} onGo={onGo} />
+            <MethodLine key={method.name} method={method} studio={studio} onGo={onGo} mark={markIn("method", method.name)} />
           ))}
         </Part>
       )}
@@ -249,6 +254,7 @@ function ServiceContract({
           {contract.agents.map((agent) => (
             <li key={agent.agent_id}>
               <span className="studio-contract-name">{agent.agent_id}</span>
+              <ChangeMark mark={markIn("agent", agent.agent_id)} what="agent" />
               <span className="studio-contract-text">
                 Up to {agent.max_tool_calls} tool calls and {agent.max_execution_seconds}s per run.
               </span>
@@ -261,6 +267,7 @@ function ServiceContract({
           {contract.agent_tools.map((tool) => (
             <li key={tool.id}>
               <span className="studio-contract-name">{tool.name}</span>
+              <ChangeMark mark={markIn("tool", tool.id)} what="tool" />
               {tool.bounded_result && <Badge variant="outline">Bounded result</Badge>}
               {tool.requires_confirmation && <Badge variant="outline">Waits for a person's approval</Badge>}
               <span className="studio-contract-text">{tool.description}</span>
@@ -275,12 +282,14 @@ function ServiceContract({
         <Part title="Events">
           {contract.publishes.map((event) => (
             <li key={"p" + event.stream_key + event.topic}>
-              Publishes <code>{event.topic}</code> on <code>{event.stream_key}</code>
+              Publishes <code>{event.topic}</code> on <code>{event.stream_key}</code>{" "}
+              <ChangeMark mark={markOf(studio, "stream", event.stream_key)} what="event stream" />
             </li>
           ))}
           {contract.subscribes.map((event) => (
             <li key={"s" + event.stream_key + event.topic}>
-              Consumes <code>{event.topic}</code> from <code>{event.stream_key}</code>
+              Consumes <code>{event.topic}</code> from <code>{event.stream_key}</code>{" "}
+              <ChangeMark mark={markOf(studio, "stream", event.stream_key)} what="event stream" />
             </li>
           ))}
         </Part>
@@ -289,12 +298,14 @@ function ServiceContract({
         <Part title="Jobs">
           {contract.dispatches.map((job) => (
             <li key={"d" + job.pool_key + job.job_type}>
-              Hands over <code>{job.job_type}</code> to <code>{job.pool_key}</code>
+              Hands over <code>{job.job_type}</code> to <code>{job.pool_key}</code>{" "}
+              <ChangeMark mark={markOf(studio, "pool", job.pool_key)} what="job pool" />
             </li>
           ))}
           {contract.processes.map((job) => (
             <li key={"r" + job.pool_key + job.job_type}>
-              Runs <code>{job.job_type}</code> from <code>{job.pool_key}</code>
+              Runs <code>{job.job_type}</code> from <code>{job.pool_key}</code>{" "}
+              <ChangeMark mark={markOf(studio, "pool", job.pool_key)} what="job pool" />
             </li>
           ))}
         </Part>
@@ -302,10 +313,20 @@ function ServiceContract({
       {contract.clients.length > 0 && (
         <Part title="Clients it uses">
           {contract.clients.map((client) => (
-            <ClientLine key={client.package_name + client.target_key} client={client} />
+            <ClientLine
+              key={client.package_name + client.target_key}
+              client={client}
+              mark={markIn("client", client.package_name)}
+            />
           ))}
         </Part>
       )}
+      <RemovedLine
+        items={[
+          ...removedItems(studio, ["method", "agent", "tool", "client"], contract.service_key),
+          ...removedItems(studio, ["component"], contract.container_key ?? contract.service_key),
+        ]}
+      />
     </>
   );
 }
@@ -319,12 +340,17 @@ function Relationship({ relationship, studio }: { relationship: ModelRelationshi
   const clients = (caller?.clients ?? []).filter((client) => carries(relationship, client));
   return (
     <>
+      <ChangeMark mark={diagramMarkOf(studio, relationship.key)} what="relationship" />
       {relationship.description !== "" && <p className="studio-contract-text">{relationship.description}</p>}
       {relationship.technology !== undefined && <Fact name="Carried by" values={[relationship.technology]} />}
       {clients.length > 0 && (
         <Part title="Clients used for it">
           {clients.map((client) => (
-            <ClientLine key={client.package_name} client={client} />
+            <ClientLine
+              key={client.package_name}
+              client={client}
+              mark={caller === undefined ? undefined : markOf(studio, "client", client.package_name, caller.service_key)}
+            />
           ))}
         </Part>
       )}
@@ -332,8 +358,9 @@ function Relationship({ relationship, studio }: { relationship: ModelRelationshi
   );
 }
 
-// Element renders what the model says of an element that has no contract.
-function Element({ element }: { element: ModelElement }) {
+// Element renders what the model says of an element that has no contract,
+// and what the change on screen does to it.
+function Element({ element, studio }: { element: ModelElement; studio: StudioSnapshotResult }) {
   const kinds: Readonly<Record<ModelElement["kind"], string>> = {
     person: "Person",
     system: element.external ? "Outside system" : "Software system",
@@ -345,6 +372,7 @@ function Element({ element }: { element: ModelElement }) {
   };
   return (
     <>
+      <ChangeMark mark={diagramMarkOf(studio, element.key)} what={kinds[element.kind].toLowerCase()} />
       <Fact name="Kind" values={[element.technology === undefined ? kinds[element.kind] : kinds[element.kind] + " · " + element.technology]} />
       {element.description !== undefined && <p className="studio-contract-text">{element.description}</p>}
     </>
@@ -358,15 +386,18 @@ function MethodLine({
   method,
   studio,
   onGo,
+  mark,
 }: {
   method: StudioMethodSummaryItem;
   studio: StudioSnapshotResult;
   onGo: (place: StudioPlace) => void;
+  mark: StudioChangeMark;
 }) {
   const doc = docOfSymbol(studio, method.doc_symbol);
   return (
     <li data-method={method.name}>
       <span className="studio-contract-name">{method.name}</span> <Badge variant="outline">{METHOD_KIND_LABELS[method.kind]}</Badge>
+      <ChangeMark mark={mark} what="method" />
       {method.description !== undefined && <span className="studio-contract-text">{method.description}</span>}
       {(method.payload_summary !== undefined || method.result_summary !== undefined) && (
         <code className="studio-contract-shape">
@@ -385,15 +416,30 @@ function MethodLine({
 
 // ClientLine shows one generated client: its package, what it reaches and
 // how, and the operations it wraps.
-function ClientLine({ client }: { client: StudioClientPackageItem }) {
+function ClientLine({ client, mark }: { client: StudioClientPackageItem; mark: StudioChangeMark }) {
   return (
     <li>
       <span className="studio-contract-name">{client.package_name}</span>
+      <ChangeMark mark={mark} what="client" />
       <span className="studio-contract-text">
         Reaches {client.target_key} ({CLIENT_KIND_LABELS[client.kind]})
         {client.operations.length > 0 && ": " + client.operations.join(", ")}
       </span>
     </li>
+  );
+}
+
+// StudioChangeMark is what the change on screen does to an item of the
+// sheet, undefined when nothing.
+type StudioChangeMark = ReturnType<typeof markOf>;
+
+// ChangeMark shows what the change on screen does to an item of the sheet
+// (what names its kind for the badge's title), or nothing.
+function ChangeMark({ mark, what }: { mark: StudioChangeMark; what: string }) {
+  return mark === undefined ? null : (
+    <Badge variant={MARK_TONES[mark]} data-mark="change" title={"What this change does to the " + what + "."}>
+      {MARK_WORDS[mark]}
+    </Badge>
   );
 }
 

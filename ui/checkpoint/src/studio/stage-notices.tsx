@@ -4,13 +4,14 @@
 // far the build of the change is, that the newest draft does not evaluate
 // and the views show the previous design, and what the evaluation reported.
 
-import React, { useId, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import type { StudioDesignDiagnosticItem } from "../types";
 import { Alert, Button } from "../components/shadcn";
 import { type BuildHandlers, BuildSetupNotice, BuildStartNotice, RestartBuild } from "./build-notices";
 import { type ServiceBuild, serviceBuilds, sliceBadge, testerFindings, testerWords } from "./build-overlays";
 import { runsOf } from "./evidence-model";
-import { type Status, type StudioSubject, agreedBuild } from "./studio-model";
+import { PendingConfirm, pendingWords } from "./pending-confirm";
+import { type Status, type StudioSubject, agreed, agreedBuild, coveringApproval } from "./studio-model";
 import { plural } from "./words";
 
 // StageNotices shows, above the views, what the user must know before
@@ -23,6 +24,7 @@ export function StageNotices({
   current,
   onTryLive,
   onShowEvidence,
+  pending = [],
   revision,
   build,
 }: {
@@ -33,6 +35,10 @@ export function StageNotices({
   // Verification Evidence sheet the same way.
   onTryLive?: (button: HTMLElement) => void;
   onShowEvidence?: (button: HTMLElement) => void;
+  // pending names the steps the user asked the Architect to change whose
+  // change the design on screen does not show yet: adopting the revision on
+  // screen first asks the user to confirm.
+  pending?: readonly string[];
   // revision holds the handlers of the Proposed Revision banner.
   revision: RevisionHandlers;
   // build holds the handlers of the build notices.
@@ -44,7 +50,7 @@ export function StageNotices({
     // not evaluate, the user can still go back to the build or decline it.
     return (
       <div className="studio-notices">
-        <RevisionBanner subject={subject} handlers={revision} />
+        <RevisionBanner subject={subject} handlers={revision} pending={pending} />
         <Alert variant="destructive" className="studio-notice" role="alert">
           <p className="studio-notice-text">
             <strong>You are looking at the previous design.</strong> The newest draft has{" "}
@@ -58,7 +64,24 @@ export function StageNotices({
   }
   const waiting = current.kind === "queued" || current.kind === "held" || current.kind === "refresh";
   const merged = current.kind === "merged" && build.onStartBuild !== undefined;
+  // pendingNotice says what a step change asked and not yet in the design
+  // means for what the user can do now. On an agreed change it comes back
+  // as a revision: until the user adopts it, the build and its checks are
+  // of the agreed revision (once the revision is proposed, its banner says
+  // so). On a change not agreed yet, agreeing now leaves it out.
+  const pendingNotice =
+    pending.length === 0 || subject.change === null
+      ? undefined
+      : agreed(subject)
+        ? subject.change.proposed_revision === undefined
+          ? " The Architect proposes it as a revision of this change, which a notice here then offers you to review and adopt." +
+            " Until you adopt it, the build and its checks stay those of the agreed revision, and merging leaves your change out."
+          : undefined
+        : subject.change.status !== "confirmed"
+          ? " Agreeing now agrees to the design as it is, without your change."
+          : undefined;
   if (
+    pendingNotice === undefined &&
     diagnostics.length === 0 &&
     !building(subject) &&
     !waiting &&
@@ -69,7 +92,7 @@ export function StageNotices({
   }
   return (
     <div className="studio-notices">
-      <RevisionBanner subject={subject} handlers={revision} />
+      <RevisionBanner subject={subject} handlers={revision} pending={pending} />
       <BuildStartNotice subject={subject} current={current} handlers={build} />
       <BuildBanner subject={subject} onTryLive={onTryLive} onShowEvidence={onShowEvidence} handlers={build} />
       {merged && (
@@ -78,7 +101,19 @@ export function StageNotices({
           <RestartBuild subject={subject} onStartBuild={build.onStartBuild} />
         </div>
       )}
-      <DiagnosticList diagnostics={diagnostics} singular="issue" pluralNoun="issues" />
+      {pendingNotice !== undefined && (
+        <Alert className="studio-notice studio-pending-notice" role="status">
+          <p className="studio-notice-text">
+            {pendingWords(pending)}
+            {pendingNotice}
+          </p>
+        </Alert>
+      )}
+      <DiagnosticList
+        diagnostics={diagnostics}
+        singular="issue the Architect must fix before you can agree"
+        pluralNoun="issues the Architect must fix before you can agree"
+      />
     </div>
   );
 }
@@ -102,27 +137,53 @@ export interface RevisionHandlers {
 // review the proposal or decline it; looking at the proposal, to adopt it
 // once the bar says it can be agreed, to decline it, or to go back to the
 // build. It shows nothing when nothing is proposed.
-function RevisionBanner({ subject, handlers }: { subject: StudioSubject; handlers: RevisionHandlers }) {
+function RevisionBanner({
+  subject,
+  handlers,
+  pending,
+}: {
+  subject: StudioSubject;
+  handlers: RevisionHandlers;
+  pending: readonly string[];
+}) {
   const [sending, setSending] = useState<string | undefined>(undefined);
+  // confirming is true while the user is asked to confirm adopting the
+  // revision before the Architect made the changes asked for on its steps.
+  const [confirming, setConfirming] = useState(false);
+  const adoptButton = useRef<HTMLButtonElement>(null);
   const [failure, setFailure] = useState<string | undefined>(undefined);
   const waitId = useId();
   const change = subject.change;
   const proposal = change?.proposed_revision;
+  const reviewing = proposal !== undefined && subject.studio.request_revision === proposal.request_revision;
+  // Questions of the earlier card format are not answered in the Studio, so
+  // a proposal that has them cannot be adopted here.
+  const questions = proposal?.ambiguities?.length ?? 0;
+  const agreeable = subject.studio.agreement?.state === "ready" && questions === 0;
+  // confirmShown is true while the confirmation still asks the right thing:
+  // the proposal on screen can be adopted, nothing is being sent, a change
+  // is still pending, and the page still offers to adopt. Otherwise it is
+  // dropped, and the keyboard it held goes back to Adopt it.
+  const confirmShown =
+    confirming && reviewing && agreeable && sending === undefined && pending.length > 0 && handlers.onAdopt !== undefined;
+  useEffect(() => {
+    if (confirming && !confirmShown) {
+      setConfirming(false);
+      if (document.activeElement === null || document.activeElement === document.body) {
+        adoptButton.current?.focus();
+      }
+    }
+  }, [confirming, confirmShown]);
   if (change === null || proposal === undefined) {
     return null;
   }
-  const reviewing = subject.studio.request_revision === proposal.request_revision;
-  // Questions of the earlier card format are not answered in the Studio, so
-  // a proposal that has them cannot be adopted here.
-  const questions = proposal.ambiguities?.length ?? 0;
-  const agreeable = subject.studio.agreement?.state === "ready" && questions === 0;
   // Why the proposal cannot be adopted yet: its questions of the earlier
   // card format, or the first thing the server says stands in the way.
   const waitingFor =
     questions > 0
       ? "the Architect must turn its " +
         plural(questions, "question", "questions") +
-        " in the earlier card format into decisions."
+        " into Decisions you can answer here."
       : (subject.studio.agreement?.blockers[0]?.message ?? "The proposal cannot be agreed yet.");
   // send runs one request and records how it went.
   const send = async (name: string, request: (revision: string) => Promise<void> | void) => {
@@ -153,6 +214,24 @@ function RevisionBanner({ subject, handlers }: { subject: StudioSubject; handler
           Before adopting it: {waitingFor}
         </p>
       )}
+      {confirmShown && (
+        <PendingConfirm
+          pending={pending}
+          consequence="Adopting now agrees to the revision as it is; the change comes in a later revision."
+          goAhead="Adopt as it is"
+          onGoAhead={() => {
+            setConfirming(false);
+            const adopt = handlers.onAdopt;
+            if (adopt !== undefined) {
+              void send("Adopting the revision", adopt);
+            }
+          }}
+          onWait={() => {
+            setConfirming(false);
+            adoptButton.current?.focus();
+          }}
+        />
+      )}
       {sending !== undefined && <p className="studio-change-detail">{sending}…</p>}
       {failure !== undefined && (
         <p className="studio-change-error" role="alert">
@@ -167,13 +246,18 @@ function RevisionBanner({ subject, handlers }: { subject: StudioSubject; handler
         )}
         {reviewing && handlers.onAdopt !== undefined && (
           <Button
+            ref={adoptButton}
             className="studio-revision-adopt"
             aria-disabled={!agreeable || sending !== undefined}
             aria-describedby={agreeable ? undefined : waitId}
             onClick={() => {
               const adopt = handlers.onAdopt;
               if (agreeable && sending === undefined && adopt !== undefined) {
-                void send("Adopting the revision", adopt);
+                if (pending.length > 0) {
+                  setConfirming(true);
+                } else {
+                  void send("Adopting the revision", adopt);
+                }
               }
             }}
           >
@@ -216,7 +300,8 @@ function building(subject: StudioSubject): boolean {
 // far the build is: how many services are built and checked when the build
 // is divided by service, whether it passed otherwise, where the Tester's
 // tests stand, and which services need attention (a slice returned with
-// findings, or a Builder that needs the user). It offers to try the build
+// findings, or a Builder that needs the user). Once the build passed, its
+// first line is what verifying it showed instead (verdictWords). It offers to try the build
 // live, to see the evidence of its verification runs once there is any, to
 // start again a build that cannot go on by itself, and to restart the
 // build. It shows nothing when no build is under way or passed.
@@ -237,13 +322,12 @@ function BuildBanner({
     return null;
   }
   const checked = slices.filter((slice) => slice.state === "checked").length;
-  const progress =
-    slices.length > 0
-      ? checked + " of " + plural(slices.length, "service", "services") + " built and checked"
-      : build.taking.state === "passed"
-        ? "The build passed its checks"
-        : "The Builder is building the change";
   const tester = testerWords(build.test_writer.tests);
+  const summary =
+    verdictWords(subject) ??
+    (slices.length > 0
+      ? checked + " of " + plural(slices.length, "service", "services") + " built and checked"
+      : "The Builder is building the change") + (tester === undefined ? "" : " · " + tester);
   const findings = testerFindings(subject);
   const attention = slices.filter((slice) => slice.state === "needs_changes" || slice.builder === "needs_you");
   const title = (slice: ServiceBuild) =>
@@ -251,13 +335,10 @@ function BuildBanner({
   return (
     <div className="studio-build-banner" role="status">
       <div className="studio-build-head">
-        <p className="studio-build-summary">
-          {progress}
-          {tester === undefined ? "" : " · " + tester}
-        </p>
+        <p className="studio-build-summary">{summary}</p>
         <span className="studio-change-actions">
           {onShowEvidence !== undefined && runsOf(subject).length > 0 && (
-            <Button variant="ghost" className="studio-show-evidence" onClick={(event) => onShowEvidence(event.currentTarget)}>
+            <Button className="studio-show-evidence" onClick={(event) => onShowEvidence(event.currentTarget)}>
               Verification evidence
             </Button>
           )}
@@ -303,6 +384,33 @@ function BuildBanner({
       <RestartBuild subject={subject} onStartBuild={handlers.onStartBuild} />
     </div>
   );
+}
+
+// verdictWords says, once the agreed build passed, what verifying it
+// showed: that the design's services passed the tests the run used (the
+// project's stored verification tests, or the tests Highbay accepted for
+// the build), run together when there are several, and, once someone
+// approved the result (from the Studio, when a local Git check then refused
+// the merge, or with an approval recorded without merging, such as
+// approve_merge's), who, and that it is not merged yet. The bar's button
+// does what is left. It is undefined before the build passed.
+function verdictWords(subject: StudioSubject): string | undefined {
+  const taking = agreedBuild(subject)?.taking;
+  if (taking?.state !== "passed") {
+    return undefined;
+  }
+  const approval = coveringApproval(subject);
+  if (approval === undefined) {
+    const tests = taking.tests.source === "evaluator" ? "the project's stored verification tests" : "the accepted tests";
+    const services = subject.studio.service_contracts.length;
+    return services > 1
+      ? "Verified: the services passed " + tests + ", run together"
+      : services === 1
+        ? "Verified: the service passed " + tests
+        : "Verified: " + tests + " passed";
+  }
+  const into = subject.workspace?.changes.target_branch ?? "your branch";
+  return "Verified and approved by " + approval.approved_by + " · not merged into " + into + " yet";
 }
 
 // DiagnosticList lists what an evaluation reported behind a one-line summary.

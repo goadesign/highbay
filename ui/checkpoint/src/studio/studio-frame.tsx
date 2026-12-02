@@ -4,7 +4,8 @@
 // the work stands, and carries the single button that moves it forward.
 // Under it the stage shows the chosen view, or Flows and the system together
 // with Split, and a rail beside it shows the team. Below 1080px the Studio
-// shows one surface at a time: Design, Team or Terminals.
+// shows one surface at a time: Design, Chat & team (Team when there is no
+// conversation) or Terminals.
 //
 // The frame owns only what the user chose on this screen: the view, Split,
 // the rail, the surface, and, for the subject on screen, where each view
@@ -33,6 +34,7 @@ import { splitCollapsesRail, stageLayout } from "./stage-layout";
 import {
   type BuildRequest,
   type PrimaryAction,
+  type Status,
   type StudioSubject,
   draftProgress,
   lifecycle,
@@ -48,14 +50,16 @@ import type { StudioGesture } from "./gestures";
 import type { StudioPlace } from "./doc-refs";
 import { buildMarks } from "./build-overlays";
 import { StageNotices } from "./stage-notices";
-import { refreshRequest } from "./build-notices";
+import { architectRequest, refreshRequest } from "./build-notices";
 import { ChangeOverview } from "./change-overview";
 import { type FlowWalk, walkHighlights } from "./step-through";
 import { TeamPanel, TeamStrip } from "./studio-team";
 import { EvidenceSheet } from "./evidence-sheet";
 import { TryLive } from "./try-live";
 import { Workstreams } from "./workstreams";
+import { type AskedStep, type AskedSteps, pendingSteps } from "./flows-view";
 import { type Preview, ViewPane, shownPreview } from "./view-pane";
+import { PendingConfirm } from "./pending-confirm";
 import { Welcome } from "./welcome";
 import { useElementWidth } from "./use-element-width";
 import { useNewChange } from "./new-change";
@@ -71,12 +75,16 @@ const SURFACES: readonly StudioSurface[] = ["design", "team", "terminals"];
 
 // ViewPlaces is where each view stands for one subject, named by subjectId:
 // the change's ID, or "repository_head" for the design in the repository.
-// visited lists the views shown so far, which stay on the page.
+// visited lists the views shown so far, which stay on the page. jumps
+// counts the selections asked from outside the diagram (a reference, Show
+// what changed on the diagram): each turns the System view to a view that
+// draws what it selects, also when it selects the same element again.
 interface ViewPlaces {
   readonly subjectId: string;
   readonly flowKey?: string;
   readonly walk: FlowWalk | null;
   readonly selectedKey: string | null;
+  readonly jumps: number;
   readonly docPath?: string;
   readonly preview: Preview | null;
   readonly visited: ReadonlySet<StudioView>;
@@ -287,6 +295,51 @@ export function StudioFrame({
   if (refused !== null && refused.subjectId !== subjectId) {
     setRefused(null);
   }
+  // asked holds the steps the user asked the Architect to change on the
+  // subject on screen, named by askedOn: a change and the revision proposed
+  // for it are different subjects, and another subject starts with none. A
+  // request that settles once its subject is gone changes nothing.
+  // confirming is the bar action the user pressed while some of those
+  // changes are not in the design yet, waiting for the user to confirm it.
+  const askedOn = subjectId + "/" + subject.studio.subject_kind;
+  // askAboutChange hands the Architect words about the change on screen, at
+  // its newest revision; with no change on screen there is no one to ask.
+  const askAboutChange =
+    onAskArchitect === undefined || subject.change === null
+      ? undefined
+      : (text: string) => {
+          const request = architectRequest(subject, text);
+          return request === undefined ? undefined : onAskArchitect(request.text, request.context);
+        };
+  const [asked, setAsked] = useState<{ readonly subjectKey: string; readonly steps: AskedSteps }>({
+    subjectKey: askedOn,
+    steps: new Map(),
+  });
+  if (asked.subjectKey !== askedOn) {
+    setAsked({ subjectKey: askedOn, steps: new Map() });
+  }
+  const recordAsked = useCallback(
+    (key: string, entry: AskedStep | null) => {
+      setAsked((before) => {
+        if (before.subjectKey !== askedOn) {
+          return before;
+        }
+        const steps = new Map(before.steps);
+        if (entry === null) {
+          steps.delete(key);
+        } else {
+          steps.set(key, entry);
+        }
+        return { subjectKey: before.subjectKey, steps };
+      });
+    },
+    [askedOn]
+  );
+  const [confirming, setConfirming] = useState<{
+    readonly subjectKey: string;
+    readonly action: PrimaryAction;
+    readonly button: HTMLElement;
+  } | null>(null);
   // shownSubject is the subject on screen, for requests that settle later.
   const shownSubject = useRef(subjectId);
   useEffect(() => {
@@ -368,10 +421,59 @@ export function StudioFrame({
     }
   };
 
-  // pressBar runs what the bar's button does. Landing a change opens its
+  // pending names the steps the user asked the Architect to change whose
+  // change the design on screen does not show yet.
+  const pending = useMemo(
+    () => (asked.subjectKey === askedOn ? pendingSteps(subject.studio, asked.steps) : []),
+    [asked, askedOn, subject.studio]
+  );
+  // confirmShown is true while the confirmation still asks the right thing:
+  // the subject is the one it was asked on, a change is still pending, and
+  // the bar still offers the same action, enabled. Otherwise it is dropped,
+  // and the keyboard it held goes back to the bar's button.
+  const confirmShown =
+    confirming !== null &&
+    confirming.subjectKey === askedOn &&
+    pending.length > 0 &&
+    action.kind === confirming.action.kind &&
+    landsOrAgrees(action) &&
+    !(action.kind === "agree_and_build" && !action.enabled) &&
+    pressable(action);
+  useEffect(() => {
+    if (confirming !== null && !confirmShown) {
+      setConfirming(null);
+      if ((document.activeElement === null || document.activeElement === document.body) && confirming.button.isConnected) {
+        confirming.button.focus();
+      }
+    }
+  }, [confirming, confirmShown]);
+
+  // shownStatus is what the bar says: while the design does not show a
+  // change the user asked for, it says so in place of a status that invites
+  // agreeing or landing (the button still asks to confirm).
+  const shownStatus: Status =
+    pending.length > 0 &&
+    (current.kind === "ready" || current.kind === "skeptic_reviewing" || current.kind === "verified" || current.kind === "approved")
+      ? { kind: "asked", steps: pending.length }
+      : current;
+
+  // pressBar runs what the bar's button does. While a change the user asked
+  // for is not in the design yet, agreeing or landing first asks the user to
+  // confirm, under the bar: the server's verdict does not know of the
+  // request, and agreeing or landing now goes ahead without it.
+  const pressBar = (pressed: PrimaryAction, button: HTMLElement) => {
+    if (pending.length > 0 && landsOrAgrees(pressed)) {
+      setConfirming({ subjectKey: askedOn, action: pressed, button });
+      return;
+    }
+    runBar(pressed, button);
+  };
+
+  // runBar runs what the bar's button does. Landing a change opens its
   // evidence, where the sheet sends the request; every other action sends
   // its request at once, and a refusal is said under the bar.
-  const pressBar = (pressed: PrimaryAction, button: HTMLElement) => {
+  const runBar = (pressed: PrimaryAction, button: HTMLElement) => {
+    setConfirming(null);
     if (pressed.kind === "approve_and_merge" || pressed.kind === "merge") {
       openDrawer("evidence", button);
       return;
@@ -443,7 +545,7 @@ export function StudioFrame({
           place({ flowKey: to.flowKey });
           break;
         case "system":
-          place({ selectedKey: to.selectedKey });
+          setPlaces((current) => ({ ...current, selectedKey: to.selectedKey, jumps: current.jumps + 1 }));
           break;
         case "doc":
           place({ docPath: to.path });
@@ -556,8 +658,15 @@ export function StudioFrame({
           </div>
         )}
         <div className="studio-bar-end">
-          <StatusText id={statusId} current={current} onShowDecisions={showDecisions} />
-          <PrimaryButton action={action} current={current} describedBy={statusId} busy={pressing.has(subjectId)} onPress={pressable(action) ? pressBar : undefined} />
+          <StatusText id={statusId} current={shownStatus} onShowDecisions={showDecisions} />
+          <PrimaryButton
+            action={action}
+            current={current}
+            describedBy={statusId}
+            busy={pressing.has(subjectId)}
+            quiet={pending.length > 0 && landsOrAgrees(action)}
+            onPress={pressable(action) ? pressBar : undefined}
+          />
           {/* A maximized rail shows the team whatever the pill says; the
               conversation's own control gives the stage back. */}
           {!single && !railMaximized && (
@@ -626,13 +735,42 @@ export function StudioFrame({
               />
             </div>
           )}
+          {/* What the drawers lie over: on a phone it scrolls as one, under
+              drawers that stay where they open. */}
+          <div className="studio-stage-content">
           {!welcome && (
-            <ChangeOverview key={subjectId + "/" + (subject.studio.request_revision ?? "")} subject={subject} />
+            <ChangeOverview
+              key={subjectId + "/" + (subject.studio.request_revision ?? "")}
+              subject={subject}
+              onAskArchitect={onAskArchitect}
+            />
           )}
           {refused !== null && refused.subjectId === subjectId && (
             <p className="studio-change-error studio-bar-refused" role="alert">
               That did not go through: {refused.message}
             </p>
+          )}
+          {confirmShown && confirming !== null && (
+            <PendingConfirm
+              pending={pending}
+              consequence={
+                action.kind === "agree_and_build" || action.kind === "agree_without_review"
+                  ? "Agreeing now builds the design as it is; the change comes in a later revision."
+                  : "Merging now lands this build as it is; the change comes in a later revision."
+              }
+              goAhead={
+                action.kind === "agree_and_build" || action.kind === "agree_without_review"
+                  ? "Agree as it is"
+                  : "Review the merge"
+              }
+              onGoAhead={() => runBar(action, confirming.button)}
+              onWait={() => {
+                setConfirming(null);
+                if (confirming.button.isConnected) {
+                  confirming.button.focus();
+                }
+              }}
+            />
           )}
           <StageNotices
             key={subjectId}
@@ -640,6 +778,7 @@ export function StudioFrame({
             current={current}
             onTryLive={(button) => openDrawer("live", button)}
             onShowEvidence={(button) => openDrawer("evidence", button)}
+            pending={pending}
             revision={{ onReview: onReviewRevision, onAdopt: onAdoptRevision, onDecline: onDeclineRevision }}
             build={{ onStartBuild, onStartWorkers, onAskArchitect }}
           />
@@ -667,6 +806,7 @@ export function StudioFrame({
                   highlighted={highlighted}
                   marks={marks}
                   selectedKey={places.selectedKey}
+                  jumps={places.jumps}
                   onSelect={(selectedKey) => place({ selectedKey })}
                   docPath={places.docPath}
                   onChooseDoc={(docPath) => place({ docPath })}
@@ -677,6 +817,10 @@ export function StudioFrame({
                   onStopPreview={stopPreview}
                   onAnswerDecision={onAnswerDecision}
                   onGesture={onGesture}
+                  onDismissFinding={onDismissFinding}
+                  onAskArchitect={askAboutChange}
+                  asked={asked.subjectKey === askedOn ? asked.steps : NO_STEPS}
+                  onAsked={recordAsked}
                   onSaveLayout={onSaveLayout}
                   onExportSvg={onExportSvg}
                   onWriteBaselineLayout={onWriteBaselineLayout}
@@ -684,6 +828,7 @@ export function StudioFrame({
               ))}
             </div>
           )}
+          </div>
         </main>
         <aside id={railId} className="studio-rail" aria-label="Team" hidden={single && surface === "design"}>
           {single || railOpen || railMaximized ? (
@@ -724,7 +869,7 @@ export function StudioFrame({
               aria-current={surface === name ? "page" : undefined}
               onClick={() => setSurface(name)}
             >
-              {surfaceLabel(name, teamSize(subject.team))}
+              {surfaceLabel(name, teamSize(subject.team), rail !== undefined)}
             </button>
           ))}
         </nav>
@@ -733,14 +878,32 @@ export function StudioFrame({
   );
 }
 
+// NO_STEPS holds no asked change, for a subject whose own are not known yet.
+const NO_STEPS: AskedSteps = new Map();
+
+// landsOrAgrees reports whether a bar action agrees to the design or lands
+// its build: the actions that go ahead without a change still asked for.
+function landsOrAgrees(action: PrimaryAction): boolean {
+  switch (action.kind) {
+    case "agree_and_build":
+    case "agree_without_review":
+    case "approve_and_merge":
+    case "merge":
+      return true;
+    default:
+      return false;
+  }
+}
+
 // surfaceLabel names a small-screen surface; the team's says how many agents
-// it has.
-function surfaceLabel(surface: StudioSurface, team: number): string {
+// it has and, when the conversation with the Architect heads it (chat), says
+// so, since the conversation has no surface of its own.
+function surfaceLabel(surface: StudioSurface, team: number, chat: boolean): string {
   switch (surface) {
     case "design":
       return "Design";
     case "team":
-      return "Team (" + team + ")";
+      return (chat ? "Chat & team (" : "Team (") + team + ")";
     case "terminals":
       return "Terminals";
   }
@@ -751,7 +914,7 @@ function surfaceLabel(surface: StudioSurface, team: number): string {
 // the first flow and document, nothing walked, selected or previewed, and
 // no view shown yet.
 function freshPlaces(subjectId: string): ViewPlaces {
-  return { subjectId, walk: null, selectedKey: null, preview: null, visited: new Set() };
+  return { subjectId, walk: null, selectedKey: null, jumps: 0, preview: null, visited: new Set() };
 }
 
 

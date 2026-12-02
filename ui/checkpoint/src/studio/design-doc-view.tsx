@@ -8,7 +8,10 @@
 
 import React, { useId, useMemo } from "react";
 import type { StudioDesignDocRefItem, StudioSnapshotResult } from "../types";
+import { Badge } from "../components/shadcn";
 import { renderMessageMarkdown } from "../components/conversation";
+import { MARK_TONES, MARK_WORDS, markOf, removedItems } from "./change-marks";
+import { RemovedLine } from "./removed-line";
 import { type DocEntry, type StudioPlace, REF_KIND_LABELS, defaultDoc, docEntries, docParts, resolveRef } from "./doc-refs";
 
 // GROUP_TITLES names the parts of the picker, in order.
@@ -37,17 +40,34 @@ export interface DesignDocViewProps {
 export function DesignDocView({ studio, path, onChoosePath, onGo }: DesignDocViewProps) {
   const entries = useMemo(() => docEntries(studio), [studio]);
   const pickerId = useId();
-  const open = entries.find((entry) => entry.path === path && !entry.pending)?.path ?? defaultDoc(entries);
+  // Until the user picks one, the view opens on the first document the
+  // change on screen adds or changes, else on the first document.
+  const open =
+    entries.find((entry) => entry.path === path && !entry.pending)?.path ??
+    entries.find((entry) => {
+      const mark = markOf(studio, "doc", entry.path);
+      return !entry.pending && (mark === "added" || mark === "changed");
+    })?.path ??
+    defaultDoc(entries);
   if (open === undefined) {
     return (
-      <p className="studio-empty">
-        No design document is written yet. The Architect writes one per service once the services are drafted.
-      </p>
+      <>
+        <p className="studio-empty">
+          No design document is written yet. The Architect writes one per service once the services are drafted.
+        </p>
+        <RemovedLine items={removedItems(studio, ["doc"])} />
+      </>
     );
   }
   const docs = studio.design_docs;
   const markdown = docs.markdown_files[open];
   const refs = docs.refs.filter((ref) => ref.file === open);
+  // docMark is what the change on screen does to a document, if anything.
+  const docMark = (file: string) => {
+    const mark = markOf(studio, "doc", file);
+    return mark === "removed" ? undefined : mark;
+  };
+  const openMark = open === undefined ? undefined : docMark(open);
   return (
     <div className="studio-doc-view">
       <div className="studio-doc-bar">
@@ -62,18 +82,28 @@ export function DesignDocView({ studio, path, onChoosePath, onGo }: DesignDocVie
             const listed = entries.filter((entry) => entry.group === group);
             return listed.length === 0 ? null : (
               <optgroup key={group} label={title}>
-                {listed.map((entry) => (
-                  <option key={entry.path} value={entry.path} disabled={entry.pending}>
-                    {entry.pending ? entry.title + " (being written)" : entry.title}
-                  </option>
-                ))}
+                {listed.map((entry) => {
+                  const mark = docMark(entry.path);
+                  return (
+                    <option key={entry.path} value={entry.path} disabled={entry.pending}>
+                      {(entry.pending ? entry.title + " (being written)" : entry.title) +
+                        (mark === undefined ? "" : " · " + MARK_WORDS[mark])}
+                    </option>
+                  );
+                })}
               </optgroup>
             );
           })}
         </select>
         {/* A source file is listed by its path already. */}
         {markdown !== undefined && <code className="studio-doc-path">{open}</code>}
+        {openMark !== undefined && (
+          <Badge variant={MARK_TONES[openMark]} data-mark="change" title="What this change does to the document.">
+            {MARK_WORDS[openMark]}
+          </Badge>
+        )}
       </div>
+      <RemovedLine items={removedItems(studio, ["doc"])} />
       {markdown !== undefined ? (
         <article className="studio-doc-page" data-doc-path={open}>
           {renderMessageMarkdown(markdown, {

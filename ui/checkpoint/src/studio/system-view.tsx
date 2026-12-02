@@ -10,17 +10,30 @@
 // changes: what it adds drawn as proposals, what it changes or removes
 // marked.
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { StudioDecisionOptionItem, StudioSnapshotResult } from "../types";
 import { Button } from "../components/shadcn";
 import { type Badge, ModelViewer, type ModelViewerHandle, type ViewLayout } from "../vendor/model-viewer/model-viewer.js";
+import { diagramMarks, removedFromSystem } from "./change-marks";
+import { RemovedLine } from "./removed-line";
 import { ContractSheet } from "./contract-sheet";
 import type { StudioGesture } from "./gestures";
 import { deltaText } from "./decisions";
 import { optionPreview } from "./option-preview";
 import type { StudioPlace } from "./doc-refs";
 import { SystemOutline } from "./studio-outlines";
-import { defaultView, modelViews } from "./system-model";
+import { defaultView, modelViews, viewsDrawing } from "./system-model";
+
+// NARROW_VIEWER is the width, in pixels, under which the viewer at its
+// readable zoom shows little more than a corner of a system's diagram, as
+// on a phone.
+const NARROW_VIEWER = 600;
+
+// QUIET_MS is how long the drawing of a view stays unchanged before the
+// view counts as laid out, and FIT_WITHIN_MS how long after a view is given
+// it may still be shown whole, in milliseconds.
+const QUIET_MS = 300;
+const FIT_WITHIN_MS = 10000;
 
 // SystemViewProps gives the view the snapshot to draw, what is selected, and
 // what to do with a selection, a new arrangement or an exported diagram.
@@ -29,6 +42,9 @@ export interface SystemViewProps {
   // selectedKey is the key of the selected element or relationship, null
   // when nothing is. The sheet shows what the design says of it.
   selectedKey: string | null;
+  // jumps counts the selections asked from outside the diagram; each one
+  // turns the view to one that draws what is selected.
+  jumps: number;
   // onSelect receives the key the user selects, null when the user clears
   // the selection.
   onSelect: (key: string | null) => void;
@@ -53,6 +69,9 @@ export interface SystemViewProps {
   // marks holds the badge of each element, by key: where each service's
   // slice of the build stands while the change is built.
   marks: ReadonlyMap<string, Badge>;
+  // beside is true while the view shows beside another (Split): the
+  // diagram is then an overview of the system next to the flow.
+  beside: boolean;
   // onWriteBaselineLayout writes the arrangement of the repository's
   // diagram to diagram/layout.json. The view offers it for the design in the
   // repository while that arrangement is not written. When it returns a
@@ -65,6 +84,7 @@ export interface SystemViewProps {
 export function SystemView({
   studio,
   selectedKey,
+  jumps,
   onSelect,
   onGo,
   preview,
@@ -72,6 +92,7 @@ export function SystemView({
   onSaveLayout,
   onExportSvg,
   highlighted,
+  beside,
   marks,
   onWriteBaselineLayout,
   onGesture,
@@ -83,6 +104,9 @@ export function SystemView({
     () => (previewOption === undefined ? undefined : optionPreview(studio, previewOption.deltas)),
     [studio, previewOption]
   );
+  // changed marks what the change on screen adds, changes or removes on the
+  // diagram; a previewed option shows its own marks instead.
+  const changed = useMemo(() => diagramMarks(studio), [studio]);
   const [chosen, setChosen] = useState<string | undefined>(undefined);
   // onDiagram is the key the user selected on the diagram itself. A
   // selection made anywhere else (the list under the diagram, a reference
@@ -100,6 +124,63 @@ export function SystemView({
   const viewer = useRef<ModelViewerHandle>(null);
   const diagram = useRef<HTMLDivElement>(null);
   const viewKey = views.some((view) => view.key === chosen) ? chosen : defaultView(views);
+  // A selection made elsewhere (a reference, Show what changed on the
+  // diagram) may name an element the view on screen does not draw: the
+  // view turns to the first one that does. Only a new selection or jump
+  // turns it; the user may then pick a view that does not draw it.
+  const shownView = useRef(viewKey);
+  shownView.current = viewKey;
+  useEffect(() => {
+    if (selectedKey === null || shownView.current === undefined) {
+      return;
+    }
+    const drawing = viewsDrawing(studio.model_json, selectedKey);
+    if (drawing.length > 0 && !drawing.includes(shownView.current)) {
+      setChosen(drawing[0]);
+    }
+  }, [selectedKey, jumps, studio.model_json]);
+  // A view is first shown whole, however small, on a viewer too narrow for
+  // its readable zoom to show more than a corner of it, beside another view
+  // (an overview of the system next to the flow), and when the change on
+  // screen marks what the view draws, so that every mark is in sight; the
+  // user zooms in from there. The viewer lays a view out some time
+  // after it is given and then fits it at no less than a readable zoom, and
+  // says nothing when it is done: the view is shown whole once the drawing
+  // has stopped changing for QUIET_MS, unless the user moved or zoomed it
+  // first, and not at all after FIT_WITHIN_MS.
+  const marked = viewKey !== undefined && Object.keys(changed).some((key) => viewsDrawing(studio.model_json, key).includes(viewKey));
+  useEffect(() => {
+    const box = diagram.current;
+    if (box === null || !(marked || beside || box.clientWidth < NARROW_VIEWER)) {
+      return;
+    }
+    let quiet = 0;
+    const stop = () => {
+      observer.disconnect();
+      window.clearTimeout(quiet);
+      window.clearTimeout(giveUp);
+      for (const type of ["pointerdown", "wheel", "keydown"]) {
+        box.removeEventListener(type, stop);
+      }
+    };
+    const fitWhenQuiet = () => {
+      window.clearTimeout(quiet);
+      quiet = window.setTimeout(() => {
+        if (box.querySelector("g.node") !== null) {
+          stop();
+          viewer.current?.fit();
+        }
+      }, QUIET_MS);
+    };
+    const observer = new MutationObserver(fitWhenQuiet);
+    observer.observe(box, { subtree: true, childList: true, attributes: true });
+    const giveUp = window.setTimeout(stop, FIT_WITHIN_MS);
+    for (const type of ["pointerdown", "wheel", "keydown"]) {
+      box.addEventListener(type, stop);
+    }
+    fitWhenQuiet();
+    return stop;
+  }, [viewKey, marked, beside]);
 
   if (viewKey === undefined) {
     // No diagram yet: the list says why.
@@ -150,6 +231,9 @@ export function SystemView({
   return (
     <div className="studio-system">
       <div className="studio-system-main">
+        {/* What the change removed from the system is not drawn: it is
+            named here. */}
+        <RemovedLine items={removedFromSystem(studio)} />
         <div className="studio-system-bar">
           {views.length > 1 ? (
             <label className="studio-system-picker">
@@ -213,7 +297,7 @@ export function SystemView({
               // The page's policy allows no image from another site.
               icons={false}
               proposed={drawn?.proposed}
-              diffMarks={drawn?.diffMarks}
+              diffMarks={drawn?.diffMarks ?? changed}
               highlightedKeys={highlighted}
               badges={badges}
               selectedKey={selectedKey}
@@ -241,6 +325,7 @@ export function SystemView({
         <summary>Services as a list</summary>
         <SystemOutline
           studio={studio}
+          removed={false}
           onOpen={(key, button) => {
             opener.current = button;
             setOnDiagram(null);

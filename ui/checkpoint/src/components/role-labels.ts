@@ -208,12 +208,13 @@ export function describeRoleChip(
       hasTerminal: roleState.has_terminal,
     };
   }
-  // "waiting"
+  // "waiting": idle, the word the Studio's Team rail uses too. It never says
+  // "Ready", which is what the Studio's bar says of a design.
   const changeTitle = findChangeTitle(roleState.active_change_id, changes);
   return {
     role,
     title,
-    statusLabel: "Ready",
+    statusLabel: "Idle",
     detail: roleState.activity !== undefined
       ? (changeTitle !== null
           ? changeTitle + " · last step: " + roleState.activity

@@ -197,14 +197,36 @@
       "slices": [
         {
           "base_generation": 1,
-          "branch": "highbay/build-2",
+          "branch": "highbay/build-2-commander",
+          "finding_count": 0,
+          "last_check_at": "2026-11-29T22:12:00Z",
+          "last_check_passed": true,
+          "service_key": "commander",
+          "slice_commit": "cccccccccccccccccccccccccccccccccccccccc",
+          "state": "checked",
+          "worker_handle": "builder-commander"
+        },
+        {
+          "base_generation": 1,
+          "branch": "highbay/build-2-correlator",
+          "finding_count": 0,
+          "last_check_at": "2026-11-29T22:13:00Z",
+          "last_check_passed": true,
+          "service_key": "correlator",
+          "slice_commit": "dddddddddddddddddddddddddddddddddddddddd",
+          "state": "checked",
+          "worker_handle": "builder-correlator"
+        },
+        {
+          "base_generation": 1,
+          "branch": "highbay/build-2-intake",
           "finding_count": 0,
           "last_check_at": "2026-11-29T22:14:00Z",
           "last_check_passed": true,
           "service_key": "intake",
           "slice_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
           "state": "checked",
-          "worker_handle": "builder-1"
+          "worker_handle": "builder-intake"
         }
       ],
       "started_at": "2026-11-29T22:10:00Z",

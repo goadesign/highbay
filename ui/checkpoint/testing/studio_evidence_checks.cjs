@@ -61,6 +61,8 @@ async function evidenceChecks(tab, page, fixtureText) {
   await click(".studio-evidence-run[data-run-id=" + JSON.stringify(failed.run_id) + "]");
   facts.runs.verdict = await text(".studio-evidence-verdict");
   facts.runs.bound = await text(".studio-evidence-bound");
+  // The line reads as the sheet's other notes: no rule beside it.
+  facts.runs.bound_rule = await evaluate(tab, "getComputedStyle(document.querySelector('.studio-evidence-bound')).borderLeftStyle");
   facts.runs.land_offered = await present(".studio-evidence-land");
   await click(".studio-evidence-fix");
   facts.runs.handed = await evaluate(tab, "window.studioProto.actions.filter((action) => action.startsWith('architect:'))");

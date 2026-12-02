@@ -120,17 +120,51 @@ const DRAWN =
         );
         return pairs;
       })(),
+      // The steps on the canvas whose line of who does it and what it does
+      // through the contracts is cut short.
+      cues_cut: [...document.querySelectorAll('.studio-flow-canvas[data-drawn="true"] li.studio-step')]
+        .filter((step) => {
+          const cues = step.querySelector(".studio-step-cues");
+          return cues !== null && cues.scrollHeight > cues.clientHeight + 1;
+        })
+        .map((step) => step.dataset.stepKey),
+      // Whether the change's line scrolls away with the view: it is inside
+      // what the user scrolls the view with, and out of sight once that is
+      // scrolled to its end. False when the view runs past the window with
+      // nothing the user can scroll; null when the view fits.
+      overview_scrolls: (() => {
+        const pane = document.querySelector(".studio-pane:not([hidden])");
+        const overview = document.querySelector(".studio-change-overview");
+        if (pane === null || overview === null) {
+          return null;
+        }
+        const scrolls = (element) =>
+          ["auto", "scroll"].includes(getComputedStyle(element).overflowY) && element.scrollHeight > element.clientHeight + 1;
+        let scroller = pane;
+        while (scroller !== null && !scrolls(scroller)) {
+          scroller = scroller.parentElement;
+        }
+        if (scroller === null) {
+          return pane.getBoundingClientRect().bottom > window.innerHeight + 1 ? false : null;
+        }
+        const was = scroller.scrollTop;
+        scroller.scrollTop = scroller.scrollHeight;
+        const away = scroller.contains(overview) && overview.getBoundingClientRect().bottom <= scroller.getBoundingClientRect().top + 1;
+        scroller.scrollTop = was;
+        return away;
+      })(),
       errors: window.studioProto.errors.slice(),
     };
   }.toString() +
   ")()";
 
 // MARKS reads the marks of the steps drawn on the canvas (needs approval,
-// outcome, decision, pending): how many there are, and how many are cut. A
-// mark is cut when its own text is cut short, when it reaches outside
-// something that hides what overflows it, or when it reaches outside its
-// card; a decision or a pending change may hang up to 12px above or below
-// the card, in the gap the layout leaves there.
+// outcome, decision, review note, pending): how many there are, and how
+// many are cut. A mark is cut when its own text is cut short, when it
+// reaches outside something that hides what overflows it, or when it
+// reaches outside its card; a decision, a review note or a pending change
+// may hang up to 12px above or below the card, in the gap the layout leaves
+// there.
 const MARKS =
   "(" +
   function marks() {
@@ -236,9 +270,19 @@ const KEYBOARD =
             const active = document.activeElement;
             const open = active !== null && active.matches('.studio-decision[data-open="true"]');
             const box = active.getBoundingClientRect();
-            const pane = active.closest(".studio-pane").getBoundingClientRect();
-            const shown = Math.max(0, pane.top);
-            const end = Math.min(window.innerHeight, pane.bottom);
+            // What scrolls the item is the pane, or the stage when it
+            // scrolls as one: the item shows inside every box around it
+            // that scrolls, and inside the window.
+            let shown = 0;
+            let end = window.innerHeight;
+            for (let around = active.parentElement; around !== null; around = around.parentElement) {
+              const style = getComputedStyle(around);
+              if (style.overflowY !== "visible") {
+                const bounds = around.getBoundingClientRect();
+                shown = Math.max(shown, bounds.top);
+                end = Math.min(end, bounds.bottom);
+              }
+            }
             facts.decisions_link_focuses_open_item =
               open && box.height > 0 && box.top >= shown - 1 && box.top < end && (box.height > end - shown || box.bottom <= end + 1);
           });
@@ -269,14 +313,49 @@ const KEYBOARD =
 // WALK starts "Step through" on the flow on screen, goes one moment
 // forward, and stops. It reports the steps marked as happening at the first
 // two moments, what the walk says at the first, how many moments it has,
-// whether the step happening is brought into view, and whether stopping
-// clears the marks.
+// whether the step happening is brought into view, whether, at the last
+// moment, Back, Next, Stop and the example's picker are still in view, the
+// view does not scroll sideways, and the step happening shows clear of the
+// controls, whether the first step does once the walk is back at its first
+// moment, and whether stopping clears the marks.
 const WALK =
   "(" +
   function walk() {
     const settled = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const happening = () =>
       [...document.querySelectorAll('li.studio-step[data-walk="now"]')].map((step) => step.dataset.stepKey);
+    // shown returns the part of the pane on screen: its box cut by every
+    // box around it that scrolls (the pane itself, or the stage when it
+    // scrolls as one) and by the window.
+    const shown = () => {
+      const pane = document.querySelector(".studio-pane:not([hidden])");
+      const view = pane.getBoundingClientRect();
+      let top = Math.max(view.top, 0);
+      let bottom = Math.min(view.bottom, window.innerHeight);
+      let left = Math.max(view.left, 0);
+      let right = Math.min(view.right, window.innerWidth);
+      for (let around = pane.parentElement; around !== null; around = around.parentElement) {
+        const style = getComputedStyle(around);
+        if (style.overflowY !== "visible" || style.overflowX !== "visible") {
+          const box = around.getBoundingClientRect();
+          top = Math.max(top, box.top);
+          bottom = Math.min(bottom, box.bottom);
+          left = Math.max(left, box.left);
+          right = Math.min(right, box.right);
+        }
+      }
+      return { top, bottom, left, right };
+    };
+    // clear reports whether the step happening shows in the view, clear of
+    // the controls: what the browser shows just inside its top left corner
+    // is the step.
+    const clear = () => {
+      const pane = shown();
+      const step = document.querySelector('li.studio-step[data-walk="now"]');
+      const box = step.getBoundingClientRect();
+      const hit = document.elementFromPoint(Math.max(box.left, pane.left) + 12, Math.max(box.top, pane.top) + 12);
+      return box.top >= pane.top - 0.5 && box.top < pane.bottom && hit !== null && step.contains(hit);
+    };
     const start = document.querySelector(".studio-walk-start");
     if (!start) {
       return { offered: false };
@@ -295,10 +374,52 @@ const WALK =
         .then(() => {
           facts.second = happening();
           const step = document.querySelector('li.studio-step[data-walk="now"]');
-          const pane = step.closest(".studio-pane").getBoundingClientRect();
+          const pane = shown();
           const box = step.getBoundingClientRect();
           // In view: its top left corner is inside the pane.
           facts.happening_in_view = box.left >= pane.left && box.left < pane.right && box.top >= pane.top && box.top < pane.bottom;
+          // On to the last moment, as someone reading a long flow would.
+          const forward = (left) => {
+            if (left <= 0) {
+              return settled().then(settled);
+            }
+            document.querySelector(".studio-walk-next").click();
+            return settled().then(() => forward(left - 1));
+          };
+          return forward(facts.moments - 2);
+        })
+        .then(() => {
+          const paneElement = document.querySelector(".studio-pane:not([hidden])");
+          const pane = shown();
+          const inside = (selector) => {
+            const box = document.querySelector(selector).getBoundingClientRect();
+            return (
+              box.width > 0 &&
+              box.top >= pane.top - 0.5 &&
+              box.bottom <= pane.bottom + 0.5 &&
+              box.left >= pane.left - 0.5 &&
+              box.right <= pane.right + 0.5
+            );
+          };
+          facts.controls_in_view =
+            inside(".studio-walk-next") &&
+            inside(".studio-walk-back") &&
+            inside(".studio-walk-stop") &&
+            (document.querySelector(".studio-walk-run") === null || inside(".studio-walk-run"));
+          facts.no_sideways = paneElement.scrollWidth <= paneElement.clientWidth + 1;
+          facts.last_clear = clear();
+          // Back to the first moment, which scrolls the view back up.
+          const back = (left) => {
+            if (left <= 0) {
+              return settled().then(settled);
+            }
+            document.querySelector(".studio-walk-back").click();
+            return settled().then(() => back(left - 1));
+          };
+          return back(facts.moments - 1);
+        })
+        .then(() => {
+          facts.first_clear = clear();
           document.querySelector(".studio-walk-stop").click();
           return settled();
         })
@@ -412,6 +533,46 @@ const GESTURE =
   }.toString() +
   ")()";
 
+// PRESS_WHILE_PENDING presses the bar's button while the change GESTURE
+// sent still awaits the Architect. It reports whether the button could be
+// pressed and its label, what the bar then asked (the confirmation's words
+// and whether it took the keyboard), how often the action went ahead
+// (handed to the page, or the evidence sheet opened) before and after the
+// user confirmed, and whether the confirmation closed.
+const PRESS_WHILE_PENDING =
+  "(" +
+  function pressWhilePending() {
+    const settled = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const primary = document.querySelector(".studio-primary");
+    const wentAhead = () =>
+      window.studioProto.actions.filter((action) => action.startsWith("primary:")).length +
+      (document.querySelector(".studio-evidence") === null ? 0 : 1);
+    const facts = {
+      pressable: primary !== null && primary.getAttribute("aria-disabled") !== "true",
+      label: primary === null ? "" : primary.textContent,
+    };
+    if (!facts.pressable) {
+      return facts;
+    }
+    primary.click();
+    return settled().then(() => {
+      const confirm = document.querySelector(".studio-pending-confirm");
+      facts.confirm = confirm === null ? "" : confirm.textContent;
+      facts.confirm_takes_keyboard = confirm !== null && confirm.contains(document.activeElement);
+      facts.went_ahead_at_once = wentAhead();
+      if (confirm === null) {
+        return facts;
+      }
+      confirm.querySelectorAll("button")[1].click();
+      return settled().then(() => {
+        facts.went_ahead_after = wentAhead();
+        facts.confirm_closed = document.querySelector(".studio-pending-confirm") === null;
+        return facts;
+      });
+    });
+  }.toString() +
+  ")()";
+
 // GESTURE_REFUSED has the page refuse the change GESTURE sent, and reports
 // what the flow then says and whether the step still awaits the Architect.
 const GESTURE_REFUSED =
@@ -499,14 +660,59 @@ const SPLIT =
         shortest_pane: Math.min(...panes.map((pane) => pane.height)),
       };
     };
+    // steady waits until the stage keeps the same arrangement for three
+    // frames, or two seconds: the stage arranges its views by its own
+    // width, which it learns a frame or more after the rail moves.
+    const steady = () => {
+      const deadline = performance.now() + 2000;
+      let last = "";
+      let same = 0;
+      const frame = () =>
+        settled().then(() => {
+          const now = JSON.stringify(stage());
+          same = now === last ? same + 1 : 0;
+          last = now;
+          return same >= 3 || performance.now() > deadline ? stage() : frame();
+        });
+      return frame();
+    };
+    // whole waits up to three seconds for the diagram beside the flow to
+    // show every element inside its viewer, and says whether it does.
+    const whole = () => {
+      const deadline = performance.now() + 3000;
+      const inside = () => {
+        const viewer = document.querySelector(".studio-system-viewer");
+        if (viewer === null) {
+          return false;
+        }
+        const box = viewer.getBoundingClientRect();
+        const nodes = [...viewer.querySelectorAll("g.node")];
+        return (
+          nodes.length > 0 &&
+          nodes.every((node) => {
+            const at = node.getBoundingClientRect();
+            return at.left >= box.left - 1 && at.right <= box.right + 1 && at.top >= box.top - 1 && at.bottom <= box.bottom + 1;
+          })
+        );
+      };
+      const frame = () => settled().then(() => (inside() || performance.now() > deadline ? inside() : frame()));
+      return frame();
+    };
     document.querySelector(".studio-split").click();
-    return settled().then(() => {
-      const after = stage();
+    return steady()
+      .then((after) =>
+        whole().then((shown) => ({
+          ...after,
+          diagram_whole: shown,
+          diagram_nodes: document.querySelectorAll(".studio-system-viewer g.node").length,
+        }))
+      )
+      .then((after) => {
       if (after.rail !== "collapsed") {
         return after;
       }
       document.querySelector(".studio-team-pill").click();
-      return settled().then(() => ({ ...after, with_rail_reopened: stage() }));
+      return steady().then((reopened) => ({ ...after, with_rail_reopened: reopened }));
     });
   }.toString() +
   ")()";
@@ -733,6 +939,14 @@ async function main() {
             await navigate(tab, page);
             await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
           }
+          // The flow shown whole, where the canvas offers it.
+          if (await evaluate(tab, "document.querySelector('.studio-flow-whole') !== null")) {
+            await evaluate(tab, "document.querySelector('.studio-flow-whole').click()");
+            await evaluate(tab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
+            await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_whole.png"));
+            await navigate(tab, page);
+            await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+          }
         }
         const flows = JSON.parse(text).studio.flows;
         const observed = {
@@ -763,6 +977,12 @@ async function main() {
             await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_pending.png"));
           }
           Object.assign(observed.gesture, await evaluate(tab, GESTURE_REFUSED));
+          // Again from the frame as first drawn: the bar's button while the
+          // change awaits the Architect.
+          await navigate(tab, page);
+          await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+          await evaluate(tab, GESTURE);
+          observed.gesture.press = await evaluate(tab, PRESS_WHILE_PENDING);
         }
         await navigate(tab, page);
         await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
@@ -770,14 +990,23 @@ async function main() {
         // the view around it is checked at one wide and one narrow window.
         if (drawn.lifecycle !== "welcome" && (width === 1440 || width === 375)) {
           observed.expected_system = expectedSystem(JSON.parse(text).studio);
-          observed.system = await systemView(tab, observed.expected_system, async () => {
-            if (input.capture_directory) {
-              await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_sheet.png"));
+          observed.system = await systemView(
+            tab,
+            observed.expected_system,
+            async () => {
+              if (input.capture_directory) {
+                await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_sheet.png"));
+              }
+            },
+            // The view as the user first sees it, before the checks reset
+            // or zoom it.
+            async () => {
+              if (input.capture_directory) {
+                await new Promise((resolve) => setTimeout(resolve, 250));
+                await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_system.png"));
+              }
             }
-          });
-          if (input.capture_directory) {
-            await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_system.png"));
-          }
+          );
           observed.errors = await evaluate(tab, "window.studioProto.errors.slice()");
           await navigate(tab, page);
           await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
@@ -818,7 +1047,18 @@ async function main() {
           // then reopens the rail.
           if (input.capture_directory) {
             await evaluate(tab, 'document.querySelector(".studio-split").click()');
-            await evaluate(tab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
+            // As the user sees it once the diagram has settled in its pane:
+            // the views take their places, the diagram draws and is shown
+            // whole beside the flow (or two seconds pass).
+            await evaluate(
+              tab,
+              "new Promise((resolve) => { const end = performance.now() + 2000; const wait = () => {" +
+                " const viewer = document.querySelector('.studio-system-viewer'); const nodes = viewer === null ? [] : [...viewer.querySelectorAll('g.node')];" +
+                " const box = viewer === null ? null : viewer.getBoundingClientRect();" +
+                " const whole = nodes.length > 0 && nodes.every((node) => { const at = node.getBoundingClientRect();" +
+                " return at.left >= box.left - 1 && at.right <= box.right + 1 && at.top >= box.top - 1 && at.bottom <= box.bottom + 1; });" +
+                " if (whole || performance.now() > end) { resolve(); } else { requestAnimationFrame(wait); } }; wait(); })"
+            );
             await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_split.png"));
             await navigate(tab, page);
             await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
