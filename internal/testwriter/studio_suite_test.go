@@ -325,11 +325,16 @@ func (*Hooks) PingOK(context.Context) (eval.Result, error) {
 // replace directives or polluting the host's GOMODCACHE.
 func configureLocalHighbayProxy(t *testing.T, ver string) {
 	t.Helper()
-	origCacheCmd := exec.CommandContext(t.Context(), "go", "env", "GOMODCACHE")
-	origCacheBytes, err := origCacheCmd.Output()
-	require.NoError(t, err)
-	origCache := strings.TrimSpace(string(origCacheBytes))
+	goEnvVal := func(name string) string {
+		cmd := exec.CommandContext(t.Context(), "go", "env", name)
+		out, err := cmd.Output()
+		require.NoError(t, err)
+		return strings.TrimSpace(string(out))
+	}
+	origCache := goEnvVal("GOMODCACHE")
 	require.NotEmpty(t, origCache)
+	origProxy := goEnvVal("GOPROXY")
+	origNoSumDB := goEnvVal("GONOSUMDB")
 
 	repoRoot, err := filepath.Abs("../..")
 	require.NoError(t, err)
@@ -406,10 +411,17 @@ func configureLocalHighbayProxy(t *testing.T, ver string) {
 			t.Logf("walk temp modcache: %v", walkErr)
 		}
 	})
+	proxy := "file://" + filepath.Join(origCache, "cache", "download") + ",file://" + proxyDir
+	if origProxy != "" && origProxy != "off" {
+		proxy += "," + origProxy
+	}
+	noSumDB := "github.com/goadesign/highbay"
+	if origNoSumDB != "" {
+		noSumDB += "," + origNoSumDB
+	}
 	t.Setenv("GOMODCACHE", tmpCache)
-	t.Setenv("GOPROXY", "file://"+filepath.Join(origCache, "cache", "download")+",file://"+proxyDir+",https://proxy.golang.org,direct")
-	t.Setenv("GONOSUMDB", "*")
-	t.Setenv("GOSUMDB", "off")
+	t.Setenv("GOPROXY", proxy)
+	t.Setenv("GONOSUMDB", noSumDB)
 }
 
 // runGoModTidyInDir runs `go mod tidy` with GOWORK=off in dir.
