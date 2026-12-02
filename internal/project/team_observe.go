@@ -588,6 +588,21 @@ func (o *teamObservation) hasLiveCodexTerminal() bool {
 	return false
 }
 
+// noteWakePosted invalidates cached idle Chorus watches for handles as soon as
+// a message mentioning them commits, before followChorus reads the new view.
+func (o *teamObservation) noteWakePosted(handles ...string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.view == nil {
+		return
+	}
+	for _, handle := range handles {
+		if handle != "" && watchingIn(o.view, handle) {
+			o.markWatchDrained(handle)
+		}
+	}
+}
+
 // markWatchDrained records that handle's cached WatchingOnThisServer predates a
 // non-self cursor advance or an active Highbay RPC. o.mu is held.
 func (o *teamObservation) markWatchDrained(handle string) {

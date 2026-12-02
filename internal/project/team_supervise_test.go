@@ -526,14 +526,17 @@ func TestSuperviseCodexChorusWatchReleaseWithoutRmapSignal(t *testing.T) {
 		supervise(t, server, &assignmentSource{})
 		assert.Equal(t, "waiting", roleOf(t, server, "guide").State, "initial Codex chorus watch reports waiting")
 
-		// 1. User posts a message mentioning @guide: Mentioned becomes true while watch is still registered.
+		// 1. User posts a message mentioning @guide: ReadTeam immediately reports
+		// "working" even before followChorus processes the Chorus notification, so
+		// Studio's architectWorking gate cannot prompt a duplicate repair request.
 		_, err = server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
 			To:   "guide",
 			Text: "Add rate limiting",
 		}, nil)
 		require.NoError(t, err)
+		assert.Equal(t, "working", roleOf(t, server, "guide").State, "SendMessage synchronously invalidates cached idle watch before followChorus runs")
 		synctest.Wait()
-		assert.Equal(t, "working", roleOf(t, server, "guide").State, "unread mention wakes Codex immediately")
+		assert.Equal(t, "working", roleOf(t, server, "guide").State, "unread mention keeps Codex working")
 
 		// 2. Chorus readUnread commits ReadSeq in drainUnread while WatchingOnThisServer is still true,
 		// then defer releaseWatch clears WatchingOnThisServer without firing rmap.
