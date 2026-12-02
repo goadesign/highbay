@@ -21,17 +21,22 @@ import (
 )
 
 // newLocalEvaluator constructs a design evaluator whose scratch directory lives
-// under localEvalWorkDir(roots...) and reuses evalBuildCacheDir when bound by
-// the composition root.
+// under localEvalWorkDir(roots...) and shares either evalBuildCacheDir (when
+// bound by a test runtime) or the operator-private build-cache directory beside
+// designeval-work across CLI invocations.
 func (runtime projectRuntime) newLocalEvaluator(roots ...string) (*designeval.Evaluator, error) {
-	evalWorkDir, err := runtime.localEvalWorkDir(roots...)
+	if runtime.evalBuildCacheDir != "" {
+		evalWorkDir, err := runtime.localEvalWorkDir(roots...)
+		if err != nil {
+			return nil, err
+		}
+		return designeval.NewEvaluatorWithCache(evalWorkDir, runtime.evalBuildCacheDir)
+	}
+	evalWorkDir, buildCacheDir, err := runtime.localEvalStorage(roots...)
 	if err != nil {
 		return nil, err
 	}
-	if runtime.evalBuildCacheDir != "" {
-		return designeval.NewEvaluatorWithCache(evalWorkDir, runtime.evalBuildCacheDir)
-	}
-	return designeval.NewEvaluatorInDir(evalWorkDir), nil
+	return designeval.NewEvaluatorWithCache(evalWorkDir, buildCacheDir)
 }
 
 // protobufResolver binds the CLI's consent to one generation. A server
@@ -117,6 +122,44 @@ func (runtime projectRuntime) localEvalWorkDir(roots ...string) (string, error) 
 		failures = append(failures, err)
 	}
 	return "", fmt.Errorf("cannot find protected design evaluator storage outside the workspace: %w", errors.Join(failures...))
+}
+
+// localEvalStorage selects one operator candidate where both designeval-work
+// and the shared 0o700 build-cache directory satisfy workspace separation and
+// operator-private ownership checks.
+func (runtime projectRuntime) localEvalStorage(roots ...string) (string, string, error) {
+	startup, err := abspath.Eval(".")
+	if err != nil {
+		return "", "", err
+	}
+	protected, err := physicalLocalRoots(append(roots, startup))
+	if err != nil {
+		return "", "", err
+	}
+	var failures []error
+	for _, candidate := range runtime.localOperatorCandidates(startup) {
+		work, err := createProtectedDir(filepath.Join(candidate, "designeval-work"), protected)
+		if err != nil {
+			failures = append(failures, err)
+			continue
+		}
+		cacheTarget := filepath.Join(filepath.Dir(work), "build-cache")
+		if err := validateWorkspaceDirSeparation("build cache directory", cacheTarget, protected...); err != nil {
+			failures = append(failures, err)
+			continue
+		}
+		if err := markOperatorPrivateDir(cacheTarget); err != nil {
+			failures = append(failures, err)
+			continue
+		}
+		cache, err := abspath.Eval(cacheTarget)
+		if err != nil {
+			failures = append(failures, err)
+			continue
+		}
+		return work, cache, nil
+	}
+	return "", "", fmt.Errorf("cannot find protected design evaluator storage outside the workspace: %w", errors.Join(failures...))
 }
 
 // localInitWorkDir chooses protected staging on the destination filesystem.

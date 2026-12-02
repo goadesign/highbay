@@ -147,7 +147,9 @@ jobs:
   generated:
     name: Linux / generated contracts
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Warm PR runs finish under 2m; cold dependency-change runs compile goa,
+    # cmd/highbay, and examples/incidents{,/eval} without a pre-warmed archive.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
@@ -181,10 +183,12 @@ jobs:
         run: |
           npm ci --prefix ui/checkpoint --no-audit --no-fund </dev/null
           npm --prefix ui/checkpoint run typecheck </dev/null
-          go run goa.design/goa/v3/cmd/goa gen github.com/goadesign/highbay/design </dev/null
-          go run goa.design/goa/v3/cmd/goa gen github.com/goadesign/highbay/design/targetprompt -o internal/targetprompt </dev/null
-          go run ./cmd/highbay gen -yes -dir examples/incidents </dev/null
-          go run ./cmd/highbay gen -yes -dir examples/incidents/eval </dev/null
+          go build -o "$RUNNER_TEMP/goa-gen" goa.design/goa/v3/cmd/goa </dev/null
+          go build -o "$RUNNER_TEMP/highbay-gen" ./cmd/highbay </dev/null
+          "$RUNNER_TEMP/goa-gen" gen github.com/goadesign/highbay/design </dev/null
+          "$RUNNER_TEMP/goa-gen" gen github.com/goadesign/highbay/design/targetprompt -o internal/targetprompt </dev/null
+          "$RUNNER_TEMP/highbay-gen" gen -yes -dir examples/incidents </dev/null
+          "$RUNNER_TEMP/highbay-gen" gen -yes -dir examples/incidents/eval </dev/null
           node ui/checkpoint/build.mjs --check </dev/null
           if [ -n "$(git status --porcelain)" ]; then
             echo "Generated files differ from the committed ones:"

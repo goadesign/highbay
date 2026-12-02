@@ -226,6 +226,47 @@ func TestRunInitKeepsFailedLogsOutsideTheWorkspace(t *testing.T) {
 	assert.Len(t, stages, 1, "only the failed log directory remains")
 }
 
+// TestNewLocalEvaluatorDefaultRuntimeCreatesPrivateOperatorBuildCache verifies
+// that when evalBuildCacheDir is unset (production CLI invocations of gen,
+// preview, diff, and init), newLocalEvaluator provisions the shared 0o700
+// operator-private build-cache directory outside the workspace and TMPDIR, and
+// falls back to the next operator candidate if build-cache is blocked.
+func TestNewLocalEvaluatorDefaultRuntimeCreatesPrivateOperatorBuildCache(t *testing.T) {
+	operator := isolateLocalWork(t)
+	workspace, destination, tmp := t.TempDir(), t.TempDir(), t.TempDir()
+	t.Chdir(workspace)
+	t.Setenv("TMPDIR", tmp)
+
+	rt := testProjectRuntimeAt(operator)
+	rt.evalBuildCacheDir = ""
+	ev, err := rt.newLocalEvaluator(destination)
+	require.NoError(t, err)
+	require.NoError(t, ev.Close())
+
+	wantCache, err := abspath.Eval(filepath.Join(operator, "highbay", "operator", "build-cache"))
+	require.NoError(t, err)
+	require.NoError(t, validateOperatorPrivateDir(wantCache))
+	assert.FileExists(t, filepath.Join(wantCache, operatorPrivateMarker))
+	assert.NoDirExists(t, filepath.Join(workspace, "build-cache"))
+	assert.NoDirExists(t, filepath.Join(destination, "build-cache"))
+
+	// Blocking build-cache in the primary config root selects the next usable candidate.
+	blockedOperator := isolateLocalWork(t)
+	blockedRoot := filepath.Join(blockedOperator, "highbay", "operator")
+	require.NoError(t, os.MkdirAll(blockedRoot, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(blockedRoot, "build-cache"), []byte("not-a-dir"), 0o600))
+
+	rtFallback := testProjectRuntimeAt(blockedOperator)
+	rtFallback.evalBuildCacheDir = ""
+	evFallback, err := rtFallback.newLocalEvaluator(destination)
+	require.NoError(t, err)
+	require.NoError(t, evFallback.Close())
+
+	fallbackCache, err := abspath.Eval(filepath.Join(tmp, fmt.Sprintf("highbay-operator-%d", os.Getuid()), "build-cache"))
+	require.NoError(t, err)
+	require.NoError(t, validateOperatorPrivateDir(fallbackCache))
+}
+
 // isolateLocalWork supplies a test-owned platform configuration parent. Callers
 // are serial command tests; remote-client and snapshot tests never use it.
 func isolateLocalWork(t *testing.T) string {
