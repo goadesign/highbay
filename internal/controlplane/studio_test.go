@@ -749,6 +749,14 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	require.NotNil(t, card.SkepticStatus)
 	assert.Equal(t, skepticStatusRunning, *card.SkepticStatus)
 
+	initialAssignments, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.True(t, initialAssignments.SkepticHasWork)
+	require.Len(t, initialAssignments.Unread, 1, "running Skeptic review must emit an Unread generation so Chorus wakes an idle Skeptic")
+	assert.Equal(t, "skeptic", initialAssignments.Unread[0].Role)
+	firstGen := initialAssignments.Unread[0].Generation
+	assert.NotEmpty(t, firstGen)
+
 	_, err = cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        card.ChangeID,
 		RequestRevision: card.RequestRevision,
@@ -757,4 +765,58 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 		WaiveSkeptic:    false,
 	})
 	require.ErrorContains(t, err, "Skeptic review is still pending or running")
+
+	skepticCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "skeptic-1", Kind: CallerSkeptic})
+	_, err = cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID:         card.ChangeID,
+		ReviewedRevision: card.RequestRevision,
+		Findings:         []*genhighbay.SkepticFindingInput{},
+	})
+	require.NoError(t, err)
+	afterReview, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.False(t, afterReview.SkepticHasWork)
+	assert.Empty(t, afterReview.Unread)
+
+	opID2 := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999998", "unfinished-exempt-copy", evalDraft)
+	copyRevised, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+		ChangeID:         card.ChangeID,
+		RequestRevision:  card.RequestRevision,
+		Prompt:           card.Prompt,
+		RevisionNote:     "Updated draft copy without structural or flow changes",
+		StoryRefreshOpID: &opID2,
+		Analysis:         studioCP1RevisionAnalysis(card.Examples),
+	})
+	require.NoError(t, err)
+	require.NotNil(t, copyRevised.SkepticStatus)
+	assert.Equal(t, skepticStatusReviewed, *copyRevised.SkepticStatus, "copy-only revision must preserve reviewed Skeptic status without re-waking Skeptic")
+	afterCopyRevise, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.False(t, afterCopyRevise.SkepticHasWork)
+	assert.Empty(t, afterCopyRevise.Unread)
+
+	evalDraftStructural := baseStudioSystemEval()
+	evalDraftStructural.Decisions = nil
+	evalDraftStructural.Structural.Containers["audit"] = designeval.ContainerSnap{
+		Kind:        "service",
+		Fingerprint: "fp-audit",
+	}
+	opID3 := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999997", "unfinished-exempt-structural", evalDraftStructural)
+	revised, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+		ChangeID:         card.ChangeID,
+		RequestRevision:  copyRevised.RequestRevision,
+		Prompt:           card.Prompt,
+		RevisionNote:     "Added internal audit gRPC container",
+		StoryRefreshOpID: &opID3,
+		Analysis:         studioCP1RevisionAnalysis(copyRevised.Examples),
+	})
+	require.NoError(t, err)
+	require.NotNil(t, revised.SkepticStatus)
+	assert.Equal(t, skepticStatusRunning, *revised.SkepticStatus)
+	afterRevise, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.True(t, afterRevise.SkepticHasWork)
+	require.Len(t, afterRevise.Unread, 1)
+	assert.Equal(t, "skeptic", afterRevise.Unread[0].Role)
+	assert.NotEqual(t, firstGen, afterRevise.Unread[0].Generation)
 }

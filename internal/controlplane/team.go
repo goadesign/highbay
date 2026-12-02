@@ -627,8 +627,6 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			}
 			if latest.skepticStatus == skepticStatusPending || latest.skepticStatus == skepticStatusRunning {
 				skepticWork = true
-			}
-			if latest.skepticStatus == skepticStatusPending {
 				skepticPending = append(skepticPending, pendingSkepticItem{
 					Change:   rec.card.ChangeID,
 					Revision: latest.card.RequestRevision,
