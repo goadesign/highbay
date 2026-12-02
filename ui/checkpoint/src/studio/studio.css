@@ -235,6 +235,16 @@
   overflow: hidden;
 }
 
+/* What the drawers lie over: the change's line, the notices and the views,
+   in the stage's column. */
+.studio-stage-content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
 .studio-stage[hidden],
 .studio-rail[hidden] {
   display: none;
@@ -2246,7 +2256,7 @@ button.studio-doc-ref:focus-visible {
    than stay over it and leave it a strip of the screen. What stays at the
    top while the steps scroll stays at the top of the stage, and the diagram
    keeps most of the screen's height. */
-.studio[data-surfaces="single"] .studio-stage {
+.studio[data-surfaces="single"] .studio-stage-content {
   overflow-y: auto;
 }
 

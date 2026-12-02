@@ -676,8 +676,38 @@ const SPLIT =
         });
       return frame();
     };
+    // whole waits up to three seconds for the diagram beside the flow to
+    // show every element inside its viewer, and says whether it does.
+    const whole = () => {
+      const deadline = performance.now() + 3000;
+      const inside = () => {
+        const viewer = document.querySelector(".studio-system-viewer");
+        if (viewer === null) {
+          return false;
+        }
+        const box = viewer.getBoundingClientRect();
+        const nodes = [...viewer.querySelectorAll("g.node")];
+        return (
+          nodes.length > 0 &&
+          nodes.every((node) => {
+            const at = node.getBoundingClientRect();
+            return at.left >= box.left - 1 && at.right <= box.right + 1 && at.top >= box.top - 1 && at.bottom <= box.bottom + 1;
+          })
+        );
+      };
+      const frame = () => settled().then(() => (inside() || performance.now() > deadline ? inside() : frame()));
+      return frame();
+    };
     document.querySelector(".studio-split").click();
-    return steady().then((after) => {
+    return steady()
+      .then((after) =>
+        whole().then((shown) => ({
+          ...after,
+          diagram_whole: shown,
+          diagram_nodes: document.querySelectorAll(".studio-system-viewer g.node").length,
+        }))
+      )
+      .then((after) => {
       if (after.rail !== "collapsed") {
         return after;
       }
@@ -1009,7 +1039,14 @@ async function main() {
           // then reopens the rail.
           if (input.capture_directory) {
             await evaluate(tab, 'document.querySelector(".studio-split").click()');
-            await evaluate(tab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
+            // As the user sees it once the diagram has settled in its pane:
+            // the views take their places, the diagram draws and is fitted.
+            await evaluate(
+              tab,
+              "new Promise((resolve) => { const end = performance.now() + 5000; const wait = () => {" +
+                " const drawn = document.querySelector('.studio-system-viewer g.node') !== null;" +
+                " if (drawn || performance.now() > end) { setTimeout(resolve, drawn ? 1000 : 0); } else { requestAnimationFrame(wait); } }; wait(); })"
+            );
             await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_split.png"));
             await navigate(tab, page);
             await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");

@@ -14,11 +14,12 @@ import { stepName } from "./steps";
 import { indexModel } from "./system-model";
 
 // NoteTarget is what a review note is about: its name in words, such as
-// "the step “Paging webhook arrives”", and the step, by its flow, when it is
-// one.
+// "the step “Paging webhook arrives”", and the step or the Decision, by its
+// flow, when it is one.
 export interface NoteTarget {
   readonly words: string;
   readonly step?: { readonly flowKey: string; readonly key: string };
+  readonly decision?: { readonly flowKey: string; readonly key: string };
 }
 
 // TargetKind is a kind that may lead a target key.
@@ -147,5 +148,5 @@ function stepTarget(flow: StudioFlowItem, step: StudioFlowStepItem): NoteTarget 
 
 // decisionTarget names a Decision.
 function decisionTarget(decision: StudioDecisionItem): NoteTarget {
-  return { words: "the Decision “" + decision.prompt + "”" };
+  return { words: "the Decision “" + decision.prompt + "”", decision: { flowKey: decision.flow_key, key: decision.key } };
 }

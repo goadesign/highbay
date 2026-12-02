@@ -735,6 +735,9 @@ export function StudioFrame({
               />
             </div>
           )}
+          {/* What the drawers lie over: on a phone it scrolls as one, under
+              drawers that stay where they open. */}
+          <div className="studio-stage-content">
           {!welcome && (
             <ChangeOverview
               key={subjectId + "/" + (subject.studio.request_revision ?? "")}
@@ -825,6 +828,7 @@ export function StudioFrame({
               ))}
             </div>
           )}
+          </div>
         </main>
         <aside id={railId} className="studio-rail" aria-label="Team" hidden={single && surface === "design"}>
           {single || railOpen || railMaximized ? (

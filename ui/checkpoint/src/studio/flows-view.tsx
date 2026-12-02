@@ -38,7 +38,7 @@ import { ChangeList } from "./change-list";
 import type { StudioPlace } from "./doc-refs";
 import { ReviewNoteDismissal } from "./checks-drawer";
 import { DecisionPanel } from "./decision-panel";
-import { answerState, decisionSettled } from "./decisions";
+import { answerState } from "./decisions";
 import type { StudioGesture } from "./gestures";
 import { StepActions } from "./step-actions";
 import { type FlowWalk, type TraceRun, type Walk, type WalkPlace, cuesAt, stepMoments, traceRuns, walkAt } from "./step-through";
@@ -889,15 +889,21 @@ function BandMark({ mark }: { mark: Mark | undefined }) {
 // dismiss it here with a reason, or have the Architect answer it with a
 // decision of the design.
 // answeredOn returns the answered Decision on what a review note is about:
-// the Decision its target key names, or one on the step it names. Its
-// answer may already settle the note.
+// the Decision its target key names, or one on the step it names in that
+// step's flow, whose own answer the server holds as confirmed. That answer
+// may already settle the note.
 function answeredOn(studio: StudioSnapshotResult, key: string): { prompt: string; answer: string } | undefined {
-  const stepKey = noteTarget(studio, key)?.step?.key;
-  const decision = studio.decisions.find(
-    (item) => (item.key === key || (stepKey !== undefined && item.step_key === stepKey)) && decisionSettled(studio, item.key)
-  );
-  const answer = decision === undefined ? undefined : answerState(studio, decision.key)?.answer;
-  return decision === undefined || answer === undefined ? undefined : { prompt: decision.prompt, answer };
+  const target = noteTarget(studio, key);
+  const on = (decision: StudioDecisionItem) =>
+    (target?.decision !== undefined && decision.key === target.decision.key && decision.flow_key === target.decision.flowKey) ||
+    (target?.step !== undefined && decision.step_key === target.step.key && decision.flow_key === target.step.flowKey);
+  for (const decision of studio.decisions.filter(on)) {
+    const state = answerState(studio, decision.key);
+    if (state?.status === "confirmed") {
+      return { prompt: decision.prompt, answer: state.answer };
+    }
+  }
+  return undefined;
 }
 
 function ReviewNoteLine({

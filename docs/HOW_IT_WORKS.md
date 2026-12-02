@@ -477,9 +477,10 @@ for it." The Studio does not edit the design: the step shows
 **System (C4)** draws the C4 model the design declares. **View** picks among
 the views the model declares, such as a context, containers or deployment
 view. A view opens at a size you can read; when it is larger than the pane,
-it opens at its top and you scroll or drag to see the rest. On a phone, and
-when the change marks what a view draws, the view opens whole, however
-small, so that you see every mark; zoom in from there. **Zoom in**,
+it opens at its top and you scroll or drag to see the rest. On a phone,
+beside the flow in Split, and when the change marks what a view draws, the
+view opens whole, however small, so that you see the whole system and every
+mark; zoom in from there. **Zoom in**,
 **Zoom out** and **Show the whole diagram**, at the diagram's bottom right,
 or the `+`, `-` and `0` keys change the zoom. Drag elements to arrange a view; the Studio saves the arrangement on
 the Change Card, or, for the design in the repository, on the server until

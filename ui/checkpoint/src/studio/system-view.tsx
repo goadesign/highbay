@@ -69,6 +69,9 @@ export interface SystemViewProps {
   // marks holds the badge of each element, by key: where each service's
   // slice of the build stands while the change is built.
   marks: ReadonlyMap<string, Badge>;
+  // beside is true while the view shows beside another (Split): the
+  // diagram is then an overview of the system next to the flow.
+  beside: boolean;
   // onWriteBaselineLayout writes the arrangement of the repository's
   // diagram to diagram/layout.json. The view offers it for the design in the
   // repository while that arrangement is not written. When it returns a
@@ -89,6 +92,7 @@ export function SystemView({
   onSaveLayout,
   onExportSvg,
   highlighted,
+  beside,
   marks,
   onWriteBaselineLayout,
   onGesture,
@@ -136,9 +140,10 @@ export function SystemView({
     }
   }, [selectedKey, jumps, studio.model_json]);
   // A view is first shown whole, however small, on a viewer too narrow for
-  // its readable zoom to show more than a corner of it, and when the change
-  // on screen marks what the view draws, so that every mark is in sight;
-  // the user zooms in from there. The viewer lays a view out some time
+  // its readable zoom to show more than a corner of it, beside another view
+  // (an overview of the system next to the flow), and when the change on
+  // screen marks what the view draws, so that every mark is in sight; the
+  // user zooms in from there. The viewer lays a view out some time
   // after it is given and then fits it at no less than a readable zoom, and
   // says nothing when it is done: the view is shown whole once the drawing
   // has stopped changing for QUIET_MS, unless the user moved or zoomed it
@@ -146,7 +151,7 @@ export function SystemView({
   const marked = viewKey !== undefined && Object.keys(changed).some((key) => viewsDrawing(studio.model_json, key).includes(viewKey));
   useEffect(() => {
     const box = diagram.current;
-    if (box === null || !(marked || box.clientWidth < NARROW_VIEWER)) {
+    if (box === null || !(marked || beside || box.clientWidth < NARROW_VIEWER)) {
       return;
     }
     let quiet = 0;
@@ -175,7 +180,7 @@ export function SystemView({
     }
     fitWhenQuiet();
     return stop;
-  }, [viewKey, marked]);
+  }, [viewKey, marked, beside]);
 
   if (viewKey === undefined) {
     // No diagram yet: the list says why.

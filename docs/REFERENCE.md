@@ -3625,10 +3625,11 @@ appears here once the Architect describes what the system does.`
 **System (C4)** draws the C4 model with the `View` picker, **Reset layout** and
 **Export SVG** (a download in the browser; nothing goes to the server). A
 view opens fitted to the pane but never smaller than a readable size; a view
-larger than that opens at its top left and scrolls. Two views open whole,
-however small: on a pane narrower than 600 pixels, such as a phone's, and a
-view the subject's `changes` mark, so that every mark is in sight; the user
-zooms in from there. **Zoom in**, **Zoom out**
+larger than that opens at its top left and scrolls. A view opens whole,
+however small, on a pane narrower than 600 pixels (such as a phone's),
+beside the flow in Split, where it is an overview of the system, and when
+the subject's `changes` mark what it draws, so that every mark is in sight;
+the user zooms in from there. **Zoom in**, **Zoom out**
 and **Show the whole diagram** at the diagram's bottom right, and the `+`,
 `-` and `0` keys, change the zoom; **Show the whole diagram** fits the whole
 view whatever its size.
@@ -3717,7 +3718,8 @@ its `target_key` names, in any form `submit_design_review` accepts, such as
 ID), the Skeptic's view and `Dismiss it if it does not apply, or ask the
 Architect to settle it with a decision of the design.` When the user
 answered a Decision on what the note is about (the Decision its
-`target_key` names, or one on the step it names), that last line reads
+`target_key` names, or one on the step it names, in that step's flow) and
+the server holds that answer as confirmed, that last line reads
 `You answered the Decision “<prompt>” on it: <answer>. If that answer
 settles the note, dismiss it with that reason; otherwise ask the Architect
 to settle it with a decision of the design.`, and **Dismiss with reason**

@@ -486,6 +486,11 @@ type (
 		Panes         int     `json:"panes"`
 		NarrowestPane float64 `json:"narrowest_pane"`
 		ShortestPane  float64 `json:"shortest_pane"`
+		// DiagramNodes counts the elements the diagram beside the flow
+		// draws once Split is on, and DiagramWhole tells whether every one
+		// shows inside its viewer.
+		DiagramNodes int  `json:"diagram_nodes"`
+		DiagramWhole bool `json:"diagram_whole"`
 		// WithRailReopened is the stage once the user reopened a rail
 		// that Split had collapsed.
 		WithRailReopened *studioFrameSplit `json:"with_rail_reopened,omitempty"`
@@ -814,6 +819,10 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 			assert.Equal(t, 2, c.AfterSplit.Panes)
 			assert.Equal(t, "side", c.AfterSplit.Split)
 			assert.GreaterOrEqual(t, c.AfterSplit.NarrowestPane, 600.0, "each view side by side")
+			// Beside the flow, the diagram is an overview: shown whole.
+			if c.AfterSplit.DiagramNodes > 0 {
+				assert.True(t, c.AfterSplit.DiagramWhole, "the diagram beside the flow is not shown whole")
+			}
 			if c.Width >= 1720 {
 				assert.Equal(t, "open", c.AfterSplit.Rail)
 				assert.Nil(t, c.AfterSplit.WithRailReopened)

@@ -859,6 +859,19 @@ async function stageChecks(tab, page, fixtureText) {
       : unsettled.studio.decision_answers.find((item) => item.decision_key === answeredDecision.key && item.status === "confirmed");
   facts.checks.expected_suggested =
     answered === undefined ? "" : "Settled by the answer to “" + answeredDecision.prompt + "”: " + answered.answer;
+  // An answer since replaced settles nothing: the note says nothing of it.
+  const replaced = structuredClone(unsettled);
+  for (const item of replaced.studio.decision_answers) {
+    if (answeredDecision !== undefined && item.decision_key === answeredDecision.key) {
+      item.status = "superseded";
+    }
+  }
+  await fresh(replaced);
+  facts.checks.settle_line_replaced = await evaluate(
+    tab,
+    "(document.querySelector('.studio-review-notes .studio-review-note-settle') || { textContent: '' }).textContent"
+  );
+  await fresh(unsettled);
   facts.checks.starts_closed = await evaluate(tab, "document.querySelector('.studio-checks').open === false");
   await click(".studio-checks-summary");
   facts.checks.listed = await evaluate(tab, "document.querySelectorAll('.studio-check').length");
@@ -1135,6 +1148,29 @@ async function stageChecks(tab, page, fixtureText) {
     " return at.left >= box.left - 1 && at.right <= box.right + 1 && at.top >= box.top - 1 && at.bottom <= box.bottom + 1; }); })()";
   await waitFor(wholeOnReturn, 3000);
   facts.review.whole_after_hidden = await evaluate(tab, wholeOnReturn);
+  await setViewport(tab, 1440, 900, false);
+  await collect();
+
+  // On a phone, a drawer opened while the view is scrolled down opens over
+  // the stage where the user is, and closing it leaves the view where it
+  // was.
+  await setViewport(tab, 375, 812, true);
+  await fresh(fixture("8_verified_day2_diff"));
+  const content = "document.querySelector('.studio-stage-content')";
+  await evaluate(tab, content + ".scrollTop = 400");
+  await settle();
+  const scrolledTo = await evaluate(tab, content + ".scrollTop");
+  await evaluate(tab, "document.querySelector('.studio-primary').click()");
+  await settle();
+  facts.review.drawer_at_stage_top = await evaluate(
+    tab,
+    "(() => { const drawer = document.querySelector('.studio-drawer-slot'); const stage = document.querySelector('.studio-stage');" +
+      " if (drawer === null) { return false; } const at = drawer.getBoundingClientRect(); return Math.abs(at.top - stage.getBoundingClientRect().top) <= 1; })()"
+  );
+  facts.review.scroll_kept_open = (await evaluate(tab, content + ".scrollTop")) === scrolledTo && scrolledTo > 0;
+  await evaluate(tab, "(document.querySelector('.studio-drawer-close') || { click() {} }).click()");
+  await settle();
+  facts.review.scroll_kept_closed = (await evaluate(tab, content + ".scrollTop")) === scrolledTo;
   await setViewport(tab, 1440, 900, false);
   await collect();
 

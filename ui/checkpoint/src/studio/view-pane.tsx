@@ -131,6 +131,7 @@ export function ViewPane({
           onGo={onGo}
           highlighted={highlighted}
           marks={marks}
+          beside={labelled}
           preview={preview}
           onStopPreview={onStopPreview}
           onGesture={onGesture}

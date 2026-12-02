@@ -15,12 +15,14 @@
 //   - its column depends only on the steps it follows;
 //   - its place inside its lane depends only on the steps of that lane in
 //     the same column that were declared before it;
-//   - its band moves down only when a band above it gains a row.
+//   - its band moves down only when a band above it gains a row, or when a
+//     step reaches another service before the flow reaches its own: the
+//     services' bands come in the order the flow first reaches them.
 // Editing what a step says moves nothing. Changing what a step follows moves
 // no card in an earlier column. Adding or moving a step never moves a card
-// inside another band, and never moves the bands above its own. The one
-// exception is the first step without an area: it brings its lane at the top
-// of the Unassigned band, which pushes everything else down.
+// inside another band. The one exception is the first step without an area:
+// it brings its lane at the top of the Unassigned band, which pushes
+// everything else down.
 //
 // Nothing here draws: the Flows view turns these boxes into the canvas.
 
