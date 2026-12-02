@@ -29,17 +29,18 @@ import (
 
 // generatedC4Fixture supplies authored code and expectations for one system run.
 type generatedC4Fixture struct {
-	design        map[string]string
-	poolDesign    string
-	external      string
-	metricsClient string
-	intake        string
-	alerts        string
-	hooks         string
-	env           []string
-	liveEnv       []string
-	liveEvidence  string
-	prepareLive   func(*testing.T, context.Context, suite.LiveReady)
+	design             map[string]string
+	poolDesign         string
+	external           string
+	metricsClient      string
+	intake             string
+	alerts             string
+	hooks              string
+	env                []string
+	liveEnv            []string
+	liveEvidence       string
+	holdUnreadLiveConn bool
+	prepareLive        func(*testing.T, context.Context, suite.LiveReady)
 }
 
 // TestGeneratedC4Evaluator runs two concurrent scenarios and a separate live
@@ -210,14 +211,26 @@ func assertGeneratedC4Live(t *testing.T, binary string, args []string, fixture g
 	var evidence string
 	require.NoError(t, errors.Join(json.NewDecoder(response.Body).Decode(&evidence), response.Body.Close()))
 	assert.Equal(t, fixture.liveEvidence, evidence)
-	// Hold an unread TCP connection across shutdown to verify StateNew sockets close cleanly.
-	unreadConn, err := net.Dial("tcp", strings.TrimPrefix(ready.URL, "http://"))
-	require.NoError(t, err)
-	t.Cleanup(func() {
-		if closeErr := unreadConn.Close(); closeErr != nil && !errors.Is(closeErr, net.ErrClosed) {
-			t.Errorf("close unread live probe socket: %v", closeErr)
-		}
-	})
+	if fixture.holdUnreadLiveConn {
+		// Dial an unread TCP socket, then complete a fresh non-keepalive /livez
+		// request behind it on the same listener so http.Server.Serve's single
+		// Accept loop has provably recorded StateNew before SIGINT arrives.
+		var dialer net.Dialer
+		unreadConn, err := dialer.DialContext(ctx, "tcp", strings.TrimPrefix(ready.URL, "http://"))
+		require.NoError(t, err)
+		t.Cleanup(func() {
+			if closeErr := unreadConn.Close(); closeErr != nil && !errors.Is(closeErr, net.ErrClosed) {
+				t.Errorf("close unread live probe socket: %v", closeErr)
+			}
+		})
+		barrierReq, err := http.NewRequestWithContext(ctx, http.MethodGet, ready.URL+"/livez", nil)
+		require.NoError(t, err)
+		barrierClient := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
+		barrierResp, err := barrierClient.Do(barrierReq)
+		require.NoError(t, err)
+		require.NoError(t, barrierResp.Body.Close())
+		require.Equal(t, http.StatusOK, barrierResp.StatusCode)
+	}
 	require.NoError(t, run.Process.Signal(os.Interrupt))
 	err = run.Wait()
 	require.NoError(t, err, "%s", diagnostics.String())
@@ -404,6 +417,7 @@ func (h *Hooks) check(ctx context.Context, expected string) (_ eval.Result, retE
 ` + generatedC4Request + `  return eval.Result{Artifacts:sc.Artifacts(), Checks:[]eval.Check{{Name:"scenario_evidence",Passed:evidence=="organization/"+expected && sc.Metrics==fixture}}}, nil
 }
 `,
-		liveEvidence: "organization/live",
+		liveEvidence:       "organization/live",
+		holdUnreadLiveConn: true,
 	}
 }
