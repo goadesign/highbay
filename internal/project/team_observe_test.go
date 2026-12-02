@@ -258,6 +258,72 @@ func TestRoleStateOfAGuideWithoutATerminal(t *testing.T) {
 	}
 }
 
+// TestCodexManagedTerminalChorusWatchWaiting verifies that a Codex terminal
+// staying in-turn ("working") while holding an active Chorus watch reports
+// "waiting" once no assignment work or in-flight Highbay RPC remains, while a
+// Claude Code terminal with a background watcher keeps reporting "working"
+// during an active turn.
+func TestCodexManagedTerminalChorusWatchWaiting(t *testing.T) {
+	t.Parallel()
+	now := time.Unix(1_700_000_000, 0)
+	skeptic := teamRole{Role: "skeptic", Handle: "skeptic-1"}
+	guide := teamRole{Role: "guide", Handle: "guide-1"}
+
+	var observed teamObservation
+	codexSkeptic := hc.Terminal{
+		Address:  "t1",
+		State:    hc.StateLive,
+		Argv:     []string{"/opt/homebrew/bin/codex"},
+		Labels:   map[string]string{labelRole: "skeptic", labelManaged: "true", "chorus.handle": skeptic.Handle},
+		Reported: true,
+		Status:   &hc.Status{App: "codex", State: "working"},
+		Foreground: &hc.Foreground{
+			Argv: []string{"/opt/homebrew/bin/codex"},
+		},
+	}
+	claudeGuide := hc.Terminal{
+		Address:  "t2",
+		State:    hc.StateLive,
+		Argv:     []string{"/usr/local/bin/claude"},
+		Labels:   map[string]string{labelRole: "guide", labelManaged: "true", "chorus.handle": guide.Handle},
+		Reported: true,
+		Status:   &hc.Status{App: "claude-code", State: "working"},
+		Foreground: &hc.Foreground{
+			Argv: []string{"/usr/local/bin/claude"},
+		},
+	}
+	observed.replaceTerminals([]hc.Terminal{codexSkeptic, claudeGuide})
+	observed.assignmentsRead(controlplane.TeamAssignments{SkepticHasWork: true}, true)
+	observed.chorusRead(&genchorus.SwarmView{
+		Agents: []*genchorus.Agent{
+			{Handle: skeptic.Handle, WatchingOnThisServer: true},
+			{Handle: guide.Handle, WatchingOnThisServer: true},
+		},
+	}, true, guide.Handle)
+
+	// While SkepticHasWork is true, Codex Skeptic stays "working".
+	assert.Equal(t, "working", observed.roleState(now, skeptic, "/bin/zsh").State)
+	// Claude Code with a background watcher during an active turn stays "working".
+	assert.Equal(t, "working", observed.roleState(now, guide, "/bin/zsh").State)
+
+	// Once SkepticHasWork clears, Codex Skeptic holding an active Chorus watch reports "waiting".
+	observed.assignmentsRead(controlplane.TeamAssignments{SkepticHasWork: false}, true)
+	assert.Equal(t, "waiting", observed.roleState(now, skeptic, "/bin/zsh").State)
+
+	// While an in-flight Highbay RPC is pending, Codex reports "working" even with a watch open.
+	finish := observed.recordRoleActivity("skeptic", skeptic.Handle, "chg-1", "Submitting review", nil)
+	assert.Equal(t, "working", observed.roleState(now, skeptic, "/bin/zsh").State)
+	finish(true, "chg-1")
+	observed.chorusRead(&genchorus.SwarmView{
+		Agents: []*genchorus.Agent{
+			{Handle: skeptic.Handle, WatchingOnThisServer: true},
+		},
+	}, true, guide.Handle)
+	skepticState := observed.roleState(now, skeptic, "/bin/zsh")
+	assert.Equal(t, "waiting", skepticState.State)
+	assert.Nil(t, skepticState.Activity)
+}
+
 // TestRoleAssignment checks a worker's assignment state for each outcome of
 // the assignment read.
 func TestRoleAssignment(t *testing.T) {

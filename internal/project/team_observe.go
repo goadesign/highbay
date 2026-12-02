@@ -6,6 +6,7 @@ package project
 
 import (
 	"maps"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -165,19 +166,30 @@ func (o *teamObservation) terminalsLost() {
 }
 
 // chorusRead records the outcome of a Chorus read. An external guide's own
-// watcher ends its visible work step. A nil view leaves prior facts intact.
+// watcher (or an in-turn Codex watcher) ends its visible work step. A nil view
+// leaves prior facts intact.
 func (o *teamObservation) chorusRead(view *genchorus.SwarmView, connected bool, guide string) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if view != nil {
 		o.view = view
 		if guide != "" && o.watching(guide) {
-			liveGuide := false
+			nonCodexLiveGuide := false
 			for _, terminal := range o.terminals {
-				liveGuide = liveGuide || terminal.State == hc.StateLive && terminal.Labels[labelRole] == "guide"
+				if terminal.State == hc.StateLive && terminal.Labels[labelRole] == "guide" && !isCodexTerminal(terminal) {
+					nonCodexLiveGuide = true
+				}
 			}
-			if !liveGuide {
+			if !nonCodexLiveGuide && (o.activity["guide"] == nil || !o.activity["guide"].pending) {
 				delete(o.activity, "guide")
+			}
+		}
+		for _, terminal := range o.terminals {
+			if terminal.State == hc.StateLive && terminal.Labels[labelRole] == "skeptic" && isCodexTerminal(terminal) {
+				handle := terminal.Labels["chorus.handle"]
+				if handle != "" && o.watching(handle) && (o.activity["skeptic"] == nil || !o.activity["skeptic"].pending) {
+					delete(o.activity, "skeptic")
+				}
 			}
 		}
 	}
@@ -295,6 +307,13 @@ func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) 
 		state.HasTerminal = true
 		state.TerminalManaged = live[0].Labels[labelManaged] == "true"
 		state.State, state.Attention = terminalState(now, live[0], shell)
+		step := o.activity[activityKey(role.Role, role.Handle)]
+		if state.State == "working" && isCodexTerminal(live[0]) &&
+			o.chorusConnected && o.view != nil && o.watching(role.Handle) &&
+			(step == nil || !step.pending) &&
+			(role.Role == "guide" || o.assignmentsKnown && !o.assignments.HasWorkForWorker(role.Role, role.Handle)) {
+			state.State = "waiting"
+		}
 	case len(terminals) > 0:
 		// The role's program ended. That outranks Chorus, which shows an
 		// agent as recently active for minutes after it is gone.
@@ -508,6 +527,15 @@ func (o *teamObservation) listening(handle, channel string) bool {
 		}
 	}
 	return false
+}
+
+// isCodexTerminal reports whether t runs the Codex CLI, which stays in-turn
+// ("working") while waiting on chorus watch via write_stdin.
+func isCodexTerminal(t hc.Terminal) bool {
+	if t.Status != nil && t.Status.App == "codex" {
+		return true
+	}
+	return len(t.Argv) > 0 && filepath.Base(t.Argv[0]) == "codex"
 }
 
 // terminalState derives a role's state and attention from its one live

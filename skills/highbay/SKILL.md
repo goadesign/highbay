@@ -181,8 +181,8 @@ When Highbay launches or attaches your session in the read-only `skeptic` role:
 2. Examine domain failure modes, partial-outage behavior, idempotency, state
    ownership, and external/agent trust boundaries across all four layers.
 3. Submit structured findings for each `pending` or `running` revision via
-   `submit_design_review` (naming its exact `reviewed_revision`) and finish your
-   turn only once none remain:
+   `submit_design_review` (naming its exact `reviewed_revision`) and wait on
+   `chorus watch` once none remain:
    - Every `target_key` must name an existing `Flow`, `Step` (or `<flow>.<step>`),
      `Area`, `Container`, `Service`, `Stream`, `Pool`, or C4 `Uses` relationship key.
    - Use `status: "needs_decision"` when a concrete failure scenario or tradeoff

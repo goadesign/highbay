@@ -331,7 +331,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"find every Change Card revision whose skeptic_status is pending or running",
 			"get_studio_snapshot",
 			"submit_design_review",
-			"finish your turn once none remain",
+			"wait on `chorus watch` once none remain",
 			"never claim compiler verification",
 		}},
 		{"builder", []string{
@@ -385,12 +385,13 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 func TestFirstMessageNamesTheConversation(t *testing.T) {
 	for _, role := range []string{"guide", "skeptic", "builder", "test_writer"} {
 		t.Run(role, func(t *testing.T) {
-			message := roleFirstMessage(teamRole{Role: role, Handle: role + "-0123456789ab"}, "refunds-0123456789ab")
-			assert.True(t, strings.HasPrefix(message, "Use the Chorus tools. Join swarm 'refunds-0123456789ab', "+
-				"channel '#refunds-0123456789ab', using handle '"+role+"-0123456789ab' and role '"+roleTitle(role)+"'."))
-			assert.Contains(t, message, "This rule takes precedence over generic Chorus skill waiting instructions.")
-			assert.Contains(t, message, "Do not start `chorus watch` in this terminal or pass a positive wait_sec")
-			assert.Contains(t, message, "read them without blocking, reply in Chorus, and finish your turn")
+			handle := role + "-0123456789ab"
+			message := roleFirstMessage(teamRole{Role: role, Handle: handle}, "refunds-0123456789ab")
+			assert.True(t, strings.HasPrefix(message, "Use the installed chorus skill and Chorus tools. Join swarm 'refunds-0123456789ab', "+
+				"channel '#refunds-0123456789ab', using handle '"+handle+"' and role '"+roleTitle(role)+"'."))
+			assert.Contains(t, message, "chorus watch "+handle+" -wait 24h </dev/null")
+			assert.Contains(t, message, "run_in_background: true")
+			assert.Contains(t, message, "write_stdin")
 			assert.True(t, strings.HasSuffix(message, roleInstructions(role)))
 			assert.Equal(t, role != "guide", strings.Contains(message, "Highbay messages you there when you have an unread assignment"))
 		})

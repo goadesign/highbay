@@ -69,7 +69,7 @@ func (s *Server) Supervise(ctx context.Context, assignments controlplane.Assignm
 func assignmentNotice(role, noticeKind string) string {
 	switch role {
 	case "skeptic":
-		return "Highbay: a Studio design revision is ready for independent Skeptic review. Use list_changes, get_change, and get_studio_snapshot to find every Change Card revision whose skeptic_status is pending or running, call submit_design_review for each at its exact reviewed_revision, and finish your turn once none remain. Highbay reads no replies."
+		return "Highbay: a Studio design revision is ready for independent Skeptic review. Use list_changes, get_change, and get_studio_snapshot to find every Change Card revision whose skeptic_status is pending or running, call submit_design_review for each at its exact reviewed_revision, and wait on `chorus watch` once none remain. Highbay reads no replies."
 	case "builder":
 		switch noticeKind {
 		case controlplane.NoticeVerificationRepair:
