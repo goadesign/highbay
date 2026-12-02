@@ -163,23 +163,7 @@ func (s *Server) SendMessage(
 		return nil, userTeamError(teamUnavailable(ctx, "post_message", "chorus"))
 	}
 	committed = true
-	switch p.To {
-	case "guide":
-		s.team.observed.noteWakePosted(s.guide(record, roles).Handle)
-	case "skeptic":
-		s.team.observed.noteWakePosted(s.skeptic(record, roles).Handle)
-	case "builder", "test_writer":
-		for _, role := range roles {
-			if role.Role == p.To {
-				s.team.observed.noteWakePosted(role.Handle)
-			}
-		}
-	case "team":
-		s.team.observed.noteWakePosted(s.guide(record, roles).Handle, s.skeptic(record, roles).Handle)
-		for _, role := range roles {
-			s.team.observed.noteWakePosted(role.Handle)
-		}
-	}
+	s.team.observed.noteChannelPostCommitted("#"+record.Team, user, text, p.ReplyTo)
 	return teamMessage(posted.Target, posted.Message, user, roles), nil
 }
 

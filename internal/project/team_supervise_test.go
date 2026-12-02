@@ -8,6 +8,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -335,12 +337,18 @@ type rmapChorusStandin struct {
 	subs     map[chan struct{}]struct{}
 }
 
-func newRmapChorusStandin(swarm, handle string) *rmapChorusStandin {
+func newRmapChorusStandin(swarm string, handles ...string) *rmapChorusStandin {
+	watching := make(map[string]bool, len(handles))
+	readSeq := make(map[string]int, len(handles))
+	for _, h := range handles {
+		watching[h] = true
+		readSeq[h] = 0
+	}
 	return &rmapChorusStandin{
 		swarm:    swarm,
 		channel:  "#" + swarm,
-		watching: map[string]bool{handle: true},
-		readSeq:  map[string]int{handle: 0},
+		watching: watching,
+		readSeq:  readSeq,
 		mention:  map[string]int{},
 		subs:     make(map[chan struct{}]struct{}),
 	}
@@ -381,7 +389,13 @@ func (c *rmapChorusStandin) buildLocked() *genchorus.SwarmView {
 	var agents []*genchorus.Agent
 	var positions []*genchorus.Position
 	head := len(c.messages)
-	for handle, read := range c.readSeq {
+	handles := make([]string, 0, len(c.readSeq))
+	for handle := range c.readSeq {
+		handles = append(handles, handle)
+	}
+	slices.Sort(handles)
+	for _, handle := range handles {
+		read := c.readSeq[handle]
 		agents = append(agents, &genchorus.Agent{
 			Handle:               handle,
 			LastSeenUnix:         1_700_000_000,
@@ -495,36 +509,94 @@ func TestSuperviseCodexChorusWatchReleaseWithoutRmapSignal(t *testing.T) {
 		state := testState(t)
 		fakes, dependencies := fixtureTeam(t.Context())
 		guideHandle := teamName("guide", state.Record.ID)
-		chorusStandin := newRmapChorusStandin(state.Record.Team, guideHandle)
+		b1Handle := builderSlotHandle(1, state.Record.ID)
+		b2Handle := builderSlotHandle(2, state.Record.ID)
+		team := teamName(filepath.Base(state.Record.Directory), state.Record.ID)
+		chorusStandin := newRmapChorusStandin(team, guideHandle, b1Handle, b2Handle)
 		dependencies.ConnectChorus = chorusStandin.connect
 
 		server, err := NewServer(state, func() {}, dependencies)
 		require.NoError(t, err)
+		b1Dir := filepath.Join(filepath.Dir(state.Record.Directory), ".highbay-build-1")
+		b2Dir := filepath.Join(filepath.Dir(state.Record.Directory), ".highbay-build-2")
 		server.state.mu.Lock()
 		server.state.Record.Agents = map[string]agentRecord{
 			guideHandle: {Role: "guide", Folder: state.Record.Directory},
+			b1Handle:    {Role: "builder", Folder: b1Dir},
+			b2Handle:    {Role: "builder", Folder: b2Dir},
 		}
 		server.state.Record.SavedChoices = map[string]roleChoice{
-			"guide": {Client: "codex", Program: "/bin/codex"},
+			"guide":   {Client: "codex", Program: "/bin/codex"},
+			"builder": {Client: "codex", Program: "/bin/codex"},
 		}
 		server.state.mu.Unlock()
 
-		codexTerm := hc.Terminal{
-			Address:    "t1",
-			State:      hc.StateLive,
-			Argv:       []string{"/bin/codex"},
-			Cwd:        state.Record.Directory,
-			Labels:     map[string]string{labelProject: state.Record.ID, labelRole: "guide", labelManaged: "true", "chorus.handle": guideHandle},
-			Reported:   true,
-			Status:     &hc.Status{App: "codex", State: "working"},
-			Foreground: &hc.Foreground{Argv: []string{"/bin/codex"}},
+		codexTerm := func(addr, role, handle, cwd string) hc.Terminal {
+			return hc.Terminal{
+				Address:    addr,
+				State:      hc.StateLive,
+				Argv:       []string{"/bin/codex"},
+				Cwd:        cwd,
+				Labels:     map[string]string{labelProject: state.Record.ID, labelRole: role, labelManaged: "true", "chorus.handle": handle},
+				Reported:   true,
+				Status:     &hc.Status{App: "codex", State: "working"},
+				Foreground: &hc.Foreground{Argv: []string{"/bin/codex"}},
+			}
 		}
 		fakes.core.mu.Lock()
-		fakes.core.terminals["t1"] = codexTerm
+		fakes.core.terminals["t1"] = codexTerm("t1", "guide", guideHandle, state.Record.Directory)
+		fakes.core.terminals["t2"] = codexTerm("t2", "builder", b1Handle, b1Dir)
+		fakes.core.terminals["t3"] = codexTerm("t3", "builder", b2Handle, b2Dir)
 		fakes.core.mu.Unlock()
 
-		supervise(t, server, &assignmentSource{})
+		source := &assignmentSource{
+			assignments: controlplane.TeamAssignments{
+				WorkerSlices: map[string]string{
+					b1Handle: "intake",
+					b2Handle: "correlator",
+				},
+			},
+		}
+		supervise(t, server, source)
 		assert.Equal(t, "waiting", roleOf(t, server, "guide").State, "initial Codex chorus watch reports waiting")
+
+		roleByHandle := func(handle string) *genhighbay.TeamRoleState {
+			team, readErr := server.ReadTeam(t.Context())
+			require.NoError(t, readErr)
+			for _, r := range team.Roles {
+				if r.Handle == handle {
+					return r
+				}
+			}
+			require.FailNow(t, "missing handle", handle)
+			return nil
+		}
+
+		// 0a. An ordinary Team post with no @mention and no ReplyTo does not wake
+		// an idle mention-only watcher: Codex guide stays "waiting" both immediately
+		// and after the replicated update.
+		_, err = server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
+			To:   "team",
+			Text: "Thanks, everyone.",
+		}, nil)
+		require.NoError(t, err)
+		assert.Equal(t, "waiting", roleOf(t, server, "guide").State, "unmentioned Team post must not mark Codex guide working")
+		synctest.Wait()
+		assert.Equal(t, "waiting", roleOf(t, server, "guide").State, "unmentioned Team post keeps Codex guide waiting after view update")
+
+		// 0b. Messaging one service-scoped Builder invalidates only that slice's handle,
+		// leaving the sibling Codex Builder waiting.
+		intakeKey := "intake"
+		_, err = server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
+			To:         "builder",
+			ServiceKey: &intakeKey,
+			Text:       "Check intake validation",
+		}, nil)
+		require.NoError(t, err)
+		assert.Equal(t, "working", roleByHandle(b1Handle).State, "targeted Builder slice wakes immediately")
+		assert.Equal(t, "waiting", roleByHandle(b2Handle).State, "untouched sibling Builder slice stays waiting")
+		synctest.Wait()
+		assert.Equal(t, "waiting", roleByHandle(b2Handle).State, "untouched sibling Builder slice stays waiting after view update")
 
 		// 1. User posts a message mentioning @guide: ReadTeam immediately reports
 		// "working" even before followChorus processes the Chorus notification, so

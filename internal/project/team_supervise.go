@@ -337,7 +337,7 @@ func (s *Server) notifyAssignments(ctx context.Context, assignments controlplane
 		}
 		span.End()
 		s.team.observed.markNotified(batch.owed...)
-		s.team.observed.noteWakePosted(batch.handle)
+		s.team.observed.noteChannelPostCommitted(channel, highbayHandle(record), "@"+batch.handle+" "+batch.text, nil)
 	}
 }
 

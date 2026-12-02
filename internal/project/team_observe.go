@@ -7,6 +7,8 @@ package project
 import (
 	"maps"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -588,17 +590,42 @@ func (o *teamObservation) hasLiveCodexTerminal() bool {
 	return false
 }
 
-// noteWakePosted invalidates cached idle Chorus watches for handles as soon as
-// a message mentioning them commits, before followChorus reads the new view.
-func (o *teamObservation) noteWakePosted(handles ...string) {
+// noteChannelPostCommitted invalidates cached idle Chorus watches only for
+// subscribed non-sender handles actually woken by the committed channel post
+// (@<handle>, @all, or ReplyTo author), matching Chorus's publication wake
+// contract without a second recipient-resolution switch.
+func (o *teamObservation) noteChannelPostCommitted(
+	channel, sender, text string, replyTo *int,
+) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if o.view == nil {
+	if o.view == nil || !o.chorusConnected {
 		return
 	}
-	for _, handle := range handles {
-		if handle != "" && watchingIn(o.view, handle) {
-			o.markWatchDrained(handle)
+	mentions := extractChorusMentions(text)
+	if replyTo != nil && *replyTo > 0 {
+		if author := replyAuthorInView(o.view, channel, *replyTo); author != "" {
+			lower := strings.ToLower(author)
+			if !slices.Contains(mentions, lower) {
+				mentions = append(mentions, lower)
+			}
+		}
+	}
+	if len(mentions) == 0 {
+		return
+	}
+	senderLower := strings.ToLower(sender)
+	allMentioned := slices.Contains(mentions, "all")
+	for _, agent := range o.view.Agents {
+		if !agent.WatchingOnThisServer || !slices.Contains(agent.Channels, channel) {
+			continue
+		}
+		lower := strings.ToLower(agent.Handle)
+		if lower == senderLower {
+			continue
+		}
+		if allMentioned || slices.Contains(mentions, lower) {
+			o.markWatchDrained(agent.Handle)
 		}
 	}
 }
@@ -727,29 +754,94 @@ func nonSelfReadAdvanced(prev, curr *genchorus.SwarmView, handle string) bool {
 }
 
 // hasNonSelfMessageInRange reports whether messages cannot prove that every
-// entry in (fromSeq, toSeq] was authored by handle.
+// entry in (fromSeq, toSeq] was authored by handle. messages is ordered
+// oldest-first by Seq; work is bounded by len(messages), never toSeq-fromSeq.
 func hasNonSelfMessageInRange(
 	messages []*genchorus.Message, fromSeq, toSeq int, handle string,
 ) bool {
-	sawAll := true
-	foundAny := false
-	for seq := fromSeq + 1; seq <= toSeq; seq++ {
-		matched := false
-		for _, msg := range messages {
-			if msg.Seq == seq {
-				matched = true
-				foundAny = true
-				if msg.Sender != handle {
-					return true
-				}
+	if toSeq <= fromSeq {
+		return false
+	}
+	if toSeq-fromSeq > len(messages) {
+		return true
+	}
+	expected := fromSeq + 1
+	for _, msg := range messages {
+		if msg.Seq < expected {
+			continue
+		}
+		if msg.Seq > toSeq {
+			break
+		}
+		if msg.Seq != expected || msg.Sender != handle {
+			return true
+		}
+		expected++
+	}
+	return expected <= toSeq
+}
+
+// replyAuthorInView returns the sender of message seq in channel from view's
+// pin or retained message slice, or "" when absent.
+func replyAuthorInView(view *genchorus.SwarmView, channel string, seq int) string {
+	for _, ch := range view.Channels {
+		if ch.Name != channel {
+			continue
+		}
+		if ch.Pin != nil && ch.Pin.Seq == seq {
+			return ch.Pin.Sender
+		}
+		for i := len(ch.Messages) - 1; i >= 0; i-- {
+			if ch.Messages[i].Seq == seq {
+				return ch.Messages[i].Sender
+			}
+			if ch.Messages[i].Seq < seq {
 				break
 			}
 		}
-		if !matched {
-			sawAll = false
-		}
+		break
 	}
-	return !foundAny || !sawAll
+	return ""
+}
+
+// extractChorusMentions extracts lowercase @<handle> tokens (including "all")
+// from text using Chorus's exact ASCII token boundary rules.
+func extractChorusMentions(text string) []string {
+	var handles []string
+	for i := 0; i < len(text); i++ {
+		if text[i] != '@' {
+			continue
+		}
+		if i > 0 && isChorusHandleByte(text[i-1]) {
+			continue
+		}
+		start := i + 1
+		if start >= len(text) || !isChorusAlnumByte(text[start]) {
+			continue
+		}
+		end := start + 1
+		for end < len(text) && isChorusHandleByte(text[end]) {
+			end++
+		}
+		if end-start <= 32 {
+			h := strings.ToLower(text[start:end])
+			if !slices.Contains(handles, h) {
+				handles = append(handles, h)
+			}
+		}
+		i = end - 1
+	}
+	return handles
+}
+
+// isChorusAlnumByte reports whether b is an ASCII letter or digit.
+func isChorusAlnumByte(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
+}
+
+// isChorusHandleByte reports whether b is a valid Chorus handle character.
+func isChorusHandleByte(b byte) bool {
+	return isChorusAlnumByte(b) || b == '_' || b == '-'
 }
 
 // isCodexTerminal reports whether t runs the Codex CLI, which stays in-turn

@@ -335,6 +335,29 @@ func TestCodexManagedTerminalChorusWatchWaiting(t *testing.T) {
 	skepticState := observed.roleState(now, skeptic, "/bin/zsh")
 	assert.Equal(t, "waiting", skepticState.State)
 	assert.Nil(t, skepticState.Activity)
+
+	// Large trimmed cursor gap completes in O(len(messages)), never O(toSeq-fromSeq).
+	assert.True(t, hasNonSelfMessageInRange(
+		[]*genchorus.Message{
+			{Seq: 9_999_999, Sender: skeptic.Handle},
+			{Seq: 10_000_000, Sender: skeptic.Handle},
+		},
+		1, 10_000_000, skeptic.Handle,
+	))
+	assert.False(t, hasNonSelfMessageInRange(
+		[]*genchorus.Message{
+			{Seq: 2, Sender: skeptic.Handle},
+			{Seq: 3, Sender: skeptic.Handle},
+		},
+		1, 3, skeptic.Handle,
+	))
+	assert.True(t, hasNonSelfMessageInRange(
+		[]*genchorus.Message{
+			{Seq: 2, Sender: skeptic.Handle},
+			{Seq: 3, Sender: guide.Handle},
+		},
+		1, 3, skeptic.Handle,
+	))
 }
 
 // TestRoleAssignment checks a worker's assignment state for each outcome of
