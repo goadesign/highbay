@@ -249,7 +249,7 @@ func TestRoleStateOfAGuideWithoutATerminal(t *testing.T) {
 			if test.agent != nil {
 				view.Agents = []*genchorus.Agent{test.agent}
 			}
-			observed.chorusRead(view, test.connected, guide.Handle)
+			observed.chorusRead(view, test.connected, guide.Handle, observed.currentDrainGen())
 			got := observed.roleState(now, guide, "/bin/zsh")
 			assert.Equal(t, test.want, got.State)
 			assert.False(t, got.HasTerminal)
@@ -299,7 +299,7 @@ func TestCodexManagedTerminalChorusWatchWaiting(t *testing.T) {
 			{Handle: skeptic.Handle, WatchingOnThisServer: true},
 			{Handle: guide.Handle, WatchingOnThisServer: true},
 		},
-	}, true, guide.Handle)
+	}, true, guide.Handle, observed.currentDrainGen())
 
 	// While SkepticHasWork is true, Codex Skeptic stays "working".
 	assert.Equal(t, "working", observed.roleState(now, skeptic, "/bin/zsh").State)
@@ -310,15 +310,28 @@ func TestCodexManagedTerminalChorusWatchWaiting(t *testing.T) {
 	observed.assignmentsRead(controlplane.TeamAssignments{SkepticHasWork: false}, true)
 	assert.Equal(t, "waiting", observed.roleState(now, skeptic, "/bin/zsh").State)
 
-	// While an in-flight Highbay RPC is pending, Codex reports "working" even with a watch open.
+	// Starting a Highbay RPC invalidates the cached watch until a post-RPC Chorus read confirms a new watch.
 	finish := observed.recordRoleActivity("skeptic", skeptic.Handle, "chg-1", "Submitting review", nil)
 	assert.Equal(t, "working", observed.roleState(now, skeptic, "/bin/zsh").State)
 	finish(true, "chg-1")
+	afterAccept := observed.roleState(now, skeptic, "/bin/zsh")
+	assert.Equal(t, "working", afterAccept.State, "accepted step stays working until Chorus confirms a new idle watch")
+	if assert.NotNil(t, afterAccept.Activity) {
+		assert.Equal(t, "Submitting review", *afterAccept.Activity)
+	}
+
+	// A Chorus read started before finish() (callGen < drainGen) cannot clear the accepted step.
+	observed.chorusRead(nil, true, guide.Handle, 0)
+	stillWorking := observed.roleState(now, skeptic, "/bin/zsh")
+	assert.Equal(t, "working", stillWorking.State)
+	assert.NotNil(t, stillWorking.Activity)
+
+	// A Chorus read started at or after drainGen confirms the idle watch and clears the finished step.
 	observed.chorusRead(&genchorus.SwarmView{
 		Agents: []*genchorus.Agent{
 			{Handle: skeptic.Handle, WatchingOnThisServer: true},
 		},
-	}, true, guide.Handle)
+	}, true, guide.Handle, observed.currentDrainGen())
 	skepticState := observed.roleState(now, skeptic, "/bin/zsh")
 	assert.Equal(t, "waiting", skepticState.State)
 	assert.Nil(t, skepticState.Activity)

@@ -436,7 +436,7 @@ func buildMethods() {
 	Method("list_builder_assignments", func() {
 		Description("List the builder's assignment for the project's open build while that role has work; empty otherwise. Reading the list records nothing and moves no working copy.")
 		Result(BuilderAssignmentList)
-		Tool("list_builder_assignments", "List your assignment for the project's open build while it needs your work. An empty list means no build needs you: say so and stop. Read the assignment in full with get_builder_assignment(change_id) before working.")
+		Tool("list_builder_assignments", "List your assignment for the project's open build while it needs your work; an empty list means no build currently needs your work. Read a returned assignment in full with get_builder_assignment(change_id) before working.")
 		HTTP(func() {
 			GET("/assignments/builder")
 			Response(StatusOK)
@@ -449,7 +449,7 @@ func buildMethods() {
 			Attribute("since_version", String, "version returned by your last wait_for_builder_assignment call. Omit it on the first call.", func() { MaxLength(128) })
 		})
 		Result(BuilderAssignmentWait)
-		Tool("wait_for_builder_assignment", "Wait for your assignment list to change without reading it again and again. Call it once without since_version to get the list and its version; then pass that version as since_version. The call returns as soon as the list differs, for example when Highbay accepts the tests (the state of written_tests becomes accepted) or the build no longer needs you (the list is empty: say so and stop), and otherwise after about 30 seconds with the same version: call it again with that version. Use it whenever you wait for the tests to be accepted. It needs no Chorus.")
+		Tool("wait_for_builder_assignment", "Wait for your assignment list to change without reading it again and again. Call it once without since_version to get the list and its version; then pass that version as since_version. The call returns as soon as the list differs, for example when Highbay accepts the tests (the state of written_tests becomes accepted) or the build no longer needs your work (the list is empty), and otherwise after about 30 seconds with the same version: call it again with that version. Use it whenever you wait for the tests to be accepted. It needs no Chorus.")
 		HTTP(func() {
 			GET("/assignment-updates/builder")
 			Param("since_version")
@@ -484,7 +484,7 @@ func buildMethods() {
 	Method("list_test_writer_assignments", func() {
 		Description("List the test writer's assignment for the project's open build while that role has work; empty otherwise. Reading the list records nothing and moves no working copy.")
 		Result(TestWriterAssignmentList)
-		Tool("list_test_writer_assignments", "List your assignment for the project's open build while it needs your work. An empty list means no build needs you: say so and stop. Read the assignment in full with get_test_writer_assignment(change_id) before working.")
+		Tool("list_test_writer_assignments", "List your assignment for the project's open build while it needs your work; an empty list means no build currently needs your work. Read a returned assignment in full with get_test_writer_assignment(change_id) before working.")
 		HTTP(func() {
 			GET("/assignments/test-writer")
 			Response(StatusOK)

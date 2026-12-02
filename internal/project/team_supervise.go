@@ -38,8 +38,16 @@ const (
 	// else prompts a read.
 	teamAssignmentInterval = 30 * time.Second
 	// chorusViewWait is how long one Chorus read waits for the swarm to
-	// change, in seconds.
+	// change, in seconds, when no Codex terminal is live.
 	chorusViewWait = 60
+	// codexChorusViewWait bounds Chorus watch-state lag in seconds while a
+	// live Codex terminal stays in-turn on chorus watch (whose registration
+	// and release do not emit replicated-map notifications in Chorus).
+	codexChorusViewWait = 1
+	// watchReleaseRecheckDelay pauses briefly before re-reading Chorus when a
+	// snapshot observed drainUnread's cursor commit just before defer
+	// releaseWatch completed.
+	watchReleaseRecheckDelay = 50 * time.Millisecond
 )
 
 // Supervise keeps the team observation current until ctx or the server's
@@ -111,9 +119,9 @@ func signalChange(changed chan<- struct{}) {
 	}
 }
 
-// waitTeamRetry pauses before a retry. It reports false when ctx ended.
-func waitTeamRetry(ctx context.Context) bool {
-	timer := time.NewTimer(teamRetryDelay)
+// waitPause pauses for d and reports false when ctx ended first.
+func waitPause(ctx context.Context, d time.Duration) bool {
+	timer := time.NewTimer(d)
 	defer timer.Stop()
 	select {
 	case <-ctx.Done():
@@ -155,7 +163,7 @@ func (s *Server) followTerminals(ctx context.Context, changed chan<- struct{}) {
 			teamOutage(ctx, "highbay.team.terminals_unavailable", "hc", err)
 		}
 		outage = true
-		if !waitTeamRetry(ctx) {
+		if !waitPause(ctx, teamRetryDelay) {
 			return
 		}
 	}
@@ -180,42 +188,52 @@ func (s *Server) followChorus(ctx context.Context, changed chan<- struct{}) {
 	etag := ""
 	connected := true
 	for ctx.Err() == nil {
+		callGen := s.team.observed.currentDrainGen()
 		view, err := s.readChorus(ctx, etag)
 		switch {
 		case err == nil:
 			etag, connected = view.Etag, true
 			record, roles := s.currentTeam()
-			s.team.observed.chorusRead(view, true, s.guide(record, roles).Handle)
+			recheck := s.team.observed.chorusRead(view, true, s.guide(record, roles).Handle, callGen)
 			signalChange(changed)
+			if recheck && !waitPause(ctx, watchReleaseRecheckDelay) {
+				return
+			}
 			continue
 		case notModified(err):
 			connected = true
-			s.team.observed.chorusRead(nil, true, "")
+			record, roles := s.currentTeam()
+			s.team.observed.chorusRead(nil, true, s.guide(record, roles).Handle, callGen)
 			continue
 		case ctx.Err() != nil:
 			return
 		}
-		s.team.observed.chorusRead(nil, false, "")
+		s.team.observed.chorusRead(nil, false, "", callGen)
 		signalChange(changed)
 		if connected {
 			teamOutage(ctx, "highbay.team.chorus_unavailable", "chorus", err)
 		}
 		etag, connected = "", false
-		if !waitTeamRetry(ctx) {
+		if !waitPause(ctx, teamRetryDelay) {
 			return
 		}
 	}
 }
 
-// readChorus reads the project's swarm, waiting up to chorusViewWait for it
-// to differ from the view named by etag.
+// readChorus reads the project's swarm, waiting up to chorusViewWait (or
+// codexChorusViewWait while a live Codex terminal is present) for it to differ
+// from the view named by etag.
 func (s *Server) readChorus(ctx context.Context, etag string) (*genchorus.SwarmView, error) {
 	chorus, err := s.team.chorus.client(ctx, s.team.dependencies.ConnectChorus)
 	if err != nil {
 		return nil, err
 	}
 	record, _ := s.currentTeam()
-	payload := &genchorus.ViewPayload{Swarm: record.Team, Wait: chorusViewWait}
+	wait := chorusViewWait
+	if !s.team.observed.terminalsSeen() || s.team.observed.hasLiveCodexTerminal() {
+		wait = codexChorusViewWait
+	}
+	payload := &genchorus.ViewPayload{Swarm: record.Team, Wait: wait}
 	if etag != "" {
 		payload.IfNoneMatch = &etag
 	}

@@ -4,7 +4,11 @@ package project
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -313,5 +317,253 @@ func TestSuperviseEndsWithTheServer(t *testing.T) {
 		synctest.Wait()
 		stop()
 		assert.NoError(t, <-done)
+	})
+}
+
+// rmapChorusStandin mirrors Chorus v1.2.0's View and readUnread contracts:
+// PostMessage and drainUnread cursor writes wake rmap subscribers, whereas
+// acquireWatch and releaseWatch mutate WatchingOnThisServer in memory without
+// signaling rmap subscribers, and View rebuilds at call entry only.
+type rmapChorusStandin struct {
+	mu       sync.Mutex
+	swarm    string
+	channel  string
+	watching map[string]bool
+	readSeq  map[string]int
+	mention  map[string]int
+	messages []*genchorus.Message
+	subs     map[chan struct{}]struct{}
+}
+
+func newRmapChorusStandin(swarm, handle string) *rmapChorusStandin {
+	return &rmapChorusStandin{
+		swarm:    swarm,
+		channel:  "#" + swarm,
+		watching: map[string]bool{handle: true},
+		readSeq:  map[string]int{handle: 0},
+		mention:  map[string]int{},
+		subs:     make(map[chan struct{}]struct{}),
+	}
+}
+
+func (c *rmapChorusStandin) connect(context.Context) (TeamChorus, error) { return c, nil }
+
+func (c *rmapChorusStandin) notifyRmapLocked() {
+	for ch := range c.subs {
+		select {
+		case ch <- struct{}{}:
+		default:
+		}
+	}
+}
+
+// setWatch mutates WatchingOnThisServer without signaling rmap subscribers,
+// matching Chorus's in-memory acquireWatch and defer releaseWatch.
+func (c *rmapChorusStandin) setWatch(handle string, active bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.watching[handle] = active
+}
+
+// drainBeforeRelease simulates Chorus readUnread committing cursorMapKey in
+// drainUnread while WatchingOnThisServer is still true (right before defer
+// releaseWatch executes).
+func (c *rmapChorusStandin) drainBeforeRelease(handle string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.messages) > 0 {
+		c.readSeq[handle] = c.messages[len(c.messages)-1].Seq
+	}
+	c.notifyRmapLocked()
+}
+
+func (c *rmapChorusStandin) buildLocked() *genchorus.SwarmView {
+	var agents []*genchorus.Agent
+	var positions []*genchorus.Position
+	head := len(c.messages)
+	for handle, read := range c.readSeq {
+		agents = append(agents, &genchorus.Agent{
+			Handle:               handle,
+			LastSeenUnix:         1_700_000_000,
+			Channels:             []string{c.channel},
+			WatchingOnThisServer: c.watching[handle],
+		})
+		positions = append(positions, &genchorus.Position{
+			Handle:    handle,
+			ReadSeq:   read,
+			Behind:    max(0, head-read),
+			Mentioned: c.mention[strings.ToLower(handle)] > read,
+		})
+	}
+	msgs := make([]*genchorus.Message, len(c.messages))
+	copy(msgs, c.messages)
+	view := &genchorus.SwarmView{
+		Swarm:  c.swarm,
+		Agents: agents,
+		Channels: []*genchorus.Channel{{
+			Name:      c.channel,
+			HeadSeq:   head,
+			Positions: positions,
+			Messages:  msgs,
+		}},
+		Inboxes: []*genchorus.Inbox{},
+	}
+	raw, err := json.Marshal(view)
+	if err != nil {
+		panic(err)
+	}
+	sum := sha256.Sum256(raw)
+	view.Etag = `"` + hex.EncodeToString(sum[:16]) + `"`
+	return view
+}
+
+func (c *rmapChorusStandin) View(ctx context.Context, p *genchorus.ViewPayload) (*genchorus.SwarmView, error) {
+	known := ""
+	if p.IfNoneMatch != nil {
+		known = *p.IfNoneMatch
+	}
+	c.mu.Lock()
+	var notify chan struct{}
+	if known != "" && p.Wait > 0 {
+		notify = make(chan struct{}, 1)
+		c.subs[notify] = struct{}{}
+		defer func() {
+			c.mu.Lock()
+			delete(c.subs, notify)
+			c.mu.Unlock()
+		}()
+	}
+	res := c.buildLocked()
+	c.mu.Unlock()
+	if res.Etag != known {
+		return res, nil
+	}
+	if p.Wait == 0 {
+		return nil, genchorus.MakeNotModified(errors.New("not modified"))
+	}
+	timer := time.NewTimer(time.Duration(p.Wait) * time.Second)
+	defer timer.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-timer.C:
+			return nil, genchorus.MakeNotModified(errors.New("not modified"))
+		case <-notify:
+			c.mu.Lock()
+			res = c.buildLocked()
+			c.mu.Unlock()
+			if res.Etag != known {
+				return res, nil
+			}
+		}
+	}
+}
+
+func (c *rmapChorusStandin) PostMessage(_ context.Context, p *genchorus.PostMessagePayload) (*genchorus.PostMessageResult, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	seq := len(c.messages) + 1
+	human := p.Kind == "human"
+	msg := &genchorus.Message{
+		Seq:      seq,
+		Sender:   p.Sender,
+		Text:     p.Text,
+		SentAtMs: int64(1_700_000_000_000 + seq),
+		Human:    &human,
+		Model:    &p.Kind,
+	}
+	c.messages = append(c.messages, msg)
+	for handle := range c.readSeq {
+		if strings.Contains(strings.ToLower(p.Text), "@"+strings.ToLower(handle)) {
+			c.mention[strings.ToLower(handle)] = seq
+		}
+	}
+	c.notifyRmapLocked()
+	return &genchorus.PostMessageResult{Target: p.To, Message: msg}, nil
+}
+
+// TestSuperviseCodexChorusWatchReleaseWithoutRmapSignal verifies that when a
+// user posts a message to a Codex guide waiting on chorus watch, drainUnread
+// commits ReadSeq while WatchingOnThisServer is still true, and defer
+// releaseWatch clears WatchingOnThisServer without emitting an rmap signal,
+// Highbay reports "working" throughout ordinary work (without Highbay RPCs),
+// preserves accepted guide activity during that work, and clears it only once
+// a new idle watch is observed.
+func TestSuperviseCodexChorusWatchReleaseWithoutRmapSignal(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		state := testState(t)
+		fakes, dependencies := fixtureTeam(t.Context())
+		guideHandle := teamName("guide", state.Record.ID)
+		chorusStandin := newRmapChorusStandin(state.Record.Team, guideHandle)
+		dependencies.ConnectChorus = chorusStandin.connect
+
+		server, err := NewServer(state, func() {}, dependencies)
+		require.NoError(t, err)
+		server.state.mu.Lock()
+		server.state.Record.Agents = map[string]agentRecord{
+			guideHandle: {Role: "guide", Folder: state.Record.Directory},
+		}
+		server.state.Record.SavedChoices = map[string]roleChoice{
+			"guide": {Client: "codex", Program: "/bin/codex"},
+		}
+		server.state.mu.Unlock()
+
+		codexTerm := hc.Terminal{
+			Address:    "t1",
+			State:      hc.StateLive,
+			Argv:       []string{"/bin/codex"},
+			Cwd:        state.Record.Directory,
+			Labels:     map[string]string{labelProject: state.Record.ID, labelRole: "guide", labelManaged: "true", "chorus.handle": guideHandle},
+			Reported:   true,
+			Status:     &hc.Status{App: "codex", State: "working"},
+			Foreground: &hc.Foreground{Argv: []string{"/bin/codex"}},
+		}
+		fakes.core.mu.Lock()
+		fakes.core.terminals["t1"] = codexTerm
+		fakes.core.mu.Unlock()
+
+		supervise(t, server, &assignmentSource{})
+		assert.Equal(t, "waiting", roleOf(t, server, "guide").State, "initial Codex chorus watch reports waiting")
+
+		// 1. User posts a message mentioning @guide: Mentioned becomes true while watch is still registered.
+		_, err = server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
+			To:   "guide",
+			Text: "Add rate limiting",
+		}, nil)
+		require.NoError(t, err)
+		synctest.Wait()
+		assert.Equal(t, "working", roleOf(t, server, "guide").State, "unread mention wakes Codex immediately")
+
+		// 2. Chorus readUnread commits ReadSeq in drainUnread while WatchingOnThisServer is still true,
+		// then defer releaseWatch clears WatchingOnThisServer without firing rmap.
+		chorusStandin.drainBeforeRelease(guideHandle)
+		synctest.Wait()
+		assert.Equal(t, "working", roleOf(t, server, "guide").State, "drainUnread snapshot before releaseWatch must not report waiting")
+
+		chorusStandin.setWatch(guideHandle, false)
+		time.Sleep(watchReleaseRecheckDelay)
+		synctest.Wait()
+
+		// 3. Codex records an accepted step and then spends 15s doing ordinary model/shell work with no Highbay RPCs.
+		finish := server.RecordRoleActivity("guide", guideHandle, "chg-1", "Updating draft", nil)
+		finish(true, "chg-1")
+		for range 15 {
+			time.Sleep(time.Second)
+			synctest.Wait()
+			guideState := roleOf(t, server, "guide")
+			assert.Equal(t, "working", guideState.State, "Codex stays working across multi-second shell/model work")
+			if assert.NotNil(t, guideState.Activity, "accepted step must survive ordinary work") {
+				assert.Equal(t, "Updating draft", *guideState.Activity)
+			}
+		}
+
+		// 4. Codex finishes its turn and starts a fresh chorus watch (no rmap signal on acquireWatch).
+		chorusStandin.setWatch(guideHandle, true)
+		time.Sleep(time.Duration(codexChorusViewWait)*time.Second + 100*time.Millisecond)
+		synctest.Wait()
+		guideState := roleOf(t, server, "guide")
+		assert.Equal(t, "waiting", guideState.State, "fresh chorus watch returns Codex to waiting within codexChorusViewWait")
+		assert.Nil(t, guideState.Activity, "entering a new idle watch clears the completed turn's step")
 	})
 }

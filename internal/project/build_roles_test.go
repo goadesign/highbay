@@ -367,8 +367,9 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 				return
 			}
 			assert.NotContains(t, message, "a file it lists was left by earlier work")
+			assert.NotContains(t, message, "say so and stop")
 			for _, text := range []string{
-				"An empty list means no build needs you: say so and stop.",
+				"An empty list means no build needs you right now: wait on `chorus watch` for Highbay's next assignment notice.",
 				"When a Highbay call says a build was dropped or a new one started, stop",
 				"Never name, move or delete a highbay/ branch.",
 			} {

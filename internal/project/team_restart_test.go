@@ -24,7 +24,7 @@ func guidePresentInChorus(server *Server, seen time.Time) {
 	guide := server.guide(record, roles)
 	server.team.observed.chorusRead(&genchorus.SwarmView{
 		Agents: []*genchorus.Agent{{Handle: guide.Handle, LastSeenUnix: seen.Unix()}},
-	}, true, guide.Handle)
+	}, true, guide.Handle, server.team.observed.currentDrainGen())
 }
 
 // observeCore copies herdr-core's terminals of this project into what the

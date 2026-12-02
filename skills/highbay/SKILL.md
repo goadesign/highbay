@@ -233,12 +233,15 @@ is your name there.
 
 When Chorus tools are available and `handle` is not empty, join swarm `<team>`
 on channel `<channel>` as agent `<handle>` right after your first `open_views`
-call. When Highbay launched your role in a managed terminal, or your session
-has `HC_TERMINAL_ID` and Highbay attaches it to the project, Chorus wakes your
-terminal for unread messages. Read them without a positive `wait_sec` and
-finish your turn when waiting. In a session without those wakes, keep
-`chorus watch <handle> -wait 24h` running as the Chorus skill describes,
-restarting it each time it ends. Use exactly the returned names.
+call. Keep `chorus watch <handle> -wait 24h </dev/null` armed so unread Chorus
+mentions wake you across turns: in Claude Code, start it in the background
+(`run_in_background: true`), read unread messages without a positive `wait_sec`,
+reply in Chorus, restart the background watcher whenever it exits, and finish
+your turn when waiting; in Codex (where ending a turn stops background
+sessions), run `chorus watch <handle> -wait 24h </dev/null` after finishing your
+current work when waiting for the next Chorus message and poll it inside your
+turn with `write_stdin` (`chars: ""`, `yield_time_ms: 300000`), restarting it
+whenever it exits. Use exactly the returned names.
 Highbay recognizes the returned handle as this project's
 guide. The user, Highbay and the other roles reach you there. A message the
 user writes on the page arrives marked `(human)`; answer it with a Chorus

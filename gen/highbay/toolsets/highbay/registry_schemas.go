@@ -27643,7 +27643,7 @@ func (registryDeclarations) field1603() *genregistry.ToolFieldMetadata {
 
 // schema1604 constructs one generated schema declaration.
 func (declarations registryDeclarations) schema1604() *genregistry.ToolSchema {
-	registryText1 := "List your assignment for the project's open build while it needs your work. An empty list means no build needs you: say so and stop. Read the assignment in full with get_builder_assignment(change_id) before working."
+	registryText1 := "List your assignment for the project's open build while it needs your work; an empty list means no build currently needs your work. Read a returned assignment in full with get_builder_assignment(change_id) before working."
 	return &genregistry.ToolSchema{
 		Name:                   "highbay.list_builder_assignments",
 		Description:            &registryText1,
@@ -27654,16 +27654,16 @@ func (declarations registryDeclarations) schema1604() *genregistry.ToolSchema {
 			Kind:  "service",
 			Title: "List Builder Assignments",
 			Search: &genregistry.ToolSearchDocument{
-				Length: 46,
-				Terms:  map[string]int{"an": 1, "and": 1, "assignment": 3, "assignments": 2, "before": 1, "build": 2, "builder": 3, "change": 1, "empty": 1, "for": 1, "full": 1, "get": 1, "highbay": 1, "id": 1, "in": 1, "it": 1, "list": 4, "means": 1, "needs": 2, "no": 1, "open": 1, "project": 1, "read": 1, "s": 1, "say": 1, "so": 1, "stop": 1, "the": 2, "while": 1, "with": 1, "work": 1, "working": 1, "you": 1, "your": 2},
+				Length: 45,
+				Terms:  map[string]int{"a": 1, "an": 1, "assignment": 3, "assignments": 2, "before": 1, "build": 2, "builder": 3, "change": 1, "currently": 1, "empty": 1, "for": 1, "full": 1, "get": 1, "highbay": 1, "id": 1, "in": 1, "it": 1, "list": 4, "means": 1, "needs": 2, "no": 1, "open": 1, "project": 1, "read": 1, "returned": 1, "s": 1, "the": 1, "while": 1, "with": 1, "work": 2, "working": 1, "your": 3},
 			},
 			RequiresUI: false,
 			TextOnly: &genregistry.TextOnlyToolContract{
 				ExecutionSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"}"),
-				Description:     "List your assignment for the project's open build while it needs your work. An empty list means no build needs you: say so and stop. Read the assignment in full with get_builder_assignment(change_id) before working.",
+				Description:     "List your assignment for the project's open build while it needs your work; an empty list means no build currently needs your work. Read a returned assignment in full with get_builder_assignment(change_id) before working.",
 				Search: &genregistry.ToolSearchDocument{
-					Length: 46,
-					Terms:  map[string]int{"an": 1, "and": 1, "assignment": 3, "assignments": 2, "before": 1, "build": 2, "builder": 3, "change": 1, "empty": 1, "for": 1, "full": 1, "get": 1, "highbay": 1, "id": 1, "in": 1, "it": 1, "list": 4, "means": 1, "needs": 2, "no": 1, "open": 1, "project": 1, "read": 1, "s": 1, "say": 1, "so": 1, "stop": 1, "the": 2, "while": 1, "with": 1, "work": 1, "working": 1, "you": 1, "your": 2},
+					Length: 45,
+					Terms:  map[string]int{"a": 1, "an": 1, "assignment": 3, "assignments": 2, "before": 1, "build": 2, "builder": 3, "change": 1, "currently": 1, "empty": 1, "for": 1, "full": 1, "get": 1, "highbay": 1, "id": 1, "in": 1, "it": 1, "list": 4, "means": 1, "needs": 2, "no": 1, "open": 1, "project": 1, "read": 1, "returned": 1, "s": 1, "the": 1, "while": 1, "with": 1, "work": 2, "working": 1, "your": 3},
 				},
 				PayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"}"),
 				Payload:       declarations.metadata1630(),
@@ -28612,7 +28612,7 @@ func (registryDeclarations) field1665() *genregistry.ToolFieldMetadata {
 
 // schema1666 constructs one generated schema declaration.
 func (declarations registryDeclarations) schema1666() *genregistry.ToolSchema {
-	registryText1 := "List your assignment for the project's open build while it needs your work. An empty list means no build needs you: say so and stop. Read the assignment in full with get_test_writer_assignment(change_id) before working."
+	registryText1 := "List your assignment for the project's open build while it needs your work; an empty list means no build currently needs your work. Read a returned assignment in full with get_test_writer_assignment(change_id) before working."
 	return &genregistry.ToolSchema{
 		Name:                   "highbay.list_test_writer_assignments",
 		Description:            &registryText1,
@@ -28623,16 +28623,16 @@ func (declarations registryDeclarations) schema1666() *genregistry.ToolSchema {
 			Kind:  "service",
 			Title: "List Test Writer Assignments",
 			Search: &genregistry.ToolSearchDocument{
-				Length: 49,
-				Terms:  map[string]int{"an": 1, "and": 1, "assignment": 3, "assignments": 2, "before": 1, "build": 2, "change": 1, "empty": 1, "for": 1, "full": 1, "get": 1, "highbay": 1, "id": 1, "in": 1, "it": 1, "list": 4, "means": 1, "needs": 2, "no": 1, "open": 1, "project": 1, "read": 1, "s": 1, "say": 1, "so": 1, "stop": 1, "test": 3, "the": 2, "while": 1, "with": 1, "work": 1, "working": 1, "writer": 3, "you": 1, "your": 2},
+				Length: 48,
+				Terms:  map[string]int{"a": 1, "an": 1, "assignment": 3, "assignments": 2, "before": 1, "build": 2, "change": 1, "currently": 1, "empty": 1, "for": 1, "full": 1, "get": 1, "highbay": 1, "id": 1, "in": 1, "it": 1, "list": 4, "means": 1, "needs": 2, "no": 1, "open": 1, "project": 1, "read": 1, "returned": 1, "s": 1, "test": 3, "the": 1, "while": 1, "with": 1, "work": 2, "working": 1, "writer": 3, "your": 3},
 			},
 			RequiresUI: false,
 			TextOnly: &genregistry.TextOnlyToolContract{
 				ExecutionSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"}"),
-				Description:     "List your assignment for the project's open build while it needs your work. An empty list means no build needs you: say so and stop. Read the assignment in full with get_test_writer_assignment(change_id) before working.",
+				Description:     "List your assignment for the project's open build while it needs your work; an empty list means no build currently needs your work. Read a returned assignment in full with get_test_writer_assignment(change_id) before working.",
 				Search: &genregistry.ToolSearchDocument{
-					Length: 49,
-					Terms:  map[string]int{"an": 1, "and": 1, "assignment": 3, "assignments": 2, "before": 1, "build": 2, "change": 1, "empty": 1, "for": 1, "full": 1, "get": 1, "highbay": 1, "id": 1, "in": 1, "it": 1, "list": 4, "means": 1, "needs": 2, "no": 1, "open": 1, "project": 1, "read": 1, "s": 1, "say": 1, "so": 1, "stop": 1, "test": 3, "the": 2, "while": 1, "with": 1, "work": 1, "working": 1, "writer": 3, "you": 1, "your": 2},
+					Length: 48,
+					Terms:  map[string]int{"a": 1, "an": 1, "assignment": 3, "assignments": 2, "before": 1, "build": 2, "change": 1, "currently": 1, "empty": 1, "for": 1, "full": 1, "get": 1, "highbay": 1, "id": 1, "in": 1, "it": 1, "list": 4, "means": 1, "needs": 2, "no": 1, "open": 1, "project": 1, "read": 1, "returned": 1, "s": 1, "test": 3, "the": 1, "while": 1, "with": 1, "work": 2, "working": 1, "writer": 3, "your": 3},
 				},
 				PayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"}"),
 				Payload:       declarations.metadata1695(),
@@ -48211,7 +48211,7 @@ func (registryDeclarations) field2773() *genregistry.ToolFieldMetadata {
 
 // schema2774 constructs one generated schema declaration.
 func (declarations registryDeclarations) schema2774() *genregistry.ToolSchema {
-	registryText1 := "Wait for your assignment list to change without reading it again and again. Call it once without since_version to get the list and its version; then pass that version as since_version. The call returns as soon as the list differs, for example when Highbay accepts the tests (the state of written_tests becomes accepted) or the build no longer needs you (the list is empty: say so and stop), and otherwise after about 30 seconds with the same version: call it again with that version. Use it whenever you wait for the tests to be accepted. It needs no Chorus."
+	registryText1 := "Wait for your assignment list to change without reading it again and again. Call it once without since_version to get the list and its version; then pass that version as since_version. The call returns as soon as the list differs, for example when Highbay accepts the tests (the state of written_tests becomes accepted) or the build no longer needs your work (the list is empty), and otherwise after about 30 seconds with the same version: call it again with that version. Use it whenever you wait for the tests to be accepted. It needs no Chorus."
 	return &genregistry.ToolSchema{
 		Name:                   "highbay.wait_for_builder_assignment",
 		Description:            &registryText1,
@@ -48222,16 +48222,16 @@ func (declarations registryDeclarations) schema2774() *genregistry.ToolSchema {
 			Kind:  "service",
 			Title: "Wait For Builder Assignment",
 			Search: &genregistry.ToolSearchDocument{
-				Length: 111,
-				Terms:  map[string]int{"30": 1, "about": 1, "accepted": 2, "accepts": 1, "after": 1, "again": 3, "and": 4, "as": 3, "assignment": 3, "be": 1, "becomes": 1, "build": 1, "builder": 2, "call": 3, "change": 1, "chorus": 1, "differs": 1, "empty": 1, "example": 1, "for": 5, "get": 1, "highbay": 2, "is": 1, "it": 5, "its": 1, "list": 4, "longer": 1, "needs": 2, "no": 2, "of": 1, "once": 1, "or": 1, "otherwise": 1, "pass": 1, "reading": 1, "returns": 1, "same": 1, "say": 1, "seconds": 1, "since": 2, "so": 1, "soon": 1, "state": 1, "stop": 1, "tests": 3, "that": 2, "the": 9, "then": 1, "to": 3, "use": 1, "version": 6, "wait": 4, "when": 1, "whenever": 1, "with": 2, "without": 2, "written": 1, "you": 2, "your": 1},
+				Length: 108,
+				Terms:  map[string]int{"30": 1, "about": 1, "accepted": 2, "accepts": 1, "after": 1, "again": 3, "and": 3, "as": 3, "assignment": 3, "be": 1, "becomes": 1, "build": 1, "builder": 2, "call": 3, "change": 1, "chorus": 1, "differs": 1, "empty": 1, "example": 1, "for": 5, "get": 1, "highbay": 2, "is": 1, "it": 5, "its": 1, "list": 4, "longer": 1, "needs": 2, "no": 2, "of": 1, "once": 1, "or": 1, "otherwise": 1, "pass": 1, "reading": 1, "returns": 1, "same": 1, "seconds": 1, "since": 2, "soon": 1, "state": 1, "tests": 3, "that": 2, "the": 9, "then": 1, "to": 3, "use": 1, "version": 6, "wait": 4, "when": 1, "whenever": 1, "with": 2, "without": 2, "work": 1, "written": 1, "you": 1, "your": 2},
 			},
 			RequiresUI: false,
 			TextOnly: &genregistry.TextOnlyToolContract{
 				ExecutionSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"since_version\":{\"description\":\"version returned by your last wait_for_builder_assignment call. Omit it on the first call.\",\"maxLength\":128,\"type\":\"string\"}},\"type\":\"object\"}"),
-				Description:     "Wait for your assignment list to change without reading it again and again. Call it once without since_version to get the list and its version; then pass that version as since_version. The call returns as soon as the list differs, for example when Highbay accepts the tests (the state of written_tests becomes accepted) or the build no longer needs you (the list is empty: say so and stop), and otherwise after about 30 seconds with the same version: call it again with that version. Use it whenever you wait for the tests to be accepted. It needs no Chorus.",
+				Description:     "Wait for your assignment list to change without reading it again and again. Call it once without since_version to get the list and its version; then pass that version as since_version. The call returns as soon as the list differs, for example when Highbay accepts the tests (the state of written_tests becomes accepted) or the build no longer needs your work (the list is empty), and otherwise after about 30 seconds with the same version: call it again with that version. Use it whenever you wait for the tests to be accepted. It needs no Chorus.",
 				Search: &genregistry.ToolSearchDocument{
-					Length: 111,
-					Terms:  map[string]int{"30": 1, "about": 1, "accepted": 2, "accepts": 1, "after": 1, "again": 3, "and": 4, "as": 3, "assignment": 3, "be": 1, "becomes": 1, "build": 1, "builder": 2, "call": 3, "change": 1, "chorus": 1, "differs": 1, "empty": 1, "example": 1, "for": 5, "get": 1, "highbay": 2, "is": 1, "it": 5, "its": 1, "list": 4, "longer": 1, "needs": 2, "no": 2, "of": 1, "once": 1, "or": 1, "otherwise": 1, "pass": 1, "reading": 1, "returns": 1, "same": 1, "say": 1, "seconds": 1, "since": 2, "so": 1, "soon": 1, "state": 1, "stop": 1, "tests": 3, "that": 2, "the": 9, "then": 1, "to": 3, "use": 1, "version": 6, "wait": 4, "when": 1, "whenever": 1, "with": 2, "without": 2, "written": 1, "you": 2, "your": 1},
+					Length: 108,
+					Terms:  map[string]int{"30": 1, "about": 1, "accepted": 2, "accepts": 1, "after": 1, "again": 3, "and": 3, "as": 3, "assignment": 3, "be": 1, "becomes": 1, "build": 1, "builder": 2, "call": 3, "change": 1, "chorus": 1, "differs": 1, "empty": 1, "example": 1, "for": 5, "get": 1, "highbay": 2, "is": 1, "it": 5, "its": 1, "list": 4, "longer": 1, "needs": 2, "no": 2, "of": 1, "once": 1, "or": 1, "otherwise": 1, "pass": 1, "reading": 1, "returns": 1, "same": 1, "seconds": 1, "since": 2, "soon": 1, "state": 1, "tests": 3, "that": 2, "the": 9, "then": 1, "to": 3, "use": 1, "version": 6, "wait": 4, "when": 1, "whenever": 1, "with": 2, "without": 2, "work": 1, "written": 1, "you": 1, "your": 2},
 				},
 				PayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"since_version\":{\"description\":\"version returned by your last wait_for_builder_assignment call. Omit it on the first call.\",\"maxLength\":128,\"type\":\"string\"}},\"type\":\"object\"}"),
 				Payload:       declarations.metadata2802(),
