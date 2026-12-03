@@ -756,17 +756,17 @@ func TestInitWaitsForAListReadAlreadyAtTheWorkspace(t *testing.T) {
 }
 
 // TestInPlaceInitVolumeIdentityAndRebootRecovery verifies durable volume ID
-// behavior for in-place workspace records: matching volume IDs survive OS
+// behavior for in-place workspace records: matching APFS volume IDs survive OS
 // st_dev shifts across reboots (finalized and pending WAL), distinct volume IDs
-// fail closed even when inodes match, verified legacy records upgrade with the
-// live volume ID, and legacy records fail closed when st_dev changed.
+// fail closed even when inodes match, and mismatched device/volume identity
+// fails closed.
 func TestInPlaceInitVolumeIdentityAndRebootRecovery(t *testing.T) {
 	t.Parallel()
 
 	differentVolID := func(live string) string {
-		const alt = "vol:ffffffffffffffffffffffffffffffff"
+		const alt = "apfs:ffffffffffffffffffffffffffffffff"
 		if live == alt {
-			return "vol:11111111111111111111111111111111"
+			return "apfs:11111111111111111111111111111111"
 		}
 		return alt
 	}
@@ -860,30 +860,7 @@ func TestInPlaceInitVolumeIdentityAndRebootRecovery(t *testing.T) {
 		assert.ErrorContains(t, err, "different filesystem volume")
 	})
 
-	t.Run("legacy_record_without_volume_id_upgrades_when_dev_matches", func(t *testing.T) {
-		t.Parallel()
-		opts := inPlaceInitOptions(t)
-		cp := newControlPlane(t, opts)
-		volID := cp.initialWorkspaceVolumeID
-		_, err := initInPlaceForTest(cp)
-		require.NoError(t, err)
-		_, liveDev, liveIno := cp.currentWorkspaceTarget()
-		require.NoError(t, cp.Close())
-
-		legacy, err := json.Marshal(workspaceFile{
-			Dir: ".", InPlace: true, WSDev: liveDev, WSIno: liveIno,
-		})
-		require.NoError(t, err)
-		require.NoError(t, os.WriteFile(filepath.Join(opts.CardsDir, workspaceRecordFile), legacy, 0o600))
-
-		reopened := newControlPlane(t, opts)
-		got, ok, err := reopened.readWorkspaceRecord()
-		require.NoError(t, err)
-		require.True(t, ok)
-		assert.Equal(t, volID, got.VolumeID)
-	})
-
-	t.Run("legacy_record_without_volume_id_fails_closed_when_dev_changes", func(t *testing.T) {
+	t.Run("record_without_volume_id_fails_closed_when_dev_changes", func(t *testing.T) {
 		t.Parallel()
 		opts := inPlaceInitOptions(t)
 		cp := newControlPlane(t, opts)
@@ -892,14 +869,14 @@ func TestInPlaceInitVolumeIdentityAndRebootRecovery(t *testing.T) {
 		_, liveDev, liveIno := cp.currentWorkspaceTarget()
 		require.NoError(t, cp.Close())
 
-		legacyShifted, err := json.Marshal(workspaceFile{
+		shifted, err := json.Marshal(workspaceFile{
 			Dir: ".", InPlace: true, WSDev: liveDev ^ 0x4, WSIno: liveIno,
 		})
 		require.NoError(t, err)
-		require.NoError(t, os.WriteFile(filepath.Join(opts.CardsDir, workspaceRecordFile), legacyShifted, 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(opts.CardsDir, workspaceRecordFile), shifted, 0o600))
 
 		_, err = New(opts)
 		require.ErrorIs(t, err, ErrWorkspaceReplaced)
-		assert.ErrorContains(t, err, "without a volume ID")
+		assert.ErrorContains(t, err, "different filesystem volume")
 	})
 }

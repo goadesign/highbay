@@ -89,6 +89,8 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		require.NoError(t, os.MkdirAll(cardsDir, 0o700))
 		require.NoError(t, os.MkdirAll(stageParent, 0o700))
 
+		_, _, wsIno, volID, err := openWorkspaceRootAndStat(wsDir)
+		require.NoError(t, err)
 		evalStageParent, err := abspath.Eval(stageParent)
 		require.NoError(t, err)
 		stagedDir := filepath.Join(evalStageParent, ".highbay-init-123")
@@ -97,11 +99,13 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		require.NoError(t, unix.Lstat(stagedDir, &st))
 
 		walBytes, err := json.Marshal(workspaceFile{
-			Dir:      "shop",
-			StageDir: evalStageParent,
-			Staging:  ".highbay-init-123",
-			Dev:      uint64(st.Dev),
-			Ino:      st.Ino,
+			Dir:       "shop",
+			StageDir:  evalStageParent,
+			Staging:   ".highbay-init-123",
+			VolumeID:  volID,
+			Dev:       uint64(st.Dev),
+			Ino:       st.Ino,
+			ParentIno: wsIno,
 		})
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
@@ -123,8 +127,7 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		rawWAL, err := os.ReadFile(filepath.Join(cardsDir, workspaceRecordFile))
 		require.NoError(t, err)
 		require.NoError(t, json.Unmarshal(rawWAL, &wf))
-		assert.Equal(t, "shop", wf.Dir)
-		assert.Empty(t, wf.Staging)
+		assert.Equal(t, workspaceFile{Dir: "shop", VolumeID: volID, Dev: uint64(st.Dev), Ino: st.Ino}, wf)
 	})
 
 	t.Run("uncommitted_wal_with_missing_stage_removes_wal", func(t *testing.T) {
@@ -137,14 +140,18 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		require.NoError(t, os.MkdirAll(cardsDir, 0o700))
 		require.NoError(t, os.MkdirAll(stageParent, 0o700))
 
+		_, liveDev, wsIno, volID, err := openWorkspaceRootAndStat(wsDir)
+		require.NoError(t, err)
 		evalStageParent, err := abspath.Eval(stageParent)
 		require.NoError(t, err)
 		walBytes, err := json.Marshal(workspaceFile{
-			Dir:      "shop",
-			StageDir: evalStageParent,
-			Staging:  ".highbay-init-missing",
-			Dev:      1,
-			Ino:      1,
+			Dir:       "shop",
+			StageDir:  evalStageParent,
+			Staging:   ".highbay-init-missing",
+			VolumeID:  volID,
+			Dev:       liveDev,
+			Ino:       wsIno + 1,
+			ParentIno: wsIno,
 		})
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
@@ -175,14 +182,18 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		require.NoError(t, os.MkdirAll(cardsDir, 0o700))
 		require.NoError(t, os.MkdirAll(stageParent, 0o700))
 
+		_, _, wsIno, volID, err := openWorkspaceRootAndStat(wsDir)
+		require.NoError(t, err)
 		var st unix.Stat_t
 		require.NoError(t, unix.Lstat(targetDir, &st))
 		walBytes, err := json.Marshal(workspaceFile{
-			Dir:      "shop",
-			StageDir: stageParent,
-			Staging:  ".highbay-init-456",
-			Dev:      uint64(st.Dev),
-			Ino:      st.Ino,
+			Dir:       "shop",
+			StageDir:  stageParent,
+			Staging:   ".highbay-init-456",
+			VolumeID:  volID,
+			Dev:       uint64(st.Dev),
+			Ino:       st.Ino,
+			ParentIno: wsIno,
 		})
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
@@ -202,8 +213,7 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		rawWAL, err := os.ReadFile(filepath.Join(cardsDir, workspaceRecordFile))
 		require.NoError(t, err)
 		require.NoError(t, json.Unmarshal(rawWAL, &wf))
-		assert.Equal(t, "shop", wf.Dir)
-		assert.Empty(t, wf.Staging)
+		assert.Equal(t, workspaceFile{Dir: "shop", VolumeID: volID, Dev: uint64(st.Dev), Ino: st.Ino}, wf)
 	})
 
 	t.Run("uncommitted_wal_with_foreign_target_and_foreign_staging_preserves_both_and_removes_wal", func(t *testing.T) {
@@ -226,14 +236,20 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		require.NoError(t, os.WriteFile(targetKeep, []byte("user-target"), 0o644))
 		require.NoError(t, os.WriteFile(stageKeep, []byte("foreign-stage"), 0o644))
 
-		var wsStat unix.Stat_t
-		require.NoError(t, unix.Lstat(wsDir, &wsStat))
+		_, liveDev, wsIno, volID, err := openWorkspaceRootAndStat(wsDir)
+		require.NoError(t, err)
+		otherDir := filepath.Join(root, "unrelated-inode")
+		require.NoError(t, os.MkdirAll(otherDir, 0o700))
+		var otherStat unix.Stat_t
+		require.NoError(t, unix.Lstat(otherDir, &otherStat))
 		walBytes, err := json.Marshal(workspaceFile{
-			Dir:      "shop",
-			StageDir: evalStageParent,
-			Staging:  ".highbay-init-foreign",
-			Dev:      uint64(wsStat.Dev),
-			Ino:      wsStat.Ino, // matches neither targetDir nor foreignStageDir
+			Dir:       "shop",
+			StageDir:  evalStageParent,
+			Staging:   ".highbay-init-foreign",
+			VolumeID:  volID,
+			Dev:       liveDev,
+			Ino:       otherStat.Ino, // matches neither targetDir nor foreignStageDir
+			ParentIno: wsIno,
 		})
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
@@ -270,12 +286,13 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		targetKeep := filepath.Join(targetDir, "keep.txt")
 		require.NoError(t, os.WriteFile(targetKeep, []byte("important"), 0o644))
 
-		var wsStat unix.Stat_t
-		require.NoError(t, unix.Lstat(wsDir, &wsStat))
+		_, liveDev, wsIno, volID, err := openWorkspaceRootAndStat(wsDir)
+		require.NoError(t, err)
 		walBytes, err := json.Marshal(workspaceFile{
-			Dir: "shop",
-			Dev: uint64(wsStat.Dev),
-			Ino: wsStat.Ino, // different inode from targetDir
+			Dir:      "shop",
+			VolumeID: volID,
+			Dev:      liveDev,
+			Ino:      wsIno, // different inode from targetDir
 		})
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
@@ -301,12 +318,13 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		require.NoError(t, os.MkdirAll(wsDir, 0o755))
 		require.NoError(t, os.MkdirAll(cardsDir, 0o700))
 
-		var wsStat unix.Stat_t
-		require.NoError(t, unix.Lstat(wsDir, &wsStat))
+		_, liveDev, wsIno, volID, err := openWorkspaceRootAndStat(wsDir)
+		require.NoError(t, err)
 		walBytes, err := json.Marshal(workspaceFile{
-			Dir: "shop",
-			Dev: uint64(wsStat.Dev),
-			Ino: wsStat.Ino,
+			Dir:      "shop",
+			VolumeID: volID,
+			Dev:      liveDev,
+			Ino:      wsIno,
 		})
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
@@ -375,9 +393,9 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 
 		_, liveDev, _, volID, err := openWorkspaceRootAndStat(wsDir)
 		require.NoError(t, err)
-		otherVol := "vol:ffffffffffffffffffffffffffffffff"
+		otherVol := "apfs:ffffffffffffffffffffffffffffffff"
 		if volID == otherVol {
-			otherVol = "vol:11111111111111111111111111111111"
+			otherVol = "apfs:11111111111111111111111111111111"
 		}
 		var st unix.Stat_t
 		require.NoError(t, unix.Lstat(targetDir, &st))
@@ -400,7 +418,7 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		assert.ErrorContains(t, err, "different filesystem volume")
 	})
 
-	t.Run("committed_legacy_child_record_rejects_shifted_device_id", func(t *testing.T) {
+	t.Run("committed_child_record_without_volume_id_rejects_shifted_device_id", func(t *testing.T) {
 		t.Parallel()
 		root := t.TempDir()
 		wsDir := filepath.Join(root, "workspace")
@@ -426,7 +444,7 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 			HighbayVersion: testHighbayVersion,
 		})
 		require.ErrorIs(t, err, ErrWorkspaceReplaced)
-		assert.ErrorContains(t, err, "without a volume ID")
+		assert.ErrorContains(t, err, "different filesystem volume")
 	})
 
 	t.Run("staged_child_wal_recovers_across_device_id_shift_with_matching_volume_id", func(t *testing.T) {
@@ -451,16 +469,14 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		var st unix.Stat_t
 		require.NoError(t, unix.Lstat(stagedDir, &st))
 
-		shiftedDev := liveDev ^ 0x4
 		walBytes, err := json.Marshal(workspaceFile{
-			Dir:      "shop",
-			VolumeID: volID,
-			StageDir: evalStageParent,
-			Staging:  ".highbay-init-reboot",
-			Dev:      shiftedDev,
-			Ino:      st.Ino,
-			WSDev:    shiftedDev,
-			WSIno:    wsIno,
+			Dir:       "shop",
+			StageDir:  evalStageParent,
+			Staging:   ".highbay-init-reboot",
+			VolumeID:  volID,
+			Dev:       liveDev ^ 0x4,
+			Ino:       st.Ino,
+			ParentIno: wsIno,
 		})
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
@@ -508,14 +524,13 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		require.NoError(t, unix.Lstat(stagedDir, &st))
 
 		walBytes, err := json.Marshal(workspaceFile{
-			Dir:      "shop",
-			VolumeID: volID,
-			StageDir: evalStageParent,
-			Staging:  ".highbay-init-parent-check",
-			Dev:      liveDev,
-			Ino:      st.Ino,
-			WSDev:    liveDev,
-			WSIno:    oldWSIno,
+			Dir:       "shop",
+			StageDir:  evalStageParent,
+			Staging:   ".highbay-init-parent-check",
+			VolumeID:  volID,
+			Dev:       liveDev,
+			Ino:       st.Ino,
+			ParentIno: oldWSIno,
 		})
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
@@ -534,6 +549,49 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		require.ErrorIs(t, err, ErrWorkspaceReplaced)
 		assert.NoDirExists(t, filepath.Join(wsDir, "shop"), "must not rename old staged project into replaced parent")
 		assert.DirExists(t, stagedDir, "staged project remains intact for inspection or recovery")
+		assert.FileExists(t, filepath.Join(cardsDir, workspaceRecordFile), "pending WAL remains intact on refusal")
+	})
+
+	t.Run("staged_child_wal_rejects_missing_parent_ino", func(t *testing.T) {
+		t.Parallel()
+		root := t.TempDir()
+		wsDir := filepath.Join(root, "workspace")
+		cardsDir := filepath.Join(root, "cards")
+		stageParent := filepath.Join(root, "init-stage")
+		require.NoError(t, os.MkdirAll(wsDir, 0o755))
+		require.NoError(t, os.MkdirAll(cardsDir, 0o700))
+		require.NoError(t, os.MkdirAll(stageParent, 0o700))
+
+		_, liveDev, _, volID, err := openWorkspaceRootAndStat(wsDir)
+		require.NoError(t, err)
+		evalStageParent, err := abspath.Eval(stageParent)
+		require.NoError(t, err)
+		stagedDir := filepath.Join(evalStageParent, ".highbay-init-no-parent")
+		require.NoError(t, os.MkdirAll(stagedDir, 0o700))
+		var st unix.Stat_t
+		require.NoError(t, unix.Lstat(stagedDir, &st))
+
+		walBytes, err := json.Marshal(workspaceFile{
+			Dir:      "shop",
+			StageDir: evalStageParent,
+			Staging:  ".highbay-init-no-parent",
+			VolumeID: volID,
+			Dev:      liveDev,
+			Ino:      st.Ino,
+		})
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
+
+		_, err = New(Options{
+			Team:           testTeamBinding(),
+			CardsDir:       cardsDir,
+			WorkspaceDir:   wsDir,
+			InitStageDir:   stageParent,
+			HighbayVersion: testHighbayVersion,
+		})
+		require.ErrorContains(t, err, "missing valid parent_ino identity")
+		assert.NoDirExists(t, filepath.Join(wsDir, "shop"))
+		assert.DirExists(t, stagedDir)
 	})
 
 	t.Run("uncommitted_wal_with_foreign_staging_preserves_foreign_staging_and_removes_wal", func(t *testing.T) {
@@ -553,14 +611,20 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		foreignFile := filepath.Join(foreignStage, "foreign.txt")
 		require.NoError(t, os.WriteFile(foreignFile, []byte("keep-foreign"), 0o644))
 
-		var wsStat unix.Stat_t
-		require.NoError(t, unix.Lstat(wsDir, &wsStat))
+		_, liveDev, wsIno, volID, err := openWorkspaceRootAndStat(wsDir)
+		require.NoError(t, err)
+		otherDir := filepath.Join(root, "unrelated-inode")
+		require.NoError(t, os.MkdirAll(otherDir, 0o700))
+		var otherStat unix.Stat_t
+		require.NoError(t, unix.Lstat(otherDir, &otherStat))
 		walBytes, err := json.Marshal(workspaceFile{
-			Dir:      "shop",
-			StageDir: evalStageParent,
-			Staging:  ".highbay-init-replaced",
-			Dev:      uint64(wsStat.Dev),
-			Ino:      wsStat.Ino, // does not match foreignStage
+			Dir:       "shop",
+			StageDir:  evalStageParent,
+			Staging:   ".highbay-init-replaced",
+			VolumeID:  volID,
+			Dev:       liveDev,
+			Ino:       otherStat.Ino, // does not match foreignStage
+			ParentIno: wsIno,
 		})
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))

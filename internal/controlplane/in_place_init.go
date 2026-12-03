@@ -53,10 +53,9 @@ func (c *ControlPlane) prepareInPlaceRecord(
 		return workspaceFile{}, err
 	}
 	wf.InPlace = true
-	wf.VolumeID = c.initialWorkspaceVolumeID
 	wf.WSDev, wf.WSIno = c.initialWorkspaceDev, c.initialWorkspaceIno
 	wf.StageDev, wf.StageIno = wf.Dev, wf.Ino
-	wf.Dev, wf.Ino = 0, 0
+	wf.Dev, wf.Ino, wf.ParentIno = 0, 0, 0
 	var git workspaceEntry
 	for _, entry := range entries {
 		name := entry.Name()
@@ -93,22 +92,10 @@ func (c *ControlPlane) prepareInPlaceRecord(
 	return wf, nil
 }
 
-// restoreInPlaceWorkspace checks the original workspace identity, upgrades a
-// verified finalized legacy record with the durable volume ID when available,
-// and resumes pending moves using the same publication path as InitProject.
+// restoreInPlaceWorkspace checks the original workspace identity and resumes
+// pending moves using the same publication path as InitProject.
 func (c *ControlPlane) restoreInPlaceWorkspace(wf workspaceFile, workspaceFD, stageParentFD int) (err error) {
 	if wf.Staging == "" {
-		if wf.VolumeID == "" && c.initialWorkspaceVolumeID != "" {
-			if err := c.writeWorkspaceRecord(workspaceFile{
-				Dir:      wf.Dir,
-				VolumeID: c.initialWorkspaceVolumeID,
-				InPlace:  true,
-				WSDev:    c.initialWorkspaceDev,
-				WSIno:    wf.WSIno,
-			}); err != nil {
-				recordWorkspaceCleanupFailure("highbay.controlplane.upgrade_workspace_volume_id", err)
-			}
-		}
 		return nil
 	}
 	stageFD := -1
@@ -250,25 +237,26 @@ func (c *ControlPlane) finishInPlaceWorkspace(wf workspaceFile, workspaceFD, sta
 // validateInPlaceWorkspaceRecord validates the schema and the binding to the
 // workspace volume and inode observed at startup. A finalized record drops the
 // manifest so normal project edits need not preserve starter entry identities.
-// When VolumeID is recorded, volume equality survives OS st_dev reassignment
-// across reboots while rejecting any different volume that happens to share an
-// inode; legacy records without VolumeID fail closed on a changed st_dev.
+// On filesystems with a durable volume ID (such as Darwin APFS), exact volume
+// ID equality survives st_dev reassignment across reboots while rejecting any
+// different volume that happens to share an inode; on other filesystems strict
+// st_dev equality applies.
 func (c *ControlPlane) validateInPlaceWorkspaceRecord(wf workspaceFile) error {
-	if wf.Dir != "." || wf.Dev != 0 || wf.Ino != 0 {
+	if wf.Dir != "." || wf.Dev != 0 || wf.Ino != 0 || wf.ParentIno != 0 {
 		return errors.New("in-place workspace.json has child publication fields")
 	}
 	if wf.WSDev == 0 || wf.WSIno == 0 {
 		return errors.New("in-place workspace.json is missing non-zero workspace identity")
 	}
 	if !validVolumeID(wf.VolumeID) {
-		return errors.New("in-place workspace.json has an invalid volume_id")
+		return errors.New("workspace.json has an invalid volume_id")
 	}
 	recPath := filepath.Join(c.cards.dir, workspaceRecordFile)
 	if wf.WSIno != c.initialWorkspaceIno {
 		return workspaceReplacedError(c.initialWorkspaceRoot, recPath)
 	}
 	if !samePersistedVolume(wf.WSDev, wf.VolumeID, c.initialWorkspaceDev, c.initialWorkspaceVolumeID) {
-		return workspaceVolumeMismatchError(c.initialWorkspaceRoot, recPath, wf.VolumeID)
+		return workspaceVolumeMismatchError(c.initialWorkspaceRoot, recPath)
 	}
 	if wf.Staging == "" {
 		if wf.StageDev != 0 || wf.StageIno != 0 || len(wf.Entries) != 0 {

@@ -755,9 +755,9 @@ func TestRuntimeRootsAreIndependent(t *testing.T) {
 
 // TestServeWrapsReplacedWorkspaceWithNonDestructiveMoveStep proves that when a
 // previously initialized workspace no longer matches workspace.json (whether
-// recreated empty, replaced non-empty, or a legacy record whose OS device
-// number changed), serve fails closed without deleting project state and names
-// the exact state folder to move aside.
+// recreated empty or on a different filesystem volume), serve fails closed
+// without deleting project state and names the exact state folder to move
+// aside.
 func TestServeWrapsReplacedWorkspaceWithNonDestructiveMoveStep(t *testing.T) {
 	cases := []struct {
 		name        string
@@ -774,11 +774,15 @@ func TestServeWrapsReplacedWorkspaceWithNonDestructiveMoveStep(t *testing.T) {
 			wantContain: "no longer matches the directory Highbay initialized",
 		},
 		{
-			name: "legacy_record_shifted_device_number",
+			name: "different_filesystem_volume",
 			setup: func(t *testing.T, _ string, oldDev, oldIno uint64) string {
-				return fmt.Sprintf(`{"dir":".","in_place":true,"ws_dev":%d,"ws_ino":%d}`, oldDev^0x4, oldIno)
+				return fmt.Sprintf(
+					`{"dir":".","volume_id":"apfs:ffffffffffffffffffffffffffffffff","in_place":true,"ws_dev":%d,"ws_ino":%d}`,
+					oldDev,
+					oldIno,
+				)
 			},
-			wantContain: "without a volume ID",
+			wantContain: "different filesystem volume",
 		},
 	}
 

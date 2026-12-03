@@ -37,23 +37,27 @@ type (
 	workspaceFile struct {
 		// Dir is the direct child directory name, or "." for in-place init.
 		Dir string `json:"dir"`
-		// VolumeID is the persistent OS volume identifier (Darwin ATTR_VOL_UUID
-		// or Linux non-zero fstatfs fsid) of the workspace volume when available.
-		VolumeID string `json:"volume_id,omitempty"`
 		// StageDir is the protected operator staging parent directory holding
 		// Staging while initialization is in flight.
 		StageDir string `json:"stage_dir,omitempty"`
 		// Staging is the `.highbay-init-*` directory name inside StageDir while
 		// initialization is in flight.
 		Staging string `json:"staging,omitempty"`
+		// VolumeID is the verified persistent OS volume UUID ("apfs:<32-hex>"
+		// on Darwin APFS), or empty when the filesystem has no verified durable
+		// volume ID (such as Linux) and strict st_dev matching applies.
+		VolumeID string `json:"volume_id,omitempty"`
 		// Dev is the device ID of the staged/published child project root.
 		Dev uint64 `json:"dev,omitempty"`
 		// Ino is the inode of the staged/published child project root.
 		Ino uint64 `json:"ino,omitempty"`
+		// ParentIno binds a pending child WAL to its destination parent
+		// directory inode so recovery never renames staged files into a
+		// replaced parent. Zero on finalized and in-place records.
+		ParentIno uint64 `json:"parent_ino,omitempty"`
 		// InPlace identifies initialization of the initial workspace root.
 		InPlace bool `json:"in_place,omitempty"`
-		// WSDev and WSIno identify the initial workspace root before and after
-		// in-place publication, and while a child publication is in flight.
+		// WSDev and WSIno identify that workspace before and after publication.
 		WSDev uint64 `json:"ws_dev,omitempty"`
 		WSIno uint64 `json:"ws_ino,omitempty"`
 		// StageDev and StageIno identify the container for the staged entries.
@@ -84,13 +88,12 @@ var (
 	// commitIDPattern matches a full 40- or 64-character lowercase hex Git commit ID.
 	commitIDPattern = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 
-	// volumeIDPattern matches canonical durable OS volume IDs persisted in
-	// workspace.json: Darwin ATTR_VOL_UUID ("vol:<32-hex>") or Linux non-zero
-	// fstatfs fsid ("fsid:<16-hex>").
-	volumeIDPattern = regexp.MustCompile(`^(vol:[0-9a-f]{32}|fsid:[0-9a-f]{16})$`)
+	// volumeIDPattern matches verified durable OS volume IDs persisted in
+	// workspace.json (currently Darwin APFS ATTR_VOL_UUID).
+	volumeIDPattern = regexp.MustCompile(`^apfs:[0-9a-f]{32}$`)
 )
 
-// validVolumeID reports whether id is empty (legacy or filesystem without a
+// validVolumeID reports whether id is empty (filesystem without a verified
 // durable volume identifier) or a canonical durable volume ID string.
 func validVolumeID(id string) bool {
 	return id == "" || volumeIDPattern.MatchString(id)
@@ -98,12 +101,13 @@ func validVolumeID(id string) bool {
 
 // samePersistedVolume reports whether a persisted (recordedDev, recordedVolID)
 // identifies the same volume as the live directory's (liveDev, liveVolID).
-// Records with a durable volume ID match by exact volume ID so OS-reassigned
-// st_dev across reboots succeeds while any different volume is refused; legacy
-// records without a volume ID fail closed whenever st_dev changed.
+// When either side carries a durable volume ID (such as Darwin APFS), exact
+// volume ID equality is required so OS-reassigned st_dev across reboots
+// succeeds while any different volume fails closed; otherwise strict st_dev
+// equality applies.
 func samePersistedVolume(recordedDev uint64, recordedVolID string, liveDev uint64, liveVolID string) bool {
-	if recordedVolID != "" {
-		return liveVolID != "" && recordedVolID == liveVolID
+	if recordedVolID != "" || liveVolID != "" {
+		return recordedVolID == liveVolID
 	}
 	return recordedDev == liveDev
 }
@@ -120,17 +124,8 @@ func workspaceReplacedError(dir, recPath string) error {
 }
 
 // workspaceVolumeMismatchError returns a plain-English ErrWorkspaceReplaced
-// error distinguishing a different mounted filesystem volume from a legacy
-// workspace.json whose OS device number changed without a recorded volume ID.
-func workspaceVolumeMismatchError(dir, recPath, recordedVolID string) error {
-	if recordedVolID == "" {
-		return fmt.Errorf(
-			"%w: %s matches its recorded inode, but its OS device number changed since Highbay wrote %s without a volume ID",
-			ErrWorkspaceReplaced,
-			dir,
-			recPath,
-		)
-	}
+// error when the directory's filesystem volume no longer matches workspace.json.
+func workspaceVolumeMismatchError(dir, recPath string) error {
 	return fmt.Errorf(
 		"%w: %s is on a different filesystem volume than the directory Highbay initialized (recorded in %s)",
 		ErrWorkspaceReplaced,
@@ -217,6 +212,9 @@ func (c *ControlPlane) restoreWorkspace() (err error) {
 	if (wf.Staging != "") != (wf.StageDir != "") {
 		return errors.New("workspace.json must set stage_dir and staging together")
 	}
+	if !validVolumeID(wf.VolumeID) {
+		return errors.New("workspace.json has an invalid volume_id")
+	}
 	if wf.InPlace {
 		if err := c.validateInPlaceWorkspaceRecord(wf); err != nil {
 			return err
@@ -228,23 +226,15 @@ func (c *ControlPlane) restoreWorkspace() (err error) {
 		if wf.Dev == 0 || wf.Ino == 0 {
 			return errors.New("workspace.json is missing non-zero dev/ino identity")
 		}
-		if !validVolumeID(wf.VolumeID) {
-			return errors.New("workspace.json has an invalid volume_id")
-		}
-		if wf.StageDev != 0 || wf.StageIno != 0 || len(wf.Entries) != 0 {
+		if wf.WSDev != 0 || wf.WSIno != 0 || wf.StageDev != 0 || wf.StageIno != 0 || len(wf.Entries) != 0 {
 			return errors.New("child workspace.json has in-place publication fields")
 		}
-		if wf.Staging == "" {
-			if wf.WSDev != 0 || wf.WSIno != 0 {
-				return errors.New("child workspace.json has in-place publication fields")
+		if wf.Staging != "" {
+			if wf.ParentIno == 0 || wf.ParentIno == wf.Ino {
+				return errors.New("pending child workspace.json is missing valid parent_ino identity")
 			}
-		} else {
-			if (wf.WSDev != 0) != (wf.WSIno != 0) {
-				return errors.New("child workspace.json must set ws_dev and ws_ino together")
-			}
-			if wf.WSDev != 0 && wf.WSDev != wf.Dev {
-				return errors.New("child workspace.json has mismatched parent and staging device")
-			}
+		} else if wf.ParentIno != 0 {
+			return errors.New("finalized child workspace.json has pending parent_ino field")
 		}
 	}
 	if wf.Staging != "" {
@@ -307,24 +297,25 @@ func (c *ControlPlane) restoreWorkspace() (err error) {
 	recPath := filepath.Join(c.cards.dir, workspaceRecordFile)
 	liveDev := c.initialWorkspaceDev
 	liveVolID := c.initialWorkspaceVolumeID
-	if wf.Staging != "" && wf.WSIno != 0 {
-		// Pending child WALs record the destination parent's identity so
-		// recovery never renames a staged project into a replaced parent.
-		if wf.WSIno != c.initialWorkspaceIno {
+	volumeMatches := samePersistedVolume(wf.Dev, wf.VolumeID, liveDev, liveVolID)
+	if wf.Staging != "" {
+		// Pending child WALs always bind to their destination parent directory
+		// inode and volume so recovery never publishes or cleans up against a
+		// replaced parent.
+		if wf.ParentIno != c.initialWorkspaceIno {
 			return workspaceReplacedError(c.initialWorkspaceRoot, recPath)
 		}
-		if !samePersistedVolume(wf.WSDev, wf.VolumeID, liveDev, liveVolID) {
-			return workspaceVolumeMismatchError(c.initialWorkspaceRoot, recPath, wf.VolumeID)
+		if !volumeMatches {
+			return workspaceVolumeMismatchError(c.initialWorkspaceRoot, recPath)
 		}
 	}
-	volumeMatches := samePersistedVolume(wf.Dev, wf.VolumeID, liveDev, liveVolID)
 	var targetStat unix.Stat_t
 	targetErr := unix.Fstatat(workspaceFD, wf.Dir, &targetStat, unix.AT_SYMLINK_NOFOLLOW)
 	switch {
 	case targetErr == nil:
 		isDir := targetStat.Mode&unix.S_IFMT == unix.S_IFDIR
-		// Require durable volume identity (or legacy st_dev equality), live
-		// same-volume locality between parent and child, and durable inode.
+		// Require durable volume identity (or strict st_dev on filesystems
+		// without one), live same-volume locality with parent, and matching inode.
 		if isDir && volumeMatches && uint64(targetStat.Dev) == liveDev && targetStat.Ino == wf.Ino {
 			if wf.Staging != "" {
 				if err := unix.Fsync(workspaceFD); err != nil {
@@ -356,23 +347,11 @@ func (c *ControlPlane) restoreWorkspace() (err error) {
 				if cleanErr != nil {
 					recordWorkspaceCleanupFailure("highbay.controlplane.finalize_restored_workspace", cleanErr)
 				}
-			} else if wf.VolumeID == "" && liveVolID != "" {
-				if err := c.writeWorkspaceRecord(workspaceFile{
-					Dir:      wf.Dir,
-					VolumeID: liveVolID,
-					Dev:      liveDev,
-					Ino:      wf.Ino,
-				}); err != nil {
-					recordWorkspaceCleanupFailure("highbay.controlplane.upgrade_workspace_volume_id", err)
-				}
 			}
 			return nil
 		}
 		// Target directory exists, but its volume or inode does not match wf.
 		if wf.Staging != "" {
-			if !volumeMatches {
-				return workspaceVolumeMismatchError(targetPath, recPath, wf.VolumeID)
-			}
 			// Uncommitted initialization collided with a separately created target directory.
 			if stageParentFD >= 0 {
 				if err := removeOwnedStagingDir(stageParentFD, -1, wf.StageDir, wf.Staging, liveDev, wf.Ino); err != nil {
@@ -385,7 +364,7 @@ func (c *ControlPlane) restoreWorkspace() (err error) {
 			return c.removeWorkspaceRecord()
 		}
 		if isDir && uint64(targetStat.Dev) == liveDev && targetStat.Ino == wf.Ino && !volumeMatches {
-			return workspaceVolumeMismatchError(targetPath, recPath, wf.VolumeID)
+			return workspaceVolumeMismatchError(targetPath, recPath)
 		}
 		// Previously published target directory was replaced with a different directory.
 		return workspaceReplacedError(targetPath, recPath)
@@ -411,9 +390,6 @@ func (c *ControlPlane) restoreWorkspace() (err error) {
 		}
 		if stageErr != nil {
 			return fmt.Errorf("stat staged workspace %s: %w", filepath.Join(wf.StageDir, wf.Staging), stageErr)
-		}
-		if !volumeMatches {
-			return workspaceVolumeMismatchError(filepath.Join(wf.StageDir, wf.Staging), recPath, wf.VolumeID)
 		}
 		if stageStat.Mode&unix.S_IFMT != unix.S_IFDIR || uint64(stageStat.Dev) != liveDev || stageStat.Ino != wf.Ino {
 			// Staging path holds a different directory; leave it untouched and remove the uncommitted record.
