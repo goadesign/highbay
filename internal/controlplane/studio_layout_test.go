@@ -605,6 +605,339 @@ func TestRollbackExchangedLayoutFileInterleavings(t *testing.T) {
 	})
 }
 
+// TestValidateAndCanonicalizeViewLayout verifies that ViewLayout validation
+// accepts and preserves ModelViewer node positions, relationship bend points
+// (including optional boolean label and auto flags), deleted-route booleans,
+// and nodes whose keys start with "e-", while rejecting invalid shapes, null
+// flags, and unknown fields.
+func TestValidateAndCanonicalizeViewLayout(t *testing.T) {
+	t.Parallel()
+
+	t.Run("accepts and preserves valid ModelViewer entries", func(t *testing.T) {
+		t.Parallel()
+
+		cases := []struct {
+			name string
+			in   string
+			want string
+		}{
+			{
+				name: "auto-routed bend point from ModelViewer",
+				in:   `{"concierge":{"x":100,"y":200},"e-concierge_home":[{"x":120,"y":240,"auto":true}]}`,
+				want: `{"concierge":{"x":100,"y":200},"e-concierge_home":[{"x":120,"y":240,"auto":true}]}`,
+			},
+			{
+				name: "preserves explicit false and label flags while omitting absent flags",
+				in: `{
+					"e-route": [
+						{"x": 10, "y": 20},
+						{"x": 30, "y": 40, "auto": false},
+						{"x": 50, "y": 60, "label": true, "auto": true},
+						{"x": 70, "y": 80, "label": false}
+					]
+				}`,
+				want: `{"e-route":[{"x":10,"y":20},{"x":30,"y":40,"auto":false},{"x":50,"y":60,"label":true,"auto":true},{"x":70,"y":80,"label":false}]}`,
+			},
+			{
+				name: "empty route array stays [] rather than null",
+				in:   `{"e-empty":[]}`,
+				want: `{"e-empty":[]}`,
+			},
+			{
+				name: "deleted-route boolean flags",
+				in:   `{"e-concierge_home-deleted":true,"e-other-deleted":false}`,
+				want: `{"e-concierge_home-deleted":true,"e-other-deleted":false}`,
+			},
+			{
+				name: "nodes keyed e-* and edge keyed *-deleted disambiguated by value shape",
+				in: `{
+					"e-mail": {"x": 10, "y": 20},
+					"e-mail-deleted": {"x": 30, "y": 40},
+					"e-foo-deleted": [{"x": 5, "y": 6, "auto": true}]
+				}`,
+				want: `{"e-foo-deleted":[{"x":5,"y":6,"auto":true}],"e-mail":{"x":10,"y":20},"e-mail-deleted":{"x":30,"y":40}}`,
+			},
+		}
+
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+				got, err := validateAndCanonicalizeViewLayout([]byte(tc.in))
+				require.NoError(t, err)
+				assert.Equal(t, tc.want, string(got))
+			})
+		}
+	})
+
+	t.Run("rejects malformed entries, null flags, and unknown fields", func(t *testing.T) {
+		t.Parallel()
+
+		cases := []struct {
+			name    string
+			in      string
+			wantErr string
+		}{
+			{
+				name:    "non-object root",
+				in:      `[]`,
+				wantErr: "expected a JSON object",
+			},
+			{
+				name:    "trailing JSON data",
+				in:      `{}{}`,
+				wantErr: "unexpected trailing JSON data",
+			},
+			{
+				name:    "blank entry key",
+				in:      `{"   ":{"x":1,"y":2}}`,
+				wantErr: "layout entry key must not be empty",
+			},
+			{
+				name:    "node position rejects route-only auto flag",
+				in:      `{"concierge":{"x":10,"y":20,"auto":true}}`,
+				wantErr: `unknown field "auto"`,
+			},
+			{
+				name:    "e-* node position also rejects route-only auto flag",
+				in:      `{"e-mail":{"x":10,"y":20,"auto":true}}`,
+				wantErr: `unknown field "auto"`,
+			},
+			{
+				name:    "node missing y coordinate",
+				in:      `{"concierge":{"x":10}}`,
+				wantErr: "x and y coordinates are required",
+			},
+			{
+				name:    "route point rejects unknown field",
+				in:      `{"e-concierge_home":[{"x":10,"y":20,"extra":1}]}`,
+				wantErr: `unknown field "extra"`,
+			},
+			{
+				name:    "route point rejects null auto flag",
+				in:      `{"e-concierge_home":[{"x":10,"y":20,"auto":null}]}`,
+				wantErr: "expected a boolean",
+			},
+			{
+				name:    "route point rejects null label flag",
+				in:      `{"e-concierge_home":[{"x":10,"y":20,"label":null}]}`,
+				wantErr: "expected a boolean",
+			},
+			{
+				name:    "route point rejects non-boolean auto flag",
+				in:      `{"e-concierge_home":[{"x":10,"y":20,"auto":"yes"}]}`,
+				wantErr: "expected a boolean",
+			},
+			{
+				name:    "route array rejects null point element",
+				in:      `{"e-concierge_home":[null]}`,
+				wantErr: "x and y coordinates are required",
+			},
+			{
+				name:    "non-edge key rejects route array",
+				in:      `{"concierge":[{"x":10,"y":20}]}`,
+				wantErr: `only "e-<key>" routes accept bend-point arrays`,
+			},
+			{
+				name:    "empty edge key rejects route array",
+				in:      `{"e-":[{"x":10,"y":20}]}`,
+				wantErr: `only "e-<key>" routes accept bend-point arrays`,
+			},
+			{
+				name:    "non-deleted key rejects boolean",
+				in:      `{"concierge":true}`,
+				wantErr: `only "e-<key>-deleted" keys accept deleted-route flags`,
+			},
+			{
+				name:    "route key without -deleted suffix rejects boolean",
+				in:      `{"e-concierge_home":true}`,
+				wantErr: `only "e-<key>-deleted" keys accept deleted-route flags`,
+			},
+			{
+				name:    "e-deleted with empty edge key rejects boolean",
+				in:      `{"e-deleted":true}`,
+				wantErr: `only "e-<key>-deleted" keys accept deleted-route flags`,
+			},
+			{
+				name:    "e--deleted with empty edge key rejects boolean",
+				in:      `{"e--deleted":true}`,
+				wantErr: `only "e-<key>-deleted" keys accept deleted-route flags`,
+			},
+			{
+				name:    "null value for route key rejected",
+				in:      `{"e-concierge_home":null}`,
+				wantErr: "must be a route array or {x, y} object",
+			},
+			{
+				name:    "string value for deleted key rejected",
+				in:      `{"e-concierge_home-deleted":"true"}`,
+				wantErr: "must be a boolean, route array, or {x, y} object",
+			},
+			{
+				name:    "number value for node key rejected",
+				in:      `{"concierge":42}`,
+				wantErr: "must be an {x, y} object",
+			},
+		}
+
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+				_, err := validateAndCanonicalizeViewLayout([]byte(tc.in))
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), tc.wantErr)
+			})
+		}
+	})
+}
+
+// TestMergeDiagramViewLayouts verifies key-by-key merging of ModelViewer view
+// layouts, including route/deleted-flag cross-cleanup and preserving nodes
+// whose keys start with "e-" or end with "-deleted".
+func TestMergeDiagramViewLayouts(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name     string
+		base     map[string]json.RawMessage
+		override map[string]json.RawMessage
+		want     string
+	}{
+		{
+			name: "preserves route auto and label flags on untouched and updated edges",
+			base: map[string]json.RawMessage{
+				"services": json.RawMessage(`{"concierge":{"x":10,"y":20},"e-concierge_home":[{"x":120,"y":240,"auto":true}]}`),
+			},
+			override: map[string]json.RawMessage{
+				"services": json.RawMessage(`{"concierge":{"x":30,"y":40}}`),
+			},
+			want: `{"services":{"concierge":{"x":30,"y":40},"e-concierge_home":[{"x":120,"y":240,"auto":true}]}}`,
+		},
+		{
+			name: "deleted flag removes previous route array",
+			base: map[string]json.RawMessage{
+				"services": json.RawMessage(`{"e-concierge_home":[{"x":120,"y":240,"auto":true}]}`),
+			},
+			override: map[string]json.RawMessage{
+				"services": json.RawMessage(`{"e-concierge_home-deleted":true}`),
+			},
+			want: `{"services":{"e-concierge_home-deleted":true}}`,
+		},
+		{
+			name: "new route array clears previous deleted flag",
+			base: map[string]json.RawMessage{
+				"services": json.RawMessage(`{"e-concierge_home-deleted":true}`),
+			},
+			override: map[string]json.RawMessage{
+				"services": json.RawMessage(`{"e-concierge_home":[{"x":150,"y":250,"label":true,"auto":false}]}`),
+			},
+			want: `{"services":{"e-concierge_home":[{"x":150,"y":250,"label":true,"auto":false}]}}`,
+		},
+		{
+			name: "node keyed e-mail does not delete e-mail-deleted edge flag",
+			base: map[string]json.RawMessage{
+				"services": json.RawMessage(`{"e-mail":{"x":50,"y":60},"e-mail-deleted":true}`),
+			},
+			override: map[string]json.RawMessage{
+				"services": json.RawMessage(`{"e-mail":{"x":70,"y":80}}`),
+			},
+			want: `{"services":{"e-mail":{"x":70,"y":80},"e-mail-deleted":true}}`,
+		},
+		{
+			name: "edge deleted flag e-mail-deleted does not delete node keyed e-mail",
+			base: map[string]json.RawMessage{
+				"services": json.RawMessage(`{"e-mail":{"x":50,"y":60}}`),
+			},
+			override: map[string]json.RawMessage{
+				"services": json.RawMessage(`{"e-mail-deleted":true}`),
+			},
+			want: `{"services":{"e-mail":{"x":50,"y":60},"e-mail-deleted":true}}`,
+		},
+		{
+			name: "edge route e-mail does not delete node keyed e-mail-deleted",
+			base: map[string]json.RawMessage{
+				"services": json.RawMessage(`{"e-mail-deleted":{"x":50,"y":60}}`),
+			},
+			override: map[string]json.RawMessage{
+				"services": json.RawMessage(`{"e-mail":[{"x":10,"y":20,"auto":true}]}`),
+			},
+			want: `{"services":{"e-mail":[{"x":10,"y":20,"auto":true}],"e-mail-deleted":{"x":50,"y":60}}}`,
+		},
+		{
+			name: "edge keyed foo-deleted clears e-foo-deleted-deleted flag",
+			base: map[string]json.RawMessage{
+				"services": json.RawMessage(`{"e-foo-deleted-deleted":true}`),
+			},
+			override: map[string]json.RawMessage{
+				"services": json.RawMessage(`{"e-foo-deleted":[{"x":10,"y":20,"auto":true}]}`),
+			},
+			want: `{"services":{"e-foo-deleted":[{"x":10,"y":20,"auto":true}]}}`,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := marshalMergedLayout(tc.base, tc.override)
+			require.NoError(t, err)
+			assert.JSONEq(t, tc.want, got)
+		})
+	}
+}
+
+// TestSaveDiagramLayoutPreservesAutoRoutePoints verifies end-to-end persistence
+// of ModelViewer route points carrying optional auto/label flags through
+// SaveDiagramLayout and WriteBaselineLayout, and verifies invalid layout
+// payloads still fail with unprocessable.
+func TestSaveDiagramLayoutPreservesAutoRoutePoints(t *testing.T) {
+	t.Parallel()
+
+	repoDir := filepath.Join(t.TempDir(), "repo")
+	require.NoError(t, os.MkdirAll(repoDir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(repoDir, "go.mod"), []byte("module example.com/layoutauto\n\ngo 1.24\n"), 0o600))
+	productionBuildGit(t, repoDir, "init", "-b", "main")
+	productionBuildGit(t, repoDir, "add", "go.mod")
+	productionBuildGit(t, repoDir, "commit", "-m", "Initial module")
+
+	cp, err := New(Options{
+		CardsDir:     filepath.Join(t.TempDir(), "cards"),
+		WorkspaceDir: repoDir,
+		Team:         &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}},
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, cp.Close())
+	})
+	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
+
+	viewLayout := `{"concierge":{"x":100,"y":200},"e-concierge_home":[{"x":120,"y":240,"auto":true},{"x":180,"y":260,"label":true,"auto":false}]}`
+	saved, err := cp.SaveDiagramLayout(userCtx, &genhighbay.SaveDiagramLayoutPayload{
+		ViewKey:        "services",
+		ViewLayoutJSON: viewLayout,
+	})
+	require.NoError(t, err)
+	assert.True(t, saved.BaselineLayoutDirty)
+	assert.JSONEq(t, `{"services":`+viewLayout+`}`, saved.LayoutJSON)
+
+	written, err := cp.WriteBaselineLayout(userCtx)
+	require.NoError(t, err)
+	assert.Equal(t, diagramLayoutPath, written.Path)
+	assert.False(t, written.BaselineLayoutDirty)
+
+	diskRaw, err := os.ReadFile(filepath.Join(repoDir, "diagram", "layout.json"))
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"services":`+viewLayout+`}`, string(diskRaw))
+
+	// Invalid route fields remain rejected at the SaveDiagramLayout boundary.
+	_, err = cp.SaveDiagramLayout(userCtx, &genhighbay.SaveDiagramLayoutPayload{
+		ViewKey:        "services",
+		ViewLayoutJSON: `{"e-concierge_home":[{"x":120,"y":240,"unknown":true}]}`,
+	})
+	var svcErr *goa.ServiceError
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
+	assert.Contains(t, svcErr.Error(), `invalid view_layout_json for view "services"`)
+}
+
 // TestMergeChangeSynthesizesDiagramLayoutCommit verifies that per-card C4
 // diagramLayouts merge key-by-key into diagram/layout.json during MergeChange
 // (preserving unrelated committed views) and roll back cleanly when an
