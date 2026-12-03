@@ -471,6 +471,19 @@ func TestInPlaceInitPartiallyPublishedRefusesReplacedWorkspaceEvenWhenInodesReus
 		assert.FileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
 	})
 
+	t.Run("missing_staged_git_marker_fails_closed_before_moving_remaining", func(t *testing.T) {
+		t.Parallel()
+		opts, wf := newInterrupted(t)
+		require.NoError(t, os.Remove(filepath.Join(wf.StageDir, wf.Staging, ".git", workspaceGitIDFile)))
+
+		_, err := New(opts)
+		require.ErrorContains(t, err, workspaceGitIDFile)
+		assert.NoDirExists(t, filepath.Join(opts.WorkspaceDir, ".git"), "must fail closed before moving .git")
+		assert.NoFileExists(t, filepath.Join(opts.WorkspaceDir, wf.Entries[1].Name), "must fail closed before moving remaining entries")
+		assert.DirExists(t, filepath.Join(wf.StageDir, wf.Staging))
+		assert.FileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
+	})
+
 	t.Run("missing_already_moved_entry_fails_closed_before_moving_remaining", func(t *testing.T) {
 		t.Parallel()
 		opts, wf := newInterrupted(t)

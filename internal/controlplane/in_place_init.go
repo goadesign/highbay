@@ -354,7 +354,9 @@ func (c *ControlPlane) finishInPlaceWorkspace(
 	}
 
 	// A replay of an already published Git directory must find the complete
-	// starter before moving anything else.
+	// starter and durable `.git/highbay-workspace-id` before moving anything
+	// else. When `.git` is still staged, verify its marker in staging first so
+	// a tampered or missing marker fails closed before any entry moves.
 	git := wf.Entries[len(wf.Entries)-1]
 	gitPublished, err := inPlaceEntryPresent(workspaceFD, liveDev, git)
 	if err != nil {
@@ -364,6 +366,15 @@ func (c *ControlPlane) finishInPlaceWorkspace(
 		if err := verifyInPlaceEntries(workspaceFD, liveDev, wf.Entries); err != nil {
 			return err
 		}
+		if ok, err := workspaceGitIDPresent(workspaceFD, liveDev, wf.Token); err != nil {
+			return err
+		} else if !ok {
+			return fmt.Errorf("in-place workspace %s is missing .git/%s", workspace, workspaceGitIDFile)
+		}
+	} else if ok, err := workspaceGitIDPresent(stageFD, liveDev, wf.Token); err != nil {
+		return err
+	} else if !ok {
+		return fmt.Errorf("in-place staging directory %s is missing .git/%s", stagePath, workspaceGitIDFile)
 	}
 	for i, entry := range wf.Entries {
 		if err := verifyInPlaceDirs(workspaceFD, stageFD, workspace, stagePath); err != nil {
