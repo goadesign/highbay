@@ -703,6 +703,16 @@ func TestValidateAndCanonicalizeViewLayout(t *testing.T) {
 				wantErr: `unknown field "auto"`,
 			},
 			{
+				name:    "node position rejects case-folded coordinate field",
+				in:      `{"concierge":{"x":10,"y":20,"X":99}}`,
+				wantErr: `unknown field "X"`,
+			},
+			{
+				name:    "node position rejects null coordinate",
+				in:      `{"concierge":{"x":null,"y":20}}`,
+				wantErr: "expected a finite number",
+			},
+			{
 				name:    "node missing y coordinate",
 				in:      `{"concierge":{"x":10}}`,
 				wantErr: "x and y coordinates are required",
@@ -711,6 +721,16 @@ func TestValidateAndCanonicalizeViewLayout(t *testing.T) {
 				name:    "route point rejects unknown field",
 				in:      `{"e-concierge_home":[{"x":10,"y":20,"extra":1}]}`,
 				wantErr: `unknown field "extra"`,
+			},
+			{
+				name:    "route point rejects case-folded auto field",
+				in:      `{"e-concierge_home":[{"x":120,"y":240,"auto":true,"Auto":false}]}`,
+				wantErr: `unknown field "Auto"`,
+			},
+			{
+				name:    "route point rejects case-folded label field",
+				in:      `{"e-concierge_home":[{"x":120,"y":240,"Label":true}]}`,
+				wantErr: `unknown field "Label"`,
 			},
 			{
 				name:    "route point rejects null auto flag",
@@ -730,7 +750,7 @@ func TestValidateAndCanonicalizeViewLayout(t *testing.T) {
 			{
 				name:    "route array rejects null point element",
 				in:      `{"e-concierge_home":[null]}`,
-				wantErr: "x and y coordinates are required",
+				wantErr: "expected a JSON object",
 			},
 			{
 				name:    "non-edge key rejects route array",
