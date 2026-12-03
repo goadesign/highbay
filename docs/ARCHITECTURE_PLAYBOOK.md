@@ -236,10 +236,16 @@ derives the stage from the saved build and verification evidence. It may
 read Git to detect a manual merge. It reads role state from the team cache.
 
 In-place `init_project` stages and checks the starter before publication.
-The control plane records the expected identities of the directory and the
-staged entries. It moves entries without replacing existing names, publishing
-`.git` last. On restart the persisted publication record lets the control
-plane verify already moved entries and finish an interrupted initialization.
+The control plane records the workspace volume and directory identity, the
+staged entry identities, and a random per-transaction marker file. It moves
+that marker into the workspace first, moves starter entries without replacing
+existing names (publishing `.git` last), writes the finalized workspace record,
+and removes the marker. On restart, an unstarted publication whose marker and
+entries are still in staging aborts durably before removing staging so the
+caller can retry `init_project`; a partially published workspace resumes only
+when the marker and moved entries verify in place, and any replaced or
+ambiguous workspace fails closed while preserving its saved record and staging
+directory.
 
 `highbay verification set` and `highbay promotion set` validate a settings file and copy it into the state folder. The server reads both at start, so a change applies when Highbay is started again.
 

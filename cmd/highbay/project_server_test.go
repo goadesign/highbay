@@ -767,7 +767,9 @@ func TestServeWrapsReplacedWorkspaceWithNonDestructiveMoveStep(t *testing.T) {
 		{
 			name: "recreated_empty_folder",
 			setup: func(t *testing.T, workspace string, oldDev, oldIno uint64) string {
-				require.NoError(t, os.Remove(workspace))
+				// Rename the original aside so its inode stays allocated and
+				// Linux ext4 cannot reuse it for the newly created folder.
+				require.NoError(t, os.Rename(workspace, workspace+"-original"))
 				require.NoError(t, os.Mkdir(workspace, 0o700))
 				return fmt.Sprintf(`{"dir":".","in_place":true,"ws_dev":%d,"ws_ino":%d}`, oldDev, oldIno)
 			},
@@ -805,6 +807,9 @@ func TestServeWrapsReplacedWorkspaceWithNonDestructiveMoveStep(t *testing.T) {
 			require.NoError(t, os.WriteFile(filepath.Join(state.CardsDir(), "workspace.json"), []byte(raw), 0o600))
 
 			runtime := testProjectRuntimeAt(root)
+			runtime.listen = func(string, string) (net.Listener, error) {
+				return nil, errors.New("serveUntilStopped unexpectedly started listening")
+			}
 			runtime.teamDependencies = func(context.Context, []string) (project.TeamDependencies, error) {
 				return fixtureTeamDependencies(state), nil
 			}

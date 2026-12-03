@@ -129,6 +129,68 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		assert.ErrorIs(t, err, os.ErrNotExist, "uncommitted WAL is removed")
 	})
 
+	t.Run("moved_published_child_fails_closed_preserving_wal_and_restores_original_binding", func(t *testing.T) {
+		t.Parallel()
+		root := t.TempDir()
+		wsDir := filepath.Join(root, "workspace")
+		cardsDir := filepath.Join(root, "cards")
+		stageParent := filepath.Join(root, "init-stage")
+		targetDir := filepath.Join(wsDir, "shop")
+		require.NoError(t, os.MkdirAll(targetDir, 0o755))
+		require.NoError(t, os.MkdirAll(cardsDir, 0o700))
+		require.NoError(t, os.MkdirAll(stageParent, 0o700))
+		keepFile := filepath.Join(targetDir, "go.mod")
+		require.NoError(t, os.WriteFile(keepFile, []byte("module example.com/shop\n"), 0o600))
+
+		_, liveDev, _, volID, err := openWorkspaceRootAndStat(wsDir)
+		require.NoError(t, err)
+		var st unix.Stat_t
+		require.NoError(t, unix.Lstat(targetDir, &st))
+		// Pending child WAL after atomic rename succeeded (staging already
+		// gone) before finalization.
+		walBytes, err := json.Marshal(workspaceFile{
+			Dir:      "shop",
+			StageDir: stageParent,
+			Staging:  ".highbay-init-moved",
+			VolumeID: volID,
+			Dev:      liveDev,
+			Ino:      st.Ino,
+		})
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
+
+		// Owner moves the published child aside before restarting Highbay.
+		movedAside := filepath.Join(root, "shop-moved-aside")
+		require.NoError(t, os.Rename(targetDir, movedAside))
+
+		opts := Options{
+			Team:           testTeamBinding(),
+			CardsDir:       cardsDir,
+			WorkspaceDir:   wsDir,
+			InitStageDir:   stageParent,
+			HighbayVersion: testHighbayVersion,
+		}
+		_, err = New(opts)
+		require.ErrorIs(t, err, ErrWorkspaceReplaced)
+		assert.FileExists(t, filepath.Join(cardsDir, workspaceRecordFile), "WAL binding must be preserved while child is moved aside")
+
+		// Restoring the original child restores and finalizes the exact binding.
+		require.NoError(t, os.Rename(movedAside, targetDir))
+		cp, err := New(opts)
+		require.NoError(t, err)
+		defer cp.Close()
+
+		gotDir, gotDev, gotIno := cp.currentWorkspaceTarget()
+		assert.Equal(t, "shop", filepath.Base(gotDir))
+		assert.Equal(t, liveDev, gotDev)
+		assert.Equal(t, st.Ino, gotIno)
+		var finalized workspaceFile
+		rawFinal, err := os.ReadFile(filepath.Join(cardsDir, workspaceRecordFile))
+		require.NoError(t, err)
+		require.NoError(t, json.Unmarshal(rawFinal, &finalized))
+		assert.Equal(t, workspaceFile{Dir: "shop", VolumeID: volID, Dev: liveDev, Ino: st.Ino}, finalized)
+	})
+
 	t.Run("ambiguous_wal_with_missing_target_and_missing_stage_fails_closed_preserving_wal", func(t *testing.T) {
 		t.Parallel()
 		root := t.TempDir()
@@ -905,9 +967,39 @@ func TestInitProjectErrorAndSpanClassificationAndEndToEndTransition(t *testing.T
 		gotReplacement, readErr := os.ReadFile(replacementFile)
 		require.NoError(t, readErr)
 		assert.Equal(t, "builder-owned", string(gotReplacement))
+		assert.FileExists(t, filepath.Join(cardsDir, workspaceRecordFile), "WAL binding is preserved when target is replaced after atomic rename")
 		spans := exp.GetSpans()
 		require.Len(t, spans, 1)
 		assert.Equal(t, codes.Error, spans[0].Status.Code)
+
+		// Closing and restarting with the replacement in place fails closed
+		// without deleting either the replacement or the WAL; restoring the
+		// originally published child recovers and finalizes its binding.
+		require.NoError(t, cp.Close())
+		reopenOpts := Options{
+			Team:           testTeamBinding(),
+			CardsDir:       cardsDir,
+			WorkspaceDir:   wsDir,
+			InitStageDir:   stageDir,
+			HighbayVersion: testHighbayVersion,
+		}
+		_, err = New(reopenOpts)
+		require.ErrorIs(t, err, ErrWorkspaceReplaced)
+		assert.FileExists(t, replacementFile)
+		assert.FileExists(t, filepath.Join(cardsDir, workspaceRecordFile))
+
+		require.NoError(t, os.RemoveAll(filepath.Join(wsDir, "shop")))
+		require.NoError(t, os.Rename(filepath.Join(wsDir, "shop-moved-aside"), filepath.Join(wsDir, "shop")))
+		recovered, err := New(reopenOpts)
+		require.NoError(t, err)
+		defer recovered.Close()
+		assert.Equal(t, "shop", filepath.Base(recovered.currentWorkspaceDir()))
+		var finalized workspaceFile
+		rawFinal, err := os.ReadFile(filepath.Join(cardsDir, workspaceRecordFile))
+		require.NoError(t, err)
+		require.NoError(t, json.Unmarshal(rawFinal, &finalized))
+		assert.Equal(t, "shop", finalized.Dir)
+		assert.Empty(t, finalized.Staging)
 	})
 
 	t.Run("happy_path_publishes_starter_and_updates_active_workspace_in_place", func(t *testing.T) {

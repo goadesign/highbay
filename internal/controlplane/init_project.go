@@ -509,10 +509,12 @@ func (c *ControlPlane) InitProject(
 		c.initStepHook("after_rename")
 	}
 	if err := verifyPublishedTarget(workspaceFD, targetBase, stageDev, stageIno); err != nil {
+		// renameat.NoReplace already succeeded, so preserve workspace.json
+		// rather than dropping the only record of the published child inode.
 		return nil, failInitFault(
 			span,
 			"verify published target failed",
-			errors.Join(err, c.removeWorkspaceRecord(), syncErr),
+			errors.Join(err, syncErr),
 		)
 	}
 

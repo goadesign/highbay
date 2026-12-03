@@ -1919,8 +1919,13 @@ unrelated symlinks; it refuses a folder that already holds a Go or Highbay
 project entry (`go.mod`, `go.sum`, `go.work`, `go.work.sum`, any `*.go` file,
 `.git`, `.gitignore`, any `.highbay*` entry, `AGENTS_QUICKSTART.md`, `cmd`,
 `design`, `diagram`, `docs`, `eval`, `gen`, `internal` or `services`) or an
-entry at a path the starter generates. It publishes the checked starter with `.git` last
-and resumes interrupted publication on restart.
+entry at a path the starter generates. It writes a per-transaction marker
+before moving starter entries (publishing `.git` last) and removes the marker
+after recording the bound workspace. On restart, an unstarted publication that
+has not moved any entry aborts cleanly so the caller can call `init_project`
+again; an in-progress publication resumes only when the workspace holds that
+transaction's marker, and any replaced or ambiguous folder fails closed while
+preserving the saved record and staging directory.
 
 | Refusal | When |
 | --- | --- |
