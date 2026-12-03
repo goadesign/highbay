@@ -650,6 +650,15 @@ func (runtime projectRuntime) serveUntilStopped(stateDir string, handoff serverH
 	opts.Stopping = ctx
 	cp, err = controlplane.New(opts)
 	if err != nil {
+		if errors.Is(err, controlplane.ErrWorkspaceReplaced) {
+			return nil, fmt.Errorf(
+				"%w; restore the original folder, or move %q out of %q and run highbay in %s again to start a fresh project",
+				err,
+				state.Dir,
+				filepath.Dir(state.Dir),
+				state.Record.Directory,
+			)
+		}
 		return nil, err
 	}
 	management.BindStatusReader(cp.ProjectStatus)

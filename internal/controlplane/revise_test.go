@@ -758,7 +758,7 @@ func TestAdoptStoryRefreshRejectionsLeaveCardStorageUnchanged(t *testing.T) {
 				opID := seedStoryRefreshForTest(t, cp, "alice@example.com", storyRefreshStateSucceeded, sampleAdoptedStories(), "")
 				ws2 := t.TempDir()
 				writeWorkspaceFiles(t, ws2, validWorkspaceStub("package design // ws2\n"))
-				cleanWS2, dev, ino, err := openWorkspaceRootAndStat(ws2)
+				cleanWS2, dev, ino, _, err := openWorkspaceRootAndStat(ws2)
 				require.NoError(t, err)
 				cp.workspaceMu.Lock()
 				cp.activeWorkspaceDir, cp.boundWorkspaceDev, cp.boundWorkspaceIno = cleanWS2, dev, ino
@@ -775,12 +775,12 @@ func TestAdoptStoryRefreshRejectionsLeaveCardStorageUnchanged(t *testing.T) {
 				cp := newControlPlane(t, Options{WorkspaceDir: wsDir})
 				card := saveProposedCardFixture(t, cp, "alice@example.com", "chg-existing", "Refunds up to $50 are instant.", refundAnalysis("Refunds up to $50 are instant."))
 				opID := seedStoryRefreshForTest(t, cp, "alice@example.com", storyRefreshStateSucceeded, sampleAdoptedStories(), "")
-				_, oldDev, oldIno, err := openWorkspaceRootAndStat(wsDir)
+				_, oldDev, oldIno, _, err := openWorkspaceRootAndStat(wsDir)
 				require.NoError(t, err)
 				// Keep the original inode allocated while the replacement exists.
 				require.NoError(t, os.Rename(wsDir, wsDir+"-original"))
 				writeWorkspaceFiles(t, wsDir, validWorkspaceStub("package design\n"))
-				cleanWS, dev, ino, err := openWorkspaceRootAndStat(wsDir)
+				cleanWS, dev, ino, _, err := openWorkspaceRootAndStat(wsDir)
 				require.NoError(t, err)
 				require.True(t, oldDev != dev || oldIno != ino, "replacement has a distinct device/inode identity")
 				cp.workspaceMu.Lock()

@@ -187,7 +187,12 @@ func (c *ControlPlane) InitProject(
 		))
 	}
 
-	workspaceFD, err := openVerifiedDirFD(c.initialWorkspaceRoot, c.initialWorkspaceDev, c.initialWorkspaceIno)
+	workspaceFD, liveVolID, err := openVerifiedDirFD(
+		c.initialWorkspaceRoot,
+		c.initialWorkspaceDev,
+		c.initialWorkspaceIno,
+		c.initialWorkspaceVolumeID,
+	)
 	if err != nil {
 		return nil, failInitFault(span, "open bound workspace failed", err)
 	}
@@ -363,8 +368,37 @@ func (c *ControlPlane) InitProject(
 	}
 	stageDev := uint64(stageStat.Dev)
 	stageIno := stageStat.Ino
-	if stageDev != uint64(entryStat.Dev) || stageIno != entryStat.Ino || stageDev != c.initialWorkspaceDev {
+	stageVolID, err := volumeIDForFD(stageFD)
+	if err != nil {
+		return nil, failInitFault(span, "read staged project volume identity failed", fmt.Errorf("read staged project volume identity %s: %w", stagePath, err))
+	}
+	if stageDev != uint64(entryStat.Dev) || stageIno != entryStat.Ino ||
+		stageDev != c.initialWorkspaceDev || stageVolID != liveVolID {
 		return nil, failInitFault(span, "verify staged project identity failed", fmt.Errorf("staged project %s does not match expected device/inode identity", stagePath))
+	}
+
+	wsToken, err := generateWorkspaceToken()
+	if err != nil {
+		stageClosed = true
+		return nil, failInitFault(
+			span,
+			"generate workspace identity token failed",
+			errors.Join(
+				err,
+				removeOwnedStagingDir(stageParentFD, stageFD, stageParentDir, stageName, stageDev, stageIno),
+			),
+		)
+	}
+	if err := writeWorkspaceGitID(stageFD, stageDev, wsToken); err != nil {
+		stageClosed = true
+		return nil, failInitFault(
+			span,
+			"write workspace git identity marker failed",
+			errors.Join(
+				err,
+				removeOwnedStagingDir(stageParentFD, stageFD, stageParentDir, stageName, stageDev, stageIno),
+			),
+		)
 	}
 
 	if err := syncDirTreeFD(stageFD, stageDev); err != nil {
@@ -394,11 +428,13 @@ func (c *ControlPlane) InitProject(
 		Dir:      targetBase,
 		StageDir: stageParentDir,
 		Staging:  stageName,
+		VolumeID: liveVolID,
+		Token:    wsToken,
 		Dev:      stageDev,
 		Ino:      stageIno,
 	}
 	if inPlace {
-		wal, err = c.prepareInPlaceRecord(initCtx, workspaceFD, stageFD, wal)
+		wal, err = c.prepareInPlaceRecord(initCtx, workspaceFD, stageFD, liveVolID, wal)
 		if err == nil {
 			err = initCtx.Err()
 		}
@@ -428,7 +464,7 @@ func (c *ControlPlane) InitProject(
 		c.initStepHook("after_wal")
 	}
 	if inPlace {
-		if err := c.finishInPlaceWorkspace(wal, workspaceFD, stageParentFD, stageFD); err != nil {
+		if err := c.finishInPlaceWorkspace(wal, liveVolID, workspaceFD, stageParentFD, stageFD); err != nil {
 			return nil, failInitFault(span, "in-place publication interrupted; restart Highbay to recover the workspace", err)
 		}
 		return c.initializedProject(principal.ID, span, targetPath, modulePath, builtService, initialCommit), nil
@@ -497,11 +533,13 @@ func (c *ControlPlane) InitProject(
 	if c.initStepHook != nil {
 		c.initStepHook("after_rename")
 	}
-	if err := verifyPublishedTarget(workspaceFD, targetBase, stageDev, stageIno); err != nil {
+	if err := verifyPublishedTarget(workspaceFD, targetBase, stageDev, stageIno, wsToken); err != nil {
+		// renameat.NoReplace already succeeded, so preserve workspace.json
+		// rather than dropping the only record of the published child inode.
 		return nil, failInitFault(
 			span,
 			"verify published target failed",
-			errors.Join(err, c.removeWorkspaceRecord(), syncErr),
+			errors.Join(err, syncErr),
 		)
 	}
 
@@ -519,11 +557,14 @@ func (c *ControlPlane) InitProject(
 			),
 		)
 	}
-	if err := c.writeWorkspaceRecord(workspaceFile{
-		Dir: targetBase,
-		Dev: stageDev,
-		Ino: stageIno,
-	}); err != nil {
+	final := workspaceFile{
+		Dir:      targetBase,
+		VolumeID: liveVolID,
+		Token:    wsToken,
+		Dev:      stageDev,
+		Ino:      stageIno,
+	}
+	if err := c.writeWorkspaceRecord(final); err != nil {
 		recordWorkspaceCleanupFailure("highbay.controlplane.finalize_init_project", err)
 	}
 
@@ -590,39 +631,49 @@ func validateInitDirName(name string) error {
 	return nil
 }
 
-// openVerifiedDirFD opens dir with O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC
-// and verifies that both its descriptor Stat and kernel path match dir and
-// (expectedDev, expectedIno).
-func openVerifiedDirFD(dir string, expectedDev, expectedIno uint64) (int, error) {
+// openVerifiedDirFD opens dir with O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC,
+// verifies on the open descriptor itself that its kernel path, `(dev, ino)`,
+// and durable OS volume ID match `(dir, expectedDev, expectedIno,
+// expectedVolID)`, and returns the open descriptor alongside that verified
+// live volume ID.
+func openVerifiedDirFD(dir string, expectedDev, expectedIno uint64, expectedVolID string) (int, string, error) {
 	if expectedDev == 0 || expectedIno == 0 {
-		return -1, fmt.Errorf("bound workspace directory %s has no recorded device/inode identity", dir)
+		return -1, "", fmt.Errorf("bound workspace directory %s has no recorded device/inode identity", dir)
 	}
 	fd, err := unix.Open(dir, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 	if err != nil {
-		return -1, fmt.Errorf("bound workspace directory %s was replaced or removed after startup: %w", dir, err)
+		return -1, "", fmt.Errorf("bound workspace directory %s was replaced or removed after startup: %w", dir, err)
 	}
 	var st unix.Stat_t
 	if err := unix.Fstat(fd, &st); err != nil {
-		return -1, errors.Join(
+		return -1, "", errors.Join(
 			fmt.Errorf("bound workspace directory %s was replaced or removed after startup: %w", dir, err),
 			unix.Close(fd),
 		)
 	}
+	liveVolID, volErr := volumeIDForFD(fd)
+	if volErr != nil {
+		return -1, "", errors.Join(
+			fmt.Errorf("read bound workspace volume identity %s: %w", dir, volErr),
+			unix.Close(fd),
+		)
+	}
 	gotPath, pathErr := abspath.FDPath(fd)
-	if pathErr != nil || gotPath != dir || uint64(st.Dev) != expectedDev || st.Ino != expectedIno {
-		return -1, errors.Join(
+	if pathErr != nil || gotPath != dir || uint64(st.Dev) != expectedDev ||
+		st.Ino != expectedIno || liveVolID != expectedVolID {
+		return -1, "", errors.Join(
 			fmt.Errorf("bound workspace directory %s was replaced or removed after startup", dir),
 			unix.Close(fd),
 		)
 	}
-	return fd, nil
+	return fd, liveVolID, nil
 }
 
 // checkWorkspaceUninitialized rejects an existing project or a collision
 // with the selected destination before preparing the starter.
 func checkWorkspaceUninitialized(ctx context.Context, workspaceFD int, workspaceDir, targetBase string) error {
 	if targetBase == "." {
-		if err := checkInPlaceWorkspaceNames(workspaceFD, workspaceDir, nil); err != nil {
+		if err := checkInPlaceWorkspaceNames(workspaceFD, workspaceDir, nil, false); err != nil {
 			return err
 		}
 	} else {
@@ -793,24 +844,83 @@ func validateInitStageParentDir(dir string, wsDev uint64, workspaceRoot string) 
 }
 
 // verifyPublishedTarget performs a non-destructive open-descriptor check that
-// `(workspaceFD, targetBase)` still has `(expectedDev, expectedIno)` immediately
-// after `renameat.NoReplace` succeeds. It never moves or deletes any directory inside
-// the workspace.
-func verifyPublishedTarget(workspaceFD int, targetBase string, expectedDev, expectedIno uint64) error {
+// `(workspaceFD, targetBase)` still has `(expectedDev, expectedIno)` and
+// matching `.git/highbay-workspace-id` immediately after `renameat.NoReplace`
+// succeeds. It never moves or deletes any directory inside the workspace.
+func verifyPublishedTarget(workspaceFD int, targetBase string, expectedDev, expectedIno uint64, expectedToken string) error {
 	pubFD, err := unix.Openat(workspaceFD, targetBase, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 	if err != nil {
 		return fmt.Errorf("target directory %q was moved or replaced concurrently after publication: %w", targetBase, err)
 	}
 	var pubStat unix.Stat_t
 	statErr := unix.Fstat(pubFD, &pubStat)
+	var markerOK bool
+	var markerErr error
+	if statErr == nil && uint64(pubStat.Dev) == expectedDev && pubStat.Ino == expectedIno {
+		markerOK, markerErr = workspaceGitIDPresent(pubFD, expectedDev, expectedToken)
+	}
 	closeErr := unix.Close(pubFD)
-	if err := errors.Join(statErr, closeErr); err != nil {
+	if err := errors.Join(statErr, markerErr, closeErr); err != nil {
 		return fmt.Errorf("target directory %q was moved or replaced concurrently after publication: %w", targetBase, err)
 	}
-	if uint64(pubStat.Dev) != expectedDev || pubStat.Ino != expectedIno {
+	if uint64(pubStat.Dev) != expectedDev || pubStat.Ino != expectedIno || !markerOK {
 		return fmt.Errorf("target directory %q was moved or replaced concurrently after publication", targetBase)
 	}
 	return nil
+}
+
+// ownedStagingDirPresent reports whether `(stageParentFD, stageName)` still
+// points to our exact non-symlink staging directory at
+// `filepath.Join(stageParentDir, stageName)` with `(expectedDev, expectedIno)`
+// and matching `.git/highbay-workspace-id` token. Missing or foreign entries
+// return (false, nil); unexpected filesystem errors are returned directly.
+func ownedStagingDirPresent(
+	stageParentFD int,
+	stageParentDir, stageName string,
+	expectedDev, expectedIno uint64,
+	expectedToken string,
+) (bool, error) {
+	if stageParentFD < 0 {
+		return false, nil
+	}
+	var entryStat unix.Stat_t
+	if err := unix.Fstatat(stageParentFD, stageName, &entryStat, unix.AT_SYMLINK_NOFOLLOW); err != nil {
+		if errors.Is(err, unix.ENOENT) {
+			return false, nil
+		}
+		return false, fmt.Errorf("stat staged workspace %s: %w", filepath.Join(stageParentDir, stageName), err)
+	}
+	if entryStat.Mode&unix.S_IFMT != unix.S_IFDIR ||
+		uint64(entryStat.Dev) != expectedDev ||
+		entryStat.Ino != expectedIno {
+		return false, nil
+	}
+	fd, err := unix.Openat(stageParentFD, stageName, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		if errors.Is(err, unix.ENOENT) || errors.Is(err, unix.ENOTDIR) || errors.Is(err, unix.ELOOP) {
+			return false, nil
+		}
+		return false, fmt.Errorf("open staged workspace %s: %w", filepath.Join(stageParentDir, stageName), err)
+	}
+	var st unix.Stat_t
+	statErr := unix.Fstat(fd, &st)
+	gotPath, pathErr := abspath.FDPath(fd)
+	expectedPath := filepath.Join(stageParentDir, stageName)
+	var markerOK bool
+	var markerErr error
+	if statErr == nil && pathErr == nil && gotPath == expectedPath &&
+		uint64(st.Dev) == expectedDev && st.Ino == expectedIno {
+		markerOK, markerErr = workspaceGitIDPresent(fd, expectedDev, expectedToken)
+	}
+	closeErr := unix.Close(fd)
+	if err := errors.Join(statErr, closeErr); err != nil {
+		return false, err
+	}
+	if pathErr != nil || gotPath != expectedPath || uint64(st.Dev) != expectedDev ||
+		st.Ino != expectedIno || markerErr != nil || !markerOK {
+		return false, nil
+	}
+	return true, nil
 }
 
 // removeOwnedStagingDir removes an unpublished staging directory `(stageParentFD, stageName)`

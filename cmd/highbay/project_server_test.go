@@ -752,3 +752,78 @@ func TestRuntimeRootsAreIndependent(t *testing.T) {
 	}
 	assert.NotEqual(t, identities[0], identities[1])
 }
+
+// TestServeWrapsReplacedWorkspaceWithNonDestructiveMoveStep proves that when a
+// previously initialized workspace no longer matches workspace.json (whether
+// recreated empty or on a different filesystem volume), serve fails closed
+// without deleting project state and names the exact state folder to move
+// aside.
+func TestServeWrapsReplacedWorkspaceWithNonDestructiveMoveStep(t *testing.T) {
+	cases := []struct {
+		name        string
+		setup       func(t *testing.T, workspace string, oldDev, oldIno uint64) string
+		wantContain string
+	}{
+		{
+			name: "recreated_empty_folder",
+			setup: func(t *testing.T, workspace string, oldDev, oldIno uint64) string {
+				// Rename the original aside so its inode stays allocated and
+				// Linux ext4 cannot reuse it for the newly created folder.
+				require.NoError(t, os.Rename(workspace, workspace+"-original"))
+				require.NoError(t, os.Mkdir(workspace, 0o700))
+				return fmt.Sprintf(
+					`{"dir":".","token":"0123456789abcdef0123456789abcdef","in_place":true,"ws_dev":%d,"ws_ino":%d}`,
+					oldDev,
+					oldIno,
+				)
+			},
+			wantContain: "no longer matches the directory Highbay initialized",
+		},
+		{
+			name: "different_filesystem_volume",
+			setup: func(t *testing.T, _ string, oldDev, oldIno uint64) string {
+				return fmt.Sprintf(
+					`{"dir":".","volume_id":"apfs:ffffffffffffffffffffffffffffffff","token":"0123456789abcdef0123456789abcdef","in_place":true,"ws_dev":%d,"ws_ino":%d}`,
+					oldDev,
+					oldIno,
+				)
+			},
+			wantContain: "different filesystem volume",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			root, err := filepath.EvalSymlinks(t.TempDir())
+			require.NoError(t, err)
+			require.NoError(t, os.Chmod(root, 0o700))
+			parent, err := filepath.EvalSymlinks(t.TempDir())
+			require.NoError(t, err)
+			workspace := filepath.Join(parent, "jarvis")
+			require.NoError(t, os.Mkdir(workspace, 0o700))
+
+			state := initializedProject(t, root, workspace)
+			info, err := os.Lstat(workspace)
+			require.NoError(t, err)
+			st := info.Sys().(*syscall.Stat_t)
+			require.NoError(t, os.MkdirAll(state.CardsDir(), 0o700))
+			raw := tc.setup(t, workspace, uint64(st.Dev), st.Ino)
+			require.NoError(t, os.WriteFile(filepath.Join(state.CardsDir(), "workspace.json"), []byte(raw), 0o600))
+
+			runtime := testProjectRuntimeAt(root)
+			runtime.listen = func(string, string) (net.Listener, error) {
+				return nil, errors.New("serveUntilStopped unexpectedly started listening")
+			}
+			runtime.teamDependencies = func(context.Context, []string) (project.TeamDependencies, error) {
+				return fixtureTeamDependencies(state), nil
+			}
+			_, err = runtime.serveUntilStopped(state.Dir, serverHandoff{})
+			require.ErrorIs(t, err, controlplane.ErrWorkspaceReplaced)
+			assert.Contains(t, err.Error(), tc.wantContain)
+			assert.Contains(t, err.Error(), "restore the original folder")
+			assert.Contains(t, err.Error(), fmt.Sprintf("move %q out of %q", state.Dir, filepath.Dir(state.Dir)))
+			assert.Contains(t, err.Error(), "run highbay in "+state.Record.Directory+" again to start a fresh project")
+			assert.FileExists(t, filepath.Join(state.Dir, "project.json"), "startup must never delete saved state")
+		})
+	}
+}

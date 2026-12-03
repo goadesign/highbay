@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -28,18 +30,30 @@ type workspaceEntry struct {
 	Type uint32 `json:"type"`
 }
 
-// inPlaceReservedNames supplement the project markers shared with child
-// initialization. In-place publication reserves root Git and Go workspace
-// metadata and the top-level names used by either starter.
-var inPlaceReservedNames = []string{
-	".git", ".gitignore", "go.sum", "go.work", "go.work.sum", "AGENTS_QUICKSTART.md",
-	"diagram", "docs", "services",
-}
+const (
+	// inPlaceTxFile names the temporary per-transaction marker file moved into
+	// the workspace before any starter entry and unlinked BEFORE workspace.json
+	// is finalized (once `.git/highbay-workspace-id` is already durably in the
+	// workspace). It bridges pre-`.git` in-place recovery across inode reuse
+	// without ever remaining in a finalized Git working tree.
+	inPlaceTxFile = ".highbay-init-tx"
+)
 
-// prepareInPlaceRecord snapshots the staged names and identities and checks
+var (
+	// inPlaceReservedNames supplement the project markers shared with child
+	// initialization. In-place publication reserves root Git and Go workspace
+	// metadata and the top-level names used by either starter.
+	inPlaceReservedNames = []string{
+		".git", ".gitignore", "go.sum", "go.work", "go.work.sum", "AGENTS_QUICKSTART.md",
+		"diagram", "docs", "services",
+	}
+)
+
+// prepareInPlaceRecord snapshots the staged names and identities, writes the
+// temporary pre-`.git` marker file carrying wf.Token into stageFD, and checks
 // again for collisions before accepting publication.
 func (c *ControlPlane) prepareInPlaceRecord(
-	ctx context.Context, workspaceFD, stageFD int, wf workspaceFile,
+	ctx context.Context, workspaceFD, stageFD int, liveVolID string, wf workspaceFile,
 ) (workspaceFile, error) {
 	workspace := c.initialWorkspaceRoot
 	if err := verifyInPlaceDirs(workspaceFD, stageFD, workspace, filepath.Join(wf.StageDir, wf.Staging)); err != nil {
@@ -86,79 +100,291 @@ func (c *ControlPlane) prepareInPlaceRecord(
 	}
 	slices.SortFunc(wf.Entries, func(a, b workspaceEntry) int { return strings.Compare(a.Name, b.Name) })
 	wf.Entries = append(wf.Entries, git)
-	if err := c.validateInPlaceWorkspaceRecord(wf); err != nil {
+	txIno, err := createInPlaceTxFile(stageFD, wf.StageDev, wf.Token)
+	if err != nil {
+		return workspaceFile{}, err
+	}
+	wf.TxIno = txIno
+	if err := c.validateInPlaceWorkspaceRecord(wf, liveVolID); err != nil {
 		return workspaceFile{}, err
 	}
 	return wf, nil
 }
 
-// restoreInPlaceWorkspace checks the original workspace identity, then
-// resumes pending moves using the same publication path as InitProject.
-func (c *ControlPlane) restoreInPlaceWorkspace(wf workspaceFile, workspaceFD, stageParentFD int) (err error) {
+// restoreInPlaceWorkspace verifies durable workspace identity for finalized
+// in-place records (`.git/highbay-workspace-id` == wf.Token), and for pending
+// in-place WALs distinguishes:
+//   - unstarted (`.highbay-init-tx` and all entries still in staging -> durable
+//     abort before removing staging),
+//   - in progress before marker removal (`.highbay-init-tx` verified in
+//     workspaceFD -> resume),
+//   - post-marker-removal before finalization (`stageFD` already gone and
+//     `.git/highbay-workspace-id` verified in workspaceFD -> finalize),
+//   - replaced/tampered (fail closed with ErrWorkspaceReplaced, preserving
+//     staging and workspace.json).
+func (c *ControlPlane) restoreInPlaceWorkspace(
+	wf workspaceFile, liveVolID string, workspaceFD, stageParentFD int,
+) (err error) {
+	liveDev := c.initialWorkspaceDev
+	recPath := filepath.Join(c.cards.dir, workspaceRecordFile)
 	if wf.Staging == "" {
+		present, markerErr := workspaceGitIDPresent(workspaceFD, liveDev, wf.Token)
+		if markerErr != nil {
+			return fmt.Errorf("%w: %w", ErrWorkspaceReplaced, markerErr)
+		}
+		if !present {
+			return workspaceReplacedError(c.initialWorkspaceRoot, recPath)
+		}
 		return nil
 	}
+	stagePath := filepath.Join(wf.StageDir, wf.Staging)
 	stageFD := -1
 	if stageParentFD >= 0 {
-		fd, err := unix.Openat(stageParentFD, wf.Staging, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
-		if err != nil && !errors.Is(err, unix.ENOENT) {
-			return fmt.Errorf("open in-place staging directory %q: %w", wf.Staging, err)
+		fd, openErr := unix.Openat(stageParentFD, wf.Staging, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+		if openErr != nil && !errors.Is(openErr, unix.ENOENT) {
+			return fmt.Errorf("open in-place staging directory %q: %w", wf.Staging, openErr)
 		}
-		if err == nil {
+		if openErr == nil {
 			stageFD = fd
 		}
 	}
+	stageClosed := false
 	if stageFD >= 0 {
-		defer func() { err = errors.Join(err, unix.Close(stageFD)) }()
+		defer func() {
+			if !stageClosed {
+				err = errors.Join(err, unix.Close(stageFD))
+			}
+		}()
+		var st unix.Stat_t
+		if err := unix.Fstat(stageFD, &st); err != nil {
+			return fmt.Errorf("stat in-place staging directory: %w", err)
+		}
+		if uint64(st.Dev) != liveDev || st.Ino != wf.StageIno {
+			return fmt.Errorf("in-place staging directory %s was replaced", stagePath)
+		}
+		if err := verifyInPlaceDirs(workspaceFD, stageFD, c.initialWorkspaceRoot, stagePath); err != nil {
+			return err
+		}
 	}
-	return c.finishInPlaceWorkspace(wf, workspaceFD, stageParentFD, stageFD)
+
+	txInStage, err := inPlaceTxPresent(stageFD, liveDev, wf.TxIno, wf.Token)
+	if err != nil {
+		return err
+	}
+	txInWorkspace, err := inPlaceTxPresent(workspaceFD, liveDev, wf.TxIno, wf.Token)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrWorkspaceReplaced, err)
+	}
+	gitIDInWorkspace, err := workspaceGitIDPresent(workspaceFD, liveDev, wf.Token)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrWorkspaceReplaced, err)
+	}
+	switch {
+	case txInStage && !txInWorkspace && !gitIDInWorkspace:
+		// Publication never entered workspaceFD (no workspace binding exists
+		// yet, matching a pre-init folder): verify staging still holds every
+		// manifest entry, its `.git/highbay-workspace-id` token, and nothing
+		// unexpected; durably remove workspace.json FIRST, then remove our
+		// owned staging directory without writing to workspaceFD.
+		allStaged, err := allInPlaceEntriesStaged(stageFD, liveDev, wf.Entries)
+		if err != nil {
+			return err
+		}
+		if !allStaged {
+			return fmt.Errorf("in-place staging directory %s is missing manifest entries while transaction marker is still staged", stagePath)
+		}
+		gitIDInStage, err := workspaceGitIDPresent(stageFD, liveDev, wf.Token)
+		if err != nil {
+			return err
+		}
+		if !gitIDInStage {
+			return fmt.Errorf("in-place staging directory %s is missing .git/%s", stagePath, workspaceGitIDFile)
+		}
+		if err := checkInPlaceStageNames(stageFD, stagePath, wf.Entries, true); err != nil {
+			return err
+		}
+		if err := c.removeWorkspaceRecord(); err != nil {
+			return err
+		}
+		stageClosed = true
+		if err := removeOwnedStagingDir(stageParentFD, stageFD, wf.StageDir, wf.Staging, liveDev, wf.StageIno); err != nil {
+			recordWorkspaceCleanupFailure("highbay.controlplane.cleanup_aborted_in_place_staging", err)
+		}
+		return nil
+
+	case !txInStage && txInWorkspace:
+		// Workspace holds the exact 128-bit random marker for this transaction:
+		// safe to resume publication even on filesystems that reuse inodes.
+		return c.finishInPlaceWorkspace(wf, liveVolID, workspaceFD, stageParentFD, stageFD)
+
+	case !txInStage && !txInWorkspace && gitIDInWorkspace && stageFD < 0:
+		// Empty staging and `.highbay-init-tx` were already removed after `.git`
+		// landed in workspaceFD with our verified `.git/highbay-workspace-id`,
+		// and only finalized workspace.json remained.
+		return c.finishInPlaceWorkspace(wf, liveVolID, workspaceFD, stageParentFD, stageFD)
+
+	case !txInStage && !txInWorkspace:
+		// Neither `.highbay-init-tx` nor finalized `.git/highbay-workspace-id`
+		// proves workspaceFD belongs to this transaction (for example, Linux
+		// ext4 reused directory inodes after deletion/recreation). Preserve
+		// staging and workspace.json and fail closed.
+		return fmt.Errorf(
+			"%w: pending in-place transaction marker %q is missing from %s (recorded in %s)",
+			ErrWorkspaceReplaced,
+			inPlaceTxFile,
+			c.initialWorkspaceRoot,
+			recPath,
+		)
+
+	default:
+		return fmt.Errorf("in-place transaction marker %q exists in an inconsistent state", inPlaceTxFile)
+	}
 }
 
 // finishInPlaceWorkspace rolls forward a durable record. Once the record has
 // been written, errors leave it and all remaining entries for startup
 // recovery. A missing staging directory is valid when every move is complete.
-func (c *ControlPlane) finishInPlaceWorkspace(wf workspaceFile, workspaceFD, stageParentFD, stageFD int) error {
+// Recovery checks live entries against c.initialWorkspaceDev rather than the
+// persisted device IDs in wf, because operating systems such as macOS APFS
+// can reassign st_dev across reboots while keeping inodes and same-volume
+// locality intact.
+func (c *ControlPlane) finishInPlaceWorkspace(
+	wf workspaceFile, liveVolID string, workspaceFD, stageParentFD, stageFD int,
+) error {
 	stagePath := filepath.Join(wf.StageDir, wf.Staging)
+	liveDev := c.initialWorkspaceDev
 	if stageFD >= 0 {
 		var st unix.Stat_t
 		if err := unix.Fstat(stageFD, &st); err != nil {
 			return fmt.Errorf("stat in-place staging directory: %w", err)
 		}
-		if uint64(st.Dev) != wf.StageDev || st.Ino != wf.StageIno {
+		if uint64(st.Dev) != liveDev || st.Ino != wf.StageIno {
 			return fmt.Errorf("in-place staging directory %s was replaced", stagePath)
 		}
 	}
 	workspace := c.initialWorkspaceRoot
-	if err := checkInPlaceWorkspaceNames(workspaceFD, workspace, wf.Entries); err != nil {
+	if err := verifyInPlaceDirs(workspaceFD, stageFD, workspace, stagePath); err != nil {
+		return err
+	}
+	txInStage, err := inPlaceTxPresent(stageFD, liveDev, wf.TxIno, wf.Token)
+	if err != nil {
+		return err
+	}
+	txInWorkspace, err := inPlaceTxPresent(workspaceFD, liveDev, wf.TxIno, wf.Token)
+	if err != nil {
+		return err
+	}
+	if !txInStage && !txInWorkspace {
+		// Recovery after `.highbay-init-tx` was already unlinked and staging
+		// was removed: every starter entry and `.git/highbay-workspace-id`
+		// must verify in workspaceFD before writing finalized workspace.json.
+		if stageFD >= 0 {
+			return fmt.Errorf("in-place transaction marker %q is missing while staging %s still exists", inPlaceTxFile, stagePath)
+		}
+		if err := checkInPlaceWorkspaceNames(workspaceFD, workspace, wf.Entries, false); err != nil {
+			return err
+		}
+		if err := verifyInPlaceEntries(workspaceFD, liveDev, wf.Entries); err != nil {
+			return err
+		}
+		if ok, err := workspaceGitIDPresent(workspaceFD, liveDev, wf.Token); err != nil {
+			return err
+		} else if !ok {
+			return fmt.Errorf("in-place workspace %s is missing .git/%s", workspace, workspaceGitIDFile)
+		}
+		// Ensure the earlier `.highbay-init-tx` unlink is durable on disk
+		// before writing finalized workspace.json so a crash cannot resurrect
+		// the marker beside a finalized record.
+		if err := unix.Fsync(workspaceFD); err != nil {
+			return fmt.Errorf("sync in-place workspace before finalization: %w", err)
+		}
+		return c.writeWorkspaceRecord(workspaceFile{
+			Dir:      wf.Dir,
+			VolumeID: liveVolID,
+			Token:    wf.Token,
+			InPlace:  true,
+			WSDev:    liveDev,
+			WSIno:    wf.WSIno,
+		})
+	}
+	if txInStage && txInWorkspace {
+		return fmt.Errorf("in-place transaction marker %q exists in both staging and workspace", inPlaceTxFile)
+	}
+	if txInStage {
+		if err := checkInPlaceWorkspaceNames(workspaceFD, workspace, wf.Entries, false); err != nil {
+			return err
+		}
+		if err := checkInPlaceStageNames(stageFD, stagePath, wf.Entries, true); err != nil {
+			return err
+		}
+		// Move the random transaction marker into workspaceFD before any
+		// starter entry so partial recovery can prove this directory is the
+		// exact transaction incarnation even if the OS reuses inodes.
+		if err := renameat.NoReplace(stageFD, inPlaceTxFile, workspaceFD, inPlaceTxFile); err != nil {
+			return fmt.Errorf("publish in-place transaction marker %q: %w", inPlaceTxFile, err)
+		}
+		if err := errors.Join(unix.Fsync(workspaceFD), unix.Fsync(stageFD)); err != nil {
+			return fmt.Errorf("sync in-place transaction marker %q: %w", inPlaceTxFile, err)
+		}
+	}
+	if err := checkInPlaceWorkspaceNames(workspaceFD, workspace, wf.Entries, true); err != nil {
 		return err
 	}
 	if stageFD >= 0 {
-		if err := checkInPlaceStageNames(stageFD, stagePath, wf.Entries); err != nil {
+		if err := checkInPlaceStageNames(stageFD, stagePath, wf.Entries, false); err != nil {
 			return err
 		}
 	}
 
+	// Verify the exact staged/published partition for every manifest entry
+	// before moving any file so a missing or foreign entry fails closed
+	// without partial publication.
+	for _, entry := range wf.Entries {
+		staged, err := inPlaceEntryPresent(stageFD, liveDev, entry)
+		if err != nil {
+			return err
+		}
+		published, err := inPlaceEntryPresent(workspaceFD, liveDev, entry)
+		if err != nil {
+			return err
+		}
+		if staged == published {
+			return fmt.Errorf("in-place entry %q must exist in exactly one of staging and the workspace", entry.Name)
+		}
+	}
+
 	// A replay of an already published Git directory must find the complete
-	// starter before moving anything else.
+	// starter and durable `.git/highbay-workspace-id` before moving anything
+	// else. When `.git` is still staged, verify its marker in staging first so
+	// a tampered or missing marker fails closed before any entry moves.
 	git := wf.Entries[len(wf.Entries)-1]
-	gitPublished, err := inPlaceEntryPresent(workspaceFD, wf.WSDev, git)
+	gitPublished, err := inPlaceEntryPresent(workspaceFD, liveDev, git)
 	if err != nil {
 		return err
 	}
 	if gitPublished {
-		if err := verifyInPlaceEntries(workspaceFD, wf.WSDev, wf.Entries); err != nil {
+		if err := verifyInPlaceEntries(workspaceFD, liveDev, wf.Entries); err != nil {
 			return err
 		}
+		if ok, err := workspaceGitIDPresent(workspaceFD, liveDev, wf.Token); err != nil {
+			return err
+		} else if !ok {
+			return fmt.Errorf("in-place workspace %s is missing .git/%s", workspace, workspaceGitIDFile)
+		}
+	} else if ok, err := workspaceGitIDPresent(stageFD, liveDev, wf.Token); err != nil {
+		return err
+	} else if !ok {
+		return fmt.Errorf("in-place staging directory %s is missing .git/%s", stagePath, workspaceGitIDFile)
 	}
 	for i, entry := range wf.Entries {
 		if err := verifyInPlaceDirs(workspaceFD, stageFD, workspace, stagePath); err != nil {
 			return err
 		}
-		staged, err := inPlaceEntryPresent(stageFD, wf.StageDev, entry)
+		staged, err := inPlaceEntryPresent(stageFD, liveDev, entry)
 		if err != nil {
 			return err
 		}
-		published, err := inPlaceEntryPresent(workspaceFD, wf.WSDev, entry)
+		published, err := inPlaceEntryPresent(workspaceFD, liveDev, entry)
 		if err != nil {
 			return err
 		}
@@ -171,13 +397,13 @@ func (c *ControlPlane) finishInPlaceWorkspace(wf workspaceFile, workspaceFD, sta
 		if entry.Name == ".git" {
 			// Make all preceding moves durable before exposing the Git
 			// repository that makes this folder discoverable as a project.
-			if err := checkInPlaceWorkspaceNames(workspaceFD, workspace, wf.Entries); err != nil {
+			if err := checkInPlaceWorkspaceNames(workspaceFD, workspace, wf.Entries, true); err != nil {
 				return err
 			}
-			if err := checkInPlaceStageNames(stageFD, stagePath, wf.Entries[i:]); err != nil {
+			if err := checkInPlaceStageNames(stageFD, stagePath, wf.Entries[i:], false); err != nil {
 				return err
 			}
-			if err := verifyInPlaceEntries(workspaceFD, wf.WSDev, wf.Entries[:i]); err != nil {
+			if err := verifyInPlaceEntries(workspaceFD, liveDev, wf.Entries[:i]); err != nil {
 				return err
 			}
 			if err := errors.Join(unix.Fsync(workspaceFD), unix.Fsync(stageFD)); err != nil {
@@ -200,11 +426,16 @@ func (c *ControlPlane) finishInPlaceWorkspace(wf workspaceFile, workspaceFD, sta
 	if err := verifyInPlaceDirs(workspaceFD, stageFD, workspace, stagePath); err != nil {
 		return err
 	}
-	if err := checkInPlaceWorkspaceNames(workspaceFD, workspace, wf.Entries); err != nil {
+	if err := checkInPlaceWorkspaceNames(workspaceFD, workspace, wf.Entries, true); err != nil {
 		return err
 	}
-	if err := verifyInPlaceEntries(workspaceFD, wf.WSDev, wf.Entries); err != nil {
+	if err := verifyInPlaceEntries(workspaceFD, liveDev, wf.Entries); err != nil {
 		return err
+	}
+	if ok, err := workspaceGitIDPresent(workspaceFD, liveDev, wf.Token); err != nil {
+		return err
+	} else if !ok {
+		return fmt.Errorf("in-place workspace %s is missing .git/%s after publication", workspace, workspaceGitIDFile)
 	}
 
 	// Remove only the verified empty staging directory. An unexpected
@@ -220,23 +451,55 @@ func (c *ControlPlane) finishInPlaceWorkspace(wf workspaceFile, workspaceFD, sta
 	if c.initStepHook != nil {
 		c.initStepHook("after_in_place_stage_removal")
 	}
+	// Now that `.git/highbay-workspace-id` is durably verified in workspaceFD
+	// and staging is gone, remove temporary `.highbay-init-tx` BEFORE writing
+	// finalized workspace.json so a finalized workspace can never retain an
+	// untracked working-tree marker file.
+	if err := unlinkInPlaceTxFile(workspaceFD, liveDev, wf.TxIno, wf.Token); err != nil {
+		return err
+	}
+	if c.initStepHook != nil {
+		c.initStepHook("after_in_place_tx_unlink")
+	}
 	return c.writeWorkspaceRecord(workspaceFile{
-		Dir: wf.Dir, InPlace: true, WSDev: wf.WSDev, WSIno: wf.WSIno,
+		Dir:      wf.Dir,
+		VolumeID: liveVolID,
+		Token:    wf.Token,
+		InPlace:  true,
+		WSDev:    liveDev,
+		WSIno:    wf.WSIno,
 	})
 }
 
 // validateInPlaceWorkspaceRecord validates the schema and the binding to the
-// workspace inode observed at startup. A finalized record drops the manifest
-// so normal project edits need not preserve starter entry identities.
-func (c *ControlPlane) validateInPlaceWorkspaceRecord(wf workspaceFile) error {
+// workspace volume and inode observed on the live open workspace descriptor. A
+// finalized record drops the manifest so normal project edits need not preserve
+// starter entry identities. On filesystems with a durable volume ID (such as
+// Darwin APFS), exact volume ID equality survives st_dev reassignment across
+// reboots while rejecting any different volume that happens to share an inode;
+// on other filesystems strict st_dev equality applies.
+func (c *ControlPlane) validateInPlaceWorkspaceRecord(wf workspaceFile, liveVolID string) error {
 	if wf.Dir != "." || wf.Dev != 0 || wf.Ino != 0 {
 		return errors.New("in-place workspace.json has child publication fields")
 	}
-	if wf.WSDev == 0 || wf.WSIno == 0 || wf.WSDev != c.initialWorkspaceDev || wf.WSIno != c.initialWorkspaceIno {
-		return errors.New("in-place workspace no longer matches its recorded (dev, ino) identity")
+	if wf.WSDev == 0 || wf.WSIno == 0 {
+		return errors.New("in-place workspace.json is missing non-zero workspace identity")
+	}
+	if !validVolumeID(wf.VolumeID) {
+		return errors.New("workspace.json has an invalid volume_id")
+	}
+	if !workspaceTokenPattern.MatchString(wf.Token) {
+		return errors.New("workspace.json is missing a valid workspace token")
+	}
+	recPath := filepath.Join(c.cards.dir, workspaceRecordFile)
+	if wf.WSIno != c.initialWorkspaceIno {
+		return workspaceReplacedError(c.initialWorkspaceRoot, recPath)
+	}
+	if !samePersistedVolume(wf.WSDev, wf.VolumeID, c.initialWorkspaceDev, liveVolID) {
+		return workspaceVolumeMismatchError(c.initialWorkspaceRoot, recPath)
 	}
 	if wf.Staging == "" {
-		if wf.StageDev != 0 || wf.StageIno != 0 || len(wf.Entries) != 0 {
+		if wf.StageDev != 0 || wf.StageIno != 0 || wf.TxIno != 0 || len(wf.Entries) != 0 {
 			return errors.New("finalized in-place workspace.json has pending publication fields")
 		}
 		return nil
@@ -244,11 +507,15 @@ func (c *ControlPlane) validateInPlaceWorkspaceRecord(wf workspaceFile) error {
 	if wf.StageDev != wf.WSDev || wf.StageIno == 0 || wf.StageIno == wf.WSIno {
 		return errors.New("in-place workspace.json has an invalid staging identity")
 	}
+	if wf.TxIno == 0 || wf.TxIno == wf.WSIno || wf.TxIno == wf.StageIno {
+		return errors.New("in-place workspace.json is missing valid transaction marker identity")
+	}
 	seen := make(map[string]bool, len(wf.Entries))
 	for i, entry := range wf.Entries {
 		name := entry.Name
-		if name == "" || name == "." || name == ".." || strings.ContainsAny(name, "/\\\x00") ||
-			seen[name] || entry.Ino == 0 || (entry.Type != unix.S_IFDIR && entry.Type != unix.S_IFREG) {
+		if name == "" || name == "." || name == ".." || name == inPlaceTxFile ||
+			strings.ContainsAny(name, "/\\\x00") || seen[name] ||
+			entry.Ino == 0 || entry.Ino == wf.TxIno || (entry.Type != unix.S_IFDIR && entry.Type != unix.S_IFREG) {
 			return fmt.Errorf("invalid in-place manifest entry %q in workspace.json", name)
 		}
 		if name == ".git" && (i != len(wf.Entries)-1 || entry.Type != unix.S_IFDIR) {
@@ -265,7 +532,9 @@ func (c *ControlPlane) validateInPlaceWorkspaceRecord(wf workspaceFile) error {
 // checkInPlaceWorkspaceNames leaves unrelated entries and symlinks alone
 // and rejects project markers. During recovery the manifest may name
 // starter entries already moved, whose identity is checked before any move.
-func checkInPlaceWorkspaceNames(workspaceFD int, workspace string, manifest []workspaceEntry) error {
+// When allowTxFile is true, the transaction marker `.highbay-init-tx` is
+// permitted because its inode and token are verified separately.
+func checkInPlaceWorkspaceNames(workspaceFD int, workspace string, manifest []workspaceEntry, allowTxFile bool) error {
 	// Look up literal markers through the bound directory so case aliases
 	// are refused on volumes that treat them as the same entry.
 	for _, name := range slices.Concat(projectMarkerNames, inPlaceReservedNames) {
@@ -289,6 +558,9 @@ func checkInPlaceWorkspaceNames(workspaceFD int, workspace string, manifest []wo
 	}
 	for _, entry := range entries {
 		name := entry.Name()
+		if allowTxFile && name == inPlaceTxFile {
+			continue
+		}
 		if slices.ContainsFunc(manifest, func(e workspaceEntry) bool { return e.Name == name }) {
 			continue
 		}
@@ -300,21 +572,112 @@ func checkInPlaceWorkspaceNames(workspaceFD int, workspace string, manifest []wo
 	return nil
 }
 
-// checkInPlaceStageNames rejects entries outside the prepared manifest.
-// One more than the number of manifest names suffices to find any extra.
-func checkInPlaceStageNames(dirFD int, dir string, manifest []workspaceEntry) error {
-	entries, err := readDirEntriesFD(dirFD, dir, len(manifest)+1)
+// checkInPlaceStageNames rejects entries outside the prepared manifest (plus
+// `.highbay-init-tx` when allowTxFile is true). Reading one entry beyond the
+// allowed count suffices to detect any unexpected extra entry.
+func checkInPlaceStageNames(dirFD int, dir string, manifest []workspaceEntry, allowTxFile bool) error {
+	limit := len(manifest) + 1
+	if allowTxFile {
+		limit++
+	}
+	entries, err := readDirEntriesFD(dirFD, dir, limit)
 	if err != nil {
 		return fmt.Errorf("read in-place directory %s: %w", dir, err)
 	}
 	for _, entry := range entries {
 		name := entry.Name()
+		if allowTxFile && name == inPlaceTxFile {
+			continue
+		}
 		if slices.ContainsFunc(manifest, func(e workspaceEntry) bool { return e.Name == name }) {
 			continue
 		}
 		return genhighbay.MakeConflict(fmt.Errorf("directory %s already contains %q; in-place initialization would conflict", dir, name))
 	}
 	return nil
+}
+
+// createInPlaceTxFile creates a regular 0600 `.highbay-init-tx` file inside
+// stageFD containing token, fsyncs both the file and stageFD, and returns its
+// inode number.
+func createInPlaceTxFile(stageFD int, expectedDev uint64, token string) (uint64, error) {
+	fd, err := unix.Openat(stageFD, inPlaceTxFile, unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0o600)
+	if err != nil {
+		return 0, fmt.Errorf("create in-place transaction marker %q: %w", inPlaceTxFile, err)
+	}
+	f := os.NewFile(uintptr(fd), inPlaceTxFile)
+	_, writeErr := io.WriteString(f, token)
+	var syncErr error
+	if writeErr == nil {
+		syncErr = f.Sync()
+	}
+	var st unix.Stat_t
+	var statErr error
+	if writeErr == nil && syncErr == nil {
+		statErr = unix.Fstat(int(f.Fd()), &st)
+	}
+	closeErr := f.Close()
+	if err := errors.Join(writeErr, syncErr, statErr, closeErr); err != nil {
+		return 0, fmt.Errorf("write in-place transaction marker %q: %w", inPlaceTxFile, err)
+	}
+	if uint64(st.Dev) != expectedDev || st.Ino == 0 {
+		return 0, fmt.Errorf("in-place transaction marker %q is on another filesystem", inPlaceTxFile)
+	}
+	if err := unix.Fsync(stageFD); err != nil {
+		return 0, fmt.Errorf("sync staging after creating %q: %w", inPlaceTxFile, err)
+	}
+	return st.Ino, nil
+}
+
+// inPlaceTxPresent reports whether dirFD contains a regular non-symlink
+// `.highbay-init-tx` file matching (dev, txIno) whose exact contents equal
+// txToken. Absence returns (false, nil); any symlink, wrong inode/type, or
+// content mismatch returns an error.
+func inPlaceTxPresent(dirFD int, dev, txIno uint64, txToken string) (bool, error) {
+	if dirFD < 0 {
+		return false, nil
+	}
+	fd, err := unix.Openat(dirFD, inPlaceTxFile, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
+	if errors.Is(err, unix.ENOENT) {
+		return false, nil
+	}
+	if errors.Is(err, unix.ELOOP) {
+		return false, fmt.Errorf("in-place transaction marker %q no longer matches its recorded identity", inPlaceTxFile)
+	}
+	if err != nil {
+		return false, fmt.Errorf("open in-place transaction marker %q: %w", inPlaceTxFile, err)
+	}
+	f := os.NewFile(uintptr(fd), inPlaceTxFile)
+	var st unix.Stat_t
+	statErr := unix.Fstat(int(f.Fd()), &st)
+	var raw []byte
+	var readErr error
+	if statErr == nil && st.Mode&unix.S_IFMT == unix.S_IFREG &&
+		uint64(st.Dev) == dev && st.Ino == txIno && st.Size == int64(len(txToken)) {
+		raw, readErr = io.ReadAll(io.LimitReader(f, int64(len(txToken))+1))
+	}
+	closeErr := f.Close()
+	if err := errors.Join(statErr, readErr, closeErr); err != nil {
+		return false, fmt.Errorf("read in-place transaction marker %q: %w", inPlaceTxFile, err)
+	}
+	if st.Mode&unix.S_IFMT != unix.S_IFREG || uint64(st.Dev) != dev ||
+		st.Ino != txIno || string(raw) != txToken {
+		return false, fmt.Errorf("in-place transaction marker %q no longer matches its recorded identity", inPlaceTxFile)
+	}
+	return true, nil
+}
+
+// unlinkInPlaceTxFile verifies `.highbay-init-tx` inside workspaceFD still
+// matches (dev, txIno, txToken) before unlinking it and fsyncing workspaceFD.
+func unlinkInPlaceTxFile(workspaceFD int, dev, txIno uint64, txToken string) error {
+	present, err := inPlaceTxPresent(workspaceFD, dev, txIno, txToken)
+	if err != nil || !present {
+		return err
+	}
+	if err := unix.Unlinkat(workspaceFD, inPlaceTxFile, 0); err != nil && !errors.Is(err, unix.ENOENT) {
+		return fmt.Errorf("remove in-place transaction marker %q: %w", inPlaceTxFile, err)
+	}
+	return unix.Fsync(workspaceFD)
 }
 
 // inPlaceEntryPresent treats a missing name as absent and refuses any other
@@ -333,6 +696,22 @@ func inPlaceEntryPresent(fd int, dev uint64, entry workspaceEntry) (bool, error)
 	}
 	if uint64(st.Dev) != dev || st.Ino != entry.Ino || uint32(st.Mode)&unix.S_IFMT != entry.Type {
 		return false, fmt.Errorf("in-place entry %q no longer matches its recorded identity", entry.Name)
+	}
+	return true, nil
+}
+
+// allInPlaceEntriesStaged reports whether every manifest entry still exists in
+// stageFD with its exact recorded device, inode, and file type. Any mismatched
+// entry at a manifest name returns an error.
+func allInPlaceEntriesStaged(stageFD int, dev uint64, entries []workspaceEntry) (bool, error) {
+	for _, entry := range entries {
+		staged, err := inPlaceEntryPresent(stageFD, dev, entry)
+		if err != nil {
+			return false, err
+		}
+		if !staged {
+			return false, nil
+		}
 	}
 	return true, nil
 }
