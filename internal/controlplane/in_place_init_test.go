@@ -82,7 +82,7 @@ func TestInPlaceInitPublishesGitLastAndPreservesFiles(t *testing.T) {
 	wf, ok, err := reopened.readWorkspaceRecord()
 	require.NoError(t, err)
 	require.True(t, ok)
-	assert.Equal(t, workspaceFile{Dir: ".", InPlace: true, WSDev: dev, WSIno: ino}, wf)
+	assert.Equal(t, workspaceFile{Dir: ".", VolumeID: reopened.initialWorkspaceVolumeID, InPlace: true, WSDev: dev, WSIno: ino}, wf)
 	head, err := inPlaceTestGit(t.Context(), root, "rev-parse", "HEAD").Output()
 	require.NoError(t, err)
 	assert.Equal(t, result.Commit, strings.TrimSpace(string(head)))
@@ -244,7 +244,7 @@ func TestInPlaceInitRecoversAfterInterruption(t *testing.T) {
 			final, ok, err := reopened.readWorkspaceRecord()
 			require.NoError(t, err)
 			require.True(t, ok)
-			assert.Equal(t, workspaceFile{Dir: ".", InPlace: true, WSDev: wf.WSDev, WSIno: wf.WSIno}, final)
+			assert.Equal(t, workspaceFile{Dir: ".", VolumeID: reopened.initialWorkspaceVolumeID, InPlace: true, WSDev: wf.WSDev, WSIno: wf.WSIno}, final)
 		})
 	}
 }
@@ -755,17 +755,30 @@ func TestInitWaitsForAListReadAlreadyAtTheWorkspace(t *testing.T) {
 	assert.Nil(t, cp.initPhase.Load())
 }
 
-// TestInPlaceInitSurvivesDeviceIDChangeAcrossReboot verifies that an in-place
-// workspace record survives an OS-assigned st_dev shift across reboots (such as
-// macOS APFS volume mount reordering) for both finalized records and pending
-// WAL recovery, while binding the live device ID in memory.
-func TestInPlaceInitSurvivesDeviceIDChangeAcrossReboot(t *testing.T) {
+// TestInPlaceInitVolumeIdentityAndRebootRecovery verifies durable volume ID
+// behavior for in-place workspace records: matching volume IDs survive OS
+// st_dev shifts across reboots (finalized and pending WAL), distinct volume IDs
+// fail closed even when inodes match, verified legacy records upgrade with the
+// live volume ID, and legacy records fail closed when st_dev changed.
+func TestInPlaceInitVolumeIdentityAndRebootRecovery(t *testing.T) {
 	t.Parallel()
 
-	t.Run("finalized_record", func(t *testing.T) {
+	differentVolID := func(live string) string {
+		const alt = "vol:ffffffffffffffffffffffffffffffff"
+		if live == alt {
+			return "vol:11111111111111111111111111111111"
+		}
+		return alt
+	}
+
+	t.Run("finalized_record_with_matching_volume_id_survives_dev_shift", func(t *testing.T) {
 		t.Parallel()
 		opts := inPlaceInitOptions(t)
 		cp := newControlPlane(t, opts)
+		volID := cp.initialWorkspaceVolumeID
+		if volID == "" {
+			t.Skip("filesystem reports no durable volume ID")
+		}
 		res, err := initInPlaceForTest(cp)
 		require.NoError(t, err)
 		wsDir, liveDev, liveIno := cp.currentWorkspaceTarget()
@@ -773,7 +786,7 @@ func TestInPlaceInitSurvivesDeviceIDChangeAcrossReboot(t *testing.T) {
 		require.NoError(t, cp.Close())
 
 		shifted, err := json.Marshal(workspaceFile{
-			Dir: ".", InPlace: true, WSDev: liveDev ^ 0x4, WSIno: liveIno,
+			Dir: ".", VolumeID: volID, InPlace: true, WSDev: liveDev ^ 0x4, WSIno: liveIno,
 		})
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(opts.CardsDir, workspaceRecordFile), shifted, 0o600))
@@ -788,10 +801,14 @@ func TestInPlaceInitSurvivesDeviceIDChangeAcrossReboot(t *testing.T) {
 		require.NoError(t, opened.Close())
 	})
 
-	t.Run("pending_wal_recovery", func(t *testing.T) {
+	t.Run("pending_wal_with_matching_volume_id_recovers_across_dev_shift", func(t *testing.T) {
 		t.Parallel()
 		opts := inPlaceInitOptions(t)
 		cp := newControlPlane(t, opts)
+		volID := cp.initialWorkspaceVolumeID
+		if volID == "" {
+			t.Skip("filesystem reports no durable volume ID")
+		}
 		cp.initStepHook = func(step string) {
 			if step == "after_in_place_move" {
 				panic(step)
@@ -805,6 +822,7 @@ func TestInPlaceInitSurvivesDeviceIDChangeAcrossReboot(t *testing.T) {
 		liveDev := wf.WSDev
 		require.NoError(t, cp.Close())
 
+		wf.VolumeID = volID
 		wf.WSDev = liveDev ^ 0x4
 		wf.StageDev = liveDev ^ 0x4
 		raw, err := json.Marshal(wf)
@@ -818,155 +836,70 @@ func TestInPlaceInitSurvivesDeviceIDChangeAcrossReboot(t *testing.T) {
 		final, ok, err := reopened.readWorkspaceRecord()
 		require.NoError(t, err)
 		require.True(t, ok)
-		assert.Equal(t, workspaceFile{Dir: ".", InPlace: true, WSDev: liveDev, WSIno: wf.WSIno}, final)
+		assert.Equal(t, workspaceFile{Dir: ".", VolumeID: volID, InPlace: true, WSDev: liveDev, WSIno: wf.WSIno}, final)
 	})
-}
 
-// TestWorkspaceStateStaleForEmptyDir verifies that the read-only empty-folder
-// stale-state probe identifies replaced finalized workspaces and orphaned
-// cards/runs while failing closed on pending WALs, matching inodes, and corrupt
-// records.
-func TestWorkspaceStateStaleForEmptyDir(t *testing.T) {
-	t.Parallel()
-	const currentIno uint64 = 9001
-
-	writeFile := func(t *testing.T, path string, data []byte) {
-		t.Helper()
-		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
-		require.NoError(t, os.WriteFile(path, data, 0o600))
-	}
-	mustJSON := func(t *testing.T, v any) []byte {
-		t.Helper()
-		raw, err := json.Marshal(v)
+	t.Run("finalized_record_with_different_volume_id_fails_closed", func(t *testing.T) {
+		t.Parallel()
+		opts := inPlaceInitOptions(t)
+		cp := newControlPlane(t, opts)
+		volID := cp.initialWorkspaceVolumeID
+		_, err := initInPlaceForTest(cp)
 		require.NoError(t, err)
-		return raw
-	}
+		_, liveDev, liveIno := cp.currentWorkspaceTarget()
+		require.NoError(t, cp.Close())
 
-	cases := []struct {
-		name  string
-		setup func(t *testing.T, cardsDir, runsDir string)
-		want  bool
-	}{
-		{
-			name:  "empty_state_not_stale",
-			setup: func(*testing.T, string, string) {},
-			want:  false,
-		},
-		{
-			name: "finalized_in_place_same_inode_even_with_shifted_dev",
-			setup: func(t *testing.T, cardsDir, _ string) {
-				writeFile(t, filepath.Join(cardsDir, workspaceRecordFile), mustJSON(t, workspaceFile{
-					Dir: ".", InPlace: true, WSDev: 16777234, WSIno: currentIno,
-				}))
-			},
-			want: false,
-		},
-		{
-			name: "finalized_in_place_replaced_inode",
-			setup: func(t *testing.T, cardsDir, _ string) {
-				writeFile(t, filepath.Join(cardsDir, workspaceRecordFile), mustJSON(t, workspaceFile{
-					Dir: ".", InPlace: true, WSDev: 16777234, WSIno: currentIno + 1,
-				}))
-			},
-			want: true,
-		},
-		{
-			name: "finalized_child_project_missing_from_empty_root",
-			setup: func(t *testing.T, cardsDir, _ string) {
-				writeFile(t, filepath.Join(cardsDir, workspaceRecordFile), mustJSON(t, workspaceFile{
-					Dir: "shop", Dev: 16777234, Ino: 4242,
-				}))
-			},
-			want: true,
-		},
-		{
-			name: "pending_in_place_wal_preserved",
-			setup: func(t *testing.T, cardsDir, _ string) {
-				writeFile(t, filepath.Join(cardsDir, workspaceRecordFile), mustJSON(t, workspaceFile{
-					Dir: ".", InPlace: true, StageDir: "/tmp/stage", Staging: ".highbay-init-1",
-					WSDev: 16777234, WSIno: currentIno + 1, StageDev: 16777234, StageIno: 7777,
-				}))
-			},
-			want: false,
-		},
-		{
-			name: "pending_child_wal_preserved",
-			setup: func(t *testing.T, cardsDir, _ string) {
-				writeFile(t, filepath.Join(cardsDir, workspaceRecordFile), mustJSON(t, workspaceFile{
-					Dir: "shop", StageDir: "/tmp/stage", Staging: ".highbay-init-1", Dev: 16777234, Ino: 4242,
-				}))
-			},
-			want: false,
-		},
-		{
-			name: "corrupt_workspace_json_fails_closed",
-			setup: func(t *testing.T, cardsDir, _ string) {
-				writeFile(t, filepath.Join(cardsDir, workspaceRecordFile), []byte("{corrupt"))
-			},
-			want: false,
-		},
-		{
-			name: "saved_card_without_design_source_not_stale",
-			setup: func(t *testing.T, cardsDir, _ string) {
-				opts := inPlaceInitOptions(t)
-				opts.CardsDir = cardsDir
-				cp := newControlPlane(t, opts)
-				saveProposedCardFixture(t, cp, "alice", "chg_empty", "Draft in empty folder", refundAnalysis("Draft in empty folder"))
-				require.NoError(t, cp.Close())
-			},
-			want: false,
-		},
-		{
-			name: "saved_card_with_captured_design_source",
-			setup: func(t *testing.T, cardsDir, _ string) {
-				opts := inPlaceInitOptions(t)
-				opts.CardsDir = cardsDir
-				cp := newControlPlane(t, opts)
-				designSource := `{"design/design.go":"package design"}`
-				card := &genhighbay.ChangeCardResult{
-					ChangeID: "chg_1",
-					Status:   StatusNeedsConfirmation,
-					Prompt:   "Add endpoint",
-					Summary:  "Add endpoint",
-				}
-				rev, err := computeCanonicalRevision(card, "alice", designSource)
-				require.NoError(t, err)
-				card.RequestRevision = rev
-				require.NoError(t, cp.cards.save(storedChangeCard{
-					card:         card,
-					owner:        "alice",
-					designSource: designSource,
-				}))
-				require.NoError(t, cp.Close())
-			},
-			want: true,
-		},
-		{
-			name: "corrupt_card_fails_closed",
-			setup: func(t *testing.T, cardsDir, _ string) {
-				writeFile(t, filepath.Join(cardsDir, strings.Repeat("a", 64)+".json"), []byte("{bad"))
-			},
-			want: false,
-		},
-		{
-			name: "orphaned_verification_run_marks_stale",
-			setup: func(t *testing.T, _, runsDir string) {
-				require.NoError(t, os.MkdirAll(filepath.Join(runsDir, strings.Repeat("b", 32)), 0o700))
-			},
-			want: true,
-		},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			root := realTempDir(t)
-			cardsDir := filepath.Join(root, "cards")
-			runsDir := filepath.Join(root, "runs")
-			tc.setup(t, cardsDir, runsDir)
-			got, err := WorkspaceStateStaleForEmptyDir(cardsDir, runsDir, currentIno)
-			require.NoError(t, err)
-			assert.Equal(t, tc.want, got)
+		otherVol, err := json.Marshal(workspaceFile{
+			Dir: ".", VolumeID: differentVolID(volID), InPlace: true, WSDev: liveDev, WSIno: liveIno,
 		})
-	}
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(opts.CardsDir, workspaceRecordFile), otherVol, 0o600))
+
+		_, err = New(opts)
+		require.ErrorIs(t, err, ErrWorkspaceReplaced)
+		assert.ErrorContains(t, err, "different filesystem volume")
+	})
+
+	t.Run("legacy_record_without_volume_id_upgrades_when_dev_matches", func(t *testing.T) {
+		t.Parallel()
+		opts := inPlaceInitOptions(t)
+		cp := newControlPlane(t, opts)
+		volID := cp.initialWorkspaceVolumeID
+		_, err := initInPlaceForTest(cp)
+		require.NoError(t, err)
+		_, liveDev, liveIno := cp.currentWorkspaceTarget()
+		require.NoError(t, cp.Close())
+
+		legacy, err := json.Marshal(workspaceFile{
+			Dir: ".", InPlace: true, WSDev: liveDev, WSIno: liveIno,
+		})
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(opts.CardsDir, workspaceRecordFile), legacy, 0o600))
+
+		reopened := newControlPlane(t, opts)
+		got, ok, err := reopened.readWorkspaceRecord()
+		require.NoError(t, err)
+		require.True(t, ok)
+		assert.Equal(t, volID, got.VolumeID)
+	})
+
+	t.Run("legacy_record_without_volume_id_fails_closed_when_dev_changes", func(t *testing.T) {
+		t.Parallel()
+		opts := inPlaceInitOptions(t)
+		cp := newControlPlane(t, opts)
+		_, err := initInPlaceForTest(cp)
+		require.NoError(t, err)
+		_, liveDev, liveIno := cp.currentWorkspaceTarget()
+		require.NoError(t, cp.Close())
+
+		legacyShifted, err := json.Marshal(workspaceFile{
+			Dir: ".", InPlace: true, WSDev: liveDev ^ 0x4, WSIno: liveIno,
+		})
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(opts.CardsDir, workspaceRecordFile), legacyShifted, 0o600))
+
+		_, err = New(opts)
+		require.ErrorIs(t, err, ErrWorkspaceReplaced)
+		assert.ErrorContains(t, err, "without a volume ID")
+	})
 }

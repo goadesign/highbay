@@ -462,10 +462,12 @@ type (
 		// initialWorkspaceRoot and its enclosing Git working tree root,
 		// computed once at startup.
 		protectedDirs []string
-		// initialWorkspaceDev and initialWorkspaceIno record the device and
-		// inode of initialWorkspaceRoot at startup.
-		initialWorkspaceDev uint64
-		initialWorkspaceIno uint64
+		// initialWorkspaceDev, initialWorkspaceIno, and initialWorkspaceVolumeID
+		// record the device, inode, and durable OS volume ID of
+		// initialWorkspaceRoot at startup.
+		initialWorkspaceDev      uint64
+		initialWorkspaceIno      uint64
+		initialWorkspaceVolumeID string
 		// activeWorkspaceDir is the currently bound workspace directory.
 		activeWorkspaceDir string
 		// boundWorkspaceDev and boundWorkspaceIno record the device and inode
@@ -684,7 +686,7 @@ func newWithWorkspaceGitTimeout(
 		err := fmt.Errorf("highbay version %q must be a canonical semantic version such as v0.1.0", opts.HighbayVersion)
 		return nil, errors.Join(err, cleanupFailedNew())
 	}
-	wsRoot, wsDev, wsIno, err := openWorkspaceRootAndStat(opts.WorkspaceDir)
+	wsRoot, wsDev, wsIno, wsVolID, err := openWorkspaceRootAndStat(opts.WorkspaceDir)
 	if err != nil {
 		return nil, errors.Join(err, cleanupFailedNew())
 	}
@@ -754,42 +756,43 @@ func newWithWorkspaceGitTimeout(
 		eval.SetProtobufResolver(opts.ResolveProtobuf)
 	}
 	cp := &ControlPlane{
-		cards:                  cards,
-		traces:                 traces,
-		traceProvider:          opts.TracerProvider,
-		liveModel:              genhighbay.NewConnectionNone(&genhighbay.ModelNone{}),
-		heldSettings:           map[string]modelsettings.Settings{},
-		promotionTarget:        opts.PromotionTarget,
-		resolvePromotionTarget: opts.ResolvePromotionTarget,
-		verifier:               verif,
-		verificationEnv:        slices.Clone(opts.VerificationEnv),
-		runsDir:                runsDir,
-		buildCacheDir:          opts.BuildCacheDir,
-		checkModuleCacheDir:    opts.CheckModuleCacheDir,
-		evaluator:              eval,
-		initialWorkspaceRoot:   wsRoot,
-		protectedDirs:          protectedDirs,
-		initialWorkspaceDev:    wsDev,
-		initialWorkspaceIno:    wsIno,
-		activeWorkspaceDir:     wsRoot,
-		boundWorkspaceDev:      wsDev,
-		boundWorkspaceIno:      wsIno,
-		initStageDir:           initStageDir,
-		checker:                opts.Checker,
-		checkHelper:            opts.CheckHelper,
-		checkTimeout:           opts.CheckTimeout,
-		goProxyEnv:             opts.GoProxyEnv,
-		newGenerator:           opts.NewGenerator,
-		resolveProtobuf:        opts.ResolveProtobuf,
-		initRunner:             opts.InitRunner,
-		highbayVersion:         highbayVersion,
-		liveState:              newLiveState(opts.Live, cards.dir),
-		builderCopyTurn:        make(chan struct{}, 1),
-		workingCopyTurn:        make(chan struct{}, 1),
-		reportWake:             make(chan struct{}, 1),
-		buildQueueWake:         make(chan struct{}, 1),
-		team:                   *opts.Team,
-		openViews:              opts.OpenViews,
+		cards:                    cards,
+		traces:                   traces,
+		traceProvider:            opts.TracerProvider,
+		liveModel:                genhighbay.NewConnectionNone(&genhighbay.ModelNone{}),
+		heldSettings:             map[string]modelsettings.Settings{},
+		promotionTarget:          opts.PromotionTarget,
+		resolvePromotionTarget:   opts.ResolvePromotionTarget,
+		verifier:                 verif,
+		verificationEnv:          slices.Clone(opts.VerificationEnv),
+		runsDir:                  runsDir,
+		buildCacheDir:            opts.BuildCacheDir,
+		checkModuleCacheDir:      opts.CheckModuleCacheDir,
+		evaluator:                eval,
+		initialWorkspaceRoot:     wsRoot,
+		protectedDirs:            protectedDirs,
+		initialWorkspaceDev:      wsDev,
+		initialWorkspaceIno:      wsIno,
+		initialWorkspaceVolumeID: wsVolID,
+		activeWorkspaceDir:       wsRoot,
+		boundWorkspaceDev:        wsDev,
+		boundWorkspaceIno:        wsIno,
+		initStageDir:             initStageDir,
+		checker:                  opts.Checker,
+		checkHelper:              opts.CheckHelper,
+		checkTimeout:             opts.CheckTimeout,
+		goProxyEnv:               opts.GoProxyEnv,
+		newGenerator:             opts.NewGenerator,
+		resolveProtobuf:          opts.ResolveProtobuf,
+		initRunner:               opts.InitRunner,
+		highbayVersion:           highbayVersion,
+		liveState:                newLiveState(opts.Live, cards.dir),
+		builderCopyTurn:          make(chan struct{}, 1),
+		workingCopyTurn:          make(chan struct{}, 1),
+		reportWake:               make(chan struct{}, 1),
+		buildQueueWake:           make(chan struct{}, 1),
+		team:                     *opts.Team,
+		openViews:                opts.OpenViews,
 	}
 	cp.builderSlotTurns[0] = cp.builderCopyTurn
 	for slot := 1; slot <= testwriter.MaxParallelBuilders; slot++ {

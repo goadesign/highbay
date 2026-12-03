@@ -88,13 +88,13 @@ func TestStoryRefreshPreconditionsAndExpectedAbsence(t *testing.T) {
 		assert.ErrorContains(t, err, "not valid UTF-8")
 
 		// Keep the original directory alive so its inode cannot be reused.
-		_, oldDev, oldIno, err := openWorkspaceRootAndStat(wsDir)
+		_, oldDev, oldIno, _, err := openWorkspaceRootAndStat(wsDir)
 		require.NoError(t, err)
 		require.NoError(t, os.Rename(wsDir, wsDir+"-original"))
 		require.NoError(t, os.MkdirAll(wsDir, 0o755))
 		require.NoError(t, os.WriteFile(filepath.Join(wsDir, "go.mod"), []byte("module example.com/orders\n\ngo 1.24\n"), 0o600))
 
-		_, newDev, newIno, err := openWorkspaceRootAndStat(wsDir)
+		_, newDev, newIno, _, err := openWorkspaceRootAndStat(wsDir)
 		require.NoError(t, err)
 		require.True(t, oldDev != newDev || oldIno != newIno, "replacement has a distinct device/inode identity")
 

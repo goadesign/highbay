@@ -37,6 +37,9 @@ type (
 	workspaceFile struct {
 		// Dir is the direct child directory name, or "." for in-place init.
 		Dir string `json:"dir"`
+		// VolumeID is the persistent OS volume identifier (Darwin ATTR_VOL_UUID
+		// or Linux non-zero fstatfs fsid) of the workspace volume when available.
+		VolumeID string `json:"volume_id,omitempty"`
 		// StageDir is the protected operator staging parent directory holding
 		// Staging while initialization is in flight.
 		StageDir string `json:"stage_dir,omitempty"`
@@ -49,7 +52,8 @@ type (
 		Ino uint64 `json:"ino,omitempty"`
 		// InPlace identifies initialization of the initial workspace root.
 		InPlace bool `json:"in_place,omitempty"`
-		// WSDev and WSIno identify that workspace before and after publication.
+		// WSDev and WSIno identify the initial workspace root before and after
+		// in-place publication, and while a child publication is in flight.
 		WSDev uint64 `json:"ws_dev,omitempty"`
 		WSIno uint64 `json:"ws_ino,omitempty"`
 		// StageDev and StageIno identify the container for the staged entries.
@@ -71,114 +75,121 @@ const (
 
 var (
 	// ErrWorkspaceReplaced reports that a workspace directory recorded in
-	// workspace.json was deleted or replaced by a different directory inode.
-	// Callers that own the private project state directory (such as highbay serve)
-	// match this error with errors.Is to append the exact state-reset recovery step.
+	// workspace.json no longer matches its recorded volume or directory inode,
+	// or no longer exists. Callers that own the private project state folder
+	// (such as highbay serve) match this error with errors.Is to append the
+	// non-destructive state-folder recovery step.
 	ErrWorkspaceReplaced = errors.New("workspace directory was replaced")
 
 	// commitIDPattern matches a full 40- or 64-character lowercase hex Git commit ID.
 	commitIDPattern = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
+
+	// volumeIDPattern matches canonical durable OS volume IDs persisted in
+	// workspace.json: Darwin ATTR_VOL_UUID ("vol:<32-hex>") or Linux non-zero
+	// fstatfs fsid ("fsid:<16-hex>").
+	volumeIDPattern = regexp.MustCompile(`^(vol:[0-9a-f]{32}|fsid:[0-9a-f]{16})$`)
 )
 
-// WorkspaceStateStaleForEmptyDir reports whether private project state under
-// cardsDir and runsDir belongs to a previously initialized or active project
-// whose workspace directory has since been replaced by a brand-new empty folder
-// with inode workspaceIno. It performs read-only checks without creating files
-// or taking locks; callers must hold the project start lock and idle card-store
-// lock before retiring state based on a true result. Corrupt files, unreadable
-// state, or an in-flight init_project record (non-empty staging) always return
-// false so startup fails closed instead of discarding work.
-func WorkspaceStateStaleForEmptyDir(cardsDir, runsDir string, workspaceIno uint64) (bool, error) {
-	if workspaceIno == 0 {
-		return false, nil
-	}
-	wf, hasRecord, err := readWorkspaceRecordFromDir(cardsDir)
-	if err != nil {
-		// Fail closed on corrupt or unreadable workspace.json so controlplane.New
-		// surfaces the exact error rather than deleting damaged state.
-		return false, nil
-	}
-	if hasRecord {
-		if wf.Staging != "" || wf.StageDir != "" {
-			return false, nil
-		}
-		if wf.InPlace {
-			if wf.Dir != "." || wf.Dev != 0 || wf.Ino != 0 ||
-				wf.WSDev == 0 || wf.WSIno == 0 ||
-				wf.StageDev != 0 || wf.StageIno != 0 || len(wf.Entries) != 0 {
-				return false, nil
-			}
-			return wf.WSIno != workspaceIno, nil
-		}
-		if validateInitDirName(wf.Dir) != nil || wf.Dev == 0 || wf.Ino == 0 ||
-			wf.WSDev != 0 || wf.WSIno != 0 ||
-			wf.StageDev != 0 || wf.StageIno != 0 || len(wf.Entries) != 0 {
-			return false, nil
-		}
-		// The caller verified the workspace root has zero entries, so the
-		// finalized child directory recorded in workspace.json no longer exists.
-		return true, nil
-	}
+// validVolumeID reports whether id is empty (legacy or filesystem without a
+// durable volume identifier) or a canonical durable volume ID string.
+func validVolumeID(id string) bool {
+	return id == "" || volumeIDPattern.MatchString(id)
+}
 
-	// No workspace.json: an existing repository initialized outside init_project
-	// leaves Change Cards with captured design files or verification runs.
-	if cardsDir != "" {
-		hasCards, err := hasWorkspaceCardsWithFilesInDir(cardsDir)
-		if err != nil {
-			if !errors.Is(err, fs.ErrNotExist) {
-				return false, nil
-			}
-		} else if hasCards {
-			return true, nil
-		}
+// samePersistedVolume reports whether a persisted (recordedDev, recordedVolID)
+// identifies the same volume as the live directory's (liveDev, liveVolID).
+// Records with a durable volume ID match by exact volume ID so OS-reassigned
+// st_dev across reboots succeeds while any different volume is refused; legacy
+// records without a volume ID fail closed whenever st_dev changed.
+func samePersistedVolume(recordedDev uint64, recordedVolID string, liveDev uint64, liveVolID string) bool {
+	if recordedVolID != "" {
+		return liveVolID != "" && recordedVolID == liveVolID
 	}
-	hasRuns, err := hasVerificationRuns(runsDir)
-	if err != nil {
-		return false, nil
+	return recordedDev == liveDev
+}
+
+// workspaceReplacedError returns a plain-English ErrWorkspaceReplaced error for
+// a directory whose inode no longer matches workspace.json.
+func workspaceReplacedError(dir, recPath string) error {
+	return fmt.Errorf(
+		"%w: %s no longer matches the directory Highbay initialized (recorded in %s)",
+		ErrWorkspaceReplaced,
+		dir,
+		recPath,
+	)
+}
+
+// workspaceVolumeMismatchError returns a plain-English ErrWorkspaceReplaced
+// error distinguishing a different mounted filesystem volume from a legacy
+// workspace.json whose OS device number changed without a recorded volume ID.
+func workspaceVolumeMismatchError(dir, recPath, recordedVolID string) error {
+	if recordedVolID == "" {
+		return fmt.Errorf(
+			"%w: %s matches its recorded inode, but its OS device number changed since Highbay wrote %s without a volume ID",
+			ErrWorkspaceReplaced,
+			dir,
+			recPath,
+		)
 	}
-	return hasRuns, nil
+	return fmt.Errorf(
+		"%w: %s is on a different filesystem volume than the directory Highbay initialized (recorded in %s)",
+		ErrWorkspaceReplaced,
+		dir,
+		recPath,
+	)
 }
 
 // openWorkspaceRootAndStat resolves dir to a physical non-symlink directory,
 // opens an os.Root handle to verify its open-descriptor identity, and returns
-// its cleaned physical path, device ID, and inode number.
-func openWorkspaceRootAndStat(dir string) (string, uint64, uint64, error) {
+// its cleaned physical path, device ID, inode number, and durable OS volume ID
+// (empty when the underlying filesystem reports none).
+func openWorkspaceRootAndStat(dir string) (string, uint64, uint64, string, error) {
 	if dir == "" {
-		return "", 0, 0, errors.New("WorkspaceDir is required")
+		return "", 0, 0, "", errors.New("WorkspaceDir is required")
 	}
 	lstatInfo, err := os.Lstat(dir)
 	if err != nil {
-		return "", 0, 0, fmt.Errorf("stat workspace %s: %w", dir, err)
+		return "", 0, 0, "", fmt.Errorf("stat workspace %s: %w", dir, err)
 	}
 	if lstatInfo.Mode()&os.ModeSymlink != 0 {
-		return "", 0, 0, fmt.Errorf("workspace %s must not be a symbolic link", dir)
+		return "", 0, 0, "", fmt.Errorf("workspace %s must not be a symbolic link", dir)
 	}
 	if !lstatInfo.IsDir() {
-		return "", 0, 0, fmt.Errorf("workspace %s is not a directory", dir)
+		return "", 0, 0, "", fmt.Errorf("workspace %s is not a directory", dir)
 	}
 	// The stored spelling is the one the kernel reports for the open
 	// workspace later, so expected-path checks compare like with like.
 	cleanDir, err := abspath.Stored(dir)
 	if err != nil {
-		return "", 0, 0, fmt.Errorf("resolve workspace %s: %w", dir, err)
+		return "", 0, 0, "", fmt.Errorf("resolve workspace %s: %w", dir, err)
 	}
 	root, err := os.OpenRoot(cleanDir)
 	if err != nil {
-		return "", 0, 0, fmt.Errorf("open workspace %s: %w", cleanDir, err)
+		return "", 0, 0, "", fmt.Errorf("open workspace %s: %w", cleanDir, err)
 	}
-	rootInfo, statErr := root.Stat(".")
-	closeErr := root.Close()
-	if err := errors.Join(statErr, closeErr); err != nil {
-		return "", 0, 0, fmt.Errorf("stat opened workspace %s: %w", cleanDir, err)
+	dirFile, openErr := root.Open(".")
+	var rootInfo fs.FileInfo
+	var volID string
+	var statErr, volErr, closeDirErr error
+	if openErr == nil {
+		rootInfo, statErr = dirFile.Stat()
+		if statErr == nil {
+			volID, volErr = volumeIDForFD(int(dirFile.Fd()))
+		}
+		closeDirErr = dirFile.Close()
+	}
+	closeRootErr := root.Close()
+	if err := errors.Join(openErr, statErr, volErr, closeDirErr, closeRootErr); err != nil {
+		return "", 0, 0, "", fmt.Errorf("stat opened workspace %s: %w", cleanDir, err)
 	}
 	st, ok := rootInfo.Sys().(*syscall.Stat_t)
 	if !ok || st == nil {
-		return "", 0, 0, fmt.Errorf("workspace %s did not report unix stat identity", cleanDir)
+		return "", 0, 0, "", fmt.Errorf("workspace %s did not report unix stat identity", cleanDir)
 	}
 	if uint64(st.Dev) == 0 || st.Ino == 0 {
-		return "", 0, 0, fmt.Errorf("workspace %s reported zero device/inode identity", cleanDir)
+		return "", 0, 0, "", fmt.Errorf("workspace %s reported zero device/inode identity", cleanDir)
 	}
-	return cleanDir, uint64(st.Dev), st.Ino, nil
+	return cleanDir, uint64(st.Dev), st.Ino, volID, nil
 }
 
 // currentWorkspaceDir returns the currently bound workspace directory path.
@@ -217,8 +228,23 @@ func (c *ControlPlane) restoreWorkspace() (err error) {
 		if wf.Dev == 0 || wf.Ino == 0 {
 			return errors.New("workspace.json is missing non-zero dev/ino identity")
 		}
-		if wf.WSDev != 0 || wf.WSIno != 0 || wf.StageDev != 0 || wf.StageIno != 0 || len(wf.Entries) != 0 {
+		if !validVolumeID(wf.VolumeID) {
+			return errors.New("workspace.json has an invalid volume_id")
+		}
+		if wf.StageDev != 0 || wf.StageIno != 0 || len(wf.Entries) != 0 {
 			return errors.New("child workspace.json has in-place publication fields")
+		}
+		if wf.Staging == "" {
+			if wf.WSDev != 0 || wf.WSIno != 0 {
+				return errors.New("child workspace.json has in-place publication fields")
+			}
+		} else {
+			if (wf.WSDev != 0) != (wf.WSIno != 0) {
+				return errors.New("child workspace.json must set ws_dev and ws_ino together")
+			}
+			if wf.WSDev != 0 && wf.WSDev != wf.Dev {
+				return errors.New("child workspace.json has mismatched parent and staging device")
+			}
 		}
 	}
 	if wf.Staging != "" {
@@ -278,17 +304,28 @@ func (c *ControlPlane) restoreWorkspace() (err error) {
 	}
 
 	targetPath := filepath.Join(c.initialWorkspaceRoot, wf.Dir)
+	recPath := filepath.Join(c.cards.dir, workspaceRecordFile)
 	liveDev := c.initialWorkspaceDev
+	liveVolID := c.initialWorkspaceVolumeID
+	if wf.Staging != "" && wf.WSIno != 0 {
+		// Pending child WALs record the destination parent's identity so
+		// recovery never renames a staged project into a replaced parent.
+		if wf.WSIno != c.initialWorkspaceIno {
+			return workspaceReplacedError(c.initialWorkspaceRoot, recPath)
+		}
+		if !samePersistedVolume(wf.WSDev, wf.VolumeID, liveDev, liveVolID) {
+			return workspaceVolumeMismatchError(c.initialWorkspaceRoot, recPath, wf.VolumeID)
+		}
+	}
+	volumeMatches := samePersistedVolume(wf.Dev, wf.VolumeID, liveDev, liveVolID)
 	var targetStat unix.Stat_t
 	targetErr := unix.Fstatat(workspaceFD, wf.Dir, &targetStat, unix.AT_SYMLINK_NOFOLLOW)
 	switch {
 	case targetErr == nil:
 		isDir := targetStat.Mode&unix.S_IFMT == unix.S_IFDIR
-		// Check live same-volume locality (liveDev) and durable inode (wf.Ino)
-		// rather than persisted wf.Dev, which operating systems such as macOS
-		// APFS can reassign across reboots.
-		if isDir && uint64(targetStat.Dev) == liveDev && targetStat.Ino == wf.Ino {
-			// Target directory exists with the expected inode on the workspace's volume.
+		// Require durable volume identity (or legacy st_dev equality), live
+		// same-volume locality between parent and child, and durable inode.
+		if isDir && volumeMatches && uint64(targetStat.Dev) == liveDev && targetStat.Ino == wf.Ino {
 			if wf.Staging != "" {
 				if err := unix.Fsync(workspaceFD); err != nil {
 					return fmt.Errorf("sync restored workspace %s: %w", c.initialWorkspaceRoot, err)
@@ -310,19 +347,32 @@ func (c *ControlPlane) restoreWorkspace() (err error) {
 				cleanErr = errors.Join(
 					cleanErr,
 					c.writeWorkspaceRecord(workspaceFile{
-						Dir: wf.Dir,
-						Dev: liveDev,
-						Ino: wf.Ino,
+						Dir:      wf.Dir,
+						VolumeID: liveVolID,
+						Dev:      liveDev,
+						Ino:      wf.Ino,
 					}),
 				)
 				if cleanErr != nil {
 					recordWorkspaceCleanupFailure("highbay.controlplane.finalize_restored_workspace", cleanErr)
 				}
+			} else if wf.VolumeID == "" && liveVolID != "" {
+				if err := c.writeWorkspaceRecord(workspaceFile{
+					Dir:      wf.Dir,
+					VolumeID: liveVolID,
+					Dev:      liveDev,
+					Ino:      wf.Ino,
+				}); err != nil {
+					recordWorkspaceCleanupFailure("highbay.controlplane.upgrade_workspace_volume_id", err)
+				}
 			}
 			return nil
 		}
-		// Target directory exists, but its identity does not match wf.
+		// Target directory exists, but its volume or inode does not match wf.
 		if wf.Staging != "" {
+			if !volumeMatches {
+				return workspaceVolumeMismatchError(targetPath, recPath, wf.VolumeID)
+			}
 			// Uncommitted initialization collided with a separately created target directory.
 			if stageParentFD >= 0 {
 				if err := removeOwnedStagingDir(stageParentFD, -1, wf.StageDir, wf.Staging, liveDev, wf.Ino); err != nil {
@@ -334,13 +384,11 @@ func (c *ControlPlane) restoreWorkspace() (err error) {
 			}
 			return c.removeWorkspaceRecord()
 		}
+		if isDir && uint64(targetStat.Dev) == liveDev && targetStat.Ino == wf.Ino && !volumeMatches {
+			return workspaceVolumeMismatchError(targetPath, recPath, wf.VolumeID)
+		}
 		// Previously published target directory was replaced with a different directory.
-		return fmt.Errorf(
-			"%w: %s no longer matches the directory Highbay initialized (recorded in %s)",
-			ErrWorkspaceReplaced,
-			targetPath,
-			filepath.Join(c.cards.dir, workspaceRecordFile),
-		)
+		return workspaceReplacedError(targetPath, recPath)
 
 	case errors.Is(targetErr, unix.ENOENT):
 		if wf.Staging == "" {
@@ -349,7 +397,7 @@ func (c *ControlPlane) restoreWorkspace() (err error) {
 				"%w: %s does not exist (recorded in %s)",
 				ErrWorkspaceReplaced,
 				targetPath,
-				filepath.Join(c.cards.dir, workspaceRecordFile),
+				recPath,
 			)
 		}
 		if stageParentFD < 0 {
@@ -363,6 +411,9 @@ func (c *ControlPlane) restoreWorkspace() (err error) {
 		}
 		if stageErr != nil {
 			return fmt.Errorf("stat staged workspace %s: %w", filepath.Join(wf.StageDir, wf.Staging), stageErr)
+		}
+		if !volumeMatches {
+			return workspaceVolumeMismatchError(filepath.Join(wf.StageDir, wf.Staging), recPath, wf.VolumeID)
 		}
 		if stageStat.Mode&unix.S_IFMT != unix.S_IFDIR || uint64(stageStat.Dev) != liveDev || stageStat.Ino != wf.Ino {
 			// Staging path holds a different directory; leave it untouched and remove the uncommitted record.
@@ -398,9 +449,10 @@ func (c *ControlPlane) restoreWorkspace() (err error) {
 			return syncErr
 		}
 		if err := c.writeWorkspaceRecord(workspaceFile{
-			Dir: wf.Dir,
-			Dev: liveDev,
-			Ino: wf.Ino,
+			Dir:      wf.Dir,
+			VolumeID: liveVolID,
+			Dev:      liveDev,
+			Ino:      wf.Ino,
 		}); err != nil {
 			recordWorkspaceCleanupFailure("highbay.controlplane.finalize_restored_workspace", err)
 		}
@@ -416,16 +468,7 @@ func (c *ControlPlane) readWorkspaceRecord() (workspaceFile, bool, error) {
 	if c.cards == nil || c.cards.lock == nil {
 		return workspaceFile{}, false, errCardsClosed
 	}
-	return readWorkspaceRecordFromDir(c.cards.dir)
-}
-
-// readWorkspaceRecordFromDir reads and strictly decodes `<dir>/workspace.json`
-// without creating files or taking locks.
-func readWorkspaceRecordFromDir(dir string) (workspaceFile, bool, error) {
-	if dir == "" {
-		return workspaceFile{}, false, nil
-	}
-	recPath := filepath.Join(dir, workspaceRecordFile)
+	recPath := filepath.Join(c.cards.dir, workspaceRecordFile)
 	raw, err := readCardRegularFileNoFollow(recPath)
 	if errors.Is(err, fs.ErrNotExist) {
 		return workspaceFile{}, false, nil

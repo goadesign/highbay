@@ -121,13 +121,13 @@ func TestProjectTestSourceFailsRatherThanAnswer(t *testing.T) {
 		ws := filepath.Join(t.TempDir(), "workspace")
 		writeWorkspaceFiles(t, ws, starter)
 		cp := newControlPlane(t, Options{WorkspaceDir: ws})
-		_, oldDev, oldIno, err := openWorkspaceRootAndStat(ws)
+		_, oldDev, oldIno, _, err := openWorkspaceRootAndStat(ws)
 		require.NoError(t, err)
 		// Retain the original under the temporary parent so its inode cannot
 		// be reused and both directories are cleaned up with this test.
 		require.NoError(t, os.Rename(ws, ws+"-original"))
 		writeWorkspaceFiles(t, ws, starter)
-		_, newDev, newIno, err := openWorkspaceRootAndStat(ws)
+		_, newDev, newIno, _, err := openWorkspaceRootAndStat(ws)
 		require.NoError(t, err)
 		require.True(t, oldDev != newDev || oldIno != newIno,
 			"replacement has a distinct device/inode identity")

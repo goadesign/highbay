@@ -392,10 +392,13 @@ func (c *ControlPlane) InitProject(
 
 	wal := workspaceFile{
 		Dir:      targetBase,
+		VolumeID: c.initialWorkspaceVolumeID,
 		StageDir: stageParentDir,
 		Staging:  stageName,
 		Dev:      stageDev,
 		Ino:      stageIno,
+		WSDev:    c.initialWorkspaceDev,
+		WSIno:    c.initialWorkspaceIno,
 	}
 	if inPlace {
 		wal, err = c.prepareInPlaceRecord(initCtx, workspaceFD, stageFD, wal)
@@ -520,9 +523,10 @@ func (c *ControlPlane) InitProject(
 		)
 	}
 	if err := c.writeWorkspaceRecord(workspaceFile{
-		Dir: targetBase,
-		Dev: stageDev,
-		Ino: stageIno,
+		Dir:      targetBase,
+		VolumeID: c.initialWorkspaceVolumeID,
+		Dev:      stageDev,
+		Ino:      stageIno,
 	}); err != nil {
 		recordWorkspaceCleanupFailure("highbay.controlplane.finalize_init_project", err)
 	}

@@ -321,7 +321,86 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		assert.ErrorContains(t, err, "does not exist")
 	})
 
-	t.Run("committed_child_record_survives_device_id_shift_across_reboot", func(t *testing.T) {
+	t.Run("committed_child_record_survives_device_id_shift_with_matching_volume_id", func(t *testing.T) {
+		t.Parallel()
+		root := t.TempDir()
+		wsDir := filepath.Join(root, "workspace")
+		cardsDir := filepath.Join(root, "cards")
+		targetDir := filepath.Join(wsDir, "shop")
+		require.NoError(t, os.MkdirAll(targetDir, 0o755))
+		require.NoError(t, os.MkdirAll(cardsDir, 0o700))
+
+		_, liveDev, _, volID, err := openWorkspaceRootAndStat(wsDir)
+		require.NoError(t, err)
+		if volID == "" {
+			t.Skip("filesystem reports no durable volume ID")
+		}
+		var st unix.Stat_t
+		require.NoError(t, unix.Lstat(targetDir, &st))
+		walBytes, err := json.Marshal(workspaceFile{
+			Dir:      "shop",
+			VolumeID: volID,
+			Dev:      liveDev ^ 0x4,
+			Ino:      st.Ino,
+		})
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
+
+		cp, err := New(Options{
+			Team:           testTeamBinding(),
+			CardsDir:       cardsDir,
+			WorkspaceDir:   wsDir,
+			HighbayVersion: testHighbayVersion,
+		})
+		require.NoError(t, err)
+		defer cp.Close()
+
+		gotDir, gotDev, gotIno := cp.currentWorkspaceTarget()
+		assert.Equal(t, "shop", filepath.Base(gotDir))
+		assert.Equal(t, liveDev, gotDev)
+		assert.Equal(t, st.Ino, gotIno)
+		_, opened, err := openModuleRootWithIdentity(gotDir, gotDev, gotIno)
+		require.NoError(t, err)
+		require.NoError(t, opened.Close())
+	})
+
+	t.Run("committed_child_record_rejects_different_volume_id", func(t *testing.T) {
+		t.Parallel()
+		root := t.TempDir()
+		wsDir := filepath.Join(root, "workspace")
+		cardsDir := filepath.Join(root, "cards")
+		targetDir := filepath.Join(wsDir, "shop")
+		require.NoError(t, os.MkdirAll(targetDir, 0o755))
+		require.NoError(t, os.MkdirAll(cardsDir, 0o700))
+
+		_, liveDev, _, volID, err := openWorkspaceRootAndStat(wsDir)
+		require.NoError(t, err)
+		otherVol := "vol:ffffffffffffffffffffffffffffffff"
+		if volID == otherVol {
+			otherVol = "vol:11111111111111111111111111111111"
+		}
+		var st unix.Stat_t
+		require.NoError(t, unix.Lstat(targetDir, &st))
+		walBytes, err := json.Marshal(workspaceFile{
+			Dir:      "shop",
+			VolumeID: otherVol,
+			Dev:      liveDev,
+			Ino:      st.Ino,
+		})
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
+
+		_, err = New(Options{
+			Team:           testTeamBinding(),
+			CardsDir:       cardsDir,
+			WorkspaceDir:   wsDir,
+			HighbayVersion: testHighbayVersion,
+		})
+		require.ErrorIs(t, err, ErrWorkspaceReplaced)
+		assert.ErrorContains(t, err, "different filesystem volume")
+	})
+
+	t.Run("committed_legacy_child_record_rejects_shifted_device_id", func(t *testing.T) {
 		t.Parallel()
 		root := t.TempDir()
 		wsDir := filepath.Join(root, "workspace")
@@ -340,25 +419,17 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
 
-		cp, err := New(Options{
+		_, err = New(Options{
 			Team:           testTeamBinding(),
 			CardsDir:       cardsDir,
 			WorkspaceDir:   wsDir,
 			HighbayVersion: testHighbayVersion,
 		})
-		require.NoError(t, err)
-		defer cp.Close()
-
-		gotDir, gotDev, gotIno := cp.currentWorkspaceTarget()
-		assert.Equal(t, "shop", filepath.Base(gotDir))
-		assert.Equal(t, uint64(st.Dev), gotDev)
-		assert.Equal(t, st.Ino, gotIno)
-		_, opened, err := openModuleRootWithIdentity(gotDir, gotDev, gotIno)
-		require.NoError(t, err)
-		require.NoError(t, opened.Close())
+		require.ErrorIs(t, err, ErrWorkspaceReplaced)
+		assert.ErrorContains(t, err, "without a volume ID")
 	})
 
-	t.Run("staged_child_wal_recovers_across_device_id_shift_after_reboot", func(t *testing.T) {
+	t.Run("staged_child_wal_recovers_across_device_id_shift_with_matching_volume_id", func(t *testing.T) {
 		t.Parallel()
 		root := t.TempDir()
 		wsDir := filepath.Join(root, "workspace")
@@ -368,6 +439,11 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		require.NoError(t, os.MkdirAll(cardsDir, 0o700))
 		require.NoError(t, os.MkdirAll(stageParent, 0o700))
 
+		_, liveDev, wsIno, volID, err := openWorkspaceRootAndStat(wsDir)
+		require.NoError(t, err)
+		if volID == "" {
+			t.Skip("filesystem reports no durable volume ID")
+		}
 		evalStageParent, err := abspath.Eval(stageParent)
 		require.NoError(t, err)
 		stagedDir := filepath.Join(evalStageParent, ".highbay-init-reboot")
@@ -375,12 +451,16 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		var st unix.Stat_t
 		require.NoError(t, unix.Lstat(stagedDir, &st))
 
+		shiftedDev := liveDev ^ 0x4
 		walBytes, err := json.Marshal(workspaceFile{
 			Dir:      "shop",
+			VolumeID: volID,
 			StageDir: evalStageParent,
 			Staging:  ".highbay-init-reboot",
-			Dev:      uint64(st.Dev) ^ 0x4,
+			Dev:      shiftedDev,
 			Ino:      st.Ino,
+			WSDev:    shiftedDev,
+			WSIno:    wsIno,
 		})
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
@@ -397,7 +477,7 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 
 		gotDir, gotDev, gotIno := cp.currentWorkspaceTarget()
 		assert.Equal(t, "shop", filepath.Base(gotDir))
-		assert.Equal(t, uint64(st.Dev), gotDev)
+		assert.Equal(t, liveDev, gotDev)
 		assert.Equal(t, st.Ino, gotIno)
 		_, err = os.Stat(stagedDir)
 		assert.ErrorIs(t, err, os.ErrNotExist)
@@ -405,7 +485,55 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		rawWAL, err := os.ReadFile(filepath.Join(cardsDir, workspaceRecordFile))
 		require.NoError(t, err)
 		require.NoError(t, json.Unmarshal(rawWAL, &wf))
-		assert.Equal(t, workspaceFile{Dir: "shop", Dev: uint64(st.Dev), Ino: st.Ino}, wf)
+		assert.Equal(t, workspaceFile{Dir: "shop", VolumeID: volID, Dev: liveDev, Ino: st.Ino}, wf)
+	})
+
+	t.Run("staged_child_wal_refuses_replaced_parent_on_same_filesystem", func(t *testing.T) {
+		t.Parallel()
+		root := t.TempDir()
+		wsDir := filepath.Join(root, "workspace")
+		cardsDir := filepath.Join(root, "cards")
+		stageParent := filepath.Join(root, "init-stage")
+		require.NoError(t, os.MkdirAll(wsDir, 0o755))
+		require.NoError(t, os.MkdirAll(cardsDir, 0o700))
+		require.NoError(t, os.MkdirAll(stageParent, 0o700))
+
+		_, liveDev, oldWSIno, volID, err := openWorkspaceRootAndStat(wsDir)
+		require.NoError(t, err)
+		evalStageParent, err := abspath.Eval(stageParent)
+		require.NoError(t, err)
+		stagedDir := filepath.Join(evalStageParent, ".highbay-init-parent-check")
+		require.NoError(t, os.MkdirAll(stagedDir, 0o700))
+		var st unix.Stat_t
+		require.NoError(t, unix.Lstat(stagedDir, &st))
+
+		walBytes, err := json.Marshal(workspaceFile{
+			Dir:      "shop",
+			VolumeID: volID,
+			StageDir: evalStageParent,
+			Staging:  ".highbay-init-parent-check",
+			Dev:      liveDev,
+			Ino:      st.Ino,
+			WSDev:    liveDev,
+			WSIno:    oldWSIno,
+		})
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
+
+		// Replace the parent workspace directory on the same filesystem.
+		require.NoError(t, os.Rename(wsDir, wsDir+"-original"))
+		require.NoError(t, os.MkdirAll(wsDir, 0o755))
+
+		_, err = New(Options{
+			Team:           testTeamBinding(),
+			CardsDir:       cardsDir,
+			WorkspaceDir:   wsDir,
+			InitStageDir:   stageParent,
+			HighbayVersion: testHighbayVersion,
+		})
+		require.ErrorIs(t, err, ErrWorkspaceReplaced)
+		assert.NoDirExists(t, filepath.Join(wsDir, "shop"), "must not rename old staged project into replaced parent")
+		assert.DirExists(t, stagedDir, "staged project remains intact for inspection or recovery")
 	})
 
 	t.Run("uncommitted_wal_with_foreign_staging_preserves_foreign_staging_and_removes_wal", func(t *testing.T) {

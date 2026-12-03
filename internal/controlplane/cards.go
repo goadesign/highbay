@@ -716,26 +716,7 @@ func (s *cardStore) all() ([]storedChangeCard, error) {
 	if s.lock == nil {
 		return nil, errCardsClosed
 	}
-	return readAllCardsInDir(s.dir)
-}
-
-// hasWorkspaceCardsWithFiles reports whether any saved change in s captured
-// existing workspace design files (a non-empty design_source), which decides
-// whether init_project may still lay down a fresh workspace. A waiting
-// proposal counts like the revision in force: adopting it binds the change to
-// the files it recorded. Changes proposed in an empty workspace before
-// init_project have an empty design_source and do not block initialization.
-func (s *cardStore) hasWorkspaceCardsWithFiles() (bool, error) {
-	if s.lock == nil {
-		return false, errCardsClosed
-	}
-	return hasWorkspaceCardsWithFilesInDir(s.dir)
-}
-
-// readAllCardsInDir reads and strictly decodes every saved `<64-hex>.json`
-// card file in dir without creating files or taking locks.
-func readAllCardsInDir(dir string) ([]storedChangeCard, error) {
-	entries, err := os.ReadDir(dir)
+	entries, err := os.ReadDir(s.dir)
 	if err != nil {
 		return nil, fmt.Errorf("read cards directory: %w", err)
 	}
@@ -745,7 +726,7 @@ func readAllCardsInDir(dir string) ([]storedChangeCard, error) {
 		if !isHexCardFilename(name) {
 			continue
 		}
-		raw, err := readCardRegularFileNoFollow(filepath.Join(dir, name))
+		raw, err := readCardRegularFileNoFollow(filepath.Join(s.dir, name))
 		if err != nil {
 			return nil, fmt.Errorf("read saved card %s: %w", name, err)
 		}
@@ -758,10 +739,14 @@ func readAllCardsInDir(dir string) ([]storedChangeCard, error) {
 	return records, nil
 }
 
-// hasWorkspaceCardsWithFilesInDir reports whether any saved card file in dir
-// captured existing workspace design files.
-func hasWorkspaceCardsWithFilesInDir(dir string) (bool, error) {
-	records, err := readAllCardsInDir(dir)
+// hasWorkspaceCardsWithFiles reports whether any saved change in s captured
+// existing workspace design files (a non-empty design_source), which decides
+// whether init_project may still lay down a fresh workspace. A waiting
+// proposal counts like the revision in force: adopting it binds the change to
+// the files it recorded. Changes proposed in an empty workspace before
+// init_project have an empty design_source and do not block initialization.
+func (s *cardStore) hasWorkspaceCardsWithFiles() (bool, error) {
+	records, err := s.all()
 	if err != nil {
 		return false, err
 	}
